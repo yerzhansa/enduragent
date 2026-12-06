@@ -59,6 +59,7 @@ function stubActions(): ChatActions {
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
+    retryMigration: vi.fn(),
     retryDecision: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),

@@ -1,4 +1,8 @@
-import type { CoachDecisionReadModel, TranscriptPageEntry } from "@enduragent/coach-contract";
+import type {
+  CoachDecisionReadModel,
+  TimelinePageItem,
+  TranscriptPageEntry,
+} from "@enduragent/coach-contract";
 import {
   CHAT_DRAFT_PLACEHOLDER_COPY,
   CHAT_MESSAGE_PLACEHOLDER_COPY,
@@ -306,7 +310,7 @@ function liveTurns(messages: readonly ChatMessageView[]): LiveTurns {
 }
 
 function historicalTimeline(
-  entries: readonly TranscriptPageEntry[],
+  items: readonly TimelinePageItem[],
   liveDecisionIds: ReadonlySet<string>,
   live: LiveTurns,
 ): readonly ChatTranscriptItemView[] {
@@ -317,7 +321,7 @@ function historicalTimeline(
   >();
   const turnAttempts = new Map<string, number>();
   const timeline: ChatTranscriptItemView[] = [];
-  for (const entry of entries) {
+  for (const { entry, localDay } of items) {
     if (entry.kind === "turn") {
       if (live.sentTurnIds.has(entry.turnId)) continue;
       const attempt = (turnAttempts.get(entry.turnId) ?? 0) + 1;
@@ -332,6 +336,7 @@ function historicalTimeline(
           message: {
             id: historyAthleteId(entry.turnId),
             occurredAtMs: Date.parse(entry.completedAt),
+            localDay,
             turnId: entry.turnId,
             role: "athlete",
             delivery: "complete",
@@ -351,6 +356,7 @@ function historicalTimeline(
               ? `history:coach:${entry.turnId}`
               : `history:coach:${entry.turnId}:attempt:${attempt}`,
           occurredAtMs: Date.parse(entry.completedAt),
+          localDay,
           turnId: entry.turnId,
           role: "coach",
           delivery: entry.delivery ?? "complete",
@@ -373,6 +379,7 @@ function historicalTimeline(
           message: {
             id: `history:decision-athlete:${entry.decision.decisionId}`,
             occurredAtMs: Date.parse(entry.recordedAt),
+            localDay,
             role: "athlete",
             delivery: "complete",
             historical: true,
@@ -392,6 +399,7 @@ function historicalTimeline(
         choice: {
           id: entry.decisionId,
           occurredAtMs: Date.parse(entry.recordedAt),
+          localDay,
           label: "Question skipped",
           consequence: "No coaching choice was applied.",
           skipped: true,
@@ -415,6 +423,7 @@ function historicalTimeline(
           choice: {
             id: entry.decisionId,
             occurredAtMs: Date.parse(savedAnswer.recordedAt),
+            localDay,
             label,
             consequence: answer.kind === "custom" ? null : savedAnswer.consequence,
             skipped: false,
@@ -428,6 +437,7 @@ function historicalTimeline(
         message: {
           id: `history:decision-coach:${entry.continuationId}`,
           occurredAtMs: Date.parse(entry.completedAt),
+          localDay,
           turnId: entry.turnId,
           role: "coach",
           delivery: "complete",
@@ -496,7 +506,7 @@ export function createChatViewAdapter(input: {
       planNotice: planCreation?.notice,
       planError: planCreation?.error,
       planValueMissing: planCreation?.value == null,
-      entries: hydration?.entries ?? [],
+      entries: (hydration?.items ?? []).map((item) => item.entry),
     });
     const visible = state.messages.filter(
       (message) => message.role === "athlete" || message.text.length > 0,
@@ -548,7 +558,7 @@ export function createChatViewAdapter(input: {
       ),
     );
     const historicalItems = historicalTimeline(
-      hydration?.entries ?? [],
+      hydration?.items ?? [],
       liveDecisionIds,
       liveTurns(messages),
     );
@@ -680,6 +690,7 @@ export function createChatViewAdapter(input: {
       hydrationHasEarlier: hydration?.hasEarlier ?? false,
       hydrationRevision: hydration?.revision ?? 0,
       hydrationChange: hydration?.change ?? "none",
+      migration: controls?.migration ?? "ok",
     };
   };
 

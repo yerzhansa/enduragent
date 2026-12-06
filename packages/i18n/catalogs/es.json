@@ -612,6 +612,32 @@
         "idleMinutes": "Introduce un número entero de minutos dentro del intervalo admitido, igual o mayor que 0.",
         "resetArchiveRetentionDays": "Introduce un número entero de días dentro del intervalo admitido, igual o mayor que 0.",
         "timezone": "Introduce una zona horaria IANA válida, como {{timezone}}."
+      },
+      "history": {
+        "title": "Historial de conversación",
+        "detail_one": "Guardado en este ordenador: {{messages}} mensaje desde el {{date}}. Lo que el entrenador guardó en la memoria se mantiene hasta que lo cambies.",
+        "detail_other": "Guardados en este ordenador: {{messages}} mensajes desde el {{date}}. Lo que el entrenador guardó en la memoria se mantiene hasta que lo cambies.",
+        "empty": "Aún no hay nada guardado en este ordenador. Lo que el entrenador guardó en la memoria se mantiene hasta que lo cambies.",
+        "loading": "Contando tus mensajes…",
+        "unavailable": "El historial de conversación no está disponible ahora mismo.",
+        "delete": "Eliminar historial…",
+        "busy": "Espera a que el entrenador termine",
+        "dialog": {
+          "title": "¿Eliminar el historial de conversación?",
+          "detail": "Los mensajes, las tarjetas, los archivos adjuntos y los resúmenes del entrenador se eliminan de este ordenador para siempre. Tu plan, tus salidas y lo que el entrenador guardó en la memoria se conservan.",
+          "legend": "Eliminar",
+          "ninetyDays": "Con más de 90 días",
+          "oneYear": "Con más de 1 año",
+          "everything": "Todo",
+          "confirm": "Eliminar",
+          "deleting": "Eliminando…"
+        },
+        "result": {
+          "deleted": "Historial eliminado.",
+          "busy": "El entrenador sigue trabajando. Espera a que termine y vuelve a intentarlo.",
+          "migrationIncomplete": "Tus mensajes anteriores aún no se han trasladado a esta versión, así que por ahora solo se puede eliminar «Todo».",
+          "failed": "No se pudo eliminar el historial. Inténtalo de nuevo."
+        }
       }
     },
     "credentials": {
@@ -958,38 +984,6 @@
     },
     "title": "Ajustes"
   },
-  "archive": {
-    "athlete": "Tú",
-    "back": "Todos los chats anteriores",
-    "coach": "Entrenador",
-    "conversation": "Conversación anterior",
-    "delete": {
-      "action": "Eliminar conversación",
-      "description": "Esto elimina permanentemente esta conversación anterior y sus archivos adjuntos originales de este ordenador. Las actividades importadas y tu plan se conservan.",
-      "failure": "No se pudo completar la eliminación. Inténtalo de nuevo para terminarla.",
-      "title": "¿Eliminar esta conversación?"
-    },
-    "empty": "Aún no hay conversaciones anteriores. Al iniciar una nueva conversación, la anterior se guarda aquí.",
-    "emptyConversation": "Esta conversación no tiene mensajes legibles.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Las conversaciones anteriores no están disponibles temporalmente.",
-    "loadEarlier": "Cargar mensajes anteriores",
-    "loading": "Cargando conversaciones anteriores…",
-    "pageFailure": "Esta conversación no está disponible temporalmente.",
-    "readOnly": "Las conversaciones anteriores son de solo lectura.",
-    "reason": {
-      "explicit": "Iniciaste una nueva conversación",
-      "stale": "Cerrada tras un periodo de inactividad"
-    },
-    "retry": "Intentar de nuevo",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Chats anteriores",
-    "truncated": "Solo se muestran las conversaciones anteriores más recientes.",
-    "turnCount_one": "{{formattedCount}} mensaje",
-    "turnCount_other": "{{formattedCount}} mensajes",
-    "unavailable": "Esta conversación ya no está disponible."
-  },
   "setup": {
     "ai": {
       "advanced": "Avanzado",
@@ -1295,7 +1289,6 @@
     "checkingSetup": "Comprobando configuración…",
     "loading": {
       "activityReview": "Cargando revisión de actividades…",
-      "archive": "Cargando chats anteriores…",
       "calendar": "Cargando calendario…",
       "chat": "Cargando chat…",
       "settings": "Cargando ajustes…"
@@ -1372,7 +1365,6 @@
     },
     "views": {
       "activityReview": "Revisión de actividades",
-      "archive": "Chats anteriores",
       "calendar": "Calendario",
       "chat": "Entrenador",
       "settings": "Ajustes"
@@ -1491,9 +1483,18 @@
       "syncingTitle": "Sincronizando tu historial de entrenamiento…"
     },
     "history": {
-      "failure": "El historial de conversación no está disponible temporalmente.",
-      "loadEarlier": "Cargar mensajes anteriores",
-      "retry": "Reintentar cargar el historial"
+      "failure": "No se pudieron cargar los mensajes anteriores.",
+      "retry": "Intentar de nuevo",
+      "beforePlan": "Antes del plan",
+      "jumpToLatest": "Ir a lo más reciente",
+      "loading": "Cargando mensajes anteriores…",
+      "migrationFailed": "Tus mensajes anteriores no se pudieron trasladar a esta versión. Siguen en este ordenador.",
+      "migrationRetrying": "Trasladando tus mensajes anteriores…",
+      "noPlan": "Sin plan",
+      "start": "Inicio de tu conversación con tu entrenador",
+      "today": "Hoy · {{date}}",
+      "trainingWeek": "Semana de entrenamiento {{week}} · {{range}}",
+      "yesterday": "Ayer · {{date}}"
     },
     "notice": {
       "attachmentFailure": "No se pudo actualizar ese adjunto. Se conserva el borrador de tu mensaje.",

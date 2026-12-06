@@ -22,13 +22,7 @@ export const USAGE_EVENT_SURFACES_WITH_OS: ReadonlySet<UsageEventSurface> = new 
 export const UsageEventOsSchema = z.enum(["macos", "windows", "linux"]);
 export type UsageEventOs = z.infer<typeof UsageEventOsSchema>;
 
-export const USAGE_EVENT_PAGES = [
-  "chat",
-  "archive",
-  "calendar",
-  "activity-review",
-  "settings",
-] as const;
+export const USAGE_EVENT_PAGES = ["chat", "calendar", "activity-review", "settings"] as const;
 export const UsageEventPageSchema = z.enum(USAGE_EVENT_PAGES);
 export type UsageEventPage = z.infer<typeof UsageEventPageSchema>;
 
@@ -152,7 +146,6 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "free_model_used",
     ],
   },
-  archive: { events: ["page_opened"] },
   calendar: {
     events: [
       "page_opened",

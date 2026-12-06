@@ -22,10 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  MAX_ARCHIVED_CONVERSATION_ENTRIES,
   MAX_TRANSCRIPT_FILE_BYTES,
-  MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
-  MAX_TRANSCRIPT_PAGE_TURNS,
   MAX_TRANSCRIPT_RECORD_BYTES,
   TranscriptRecordTooLargeError,
   TranscriptStore,
@@ -37,7 +34,6 @@ import { WindowsPrivatePathPolicyError } from "../src/io/windows-private-path-po
 const roots: string[] = [];
 const RESET_ID_A = "a".repeat(64);
 const RESET_ID_B = "b".repeat(64);
-const RESET_ID_C = "c".repeat(64);
 
 function makeDataDir(): string {
   const path = mkdtempSync(join(tmpdir(), "transcript-store-"));
@@ -136,401 +132,6 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-describe("TranscriptStore archived conversation reads", () => {
-  it("lists boundaries newest first with the turn count of each archived conversation", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-list";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    store.appendCompletedTurn(turn(chatId, "turn-2"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    store.appendCompletedTurn(turn(chatId, "turn-3"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_B, "stale-reset"));
-    store.appendCompletedTurn(turn(chatId, "turn-4"));
-
-    expect(store.listArchivedConversations(chatId)).toEqual({
-      schemaVersion: 1,
-      conversations: [
-        {
-          boundaryRef: RESET_ID_B,
-          boundaryAt: "2026-07-22T01:00:00.000Z",
-          reason: "stale-reset",
-          turnCount: 1,
-        },
-        {
-          boundaryRef: RESET_ID_A,
-          boundaryAt: "2026-07-22T01:00:00.000Z",
-          reason: "explicit-reset",
-          turnCount: 2,
-        },
-      ],
-      truncated: false,
-    });
-    expect(store.listArchivedConversations("missing")).toEqual({
-      schemaVersion: 1,
-      conversations: [],
-      truncated: false,
-    });
-    expect(existsSync(transcriptPath(dataDir, "missing"))).toBe(false);
-  });
-
-  it("counts and pages archived recovery attempts as one logical turn", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-recovered-turn";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    store.appendInterruptedTurn(turn(chatId, "turn-2", "First", "Partial"));
-    store.appendCompletedTurn({
-      ...turn(chatId, "turn-2", "First", "Recovered"),
-      completedAt: "1998-07-22T00:01:00.000Z",
-    });
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-
-    expect(store.listArchivedConversations(chatId).conversations[0]?.turnCount).toBe(2);
-    const newest = store.readArchivedConversationPage(chatId, RESET_ID_A, {
-      cursor: null,
-      limit: 1,
-    });
-    expect(newest.turns.map(({ turnId, coachText }) => [turnId, coachText])).toEqual([
-      ["turn-2", "Partial"],
-      ["turn-2", "Recovered"],
-    ]);
-    expect(newest.nextCursor).not.toBeNull();
-    expect(
-      store
-        .readArchivedConversationPage(chatId, RESET_ID_A, {
-          cursor: newest.nextCursor,
-          limit: 1,
-        })
-        .turns.map(({ turnId }) => turnId),
-    ).toEqual(["turn-1"]);
-  });
-
-  it("caps the listed boundaries at the newest two hundred and reports truncation", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-cap";
-    const store = new TranscriptStore(dataDir);
-    const total = MAX_ARCHIVED_CONVERSATION_ENTRIES + 2;
-    const boundaryRef = (index: number): string => index.toString(16).padStart(64, "0");
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    const records: Buffer[] = [];
-    for (let index = 1; index <= total; index += 1) {
-      records.push(
-        Buffer.from(
-          `${JSON.stringify({ ...intent(chatId, boundaryRef(index)), kind: "conversation-boundary" })}\n`,
-        ),
-        serializedTurn(turn(chatId, `turn-${index}`)),
-      );
-    }
-    appendFileSync(transcriptPath(dataDir, chatId), Buffer.concat(records));
-
-    const listed = store.listArchivedConversations(chatId);
-
-    expect(listed.truncated).toBe(true);
-    expect(listed.conversations).toHaveLength(MAX_ARCHIVED_CONVERSATION_ENTRIES);
-    expect(listed.conversations[0]!.boundaryRef).toBe(boundaryRef(total));
-    expect(listed.conversations.at(-1)!.boundaryRef).toBe(
-      boundaryRef(total - MAX_ARCHIVED_CONVERSATION_ENTRIES + 1),
-    );
-    expect(
-      store
-        .readArchivedConversationPage(chatId, boundaryRef(total), { cursor: null, limit: 5 })
-        .turns.map((record) => record.turnId),
-    ).toEqual([`turn-${total - 1}`]);
-  });
-
-  it("pages one archived conversation backward without leaking neighbouring conversations", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-page";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-0"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_B));
-    for (let index = 1; index <= 3; index += 1) {
-      store.appendCompletedTurn(turn(chatId, `turn-${index}`));
-    }
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    store.appendCompletedTurn(turn(chatId, "turn-9"));
-
-    const newest = store.readArchivedConversationPage(chatId, RESET_ID_A, {
-      cursor: null,
-      limit: 2,
-    });
-    expect(newest.status).toBe("page");
-    expect(newest.turns.map((record) => record.turnId)).toEqual(["turn-2", "turn-3"]);
-    expect(newest.nextCursor).not.toBeNull();
-
-    const oldest = store.readArchivedConversationPage(chatId, RESET_ID_A, {
-      cursor: newest.nextCursor,
-      limit: 2,
-    });
-    expect(oldest.turns.map((record) => record.turnId)).toEqual(["turn-1"]);
-    expect(oldest.nextCursor).toBeNull();
-
-    expect(
-      store
-        .readArchivedConversationPage(chatId, RESET_ID_B, { cursor: null, limit: 10 })
-        .turns.map((record) => record.turnId),
-    ).toEqual(["turn-0"]);
-    expect(
-      store
-        .readCurrentConversationPage(chatId, { cursor: null, limit: 10 })
-        .turns.map((record) => record.turnId),
-    ).toEqual(["turn-9"]);
-  });
-
-  it("keeps an archived page immutable while the live conversation keeps appending", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-immutable";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    store.appendCompletedTurn(turn(chatId, "turn-2"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    const newest = store.readArchivedConversationPage(chatId, RESET_ID_A, {
-      cursor: null,
-      limit: 1,
-    });
-    store.appendCompletedTurn(turn(chatId, "turn-3"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_B));
-    store.appendCompletedTurn(turn(chatId, "turn-4"));
-
-    const older = store.readArchivedConversationPage(chatId, RESET_ID_A, {
-      cursor: newest.nextCursor,
-      limit: 1,
-    });
-
-    expect(newest.turns.map((record) => record.turnId)).toEqual(["turn-2"]);
-    expect(older.turns.map((record) => record.turnId)).toEqual(["turn-1"]);
-    expect(older.nextCursor).toBeNull();
-  });
-
-  it("refuses cursors minted for the live pager and boundary references from another chat", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-cursor-namespace";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    store.appendCompletedTurn(turn(chatId, "turn-2"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    store.appendCompletedTurn(turn(chatId, "turn-3"));
-    store.appendCompletedTurn(turn(chatId, "turn-4"));
-    store.appendCompletedTurn(turn("other", "turn-1"));
-    store.appendCompletedTurn(turn("other", "turn-2"));
-    store.ensureConversationBoundary(intent("other", RESET_ID_B));
-
-    const live = store.readCurrentConversationPage(chatId, { cursor: null, limit: 1 });
-    const archived = store.readArchivedConversationPage(chatId, RESET_ID_A, {
-      cursor: null,
-      limit: 1,
-    });
-
-    expect(live.nextCursor).not.toBeNull();
-    expect(archived.nextCursor).not.toBeNull();
-    expect(() =>
-      store.readArchivedConversationPage(chatId, RESET_ID_A, { cursor: live.nextCursor, limit: 1 }),
-    ).toThrow(TypeError);
-    expect(() =>
-      store.readCurrentConversationPage(chatId, { cursor: archived.nextCursor, limit: 1 }),
-    ).toThrow(TypeError);
-    expect(() =>
-      store.readArchivedConversationPage("other", RESET_ID_B, {
-        cursor: archived.nextCursor,
-        limit: 1,
-      }),
-    ).toThrow(TypeError);
-    expect(() =>
-      store.readArchivedConversationPage(chatId, "z".repeat(64), { cursor: null, limit: 1 }),
-    ).toThrow(TypeError);
-    expect(() =>
-      store.readArchivedConversationPage(chatId, RESET_ID_A, { cursor: null, limit: 0 }),
-    ).toThrow(TypeError);
-  });
-
-  it("asks the reader to restart when the boundary reference is unknown or the file is gone", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-restart";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-
-    const restart = {
-      schemaVersion: 1,
-      status: "restart-required",
-      turns: [],
-      nextCursor: null,
-    };
-    expect(
-      store.readArchivedConversationPage(chatId, RESET_ID_A, { cursor: null, limit: 5 }),
-    ).toEqual(restart);
-    expect(
-      store.readArchivedConversationPage("missing", RESET_ID_A, { cursor: null, limit: 5 }),
-    ).toEqual(restart);
-    expect(existsSync(transcriptPath(dataDir, "missing"))).toBe(false);
-  });
-
-  it("reports a corrupted archived conversation as empty without touching its neighbours", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-corruption";
-    const store = new TranscriptStore(dataDir);
-    const path = transcriptPath(dataDir, chatId);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    appendFileSync(path, Buffer.from([0xff, 0x0a]));
-    store.appendCompletedTurn(turn(chatId, "turn-2"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    store.appendCompletedTurn(turn(chatId, "turn-3"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_B));
-
-    const listed = store.listArchivedConversations(chatId);
-
-    expect(listed.conversations.map((entry) => [entry.boundaryRef, entry.turnCount])).toEqual([
-      [RESET_ID_B, 1],
-      [RESET_ID_A, 0],
-    ]);
-    expect(
-      store.readArchivedConversationPage(chatId, RESET_ID_A, { cursor: null, limit: 5 }),
-    ).toEqual({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-    expect(
-      store
-        .readArchivedConversationPage(chatId, RESET_ID_B, { cursor: null, limit: 5 })
-        .turns.map((record) => record.turnId),
-    ).toEqual(["turn-3"]);
-  });
-
-  it("keeps archived reads free of writes to the transcript target", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-read-only";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    const before = readFileSync(transcriptPath(dataDir, chatId));
-
-    store.listArchivedConversations(chatId);
-    store.readArchivedConversationPage(chatId, RESET_ID_A, { cursor: null, limit: 5 });
-
-    expect(readFileSync(transcriptPath(dataDir, chatId))).toEqual(before);
-  });
-});
-
-describe("TranscriptStore archived conversation deletion", () => {
-  it("inspects and deletes the oldest, middle, and newest segments without changing current", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-delete-order";
-    const store = new TranscriptStore(dataDir);
-    const append = (turnId: string, attachmentId: string) =>
-      store.appendCompletedTurn({
-        ...turn(chatId, turnId),
-        attachments: [
-          {
-            attachmentId,
-            displayName: `${attachmentId}.txt`,
-            kind: "document" as const,
-            extension: "txt" as const,
-          },
-        ],
-      });
-    append("turn-1", "attachment-1");
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    append("turn-2", "attachment-2");
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_B));
-    append("turn-3", "attachment-3");
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_C));
-    append("turn-4", "attachment-current");
-
-    const middle = store.inspectArchivedConversation(chatId, RESET_ID_B);
-    expect(middle).toMatchObject({
-      schemaVersion: 1,
-      boundaryRef: RESET_ID_B,
-      boundaryAt: "2026-07-22T01:00:00.000Z",
-      turnIds: ["turn-2"],
-      attachmentIds: ["attachment-2"],
-      manifestHash: expect.stringMatching(/^[a-f0-9]{64}$/),
-    });
-    expect(store.finalizeArchivedConversationDeletion(chatId, middle!)).toBe(true);
-    expect(
-      store.listArchivedConversations(chatId).conversations.map((item) => item.boundaryRef),
-    ).toEqual([RESET_ID_C, RESET_ID_A]);
-    expect(
-      store
-        .readArchivedConversationPage(chatId, RESET_ID_A, { cursor: null, limit: 10 })
-        .turns.map(({ turnId }) => turnId),
-    ).toEqual(["turn-1"]);
-    expect(
-      store
-        .readArchivedConversationPage(chatId, RESET_ID_C, { cursor: null, limit: 10 })
-        .turns.map(({ turnId }) => turnId),
-    ).toEqual(["turn-3"]);
-
-    const oldest = store.inspectArchivedConversation(chatId, RESET_ID_A);
-    expect(store.finalizeArchivedConversationDeletion(chatId, oldest!)).toBe(true);
-    expect(
-      store.listArchivedConversations(chatId).conversations.map((item) => item.boundaryRef),
-    ).toEqual([RESET_ID_C]);
-
-    const newest = store.inspectArchivedConversation(chatId, RESET_ID_C);
-    expect(store.finalizeArchivedConversationDeletion(chatId, newest!)).toBe(true);
-    expect(store.listArchivedConversations(chatId)).toEqual({
-      schemaVersion: 1,
-      conversations: [],
-      truncated: false,
-    });
-    expect(store.readCurrentConversation(chatId).map(({ turnId }) => turnId)).toEqual(["turn-4"]);
-    expect(readFileSync(transcriptPath(dataDir, chatId), "utf8")).toContain("attachment-current");
-    expect(readFileSync(transcriptPath(dataDir, chatId), "utf8")).not.toContain("attachment-1");
-    expect(readFileSync(transcriptPath(dataDir, chatId), "utf8")).not.toContain("attachment-2");
-    expect(readFileSync(transcriptPath(dataDir, chatId), "utf8")).not.toContain("attachment-3");
-  });
-
-  it("makes not-found finalization idempotent and invalidates a deleted segment cursor", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-delete-idempotent";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    store.appendCompletedTurn(turn(chatId, "turn-2"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    store.appendCompletedTurn(turn(chatId, "turn-3"));
-    const page = store.readArchivedConversationPage(chatId, RESET_ID_A, {
-      cursor: null,
-      limit: 1,
-    });
-    const manifest = store.inspectArchivedConversation(chatId, RESET_ID_A)!;
-
-    expect(page.nextCursor).not.toBeNull();
-    expect(store.finalizeArchivedConversationDeletion(chatId, manifest)).toBe(true);
-    expect(store.inspectArchivedConversation(chatId, RESET_ID_A)).toBeNull();
-    expect(store.finalizeArchivedConversationDeletion(chatId, manifest)).toBe(false);
-    expect(
-      store.finalizeArchivedConversationDeletion("missing", {
-        ...manifest,
-        boundaryRef: RESET_ID_B,
-      }),
-    ).toBe(false);
-    expect(() =>
-      store.readArchivedConversationPage(chatId, RESET_ID_A, {
-        cursor: page.nextCursor,
-        limit: 1,
-      }),
-    ).toThrow(TypeError);
-    expect(store.readCurrentConversation(chatId).map(({ turnId }) => turnId)).toEqual(["turn-3"]);
-  });
-
-  it("rejects a manifest when the selected archived bytes changed", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archive-delete-conflict";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    store.ensureConversationBoundary(intent(chatId, RESET_ID_A));
-    const manifest = store.inspectArchivedConversation(chatId, RESET_ID_A)!;
-    const path = transcriptPath(dataDir, chatId);
-    writeFileSync(
-      path,
-      readFileSync(path, "utf8").replace('"athleteText":"athlete"', '"athleteText":"changed"'),
-      { mode: 0o600 },
-    );
-
-    expect(() => store.finalizeArchivedConversationDeletion(chatId, manifest)).toThrow(
-      "Archived conversation changed before deletion completed.",
-    );
-    expect(store.listArchivedConversations(chatId).conversations).toHaveLength(1);
-  });
-});
-
 describe("TranscriptStore append and corruption handling", () => {
   it("returns an empty conversation for a missing transcript without creating its file", () => {
     const dataDir = makeDataDir();
@@ -586,11 +187,6 @@ describe("TranscriptStore append and corruption handling", () => {
     expect(store.readCurrentConversation(input.chatId)).toEqual([
       { version: 1, kind: "turn-completed", ...input },
     ]);
-    const page = store.readCurrentConversationPage(input.chatId, { cursor: null, limit: 10 });
-    expect(page).toMatchObject({
-      status: "page",
-      turns: [{ turnId: "turn-1", attachments: input.attachments }],
-    });
     expect(readFileSync(transcriptPath(dataDir, input.chatId), "utf8")).not.toContain(
       "private/source/path",
     );
@@ -631,12 +227,6 @@ describe("TranscriptStore append and corruption handling", () => {
     expect(store.readCurrentConversation(input.chatId)).toEqual([
       { version: 1, kind: "turn-completed", ...input },
     ]);
-    expect(
-      store.readCurrentConversationPage(input.chatId, { cursor: null, limit: 10 }),
-    ).toMatchObject({
-      status: "page",
-      turns: [{ turnId: "turn-1", planReference: input.planReference }],
-    });
   });
 
   it("round-trips one typed Plan handoff for relaunch hydration", () => {
@@ -656,12 +246,6 @@ describe("TranscriptStore append and corruption handling", () => {
     expect(store.readCurrentConversation(input.chatId)).toEqual([
       { version: 1, kind: "turn-completed", ...input },
     ]);
-    expect(
-      store.readCurrentConversationPage(input.chatId, { cursor: null, limit: 10 }),
-    ).toMatchObject({
-      status: "page",
-      turns: [{ turnId: "turn-1", planHandoff: input.planHandoff }],
-    });
   });
 
   it("rejects arbitrary Plan-card markup in transcript records", () => {
@@ -678,7 +262,7 @@ describe("TranscriptStore append and corruption handling", () => {
     ).toThrow("Completed transcript turn is invalid");
   });
 
-  it("round-trips an interrupted turn and projects its delivery on transcript pages", () => {
+  it("round-trips an interrupted turn across a fresh store instance", () => {
     const dataDir = makeDataDir();
     const store = new TranscriptStore(dataDir);
     const input = turn("chat-interrupted", "turn-1", "stop this", "Partial response");
@@ -688,18 +272,10 @@ describe("TranscriptStore append and corruption handling", () => {
     expect(store.readCurrentConversation(input.chatId)).toEqual([
       { version: 1, kind: "turn-interrupted", ...input },
     ]);
-    const { chatId: _chatId, ...projected } = input;
-    expect(store.readCurrentConversationPage(input.chatId, { cursor: null, limit: 10 })).toEqual({
-      schemaVersion: 1,
-      status: "page",
-      turns: [{ ...projected, delivery: "interrupted" }],
-      nextCursor: null,
-    });
-
     const reopened = new TranscriptStore(dataDir);
-    expect(
-      reopened.readCurrentConversationPage(input.chatId, { cursor: null, limit: 10 }).turns,
-    ).toEqual([{ ...projected, delivery: "interrupted" }]);
+    expect(reopened.readCurrentConversation(input.chatId)).toEqual([
+      { version: 1, kind: "turn-interrupted", ...input },
+    ]);
   });
 
   it("preserves append order across a fresh store instance", () => {
@@ -715,9 +291,9 @@ describe("TranscriptStore append and corruption handling", () => {
     ]);
   });
 
-  it("walks newest pages backward within only the latest trusted conversation", () => {
+  it("reads only the latest trusted conversation after a boundary", () => {
     const dataDir = makeDataDir();
-    const chatId = "paginated-boundary";
+    const chatId = "current-boundary";
     const store = new TranscriptStore(dataDir);
     store.appendCompletedTurn(turn(chatId, "turn-8"));
     store.appendCompletedTurn(turn(chatId, "turn-9"));
@@ -726,163 +302,13 @@ describe("TranscriptStore append and corruption handling", () => {
       store.appendCompletedTurn(turn(chatId, `turn-${index}`));
     }
 
-    const newest = store.readCurrentConversationPage(chatId, { cursor: null, limit: 2 });
-    expect(newest.status).toBe("page");
-    expect(newest.turns.map((record) => record.turnId)).toEqual(["turn-4", "turn-5"]);
-    expect(newest.nextCursor).not.toBeNull();
-
-    const middle = store.readCurrentConversationPage(chatId, {
-      cursor: newest.nextCursor,
-      limit: 2,
-    });
-    expect(middle.turns.map((record) => record.turnId)).toEqual(["turn-2", "turn-3"]);
-    expect(middle.nextCursor).not.toBeNull();
-
-    const oldest = store.readCurrentConversationPage(chatId, {
-      cursor: middle.nextCursor,
-      limit: 2,
-    });
-    expect(oldest.turns.map((record) => record.turnId)).toEqual(["turn-1"]);
-    expect(oldest.nextCursor).toBeNull();
-  });
-
-  it("keeps current recovery attempts together as one pagination unit", () => {
-    const dataDir = makeDataDir();
-    const chatId = "paginated-recovered-turn";
-    const store = new TranscriptStore(dataDir);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    store.appendInterruptedTurn(turn(chatId, "turn-2", "First", "Partial"));
-    store.appendCompletedTurn({
-      ...turn(chatId, "turn-2", "First", "Recovered"),
-      completedAt: "1998-07-22T00:01:00.000Z",
-    });
-
-    const newest = store.readCurrentConversationPage(chatId, { cursor: null, limit: 1 });
-    expect(newest.turns.map(({ turnId, coachText }) => [turnId, coachText])).toEqual([
-      ["turn-2", "Partial"],
-      ["turn-2", "Recovered"],
+    expect(store.readCurrentConversation(chatId).map((record) => record.turnId)).toEqual([
+      "turn-1",
+      "turn-2",
+      "turn-3",
+      "turn-4",
+      "turn-5",
     ]);
-    expect(newest.nextCursor).not.toBeNull();
-    expect(
-      store
-        .readCurrentConversationPage(chatId, { cursor: newest.nextCursor, limit: 1 })
-        .turns.map(({ turnId }) => turnId),
-    ).toEqual(["turn-1"]);
-  });
-
-  it("keeps a cursor snapshot stable while completed turns append concurrently", () => {
-    const dataDir = makeDataDir();
-    const chatId = "append-stability";
-    const store = new TranscriptStore(dataDir);
-    for (let index = 1; index <= 4; index += 1) {
-      store.appendCompletedTurn(turn(chatId, `turn-${index}`));
-    }
-
-    const newest = store.readCurrentConversationPage(chatId, { cursor: null, limit: 2 });
-    store.appendCompletedTurn(turn(chatId, "turn-5"));
-    const older = store.readCurrentConversationPage(chatId, {
-      cursor: newest.nextCursor,
-      limit: 2,
-    });
-    const refreshed = store.readCurrentConversationPage(chatId, { cursor: null, limit: 2 });
-
-    expect(older.turns.map((record) => record.turnId)).toEqual(["turn-1", "turn-2"]);
-    expect(older.nextCursor).toBeNull();
-    expect(refreshed.turns.map((record) => record.turnId)).toEqual(["turn-4", "turn-5"]);
-  });
-
-  it("returns a fixed restart signal when a completed boundary supersedes a cursor", () => {
-    const dataDir = makeDataDir();
-    const chatId = "reset-between-pages";
-    const store = new TranscriptStore(dataDir);
-    for (let index = 1; index <= 3; index += 1) {
-      store.appendCompletedTurn(turn(chatId, `turn-${index}`));
-    }
-    const first = store.readCurrentConversationPage(chatId, { cursor: null, limit: 1 });
-    store.ensureConversationBoundary(intent(chatId));
-    store.appendCompletedTurn(turn(chatId, "turn-4"));
-
-    expect(
-      store.readCurrentConversationPage(chatId, {
-        cursor: first.nextCursor,
-        limit: 1,
-      }),
-    ).toEqual({
-      schemaVersion: 1,
-      status: "restart-required",
-      turns: [],
-      nextCursor: null,
-    });
-  });
-
-  it("enforces turn and encoded response budgets without losing pagination progress", () => {
-    const dataDir = makeDataDir();
-    const chatId = "page-budgets";
-    const store = new TranscriptStore(dataDir);
-    for (let index = 1; index <= MAX_TRANSCRIPT_PAGE_TURNS + 5; index += 1) {
-      store.appendCompletedTurn(turn(chatId, `turn-${index}`));
-    }
-    expect(() =>
-      store.readCurrentConversationPage(chatId, {
-        cursor: null,
-        limit: MAX_TRANSCRIPT_PAGE_TURNS + 1,
-      }),
-    ).toThrow(TypeError);
-    const capped = store.readCurrentConversationPage(chatId, {
-      cursor: null,
-      limit: MAX_TRANSCRIPT_PAGE_TURNS,
-    });
-    expect(capped.turns).toHaveLength(MAX_TRANSCRIPT_PAGE_TURNS);
-    expect(capped.nextCursor).not.toBeNull();
-
-    const largeChatId = "page-byte-budget";
-    for (let index = 1; index <= 3; index += 1) {
-      store.appendCompletedTurn({
-        ...turnWithSerializedBytes(140_000, largeChatId),
-        turnId: `turn-${index}`,
-      });
-    }
-    const large = store.readCurrentConversationPage(largeChatId, {
-      cursor: null,
-      limit: MAX_TRANSCRIPT_PAGE_TURNS,
-    });
-    expect(Buffer.byteLength(JSON.stringify(large), "utf8")).toBeLessThanOrEqual(
-      MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
-    );
-    expect(large.turns).toHaveLength(1);
-    expect(large.nextCursor).not.toBeNull();
-    const remaining = store.readCurrentConversationPage(largeChatId, {
-      cursor: large.nextCursor,
-      limit: MAX_TRANSCRIPT_PAGE_TURNS,
-    });
-    expect(remaining.turns).toHaveLength(1);
-    expect(remaining.nextCursor).not.toBeNull();
-  });
-
-  it("applies fail-closed corruption recovery semantics to every pagination path", () => {
-    const dataDir = makeDataDir();
-    const chatId = "page-corruption";
-    const store = new TranscriptStore(dataDir);
-    const path = transcriptPath(dataDir, chatId);
-    store.appendCompletedTurn(turn(chatId, "turn-1"));
-    appendFileSync(path, Buffer.from([0xff, 0x0a]));
-    store.appendCompletedTurn(turn(chatId, "turn-2"));
-
-    expect(store.readCurrentConversationPage(chatId, { cursor: null, limit: 10 })).toEqual({
-      schemaVersion: 1,
-      status: "page",
-      turns: [],
-      nextCursor: null,
-    });
-
-    store.ensureConversationBoundary(intent(chatId));
-    store.appendCompletedTurn(turn(chatId, "turn-3"));
-    const recovered = store.readCurrentConversationPage(chatId, {
-      cursor: null,
-      limit: 10,
-    });
-    expect(recovered.turns.map((record) => record.turnId)).toEqual(["turn-3"]);
-    expect(recovered.nextCursor).toBeNull();
   });
 
   it("accepts an exact 262,144-byte serialized Unicode and escaped record", () => {
@@ -897,11 +323,9 @@ describe("TranscriptStore append and corruption handling", () => {
     store.appendCompletedTurn(input);
 
     expect(readFileSync(transcriptPath(dataDir, input.chatId))).toEqual(bytes);
-    const page = store.readCurrentConversationPage(input.chatId, { cursor: null, limit: 1 });
-    expect(page.turns).toHaveLength(1);
-    expect(Buffer.byteLength(JSON.stringify(page), "utf8")).toBeLessThanOrEqual(
-      MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
-    );
+    expect(store.readCurrentConversation(input.chatId)).toEqual([
+      { version: 1, kind: "turn-completed", ...input },
+    ]);
   });
 
   it("rejects an exact 262,145-byte record before target access or mutation", () => {

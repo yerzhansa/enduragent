@@ -31,6 +31,7 @@ import type {
   PlanCreationStartRpcResult,
   QueuedChatMessage,
   TurnEvent,
+  GetTimelinePageRpcResult,
 } from "@enduragent/coach-contract";
 import { createChatController } from "../src/chat/controller";
 import {
@@ -47,7 +48,6 @@ import {
   FEEDBACK_USAGE_COPY,
   type ChatViewControls,
 } from "../src/chat/controller-helpers";
-import type { TranscriptPage } from "../src/chat/hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "../src/chat/limits";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
 import { planCreationCard } from "./plan-creation-fixtures";
@@ -595,7 +595,7 @@ function subject(
     | { readonly ok: true }
     | { readonly ok: false; readonly reason: "invalid" | "rejected" | "unavailable" }
   >,
-  readTranscriptPage?: () => Promise<TranscriptPage>,
+  readTimelinePage?: () => Promise<GetTimelinePageRpcResult>,
 ) {
   const states: ChatState[] = [];
   const controls: ChatViewControls[] = [];
@@ -657,7 +657,7 @@ function subject(
     canChat,
     initialQueueSnapshot,
     submitAthleteFeedback,
-    ...(readTranscriptPage === undefined ? {} : { readTranscriptPage }),
+    ...(readTimelinePage === undefined ? {} : { readTimelinePage }),
   });
   const submittedController = {
     ...controller,

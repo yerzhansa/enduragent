@@ -620,6 +620,34 @@
         "idleMinutes": "Wpisz bezpieczną całkowitą liczbę minut, co najmniej 0.",
         "resetArchiveRetentionDays": "Wpisz bezpieczną całkowitą liczbę dni, co najmniej 0.",
         "timezone": "Wpisz prawidłową strefę czasową IANA, np. {{timezone}}."
+      },
+      "history": {
+        "title": "Historia rozmowy",
+        "detail_one": "Zapisane na tym komputerze: {{messages}} wiadomość od {{date}}. To, co trener zapisał w pamięci, zostaje, dopóki tego nie zmienisz.",
+        "detail_other": "Zapisane na tym komputerze: {{messages}} wiadomości od {{date}}. To, co trener zapisał w pamięci, zostaje, dopóki tego nie zmienisz.",
+        "empty": "Na tym komputerze nie ma jeszcze nic zapisanego. To, co trener zapisał w pamięci, zostaje, dopóki tego nie zmienisz.",
+        "loading": "Liczenie twoich wiadomości…",
+        "unavailable": "Historia rozmowy jest teraz niedostępna.",
+        "delete": "Usuń historię…",
+        "busy": "Poczekaj, aż trener skończy",
+        "dialog": {
+          "title": "Usunąć historię rozmowy?",
+          "detail": "Wiadomości, karty, załączniki i podsumowania trenera zostaną trwale usunięte z tego komputera. Twój plan, przejazdy i to, co trener zapisał w pamięci, pozostaną.",
+          "legend": "Usuń",
+          "ninetyDays": "Starsze niż 90 dni",
+          "oneYear": "Starsze niż 1 rok",
+          "everything": "Wszystko",
+          "confirm": "Usuń",
+          "deleting": "Usuwanie…"
+        },
+        "result": {
+          "deleted": "Historia została usunięta.",
+          "busy": "Trener wciąż pracuje. Poczekaj, aż skończy, i spróbuj ponownie.",
+          "migrationIncomplete": "Twoje wcześniejsze wiadomości nie zostały jeszcze przeniesione do tej wersji, więc teraz można usunąć tylko „Wszystko”.",
+          "failed": "Nie udało się usunąć historii. Spróbuj ponownie."
+        },
+        "detail_few": "Zapisane na tym komputerze: {{messages}} wiadomości od {{date}}. To, co trener zapisał w pamięci, zostaje, dopóki tego nie zmienisz.",
+        "detail_many": "Zapisane na tym komputerze: {{messages}} wiadomości od {{date}}. To, co trener zapisał w pamięci, zostaje, dopóki tego nie zmienisz."
       }
     },
     "credentials": {
@@ -966,40 +994,6 @@
     },
     "title": "Ustawienia"
   },
-  "archive": {
-    "athlete": "Ty",
-    "back": "Wszystkie wcześniejsze rozmowy",
-    "coach": "Trener",
-    "conversation": "Wcześniejsza rozmowa",
-    "delete": {
-      "action": "Usuń rozmowę",
-      "description": "Spowoduje to trwałe usunięcie tej wcześniejszej rozmowy i jej oryginalnych załączników z tego komputera. Zaimportowane aktywności i twój plan pozostaną.",
-      "failure": "Nie udało się dokończyć usuwania. Spróbuj ponownie, aby je ukończyć.",
-      "title": "Usunąć tę rozmowę?"
-    },
-    "empty": "Nie ma jeszcze wcześniejszych rozmów. Gdy rozpoczniesz nową rozmowę, poprzednia zostanie zachowana tutaj.",
-    "emptyConversation": "Ta rozmowa nie zawiera wiadomości, które można odczytać.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Wcześniejsze rozmowy są tymczasowo niedostępne.",
-    "loadEarlier": "Wczytaj wcześniejsze wiadomości",
-    "loading": "Wczytywanie wcześniejszych rozmów…",
-    "pageFailure": "Ta rozmowa jest tymczasowo niedostępna.",
-    "readOnly": "Wcześniejsze rozmowy są tylko do odczytu.",
-    "reason": {
-      "explicit": "Rozpoczęcie nowej rozmowy",
-      "stale": "Zamknięta po przerwie"
-    },
-    "retry": "Spróbuj ponownie",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Wcześniejsze rozmowy",
-    "truncated": "Lista zawiera tylko najnowsze wcześniejsze rozmowy.",
-    "turnCount_one": "{{formattedCount}} wiadomość",
-    "turnCount_other": "{{formattedCount}} wiadomości",
-    "unavailable": "Ta rozmowa nie jest już dostępna.",
-    "turnCount_few": "{{formattedCount}} wiadomości",
-    "turnCount_many": "{{formattedCount}} wiadomości"
-  },
   "setup": {
     "ai": {
       "advanced": "Zaawansowane",
@@ -1307,7 +1301,6 @@
     "checkingSetup": "Sprawdzanie konfiguracji…",
     "loading": {
       "activityReview": "Wczytywanie przeglądu aktywności…",
-      "archive": "Wczytywanie wcześniejszych rozmów…",
       "calendar": "Wczytywanie kalendarza…",
       "chat": "Wczytywanie czatu…",
       "settings": "Wczytywanie ustawień…"
@@ -1392,7 +1385,6 @@
     },
     "views": {
       "activityReview": "Przegląd aktywności",
-      "archive": "Wcześniejsze rozmowy",
       "calendar": "Kalendarz",
       "chat": "Trener",
       "settings": "Ustawienia"
@@ -1511,9 +1503,18 @@
       "syncingTitle": "Synchronizowanie twojej historii treningowej…"
     },
     "history": {
-      "failure": "Historia rozmowy jest tymczasowo niedostępna.",
-      "loadEarlier": "Wczytaj wcześniejsze wiadomości",
-      "retry": "Ponów wczytywanie historii"
+      "failure": "Nie udało się wczytać wcześniejszych wiadomości.",
+      "retry": "Spróbuj ponownie",
+      "beforePlan": "Przed planem",
+      "jumpToLatest": "Przejdź do najnowszych",
+      "loading": "Wczytywanie wcześniejszych wiadomości…",
+      "migrationFailed": "Nie udało się przenieść twoich wcześniejszych wiadomości do tej wersji. Nadal są na tym komputerze.",
+      "migrationRetrying": "Przenoszenie twoich wcześniejszych wiadomości…",
+      "noPlan": "Brak planu",
+      "start": "Początek twojej rozmowy z trenerem",
+      "today": "Dzisiaj · {{date}}",
+      "trainingWeek": "Tydzień treningowy {{week}} · {{range}}",
+      "yesterday": "Wczoraj · {{date}}"
     },
     "notice": {
       "attachmentFailure": "Nie udało się zaktualizować tego załącznika. Twoja wersja robocza wiadomości została zachowana.",

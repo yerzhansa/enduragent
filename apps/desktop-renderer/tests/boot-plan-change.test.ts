@@ -65,10 +65,6 @@ vi.mock("../src/spend-meter/controller", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/spend-meter/controller")>()),
   createSpendMeterController: mocks.idle,
 }));
-vi.mock("../src/archive/controller", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/archive/controller")>()),
-  createArchiveController: mocks.idle,
-}));
 vi.mock("../src/first-sync", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/first-sync")>()),
   createFirstSyncController: mocks.idle,

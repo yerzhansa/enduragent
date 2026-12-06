@@ -55,7 +55,7 @@ export function createCoachDecisionTool(input: {
       };
       let persisted: CoachDecisionReadModel;
       try {
-        persisted = input.store.appendDecisionRequested({
+        persisted = await input.store.appendDecisionRequested({
           decision,
           turnId: context.turnId,
           toolCallId: execution.toolCallId,

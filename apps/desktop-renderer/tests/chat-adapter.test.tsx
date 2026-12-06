@@ -2,7 +2,7 @@ import { act } from "@testing-library/react";
 import { renderLocalized as render } from "./language-harness";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { TranscriptPageEntry } from "@enduragent/coach-contract";
+import type { TimelinePageItem, TranscriptPageEntry } from "@enduragent/coach-contract";
 import {
   CHAT_DRAFT_PLACEHOLDER_COPY,
   CHAT_MESSAGE_PLACEHOLDER_COPY,
@@ -34,10 +34,18 @@ import { planCreationCard } from "./plan-creation-fixtures";
 
 const TURN_ID = "turn-1";
 
+function timelineItems(entries: readonly TranscriptPageEntry[]): readonly TimelinePageItem[] {
+  return entries.map((entry, index) => ({
+    seq: index + 1,
+    localDay: (entry.kind === "turn" ? entry.completedAt : entry.recordedAt).slice(0, 10),
+    entry,
+  }));
+}
+
 function controls(patch: Partial<ChatViewControls> = {}): ChatViewControls {
   return {
     workBlocked: false,
-    hydration: { status: "ready", hasEarlier: false, revision: 1, change: "none" },
+    hydration: { status: "ready", hasEarlier: false, revision: 1, change: "none", items: [] },
     ...patch,
   };
 }
@@ -87,7 +95,13 @@ describe("chat view adapter", () => {
       submitted(),
       controls({
         workBlocked: true,
-        hydration: { status: "loading", hasEarlier: true, revision: 3, change: "prepend" },
+        hydration: {
+          status: "loading",
+          hasEarlier: true,
+          revision: 3,
+          change: "prepend",
+          items: [],
+        },
       }),
     );
 
@@ -144,6 +158,7 @@ describe("chat view adapter", () => {
         },
       ],
       status: "streaming",
+      migration: "ok",
       notice: null,
       noticeMessage: undefined,
       noticeTone: "neutral",
@@ -324,7 +339,13 @@ describe("chat view adapter", () => {
     adapter.view.render(
       EMPTY_CHAT_STATE,
       controls({
-        hydration: { status: "ready", hasEarlier: false, revision: 1, change: "initial", entries },
+        hydration: {
+          status: "ready",
+          hasEarlier: false,
+          revision: 1,
+          change: "initial",
+          items: timelineItems(entries),
+        },
       }),
     );
 
@@ -362,7 +383,7 @@ describe("chat view adapter", () => {
         coachText: "Recovered response.",
       },
     ];
-    expect(mergeHydratedMessages([], [], entries)).toEqual([
+    expect(mergeHydratedMessages([], entries)).toEqual([
       {
         id: "history:athlete:turn-retry",
         turnId: "turn-retry",
@@ -400,7 +421,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 1,
           change: "initial",
-          entries,
+          items: timelineItems(entries),
         },
       }),
     );
@@ -411,6 +432,7 @@ describe("chat view adapter", () => {
         message: {
           id: "history:athlete:turn-retry",
           occurredAtMs: Date.parse("1998-08-24T08:05:00.000Z"),
+          localDay: "1998-08-24",
           turnId: "turn-retry",
           role: "athlete",
           text: "",
@@ -424,6 +446,7 @@ describe("chat view adapter", () => {
         message: {
           id: "history:coach:turn-retry",
           occurredAtMs: Date.parse("1998-08-24T08:05:00.000Z"),
+          localDay: "1998-08-24",
           turnId: "turn-retry",
           role: "coach",
           text: "Interrupted response.",
@@ -436,6 +459,7 @@ describe("chat view adapter", () => {
         message: {
           id: "history:coach:turn-retry:attempt:2",
           occurredAtMs: Date.parse("1998-08-24T08:06:00.000Z"),
+          localDay: "1998-08-24",
           turnId: "turn-retry",
           role: "coach",
           text: "Recovered response.",
@@ -481,7 +505,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "decision-requested",
               recordedAt: "1998-08-24T08:00:00.000Z",
@@ -504,7 +528,7 @@ describe("chat view adapter", () => {
               coachText: "Keep tomorrow easy while",
               delivery: "interrupted",
             },
-          ],
+          ]),
         },
         decisionLoadError: "Reconnect to restore the saved choice.",
       }),
@@ -516,6 +540,7 @@ describe("chat view adapter", () => {
         message: {
           id: "history:decision-athlete:decision-stopped",
           occurredAtMs: Date.parse("1998-08-24T08:00:00.000Z"),
+          localDay: "1998-08-24",
           role: "athlete",
           delivery: "complete",
           historical: true,
@@ -527,6 +552,7 @@ describe("chat view adapter", () => {
         message: {
           id: "history:coach:turn-stopped",
           occurredAtMs: Date.parse("1998-08-24T08:02:00.000Z"),
+          localDay: "1998-08-24",
           turnId: "turn-stopped",
           role: "coach",
           delivery: "interrupted",
@@ -566,7 +592,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "decision-requested",
               recordedAt: "1998-08-24T08:00:00.000Z",
@@ -598,7 +624,7 @@ describe("chat view adapter", () => {
               turnId: "turn-resumed",
               coachText: "Keep tomorrow easy, then reassess.",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -729,7 +755,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 2,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "decision-requested",
               recordedAt: "2001-01-01T00:00:00.000Z",
@@ -753,7 +779,7 @@ describe("chat view adapter", () => {
               turnId: "turn-2",
               coachText: "We’ll keep tomorrow easy.",
             },
-          ],
+          ]),
         },
         decision: {
           value: completedDecision,
@@ -809,7 +835,7 @@ describe("chat view adapter", () => {
     ];
     const mergedState: ChatState = {
       ...live,
-      messages: mergeHydratedMessages([], live.messages, entries),
+      messages: mergeHydratedMessages(live.messages, entries),
     };
 
     adapter.view.render(
@@ -820,7 +846,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 2,
           change: "initial",
-          entries,
+          items: timelineItems(entries),
         },
       }),
     );
@@ -890,14 +916,14 @@ describe("chat view adapter", () => {
       live = reduceChatState(live, { type: "complete", requestKey: 1 });
 
       adapter.view.render(
-        { ...live, messages: mergeHydratedMessages([], live.messages, entries) },
+        { ...live, messages: mergeHydratedMessages(live.messages, entries) },
         controls({
           hydration: {
             status: "ready",
             hasEarlier: false,
             revision: 2,
             change: "initial",
-            entries,
+            items: timelineItems(entries),
           },
         }),
       );
@@ -940,9 +966,15 @@ describe("chat view adapter", () => {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
     adapter.view.render(
-      { ...state, messages: mergeHydratedMessages([], state.messages, entries) },
+      { ...state, messages: mergeHydratedMessages(state.messages, entries) },
       controls({
-        hydration: { status: "ready", hasEarlier: false, revision: 2, change: "initial", entries },
+        hydration: {
+          status: "ready",
+          hasEarlier: false,
+          revision: 2,
+          change: "initial",
+          items: timelineItems(entries),
+        },
       }),
     );
     return (
@@ -1255,7 +1287,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "turn",
               turnId: TURN_ID,
@@ -1264,7 +1296,7 @@ describe("chat view adapter", () => {
               coachText: "",
               delivery: "interrupted",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1303,7 +1335,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "turn",
               turnId: TURN_ID,
@@ -1312,7 +1344,7 @@ describe("chat view adapter", () => {
               coachText: "Keep Tuesday easy.",
               delivery: "interrupted",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1362,7 +1394,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "turn",
               turnId: TURN_ID,
@@ -1371,7 +1403,7 @@ describe("chat view adapter", () => {
               coachText: "Keep Tuesday easy.",
               delivery: "interrupted",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1388,17 +1420,15 @@ describe("chat view adapter", () => {
     adapter.view.render(
       {
         ...live,
-        messages: mergeHydratedMessages(
-          [
-            {
-              turnId: "persisted-1",
-              completedAt: "2001-01-01T00:00:00.000Z",
-              athleteText: "Persisted athlete",
-              coachText: "Persisted coach",
-            },
-          ],
-          live.messages,
-        ),
+        messages: mergeHydratedMessages(live.messages, [
+          {
+            kind: "turn",
+            turnId: "persisted-1",
+            completedAt: "2001-01-01T00:00:00.000Z",
+            athleteText: "Persisted athlete",
+            coachText: "Persisted coach",
+          },
+        ]),
       },
       controls(),
     );
@@ -1431,7 +1461,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "turn",
               turnId: "persisted-attachment",
@@ -1440,7 +1470,7 @@ describe("chat view adapter", () => {
               coachText: "Reviewed",
               attachments,
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1471,7 +1501,7 @@ describe("chat view adapter", () => {
           hasEarlier: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             interrupted,
             {
               kind: "turn",
@@ -1480,7 +1510,7 @@ describe("chat view adapter", () => {
               athleteText: "First",
               coachText: "Recovered",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1998,20 +2028,24 @@ describe("follow-latest anchoring", () => {
     send(
       {
         ...live,
-        messages: mergeHydratedMessages(
-          [
-            {
-              turnId: "persisted-1",
-              completedAt: "2001-01-01T00:00:00.000Z",
-              athleteText: "Persisted athlete",
-              coachText: "Persisted coach",
-            },
-          ],
-          live.messages,
-        ),
+        messages: mergeHydratedMessages(live.messages, [
+          {
+            kind: "turn",
+            turnId: "persisted-1",
+            completedAt: "2001-01-01T00:00:00.000Z",
+            athleteText: "Persisted athlete",
+            coachText: "Persisted coach",
+          },
+        ]),
       },
       controls({
-        hydration: { status: "ready", hasEarlier: false, revision: 2, change: "initial" },
+        hydration: {
+          status: "ready",
+          hasEarlier: false,
+          revision: 2,
+          change: "initial",
+          items: [],
+        },
       }),
     );
 

@@ -365,38 +365,6 @@
       }
     }
   },
-  "archive": {
-    "athlete": "You",
-    "back": "All past chats",
-    "coach": "Coach",
-    "conversation": "Past conversation",
-    "delete": {
-      "action": "Delete conversation",
-      "description": "This permanently removes this past conversation and its original attachments from this computer. Imported activities and your Plan stay.",
-      "failure": "Deletion could not finish. Try again to complete it.",
-      "title": "Delete this conversation?"
-    },
-    "empty": "No past conversations yet. Starting a new conversation keeps the old one here.",
-    "emptyConversation": "This conversation has no readable messages.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Past conversations are temporarily unavailable.",
-    "loadEarlier": "Load earlier messages",
-    "loading": "Loading past conversations…",
-    "pageFailure": "This conversation is temporarily unavailable.",
-    "readOnly": "Past conversations are read-only.",
-    "reason": {
-      "explicit": "You started a new conversation",
-      "stale": "Closed after a break"
-    },
-    "retry": "Try again",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Past chats",
-    "truncated": "Only the most recent past conversations are listed.",
-    "turnCount_one": "{{formattedCount}} message",
-    "turnCount_other": "{{formattedCount}} messages",
-    "unavailable": "This conversation is no longer available."
-  },
   "chat": {
     "attachment": {
       "activity": "Recorded activity",
@@ -510,9 +478,18 @@
       "syncingTitle": "Syncing your training history…"
     },
     "history": {
-      "failure": "Conversation history is temporarily unavailable.",
-      "loadEarlier": "Load earlier messages",
-      "retry": "Retry history"
+      "beforePlan": "Before the Plan",
+      "failure": "Couldn’t load earlier messages.",
+      "jumpToLatest": "Jump to latest",
+      "loading": "Loading earlier messages…",
+      "migrationFailed": "Your earlier messages couldn’t be moved into this version. They’re still on this computer.",
+      "migrationRetrying": "Moving your earlier messages…",
+      "noPlan": "No Plan",
+      "retry": "Try again",
+      "start": "Start of your conversation with your coach",
+      "today": "Today · {{date}}",
+      "trainingWeek": "Training Week {{week}} · {{range}}",
+      "yesterday": "Yesterday · {{date}}"
     },
     "notice": {
       "addCredits": "Add credits",
@@ -2092,6 +2069,32 @@
         }
       },
       "fieldSuffix": " ({{suffix}})",
+      "history": {
+        "busy": "Wait for the coach to finish",
+        "delete": "Delete history…",
+        "detail_one": "Kept on this computer: {{messages}} message since {{date}}. What the coach saved to memory stays until you change it.",
+        "detail_other": "Kept on this computer: {{messages}} messages since {{date}}. What the coach saved to memory stays until you change it.",
+        "dialog": {
+          "confirm": "Delete",
+          "deleting": "Deleting…",
+          "detail": "Messages, cards, attachments and the coach’s summaries are deleted from this computer for good. Your Plan, rides and what the coach saved to memory stay.",
+          "everything": "Everything",
+          "legend": "Delete",
+          "ninetyDays": "Older than 90 days",
+          "oneYear": "Older than 1 year",
+          "title": "Delete conversation history?"
+        },
+        "empty": "Nothing is kept on this computer yet. What the coach saved to memory stays until you change it.",
+        "loading": "Counting your messages…",
+        "result": {
+          "busy": "The coach is still working. Wait for it to finish, then try again.",
+          "deleted": "History deleted.",
+          "failed": "History couldn’t be deleted. Try again.",
+          "migrationIncomplete": "Your earlier messages haven’t been moved into this version yet, so only Everything can be deleted now."
+        },
+        "title": "Conversation history",
+        "unavailable": "Conversation history isn’t available right now."
+      },
       "loading": "Loading conversation settings…",
       "refreshing": "Reconnecting and checking current settings…",
       "reload": "Reconnect & reload",
@@ -2811,7 +2814,6 @@
     "checkingSetup": "Checking setup…",
     "loading": {
       "activityReview": "Loading activity review…",
-      "archive": "Loading past chats…",
       "calendar": "Loading the calendar…",
       "chat": "Loading chat…",
       "settings": "Loading settings…"
@@ -2888,7 +2890,6 @@
     },
     "views": {
       "activityReview": "Activity review",
-      "archive": "Past chats",
       "calendar": "Calendar",
       "chat": "Coach",
       "settings": "Settings"

@@ -66,12 +66,18 @@ function intervalsConfig() {
     ...baseAgentConfig(dataDir),
     intervals: { apiKey: "test-key", athleteId: "i1" },
   };
-  const ports = createEngineHostAdapter({ config, stateReader: legacyStateReader, catalog: bundledAcceptedCatalog() }).ports;
+  const ports = createEngineHostAdapter({
+    config,
+    stateReader: legacyStateReader,
+    catalog: bundledAcceptedCatalog(),
+  }).ports;
   return {
     ...ports,
     getAccessToken: async () => "token",
     transcriptWriter: {
-      appendCompletedTurn: (turn: TranscriptCompletedTurnInput) => transcriptTurns.push(turn),
+      appendCompletedTurn: (turn: TranscriptCompletedTurnInput) => {
+        transcriptTurns.push(turn);
+      },
     },
   };
 }
@@ -123,9 +129,6 @@ describe("tainted-by-writes refusal", () => {
         if (sys.includes(FLUSH_MARKER)) return mkAssistant({ text: "facts noted" });
         if (sys.length === 0) return mkAssistant({ text: "summary" });
         mainTurns++;
-        // Within attempt 1: step 1 emits the create tool-call (non-final), the
-        // bridge executes it (write commits via MSW), then step 2 throws — so
-        // the write lands on a non-final step that the final-step result misses.
         const ctx = params as { messages?: { role: string }[] };
         const hasToolResult = (ctx.messages ?? []).some((m) => m.role === "tool");
         if (mainTurns === 1 && !hasToolResult) {
@@ -155,7 +158,6 @@ describe("tainted-by-writes refusal", () => {
             stopReason: "toolUse",
           });
         }
-        // The step after the write throws a retryable error.
         secondMainAfterWrite = true;
         throw new Error("You have hit your rate limit. Try again later.");
       });
@@ -165,7 +167,6 @@ describe("tainted-by-writes refusal", () => {
       const result = await agent.chat("taint", "create a threshold workout for tomorrow");
 
       expect(result).toBe(TAINTED_BY_WRITES_MESSAGE);
-      // The write committed exactly once and was never replayed on a retry.
       expect(createdWorkouts.length).toBe(1);
       expect(secondMainAfterWrite).toBe(true);
       expect(transcriptTurns).toHaveLength(1);
@@ -388,7 +389,6 @@ describe("tainted-by-writes refusal", () => {
 
   it("a delete on a turn that then errors also taints", async () => {
     const { server, createdWorkouts, deletedEventIds } = createMockIntervalsServer();
-    // Seed an upcoming workout so the delete tool's get-before-delete succeeds.
     createdWorkouts.push({
       id: 7777,
       start_date_local: `${tomorrowISODate()}T00:00:00`,
@@ -504,8 +504,6 @@ describe("tainted-by-writes refusal", () => {
 
   it("an errored (uncommitted) write does not taint and the loop still retries", async () => {
     const { server, createdWorkouts } = createMockIntervalsServer();
-    // The POST fails server-side, so the create tool returns { error: ... }
-    // rather than { created: true } — no committed write, no taint.
     server.use(
       http.post("https://intervals.icu/api/v1/athlete/:id/events", () =>
         HttpResponse.json({ error: "server_error" }, { status: 500 }),

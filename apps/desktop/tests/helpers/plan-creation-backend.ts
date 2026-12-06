@@ -76,10 +76,8 @@ import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import type { DesktopFixtureScript } from "./desktop-fixture.js";
 import { createBaseFixtureScript } from "./base-fixture-script.js";
-import {
-  createPlanInspectionFixtureScript,
-  PLAN_INSPECTION_TURNS,
-} from "./plan-inspection-live.js";
+import { timelineItemsOf, timelinePageOf } from "./timeline-pages.js";
+import { createPlanInspectionFixtureScript } from "./plan-inspection-live.js";
 
 export interface IntervalsRideActivity extends Readonly<Record<string, unknown>> {
   readonly id: string;
@@ -143,14 +141,6 @@ const NO_CALENDAR: CalendarMirrorPort = {
 const fixtureId = (value: string) => `${"0".repeat(26 - value.length)}${value}`;
 const activePlanId = fixtureId("A");
 const closedPlanId = fixtureId("B");
-const pastChats = [
-  {
-    boundaryRef: "a".repeat(64),
-    boundaryAt: "1998-08-01T00:00:00.000Z",
-    reason: "explicit-reset" as const,
-    turnCount: 2,
-  },
-];
 
 export interface TrainingCreationInputs {
   readonly goal?: PlanCreationInputGoal;
@@ -307,28 +297,6 @@ export class PlanCreationBackend {
         const request = value as ScriptRequest;
         if (request.method.startsWith("plan_creation.")) this.creationRequests.push(request);
         if (request.method.startsWith("plan_change.")) this.creationRequests.push(request);
-        if (coexistence && request.method === "listArchivedConversations") {
-          return response({
-            schemaVersion: 1,
-            conversations: [
-              {
-                boundaryRef: "b".repeat(64),
-                boundaryAt: "1998-08-25T08:00:00.000Z",
-                reason: "explicit-reset",
-                turnCount: 2,
-              },
-            ],
-            truncated: false,
-          });
-        }
-        if (coexistence && request.method === "getArchivedTranscriptPage") {
-          return response({
-            schemaVersion: 1,
-            status: "page",
-            turns: PLAN_INSPECTION_TURNS,
-            nextCursor: null,
-          });
-        }
         if (coexistence && request.method === "getRuntimeConfig") {
           const frames = await base.onRequest(value);
           const config = JSON.parse(frames[0] ?? "null");
@@ -370,16 +338,8 @@ export class PlanCreationBackend {
           await delay(this.options.turnStartDelayMs ?? 0);
           return this.runScriptedCoach();
         }
-        if (!coexistence && request.method === "getTranscriptPage") {
-          return response({
-            schemaVersion: 1,
-            status: "page",
-            turns: this.transcript,
-            nextCursor: null,
-          });
-        }
-        if (request.method === "listArchivedConversations") {
-          return response({ schemaVersion: 1, conversations: pastChats, truncated: false });
+        if (!coexistence && request.method === "getTimelinePage") {
+          return response(timelinePageOf(timelineItemsOf(this.transcript), request.params));
         }
         if (request.method === "listPlanningRequests") {
           if (this.planningRequestsReadFails) {

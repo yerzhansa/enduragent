@@ -110,7 +110,7 @@ describe("engine durable chat queue", () => {
       chatId: "desktop",
       athleteText: "Come recupero domani?",
     });
-    const decision = ports.coachDecisions?.getDecision("desktop");
+    const decision = await ports.coachDecisions?.getDecision("desktop");
     const option = decision?.options[0];
     if (decision == null || option === undefined) throw new Error("Missing queued decision");
     expect(
@@ -545,7 +545,7 @@ describe("engine durable chat queue", () => {
         { type: "image", image: mediaBytes, mediaType: "image/png" },
       ],
     });
-    const history = value.ports.chatStore.load("desktop").messages;
+    const history = (await value.ports.chatStore.load("desktop")).messages;
     expect(history).toMatchObject([
       { role: "user", content: expect.stringMatching(/^Review this image\nCurrent time: /) },
       { role: "assistant", content: "Reviewed image" },
@@ -995,7 +995,7 @@ describe("engine durable chat queue", () => {
     expect(result.snapshot.retryRequired).toBeUndefined();
     expect(result.snapshot.items.map((item) => item.text)).toEqual(["/review"]);
     expect(events.map((event) => event.type)).toEqual(["turn-start", "final-text"]);
-    expect(ports.chatStore.load("desktop").messages).toMatchObject([
+    expect((await ports.chatStore.load("desktop")).messages).toMatchObject([
       { role: "user", content: "Old question" },
       { role: "assistant", content: "Old answer" },
       { role: "user", content: expect.stringContaining("Morning check-in") },
@@ -1035,7 +1035,7 @@ describe("engine durable chat queue", () => {
     expect(result.snapshot.retryRequired).toBeUndefined();
     expect(result.snapshot.items.map((item) => item.text)).toEqual(["/review"]);
     expect(events.map((event) => event.type)).toEqual(["turn-start", "final-text"]);
-    expect(ports.chatStore.load(chatId).messages).toMatchObject([
+    expect((await ports.chatStore.load(chatId)).messages).toMatchObject([
       { role: "user", content: expect.stringContaining("Morning check-in") },
       { role: "assistant", content: "Fresh reply" },
     ]);

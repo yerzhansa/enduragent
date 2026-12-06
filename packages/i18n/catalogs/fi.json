@@ -612,6 +612,32 @@
         "idleMinutes": "Anna minuuttimääräksi sallittu kokonaisluku, vähintään 0.",
         "resetArchiveRetentionDays": "Anna päivien määräksi sallittu kokonaisluku, vähintään 0.",
         "timezone": "Anna kelvollinen IANA-aikavyöhyke, esimerkiksi {{timezone}}."
+      },
+      "history": {
+        "title": "Keskusteluhistoria",
+        "detail_one": "Tallennettu tälle tietokoneelle: {{messages}} viesti {{date}} alkaen. Se, minkä valmentaja tallensi muistiin, säilyy, kunnes muutat sitä.",
+        "detail_other": "Tallennettu tälle tietokoneelle: {{messages}} viestiä {{date}} alkaen. Se, minkä valmentaja tallensi muistiin, säilyy, kunnes muutat sitä.",
+        "empty": "Tälle tietokoneelle ei ole vielä tallennettu mitään. Se, minkä valmentaja tallensi muistiin, säilyy, kunnes muutat sitä.",
+        "loading": "Lasketaan viestejäsi…",
+        "unavailable": "Keskusteluhistoria ei ole juuri nyt käytettävissä.",
+        "delete": "Poista historia…",
+        "busy": "Odota, että valmentaja on valmis",
+        "dialog": {
+          "title": "Poistetaanko keskusteluhistoria?",
+          "detail": "Viestit, kortit, liitteet ja valmentajan yhteenvedot poistetaan tältä tietokoneelta pysyvästi. Suunnitelmasi, lenkkisi ja se, minkä valmentaja tallensi muistiin, säilyvät.",
+          "legend": "Poista",
+          "ninetyDays": "Yli 90 päivää vanhat",
+          "oneYear": "Yli 1 vuoden vanhat",
+          "everything": "Kaikki",
+          "confirm": "Poista",
+          "deleting": "Poistetaan…"
+        },
+        "result": {
+          "deleted": "Historia poistettu.",
+          "busy": "Valmentaja työskentelee vielä. Odota, että se on valmis, ja yritä sitten uudelleen.",
+          "migrationIncomplete": "Aiempia viestejäsi ei ole vielä siirretty tähän versioon, joten nyt voidaan poistaa vain ”Kaikki”.",
+          "failed": "Historiaa ei voitu poistaa. Yritä uudelleen."
+        }
       }
     },
     "credentials": {
@@ -958,38 +984,6 @@
       }
     }
   },
-  "archive": {
-    "athlete": "Sinä",
-    "back": "Kaikki aiemmat keskustelut",
-    "coach": "Valmentaja",
-    "conversation": "Aiempi keskustelu",
-    "delete": {
-      "action": "Poista keskustelu",
-      "description": "Tämä poistaa tämän aiemman keskustelun ja sen alkuperäiset liitteet pysyvästi tältä tietokoneelta. Tuodut suoritukset ja suunnitelmasi säilyvät.",
-      "failure": "Poistoa ei voitu suorittaa loppuun. Viimeistele se yrittämällä uudelleen.",
-      "title": "Poistetaanko tämä keskustelu?"
-    },
-    "empty": "Ei vielä aiempia keskusteluja. Kun aloitat uuden keskustelun, vanha säilyy täällä.",
-    "emptyConversation": "Tässä keskustelussa ei ole luettavia viestejä.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Aiemmat keskustelut eivät ole tilapäisesti käytettävissä.",
-    "loadEarlier": "Lataa aiempia viestejä",
-    "loading": "Ladataan aiempia keskusteluja…",
-    "pageFailure": "Tämä keskustelu ei ole tilapäisesti käytettävissä.",
-    "readOnly": "Aiempia keskusteluja voi vain lukea.",
-    "reason": {
-      "explicit": "Aloitit uuden keskustelun",
-      "stale": "Suljettu tauon jälkeen"
-    },
-    "retry": "Yritä uudelleen",
-    "timestamp": "{{day}}.{{month}}.{{year}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Aiemmat keskustelut",
-    "truncated": "Luettelossa näkyvät vain uusimmat aiemmat keskustelut.",
-    "turnCount_one": "{{formattedCount}} viesti",
-    "turnCount_other": "{{formattedCount}} viestiä",
-    "unavailable": "Tämä keskustelu ei ole enää käytettävissä."
-  },
   "setup": {
     "ai": {
       "advanced": "Lisäasetukset",
@@ -1295,7 +1289,6 @@
     "checkingSetup": "Tarkistetaan käyttöönottoa…",
     "loading": {
       "activityReview": "Ladataan suoritusten tarkastelua…",
-      "archive": "Ladataan aiempia keskusteluja…",
       "calendar": "Ladataan kalenteria…",
       "chat": "Ladataan keskustelua…",
       "settings": "Ladataan asetuksia…"
@@ -1372,7 +1365,6 @@
     },
     "views": {
       "activityReview": "Suoritusten tarkastelu",
-      "archive": "Aiemmat keskustelut",
       "calendar": "Kalenteri",
       "chat": "Valmentaja",
       "settings": "Asetukset"
@@ -1491,9 +1483,18 @@
       "syncingTitle": "Synkronoidaan harjoitushistoriaasi…"
     },
     "history": {
-      "failure": "Keskusteluhistoria ei ole tilapäisesti käytettävissä.",
-      "loadEarlier": "Lataa aiemmat viestit",
-      "retry": "Yritä historian latausta uudelleen"
+      "failure": "Aiempia viestejä ei voitu ladata.",
+      "retry": "Yritä uudelleen",
+      "beforePlan": "Ennen suunnitelmaa",
+      "jumpToLatest": "Siirry uusimpiin",
+      "loading": "Ladataan aiempia viestejä…",
+      "migrationFailed": "Aiempia viestejäsi ei voitu siirtää tähän versioon. Ne ovat yhä tällä tietokoneella.",
+      "migrationRetrying": "Siirretään aiempia viestejäsi…",
+      "noPlan": "Ei suunnitelmaa",
+      "start": "Keskustelusi alku valmentajasi kanssa",
+      "today": "Tänään · {{date}}",
+      "trainingWeek": "Harjoitusviikko {{week}} · {{range}}",
+      "yesterday": "Eilen · {{date}}"
     },
     "notice": {
       "attachmentFailure": "Liitettä ei voitu päivittää. Viestiluonnoksesi säilyy.",

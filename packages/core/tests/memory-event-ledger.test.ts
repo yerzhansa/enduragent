@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ModelMessage } from "ai";
 import { Memory } from "../src/memory/store.js";
-import { ChatStore } from "../src/agent/chat-store.js";
+import { archiveAndResetDurably, ChatStore } from "../src/agent/chat-store.js";
 import { runMemoryFlush } from "../../engine/src/agent/memory-flush.js";
 import { ledgerEventSchema } from "../src/memory/event-ledger.js";
 import type { GenerateOpts, GenerateResult } from "../../engine/src/llm-types.js";
@@ -160,8 +160,18 @@ describe("Memory.appendEvent", () => {
     expect(readFileSync(eventsPathOf(dataDir), "utf-8")).toBe(snapshot);
 
     const chat = new ChatStore(dataDir);
-    chat.appendMessage("c1", "user", "hi");
-    chat.archiveAndReset("c1");
+    chat.appendTurn("c1", "hi", "hello", {
+      templateHash: "template",
+      assembledHash: "assembled",
+      provider: "test",
+      model: "test",
+      lineageVersion: "1",
+    });
+    archiveAndResetDurably(chat, "c1", {
+      resetId: "a".repeat(64),
+      boundaryAt: "2026-06-11T08:00:00.000Z",
+    });
+    expect(chat.hasSession("c1")).toBe(false);
     expect(readFileSync(eventsPathOf(dataDir), "utf-8")).toBe(snapshot);
   });
 });

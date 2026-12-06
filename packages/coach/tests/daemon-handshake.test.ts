@@ -298,24 +298,6 @@ describe.skipIf(!hasLoopback)("production peer observations", () => {
             recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
           },
         }),
-        getTranscriptPage: async () => ({
-          schemaVersion: 1,
-          status: "page",
-          turns: [],
-          nextCursor: null,
-        }),
-        listArchivedConversations: async () => ({
-          schemaVersion: 1,
-          conversations: [],
-          truncated: false,
-        }),
-        deleteArchivedConversation: async () => ({ schemaVersion: 1, status: "deleted" }),
-        getArchivedTranscriptPage: async () => ({
-          schemaVersion: 1,
-          status: "page",
-          turns: [],
-          nextCursor: null,
-        }),
         configureRuntime: async ({ llm, intervals, session }) => ({
           schemaVersion: 3,
           status: "applied",

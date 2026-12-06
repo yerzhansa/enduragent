@@ -10,9 +10,9 @@ import { AttachmentPanel } from "../src/ui/chat/AttachmentPanel";
 import { ChatView } from "../src/ui/chat/ChatView";
 import { Composer, type ComposerHandle } from "../src/ui/chat/Composer";
 import { FirstSyncCard } from "../src/ui/chat/FirstSyncCard";
-import { HistoryControls } from "../src/ui/chat/HistoryControls";
 import { QueuedMessages } from "../src/ui/chat/QueuedMessages";
 import { SlashPopup } from "../src/ui/chat/SlashPopup";
+import { TimelineTop } from "../src/ui/chat/TimelineParts";
 import { Transcript } from "../src/ui/chat/Transcript";
 import { PreferencesSection } from "../src/ui/settings/PreferencesSection";
 import { renderWithCatalog } from "./language-harness";
@@ -139,7 +139,7 @@ describe("Chat catalog rendering", () => {
 
   it("renders history failure and recovery from the supplied Italian catalog", async () => {
     useEnduragentStore.setState({ chat: { ...EMPTY_CHAT_SURFACE, hydrationStatus: "failed" } });
-    await renderWithCatalog(<HistoryControls />, {
+    await renderWithCatalog(<TimelineTop firstDateKey={null} />, {
       chat: {
         history: { failure: "La cronologia non è disponibile.", retry: "Ricarica cronologia" },
       },

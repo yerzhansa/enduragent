@@ -48,6 +48,7 @@ import {
   type PendingNavigation,
 } from "./conversation-timeline";
 import { UsageNoticeCard } from "../usage/UsageNoticeCard";
+import { FloatingPillButton } from "../kit-next/timeline";
 
 const COMPACT_CHAT_WIDTH = 900;
 
@@ -106,6 +107,7 @@ export function ChatView(): ReactElement {
   const [prefillReveal, setPrefillReveal] = useState(0);
   const revealedPrefill = useRef(0);
   const [visiblePendingKeys, setVisiblePendingKeys] = useState<readonly string[]>([]);
+  const [farFromLatest, setFarFromLatest] = useState(false);
   const [navigatingKey, setNavigatingKey] = useState<PendingNavigation["key"] | null>(null);
   const activeView = useEnduragentStore((state) => state.activeView);
   const status = useEnduragentStore((state) => state.chat.status);
@@ -118,6 +120,7 @@ export function ChatView(): ReactElement {
     composerStatus === null ? null : chatFeedbackMessage(composerStatus);
   const hydrationStatus = useEnduragentStore((state) => state.chat.hydrationStatus);
   const hasEarlier = useEnduragentStore((state) => state.chat.hydrationHasEarlier);
+  const hydrationRevision = useEnduragentStore((state) => state.chat.hydrationRevision);
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
   const planCreationFocusRequest = useEnduragentStore(
     (state) => state.chat.planCreationFocusRequest,
@@ -392,6 +395,9 @@ export function ChatView(): ReactElement {
     const onScroll = (): void => {
       updatePendingNavigation();
       if (target.offsetParent === null) return;
+      setFarFromLatest(
+        target.scrollHeight - target.scrollTop - target.clientHeight > target.clientHeight,
+      );
       if (
         target.scrollTop <= CHAT_AUTO_LOAD_EARLIER_THRESHOLD &&
         hasEarlier &&
@@ -407,6 +413,28 @@ export function ChatView(): ReactElement {
       target.removeEventListener("scroll", onScroll);
     };
   }, [actions, hasEarlier, hydrationStatus, updatePendingNavigation, workBlocked]);
+
+  useEffect(() => {
+    const target = conversation.current;
+    if (
+      target === null ||
+      target.offsetParent === null ||
+      !hasEarlier ||
+      hydrationStatus !== "ready" ||
+      workBlocked ||
+      target.scrollHeight > target.clientHeight + CHAT_AUTO_LOAD_EARLIER_THRESHOLD
+    ) {
+      return;
+    }
+    actions?.loadEarlier();
+  }, [actions, activeView, hasEarlier, hydrationRevision, hydrationStatus, workBlocked]);
+
+  const jumpToLatest = (): void => {
+    const target = conversation.current;
+    if (target === null) return;
+    target.scrollTop = target.scrollHeight;
+    setFarFromLatest(false);
+  };
 
   const hasSetAsideDraft =
     planChangeDraft.kind === "clean" && planChangeDraft.earlierDraft !== null;
@@ -546,7 +574,7 @@ export function ChatView(): ReactElement {
             })}
           </div>
           <main
-            className="conversation row-start-2 overflow-auto [scrollbar-width:none] pt-[calc(var(--inset)*4)] pb-row [overflow-anchor:none] max-md:pt-5.5"
+            className="conversation relative row-start-2 overflow-auto [scrollbar-width:none] pt-[calc(var(--inset)*4)] pb-row [overflow-anchor:none] max-md:pt-5.5"
             aria-label={say("chat.view.conversation")}
             data-chat-status={status}
             ref={conversation}
@@ -558,7 +586,14 @@ export function ChatView(): ReactElement {
               />
             </div>
           </main>
-          <div className="composer-wrap z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
+          <div className="composer-wrap relative z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
+            {farFromLatest ? (
+              <div className="pointer-events-none absolute inset-x-0 bottom-full flex justify-center pb-3">
+                <FloatingPillButton className="pointer-events-auto" onClick={jumpToLatest}>
+                  {say("chat.history.jumpToLatest")}
+                </FloatingPillButton>
+              </div>
+            ) : null}
             <div className="composer-feedback empty:hidden">
               <div className="chat-notice-host empty:hidden">
                 <p
