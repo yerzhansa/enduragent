@@ -389,19 +389,17 @@ describe("Life happened on today's workout", () => {
     });
   });
 
-  it("ends the Undo window once a ride for today syncs", async () => {
+  it("ends Life happened for today once a ride for today syncs after a tap", async () => {
     const test = await harness();
     const sent = await sentToday(test);
     await tap(test, sent, "only-45-min");
     await rideToday(test);
-    expect((await read(test)).lifeHappened).toMatchObject({
-      applied: { option: "only-45-min", undo: false },
-      options: [],
-    });
+    expect((await read(test)).lifeHappened).toBeNull();
     expect(await tap(test, sent, "undo")).toEqual({
       status: "refused",
       reason: "life-happened-unavailable",
     });
+    expect((await todayRows(test, sent.planId)).map((row) => row.durationS)).toEqual([2700]);
   });
 
   it("offers nothing once a ride for today synced before any tap", async () => {
