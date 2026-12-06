@@ -55,7 +55,7 @@ describe("the missed-workout card", () => {
     });
     await h.ride(1, MONDAY);
     await h.confirm(1, 1, MONDAY);
-    await h.goodSync(at(TUESDAY, "21:00"));
+    await h.recordSync(at(TUESDAY, "21:00"));
     h.setNow(at(WEDNESDAY, "06:00"));
     h.proactive.start();
     await h.proactive.settled();
@@ -173,7 +173,7 @@ describe("the week-review card", () => {
 
   it("posts once per Training Week, once a sync covers the week's last day", async () => {
     const h = await finishedWeek(at(SUNDAY, "21:00"));
-    await h.goodSync(at(SUNDAY, "21:00"));
+    await h.recordSync(at(SUNDAY, "21:00"));
     h.setNow(at(NEXT_MONDAY, "05:00"));
     h.proactive.start();
     await h.proactive.settled();

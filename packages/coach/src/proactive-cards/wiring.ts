@@ -43,10 +43,10 @@ export function createProactiveCards(input: ProactiveCardsInput): ProactiveCards
     run: () => morning.consider(),
     dependencies: input.scheduler,
   });
-  const active = (): boolean => input.enabled && !input.closing();
   let pending: Promise<void> = Promise.resolve();
+  let started = false;
   const queue = (work: () => Promise<void>): void => {
-    if (!active()) return;
+    if (!started || input.closing()) return;
     pending = pending.then(work).catch(() => input.logger?.warn("proactive_cards_not_posted"));
   };
   const planCards = async (): Promise<void> => {
@@ -65,7 +65,9 @@ export function createProactiveCards(input: ProactiveCardsInput): ProactiveCards
   };
   return {
     start() {
-      if (input.enabled) scheduler.start();
+      if (!input.enabled || started) return;
+      started = true;
+      scheduler.start();
       queue(planCards);
       queue(() => morning.consider());
     },

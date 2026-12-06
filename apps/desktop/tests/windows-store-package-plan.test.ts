@@ -4,8 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   WINDOWS_PACKAGE_APP_ID,
   WINDOWS_PACKAGE_PRODUCT_NAME,
-} from "../scripts/windows-package-plan.mjs";
-import {
   WINDOWS_STORE_IDENTITY_ENVIRONMENT,
   WINDOWS_STORE_PACKAGE_APPLICATION_ID,
   WINDOWS_STORE_PACKAGE_ARCH,

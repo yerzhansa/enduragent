@@ -106,6 +106,7 @@ describe("the sync-problem card", () => {
     });
     await h.recordSync(at(MONDAY, "06:00"));
     h.setNow(at(TUESDAY, "07:00"));
+    h.proactive.start();
     const window = Promise.reject(new Error("intervals.icu did not answer"));
     const sync = h.proactive.afterSync(
       () => window,
@@ -195,6 +196,7 @@ describe("a sync on the real store runtime", () => {
           closing: () => false,
         });
         posted.proactive = proactive;
+        proactive.start();
         runtime.runWindowAfter = proactive.afterSync(
           runtime.runWindowAfter.bind(runtime),
           (window) => window.legacySucceeded,

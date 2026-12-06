@@ -157,6 +157,7 @@ export async function proactiveHarness(
     );
   }
   const run = async (sync: () => Promise<boolean>) => {
+    proactive.start();
     await proactive
       .afterSync(sync, (good) => good)()
       .catch(() => undefined);

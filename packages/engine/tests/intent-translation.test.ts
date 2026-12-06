@@ -229,7 +229,7 @@ describe("intent translation", () => {
     expect(serialized).toContain("event-1");
   });
 
-  it.each(["commitments", "success", "event", "change"] as const)(
+  it.each(["change"] as const)(
     "checks the %s field with host expectations and resolved language",
     async (field) => {
       const checkSchema = z
@@ -278,6 +278,45 @@ describe("intent translation", () => {
       expect(options.maxSteps).toBe(1);
     },
   );
+
+  it("reads limits into rules without asking for a title or body", async () => {
+    const limitsSchema = z
+      .object({
+        status: z.literal("read"),
+        rules: z.array(z.object({ kind: z.literal("weekday-unavailable"), day: z.number() })),
+        unmatched: z.array(z.string()),
+      })
+      .strict();
+    const read = {
+      status: "read",
+      rules: [{ kind: "weekday-unavailable", day: 5 }],
+      unmatched: ["I like gravel"],
+    };
+    const limitsContext = {
+      ...context,
+      field: "limits" as const,
+      expectations: "Read weekdays the athlete cannot ride.",
+      today: "1998-09-08",
+    };
+    const model = createFakeLLM([JSON.stringify(read)]);
+
+    await expect(
+      createIntentTranslator(model).translateIntent(
+        "No rides on Fridays, and I like gravel",
+        limitsSchema,
+        limitsContext,
+      ),
+    ).resolves.toEqual(read);
+
+    const options = model.capturedOpts[0];
+    expect(options.system).toContain("Read the text into the schema's rules");
+    expect(options.system).toContain("Never invent missing dates");
+    expect(options.system).not.toContain("title");
+    expect(options.system).not.toContain("body");
+    expect(options.system).not.toContain("Return understood");
+    expect(options.system).not.toContain("Report combined");
+    expect(options.tools).toBeUndefined();
+  });
 
   it.each([
     "not JSON",

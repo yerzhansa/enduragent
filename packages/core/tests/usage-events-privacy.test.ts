@@ -23,10 +23,13 @@ const ALLOWED_PROPERTY_KEYS = [
   "duration_ms",
   "input_tokens",
   "model",
+  "option",
   "outcome",
   "output_tokens",
   "page",
   "provider",
+  "source",
+  "step",
   "workout_count",
 ];
 const FORBIDDEN_KEYS = [
@@ -101,8 +104,16 @@ function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<strin
       };
     case "change_set_decided":
       return { decision: "approved", workout_count: 2 };
+    case "life_happened_applied":
+      return { option: "cant-ride" };
+    case "keep_it_easy_decided":
+      return { decision: "started" };
     case "telegram_command_used":
       return { command: "plan" };
+    case "plan_creation_step_reached":
+      return { step: "week" };
+    case "plan_creation_week_accepted":
+      return { source: "history" };
     default:
       return {};
   }

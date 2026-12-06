@@ -82,10 +82,11 @@ function steadyRide(minutes: number): WorkoutBlock[] {
   ];
 }
 
-function sweetSpotRide(minutes: number): WorkoutBlock[] {
+function sweetSpotRide(minutes: number, intervals: IntervalLength): WorkoutBlock[] {
   const warmUp = warmUpMinutes(minutes);
   const { recoveryMinutes } = SWEET_SPOT_SET;
-  const repeats = minutes < SHORTEST_THREE_SET_MINUTES ? 2 : SWEET_SPOT_SET.repeats;
+  const repeats =
+    minutes < SHORTEST_THREE_SET_MINUTES || intervals === "long" ? 2 : SWEET_SPOT_SET.repeats;
   const shortestCoolDown = Math.ceil((minutes * 15) / 100);
   const work = Math.floor((minutes - warmUp - shortestCoolDown) / repeats) - recoveryMinutes;
   return [
@@ -130,8 +131,10 @@ const FTP_TEST_BLOCKS: readonly WorkoutBlock[] = [
   ...step("cool-down", 15, COOL_DOWN),
 ];
 
+export type IntervalLength = "standard" | "long";
+
 type Shape = Pick<WorkoutContent, "zone" | "why"> & {
-  readonly blocks: (minutes: number) => WorkoutBlock[];
+  readonly blocks: (minutes: number, intervals: IntervalLength) => WorkoutBlock[];
 };
 
 const SHAPES: Readonly<Record<Exclude<ContentWorkoutKind, "event" | "ftp-test">, Shape>> = {
@@ -162,7 +165,7 @@ function workoutSteps(blocks: readonly WorkoutBlock[]): WorkoutStep[] {
   );
 }
 
-function workoutLoad(blocks: readonly WorkoutBlock[]): number {
+export function workoutLoad(blocks: readonly WorkoutBlock[]): number {
   const weighted = workoutSteps(blocks).reduce(
     (sum, entry) => sum + entry.seconds * doubledPercent(entry.target) ** 2,
     0,
@@ -173,6 +176,7 @@ function workoutLoad(blocks: readonly WorkoutBlock[]): number {
 export function workoutContent(
   kind: ContentWorkoutKind,
   minutes: number,
+  intervals: IntervalLength = "standard",
 ): WorkoutContent | undefined {
   if (kind === "event" || !Number.isInteger(minutes) || minutes <= 0) return undefined;
   if (kind === "ftp-test") {
@@ -188,7 +192,7 @@ export function workoutContent(
   }
   const shape =
     kind === "hard" && minutes < SHORTEST_SWEET_SPOT_MINUTES ? SHAPES.endurance : SHAPES[kind];
-  const blocks = shape.blocks(minutes);
+  const blocks = shape.blocks(minutes, intervals);
   return { version: 1, zone: shape.zone, load: workoutLoad(blocks), why: shape.why, blocks };
 }
 

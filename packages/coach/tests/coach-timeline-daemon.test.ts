@@ -26,6 +26,7 @@ import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createLocalCoachComposition, type LocalStoreRuntime } from "../src/composition.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
+import { planWorkout, seedActivePlan } from "./helpers/training-seed.js";
 
 const ENV_KEYS = [
   "ANTHROPIC_API_KEY",
@@ -43,6 +44,10 @@ const ENV_KEYS = [
 ] as const;
 
 const cleanups: (() => Promise<void> | void)[] = [];
+const MORNING_MS = Date.parse("1998-05-12T09:30:00+02:00");
+const REJECT_MIGRATION = `CREATE TRIGGER reject_migration BEFORE INSERT ON coach_timeline_entry
+WHEN NEW.source = 'migrated'
+BEGIN SELECT RAISE(ABORT, 'Synthetic migration failure'); END`;
 
 function storeRuntime(): LocalStoreRuntime {
   const ledger = createPhysicalRequestLedger({ storeLimit: 64, legacyLimit: 15, totalLimit: 79 });
@@ -149,6 +154,7 @@ function config(home: AthleteHome): Config {
 
 function stubProvider() {
   const chatRequests: ModelMessage[][] = [];
+  const callers: (string | undefined)[] = [];
   let markEntered!: () => void;
   const entered = new Promise<void>((resolve) => {
     markEntered = resolve;
@@ -162,6 +168,7 @@ function stubProvider() {
   const searches: string[] = [];
   const decorator: ModelTransportDecorator = () => ({
     generate: async (request) => {
+      callers.push(request.options.caller);
       if (request.options.caller === "chat") {
         chatRequests.push([...(request.options.messages ?? [])]);
         const search = request.options.tools?.conversation_search?.execute;
@@ -195,6 +202,7 @@ function stubProvider() {
   return {
     decorator,
     chatRequests,
+    callers,
     entered,
     release,
     holdNext: () => {
@@ -207,13 +215,20 @@ function stubProvider() {
   };
 }
 
+async function migratedStore() {
+  const store = openSqliteStorage(":memory:");
+  cleanups.push(() => store.close());
+  await runMigrations(store, MIGRATIONS);
+  return store;
+}
+
 async function compose(
   home: AthleteHome,
   decorator: ModelTransportDecorator,
-  store = openSqliteStorage(":memory:"),
+  given?: Awaited<ReturnType<typeof migratedStore>>,
+  daemon?: { readonly now: () => number },
 ) {
-  cleanups.push(() => store.close());
-  await runMigrations(store, MIGRATIONS);
+  const store = given ?? (await migratedStore());
   const catalog = readAcceptedInstallationCatalog(home.root) ?? bundledAcceptedCatalog();
   const lifecycle = await createLocalCoachComposition(
     {
@@ -223,8 +238,10 @@ async function compose(
       config: config(home),
       catalog,
       readCatalog: () => readAcceptedInstallationCatalog(home.root) ?? catalog,
+      ...(daemon === undefined ? {} : { deferInitialRefresh: true }),
     },
     {
+      ...(daemon === undefined ? {} : { now: daemon.now }),
       assertRuntimeAthleteOwner: async () => {},
       bootstrap: async () => ({
         scheduler: { stop() {} },
@@ -326,11 +343,68 @@ describe("desktop coach timeline in the daemon", () => {
   }, 30_000);
 });
 
+describe("desktop proactive cards and the conversation move", () => {
+  it("posts no card while the move has failed, so a later move keeps the coach's context", async () => {
+    const home = migratedHome();
+    const provider = stubProvider();
+    const store = await migratedStore();
+    await seedActivePlan(store, [planWorkout(1, 19_980_512)]);
+    await store.run(REJECT_MIGRATION);
+    const daemon = { now: () => MORNING_MS };
+    const failed = await compose(home, provider.decorator, store, daemon);
+    expect(await failed.operations.getConversationMigration!({})).toMatchObject({
+      status: "failed",
+    });
+    await failed.close();
+    const writerCallsWhileFailed = provider.callers.filter((caller) => caller === "coach-text");
+
+    await store.run("DROP TRIGGER reject_migration");
+    const moved = await compose(home, provider.decorator, store, daemon);
+    expect(await moved.operations.getConversationMigration!({})).toEqual({
+      schemaVersion: 1,
+      status: "done",
+    });
+    await moved.engine.chat({ chatId: "desktop", message: "How did my week go?" });
+
+    const sent = JSON.stringify(provider.chatRequests.at(-1));
+    expect(sent).toContain("Feeling fresher today.");
+    expect(sent).toContain("The upload failed halfway.");
+    expect(writerCallsWhileFailed).toEqual([]);
+  }, 30_000);
+
+  it("starts the cards once Try again moves the conversation, and the coach reads both", async () => {
+    const home = migratedHome();
+    const provider = stubProvider();
+    const store = await migratedStore();
+    await seedActivePlan(store, [planWorkout(1, 19_980_512)]);
+    await store.run(REJECT_MIGRATION);
+    const lifecycle = await compose(home, provider.decorator, store, { now: () => MORNING_MS });
+    await store.run("DROP TRIGGER reject_migration");
+
+    expect(await lifecycle.operations.retryConversationMigration!({})).toEqual({
+      schemaVersion: 1,
+      status: "done",
+    });
+    await vi.waitFor(async () => {
+      const page = await lifecycle.operations.getTimelinePage!({
+        anchor: { kind: "latest" },
+        limit: 50,
+      });
+      expect(page.status === "page" ? page.items.at(-1)?.entry.kind : page.status).toBe("card");
+    });
+    await lifecycle.engine.chat({ chatId: "desktop", message: "How did my week go?" });
+
+    const sent = JSON.stringify(provider.chatRequests.at(-1));
+    expect(sent).toContain("Feeling fresher today.");
+    expect(sent).toContain("[Card 12 May 09:30]");
+  }, 30_000);
+});
+
 describe("searching the desktop coach conversation", () => {
   async function searchable() {
     const home = migratedHome();
     const provider = stubProvider();
-    const store = openSqliteStorage(":memory:");
+    const store = await migratedStore();
     const lifecycle = await compose(home, provider.decorator, store);
     await lifecycle.engine.chat({
       chatId: "desktop",

@@ -4,7 +4,7 @@ import type { WorkoutReviewDocument } from "../workout-change-sets/presentation.
 
 export type WorkoutApprovalChannel = Pick<
   WorkoutChangeSets,
-  "review" | "acknowledgeDelivery" | "resolve"
+  "review" | "acknowledgeDelivery" | "resolve" | "discard"
 >;
 
 export function parseWorkoutCallback(data: string): Action | null {
@@ -52,7 +52,8 @@ export function createTerminalWorkoutApproval(input: {
 }) {
   let control: ArmedControl | null = null;
   const present = async (redisplay = false): Promise<void> => {
-    await deliverWorkoutReview({
+    let armed = false;
+    const delivered = await deliverWorkoutReview({
       approvals: input.approvals,
       chatId: "cli",
       language: input.language(),
@@ -60,15 +61,19 @@ export function createTerminalWorkoutApproval(input: {
       deliver: input.output,
       controls: async (next) => {
         const book = await workoutPhrasebook(input.language());
-        await input.output(
-          `${next.prompt}\n${book.say("workouts.approval.terminalPrompt", {
-            action: next.kind === "retry" ? "retry" : "approve",
-            cancel: "cancel",
-          })}`,
-        );
+        const instruction =
+          next.kind === "dismiss"
+            ? book.say("workouts.approval.terminalDismissPrompt", { cancel: "cancel" })
+            : book.say("workouts.approval.terminalPrompt", {
+                action: next.kind === "retry" ? "retry" : "approve",
+                cancel: "cancel",
+              });
+        await input.output(`${next.prompt}\n${instruction}`);
         control = next;
+        armed = true;
       },
     });
+    if (delivered && !armed) control = null;
   };
   return {
     present,
@@ -76,13 +81,9 @@ export function createTerminalWorkoutApproval(input: {
       if (control === null) return false;
       const command = line.trim().toLowerCase();
       const kind =
-        command === "cancel" || command === "/cancel" || command === "n" || command === "no"
+        command === "cancel" || command === "/cancel"
           ? "cancel"
-          : control.kind === "approval" &&
-              (command === "approve" ||
-                command === "/approve" ||
-                command === "y" ||
-                command === "yes")
+          : control.kind === "approval" && (command === "approve" || command === "/approve")
             ? "approve"
             : control.kind === "retry" && (command === "retry" || command === "/retry")
               ? "retry-remaining"

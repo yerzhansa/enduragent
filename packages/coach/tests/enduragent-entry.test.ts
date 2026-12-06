@@ -133,6 +133,7 @@ const confirmations: LocalCoachLifecycle["confirmations"] = {
   peek: () => undefined,
   confirm: async () => ({ status: "none" }),
   cancel: () => "none",
+  clear: () => {},
 };
 
 interface Deferred<T> {

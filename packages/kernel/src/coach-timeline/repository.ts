@@ -510,6 +510,13 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
       return row === undefined ? undefined : erasureOf(row);
     },
 
+    async readLatestErasure() {
+      const row = await store.get(
+        "SELECT id, before_ms, through_seq, scope, erased_at_ms FROM coach_timeline_erasure ORDER BY id DESC LIMIT 1",
+      );
+      return row === undefined ? undefined : erasureOf(row);
+    },
+
     async erase(erasure: CoachTimelineErasure): Promise<CoachTimelineErasureResult> {
       const range = "entry.seq <= ? AND entry.occurred_at_ms < ?";
       const bounds = [erasure.throughSeq, erasure.beforeMs];

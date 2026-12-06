@@ -175,6 +175,7 @@ async function harness(
       now = at(localTime);
     },
     async sync() {
+      proactive.start();
       await proactive.afterSync(
         async () => undefined,
         () => true,
@@ -274,6 +275,21 @@ describe("when the morning check posts", () => {
 
     expect(await h.cardCount()).toBe(0);
     expect(h.writeMorningCheck).not.toHaveBeenCalled();
+  });
+
+  it("posts nothing and asks the writer nothing for a sync before the cards start", async () => {
+    const h = await harness({ startsAt: at("10:30") });
+    await h.wellness(TODAY, ARRIVED);
+    await h.proactive.afterSync(
+      async () => undefined,
+      () => true,
+    )();
+    await h.proactive.settled();
+
+    expect(await h.cardCount()).toBe(0);
+    expect(h.writeMorningCheck).not.toHaveBeenCalled();
+    await h.launch();
+    expect(await h.cardCount()).toBe(1);
   });
 
   it("posts at a launch before noon", async () => {
