@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   INTERVALS_CREDENTIAL_PROBE_COOLDOWN_MS,
   INTERVALS_CREDENTIAL_PROBE_URL,
+  isIntervalsCredentialChecked,
   isIntervalsCredentialRejected,
   recordIntervalsCredentialResponse,
   resetIntervalsCredentialHealthForTests,
@@ -70,6 +71,20 @@ describe("intervals.icu credential health", () => {
     recordIntervalsCredentialResponse(SIGNED_IN, 401);
     expect(isIntervalsCredentialRejected(SIGNED_IN)).toBe(true);
     expect(isIntervalsCredentialRejected(OTHER_SIGNED_IN)).toBe(false);
+  });
+
+  it("counts a credential as checked only once intervals.icu answers for it", () => {
+    expect(isIntervalsCredentialChecked(SIGNED_IN)).toBe(false);
+    recordIntervalsCredentialResponse(SIGNED_IN, 503);
+    recordIntervalsCredentialResponse(SIGNED_IN, 429);
+    expect(isIntervalsCredentialChecked(SIGNED_IN)).toBe(false);
+    recordIntervalsCredentialResponse(SIGNED_IN, 401);
+    expect(isIntervalsCredentialChecked(SIGNED_IN)).toBe(true);
+    expect(isIntervalsCredentialChecked(OTHER_SIGNED_IN)).toBe(false);
+    recordIntervalsCredentialResponse(OTHER_SIGNED_IN, 200);
+    expect(isIntervalsCredentialChecked(OTHER_SIGNED_IN)).toBe(true);
+    recordIntervalsCredentialResponse(API_KEY, 200);
+    expect(isIntervalsCredentialChecked(API_KEY)).toBe(false);
   });
 
   it("does not mark a credential from a 403 alone", () => {

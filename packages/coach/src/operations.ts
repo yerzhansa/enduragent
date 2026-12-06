@@ -50,7 +50,11 @@ import {
 } from "@enduragent/kernel/store";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { importFilesWithReport } from "@enduragent/kernel-node/ingest";
-import { createSubsystemLogger, isIntervalsCredentialRejected } from "@enduragent/core";
+import {
+  createSubsystemLogger,
+  isIntervalsCredentialChecked,
+  isIntervalsCredentialRejected,
+} from "@enduragent/core";
 import type { ImportReport } from "@enduragent/kernel/ingest";
 import { runIntervalsBackfillInWriter } from "./backfill.js";
 import { readBackfillState } from "./backfill-state.js";
@@ -166,10 +170,8 @@ export function createCoachOperations(
   }
   const enqueueRuntimeConfiguration = createSerializedLane();
   let offeredIntervalsCredential = "";
-  const intervalsCredentialRejected = (applied: string): boolean => {
-    const credential = applied.length > 0 ? applied : offeredIntervalsCredential;
-    return credential.length > 0 && isIntervalsCredentialRejected(credential);
-  };
+  const intervalsCredentialInUse = (applied: string): string =>
+    applied.length > 0 ? applied : offeredIntervalsCredential;
 
   const downloadHistory = (
     credentials: Readonly<{ apiKey: string; athleteId: string }>,
@@ -383,9 +385,18 @@ export function createCoachOperations(
           throw new TypeError("Runtime configuration read is unavailable.");
         }
         const snapshot = GetRuntimeConfigRpcResultSchema.parse(input.readRuntimeConfig());
-        const { apiKey } = await input.intervalsCredentials.read();
-        if (!intervalsCredentialRejected(apiKey)) return snapshot;
-        return { ...snapshot, intervals: { ...snapshot.intervals, credential_rejected: true } };
+        const credential = intervalsCredentialInUse(
+          (await input.intervalsCredentials.read()).apiKey,
+        );
+        if (credential.length === 0 || !isIntervalsCredentialChecked(credential)) return snapshot;
+        return {
+          ...snapshot,
+          intervals: {
+            ...snapshot.intervals,
+            credential_checked: true,
+            ...(isIntervalsCredentialRejected(credential) ? { credential_rejected: true } : {}),
+          },
+        };
       });
     },
     getLanguagePreference(

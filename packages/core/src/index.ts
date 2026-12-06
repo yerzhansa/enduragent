@@ -279,6 +279,7 @@ export type {
 } from "./auth/openrouter-oauth.js";
 export { intervalsCredentialKind } from "./intervals-credential.js";
 export {
+  isIntervalsCredentialChecked,
   isIntervalsCredentialRejected,
   recordIntervalsCredentialResponse,
 } from "./intervals-credential-health.js";

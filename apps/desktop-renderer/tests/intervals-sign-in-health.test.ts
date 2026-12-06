@@ -340,21 +340,19 @@ describe("intervals.icu sign-in health", () => {
     ]);
   });
 
-  it("counts a read as checked only after a sync got an answer or a sign-in applied, until a new connection", async () => {
+  it("counts the sign-in as checked only when the daemon got an answer for it or a sign-in applied, until a new connection", async () => {
     const test = subject();
     const dispose = test.health.follow(test.coordinator, test.focusTarget);
     await vi.waitFor(() => expect(test.checked).toEqual([false]));
 
-    test.emit(NOT_IN_USE);
+    test.emit({ status: "failed", operation: 2, kind: "operation", retryable: true });
     await vi.waitFor(() => expect(test.checked).toEqual([false, false]));
 
-    test.emit({ status: "failed", operation: 2, kind: "operation", retryable: true });
+    test.setRuntime(snapshot({ credential_checked: true }));
+    test.emit({ status: "failed", operation: 3, kind: "operation", retryable: true });
     await vi.waitFor(() => expect(test.checked).toEqual([false, false, true]));
 
-    test.openConnection();
-    test.focusTarget.dispatchEvent(new Event("focus"));
-    await vi.waitFor(() => expect(test.checked).toEqual([false, false, true, false]));
-
+    test.setRuntime(snapshot({}));
     await test.health.signedIn(
       Promise.resolve({
         outcome: "applied",
@@ -362,7 +360,10 @@ describe("intervals.icu sign-in health", () => {
       }),
     );
     test.focusTarget.dispatchEvent(new Event("focus"));
-    await vi.waitFor(() => expect(test.checked).toEqual([false, false, true, false, true, true]));
+    await vi.waitFor(() => expect(test.checked).toEqual([false, false, true, true, true]));
+
+    test.openConnection();
+    await vi.waitFor(() => expect(test.checked).toEqual([false, false, true, true, true, false]));
     dispose();
   });
 

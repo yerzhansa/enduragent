@@ -224,6 +224,7 @@ export class PlanCreationBackend {
   readonly weekReviewRequests: WeekReviewWriterFacts[] = [];
   readonly weekReviewReplies: string[] = [];
   credentialRejected = false;
+  credentialAnswered = false;
   readonly requestedMethods: string[] = [];
   private readonly verdicts: RideVerdictModel = {
     available: () => true,
@@ -373,12 +374,20 @@ export class PlanCreationBackend {
             applied: { llm: true, intervals: true, session: true },
           });
         }
-        if (!coexistence && this.credentialRejected && request.method === "getRuntimeConfig") {
+        if (
+          !coexistence &&
+          (this.credentialRejected || this.credentialAnswered) &&
+          request.method === "getRuntimeConfig"
+        ) {
           const frames = await base.onRequest(value);
           const config = JSON.parse(frames[0] ?? "null");
           return response({
             ...config,
-            intervals: { ...config.intervals, credential_rejected: true },
+            intervals: {
+              ...config.intervals,
+              credential_checked: true,
+              ...(this.credentialRejected ? { credential_rejected: true } : {}),
+            },
           });
         }
         if (

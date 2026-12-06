@@ -368,8 +368,14 @@ describe("the sync problem card", () => {
     expect(within(card).getByRole("button", { name: "Sign in again" })).toBeEnabled();
   });
 
-  it("keeps Sign in again after launch until a sync gets an answer from intervals.icu (F1)", async () => {
-    const runtime = vi.fn(async () => runtimeSnapshot());
+  it("keeps Sign in again after launch until the daemon gets an answer from intervals.icu (F1)", async () => {
+    let checked = false;
+    const runtime = vi.fn(async () => {
+      const snapshot = runtimeSnapshot();
+      return checked
+        ? { ...snapshot, intervals: { ...snapshot.intervals, credential_checked: true } }
+        : snapshot;
+    });
     const client = { handshake: {}, call: runtime } as unknown as DesktopCoachClient;
     const provider = {
       getClient: async () => client,
@@ -392,17 +398,24 @@ describe("the sync problem card", () => {
     renderTimeline();
     const health = createIntervalsSignInHealth(provider, useEnduragentStore);
     const stop = health.follow(coordinator, new EventTarget() as unknown as Window);
+    const signInAgain = () =>
+      screen.getByRole("region", { name: "intervals.icu stopped accepting your sign-in" });
     try {
       await vi.waitFor(() => expect(runtime).toHaveBeenCalledOnce());
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
-      const launched = screen.getByRole("region", {
-        name: "intervals.icu stopped accepting your sign-in",
-      });
-      expect(within(launched).getByRole("button", { name: "Sign in again" })).toBeEnabled();
+      expect(within(signInAgain()).getByRole("button", { name: "Sign in again" })).toBeEnabled();
 
       act(() => emit({ status: "failed", operation: 1, kind: "operation", retryable: true }));
+      await vi.waitFor(() => expect(runtime).toHaveBeenCalledTimes(2));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(within(signInAgain()).getByRole("button", { name: "Sign in again" })).toBeEnabled();
+
+      checked = true;
+      act(() => emit({ status: "failed", operation: 2, kind: "operation", retryable: true }));
       const answered = await screen.findByRole("region", {
         name: "intervals.icu hasn’t synced since Mon 9 Mar",
       });

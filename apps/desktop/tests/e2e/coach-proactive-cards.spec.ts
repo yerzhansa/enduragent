@@ -518,7 +518,7 @@ test.describe("Coach proactive cards", () => {
     }
   });
 
-  test("a sign-in that works again while intervals.icu still fails turns Sign in again into Sync now", async ({
+  test("a sign-in intervals.icu accepts again while syncs still fail turns Sign in again into Sync now, also after a reload", async ({
     playwright,
   }) => {
     const scenario = await launch(
@@ -560,6 +560,13 @@ test.describe("Coach proactive cards", () => {
 
       scenario.backend.credentialRejected = false;
       await syncNow(scenario);
+      await expect(
+        rejected.getByRole("button", { name: "Sign in again", exact: true }),
+        "a failed sync with no answer for the sign-in says nothing about it",
+      ).toBeVisible();
+
+      scenario.backend.credentialAnswered = true;
+      await syncNow(scenario);
       const notSyncing = conversation(page).getByRole("region", {
         name: /^intervals\.icu hasn’t synced since /u,
       });
@@ -567,6 +574,14 @@ test.describe("Coach proactive cards", () => {
       await expect(notSyncing.getByRole("button", { name: "Sync now", exact: true })).toBeVisible();
       await expect(rejected).toHaveCount(0);
       await shot(scenario, "sync-problem-sign-in-works-again-light", notSyncing);
+
+      await page.reload();
+      await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+        timeout: 30_000,
+      });
+      await expect(notSyncing.getByRole("button", { name: "Sync now", exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
     } finally {
       await stop?.();
       await close(scenario);
