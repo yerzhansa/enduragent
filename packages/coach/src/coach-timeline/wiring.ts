@@ -154,9 +154,9 @@ export async function openCoachTimeline(
       }),
     answer: (request) => cardWrites.write(() => coachCards.answer(request)),
   };
-  const runImport = () =>
-    lock(async () => {
-      const state = await importCoachTimeline({
+  const runImport = async () => {
+    const state = await lock(async () => {
+      const imported = await importCoachTimeline({
         root: input.root,
         platform,
         repository,
@@ -165,9 +165,11 @@ export async function openCoachTimeline(
         now: input.now,
       });
       await conversation.refresh();
-      if (isMigrated(state)) input.onMigrated?.();
-      return state;
+      return imported;
     });
+    if (isMigrated(state)) input.onMigrated?.();
+    return state;
+  };
   const erasure: DeleteHistoryDependencies = {
     root: input.root,
     platform,
