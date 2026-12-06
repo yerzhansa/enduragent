@@ -81,7 +81,11 @@ async function flushThrough(input: CompactionJobInput, flushedThroughSeq: number
       if (maxSteps === 0) return;
       await chargedFlush(input, messages, maxSteps, () => {
         wrote = true;
-        advancing ??= port.advanceFlushWatermark(cut);
+        advancing ??= port.advanceFlushWatermark(cut).catch((error: unknown) => {
+          wrote = false;
+          advancing = undefined;
+          throw error;
+        });
         return advancing;
       });
     }

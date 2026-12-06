@@ -114,7 +114,12 @@ async function failingStorePath(): Promise<string> {
   return storePath;
 }
 
-async function openBareTimeline(root: string, storePath: string, now: () => number) {
+async function openBareTimeline(
+  root: string,
+  storePath: string,
+  now: () => number,
+  options: Pick<Parameters<typeof openCoachTimeline>[0], "planningCleanup" | "eraseRetryMs"> = {},
+) {
   const store = openSqliteStorage(storePath);
   await runMigrations(store, MIGRATIONS);
   const jsonl = createConversationStore(root, 0, { platform: process.platform });
@@ -130,6 +135,7 @@ async function openBareTimeline(root: string, storePath: string, now: () => numb
     planningCleanup: () => async () => undefined,
     attachmentCleanup: async () => undefined,
     onMigrated,
+    ...options,
   });
   cleanups.push(async () => {
     await timeline.stop();
@@ -289,6 +295,78 @@ describe.runIf(fixtureRunsHere("three-conversations"))(
     });
   },
 );
+
+describe.runIf(fixtureRunsHere("three-conversations"))(
+  "a Delete history refused before it starts",
+  () => {
+    it("leaves background compaction running", async () => {
+      const { timeline } = await openBareTimeline(
+        fixtureHome(),
+        await failingStorePath(),
+        () => FIRST_DAY_MS,
+      );
+      expect(await timeline.start()).toMatchObject({ status: "failed" });
+      const turnStarted = vi.spyOn(timeline.compaction, "turnStarted");
+
+      await expect(
+        timeline.operations.deleteConversationHistory({ scope: "older-than-90-days" }),
+      ).resolves.toMatchObject({ status: "migration-incomplete" });
+      expect(turnStarted).not.toHaveBeenCalled();
+    });
+  },
+);
+
+describe("stopping while an erase is unfinished", () => {
+  it("answers held card reads as present and refuses held writes, so stop does not wait", async () => {
+    const failing = failingOnce("planning cleanup failed");
+    const { clock, coach } = await openMoved(new StubProvider(), {
+      planningCleanup: failing.cleanup,
+    });
+    await coach.timeline.cards.post(syncProblemCardId(clock.ms), {
+      cardType: "sync-problem",
+      cause: "not-syncing",
+      lastGoodSyncAt: null,
+    });
+    failing.arm();
+    await expect(
+      coach.timeline.operations.deleteConversationHistory({ scope: "everything" }),
+    ).rejects.toThrow("planning cleanup failed");
+
+    const has = coach.timeline.cards.has(MORNING_ID);
+    const posting = coach.timeline.cards.post(MORNING_ID, MORNING);
+    await coach.timeline.stop();
+
+    expect(await has).toBe(true);
+    await posting;
+  });
+});
+
+describe("a start-up that cannot finish an unfinished erase", () => {
+  it("rejects and leaves no erase retry running", async () => {
+    const failing = failingOnce("planning cleanup failed");
+    const { root, storePath, clock, coach } = await openMoved(new StubProvider(), {
+      planningCleanup: failing.cleanup,
+    });
+    await coach.timeline.cards.post(MORNING_ID, MORNING);
+    failing.arm();
+    await expect(
+      coach.timeline.operations.deleteConversationHistory({ scope: "everything" }),
+    ).rejects.toThrow("planning cleanup failed");
+    await coach.close();
+
+    let cleanups = 0;
+    const { timeline } = await openBareTimeline(root, storePath, () => clock.ms, {
+      eraseRetryMs: 5,
+      planningCleanup: () => async () => {
+        cleanups++;
+        throw new Error("planning cleanup failed");
+      },
+    });
+    await expect(timeline.start()).rejects.toThrow("planning cleanup failed");
+    await pause(60);
+    expect(cleanups).toBe(1);
+  });
+});
 
 describe("a sync failure during Delete everything (G2)", () => {
   it("posts its sync-problem card after the erase instead of reading the card being erased", async () => {

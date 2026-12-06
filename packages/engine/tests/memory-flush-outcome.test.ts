@@ -136,7 +136,7 @@ describe("runMemoryFlush outcome detection", () => {
         {} as never,
       );
       await tools.ledger_append.execute!(
-        { date: "2026-06-01", kind: "decision", text: "hold volume this week" },
+        { date: "1998-06-01", kind: "decision", text: "hold volume this week" },
         {} as never,
       );
     });

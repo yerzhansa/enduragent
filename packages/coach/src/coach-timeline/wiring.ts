@@ -168,7 +168,7 @@ export async function openCoachTimeline(
       otherwise,
     );
   const cards: CoachCards = {
-    has: (cardId) => cardWrites.write(() => coachCards.has(cardId), false),
+    has: (cardId) => cardWrites.write(() => coachCards.has(cardId), true),
     openCard: (idPrefix) => cardWrites.write(() => coachCards.openCard(idPrefix), null),
     post: (cardId, card) => writeOnceMoved(() => coachCards.post(cardId, card), undefined),
     resolve: (cardId, resolution) =>
@@ -266,22 +266,24 @@ export async function openCoachTimeline(
     eraseRetry.unref?.();
     eraseRetryMs = Math.min(eraseRetryMs * 2, ERASE_RETRY_MAX_MS);
   }
+  async function stop(): Promise<void> {
+    stopped = true;
+    clearTimeout(eraseRetry);
+    eraseRetry = undefined;
+    cardWrites.close();
+    compaction.stop();
+    await Promise.all([compaction.settled(), retrying]);
+  }
   const deleteThenFinishMove: CoachTimelineOperations["deleteConversationHistory"] = async (
     request,
   ) => {
-    compaction.turnStarted();
-    cardWrites.hold();
-    try {
-      const result = await deleteConversationHistory(erasure, request.scope);
-      if (result.status === "deleted" && !isMigrated(await migrationState())) {
-        await runImport().catch((error: unknown) =>
-          input.logger.warn("coach_timeline_move_after_delete_failed", error),
-        );
-      }
-      return result;
-    } finally {
-      resumeWriters(1);
+    const result = await deleteConversationHistory(erasure, request.scope);
+    if (result.status === "deleted" && !isMigrated(await migrationState())) {
+      await runImport().catch((error: unknown) =>
+        input.logger.warn("coach_timeline_move_after_delete_failed", error),
+      );
     }
+    return result;
   };
   return {
     conversation,
@@ -291,20 +293,16 @@ export async function openCoachTimeline(
       chatId === TIMELINE_CHAT_ID ? conversation.terminalTurnIdSet() : undefined,
     route: (jsonl) => routeConversationStore(jsonl, conversation),
     async start() {
-      const state = await runImport();
+      const state = await runImport().catch(async (error: unknown) => {
+        await stop();
+        throw error;
+      });
       await removeExpiredLegacyFiles({ root: input.root, platform, repository, now: input.now });
       input.logger.debug("coach_timeline_search_ready", { ...(await search.support()) });
       compaction.request();
       return state;
     },
-    async stop() {
-      stopped = true;
-      clearTimeout(eraseRetry);
-      eraseRetry = undefined;
-      cardWrites.close();
-      compaction.stop();
-      await Promise.all([compaction.settled(), retrying]);
-    },
+    stop,
     operations: {
       getTimelinePage: (request) => readTimelinePage(repository, request),
       getConversationHistory: async () => ({

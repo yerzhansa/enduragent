@@ -151,14 +151,31 @@ const flushThrough = (s: Source): string =>
 
 const flushCatch = (s: Source): string => {
   const fn = flushThrough(s);
-  const at = fn.search(/catch\s*\(/);
+  const at = fn.search(/\}\s*catch\s*\(/);
   return at === -1 ? "" : fn.slice(at);
 };
 
 const flushTry = (s: Source): string => {
   const fn = flushThrough(s);
-  const at = fn.search(/catch\s*\(/);
+  const at = fn.search(/\}\s*catch\s*\(/);
   return at === -1 ? fn : fn.slice(0, at);
+};
+
+const beforeWriteReachesTools = (s: Source): boolean => {
+  const tools = s.code(s.block(MEMORY_FLUSH, "const flushTools = {"));
+  const passedOn = s.code(s.statement(MEMORY_FLUSH, FLUSH_BEFORE_WRITE));
+  const sectionTool = s.code(s.block(MEMORY_FLUSH, "function createFlushMemoryWriteTool("));
+  const ledgerTool = s.code(s.block(MEMORY_TOOLS, "export function createLedgerAppendTool("));
+  const options = s.code(s.statement(CONTINUOUS, "flush: async (messages, options) =>"));
+  const forwarded = s.code(s.call(JOB, "input.flush("));
+  return (
+    /\bbeforeWrite\s*(,|\}|:\s*beforeWrite\b)/.test(forwarded) &&
+    /runMemoryFlush\s*\(\s*\{[^}]*\.\.\.options/.test(options) &&
+    /=>\s*params\.beforeWrite\?\.\(\s*\)/.test(passedOn) &&
+    /memory_write\s*:[\s\S]*\bbeforeWrite\s*,[\s\S]*ledger_append\s*:[\s\S]*\bbeforeWrite\s*,/.test(tools) &&
+    /await\s+beforeWrite\s*\(\s*\)\s*;\s*memory\.writeSection\s*\(/.test(sectionTool) &&
+    /await\s+beforeAppend\?\.\s*\(\s*\)\s*;\s*const\s+recorded\s*=\s*memory\.appendEvent\s*\(/.test(ledgerTool)
+  );
 };
 
 export const COVERED: readonly Covered[] = [
@@ -169,7 +186,7 @@ export const COVERED: readonly Covered[] = [
   { file: WIRING, kind: "statement", needle: LOCK_PAUSING, models: "timeline-writers" },
   { file: WIRING, kind: "block", needle: "const runImport = async () => {", models: "timeline-writers" },
   { file: WIRING, kind: "block", needle: "async start() {", models: "timeline-writers" },
-  { file: WIRING, kind: "block", needle: "async stop() {", models: "flush-watermark" },
+  { file: WIRING, kind: "block", needle: "async function stop(): Promise<void> {", models: "flush-watermark" },
   { file: DELETE, kind: "block", needle: CUT, models: "timeline-writers" },
   { file: DELETE, kind: "block", needle: "async function completeErasure(", models: "timeline-writers" },
   { file: DELETE, kind: "block", needle: "export async function deleteConversationHistory(", models: "timeline-writers" },
@@ -356,13 +373,13 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "FailedEraseKeepsWritersPaused",
-        says: "wiring.ts lockPausingWriters checks unfinishedErasure(erasure) inside the session lock, and its .finally keeps the pause (and retries) while an erasure is unfinished",
+        says: "wiring.ts lockPausingWriters checks unfinishedErasure(erasure) in the finally inside the session lock, so an erase step that throws is still checked, and its .finally keeps the pause (and retries) while an erasure is unfinished",
         read: (s) => {
           const lock = insideSessionLock(s);
           const release = afterLock(s);
           return (
             release !== "" &&
-            /erasing\s*=\s*await\s+unfinishedErasure\s*\(\s*erasure\s*\)/.test(lock.slice(0, lock.length - release.length)) &&
+            /finally\s*\{\s*erasing\s*=\s*await\s+unfinishedErasure\s*\(\s*erasure\s*\)/.test(lock.slice(0, lock.length - release.length)) &&
             /\.finally\s*\(\s*\(\)\s*=>\s*\{\s*if\s*\(\s*erasing\s*\)\s*\{[^}]*\breturn\s*;\s*\}\s*resumeWriters\s*\(/.test(release) &&
             !/cardWrites\.release\s*\(|compaction\.turnEnded\s*\(/.test(release) &&
             resumeWritersReleasesBoth(s)
@@ -585,24 +602,10 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "FailedFlushAfterWriteAdvancesWatermark",
         says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything; memory_write and ledger_append set wrote before they write, through the beforeWrite that chargedFlush, continuous-conversation and runMemoryFlush pass on",
-        read: (s) => {
-          const tools = s.code(s.block(MEMORY_FLUSH, "const flushTools = {"));
-          const passedOn = s.code(s.statement(MEMORY_FLUSH, FLUSH_BEFORE_WRITE));
-          const sectionTool = s.code(s.block(MEMORY_FLUSH, "function createFlushMemoryWriteTool("));
-          const ledgerTool = s.code(s.block(MEMORY_TOOLS, "export function createLedgerAppendTool("));
-          const options = s.code(s.statement(CONTINUOUS, "flush: async (messages, options) =>"));
-          const forwarded = s.code(s.call(JOB, "input.flush("));
-          return (
-            /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)) &&
-            /chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{\s*wrote\s*=\s*true\s*;/.test(flushTry(s)) &&
-            /\bbeforeWrite\s*(,|\}|:\s*beforeWrite\b)/.test(forwarded) &&
-            /runMemoryFlush\s*\(\s*\{[^}]*\.\.\.options/.test(options) &&
-            /=>\s*params\.beforeWrite\?\.\(\s*\)/.test(passedOn) &&
-            /memory_write\s*:[\s\S]*\bbeforeWrite\s*,[\s\S]*ledger_append\s*:[\s\S]*\bbeforeWrite\s*,/.test(tools) &&
-            /await\s+beforeWrite\s*\(\s*\)\s*;\s*memory\.writeSection\s*\(/.test(sectionTool) &&
-            /await\s+beforeAppend\?\.\s*\(\s*\)\s*;\s*const\s+recorded\s*=\s*memory\.appendEvent\s*\(/.test(ledgerTool)
-          );
-        },
+        read: (s) =>
+          /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)) &&
+          /chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{\s*wrote\s*=\s*true\s*;/.test(flushTry(s)) &&
+          beforeWriteReachesTools(s),
       },
       {
         name: "FlushFailureWithoutWriteKeepsWatermark",
@@ -655,19 +658,14 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "WatermarkMovesAtFirstWrite",
-        says: "compaction-job.ts passes chargedFlush a beforeWrite that advances the watermark to the cut, and memory_write and ledger_append await it before they write",
+        says: "compaction-job.ts passes chargedFlush a beforeWrite that advances the watermark to the cut, continuous-conversation and runMemoryFlush pass it on, and memory_write and ledger_append await it before they write",
         read: (s) => {
           const body = flushTry(s);
           const at = body.indexOf("chargedFlush(");
-          const write = s.code(s.block(MEMORY_FLUSH, "function createFlushMemoryWriteTool("));
-          const append = s.code(s.block(MEMORY_TOOLS, "export function createLedgerAppendTool("));
-          const tools = s.code(s.statement(MEMORY_FLUSH, "const flushTools = {"));
           return (
             at !== -1 &&
-            /=>\s*\{[^}]*advancing\s*\?\?=\s*port\.advanceFlushWatermark\s*\(\s*cut\s*\)[^}]*return\s+advancing/.test(body.slice(at)) &&
-            /await\s+beforeWrite\s*\(\s*\)\s*;\s*memory\.writeSection\s*\(/.test(write) &&
-            /await\s+beforeAppend\?\.\s*\(\s*\)\s*;\s*const\s+recorded\s*=\s*memory\.appendEvent\s*\(/.test(append) &&
-            (tools.match(/\bbeforeWrite\s*,/g) ?? []).length === 2
+            /^chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{[^}]*\badvancing\s*\?\?=\s*port\.advanceFlushWatermark\s*\(\s*cut\s*\)[\s\S]*?\breturn\s+advancing\s*;\s*\}\s*\)/.test(body.slice(at)) &&
+            beforeWriteReachesTools(s)
           );
         },
       },
