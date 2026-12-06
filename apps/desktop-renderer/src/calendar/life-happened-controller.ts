@@ -70,6 +70,7 @@ export function createLifeHappenedController(
     after: Partial<LifeHappenedState> = {},
   ): Promise<void> => {
     if (state.busy) return;
+    const surface = state.open;
     patch({ busy: true, error: null });
     let error: LifeHappenedError | null;
     try {
@@ -82,7 +83,8 @@ export function createLifeHappenedController(
     } catch {
       error ??= "failed";
     }
-    patch(error === null ? { busy: false, error, ...after } : { busy: false, error });
+    if (state.open !== surface) patch({ busy: false });
+    else patch(error === null ? { busy: false, error, ...after } : { busy: false, error });
   };
 
   const confirmOpen = (): PlanChangeModel | null => {
@@ -118,6 +120,7 @@ export function createLifeHappenedController(
           workoutId: view.workoutId,
           option,
         });
+        if (result.status === "refused" && result.reason === "plan-change-refused") return "failed";
         return result.status === "life-happened-applied" ||
           result.status === "life-happened-confirm"
           ? null
@@ -146,7 +149,7 @@ export function createLifeHappenedController(
       const read = deps.readCalendar();
       const current = read?.plan;
       const easy = current?.keepingEasy;
-      if (read == null || current == null || easy == null) return;
+      if (state.busy || read == null || current == null || easy == null) return;
       patch({ open: "banner", error: null });
       if (easy.pendingChangeId !== null) return;
       await run(async () => {

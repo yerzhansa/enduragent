@@ -122,15 +122,25 @@ const tapOver = change(
   },
 );
 
+function held() {
+  let release = (): void => undefined;
+  const until = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { until, release };
+}
+
 function harness(input: {
   readonly read: PlanCalendarRead;
   readonly library?: ListPlansResult;
   readonly call?: PlanCalendarRpcResult | Error;
   readonly preview?: PlanChangePreviewResult;
   readonly apply?: PlanChangeApplyRpcResult;
+  readonly hold?: Promise<void>;
 }) {
   const published: LifeHappenedState[] = [];
   const call = vi.fn(async () => {
+    await input.hold;
     const reply = input.call ?? {
       status: "life-happened-applied",
       changeId: CHANGE,
@@ -140,19 +150,22 @@ function harness(input: {
     if (reply instanceof Error) throw reply;
     return reply;
   });
-  const preview = vi.fn(
-    async () => input.preview ?? { status: "previewed" as const, change: keepEasy, version: 4 },
-  );
-  const apply = vi.fn(
-    async () =>
+  const preview = vi.fn(async () => {
+    await input.hold;
+    return input.preview ?? { status: "previewed" as const, change: keepEasy, version: 4 };
+  });
+  const apply = vi.fn(async () => {
+    await input.hold;
+    return (
       input.apply ?? {
         status: "applied" as const,
         changeId: CHANGE,
         revisionNumber: 3,
         version: 5,
         intervals: "written" as const,
-      },
-  );
+      }
+    );
+  });
   const refresh = vi.fn(async () => undefined);
   const controller = createLifeHappenedController({
     call,
@@ -211,6 +224,16 @@ describe("the Life happened controller", () => {
     await failed.controller.tap("cant-ride");
     expect(failed.last()?.error).toBe("failed");
     expect(failed.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("says a tap did not go through when Main Chat's change keeps it from a confirm", async () => {
+    const test = harness({
+      read: read(),
+      call: { status: "refused", reason: "plan-change-refused" },
+    });
+    test.controller.open("today");
+    await test.controller.tap("only-45-min");
+    expect(test.last()).toEqual({ open: "today", busy: false, error: "failed" });
   });
 
   it("ignores a second tap while one is in flight", async () => {
@@ -344,6 +367,63 @@ describe("the Life happened controller", () => {
     test.controller.open("today");
     test.controller.observe(read({ lifeHappened: null }));
     expect(test.last()).toEqual({ open: "none", busy: false, error: null });
+  });
+
+  const easing = (pendingChangeId: string | null) =>
+    read({
+      keepingEasy: {
+        startDateKey: 19980108,
+        endDateKey: 19980114,
+        changeId: EASY,
+        pendingChangeId,
+      },
+    });
+
+  it("leaves the popover the athlete opened alone when Not now on the banner ends", async () => {
+    const feelBetter = change(
+      { kind: "end-no-hard-training", changeId: EASY, end: "1998-01-07" },
+      { changeId: CHANGE },
+    );
+    const gate = held();
+    const test = harness({
+      read: easing(CHANGE),
+      library: library([feelBetter]),
+      apply: { status: "cancelled", changeId: CHANGE, version: 4 },
+      hold: gate.until,
+    });
+    test.controller.open("banner");
+    const notNow = test.controller.notNow();
+    test.controller.open("today");
+    gate.release();
+    await notNow;
+    expect(test.apply).toHaveBeenCalledOnce();
+    expect(test.last()).toEqual({ open: "today", busy: false, error: null });
+  });
+
+  it("keeps a failed I feel better preview's error off the popover the athlete opened", async () => {
+    const gate = held();
+    const test = harness({
+      read: easing(null),
+      preview: { status: "rejected", reason: "stale-version" },
+      hold: gate.until,
+    });
+    const feelBetter = test.controller.feelBetter();
+    test.controller.open("today");
+    gate.release();
+    await feelBetter;
+    expect(test.last()).toEqual({ open: "today", busy: false, error: null });
+  });
+
+  it("does not open I feel better while a Today action runs", async () => {
+    const gate = held();
+    const test = harness({ read: easing(null), hold: gate.until });
+    test.controller.open("today");
+    const tap = test.controller.tap("cant-ride");
+    await test.controller.feelBetter();
+    gate.release();
+    await tap;
+    expect(test.preview).not.toHaveBeenCalled();
+    expect(test.last()).toEqual({ open: "today", busy: false, error: null });
   });
 });
 

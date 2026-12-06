@@ -27,7 +27,9 @@ CONSTANTS
   TapConfirmRefusedOnceRidden,
   ReplaceAndUndoNeedFreeToday,
   UndoStartsFromFirstTap,
-  TapChecksExpectedVersion
+  TapChecksExpectedVersion,
+  EpisodeEndsOnceRidden,
+  EpisodeEndsOnceTodayTaken
 
 MaxVersion == 4
 
@@ -123,7 +125,7 @@ Init ==
 
 \* lifeHappenedToday(): with a standing episode the options leave out the
 \* applied one and both options and Undo close once a ride for today synced;
-\* without one, the options ignore rodeToday.
+\* without one, the options ignore rodeToday unless NoOptionsOnceRidden.
 Episode == standing # "none"
 
 Offered ==
@@ -134,6 +136,20 @@ Offered ==
 UndoOffered == Episode /\ ~rode /\ ~(ReplaceAndUndoNeedFreeToday /\ w2Today)
 
 Allowed(o) == IF o = "undo" THEN UndoOffered ELSE o \in Offered
+
+\* With EpisodeEndsOnceRidden, lifeHappenedToday() returns null once a ride for
+\* today synced, so a standing episode shows nothing (no heading, pressed
+\* option, result line or Undo). With EpisodeEndsOnceTodayTaken, it returns
+\* null once another Plan workout sits on today. Without them, the episode's
+\* view stays.
+EpisodeShown ==
+  /\ Episode
+  /\ ~(rode /\ EpisodeEndsOnceRidden)
+  /\ ~(w2Today /\ EpisodeEndsOnceTodayTaken)
+
+\* Today shows a Life happened section: a standing episode's view, or options
+\* with no episode.
+SectionShown == EpisodeShown \/ (~Episode /\ Offered # {})
 
 \* pendingCoachChange(): the preview row, when its intent parses as a
 \* PlanChangeIntent other than inverse, choose-workout and ftp. A Life
@@ -383,6 +399,13 @@ UndoRestoresOriginal == ~undoNotOriginal
 
 StaleTapNeverApplies == ~staleApplied
 
+\* LH-8: once a ride for today synced, Life happened is over for today.
+LifeHappenedEndsOnceRidden == rode => ~SectionShown
+
+\* LH-7: once another Plan workout sits on today after a tap, Life happened is
+\* over for today: no stale result line beside the workout the athlete chose.
+LifeHappenedEndsOnceTodayTaken == (Episode /\ w2Today) => ~EpisodeShown
+
 \* --- Witnesses: each must be reachable, so each must fail ---
 
 WitnessProposalDuringTap == ~(wanted # "none" /\ tap # "idle")
@@ -392,4 +415,6 @@ WitnessTapAfterRide == ~(rode /\ tap # "idle" /\ tapOption # "undo")
 WitnessUndoAfterChoice == ~(w2Today /\ tapOption = "undo")
 WitnessUndoAfterReplace == ~(replaced /\ tapOption = "undo" /\ tap = "sent")
 WitnessStaleTap == ~(tap = "sent" /\ version # sentVersion)
+WitnessRideAfterTap == ~(Episode /\ rode)
+WitnessChoiceAfterTap == ~(Episode /\ w2Today)
 =============================================================================
