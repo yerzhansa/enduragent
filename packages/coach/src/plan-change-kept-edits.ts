@@ -25,6 +25,7 @@ import {
   createPlanChangeRepository,
   PlanChangeEnvelopeSchema,
   type PlanChangeEnvelope,
+  type PlanCreationStore,
   type PlanIcuCopyRecord,
 } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
@@ -43,6 +44,7 @@ type DiffRow = { readonly workoutId: string; readonly after: unknown };
 type ApproveRequest = Extract<PlanCalendarRpcParams, { action: "approve-change" }>;
 
 export interface ReproposeRequest {
+  readonly store?: PlanCreationStore;
   readonly planId: string;
   readonly expectedVersion: number;
   readonly intent: PlanChangeIntent;

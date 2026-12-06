@@ -120,6 +120,7 @@ export function createLifeHappenedController(
           workoutId: view.workoutId,
           option,
         });
+        if (result.status === "refused" && result.reason === "plan-change-refused") return "failed";
         return result.status === "life-happened-applied" ||
           result.status === "life-happened-confirm"
           ? null
