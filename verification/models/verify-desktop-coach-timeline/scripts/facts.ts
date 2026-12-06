@@ -734,9 +734,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.EraseKeepsUnflushedWindow,
             fixedWith: { EraseKeepsUnflushedWindow: true },
-            finding: "TL-4",
             because:
-              "repository.erase raises flushed_through_seq to origin_seq - 1 even when the migrated flush-pending segment below origin_seq survives, so even a Delete history that erases nothing skips it.",
+              "repository.erase raises flushed_through_seq past a surviving flush-pending segment below origin_seq, so even a Delete history that erases nothing skips it (TL-4).",
           },
           {
             when: (f) =>
@@ -753,6 +752,7 @@ export const MODELS: readonly ModelSpec[] = [
           },
         ],
         breakWith: [
+          { EraseKeepsUnflushedWindow: false },
           { FlushFailureWithoutWriteKeepsWatermark: false },
           { ExhaustedBudgetKeepsWatermark: false },
           { FlushWindowStartsAtWatermark: false },
