@@ -990,11 +990,9 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     dispatch(async () => {
       try {
         const outcome = await reservation.run(() =>
-          approvals.resolve({
-            chatId,
-            action,
-            language: phrasebook.tag,
-          }),
+          enqueueEngineStart(chatId, () => ({
+            result: approvals.resolve({ chatId, action, language: phrasebook.tag }),
+          })),
         );
         await removeKeyboard(ctx, chatId);
         await sendLongMessage(ctx, outcome.text, undefined, "plain");
@@ -1021,18 +1019,21 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     await removeKeyboard(ctx, chatId);
     const choice = match[1];
     const nonce = match[2] ?? "";
+    const settle = async (): Promise<string> => {
+      if (choice === "n") {
+        const outcome = await host.confirmations.cancel({ chatId, nonce });
+        return outcome === "canceled"
+          ? phrasebook.say(msg("telegram.confirmation.canceled"))
+          : phrasebook.say(msg("telegram.confirmation.expired"));
+      }
+      const outcome = await host.confirmations.confirm({ chatId, nonce, phrasebook });
+      return phrasebook.say(formatConfirmOutcome(outcome));
+    };
     dispatch(async () => {
       try {
-        const reply = await reservation.run(async () => {
-          if (choice === "n") {
-            const outcome = await host.confirmations.cancel({ chatId, nonce });
-            return outcome === "canceled"
-              ? phrasebook.say(msg("telegram.confirmation.canceled"))
-              : phrasebook.say(msg("telegram.confirmation.expired"));
-          }
-          const outcome = await host.confirmations.confirm({ chatId, nonce, phrasebook });
-          return phrasebook.say(formatConfirmOutcome(outcome));
-        });
+        const reply = await reservation.run(() =>
+          enqueueEngineStart(chatId, () => ({ result: settle() })),
+        );
         await ctx.reply(reply);
       } catch (err) {
         log.error("command_failed", err, { command: "confirmation", chatId });

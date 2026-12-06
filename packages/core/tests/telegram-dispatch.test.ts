@@ -1030,6 +1030,46 @@ describe("confirmation callbacks", () => {
     expect(second.reply).not.toHaveBeenCalled();
   });
 
+  it("holds old workout and confirmation taps until /start has cleared them", async () => {
+    const order: string[] = [];
+    let finishReset!: () => void;
+    const resetGate = new Promise<void>((resolve) => {
+      finishReset = resolve;
+    });
+    const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {
+        order.push("discard");
+      }),
+      review: vi.fn(async () => null),
+      acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
+      resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => {
+        order.push("resolve");
+        return { kind: "completed", text: "Old change applied." };
+      }),
+    };
+    const { bot, agent, drainPending } = await buildBot({ workoutApprovals: approvals });
+    agent.resetSession.mockImplementation(async () => {
+      await resetGate;
+      return { memoryFlushed: true };
+    });
+    agent.confirmations.clear.mockImplementation(async () => {
+      order.push("clear");
+    });
+    agent.confirmations.confirm.mockImplementation(async () => {
+      order.push("confirm");
+      return { status: "expired" };
+    });
+
+    await getCommand(bot, "start")(makeCtx({ message: { text: "/start" } }));
+    await getCallbackQueryData(bot)(callbackCtx("wc:approve:synthetic_approval_123456"));
+    await getCallbackQueryData(bot)(callbackCtx("cg:y:server-nonce"));
+    finishReset();
+    await drainPending();
+
+    expect(order.indexOf("discard")).toBeLessThan(order.indexOf("resolve"));
+    expect(order.indexOf("clear")).toBeLessThan(order.indexOf("confirm"));
+  });
+
   it("surfaces failed confirmations without exposing nonce mechanics", async () => {
     const { bot, agent, drainPending } = await buildBot();
     agent.confirmations.confirm.mockResolvedValue({
