@@ -118,7 +118,9 @@ async function openBareTimeline(
   root: string,
   storePath: string,
   now: () => number,
-  options: Pick<Parameters<typeof openCoachTimeline>[0], "planningCleanup" | "eraseRetryMs"> = {},
+  options: Partial<
+    Pick<Parameters<typeof openCoachTimeline>[0], "planningCleanup" | "eraseRetryMs">
+  > = {},
 ) {
   const store = openSqliteStorage(storePath);
   await runMigrations(store, MIGRATIONS);
