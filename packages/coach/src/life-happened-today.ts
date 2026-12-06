@@ -98,6 +98,7 @@ export function lifeHappenedToday(input: {
       undo: open,
     };
   }
+  if (input.rodeToday) return null;
   const original = input.draft.weeks
     .flatMap((week) => week.workouts)
     .find(
@@ -132,6 +133,11 @@ export async function readActiveDraft(
   return draft.success ? { version: z.number().int().parse(row.version), draft: draft.data } : null;
 }
 
+export async function rodeOn(store: SqlStore, date: string): Promise<boolean> {
+  const rides = await createTrainingHistoryReader(store).readWindow({ start: date, end: date });
+  return rides.rows.length > 0;
+}
+
 export async function readLifeHappenedToday(
   store: SqlStore,
   planId: string,
@@ -139,12 +145,11 @@ export async function readLifeHappenedToday(
   todayDateKey: number,
 ): Promise<LifeHappenedToday | null> {
   const date = civilOf(todayDateKey);
-  const rides = await createTrainingHistoryReader(store).readWindow({ start: date, end: date });
   return lifeHappenedToday({
     draft,
     date,
     changes: await readLifeHappenedChanges(store, planId),
     completedWorkoutIds: await readCompletedWorkoutIds(store, planId),
-    rodeToday: rides.rows.length > 0,
+    rodeToday: await rodeOn(store, date),
   });
 }

@@ -310,9 +310,9 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "TapConfirmRefusedOnceRidden",
-        says: "plan-change-kept-edits.ts approveChange() looks at today's rides (rodeToday, readLifeHappenedToday or readWindow) before it applies a Life happened confirm",
+        says: "plan-change-kept-edits.ts approveChange() looks at the tap day's rides (rodeOn, rodeToday, readLifeHappenedToday or readWindow) before it applies a Life happened confirm",
         read: (s) =>
-          /rodeToday|readLifeHappenedToday\(|readWindow\(/.test(
+          /rodeOn\(|rodeToday|readLifeHappenedToday\(|readWindow\(/.test(
             s.code(s.block(KEPT_EDITS, "export async function approveChange(")),
           ),
       },

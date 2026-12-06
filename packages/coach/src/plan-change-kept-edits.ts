@@ -1,4 +1,5 @@
 import {
+  LifeHappenedIntentSchema,
   PlanChangeIntentSchema,
   PlanCreationDraftSchema,
   StoredPlanChangeIntentSchema,
@@ -30,6 +31,7 @@ import {
 } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
+import { rodeOn } from "./life-happened-today.js";
 import type { PlanCalendarChangeDeps } from "./plan-calendar-changes.js";
 import {
   planChangeIntervals,
@@ -465,6 +467,8 @@ export async function approveChange(
   );
   if (active.version !== request.expectedVersion || row === undefined) return UPDATED;
   const envelope = PlanChangeEnvelopeSchema.parse(JSON.parse(z.string().parse(row.diff_json)));
+  const tapDate = LifeHappenedIntentSchema.safeParse(envelope.intent).data?.date;
+  if (tapDate !== undefined && (await rodeOn(deps.store, tapDate))) return UPDATED;
   const { afterSnapshotJson } = z
     .object({ afterSnapshotJson: z.string() })
     .parse(JSON.parse(z.string().parse(row.reconciliation_effect_json)));
