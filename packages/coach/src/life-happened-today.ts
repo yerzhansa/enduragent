@@ -89,16 +89,17 @@ export function lifeHappenedToday(input: {
   if (episode !== null) {
     const { original, applied } = episode;
     if (input.completedWorkoutIds.has(original.id)) return null;
-    const open = !input.draft.weeks.some((week) =>
+    const taken = input.draft.weeks.some((week) =>
       week.workouts.some((workout) => workout.date === input.date && workout.id !== original.id),
     );
+    if (taken) return null;
     return {
       date: input.date,
       draft: input.draft,
       original,
       applied,
-      options: open ? offered(original).filter((candidate) => candidate !== applied.option) : [],
-      undo: open,
+      options: offered(original).filter((candidate) => candidate !== applied.option),
+      undo: true,
     };
   }
   const original = input.draft.weeks

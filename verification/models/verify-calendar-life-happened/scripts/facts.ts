@@ -24,7 +24,8 @@ export type TapFlag =
   | "ReplaceAndUndoNeedFreeToday"
   | "UndoStartsFromFirstTap"
   | "TapChecksExpectedVersion"
-  | "EpisodeEndsOnceRidden";
+  | "EpisodeEndsOnceRidden"
+  | "EpisodeEndsOnceTodayTaken";
 
 export type KeepEasyFlag =
   | "KeepEasyRefusedWhileRunning"
@@ -357,6 +358,16 @@ export const MODELS: readonly ModelSpec[] = [
           return episode >= 0 && /if\s*\(\s*input\.rodeToday\s*\)\s*return\s+null\b/.test(body.slice(0, episode));
         },
       },
+      {
+        name: "EpisodeEndsOnceTodayTaken",
+        says: "life-happened-today.ts lifeHappenedToday() returns null in a standing episode once another workout sits on today, before it builds the episode's view",
+        read: (s) => {
+          const episode = s.code(s.block(TODAY, EPISODE));
+          const taken = episode.search(/input\.draft\.weeks\s*\.some\(/);
+          const view = episode.indexOf("return {");
+          return taken >= 0 && view > taken && /\)\s*return\s+null\b/.test(episode.slice(taken, view));
+        },
+      },
     ],
     rules: [
       {
@@ -519,6 +530,21 @@ export const MODELS: readonly ModelSpec[] = [
         ],
         breakWith: [{ EpisodeEndsOnceRidden: false }, { NoOptionsOnceRidden: false }],
         witness: "WitnessRideAfterTap",
+      },
+      {
+        name: "LifeHappenedEndsOnceTodayTaken",
+        says: "Once another Plan workout sits on today after a tap, today shows no Life happened section for that tap (no pressed option, result line or Undo).",
+        harm: "In a Flexible Plan, today's popover keeps saying what the tap did to a workout that is no longer on today, beside the workout the athlete chose.",
+        breaksWhen: [
+          {
+            when: (f) => !f.EpisodeEndsOnceTodayTaken,
+            fixedWith: { EpisodeEndsOnceTodayTaken: true },
+            finding: "LH-7",
+            because: "life-happened-today.ts lifeHappenedToday() keeps a standing episode's view, with its result line, once another workout sits on today",
+          },
+        ],
+        breakWith: [{ EpisodeEndsOnceTodayTaken: false }],
+        witness: "WitnessChoiceAfterTap",
       },
     ],
     steps: {
