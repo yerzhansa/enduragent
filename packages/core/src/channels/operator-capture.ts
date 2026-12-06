@@ -17,6 +17,8 @@ export type CaptureStatus =
   | "captured"
   | "declined"
   | "timeout"
+  | "skipped"
+  | "polling-failed"
   | "getme-failed"
   | "lockfile-contention"
   | "write-failed";
@@ -42,8 +44,16 @@ export interface CaptureOpts {
   binary: BinaryConfig;
   dataDir: string;
   timeoutMs?: number;
+  signal?: AbortSignal;
   confirm: (info: ConfirmInfo) => Promise<boolean>;
   log?: (line: string) => void;
+}
+
+export function skipCaptureOnInterrupt(): { readonly signal: AbortSignal; release(): void } {
+  const skip = new AbortController();
+  const onInterrupt = () => skip.abort();
+  process.once("SIGINT", onInterrupt);
+  return { signal: skip.signal, release: () => process.removeListener("SIGINT", onInterrupt) };
 }
 
 interface CapturedFrom {
@@ -75,10 +85,18 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
   }
   const botUsername = me.username;
   const pairingCode = randomBytes(3).toString("hex").toUpperCase();
-  log(book.say(msg("telegram.capture.code", { username: `@${botUsername}`, code: pairingCode })));
-  log(book.say(msg("telegram.capture.sendCode")));
 
   let capturedFrom: CapturedFrom | undefined;
+  let stopping: Promise<void> | undefined;
+  let stopError: unknown;
+  const stopPolling = () =>
+    (stopping ??= (async () => {
+      try {
+        await bot.stop();
+      } catch (error) {
+        stopError = error;
+      }
+    })());
 
   bot.use(async (ctx) => {
     if (ctx.chat?.type !== "private") return;
@@ -91,22 +109,50 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
       username: ctx.from.username,
       first_name: ctx.from.first_name,
     };
-    void bot.stop();
+    void stopPolling();
   });
 
-  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    bot.start({ drop_pending_updates: true }),
-    new Promise<void>((res) => {
-      timeoutHandle = setTimeout(() => {
-        void bot.stop();
-        res();
-      }, timeoutMs);
-    }),
-  ]);
-  if (timeoutHandle) clearTimeout(timeoutHandle);
+  if (opts.signal?.aborted) return { status: "skipped", botUsername };
+  let stopReason: "timeout" | "skipped" | undefined;
+  const endCapture = (reason: "timeout" | "skipped") => {
+    stopReason ??= reason;
+    void stopPolling();
+  };
+  const timeoutHandle = setTimeout(() => endCapture("timeout"), timeoutMs);
+  const onAbort = () => endCapture("skipped");
+  opts.signal?.addEventListener("abort", onAbort, { once: true });
+  let pollingError: unknown;
+  try {
+    await bot.start({
+      drop_pending_updates: true,
+      onStart: () => {
+        log(
+          book.say(
+            msg("telegram.capture.code", { username: `@${botUsername}`, code: pairingCode }),
+          ),
+        );
+        log(book.say(msg("telegram.capture.sendCode")));
+      },
+    });
+  } catch (error) {
+    pollingError = error;
+  } finally {
+    clearTimeout(timeoutHandle);
+    opts.signal?.removeEventListener("abort", onAbort);
+  }
+  await stopPolling();
 
-  if (!capturedFrom) return { status: "timeout", botUsername };
+  if (!capturedFrom) {
+    if (stopReason !== undefined) return { status: stopReason, botUsername };
+    const failure = pollingError ?? stopError;
+    return {
+      status: "polling-failed",
+      botUsername,
+      ...(failure === undefined
+        ? {}
+        : { reason: failure instanceof Error ? failure.message : String(failure) }),
+    };
+  }
 
   const capturedId = String(capturedFrom.id);
 
