@@ -1,5 +1,5 @@
 {
-  "syncCommit": "57b97da77",
+  "syncCommit": "6330ca8ee",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/controller.ts :: const queueRunBlocked = (): boolean =>": "701eb8cb2819",
     "apps/desktop-renderer/src/chat/controller.ts :: const continueDecision = (": "3d9bd76637c0",
@@ -10,13 +10,26 @@
     "apps/desktop-renderer/src/chat/controller.ts :: async discardRetry() {": "cae31da82682",
     "apps/desktop-renderer/src/turn-state.ts :: case \"queue-snapshot\": {": "999322bb93a6",
     "packages/engine/src/index.ts :: const snapshot = async (chatId: string)": "0391124a93d6",
-    "packages/engine/src/index.ts :: const runQueue = (": "a12e5a3bede3",
+    "packages/engine/src/index.ts :: const runQueue = (": "ac5541e6eba8",
     "packages/engine/src/index.ts :: enqueueChatMessage: async (request) => {": "4a9c77141168",
     "packages/engine/src/index.ts :: getChatQueue: async (request) =>": "b26523b5a0b8",
     "packages/engine/src/index.ts :: discardQueuedTurn: (request) =>": "41237b346783",
     "packages/coach/src/daemon/rpc-server.ts :: const invocationKey =": "a3928ffbcf01",
     "packages/core/src/agent/conversation-store.ts :: getChatQueue(chatId: string): ChatQueueSnapshot {": "bcba4ed726d5",
-    "packages/core/src/agent/conversation-store.ts :: reconcileChatQueue(chatId: string): ChatQueueSnapshot {": "caa8750be654",
-    "packages/core/src/agent/chat-queue-store.ts :: reconcile(chatId: string, completedTurnIds: ReadonlySet<string>): ChatQueueSnapshot {": "5d1e43f3cc33"
+    "packages/core/src/agent/conversation-store.ts :: reconcileChatQueue(chatId: string): ChatQueueSnapshot {": "076351783cd8",
+    "packages/core/src/agent/chat-queue-store.ts :: reconcile(chatId: string, completedTurnIds: ReadonlySet<string>): ChatQueueSnapshot {": "5d1e43f3cc33",
+    "packages/core/src/agent/chat-queue-store.ts :: complete(chatId: string, claimId: string): ChatQueueSnapshot {": "4908e6114bec",
+    "packages/coach/src/coach-timeline/wiring.ts :: queuedMessages: () =>": "feafb6e786a6",
+    "packages/coach/src/coach-timeline/wiring.ts :: const lockPausingWriters = <T>(": "687fcba033b3",
+    "packages/coach/src/coach-timeline/delete-history.ts :: export async function deleteConversationHistory(": "af400a6b709d",
+    "packages/coach/src/coach-timeline/conversation-router.ts :: getChatQueue: (chatId) =>": "ece8bb40e3e8",
+    "apps/desktop-renderer/src/state/conversation-history-slice.ts :: export function conversationTurnBusy(": "40433633e0c9",
+    "packages/coach/src/coach-timeline/wiring.ts :: removeChatQueueIfEmpty: () =>": "a0f8164c9309",
+    "packages/coach/src/coach-timeline/delete-history.ts :: export async function completeErasure(": "d931209e6a13",
+    "packages/coach/src/coach-timeline/legacy-files.ts :: export function chatQueuePath(": "8c8a166b2fe4",
+    "packages/core/src/agent/chat-queue-store.ts :: private read(chatId: string): StoredQueue {": "2528638e9424",
+    "packages/core/src/agent/chat-queue-store.ts :: function emptyQueue(): StoredQueue {": "42f24f888f65",
+    "apps/desktop-renderer/src/chat/controller.ts :: async historyErased() {": "fefdc1226939",
+    "apps/desktop-renderer/src/turn-state.ts :: case \"history-erased\":": "93af6a48c22c"
   }
 }
