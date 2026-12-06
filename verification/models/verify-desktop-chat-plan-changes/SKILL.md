@@ -11,11 +11,13 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 969fa646d..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 6330ca8ee..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `969fa646d`
+**Last confirmed sync commit:** `6330ca8ee`
+
+Re-synced on 2026-12-06 after ADR-0093. The previous sync commit `969fa646d` was a branch commit that landed on `main` as `f54e3aa6a` (#1450). No covered function changed from there to `6330ca8ee`: the renderer changes in between (`openPlanCreation()` in `controller.ts`, `plan-creation-flow.ts`, `CalendarView.tsx`, `life-happened-controller.ts`, `plan-creation/text.ts`) leave every fingerprint unchanged.
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -38,14 +40,14 @@ node verification/models/verify-desktop-chat-plan-changes/scripts/check.ts --con
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, all holding guards pass, all open findings reproduce their counterexamples and hold in the fixed variant, all witnesses and broken mutants fail as expected, and fingerprints match `969fa646d`.
+- `0`: live code facts match committed `.cfg` files, all holding guards pass, all open findings reproduce their counterexamples and hold in the fixed variant, all witnesses and broken mutants fail as expected, and fingerprints match `6330ca8ee`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/`).
-- `3`: a covered function changed since `969fa646d` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `6330ca8ee` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 
-### Open findings at `969fa646d`
+### Open findings at `6330ca8ee`
 
 | Finding | Rule | Plain-English Property | Harm |
 | --- | --- | --- | --- |

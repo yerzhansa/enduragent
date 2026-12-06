@@ -1,7 +1,7 @@
 ------------------------- MODULE DaemonQueueAuthority -------------------------
 (*
  * Daemon-side chat queue serialization, attachment acceptance atomicity,
- * live claim reconciliation, and decision gating.
+ * live claim reconciliation, decision gating, and the ADR-0093 history erase.
  *
  * Mirrors:
  *   packages/engine/src/index.ts
@@ -11,7 +11,21 @@
  *   packages/core/src/agent/conversation-store.ts
  *     - getChatQueue() -> reconcileChatQueue()
  *   packages/core/src/agent/chat-queue-store.ts
- *     - reconcile()
+ *     - reconcile(): a claim whose turn is terminal is completed; a "claimed" claim
+ *       whose turn is not terminal becomes retry-required
+ *   packages/coach/src/coach-timeline/delete-history.ts
+ *     - deleteConversationHistory(): turnRunning() BUSY check, then withLock, then
+ *       queuedMessages() > 0 BUSY check, then completeErasure()
+ *   packages/coach/src/coach-timeline/wiring.ts
+ *     - queuedMessages / removeChatQueueIfEmpty read the queue with getChatQueue()
+ *     - withLock = lockPausingWriters -> withSessionLock (not the queue authority)
+ *
+ * runQueue phases while it holds the queue authority (turnPhase):
+ *   "pre"    claimed; awaiting attachment preparation before agent.chat takes the
+ *            session lock (withConversationTurn)
+ *   "locked" agent.chat holds the session lock
+ *   "post"   agent.chat recorded turn-completed (the turn is terminal) and released
+ *            the session lock; awaiting completeQueuedTurn before completeChatQueueClaim
  *)
 EXTENDS Naturals
 
@@ -19,53 +33,80 @@ CONSTANTS
   GetChatQueueAcquiresQueueAuthority,                   \* Finding TQ-4 (FALSE in current code)
   EnqueueHoldsQueueAuthorityAcrossAttachmentAcceptance, \* Finding TQ-5 (FALSE in current code)
   RunQueueRefusesWhileDecisionPending,                  \* Holding guard (TRUE in current code)
-  DiscardQueuedTurnAcquiresQueueAuthority               \* Holding guard (TRUE in current code)
+  DiscardQueuedTurnAcquiresQueueAuthority,              \* Holding guard (TRUE in current code)
+  EraseHistoryLeavesLiveQueueClaimAlone                 \* Finding TQ-6 (FALSE in current code)
 
 VARIABLES
   queueItem,                    \* "none" | "unaccepted" | "accepted"
   claimStatus,                  \* "none" | "claimed" | "retry_required"
+  claimTurnTerminal,            \* BOOLEAN: the claim's turnId is in the terminal turn set
   activeRunInFlight,            \* BOOLEAN: runQueue owns withQueueAuthority / queueRuns has chatId
+  turnPhase,                    \* "none" | "pre" | "locked" | "post"
   pendingDecision,              \* BOOLEAN: unanswered decision or pending continuation
   didReconcileCrashedClaim,     \* BOOLEAN: witness for legitimate crash reconciliation
   didCleanDiscard,              \* BOOLEAN: witness for legitimate discardQueuedTurn
   didCleanComplete,             \* BOOLEAN: witness for legitimate run completion
+  didCleanErase,                \* BOOLEAN: witness for an erase that settles a crashed run's claim
   corruptedLiveClaim,           \* BOOLEAN: TQ-4 violated
   claimedUnacceptedItem,        \* BOOLEAN: TQ-5 violated
   claimedDuringPendingDecision, \* BOOLEAN: holding guard 1 violated
-  discardRacedLiveRun           \* BOOLEAN: holding guard 2 violated
+  discardRacedLiveRun,          \* BOOLEAN: holding guard 2 violated
+  eraseCorruptedLiveClaim       \* BOOLEAN: TQ-6 violated
 
 vars == <<
-  queueItem, claimStatus, activeRunInFlight, pendingDecision,
-  didReconcileCrashedClaim, didCleanDiscard, didCleanComplete,
+  queueItem, claimStatus, claimTurnTerminal, activeRunInFlight, turnPhase, pendingDecision,
+  didReconcileCrashedClaim, didCleanDiscard, didCleanComplete, didCleanErase,
   corruptedLiveClaim, claimedUnacceptedItem,
-  claimedDuringPendingDecision, discardRacedLiveRun
+  claimedDuringPendingDecision, discardRacedLiveRun, eraseCorruptedLiveClaim
 >>
+
+witnesses == <<didReconcileCrashedClaim, didCleanDiscard, didCleanComplete, didCleanErase>>
+violations == <<corruptedLiveClaim, claimedUnacceptedItem, claimedDuringPendingDecision,
+                discardRacedLiveRun, eraseCorruptedLiveClaim>>
 
 TypeOK ==
   /\ queueItem \in {"none", "unaccepted", "accepted"}
   /\ claimStatus \in {"none", "claimed", "retry_required"}
+  /\ claimTurnTerminal \in BOOLEAN
   /\ activeRunInFlight \in BOOLEAN
+  /\ turnPhase \in {"none", "pre", "locked", "post"}
   /\ pendingDecision \in BOOLEAN
   /\ didReconcileCrashedClaim \in BOOLEAN
   /\ didCleanDiscard \in BOOLEAN
   /\ didCleanComplete \in BOOLEAN
+  /\ didCleanErase \in BOOLEAN
   /\ corruptedLiveClaim \in BOOLEAN
   /\ claimedUnacceptedItem \in BOOLEAN
   /\ claimedDuringPendingDecision \in BOOLEAN
   /\ discardRacedLiveRun \in BOOLEAN
+  /\ eraseCorruptedLiveClaim \in BOOLEAN
 
 Init ==
   /\ queueItem = "none"
   /\ claimStatus = "none"
+  /\ claimTurnTerminal = FALSE
   /\ activeRunInFlight = FALSE
+  /\ turnPhase = "none"
   /\ pendingDecision = FALSE
   /\ didReconcileCrashedClaim = FALSE
   /\ didCleanDiscard = FALSE
   /\ didCleanComplete = FALSE
+  /\ didCleanErase = FALSE
   /\ corruptedLiveClaim = FALSE
   /\ claimedUnacceptedItem = FALSE
   /\ claimedDuringPendingDecision = FALSE
   /\ discardRacedLiveRun = FALSE
+  /\ eraseCorruptedLiveClaim = FALSE
+
+\* ChatQueueStore.reconcile() applied to the current claim.
+ReconciledClaim ==
+  IF claimStatus = "none" THEN "none"
+  ELSE IF claimTurnTerminal THEN "none"
+  ELSE IF claimStatus = "claimed" THEN "retry_required"
+  ELSE claimStatus
+ReconciledItem ==
+  IF claimStatus # "none" /\ claimTurnTerminal THEN "none" ELSE queueItem
+ReconcileChangesClaim == ReconciledClaim # claimStatus
 
 \* Athlete enqueues a message carrying attachments
 EnqueueWithAttachment ==
@@ -74,19 +115,15 @@ EnqueueWithAttachment ==
   /\ queueItem' = IF EnqueueHoldsQueueAuthorityAcrossAttachmentAcceptance
                     THEN "accepted"
                     ELSE "unaccepted"
-  /\ UNCHANGED <<claimStatus, activeRunInFlight, pendingDecision,
-                 didReconcileCrashedClaim, didCleanDiscard, didCleanComplete,
-                 corruptedLiveClaim, claimedUnacceptedItem,
-                 claimedDuringPendingDecision, discardRacedLiveRun>>
+  /\ UNCHANGED <<claimStatus, claimTurnTerminal, activeRunInFlight, turnPhase,
+                 pendingDecision, witnesses, violations>>
 
 \* acceptQueuedMessage succeeds after enqueueChatMessage wrote to ChatQueueStore
 AcceptQueuedAttachmentSucceeds ==
   /\ queueItem = "unaccepted"
   /\ queueItem' = "accepted"
-  /\ UNCHANGED <<claimStatus, activeRunInFlight, pendingDecision,
-                 didReconcileCrashedClaim, didCleanDiscard, didCleanComplete,
-                 corruptedLiveClaim, claimedUnacceptedItem,
-                 claimedDuringPendingDecision, discardRacedLiveRun>>
+  /\ UNCHANGED <<claimStatus, claimTurnTerminal, activeRunInFlight, turnPhase,
+                 pendingDecision, witnesses, violations>>
 
 \* acceptQueuedMessage fails and attempts removeQueuedChatMessage rollback
 AcceptQueuedAttachmentFails ==
@@ -96,18 +133,16 @@ AcceptQueuedAttachmentFails ==
             /\ UNCHANGED claimedUnacceptedItem
        ELSE /\ queueItem' = "unaccepted"
             /\ claimedUnacceptedItem' = TRUE
-  /\ UNCHANGED <<claimStatus, activeRunInFlight, pendingDecision,
-                 didReconcileCrashedClaim, didCleanDiscard, didCleanComplete,
-                 corruptedLiveClaim, claimedDuringPendingDecision, discardRacedLiveRun>>
+  /\ UNCHANGED <<claimStatus, claimTurnTerminal, activeRunInFlight, turnPhase,
+                 pendingDecision, witnesses, corruptedLiveClaim,
+                 claimedDuringPendingDecision, discardRacedLiveRun, eraseCorruptedLiveClaim>>
 
 \* Coach decision becomes pending or resolves while idle
 TogglePendingDecision ==
   /\ ~activeRunInFlight
   /\ pendingDecision' = ~pendingDecision
-  /\ UNCHANGED <<queueItem, claimStatus, activeRunInFlight,
-                 didReconcileCrashedClaim, didCleanDiscard, didCleanComplete,
-                 corruptedLiveClaim, claimedUnacceptedItem,
-                 claimedDuringPendingDecision, discardRacedLiveRun>>
+  /\ UNCHANGED <<queueItem, claimStatus, claimTurnTerminal, activeRunInFlight, turnPhase,
+                 witnesses, violations>>
 
 \* runQueue acquires withQueueAuthority and claims queue head
 RunQueueClaimHead ==
@@ -116,11 +151,13 @@ RunQueueClaimHead ==
   /\ queueItem # "none"
   /\ (RunQueueRefusesWhileDecisionPending => ~pendingDecision)
   /\ activeRunInFlight' = TRUE
+  /\ turnPhase' = "pre"
   /\ claimStatus' = "claimed"
+  /\ claimTurnTerminal' = FALSE
   /\ claimedUnacceptedItem' = (claimedUnacceptedItem \/ queueItem = "unaccepted")
   /\ claimedDuringPendingDecision' = (claimedDuringPendingDecision \/ pendingDecision)
-  /\ UNCHANGED <<queueItem, pendingDecision, didReconcileCrashedClaim,
-                 didCleanDiscard, didCleanComplete, corruptedLiveClaim, discardRacedLiveRun>>
+  /\ UNCHANGED <<queueItem, pendingDecision, witnesses, corruptedLiveClaim,
+                 discardRacedLiveRun, eraseCorruptedLiveClaim>>
 
 \* runQueue enters withQueueAuthority to retry a recovery claim (before retryChatQueueClaim flips status)
 RunQueueEnterRetryAuthority ==
@@ -129,68 +166,119 @@ RunQueueEnterRetryAuthority ==
   /\ (RunQueueRefusesWhileDecisionPending => ~pendingDecision)
   /\ activeRunInFlight' = TRUE
   /\ claimedDuringPendingDecision' = (claimedDuringPendingDecision \/ pendingDecision)
-  /\ UNCHANGED <<queueItem, claimStatus, pendingDecision, didReconcileCrashedClaim,
-                 didCleanDiscard, didCleanComplete, corruptedLiveClaim,
-                 claimedUnacceptedItem, discardRacedLiveRun>>
+  /\ UNCHANGED <<queueItem, claimStatus, claimTurnTerminal, turnPhase, pendingDecision,
+                 witnesses, corruptedLiveClaim, claimedUnacceptedItem,
+                 discardRacedLiveRun, eraseCorruptedLiveClaim>>
 
-\* runQueue finishes flipping recovery claim back to claimed
+\* runQueue finishes flipping recovery claim back to claimed, then awaits attachment prep
 RunQueuePromoteRetryToClaimed ==
   /\ activeRunInFlight
+  /\ turnPhase = "none"
   /\ claimStatus = "retry_required"
   /\ claimStatus' = "claimed"
-  /\ UNCHANGED <<queueItem, activeRunInFlight, pendingDecision,
-                 didReconcileCrashedClaim, didCleanDiscard, didCleanComplete,
-                 corruptedLiveClaim, claimedUnacceptedItem,
-                 claimedDuringPendingDecision, discardRacedLiveRun>>
+  /\ turnPhase' = "pre"
+  /\ UNCHANGED <<queueItem, claimTurnTerminal, activeRunInFlight, pendingDecision,
+                 witnesses, violations>>
 
-\* Live run completes and deletes claimed item
+\* agent.chat -> withConversationTurn takes the session lock
+RunQueueTakesSessionLock ==
+  /\ activeRunInFlight
+  /\ turnPhase = "pre"
+  /\ turnPhase' = "locked"
+  /\ UNCHANGED <<queueItem, claimStatus, claimTurnTerminal, activeRunInFlight,
+                 pendingDecision, witnesses, violations>>
+
+\* agent.chat appends turn-completed (terminalTurnIds gains the turnId) and releases the lock
+RunQueueTurnRecorded ==
+  /\ activeRunInFlight
+  /\ turnPhase = "locked"
+  /\ turnPhase' = "post"
+  /\ claimTurnTerminal' = (claimStatus # "none")
+  /\ UNCHANGED <<queueItem, claimStatus, activeRunInFlight, pendingDecision,
+                 witnesses, violations>>
+
+\* completeChatQueueClaim finds its claim id (complete() does not check the status) and
+\* deletes the claimed item
 RunQueueCompletes ==
   /\ activeRunInFlight
-  /\ claimStatus = "claimed"
+  /\ turnPhase = "post"
+  /\ claimStatus # "none"
   /\ activeRunInFlight' = FALSE
+  /\ turnPhase' = "none"
   /\ claimStatus' = "none"
+  /\ claimTurnTerminal' = FALSE
   /\ queueItem' = "none"
   /\ didCleanComplete' = TRUE
-  /\ UNCHANGED <<pendingDecision, didReconcileCrashedClaim, didCleanDiscard,
-                 corruptedLiveClaim, claimedUnacceptedItem,
-                 claimedDuringPendingDecision, discardRacedLiveRun>>
+  /\ UNCHANGED <<pendingDecision, didReconcileCrashedClaim, didCleanDiscard, didCleanErase,
+                 violations>>
+
+\* completeChatQueueClaim throws "The queue claim changed before completion."; the catch's
+\* requireChatQueueRetry throws "...before recovery." and runQueue rethrows.
+RunQueueClaimVanished ==
+  /\ activeRunInFlight
+  /\ turnPhase = "post"
+  /\ claimStatus = "none"
+  /\ activeRunInFlight' = FALSE
+  /\ turnPhase' = "none"
+  /\ UNCHANGED <<queueItem, claimStatus, claimTurnTerminal, pendingDecision,
+                 witnesses, violations>>
 
 \* Daemon crashes mid-run leaving an orphaned "claimed" record on disk
 DaemonCrashMidRun ==
   /\ activeRunInFlight
-  /\ claimStatus = "claimed"
+  /\ claimStatus # "none"
   /\ activeRunInFlight' = FALSE
-  /\ UNCHANGED <<queueItem, claimStatus, pendingDecision,
-                 didReconcileCrashedClaim, didCleanDiscard, didCleanComplete,
-                 corruptedLiveClaim, claimedUnacceptedItem,
-                 claimedDuringPendingDecision, discardRacedLiveRun>>
+  /\ turnPhase' = "none"
+  /\ UNCHANGED <<queueItem, claimStatus, claimTurnTerminal, pendingDecision,
+                 witnesses, violations>>
 
 \* getChatQueue -> snapshot() -> ChatQueueStore.reconcile()
 \* Legitimately reconciles orphaned claims after a crash; corrupts LIVE claims if unserialized!
 GetChatQueueReconcile ==
-  /\ claimStatus = "claimed"
+  /\ ReconcileChangesClaim
   /\ (GetChatQueueAcquiresQueueAuthority => ~activeRunInFlight)
-  /\ claimStatus' = "retry_required"
+  /\ claimStatus' = ReconciledClaim
+  /\ queueItem' = ReconciledItem
+  /\ claimTurnTerminal' = (claimTurnTerminal /\ ReconciledClaim # "none")
   /\ IF activeRunInFlight
        THEN /\ corruptedLiveClaim' = TRUE
             /\ UNCHANGED didReconcileCrashedClaim
        ELSE /\ didReconcileCrashedClaim' = TRUE
             /\ UNCHANGED corruptedLiveClaim
-  /\ UNCHANGED <<queueItem, activeRunInFlight, pendingDecision,
-                 didCleanDiscard, didCleanComplete, claimedUnacceptedItem,
-                 claimedDuringPendingDecision, discardRacedLiveRun>>
+  /\ UNCHANGED <<activeRunInFlight, turnPhase, pendingDecision,
+                 didCleanDiscard, didCleanComplete, didCleanErase, claimedUnacceptedItem,
+                 claimedDuringPendingDecision, discardRacedLiveRun, eraseCorruptedLiveClaim>>
 
 \* discardQueuedTurn removes a retry_required claim
 DiscardQueuedTurn ==
   /\ claimStatus = "retry_required"
   /\ (DiscardQueuedTurnAcquiresQueueAuthority => ~activeRunInFlight)
   /\ claimStatus' = "none"
+  /\ claimTurnTerminal' = FALSE
   /\ queueItem' = "none"
   /\ didCleanDiscard' = (didCleanDiscard \/ ~activeRunInFlight)
   /\ discardRacedLiveRun' = (discardRacedLiveRun \/ activeRunInFlight)
-  /\ UNCHANGED <<activeRunInFlight, pendingDecision, didReconcileCrashedClaim,
+  /\ UNCHANGED <<activeRunInFlight, turnPhase, pendingDecision, didReconcileCrashedClaim,
+                 didCleanComplete, didCleanErase, corruptedLiveClaim, claimedUnacceptedItem,
+                 claimedDuringPendingDecision, eraseCorruptedLiveClaim>>
+
+\* Settings > Delete everything (or a dated scope). turnRunning() returns BUSY while the
+\* session lock is held, and withLock waits for it, so the erase runs only outside "locked".
+\* Under the lock, queuedMessages() -> getChatQueue() reconciles the claim; then the erase
+\* returns BUSY if items remain, or erases (removeChatQueueIfEmpty) when the queue is empty.
+EraseHistory ==
+  /\ turnPhase # "locked"
+  /\ (EraseHistoryLeavesLiveQueueClaimAlone => ~activeRunInFlight)
+  /\ claimStatus' = ReconciledClaim
+  /\ queueItem' = ReconciledItem
+  /\ claimTurnTerminal' = (claimTurnTerminal /\ ReconciledClaim # "none")
+  /\ eraseCorruptedLiveClaim' = (eraseCorruptedLiveClaim \/ (activeRunInFlight /\ ReconcileChangesClaim))
+  /\ didReconcileCrashedClaim' = (didReconcileCrashedClaim \/ (~activeRunInFlight /\ ReconcileChangesClaim))
+  /\ didCleanErase' = (didCleanErase \/
+                        (~activeRunInFlight /\ ReconcileChangesClaim /\ ReconciledItem = "none"))
+  /\ UNCHANGED <<activeRunInFlight, turnPhase, pendingDecision, didCleanDiscard,
                  didCleanComplete, corruptedLiveClaim, claimedUnacceptedItem,
-                 claimedDuringPendingDecision>>
+                 claimedDuringPendingDecision, discardRacedLiveRun>>
 
 Next ==
   \/ EnqueueWithAttachment
@@ -200,10 +288,14 @@ Next ==
   \/ RunQueueClaimHead
   \/ RunQueueEnterRetryAuthority
   \/ RunQueuePromoteRetryToClaimed
+  \/ RunQueueTakesSessionLock
+  \/ RunQueueTurnRecorded
   \/ RunQueueCompletes
+  \/ RunQueueClaimVanished
   \/ DaemonCrashMidRun
   \/ GetChatQueueReconcile
   \/ DiscardQueuedTurn
+  \/ EraseHistory
 
 Spec == Init /\ [][Next]_vars
 
@@ -214,9 +306,11 @@ DiscardNeverRacesActiveClaim == ~discardRacedLiveRun
 \* --- Finding invariants ---
 GetChatQueueNeverCorruptsLiveClaim == ~corruptedLiveClaim
 EnqueueNeverExposesUnacceptedAttachmentsToClaim == ~claimedUnacceptedItem
+EraseHistoryNeverCorruptsLiveClaim == ~eraseCorruptedLiveClaim
 
 \* --- Witness invariants ---
 WitnessCleanComplete == ~didCleanComplete
 WitnessCleanDiscard == ~didCleanDiscard
 WitnessReconcileCrashedClaim == ~didReconcileCrashedClaim
+WitnessCleanErase == ~didCleanErase
 =============================================================================

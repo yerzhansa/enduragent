@@ -12,6 +12,7 @@ export type FlagName =
   | "RetryDecisionCoordinatesWithActionTask"
   | "ProtocolFaultKeepsOrRefreshesPersistedDecision"
   | "CapLiftedCoordinatesWithActionTask"
+  | "HistoryErasedRelaunchesSavedChoice"
   | "ClientGuardsAnswerAndSkipWhileBusy"
   | "DaemonRejectsMutatingSavedAnswer";
 
@@ -67,6 +68,9 @@ export interface ModelSpec {
 const CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
 const DECISION_PANEL = "apps/desktop-renderer/src/ui/chat/CoachDecisionPanel.tsx";
 const COACH_AGENT = "packages/engine/src/agent/coach-agent.ts";
+const DELETE_HISTORY = "packages/coach/src/coach-timeline/delete-history.ts";
+const HISTORY_SLICE = "apps/desktop-renderer/src/state/conversation-history-slice.ts";
+const CONTINUOUS_CONVERSATION = "packages/engine/src/agent/continuous-conversation.ts";
 
 export const COVERED: readonly Covered[] = [
   { file: CONTROLLER, kind: "block", needle: "if (requestedDecision !== undefined) {", nth: 2, models: "coach-decision" },
@@ -78,6 +82,12 @@ export const COVERED: readonly Covered[] = [
   { file: CONTROLLER, kind: "block", needle: "skipDecision(decisionId) {", models: "coach-decision" },
   { file: DECISION_PANEL, kind: "block", needle: "export function CoachDecisionPanel(", models: "coach-decision" },
   { file: COACH_AGENT, kind: "block", needle: "async answerCoachDecision(", models: "coach-decision" },
+  { file: COACH_AGENT, kind: "block", needle: "async skipCoachDecision(", models: "coach-decision" },
+  { file: CONTINUOUS_CONVERSATION, kind: "block", needle: "export function withConversationTurn<T>(", models: "coach-decision" },
+  { file: CONTROLLER, kind: "block", needle: "async historyErased() {", models: "coach-decision" },
+  { file: CONTROLLER, kind: "block", needle: "const refreshDecision = async (", models: "coach-decision" },
+  { file: DELETE_HISTORY, kind: "block", needle: "export async function deleteConversationHistory(", models: "coach-decision" },
+  { file: HISTORY_SLICE, kind: "block", needle: "export function conversationTurnBusy(", models: "coach-decision" },
 ];
 
 export const MODELS: readonly ModelSpec[] = [
@@ -125,6 +135,18 @@ export const MODELS: readonly ModelSpec[] = [
         },
       },
       {
+        name: "HistoryErasedRelaunchesSavedChoice",
+        says: "controller.ts historyErased() relaunches a pending saved choice with continueDecision('resumeCoachDecision', ...) after refreshDecision(), or never clears decisionError",
+        read: (s) => {
+          const erased = s.code(s.block(CONTROLLER, "async historyErased() {"));
+          const refresh = s.code(s.block(CONTROLLER, "const refreshDecision = async ("));
+          const refreshes = /\brefreshDecision\b/.test(erased);
+          const clearsError = /decisionError\s*=\s*null/.test(refresh);
+          const relaunches = /continueDecision\s*\(\s*"resumeCoachDecision"/.test(erased);
+          return !refreshes || !clearsError || relaunches;
+        },
+      },
+      {
         name: "ClientGuardsAnswerAndSkipWhileBusy",
         says: 'controller.ts answerDecision() and skipDecision() refuse when state.status === "streaming", decisionActionTask !== undefined, or decision?.status !== "unanswered"',
         read: (s) => {
@@ -139,10 +161,18 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "DaemonRejectsMutatingSavedAnswer",
-        says: "coach-agent.ts answerCoachDecision() throws when an already-answered decision receives a different answer",
+        says: "coach-agent.ts answerCoachDecision() and skipCoachDecision() run under the chat's session lock (withConversationTurn -> withSessionLock), and answerCoachDecision() throws when an already-answered decision receives a different answer",
         read: (s) => {
           const fn = s.code(s.block(COACH_AGENT, "async answerCoachDecision("));
+          const skip = s.code(s.block(COACH_AGENT, "async skipCoachDecision("));
+          const turn = s.code(s.block(CONTINUOUS_CONVERSATION, "export function withConversationTurn<T>("));
+          const locked = (body: string): boolean =>
+            /return\s+withSessionLock\s*\(\s*request\.chatId\s*,/.test(body) ||
+            (/return\s+withConversationTurn\s*\([^,]+,\s*request\.chatId\s*,/.test(body) &&
+              /return\s+withSessionLock\s*\(\s*chatId\s*,\s*work\s*\)/.test(turn));
           return (
+            locked(fn) &&
+            locked(skip) &&
             /current\.status\s*===\s*"answered"/.test(fn) &&
             /JSON\.stringify\s*\(\s*current\.answer\s*\)\s*!==\s*JSON\.stringify\s*\(\s*request\.answer\s*\)\s*\)\s*\{\s*throw\b/.test(
               fn,
@@ -174,7 +204,7 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.DaemonRejectsMutatingSavedAnswer,
             fixedWith: { DaemonRejectsMutatingSavedAnswer: true },
-            because: "coach-agent.ts answerCoachDecision() no longer rejects conflicting answers.",
+            because: "coach-agent.ts answerCoachDecision() no longer rejects conflicting answers, or answer/skip no longer run under the chat's session lock.",
           },
         ],
         breakWith: [{ DaemonRejectsMutatingSavedAnswer: false }],
@@ -244,6 +274,22 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ CapLiftedCoordinatesWithActionTask: false }],
         witness: "WitnessCleanCapLiftResume",
       },
+      {
+        name: "HistoryEraseNeverStrandsSavedChoice",
+        says: "Erasing conversation history while a saved Coach Decision choice is pending never clears its error without relaunching the choice.",
+        harm: "After a time-scoped erase the decision card turns into a busy spinner with no Retry and Chat stays locked until the app restarts.",
+        breaksWhen: [
+          {
+            when: (f) => !f.HistoryErasedRelaunchesSavedChoice,
+            fixedWith: { HistoryErasedRelaunchesSavedChoice: true },
+            finding: "CD-5",
+            because:
+              "controller.ts historyErased() calls refreshDecision(), which clears decisionError and sets decisionPhase = \"recovering\", and never calls continueDecision('resumeCoachDecision', ...).",
+          },
+        ],
+        breakWith: [{ HistoryErasedRelaunchesSavedChoice: false }],
+        witness: "WitnessEraseWithSavedChoice",
+      },
     ],
     steps: {
       Initial: "Initial chat state with no active Coach Decision",
@@ -260,6 +306,7 @@ export const MODELS: readonly ModelSpec[] = [
       ActionTaskFinallyFinishes: "decisionActionTask finally block completes and clears",
       RetryDecisionClicked: "Athlete clicks Retry Decision",
       CapLiftedTriggered: "Spend cap lifted (capLifted() runs)",
+      HistoryErasedRefresh: "Athlete erases older conversation history in Settings; historyErased() re-reads the decision",
     },
   },
 ];
