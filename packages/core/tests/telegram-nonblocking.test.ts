@@ -354,8 +354,9 @@ describe("non-blocking dispatch", () => {
 describe("setMyCommands menu list", () => {
   it("includes the full command set (with start) and excludes snapshot when reference is present", async () => {
     const reference: StubReference = { runSync: vi.fn(), loadLatest: vi.fn() };
-    const { bot } = await buildBot({ reference });
-    await vi.waitFor(() => expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16));
+    const { bot, drainPending } = await buildBot({ reference });
+    await drainPending();
+    expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16);
     const menu = bot.api.setMyCommands.mock.calls[0][0] as {
       command: string;
       description: string;
@@ -382,8 +383,9 @@ describe("setMyCommands menu list", () => {
   });
 
   it("excludes sync when reference is undefined", async () => {
-    const { bot } = await buildBot();
-    await vi.waitFor(() => expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16));
+    const { bot, drainPending } = await buildBot();
+    await drainPending();
+    expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16);
     const menu = bot.api.setMyCommands.mock.calls[0][0] as {
       command: string;
       description: string;
