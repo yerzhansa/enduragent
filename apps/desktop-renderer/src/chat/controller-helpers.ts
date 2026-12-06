@@ -11,7 +11,7 @@ import {
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient } from "../coach-client";
 import { DESKTOP_CHAT_ID, type ChatAction } from "../turn-state";
-import type { TimelineHydrationControls } from "./hydration";
+import type { TimelineHydrationControls, TranscriptHydrator } from "./hydration";
 import type { ChatState } from "./message-state";
 import type {
   PlanCreationEditableStep,
@@ -262,6 +262,7 @@ export interface ChatController {
   retry(): Promise<void>;
   discardRetry(): Promise<void>;
   loadEarlier(): Promise<void>;
+  readonly timeline: Pick<TranscriptHydrator, "loadLater" | "loadWindow" | "reload">;
   retryHydration(): Promise<void>;
   retryMigration(): Promise<void>;
   historyErased(): Promise<void>;

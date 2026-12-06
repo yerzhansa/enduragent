@@ -32,6 +32,8 @@ export const COACH_RPC_CALL_TIMEOUT_MS: Record<CoachRpcMethodName, number> = {
   deleteConversationHistory: 120_000,
   getConversationMigration: 30_000,
   retryConversationMigration: 11 * 60_000,
+  searchTimeline: 30_000,
+  listTimelineDays: 30_000,
   getAthleteState: 30_000,
   getPlanningReadModel: 30_000,
   "plan.list": 30_000,

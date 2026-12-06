@@ -28,6 +28,7 @@ import { PlanCreationDiscardConsequence } from "./plan-creation/chrome";
 import { PlanCreationConversation } from "./plan-creation/FlowCard";
 import { AddOpenRouterCreditsButton } from "./Notice";
 import { useWireMessageText } from "./use-wire-message-text";
+import { useRowHighlight } from "./search-marks";
 
 function PlanHandoffCard(props: { readonly suggestion: PlanHandoffSuggestion }): ReactElement {
   const { say } = usePhrasebook();
@@ -119,6 +120,7 @@ function MessageRow(props: {
   });
   const streaming = message.role === "coach" && message.delivery === "streaming";
   const silent = message.historical || message.role === "athlete";
+  const highlight = useRowHighlight(message.id);
 
   const turn = (
     <ChatTurn
@@ -134,6 +136,7 @@ function MessageRow(props: {
           : undefined
       }
       data-message-id={message.id}
+      data-timeline-seq={message.seq}
       data-delivery={message.delivery}
       aria-live={silent ? "off" : undefined}
       aria-atomic={message.role === "coach" ? "true" : "false"}
@@ -172,14 +175,14 @@ function MessageRow(props: {
           {message.retry === true ? (
             <FailedAthleteLine message={message} />
           ) : message.text.length === 0 ? null : (
-            <AthleteMessage text={message.text} />
+            <AthleteMessage text={message.text} highlight={highlight} />
           )}
         </div>
       ) : streaming && props.bufferedStreaming && message.message === undefined ? (
         <StreamingMessage messageId={message.id} />
       ) : (
         <div className="min-w-0">
-          <CoachMessage text={message.text} message={message.message} />
+          <CoachMessage text={message.text} message={message.message} highlight={highlight} />
           {message.planReference === undefined ? null : (
             <PlanReferenceCard selection={message.planReference} />
           )}

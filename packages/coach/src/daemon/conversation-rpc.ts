@@ -40,5 +40,13 @@ export async function callConversationMethod(
       return required(operations.retryConversationMigration)(
         registry.retryConversationMigration.requestSchema.parse(params),
       );
+    case "searchTimeline":
+      return required(operations.searchTimeline)(
+        registry.searchTimeline.requestSchema.parse(params),
+      );
+    case "listTimelineDays":
+      return required(operations.listTimelineDays)(
+        registry.listTimelineDays.requestSchema.parse(params),
+      );
   }
 }

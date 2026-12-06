@@ -45,7 +45,14 @@ function timelineItems(entries: readonly TranscriptPageEntry[]): readonly Timeli
 function controls(patch: Partial<ChatViewControls> = {}): ChatViewControls {
   return {
     workBlocked: false,
-    hydration: { status: "ready", hasEarlier: false, revision: 1, change: "none", items: [] },
+    hydration: {
+      status: "ready",
+      hasEarlier: false,
+      hasLater: false,
+      revision: 1,
+      change: "none",
+      items: [],
+    },
     ...patch,
   };
 }
@@ -98,6 +105,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "loading",
           hasEarlier: true,
+          hasLater: true,
           revision: 3,
           change: "prepend",
           items: [],
@@ -174,6 +182,7 @@ describe("chat view adapter", () => {
       announcement: null,
       hydrationStatus: "loading",
       hydrationHasEarlier: true,
+      hydrationHasLater: true,
       hydrationRevision: 3,
       hydrationChange: "prepend",
     });
@@ -342,6 +351,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems(entries),
@@ -419,6 +429,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems(entries),
@@ -433,6 +444,7 @@ describe("chat view adapter", () => {
           id: "history:athlete:turn-retry",
           occurredAtMs: Date.parse("1998-08-24T08:05:00.000Z"),
           localDay: "1998-08-24",
+          seq: 1,
           turnId: "turn-retry",
           role: "athlete",
           text: "",
@@ -447,6 +459,7 @@ describe("chat view adapter", () => {
           id: "history:coach:turn-retry",
           occurredAtMs: Date.parse("1998-08-24T08:05:00.000Z"),
           localDay: "1998-08-24",
+          seq: 1,
           turnId: "turn-retry",
           role: "coach",
           text: "Interrupted response.",
@@ -460,6 +473,7 @@ describe("chat view adapter", () => {
           id: "history:coach:turn-retry:attempt:2",
           occurredAtMs: Date.parse("1998-08-24T08:06:00.000Z"),
           localDay: "1998-08-24",
+          seq: 2,
           turnId: "turn-retry",
           role: "coach",
           text: "Recovered response.",
@@ -503,6 +517,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -541,6 +556,7 @@ describe("chat view adapter", () => {
           id: "history:decision-athlete:decision-stopped",
           occurredAtMs: Date.parse("1998-08-24T08:00:00.000Z"),
           localDay: "1998-08-24",
+          seq: 1,
           role: "athlete",
           delivery: "complete",
           historical: true,
@@ -553,6 +569,7 @@ describe("chat view adapter", () => {
           id: "history:coach:turn-stopped",
           occurredAtMs: Date.parse("1998-08-24T08:02:00.000Z"),
           localDay: "1998-08-24",
+          seq: 3,
           turnId: "turn-stopped",
           role: "coach",
           delivery: "interrupted",
@@ -590,6 +607,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -753,6 +771,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
           items: timelineItems([
@@ -844,6 +863,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
           items: timelineItems(entries),
@@ -921,6 +941,7 @@ describe("chat view adapter", () => {
           hydration: {
             status: "ready",
             hasEarlier: false,
+            hasLater: false,
             revision: 2,
             change: "initial",
             items: timelineItems(entries),
@@ -971,6 +992,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
           items: timelineItems(entries),
@@ -1107,6 +1129,7 @@ describe("chat view adapter", () => {
       inputDisabled: false,
       hydrationStatus: "idle",
       hydrationHasEarlier: false,
+      hydrationHasLater: false,
       hydrationRevision: 0,
       hydrationChange: "none",
     });
@@ -1285,6 +1308,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1333,6 +1357,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1392,6 +1417,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1459,6 +1485,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1499,6 +1526,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1755,6 +1783,19 @@ describe("chat scroll anchor", () => {
 
     expect(element.scrollTop).toBe(320);
     element.remove();
+  });
+
+  it("leaves the reading position alone when a search window or a later page loads", () => {
+    const anchor = createChatScrollAnchor();
+    const element = host(1000, 400, 600);
+    anchor.attach(element);
+
+    for (const hydrationChange of ["window", "append"] as const) {
+      anchor.capture();
+      grow(element, element.scrollHeight + 500);
+      anchor.apply({ hydrationChanged: true, hydrationChange });
+      expect(element.scrollTop).toBe(600);
+    }
   });
 
   it("preserves the reading position when earlier messages are prepended", () => {
@@ -2042,6 +2083,7 @@ describe("follow-latest anchoring", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
           items: [],

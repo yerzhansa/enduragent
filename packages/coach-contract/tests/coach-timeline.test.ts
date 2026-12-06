@@ -5,7 +5,11 @@ import {
   DeleteConversationHistoryRpcResultSchema,
   GetTimelinePageRpcParamsSchema,
   GetTimelinePageRpcResultSchema,
+  ListTimelineDaysRpcParamsSchema,
+  ListTimelineDaysRpcResultSchema,
   MAX_TIMELINE_PAGE_RESPONSE_BYTES,
+  SearchTimelineRpcParamsSchema,
+  SearchTimelineRpcResultSchema,
 } from "../src/index.js";
 
 const turnItem = (seq: number, coachText: string) => ({
@@ -27,6 +31,7 @@ describe("coach timeline RPC schemas", () => {
       { kind: "before", seq: 3 },
       { kind: "after", seq: 3 },
       { kind: "day", localDay: "1998-03-02" },
+      { kind: "around", seq: 3 },
     ]) {
       expect(GetTimelinePageRpcParamsSchema.parse({ anchor, limit: 50 })).toEqual({
         anchor,
@@ -137,5 +142,50 @@ describe("coach timeline RPC schemas", () => {
         failureCode: "Here are my notes from the weekend rides.",
       }),
     ).toThrow();
+  });
+
+  it("bounds a search request and keeps a result page inside its total", () => {
+    expect(
+      SearchTimelineRpcParamsSchema.parse({
+        query: "long ride",
+        limit: 50,
+        cursor: { kind: "before", seq: 9 },
+      }),
+    ).toEqual({ query: "long ride", limit: 50, cursor: { kind: "before", seq: 9 } });
+    for (const params of [
+      { query: "", limit: 1 },
+      { query: "x".repeat(201), limit: 1 },
+      { query: "ride", limit: 51 },
+      { query: "ride", limit: 1, cursor: { kind: "after", seq: 0 } },
+    ]) {
+      expect(() => SearchTimelineRpcParamsSchema.parse(params)).toThrow();
+    }
+    const results = {
+      schemaVersion: 1,
+      status: "results",
+      total: 3,
+      firstIndex: 1,
+      matches: [
+        { seq: 4, localDay: "1998-03-02" },
+        { seq: 9, localDay: "1998-03-03" },
+      ],
+    };
+    expect(SearchTimelineRpcResultSchema.parse(results)).toEqual(results);
+    expect(() => SearchTimelineRpcResultSchema.parse({ ...results, firstIndex: 2 })).toThrow();
+  });
+
+  it("lists the days of one month with the first day and today", () => {
+    expect(ListTimelineDaysRpcParamsSchema.parse({ month: "1998-03" })).toEqual({
+      month: "1998-03",
+    });
+    expect(() => ListTimelineDaysRpcParamsSchema.parse({ month: "1998-13" })).toThrow();
+    const result = {
+      schemaVersion: 1,
+      month: "1998-03",
+      days: ["1998-03-02", "1998-03-31"],
+      firstDay: "1998-02-27",
+      today: "1998-03-31",
+    };
+    expect(ListTimelineDaysRpcResultSchema.parse(result)).toEqual(result);
   });
 });

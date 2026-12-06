@@ -98,6 +98,7 @@ const EXEMPT_DIRECTIVES: readonly RegExp[] = [
   /^\/\/\/\s*<reference\b/u,
   /^\/\*\s*[#@]__PURE__\s*\*\/$/u,
   /^\/\*\s*@vite-ignore\s*\*\/$/u,
+  /^\/\/\s*trademark-lint:skip-file$/u,
 ];
 const TEST_EXEMPT_DIRECTIVES: readonly RegExp[] = [
   /^\/[/*]\s*@ts-expect-error\b/u,

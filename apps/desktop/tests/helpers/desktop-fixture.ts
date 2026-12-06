@@ -12,10 +12,12 @@ import {
   GetPlanningReadModelRpcResultSchema,
   GetTimelinePageRpcResultSchema,
   ListPlansResultSchema,
+  ListTimelineDaysRpcResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
   PlanChangeApplyRpcResultSchema,
   PlanCalendarRpcResultSchema,
+  SearchTimelineRpcResultSchema,
   type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
 import type {
@@ -464,6 +466,16 @@ export async function launchDesktopFixture(input: {
     async retryConversationMigration(request) {
       return ConversationMigrationRpcResultSchema.parse(
         finalFrame(await invoke("retryConversationMigration", request)),
+      );
+    },
+    async searchTimeline(request) {
+      return SearchTimelineRpcResultSchema.parse(
+        finalFrame(await invoke("searchTimeline", request)),
+      );
+    },
+    async listTimelineDays(request) {
+      return ListTimelineDaysRpcResultSchema.parse(
+        finalFrame(await invoke("listTimelineDays", request)),
       );
     },
     async configureRuntime(request) {
