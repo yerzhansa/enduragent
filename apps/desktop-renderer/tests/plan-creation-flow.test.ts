@@ -239,6 +239,47 @@ describe("plan creation flow", () => {
     });
   });
 
+  it("drops typed limits that return after another card replaced the Limits editor", async () => {
+    const read = deferred<unknown>();
+    const test = harness({
+      "plan_creation.preview": () => ({ status: "no-workouts", explanation: "Too little time." }),
+      "plan_creation.read_limits": () => read.promise,
+    });
+    test.flow.receive(planCreationCard("limits"));
+    const reading = test.flow.readLimits("Away 24 to 27 Dec, only gravel");
+    await vi.waitFor(() => expect(test.sent("plan_creation.read_limits")).toHaveLength(1));
+
+    test.flow.receive(planCreationCard("limits", { creationId: "01J0000000000000000000000D" }));
+    read.resolve({ status: "read", rules: [TIME_OFF], unmatched: ["only gravel"] });
+    await reading;
+
+    expect(test.flow.surface().limits).toMatchObject({
+      rules: [],
+      unmatched: [],
+      reading: false,
+      readFailed: false,
+    });
+  });
+
+  it("keeps typed limits when the unsaved preview returns while they are read", async () => {
+    const preview = deferred<unknown>();
+    const read = deferred<unknown>();
+    const test = harness({
+      "plan_creation.preview": () => preview.promise,
+      "plan_creation.read_limits": () => read.promise,
+    });
+    test.flow.receive(planCreationCard("limits"));
+    const reading = test.flow.readLimits("no hard Saturdays");
+    await vi.waitFor(() => expect(test.sent("plan_creation.read_limits")).toHaveLength(1));
+
+    preview.resolve({ status: "no-workouts", explanation: "Too little time." });
+    await vi.waitFor(() => expect(test.flow.surface().limits?.preview).not.toBeNull());
+    read.resolve({ status: "read", rules: [HARD_SATURDAY], unmatched: [] });
+    await reading;
+
+    expect(test.flow.surface().limits).toMatchObject({ rules: [HARD_SATURDAY], reading: false });
+  });
+
   it("opens an answered step from the Draft and returns to the Draft when it saves", async () => {
     const test = harness({
       "plan_creation.preview": () => ({
