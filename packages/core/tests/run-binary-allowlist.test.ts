@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, rmSync, mkdirSync, existsSync, chmodSync, statSync } from "node:fs";
+import {
+  mkdtempSync,
+  rmSync,
+  mkdirSync,
+  existsSync,
+  chmodSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,7 +17,7 @@ import {
   saveAllowedSenders,
   loadAllowedSenders,
 } from "../src/channels/allowed-senders.js";
-import { _parseConfirmAnswer } from "../src/run-binary.js";
+import { _parseConfirmAnswer, makeReadlineConfirm } from "../src/run-binary.js";
 
 let tempHome: string;
 let origHome: string | undefined;
@@ -120,11 +128,56 @@ describe("CLI subcommands — allowlist mutations", () => {
     expect(printed).toContain("12345");
     logSpy.mockRestore();
   });
+
+  it("ACC-2: add-sender and remove-sender change the data_dir allowlist the bot reads", async () => {
+    const botDataDir = join(tempHome, "bot-data");
+    mkdirSync(botDataDir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(dataDir(), "config.yaml"), `data_dir: ${JSON.stringify(botDataDir)}\n`);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    process.argv = ["node", "cycling-coach", "add-sender", "12345"];
+    const { runBinary } = await import("../src/run-binary.js");
+    await expect(runBinary(stubSport as never, cyclingBinary)).rejects.toThrow("__exit_0");
+    process.argv = ["node", "cycling-coach", "add-sender", "67890"];
+    await expect(runBinary(stubSport as never, cyclingBinary)).rejects.toThrow("__exit_0");
+    process.argv = ["node", "cycling-coach", "remove-sender", "12345"];
+    await expect(runBinary(stubSport as never, cyclingBinary)).rejects.toThrow("__exit_0");
+
+    expect(loadAllowedSenders(botDataDir).allowFrom).toEqual(["67890"]);
+    expect(existsSync(ALLOWLIST())).toBe(false);
+  });
+});
+
+describe("makeReadlineConfirm — end of input", () => {
+  it("answers no as soon as stdin closes instead of waiting out the timeout", async () => {
+    const listeners = new Map<string, () => void>();
+    const confirm = makeReadlineConfirm({
+      timeoutMs: 10 * 60_000,
+      log: () => {},
+      createInterface: () => ({
+        question: () => queueMicrotask(() => listeners.get("close")?.()),
+        on: (event: string, cb: () => void) => listeners.set(event, cb),
+        close: () => {},
+      }),
+    });
+
+    const answer = await Promise.race([
+      confirm({
+        capturedId: "12345",
+        senderUsername: undefined,
+        senderFirstName: undefined,
+        botUsername: "testbot",
+        binaryName: "cycling-coach",
+      }),
+      new Promise((resolve) => setTimeout(() => resolve("still waiting"), 200)),
+    ]);
+
+    expect(answer).toBe(false);
+  });
 });
 
 describe("makeReadlineConfirm — parsing matrix (T4)", () => {
   it.each([
-    // [input, expected]
     ["", false],
     ["y", true],
     ["Y", true],
@@ -150,10 +203,6 @@ describe("makeReadlineConfirm — parsing matrix (T4)", () => {
 });
 
 describe("startup-capture predicate (T3)", () => {
-  // We exercise the predicate by mocking loadAllowedSenders to control its output.
-  // The real wiring is verified by the integration sweep — these tests guard the
-  // T3 invariants (env-var case rejection, no-token skip, file-already-set skip).
-
   function setupBaseMocks(opts: {
     isTTY: boolean;
     botToken: string;
@@ -180,11 +229,13 @@ describe("startup-capture predicate (T3)", () => {
       status: "timeout" as const,
       botUsername: "testbot",
     }));
-    vi.doMock("../src/channels/operator-capture.js", () => ({
+    vi.doMock("../src/channels/operator-capture.js", async () => ({
+      ...(await vi.importActual<typeof import("../src/channels/operator-capture.js")>(
+        "../src/channels/operator-capture.js",
+      )),
       captureAndPersistOperator: captureFn,
     }));
 
-    // Stub config + LLM dispatch + agent so we can run the bot-start path.
     vi.doMock("../src/config.js", async () => {
       const real = await vi.importActual<typeof import("../src/config.js")>("../src/config.js");
       return {
@@ -199,7 +250,6 @@ describe("startup-capture predicate (T3)", () => {
         resolveConfigSecrets: async (c: unknown) => c,
       };
     });
-    // Skip CoachAgent construction (relies on pi-ai) — replace with a stub.
     vi.doMock("../src/agent/coach-agent.js", () => ({
       CoachAgent: class {
         confirmations = {
@@ -225,7 +275,6 @@ describe("startup-capture predicate (T3)", () => {
         }
       },
     }));
-    // Stub the telegram bot construction so we don't actually try to start polling.
     const notifyNpmUpdateFn = vi.fn(async () => undefined);
     vi.doMock("../src/channels/telegram.js", () => ({
       createTelegramBot: vi.fn(() => ({
@@ -368,7 +417,10 @@ describe("startup-capture predicate (T3)", () => {
       status: "getme-failed" as const,
       reason: "401",
     }));
-    vi.doMock("../src/channels/operator-capture.js", () => ({
+    vi.doMock("../src/channels/operator-capture.js", async () => ({
+      ...(await vi.importActual<typeof import("../src/channels/operator-capture.js")>(
+        "../src/channels/operator-capture.js",
+      )),
       captureAndPersistOperator: captureFn,
     }));
     vi.doMock("../src/config.js", async () => {
@@ -433,9 +485,59 @@ describe("startup-capture predicate (T3)", () => {
     const { runBinary } = await import("../src/run-binary.js");
     await runBinary(stubSport as never, cyclingBinary);
     expect(captureFn).toHaveBeenCalledTimes(1);
-    expect(startSpy).toHaveBeenCalledTimes(1); // bot started despite getme-failed
-    // Normal startup no longer drops pending updates (offline messages survive a
-    // restart); the update-offset guard dedupes replays instead.
+    expect(startSpy).toHaveBeenCalledTimes(1);
     expect(startSpy).toHaveBeenCalledWith();
+  });
+
+  it("Ctrl+C during startup capture skips it and the bot still starts", async () => {
+    process.argv = ["node", "cycling-coach"];
+    const { captureFn } = setupBaseMocks({ isTTY: true, botToken: "TOKEN" });
+    const earlierListeners = new Set(process.listeners("SIGINT"));
+    const newListeners = () => process.listeners("SIGINT").filter((l) => !earlierListeners.has(l));
+    captureFn.mockImplementation(
+      (opts: { signal?: AbortSignal }) =>
+        new Promise((resolve) => {
+          opts.signal?.addEventListener("abort", () =>
+            resolve({ status: "skipped", botUsername: "testbot" }),
+          );
+          for (const listener of newListeners()) listener("SIGINT");
+        }),
+    );
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const { runBinary } = await import("../src/run-binary.js");
+      const outcome = await Promise.race([
+        runBinary(stubSport as never, cyclingBinary).then(() => "bot started"),
+        new Promise((resolve) => setTimeout(() => resolve("stuck in capture"), 1_000)),
+      ]);
+
+      expect(outcome).toBe("bot started");
+      const printed = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
+      expect(printed).toContain("Operator not captured (skipped)");
+      expect(newListeners()).toHaveLength(1);
+    } finally {
+      for (const listener of newListeners()) process.removeListener("SIGINT", listener);
+    }
+  });
+
+  it("startup capture states the configured capture window", async () => {
+    process.argv = ["node", "cycling-coach"];
+    vi.stubEnv("CYCLING_COACH_SETUP_CAPTURE_TIMEOUT_MS", "90000");
+    const { captureFn } = setupBaseMocks({ isTTY: true, botToken: "TOKEN" });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const { runBinary } = await import("../src/run-binary.js");
+      await runBinary(stubSport as never, cyclingBinary);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    expect(captureFn).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 90_000 }));
+    const printed = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(printed).toContain("within 90 seconds");
   });
 });

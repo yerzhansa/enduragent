@@ -5,9 +5,9 @@ EXTENDS Naturals
 \* the main Telegram bot in runBinary, and setup.ts secret commit/cleanup
 \* across overwrite decline and post-commit capture cancellation/errors.
 \*
-\* Code anchors (sync commit 161fde5cb):
+\* Code anchors (sync commit 9227e874b):
 \*   - packages/core/src/channels/operator-capture.ts:
-\*       captureAndPersistOperator
+\*       captureAndPersistOperator, skipCaptureOnInterrupt
 \*   - packages/core/src/run-binary.ts:
 \*       makeReadlineConfirm, runStartupCapture, Telegram boot
 \*   - packages/core/src/setup.ts:
@@ -112,10 +112,10 @@ CaptureReceivesCode ==
   /\ UNCHANGED <<entryPoint, codePrinted, userSentEarlyCode, mainBotPolling, unhandledRejection, droppedUserCode>>
   /\ UNCHANGED setupVars
 
-\* Capture timeout fires: calls bot.stop() and either waits cleanly or resolves Promise.race early.
+\* The capture timeout or a Ctrl+C skip ends the window, from bot.start() on, and calls bot.stop().
 CaptureTimeoutFires ==
   /\ captureStage = "polling"
-  /\ captureBot = "running"
+  /\ captureBot \in {"dropping_pending", "running"}
   /\ captureBot' = "stopping"
   /\ captureStage' = IF CaptureAwaitsBotStopCleanly THEN "awaiting_stop" ELSE "returned"
   /\ UNCHANGED <<entryPoint, codePrinted, userSentEarlyCode, captured, mainBotPolling, unhandledRejection, droppedUserCode>>
