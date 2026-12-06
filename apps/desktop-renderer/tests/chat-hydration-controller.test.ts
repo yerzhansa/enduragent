@@ -104,7 +104,11 @@ function coachClient(input: {
           position: 0,
           restored: false,
         };
-        return Promise.resolve({ schemaVersion: 1, revision: queue.revision, items: [queued] }) as never;
+        return Promise.resolve({
+          schemaVersion: 1,
+          revision: queue.revision,
+          items: [queued],
+        }) as never;
       }
       if (method === "resumeChatQueue" && input.chat !== undefined) {
         const queueOptions = {
