@@ -6176,6 +6176,14 @@
       "sourceHash": "487fa8534a25b41d4640424a9281a230003e14185f398ad354fde6f48e3de8ca",
       "translatedBy": "model"
     },
+    "workouts.approval.dismissPrompt": {
+      "sourceHash": "1f32404e6da87f2949a86f31b590bbed9bfed2850e6ebea86cc4fe5b5fd71dbd",
+      "translatedBy": "model"
+    },
+    "workouts.approval.terminalDismissPrompt": {
+      "sourceHash": "6fa6196df2a873d04d624f47456aebfb41d34cd7c7c2422b922b14aba3b11aa5",
+      "translatedBy": "model"
+    },
     "workouts.outcome.noChanges": {
       "sourceHash": "0f096a83b093e07f733cfd42a8934286cbc680387266a52993c28043a7b04498",
       "translatedBy": "model"
@@ -6249,7 +6257,7 @@
       "translatedBy": "model"
     },
     "workouts.outcome.recoveredDeleteAbsent": {
-      "sourceHash": "0c29217ef9189051a35b3c5ae3df4e86eb94463ad19fb9b49b7b80b9b6c3de7c",
+      "sourceHash": "c98b038daffcd258b9dbb54c23917bfe5ee1335368aabcb65a7b80f1802d639f",
       "translatedBy": "model"
     },
     "workouts.review.structureDetails": {

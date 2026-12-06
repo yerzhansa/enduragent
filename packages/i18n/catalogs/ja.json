@@ -2999,8 +2999,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "確認したすべての変更を適用しますか？",
+      "dismissPrompt": "残りの変更をキャンセルしますか？",
       "retryPrompt": "残りの変更を再試行しますか？",
       "retryRemaining": "残りを再試行",
+      "terminalDismissPrompt": "キャンセルするには{{cancel}}を入力してください。コーチへのメッセージも送れます。",
       "terminalPrompt": "変更を適用するには{{action}}、キャンセルするには{{cancel}}を入力してください。提案を修正するにはメッセージを送ってください。"
     },
     "outcome": {
@@ -3014,7 +3016,7 @@
       "noAdditional": "追加の変更は適用されませんでした。",
       "noChanges": "変更は適用されませんでした。",
       "pastProtected": "過去のワークアウトは保護されています。",
-      "recoveredDeleteAbsent": "intervals.icuにワークアウト{{label}}はありませんが、削除の応答は記録されていません。コーチによる削除が確認されたわけではありません。再試行は無効のままです。",
+      "recoveredDeleteAbsent": "intervals.icuにワークアウト{{label}}はありませんが、削除の応答は記録されていません。コーチによる削除が確認されたわけではありません。再試行する前に残りの作業を確認してください。",
       "recoveredObserved": "目的のワークアウトは存在しますが、元の応答は記録されていません。再試行する前に残りの作業を確認してください。",
       "recoveredStopped": "次の保存済み試行の前に実行が停止しました。残りの変更を確認してください。",
       "recoveredUncertain": "カレンダーからの応答が記録されていません。結果が不明な間は再試行できません。 保存された結果は再起動時に確認されます。",

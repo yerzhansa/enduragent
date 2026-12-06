@@ -483,6 +483,7 @@ async function createFixture(): Promise<ReleaseChainFixture> {
     peek: () => undefined,
     confirm: async () => ({ status: "none" as const }),
     cancel: () => "none" as const,
+    clear: () => {},
   };
   const invocations = createInvocationCoordinator();
   const lifecycle = {

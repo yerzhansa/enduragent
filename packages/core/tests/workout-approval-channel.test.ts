@@ -19,6 +19,7 @@ function fixture(kind: "approval" | "retry" = "approval") {
       prompt: "Review complete.",
     })),
     resolve: vi.fn(async () => ({ kind: "completed" as const, text: "Saved." })),
+    discard: vi.fn(async () => {}),
   };
   return approvals;
 }
@@ -40,10 +41,12 @@ describe("workout approval channel", () => {
       },
     }));
     const order: string[] = [];
-    approvals.acknowledgeDelivery = vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => {
-      order.push("acknowledge");
-      return { kind: "approval", token: "synthetic_token_123456", prompt: "Review complete." };
-    });
+    approvals.acknowledgeDelivery = vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(
+      async () => {
+        order.push("acknowledge");
+        return { kind: "approval", token: "synthetic_token_123456", prompt: "Review complete." };
+      },
+    );
     const delivered = vi.fn(async () => {});
     const deliveredDocument = vi.fn(async () => {
       order.push("document");
@@ -144,6 +147,65 @@ describe("workout approval channel", () => {
     });
     await terminal.present();
     approvals.review = vi.fn(async () => null);
+    expect(await terminal.handle("cancel")).toBe(true);
+    expect(approvals.resolve).toHaveBeenCalledWith({
+      chatId: "cli",
+      language: "en",
+      action: { kind: "cancel", token: "synthetic_token_123456" },
+    });
+  });
+
+  it("leaves bare yes and no replies for the coach", async () => {
+    const approvals = fixture();
+    const terminal = createTerminalWorkoutApproval({
+      approvals,
+      language: () => "en",
+      output: async () => {},
+    });
+    await terminal.present();
+    for (const reply of ["yes", "y", "Yes", "no", "n", "NO"])
+      expect(await terminal.handle(reply)).toBe(false);
+    expect(approvals.resolve).not.toHaveBeenCalled();
+  });
+
+  it("drops a stale control when a review arrives without a new one", async () => {
+    const approvals = fixture();
+    const terminal = createTerminalWorkoutApproval({
+      approvals,
+      language: () => "en",
+      output: async () => {},
+    });
+    await terminal.present();
+    approvals.review = vi.fn(async () => ({
+      handle: "abandoned",
+      text: "The complete proposal could not be prepared.",
+      presentation: { kind: "text" as const },
+    }));
+    approvals.acknowledgeDelivery = vi.fn(async () => null);
+    await terminal.present();
+    expect(await terminal.handle("approve")).toBe(false);
+    expect(await terminal.handle("cancel")).toBe(false);
+    expect(approvals.resolve).not.toHaveBeenCalled();
+  });
+
+  it("offers only cancel for a result that cannot be approved", async () => {
+    const approvals = fixture();
+    approvals.acknowledgeDelivery = vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(
+      async () => ({
+        kind: "dismiss",
+        token: "synthetic_token_123456",
+        prompt: "Cancel the remaining changes?",
+      }),
+    );
+    const output = vi.fn(async (_text: string) => {});
+    const terminal = createTerminalWorkoutApproval({ approvals, language: () => "en", output });
+    await terminal.present();
+    expect(output).toHaveBeenLastCalledWith(
+      "Cancel the remaining changes?\nType cancel to cancel, or a message for the coach.",
+    );
+    approvals.review = vi.fn(async () => null);
+    expect(await terminal.handle("approve")).toBe(false);
+    expect(await terminal.handle("retry")).toBe(false);
     expect(await terminal.handle("cancel")).toBe(true);
     expect(approvals.resolve).toHaveBeenCalledWith({
       chatId: "cli",

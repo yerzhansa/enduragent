@@ -3084,8 +3084,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Bruke alle gjennomgåtte endringer?",
+      "dismissPrompt": "Avbryte de gjenstående endringene?",
       "retryPrompt": "Prøve gjenstående endringer på nytt?",
       "retryRemaining": "Prøv gjenstående på nytt",
+      "terminalDismissPrompt": "Skriv {{cancel}} for å avbryte eller en melding til coachen.",
       "terminalPrompt": "Skriv {{action}} for å bruke disse endringene, {{cancel}} for å avbryte eller en melding for å endre forslaget."
     },
     "outcome": {
@@ -3099,7 +3101,7 @@
       "noAdditional": "Ingen ytterligere endringer ble utført.",
       "noChanges": "Ingen endringer ble utført.",
       "pastProtected": "Tidligere treningsøkter er beskyttet.",
-      "recoveredDeleteAbsent": "Treningsøkten {{label}} mangler i intervals.icu, men svaret på slettingen ble ikke lagret. Dette er ikke en bekreftet sletting fra coachen. Nye forsøk er fortsatt deaktivert.",
+      "recoveredDeleteAbsent": "Treningsøkten {{label}} mangler i intervals.icu, men svaret på slettingen ble ikke lagret. Dette er ikke en bekreftet sletting fra coachen. Se gjennom gjenstående arbeid før du prøver på nytt.",
       "recoveredObserved": "Den ønskede treningsøkten finnes, men det opprinnelige svaret ble ikke lagret. Se gjennom gjenstående arbeid før du prøver på nytt.",
       "recoveredStopped": "Utførelsen stoppet før neste lagrede forsøk. Se gjennom de gjenstående endringene.",
       "recoveredUncertain": "Et kalendersvar ble ikke lagret. Nye forsøk er deaktivert så lenge resultatet er usikkert. Det lagrede resultatet blir kontrollert ved omstart.",

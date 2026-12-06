@@ -26,7 +26,7 @@ import {
 } from "./telegram-work-ledger.js";
 import type { TelegramHostCapabilities, TelegramInvocationReservation } from "./telegram-host.js";
 import { deliverWorkoutReview, parseWorkoutCallback } from "./workout-approval.js";
-import { deliverTelegramWorkoutReview } from "./telegram-workout-review.js";
+import { deliverTelegramWorkoutReview, workoutControlButtons } from "./telegram-workout-review.js";
 import { startTypingHeartbeat, TYPING_HEARTBEAT_MS } from "./telegram-typing.js";
 import { createRateLimitRetryingBot } from "./telegram-transport.js";
 import { sendLongMessage } from "./telegram-html.js";
@@ -496,23 +496,7 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
         ),
       controls: async (control) => {
         await ctx.reply(control.prompt, {
-          reply_markup: {
-            inline_keyboard: [
-              [
-                {
-                  text:
-                    control.kind === "retry"
-                      ? phrasebook.say(msg("workouts.approval.retryRemaining"))
-                      : phrasebook.say(msg("telegram.confirmation.confirm")),
-                  callback_data: `wc:${control.kind === "retry" ? "retry" : "approve"}:${control.token}`,
-                },
-                {
-                  text: phrasebook.say(msg("telegram.confirmation.cancel")),
-                  callback_data: `wc:cancel:${control.token}`,
-                },
-              ],
-            ],
-          },
+          reply_markup: { inline_keyboard: [workoutControlButtons(control, phrasebook)] },
         });
       },
     });
@@ -657,11 +641,14 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     const chatId = `telegram:${ctx.chat.id}`;
     const reservation = reserveInvocation(chatId);
     try {
-      ({ memoryFlushed } = await reservation.run(() =>
-        enqueueEngineStart(chatId, () => ({
+      ({ memoryFlushed } = await reservation.run(async () => {
+        const reset = await enqueueEngineStart(chatId, () => ({
           result: engine.resetSession({ chatId }),
-        })),
-      ));
+        }));
+        await host.workoutApprovals?.discard({ chatId });
+        await host.confirmations.clear({ chatId });
+        return reset;
+      }));
       resendCache.delete(chatId);
       host.usage?.recorder.record({ name: "conversation_started" });
     } catch (err) {

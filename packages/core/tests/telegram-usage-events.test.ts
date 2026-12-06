@@ -64,7 +64,12 @@ async function buildBot(sharing: boolean) {
     resetSession: vi.fn(async () => ({ memoryFlushed: true })),
     getAthleteState: vi.fn(),
   };
-  const confirmations = { peek: vi.fn(() => undefined), confirm: vi.fn(), cancel: vi.fn() };
+  const confirmations = {
+    peek: vi.fn(() => undefined),
+    confirm: vi.fn(),
+    cancel: vi.fn(),
+    clear: vi.fn(),
+  };
   const { createTelegramBot } = await import("../src/channels/telegram.js");
   const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
   saveAllowedSenders(dataDir, () => ({

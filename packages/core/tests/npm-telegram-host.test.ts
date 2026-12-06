@@ -74,6 +74,7 @@ describe("createNpmTelegramHost", () => {
         peek: () => undefined,
         confirm: async () => ({ status: "none" as const }),
         cancel: () => "none" as const,
+        clear: () => {},
       },
       dataDir,
     });
@@ -94,6 +95,7 @@ describe("createNpmTelegramHost", () => {
       peek: vi.fn(() => ({ nonce: "n", summary: "Save plan" })),
       confirm: vi.fn(async () => ({ status: "expired" as const })),
       cancel: vi.fn(() => "canceled" as const),
+      clear: vi.fn(),
     };
     const reference = {
       loadLatest: vi.fn(() => null),
@@ -153,6 +155,7 @@ describe("createNpmTelegramHost", () => {
         peek: () => undefined,
         confirm: async () => ({ status: "none" as const }),
         cancel: () => "none" as const,
+        clear: () => {},
       },
       dataDir,
     });
@@ -180,6 +183,7 @@ describe("createNpmTelegramHost", () => {
         peek: () => undefined,
         confirm: async () => ({ status: "none" as const }),
         cancel: () => "none" as const,
+        clear: () => {},
       },
       dataDir,
     });
@@ -201,6 +205,7 @@ describe("createNpmTelegramHost", () => {
         peek: () => undefined,
         confirm: async () => ({ status: "none" as const }),
         cancel: () => "none" as const,
+        clear: () => {},
       },
       dataDir,
     });
@@ -233,6 +238,7 @@ describe("createNpmTelegramHost", () => {
         peek: () => undefined,
         confirm: async () => ({ status: "none" as const }),
         cancel: () => "none" as const,
+        clear: () => {},
       },
       dataDir,
     });

@@ -2999,8 +2999,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "套用所有已檢查的變更嗎？",
+      "dismissPrompt": "取消剩餘變更嗎？",
       "retryPrompt": "重試剩餘變更嗎？",
       "retryRemaining": "重試剩餘變更",
+      "terminalDismissPrompt": "輸入 {{cancel}} 取消，或傳送訊息給教練。",
       "terminalPrompt": "輸入 {{action}} 套用這些變更，輸入 {{cancel}} 取消，或傳送訊息修改提案。"
     },
     "outcome": {
@@ -3014,7 +3016,7 @@
       "noAdditional": "未套用任何額外變更。",
       "noChanges": "未套用任何變更。",
       "pastProtected": "過去的訓練受到保護。",
-      "recoveredDeleteAbsent": "intervals.icu 中沒有訓練 {{label}}，但未記錄刪除回應。這不是已確認的教練刪除操作。重試仍然停用。",
+      "recoveredDeleteAbsent": "intervals.icu 中沒有訓練 {{label}}，但未記錄刪除回應。這不是已確認的教練刪除操作。重試之前請檢查剩餘工作。",
       "recoveredObserved": "目標訓練已存在，但未記錄原始回應。重試之前請檢查剩餘工作。",
       "recoveredStopped": "執行在下一個已儲存的嘗試之前停止。請檢查剩餘變更。",
       "recoveredUncertain": "未記錄日曆回應。結果不確定時，重試已停用。 重新啟動時將檢查已儲存的結果。",

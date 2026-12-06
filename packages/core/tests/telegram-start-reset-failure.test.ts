@@ -66,6 +66,7 @@ async function buildStartHandler(resetSession: ReturnType<typeof vi.fn>) {
       peek: vi.fn(async () => undefined),
       confirm: vi.fn(),
       cancel: vi.fn(),
+      clear: vi.fn(),
     },
     authorization: {
       isPrimaryOperator: vi.fn(async () => false),

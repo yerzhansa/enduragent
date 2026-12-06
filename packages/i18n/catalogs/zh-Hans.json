@@ -2999,8 +2999,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "应用所有已检查的更改吗？",
+      "dismissPrompt": "取消剩余更改吗？",
       "retryPrompt": "重试剩余更改吗？",
       "retryRemaining": "重试剩余更改",
+      "terminalDismissPrompt": "输入 {{cancel}} 取消，或给教练发送消息。",
       "terminalPrompt": "输入 {{action}} 应用这些更改，输入 {{cancel}} 取消，或发送消息修改提议。"
     },
     "outcome": {
@@ -3014,7 +3016,7 @@
       "noAdditional": "未应用任何额外更改。",
       "noChanges": "未应用任何更改。",
       "pastProtected": "过去的训练受到保护。",
-      "recoveredDeleteAbsent": "intervals.icu 中没有训练 {{label}}，但未记录删除响应。这不是已确认的教练删除操作。重试仍然禁用。",
+      "recoveredDeleteAbsent": "intervals.icu 中没有训练 {{label}}，但未记录删除响应。这不是已确认的教练删除操作。重试之前请检查剩余工作。",
       "recoveredObserved": "目标训练已存在，但未记录原始响应。重试之前请检查剩余工作。",
       "recoveredStopped": "执行在下一个已保存的尝试之前停止。请检查剩余更改。",
       "recoveredUncertain": "未记录日历响应。结果不确定时，重试已禁用。 重启时将检查已保存的结果。",

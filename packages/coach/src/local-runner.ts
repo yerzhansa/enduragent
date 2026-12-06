@@ -28,7 +28,7 @@ export interface LocalCoachLifecycle {
     PlanCreationOperations &
     PlanChangeRpcOperations;
   readonly spendMeter: SpendMeterService;
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel">;
+  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   readonly listener: WriterProtocolListener;
   startInitialRefresh(): Promise<void>;
   close(): Promise<void>;

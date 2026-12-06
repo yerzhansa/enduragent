@@ -3084,8 +3084,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Alle geprüften Änderungen anwenden?",
+      "dismissPrompt": "Verbleibende Änderungen abbrechen?",
       "retryPrompt": "Verbleibende Änderungen erneut versuchen?",
       "retryRemaining": "Verbleibende erneut versuchen",
+      "terminalDismissPrompt": "Gib {{cancel}} zum Abbrechen ein oder eine Nachricht an den Coach.",
       "terminalPrompt": "Gib {{action}} ein, um diese Änderungen anzuwenden, {{cancel}} zum Abbrechen oder eine Nachricht, um den Vorschlag zu ändern."
     },
     "outcome": {
@@ -3099,7 +3101,7 @@
       "noAdditional": "Es wurden keine weiteren Änderungen angewendet.",
       "noChanges": "Es wurden keine Änderungen angewendet.",
       "pastProtected": "Vergangene Trainings sind geschützt.",
-      "recoveredDeleteAbsent": "Das Training {{label}} fehlt in intervals.icu, aber die Antwort auf die Löschung wurde nicht gespeichert. Dies ist keine bestätigte Löschung durch den Coach. Ein erneuter Versuch bleibt gesperrt.",
+      "recoveredDeleteAbsent": "Das Training {{label}} fehlt in intervals.icu, aber die Antwort auf die Löschung wurde nicht gespeichert. Dies ist keine bestätigte Löschung durch den Coach. Prüfe die verbleibende Arbeit vor einem erneuten Versuch.",
       "recoveredObserved": "Das gewünschte Training ist vorhanden, aber die ursprüngliche Antwort wurde nicht gespeichert. Prüfe die verbleibende Arbeit vor einem erneuten Versuch.",
       "recoveredStopped": "Die Ausführung wurde vor dem nächsten gespeicherten Versuch gestoppt. Prüfe die verbleibenden Änderungen.",
       "recoveredUncertain": "Eine Kalenderantwort wurde nicht gespeichert. Ein erneuter Versuch ist gesperrt, solange das Ergebnis unklar ist. Das gespeicherte Ergebnis wird beim Neustart geprüft.",

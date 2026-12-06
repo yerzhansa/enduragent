@@ -3084,8 +3084,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Otetaanko kaikki tarkistetut muutokset käyttöön?",
+      "dismissPrompt": "Peruutetaanko jäljellä olevat muutokset?",
       "retryPrompt": "Yritetäänkö jäljellä olevia muutoksia uudelleen?",
       "retryRemaining": "Yritä jäljellä olevia uudelleen",
+      "terminalDismissPrompt": "Kirjoita {{cancel}} peruuttaaksesi tai viesti valmentajalle.",
       "terminalPrompt": "Kirjoita {{action}} ottaaksesi muutokset käyttöön, {{cancel}} peruuttaaksesi tai viesti muokataksesi ehdotusta."
     },
     "outcome": {
@@ -3099,7 +3101,7 @@
       "noAdditional": "Lisämuutoksia ei tehty.",
       "noChanges": "Muutoksia ei tehty.",
       "pastProtected": "Menneet harjoitukset on suojattu.",
-      "recoveredDeleteAbsent": "Harjoitus {{label}} puuttuu intervals.icu-palvelusta, mutta poistamisen vastausta ei tallennettu. Tämä ei ole vahvistettu valmentajan tekemä poisto. Uusi yritys on edelleen estetty.",
+      "recoveredDeleteAbsent": "Harjoitus {{label}} puuttuu intervals.icu-palvelusta, mutta poistamisen vastausta ei tallennettu. Tämä ei ole vahvistettu valmentajan tekemä poisto. Tarkista jäljellä oleva työ ennen uutta yritystä.",
       "recoveredObserved": "Haluttu harjoitus on olemassa, mutta alkuperäistä vastausta ei tallennettu. Tarkista jäljellä oleva työ ennen uutta yritystä.",
       "recoveredStopped": "Suoritus pysähtyi ennen seuraavaa tallennettua yritystä. Tarkista jäljellä olevat muutokset.",
       "recoveredUncertain": "Kalenterin vastausta ei tallennettu. Uusi yritys on estetty, kun tulos on epävarma. Tallennettu tulos tarkistetaan uudelleenkäynnistyksen yhteydessä.",
