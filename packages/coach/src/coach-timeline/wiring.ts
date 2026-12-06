@@ -142,13 +142,6 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
   });
-  const lockPausingCompaction = <T>(work: () => Promise<T>): Promise<T> => {
-    compaction.turnStarted();
-    return withSessionLock(TIMELINE_CHAT_ID, async () => {
-      await compaction.settled();
-      return work();
-    }).finally(() => compaction.turnEnded());
-  };
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
   const coachCards = createCoachCards({ ...input, conversation });
   const cardWrites = createWriteHold();
@@ -159,6 +152,17 @@ export async function openCoachTimeline(
         if (isMigrated(await migrationState())) await coachCards.post(cardId, card);
       }),
     answer: (request) => cardWrites.write(() => coachCards.answer(request)),
+  };
+  const lockPausingWriters = <T>(work: () => Promise<T>): Promise<T> => {
+    compaction.turnStarted();
+    cardWrites.hold();
+    return withSessionLock(TIMELINE_CHAT_ID, async () => {
+      await Promise.all([compaction.settled(), cardWrites.settled()]);
+      return work();
+    }).finally(() => {
+      compaction.turnEnded();
+      cardWrites.release();
+    });
   };
   const erasure: DeleteHistoryDependencies = {
     root: input.root,
@@ -176,13 +180,7 @@ export async function openCoachTimeline(
         if (store.getChatQueue(TIMELINE_CHAT_ID).items.length > 0) return;
         rmSync(chatQueuePath(input.root), { force: true });
       }),
-    withLock: (work) => {
-      cardWrites.hold();
-      return lockPausingCompaction(async () => {
-        await cardWrites.settled();
-        return work();
-      }).finally(() => cardWrites.release());
-    },
+    withLock: lockPausingWriters,
     cleanupPlanningSources: async (target) => {
       const cleanup = input.planningCleanup();
       if (cleanup === undefined) throw new Error("Planning request source cleanup is unavailable.");
@@ -192,7 +190,7 @@ export async function openCoachTimeline(
     afterErase: () => conversation.refresh(),
   };
   const runImport = async () => {
-    const state = await lockPausingCompaction(async () => {
+    const state = await lockPausingWriters(async () => {
       await finishUnfinishedErasure(erasure);
       const imported = await importCoachTimeline({
         root: input.root,
