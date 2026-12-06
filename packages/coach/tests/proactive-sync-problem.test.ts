@@ -59,6 +59,22 @@ describe("the sync-problem card", () => {
     ]);
   });
 
+  it("posts nothing for a failed sync before the cards start", async () => {
+    const h = await proactiveHarness({ startsAt: at(MONDAY, "06:00"), plan: false });
+    h.rejectSignIn(true);
+    await h.proactive
+      .afterSync(
+        async () => false,
+        (good: boolean) => good,
+      )()
+      .catch(() => undefined);
+    await h.proactive.settled();
+    expect(await h.entries()).toEqual([]);
+
+    await h.failedSync(at(MONDAY, "06:05"));
+    expect((await h.entries()).map((entry) => entry.card.cardType)).toEqual(["sync-problem"]);
+  });
+
   it("stays quiet before the first good sync unless the sign-in is rejected", async () => {
     const h = await proactiveHarness({ startsAt: at(MONDAY, "06:00"), plan: false });
     await h.failedSync(at(MONDAY, "06:00"));
