@@ -216,6 +216,7 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
     settledKey?: PlanCreationSetInput["key"],
   ) => {
     const previous = model;
+    startCommandId = null;
     if (next === null) {
       model = null;
       editing = null;
