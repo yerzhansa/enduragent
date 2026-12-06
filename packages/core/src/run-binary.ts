@@ -30,6 +30,8 @@ import { getEffectiveSections } from "./sport.js";
 import { formatConfirmOutcome, type ConfirmationGate } from "./agent/confirmation-gate.js";
 import { makeChatClient } from "./reference/sync/intervals-client-factory.js";
 import { openWorkoutChangeSets } from "./workout-change-sets/service.js";
+import { openWorkoutChangeSetsWhenReachable } from "./workout-change-sets/reachable.js";
+import { createSubsystemLogger } from "./logging/subsystem.js";
 import { createTerminalWorkoutApproval } from "./channels/workout-approval.js";
 import { resolveUserTimezone } from "@enduragent/engine/sport";
 import { cliUsagePrivacyLine } from "./usage-events/notices.js";
@@ -535,16 +537,25 @@ async function runBinaryWithLanguage(
   }
   const workoutApprovals =
     hooks.workoutChangeSets === "aggregate-v1" && config.intervals.apiKey
-      ? await openWorkoutChangeSets({
-          dataDir: config.dataDir,
-          client: makeChatClient(config.intervals),
-          timezone: resolveUserTimezone(config.session.timezone),
-          onDecision: ({ decision, workoutCount }) =>
-            usageEvents.client.record({
-              name: "change_set_decided",
-              properties: { decision, workout_count: workoutCount },
+      ? await openWorkoutChangeSetsWhenReachable(
+          () =>
+            openWorkoutChangeSets({
+              dataDir: config.dataDir,
+              client: makeChatClient(config.intervals),
+              timezone: resolveUserTimezone(config.session.timezone),
+              onDecision: ({ decision, workoutCount }) =>
+                usageEvents.client.record({
+                  name: "change_set_decided",
+                  properties: { decision, workout_count: workoutCount },
+                }),
             }),
-        })
+          (error) =>
+            createSubsystemLogger("workout-approvals", config.dataDir).warn(
+              "workout_approvals_unavailable_at_start",
+              error,
+              {},
+            ),
+        )
       : undefined;
   const engine = createCoachEngine(sport, config, {
     workoutPreparation: workoutApprovals?.preparation,
