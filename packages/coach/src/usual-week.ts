@@ -6,6 +6,7 @@ import {
   type PlanCreationBaseline,
   type PlanCreationHistory,
   type PlanCreationWeek,
+  type PlanCreationWeekEvidence,
 } from "@enduragent/coach-contract";
 import { addCivilDays } from "@enduragent/engine/sport";
 import {
@@ -23,7 +24,7 @@ export interface UsualWeekRide {
   readonly elapsedSeconds: number | null;
 }
 
-export interface UsualWeekPreference {
+interface UsualWeekPreference {
   readonly id: string;
   readonly value: unknown;
 }
@@ -119,6 +120,26 @@ function historyOf(rides: readonly UsualWeekRide[], window: CivilDateWindow): Pl
   });
 }
 
+function fullestWeeksMeanSeconds(history: PlanCreationHistory): number {
+  const fullest = history.weeks
+    .map((week) => week.seconds)
+    .sort((left, right) => right - left)
+    .slice(0, FULLEST_WEEKS);
+  return fullest.reduce((total, seconds) => total + seconds, 0) / FULLEST_WEEKS;
+}
+
+export function weekEvidenceOf(
+  history: PlanCreationHistory | null,
+): PlanCreationWeekEvidence | null {
+  return history === null
+    ? null
+    : {
+        fullestWeeksMeanSeconds: Math.round(fullestWeeksMeanSeconds(history)),
+        riddenWeeks: history.weeks.filter((week) => week.rides > 0).length,
+        rideDayMinWeeks: RIDE_DAY_MIN_WEEKS,
+      };
+}
+
 function baselineOf(history: PlanCreationHistory): PlanCreationBaseline {
   const riddenWeeks = history.weeks.filter((week) => week.rides > 0).length;
   if (riddenWeeks >= 5) return "regular";
@@ -143,12 +164,11 @@ function historyWeek(
   history: PlanCreationHistory,
   window: CivilDateWindow,
 ): PlanCreationWeek {
-  const fullest = history.weeks
-    .map((week) => week.seconds)
-    .sort((left, right) => right - left)
-    .slice(0, FULLEST_WEEKS);
-  const meanSeconds = fullest.reduce((total, seconds) => total + seconds, 0) / FULLEST_WEEKS;
-  const weeklyHoursLimit = clamp(nearestHalfHour(meanSeconds), WEEKLY_HOURS.min, WEEKLY_HOURS.max);
+  const weeklyHoursLimit = clamp(
+    nearestHalfHour(fullestWeeksMeanSeconds(history)),
+    WEEKLY_HOURS.min,
+    WEEKLY_HOURS.max,
+  );
   const longestWorkoutHours = clamp(
     nearestHalfHour(history.longestRideSeconds),
     LONGEST_WORKOUT_HOURS.min,

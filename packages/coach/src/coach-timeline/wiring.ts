@@ -20,7 +20,7 @@ import { createCoachCards, type CoachCards } from "./cards.js";
 import { routeConversationStore } from "./conversation-router.js";
 import {
   deleteConversationHistory,
-  resumePendingErasure,
+  finishUnfinishedErasure,
   type DeleteHistoryDependencies,
 } from "./delete-history.js";
 import {
@@ -142,7 +142,13 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
   });
-  const lock = <T>(work: () => Promise<T>): Promise<T> => withSessionLock(TIMELINE_CHAT_ID, work);
+  const lockPausingCompaction = <T>(work: () => Promise<T>): Promise<T> => {
+    compaction.turnStarted();
+    return withSessionLock(TIMELINE_CHAT_ID, async () => {
+      await compaction.settled();
+      return work();
+    }).finally(() => compaction.turnEnded());
+  };
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
   const coachCards = createCoachCards({ ...input, conversation });
   const cardWrites = createWriteHold();
@@ -153,22 +159,6 @@ export async function openCoachTimeline(
         if (isMigrated(await migrationState())) await coachCards.post(cardId, card);
       }),
     answer: (request) => cardWrites.write(() => coachCards.answer(request)),
-  };
-  const runImport = async () => {
-    const state = await lock(async () => {
-      const imported = await importCoachTimeline({
-        root: input.root,
-        platform,
-        repository,
-        store: input.store,
-        timezone: input.timezone(),
-        now: input.now,
-      });
-      await conversation.refresh();
-      return imported;
-    });
-    if (isMigrated(state)) input.onMigrated?.();
-    return state;
   };
   const erasure: DeleteHistoryDependencies = {
     root: input.root,
@@ -187,15 +177,11 @@ export async function openCoachTimeline(
         rmSync(chatQueuePath(input.root), { force: true });
       }),
     withLock: (work) => {
-      compaction.turnStarted();
       cardWrites.hold();
-      return lock(async () => {
-        await Promise.all([compaction.settled(), cardWrites.settled()]);
+      return lockPausingCompaction(async () => {
+        await cardWrites.settled();
         return work();
-      }).finally(() => {
-        compaction.turnEnded();
-        cardWrites.release();
-      });
+      }).finally(() => cardWrites.release());
     },
     cleanupPlanningSources: async (target) => {
       const cleanup = input.planningCleanup();
@@ -204,6 +190,23 @@ export async function openCoachTimeline(
     },
     cleanupAttachments: (attachmentIds) => input.attachmentCleanup(TIMELINE_CHAT_ID, attachmentIds),
     afterErase: () => conversation.refresh(),
+  };
+  const runImport = async () => {
+    const state = await lockPausingCompaction(async () => {
+      await finishUnfinishedErasure(erasure);
+      const imported = await importCoachTimeline({
+        root: input.root,
+        platform,
+        repository,
+        store: input.store,
+        timezone: input.timezone(),
+        now: input.now,
+      });
+      await conversation.refresh();
+      return imported;
+    });
+    if (isMigrated(state)) input.onMigrated?.();
+    return state;
   };
   return {
     conversation,
@@ -214,7 +217,6 @@ export async function openCoachTimeline(
     route: (jsonl) => routeConversationStore(jsonl, conversation),
     async start() {
       const state = await runImport();
-      await resumePendingErasure(erasure);
       await removeExpiredLegacyFiles({ root: input.root, platform, repository, now: input.now });
       input.logger.debug("coach_timeline_search_ready", { ...(await search.support()) });
       compaction.request();

@@ -15,6 +15,7 @@ import {
   UTILITY_FORCE_EXIT_TIMEOUT_MS,
   UTILITY_SPAWN_TIMEOUT_MS,
 } from "./constants.js";
+import { systemFirstDayArgument } from "./system-first-day.js";
 import { isDesktopAppVersion, type UtilityTerminalFrame } from "../utility/protocol.js";
 
 export type { UtilityTerminalFrame } from "../utility/protocol.js";
@@ -203,6 +204,29 @@ function requireSettlementBefore<T>(
   });
 }
 
+function postShutdown(child: Pick<UtilityProcess, "postMessage">): boolean {
+  try {
+    child.postMessage({ type: "shutdown" } satisfies UtilityShutdownFrame);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function ownsAppSupervisedDaemon(
+  resolution: Exclude<DesktopDaemonResolution, { status: "refused" }>,
+): boolean {
+  try {
+    return (
+      resolution.supervision === "app-supervised" &&
+      resolution.owner === "app-supervised" &&
+      resolution.isAlive()
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function terminateOwnedUtilityProcess(input: {
   readonly child: Pick<UtilityProcess, "postMessage" | "kill">;
   readonly pid: number;
@@ -211,10 +235,12 @@ export async function terminateOwnedUtilityProcess(input: {
   readonly hardStop?: (pid: number) => void;
 }): Promise<void> {
   if (input.hasExited()) return;
-  try {
-    input.child.postMessage({ type: "shutdown" } satisfies UtilityShutdownFrame);
-  } catch {}
-  if ((await waitWithTimeout(input.exited, UTILITY_EXIT_TIMEOUT_MS)) !== undefined) return;
+  if (
+    postShutdown(input.child) &&
+    (await waitWithTimeout(input.exited, UTILITY_EXIT_TIMEOUT_MS)) !== undefined
+  ) {
+    return;
+  }
   input.child.kill();
   if ((await waitWithTimeout(input.exited, UTILITY_FORCE_EXIT_TIMEOUT_MS)) !== undefined) return;
   if (!Number.isSafeInteger(input.pid) || input.pid <= 0) {
@@ -280,7 +306,7 @@ export async function forkAppSupervisedDaemon(input: {
   if (!isAbsolute(input.utilityEntry) || !isUtilityStartFrame(start)) {
     throw new TypeError("utility paths must be absolute");
   }
-  const child = utilityProcess.fork(input.utilityEntry, [], {
+  const child = utilityProcess.fork(input.utilityEntry, [systemFirstDayArgument()], {
     serviceName: "enduragent serve",
     stdio: "ignore",
     env: createUtilityEnvironment(),
@@ -406,14 +432,7 @@ export class DesktopDaemonSupervisor {
           return resolution;
         }
         if ((this.input.platform ?? process.platform) === "win32") {
-          let owned = false;
-          try {
-            owned =
-              resolution.supervision === "app-supervised" &&
-              resolution.owner === "app-supervised" &&
-              resolution.isAlive();
-          } catch {}
-          if (!owned) {
+          if (!ownsAppSupervisedDaemon(resolution)) {
             try {
               await resolution.close();
             } catch {

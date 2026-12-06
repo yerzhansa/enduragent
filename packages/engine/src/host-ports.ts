@@ -26,6 +26,7 @@ import type { GenerateOptions, GenerateResult } from "./sport.js";
 import type { LedgerEventInput } from "./sport/ledger-event.js";
 import type { SourceProvenance } from "./provenance.js";
 import type { ClaudeWorkingAreaPort } from "./agent/claude-cli/working-area.js";
+import type { PlanCreationChange } from "./agent/plan-creation-tool.js";
 
 export type EngineDataSource = "platform" | "store";
 
@@ -530,8 +531,15 @@ export type PlanCreationOpenResult =
   | { readonly status: "opened"; readonly outcome: "created" | "resumed" }
   | { readonly status: "unavailable" };
 
+export type PlanCreationChangeResult =
+  | { readonly status: "changed" }
+  | { readonly status: "no-creation" }
+  | { readonly status: "rejected"; readonly reason: string }
+  | { readonly status: "unavailable" };
+
 export interface PlanCreationPort {
   open(): Promise<PlanCreationOpenResult>;
+  change(change: PlanCreationChange): Promise<PlanCreationChangeResult>;
 }
 
 export interface ConversationSearchRequest {

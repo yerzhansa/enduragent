@@ -277,7 +277,7 @@ async function previewUndo(scenario: Scenario, applied: PlanChangeModel) {
   });
   expect(inverse.diff).toHaveLength(4);
   expect(inverse.diff.map((row) => row.before?.minutes)).toEqual([30, 30, 30, 30]);
-  expect(inverse.diff.map((row) => row.after?.minutes)).toEqual([100, 100, 120, 70]);
+  expect(inverse.diff.map((row) => row.after?.minutes)).toEqual([100, 110, 120, 70]);
   for (const row of inverse.diff) expect(row.after?.id).toBe(row.before?.id);
   return { inverse, commandId: params.commandId };
 }

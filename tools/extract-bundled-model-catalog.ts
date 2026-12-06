@@ -2,7 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { mkdtemp, open, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
@@ -240,6 +240,9 @@ async function extractOciImage(
   const directory = await mkdtemp(join(tmpdir(), "bundled-catalog-oci-"));
   const dest = join(directory, BUNDLED_MODEL_CATALOG_ARTIFACT);
   let containerId: string | undefined;
+  let primaryError: unknown;
+  let cleanupError: unknown;
+  let result: ExtractedCatalog | undefined;
   try {
     containerId = (
       await docker(["create", "--platform", locator.platform, locator.reference])
@@ -252,19 +255,47 @@ async function extractOciImage(
     }
     await docker(["cp", `${containerId}:${IMAGE_BUNDLED_CATALOG_ENTRY}`, dest]);
     const source = await readFile(dest);
-    return await catalogFromSealedBytes(source, locator);
+    result = await catalogFromSealedBytes(source, locator);
+  } catch (error) {
+    primaryError = error;
   } finally {
     if (containerId !== undefined && containerId.length > 0) {
-      await docker(["rm", containerId]).catch(() => undefined);
+      try {
+        await docker(["rm", containerId]);
+      } catch (error) {
+        cleanupError = error;
+      }
     }
     await rm(directory, { force: true, recursive: true });
   }
+  if (primaryError !== undefined) {
+    if (
+      cleanupError !== undefined &&
+      primaryError instanceof Error &&
+      primaryError.cause === undefined
+    ) {
+      primaryError.cause = cleanupError;
+    }
+    throw primaryError;
+  }
+  if (cleanupError !== undefined) {
+    const detail = cleanupError instanceof Error ? cleanupError.message : "unknown error";
+    throw new BundledCatalogExtractError("unreadable", `docker rm failed: ${detail}`);
+  }
+  if (result === undefined) {
+    throw new BundledCatalogExtractError("unreadable", "oci catalog extraction produced no result");
+  }
+  return result;
+}
+
+export function normalizeAsarEntryPath(entry: string, separator = sep): string {
+  return entry.split("/").join(separator);
 }
 
 async function extractAsarCatalog(archivePath: string): Promise<Uint8Array> {
   const asar = loadAsar();
   try {
-    return asar.extractFile(archivePath, ASAR_BUNDLED_CATALOG_ENTRY);
+    return asar.extractFile(archivePath, normalizeAsarEntryPath(ASAR_BUNDLED_CATALOG_ENTRY));
   } catch (error) {
     const detail = error instanceof Error ? error.message : "unknown error";
     throw new BundledCatalogExtractError("unreadable", `asar catalog entry is missing: ${detail}`);

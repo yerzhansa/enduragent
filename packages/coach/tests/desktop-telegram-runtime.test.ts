@@ -63,7 +63,11 @@ describe("Desktop Telegram runtime projection", () => {
       >["createAccessMiddleware"]
     >;
     const createAccessMiddleware = vi.fn<CreateAccessMiddleware>((_input) => middleware);
-    const loadAllowedSenders = vi.fn(() => ({ primaryOperator: "73" }));
+    const loadAllowedSenders = vi.fn(() => ({
+      primaryOperator: "73",
+      dmPolicy: "allowlist",
+      allowFrom: ["73"],
+    }));
     const reservation = { run: vi.fn(), cancel: vi.fn(), key: "telegram:73" };
     const reserve = vi.fn(() => reservation);
     const confirmations = {
@@ -186,6 +190,8 @@ describe("Desktop Telegram runtime projection", () => {
       "<b>翻訳 &lt;文字&gt; &amp; 内容</b>\n\n翻訳 &lt;文字&gt; &amp; 内容 <code>&lt;73&gt;&amp;</code>. 翻訳 &lt;文字&gt; &amp; 内容",
     );
     expect(await projected.host.authorization.isPrimaryOperator({ senderId: "73" })).toBe(true);
+    expect(await projected.host.authorization.isAllowedSender({ senderId: "73" })).toBe(true);
+    expect(await projected.host.authorization.isAllowedSender({ senderId: "74" })).toBe(false);
     expect(projected.host.invocations?.reserve("telegram:73")).toBe(reservation);
     expect(reserve).toHaveBeenCalledWith({ key: "telegram:73" });
     await expect(

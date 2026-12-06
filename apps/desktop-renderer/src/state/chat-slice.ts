@@ -1,12 +1,12 @@
+import { mainChatPendingChange } from "../calendar/life-happened";
 import type {
   AttachmentAdmissionReadModel,
   ChatAttachmentComposerReadModel,
   ChatQueueRecoveryClaim,
   CoachDecisionAnswer,
   CoachDecisionReadModel,
-  PlanCreationAnswerInput,
-  PlanCreationAnswerSummary,
   PlanCreationCardModel,
+  PlanCreationQuickChange,
   ListPlansResult,
   PlanChangeIntent,
   PlanChangeRequest,
@@ -18,6 +18,12 @@ import type {
 } from "@enduragent/coach-contract";
 import type { CoachCardView } from "../chat/coach-cards";
 import type { ActivePlanKnowledge, ConversationMigrationView } from "../chat/controller-helpers";
+import type {
+  PlanCreationEditableStep,
+  PlanCreationFocusTarget,
+  PlanCreationLimitsEditor,
+  PlanCreationSetInput,
+} from "../chat/plan-creation-flow";
 import type { WireMessage } from "../chat/message-state";
 import type { StateCreator } from "zustand";
 import type {
@@ -101,14 +107,14 @@ export interface ChatSurfaceState {
   readonly planCreationLoading: boolean;
   readonly planCreationBusy: boolean;
   readonly planCreationError: string | null;
-  readonly planCreationPaused: boolean;
-  readonly planCreationEditingKey: PlanCreationAnswerSummary["answerKey"] | null;
-  readonly planCreationFocusRevision: number;
+  readonly planCreationEditing: PlanCreationEditableStep | null;
+  readonly planCreationLimits: PlanCreationLimitsEditor | null;
+  readonly planCreationDraftChanged: boolean;
   readonly planCreationDiscardConfirmationOpen: boolean;
   readonly planCreationActivateConfirmationOpen: boolean;
   readonly planCreationActivePlanKnowledge: ActivePlanKnowledge;
   readonly planCreationFocusRequest: {
-    readonly target: "discard" | "activate" | "start" | "change" | "edit" | "composer";
+    readonly target: PlanCreationFocusTarget;
     readonly revision: number;
   } | null;
   readonly timeline: readonly ChatTranscriptItemView[];
@@ -118,7 +124,6 @@ export interface ChatSurfaceState {
   readonly noticeTone: "danger" | "neutral";
   readonly noticeRetry: boolean;
   readonly noticeAddCredits: boolean;
-  readonly retryWaitsForPlan: "question" | "correction" | null;
   readonly coachProgress: string | null;
   readonly interrupted: boolean;
   readonly workBlocked: boolean;
@@ -152,12 +157,12 @@ export interface ChatActions {
   retryPlanCreationLoad(): void;
   openPlanCreation(): void;
   startPlanCreation(): void;
-  answerPlanCreation(answer: PlanCreationAnswerInput): void;
-  buildPlanCreationDraft(): void;
-  pausePlanCreation(): void;
-  continuePlanCreation(): void;
-  editPlanCreation(answerKey: PlanCreationAnswerSummary["answerKey"]): void;
-  cancelPlanCreationEdit(returnFocus?: "edit"): void;
+  setPlanCreation(input: PlanCreationSetInput): void;
+  quickChangePlanCreation(change: PlanCreationQuickChange): void;
+  editPlanCreationStep(step: PlanCreationEditableStep | null): void;
+  readPlanCreationLimits(text: string): void;
+  removePlanCreationLimit(index: number): void;
+  confirmPlanCreationLimits(): void;
   openPlanCreationDiscard(): void;
   cancelPlanCreationDiscard(): void;
   confirmPlanCreationDiscard(): void;
@@ -206,9 +211,9 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   planCreationLoading: false,
   planCreationBusy: false,
   planCreationError: null,
-  planCreationPaused: false,
-  planCreationEditingKey: null,
-  planCreationFocusRevision: 0,
+  planCreationEditing: null,
+  planCreationLimits: null,
+  planCreationDraftChanged: false,
   planCreationDiscardConfirmationOpen: false,
   planCreationActivateConfirmationOpen: false,
   planCreationActivePlanKnowledge: { kind: "unknown" } satisfies ActivePlanKnowledge,
@@ -219,7 +224,6 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   noticeTone: "neutral",
   noticeRetry: false,
   noticeAddCredits: false,
-  retryWaitsForPlan: null,
   coachProgress: null,
   interrupted: false,
   workBlocked: false,
@@ -285,7 +289,7 @@ export function planChangeOpenForActivePlan(
 }
 
 export function planChangePendingInLibrary(library: ListPlansResult | null): boolean {
-  return library?.changes.some((change) => change.status === "pending") ?? false;
+  return library?.changes.some(mainChatPendingChange) ?? false;
 }
 
 export function planChangeCardsAllowed(
@@ -463,16 +467,15 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.planCreationLoading === right.planCreationLoading &&
     left.planCreationBusy === right.planCreationBusy &&
     left.planCreationError === right.planCreationError &&
-    left.planCreationPaused === right.planCreationPaused &&
-    left.planCreationEditingKey === right.planCreationEditingKey &&
-    left.planCreationFocusRevision === right.planCreationFocusRevision &&
+    left.planCreationEditing === right.planCreationEditing &&
+    left.planCreationLimits === right.planCreationLimits &&
+    left.planCreationDraftChanged === right.planCreationDraftChanged &&
     left.planCreationDiscardConfirmationOpen === right.planCreationDiscardConfirmationOpen &&
     left.planCreationActivateConfirmationOpen === right.planCreationActivateConfirmationOpen &&
     left.planCreationActivePlanKnowledge === right.planCreationActivePlanKnowledge &&
     left.planCreationFocusRequest?.target === right.planCreationFocusRequest?.target &&
     left.planCreationFocusRequest?.revision === right.planCreationFocusRequest?.revision &&
     left.workBlocked === right.workBlocked &&
-    left.retryWaitsForPlan === right.retryWaitsForPlan &&
     left.sendDisabled === right.sendDisabled &&
     left.inputDisabled === right.inputDisabled &&
     left.composerPlaceholder === right.composerPlaceholder &&

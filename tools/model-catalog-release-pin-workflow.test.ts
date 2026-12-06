@@ -79,7 +79,9 @@ describe("model catalog release pin workflow wiring", () => {
         'gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at',
       );
     }
-    expect(script(job(windows, "verify-windows-envelope"))).not.toContain(
+    expect(script(job(windows, "resolve-release"))).not.toContain("models:release-pin prepare");
+    expect(script(job(windows, "build-windows-store"))).not.toContain("models:release-pin prepare");
+    expect(script(job(windows, "publish-store-artifact"))).not.toContain(
       "models:release-pin prepare",
     );
   });
@@ -104,7 +106,9 @@ describe("model catalog release pin workflow wiring", () => {
       job(release, "prepare-catalog"),
       job(desktop, "prepare-catalog"),
       job(desktop, "verify-macos-envelope"),
-      job(windows, "verify-windows-envelope"),
+      job(windows, "resolve-release"),
+      job(windows, "build-windows-store"),
+      job(windows, "publish-store-artifact"),
     ]) {
       expect(script(source)).not.toContain("pnpm -r build");
     }
@@ -133,13 +137,15 @@ describe("model catalog release pin workflow wiring", () => {
       job(image, "image"),
       job(desktop, "sign-macos"),
       job(desktop, "verify-macos-envelope"),
+      job(windows, "resolve-release"),
+      job(windows, "build-windows-store"),
+      job(windows, "smoke-windows-store"),
+      job(windows, "publish-store-artifact"),
     ];
     for (const source of readers) {
       expect(source.permissions.contents, JSON.stringify(source.permissions)).toBe("read");
       expect(source.permissions.contents).not.toBe("write");
     }
-    expect(job(windows, "verify-windows-envelope").permissions.contents).toBe("write");
-    expect(job(windows, "verify-windows-envelope").permissions.actions).toBe("read");
   });
 
   it("does not invent a clock or random in any run script", () => {
@@ -165,25 +171,28 @@ describe("model catalog release pin workflow wiring", () => {
     }
   });
 
-  it("installs the Windows NSIS envelope silently and extracts the unpacked tree", () => {
-    const source = job(windows, "verify-windows-envelope");
-    const catalog = source.steps.find((step) => step.id === "catalog");
-    const evidence = source.steps.find((step) => step.run?.includes("--argjson catalog"));
-    expect(catalog?.if).toBeUndefined();
-    expect(catalog?.run).toContain('"$INSTALLER" /S');
-    expect(catalog?.run).toContain("resources/app.asar");
-    expect(catalog?.run).toContain("sleep 2");
-    expect(catalog?.run).toContain("windows-unpacked");
-    expect(catalog?.run).toContain("pwsh.exe");
-    expect(catalog?.run).not.toContain("powershell.exe");
-    expect(catalog?.run).toContain("RELEASE_CATALOG");
-    expect(catalog?.run).toContain("Uninstall Enduragent.exe");
-    expect(catalog?.run).toContain("trap");
-    expect(script(source)).not.toMatch(/7z|7-Zip/i);
-    expect(evidence?.if).toContain("dry_run == false");
-    expect(evidence?.run).toContain('--argjson catalog "$RELEASE_CATALOG"');
-    expect(evidence?.env.RELEASE_CATALOG).toBe("${{ steps.catalog.outputs.release_catalog }}");
-    expect(evidence?.run).not.toContain("windows-unpacked");
+  it("materializes the pinned catalog into the Windows Store package and extracts app.asar to prove it", () => {
+    const resolveJob = job(windows, "resolve-release");
+    const buildJob = job(windows, "build-windows-store");
+    const publishJob = job(windows, "publish-store-artifact");
+    const resolveRun = script(resolveJob);
+    const buildRun = script(buildJob);
+    const publishRun = script(publishJob);
+    expect(resolveRun).toContain("models:release-pin read");
+    expect(buildRun).toContain("models:release-pin materialize");
+    expect(buildRun).toContain("package:win-store");
+    expect(buildRun.indexOf("models:release-pin materialize")).toBeLessThan(
+      buildRun.indexOf("package:win-store"),
+    );
+    expect(dependencies(publishJob)).toContain("build-windows-store");
+    expect(publishRun).toContain("app/resources/app.asar");
+    expect(publishRun).toContain("models:release-pin extract --kind windows-unpacked");
+    expect(publishRun).toContain("trap 'rm -rf \"$LAYOUT\"' EXIT");
+    expect(publishRun.indexOf(CONTRACT_BUILD)).toBeLessThan(
+      publishRun.indexOf("models:release-pin extract --kind windows-unpacked"),
+    );
+    expect(buildRun).not.toMatch(/7z|7-Zip|powershell\.exe/i);
+    expect(publishRun).not.toMatch(/7z|7-Zip|powershell\.exe/i);
   });
 
   it("splits image prepare from push and still publishes both GHCR names", () => {

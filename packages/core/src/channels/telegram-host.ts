@@ -6,6 +6,7 @@ import type { ConfirmOutcome } from "../agent/confirmation-gate.js";
 import type { SnapshotOutput } from "../reference/sync/snapshot-debug.js";
 import type { WorkoutApprovalChannel } from "./workout-approval.js";
 import type { UsageEventRecorder } from "../usage-events/client.js";
+import type { AllowedSenders } from "./allowed-senders.js";
 
 export interface TelegramConfirmationCapabilities {
   peek(request: {
@@ -21,6 +22,7 @@ export interface TelegramConfirmationCapabilities {
     readonly chatId: string;
     readonly nonce: string;
   }): Promise<"canceled" | "mismatch" | "none">;
+  clear(request: { readonly chatId: string }): Promise<void>;
 }
 
 export interface TelegramOperationsCapabilities {
@@ -49,6 +51,11 @@ export interface TelegramDiagnosticsCapabilities {
 
 export interface TelegramAuthorizationCapabilities {
   isPrimaryOperator(request: { readonly senderId: string }): Promise<boolean>;
+  isAllowedSender(request: { readonly senderId: string }): Promise<boolean>;
+}
+
+export function senderIsAllowed(allowed: AllowedSenders, senderId: string): boolean {
+  return allowed.allowFrom.includes(senderId) || allowed.dmPolicy === "open";
 }
 
 export interface TelegramAccessCapabilities {
@@ -76,6 +83,7 @@ export type TelegramReleaseCapabilities =
         readonly updateAvailable: boolean;
       } | null>;
       install(version: string): Promise<void>;
+      shutdown(): Promise<void>;
     })
   | (TelegramReleaseBase & {
       readonly updatePolicy: "managed-deploy" | "desktop-owned";

@@ -402,14 +402,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.BufferedTurnRechecksBeforeExec,
             fixedWith: { BufferedTurnRechecksBeforeExec: true },
-            finding: "ACC-6",
             because:
               "telegram.ts flushBufferedChat/runTurn invokes engine.chat without re-checking sender authorization",
           },
           {
             when: (f) => !f.InFlightTurnRechecksBeforeReply,
             fixedWith: { InFlightTurnRechecksBeforeReply: true },
-            finding: "ACC-6",
             because:
               "telegram.ts runTurn delivers sendLongMessage/reply without re-checking sender authorization after engine.chat resolves",
           },

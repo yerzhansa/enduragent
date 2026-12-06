@@ -1,5 +1,6 @@
 import { createPhrasebook } from "@enduragent/i18n/messages";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as yieldEventLoop } from "node:timers/promises";
@@ -104,5 +105,49 @@ describe("Telegram command menu registration", () => {
     expect(deleteMyCommands).toHaveBeenCalledExactlyOnceWith({
       scope: { type: "chat", chat_id: 77 },
     });
+  });
+
+  it("removes a chat override for Automatic even when no local record of it exists", async () => {
+    const setMyCommands = vi.fn<Api["setMyCommands"]>(async () => true);
+    const deleteMyCommands = vi.fn<Api["deleteMyCommands"]>(async () => true);
+    const input = {
+      api: { setMyCommands, deleteMyCommands },
+      dataDir,
+      token: "123:TEST",
+      chatId: 77,
+      book: await createPhrasebook({ tag: "it", locale: "it-IT" }),
+      automatic: true,
+      syncEnabled: true,
+      updateDescription: msg("telegram.menu.update"),
+    };
+    await registerTelegramChatCommandMenu(input);
+    await registerTelegramChatCommandMenu(input);
+    expect(setMyCommands).not.toHaveBeenCalled();
+    expect(deleteMyCommands).toHaveBeenCalledExactlyOnceWith({
+      scope: { type: "chat", chat_id: 77 },
+    });
+  });
+
+  it("reports an unreadable chat menu record instead of registering over it", async () => {
+    const setMyCommands = vi.fn<Api["setMyCommands"]>(async () => true);
+    const deleteMyCommands = vi.fn<Api["deleteMyCommands"]>(async () => true);
+    const tokenHash = createHash("sha256").update("123:TEST").digest("hex");
+    mkdirSync(join(dataDir, "telegram-command-menus", tokenHash, "chat-77.sha256"), {
+      recursive: true,
+    });
+    await expect(
+      registerTelegramChatCommandMenu({
+        api: { setMyCommands, deleteMyCommands },
+        dataDir,
+        token: "123:TEST",
+        chatId: 77,
+        book: await createPhrasebook({ tag: "it", locale: "it-IT" }),
+        automatic: false,
+        syncEnabled: true,
+        updateDescription: msg("telegram.menu.update"),
+      }),
+    ).rejects.toMatchObject({ code: "EISDIR" });
+    expect(setMyCommands).not.toHaveBeenCalled();
+    expect(deleteMyCommands).not.toHaveBeenCalled();
   });
 });

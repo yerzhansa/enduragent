@@ -1,7 +1,7 @@
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
 import { createHash } from "node:crypto";
 import { expect, onTestFinished, vi } from "vitest";
-import { PlanCreationDraftSchema, type PlanCreationAnswerInput } from "@enduragent/coach-contract";
+import { PlanCreationDraftSchema, type PlanCreationWeek } from "@enduragent/coach-contract";
 import { planMirrorExternalId } from "@enduragent/engine";
 import { trainingWeek } from "@enduragent/engine/calendar";
 import {
@@ -22,6 +22,7 @@ import { createPlanChangeOperations } from "../../src/plan-change-operations.js"
 import { createPlanCalendarOperations } from "../../src/plan-calendar-operations.js";
 import { createPlanCreationOperations } from "../../src/plan-creation-operations.js";
 import type { Later } from "./manual-timers.js";
+import { activatePlanCreation, FITNESS_INPUTS, FIXED_WEEK } from "./plan-creation-v2.js";
 
 export async function harness(later?: Later) {
   const store = openSqliteStorage(":memory:");
@@ -136,52 +137,23 @@ export async function harness(later?: Later) {
       .filter((event) => event.externalId?.includes(planId) === true)
       .map((event) => event.externalId)
       .sort();
-  const activate = async () => {
-    const start = await creation["plan_creation.start"]({ commandId: `start-${++sequence}` });
-    if (start.status !== "started") throw new Error("Expected creation");
-    let card = start.planCreation;
-    const answers: PlanCreationAnswerInput[] = [
-      { kind: "goal", goal: { kind: "fitness" } },
-      { kind: "plan-length", weeks: 4 },
-      { kind: "schedule-mode", mode: "fixed" },
-      {
-        kind: "availability",
-        mode: "fixed",
-        weeklyHoursLimit: 8,
-        longestWorkoutHours: 3,
-        usableWeekdays: [1, 3, 5, 6],
-      },
-      { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-      { kind: "commitments", commitments: { kind: "none" } },
-      { kind: "baseline", baseline: "regular" },
-      { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
-      { kind: "restriction", restriction: { kind: "none" } },
-    ];
-    for (const answer of answers) {
-      const result = await creation["plan_creation.answer"]({
-        commandId: `answer-${++sequence}`,
-        creationId: card.creationId,
-        expectedVersion: card.version,
-        answer,
-      });
-      if (result.status !== "answered") throw new Error("Expected answer");
-      card = result.planCreation;
-    }
-    const preview = await creation["plan_creation.preview"]({
-      commandId: `preview-${++sequence}`,
-      creationId: card.creationId,
-      expectedVersion: card.version,
-    });
-    if (preview.status !== "previewed" || preview.planCreation.draft === null)
-      throw new Error("Expected Draft");
-    const { active } = await creation["plan.list"]({});
-    const result = await creation["plan_creation.activate"]({
-      commandId: `activate-${++sequence}`,
-      incumbent: active === null ? null : { planId: active.planId, version: active.version },
-      creationId: card.creationId,
-      expectedVersion: preview.planCreation.version,
-    });
-    return { ...result, draft: preview.planCreation.draft };
+  const activate = async (mode: "fixed" | "flexible" = "fixed", start?: string) => {
+    const week: PlanCreationWeek =
+      mode === "fixed"
+        ? FIXED_WEEK
+        : {
+            mode,
+            weeklyHoursLimit: 8,
+            longestWorkoutHours: 3,
+            baseline: "regular",
+            source: { kind: "athlete" },
+          };
+    const activated = await activatePlanCreation(
+      creation,
+      { ...FITNESS_INPUTS, week, ...(start === undefined ? {} : { overrides: { start } }) },
+      () => `h-${++sequence}`,
+    );
+    return { ...activated.result, draft: activated.draft };
   };
   const previewWorkoutChange = async (
     planId: string,

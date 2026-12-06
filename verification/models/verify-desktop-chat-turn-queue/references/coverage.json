@@ -1,0 +1,22 @@
+{
+  "syncCommit": "57b97da77",
+  "fingerprints": {
+    "apps/desktop-renderer/src/chat/controller.ts :: const queueRunBlocked = (): boolean =>": "701eb8cb2819",
+    "apps/desktop-renderer/src/chat/controller.ts :: const continueDecision = (": "3d9bd76637c0",
+    "apps/desktop-renderer/src/chat/controller.ts :: function canDrainState(": "16a16c0e6132",
+    "apps/desktop-renderer/src/chat/controller.ts :: runQueuedCommand(id) {": "a7d56472bf21",
+    "apps/desktop-renderer/src/chat/controller.ts :: retryQueuedTurn(claimId) {": "869734a4af21",
+    "apps/desktop-renderer/src/chat/controller.ts :: retryInterrupted() {": "808994f5bc6f",
+    "apps/desktop-renderer/src/chat/controller.ts :: async discardRetry() {": "cae31da82682",
+    "apps/desktop-renderer/src/turn-state.ts :: case \"queue-snapshot\": {": "999322bb93a6",
+    "packages/engine/src/index.ts :: const snapshot = async (chatId: string)": "0391124a93d6",
+    "packages/engine/src/index.ts :: const runQueue = (": "a12e5a3bede3",
+    "packages/engine/src/index.ts :: enqueueChatMessage: async (request) => {": "4a9c77141168",
+    "packages/engine/src/index.ts :: getChatQueue: async (request) =>": "b26523b5a0b8",
+    "packages/engine/src/index.ts :: discardQueuedTurn: (request) =>": "41237b346783",
+    "packages/coach/src/daemon/rpc-server.ts :: const invocationKey =": "a3928ffbcf01",
+    "packages/core/src/agent/conversation-store.ts :: getChatQueue(chatId: string): ChatQueueSnapshot {": "bcba4ed726d5",
+    "packages/core/src/agent/conversation-store.ts :: reconcileChatQueue(chatId: string): ChatQueueSnapshot {": "caa8750be654",
+    "packages/core/src/agent/chat-queue-store.ts :: reconcile(chatId: string, completedTurnIds: ReadonlySet<string>): ChatQueueSnapshot {": "5d1e43f3cc33"
+  }
+}
