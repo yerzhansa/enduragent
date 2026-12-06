@@ -624,7 +624,7 @@
         "busy": "Attendi che il coach finisca",
         "dialog": {
           "title": "Eliminare la cronologia della conversazione?",
-          "detail": "Messaggi, schede, i relativi allegati e i riepiloghi che il coach ne ha fatto vengono rimossi da questo computer e non possono essere recuperati. Il tuo piano, le tue uscite e ciò che il coach ha salvato in memoria restano.",
+          "detail": "Messaggi, schede, allegati e riepiloghi del coach vengono eliminati definitivamente da questo computer. Il tuo piano, le tue uscite e ciò che il coach ha salvato in memoria restano.",
           "legend": "Elimina",
           "ninetyDays": "Più vecchi di 90 giorni",
           "oneYear": "Più vecchi di 1 anno",

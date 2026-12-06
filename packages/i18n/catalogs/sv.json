@@ -624,7 +624,7 @@
         "busy": "Vänta tills tränaren är klar",
         "dialog": {
           "title": "Ta bort samtalshistoriken?",
-          "detail": "Meddelanden, kort, deras bilagor och tränarens sammanfattningar av dem tas bort från den här datorn och kan inte återställas. Din plan, dina cykelturer och det som tränaren har sparat i minnet finns kvar.",
+          "detail": "Meddelanden, kort, bilagor och tränarens sammanfattningar tas bort permanent från den här datorn. Din plan, dina cykelturer och det som tränaren har sparat i minnet finns kvar.",
           "legend": "Ta bort",
           "ninetyDays": "Äldre än 90 dagar",
           "oneYear": "Äldre än 1 år",

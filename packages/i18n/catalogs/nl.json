@@ -624,7 +624,7 @@
         "busy": "Wacht tot de coach klaar is",
         "dialog": {
           "title": "Gespreksgeschiedenis verwijderen?",
-          "detail": "Berichten, kaarten, hun bijlagen en de samenvattingen die de coach ervan heeft gemaakt, worden van deze computer verwijderd en kunnen niet worden teruggehaald. Je trainingsschema, je ritten en wat de coach in het geheugen heeft opgeslagen, blijven bewaard.",
+          "detail": "Berichten, kaarten, bijlagen en de samenvattingen van de coach worden definitief van deze computer verwijderd. Je trainingsschema, je ritten en wat de coach in het geheugen heeft opgeslagen, blijven bewaard.",
           "legend": "Verwijderen",
           "ninetyDays": "Ouder dan 90 dagen",
           "oneYear": "Ouder dan 1 jaar",

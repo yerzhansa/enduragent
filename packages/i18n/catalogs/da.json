@@ -624,7 +624,7 @@
         "busy": "Vent, til træneren er færdig",
         "dialog": {
           "title": "Slet samtalehistorik?",
-          "detail": "Beskeder, kort, deres vedhæftede filer og trænerens opsummeringer af dem fjernes fra denne computer og kan ikke hentes tilbage. Din træningsplan, dine ture og det, træneren har gemt i hukommelsen, bliver.",
+          "detail": "Beskeder, kort, vedhæftede filer og trænerens opsummeringer slettes permanent fra denne computer. Din træningsplan, dine ture og det, træneren har gemt i hukommelsen, bliver.",
           "legend": "Slet",
           "ninetyDays": "Ældre end 90 dage",
           "oneYear": "Ældre end 1 år",

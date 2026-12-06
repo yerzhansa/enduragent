@@ -570,7 +570,7 @@
         "busy": "Espera que o treinador termine",
         "dialog": {
           "title": "Eliminar o histórico da conversa?",
-          "detail": "As mensagens, os cartões, os respetivos anexos e os resumos que o treinador fez deles são removidos deste computador e não podem ser recuperados. O teu plano, as tuas voltas e o que o treinador guardou na memória mantêm-se.",
+          "detail": "As mensagens, os cartões, os anexos e os resumos do treinador são eliminados deste computador para sempre. O teu plano, as tuas voltas e o que o treinador guardou na memória mantêm-se.",
           "legend": "Eliminar",
           "ninetyDays": "Com mais de 90 dias",
           "oneYear": "Com mais de 1 ano",

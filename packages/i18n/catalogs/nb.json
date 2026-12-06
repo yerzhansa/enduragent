@@ -624,7 +624,7 @@
         "busy": "Vent til treneren er ferdig",
         "dialog": {
           "title": "Slette samtalehistorikken?",
-          "detail": "Meldinger, kort, vedleggene deres og trenerens sammendrag av dem fjernes fra denne datamaskinen og kan ikke hentes tilbake. Planen din, turene dine og det treneren har lagret i minnet, blir værende.",
+          "detail": "Meldinger, kort, vedlegg og trenerens sammendrag slettes for godt fra denne datamaskinen. Planen din, turene dine og det treneren har lagret i minnet, blir værende.",
           "legend": "Slett",
           "ninetyDays": "Eldre enn 90 dager",
           "oneYear": "Eldre enn 1 år",

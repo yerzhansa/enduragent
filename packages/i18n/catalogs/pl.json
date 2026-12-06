@@ -632,7 +632,7 @@
         "busy": "Poczekaj, aż trener skończy",
         "dialog": {
           "title": "Usunąć historię rozmowy?",
-          "detail": "Wiadomości, karty, ich załączniki i podsumowania trenera zostaną usunięte z tego komputera i nie da się ich przywrócić. Twój plan, przejazdy i to, co trener zapisał w pamięci, pozostaną.",
+          "detail": "Wiadomości, karty, załączniki i podsumowania trenera zostaną trwale usunięte z tego komputera. Twój plan, przejazdy i to, co trener zapisał w pamięci, pozostaną.",
           "legend": "Usuń",
           "ninetyDays": "Starsze niż 90 dni",
           "oneYear": "Starsze niż 1 rok",

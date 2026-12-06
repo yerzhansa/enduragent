@@ -624,7 +624,7 @@
         "busy": "Attends que le coach ait terminé",
         "dialog": {
           "title": "Supprimer l’historique de conversation ?",
-          "detail": "Les messages, les cartes, leurs pièces jointes et les résumés qu’en a faits le coach sont supprimés de cet ordinateur et ne peuvent pas être récupérés. Ton plan, tes sorties et ce que le coach a enregistré en mémoire sont conservés.",
+          "detail": "Les messages, les cartes, les pièces jointes et les résumés du coach sont supprimés définitivement de cet ordinateur. Ton plan, tes sorties et ce que le coach a enregistré en mémoire sont conservés.",
           "legend": "Supprimer",
           "ninetyDays": "Datant de plus de 90 jours",
           "oneYear": "Datant de plus d’un an",

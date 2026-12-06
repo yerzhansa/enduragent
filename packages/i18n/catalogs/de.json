@@ -624,7 +624,7 @@
         "busy": "Warte, bis der Coach fertig ist",
         "dialog": {
           "title": "Gesprächsverlauf löschen?",
-          "detail": "Nachrichten, Karten, ihre Anhänge und die Zusammenfassungen des Coachs dazu werden von diesem Computer entfernt und lassen sich nicht wiederherstellen. Dein Plan, deine Fahrten und was der Coach im Gedächtnis gespeichert hat, bleiben erhalten.",
+          "detail": "Nachrichten, Karten, Anhänge und die Zusammenfassungen des Coachs werden endgültig von diesem Computer gelöscht. Dein Plan, deine Fahrten und was der Coach im Gedächtnis gespeichert hat, bleiben erhalten.",
           "legend": "Löschen",
           "ninetyDays": "Älter als 90 Tage",
           "oneYear": "Älter als 1 Jahr",

@@ -2077,7 +2077,7 @@
         "dialog": {
           "confirm": "Delete",
           "deleting": "Deleting…",
-          "detail": "Messages, cards, their attachments and the coach’s summaries of them are removed from this computer and can’t be brought back. Your Plan, rides and what the coach saved to memory stay.",
+          "detail": "Messages, cards, attachments and the coach’s summaries are deleted from this computer for good. Your Plan, rides and what the coach saved to memory stay.",
           "everything": "Everything",
           "legend": "Delete",
           "ninetyDays": "Older than 90 days",

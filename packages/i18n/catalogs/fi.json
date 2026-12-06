@@ -624,7 +624,7 @@
         "busy": "Odota, että valmentaja on valmis",
         "dialog": {
           "title": "Poistetaanko keskusteluhistoria?",
-          "detail": "Viestit, kortit, niiden liitteet ja valmentajan niistä tekemät yhteenvedot poistetaan tältä tietokoneelta, eikä niitä voi palauttaa. Suunnitelmasi, lenkkisi ja se, minkä valmentaja tallensi muistiin, säilyvät.",
+          "detail": "Viestit, kortit, liitteet ja valmentajan yhteenvedot poistetaan tältä tietokoneelta pysyvästi. Suunnitelmasi, lenkkisi ja se, minkä valmentaja tallensi muistiin, säilyvät.",
           "legend": "Poista",
           "ninetyDays": "Yli 90 päivää vanhat",
           "oneYear": "Yli 1 vuoden vanhat",

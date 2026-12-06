@@ -624,7 +624,7 @@
         "busy": "Espera a que el entrenador termine",
         "dialog": {
           "title": "¿Eliminar el historial de conversación?",
-          "detail": "Los mensajes, las tarjetas, sus archivos adjuntos y los resúmenes que el entrenador hizo de ellos se eliminan de este ordenador y no se pueden recuperar. Tu plan, tus salidas y lo que el entrenador guardó en la memoria se conservan.",
+          "detail": "Los mensajes, las tarjetas, los archivos adjuntos y los resúmenes del entrenador se eliminan de este ordenador para siempre. Tu plan, tus salidas y lo que el entrenador guardó en la memoria se conservan.",
           "legend": "Eliminar",
           "ninetyDays": "Con más de 90 días",
           "oneYear": "Con más de 1 año",
