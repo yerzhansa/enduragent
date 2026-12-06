@@ -11,11 +11,11 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 018e70bff..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 27bbb2a29..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `018e70bff`
+**Last confirmed sync commit:** `27bbb2a29`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -37,33 +37,32 @@ node verification/models/verify-desktop-chat-plan-creation/scripts/check.ts --tr
 node verification/models/verify-desktop-chat-plan-creation/scripts/check.ts --confirm
 ```
 
-Exit codes: `0` OK, `1` regression or drift, `2` Java/TLC missing, `3` covered code changed since `018e70bff`.
+Exit codes: `0` OK, `1` regression or drift, `2` Java/TLC missing, `3` covered code changed since `27bbb2a29`.
 
 ## Rules checked (plain English)
 
-### Open findings at `018e70bff`
+### Open findings at `27bbb2a29`
 
-| Finding | Rule | Plain-English Property | Harm |
-| --- | --- | --- | --- |
-| `PCR-5` | `SlashPlanRespectsModalAndChangeCheckLocks` | Submitting `/plan` is refused while a discard/activate modal or Plan Change Answer Check is active. | `/plan` bypasses `planCreationFlow.blocksWork()` and `pendingChangeCheck()`, stealing focus behind open dialogs or colliding with a docked Answer Check. A fix counts only when `openPlanCreation()` checks both guards, since `/plan` reaches it directly. |
+None. All six findings are fixed.
 
 ### Fixed findings
 
-Each fix landed after a red test in `apps/desktop-renderer/tests/plan-creation-flow.test.ts` that replays the counterexample.
+Each fix landed after a red test that replays the counterexample: PCR-5's is in `apps/desktop-renderer/tests/chat-controller.test.ts`, the others are in `apps/desktop-renderer/tests/plan-creation-flow.test.ts`.
 
 | Finding | Rule | Red test | Fix | What the fix does |
 | --- | --- | --- | --- | --- |
-| `PCR-1` | `ActivateDialogNeverOpensWithoutDraft` | `3e959acba` | `7b635e08c` | `openActivate()` re-checks `model?.draft` for workouts after `plan.list` resolves, so a background `receive(null)` or a card without a draft leaves the dialog closed and the flow idle. |
-| `PCR-2` | `StaleReadLimitsNeverCorruptsFreshEditor` | `f3775699f` | `da4c135df` | `syncLimitsEditor()` bumps `limitsToken` for each new Limits editor, and `readLimits()` drops a response whose token no longer matches. |
-| `PCR-3` | `RejectedCommandStopsQueueAndNeverLeaksError` | `b3b0442c4` | `2d84d4d25` | `drainCommands()` clears the queue when a command comes back rejected, as it already did on a thrown error. |
-| `PCR-4` | `DiscardedCreationNeverResurrectedByStartReplay` | `c4c568258` | `8e259a755` | `install()` clears `startCommandId`, so a creation that arrives or leaves ends any lost start's replay. |
-| `PCR-6` | `NoStepSwitchOrDiscardDuringActiveReadOrWrite` | `0b58bf8fc` | `7240bc2e0` | `edit()` refuses while `busy()` or `limits.reading`, and `openDiscard()` also refuses while `limits.reading`. `busy()` itself is unchanged, so the Limits field stays usable during a read. |
+| `PCR-1` | `ActivateDialogNeverOpensWithoutDraft` | `79b67806c` | `68181dd60` | `openActivate()` re-checks `model?.draft` for workouts after `plan.list` resolves, so a background `receive(null)` or a card without a draft leaves the dialog closed and the flow idle. |
+| `PCR-2` | `StaleReadLimitsNeverCorruptsFreshEditor` | `26ff07758` | `f1b6f1fd7` | `syncLimitsEditor()` bumps `limitsToken` for each new Limits editor, and `readLimits()` drops a response whose token no longer matches. |
+| `PCR-3` | `RejectedCommandStopsQueueAndNeverLeaksError` | `2fea034f2` | `e28b1c31d` | `drainCommands()` clears the queue when a command comes back rejected, as it already did on a thrown error. |
+| `PCR-4` | `DiscardedCreationNeverResurrectedByStartReplay` | `637220974` | `06fd21b35` | `install()` clears `startCommandId`, so a creation that arrives or leaves ends any lost start's replay. |
+| `PCR-5` | `SlashPlanRespectsModalAndChangeCheckLocks` | `a59e1a9b0` | `3ee0acdae` | `openPlanCreation()`, which `/plan` reaches directly, refuses while `planCreationFlow.blocksWork()` or `pendingChangeCheck()` is set, so `/plan` stays in the composer and takes no focus. |
+| `PCR-6` | `NoStepSwitchOrDiscardDuringActiveReadOrWrite` | `cd6046f0f` | `f0c34dd41` | `edit()` refuses while `busy()` or `limits.reading`, and `openDiscard()` also refuses while `limits.reading`. `busy()` itself is unchanged, so the Limits field stays usable during a read. |
 
-`018e70bff` updated the models with the fixes: `FinishOpenActivate` now carries the `InstallNullInvalidatesOpenActivate` check (the `plan.list` call stays in flight after `receive(null)`), and `BackgroundRefreshReplacesEditor` keeps the stale `read_limits` path reachable once `edit()` is guarded.
+`16a49fa8e` updated the models with the fixes: `FinishOpenActivate` now carries the `InstallNullInvalidatesOpenActivate` check (the `plan.list` call stays in flight after `receive(null)`), and `BackgroundRefreshReplacesEditor` keeps the stale `read_limits` path reachable once `edit()` is guarded.
 
 ### Holding regression guards
 
-- The five fixed findings above now hold, and each has a broken variant that still fails.
+- The six fixed findings above now hold, and each has a broken variant that still fails.
 - `EmptyDraftNeverActivates`: `openActivate()` refuses drafts with zero workouts.
 - `DriftedDraftRequiresFreshReview`: `plan_creation.activate` returns `draft-changed` if `outputFingerprint` drifted.
 - `StalePreviewNeverOverwritesLimitsSummary`: `previewLimits()` discards responses whose token does not match `previewToken`.
