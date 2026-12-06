@@ -81,7 +81,7 @@ function maintenanceCallsOn(root: string, timezone: string, day: string): number
 
 function createWriteHold() {
   let holds = 0;
-  let resume = () => {};
+  let resume: (() => void) | undefined;
   let resumed = Promise.resolve();
   const writing = new Set<Promise<unknown>>();
   return {
@@ -102,7 +102,7 @@ function createWriteHold() {
       });
     },
     release() {
-      if (--holds === 0) resume();
+      if (--holds === 0) resume?.();
     },
     settled: () => Promise.allSettled(writing),
   };
