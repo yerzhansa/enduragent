@@ -928,9 +928,11 @@ describe("desktop message queue", () => {
         items: [
           {
             queuedMessageId: "queued-1",
+            messageId: "queued-1",
             submissionId: "submission-1",
             text: "After the erase",
             kind: "ordinary",
+            attachmentIds: [],
             position: 0,
             restored: false,
           },
