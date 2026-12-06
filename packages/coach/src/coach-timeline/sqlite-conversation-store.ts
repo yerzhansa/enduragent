@@ -326,6 +326,10 @@ export class SqliteConversationStore {
     return entry?.kind === "card" || entry?.kind === "card-resolved" ? entry : undefined;
   }
 
+  readNewestCardEntry(idPrefix: string): Promise<CoachTimelineEntry | undefined> {
+    return this.options.repository.readNewestWithIdPrefix("card", idPrefix);
+  }
+
   private async newestRequest() {
     const repository = this.options.repository;
     const state = await repository.readContextState();

@@ -2091,7 +2091,9 @@
     "card": {
       "answerFailed": "Não foi possível salvar sua resposta. Tente de novo.",
       "duration": {
+        "hoursCompact": "{{hours}} h",
         "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} h {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {
@@ -2121,7 +2123,8 @@
         "easierAsk": "Você pode deixar {{workout}} de hoje mais leve?",
         "easierSleepHrv": "Dormi {{sleep}} e minha VFC está {{percent}}% abaixo do normal.",
         "easierSleep": "Dormi {{sleep}}.",
-        "easierHrv": "Minha VFC está {{percent}}% abaixo do normal."
+        "easierHrv": "Minha VFC está {{percent}}% abaixo do normal.",
+        "collapsed": "Check-up matinal · {{day}}"
       },
       "workoutChange": {
         "eyebrow": "Mudança de treino · precisa do seu OK",
@@ -2134,6 +2137,51 @@
         "approved": "Aprovado · {{workout}} de {{day}} tem {{duration}} no intervals.icu",
         "approvedLocal": "Aprovado · {{workout}} de {{day}} tem {{duration}}",
         "notApplied": "Não aplicado · {{workout}} de {{day}} continua com {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} de {{counted}} feitos",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Treino não realizado · {{time}}",
+        "title": "Ontem: {{workouts}}",
+        "thisWeek": "Esta semana",
+        "next": "Próximo treino",
+        "body": "Nenhuma pedalada foi sincronizada para ele. Escolha o que fazer, e o treinador ajusta o resto da semana.",
+        "bodyMany": "Nenhuma pedalada foi sincronizada para eles. Escolha o que fazer, e o treinador ajusta o resto da semana.",
+        "moveIt": "Mover",
+        "dropIt": "Descartar",
+        "swapIt": "Trocar",
+        "moveDraft": "Você pode mover {{workout}} de ontem para outro dia desta semana?",
+        "dropDraft": "Vamos descartar {{workout}} de ontem. O resto da semana precisa mudar?",
+        "swapDraft": "Você pode trocar {{workout}} de ontem por algo que se encaixe melhor nesta semana?",
+        "collapsed": "Treino não realizado · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Resumo da semana · {{time}}",
+        "workouts": "Treinos",
+        "time": "Tempo",
+        "timeValue": "{{done}} de {{planned}}",
+        "load": "Carga",
+        "form": "Forma",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Próxima semana",
+        "fallback": "Veja como foi sua semana.",
+        "openCalendar": "Abrir Calendário",
+        "askAboutNextWeek": "Perguntar sobre a próxima semana",
+        "askDraft": "Como devo encarar a próxima semana?"
+      },
+      "syncProblem": {
+        "eyebrow": "Problema de sincronização · {{time}}",
+        "titleRejected": "O intervals.icu parou de aceitar seu login",
+        "titleNotSyncing": "O intervals.icu não sincroniza desde {{day}}",
+        "lastGoodSync": "Última sincronização bem-sucedida",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Aguardando",
+        "waitingValue": "Novas pedaladas, bem-estar",
+        "body": "Novas pedaladas e dados de bem-estar não estão chegando, então os resumos das pedaladas e os check-ups matinais também aguardam.",
+        "signInAgain": "Entrar novamente",
+        "syncNow": "Sincronizar agora",
+        "receipt": "O intervals.icu voltou a sincronizar · {{time}}"
       }
     }
   },

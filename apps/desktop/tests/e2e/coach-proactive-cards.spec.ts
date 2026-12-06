@@ -19,6 +19,8 @@ const evidence = process.env.PROACTIVE_CARDS_EVIDENCE_DIR;
 const MORNING_NOTE =
   "Sleep was short and HRV is below your usual. Ride it as planned, all in Zone 2.";
 const VERDICT = "Steady and easy, which is what the day needed.";
+const WEEK_NOTE =
+  "A steady first week. Saturday’s long ride is the session that matters next week.";
 
 interface PlannedWorkout {
   readonly id: string;
@@ -113,6 +115,47 @@ function conversation(page: Page): Locator {
   return page.getByRole("log", { name: "Coach conversation" });
 }
 
+async function reopenCoach(page: Page): Promise<void> {
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await navigation.getByRole("button", { name: "Settings", exact: true }).click();
+  await navigation.getByRole("button", { name: "Coach", exact: true }).click();
+}
+
+async function syncNow(scenario: Scenario): Promise<void> {
+  const syncs = scenario.backend.syncs;
+  await scenario.page.locator("button.sync-chip").click();
+  await expect.poll(() => scenario.backend.syncs).toBeGreaterThan(syncs);
+}
+
+interface TrainingWeeks {
+  readonly planId: string;
+  readonly start: number;
+  readonly workouts: readonly PlannedWorkout[];
+}
+
+async function trainingWeeks(backend: PlanCreationBackend): Promise<TrainingWeeks> {
+  const seed = await backend.seedActiveTraining();
+  if (seed.planId === null) throw new TypeError("Training Plan was not activated");
+  await backend.calendarIdle();
+  const shape = await backend.planShape(seed.planId);
+  const workouts = (await backend.physicalWorkouts(seed.planId))
+    .flatMap((workout) => {
+      if (workout.dateKey === null) return [];
+      const structure = JSON.parse(workout.structureJson) as { readonly name?: unknown };
+      if (typeof structure.name !== "string") throw new TypeError("Stored Workout has no name");
+      return [
+        {
+          id: workout.id,
+          dateKey: workout.dateKey,
+          name: structure.name,
+          minutes: minutesOf(workout.structureJson),
+        },
+      ];
+    })
+    .sort((left, right) => left.dateKey - right.dateKey);
+  return { planId: seed.planId, start: shape.startDateKey, workouts };
+}
+
 test.describe("Coach proactive cards", () => {
   test("a morning check shows four facts and Ride as planned leaves a receipt", async ({
     playwright,
@@ -132,6 +175,7 @@ test.describe("Coach proactive cards", () => {
     try {
       if (planned === undefined) throw new TypeError("No planned workout");
       const page = scenario.page;
+      await reopenCoach(page);
       const card = conversation(page).getByRole("region", {
         name: `${planned.name} today: ${duration(planned.minutes)}`,
         exact: true,
@@ -176,6 +220,7 @@ test.describe("Coach proactive cards", () => {
     try {
       if (planned === undefined) throw new TypeError("No planned workout");
       const page = scenario.page;
+      await reopenCoach(page);
       const card = conversation(page).getByRole("region", {
         name: `${planned.name} today: ${duration(planned.minutes)}`,
         exact: true,
@@ -343,6 +388,187 @@ test.describe("Coach proactive cards", () => {
       await shot(scenario, "workout-change-not-applied-light");
       await openCalendar(scenario);
       await expect(cell(scenario, monday)).toContainText("Easy ride45m");
+    } finally {
+      await stop?.();
+      await close(scenario);
+    }
+  });
+  test("a workout missed yesterday posts after the morning sync and Move it fills the composer", async ({
+    playwright,
+  }) => {
+    let missed: PlannedWorkout | undefined;
+    const scenario = await launch(
+      playwright,
+      async (backend) => {
+        const plan = await trainingWeeks(backend);
+        const lastDay = addCivilDays(plan.start, 6);
+        missed = plan.workouts.find(
+          (workout) =>
+            workout.dateKey < lastDay &&
+            plan.workouts.filter((other) => other.dateKey === workout.dateKey).length === 1,
+        );
+        if (missed === undefined) throw new TypeError("Training Week 1 has no lone workout");
+        const today = isoDay(addCivilDays(missed.dateKey, 1));
+        backend.setCivilDate(today);
+        backend.setSyncClock(Date.parse(`${today}T07:10:00Z`));
+        return today;
+      },
+      "light",
+      { proactiveCards: true, extraEnv: { TZ: "UTC" } },
+    );
+    const stop = await film(scenario, "missed-workout-move-it");
+    try {
+      if (missed === undefined) throw new TypeError("No missed workout");
+      const page = scenario.page;
+      const card = conversation(page).getByRole("region", {
+        name: `Yesterday: ${missed.name}, ${duration(missed.minutes)}`,
+        exact: true,
+      });
+      await expect(card).toHaveCount(0);
+      await syncNow(scenario);
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      await expect(card.getByText(/^Missed workout · /u)).toBeVisible();
+      await expect(card.locator("dt")).toHaveText(["This week", "Next workout"]);
+      await expect(card.locator("dd").first()).toHaveText(/^0 of \d+ done$/u);
+      await expect(
+        card.getByText(
+          "No ride synced for it. Choose what to do, and the coach adjusts the rest of the week.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await shot(scenario, "missed-workout-light", card);
+      await card.getByRole("button", { name: "Move it", exact: true }).click();
+      await expect(page.locator("#message")).toHaveValue(
+        `Can you move yesterday’s ${missed.name} to another day this week?`,
+      );
+      await expect(page.locator("#message")).toBeFocused();
+      await expect(card).toBeVisible();
+      expect(scenario.backend.requestedMethods).not.toContain("enqueueChatMessage");
+      expect(scenario.backend.requestedMethods).not.toContain("answerCoachCard");
+      await shot(scenario, "missed-workout-move-it-light");
+    } finally {
+      await stop?.();
+      await close(scenario);
+    }
+  });
+
+  test("a finished Training Week posts its review and Open Calendar shows the new week", async ({
+    playwright,
+  }) => {
+    let nextStart = 0;
+    const scenario = await launch(
+      playwright,
+      async (backend) => {
+        const plan = await trainingWeeks(backend);
+        const lastDay = addCivilDays(plan.start, 6);
+        nextStart = addCivilDays(plan.start, 7);
+        const ridden = plan.workouts.find((workout) => workout.dateKey <= lastDay);
+        if (ridden === undefined) throw new TypeError("Training Week 1 has no workout");
+        await backend.seedCalendarRide({
+          key: rideKey(5),
+          dateKey: ridden.dateKey,
+          name: ridden.name,
+          movingS: ridden.minutes * 60,
+          distanceM: 30_000,
+          averageWatts: 165,
+          load: 52,
+          match: { planId: plan.planId, planWorkoutId: ridden.id, decision: "confirmed" },
+        });
+        await backend.seedWellness(plan.start, { fitness: 40, fatigue: 48 });
+        await backend.seedWellness(lastDay, { fitness: 41, fatigue: 55 });
+        backend.weekReviewReplies.push(WEEK_NOTE);
+        const today = isoDay(nextStart);
+        backend.setCivilDate(today);
+        backend.setSyncClock(Date.parse(`${today}T07:05:00Z`));
+        return today;
+      },
+      "light",
+      { proactiveCards: true, extraEnv: { TZ: "UTC" } },
+    );
+    const stop = await film(scenario, "week-review-open-calendar");
+    try {
+      const page = scenario.page;
+      const card = conversation(page).getByRole("region", { name: /^Training Week 1 · /u });
+      await expect(card).toHaveCount(0);
+      await syncNow(scenario);
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      await expect(card.getByText(/^Week review · /u)).toBeVisible();
+      await expect(card.locator("dt")).toHaveText(["Workouts", "Time", "Load", "Form"]);
+      await expect(card.locator("dd")).toHaveText([
+        /^1 of \d+ done$/u,
+        /^.+ of .+$/u,
+        "52",
+        "-8 → -14",
+      ]);
+      await expect(
+        card.getByRole("list", { name: "Next week" }).getByRole("listitem"),
+      ).not.toHaveCount(0);
+      await expect(card.getByText(WEEK_NOTE, { exact: true })).toBeVisible();
+      expect(scenario.backend.weekReviewRequests).toHaveLength(1);
+      await shot(scenario, "week-review-light", card);
+      await card.getByRole("button", { name: "Open Calendar", exact: true }).click();
+      await expect(page.locator('[data-calendar-state="ready"]')).toBeVisible();
+      await expect(cell(scenario, nextStart)).toBeVisible();
+      await expect(cell(scenario, addCivilDays(nextStart, 6))).toBeVisible();
+      expect(scenario.backend.requestedMethods).not.toContain("enqueueChatMessage");
+      await shot(scenario, "week-review-calendar-light");
+    } finally {
+      await stop?.();
+      await close(scenario);
+    }
+  });
+
+  test("a rejected sign-in posts the sync problem, Sign in again opens the sign-in, and a good sync leaves the receipt", async ({
+    playwright,
+  }) => {
+    const scenario = await launch(
+      playwright,
+      async (backend) => {
+        const today = "1998-03-10";
+        backend.setCivilDate(today);
+        await backend.recordSuccessfulSync(Date.parse("1998-03-09T06:00:00Z"));
+        backend.setSyncClock(Date.parse(`${today}T08:30:00Z`));
+        backend.credentialRejected = true;
+        backend.syncFails = true;
+        return today;
+      },
+      "light",
+      { proactiveCards: true, extraEnv: { TZ: "UTC" } },
+    );
+    const stop = await film(scenario, "sync-problem-sign-in-again");
+    try {
+      const page = scenario.page;
+      const card = conversation(page).getByRole("region", {
+        name: "intervals.icu stopped accepting your sign-in",
+        exact: true,
+      });
+      await expect(card).toHaveCount(0);
+      await syncNow(scenario);
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      await expect(card.getByText(/^Sync problem · /u)).toBeVisible();
+      await expect(card.locator("dt")).toHaveText(["Last good sync", "Waiting"]);
+      await expect(card.locator("dd").last()).toHaveText("New rides, wellness");
+      await expect(card.getByRole("button", { name: "Sync now" })).toHaveCount(0);
+      await shot(scenario, "sync-problem-light", card);
+      await card.getByRole("button", { name: "Sign in again", exact: true }).click();
+      const signIn = page.locator("#onboarding-training-panel");
+      await expect(signIn).toBeVisible();
+      await expect(signIn.locator("h3")).toBeFocused();
+      await shot(scenario, "sync-problem-sign-in-light");
+
+      scenario.backend.credentialRejected = false;
+      scenario.backend.syncFails = false;
+      scenario.backend.setSyncClock(Date.parse("1998-03-10T09:14:00Z"));
+      await syncNow(scenario);
+      await page
+        .getByRole("navigation", { name: "Main navigation" })
+        .getByRole("button", { name: "Coach", exact: true })
+        .click();
+      const receipt = conversation(page).getByText(/^intervals\.icu is syncing again · /u);
+      await expect(receipt).toBeVisible({ timeout: 30_000 });
+      await expect(card).toHaveCount(0);
+      expect(scenario.backend.requestedMethods).not.toContain("enqueueChatMessage");
+      await shot(scenario, "sync-problem-receipt-light");
     } finally {
       await stop?.();
       await close(scenario);
