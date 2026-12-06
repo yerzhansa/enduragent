@@ -171,12 +171,13 @@ function canonicalize(value: unknown): unknown {
   return value;
 }
 
-function priorPayloadEquals(
-  prior: Record<string, unknown>,
-  payload: Readonly<Record<string, unknown>>,
-): boolean {
-  const { metadata: _metadata, ...priorPayload } = prior;
-  return JSON.stringify(canonicalize(priorPayload)) === JSON.stringify(canonicalize(payload));
+function comparableCache(document: Readonly<Record<string, unknown>>): string {
+  const { metadata, ...payload } = document;
+  const stamp =
+    typeof metadata === "object" && metadata !== null
+      ? Object.fromEntries(Object.entries(metadata).filter(([key]) => key !== "last_updated"))
+      : metadata;
+  return JSON.stringify(canonicalize({ ...payload, metadata: stamp }));
 }
 
 export function createRunSync(deps: RunSyncDeps): (opts?: RunSyncOpts) => Promise<SyncResult> {
@@ -336,18 +337,15 @@ export function createRunSync(deps: RunSyncDeps): (opts?: RunSyncOpts) => Promis
               await Promise.all(
                 cacheWrites.map(async ({ file, version, payload, extras }) => {
                   const path = join(deps.dataDir, `${file}.json`);
+                  const document = {
+                    metadata: { schema_version: version, last_updated: lastUpdated, ...extras },
+                    ...payload,
+                  };
                   const prior = readPriorCache(path, file);
-                  if (prior !== null && priorPayloadEquals(prior, payload)) {
+                  if (prior !== null && comparableCache(prior) === comparableCache(document)) {
                     return null;
                   }
-                  await writeJson(
-                    path,
-                    {
-                      metadata: { schema_version: version, last_updated: lastUpdated, ...extras },
-                      ...payload,
-                    },
-                    { signal: controller.signal },
-                  );
+                  await writeJson(path, document, { signal: controller.signal });
                   return file;
                 }),
               )
