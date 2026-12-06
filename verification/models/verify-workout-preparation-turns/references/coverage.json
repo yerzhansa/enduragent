@@ -1,9 +1,9 @@
 {
-  "syncCommit": "9d5631a8a",
+  "syncCommit": "7619b98c5",
   "fingerprints": {
     "packages/engine/src/agent/coach-agent.ts :: workoutSession = chatId.startsWith": "af5cf21e0463",
-    "packages/engine/src/agent/coach-agent.ts :: while (true) {": "b651c96fea01",
-    "packages/engine/src/agent/coach-agent.ts :: } catch (terminalErr) {": "f32449b32ae3",
+    "packages/engine/src/agent/coach-agent.ts :: while (true) {": "cce48c566c95",
+    "packages/engine/src/agent/coach-agent.ts :: } catch (terminalErr) {": "48a34103cf8e",
     "packages/engine/src/agent/workout-preparation.ts :: function attemptForPhase(": "deada6ed873f",
     "packages/engine/src/agent/workout-preparation.ts :: function isPreparationClosed(": "da5c9513f0a0",
     "packages/engine/src/agent/workout-preparation.ts :: begin(context: TurnContext,": "80494838b045",
