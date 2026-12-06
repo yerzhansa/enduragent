@@ -287,7 +287,7 @@ export function trainingConnectedAsSubtitle(name: string): Message {
 export const TRAINING_ROW_TOOLTIP = {
   label: msg("setup.training.tooltip.label", { intervals: "Intervals.icu" }),
   lead: "Intervals.icu",
-  body: msg("setup.training.tooltip.body", { product: "Enduragent" }),
+  body: msg("setup.training.tooltip.body"),
 } as const;
 
 export const TRAINING_TRIGGER_LABELS = {

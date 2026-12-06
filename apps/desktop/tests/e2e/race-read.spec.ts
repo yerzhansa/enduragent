@@ -135,7 +135,7 @@ test.describe("The race read", () => {
 
       await openActivityReview(scenario);
       await expect(raceRow(scenario)).toContainText("Is this Local cycling event? Confirm");
-      const card = scenario.page.getByRole("region", { name: "Plan Workout match" });
+      const card = scenario.page.getByRole("region", { name: "Planned workout match" });
       await card.getByRole("button", { name: "Yes, it is" }).click();
       await expect(card).toBeHidden({ timeout: 15_000 });
       await expect(raceRow(scenario), "the confirmed race does not read Race").toContainText(

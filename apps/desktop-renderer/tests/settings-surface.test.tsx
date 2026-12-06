@@ -2241,7 +2241,7 @@ describe("credential deletion", () => {
     );
 
     await screen.findByText(
-      "The saved and active credential states could not be reconciled. Reconnect and reload before trying again.",
+      "The app could not confirm which credential is saved and active. Reconnect and reload, then try again.",
       undefined,
       { timeout: 4_000 },
     );
@@ -2313,7 +2313,7 @@ describe("credential deletion", () => {
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
 
     const feedback = await screen.findByText(
-      "Disconnected. The API key was removed from this Mac. It keeps working on Intervals.icu until you delete it there.",
+      "Disconnected and removed the API key from this Mac. It works on Intervals.icu until you delete it there.",
     );
     expect(feedback).not.toHaveAttribute("data-tone");
   });
@@ -2333,7 +2333,7 @@ describe("credential deletion", () => {
     expect(screen.getByText("Disconnect Intervals.icu?")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed from this Mac. Your synced rides and your conversation with the coach stay on this Mac.",
+        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed. Your synced rides and your conversation with the coach stay on this Mac.",
       ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
@@ -2632,7 +2632,7 @@ describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
     expect(screen.getByText("Disconnect Intervals.icu?")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed from this Mac. Your synced rides and your conversation with the coach stay on this Mac.",
+        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed. Your synced rides and your conversation with the coach stay on this Mac.",
       ),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());
@@ -2769,7 +2769,7 @@ describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
 
     expect(
       await screen.findByText(
-        "The credential remains stored. No deletion was completed. Try again.",
+        "The credential is still saved because deleting it did not finish. Try again.",
       ),
     ).toBeInTheDocument();
     await waitFor(() => {
@@ -2953,7 +2953,7 @@ describe("coach route", () => {
     );
     expect(
       coach.getByText(
-        "claude-fable-5-1 is no longer on the model list. Your coach keeps using it until you switch. Pick another model when you’re ready.",
+        "claude-fable-5-1 is no longer on the model list. Your coach keeps using it until you pick another.",
       ),
     ).toBeInTheDocument();
     expect(coach.queryByRole("button", { name: /^Switch to/u })).toBeNull();
@@ -3135,7 +3135,7 @@ describe("coach route", () => {
     expect(coach.getByText("Change required")).toHaveAttribute("data-state", "failed");
     expect(coach.getByRole("alert")).toHaveTextContent("Codex agent isn’t supported on Windows");
     expect(coach.getByRole("alert")).toHaveTextContent(
-      "credentials, athlete data, conversations, and other settings stay unchanged",
+      "Choose Claude subscription or an API-key provider; your data stays.",
     );
 
     await user.click(coach.getByRole("combobox", { name: /Provider/u }));

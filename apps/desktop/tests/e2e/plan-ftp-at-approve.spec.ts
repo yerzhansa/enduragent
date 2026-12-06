@@ -212,7 +212,7 @@ test.describe("The FTP chosen in Plan creation, set at the first Approve", () =>
       await expect(failed).toBeVisible();
       await snap(scenario, "scope-approve-refused");
       await expect(failed).toHaveText(
-        "Your FTP was not set: intervals.icu did not let the app change it. Sign in again to allow it. Nothing was sent yet.",
+        "intervals.icu did not let the app set your FTP, so nothing was sent. Sign in again to allow it.",
       );
       await expect(sheet(page).getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
       await expect(

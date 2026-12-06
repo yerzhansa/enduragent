@@ -327,7 +327,7 @@ test("the coach keeps answering while a long ride import reads its files", async
   await navigate(page, "Settings");
   await expect(
     page.getByText(
-      "Local library import: 1 ride file imported. 0 ride files quarantined. Coaching access to activities and streams is available.",
+      "1 ride file imported and 0 ride files set aside. The coach can use your rides.",
     ),
     "the ride import finishes once its file has arrived",
   ).toBeVisible({ timeout: 30_000 });
