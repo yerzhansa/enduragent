@@ -297,7 +297,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.PollingChecksResultOk,
             fixedWith: { PollingChecksResultOk: true },
-            finding: "TG-2",
             because:
               "telegram.ts createSecuredBot calls opts.onPollingSuccess?.() after await previous('getUpdates', ...) without checking result.ok",
           },
@@ -313,7 +312,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.SealedGenerationRejectsBatchUpdates,
             fixedWith: { SealedGenerationRejectsBatchUpdates: true },
-            finding: "TG-4",
             because:
               "telegram.ts has no sealed-generation guard ahead of dispatchNewUpdates(offsets) to drop remaining in-memory batch updates after stop()",
           },
@@ -329,21 +327,18 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.StartAndSyncDispatchAsync,
             fixedWith: { StartAndSyncDispatchAsync: true },
-            finding: "TG-5",
             because:
               'telegram.ts bot.command("start") and bot.command("sync") await resetSession/operations.sync inline instead of offloading via dispatch()',
           },
           {
             when: (f) => !f.ShutdownRunsCleanupOnStopError,
             fixedWith: { ShutdownRunsCleanupOnStopError: true },
-            finding: "TG-5",
             because:
               "run-binary.ts makeBotShutdown places closePrepared and shutdownCatalog inside the same try block after deps.stop(), so a throwing deps.stop() skips both",
           },
           {
             when: (f) => !f.ReleaseKeepsCurrentGeneration,
             fixedWith: { ReleaseKeepsCurrentGeneration: true },
-            finding: "TG-5",
             because:
               "telegram-work-ledger.ts capture().release() deletes any sealed+stopped+empty generation without checking generation !== this.#current",
           },
@@ -375,7 +370,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.StopSerializesConcurrentCalls,
             fixedWith: { StopSerializesConcurrentCalls: true },
-            finding: "TG-6b",
             because:
               "telegram.ts stopPolling() does not share/serialize an in-flight stop promise across concurrent callers",
           },
@@ -510,7 +504,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.FlushRunsInBufferScope,
             fixedWith: { FlushRunsInBufferScope: true },
-            finding: "TG-3",
             because:
               "telegram.ts flushBufferedChat() calls runTurn() without ledger.runInScope(buf.scope, ...), so flushed turns bind to ledger.#current instead of buf.scope",
           },
@@ -526,7 +519,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.OffsetsRunBeforeSlashFlush,
             fixedWith: { OffsetsRunBeforeSlashFlush: true },
-            finding: "TG-6",
             because:
               "telegram.ts registers the slash-command flushBufferedChat middleware before bot.use(dispatchNewUpdates(offsets, host.usage))",
           },
@@ -542,7 +534,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.StartAndSyncDispatchAsync,
             fixedWith: { StartAndSyncDispatchAsync: true },
-            finding: "TG-5b",
             because:
               'telegram.ts bot.command("start") and bot.command("sync") await slow work inline inside the grammY command handler',
           },
@@ -558,21 +549,18 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.WcCallbackCatchesAndNotifies,
             fixedWith: { WcCallbackCatchesAndNotifies: true },
-            finding: "TG-7",
             because:
               "telegram.ts wc: callback dispatch has no catch block that notifies the athlete on failure",
           },
           {
             when: (f) => !f.CgCallbackCatchesAndNotifies,
             fixedWith: { CgCallbackCatchesAndNotifies: true },
-            finding: "TG-7",
             because:
               "telegram.ts cg: callback dispatch has no catch block that notifies the athlete on failure",
           },
           {
             when: (f) => !f.WcCallbackGuardsDoubleTap,
             fixedWith: { WcCallbackGuardsDoubleTap: true },
-            finding: "TG-7",
             because:
               "telegram.ts wc: callback calls removeKeyboard() only after slow approvals.resolve() with no pre-dispatch double-tap guard",
           },
