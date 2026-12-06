@@ -120,6 +120,7 @@ export function createCoachCards(input: CoachCardsInput): CoachCards {
         : null;
     },
     async resolve(cardId, resolution) {
+      if ((await conversation.readCardEntry(cardId)) === undefined) return;
       if ((await answered(cardId)) === null) await resolve(cardId, resolution);
     },
     async answer(request) {
