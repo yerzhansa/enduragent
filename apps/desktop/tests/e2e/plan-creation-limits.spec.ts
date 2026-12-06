@@ -36,7 +36,7 @@ async function workoutMinutes(page: Page): Promise<number[]> {
     week
       .split("\n")
       .flatMap((line) => {
-        const time = /^(?:(\d+)h )?(\d+)m$/u.exec(line.trim());
+        const time = /^(?:(\d+)h[ \u00a0])?(\d+)m$/u.exec(line.trim());
         return time === null ? [] : [Number(time[1] ?? 0) * 60 + Number(time[2])];
       })
       .slice(1),
@@ -210,8 +210,18 @@ test.describe("Plan creation's anything to plan around step", () => {
           "no hard workout before Wed 21 Jan",
         ).not.toContainText("Controlled effort");
       await expect(weeks.getByText("Controlled effort").first()).toBeVisible();
+      const planned = ((await scenario.backend.card())?.draft?.weeks ?? []).flatMap(
+        (week) => week.workouts,
+      );
+      expect(
+        planned.filter(
+          (workout) =>
+            workout.kind === "hard" && workout.date !== null && workout.date <= "1998-01-20",
+        ),
+        "no hard workout on or before Tue 20 Jan",
+      ).toEqual([]);
       const minutes = await workoutMinutes(page);
-      expect(minutes.length).toBeGreaterThan(0);
+      expect(minutes.length, "every ride's time is read").toBe(planned.length);
       expect(Math.max(...minutes), "no ride is longer than 1 h 30").toBeLessThanOrEqual(90);
     } finally {
       await scenario.finish();
