@@ -30,8 +30,12 @@ function item(seq: number, entry: TranscriptPageEntry): TimelinePageItem {
   return { seq, localDay: "2001-01-01", entry };
 }
 
-function page(items: readonly TimelinePageItem[], reachedStart: boolean): GetTimelinePageRpcResult {
-  return { schemaVersion: 1, status: "page", items: [...items], reachedStart, reachedEnd: true };
+function page(
+  items: readonly TimelinePageItem[],
+  reachedStart: boolean,
+  reachedEnd = true,
+): GetTimelinePageRpcResult {
+  return { schemaVersion: 1, status: "page", items: [...items], reachedStart, reachedEnd };
 }
 
 const RESTART: GetTimelinePageRpcResult = { schemaVersion: 1, status: "restart-required" };
@@ -384,5 +388,70 @@ describe("coach timeline hydration", () => {
     expect(readPage.mock.calls[2]?.[0]).toMatchObject({ anchor: { kind: "latest" } });
     expect(seqs(last())).toEqual([9]);
     expect(last()).toMatchObject({ status: "ready", change: "initial" });
+  });
+
+  it("replaces the loaded entries with the window around a search match, superseding a page in flight", async () => {
+    const stale = deferred<GetTimelinePageRpcResult>();
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(50, turn("turn-50"))], false))
+      .mockImplementationOnce(() => stale.promise)
+      .mockResolvedValueOnce(
+        page([item(7, turn("turn-7")), item(8, turn("turn-8"))], false, false),
+      );
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    const earlier = hydrator.loadEarlier();
+    await hydrator.loadWindow({ kind: "around", seq: 8 });
+    stale.resolve(page([item(49, turn("turn-49"))], true));
+    await earlier;
+
+    expect(readPage.mock.calls[2]?.[0]).toEqual({
+      anchor: { kind: "around", seq: 8 },
+      limit: TIMELINE_PAGE_LIMIT,
+    });
+    expect(seqs(last())).toEqual([7, 8]);
+    expect(last()).toMatchObject({
+      status: "ready",
+      reachedStart: false,
+      reachedEnd: false,
+      change: "window",
+    });
+  });
+
+  it("appends the page after the newest loaded entry until it reaches the latest", async () => {
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(7, turn("turn-7"))], false, false))
+      .mockResolvedValueOnce(page([item(8, turn("turn-8")), item(9, turn("turn-9"))], true));
+    const { hydrator, last } = subject(readPage);
+    await hydrator.loadWindow({ kind: "day", localDay: "2001-01-01" });
+
+    await hydrator.loadLater();
+    await hydrator.loadLater();
+
+    expect(readPage).toHaveBeenCalledTimes(2);
+    expect(readPage.mock.calls[1]?.[0]).toEqual({
+      anchor: { kind: "after", seq: 7 },
+      limit: TIMELINE_PAGE_LIMIT,
+    });
+    expect(seqs(last())).toEqual([7, 8, 9]);
+    expect(last()).toMatchObject({ reachedStart: false, reachedEnd: true, change: "append" });
+  });
+
+  it("retries a failed window rather than the latest page", async () => {
+    const readPage = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("internal detail"))
+      .mockResolvedValueOnce(page([item(3, turn("turn-3"))], true, false));
+    const { hydrator, last } = subject(readPage);
+
+    await hydrator.loadWindow({ kind: "around", seq: 3 });
+    expect(last()).toMatchObject({ status: "failed" });
+    await hydrator.retry();
+
+    expect(readPage.mock.calls[1]?.[0]).toMatchObject({ anchor: { kind: "around", seq: 3 } });
+    expect(last()).toMatchObject({ status: "ready", change: "window", reachedEnd: false });
   });
 });

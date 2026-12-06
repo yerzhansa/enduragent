@@ -1496,6 +1496,17 @@
       "trainingWeek": "Treningsuke {{week}} · {{range}}",
       "yesterday": "I går · {{date}}"
     },
+    "jump": {
+      "failed": "Denne måneden kunne ikke lastes inn.",
+      "footer": "En prikk markerer en dag med meldinger.",
+      "loading": "Laster inn dager…",
+      "nextMonth": "Neste måned",
+      "open": "Gå til en dato",
+      "previousMonth": "Forrige måned",
+      "today": "{{date}}, i dag",
+      "withMessages": "{{date}}, har meldinger",
+      "withMessagesToday": "{{date}}, har meldinger, i dag"
+    },
     "notice": {
       "attachmentFailure": "Vi kunne ikke oppdatere vedlegget. Meldingsutkastet ditt er bevart.",
       "checkingTraining": "Sjekker treningsdataene dine…",
@@ -1982,6 +1993,18 @@
       "run": "Kjør kommando",
       "title": "Meldinger i kø",
       "waitingForRetry": "Sendes når du prøver den forrige meldingen igjen eller forkaster den."
+    },
+    "search": {
+      "count": "{{index}} av {{total}}",
+      "done": "Ferdig",
+      "failed": "Kunne ikke søke",
+      "field": "Søk i samtalen din",
+      "next": "Neste treff",
+      "none": "Ingen treff",
+      "open": "Søk i samtalen",
+      "openHint": "Søk ({{shortcut}})",
+      "placeholder": "Søk",
+      "previous": "Forrige treff"
     },
     "slashPopup": {
       "choose": "velg",

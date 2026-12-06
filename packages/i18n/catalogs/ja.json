@@ -1486,6 +1486,17 @@
       "trainingWeek": "第{{week}}トレーニング週 · {{range}}",
       "yesterday": "昨日 · {{date}}"
     },
+    "jump": {
+      "failed": "この月を読み込めませんでした。",
+      "footer": "点はメッセージがある日を示します。",
+      "loading": "日付を読み込み中…",
+      "nextMonth": "次の月",
+      "open": "日付へ移動",
+      "previousMonth": "前の月",
+      "today": "{{date}}、今日",
+      "withMessages": "{{date}}、メッセージあり",
+      "withMessagesToday": "{{date}}、メッセージあり、今日"
+    },
     "notice": {
       "attachmentFailure": "添付ファイルを更新できませんでした。メッセージの下書きは残っています。",
       "checkingTraining": "トレーニングデータを確認中…",
@@ -1952,6 +1963,18 @@
       "run": "コマンドを実行",
       "title": "送信待ちのメッセージ",
       "waitingForRetry": "前のメッセージを再試行するか破棄すると送信されます。"
+    },
+    "search": {
+      "count": "{{index}}/{{total}}件",
+      "done": "完了",
+      "failed": "検索できませんでした",
+      "field": "会話を検索",
+      "next": "次の一致",
+      "none": "一致なし",
+      "open": "会話を検索",
+      "openHint": "検索（{{shortcut}}）",
+      "placeholder": "検索",
+      "previous": "前の一致"
     },
     "slashPopup": {
       "choose": "選択",

@@ -1516,6 +1516,17 @@
       "trainingWeek": "Tydzień treningowy {{week}} · {{range}}",
       "yesterday": "Wczoraj · {{date}}"
     },
+    "jump": {
+      "failed": "Nie udało się wczytać tego miesiąca.",
+      "footer": "Kropka oznacza dzień z wiadomościami.",
+      "loading": "Wczytywanie dni…",
+      "nextMonth": "Następny miesiąc",
+      "open": "Przejdź do daty",
+      "previousMonth": "Poprzedni miesiąc",
+      "today": "{{date}}, dzisiaj",
+      "withMessages": "{{date}}, są wiadomości",
+      "withMessagesToday": "{{date}}, są wiadomości, dzisiaj"
+    },
     "notice": {
       "attachmentFailure": "Nie udało się zaktualizować tego załącznika. Twoja wersja robocza wiadomości została zachowana.",
       "checkingTraining": "Sprawdzanie twoich danych treningowych…",
@@ -2042,6 +2053,18 @@
       "run": "Uruchom polecenie",
       "title": "Wiadomości w kolejce",
       "waitingForRetry": "Zostanie wysłana po ponowieniu lub odrzuceniu wcześniejszej wiadomości."
+    },
+    "search": {
+      "count": "{{index}} z {{total}}",
+      "done": "Gotowe",
+      "failed": "Nie udało się wyszukać",
+      "field": "Przeszukaj swoją rozmowę",
+      "next": "Następny wynik",
+      "none": "Brak wyników",
+      "open": "Przeszukaj rozmowę",
+      "openHint": "Szukaj ({{shortcut}})",
+      "placeholder": "Szukaj",
+      "previous": "Poprzedni wynik"
     },
     "slashPopup": {
       "choose": "wybierz",

@@ -1496,6 +1496,17 @@
       "trainingWeek": "Træningsuge {{week}} · {{range}}",
       "yesterday": "I går · {{date}}"
     },
+    "jump": {
+      "failed": "Denne måned kunne ikke indlæses.",
+      "footer": "En prik markerer en dag med beskeder.",
+      "loading": "Indlæser dage…",
+      "nextMonth": "Næste måned",
+      "open": "Gå til en dato",
+      "previousMonth": "Forrige måned",
+      "today": "{{date}}, i dag",
+      "withMessages": "{{date}}, har beskeder",
+      "withMessagesToday": "{{date}}, har beskeder, i dag"
+    },
     "notice": {
       "attachmentFailure": "Vi kunne ikke opdatere den vedhæftede fil. Din beskedkladde bliver bevaret.",
       "checkingTraining": "Kontrollerer dine træningsdata…",
@@ -1982,6 +1993,18 @@
       "run": "Kør kommando",
       "title": "Beskeder i kø",
       "waitingForRetry": "Sendes, når du prøver den tidligere besked igen eller kasserer den."
+    },
+    "search": {
+      "count": "{{index}} af {{total}}",
+      "done": "Færdig",
+      "failed": "Kunne ikke søge",
+      "field": "Søg i din samtale",
+      "next": "Næste resultat",
+      "none": "Ingen resultater",
+      "open": "Søg i samtalen",
+      "openHint": "Søg ({{shortcut}})",
+      "placeholder": "Søg",
+      "previous": "Forrige resultat"
     },
     "slashPopup": {
       "choose": "vælg",

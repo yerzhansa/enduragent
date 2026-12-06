@@ -48,6 +48,7 @@ export async function openDesktopConversation(input: {
     store: input.store,
     timezone: () => "UTC",
     now: input.now,
+    logger: { debug: () => {} },
   });
   store = timeline.route(
     createConversationStore(input.root, 0, {

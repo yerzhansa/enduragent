@@ -70,6 +70,7 @@ async function prepare(
     store,
     timezone: () => fixture.seed.timezone,
     now: () => now,
+    logger: { debug: () => {} },
     withChatStore: (work) => work(jsonl),
     planningCleanup: () => async (_chatId, target) => {
       if (target !== undefined) planningTargets.push(target);
@@ -368,6 +369,7 @@ async function launchAfterFailedMove(
     },
     timezone: () => fixture.seed.timezone,
     now: () => NOW,
+    logger: { debug: () => {} },
     withChatStore: (work) => work(jsonl),
     planningCleanup: () => async () => {
       if (!interrupting) return;

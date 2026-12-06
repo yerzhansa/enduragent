@@ -5,10 +5,8 @@ import { LanguageTagSchema } from "./language.js";
 import { AthleteStateSchema } from "./athlete-state.js";
 import { isActiveIanaZone } from "./time-zone.js";
 import {
+  COACH_TIMELINE_RPC_METHOD_NAMES,
   coachTimelineRpcRegistry,
-  ConversationMigrationRpcParamsSchema,
-  DeleteConversationHistoryRpcParamsSchema,
-  GetTimelinePageRpcParamsSchema,
   type CoachTimelineOperations,
 } from "./coach-timeline.js";
 import {
@@ -271,11 +269,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "answerCoachDecision",
   "skipCoachDecision",
   "resumeCoachDecision",
-  "getTimelinePage",
-  "getConversationHistory",
-  "deleteConversationHistory",
-  "getConversationMigration",
-  "retryConversationMigration",
+  ...COACH_TIMELINE_RPC_METHOD_NAMES,
   "getAthleteState",
   "getPlanningReadModel",
   "plan.list",
@@ -1114,11 +1108,9 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: ResumeCoachDecisionRpcParamsSchema,
     })
     .strict(),
-  requestEnvelope("getTimelinePage", GetTimelinePageRpcParamsSchema),
-  requestEnvelope("getConversationHistory", ConversationMigrationRpcParamsSchema),
-  requestEnvelope("deleteConversationHistory", DeleteConversationHistoryRpcParamsSchema),
-  requestEnvelope("getConversationMigration", ConversationMigrationRpcParamsSchema),
-  requestEnvelope("retryConversationMigration", ConversationMigrationRpcParamsSchema),
+  ...COACH_TIMELINE_RPC_METHOD_NAMES.map((method) =>
+    requestEnvelope(method, coachTimelineRpcRegistry(z.never())[method].requestSchema),
+  ),
   requestEnvelope("getAthleteState", EmptyRpcParamsSchema),
   requestEnvelope("getPlanningReadModel", GetPlanningReadModelRpcParamsSchema),
   requestEnvelope("plan.list", ListPlansParamsSchema),
