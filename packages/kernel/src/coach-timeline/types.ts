@@ -114,6 +114,10 @@ export interface CoachTimelineRepository {
     kind: CoachTimelineEntryKind,
     fromSeq: number,
   ): Promise<CoachTimelineEntry | undefined>;
+  readNewestWithIdPrefix(
+    kind: CoachTimelineEntryKind,
+    idPrefix: string,
+  ): Promise<CoachTimelineEntry | undefined>;
   readModelEntries(afterSeq: number): Promise<CoachTimelineEntry[]>;
   readEntriesFrom(
     fromSeq: number,

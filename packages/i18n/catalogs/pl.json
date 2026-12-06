@@ -2153,7 +2153,9 @@
     "card": {
       "answerFailed": "Nie udało się zapisać odpowiedzi. Spróbuj ponownie.",
       "duration": {
+        "hoursCompact": "{{hours}} godz.",
         "hoursMinutes": "{{hours}} godz. {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} godz. {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {
@@ -2183,7 +2185,8 @@
         "easierAsk": "Czy możesz zrobić dzisiejszy trening {{workout}} lżejszym?",
         "easierSleepHrv": "Spałem {{sleep}}, a moje HRV jest o {{percent}}% niższe niż zwykle.",
         "easierSleep": "Spałem {{sleep}}.",
-        "easierHrv": "Moje HRV jest o {{percent}}% niższe niż zwykle."
+        "easierHrv": "Moje HRV jest o {{percent}}% niższe niż zwykle.",
+        "collapsed": "Poranna kontrola · {{day}}"
       },
       "workoutChange": {
         "eyebrow": "Zmiana treningu · wymaga Twojej zgody",
@@ -2196,6 +2199,51 @@
         "approved": "Zatwierdzono · {{workout}} ({{day}}) trwa {{duration}} w intervals.icu",
         "approvedLocal": "Zatwierdzono · {{workout}} ({{day}}) trwa {{duration}}",
         "notApplied": "Nie zastosowano · {{workout}} ({{day}}) nadal trwa {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} z {{counted}} zrobione",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Pominięty trening · {{time}}",
+        "title": "Wczoraj: {{workouts}}",
+        "thisWeek": "Ten tydzień",
+        "next": "Następny trening",
+        "body": "Nie zsynchronizowano dla niego żadnego przejazdu. Wybierz, co zrobić, a trener dopasuje resztę tygodnia.",
+        "bodyMany": "Nie zsynchronizowano dla nich żadnego przejazdu. Wybierz, co zrobić, a trener dopasuje resztę tygodnia.",
+        "moveIt": "Przenieś",
+        "dropIt": "Odpuść",
+        "swapIt": "Zamień",
+        "moveDraft": "Czy możesz przenieść wczorajszy trening {{workout}} na inny dzień w tym tygodniu?",
+        "dropDraft": "Odpuśćmy wczorajszy trening {{workout}}. Czy reszta tygodnia musi się zmienić?",
+        "swapDraft": "Czy możesz zamienić wczorajszy trening {{workout}} na coś, co lepiej pasuje do tego tygodnia?",
+        "collapsed": "Pominięty trening · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Podsumowanie tygodnia · {{time}}",
+        "workouts": "Treningi",
+        "time": "Czas",
+        "timeValue": "{{done}} z {{planned}}",
+        "load": "Obciążenie",
+        "form": "Forma",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Następny tydzień",
+        "fallback": "Tak minął Twój tydzień.",
+        "openCalendar": "Otwórz kalendarz",
+        "askAboutNextWeek": "Zapytaj o następny tydzień",
+        "askDraft": "Jak powinienem podejść do następnego tygodnia?"
+      },
+      "syncProblem": {
+        "eyebrow": "Problem z synchronizacją · {{time}}",
+        "titleRejected": "intervals.icu przestał akceptować Twoje logowanie",
+        "titleNotSyncing": "intervals.icu nie synchronizuje się od {{day}}",
+        "lastGoodSync": "Ostatnia udana synchronizacja",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Czeka",
+        "waitingValue": "Nowe przejazdy, samopoczucie",
+        "body": "Nowe przejazdy i dane o samopoczuciu nie docierają, więc podsumowania przejazdów i poranne kontrole też czekają.",
+        "signInAgain": "Zaloguj się ponownie",
+        "syncNow": "Synchronizuj teraz",
+        "receipt": "intervals.icu znów się synchronizuje · {{time}}"
       }
     }
   },

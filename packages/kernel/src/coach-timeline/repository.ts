@@ -305,6 +305,19 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
       )[0];
     },
 
+    async readNewestWithIdPrefix(kind, idPrefix) {
+      if (!/^[\x21-\x7e]{1,96}$/u.test(idPrefix))
+        throw new CoachTimelineInvariantError("id_prefix");
+      const end = `${idPrefix.slice(0, -1)}${String.fromCharCode(idPrefix.charCodeAt(idPrefix.length - 1) + 1)}`;
+      return (
+        await readEntries("WHERE kind = ? AND id >= ? AND id < ? ORDER BY seq DESC LIMIT 1", [
+          kind,
+          idPrefix,
+          end,
+        ])
+      )[0];
+    },
+
     async readModelEntries(afterSeq) {
       return readEntries("WHERE seq > ? AND model_json IS NOT NULL ORDER BY seq", [afterSeq]);
     },

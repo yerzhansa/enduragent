@@ -7,7 +7,7 @@ description: "Formally model-checks LLM turn execution, retries, workout prepara
 
 Formal TLA+ (TLC) verification of `CoachAgent.chat` retries, `WorkoutPreparationTurns` staging and settlement, `verifyWorkoutReply`, and correction prompt transport across `openai-codex`, `claude-cli`, and `codex-agent`.
 
-- **Sync commit:** `b4bcff057`
+- **Sync commit:** `4009c0b00`
 - **Model:** `verification/models/verify-workout-preparation-turns/model/WorkoutPreparationTurns.tla`
 - **View:** `verification/models/verify-workout-preparation-turns/model/view.ts`
 - **Fact extractor:** `verification/models/verify-workout-preparation-turns/scripts/facts.ts`
@@ -43,13 +43,13 @@ Exit codes:
 - `0` — live code facts, committed `.cfg`, holding rules, reachability witnesses, broken-variant mutants, and coverage fingerprints all agree.
 - `1` — a regression, unexpected hold/break, cfg drift, witness/mutant failure, or TLC error.
 - `2` — Java or TLC 1.7.4 could not be found/fetched.
-- `3` — covered TypeScript code changed since sync commit `b4bcff057` (re-read the changed functions against the model, update `facts.ts`/model/cfg if needed, then run `--confirm`).
+- `3` — covered TypeScript code changed since sync commit `4009c0b00` (re-read the changed functions against the model, update `facts.ts`/model/cfg if needed, then run `--confirm`).
 
 Always read TLC results and state graphs with the `/statechart` skill so every counterexample or passing chart is presented in plain English using `model/view.ts`.
 
 ## Verified rules
 
-| Rule | Status at `b4bcff057` | Plain-English guarantee | Harm if broken |
+| Rule | Status at `4009c0b00` | Plain-English guarantee | Harm if broken |
 | --- | --- | --- | --- |
 | `RetryableErrorNeverTaintsRetry` | **Holds** (fixed `WP-1`) | A retryable LLM error (429/5xx/overflow/timeout) on a turn that has not touched workout preparation leaves `workoutSession` usable, so a clean retry delivers its valid reply (and commits if it validly staged). `failAttempt()` still taints a session that saw preparation, so a replayed generation never commits an earlier attempt's proposal. | Any transient error on attempt 1 poisons `workoutSession`, replacing a clean Q&A or workout retry with `WORKOUT_PREPARATION_FAILED_MESSAGE` and abandoning staged changes. |
 | `AbortAfterWriteEmitsInterrupted` | **Holds** (fixed `WP-2`) | Stopping a turn (`signal.aborted`) after a committed write (`writesCommitted > 0`) settles as `"interrupted"`, not as an `"unknown"` error with `TAINTED_BY_WRITES_MESSAGE`. | Clicking Stop after a saved memory/note misreports a write error and appends `TAINTED_BY_WRITES_MESSAGE` instead of an interrupted turn. |
@@ -77,7 +77,7 @@ Workout checks (`assessWorkoutPreparation`, `assessDeclinedWorkoutReply`) send `
 2. **If `TypeOK` or TLC fails cleanly with an unexpected violation:** Inspect the trace with `--trace <Rule>` and `/statechart`. Check whether the transition sequence is reachable in live TypeScript:
    - If every step in the trace is possible in live code, it is a **real bug** (do not weaken the invariant).
    - If a step in the trace cannot happen in live code because of a guard missing from `WorkoutPreparationTurns.tla`, add the code-backed guard with its exact `file:line` anchor.
-3. **If exit code is `3` (`STALE`):** Covered product code changed since `b4bcff057`. Re-read each reported block against `WorkoutPreparationTurns.tla` and `scripts/facts.ts`.
+3. **If exit code is `3` (`STALE`):** Covered product code changed since `4009c0b00`. Re-read each reported block against `WorkoutPreparationTurns.tla` and `scripts/facts.ts`.
 
 ## Updating after an intended change or fix
 

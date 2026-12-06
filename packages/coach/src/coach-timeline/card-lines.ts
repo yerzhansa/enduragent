@@ -1,4 +1,10 @@
-import type { KnownCoachCard, KnownCoachCardResolution } from "@enduragent/coach-contract";
+import type {
+  CoachCardDayWorkout,
+  KnownCoachCard,
+  KnownCoachCardResolution,
+  SyncProblemCard,
+  WeekReviewCard,
+} from "@enduragent/coach-contract";
 import type { SessionLine } from "./model-lines.js";
 
 export function durationText(seconds: number): string {
@@ -33,7 +39,54 @@ function workoutText(name: string, durationS: number | null): string {
   return durationS === null ? name : `${name} (${durationText(durationS)})`;
 }
 
-function cardText(card: KnownCoachCard): string {
+function dayText(localDay: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(new Date(`${localDay}T00:00:00Z`));
+}
+
+function dayWorkoutText(workout: CoachCardDayWorkout): string {
+  return `${dayText(workout.localDay)} ${workoutText(workout.name, workout.durationS)}`;
+}
+
+function countText(count: { readonly done: number; readonly counted: number }): string {
+  return `${count.done} of ${count.counted} done`;
+}
+
+function weekReviewText(card: WeekReviewCard): string {
+  const { facts } = card;
+  const numbers = present([
+    facts.workouts === null ? null : `workouts ${countText(facts.workouts)}`,
+    facts.time === null
+      ? null
+      : `time ${durationText(facts.time.doneS)} of ${durationText(facts.time.plannedS)}`,
+    facts.load === null ? null : `load ${facts.load}`,
+    facts.form === null ? null : `Form ${signed(facts.form.first)} → ${signed(facts.form.last)}`,
+  ]);
+  const next = card.nextWeek.workouts.map(dayWorkoutText).join(", ");
+  return `The app showed the athlete a week review for Training Week ${card.week} (${dayText(
+    card.startDay,
+  )} – ${dayText(card.endDay)})${numbers === "" ? "" : `: ${numbers}`}.${
+    next === "" ? "" : ` Next week's longest workouts: ${next}.`
+  } ${card.body === null ? "It had no note from you." : `Your note: ${card.body}`}`;
+}
+
+function syncProblemText(card: SyncProblemCard, timezone: string): string {
+  const last =
+    card.lastGoodSyncAt === null
+      ? ""
+      : ` The last good sync was ${cardTime(Date.parse(card.lastGoodSyncAt), timezone)}.`;
+  return `The app told the athlete that ${
+    card.cause === "sign-in-rejected"
+      ? "intervals.icu stopped accepting their sign-in"
+      : "intervals.icu has stopped syncing"
+  }, so new rides and wellness are not arriving.${last}`;
+}
+
+function cardText(card: KnownCoachCard, timezone: string): string {
   switch (card.cardType) {
     case "ride-debrief": {
       const { title, facts } = card;
@@ -71,6 +124,25 @@ function cardText(card: KnownCoachCard): string {
         card.body === null ? "It had no note from you." : `Your note: ${card.body}`
       }`;
     }
+    case "missed-workout": {
+      const missed = card.workouts
+        .map((workout) => workoutText(workout.name, workout.durationS))
+        .join(", ");
+      const context = [
+        card.week === null ? null : `This week: ${countText(card.week)}.`,
+        card.next === null ? null : `Next workout: ${dayWorkoutText(card.next)}.`,
+      ].filter((part): part is string => part !== null);
+      return [
+        `The app showed the athlete a missed-workout card: no ride synced for ${dayText(
+          card.localDay,
+        )}'s ${missed}.`,
+        ...context,
+      ].join(" ");
+    }
+    case "week-review":
+      return weekReviewText(card);
+    case "sync-problem":
+      return syncProblemText(card, timezone);
   }
 }
 
@@ -87,13 +159,15 @@ function resolutionText(resolution: KnownCoachCardResolution): string {
         workout.date === null ? "" : ` on ${workout.date}`
       } stays ${durationText(workout.minutes * 60)} and the Plan is unchanged.`;
     }
+    case "synced-again":
+      return "Sync problem: intervals.icu is syncing again.";
   }
 }
 
 export function cardModelLine(card: KnownCoachCard, atMs: number, timezone: string): SessionLine {
   return {
     role: "user",
-    content: `[Card ${cardTime(atMs, timezone)}] ${cardText(card)}`,
+    content: `[Card ${cardTime(atMs, timezone)}] ${cardText(card, timezone)}`,
     ts: new Date(atMs).toISOString(),
   };
 }

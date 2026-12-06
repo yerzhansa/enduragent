@@ -1,5 +1,5 @@
 {
-  "syncCommit": "57b97da77",
+  "syncCommit": "ab3c2f955",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/plan-creation-flow.ts :: const previewLimits = async (): Promise<void> => {": "a88c642dbf92",
     "apps/desktop-renderer/src/chat/plan-creation-flow.ts :: const install = (": "d3c9deafa97b",
@@ -14,7 +14,7 @@
     "apps/desktop-renderer/src/chat/plan-creation-flow.ts :: async openActivate() {": "542b2673b299",
     "apps/desktop-renderer/src/chat/plan-creation-flow.ts :: async confirmActivate() {": "35400fd57711",
     "packages/coach/src/plan-creation-operations.ts :: const projectAt = async (snapshot: PlanCreationSnapshot, version: number) =>": "5b64cc332177",
-    "packages/coach/src/plan-creation-operations.ts :: async \"plan_creation.start\"(request) {": "593bde25cc89",
+    "packages/coach/src/plan-creation-operations.ts :: async \"plan_creation.start\"(request) {": "a9f119ee5467",
     "packages/coach/src/plan-creation-operations.ts :: async \"plan_creation.activate\"(request) {": "dc3bdb9407fb",
     "apps/desktop-renderer/src/chat/controller.ts :: async openPlanCreation() {": "7e2551114164",
     "apps/desktop-renderer/src/chat/controller.ts :: async submit(message, attachmentIds = []) {": "73aa4dc7d676"

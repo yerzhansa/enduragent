@@ -815,28 +815,11 @@ export class CoachAgent {
           archivedAt = boundaryAt;
         }
 
-        let recoveryFlushQueued = false;
-        const unflushed = this.chatStore.loadUnflushedResetArchive(chatId);
-        const ramPending = this.flusher.pendingMessages(chatId);
-        if (unflushed !== null || ramPending.length > 0) {
-          const markDiskFlushed = (): void => {
-            if (unflushed !== null) {
-              this.chatStore.markResetArchiveFlushed(chatId, unflushed.archiveRef);
-            }
-          };
-          if (unflushed !== null && unflushed.messages.length === 0 && ramPending.length === 0) {
-            markDiskFlushed();
-          } else {
-            recoveryFlushQueued = true;
-            this.flusher.queueFlush(
-              chatId,
-              ramPending.length > 0 ? [] : (unflushed?.messages ?? []),
-              "stale-reset",
-              turnId,
-              markDiskFlushed,
-            );
-          }
-        }
+        const recoveryFlushQueued = this.flusher.recoverResetArchive(
+          chatId,
+          turnId,
+          this.chatStore,
+        );
 
         const { systemPrompt, athleteSnapshot } = await this.buildChatSystemPrompt(
           chatId,
@@ -1197,6 +1180,7 @@ export class CoachAgent {
                     lineage,
                     turnId,
                   );
+                  this.flusher.markTurnPersisted(chatId, turnId);
                 } catch (persistErr) {
                   console.warn("Session persistence failed; delivering reply unsaved", persistErr);
                   persistenceNote = noteForPersistenceFailure(persistErr, book);
@@ -1433,6 +1417,7 @@ export class CoachAgent {
                 },
                 turnId,
               );
+              this.flusher.markTurnPersisted(chatId, turnId);
             } catch (persistErr) {
               console.warn("Interrupted session persistence failed", persistErr);
             }

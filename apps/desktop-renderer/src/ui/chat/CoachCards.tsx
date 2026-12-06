@@ -1,84 +1,12 @@
 import type { MorningCheckCard, RideDebriefCard } from "@enduragent/coach-contract";
-import { Card } from "@enduragent/ui";
-import { useRef, useState, type ReactElement, type ReactNode, type Ref } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import type { CoachCardView } from "../../chat/coach-cards";
 import { useEnduragentStore } from "../../state/store";
-import { ActionRow, FactsRow, type CardAction, type FactItem } from "../kit-next/card-rows";
-import { ReceiptRow } from "../kit-next/timeline";
-import { useCardText, type CardText } from "./card-text";
-
-export function CoachCardShell(props: {
-  readonly cardType: string;
-  readonly eyebrow: string;
-  readonly title: string;
-  readonly facts?: readonly FactItem[];
-  readonly body?: ReactNode;
-  readonly bodyClamped?: boolean;
-  readonly actions: readonly CardAction[];
-  readonly actionsDescribedBy?: string;
-  readonly error?: string | null;
-  readonly headingRef?: Ref<HTMLHeadingElement>;
-  readonly pendingNavigationKey?: string;
-  readonly children?: ReactNode;
-}): ReactElement {
-  return (
-    <Card
-      role="region"
-      aria-label={props.title}
-      data-coach-card={props.cardType}
-      data-pending-navigation-card={props.pendingNavigationKey}
-      className="min-w-0 gap-2.5 border-line-2 p-5"
-    >
-      <p className="m-0 text-xs font-semibold tracking-wide text-ink-2 uppercase">
-        {props.eyebrow}
-      </p>
-      <h3
-        ref={props.headingRef}
-        tabIndex={props.headingRef === undefined ? undefined : -1}
-        data-pending-navigation-heading={props.pendingNavigationKey}
-        className="m-0 text-base leading-6 font-semibold break-words"
-      >
-        {props.title}
-      </h3>
-      {props.facts === undefined ? null : <FactsRow facts={props.facts} />}
-      {props.children}
-      {props.body === undefined ? null : (
-        <p
-          className={`m-0 text-sm leading-5 whitespace-pre-line text-ink ${props.bodyClamped === true ? "line-clamp-4" : ""}`}
-        >
-          {props.body}
-        </p>
-      )}
-      <ActionRow
-        actions={props.actions}
-        data-pending-navigation-source={props.pendingNavigationKey}
-        {...(props.actionsDescribedBy === undefined
-          ? {}
-          : { role: "group", "aria-describedby": props.actionsDescribedBy })}
-      />
-      {props.error ? (
-        <p role="alert" className="m-0 text-xs text-danger">
-          {props.error}
-        </p>
-      ) : null}
-    </Card>
-  );
-}
-
-export function CardReceipt(props: {
-  readonly answeredNow: boolean;
-  readonly children: ReactNode;
-  readonly cardType: string;
-}): ReactElement {
-  return (
-    <ReceiptRow
-      data-coach-card-receipt={props.cardType}
-      {...(props.answeredNow ? { role: "status" } : {})}
-    >
-      {props.children}
-    </ReceiptRow>
-  );
-}
+import type { FactItem } from "../kit-next/card-rows";
+import { CardReceipt, CoachCardShell, dayEnded } from "./coach-card-shell";
+import { MissedWorkout, WeekReview } from "./PlanWeekCards";
+import { SyncProblem } from "./SyncProblemCard";
+import { dateKeyOf, useCardText, type CardText } from "./card-text";
 
 function rideTitle(card: RideDebriefCard, text: CardText): string {
   return [
@@ -208,6 +136,15 @@ function MorningCheck(props: { readonly view: CoachCardView; readonly card: Morn
       </CardReceipt>
     );
   }
+  if (dayEnded(view)) {
+    return (
+      <CardReceipt cardType={card.cardType} answeredNow={false} tone="neutral">
+        {text.say("chat.card.morningCheck.collapsed", {
+          day: text.weekdayDayMonth(dateKeyOf(card.localDay)),
+        })}
+      </CardReceipt>
+    );
+  }
   const rideAsPlanned = async (): Promise<void> => {
     if (actions === null) return;
     setBusy(true);
@@ -256,6 +193,12 @@ export function CoachCard(props: { readonly view: CoachCardView }): ReactElement
       return <RideDebrief view={props.view} card={card} />;
     case "morning-check":
       return <MorningCheck view={props.view} card={card} />;
+    case "missed-workout":
+      return <MissedWorkout view={props.view} card={card} />;
+    case "week-review":
+      return <WeekReview view={props.view} card={card} />;
+    case "sync-problem":
+      return <SyncProblem view={props.view} card={card} />;
     default: {
       const exhaustive: never = card;
       return exhaustive;

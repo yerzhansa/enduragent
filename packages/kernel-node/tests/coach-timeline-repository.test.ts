@@ -143,6 +143,26 @@ describe("coach timeline repository", () => {
     expect(await repository.readNewestModelEntryOfKind("decision-requested", 3)).toBeUndefined();
   });
 
+  it("reads the newest entry of a kind whose id starts with a prefix", async () => {
+    const card = (id: string, kind: "card" | "card-resolved" = "card") =>
+      draft(id, 1_000, { kind, displayJson: "{}", modelJson: null, modelTokens: 0 });
+    await repository.insertEntries([
+      card("card:sync-problem:100"),
+      card("card:sync-problem:100:resolved", "card-resolved"),
+      card("card:sync-problem:200"),
+      card("card:sync-problemx:300"),
+      card("card:sync-problem;400"),
+    ]);
+    expect((await repository.readNewestWithIdPrefix("card", "card:sync-problem:"))?.id).toBe(
+      "card:sync-problem:200",
+    );
+    expect(
+      (await repository.readNewestWithIdPrefix("card-resolved", "card:sync-problem:"))?.id,
+    ).toBe("card:sync-problem:100:resolved");
+    expect(await repository.readNewestWithIdPrefix("card", "card:week-review:")).toBeUndefined();
+    await expect(repository.readNewestWithIdPrefix("card", "")).rejects.toThrow("id_prefix");
+  });
+
   it("refuses an entry whose model tokens have no model content", async () => {
     await expect(
       repository.insertEntries([draft("bad", 1, { modelJson: null, modelTokens: 4 })]),

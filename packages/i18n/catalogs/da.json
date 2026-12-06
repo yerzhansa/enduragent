@@ -2091,7 +2091,9 @@
     "card": {
       "answerFailed": "Dit svar kunne ikke gemmes. Prøv igen.",
       "duration": {
+        "hoursCompact": "{{hours}} t",
         "hoursMinutes": "{{hours}} t {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} t {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {
@@ -2121,7 +2123,8 @@
         "easierAsk": "Kan du gøre dagens {{workout}} lettere?",
         "easierSleepHrv": "Jeg sov {{sleep}}, og min HRV er {{percent}} % under det normale.",
         "easierSleep": "Jeg sov {{sleep}}.",
-        "easierHrv": "Min HRV er {{percent}} % under det normale."
+        "easierHrv": "Min HRV er {{percent}} % under det normale.",
+        "collapsed": "Morgentjek · {{day}}"
       },
       "workoutChange": {
         "eyebrow": "Ændring af træning · kræver dit OK",
@@ -2134,6 +2137,51 @@
         "approved": "Godkendt · {{workout}} {{day}} er {{duration}} på intervals.icu",
         "approvedLocal": "Godkendt · {{workout}} {{day}} er {{duration}}",
         "notApplied": "Ikke anvendt · {{workout}} {{day}} forbliver {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} af {{counted}} gennemført",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Mistet træning · {{time}}",
+        "title": "I går: {{workouts}}",
+        "thisWeek": "Denne uge",
+        "next": "Næste træning",
+        "body": "Ingen tur er synkroniseret for den. Vælg, hvad du vil gøre, så tilpasser træneren resten af ugen.",
+        "bodyMany": "Ingen tur er synkroniseret for dem. Vælg, hvad du vil gøre, så tilpasser træneren resten af ugen.",
+        "moveIt": "Flyt den",
+        "dropIt": "Drop den",
+        "swapIt": "Byt den",
+        "moveDraft": "Kan du flytte gårsdagens {{workout}} til en anden dag i denne uge?",
+        "dropDraft": "Lad os droppe gårsdagens {{workout}}. Skal resten af ugen ændres?",
+        "swapDraft": "Kan du bytte gårsdagens {{workout}} ud med noget, der passer bedre ind i denne uge?",
+        "collapsed": "Mistet træning · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Ugeopsummering · {{time}}",
+        "workouts": "Træninger",
+        "time": "Tid",
+        "timeValue": "{{done}} af {{planned}}",
+        "load": "Belastning",
+        "form": "Form",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Næste uge",
+        "fallback": "Sådan gik din uge.",
+        "openCalendar": "Åbn Kalender",
+        "askAboutNextWeek": "Spørg om næste uge",
+        "askDraft": "Hvordan skal jeg gribe næste uge an?"
+      },
+      "syncProblem": {
+        "eyebrow": "Synkroniseringsproblem · {{time}}",
+        "titleRejected": "intervals.icu accepterer ikke længere dit login",
+        "titleNotSyncing": "intervals.icu har ikke synkroniseret siden {{day}}",
+        "lastGoodSync": "Seneste vellykkede synkronisering",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Venter",
+        "waitingValue": "Nye ture, velvære",
+        "body": "Nye ture og velværedata kommer ikke ind, så turopsummeringer og morgentjek venter også.",
+        "signInAgain": "Log ind igen",
+        "syncNow": "Synkroniser nu",
+        "receipt": "intervals.icu synkroniserer igen · {{time}}"
       }
     }
   },

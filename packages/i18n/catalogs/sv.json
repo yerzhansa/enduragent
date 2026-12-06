@@ -2091,7 +2091,9 @@
     "card": {
       "answerFailed": "Ditt svar kunde inte sparas. Försök igen.",
       "duration": {
+        "hoursCompact": "{{hours}} h",
         "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} h {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {
@@ -2121,7 +2123,8 @@
         "easierAsk": "Kan du göra dagens {{workout}} lättare?",
         "easierSleepHrv": "Jag sov {{sleep}} och min HRV är {{percent}} % under det vanliga.",
         "easierSleep": "Jag sov {{sleep}}.",
-        "easierHrv": "Min HRV är {{percent}} % under det vanliga."
+        "easierHrv": "Min HRV är {{percent}} % under det vanliga.",
+        "collapsed": "Morgonkoll · {{day}}"
       },
       "workoutChange": {
         "eyebrow": "Ändrat pass · behöver ditt OK",
@@ -2134,6 +2137,51 @@
         "approved": "Godkänt · {{workout}} på {{day}} är {{duration}} på intervals.icu",
         "approvedLocal": "Godkänt · {{workout}} på {{day}} är {{duration}}",
         "notApplied": "Inte tillämpat · {{workout}} på {{day}} är kvar på {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} av {{counted}} klara",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Missat pass · {{time}}",
+        "title": "I går: {{workouts}}",
+        "thisWeek": "Den här veckan",
+        "next": "Nästa pass",
+        "body": "Ingen tur har synkats för det. Välj vad du vill göra, så anpassar coachen resten av veckan.",
+        "bodyMany": "Inga turer har synkats för dem. Välj vad du vill göra, så anpassar coachen resten av veckan.",
+        "moveIt": "Flytta det",
+        "dropIt": "Stryk det",
+        "swapIt": "Byt ut det",
+        "moveDraft": "Kan du flytta gårdagens {{workout}} till en annan dag den här veckan?",
+        "dropDraft": "Vi stryker gårdagens {{workout}}. Behöver resten av veckan ändras?",
+        "swapDraft": "Kan du byta ut gårdagens {{workout}} mot något som passar den här veckan bättre?",
+        "collapsed": "Missat pass · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Veckosammanfattning · {{time}}",
+        "workouts": "Pass",
+        "time": "Tid",
+        "timeValue": "{{done}} av {{planned}}",
+        "load": "Belastning",
+        "form": "Form",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Nästa vecka",
+        "fallback": "Så här gick din vecka.",
+        "openCalendar": "Öppna Kalender",
+        "askAboutNextWeek": "Fråga om nästa vecka",
+        "askDraft": "Hur ska jag lägga upp nästa vecka?"
+      },
+      "syncProblem": {
+        "eyebrow": "Synkproblem · {{time}}",
+        "titleRejected": "intervals.icu accepterar inte längre din inloggning",
+        "titleNotSyncing": "intervals.icu har inte synkat sedan {{day}}",
+        "lastGoodSync": "Senaste lyckade synk",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Väntar",
+        "waitingValue": "Nya turer, välmående",
+        "body": "Nya turer och välmåendedata kommer inte in, så turgenomgångar och morgonkollar väntar också.",
+        "signInAgain": "Logga in igen",
+        "syncNow": "Synkronisera nu",
+        "receipt": "intervals.icu synkar igen · {{time}}"
       }
     }
   },
