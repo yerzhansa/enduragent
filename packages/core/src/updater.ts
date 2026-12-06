@@ -11,8 +11,10 @@ import {
   enumerateTelegramSessions,
   type TelegramSessionLookup,
 } from "./channels/telegram-sessions.js";
+import { z } from "zod";
 import { atomicWriteFileSync } from "./io/atomic-write-file-sync.js";
 import { withInterprocessFileLockSync } from "./io/interprocess-file-lock-sync.js";
+import { safeReadJson } from "./io/safe-read-json.js";
 
 export interface UpdateInfo {
   current: string;
@@ -315,20 +317,43 @@ export function getKnownTelegramChatIds(
   return enumerateTelegramSessions(dataDir, lookup).map((s) => s.chatId);
 }
 
-const NOTIFIED_VERSION_FILE = "last-notified-version";
+const UPDATE_NOTICE_FILE = "update-notice.json";
+const LEGACY_NOTIFIED_VERSION_FILE = "last-notified-version";
 
-export function getLastNotifiedVersion(dataDir: string): string | null {
+export interface UpdateNotice {
+  readonly version: string;
+  readonly notifiedChatIds: readonly string[] | "all";
+}
+
+const StoredUpdateNoticeSchema = z
+  .object({ version: z.string().min(1), notifiedChatIds: z.array(z.string()) })
+  .strict();
+
+function readLegacyNotifiedVersion(dataDir: string): string | null {
   try {
-    return readFileSync(join(dataDir, NOTIFIED_VERSION_FILE), "utf-8").trim() || null;
+    return readFileSync(join(dataDir, LEGACY_NOTIFIED_VERSION_FILE), "utf-8").trim() || null;
   } catch {
     return null;
   }
 }
 
-export function setLastNotifiedVersion(dataDir: string, version: string): boolean {
+export function readUpdateNotice(dataDir: string): UpdateNotice | null {
+  const stored = safeReadJson<UpdateNotice>(
+    join(dataDir, UPDATE_NOTICE_FILE),
+    StoredUpdateNoticeSchema,
+  );
+  if (stored !== null) return stored;
+  const legacyVersion = readLegacyNotifiedVersion(dataDir);
+  return legacyVersion === null ? null : { version: legacyVersion, notifiedChatIds: "all" };
+}
+
+export function recordUpdateNotice(
+  dataDir: string,
+  notice: { readonly version: string; readonly notifiedChatIds: readonly string[] },
+): boolean {
   try {
     mkdirSync(dataDir, { recursive: true });
-    writeFileSync(join(dataDir, NOTIFIED_VERSION_FILE), version);
+    atomicWriteFileSync(join(dataDir, UPDATE_NOTICE_FILE), `${JSON.stringify(notice)}\n`);
     return true;
   } catch {
     return false;

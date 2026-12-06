@@ -20,8 +20,6 @@ function sampleUpdatePorts(knownChatIds: string[]) {
   return {
     checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
     getKnownTelegramChatIds: vi.fn(() => knownChatIds),
-    getLastNotifiedVersion: vi.fn(() => null),
-    setLastNotifiedVersion: vi.fn(),
   };
 }
 

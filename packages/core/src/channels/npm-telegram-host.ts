@@ -13,11 +13,11 @@ import {
   checkForUpdateWithDailyTelemetry,
   getCurrentVersion,
   getKnownTelegramChatIds,
-  getLastNotifiedVersion,
   isManagedDeploy,
   MANAGED_DEPLOY_UPDATE_NOTICE,
+  readUpdateNotice,
+  recordUpdateNotice,
   selfUpdate,
-  setLastNotifiedVersion,
   type UpdateInfo,
 } from "../updater.js";
 import { loadAllowedSenders, loadAllowedSendersWithSource } from "./allowed-senders.js";
@@ -160,8 +160,8 @@ export interface TelegramUpdateMessageSender {
 export type NotifyNpmTelegramUpdatePorts = {
   readonly checkForUpdateWithDailyTelemetry: typeof checkForUpdateWithDailyTelemetry;
   readonly getKnownTelegramChatIds: typeof getKnownTelegramChatIds;
-  readonly getLastNotifiedVersion: typeof getLastNotifiedVersion;
-  readonly setLastNotifiedVersion: typeof setLastNotifiedVersion;
+  readonly readUpdateNotice: typeof readUpdateNotice;
+  readonly recordUpdateNotice: typeof recordUpdateNotice;
   readonly isManagedDeploy: typeof isManagedDeploy;
   readonly platform: NodeJS.Platform;
 };
@@ -209,27 +209,30 @@ export async function notifyNpmTelegramUpdate(
 ): Promise<boolean> {
   const checkUpdate = ports.checkForUpdateWithDailyTelemetry ?? checkForUpdateWithDailyTelemetry;
   const knownIds = ports.getKnownTelegramChatIds ?? getKnownTelegramChatIds;
-  const lastNotified = ports.getLastNotifiedVersion ?? getLastNotifiedVersion;
-  const rememberVersion = ports.setLastNotifiedVersion ?? setLastNotifiedVersion;
+  const readNotice = ports.readUpdateNotice ?? readUpdateNotice;
+  const recordNotice = ports.recordUpdateNotice ?? recordUpdateNotice;
   const managed = ports.isManagedDeploy ?? isManagedDeploy;
   const platform = ports.platform ?? process.platform;
   try {
     const info = await checkUpdate(binary.binaryName, dataDir);
-    if (!info?.updateAvailable || lastNotified(dataDir) === info.latest) return false;
+    if (!info?.updateAvailable) return false;
+    const notice = readNotice(dataDir);
+    const alreadyNotified = notice?.version === info.latest ? notice.notifiedChatIds : [];
+    if (alreadyNotified === "all") return false;
 
     const allowed = loadAllowedSenders(dataDir, { platform });
     const allowSet = new Set(allowed.allowFrom);
     const knownChats = knownIds(dataDir, { platform, senders: allowed });
     const chatIds =
       allowed.dmPolicy === "open" ? knownChats : knownChats.filter((id) => allowSet.has(id));
-    let delivered = false;
+    const notified = [...alreadyNotified];
     for (const chatId of chatIds) {
-      if (await deliverUpdateNotice(sender, chatId, info, binary, language, managed)) {
-        delivered = true;
-      }
+      if (notified.includes(chatId)) continue;
+      if (!(await deliverUpdateNotice(sender, chatId, info, binary, language, managed))) continue;
+      notified.push(chatId);
+      recordNotice(dataDir, { version: info.latest, notifiedChatIds: notified });
     }
-    if (delivered) rememberVersion(dataDir, info.latest);
-    return delivered;
+    return notified.length > alreadyNotified.length;
   } catch {
     return false;
   }

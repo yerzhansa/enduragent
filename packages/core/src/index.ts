@@ -436,15 +436,15 @@ export {
   getCurrentVersion,
   getInstanceId,
   getKnownTelegramChatIds,
-  getLastNotifiedVersion,
   isManagedDeploy,
   isStableCalVer,
   isUpdateAvailable,
   MANAGED_DEPLOY_UPDATE_NOTICE,
+  readUpdateNotice,
+  recordUpdateNotice,
   selfUpdate,
-  setLastNotifiedVersion,
 } from "./updater.js";
-export type { UpdateInfo } from "./updater.js";
+export type { UpdateInfo, UpdateNotice } from "./updater.js";
 
 export { fetchLatestReleaseNotes } from "./release-notes.js";
 export type {
