@@ -5,7 +5,7 @@ EXTENDS Naturals
 \* coupling (WorkoutChangeSets + ConfirmationGate), and Terminal readline
 \* control arming & conversational reply handling.
 \*
-\* Code anchors (sync commit 161fde5cb):
+\* Code anchors (sync commit d1cb24ad0):
 \*   - packages/core/src/workout-change-sets/service.ts: review, acknowledgeDelivery, resolve, discard
 \*   - packages/core/src/channels/workout-approval.ts: deliverWorkoutReview, createTerminalWorkoutApproval
 \*   - packages/core/src/channels/telegram.ts: runTurn, presentWorkoutReview, /start, wc:, cg:

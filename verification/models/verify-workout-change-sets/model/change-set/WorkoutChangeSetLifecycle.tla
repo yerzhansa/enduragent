@@ -5,7 +5,7 @@ EXTENDS Naturals
 \* preflight/execution, single-use approval token, account binding, and
 \* serialized close drain.
 \*
-\* Code anchors (sync commit 161fde5cb):
+\* Code anchors (sync commit d1cb24ad0):
 \*   - packages/core/src/workout-change-sets/service.ts:
 \*       openWorkoutChangeSets, serial, verifyAccount, preflight, execute,
 \*       recoverRecords, rollback, readPending, prepare, settleTurn, review,
