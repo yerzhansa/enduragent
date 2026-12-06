@@ -19,7 +19,9 @@ function ordered(input: {
     readonly projection: ConversationProjection;
     readonly value: string;
     readonly occurredAtMs: number | null;
+    readonly pinned?: true;
   }[];
+  readonly earlierUnloaded?: boolean;
 }): readonly string[] {
   return orderConversationRows({
     durable: input.durable.map(([key, occurredAtMs]) => ({
@@ -28,6 +30,7 @@ function ordered(input: {
       occurredAtMs: occurredAtMs ?? null,
     })),
     projections: input.projections,
+    earlierUnloaded: input.earlierUnloaded ?? false,
   }).map((row) => row.value);
 }
 
@@ -113,6 +116,40 @@ describe("conversation row order", () => {
         ],
       }),
     ).toEqual(["message-a", "draft", "progress"]);
+  });
+
+  it("leaves a timed card older than the loaded window for the page that holds its day", () => {
+    expect(
+      ordered({
+        durable: [
+          ["message-a", 5],
+          ["message-b", 8],
+        ],
+        projections: [
+          { projection: draft, value: "older", occurredAtMs: 2 },
+          { projection: change, value: "inside", occurredAtMs: 6 },
+          { projection: progress, value: "live", occurredAtMs: null },
+        ],
+        earlierUnloaded: true,
+      }),
+    ).toEqual(["message-a", "inside", "message-b", "live"]);
+    expect(
+      ordered({
+        durable: [["message-a", 5]],
+        projections: [{ projection: draft, value: "older", occurredAtMs: 2 }],
+        earlierUnloaded: false,
+      }),
+    ).toEqual(["older", "message-a"]);
+  });
+
+  it("keeps a pinned card that still needs an answer even when its day is not loaded", () => {
+    expect(
+      ordered({
+        durable: [["message-a", 5]],
+        projections: [{ projection: change, value: "pending", occurredAtMs: 2, pinned: true }],
+        earlierUnloaded: true,
+      }),
+    ).toEqual(["pending", "message-a"]);
   });
 
   it("drops a projection whose key already exists as a row", () => {

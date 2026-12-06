@@ -247,7 +247,7 @@ function assertSingleRowHeader(metrics: HeaderMetrics, label: string): void {
 
 test.describe("One-row page headers in narrow windows", () => {
   for (const theme of ["light", "dark"] as const) {
-    test(`keeps Activity review, Calendar, Settings, Past chats, and Chat headers on one 52 px row at 1280, 860, and 760 wide (${theme})`, async ({
+    test(`keeps Activity review, Calendar, Settings, and Coach headers on one 52 px row at 1280, 860, and 760 wide (${theme})`, async ({
       playwright,
     }) => {
       test.setTimeout(90_000);
@@ -340,12 +340,6 @@ test.describe("One-row page headers in narrow windows", () => {
         await resizeTo(page, fixture, 760, 820);
         const settingsMetrics = await inspectPageHeader(page);
         assertSingleRowHeader(settingsMetrics, "Settings");
-
-        await nav.getByRole("button", { name: "Past chats", exact: true }).click();
-        await expect(page.getByRole("heading", { level: 1, name: "Past chats" })).toBeVisible();
-        await resizeTo(page, fixture, 760, 820);
-        const archiveMetrics = await inspectPageHeader(page);
-        assertSingleRowHeader(archiveMetrics, "Past chats");
 
         await nav.getByRole("button", { name: "Coach", exact: true }).click();
         await expect(page.getByRole("heading", { level: 1, name: "Coach" })).toBeVisible();

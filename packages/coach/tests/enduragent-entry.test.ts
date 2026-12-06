@@ -86,24 +86,6 @@ const operations: CoachOperations & PlanCreationOperations & PlanChangeRpcOperat
       recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
     },
   }),
-  getTranscriptPage: async () => ({
-    schemaVersion: 1,
-    status: "page",
-    turns: [],
-    nextCursor: null,
-  }),
-  listArchivedConversations: async () => ({
-    schemaVersion: 1,
-    conversations: [],
-    truncated: false,
-  }),
-  deleteArchivedConversation: async () => ({ schemaVersion: 1, status: "deleted" }),
-  getArchivedTranscriptPage: async () => ({
-    schemaVersion: 1,
-    status: "page",
-    turns: [],
-    nextCursor: null,
-  }),
   configureRuntime: async ({ llm, intervals, session }) => ({
     schemaVersion: 3,
     status: "applied",
@@ -310,7 +292,7 @@ afterEach(async () => {
 
 describe("enduragent executable composition", () => {
   it("starts initial refresh through one authenticated control socket and closes it", async () => {
-    expect(PROTOCOL_VERSION).toBe(41);
+    expect(PROTOCOL_VERSION).toBe(42);
     const startInitialRefresh = vi.fn(async () => ({ status: "accepted" as const }));
     const close = vi.fn(async () => {});
     const openControl = vi.fn(async () => ({ startInitialRefresh, close }));

@@ -77,7 +77,7 @@ describe("the stored user message is the one the model received", () => {
     const sentFirst = lastUserContent(complete.mock.calls[0]![0]);
     expect(sentFirst).toContain("Current time:");
 
-    const stored = chatStore.load("c1").messages;
+    const stored = (await chatStore.load("c1")).messages;
     expect(stored).toHaveLength(2);
     expect(stored[0]).toMatchObject({ role: "user", content: sentFirst });
     expect(stored[0]!.content).not.toBe("How was my ride?");

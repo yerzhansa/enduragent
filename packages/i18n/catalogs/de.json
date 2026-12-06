@@ -612,6 +612,32 @@
         "idleMinutes": "Gib eine sicher darstellbare ganze Zahl von Minuten ab 0 ein.",
         "resetArchiveRetentionDays": "Gib eine sicher darstellbare ganze Zahl von Tagen ab 0 ein.",
         "timezone": "Gib eine gültige IANA-Zeitzone ein, zum Beispiel {{timezone}}."
+      },
+      "history": {
+        "title": "Gesprächsverlauf",
+        "detail_one": "Auf diesem Computer gespeichert: {{messages}} Nachricht seit dem {{date}}. Was der Coach im Gedächtnis gespeichert hat, bleibt erhalten, bis du es änderst.",
+        "detail_other": "Auf diesem Computer gespeichert: {{messages}} Nachrichten seit dem {{date}}. Was der Coach im Gedächtnis gespeichert hat, bleibt erhalten, bis du es änderst.",
+        "empty": "Auf diesem Computer ist noch nichts gespeichert. Was der Coach im Gedächtnis gespeichert hat, bleibt erhalten, bis du es änderst.",
+        "loading": "Deine Nachrichten werden gezählt…",
+        "unavailable": "Der Gesprächsverlauf ist gerade nicht verfügbar.",
+        "delete": "Verlauf löschen…",
+        "busy": "Warte, bis der Coach fertig ist",
+        "dialog": {
+          "title": "Gesprächsverlauf löschen?",
+          "detail": "Nachrichten, Karten, Anhänge und die Zusammenfassungen des Coachs werden endgültig von diesem Computer gelöscht. Dein Plan, deine Fahrten und was der Coach im Gedächtnis gespeichert hat, bleiben erhalten.",
+          "legend": "Löschen",
+          "ninetyDays": "Älter als 90 Tage",
+          "oneYear": "Älter als 1 Jahr",
+          "everything": "Alles",
+          "confirm": "Löschen",
+          "deleting": "Wird gelöscht…"
+        },
+        "result": {
+          "deleted": "Verlauf gelöscht.",
+          "busy": "Der Coach arbeitet noch. Warte, bis er fertig ist, und versuche es dann erneut.",
+          "migrationIncomplete": "Deine früheren Nachrichten wurden noch nicht in diese Version übernommen, daher kann jetzt nur „Alles“ gelöscht werden.",
+          "failed": "Der Verlauf konnte nicht gelöscht werden. Versuche es erneut."
+        }
       }
     },
     "credentials": {
@@ -958,38 +984,6 @@
     },
     "title": "Einstellungen"
   },
-  "archive": {
-    "athlete": "Du",
-    "back": "Alle bisherigen Chats",
-    "coach": "Coach",
-    "conversation": "Früheres Gespräch",
-    "delete": {
-      "action": "Gespräch löschen",
-      "description": "Damit werden dieses frühere Gespräch und seine ursprünglichen Anhänge dauerhaft von diesem Computer entfernt. Importierte Aktivitäten und dein Plan bleiben erhalten.",
-      "failure": "Das Löschen konnte nicht abgeschlossen werden. Versuche es erneut, um es abzuschließen.",
-      "title": "Dieses Gespräch löschen?"
-    },
-    "empty": "Noch keine früheren Gespräche. Wenn du ein neues Gespräch beginnst, bleibt das alte hier erhalten.",
-    "emptyConversation": "Dieses Gespräch enthält keine lesbaren Nachrichten.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Frühere Gespräche sind vorübergehend nicht verfügbar.",
-    "loadEarlier": "Frühere Nachrichten laden",
-    "loading": "Frühere Gespräche werden geladen…",
-    "pageFailure": "Dieses Gespräch ist vorübergehend nicht verfügbar.",
-    "readOnly": "Frühere Gespräche können nur gelesen werden.",
-    "reason": {
-      "explicit": "Du hast ein neues Gespräch begonnen",
-      "stale": "Nach einer Pause geschlossen"
-    },
-    "retry": "Erneut versuchen",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Bisherige Chats",
-    "truncated": "Es werden nur die neuesten früheren Gespräche angezeigt.",
-    "turnCount_one": "{{formattedCount}} Nachricht",
-    "turnCount_other": "{{formattedCount}} Nachrichten",
-    "unavailable": "Dieses Gespräch ist nicht mehr verfügbar."
-  },
   "setup": {
     "ai": {
       "advanced": "Erweitert",
@@ -1295,7 +1289,6 @@
     "checkingSetup": "Einrichtung wird geprüft…",
     "loading": {
       "activityReview": "Aktivitätsprüfung wird geladen…",
-      "archive": "Bisherige Chats werden geladen…",
       "calendar": "Kalender wird geladen…",
       "chat": "Chat wird geladen…",
       "settings": "Einstellungen werden geladen…"
@@ -1372,7 +1365,6 @@
     },
     "views": {
       "activityReview": "Aktivitätsprüfung",
-      "archive": "Bisherige Chats",
       "calendar": "Kalender",
       "chat": "Coach",
       "settings": "Einstellungen"
@@ -1491,9 +1483,18 @@
       "syncingTitle": "Dein Trainingsverlauf wird synchronisiert…"
     },
     "history": {
-      "failure": "Der Gesprächsverlauf ist vorübergehend nicht verfügbar.",
-      "loadEarlier": "Frühere Nachrichten laden",
-      "retry": "Verlauf erneut laden"
+      "failure": "Frühere Nachrichten konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "beforePlan": "Vor dem Plan",
+      "jumpToLatest": "Zu den neuesten Nachrichten",
+      "loading": "Frühere Nachrichten werden geladen…",
+      "migrationFailed": "Deine früheren Nachrichten konnten nicht in diese Version übernommen werden. Sie sind noch auf diesem Computer.",
+      "migrationRetrying": "Deine früheren Nachrichten werden übernommen…",
+      "noPlan": "Kein Plan",
+      "start": "Beginn deines Gesprächs mit deinem Coach",
+      "today": "Heute · {{date}}",
+      "trainingWeek": "Trainingswoche {{week}} · {{range}}",
+      "yesterday": "Gestern · {{date}}"
     },
     "notice": {
       "attachmentFailure": "Dieser Anhang konnte nicht aktualisiert werden. Dein Nachrichtenentwurf bleibt erhalten.",

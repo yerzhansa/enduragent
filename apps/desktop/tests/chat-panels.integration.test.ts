@@ -18,6 +18,12 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
+import {
+  DONE_CONVERSATION_MIGRATION,
+  EMPTY_TIMELINE_PAGE,
+  timelineItemsOf,
+  timelinePageOf,
+} from "./helpers/timeline-pages.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -28,10 +34,6 @@ const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
 });
 
 const token = "t".repeat(43);
-const archivedBoundaryRef = "a".repeat(64);
-const transcriptCursorBytes = Buffer.alloc(114);
-transcriptCursorBytes[0] = 1;
-const transcriptCursor = transcriptCursorBytes.toString("base64url");
 const fixtures: RunningDesktopFixture[] = [];
 const scratchPaths: string[] = [];
 const liveTurns: LiveTurnControl[] = [];
@@ -248,6 +250,42 @@ const emptyAttachmentComposer = {
 const tallTurn =
   "Long ride notes that make the newest restored turn taller than the window. ".repeat(52);
 
+const persistedTimeline = timelineItemsOf([
+  {
+    turnId: "persisted-turn-1",
+    completedAt: "2001-01-01T00:00:00.000Z",
+    athleteText: "Persisted athlete 1",
+    coachText: "Persisted coach 1",
+  },
+  {
+    turnId: "persisted-turn-2",
+    completedAt: "2001-01-02T00:00:00.000Z",
+    athleteText: "Persisted athlete 2",
+    coachText: "Persisted coach 2",
+  },
+  {
+    turnId: "persisted-turn-3",
+    completedAt: "2001-01-03T00:00:00.000Z",
+    athleteText: "Persisted athlete 3",
+    coachText: "**Persisted coach 3**",
+    attachments: [
+      {
+        attachmentId: "attachment-persisted-3",
+        displayName: "training-notes.txt",
+        kind: "document",
+        extension: "txt",
+      },
+    ],
+  },
+  {
+    turnId: "persisted-turn-4",
+    completedAt: "2001-01-04T00:00:00.000Z",
+    athleteText: `Persisted athlete 4 ${tallTurn}`,
+    coachText: "Persisted coach 4",
+  },
+]);
+const persistedPageSize = 2;
+
 function response(value: unknown): readonly string[] {
   return [JSON.stringify(value)];
 }
@@ -335,7 +373,6 @@ function makeScript(
   let hasSession = false;
   let lastSynced: string = athleteState.lastSynced;
   let queueRevision = 0;
-  let archivedDeleted = false;
   let draftSaveFailures = initialDraftSaveFailures;
   let queueItems: Array<{
     queuedMessageId: string;
@@ -474,97 +511,15 @@ ${"nonwrapping".repeat(36)}
         }
         return response({ decision: null });
       }
-      if (request.method === "getTranscriptPage") {
-        if (!transcriptHistory) {
-          return response({
-            schemaVersion: 1,
-            status: "page",
-            turns: [],
-            nextCursor: null,
-          });
-        }
-        const cursor = (request.params as { readonly cursor: string | null }).cursor;
-        return response({
-          schemaVersion: 1,
-          status: "page",
-          turns:
-            cursor === null
-              ? [
-                  {
-                    turnId: "persisted-turn-3",
-                    completedAt: "2001-01-03T00:00:00.000Z",
-                    athleteText: "Persisted athlete 3",
-                    coachText: "**Persisted coach 3**",
-                    attachments: [
-                      {
-                        attachmentId: "attachment-persisted-3",
-                        displayName: "training-notes.txt",
-                        kind: "document",
-                        extension: "txt",
-                      },
-                    ],
-                  },
-                  {
-                    turnId: "persisted-turn-4",
-                    completedAt: "2001-01-04T00:00:00.000Z",
-                    athleteText: `Persisted athlete 4 ${tallTurn}`,
-                    coachText: "Persisted coach 4",
-                  },
-                ]
-              : [
-                  {
-                    turnId: "persisted-turn-1",
-                    completedAt: "2001-01-01T00:00:00.000Z",
-                    athleteText: "Persisted athlete 1",
-                    coachText: "Persisted coach 1",
-                  },
-                  {
-                    turnId: "persisted-turn-2",
-                    completedAt: "2001-01-02T00:00:00.000Z",
-                    athleteText: "Persisted athlete 2",
-                    coachText: "Persisted coach 2",
-                  },
-                ],
-          nextCursor: cursor === null ? transcriptCursor : null,
-        });
+      if (request.method === "getTimelinePage") {
+        return response(
+          transcriptHistory
+            ? timelinePageOf(persistedTimeline, request.params, persistedPageSize)
+            : EMPTY_TIMELINE_PAGE,
+        );
       }
-      if (request.method === "listArchivedConversations") {
-        return response({
-          schemaVersion: 1,
-          conversations: archivedDeleted
-            ? []
-            : [
-                {
-                  boundaryRef: archivedBoundaryRef,
-                  boundaryAt: "2001-01-05T08:00:00.000Z",
-                  reason: "explicit-reset",
-                  turnCount: 1,
-                },
-              ],
-          truncated: false,
-        });
-      }
-      if (request.method === "getArchivedTranscriptPage") {
-        return response({
-          schemaVersion: 1,
-          status: archivedDeleted ? "restart-required" : "page",
-          turns: archivedDeleted
-            ? []
-            : [
-                {
-                  turnId: "archived-turn-1",
-                  completedAt: "2001-01-05T07:00:00.000Z",
-                  athleteText: "How did that block go?",
-                  coachText: "The block was consistent.",
-                },
-              ],
-          nextCursor: null,
-        });
-      }
-      if (request.method === "deleteArchivedConversation") {
-        const status = archivedDeleted ? "not-found" : "deleted";
-        archivedDeleted = true;
-        return response({ schemaVersion: 1, status });
+      if (request.method === "getConversationMigration") {
+        return response(DONE_CONVERSATION_MIGRATION);
       }
       if (request.method === "sync") {
         lastSynced = "2026-07-19T07:55:01.000Z";
@@ -949,15 +904,17 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       readonly historySilent: boolean;
       readonly athleteLiteral: boolean;
       readonly coachMarkdown: boolean;
-      readonly loadEarlierHidden: boolean;
+      readonly earlierPending: boolean;
+      readonly startShown: boolean;
       readonly sentAttachmentRestored: boolean;
     }>(`
       const conversation = document.querySelector(".conversation");
       const textarea = document.querySelector("#message");
-      const loadEarlier = document.querySelector(".chat-history-load");
+      const history = () => document.querySelector('[data-timeline-status="history"]');
       const deadline = Date.now() + 5000;
       while (
-        (document.querySelectorAll(".chat-message").length !== 4 || loadEarlier.hidden) &&
+        (document.querySelectorAll(".chat-message").length !== 4 ||
+          history()?.dataset.state !== "loading") &&
         Date.now() < deadline
       ) {
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -965,10 +922,11 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       const initialRows = [...document.querySelectorAll(".chat-message")];
       const initialAtNewest =
         conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight <= 1;
-      conversation.scrollTop = Math.max(0, initialRows[0].offsetTop - 40);
-      const anchorTop = initialRows[0].getBoundingClientRect().top;
+      const earlierPending = history()?.hidden === false && history()?.dataset.state === "loading";
       textarea.focus();
-      loadEarlier.click();
+      conversation.scrollTop = 0;
+      const anchorTop = initialRows[0].getBoundingClientRect().top;
+      conversation.dispatchEvent(new Event("scroll"));
       while (
         document.querySelectorAll(".chat-message").length !== 8 &&
         Date.now() < deadline
@@ -996,7 +954,8 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         sentAttachmentRestored:
           allRows[4].textContent.includes("training-notes.txt") &&
           allRows[4].textContent.includes("TXT"),
-        loadEarlierHidden: loadEarlier.hidden,
+        earlierPending,
+        startShown: history()?.hidden === false && history()?.dataset.state === "start",
       };
     `);
 
@@ -1011,18 +970,19 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       athleteLiteral: true,
       coachMarkdown: true,
       sentAttachmentRestored: true,
-      loadEarlierHidden: true,
+      earlierPending: true,
+      startShown: true,
     });
-    expect(calls.filter((call) => call.method === "getTranscriptPage")).toEqual([
+    expect(calls.filter((call) => call.method === "getTimelinePage")).toEqual([
       {
         jsonrpc: "2.0",
-        method: "getTranscriptPage",
-        params: { cursor: null, limit: 25 },
+        method: "getTimelinePage",
+        params: { anchor: { kind: "latest" }, limit: 25 },
       },
       {
         jsonrpc: "2.0",
-        method: "getTranscriptPage",
-        params: { cursor: transcriptCursor, limit: 25 },
+        method: "getTimelinePage",
+        params: { anchor: { kind: "before", seq: 3 }, limit: 25 },
       },
     ]);
   }, 90_000);
@@ -1229,30 +1189,28 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     }
     await visibleQaCheckpoint("scr-02-scrolled-up");
 
-    const pastChatsView = await fixture.evaluate<{
+    const settingsView = await fixture.evaluate<{
       readonly view: string | null;
       readonly title: string;
-      readonly entries: number;
     }>(`
       const navigation = document.querySelector('nav[aria-label="Main navigation"]');
-      const pastChats = Array.from(navigation?.querySelectorAll("button") ?? []).find(
-        (entry) => entry.textContent?.trim() === "Past chats",
+      const settings = Array.from(navigation?.querySelectorAll("button") ?? []).find(
+        (entry) => entry.textContent?.trim() === "Settings",
       );
-      if (!(pastChats instanceof HTMLButtonElement)) {
-        throw new Error("Past chats navigation missing");
+      if (!(settings instanceof HTMLButtonElement)) {
+        throw new Error("Settings navigation missing");
       }
-      pastChats.click();
+      settings.click();
       const deadline = Date.now() + 5000;
-      while (!document.querySelector("button.archive-entry") && Date.now() < deadline) {
+      while (!document.querySelector('section[aria-label="Settings"] h1') && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
       return {
         view: document.querySelector("[data-view]")?.getAttribute("data-view") ?? null,
-        title: document.querySelector('section[aria-label="Past chats"] h1')?.textContent ?? "",
-        entries: document.querySelectorAll("button.archive-entry").length,
+        title: document.querySelector('section[aria-label="Settings"] h1')?.textContent ?? "",
       };
     `);
-    expect(pastChatsView).toEqual({ view: "archive", title: "Past chats", entries: 1 });
+    expect(settingsView).toEqual({ view: "settings", title: "Settings" });
     liveTurn.emit({ type: "text_delta", turnId: streamTurnId, delta: thirdStreamDelta });
     const hiddenUpdate = await fixture.evaluate<{
       readonly view: string | null;
@@ -1277,7 +1235,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       };
     `);
     expect(hiddenUpdate).toEqual({
-      view: "archive",
+      view: "settings",
       updated: true,
       clientHeight: 0,
       scrollHeight: 0,
@@ -1378,11 +1336,11 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     expect(calls.filter((call) => call.method === "resumeChatQueue")).toEqual([
       { jsonrpc: "2.0", method: "resumeChatQueue", params: { chatId: "desktop" } },
     ]);
-    expect(calls.filter((call) => call.method === "getTranscriptPage")).toEqual([
+    expect(calls.filter((call) => call.method === "getTimelinePage")).toEqual([
       {
         jsonrpc: "2.0",
-        method: "getTranscriptPage",
-        params: { cursor: null, limit: 25 },
+        method: "getTimelinePage",
+        params: { anchor: { kind: "latest" }, limit: 25 },
       },
     ]);
     expect(calls.filter((call) => call.method === "enqueueChatMessage")).toEqual([
@@ -1777,18 +1735,18 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "claudeCliStatus",
         "credentialRecoveryStatus",
         "credentialStatuses",
-        "deleteArchivedConversation",
+        "deleteConversationHistory",
         "deleteCredential",
         "disableTelegram",
         "enableTelegram",
         "exportTrainingFile",
-        "getArchivedTranscriptPage",
+        "getConversationHistory",
+        "getConversationMigration",
         "getDaemonConnection",
         "getPlanningReadModel",
-        "getTranscriptPage",
+        "getTimelinePage",
         "getUpdateState",
         "initialSetupStatusSettled",
-        "listArchivedConversations",
         "listTelegramAllowedSenders",
         "llmConfiguration",
         "onChatgptLoginProgress",
@@ -1815,6 +1773,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "reopenOpenRouterSignIn",
         "resetAllCredentials",
         "restartToUpdate",
+        "retryConversationMigration",
         "retryCredentialRecovery",
         "retryFailedCredentials",
         "setAppearance",
@@ -2635,116 +2594,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     expect(
       calls.slice(syncCallIndex + 1).filter((call) => call.method === "getAthleteState"),
     ).toHaveLength(1);
-    expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-    fixtures.splice(fixtures.indexOf(fixture), 1);
-  }, 90_000);
-
-  it("deletes one opened past chat through the native confirmation flow", async () => {
-    const { fixture, calls } = await launch({
-      width: 1180,
-      height: 820,
-      reducedMotion: false,
-    });
-    const confirmation = await fixture.evaluate<{
-      readonly entryOpened: boolean;
-      readonly dialogOpen: boolean;
-      readonly cancelFocused: boolean;
-      readonly actionOrder: readonly string[];
-      readonly impactCopy: string;
-    }>(`
-      const archiveNavigation = Array.from(
-        document.querySelectorAll('nav[aria-label="Main navigation"] button'),
-      ).find((entry) => entry.textContent?.includes("Past chats"));
-      archiveNavigation?.click();
-      const entryDeadline = Date.now() + 5000;
-      let entry = document.querySelector("button.archive-entry");
-      while (entry === null && Date.now() < entryDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        entry = document.querySelector("button.archive-entry");
-      }
-      entry?.click();
-      const readerDeadline = Date.now() + 5000;
-      let trigger = document.querySelector("button.archive-delete");
-      while (trigger === null && Date.now() < readerDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-        trigger = document.querySelector("button.archive-delete");
-      }
-      trigger?.click();
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const dialog = document.querySelector(".archive-delete-dialog");
-      const buttons = Array.from(dialog?.querySelectorAll("button") ?? []);
-      return {
-        entryOpened: document.querySelector('[aria-label="Past conversation"]') !== null,
-        dialogOpen: dialog !== null,
-        cancelFocused: document.activeElement === buttons[0],
-        actionOrder: buttons.map((button) => button.textContent?.trim() ?? ""),
-        impactCopy: dialog?.textContent ?? "",
-      };
-    `);
-    expect(confirmation).toEqual({
-      entryOpened: true,
-      dialogOpen: true,
-      cancelFocused: true,
-      actionOrder: ["Cancel", "Delete conversation"],
-      impactCopy: expect.stringContaining("Imported activities and your Plan stay."),
-    });
-
-    await fixture.pressKey("Escape");
-    expect(
-      await fixture.evaluate<{
-        readonly dialogClosed: boolean;
-        readonly triggerFocused: boolean;
-      }>(`
-        const closeDeadline = Date.now() + 2000;
-        while (
-          document.querySelector(".archive-delete-dialog") !== null &&
-          Date.now() < closeDeadline
-        ) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-        }
-        const trigger = document.querySelector("button.archive-delete");
-        return {
-          dialogClosed: document.querySelector(".archive-delete-dialog") === null,
-          triggerFocused: document.activeElement === trigger,
-        };
-      `),
-    ).toEqual({ dialogClosed: true, triggerFocused: true });
-
-    expect(
-      await fixture.evaluate<{
-        readonly dialogClosed: boolean;
-        readonly listEmpty: boolean;
-      }>(`
-        document.querySelector("button.archive-delete")?.click();
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const dialog = document.querySelector(".archive-delete-dialog");
-        Array.from(dialog?.querySelectorAll("button") ?? [])
-          .find((button) => button.textContent?.trim() === "Delete conversation")
-          ?.click();
-        const deleteDeadline = Date.now() + 5000;
-        while (
-          (document.querySelector(".archive-delete-dialog") !== null ||
-            document.querySelector(".archive-empty")?.hasAttribute("hidden")) &&
-          Date.now() < deleteDeadline
-        ) {
-          await new Promise((resolve) => setTimeout(resolve, 10));
-        }
-        return {
-          dialogClosed: document.querySelector(".archive-delete-dialog") === null,
-          listEmpty:
-            document.querySelector(".archive-empty")?.hasAttribute("hidden") === false &&
-            document.querySelector("button.archive-entry") === null,
-        };
-      `),
-    ).toEqual({ dialogClosed: true, listEmpty: true });
-    expect(calls.filter((call) => call.method === "deleteArchivedConversation")).toEqual([
-      {
-        jsonrpc: "2.0",
-        method: "deleteArchivedConversation",
-        params: { boundaryRef: archivedBoundaryRef },
-      },
-    ]);
-    expect(calls.filter((call) => call.method === "listArchivedConversations")).toHaveLength(2);
     expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
     fixtures.splice(fixtures.indexOf(fixture), 1);
   }, 90_000);

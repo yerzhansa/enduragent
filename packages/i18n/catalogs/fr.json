@@ -612,6 +612,32 @@
         "idleMinutes": "Saisis un nombre entier valide de minutes, supérieur ou égal à 0.",
         "resetArchiveRetentionDays": "Saisis un nombre entier valide de jours, supérieur ou égal à 0.",
         "timezone": "Saisis un fuseau horaire IANA valide, comme {{timezone}}."
+      },
+      "history": {
+        "title": "Historique de conversation",
+        "detail_one": "Conservé sur cet ordinateur : {{messages}} message depuis le {{date}}. Ce que le coach a enregistré en mémoire reste jusqu’à ce que tu le modifies.",
+        "detail_other": "Conservés sur cet ordinateur : {{messages}} messages depuis le {{date}}. Ce que le coach a enregistré en mémoire reste jusqu’à ce que tu le modifies.",
+        "empty": "Rien n’est encore conservé sur cet ordinateur. Ce que le coach a enregistré en mémoire reste jusqu’à ce que tu le modifies.",
+        "loading": "Décompte de tes messages…",
+        "unavailable": "L’historique de conversation n’est pas disponible pour le moment.",
+        "delete": "Supprimer l’historique…",
+        "busy": "Attends que le coach ait terminé",
+        "dialog": {
+          "title": "Supprimer l’historique de conversation ?",
+          "detail": "Les messages, les cartes, les pièces jointes et les résumés du coach sont supprimés définitivement de cet ordinateur. Ton plan, tes sorties et ce que le coach a enregistré en mémoire sont conservés.",
+          "legend": "Supprimer",
+          "ninetyDays": "Datant de plus de 90 jours",
+          "oneYear": "Datant de plus d’un an",
+          "everything": "Tout",
+          "confirm": "Supprimer",
+          "deleting": "Suppression…"
+        },
+        "result": {
+          "deleted": "Historique supprimé.",
+          "busy": "Le coach est encore en train de travailler. Attends qu’il ait terminé, puis réessaie.",
+          "migrationIncomplete": "Tes messages précédents n’ont pas encore été transférés dans cette version, donc seul « Tout » peut être supprimé pour l’instant.",
+          "failed": "L’historique n’a pas pu être supprimé. Réessaie."
+        }
       }
     },
     "credentials": {
@@ -958,38 +984,6 @@
     },
     "title": "Paramètres"
   },
-  "archive": {
-    "athlete": "Toi",
-    "back": "Toutes les conversations passées",
-    "coach": "Coach",
-    "conversation": "Conversation passée",
-    "delete": {
-      "action": "Supprimer la conversation",
-      "description": "Cette action supprime définitivement cette conversation passée et ses pièces jointes d’origine de cet ordinateur. Les activités importées et ton plan sont conservés.",
-      "failure": "La suppression n’a pas pu se terminer. Réessaie pour la terminer.",
-      "title": "Supprimer cette conversation ?"
-    },
-    "empty": "Aucune conversation passée pour le moment. Quand tu démarres une nouvelle conversation, l’ancienne est conservée ici.",
-    "emptyConversation": "Cette conversation ne contient aucun message lisible.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Les conversations passées sont temporairement indisponibles.",
-    "loadEarlier": "Charger les messages précédents",
-    "loading": "Chargement des conversations passées…",
-    "pageFailure": "Cette conversation est temporairement indisponible.",
-    "readOnly": "Les conversations passées sont en lecture seule.",
-    "reason": {
-      "explicit": "Tu as démarré une nouvelle conversation",
-      "stale": "Fermée après une pause"
-    },
-    "retry": "Réessayer",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Conversations passées",
-    "truncated": "Seules les conversations passées les plus récentes sont affichées.",
-    "turnCount_one": "{{formattedCount}} message",
-    "turnCount_other": "{{formattedCount}} messages",
-    "unavailable": "Cette conversation n’est plus disponible."
-  },
   "setup": {
     "ai": {
       "advanced": "Avancé",
@@ -1295,7 +1289,6 @@
     "checkingSetup": "Vérification de la configuration…",
     "loading": {
       "activityReview": "Chargement de la revue des activités…",
-      "archive": "Chargement des conversations passées…",
       "calendar": "Chargement du calendrier…",
       "chat": "Chargement de la discussion…",
       "settings": "Chargement des paramètres…"
@@ -1372,7 +1365,6 @@
     },
     "views": {
       "activityReview": "Revue des activités",
-      "archive": "Conversations passées",
       "calendar": "Calendrier",
       "chat": "Coach",
       "settings": "Paramètres"
@@ -1491,9 +1483,18 @@
       "syncingTitle": "Synchronisation de ton historique d’entraînement…"
     },
     "history": {
-      "failure": "L’historique de conversation est temporairement indisponible.",
-      "loadEarlier": "Charger les messages précédents",
-      "retry": "Réessayer de charger l’historique"
+      "failure": "Impossible de charger les messages précédents.",
+      "retry": "Réessayer",
+      "beforePlan": "Avant le plan",
+      "jumpToLatest": "Aller aux derniers messages",
+      "loading": "Chargement des messages précédents…",
+      "migrationFailed": "Tes messages précédents n’ont pas pu être transférés dans cette version. Ils sont toujours sur cet ordinateur.",
+      "migrationRetrying": "Transfert de tes messages précédents…",
+      "noPlan": "Aucun plan",
+      "start": "Début de ta conversation avec ton coach",
+      "today": "Aujourd’hui · {{date}}",
+      "trainingWeek": "Semaine d’entraînement {{week}} · {{range}}",
+      "yesterday": "Hier · {{date}}"
     },
     "notice": {
       "attachmentFailure": "Cette pièce jointe n’a pas pu être mise à jour. Ton brouillon de message est conservé.",

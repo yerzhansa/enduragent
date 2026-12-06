@@ -26,8 +26,6 @@ import { WindowsPrivatePathPolicyError } from "../src/io/windows-private-path-po
 
 const roots: string[] = [];
 const RESET_ID = "c".repeat(64);
-const RESET_ID_A = "a".repeat(64);
-const RESET_ID_B = "b".repeat(64);
 
 function makeDataDir(): string {
   const path = mkdtempSync(join(tmpdir(), "conversation-store-"));
@@ -147,34 +145,9 @@ afterEach(() => {
 });
 
 describe("ConversationStore reset transaction recovery", () => {
-  it("keeps transcript pagination read-only when a reset intent is pending", () => {
+  it("starts a fresh current conversation after a completed reset", () => {
     const dataDir = makeDataDir();
-    const chatId = "read-only-page";
-    const chat = new ChatStore(dataDir);
-    const transcript = new TranscriptStore(dataDir);
-    const store = new ConversationStore(chat, transcript);
-    store.appendCompletedTurn({
-      chatId,
-      turnId: "turn-1",
-      completedAt: "2026-07-22T00:00:00.000Z",
-      athleteText: "a",
-      coachText: "b",
-    });
-    const pending = resetIntent(chatId);
-    transcript.createResetIntent(pending);
-    const before = readFileSync(transcriptPath(dataDir, chatId));
-
-    const page = store.readCurrentConversationPage(chatId, { cursor: null, limit: 1 });
-
-    expect(page.turns.map((turn) => turn.turnId)).toEqual(["turn-1"]);
-    expect(transcript.readResetIntent(chatId)).toEqual(pending);
-    expect(readFileSync(transcriptPath(dataDir, chatId))).toEqual(before);
-    expect(boundaryCount(dataDir, chatId)).toBe(0);
-  });
-
-  it("surfaces the pre-reset conversation as an archived read after a completed reset", () => {
-    const dataDir = makeDataDir();
-    const chatId = "archived-after-reset";
+    const chatId = "fresh-after-reset";
     const chat = new ChatStore(dataDir);
     const transcript = new TranscriptStore(dataDir);
     const store = new ConversationStore(chat, transcript, () => RESET_ID);
@@ -205,167 +178,11 @@ describe("ConversationStore reset transaction recovery", () => {
       athleteText: "e",
       coachText: "f",
     });
-    const before = readFileSync(transcriptPath(dataDir, chatId));
 
-    expect(store.listArchivedConversations(chatId)).toEqual({
-      schemaVersion: 1,
-      conversations: [
-        {
-          boundaryRef: RESET_ID,
-          boundaryAt: "2026-07-22T01:02:03.000Z",
-          reason: "explicit-reset",
-          turnCount: 2,
-        },
-      ],
-      truncated: false,
-    });
-    expect(
-      store
-        .readArchivedConversationPage(chatId, RESET_ID, { cursor: null, limit: 25 })
-        .turns.map((record) => record.turnId),
-    ).toEqual(["turn-1", "turn-2"]);
-    expect(
-      store
-        .readCurrentConversationPage(chatId, { cursor: null, limit: 25 })
-        .turns.map((record) => record.turnId),
-    ).toEqual(["turn-3"]);
-    expect(readFileSync(transcriptPath(dataDir, chatId))).toEqual(before);
-  });
-
-  it("deletes only the selected archived session after validating its transcript manifest", () => {
-    const dataDir = makeDataDir();
-    const chatId = "delete-one-archive";
-    const chat = new ChatStore(dataDir);
-    const transcript = new TranscriptStore(dataDir);
-    const resetIds = [RESET_ID_A, RESET_ID_B, RESET_ID];
-    const store = new ConversationStore(chat, transcript, () => resetIds.shift()!);
-    const boundaries = [
-      "2026-07-22T01:00:00.000Z",
-      "2026-07-22T02:00:00.000Z",
-      "2026-07-22T03:00:00.000Z",
-    ];
-    for (let index = 0; index < boundaries.length; index += 1) {
-      store.appendTurn(chatId, `athlete-${index + 1}`, `coach-${index + 1}`, LINEAGE);
-      store.appendCompletedTurn({
-        chatId,
-        turnId: `turn-${index + 1}`,
-        completedAt: `2026-07-22T00:00:0${index}.000Z`,
-        athleteText: `athlete-${index + 1}`,
-        coachText: `coach-${index + 1}`,
-      });
-      store.resetConversation({
-        chatId,
-        boundaryAt: boundaries[index]!,
-        reason: "explicit-reset",
-      });
-    }
-    store.appendTurn(chatId, "athlete-current", "coach-current", LINEAGE);
-    store.appendCompletedTurn({
-      chatId,
-      turnId: "turn-current",
-      completedAt: "2026-07-22T04:00:00.000Z",
-      athleteText: "athlete-current",
-      coachText: "coach-current",
-    });
-    const manifest = store.inspectArchivedConversation(chatId, RESET_ID_B)!;
-
-    expect(store.finalizeArchivedConversationDeletion(chatId, manifest)).toBe(true);
-    expect(store.finalizeArchivedConversationDeletion(chatId, manifest)).toBe(false);
-    expect(resetArchives(dataDir, chatId).sort()).toEqual(
-      [
-        `${sessionName(chatId)}.jsonl.reset.${boundaries[0]!.replace(/:/g, "-")}.${RESET_ID_A}`,
-        `${sessionName(chatId)}.jsonl.reset.${boundaries[2]!.replace(/:/g, "-")}.${RESET_ID}`,
-      ].sort(),
-    );
-    expect(existsSync(sessionPath(dataDir, chatId))).toBe(true);
-    expect(
-      store.listArchivedConversations(chatId).conversations.map(({ boundaryRef }) => boundaryRef),
-    ).toEqual([RESET_ID, RESET_ID_A]);
-    expect(store.readCurrentConversation(chatId).map(({ turnId }) => turnId)).toEqual([
-      "turn-current",
+    expect(store.readCurrentConversation(chatId).map((record) => record.turnId)).toEqual([
+      "turn-3",
     ]);
-  });
-
-  it("keeps the exact session archive when transcript inspection becomes stale", () => {
-    const dataDir = makeDataDir();
-    const chatId = "stale-delete-manifest";
-    const chat = new ChatStore(dataDir);
-    const transcript = new TranscriptStore(dataDir);
-    const store = new ConversationStore(chat, transcript, () => RESET_ID_A);
-    store.appendTurn(chatId, "athlete", "coach", LINEAGE);
-    store.appendCompletedTurn({
-      chatId,
-      turnId: "turn-1",
-      completedAt: "2026-07-22T00:00:00.000Z",
-      athleteText: "athlete",
-      coachText: "coach",
-    });
-    store.resetConversation({
-      chatId,
-      boundaryAt: "2026-07-22T01:00:00.000Z",
-      reason: "explicit-reset",
-    });
-    const manifest = store.inspectArchivedConversation(chatId, RESET_ID_A)!;
-    const path = transcriptPath(dataDir, chatId);
-    writeFileSync(
-      path,
-      readFileSync(path, "utf8").replace('"athleteText":"athlete"', '"athleteText":"changed"'),
-      { mode: 0o600 },
-    );
-
-    expect(() => store.finalizeArchivedConversationDeletion(chatId, manifest)).toThrow(
-      "Archived conversation changed before deletion completed.",
-    );
-    expect(
-      existsSync(
-        join(
-          dataDir,
-          "sessions",
-          `${sessionName(chatId)}.jsonl.reset.2026-07-22T01-00-00.000Z.${RESET_ID_A}`,
-        ),
-      ),
-    ).toBe(true);
-  });
-
-  it("fences a pagination cursor after the reset transaction completes", () => {
-    const dataDir = makeDataDir();
-    const chatId = "completed-reset-page";
-    const chat = new ChatStore(dataDir);
-    const transcript = new TranscriptStore(dataDir);
-    const store = new ConversationStore(chat, transcript, () => RESET_ID);
-    store.appendCompletedTurn({
-      chatId,
-      turnId: "turn-1",
-      completedAt: "2026-07-22T00:00:00.000Z",
-      athleteText: "a",
-      coachText: "b",
-    });
-    store.appendCompletedTurn({
-      chatId,
-      turnId: "turn-2",
-      completedAt: "2026-07-22T00:00:01.000Z",
-      athleteText: "c",
-      coachText: "d",
-    });
-    const page = store.readCurrentConversationPage(chatId, { cursor: null, limit: 1 });
-
-    store.resetConversation({
-      chatId,
-      boundaryAt: "2026-07-22T01:02:03.000Z",
-      reason: "explicit-reset",
-    });
-
-    expect(
-      store.readCurrentConversationPage(chatId, {
-        cursor: page.nextCursor,
-        limit: 1,
-      }),
-    ).toEqual({
-      schemaVersion: 1,
-      status: "restart-required",
-      turns: [],
-      nextCursor: null,
-    });
+    expect(boundaryCount(dataDir, chatId)).toBe(1);
   });
 
   it("marks only a stale-reset archive as flush-pending, including one recovered from an intent", () => {
@@ -1183,29 +1000,18 @@ describe("ConversationStore Windows restart recovery", () => {
       reason: "explicit-reset",
     });
 
+    const transcriptBefore = readFileSync(transcriptPath(dataDir, chatId));
+
     const reopened = new ConversationStore(
       new ChatStore(dataDir, 0, { platform: "win32" }),
       new TranscriptStore(dataDir, { platform: "win32" }),
     );
 
     expect(reopened.hasSession(chatId)).toBe(false);
-    expect(reopened.listArchivedConversations(chatId)).toEqual({
-      schemaVersion: 1,
-      conversations: [
-        {
-          boundaryRef: RESET_ID,
-          boundaryAt: "2026-07-22T01:02:03.000Z",
-          reason: "explicit-reset",
-          turnCount: 1,
-        },
-      ],
-      truncated: false,
-    });
-    expect(
-      reopened
-        .readArchivedConversationPage(chatId, RESET_ID, { cursor: null, limit: 25 })
-        .turns.map((record) => record.turnId),
-    ).toEqual(["turn-1"]);
+    expect(reopened.readCurrentConversation(chatId)).toEqual([]);
+    expect(windowsResetArchives(dataDir, chatId)).toHaveLength(1);
+    expect(boundaryCount(dataDir, chatId)).toBe(1);
+    expect(readFileSync(transcriptPath(dataDir, chatId))).toEqual(transcriptBefore);
   });
 
   it("keeps corrupt recovery scoped to its chat and completes an unrelated intent", () => {

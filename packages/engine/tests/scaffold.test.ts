@@ -84,9 +84,11 @@ describe("engine scaffold", () => {
       "createClaudeWorkingArea",
       "createCoachEngine",
       "dateKeySchema",
+      "decisionRequestInput",
       "demoteSummaryHeadings",
       "ensureClaudeCliReady",
       "ensureCodexAgentReady",
+      "estimateMessagesTokens",
       "extractAccountId",
       "formatCompactionNote",
       "getMessageProvenance",
@@ -96,6 +98,7 @@ describe("engine scaffold", () => {
       "isNonEmptyData",
       "isProviderAuthFailure",
       "isRacePlanWorkout",
+      "isSessionLockHeld",
       "isSourceProvenance",
       "isUntrustedEnvelope",
       "makeSummaryMessage",
@@ -126,6 +129,7 @@ describe("engine scaffold", () => {
       "validateListRange",
       "validateWorkoutCreationDate",
       "warnOrphanSections",
+      "withSessionLock",
       "wrapAthleteContextFence",
     ]);
   });

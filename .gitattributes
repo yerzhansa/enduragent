@@ -4,3 +4,4 @@
 # is not covered here.
 packages/sport-*/SOUL.md text eol=lf
 packages/sport-*/skills/**/*.md text eol=lf
+packages/coach/tests/fixtures/coach-timeline/** -text

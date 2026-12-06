@@ -612,6 +612,32 @@
         "idleMinutes": "Ange ett säkert heltalsvärde för antal minuter, minst 0.",
         "resetArchiveRetentionDays": "Ange ett säkert heltalsvärde för antal dagar, minst 0.",
         "timezone": "Ange en giltig IANA-tidszon, till exempel {{timezone}}."
+      },
+      "history": {
+        "title": "Samtalshistorik",
+        "detail_one": "Sparat på den här datorn: {{messages}} meddelande sedan {{date}}. Det som tränaren har sparat i minnet finns kvar tills du ändrar det.",
+        "detail_other": "Sparat på den här datorn: {{messages}} meddelanden sedan {{date}}. Det som tränaren har sparat i minnet finns kvar tills du ändrar det.",
+        "empty": "Inget är sparat på den här datorn än. Det som tränaren har sparat i minnet finns kvar tills du ändrar det.",
+        "loading": "Räknar dina meddelanden…",
+        "unavailable": "Samtalshistoriken är inte tillgänglig just nu.",
+        "delete": "Ta bort historik…",
+        "busy": "Vänta tills tränaren är klar",
+        "dialog": {
+          "title": "Ta bort samtalshistoriken?",
+          "detail": "Meddelanden, kort, bilagor och tränarens sammanfattningar tas bort permanent från den här datorn. Din plan, dina cykelturer och det som tränaren har sparat i minnet finns kvar.",
+          "legend": "Ta bort",
+          "ninetyDays": "Äldre än 90 dagar",
+          "oneYear": "Äldre än 1 år",
+          "everything": "Allt",
+          "confirm": "Ta bort",
+          "deleting": "Tar bort…"
+        },
+        "result": {
+          "deleted": "Historiken har tagits bort.",
+          "busy": "Tränaren arbetar fortfarande. Vänta tills den är klar och försök sedan igen.",
+          "migrationIncomplete": "Dina tidigare meddelanden har inte flyttats till den här versionen än, så just nu kan bara ”Allt” tas bort.",
+          "failed": "Historiken kunde inte tas bort. Försök igen."
+        }
       }
     },
     "credentials": {
@@ -958,38 +984,6 @@
       }
     }
   },
-  "archive": {
-    "athlete": "Du",
-    "back": "Alla tidigare chattar",
-    "coach": "Tränare",
-    "conversation": "Tidigare samtal",
-    "delete": {
-      "action": "Ta bort samtal",
-      "description": "Det här tar permanent bort det tidigare samtalet och dess ursprungliga bilagor från den här datorn. Importerade aktiviteter och din plan finns kvar.",
-      "failure": "Borttagningen kunde inte slutföras. Försök igen för att slutföra den.",
-      "title": "Ta bort det här samtalet?"
-    },
-    "empty": "Inga tidigare samtal än. När du startar ett nytt samtal sparas det gamla här.",
-    "emptyConversation": "Det här samtalet har inga läsbara meddelanden.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Tidigare samtal är tillfälligt otillgängliga.",
-    "loadEarlier": "Läs in äldre meddelanden",
-    "loading": "Läser in tidigare samtal…",
-    "pageFailure": "Det här samtalet är tillfälligt otillgängligt.",
-    "readOnly": "Tidigare samtal går bara att läsa.",
-    "reason": {
-      "explicit": "Du startade ett nytt samtal",
-      "stale": "Avslutades efter en paus"
-    },
-    "retry": "Försök igen",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Tidigare chattar",
-    "truncated": "Endast de senaste tidigare samtalen visas.",
-    "turnCount_one": "{{formattedCount}} meddelande",
-    "turnCount_other": "{{formattedCount}} meddelanden",
-    "unavailable": "Det här samtalet är inte längre tillgängligt."
-  },
   "setup": {
     "ai": {
       "advanced": "Avancerat",
@@ -1295,7 +1289,6 @@
     "checkingSetup": "Kontrollerar konfigurationen…",
     "loading": {
       "activityReview": "Läser in aktivitetsgranskningen…",
-      "archive": "Läser in tidigare chattar…",
       "calendar": "Läser in kalendern…",
       "chat": "Läser in chatten…",
       "settings": "Läser in inställningar…"
@@ -1372,7 +1365,6 @@
     },
     "views": {
       "activityReview": "Aktivitetsgranskning",
-      "archive": "Tidigare chattar",
       "calendar": "Kalender",
       "chat": "Tränare",
       "settings": "Inställningar"
@@ -1491,9 +1483,18 @@
       "syncingTitle": "Synkroniserar din träningshistorik…"
     },
     "history": {
-      "failure": "Samtalshistoriken är tillfälligt otillgänglig.",
-      "loadEarlier": "Läs in tidigare meddelanden",
-      "retry": "Försök läsa in historiken igen"
+      "failure": "Tidigare meddelanden kunde inte läsas in.",
+      "retry": "Försök igen",
+      "beforePlan": "Före planen",
+      "jumpToLatest": "Gå till senaste",
+      "loading": "Läser in tidigare meddelanden…",
+      "migrationFailed": "Dina tidigare meddelanden kunde inte flyttas till den här versionen. De finns kvar på den här datorn.",
+      "migrationRetrying": "Flyttar dina tidigare meddelanden…",
+      "noPlan": "Ingen plan",
+      "start": "Början på ditt samtal med din tränare",
+      "today": "I dag · {{date}}",
+      "trainingWeek": "Träningsvecka {{week}} · {{range}}",
+      "yesterday": "I går · {{date}}"
     },
     "notice": {
       "attachmentFailure": "Bilagan kunde inte uppdateras. Ditt meddelandeutkast finns kvar.",

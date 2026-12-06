@@ -54,6 +54,7 @@ function stubActions(): ChatActions {
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
+    retryMigration: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -705,7 +706,7 @@ it("reads navigation and accessible labels from the selected language catalog", 
   await renderWithCatalog(<Sidebar />, {
     sidebar: {
       navigation: "Navigazione principale",
-      views: { archive: "Chat passate" },
+      views: { calendar: "Calendario" },
       sync: {
         headline: { loading: "Caricamento allenamenti" },
         action: { now: "Sincronizza ora" },
@@ -713,7 +714,7 @@ it("reads navigation and accessible labels from the selected language catalog", 
     },
   });
   expect(screen.getByRole("navigation", { name: "Navigazione principale" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Chat passate" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Calendario" })).toBeInTheDocument();
   expect(screen.getByText("Caricamento allenamenti")).toBeInTheDocument();
   expect(screen.getByText("Sincronizza ora")).toBeInTheDocument();
   useEnduragentStore.setState({ settings });

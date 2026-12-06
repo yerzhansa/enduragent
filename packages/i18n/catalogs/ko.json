@@ -608,6 +608,31 @@
         "idleMinutes": "분 단위로 0 이상의 안전한 범위의 정수를 입력하세요.",
         "resetArchiveRetentionDays": "일 단위로 0 이상의 안전한 범위의 정수를 입력하세요.",
         "timezone": "{{timezone}} 등의 유효한 IANA 시간대를 입력하세요."
+      },
+      "history": {
+        "title": "대화 기록",
+        "detail_other": "이 컴퓨터에 {{date}}부터의 메시지 {{messages}}개가 보관되어 있습니다. 코치가 기억한 내용은 변경할 때까지 유지됩니다.",
+        "empty": "이 컴퓨터에는 아직 보관된 내용이 없습니다. 코치가 기억한 내용은 변경할 때까지 유지됩니다.",
+        "loading": "메시지 수를 세는 중…",
+        "unavailable": "지금은 대화 기록을 사용할 수 없습니다.",
+        "delete": "기록 삭제…",
+        "busy": "코치의 응답이 끝날 때까지 기다리세요",
+        "dialog": {
+          "title": "대화 기록을 삭제할까요?",
+          "detail": "메시지, 카드, 첨부 파일, 코치의 요약이 이 컴퓨터에서 영구적으로 삭제됩니다. 계획, 라이딩, 코치가 기억한 내용은 유지됩니다.",
+          "legend": "삭제",
+          "ninetyDays": "90일이 지난 항목",
+          "oneYear": "1년이 지난 항목",
+          "everything": "전체",
+          "confirm": "삭제",
+          "deleting": "삭제 중…"
+        },
+        "result": {
+          "deleted": "기록을 삭제했습니다.",
+          "busy": "코치가 아직 작업 중입니다. 끝날 때까지 기다린 후 다시 시도하세요.",
+          "migrationIncomplete": "이전 메시지가 아직 이 버전으로 옮겨지지 않아 지금은 “전체”만 삭제할 수 있습니다.",
+          "failed": "기록을 삭제하지 못했습니다. 다시 시도하세요."
+        }
       }
     },
     "credentials": {
@@ -954,37 +979,6 @@
       }
     }
   },
-  "archive": {
-    "athlete": "나",
-    "back": "모든 이전 채팅",
-    "coach": "코치",
-    "conversation": "이전 대화",
-    "delete": {
-      "action": "대화 삭제",
-      "description": "이 컴퓨터에서 이 이전 대화와 원본 첨부 파일을 영구적으로 삭제합니다. 가져온 활동과 계획은 유지됩니다.",
-      "failure": "삭제를 완료하지 못했습니다. 다시 시도해 완료하세요.",
-      "title": "이 대화를 삭제할까요?"
-    },
-    "empty": "아직 이전 대화가 없습니다. 새 대화를 시작하면 기존 대화가 여기에 보관됩니다.",
-    "emptyConversation": "이 대화에는 읽을 수 있는 메시지가 없습니다.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "이전 대화를 일시적으로 사용할 수 없습니다.",
-    "loadEarlier": "이전 메시지 불러오기",
-    "loading": "이전 대화 불러오는 중…",
-    "pageFailure": "이 대화를 일시적으로 사용할 수 없습니다.",
-    "readOnly": "이전 대화는 읽기 전용입니다.",
-    "reason": {
-      "explicit": "새 대화를 시작했습니다",
-      "stale": "한동안 대화가 없어 종료되었습니다"
-    },
-    "retry": "다시 시도",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "이전 채팅",
-    "truncated": "가장 최근의 이전 대화만 표시됩니다.",
-    "turnCount_other": "메시지 {{formattedCount}}개",
-    "unavailable": "이 대화를 더 이상 사용할 수 없습니다."
-  },
   "setup": {
     "ai": {
       "advanced": "고급",
@@ -1289,7 +1283,6 @@
     "checkingSetup": "설정 확인 중…",
     "loading": {
       "activityReview": "활동 검토 불러오는 중…",
-      "archive": "이전 채팅 불러오는 중…",
       "calendar": "캘린더 불러오는 중…",
       "chat": "채팅 불러오는 중…",
       "settings": "설정 불러오는 중…"
@@ -1362,7 +1355,6 @@
     },
     "views": {
       "activityReview": "활동 검토",
-      "archive": "이전 채팅",
       "calendar": "캘린더",
       "chat": "코치",
       "settings": "설정"
@@ -1481,9 +1473,18 @@
       "syncingTitle": "훈련 기록 동기화 중…"
     },
     "history": {
-      "failure": "대화 기록을 일시적으로 사용할 수 없습니다.",
-      "loadEarlier": "이전 메시지 불러오기",
-      "retry": "기록 다시 불러오기"
+      "failure": "이전 메시지를 불러오지 못했습니다.",
+      "retry": "다시 시도",
+      "beforePlan": "계획 시작 전",
+      "jumpToLatest": "최신 메시지로 이동",
+      "loading": "이전 메시지 불러오는 중…",
+      "migrationFailed": "이전 메시지를 이 버전으로 옮기지 못했습니다. 메시지는 이 컴퓨터에 그대로 있습니다.",
+      "migrationRetrying": "이전 메시지를 옮기는 중…",
+      "noPlan": "계획 없음",
+      "start": "코치와의 대화 시작",
+      "today": "오늘 · {{date}}",
+      "trainingWeek": "훈련 {{week}}주차 · {{range}}",
+      "yesterday": "어제 · {{date}}"
     },
     "notice": {
       "attachmentFailure": "첨부 파일을 업데이트하지 못했습니다. 메시지 초안은 유지됩니다.",

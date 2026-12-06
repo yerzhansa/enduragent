@@ -612,6 +612,32 @@
         "idleMinutes": "Angi et sikkert heltall for antall minutter, 0 eller mer.",
         "resetArchiveRetentionDays": "Angi et sikkert heltall for antall dager, 0 eller mer.",
         "timezone": "Skriv inn en gyldig IANA-tidssone, som {{timezone}}."
+      },
+      "history": {
+        "title": "Samtalehistorikk",
+        "detail_one": "Lagret på denne datamaskinen: {{messages}} melding siden {{date}}. Det treneren har lagret i minnet, blir værende til du endrer det.",
+        "detail_other": "Lagret på denne datamaskinen: {{messages}} meldinger siden {{date}}. Det treneren har lagret i minnet, blir værende til du endrer det.",
+        "empty": "Ingenting er lagret på denne datamaskinen ennå. Det treneren har lagret i minnet, blir værende til du endrer det.",
+        "loading": "Teller meldingene dine…",
+        "unavailable": "Samtalehistorikken er ikke tilgjengelig akkurat nå.",
+        "delete": "Slett historikk…",
+        "busy": "Vent til treneren er ferdig",
+        "dialog": {
+          "title": "Slette samtalehistorikken?",
+          "detail": "Meldinger, kort, vedlegg og trenerens sammendrag slettes for godt fra denne datamaskinen. Planen din, turene dine og det treneren har lagret i minnet, blir værende.",
+          "legend": "Slett",
+          "ninetyDays": "Eldre enn 90 dager",
+          "oneYear": "Eldre enn 1 år",
+          "everything": "Alt",
+          "confirm": "Slett",
+          "deleting": "Sletter…"
+        },
+        "result": {
+          "deleted": "Historikken er slettet.",
+          "busy": "Treneren jobber fortsatt. Vent til den er ferdig, og prøv igjen.",
+          "migrationIncomplete": "De tidligere meldingene dine er ikke flyttet over til denne versjonen ennå, så nå kan bare «Alt» slettes.",
+          "failed": "Historikken kunne ikke slettes. Prøv igjen."
+        }
       }
     },
     "credentials": {
@@ -958,38 +984,6 @@
     },
     "title": "Innstillinger"
   },
-  "archive": {
-    "athlete": "Du",
-    "back": "Alle tidligere samtaler",
-    "coach": "Trener",
-    "conversation": "Tidligere samtale",
-    "delete": {
-      "action": "Slett samtale",
-      "description": "Dette fjerner denne tidligere samtalen og de opprinnelige vedleggene permanent fra denne datamaskinen. Importerte aktiviteter og planen din beholdes.",
-      "failure": "Slettingen kunne ikke fullføres. Prøv igjen for å fullføre den.",
-      "title": "Slette denne samtalen?"
-    },
-    "empty": "Ingen tidligere samtaler ennå. Når du starter en ny samtale, beholdes den gamle her.",
-    "emptyConversation": "Denne samtalen har ingen lesbare meldinger.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Tidligere samtaler er midlertidig utilgjengelige.",
-    "loadEarlier": "Last inn tidligere meldinger",
-    "loading": "Laster inn tidligere samtaler…",
-    "pageFailure": "Denne samtalen er midlertidig utilgjengelig.",
-    "readOnly": "Tidligere samtaler kan bare leses.",
-    "reason": {
-      "explicit": "Du startet en ny samtale",
-      "stale": "Avsluttet etter en pause"
-    },
-    "retry": "Prøv igjen",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Tidligere samtaler",
-    "truncated": "Bare de nyeste tidligere samtalene vises.",
-    "turnCount_one": "{{formattedCount}} melding",
-    "turnCount_other": "{{formattedCount}} meldinger",
-    "unavailable": "Denne samtalen er ikke lenger tilgjengelig."
-  },
   "setup": {
     "ai": {
       "advanced": "Avansert",
@@ -1295,7 +1289,6 @@
     "checkingSetup": "Sjekker oppsett…",
     "loading": {
       "activityReview": "Laster inn aktivitetsgjennomgang…",
-      "archive": "Laster inn tidligere samtaler…",
       "calendar": "Laster inn kalender…",
       "chat": "Laster inn chat…",
       "settings": "Laster inn innstillinger…"
@@ -1372,7 +1365,6 @@
     },
     "views": {
       "activityReview": "Aktivitetsgjennomgang",
-      "archive": "Tidligere samtaler",
       "calendar": "Kalender",
       "chat": "Trener",
       "settings": "Innstillinger"
@@ -1491,9 +1483,18 @@
       "syncingTitle": "Synkroniserer treningshistorikken din…"
     },
     "history": {
-      "failure": "Samtalehistorikken er midlertidig utilgjengelig.",
-      "loadEarlier": "Last inn tidligere meldinger",
-      "retry": "Prøv å laste inn historikken igjen"
+      "failure": "Tidligere meldinger kunne ikke lastes inn.",
+      "retry": "Prøv igjen",
+      "beforePlan": "Før planen",
+      "jumpToLatest": "Gå til nyeste",
+      "loading": "Laster inn tidligere meldinger…",
+      "migrationFailed": "De tidligere meldingene dine kunne ikke flyttes over til denne versjonen. De ligger fortsatt på denne datamaskinen.",
+      "migrationRetrying": "Flytter de tidligere meldingene dine…",
+      "noPlan": "Ingen plan",
+      "start": "Starten på samtalen din med treneren din",
+      "today": "I dag · {{date}}",
+      "trainingWeek": "Treningsuke {{week}} · {{range}}",
+      "yesterday": "I går · {{date}}"
     },
     "notice": {
       "attachmentFailure": "Vi kunne ikke oppdatere vedlegget. Meldingsutkastet ditt er bevart.",

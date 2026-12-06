@@ -612,6 +612,32 @@
         "idleMinutes": "Voer een veilig geheel aantal minuten in, 0 of meer.",
         "resetArchiveRetentionDays": "Voer een veilig geheel aantal dagen in, 0 of meer.",
         "timezone": "Voer een geldige IANA-tijdzone in, zoals {{timezone}}."
+      },
+      "history": {
+        "title": "Gespreksgeschiedenis",
+        "detail_one": "Bewaard op deze computer: {{messages}} bericht sinds {{date}}. Wat de coach in het geheugen heeft opgeslagen, blijft staan tot je het wijzigt.",
+        "detail_other": "Bewaard op deze computer: {{messages}} berichten sinds {{date}}. Wat de coach in het geheugen heeft opgeslagen, blijft staan tot je het wijzigt.",
+        "empty": "Er is nog niets op deze computer bewaard. Wat de coach in het geheugen heeft opgeslagen, blijft staan tot je het wijzigt.",
+        "loading": "Je berichten tellen…",
+        "unavailable": "De gespreksgeschiedenis is nu niet beschikbaar.",
+        "delete": "Geschiedenis verwijderen…",
+        "busy": "Wacht tot de coach klaar is",
+        "dialog": {
+          "title": "Gespreksgeschiedenis verwijderen?",
+          "detail": "Berichten, kaarten, bijlagen en de samenvattingen van de coach worden definitief van deze computer verwijderd. Je trainingsschema, je ritten en wat de coach in het geheugen heeft opgeslagen, blijven bewaard.",
+          "legend": "Verwijderen",
+          "ninetyDays": "Ouder dan 90 dagen",
+          "oneYear": "Ouder dan 1 jaar",
+          "everything": "Alles",
+          "confirm": "Verwijderen",
+          "deleting": "Verwijderen…"
+        },
+        "result": {
+          "deleted": "Geschiedenis verwijderd.",
+          "busy": "De coach is nog bezig. Wacht tot hij klaar is en probeer het dan opnieuw.",
+          "migrationIncomplete": "Je eerdere berichten zijn nog niet naar deze versie overgezet, dus nu kan alleen 'Alles' worden verwijderd.",
+          "failed": "De geschiedenis kon niet worden verwijderd. Probeer het opnieuw."
+        }
       }
     },
     "credentials": {
@@ -958,38 +984,6 @@
     },
     "title": "Instellingen"
   },
-  "archive": {
-    "athlete": "Jij",
-    "back": "Alle eerdere chats",
-    "coach": "Coach",
-    "conversation": "Eerder gesprek",
-    "delete": {
-      "action": "Gesprek verwijderen",
-      "description": "Dit verwijdert dit eerdere gesprek en de oorspronkelijke bijlagen definitief van deze computer. Geïmporteerde activiteiten en je trainingsschema blijven bewaard.",
-      "failure": "Het verwijderen is niet voltooid. Probeer het opnieuw om het af te ronden.",
-      "title": "Dit gesprek verwijderen?"
-    },
-    "empty": "Nog geen eerdere gesprekken. Als je een nieuw gesprek begint, blijft het oude hier bewaard.",
-    "emptyConversation": "Dit gesprek bevat geen leesbare berichten.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Eerdere gesprekken zijn tijdelijk niet beschikbaar.",
-    "loadEarlier": "Eerdere berichten laden",
-    "loading": "Eerdere gesprekken laden…",
-    "pageFailure": "Dit gesprek is tijdelijk niet beschikbaar.",
-    "readOnly": "Je kunt eerdere gesprekken alleen lezen.",
-    "reason": {
-      "explicit": "Je bent een nieuw gesprek begonnen",
-      "stale": "Gesloten na een pauze"
-    },
-    "retry": "Opnieuw proberen",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Eerdere chats",
-    "truncated": "Alleen de meest recente eerdere gesprekken worden weergegeven.",
-    "turnCount_one": "{{formattedCount}} bericht",
-    "turnCount_other": "{{formattedCount}} berichten",
-    "unavailable": "Dit gesprek is niet meer beschikbaar."
-  },
   "setup": {
     "ai": {
       "advanced": "Geavanceerd",
@@ -1295,7 +1289,6 @@
     "checkingSetup": "Configuratie controleren…",
     "loading": {
       "activityReview": "Activiteitencontrole laden…",
-      "archive": "Eerdere chats laden…",
       "calendar": "Kalender laden…",
       "chat": "Chat laden…",
       "settings": "Instellingen laden…"
@@ -1372,7 +1365,6 @@
     },
     "views": {
       "activityReview": "Activiteitencontrole",
-      "archive": "Eerdere chats",
       "calendar": "Kalender",
       "chat": "Coach",
       "settings": "Instellingen"
@@ -1491,9 +1483,18 @@
       "syncingTitle": "Je trainingsgeschiedenis synchroniseren…"
     },
     "history": {
-      "failure": "De gespreksgeschiedenis is tijdelijk niet beschikbaar.",
-      "loadEarlier": "Eerdere berichten laden",
-      "retry": "Geschiedenis opnieuw laden"
+      "failure": "Eerdere berichten konden niet worden geladen.",
+      "retry": "Opnieuw proberen",
+      "beforePlan": "Voor het trainingsschema",
+      "jumpToLatest": "Naar nieuwste berichten",
+      "loading": "Eerdere berichten laden…",
+      "migrationFailed": "Je eerdere berichten konden niet naar deze versie worden overgezet. Ze staan nog op deze computer.",
+      "migrationRetrying": "Je eerdere berichten overzetten…",
+      "noPlan": "Geen trainingsschema",
+      "start": "Begin van je gesprek met je coach",
+      "today": "Vandaag · {{date}}",
+      "trainingWeek": "Trainingsweek {{week}} · {{range}}",
+      "yesterday": "Gisteren · {{date}}"
     },
     "notice": {
       "attachmentFailure": "Die bijlage kon niet worden bijgewerkt. Je conceptbericht blijft bewaard.",

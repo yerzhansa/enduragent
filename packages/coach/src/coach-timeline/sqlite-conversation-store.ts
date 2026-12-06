@@ -1,0 +1,373 @@
+import type { ModelMessage } from "ai";
+import {
+  CoachDecisionAnswerSchema,
+  CoachDecisionContinuationLineageSchema,
+  CoachDecisionReadModelSchema,
+  type CoachDecisionReadModel,
+  type PlanIntakePatch,
+} from "@enduragent/coach-contract";
+import type {
+  TranscriptDecisionAnsweredInput,
+  TranscriptDecisionContinuationCompletedInput,
+  TranscriptDecisionRecord,
+  TranscriptDecisionRequestedInput,
+  TranscriptDecisionSkippedInput,
+  TranscriptTurnRecord,
+} from "@enduragent/core";
+import {
+  makeSummaryMessage,
+  UNKNOWN_PROVENANCE,
+  type ChatLineage,
+  type TranscriptCompletedTurnInput,
+} from "@enduragent/engine";
+import type { CoachTimelineEntry, CoachTimelineRepository } from "@enduragent/kernel/store";
+import {
+  localDayFormatter,
+  messagesOf,
+  modelColumns,
+  turnModelLines,
+  decisionModelLines,
+  type SessionLine,
+} from "./model-lines.js";
+import {
+  assertTimelineRecord,
+  decisionEntryId,
+  entryIdOf,
+  entryKindOf,
+  foldDecision,
+  MAX_RECORD_BYTES,
+  occurredAtOf,
+  TIMELINE_CHAT_ID,
+  turnEntryId,
+  type TimelineContentRecord,
+} from "./records.js";
+
+const DECISION_PARTS = ["requested", "answered", "skipped", "abandoned", "continuation"] as const;
+
+export interface SqliteConversationStoreOptions {
+  readonly repository: CoachTimelineRepository;
+  readonly timezone: () => string;
+  readonly now: () => number;
+}
+
+class TimelineRecordTooLargeError extends Error {
+  readonly code = "TRANSCRIPT_RECORD_TOO_LARGE";
+}
+
+function isActive(decision: CoachDecisionReadModel | null): boolean {
+  return (
+    decision?.status === "unanswered" ||
+    (decision?.status === "answered" && decision.continuation.status === "pending")
+  );
+}
+
+function recordOf<T extends TimelineContentRecord>(entry: CoachTimelineEntry): T {
+  return JSON.parse(entry.displayJson) as T;
+}
+
+export class SqliteConversationStore {
+  private terminalTurnIds = new Set<string>();
+  private visibleEntries = 0;
+  private pendingModel: { readonly turnId: string; readonly lines: SessionLine[] } | null = null;
+
+  private constructor(private readonly options: SqliteConversationStoreOptions) {}
+
+  static async open(options: SqliteConversationStoreOptions): Promise<SqliteConversationStore> {
+    const store = new SqliteConversationStore(options);
+    await store.refresh();
+    return store;
+  }
+
+  async refresh(): Promise<void> {
+    this.terminalTurnIds = new Set(await this.options.repository.readTerminalTurnIds());
+    this.visibleEntries = await this.options.repository.countVisibleEntries();
+  }
+
+  terminalTurnIdSet(): ReadonlySet<string> {
+    return this.terminalTurnIds;
+  }
+
+  hasSession(): boolean {
+    return this.visibleEntries > 0;
+  }
+
+  async load(): Promise<{ messages: ModelMessage[]; lastMessageTime: string | null }> {
+    const repository = this.options.repository;
+    const state = await repository.readContextState();
+    if (state === undefined) return { messages: [], lastMessageTime: null };
+    const episode = await repository.readNewestEpisode();
+    const afterSeq = Math.max(state.originSeq - 1, episode?.lastSeq ?? 0);
+    const lines = (await repository.readModelEntries(afterSeq)).flatMap(
+      (entry) => JSON.parse(entry.modelJson ?? "[]") as SessionLine[],
+    );
+    const earlier =
+      episode === undefined ? [] : [makeSummaryMessage(episode.text, UNKNOWN_PROVENANCE)];
+    return { messages: [...earlier, ...messagesOf(lines)], lastMessageTime: null };
+  }
+
+  appendTurn(
+    userContent: string,
+    assistantContent: string,
+    lineage: ChatLineage,
+    turnId: string | undefined,
+  ): void {
+    this.pendingModel = null;
+    if (turnId === undefined || assistantContent.trim() === "") return;
+    const ts = new Date(this.options.now()).toISOString();
+    this.pendingModel = {
+      turnId,
+      lines: turnModelLines(userContent, assistantContent, lineage, ts),
+    };
+  }
+
+  overwriteHistory(): void {
+    throw new Error("The desktop conversation history is append-only.");
+  }
+
+  async appendTurnRecord(
+    kind: "turn-completed" | "turn-interrupted",
+    input: TranscriptCompletedTurnInput,
+  ): Promise<void> {
+    const record: TranscriptTurnRecord = {
+      version: 1,
+      kind,
+      chatId: input.chatId,
+      turnId: input.turnId,
+      completedAt: input.completedAt,
+      athleteText: input.athleteText,
+      coachText: input.coachText,
+      ...(input.attachments === undefined ? {} : { attachments: [...input.attachments] }),
+      ...(input.planReference === undefined ? {} : { planReference: { ...input.planReference } }),
+      ...(input.planHandoff === undefined ? {} : { planHandoff: { ...input.planHandoff } }),
+    };
+    const pending = this.pendingModel;
+    this.pendingModel = null;
+    await this.insert(record, pending?.turnId === input.turnId ? pending.lines : null);
+    if (kind === "turn-completed") this.terminalTurnIds.add(input.turnId);
+  }
+
+  async appendDecisionRequested(
+    input: TranscriptDecisionRequestedInput,
+  ): Promise<CoachDecisionReadModel> {
+    const parsed = CoachDecisionReadModelSchema.parse(input.decision);
+    if (parsed.status !== "unanswered" || input.turnId === "" || input.toolCallId === "") {
+      throw new TypeError("Decision request is invalid.");
+    }
+    const newest = await this.newestRequest();
+    if (newest?.toolCallId === input.toolCallId) {
+      const existing = await this.getDecision(newest.decisionId);
+      if (newest.decisionId === parsed.decisionId && existing !== null) return existing;
+      throw new Error("Tool call identifier already belongs to another decision request.");
+    }
+    if ((await this.getDecision(parsed.decisionId)) !== null) {
+      throw new Error("Decision identifier already exists.");
+    }
+    if (isActive(await this.getDecision())) throw new Error("A decision is already active.");
+    const record: TranscriptDecisionRecord = {
+      version: 1,
+      kind: "decision-requested",
+      chatId: parsed.chatId,
+      turnId: input.turnId,
+      decisionId: parsed.decisionId,
+      toolCallId: input.toolCallId,
+      messageId: parsed.messageId,
+      athleteText: input.athleteText,
+      question: parsed.question,
+      options: parsed.options,
+      requestedAt: input.requestedAt,
+      ...(input.planIntakePatch === undefined ? {} : { planIntakePatch: input.planIntakePatch }),
+    };
+    await this.insert(record, decisionModelLines(record, null));
+    this.terminalTurnIds.add(input.turnId);
+    return parsed;
+  }
+
+  async answerDecision(input: TranscriptDecisionAnsweredInput): Promise<CoachDecisionReadModel> {
+    if (!CoachDecisionAnswerSchema.safeParse(input.answer).success || input.consequence === "") {
+      throw new TypeError("Decision answer is invalid.");
+    }
+    const current = await this.requireDecision(input.decisionId);
+    if (current.status === "answered") {
+      if (
+        JSON.stringify(current.answer) === JSON.stringify(input.answer) &&
+        current.consequence === input.consequence &&
+        current.continuation.continuationId === input.continuationId
+      ) {
+        return current;
+      }
+      throw new Error("Decision is immutable after it is answered.");
+    }
+    if (current.status !== "unanswered") throw new Error("Decision is already terminal.");
+    const answer = input.answer;
+    if (answer.kind === "option" && !current.options.some((o) => o.id === answer.optionId)) {
+      throw new TypeError("Decision answer references an unknown option.");
+    }
+    await this.insert(
+      {
+        version: 1,
+        kind: "decision-answered",
+        chatId: input.chatId,
+        decisionId: input.decisionId,
+        answer: input.answer,
+        consequence: input.consequence,
+        continuationId: input.continuationId,
+        answeredAt: input.answeredAt,
+      },
+      null,
+    );
+    return this.requireDecision(input.decisionId);
+  }
+
+  async skipDecision(input: TranscriptDecisionSkippedInput): Promise<CoachDecisionReadModel> {
+    const current = await this.requireDecision(input.decisionId);
+    if (current.status === "skipped") return current;
+    if (current.status !== "unanswered") throw new Error("Decision is already terminal.");
+    const record: TranscriptDecisionRecord = {
+      version: 1,
+      kind: "decision-skipped",
+      chatId: input.chatId,
+      decisionId: input.decisionId,
+      skippedAt: input.skippedAt,
+    };
+    await this.insert(record, decisionModelLines(record, current));
+    return this.requireDecision(input.decisionId);
+  }
+
+  async completeDecisionContinuation(
+    input: TranscriptDecisionContinuationCompletedInput,
+  ): Promise<CoachDecisionReadModel> {
+    if (
+      input.turnId === "" ||
+      input.coachText === "" ||
+      !CoachDecisionContinuationLineageSchema.safeParse(input.lineage).success
+    ) {
+      throw new TypeError("Decision continuation completion is invalid.");
+    }
+    const current = await this.requireDecision(input.decisionId);
+    if (current.status !== "answered") throw new Error("Decision has no continuation.");
+    if (current.continuation.continuationId !== input.continuationId) {
+      throw new Error("Decision continuation identifier does not match.");
+    }
+    if (current.continuation.status === "completed") {
+      if (
+        current.continuation.turnId === input.turnId &&
+        current.continuation.coachText === input.coachText &&
+        JSON.stringify(current.continuation.lineage) === JSON.stringify(input.lineage)
+      ) {
+        return current;
+      }
+      throw new Error("Decision continuation is immutable after it is completed.");
+    }
+    const record: TranscriptDecisionRecord = {
+      version: 1,
+      kind: "decision-continuation-completed",
+      chatId: input.chatId,
+      decisionId: input.decisionId,
+      continuationId: input.continuationId,
+      turnId: input.turnId,
+      coachText: input.coachText,
+      lineage: input.lineage,
+      completedAt: input.completedAt,
+    };
+    await this.insert(record, decisionModelLines(record, current));
+    return this.requireDecision(input.decisionId);
+  }
+
+  async getDecision(decisionId?: string): Promise<CoachDecisionReadModel | null> {
+    const id = decisionId ?? (await this.newestRequest())?.decisionId;
+    if (id === undefined) return null;
+    const entries = await this.options.repository.readEntriesById(
+      DECISION_PARTS.map((part) => decisionEntryId(id, part)),
+    );
+    return foldDecision(entries.map((entry) => recordOf<TranscriptDecisionRecord>(entry)));
+  }
+
+  async getDecisionAthleteText(decisionId: string): Promise<string | null> {
+    return (await this.requestRecord(decisionId))?.athleteText ?? null;
+  }
+
+  async getDecisionPlanIntakePatch(decisionId: string): Promise<PlanIntakePatch | null> {
+    return (await this.requestRecord(decisionId))?.planIntakePatch ?? null;
+  }
+
+  async readCurrentConversation(): Promise<TranscriptTurnRecord[]> {
+    const state = await this.options.repository.readContextState();
+    if (state === undefined) return [];
+    const entries = await this.options.repository.readEntriesFrom(state.originSeq, [
+      "turn",
+      "turn-interrupted",
+    ]);
+    return entries.map((entry) => recordOf<TranscriptTurnRecord>(entry));
+  }
+
+  private async newestRequest() {
+    const repository = this.options.repository;
+    const state = await repository.readContextState();
+    const entry = await repository.readNewestModelEntryOfKind(
+      "decision-requested",
+      state?.originSeq ?? 1,
+    );
+    return entry === undefined
+      ? undefined
+      : recordOf<Extract<TranscriptDecisionRecord, { kind: "decision-requested" }>>(entry);
+  }
+
+  private async requestRecord(decisionId: string) {
+    const entry = await this.options.repository.readEntry(decisionEntryId(decisionId, "requested"));
+    return entry === undefined
+      ? undefined
+      : recordOf<Extract<TranscriptDecisionRecord, { kind: "decision-requested" }>>(entry);
+  }
+
+  private async requireDecision(decisionId: string): Promise<CoachDecisionReadModel> {
+    const decision = await this.getDecision(decisionId);
+    if (decision === null) throw new Error("Decision was not found.");
+    return decision;
+  }
+
+  private async nextTurnEntryId(turnId: string): Promise<string> {
+    let attempt = 1;
+    while ((await this.options.repository.readEntry(turnEntryId(turnId, attempt))) !== undefined) {
+      attempt += 1;
+    }
+    return turnEntryId(turnId, attempt);
+  }
+
+  private async insert(
+    record: TimelineContentRecord,
+    lines: readonly SessionLine[] | null,
+  ): Promise<void> {
+    if (record.chatId !== TIMELINE_CHAT_ID) throw new TypeError("Coach timeline chat is invalid.");
+    assertTimelineRecord(record);
+    const displayJson = JSON.stringify(record);
+    if (Buffer.byteLength(displayJson, "utf8") + 1 > MAX_RECORD_BYTES) {
+      throw new TimelineRecordTooLargeError("Coach timeline record is too large.");
+    }
+    const occurredAtMs = Date.parse(occurredAtOf(record));
+    const repository = this.options.repository;
+    await repository.transaction(async () => {
+      const [seq] = await repository.insertEntries([
+        {
+          id:
+            record.kind === "turn-completed" || record.kind === "turn-interrupted"
+              ? await this.nextTurnEntryId(record.turnId)
+              : entryIdOf(record),
+          kind: entryKindOf(record),
+          occurredAtMs,
+          localDay: localDayFormatter(this.options.timezone())(occurredAtMs),
+          displayJson,
+          ...modelColumns(lines),
+          source: "live",
+        },
+      ]);
+      if (seq !== undefined && (await repository.readContextState()) === undefined) {
+        await repository.writeContextState({
+          originSeq: seq,
+          flushedThroughSeq: seq - 1,
+          updatedAtMs: this.options.now(),
+        });
+      }
+    });
+    this.visibleEntries += 1;
+  }
+}
