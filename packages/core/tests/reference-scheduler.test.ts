@@ -67,7 +67,7 @@ describe("Scheduler", () => {
     expect(runSyncSpy).toHaveBeenCalledWith({ caller: "scheduled" });
   });
 
-  it("schedules immediately on start() in the cold-start case (no .scheduler.json)", async () => {
+  it("waits one interval on start() when no sync was ever recorded (the boot sync failed)", async () => {
     const runSyncSpy = vi.fn().mockResolvedValue(okResult("2026-05-09T14:00:00Z"));
 
     const scheduler = new Scheduler({
@@ -77,11 +77,13 @@ describe("Scheduler", () => {
     });
     scheduler.start();
 
+    await vi.advanceTimersByTimeAsync(30 * 60_000 - 1);
+    expect(runSyncSpy).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(runSyncSpy).toHaveBeenCalledOnce();
   });
 
-  it("schedules immediately when .scheduler.json's next_sync_at is in the past (warm-start with stale next)", async () => {
+  it("waits one interval when .scheduler.json's next_sync_at is already due (the boot sync failed)", async () => {
     const fixedNow = new Date("2026-05-09T14:00:00Z");
     vi.setSystemTime(fixedNow);
 
@@ -102,8 +104,38 @@ describe("Scheduler", () => {
     });
     scheduler.start();
 
+    await vi.advanceTimersByTimeAsync(30 * 60_000 - 1);
+    expect(runSyncSpy).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(runSyncSpy).toHaveBeenCalledOnce();
+  });
+
+  it("start() during an in-flight tick never adds a second timer loop", async () => {
+    let finishTick!: () => void;
+    const runSyncSpy = vi.fn(
+      () =>
+        new Promise<SyncResult>((resolve) => {
+          finishTick = () => resolve(okResult("2026-05-09T14:00:00Z"));
+        }),
+    );
+    const scheduler = new Scheduler({
+      dataDir: dir,
+      runSync: runSyncSpy,
+      intervalMs: 30 * 60_000,
+    });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(runSyncSpy).toHaveBeenCalledOnce();
+
+    scheduler.start();
+    finishTick();
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(runSyncSpy).toHaveBeenCalledTimes(2);
+
+    scheduler.stop();
+    finishTick();
+    await vi.advanceTimersByTimeAsync(3 * 30 * 60_000);
+    expect(runSyncSpy).toHaveBeenCalledTimes(2);
   });
 
   it("unref's the production timer handle when it exposes unref (defense-in-depth)", () => {

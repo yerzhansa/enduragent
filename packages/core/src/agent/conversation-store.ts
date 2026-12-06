@@ -346,7 +346,7 @@ export class ConversationStore implements ConversationStorePort {
     }
 
     try {
-      this.finishReset(intent, options?.flushPending === true);
+      this.finishReset(intent, { flushPending: options?.flushPending === true });
       this.blockedChats.delete(intent.chatId);
     } catch (error) {
       this.blockedChats.set(intent.chatId, error);
@@ -354,7 +354,10 @@ export class ConversationStore implements ConversationStorePort {
     }
   }
 
-  private finishReset(intent: ResetIntentRecord, flushPending = false): void {
+  private finishReset(
+    intent: ResetIntentRecord,
+    { flushPending }: { readonly flushPending: boolean },
+  ): void {
     archiveAndResetDurably(this.chatStore, intent.chatId, {
       resetId: intent.resetId,
       boundaryAt: intent.boundaryAt,
@@ -409,12 +412,9 @@ export class ConversationStore implements ConversationStorePort {
       this.transcriptStore.abandonUnansweredDecisions(intent.chatId, intent.boundaryAt);
     } catch (error) {
       if (!(error instanceof WindowsPrivatePathPolicyError)) throw error;
-      this.transcriptStore.ensureConversationBoundary(intent);
-      this.finishReset(intent);
-      return;
     }
     this.transcriptStore.ensureConversationBoundary(intent);
-    this.finishReset(intent);
+    this.finishReset(intent, { flushPending: true });
   }
 }
 

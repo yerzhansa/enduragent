@@ -15,7 +15,6 @@ import { join } from "node:path";
 import type { RefreshFailureReason } from "../src/auth/refresh-failure.js";
 import type { OAuthCredential } from "../src/auth/profiles.js";
 
-// Redirect $HOME so the profile file lands in a temp dir.
 let tempHome: string;
 let origHome: string | undefined;
 
@@ -91,10 +90,6 @@ describe("auth/profiles", () => {
   });
 
   it("saveProfile writes 0o600 file and loadProfile returns the saved data", async () => {
-    // Parent directory is created by loadConfig usually — create here, BEFORE
-    // loadModule(): config.ts captures CONFIG_DIR at module load, and
-    // getCoachHome's tier-2 (legacy `~/.cycling-coach/`) only fires when that
-    // directory exists at the call site.
     const { mkdirSync } = await import("node:fs");
     mkdirSync(join(tempHome, ".cycling-coach"), { recursive: true });
 
@@ -438,29 +433,64 @@ describe("auth/profiles", () => {
     },
   );
 
-  it("getFreshToken confirms reauthentication with the current disk token and preserves metadata", async () => {
+  it("getFreshToken adopts the token another process rotated instead of reusing its refresh token", async () => {
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(tempHome, ".cycling-coach"), { recursive: true });
+
+    const rotatedByOtherProcess = {
+      "openai-codex": {
+        type: "oauth",
+        access: "disk-access",
+        refresh: "disk-refresh",
+        expires: 0,
+        accountId: "disk-account",
+        email: "disk@example.test",
+      },
+    };
+    const refreshMock = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        writeFileSync(profilesPath(), JSON.stringify(rotatedByOtherProcess));
+        throw refreshFailure("reauth");
+      })
+      .mockResolvedValueOnce({
+        access: "re-rotated-access",
+        refresh: "re-rotated-refresh",
+        expires: Date.now() + 3_600_000,
+      });
+    vi.doMock("../src/agent/codex/oauth.js", () => ({
+      refreshCodexToken: refreshMock,
+      loginCodex: vi.fn(),
+    }));
+
+    const { saveProfile, getFreshToken } = await loadModule();
+    saveProfile("openai-codex", {
+      type: "oauth",
+      access: "old",
+      refresh: "initial-refresh",
+      expires: Date.now() - 1000,
+      accountId: "initial-account",
+      email: "initial@example.test",
+    });
+
+    vi.useFakeTimers();
+    const settled = getFreshToken("openai-codex", undefined, "old");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await settled).toBe("disk-access");
+    expect(refreshMock.mock.calls.map(([refreshToken]) => refreshToken)).toEqual([
+      "initial-refresh",
+    ]);
+    expect(JSON.parse(readFileSync(profilesPath(), "utf-8"))).toEqual(rotatedByOtherProcess);
+  });
+
+  it("getFreshToken confirms reauthentication with the same disk token and preserves metadata", async () => {
     const { mkdirSync } = await import("node:fs");
     mkdirSync(join(tempHome, ".cycling-coach"), { recursive: true });
 
     const confirmationExpiry = Date.now() + 3_600_000;
     const refreshMock = vi
       .fn()
-      .mockImplementationOnce(async () => {
-        writeFileSync(
-          profilesPath(),
-          JSON.stringify({
-            "openai-codex": {
-              type: "oauth",
-              access: "disk-access",
-              refresh: "disk-refresh",
-              expires: 0,
-              accountId: "disk-account",
-              email: "disk@example.test",
-            },
-          }),
-        );
-        throw refreshFailure("reauth");
-      })
+      .mockRejectedValueOnce(refreshFailure("reauth"))
       .mockResolvedValueOnce({
         access: "confirmed-access",
         refresh: "confirmed-refresh",
@@ -486,10 +516,9 @@ describe("auth/profiles", () => {
     const settled = getFreshToken("openai-codex", undefined, "old");
     await vi.advanceTimersByTimeAsync(2_000);
     expect(await settled).toBe("confirmed-access");
-    expect(refreshMock).toHaveBeenCalledTimes(2);
     expect(refreshMock.mock.calls.map(([refreshToken]) => refreshToken)).toEqual([
       "initial-refresh",
-      "disk-refresh",
+      "initial-refresh",
     ]);
 
     const saved = JSON.parse(readFileSync(profilesPath(), "utf-8"));
@@ -499,7 +528,7 @@ describe("auth/profiles", () => {
       refresh: "confirmed-refresh",
       expires: confirmationExpiry,
       accountId: "confirmed-account",
-      email: "disk@example.test",
+      email: "initial@example.test",
     });
   });
 

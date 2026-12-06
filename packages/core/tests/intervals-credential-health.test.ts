@@ -207,6 +207,39 @@ describe("intervals.icu credential health", () => {
     expect(isIntervalsCredentialRejected(SIGNED_IN)).toBe(true);
   });
 
+  it("keeps a newer 401 when an earlier 403 probe accepts the credential", async () => {
+    let releaseProbe!: () => void;
+    const probeGate = new Promise<void>((resolve) => {
+      releaseProbe = resolve;
+    });
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      if (requestUrl(input) === INTERVALS_CREDENTIAL_PROBE_URL) {
+        await probeGate;
+        return reply(200);
+      }
+      return reply(requestUrl(input) === OUT_OF_SCOPE_URL ? 403 : 401);
+    });
+    const tracked = trackIntervalsCredentialHealth(
+      SIGNED_IN,
+      fetch as unknown as typeof globalThis.fetch,
+    );
+
+    await expect(tracked(OUT_OF_SCOPE_URL)).resolves.toMatchObject({ status: 403 });
+    await expect(tracked("https://intervals.test/api/v1/athlete/0")).resolves.toMatchObject({
+      status: 401,
+    });
+    expect(isIntervalsCredentialRejected(SIGNED_IN)).toBe(true);
+
+    releaseProbe();
+    await vi.waitFor(() => {
+      expect(
+        fetch.mock.calls.filter(([input]) => requestUrl(input) === INTERVALS_CREDENTIAL_PROBE_URL),
+      ).toHaveLength(1);
+    });
+    await settleProbes();
+    expect(isIntervalsCredentialRejected(SIGNED_IN)).toBe(true);
+  });
+
   it("skips probes for ten minutes after a probe accepts the credential", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2001-02-03T04:05:06Z"));
