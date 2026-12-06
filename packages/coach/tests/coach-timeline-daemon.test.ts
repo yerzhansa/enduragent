@@ -222,6 +222,48 @@ async function migratedStore() {
   return store;
 }
 
+async function seedDiscardedWorkoutChange(
+  store: Awaited<ReturnType<typeof migratedStore>>,
+  changeId: string,
+): Promise<void> {
+  const planId = (await store.get("SELECT plan_id FROM planning_plan WHERE status = 'active'"))
+    ?.plan_id;
+  if (typeof planId !== "string") throw new Error("Seed an active Plan first.");
+  const workout = (minutes: number) => ({
+    id: "w",
+    name: "Long ride",
+    kind: "endurance",
+    date: "1998-05-16",
+    minutes,
+  });
+  await store.run(
+    `INSERT INTO plan_revision (id,plan_id,revision_number,parent_revision_number,source_kind,source_id,snapshot_json,fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter)
+     VALUES (?,?,1,NULL,'migration',NULL,'{}',?,1,'test-device',1,0)`,
+    [`${"0".repeat(25)}R`, planId, "0".repeat(64)],
+  );
+  await store.run(
+    `INSERT INTO plan_change (id,plan_id,status,version,base_revision_number,result_revision_number,diff_json,rationale,premises_json,preview_fingerprint,reconciliation_effect_json,created_at_ms,updated_at_ms,terminal_at_ms,device_id,hlc_physical_ms,hlc_counter)
+     VALUES (?,?,'discarded',2,1,NULL,?,'Shorter long ride','[]',?,'{}',1,2,2,'test-device',2,0)`,
+    [
+      changeId,
+      planId,
+      JSON.stringify({
+        title: "Shorter long ride",
+        intent: {},
+        diff: [{ workoutId: `${"0".repeat(24)}20`, before: workout(150), after: workout(120) }],
+        totals: {
+          before: { plan: 150, weeks: [{ number: 1, minutes: 150 }] },
+          after: { plan: 120, weeks: [{ number: 1, minutes: 120 }] },
+        },
+        supersedes: null,
+        premises: [],
+        confidence: "high",
+      }),
+      "0".repeat(64),
+    ],
+  );
+}
+
 async function compose(
   home: AthleteHome,
   decorator: ModelTransportDecorator,
@@ -370,6 +412,38 @@ describe("desktop proactive cards and the conversation move", () => {
     expect(sent).toContain("Feeling fresher today.");
     expect(sent).toContain("The upload failed halfway.");
     expect(writerCallsWhileFailed).toEqual([]);
+  }, 30_000);
+
+  it("records no Not now while the move has failed, so a later move keeps the coach's context", async () => {
+    const home = migratedHome();
+    const provider = stubProvider();
+    const store = await migratedStore();
+    await seedActivePlan(store, [planWorkout(1, 19_980_512)]);
+    const changeId = `${"0".repeat(25)}C`;
+    await seedDiscardedWorkoutChange(store, changeId);
+    await store.run(REJECT_MIGRATION);
+    const daemon = { now: () => MORNING_MS };
+    const failed = await compose(home, provider.decorator, store, daemon);
+    expect(await failed.operations.getConversationMigration!({})).toMatchObject({
+      status: "failed",
+    });
+
+    expect(
+      await failed.operations.answerCoachCard!({ answer: "not-now", changeId }),
+    ).not.toMatchObject({ status: "answered" });
+    await failed.close();
+
+    await store.run("DROP TRIGGER reject_migration");
+    const moved = await compose(home, provider.decorator, store, daemon);
+    expect(await moved.operations.getConversationMigration!({})).toEqual({
+      schemaVersion: 1,
+      status: "done",
+    });
+    await moved.engine.chat({ chatId: "desktop", message: "How did my week go?" });
+
+    const sent = JSON.stringify(provider.chatRequests.at(-1));
+    expect(sent).toContain("Feeling fresher today.");
+    expect(sent).toContain("The upload failed halfway.");
   }, 30_000);
 
   it("starts the cards once Try again moves the conversation, and the coach reads both", async () => {
