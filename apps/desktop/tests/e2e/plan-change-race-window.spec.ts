@@ -155,7 +155,8 @@ const appearances = [
   { width: 720, colorScheme: "light" },
   { width: 720, colorScheme: "dark" },
 ] as const;
-const changeTitle = "Limit weekday duration";
+const changeTitle = "Monday: Easy ride becomes 30 min";
+const receipt = "Approved · Monday’s Easy ride is 30 min";
 const refusalNotice =
   "Only training reductions are allowed during this race window. Training is unchanged.";
 
@@ -176,13 +177,16 @@ for (const appearance of appearances) {
       const changes = scenario.page.locator('[data-conversation-projection^="plan-change"]');
       const changeCard = changes.getByRole("region", { name: changeTitle, exact: true });
       await expect(changeCard.getByRole("heading")).toBeFocused();
-      await expect(changeCard.getByText("Pending", { exact: true })).toBeVisible();
+      await expect(
+        changeCard.getByText("Workout change · needs your OK", { exact: true }),
+      ).toBeVisible();
+      await expect(changeCard.getByText("45 min → 30 min", { exact: true })).toBeVisible();
       const previewed = (await scenario.backend.library()).changes.find(
         (change) => change.status === "pending",
       );
       if (!previewed) throw new TypeError("Reducing Change preview is unavailable");
       expect(previewed.intent).toEqual({ kind: "weekday-duration", day: 1, minutes: 30 });
-      expect(previewed.diff.length).toBeGreaterThan(0);
+      expect(previewed.diff).toHaveLength(1);
       for (const row of previewed.diff) {
         expect(row.before?.minutes).toBe(45);
         expect(row.after?.minutes).toBe(30);
@@ -192,11 +196,12 @@ for (const appearance of appearances) {
       expect(beforeApply.workouts).toEqual(initial.workouts);
       expect(beforeApply.revisions).toEqual(initial.revisions);
       await capture(scenario, "reducing-preview");
-      await changeCard.getByRole("button", { name: "Apply to Plan", exact: true }).click();
+      await changeCard.getByRole("button", { name: "Approve", exact: true }).click();
       await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
         "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
       );
-      await expect(changeCard.getByText("Applied", { exact: true })).toBeVisible();
+      await expect(changes.getByText(receipt, { exact: true })).toBeVisible();
+      await expect(changeCard).toHaveCount(0);
       const applied = (await scenario.backend.library()).changes.find(
         (change) => change.changeId === previewed.changeId,
       );
@@ -214,12 +219,12 @@ for (const appearance of appearances) {
       await capture(scenario, "reduction-applied");
       const requestsBefore = scenario.backend.creationRequests.length;
       const libraryReadsBefore = scenario.backend.planListRequests.length;
-      await changeCard.getByRole("button", { name: "Undo", exact: true }).click();
+      await changes.getByRole("button", { name: "Undo", exact: true }).click();
       await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(refusalNotice);
       await expect(scenario.page.getByRole("alert")).toHaveCount(0);
-      await expect(changes.getByText("Pending", { exact: true })).toHaveCount(0);
-      await expect(changeCard.getByText("Applied", { exact: true })).toBeVisible();
-      await expect(changeCard.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+      await expect(changes.getByRole("region")).toHaveCount(0);
+      await expect(changes.getByText(receipt, { exact: true })).toBeVisible();
+      await expect(changes.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
       await expect
         .poll(() => scenario.backend.planListRequests.length)
         .toBeGreaterThan(libraryReadsBefore);

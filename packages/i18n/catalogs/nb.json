@@ -2087,6 +2087,102 @@
       "reviewDraft": "Gå gjennom utkast",
       "showContext": "Vis treningskontekst",
       "title": "Trener"
+    },
+    "card": {
+      "answerFailed": "Svaret ditt kunne ikke lagres. Prøv igjen.",
+      "duration": {
+        "hoursCompact": "{{hours}} t",
+        "hoursMinutes": "{{hours}} t {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} t {{minutes}}",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Turoppsummering · {{time}}",
+        "untitled": "Tur",
+        "load": "Belastning",
+        "intensity": "Intensitet",
+        "averagePower": "Snittwatt",
+        "averageHeartRate": "Snittpuls",
+        "open": "Åpne aktivitetsgjennomgang"
+      },
+      "morningCheck": {
+        "eyebrow": "Morgensjekk · {{time}}",
+        "title": "{{workout}} i dag: {{duration}}",
+        "titleNoDuration": "{{workout}} i dag",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Søvn",
+        "form": "Form",
+        "restingHeartRate": "Hvilepuls",
+        "fallback": "Slik ser du ut i dag morges.",
+        "rideAsPlanned": "Sykle som planlagt",
+        "makeItEasier": "Gjør den lettere",
+        "receipt": "Sykler som planlagt · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Sykler som planlagt · {{workout}}",
+        "easierAsk": "Kan du gjøre dagens {{workout}} lettere?",
+        "easierSleepHrv": "Jeg sov {{sleep}}, og HRV-en min er {{percent}} % under det vanlige.",
+        "easierSleep": "Jeg sov {{sleep}}.",
+        "easierHrv": "HRV-en min er {{percent}} % under det vanlige.",
+        "collapsed": "Morgensjekk · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "Endret økt · trenger ditt OK",
+        "title": "{{day}}: {{workout}} blir {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Sendes til intervals.icu når du godkjenner, så sykkelcomputeren din får den.",
+        "approve": "Godkjenn",
+        "notNow": "Ikke nå",
+        "approved": "Godkjent · {{workout}} {{day}} er {{duration}} på intervals.icu",
+        "approvedLocal": "Godkjent · {{workout}} {{day}} er {{duration}}",
+        "notApplied": "Ikke brukt · {{workout}} {{day}} er fortsatt {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} av {{counted}} gjennomført",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Tapt økt · {{time}}",
+        "title": "I går: {{workouts}}",
+        "thisWeek": "Denne uken",
+        "next": "Neste økt",
+        "body": "Ingen tur er synkronisert for den. Velg hva du vil gjøre, så tilpasser treneren resten av uken.",
+        "bodyMany": "Ingen turer er synkronisert for dem. Velg hva du vil gjøre, så tilpasser treneren resten av uken.",
+        "moveIt": "Flytt den",
+        "dropIt": "Dropp den",
+        "swapIt": "Bytt den",
+        "moveDraft": "Kan du flytte gårsdagens {{workout}} til en annen dag denne uken?",
+        "dropDraft": "La oss droppe gårsdagens {{workout}}. Må resten av uken endres?",
+        "swapDraft": "Kan du bytte gårsdagens {{workout}} med noe som passer bedre denne uken?",
+        "collapsed": "Tapt økt · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Ukeoppsummering · {{time}}",
+        "workouts": "Økter",
+        "time": "Tid",
+        "timeValue": "{{done}} av {{planned}}",
+        "load": "Belastning",
+        "form": "Form",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Neste uke",
+        "fallback": "Slik gikk uken din.",
+        "openCalendar": "Åpne Kalender",
+        "askAboutNextWeek": "Spør om neste uke",
+        "askDraft": "Hvordan bør jeg legge opp neste uke?"
+      },
+      "syncProblem": {
+        "eyebrow": "Synkroniseringsproblem · {{time}}",
+        "titleRejected": "intervals.icu godtar ikke lenger påloggingen din",
+        "titleNotSyncing": "intervals.icu har ikke synkronisert siden {{day}}",
+        "lastGoodSync": "Siste vellykkede synkronisering",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Venter",
+        "waitingValue": "Nye turer, velvære",
+        "body": "Nye turer og velværedata kommer ikke inn, så turoppsummeringer og morgensjekker venter også.",
+        "signInAgain": "Logg på igjen",
+        "syncNow": "Synkroniser nå",
+        "receipt": "intervals.icu synkroniserer igjen · {{time}}"
+      }
     }
   },
   "plan": {

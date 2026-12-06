@@ -2087,6 +2087,102 @@
       "reviewDraft": "Concept bekijken",
       "showContext": "Trainingscontext tonen",
       "title": "Coach"
+    },
+    "card": {
+      "answerFailed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw.",
+      "duration": {
+        "hoursCompact": "{{hours}} u",
+        "hoursMinutes": "{{hours}} u {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} u {{minutes}}",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Ritverslag · {{time}}",
+        "untitled": "Rit",
+        "load": "Belasting",
+        "intensity": "Intensiteit",
+        "averagePower": "Gem. vermogen",
+        "averageHeartRate": "Gem. hartslag",
+        "open": "Activiteitencontrole openen"
+      },
+      "morningCheck": {
+        "eyebrow": "Ochtendcheck · {{time}}",
+        "title": "{{workout}} vandaag: {{duration}}",
+        "titleNoDuration": "{{workout}} vandaag",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Slaap",
+        "form": "Vorm",
+        "restingHeartRate": "Rusthartslag",
+        "fallback": "Zo sta je er vanochtend voor.",
+        "rideAsPlanned": "Rijden zoals gepland",
+        "makeItEasier": "Maak het lichter",
+        "receipt": "Rijden zoals gepland · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Rijden zoals gepland · {{workout}}",
+        "easierAsk": "Kun je {{workout}} van vandaag lichter maken?",
+        "easierSleepHrv": "Ik heb {{sleep}} geslapen en mijn HRV ligt {{percent}}% onder normaal.",
+        "easierSleep": "Ik heb {{sleep}} geslapen.",
+        "easierHrv": "Mijn HRV ligt {{percent}}% onder normaal.",
+        "collapsed": "Ochtendcheck · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "Trainingswijziging · jouw OK nodig",
+        "title": "{{day}}: {{workout}} wordt {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Gaat naar intervals.icu zodra je goedkeurt, zodat je fietscomputer hem krijgt.",
+        "approve": "Goedkeuren",
+        "notNow": "Niet nu",
+        "approved": "Goedgekeurd · {{workout}} op {{day}} duurt {{duration}} op intervals.icu",
+        "approvedLocal": "Goedgekeurd · {{workout}} op {{day}} duurt {{duration}}",
+        "notApplied": "Niet toegepast · {{workout}} op {{day}} blijft {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} van {{counted}} gedaan",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Gemiste training · {{time}}",
+        "title": "Gisteren: {{workouts}}",
+        "thisWeek": "Deze week",
+        "next": "Volgende training",
+        "body": "Er is geen rit voor gesynchroniseerd. Kies wat je wilt doen, dan past de coach de rest van de week aan.",
+        "bodyMany": "Er zijn geen ritten voor gesynchroniseerd. Kies wat je wilt doen, dan past de coach de rest van de week aan.",
+        "moveIt": "Verplaatsen",
+        "dropIt": "Schrappen",
+        "swapIt": "Vervangen",
+        "moveDraft": "Kun je {{workout}} van gisteren naar een andere dag deze week verplaatsen?",
+        "dropDraft": "Laten we {{workout}} van gisteren schrappen. Moet de rest van de week veranderen?",
+        "swapDraft": "Kun je {{workout}} van gisteren vervangen door iets dat beter in deze week past?",
+        "collapsed": "Gemiste training · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Weekoverzicht · {{time}}",
+        "workouts": "Trainingen",
+        "time": "Tijd",
+        "timeValue": "{{done}} van {{planned}}",
+        "load": "Belasting",
+        "form": "Vorm",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Volgende week",
+        "fallback": "Zo is je week gegaan.",
+        "openCalendar": "Kalender openen",
+        "askAboutNextWeek": "Vragen over volgende week",
+        "askDraft": "Hoe kan ik volgende week het beste aanpakken?"
+      },
+      "syncProblem": {
+        "eyebrow": "Synchronisatieprobleem · {{time}}",
+        "titleRejected": "intervals.icu accepteert je aanmelding niet meer",
+        "titleNotSyncing": "intervals.icu heeft sinds {{day}} niet gesynchroniseerd",
+        "lastGoodSync": "Laatste geslaagde synchronisatie",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Wacht",
+        "waitingValue": "Nieuwe ritten, welzijn",
+        "body": "Nieuwe ritten en welzijnsgegevens komen niet binnen, dus ritverslagen en ochtendchecks wachten ook.",
+        "signInAgain": "Opnieuw aanmelden",
+        "syncNow": "Nu synchroniseren",
+        "receipt": "intervals.icu synchroniseert weer · {{time}}"
+      }
     }
   },
   "plan": {

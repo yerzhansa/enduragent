@@ -36,6 +36,7 @@ export type CoachTextEvent =
       readonly page: CoachTextPage;
     }
   | { readonly type: "athlete-asks-again"; readonly basis: CoachTextBasis }
+  | { readonly type: "ride-synced"; readonly basis: CoachTextBasis }
   | { readonly type: "writing-finished"; readonly from: CoachTextFrom }
   | { readonly type: "writing-failed" }
   | { readonly type: "writing-abandoned" };
@@ -96,6 +97,10 @@ export function coachTextStep(text: CoachText, event: CoachTextEvent): CoachText
       const match = writable(event.basis);
       if (match === null || event.page !== "open") return stay(text);
       return text.kind === "not-written" ? startWriting(match) : stay(text);
+    }
+    case "ride-synced": {
+      const match = writable(event.basis);
+      return match !== null && text.kind === "not-written" ? startWriting(match) : stay(text);
     }
     case "athlete-asks-again": {
       const match = writable(event.basis);

@@ -48,5 +48,9 @@ export async function callConversationMethod(
       return required(operations.listTimelineDays)(
         registry.listTimelineDays.requestSchema.parse(params),
       );
+    case "answerCoachCard":
+      return required(operations.answerCoachCard)(
+        registry.answerCoachCard.requestSchema.parse(params),
+      );
   }
 }

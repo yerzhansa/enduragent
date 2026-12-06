@@ -38,6 +38,10 @@ function page(
   return { schemaVersion: 1, status: "page", items: [...items], reachedStart, reachedEnd };
 }
 
+function newer(items: readonly TimelinePageItem[], reachedEnd: boolean): GetTimelinePageRpcResult {
+  return { schemaVersion: 1, status: "page", items: [...items], reachedStart: false, reachedEnd };
+}
+
 const RESTART: GetTimelinePageRpcResult = { schemaVersion: 1, status: "restart-required" };
 
 function deferred<T>() {
@@ -453,5 +457,123 @@ describe("coach timeline hydration", () => {
 
     expect(readPage.mock.calls[1]?.[0]).toMatchObject({ anchor: { kind: "around", seq: 3 } });
     expect(last()).toMatchObject({ status: "ready", change: "window", reachedEnd: false });
+  });
+
+  it("appends entries recorded after the newest loaded entry without a loading state", async () => {
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(3, turn("turn-3")), item(4, turn("turn-4"))], false))
+      .mockResolvedValueOnce(newer([item(5, turn("turn-5"))], true));
+    const { hydrator, snapshots, last } = subject(readPage);
+    await hydrator.start();
+    const before = snapshots.length;
+
+    await hydrator.loadNewer();
+
+    expect(readPage.mock.calls[1]?.[0]).toEqual({
+      anchor: { kind: "after", seq: 4 },
+      limit: TIMELINE_PAGE_LIMIT,
+    });
+    expect(snapshots.slice(before).map(({ status }) => status)).toEqual(["ready"]);
+    expect(seqs(last())).toEqual([3, 4, 5]);
+    expect(last()).toMatchObject({ reachedStart: false, change: "append" });
+  });
+
+  it("keeps reading newer pages until the daemon reports the end", async () => {
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(4, turn("turn-4"))], true))
+      .mockResolvedValueOnce(newer([item(5, turn("turn-5"))], false))
+      .mockResolvedValueOnce(newer([item(6, turn("turn-6"))], true));
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    await hydrator.loadNewer();
+
+    expect(readPage).toHaveBeenCalledTimes(3);
+    expect(readPage.mock.calls[2]?.[0]).toMatchObject({ anchor: { kind: "after", seq: 5 } });
+    expect(seqs(last())).toEqual([4, 5, 6]);
+    expect(last()).toMatchObject({ reachedStart: true, status: "ready" });
+  });
+
+  it("keeps the loaded timeline ready when a newer page fails", async () => {
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(4, turn("turn-4"))], true))
+      .mockRejectedValueOnce(new Error("internal detail"));
+    const { hydrator, snapshots, last } = subject(readPage);
+    await hydrator.start();
+    const before = snapshots.length;
+
+    await hydrator.loadNewer();
+    await hydrator.retry();
+
+    expect(snapshots.length).toBe(before);
+    expect(last()).toMatchObject({ status: "ready" });
+    expect(seqs(last())).toEqual([4]);
+    expect(readPage).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the latest page when the timeline was empty", async () => {
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([], true))
+      .mockResolvedValueOnce(page([item(1, turn("turn-1"))], true));
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    await hydrator.loadNewer();
+
+    expect(readPage.mock.calls[1]?.[0]).toMatchObject({ anchor: { kind: "latest" } });
+    expect(seqs(last())).toEqual([1]);
+    expect(last()).toMatchObject({ reachedStart: true, change: "append" });
+  });
+
+  it("waits for an earlier page in flight before reading newer entries", async () => {
+    const earlierPage = deferred<GetTimelinePageRpcResult>();
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(4, turn("turn-4"))], false))
+      .mockImplementationOnce(() => earlierPage.promise)
+      .mockResolvedValueOnce(newer([item(5, turn("turn-5"))], true));
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    const earlier = hydrator.loadEarlier();
+    const later = hydrator.loadNewer();
+    earlierPage.resolve(page([item(3, turn("turn-3"))], true));
+    await Promise.all([earlier, later]);
+
+    expect(readPage.mock.calls[2]?.[0]).toMatchObject({ anchor: { kind: "after", seq: 4 } });
+    expect(seqs(last())).toEqual([3, 4, 5]);
+  });
+
+  it("does not read newer entries while the timeline shows a failure", async () => {
+    const readPage = vi.fn().mockRejectedValueOnce(new Error("internal detail"));
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    await hydrator.loadNewer();
+
+    expect(last()).toMatchObject({ status: "failed" });
+    expect(readPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not append newer entries while a past window is shown", async () => {
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(50, turn("turn-50"))], false))
+      .mockResolvedValueOnce(
+        page([item(7, turn("turn-7")), item(8, turn("turn-8"))], false, false),
+      );
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+    await hydrator.loadWindow({ kind: "around", seq: 8 });
+
+    await hydrator.loadNewer();
+
+    expect(readPage).toHaveBeenCalledTimes(2);
+    expect(seqs(last())).toEqual([7, 8]);
+    expect(last()).toMatchObject({ status: "ready", reachedEnd: false });
   });
 });

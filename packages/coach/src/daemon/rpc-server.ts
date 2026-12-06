@@ -17,8 +17,8 @@ import {
 import {
   ClientHandshakeFrameSchema,
   COACH_RPC_METHOD_REGISTRY,
-  AthleteHomeIdentitySchema,
   COACH_TIMELINE_RPC_METHOD_NAMES,
+  AthleteHomeIdentitySchema,
   CoachOperationProgressNotificationEnvelopeSchema,
   CoachRpcRequestEnvelopeSchema,
   CoachTurnEventNotificationEnvelopeSchema,
@@ -1282,12 +1282,10 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
           case "retryConversationMigration":
           case "searchTimeline":
           case "listTimelineDays":
+          case "answerCoachCard":
             try {
-              result = await callConversationMethod(
-                registry.wireName,
-                generic.data.params,
-                input.operations,
-              );
+              const method = registry.wireName;
+              result = await callConversationMethod(method, generic.data.params, input.operations);
             } catch (error) {
               invocationFailure = { error };
             }

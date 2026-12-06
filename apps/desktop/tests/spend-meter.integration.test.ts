@@ -686,6 +686,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop spend me
     expect(state.bridgeKeys).toEqual([
       "acknowledgeTelegramGapWarning",
       "addTelegramAllowedSender",
+      "answerCoachCard",
       "applyLlmSelection",
       "beginTelegramPairing",
       "cancelChatgptLogin",

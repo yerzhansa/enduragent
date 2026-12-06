@@ -106,6 +106,32 @@ describe("coach timeline search", () => {
     expect(await ids(phrase(["thursday"]))).toEqual([1]);
   });
 
+  it("keeps cards and card receipts out of search in both engines", async () => {
+    await timeline.insertEntries([
+      {
+        ...turn("card:morning-check:1998-03-02", 1_000, "", ""),
+        kind: "card",
+        displayJson: JSON.stringify({
+          kind: "card",
+          cardId: "card:morning-check:1998-03-02",
+          card: { cardType: "morning-check", body: "Sweetspot intervals today" },
+        }),
+      },
+      {
+        ...turn("card:morning-check:1998-03-02:resolved", 2_000, "", ""),
+        kind: "card-resolved",
+        displayJson: JSON.stringify({
+          kind: "card-resolved",
+          cardId: "card:morning-check:1998-03-02",
+          resolution: { kind: "morning-check", text: "Sweetspot ridden as planned" },
+        }),
+      },
+      turn("a", 3_000, "How did the sweetspot go", "Steady"),
+    ]);
+    expect(await ids(phrase(["sweetspot"]))).toEqual([3]);
+    expect(await ids(phrase(["sweetspot"], "like"))).toEqual([3]);
+  });
+
   it("never returns an entry that Delete history erased or has started to erase", async () => {
     await timeline.insertEntries([
       turn("old", 1_000, "Knee hurts after the climb", "Rest"),

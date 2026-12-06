@@ -11,6 +11,7 @@ import type { ChatState, ChatTranscriptMessage } from "../turn-state";
 import type { ConversationMigrationView } from "./controller-helpers";
 
 export const TIMELINE_PAGE_LIMIT = 25;
+const MAX_NEWER_PAGES = 8;
 export const TRANSCRIPT_HYDRATION_FAILURE_COPY = msg("chat.history.failure");
 
 export type TranscriptHydrationStatus = "idle" | "loading" | "ready" | "failed";
@@ -85,6 +86,7 @@ export interface TranscriptHydrator {
   loadEarlier(): Promise<void>;
   loadLater(): Promise<void>;
   loadWindow(anchor: TimelineWindowAnchor): Promise<void>;
+  loadNewer(): Promise<void>;
   retry(): Promise<void>;
   reload(): Promise<void>;
   dispose(): void;
@@ -92,7 +94,7 @@ export interface TranscriptHydrator {
 
 interface PageRequest {
   readonly anchor: TimelineAnchor;
-  readonly mode: "initial" | "earlier" | "later" | "window";
+  readonly mode: "initial" | "earlier" | "later" | "window" | "newer";
 }
 
 const LATEST: PageRequest = { anchor: { kind: "latest" }, mode: "initial" };
@@ -101,6 +103,7 @@ const CHANGE_OF_MODE = {
   earlier: "prepend",
   later: "append",
   window: "window",
+  newer: "append",
 } as const satisfies Record<PageRequest["mode"], TranscriptHydrationChange>;
 
 const EMPTY_HYDRATION: TranscriptHydrationSnapshot = Object.freeze({
@@ -119,6 +122,14 @@ export async function readEmptyTimeline(): Promise<GetTimelinePageRpcResult> {
 
 export function emptyTranscriptHydration(): TranscriptHydrationSnapshot {
   return EMPTY_HYDRATION;
+}
+
+export function transcriptEntries(
+  items: readonly TimelinePageItem[],
+): readonly TranscriptPageEntry[] {
+  return items.flatMap(({ entry }) =>
+    entry.kind === "card" || entry.kind === "card-resolved" ? [] : [entry],
+  );
 }
 
 export function mergeHydratedMessages(
@@ -216,6 +227,7 @@ export function createTranscriptHydrator(input: {
   let generation = 0;
   let task: Promise<void> | undefined;
   let failedRequest: PageRequest | undefined;
+  let newerReachedEnd = true;
 
   const publish = (
     next: Omit<TranscriptHydrationSnapshot, "entries" | "revision">,
@@ -223,8 +235,7 @@ export function createTranscriptHydrator(input: {
   ): void => {
     snapshot = {
       ...next,
-      entries:
-        next.items === snapshot.items ? snapshot.entries : next.items.map((item) => item.entry),
+      entries: next.items === snapshot.items ? snapshot.entries : transcriptEntries(next.items),
       revision: snapshot.revision + (advance ? 1 : 0),
     };
     input.onChange(snapshot);
@@ -244,6 +255,21 @@ export function createTranscriptHydrator(input: {
       known.add(item.seq);
       return true;
     });
+    if (mode === "newer") {
+      newerReachedEnd = page.reachedEnd || incoming.length === 0;
+      if (incoming.length === 0) return;
+      publish(
+        {
+          items: [...snapshot.items, ...incoming],
+          reachedStart: snapshot.items.length === 0 ? page.reachedStart : snapshot.reachedStart,
+          reachedEnd: page.reachedEnd,
+          status: "ready",
+          change: "append",
+        },
+        true,
+      );
+      return;
+    }
     failedRequest = undefined;
     publish(
       {
@@ -260,11 +286,20 @@ export function createTranscriptHydrator(input: {
       true,
     );
   };
+  const newerRequest = (): PageRequest | null => {
+    if (snapshot.status !== "ready") return null;
+    const newest = snapshot.items.at(-1);
+    return {
+      anchor: newest === undefined ? LATEST.anchor : { kind: "after", seq: newest.seq },
+      mode: "newer",
+    };
+  };
   const load = (request: PageRequest): Promise<void> => {
     if (disposed) return Promise.resolve();
     if (task !== undefined) return task;
     const loadGeneration = generation;
-    publish({ ...snapshot, status: "loading", change: "none" }, false);
+    const quiet = request.mode === "newer";
+    if (!quiet) publish({ ...snapshot, status: "loading", change: "none" }, false);
     const current = (): boolean => !disposed && loadGeneration === generation;
     const pending = (async () => {
       let failureRequest = request;
@@ -288,7 +323,7 @@ export function createTranscriptHydrator(input: {
         }
         applyPage(newest, "initial");
       } catch {
-        if (current()) fail(failureRequest);
+        if (current() && !(quiet && failureRequest === request)) fail(failureRequest);
       }
     })();
     task = pending;
@@ -322,6 +357,18 @@ export function createTranscriptHydrator(input: {
       task = undefined;
       failedRequest = undefined;
       return load({ anchor, mode: "window" });
+    },
+    async loadNewer() {
+      const startGeneration = generation;
+      for (let pages = 0; pages < MAX_NEWER_PAGES; pages += 1) {
+        while (task !== undefined) await task;
+        if (generation !== startGeneration || (pages === 0 && !snapshot.reachedEnd)) return;
+        const request = newerRequest();
+        if (request === null || disposed) return;
+        newerReachedEnd = true;
+        await load(request);
+        if (newerReachedEnd) return;
+      }
     },
     retry() {
       const request = failedRequest;

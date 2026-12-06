@@ -1,13 +1,17 @@
 import type { ConfirmationGate, ConversationStorePort, Memory } from "@enduragent/core";
 import type { IntentTranslationPort } from "@enduragent/engine";
-import type { CoachTextWriterPort } from "@enduragent/engine/coach-text-writer";
+import type {
+  CoachWritersPort,
+  MorningCheckWriterPort,
+  WeekReviewWriterPort,
+} from "@enduragent/engine/coach-text-writer";
 import type { CoachEngine } from "@enduragent/coach-contract";
 import type { RideVerdictModel } from "./plan-calendar-review.js";
 import type { SpendMeterService } from "./spend-meter.js";
 
 export interface RuntimeBundle {
   readonly intentTranslator?: IntentTranslationPort;
-  readonly coachText?: CoachTextWriterPort;
+  readonly coachText?: CoachWritersPort;
   readonly engine: CoachEngine;
   readonly memory: Memory;
   readonly chatStore: ConversationStorePort;
@@ -27,7 +31,7 @@ export type RuntimeReplacement = "replaced" | "busy-replying";
 
 export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
   readonly intentTranslator: IntentTranslationPort;
-  readonly coachText: RideVerdictModel;
+  readonly coachText: RideVerdictModel & MorningCheckWriterPort & WeekReviewWriterPort;
   readonly engine: CoachEngine;
   readonly spendMeter: SpendMeterService;
   readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
@@ -86,6 +90,16 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
         runTurn(async (bundle) => {
           if (bundle.coachText === undefined) throw new CoachTextUnavailableError();
           return bundle.coachText.writeCoachText(facts, signal);
+        }),
+      writeMorningCheck: (facts, signal) =>
+        runTurn(async (bundle) => {
+          if (bundle.coachText === undefined) throw new CoachTextUnavailableError();
+          return bundle.coachText.writeMorningCheck(facts, signal);
+        }),
+      writeWeekReview: (facts, signal) =>
+        runTurn(async (bundle) => {
+          if (bundle.coachText === undefined) throw new CoachTextUnavailableError();
+          return bundle.coachText.writeWeekReview(facts, signal);
         }),
     },
     engine: {

@@ -2087,6 +2087,102 @@
       "reviewDraft": "Rever Rascunho",
       "showContext": "Mostrar contexto de treino",
       "title": "Treinador"
+    },
+    "card": {
+      "answerFailed": "Não foi possível guardar a tua resposta. Tenta novamente.",
+      "duration": {
+        "hoursCompact": "{{hours}} h",
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} h {{minutes}}",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Resumo da volta · {{time}}",
+        "untitled": "Volta",
+        "load": "Carga",
+        "intensity": "Intensidade",
+        "averagePower": "Potência média",
+        "averageHeartRate": "FC média",
+        "open": "Abrir revisão de atividades"
+      },
+      "morningCheck": {
+        "eyebrow": "Verificação matinal · {{time}}",
+        "title": "{{workout}} hoje: {{duration}}",
+        "titleNoDuration": "{{workout}} hoje",
+        "hrv": "VFC",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Sono",
+        "form": "Forma",
+        "restingHeartRate": "FC em repouso",
+        "fallback": "Eis como estás esta manhã.",
+        "rideAsPlanned": "Pedalar como previsto",
+        "makeItEasier": "Tornar mais leve",
+        "receipt": "A pedalar como previsto · {{workout}}, {{duration}}",
+        "receiptNoDuration": "A pedalar como previsto · {{workout}}",
+        "easierAsk": "Podes tornar {{workout}} de hoje mais leve?",
+        "easierSleepHrv": "Dormi {{sleep}} e a minha VFC está {{percent}}% abaixo do habitual.",
+        "easierSleep": "Dormi {{sleep}}.",
+        "easierHrv": "A minha VFC está {{percent}}% abaixo do habitual.",
+        "collapsed": "Verificação matinal · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "Alteração de treino · precisa do teu OK",
+        "title": "{{day}}: {{workout}} passa a {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Vai para o intervals.icu depois de aprovares, para chegar ao teu ciclocomputador.",
+        "approve": "Aprovar",
+        "notNow": "Agora não",
+        "approved": "Aprovado · {{workout}} de {{day}} tem {{duration}} no intervals.icu",
+        "approvedLocal": "Aprovado · {{workout}} de {{day}} tem {{duration}}",
+        "notApplied": "Não aplicado · {{workout}} de {{day}} mantém {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} de {{counted}} feitos",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Treino não realizado · {{time}}",
+        "title": "Ontem: {{workouts}}",
+        "thisWeek": "Esta semana",
+        "next": "Próximo treino",
+        "body": "Nenhuma volta foi sincronizada para este treino. Escolhe o que fazer e o treinador ajusta o resto da semana.",
+        "bodyMany": "Nenhuma volta foi sincronizada para estes treinos. Escolhe o que fazer e o treinador ajusta o resto da semana.",
+        "moveIt": "Mover",
+        "dropIt": "Descartar",
+        "swapIt": "Trocar",
+        "moveDraft": "Podes mover {{workout}} de ontem para outro dia desta semana?",
+        "dropDraft": "Vamos descartar {{workout}} de ontem. O resto da semana tem de mudar?",
+        "swapDraft": "Podes trocar {{workout}} de ontem por algo que encaixe melhor nesta semana?",
+        "collapsed": "Treino não realizado · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Resumo da semana · {{time}}",
+        "workouts": "Treinos",
+        "time": "Tempo",
+        "timeValue": "{{done}} de {{planned}}",
+        "load": "Carga",
+        "form": "Forma",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Semana seguinte",
+        "fallback": "Eis como correu a tua semana.",
+        "openCalendar": "Abrir Calendário",
+        "askAboutNextWeek": "Perguntar sobre a semana seguinte",
+        "askDraft": "Como devo abordar a semana seguinte?"
+      },
+      "syncProblem": {
+        "eyebrow": "Problema de sincronização · {{time}}",
+        "titleRejected": "O intervals.icu deixou de aceitar a tua sessão",
+        "titleNotSyncing": "O intervals.icu não sincroniza desde {{day}}",
+        "lastGoodSync": "Última sincronização bem-sucedida",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Em espera",
+        "waitingValue": "Novas voltas, bem-estar",
+        "body": "Novas voltas e dados de bem-estar não estão a chegar, por isso os resumos das voltas e as verificações matinais também esperam.",
+        "signInAgain": "Iniciar sessão novamente",
+        "syncNow": "Sincronizar agora",
+        "receipt": "O intervals.icu voltou a sincronizar · {{time}}"
+      }
     }
   },
   "plan": {

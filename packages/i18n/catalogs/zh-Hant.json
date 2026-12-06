@@ -2056,6 +2056,102 @@
       "reviewDraft": "審核草稿",
       "showContext": "顯示訓練背景",
       "title": "教練"
+    },
+    "card": {
+      "answerFailed": "無法儲存你的回答。請再試一次。",
+      "duration": {
+        "hoursCompact": "{{hours}} 小時",
+        "hoursMinutes": "{{hours}} 小時 {{minutes}} 分鐘",
+        "hoursMinutesCompact": "{{hours}} 小時 {{minutes}} 分",
+        "minutes": "{{minutes}} 分鐘"
+      },
+      "rideDebrief": {
+        "eyebrow": "騎乘回顧 · {{time}}",
+        "untitled": "騎乘",
+        "load": "負荷",
+        "intensity": "強度",
+        "averagePower": "平均功率",
+        "averageHeartRate": "平均心率",
+        "open": "開啟活動回顧"
+      },
+      "morningCheck": {
+        "eyebrow": "晨間檢查 · {{time}}",
+        "title": "今天的{{workout}}：{{duration}}",
+        "titleNoDuration": "今天的{{workout}}",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "睡眠",
+        "form": "狀態",
+        "restingHeartRate": "靜止心率",
+        "fallback": "這是你今早的狀態。",
+        "rideAsPlanned": "按計畫騎",
+        "makeItEasier": "調輕一些",
+        "receipt": "按計畫騎乘 · {{workout}}，{{duration}}",
+        "receiptNoDuration": "按計畫騎乘 · {{workout}}",
+        "easierAsk": "可以把今天的{{workout}}調輕一些嗎？",
+        "easierSleepHrv": "我睡了{{sleep}}，HRV 比平常低 {{percent}}%。",
+        "easierSleep": "我睡了{{sleep}}。",
+        "easierHrv": "我的 HRV 比平常低 {{percent}}%。",
+        "collapsed": "晨間檢查 · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "訓練調整 · 需要你確認",
+        "title": "{{day}}：{{workout}}改為 {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "核准後會傳送到 intervals.icu，你的碼表就能收到。",
+        "approve": "核准",
+        "notNow": "暫不",
+        "approved": "已核准 · {{day}}的{{workout}}在 intervals.icu 上為 {{duration}}",
+        "approvedLocal": "已核准 · {{day}}的{{workout}}為 {{duration}}",
+        "notApplied": "未套用 · {{day}}的{{workout}}仍為 {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "已完成 {{done}}/{{counted}}",
+      "workoutDuration": "{{workout}}，{{duration}}",
+      "missedWorkout": {
+        "eyebrow": "錯過的訓練 · {{time}}",
+        "title": "昨天：{{workouts}}",
+        "thisWeek": "本週",
+        "next": "下一次訓練",
+        "body": "這次訓練沒有同步到騎乘紀錄。選擇要怎麼處理，教練會調整本週剩下的安排。",
+        "bodyMany": "這些訓練沒有同步到騎乘紀錄。選擇要怎麼處理，教練會調整本週剩下的安排。",
+        "moveIt": "移到別天",
+        "dropIt": "取消",
+        "swapIt": "換一個",
+        "moveDraft": "可以把昨天的{{workout}}移到本週另一天嗎？",
+        "dropDraft": "昨天的{{workout}}就取消吧。本週剩下的安排需要調整嗎？",
+        "swapDraft": "可以把昨天的{{workout}}換成更適合本週的訓練嗎？",
+        "collapsed": "錯過的訓練 · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "週回顧 · {{time}}",
+        "workouts": "訓練課表",
+        "time": "時間",
+        "timeValue": "{{done}}/{{planned}}",
+        "load": "負荷",
+        "form": "狀態",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "下週",
+        "fallback": "這是你這一週的情況。",
+        "openCalendar": "開啟行事曆",
+        "askAboutNextWeek": "詢問下週安排",
+        "askDraft": "下週我該怎麼安排？"
+      },
+      "syncProblem": {
+        "eyebrow": "同步問題 · {{time}}",
+        "titleRejected": "intervals.icu 已不再接受你的登入",
+        "titleNotSyncing": "intervals.icu 自 {{day}} 起未同步",
+        "lastGoodSync": "上次成功同步",
+        "lastGoodSyncValue": "{{day}}，{{time}}",
+        "waiting": "等待中",
+        "waitingValue": "新的騎乘、健康數據",
+        "body": "新的騎乘和健康數據沒有送達，所以騎乘回顧和晨間檢查也在等待。",
+        "signInAgain": "重新登入",
+        "syncNow": "立即同步",
+        "receipt": "intervals.icu 已恢復同步 · {{time}}"
+      }
     }
   },
   "plan": {

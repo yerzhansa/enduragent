@@ -15,6 +15,7 @@ import { importCoachTimeline, removeExpiredLegacyFiles } from "../src/coach-time
 import { LEGACY_RETENTION_MS, listLegacyDesktopFiles } from "../src/coach-timeline/legacy-files.js";
 import { pageTurnOf } from "../src/coach-timeline/records.js";
 import { SqliteConversationStore } from "../src/coach-timeline/sqlite-conversation-store.js";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import {
   COACH_TIMELINE_FIXTURE_NAMES,
   copyFixtureHome,
@@ -166,6 +167,10 @@ describe("coach timeline importer", () => {
     await importCoachTimeline(importInput(fixture, store, repository));
     const conversation = await SqliteConversationStore.open({
       repository,
+      compaction: new ConversationCompactionScheduler({
+        localDay: () => "1998-06-01",
+        onError: () => undefined,
+      }),
       timezone: () => fixture.seed.timezone,
       now: () => NOW,
     });
@@ -175,7 +180,7 @@ describe("coach timeline importer", () => {
     const text = JSON.stringify(messages);
     expect(messages[0]).toMatchObject({ role: "system" });
     expect(String(messages[0]?.content)).toMatch(
-      /^\[Previous conversation summary\]\nThe athlete/u,
+      /^\[Earlier in this conversation\]\n\n\[[^\]]+\]\nThe athlete/u,
     );
     expect(messages.map((message) => message.role)).toEqual([
       "system",
@@ -272,6 +277,10 @@ describe("coach timeline importer", () => {
     const { fixture, store, repository } = await prepare("never-reset");
     const conversation = await SqliteConversationStore.open({
       repository,
+      compaction: new ConversationCompactionScheduler({
+        localDay: () => "1998-06-01",
+        onError: () => undefined,
+      }),
       timezone: () => fixture.seed.timezone,
       now: () => NOW,
     });

@@ -105,6 +105,15 @@ function hasTransactions(store: SqlStore): store is SqlStore & Pick<MigratorStor
   return "transaction" in store && typeof store.transaction === "function";
 }
 
+export function kickDrainAfter(drain: Pick<PlanCalendarDrain, "kick">, closing: () => boolean) {
+  return <Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) =>
+    async (...args: Args): Promise<Result> => {
+      const result = await operation(...args);
+      if (!closing()) void drain.kick();
+      return result;
+    };
+}
+
 export function createPlanCalendarDrain(deps: {
   store: SqlStore;
   calendar: PlanMirrorCalendarPort & { readonly mirror: CalendarMirrorPort };
