@@ -1,5 +1,5 @@
 {
-  "syncCommit": "805d214ba",
+  "syncCommit": "4dfa068f2",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/controller.ts :: if (requestedDecision !== undefined) { #2": "d152f6608d07",
     "apps/desktop-renderer/src/chat/controller.ts :: const continueDecision = (": "3d9bd76637c0",
@@ -12,7 +12,7 @@
     "packages/engine/src/agent/coach-agent.ts :: async answerCoachDecision(": "2bd5de6a4d8f",
     "packages/engine/src/agent/coach-agent.ts :: async skipCoachDecision(": "37939843a4d6",
     "packages/engine/src/agent/continuous-conversation.ts :: export function withConversationTurn<T>(": "38b51965cab6",
-    "apps/desktop-renderer/src/chat/controller.ts :: async historyErased() {": "193abbf1bff9",
+    "apps/desktop-renderer/src/chat/controller.ts :: async historyErased() {": "4ae1b9bf3745",
     "apps/desktop-renderer/src/chat/controller.ts :: const refreshDecision = async (": "e60fb681fabc",
     "packages/coach/src/coach-timeline/delete-history.ts :: export async function deleteConversationHistory(": "af400a6b709d",
     "apps/desktop-renderer/src/state/conversation-history-slice.ts :: export function conversationTurnBusy(": "40433633e0c9"

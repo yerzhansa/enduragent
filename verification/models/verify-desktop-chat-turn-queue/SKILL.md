@@ -7,7 +7,7 @@ description: Formally verifies Desktop Chat turn streaming, renderer queue drain
 
 Models the implicit state machines governing Desktop Chat turn lifecycle, queued message draining, stop/interrupt recovery, and daemon queue serialization against live TypeScript code.
 
-- **Sync commit:** `805d214ba` (re-synced on 2026-12-06 for the CD-5 fix, which changed `historyErased()` but not when it runs the `history-erased` reducer; previous sync `6330ca8ee`, after ADR-0093)
+- **Sync commit:** `4dfa068f2` (re-synced on 2026-12-06 for the CD-5 fix, which changed `historyErased()` but not when it runs the `history-erased` reducer; previous sync `6330ca8ee`, after ADR-0093)
 - **Models:**
   - `renderer-turn-queue` ([RendererTurnQueue.tla](model/renderer-turn-queue/RendererTurnQueue.tla)) — renderer turn status, `activeTask` `finally` window, `canDrainState`, `retryInterrupted`, `discardRetry`, and `queue-snapshot` revision monotonicity.
   - `daemon-queue-authority` ([DaemonQueueAuthority.tla](model/daemon-queue-authority/DaemonQueueAuthority.tla)) — daemon `withQueueAuthority`, `getChatQueue` reconciliation vs live `runQueue` claims, `enqueueChatMessage` attachment acceptance atomicity, decision gating, `discardQueuedTurn`, and the Delete history BUSY check (`deleteConversationHistory` → `queuedMessages()` → `getChatQueue()`). `runQueue` is split into phases: claimed before the session lock (`pre`), inside `agent.chat` (`locked`), and after `turn-completed` but before `completeChatQueueClaim` (`post`). `reconcile()` completes a claim whose turn is terminal and turns a non-terminal `claimed` claim into `retry-required`.
@@ -36,7 +36,7 @@ Optional flags:
 | `daemon-queue-authority` | `PendingDecisionPreventsNewQueueClaim` | Daemon `runQueue` never claims or retries queued messages while a coach decision is pending. |
 | `daemon-queue-authority` | `DiscardNeverRacesActiveClaim` | `discardQueuedTurn` serializes under `withQueueAuthority` so it never races an active `runQueue`. |
 
-### Open findings at `805d214ba`
+### Open findings at `4dfa068f2`
 
 | ID | Model | Rule | Summary |
 | --- | --- | --- | --- |

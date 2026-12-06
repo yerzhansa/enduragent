@@ -1,5 +1,5 @@
 {
-  "syncCommit": "805d214ba",
+  "syncCommit": "4dfa068f2",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/controller.ts :: const queueRunBlocked = (): boolean =>": "701eb8cb2819",
     "apps/desktop-renderer/src/chat/controller.ts :: const continueDecision = (": "3d9bd76637c0",
@@ -29,7 +29,7 @@
     "packages/coach/src/coach-timeline/legacy-files.ts :: export function chatQueuePath(": "8c8a166b2fe4",
     "packages/core/src/agent/chat-queue-store.ts :: private read(chatId: string): StoredQueue {": "2528638e9424",
     "packages/core/src/agent/chat-queue-store.ts :: function emptyQueue(): StoredQueue {": "42f24f888f65",
-    "apps/desktop-renderer/src/chat/controller.ts :: async historyErased() {": "193abbf1bff9",
+    "apps/desktop-renderer/src/chat/controller.ts :: async historyErased() {": "4ae1b9bf3745",
     "apps/desktop-renderer/src/turn-state.ts :: case \"history-erased\":": "93af6a48c22c"
   }
 }
