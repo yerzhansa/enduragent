@@ -37,6 +37,15 @@ test("takes a synced race to Weeks 1 and 2 on intervals.icu through the Calendar
       "8 weeks to Valley Gran Fondo",
     );
     await expect(draft).toContainText("Weeks 1 and 2 go to intervals.icu after you approve them.");
+    const firstTwoWeeks = new Set(
+      ((await backend.card())?.draft?.weeks ?? [])
+        .slice(0, 2)
+        .flatMap((week) => week.workouts)
+        .flatMap((workout) =>
+          workout.date === null ? [] : [Number(workout.date.replaceAll("-", ""))],
+        ),
+    );
+    expect(firstTwoWeeks.size, "Weeks 1 and 2 have dated workouts").toBeGreaterThan(0);
     await draft.getByRole("button", { name: "Activate Plan", exact: true }).click();
     const confirm = page.getByRole("dialog");
     await expect(confirm).toContainText(
@@ -45,16 +54,21 @@ test("takes a synced race to Weeks 1 and 2 on intervals.icu through the Calendar
     await confirm.getByRole("button", { name: "Activate Plan", exact: true }).click();
 
     await expect.poll(async () => (await backend.library()).active?.name).toBe("Valley Gran Fondo");
-    const planId = (await backend.library()).active?.planId ?? "";
+    const planId = (await backend.library()).active?.planId;
+    if (planId === undefined) throw new TypeError("The active Plan has no planId");
     const sent = () => calendar.events.filter((event) => event.externalId?.includes(planId));
     expect(sent(), "nothing goes to intervals.icu before Approve").toEqual([]);
     const sheet = page.locator("[data-approve-sheet]");
     await expect(
       sheet.getByRole("heading", { name: "Send the first two Training Weeks to intervals.icu?" }),
     ).toBeVisible();
-    await sheet.getByRole("button", { name: /^Approve \d+ workouts?$/u }).click();
+    const approve = sheet.getByRole("button", { name: /^Approve \d+ workouts?$/u });
+    const approved = Number(/\d+/u.exec(await approve.innerText())?.[0]);
+    await approve.click();
     await expect(sheet).toBeHidden({ timeout: 30_000 });
-    await expect.poll(() => sent().length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect.poll(() => sent().length, { timeout: 30_000 }).toBe(approved);
+    for (const event of sent())
+      expect(firstTwoWeeks, `${event.dateKey} is in Weeks 1 and 2`).toContain(event.dateKey);
   } finally {
     await scenario.finish();
   }

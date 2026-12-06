@@ -57,6 +57,7 @@ export class ScriptedCoachChanges {
             ? this.changes.get(this.lastAthleteText)
             : undefined;
         if (change === undefined) return base.onStreamRequest(value, emitFrame);
+        this.lastAthleteText = null;
         const result = await port.change(change);
         this.results.push(result);
         return base.onStreamRequest(value, (frame) => {
