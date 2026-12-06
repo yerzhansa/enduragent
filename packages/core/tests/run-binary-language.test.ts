@@ -71,6 +71,7 @@ describe("runBinary CLI language", { timeout: 15_000 }, () => {
     vi.doMock("../src/config.js", () => ({
       CONFIG_DIR: dataDir,
       readConfigYaml: () => ({}),
+      configuredDataDir: () => dataDir,
       envInt: () => undefined,
       loadConfig: () => config,
       resolveConfigSecrets: async (value: Config) => value,
