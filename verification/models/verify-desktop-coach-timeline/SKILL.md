@@ -13,14 +13,14 @@ Read every result with the pstack `/statechart` skill. For a broken rule it show
 
 Both models are larger than the chart budget of `/statechart`, so it draws only the paths to broken rules. The committed `.cfg` lists only the holding rules. To read the open finding, copy it to a scratch folder and add its rule name under `INVARIANTS`. To read a fixed finding's old counterexample, also set that finding's flag to `FALSE`. `/statechart` checks rules only up to a state bound after the first break, so `check.ts` remains the authority on which rules hold.
 
-- **Sync commit:** `78efe6d04`
+- **Sync commit:** `eff22df3c`
 - **Models:**
   - `timeline-writers` ([CoachTimelineWriters.tla](model/timeline-writers/CoachTimelineWriters.tla)): the startup move and Try again (`runImport`), Delete history (`deleteConversationHistory`, `finishUnfinishedErasure`), a live turn, card post, resolve, Ride as planned and compact Not now, compaction, and one restart.
   - `flush-watermark` ([FlushWatermark.tla](model/flush-watermark/FlushWatermark.tla)): `coach_context_state.flushed_through_seq` through `flushThrough`, aborts by a new message, provider errors, the daily maintenance budget, Delete history and a daemon kill, from the two layouts the move leaves behind.
 
 ## When to run
 
-Run it before and after any change to a file listed in [Covered code](#covered-code). To see whether one did, run `git log 78efe6d04..HEAD -- <file>`, or just run the check: it exits 3 (STALE) when a covered function changed since the sync commit.
+Run it before and after any change to a file listed in [Covered code](#covered-code). To see whether one did, run `git log eff22df3c..HEAD -- <file>`, or just run the check: it exits 3 (STALE) when a covered function changed since the sync commit.
 
 ## Run
 
