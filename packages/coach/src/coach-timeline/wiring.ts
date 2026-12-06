@@ -106,7 +106,13 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
   });
-  const lock = <T>(work: () => Promise<T>): Promise<T> => withSessionLock(TIMELINE_CHAT_ID, work);
+  const lockPausingCompaction = <T>(work: () => Promise<T>): Promise<T> => {
+    compaction.turnStarted();
+    return withSessionLock(TIMELINE_CHAT_ID, async () => {
+      await compaction.settled();
+      return work();
+    }).finally(() => compaction.turnEnded());
+  };
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
   const erasure: DeleteHistoryDependencies = {
     root: input.root,
@@ -124,13 +130,7 @@ export async function openCoachTimeline(
         if (store.getChatQueue(TIMELINE_CHAT_ID).items.length > 0) return;
         rmSync(chatQueuePath(input.root), { force: true });
       }),
-    withLock: (work) => {
-      compaction.turnStarted();
-      return lock(async () => {
-        await compaction.settled();
-        return work();
-      }).finally(() => compaction.turnEnded());
-    },
+    withLock: lockPausingCompaction,
     cleanupPlanningSources: async (target) => {
       const cleanup = input.planningCleanup();
       if (cleanup === undefined) throw new Error("Planning request source cleanup is unavailable.");
@@ -140,7 +140,7 @@ export async function openCoachTimeline(
     afterErase: () => conversation.refresh(),
   };
   const runImport = () =>
-    lock(async () => {
+    lockPausingCompaction(async () => {
       await finishUnfinishedErasure(erasure);
       const state = await importCoachTimeline({
         root: input.root,
