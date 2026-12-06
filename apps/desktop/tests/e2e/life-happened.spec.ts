@@ -6,6 +6,7 @@ import {
   isoDay,
   launch,
   openCalendar,
+  rideKey,
   snap,
   type Scenario,
 } from "../helpers/calendar-app.js";
@@ -913,6 +914,57 @@ test.describe("Life happened on today's workout", () => {
       });
       expect(await dated()).toHaveLength(1);
       await snap(scenario, "life-happened-pool-undo-light");
+    });
+  });
+
+  test("ends Life happened for today once a ride for today syncs", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = await launchOn(playwright, WEDNESDAY);
+    await recorded(scenario, testInfo, "life-happened-ride-synced", async () => {
+      await openCalendar(scenario);
+      const dialog = await openLifeHappened(scenario, WEDNESDAY);
+      await dialog.getByRole("button", { name: ONLY_45 }).click();
+      await expect(dialog.getByRole("status")).toHaveText(
+        "Today's ride is now 45 min, on intervals.icu too.",
+      );
+      await expect(dialog.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
+      await scenario.page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+
+      let landed = false;
+      scenario.backend.syncCapture = async () => {
+        if (landed) return;
+        landed = true;
+        await scenario.backend.seedCalendarRide({
+          key: rideKey(1),
+          dateKey: WEDNESDAY,
+          name: "Synthetic evening ride",
+          movingS: 45 * 60,
+          distanceM: 22_000,
+        });
+      };
+      const syncs = scenario.backend.syncs;
+      await scenario.page.locator("button.sync-chip").click();
+      await expect.poll(() => scenario.backend.syncs).toBe(syncs + 1);
+      await expect(scenario.page.locator("[data-sync-chip]")).toHaveAttribute(
+        "data-status",
+        "synced",
+      );
+      await reopenCalendar(scenario);
+      const today = cell(scenario, WEDNESDAY);
+      await expect(today).toContainText("A 45m ride synced");
+      await snap(scenario, "life-happened-ride-synced-light");
+
+      await expect(todayCard(scenario, WEDNESDAY)).toHaveCount(0);
+      await expect(scenario.page.locator('[data-parity="life-happened-result"]')).toHaveCount(0);
+      await expect(scenario.page.locator('[data-parity="life-happened-undo"]')).toHaveCount(0);
+      await today.getByRole("button", { name: /^Endurance ride/u }).click();
+      const sheet = scenario.page.locator("[data-workout-sheet]");
+      await expect(sheet.getByRole("heading", { level: 2 })).toHaveText("Endurance ride");
+      await expect(popover(scenario)).toHaveCount(0);
+      await expect(scenario.page.getByText("Life happened?", { exact: true })).toHaveCount(0);
     });
   });
 });
