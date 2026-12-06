@@ -1629,11 +1629,15 @@ export async function createLocalCoachComposition(
       requests: planningRequestRepository,
       readPlanCreationCard: planCreationOperations.readCard,
     });
-    await timeline.start();
-    proactive.start();
+    if ((await timeline.start()).status !== "failed") proactive.start();
     const operations = {
       ...coachOperations,
       ...timeline.operations,
+      retryConversationMigration: async (request) => {
+        const result = await timeline.operations.retryConversationMigration(request);
+        if (result.status !== "failed") proactive.start();
+        return result;
+      },
       ...observedAttachmentAdmission(attachmentOperations, observeAttachment, now),
       getChatAttachmentComposer: (request) => attachmentComposerOperations.read(request.chatId),
       saveChatAttachmentDraftText: (request) =>

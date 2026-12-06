@@ -165,6 +165,7 @@ async function harness(
       now = at(localTime);
     },
     async sync() {
+      proactive.start();
       await proactive.afterSync(async () => undefined)();
       await proactive.settled();
     },

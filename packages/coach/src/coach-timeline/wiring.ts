@@ -108,9 +108,18 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
   });
-  const cards = createCoachCards({ ...input, conversation });
   const lock = <T>(work: () => Promise<T>): Promise<T> => withSessionLock(TIMELINE_CHAT_ID, work);
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
+  const coachCards = createCoachCards({ ...input, conversation });
+  const cards: CoachCards = {
+    ...coachCards,
+    async post(cardId, card) {
+      const migration = await migrationState();
+      if (migration.status === "done" || migration.status === "empty") {
+        await coachCards.post(cardId, card);
+      }
+    },
+  };
   const runImport = () =>
     lock(async () => {
       const state = await importCoachTimeline({

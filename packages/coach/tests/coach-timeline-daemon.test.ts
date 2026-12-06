@@ -371,6 +371,33 @@ describe("desktop proactive cards and the conversation move", () => {
     expect(sent).toContain("The upload failed halfway.");
     expect(writerCallsWhileFailed).toEqual([]);
   }, 30_000);
+
+  it("starts the cards once Try again moves the conversation, and the coach reads both", async () => {
+    const home = migratedHome();
+    const provider = stubProvider();
+    const store = await migratedStore();
+    await seedActivePlan(store, [planWorkout(1, 19_980_512)]);
+    await store.run(REJECT_MIGRATION);
+    const lifecycle = await compose(home, provider.decorator, store, { now: () => MORNING_MS });
+    await store.run("DROP TRIGGER reject_migration");
+
+    expect(await lifecycle.operations.retryConversationMigration!({})).toEqual({
+      schemaVersion: 1,
+      status: "done",
+    });
+    await vi.waitFor(async () => {
+      const page = await lifecycle.operations.getTimelinePage!({
+        anchor: { kind: "latest" },
+        limit: 50,
+      });
+      expect(page.status === "page" ? page.items.at(-1)?.entry.kind : page.status).toBe("card");
+    });
+    await lifecycle.engine.chat({ chatId: "desktop", message: "How did my week go?" });
+
+    const sent = JSON.stringify(provider.chatRequests.at(-1));
+    expect(sent).toContain("Feeling fresher today.");
+    expect(sent).toContain("[Card 12 May 09:30]");
+  }, 30_000);
 });
 
 describe("searching the desktop coach conversation", () => {

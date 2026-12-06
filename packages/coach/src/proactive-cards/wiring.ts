@@ -30,13 +30,16 @@ export function createProactiveCards(input: ProactiveCardsInput): ProactiveCards
     dependencies: input.scheduler,
   });
   let pending: Promise<void> = Promise.resolve();
+  let started = false;
   const queue = (work: () => Promise<void>): void => {
-    if (!input.enabled || input.closing()) return;
+    if (!started || input.closing()) return;
     pending = pending.then(work);
   };
   return {
     start() {
-      if (input.enabled) scheduler.start();
+      if (!input.enabled || started) return;
+      started = true;
+      scheduler.start();
       queue(() => morning.consider());
     },
     afterSync(operation) {
