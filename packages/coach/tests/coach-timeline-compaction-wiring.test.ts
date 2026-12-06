@@ -148,4 +148,29 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic migration failure'); END`);
     await coach.timeline.cards.post(cardId, MORNING);
     expect(await coach.timeline.cards.has(cardId)).toBe(true);
   });
+
+  it("Delete history holds a card that arrives mid-erase until the erase commits", async () => {
+    const cardId = morningCheckCardId(MORNING.localDay);
+    let postCard: () => Promise<void> = async () => undefined;
+    let hasCard: () => Promise<boolean> = async () => false;
+    let posting: Promise<void> = Promise.resolve();
+    let landedDuringErase: boolean | undefined;
+    const { coach } = await open(new StubProvider(), {
+      planningCleanup: async () => {
+        posting = postCard();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        landedDuringErase = await hasCard();
+      },
+    });
+    postCard = () => coach.timeline.cards.post(cardId, MORNING);
+    hasCard = () => coach.timeline.cards.has(cardId);
+
+    await expect(
+      coach.timeline.operations.deleteConversationHistory({ scope: "everything" }),
+    ).resolves.toMatchObject({ status: "deleted" });
+    await posting;
+
+    expect(landedDuringErase).toBe(false);
+    expect(await coach.timeline.cards.has(cardId)).toBe(true);
+  });
 });
