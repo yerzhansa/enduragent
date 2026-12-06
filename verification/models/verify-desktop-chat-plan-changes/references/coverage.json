@@ -1,5 +1,5 @@
 {
-  "syncCommit": "969fa646d",
+  "syncCommit": "6330ca8ee",
   "fingerprints": {
     "packages/sport-cycling/src/plan-change.ts :: function totalMinutes(workouts: Workout[]): number {": "8adaff50963f",
     "packages/sport-cycling/src/plan-change.ts :: export function applyScheduleIntent<Draft extends CreationDraft>(": "d32ab5c4bdde",
