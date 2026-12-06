@@ -25,7 +25,7 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync, unlinkSync, chmodSy
 import { join } from "node:path";
 import { stringify as toYaml } from "yaml";
 import { type BinaryConfig, binaryEnvVar } from "./binary.js";
-import { CONFIG_DIR, CONFIG_FILE, envInt, readConfigYaml } from "./config.js";
+import { CONFIG_DIR, CONFIG_FILE, configuredDataDir, envInt, readConfigYaml } from "./config.js";
 import { isKeylessProvider } from "./runtime-config.js";
 import { modelCatalogSelectorConfiguration } from "./model-catalog.js";
 import { openModelCatalog } from "./model-catalog-owner.js";
@@ -58,10 +58,6 @@ import {
   keychainLoginPath,
   keychainSecretRef,
 } from "./secrets/backends/keychain.js";
-
-// ============================================================================
-// TYPES
-// ============================================================================
 
 function modelHintMessage(hint: string): Message | undefined {
   switch (hint) {
@@ -152,10 +148,6 @@ const FIELD_KEYCHAIN_ACCOUNT: Record<SecretFieldPath, string> = {
   "telegram.bot_token": "telegram_bot_token",
 };
 
-// ============================================================================
-// PURE HELPERS (exported with leading underscore for direct testability)
-// ============================================================================
-
 export function _detectPrevBackend(value: unknown): BackendChoice | "unknown" {
   if (typeof value === "string") return "plain";
   if (isSecretRef(value)) {
@@ -227,15 +219,20 @@ export function _assertTTY(binary: BinaryConfig): void {
   }
 }
 
-// ============================================================================
-// INTERNAL HELPERS
-// ============================================================================
-
 function handleCancel(value: unknown, ctx: WizardCtx, binary: BinaryConfig): void {
   if (isCancel(value)) {
     _printOrphanCleanup(ctx, binary);
     cancel(say("cli.setup.setupCancelled"));
     process.exit(0);
+  }
+}
+
+function tryRemoveFile(path: string): boolean {
+  try {
+    unlinkSync(path);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -271,10 +268,6 @@ async function runOpSignin(opPath: string): Promise<boolean> {
   });
 }
 
-// ============================================================================
-// WIZARD FLOW
-// ============================================================================
-
 export async function selectSetupLanguage(
   language: CoachLanguage,
   surface: SurfaceHint,
@@ -294,8 +287,7 @@ export async function selectSetupLanguage(
 }
 
 export async function runSetup(binary: BinaryConfig): Promise<void> {
-  const previous = readConfigYaml();
-  const dataDir = typeof previous.data_dir === "string" ? previous.data_dir : CONFIG_DIR;
+  const dataDir = configuredDataDir();
   const modelCatalog = openModelCatalog({
     installationRoot: dataDir,
     cacheDirectory: join(dataDir, "config", "model-catalog", "cli-setup"),
@@ -357,7 +349,6 @@ async function _runLlmPrompts(
   prevModel: string | undefined,
   selectorConfiguration: ModelCatalogSelectorConfiguration,
 ): Promise<LlmPromptOutcome> {
-  // Provider
   const providerResp = await select({
     message: say("cli.setup.provider"),
     options: selectorConfiguration.providers.map(({ provider, label, hint }) =>
@@ -369,7 +360,6 @@ async function _runLlmPrompts(
   const provider = providerResp as string;
   const catalogue = selectorConfiguration.providers.find((entry) => entry.provider === provider);
 
-  // Model
   const sameProvider = provider === prevProvider;
   const knownModel = catalogue?.models.some((candidate) => candidate.value === prevModel);
   const initialModel =
@@ -401,9 +391,6 @@ async function _runLlmPrompts(
     model = (typeof custom === "string" && custom) || prevModel || "";
   }
 
-  // Base URL — only for OpenAI-compatible / direct providers that declare a
-  // default. The built-in providers have no default endpoint, so their prompt
-  // order is unchanged.
   let baseUrl: string | undefined;
   const defaultBaseUrl = catalogue?.defaultBaseUrl;
   if (defaultBaseUrl) {
@@ -417,7 +404,6 @@ async function _runLlmPrompts(
     baseUrl = (typeof baseUrlResp === "string" && baseUrlResp) || defaultBaseUrl;
   }
 
-  // Codex OAuth — reuse existing profile unless the operator asks to re-login
   let freshCodexCreds: OAuthCredential | null = null;
   if (provider === "openai-codex") {
     const existing = loadProfile("openai-codex");
@@ -539,17 +525,12 @@ async function _runWizardCore(
     : await _runLlmPrompts(ctx, binary, previous, prevProvider, prevModel, selectorConfiguration);
   const freshCodexCreds = llm?.freshCodexCreds ?? null;
 
-  // Detect backends + pick secret backend (D12 + D9)
   let backend = await _pickBackend(ctx, binary);
 
-  // Cache vault (D10 multi-vault fallback caches the chosen vault for the run)
   let chosenVault: string | undefined;
   let opAbsPath: string | undefined;
   let keychainPath: string | undefined;
 
-  // Each secret gets processed: collect user input, branch on backend choice
-  // vs previous backend, potentially apply D13 migration prompt, and write to
-  // the chosen backend. The merged config is mutated in place.
   const merged: Record<string, unknown> = { ...previous };
   if (llm !== null) {
     const llmConfig: Record<string, unknown> = { provider: llm.provider, model: llm.model };
@@ -590,7 +571,6 @@ async function _runWizardCore(
     merged.llm = llmConfig;
   }
 
-  // intervals.api_key (optional)
   let intervalsAthleteId = prevIntervalsId ?? "";
   {
     const hasPrev = isNonEmptySecret(prevIntervalsKey);
@@ -613,7 +593,6 @@ async function _runWizardCore(
     keychainPath = result.keychainPath;
     backend = result.backend;
     if (result.yamlValue !== undefined) {
-      // Ask for athlete ID when the user typed a new key (reuse prev athlete id on keep).
       if (result.providedNewValue) {
         const athleteId = await text({
           message: say("cli.setup.intervalsIcuAthleteId", { platform: "intervals.icu" }),
@@ -630,16 +609,12 @@ async function _runWizardCore(
         athlete_id: intervalsAthleteId || "0",
       };
     } else if (prevIntervalsId) {
-      // User skipped the api_key prompt but a prior athlete_id exists (common
-      // when api_key comes from INTERVALS_API_KEY env var and only athlete_id
-      // is in YAML). Preserve it — don't silently wipe the section.
       merged.intervals = { athlete_id: prevIntervalsId };
     } else {
       delete merged.intervals;
     }
   }
 
-  // telegram.bot_token (optional)
   {
     const result = await _collectAndWriteSecret(
       ctx,
@@ -666,7 +641,6 @@ async function _runWizardCore(
     }
   }
 
-  // Confirm before writing when a prior config exists.
   if (existsSync(CONFIG_FILE)) {
     const ok = await confirm({
       message: say("cli.setup.update", { CONFIG_FILE: CONFIG_FILE }),
@@ -674,6 +648,7 @@ async function _runWizardCore(
     });
     handleCancel(ok, ctx, binary);
     if (!ok) {
+      _printOrphanCleanup(ctx, binary);
       log.info(say("cli.setup.noChangesWritten"));
       return;
     }
@@ -683,7 +658,6 @@ async function _runWizardCore(
 
   mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
   writeFileSync(CONFIG_FILE, toYaml(merged), { mode: 0o600 });
-  // Ensure perms on existing files created before this write
   chmodSync(CONFIG_FILE, 0o600);
 
   if (freshCodexCreds) {
@@ -694,11 +668,7 @@ async function _runWizardCore(
         writeFileSync(CONFIG_FILE, originalBytes, { mode: 0o600 });
         chmodSync(CONFIG_FILE, 0o600);
       } else {
-        try {
-          unlinkSync(CONFIG_FILE);
-        } catch {
-          /* best-effort */
-        }
+        tryRemoveFile(CONFIG_FILE);
       }
       cancel(
         say("cli.setup.failedToSaveOauthProfile", {
@@ -708,12 +678,8 @@ async function _runWizardCore(
       process.exit(1);
     }
   }
+  ctx.createdThisRun.length = 0;
 
-  // Operator capture runs AFTER config.yaml is committed: cancelling at the
-  // confirm-write prompt above leaves no orphan allowed-senders.json. Only fires
-  // for plain-string tokens — SecretRef tokens (1Password / keychain) defer to
-  // the CLI `add-sender` path. Capture is opportunistic; any failure logs and
-  // continues without aborting the wizard.
   const tgToken = (merged.telegram as { bot_token?: unknown } | undefined)?.bot_token;
   if (typeof tgToken === "string" && tgToken.length > 0) {
     await runOperatorCaptureStep(tgToken, binary, ctx);
@@ -732,7 +698,8 @@ async function runOperatorCaptureStep(
   binary: BinaryConfig,
   ctx: WizardCtx,
 ): Promise<void> {
-  const existing = loadAllowedSenders(CONFIG_DIR);
+  const dataDir = configuredDataDir();
+  const existing = loadAllowedSenders(dataDir);
   const hasAllowlist = existing.allowFrom.length > 0;
   if (hasAllowlist) {
     const reCapture = await confirm({
@@ -752,17 +719,19 @@ async function runOperatorCaptureStep(
     }
   }
 
+  const timeoutMs = envInt(binaryEnvVar(binary.binaryName, "SETUP_CAPTURE_TIMEOUT_MS")) ?? 60_000;
   log.info(
     say("cli.setup.setupWillRegisterYourTelegramAccount", {
       telegram: "Telegram",
-      seconds: cliPhrasebook().format.number(60, { useGrouping: false }),
+      seconds: cliPhrasebook().format.number(Math.round(timeoutMs / 1000), {
+        useGrouping: false,
+      }),
     }),
   );
-  const timeoutMs = envInt(binaryEnvVar(binary.binaryName, "SETUP_CAPTURE_TIMEOUT_MS")) ?? 60_000;
   const result = await captureAndPersistOperator({
     botToken,
     binary,
-    dataDir: CONFIG_DIR,
+    dataDir,
     phrasebook: cliPhrasebook(),
     timeoutMs,
     confirm: async (info) => {
@@ -795,6 +764,8 @@ async function runOperatorCaptureStep(
       );
       return;
     case "timeout":
+    case "skipped":
+    case "polling-failed":
       log.warn(
         say("cli.setup.noPairingCodeReceivedWithinThe", {
           binaryName: binary.binaryName,
@@ -873,8 +844,6 @@ async function _pickBackend(ctx: WizardCtx, binary: BinaryConfig): Promise<Backe
       hint: say("cli.setup.storedUnencryptedOnDiskMode", { permissions: "600" }),
     });
 
-    // op-signin is never the default: a bare Enter must not spawn an
-    // interactive `op signin` on headless installs.
     const initialValue = avail.keychain.available
       ? BACKEND_KEYCHAIN
       : avail.op.state === "ready"
@@ -893,7 +862,7 @@ async function _pickBackend(ctx: WizardCtx, binary: BinaryConfig): Promise<Backe
     if (picked === BACKEND_OP) return "op";
     if (picked === BACKEND_OP_SIGNIN) {
       if (avail.op.state !== "needs-signin") {
-        continue; // state changed underneath; re-detect
+        continue;
       }
       const opPath = avail.op.absolutePath;
       log.info(say("cli.setup.runningOpSigninCompleteThePrompt", { signInCommand: "op signin" }));
@@ -916,7 +885,6 @@ async function _pickBackend(ctx: WizardCtx, binary: BinaryConfig): Promise<Backe
       );
       continue;
     }
-    // Unreachable but keeps TS happy.
     return "plain";
   }
 }
@@ -940,10 +908,6 @@ function describeOpState(state: OpState): string {
   }
   return say("cli.setup.opCliError", { detail: detail });
 }
-
-// ============================================================================
-// SECRET INTAKE + WRITE
-// ============================================================================
 
 type CollectArgs = {
   field: SecretFieldPath;
@@ -989,7 +953,6 @@ async function _collectAndWriteSecret(
   const raw = typeof entered === "string" ? entered : "";
 
   if (raw.length === 0) {
-    // Enter-keep / Enter-skip branch.
     if (!hasPrev) {
       if (required) {
         cancel(say("cli.setup.isRequired", { label: label }));
@@ -1005,7 +968,6 @@ async function _collectAndWriteSecret(
       };
     }
 
-    // hasPrev === true. If backend matches prev, keep as-is.
     if (prevBackend === "unknown" || prevBackend === backend) {
       return {
         yamlValue: prevValue as string | SecretRef,
@@ -1017,7 +979,6 @@ async function _collectAndWriteSecret(
       };
     }
 
-    // D13 cross-backend keep-vs-paste prompt.
     const action = await select({
       message: say("cli.setup.switchBackendFromTo", {
         label: label,
@@ -1045,7 +1006,6 @@ async function _collectAndWriteSecret(
       };
     }
 
-    // Paste: re-prompt with a required value.
     const second = await password({
       message: say("cli.setup.pasteNewValue", { label: label }),
       validate: (v) =>
@@ -1060,7 +1020,6 @@ async function _collectAndWriteSecret(
     return await _writeToBackend(ctx, args, backend, cleanedSecond, binary);
   }
 
-  // Non-empty input: trim + size cap, then write to chosen backend.
   const cleaned = _processSecretInput(raw, field);
   if (cleaned.length === 0) {
     if (required) {
@@ -1122,7 +1081,6 @@ async function _writeToBackend(
     let resolvedVault: string;
 
     if (preExistingVault !== null) {
-      // Prompt Update / Keep / Cancel (D10 re-run flow)
       const action = await select({
         message: say("cli.setup.passwordItemAlreadyExistsInVault", {
           title: title,
@@ -1138,8 +1096,6 @@ async function _writeToBackend(
       });
       handleCancel(action, ctx, binary);
       if (action === "cancel") {
-        // Mirror the SIGINT/clack-cancel paths: print manual cleanup for any
-        // items already created earlier in this run.
         _printOrphanCleanup(ctx, binary);
         process.exit(0);
       }
@@ -1207,7 +1163,6 @@ async function _writeToBackend(
     };
   }
 
-  // keychain
   const keychainPath = args.keychainPathRef.current ?? (await keychainLoginPath());
   const account = FIELD_KEYCHAIN_ACCOUNT[field];
   const preExisted = await keychainItemExists(account, keychainPath).catch(() => false);
@@ -1263,10 +1218,6 @@ async function preCheckOpExistence(
   title: string,
   knownVault: string | undefined,
 ): Promise<string | null> {
-  // Let opItemGet throws propagate. The NOT_AN_ITEM_RE branch inside opItemGet
-  // is the only genuine not-exists signal; everything else (timeout, auth
-  // failure, non-JSON stdout) is a real error that would otherwise silently
-  // become "item doesn't exist" and cause a duplicate item to be created.
   const res = await opItemGet(opAbsPath, title, knownVault);
   return res.exists ? res.vaultName : null;
 }
@@ -1299,8 +1250,6 @@ async function createOpItem(
 }
 
 async function discoverOpAbsPath(): Promise<string> {
-  // Re-run detection to get the absolute op path; detectBackends caches
-  // nothing, but this runs once per new-value secret write at most.
   const avail = await detectBackends();
   if (avail.op.state === "ready") return avail.op.absolutePath;
   if (avail.op.state === "needs-signin") return avail.op.absolutePath;
@@ -1311,10 +1260,6 @@ async function discoverOpAbsPath(): Promise<string> {
     }),
   );
 }
-
-// ============================================================================
-// GUARDED CLEANUP (D11)
-// ============================================================================
 
 export async function _guardedCleanup(ctx: WizardCtx, binary: BinaryConfig): Promise<void> {
   const orphans = ctx.createdThisRun.filter((e) => !e.preExistedBeforeWizard);
@@ -1359,7 +1304,6 @@ export async function _guardedCleanup(ctx: WizardCtx, binary: BinaryConfig): Pro
           value1: err instanceof Error ? err.message : String(err),
         }),
       );
-      // Continue best-effort — don't stop on the first failure.
     }
   }
 }

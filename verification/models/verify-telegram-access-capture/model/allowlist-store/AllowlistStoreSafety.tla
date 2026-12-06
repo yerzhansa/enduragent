@@ -6,14 +6,19 @@ EXTENDS Naturals
 \* createAuthMiddleware fail-closed behavior, and buffered/in-flight turn
 \* revocation checks.
 \*
-\* Code anchors (sync commit 161fde5cb):
+\* Code anchors (sync commit 9227e874b):
 \*   - packages/core/src/channels/allowed-senders.ts:
-\*       accessFenceActive, loadAllowedSendersWithSource, lockfileIsStale,
-\*       windowsLockfileIsStale, acquireLockfile, releaseLockfile,
-\*       withAllowedSendersLock, publishAccessFenceLocked,
-\*       removeAccessFenceLocked, commitAllowedSendersLocked,
+\*       accessFenceActive, markAccessFenceUncertain, loadAllowedSendersWithSource,
+\*       inspectLockClaim, writeExclusiveClaim, reclaimStaleLockfile,
+\*       acquireLockfile, releaseLockfile, withAllowedSendersLock,
+\*       publishAccessFenceLocked, removeAccessFenceLocked,
+\*       commitAllowedSendersLocked, loadAllowedSendersForRecovery,
 \*       mutateAllowedSenders, resetDesktopAllowedSenders,
 \*       bindDesktopTelegramAccess, addSender, removeSender
+\*   - packages/core/src/channels/allowed-senders-files.ts:
+\*       writeClaimFile
+\*   - packages/core/src/config.ts:
+\*       configuredDataDir
 \*   - packages/core/src/channels/telegram-access.ts:
 \*       evaluateAccess, createAuthMiddleware
 \*   - packages/core/src/run-binary.ts:
@@ -24,8 +29,8 @@ EXTENDS Naturals
 \*       flushBufferedChat, runTurn, bufferChatMessage
 
 CONSTANTS
-  LockEnoentTriggersUnlink,            \* allowed-senders.ts: lockfileIsStale treats ENOENT as stale and acquireLockfile calls unlinkSync(lockPath)
-  LockStaleUnlinkChecksOwner,          \* allowed-senders.ts: acquireLockfile verifies stale lock identity atomically instead of blind unlinkSync(lockPath)
+  LockEnoentTriggersUnlink,            \* allowed-senders.ts: a lock released before inspectLockClaim reads it is treated as stale and unlinked
+  LockStaleUnlinkChecksOwner,          \* allowed-senders.ts: reclaimStaleLockfile unlinks only while holding the exclusive reclaim claim for the exact stale content
   CliAllowlistUsesConfigDataDir,       \* run-binary.ts: runAllowlistCommand targets config.dataDir instead of CONFIG_DIR
   SetupCaptureUsesConfigDataDir,       \* setup.ts: runOperatorCaptureStep targets config.dataDir instead of CONFIG_DIR
   FenceMarksUncertainAfterWrite,       \* allowed-senders.ts: publishAccessFenceLocked marks uncertainAccessFences only after durable write
@@ -177,7 +182,7 @@ LockLinkAttempt ==
     /\ UNCHANGED storeVars
     /\ UNCHANGED violationVars
 
-\* acquireLockfile catch EEXIST: lockfileIsStale(lockPath) / windowsLockfileIsStale.
+\* acquireLockfile catch EEXIST: inspectLockClaim(lockPath) reports missing, live or stale.
 LockCheckStale ==
   \E p \in Procs :
     /\ StoreCanonicalForLockRace
@@ -204,7 +209,8 @@ LockUnlinkAfterEnoent ==
     /\ UNCHANGED storeVars
     /\ UNCHANGED violationVars
 
-\* acquireLockfile if (stale): unlink stale dead-PID lockfile (atomic check vs blind unlinkSync).
+\* reclaimStaleLockfile: the exclusive reclaim claim named after the stale content makes the
+\* re-read and unlinkSync(lockPath) one atomic step against every other reclaimer.
 LockUnlinkStale ==
   \E p \in Procs :
     /\ StoreCanonicalForLockRace
