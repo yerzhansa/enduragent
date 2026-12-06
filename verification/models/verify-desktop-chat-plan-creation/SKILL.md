@@ -11,16 +11,16 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log ab3c2f955..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log e159824a2..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `ab3c2f955`
+**Last confirmed sync commit:** `e159824a2`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
 | `model/creation-lifecycle/PlanCreationLifecycle.tla` | `openActivate` vs `receive(null)` ghost modal, `startCommandId` replay after discard (`projectAt` status coercion), `/plan` lock guards, empty-draft activation guard, `outputFingerprint` drift check | `apps/desktop-renderer/src/chat/plan-creation-flow.ts` (`install`, `start`, `confirmDiscard`, `openActivate`, `confirmActivate`); `packages/coach/src/plan-creation-operations.ts` (`projectAt`, `plan_creation.start`, `plan_creation.activate`); `apps/desktop-renderer/src/chat/controller.ts` (`openPlanCreation`, `submit`) |
-| `model/command-limits/PlanCreationCommandLimits.tla` | `readLimits` cancellation token across step switches, `drainCommands` queue clear on server rejection, `edit`/`openDiscard` guards while busy or reading, `previewLimits` token guard | `apps/desktop-renderer/src/chat/plan-creation-flow.ts` (`previewLimits`, `drainCommands`, `enqueue`, `busy`, `edit`, `readLimits`, `openDiscard`) |
+| `model/command-limits/PlanCreationCommandLimits.tla` | `readLimits` cancellation token across step switches and background card installs that replace the Limits editor, `drainCommands` queue clear on server rejection, `edit`/`openDiscard` guards while busy or reading, `previewLimits` token guard | `apps/desktop-renderer/src/chat/plan-creation-flow.ts` (`previewLimits`, `drainCommands`, `enqueue`, `busy`, `edit`, `readLimits`, `openDiscard`) |
 
 ## One-command run
 
@@ -37,23 +37,32 @@ node verification/models/verify-desktop-chat-plan-creation/scripts/check.ts --tr
 node verification/models/verify-desktop-chat-plan-creation/scripts/check.ts --confirm
 ```
 
-Exit codes: `0` OK, `1` regression or drift, `2` Java/TLC missing, `3` covered code changed since `ab3c2f955`.
+Exit codes: `0` OK, `1` regression or drift, `2` Java/TLC missing, `3` covered code changed since `e159824a2`.
 
 ## Rules checked (plain English)
 
-### Open findings at `ab3c2f955`
+### Open findings at `e159824a2`
 
-| Finding | Rule | Plain-English Property | Harm |
-| --- | --- | --- | --- |
-| `PCR-1` | `ActivateDialogNeverOpensWithoutDraft` | The Activate confirmation dialog never opens after Plan Creation has been cleared or lost its valid draft. | A background `receive(null)` while `openActivate()` awaits `plan.list` leaves `confirmation = "activate"` with `model === null`, blocking chat (`blocksWork() = true`) with a ghost dialog whose Confirm button no-ops. |
-| `PCR-2` | `StaleReadLimitsNeverCorruptsFreshEditor` | A stale `plan_creation.read_limits` response from an earlier Limits editor never mutates a freshly opened Limits editor. | Leaving and re-entering Limits while `read_limits` is in flight injects old rules/errors because `readLimits()` lacks a cancellation token. |
-| `PCR-3` | `RejectedCommandStopsQueueAndNeverLeaksError` | A rejected queued Plan Creation command clears remaining queued commands instead of continuing and leaking a stale error banner. | Queued commands keep executing on top of a rejected state and leave the first rejection's error banner displayed even after succeeding. |
-| `PCR-4` | `DiscardedCreationNeverResurrectedByStartReplay` | Starting Plan Creation after discarding an earlier one creates a fresh creation instead of resurrecting the discarded one. | After a transport drop during `start()`, `startCommandId` survives `receive()` + `confirmDiscard()`, and server `projectAt()` coerces `status: "discarded"` to `"in-progress"`, returning a zombie card whose edits all fail with `no-unfinished-creation`. A fix counts only when `install()` clears `startCommandId`, or `plan_creation.start` checks a replayed creation for a finished status; clearing it in `confirmDiscard()` alone leaves the transport-drop path open. |
-| `PCR-5` | `SlashPlanRespectsModalAndChangeCheckLocks` | Submitting `/plan` is refused while a discard/activate modal or Plan Change Answer Check is active. | `/plan` bypasses `planCreationFlow.blocksWork()` and `pendingChangeCheck()`, stealing focus behind open dialogs or colliding with a docked Answer Check. A fix counts only when `openPlanCreation()` checks both guards, since `/plan` reaches it directly. |
-| `PCR-6` | `NoStepSwitchOrDiscardDuringActiveReadOrWrite` | Switching steps or opening Discard is blocked while `read_limits` or queued writes are in flight. | `edit()` omits `busy()` and `limits.reading`, and `openDiscard()` omits `limits.reading`. |
+None. All six findings are fixed.
+
+### Fixed findings
+
+Each fix landed after a red test that replays the counterexample: PCR-5's is in `apps/desktop-renderer/tests/chat-controller.test.ts`, the others are in `apps/desktop-renderer/tests/plan-creation-flow.test.ts`.
+
+| Finding | Rule | Red test | Fix | What the fix does |
+| --- | --- | --- | --- | --- |
+| `PCR-1` | `ActivateDialogNeverOpensWithoutDraft` | `79b67806c` | `68181dd60` | `openActivate()` re-checks `model?.draft` for workouts after `plan.list` resolves, so a background `receive(null)` or a card without a draft leaves the dialog closed and the flow idle. |
+| `PCR-2` | `StaleReadLimitsNeverCorruptsFreshEditor` | `26ff07758` | `f1b6f1fd7` | `syncLimitsEditor()` bumps `limitsToken` for each new Limits editor, and `readLimits()` drops a response whose token no longer matches. |
+| `PCR-3` | `RejectedCommandStopsQueueAndNeverLeaksError` | `2fea034f2` | `e28b1c31d` | `drainCommands()` clears the queue when a command comes back rejected, as it already did on a thrown error. |
+| `PCR-4` | `DiscardedCreationNeverResurrectedByStartReplay` | `637220974` | `06fd21b35` | `install()` clears `startCommandId`, so a creation that arrives or leaves ends any lost start's replay. |
+| `PCR-5` | `SlashPlanRespectsModalAndChangeCheckLocks` | `a59e1a9b0` | `3ee0acdae` | `openPlanCreation()`, which `/plan` reaches directly, refuses while `planCreationFlow.blocksWork()` or `pendingChangeCheck()` is set, so `/plan` stays in the composer and takes no focus. |
+| `PCR-6` | `NoStepSwitchOrDiscardDuringActiveReadOrWrite` | `cd6046f0f` | `f0c34dd41` | `edit()` refuses while `busy()` or `limits.reading`, and `openDiscard()` also refuses while `limits.reading`. `busy()` itself is unchanged, so the Limits field stays usable during a read. |
+
+`16a49fa8e` updated the models with the fixes: `FinishOpenActivate` now carries the `InstallNullInvalidatesOpenActivate` check (the `plan.list` call stays in flight after `receive(null)`), and `BackgroundRefreshReplacesEditor` keeps the stale `read_limits` path reachable once `edit()` is guarded.
 
 ### Holding regression guards
 
+- The six fixed findings above now hold, and each has a broken variant that still fails.
 - `EmptyDraftNeverActivates`: `openActivate()` refuses drafts with zero workouts.
 - `DriftedDraftRequiresFreshReview`: `plan_creation.activate` returns `draft-changed` if `outputFingerprint` drifted.
 - `StalePreviewNeverOverwritesLimitsSummary`: `previewLimits()` discards responses whose token does not match `previewToken`.

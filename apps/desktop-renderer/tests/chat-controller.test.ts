@@ -29,6 +29,7 @@ import type {
   PlanCreationSetRpcResult,
   PlanCreationStartRpcParams,
   PlanCreationStartRpcResult,
+  PlanChangePendingCheck,
   QueuedChatMessage,
   TurnEvent,
   GetTimelinePageRpcResult,
@@ -2242,6 +2243,61 @@ describe("Plan creation and feedback slash commands", () => {
     expect(start).not.toHaveBeenCalled();
     expect(saveText).toHaveBeenCalledWith("");
     expect(chatMessages(fake)).toEqual([]);
+    controller.dispose();
+  });
+
+  it.each(["discard", "activate"] as const)(
+    "keeps /plan in the composer while the Plan creation %s dialog is open",
+    async (dialog) => {
+      const saveText = vi.fn(async () => emptyComposer());
+      const fake = client(replies(), {
+        listPlanningRequests: async () => ({
+          deliveries: [],
+          planCreation: planCreationCard(dialog === "discard" ? "goal" : "draft"),
+        }),
+        saveAttachmentDraftText: saveText,
+      });
+      const { controller, controls } = subject(fake);
+      await controller.start();
+      if (dialog === "discard") controller.openPlanCreationDiscard();
+      else await controller.openPlanCreationActivate();
+      const before = controls.at(-1)?.planCreation;
+      expect(before).toMatchObject({ [`${dialog}ConfirmationOpen`]: true });
+
+      await expect(controller.submit("/plan")).resolves.toBe(false);
+
+      expect(controls.at(-1)?.planCreation).toMatchObject({
+        [`${dialog}ConfirmationOpen`]: true,
+        focusRequest: before?.focusRequest ?? null,
+      });
+      expect(saveText).not.toHaveBeenCalledWith("");
+      controller.dispose();
+    },
+  );
+
+  it("keeps /plan in the composer while a Plan change Answer Check is docked", async () => {
+    const check: PlanChangePendingCheck = {
+      schemaVersion: 1,
+      checkId: "change-check-test",
+      commandId: "change-command-test",
+      sourceVersion: 7,
+      attempt: 1,
+      state: "busy",
+      submission: { field: "change", text: "Keep my weekly training to six hours" },
+    };
+    const start =
+      vi.fn<(request: PlanCreationStartRpcParams) => Promise<PlanCreationStartRpcResult>>();
+    const saveText = vi.fn(async () => emptyComposer());
+    const fake = client(replies(), { startPlanCreation: start, saveAttachmentDraftText: saveText });
+    const { controller, controls, readPlanLibrary } = subject(fake);
+    readPlanLibrary.mockReturnValue({ ...emptyLibrary(), pendingChangeCheck: check });
+    await controller.start();
+
+    await expect(controller.submit("/plan")).resolves.toBe(false);
+
+    expect(start).not.toHaveBeenCalled();
+    expect(controls.at(-1)?.planCreation?.value ?? null).toBeNull();
+    expect(saveText).not.toHaveBeenCalledWith("");
     controller.dispose();
   });
 

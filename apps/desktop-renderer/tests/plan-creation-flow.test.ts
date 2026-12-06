@@ -1,4 +1,8 @@
-import type { PlanCreationLimitRule, PlanCreationWeek } from "@enduragent/coach-contract";
+import type {
+  PlanCreationCardModel,
+  PlanCreationLimitRule,
+  PlanCreationWeek,
+} from "@enduragent/coach-contract";
 import { describe, expect, it, vi } from "vitest";
 import { CHAT_PLAN_CREATION_FAILURE_COPY } from "../src/chat/controller-helpers";
 import {
@@ -111,6 +115,35 @@ describe("plan creation flow", () => {
     });
   });
 
+  it("starts a fresh card after a discard when an earlier start lost its reply", async () => {
+    const lost = planCreationCard("goal");
+    const fresh = planCreationCard("goal", { creationId: "01J0000000000000000000000E" });
+    const replies = new Map<unknown, PlanCreationCardModel>();
+    const test = harness({
+      "plan_creation.start": ({ commandId }) => {
+        const replay = replies.get(commandId);
+        if (replay !== undefined)
+          return { status: "started", outcome: "resumed", planCreation: replay };
+        if (replies.size === 0) {
+          replies.set(commandId, lost);
+          throw new TypeError("connection lost");
+        }
+        replies.set(commandId, fresh);
+        return { status: "started", outcome: "created", planCreation: fresh };
+      },
+      "plan_creation.discard": () => ({ status: "discarded" }),
+    });
+    test.flow.receive(null);
+    await test.flow.start();
+    test.flow.receive(lost);
+    test.flow.openDiscard();
+    await test.flow.confirmDiscard();
+
+    await test.flow.start();
+
+    expect(test.flow.surface().value?.creationId).toBe(fresh.creationId);
+  });
+
   it("keeps only the newest answer for a key while an earlier one is still saving", async () => {
     const first = deferred<unknown>();
     const replies = [
@@ -147,6 +180,35 @@ describe("plan creation flow", () => {
     await test.flow.set({ key: "week", value: HISTORY_WEEK });
     expect(test.flow.surface()).toMatchObject({
       value: returned,
+      error: CHAT_PLAN_CREATION_FAILURE_COPY,
+    });
+  });
+
+  it("drops queued answers once the coach rejects an earlier one and keeps its failure", async () => {
+    const first = deferred<unknown>();
+    const test = harness({
+      "plan_creation.set": () => first.promise,
+      "plan_creation.quick_change": () => ({
+        status: "set",
+        planCreation: planCreationCard("draft", { version: 10 }),
+      }),
+    });
+    test.flow.receive(planCreationCard("draft", { version: 4 }));
+    const saving = test.flow.set({ key: "week", value: HISTORY_WEEK });
+    await vi.waitFor(() => expect(test.sent("plan_creation.set")).toHaveLength(1));
+    void test.flow.quickChange("one-less-hard-day");
+
+    first.resolve({
+      status: "rejected",
+      reason: "stale-version",
+      planCreation: planCreationCard("draft", { version: 9 }),
+    });
+    await saving;
+
+    expect(test.sent("plan_creation.quick_change")).toEqual([]);
+    expect(test.flow.surface()).toMatchObject({
+      value: { version: 9 },
+      busy: false,
       error: CHAT_PLAN_CREATION_FAILURE_COPY,
     });
   });
@@ -239,6 +301,84 @@ describe("plan creation flow", () => {
     });
   });
 
+  it("drops typed limits that return after another card replaced the Limits editor", async () => {
+    const read = deferred<unknown>();
+    const test = harness({
+      "plan_creation.preview": () => ({ status: "no-workouts", explanation: "Too little time." }),
+      "plan_creation.read_limits": () => read.promise,
+    });
+    test.flow.receive(planCreationCard("limits"));
+    const reading = test.flow.readLimits("Away 24 to 27 Dec, only gravel");
+    await vi.waitFor(() => expect(test.sent("plan_creation.read_limits")).toHaveLength(1));
+
+    test.flow.receive(planCreationCard("limits", { creationId: "01J0000000000000000000000D" }));
+    read.resolve({ status: "read", rules: [TIME_OFF], unmatched: ["only gravel"] });
+    await reading;
+
+    expect(test.flow.surface().limits).toMatchObject({
+      rules: [],
+      unmatched: [],
+      reading: false,
+      readFailed: false,
+    });
+  });
+
+  it("keeps typed limits when the unsaved preview returns while they are read", async () => {
+    const preview = deferred<unknown>();
+    const read = deferred<unknown>();
+    const test = harness({
+      "plan_creation.preview": () => preview.promise,
+      "plan_creation.read_limits": () => read.promise,
+    });
+    test.flow.receive(planCreationCard("limits"));
+    const reading = test.flow.readLimits("no hard Saturdays");
+    await vi.waitFor(() => expect(test.sent("plan_creation.read_limits")).toHaveLength(1));
+
+    preview.resolve({ status: "no-workouts", explanation: "Too little time." });
+    await vi.waitFor(() => expect(test.flow.surface().limits?.preview).not.toBeNull());
+    read.resolve({ status: "read", rules: [HARD_SATURDAY], unmatched: [] });
+    await reading;
+
+    expect(test.flow.surface().limits).toMatchObject({ rules: [HARD_SATURDAY], reading: false });
+  });
+
+  it("keeps the shown step while an answer saves", async () => {
+    const saving = deferred<unknown>();
+    const test = harness({ "plan_creation.set": () => saving.promise });
+    test.flow.receive(planCreationCard("draft", { version: 4 }));
+    const set = test.flow.set({ key: "week", value: HISTORY_WEEK });
+    await vi.waitFor(() => expect(test.sent("plan_creation.set")).toHaveLength(1));
+
+    test.flow.edit("goal");
+
+    expect(test.flow.surface().editing).toBeNull();
+    saving.resolve({ status: "set", planCreation: planCreationCard("draft", { version: 5 }) });
+    await set;
+  });
+
+  it("keeps the Limits step and Discard closed while typed limits are read", async () => {
+    const read = deferred<unknown>();
+    const test = harness({
+      "plan_creation.preview": () => ({ status: "no-workouts", explanation: "Too little time." }),
+      "plan_creation.read_limits": () => read.promise,
+    });
+    test.flow.receive(planCreationCard("limits"));
+    const reading = test.flow.readLimits("no hard Saturdays");
+    await vi.waitFor(() => expect(test.sent("plan_creation.read_limits")).toHaveLength(1));
+
+    test.flow.edit("goal");
+    test.flow.openDiscard();
+
+    expect(test.flow.surface()).toMatchObject({
+      editing: null,
+      discardConfirmationOpen: false,
+      limits: { reading: true },
+    });
+    read.resolve({ status: "read", rules: [HARD_SATURDAY], unmatched: [] });
+    await reading;
+    expect(test.flow.surface().limits?.rules).toEqual([HARD_SATURDAY]);
+  });
+
   it("opens an answered step from the Draft and returns to the Draft when it saves", async () => {
     const test = harness({
       "plan_creation.preview": () => ({
@@ -329,6 +469,35 @@ describe("plan creation flow", () => {
     });
     expect(test.refreshPlan).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ["is cleared", null],
+    [
+      "loses its workouts",
+      planCreationCard("draft", {
+        version: 4,
+        draft: null,
+        draftProblem: { reason: "no-workouts", explanation: "Your limits leave no room." },
+        quickChanges: [],
+      }),
+    ],
+  ])(
+    "does not open activation when the card %s while the Plan library is read",
+    async (_, next) => {
+      const list = deferred<unknown>();
+      const test = harness({ "plan.list": () => list.promise });
+      test.flow.receive(planCreationCard("draft"));
+      const opening = test.flow.openActivate();
+      await vi.waitFor(() => expect(test.sent("plan.list")).toHaveLength(1));
+
+      test.flow.receive(next);
+      list.resolve({ active: null });
+      await opening;
+
+      expect(test.flow.surface()).toMatchObject({ activateConfirmationOpen: false, busy: false });
+      expect(test.flow.blocksWork()).toBe(false);
+    },
+  );
 
   it("does not open activation for a Draft with no workouts", async () => {
     const card = planCreationCard("draft", {
