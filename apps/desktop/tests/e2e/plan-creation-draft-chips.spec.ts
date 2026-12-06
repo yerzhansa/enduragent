@@ -43,8 +43,17 @@ test.describe("Plan creation's Draft chips", () => {
       const draft = draftCard(page);
       await expect(draft.getByRole("group", { name: "Edit the Draft" })).toBeVisible();
 
+      const firstDay = await page.evaluate(
+        () =>
+          (window as unknown as { enduragentAuth: { platform: { firstDayOfWeek: number } } })
+            .enduragentAuth.platform.firstDayOfWeek,
+      );
       let popover = await openChip(page, /^Starts Mon 5 Jan/u);
-      await expect(popover).toContainText("The next Monday, the first day of your week.");
+      await expect(popover).toContainText(
+        firstDay === 1
+          ? "The next Monday, the first day of your week."
+          : "The first day of your next week.",
+      );
       await popover.getByRole("button", { name: "Wed 7 Jan", exact: true }).click();
       await expect(draftChip(page, /^Starts Wed 7 Jan/u)).toBeVisible();
       expect((await card(scenario)).overrides.start).toBe("1998-01-07");
