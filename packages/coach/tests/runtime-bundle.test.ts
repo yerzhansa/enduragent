@@ -23,7 +23,7 @@ function fakeBundle(name: string, hold: Promise<void>): RuntimeBundle {
   };
   return {
     intentTranslator: { translateIntent: () => held(name) },
-    coachText: { writeCoachText: () => held(name) },
+    coachText: { writeCoachText: () => held(name), writeMorningCheck: () => held(name) },
     engine: {
       chat: () => held({ text: name }),
       stopChat: async () => ({ stopped: true, from: name }),
@@ -54,6 +54,10 @@ const TURNS: readonly [string, (runtime: Runtime) => Promise<unknown>][] = [
   [
     "writeCoachText",
     (runtime) => runtime.coachText.writeCoachText({} as never, new AbortController().signal),
+  ],
+  [
+    "writeMorningCheck",
+    (runtime) => runtime.coachText.writeMorningCheck({} as never, new AbortController().signal),
   ],
 ];
 

@@ -76,6 +76,7 @@ interface AuthBridge {
   getTimelinePage(input: unknown, ...args: unknown[]): Promise<unknown>;
   searchTimeline(input: unknown, ...args: unknown[]): Promise<unknown>;
   listTimelineDays(input: unknown, ...args: unknown[]): Promise<unknown>;
+  answerCoachCard(input: unknown, ...args: unknown[]): Promise<unknown>;
   getConversationHistory(...args: unknown[]): Promise<unknown>;
   deleteConversationHistory(scope: unknown, ...args: unknown[]): Promise<unknown>;
   getConversationMigration(...args: unknown[]): Promise<unknown>;
@@ -395,6 +396,7 @@ describe("desktop preload ChatGPT auth", () => {
         "getUpdateState",
         "getDaemonConnection",
         "getTimelinePage",
+        "answerCoachCard",
         "getConversationHistory",
         "getConversationMigration",
         "getPlanningReadModel",
@@ -1438,6 +1440,44 @@ describe("desktop preload ChatGPT auth", () => {
     await expect(bridge.searchTimeline({ query: "knee", limit: 10 })).rejects.toBeInstanceOf(
       TypeError,
     );
+  });
+
+  it("sends one typed card answer and refuses free text before IPC", async () => {
+    const answered = {
+      schemaVersion: 1,
+      status: "answered",
+      item: {
+        seq: 5,
+        localDay: "1998-07-06",
+        entry: {
+          kind: "card-resolved",
+          recordedAt: "1998-07-06T07:00:00.000Z",
+          cardId: "card:morning-check:1998-07-06",
+          resolution: { answer: "ride-as-planned" },
+        },
+      },
+    };
+    mocks.invoke.mockResolvedValueOnce(answered);
+
+    await expect(
+      bridge.answerCoachCard({ answer: "ride-as-planned", localDay: "1998-07-06" }),
+    ).resolves.toEqual(answered);
+    expect(mocks.invoke).toHaveBeenCalledWith("desktop:answer-coach-card", {
+      answer: "ride-as-planned",
+      localDay: "1998-07-06",
+    });
+
+    mocks.invoke.mockClear();
+    for (const args of [
+      [{ answer: "ride-as-planned", localDay: "1998-07-06", text: "Easier please" }],
+      [{ answer: "make-it-easier", localDay: "1998-07-06" }],
+      [{ answer: "ride-as-planned", localDay: "1998-07-06" }, {}],
+    ]) {
+      await expect(
+        (bridge.answerCoachCard as (...input: unknown[]) => Promise<unknown>)(...args),
+      ).rejects.toBeInstanceOf(TypeError);
+    }
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
   it("validates and copies the Planning-owned read model", async () => {
