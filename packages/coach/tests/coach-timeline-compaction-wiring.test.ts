@@ -1,5 +1,11 @@
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { morningCheckCardId, type MorningCheckCard } from "@enduragent/coach-contract";
+import { runMigrations } from "@enduragent/kernel/store";
+import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
+import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
+import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
 import {
   FIRST_DAY_MS,
   openContinuousCoach,
@@ -12,6 +18,15 @@ import {
 } from "./helpers/continuous-coach.js";
 
 const cleanups: (() => void | Promise<void>)[] = [];
+
+const MORNING: MorningCheckCard = {
+  cardType: "morning-check",
+  localDay: "1998-03-02",
+  workout: { planWorkoutId: `${"0".repeat(24)}11`, name: "Sweet spot 3 x 12", durationS: 5_400 },
+  facts: { hrv: null, sleepS: 20_400, form: null, restingHeartRateBpm: null },
+  body: null,
+  actions: ["ride-as-planned", "make-it-easier"],
+};
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -96,5 +111,41 @@ describe("desktop timeline compaction wiring", () => {
     expect(order).toEqual(["flush finished", "cleanup started"]);
     expect(provider.calls("flush")).toHaveLength(1);
     expect(provider.calls("compact")).toHaveLength(0);
+  });
+});
+
+describe("desktop timeline card wiring", () => {
+  it("writes no card while the conversation move has failed, and writes it once Try again moves it", async () => {
+    const fixture = copyFixtureHome("three-conversations");
+    cleanups.push(() => rmSync(fixture.root, { recursive: true, force: true }));
+    const storePath = join(tempRoot(cleanups), "store.sqlite");
+    const seeded = openSqliteStorage(storePath);
+    await runMigrations(seeded, MIGRATIONS);
+    await seeded.run(`CREATE TRIGGER reject_migration BEFORE INSERT ON coach_timeline_entry
+WHEN NEW.source = 'migrated'
+BEGIN SELECT RAISE(ABORT, 'Synthetic migration failure'); END`);
+    await seeded.close();
+    const coach = await openContinuousCoach({
+      root: fixture.home,
+      storePath,
+      clock: { ms: FIRST_DAY_MS },
+      provider: new StubProvider(),
+    });
+    cleanups.push(() => coach.close());
+    const cardId = morningCheckCardId(MORNING.localDay);
+    expect(await coach.timeline.operations.getConversationMigration({})).toMatchObject({
+      status: "failed",
+    });
+
+    await coach.timeline.cards.post(cardId, MORNING);
+    expect(await coach.timeline.cards.has(cardId)).toBe(false);
+
+    await coach.store.run("DROP TRIGGER reject_migration");
+    expect(await coach.timeline.operations.retryConversationMigration({})).toEqual({
+      schemaVersion: 1,
+      status: "done",
+    });
+    await coach.timeline.cards.post(cardId, MORNING);
+    expect(await coach.timeline.cards.has(cardId)).toBe(true);
   });
 });
