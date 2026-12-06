@@ -184,6 +184,41 @@ describe("background compaction of the desktop conversation", () => {
     expect((await second.repository.readContextState())?.flushedThroughSeq).toBe(flushedBefore);
   });
 
+  it("moves the flush watermark at the flush's first memory write, so a kill before the flush returns flushes nothing twice (TL-3)", async () => {
+    const root = tempRoot(cleanups);
+    const storePath = join(root, "store.sqlite");
+    const clock: Clock = { ms: FIRST_DAY_MS };
+    const before = new StubProvider();
+    const wrote = signal();
+    before.answers.flush = async (request) => {
+      const tools = request.options.tools as
+        | Record<string, { execute?: (input: unknown, options: never) => Promise<unknown> }>
+        | undefined;
+      await tools?.memory_write?.execute?.(
+        { section: "goals", content: "Ride a hilly century in June." },
+        {} as never,
+      );
+      wrote.fire();
+      return abortable<string>(request.options.signal);
+    };
+    const killed = await openContinuousCoach({ root, storePath, clock, provider: before });
+    cleanups.push(() => killed.close());
+    await seedTurns(killed, clock, syntheticTurns(80, "early"), "early");
+    killed.timeline.compaction.request();
+    await wrote.promise;
+    const flushedAtKill = (await killed.repository.readContextState())?.flushedThroughSeq ?? 0;
+
+    const after = new StubProvider();
+    const restarted = await openContinuousCoach({ root, storePath, clock, provider: after });
+    cleanups.push(() => restarted.close());
+    await vi.waitFor(async () => expect(await episodes(restarted.repository)).toHaveLength(1));
+
+    expect({ flushedAtKill, flushesAfterRestart: after.calls("flush").length }).toEqual({
+      flushedAtKill: (await episodes(restarted.repository))[0]?.lastSeq,
+      flushesAfterRestart: 0,
+    });
+  });
+
   it("sends the request in the order of ADR-0093 §2.3 with block 2 byte-identical on the same day", async () => {
     const provider = new StubProvider();
     const { clock, coach } = await open(provider, { athleteData });

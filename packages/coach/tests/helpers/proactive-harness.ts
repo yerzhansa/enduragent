@@ -115,7 +115,7 @@ export async function proactiveHarness(
     now: ticking,
     timezone: () => TIMEZONE,
     credentialRejected: () => rejected,
-    rideDebriefsAfterSync: async () => undefined,
+    rideDebriefs: { afterSync: async () => undefined, postKept: async () => undefined },
     enabled: true,
     closing: () => false,
     scheduler: {

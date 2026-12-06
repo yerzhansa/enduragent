@@ -23,6 +23,7 @@ export interface RideDebriefDeps extends RideReadDeps {
 export interface RideDebriefs {
   posted(activityId: string): Promise<void>;
   afterSync(): Promise<void>;
+  postKept(): Promise<void>;
 }
 
 function rounded(value: number | null): number | null {
@@ -66,21 +67,47 @@ export function createRideDebriefs(deps: RideDebriefDeps): RideDebriefs {
   const reviews = createActivityReviewRepository(deps.store);
   let running: Promise<void> = Promise.resolve();
 
-  const syncedRides = async (): Promise<void> => {
-    const today = deps.todayDateKey();
+  const posted = async (activityId: string): Promise<void> => {
+    const cardId = rideDebriefCardId(activityId);
+    if (await deps.cards.has(cardId)) return;
+    const read = await readRideInPlan(deps, activityId);
+    if (read === undefined || !recent(read.ride, deps.todayDateKey())) return;
+    const verdict = (await reviews.read(activityId))?.verdict;
+    if (verdict?.state !== "kept") return;
+    await deps.cards.post(cardId, rideDebriefCard(read.ride, verdict.text));
+  };
+
+  const recentRides = async (today: number): Promise<PlanCalendarRide[]> => {
     const read = await readRides(deps, {
       startDateKey: addCivilDays(today, -1),
       endDateKey: today,
     });
-    const rides = [...read.rides]
+    return [...read.rides]
       .filter((ride) => ride.match.kind !== "suggested" && recent(ride, today))
       .sort(
         (left, right) =>
           right.startEpochSeconds - left.startEpochSeconds ||
           left.activityId.localeCompare(right.activityId),
       );
-    for (const ride of rides) {
+  };
+
+  const kept = async (activityId: string): Promise<boolean> =>
+    (await reviews.read(activityId))?.verdict?.state === "kept";
+
+  const keptRides = async (): Promise<void> => {
+    for (const ride of await recentRides(deps.todayDateKey())) {
+      if (await kept(ride.activityId)) await posted(ride.activityId);
+    }
+  };
+
+  const syncedRides = async (): Promise<void> => {
+    const today = deps.todayDateKey();
+    for (const ride of await recentRides(today)) {
       if (await deps.cards.has(rideDebriefCardId(ride.activityId))) continue;
+      if (await kept(ride.activityId)) {
+        await posted(ride.activityId);
+        continue;
+      }
       const review = deps.review();
       const first = await review.synced(ride.activityId, isoOf(today));
       if (!waitingForFile(first)) continue;
@@ -90,19 +117,15 @@ export function createRideDebriefs(deps: RideDebriefDeps): RideDebriefs {
   };
 
   return {
-    async posted(activityId) {
-      const cardId = rideDebriefCardId(activityId);
-      if (await deps.cards.has(cardId)) return;
-      const read = await readRideInPlan(deps, activityId);
-      if (read === undefined || !recent(read.ride, deps.todayDateKey())) return;
-      const verdict = (await reviews.read(activityId))?.verdict;
-      if (verdict?.state !== "kept") return;
-      await deps.cards.post(cardId, rideDebriefCard(read.ride, verdict.text));
-    },
+    posted,
     afterSync() {
       running = running
         .then(syncedRides)
         .catch(() => deps.logger?.warn("ride_debrief_not_started"));
+      return running;
+    },
+    postKept() {
+      running = running.then(keptRides).catch(() => deps.logger?.warn("ride_debrief_not_posted"));
       return running;
     },
   };

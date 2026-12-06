@@ -258,7 +258,7 @@ describe("background compaction job", () => {
       job(port, {
         run: run({ signal: controller.signal }),
         flush: async (_messages, options) => {
-          options?.onWrite?.();
+          await options?.beforeWrite?.();
           controller.abort();
           throw new Error("aborted");
         },
@@ -272,6 +272,23 @@ describe("background compaction job", () => {
     await runCompactionJob(job(port, { flush }));
     expect(flush).not.toHaveBeenCalled();
     expect(port.committed).toHaveLength(1);
+  });
+
+  it("moves the watermark to the cut before the flush's first memory write lands", async () => {
+    const port = conversation();
+    const atFirstWrite: number[] = [];
+    await runCompactionJob(
+      job(port, {
+        flush: async (_messages, options) => {
+          await options.beforeWrite();
+          atFirstWrite.push(port.flushedThroughSeq);
+          await options.beforeWrite();
+          return { steps: 1 };
+        },
+      }),
+    );
+    const [[, cut] = [0, 0]] = port.flushWindows;
+    expect(atFirstWrite).toEqual([cut]);
   });
 
   it("charges the day's budget for every provider call a flush makes", async () => {

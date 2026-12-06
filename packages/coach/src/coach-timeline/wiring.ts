@@ -22,6 +22,7 @@ import { routeConversationStore } from "./conversation-router.js";
 import {
   deleteConversationHistory,
   finishUnfinishedErasure,
+  unfinishedErasure,
   type DeleteHistoryDependencies,
 } from "./delete-history.js";
 import {
@@ -52,6 +53,7 @@ export interface CoachTimelineWiringInput {
   readonly now: () => number;
   readonly logger: Pick<SubsystemLogger, "debug" | "warn">;
   readonly compactionDebounceMs?: number;
+  readonly eraseRetryMs?: number;
 }
 
 export interface CoachTimelineWiring {
@@ -66,6 +68,8 @@ export interface CoachTimelineWiring {
   readonly conversationSearch: ConversationSearchPort;
 }
 
+const ERASE_RETRY_MS = 5_000;
+const ERASE_RETRY_MAX_MS = 5 * 60_000;
 const MAINTENANCE_CALLERS: ReadonlySet<string | undefined> = new Set(["compact", "flush"]);
 
 function maintenanceCallsOn(root: string, timezone: string, day: string): number {
@@ -83,12 +87,14 @@ function maintenanceCallsOn(root: string, timezone: string, day: string): number
 
 function createWriteHold() {
   let holds = 0;
+  let closed = false;
   let resume: (() => void) | undefined;
   let resumed = Promise.resolve();
   const writing = new Set<Promise<unknown>>();
   return {
-    async write<T>(work: () => Promise<T>): Promise<T> {
-      while (holds > 0) await resumed;
+    async write<T>(work: () => Promise<T>, refused: T): Promise<T> {
+      while (holds > 0 && !closed) await resumed;
+      if (holds > 0) return refused;
       const pending = work();
       writing.add(pending);
       try {
@@ -105,6 +111,10 @@ function createWriteHold() {
     },
     release() {
       if (--holds === 0) resume?.();
+    },
+    close() {
+      closed = true;
+      resume?.();
     },
     settled: () => Promise.allSettled(writing),
   };
@@ -153,24 +163,54 @@ export async function openCoachTimeline(
   const coachCards = createCoachCards({ ...input, conversation });
   const cardWrites = createWriteHold();
   const writeOnceMoved = <T>(work: () => Promise<T>, otherwise: T): Promise<T> =>
-    cardWrites.write(async () => (isMigrated(await migrationState()) ? work() : otherwise));
+    cardWrites.write(
+      async () => (isMigrated(await migrationState()) ? work() : otherwise),
+      otherwise,
+    );
   const cards: CoachCards = {
-    has: coachCards.has,
-    openCard: coachCards.openCard,
+    has: (cardId) => cardWrites.write(() => coachCards.has(cardId), false),
+    openCard: (idPrefix) => cardWrites.write(() => coachCards.openCard(idPrefix), null),
     post: (cardId, card) => writeOnceMoved(() => coachCards.post(cardId, card), undefined),
     resolve: (cardId, resolution) =>
       writeOnceMoved(() => coachCards.resolve(cardId, resolution), undefined),
     answer: (request) => writeOnceMoved(() => coachCards.answer(request), CARD_NOT_MOVED),
   };
+  const resumeWriters = (pauses: number) => {
+    for (let pause = 0; pause < pauses; pause++) {
+      compaction.turnEnded();
+      cardWrites.release();
+    }
+  };
+  let stopped = false;
+  let strandedPauses = 0;
+  let eraseRetryMs = input.eraseRetryMs ?? ERASE_RETRY_MS;
+  let eraseRetry: ReturnType<typeof setTimeout> | undefined;
+  let retrying: Promise<unknown> = Promise.resolve();
   const lockPausingWriters = <T>(work: () => Promise<T>): Promise<T> => {
     compaction.turnStarted();
     cardWrites.hold();
+    let erasing = false;
     return withSessionLock(TIMELINE_CHAT_ID, async () => {
-      await Promise.all([compaction.settled(), cardWrites.settled()]);
-      return work();
+      try {
+        await Promise.all([compaction.settled(), cardWrites.settled()]);
+        return await work();
+      } finally {
+        erasing = await unfinishedErasure(erasure).then(
+          (pending) => pending !== undefined,
+          () => true,
+        );
+      }
     }).finally(() => {
-      compaction.turnEnded();
-      cardWrites.release();
+      if (erasing) {
+        strandedPauses++;
+        retryEraseLater();
+        return;
+      }
+      resumeWriters(1 + strandedPauses);
+      strandedPauses = 0;
+      eraseRetryMs = input.eraseRetryMs ?? ERASE_RETRY_MS;
+      clearTimeout(eraseRetry);
+      eraseRetry = undefined;
     });
   };
   const erasure: DeleteHistoryDependencies = {
@@ -215,6 +255,34 @@ export async function openCoachTimeline(
     if (isMigrated(state)) input.onMigrated?.();
     return state;
   };
+  function retryEraseLater(): void {
+    if (stopped || eraseRetry !== undefined) return;
+    eraseRetry = setTimeout(() => {
+      eraseRetry = undefined;
+      retrying = runImport().catch((error: unknown) =>
+        input.logger.warn("coach_timeline_erase_retry_failed", error),
+      );
+    }, eraseRetryMs);
+    eraseRetry.unref?.();
+    eraseRetryMs = Math.min(eraseRetryMs * 2, ERASE_RETRY_MAX_MS);
+  }
+  const deleteThenFinishMove: CoachTimelineOperations["deleteConversationHistory"] = async (
+    request,
+  ) => {
+    compaction.turnStarted();
+    cardWrites.hold();
+    try {
+      const result = await deleteConversationHistory(erasure, request.scope);
+      if (result.status === "deleted" && !isMigrated(await migrationState())) {
+        await runImport().catch((error: unknown) =>
+          input.logger.warn("coach_timeline_move_after_delete_failed", error),
+        );
+      }
+      return result;
+    } finally {
+      resumeWriters(1);
+    }
+  };
   return {
     conversation,
     cards,
@@ -230,8 +298,12 @@ export async function openCoachTimeline(
       return state;
     },
     async stop() {
+      stopped = true;
+      clearTimeout(eraseRetry);
+      eraseRetry = undefined;
+      cardWrites.close();
       compaction.stop();
-      await compaction.settled();
+      await Promise.all([compaction.settled(), retrying]);
     },
     operations: {
       getTimelinePage: (request) => readTimelinePage(repository, request),
@@ -239,7 +311,7 @@ export async function openCoachTimeline(
         schemaVersion: 1,
         ...(await repository.readHistorySummary()),
       }),
-      deleteConversationHistory: (request) => deleteConversationHistory(erasure, request.scope),
+      deleteConversationHistory: deleteThenFinishMove,
       getConversationMigration: async () => migrationResult(await migrationState()),
       retryConversationMigration: async () => migrationResult(await runImport()),
       answerCoachCard: (request) => cards.answer(request),

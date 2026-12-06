@@ -51,7 +51,7 @@ CONSTANTS
   FlushWindowStartsAtWatermark,            \* Holding guard (TRUE in current code)
   FlushWindowSkipsLegacyFlushed,           \* Holding guard (TRUE in current code)
   DesktopTurnsSkipInRamFlusher,            \* Holding guard (TRUE in current code)
-  WatermarkMovesAtFirstWrite,              \* Finding TL-3 (FALSE in current code)
+  WatermarkMovesAtFirstWrite,              \* Fixed TL-3 guard (TRUE in current code)
   EraseKeepsUnflushedWindow                \* Finding TL-4 (FALSE in current code)
 
 MaxSeq == 6

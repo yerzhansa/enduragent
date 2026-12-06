@@ -65,8 +65,8 @@ CONSTANTS
   PauseWaitsForRunningCompaction,          \* Holding guard (TRUE in current code)
   ResolveNeedsPostedCard,                  \* Holding guard (TRUE in current code)
   ErasureBoundedBySeq,                     \* Holding guard (TRUE in current code)
-  FailedEraseKeepsWritersPaused,           \* Finding TL-1 (FALSE in current code)
-  EraseKeepsCardsWithReceipts              \* Finding TL-2 (FALSE in current code)
+  FailedEraseKeepsWritersPaused,           \* Fixed TL-1 guard (TRUE in current code)
+  EraseKeepsCardsWithReceipts              \* Fixed TL-2 guard (TRUE in current code)
 
 MaxSeq == 5
 MaxTurns == 1
@@ -285,7 +285,7 @@ ImportEraseThrows ==
                                !.lock = "free", !.cardHolds = @ - HoldAdd,
                                !.compStops = @ - StopAdd]
               ELSE IF FailedEraseKeepsWritersPaused
-                \* Fixed variant of TL-1 only: keep the writers paused and retry.
+                \* TL-1 fix: keep the writers paused and retry.
                 THEN [run EXCEPT !.imp = "retry", !.lock = "free"]
                 ELSE [run EXCEPT !.imp = "idle", !.lock = "free",
                                  !.cardHolds = @ - HoldAdd, !.compStops = @ - StopAdd]
@@ -376,7 +376,7 @@ DeleteErasesFiles ==
 DeleteEraseThrows ==
   /\ run.del \in {"recorded", "files"}
   /\ run' = IF FailedEraseKeepsWritersPaused
-              \* Fixed variant of TL-1 only: keep the writers paused and retry.
+              \* TL-1 fix: keep the writers paused and retry.
               THEN [run EXCEPT !.del = "retry", !.lock = "free"]
               ELSE [run EXCEPT !.del = "idle", !.lock = "free",
                                !.cardHolds = @ - HoldAdd, !.compStops = @ - StopAdd]

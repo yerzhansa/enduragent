@@ -739,7 +739,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       now: () => this.instant,
       timezone: () => "UTC",
       credentialRejected: () => this.credentialRejected,
-      rideDebriefsAfterSync: () => this.calendarOperations().afterSync(),
+      rideDebriefs: {
+        afterSync: () => this.calendarOperations().afterSync(),
+        postKept: () => this.calendarOperations().postKept(),
+      },
       enabled: true,
       closing: () => false,
       scheduler: {

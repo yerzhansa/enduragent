@@ -15,7 +15,10 @@ export interface ProactiveCardsInput extends MorningCheckDeps {
   readonly coachText: MorningCheckDeps["coachText"] & WeekReviewWriterPort;
   readonly identity: PlanCalendarEditDeps["identity"];
   readonly credentialRejected: () => boolean;
-  readonly rideDebriefsAfterSync: () => Promise<void>;
+  readonly rideDebriefs: {
+    afterSync(): Promise<void>;
+    postKept(): Promise<void>;
+  };
   readonly enabled: boolean;
   readonly closing: () => boolean;
   readonly scheduler?: Partial<WallClockSchedulerDependencies>;
@@ -68,6 +71,7 @@ export function createProactiveCards(input: ProactiveCardsInput): ProactiveCards
       if (!input.enabled || started) return;
       started = true;
       scheduler.start();
+      queue(() => input.rideDebriefs.postKept());
       queue(planCards);
       queue(() => morning.consider());
     },
@@ -82,7 +86,7 @@ export function createProactiveCards(input: ProactiveCardsInput): ProactiveCards
         }
         syncProblem(succeeded(result));
         queue(async () => {
-          await input.rideDebriefsAfterSync();
+          await input.rideDebriefs.afterSync();
           await planCards();
           await morning.consider();
         });

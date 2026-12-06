@@ -21,7 +21,7 @@ import { FLUSH_MAX_STEPS } from "./memory-flush.js";
 export interface FlushOptions {
   readonly signal: AbortSignal;
   readonly maxSteps: number;
-  readonly onWrite: () => void;
+  readonly beforeWrite: () => Promise<void>;
   readonly onStepFinish: () => void;
 }
 
@@ -51,7 +51,7 @@ async function chargedFlush(
   input: CompactionJobInput,
   messages: ModelMessage[],
   maxSteps: number,
-  onWrite: () => void,
+  beforeWrite: () => Promise<void>,
 ): Promise<void> {
   let finished = 0;
   let steps: number | undefined;
@@ -59,7 +59,7 @@ async function chargedFlush(
     ({ steps } = await input.flush(messages, {
       signal: input.run.signal,
       maxSteps,
-      onWrite,
+      beforeWrite,
       onStepFinish: () => {
         finished += 1;
       },
@@ -73,6 +73,7 @@ async function flushThrough(input: CompactionJobInput, flushedThroughSeq: number
   const { port, run } = input;
   if (flushedThroughSeq >= cut) return;
   let wrote = false;
+  let advancing: Promise<void> | undefined;
   try {
     const messages = await port.readFlushWindow(flushedThroughSeq, cut);
     if (messages.length > 0) {
@@ -80,6 +81,8 @@ async function flushThrough(input: CompactionJobInput, flushedThroughSeq: number
       if (maxSteps === 0) return;
       await chargedFlush(input, messages, maxSteps, () => {
         wrote = true;
+        advancing ??= port.advanceFlushWatermark(cut);
+        return advancing;
       });
     }
     await port.advanceFlushWatermark(cut);
