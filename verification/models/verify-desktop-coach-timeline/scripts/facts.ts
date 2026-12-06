@@ -677,6 +677,7 @@ export const MODELS: readonly ModelSpec[] = [
           return (
             /MIN\(seq\)[^"]*WHERE\s+seq\s*>\s*\?\s+AND\s+seq\s*<\s*\?\s+AND\s+\(model_json IS NOT NULL OR kind IN \('turn', 'turn-interrupted'\)\)/.test(fn) &&
             /\[\s*current\.flushedThroughSeq\s*,\s*originSeq\s*\]/.test(fn) &&
+            /const\s+flushableThroughSeq\s*=\s*firstUnflushed\s*===\s*undefined\s*\|\|\s*firstUnflushed\.seq\s*===\s*null\s*\?\s*originSeq\s*-\s*1\s*:\s*integer\s*\(\s*firstUnflushed\s*,\s*"seq"\s*\)\s*-\s*1\s*;/.test(fn) &&
             /flushedThroughSeq\s*:\s*Math\.max\s*\(\s*current\.flushedThroughSeq\s*,\s*flushableThroughSeq\s*\)/.test(fn)
           );
         },
@@ -732,9 +733,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.EraseKeepsUnflushedWindow,
             fixedWith: { EraseKeepsUnflushedWindow: true },
-            finding: "TL-4",
             because:
-              "repository.erase raises flushed_through_seq to origin_seq - 1 even when the migrated flush-pending segment below origin_seq survives, so even a Delete history that erases nothing skips it.",
+              "repository.erase raises flushed_through_seq past a surviving flush-pending segment below origin_seq, so even a Delete history that erases nothing skips it (TL-4).",
           },
           {
             when: (f) =>
@@ -751,6 +751,7 @@ export const MODELS: readonly ModelSpec[] = [
           },
         ],
         breakWith: [
+          { EraseKeepsUnflushedWindow: false },
           { FlushFailureWithoutWriteKeepsWatermark: false },
           { ExhaustedBudgetKeepsWatermark: false },
           { FlushWindowStartsAtWatermark: false },

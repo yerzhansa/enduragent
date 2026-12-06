@@ -544,9 +544,17 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
           ? undefined
           : integer(firstModel, "seq");
       const originSeq = firstModelSeq ?? Math.max(current.originSeq, await nextSeq());
+      const firstUnflushed = await store.get(
+        "SELECT MIN(seq) AS seq FROM coach_timeline_entry WHERE seq > ? AND seq < ? AND (model_json IS NOT NULL OR kind IN ('turn', 'turn-interrupted'))",
+        [current.flushedThroughSeq, originSeq],
+      );
+      const flushableThroughSeq =
+        firstUnflushed === undefined || firstUnflushed.seq === null
+          ? originSeq - 1
+          : integer(firstUnflushed, "seq") - 1;
       const state: CoachContextState = {
         originSeq,
-        flushedThroughSeq: Math.max(current.flushedThroughSeq, originSeq - 1),
+        flushedThroughSeq: Math.max(current.flushedThroughSeq, flushableThroughSeq),
         updatedAtMs: erasure.erasedAtMs,
       };
       await writeContextState(state);

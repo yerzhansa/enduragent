@@ -7,7 +7,7 @@ import {
   type MorningCheckCard,
 } from "@enduragent/coach-contract";
 import { createConversationStore } from "@enduragent/core";
-import { runMigrations } from "@enduragent/kernel/store";
+import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { listLegacyDesktopFiles } from "../src/coach-timeline/legacy-files.js";
@@ -143,7 +143,7 @@ async function openBareTimeline(
     await timeline.stop();
     await store.close();
   });
-  return { store, timeline, onMigrated };
+  return { store, timeline, onMigrated, repository: createCoachTimelineRepository(store) };
 }
 
 describe("a Delete history that throws after its erasure row (TL-1)", () => {
@@ -267,6 +267,33 @@ describe("an older-than Delete history and a card split across the cut-off (TL-2
     expect(await pageKinds(coach)).toEqual(["card", "card-resolved"]);
   });
 });
+
+describe.runIf(fixtureRunsHere("three-conversations"))(
+  "Delete history and a moved reset still waiting for its memory flush (TL-4)",
+  () => {
+    it("keeps the flush watermark before that reset when the erase leaves it in place", async () => {
+      const root = fixtureHome();
+      const now = Date.parse("1998-06-05T12:00:00.000Z");
+      const { timeline, repository } = await openBareTimeline(
+        root,
+        join(tempRoot(cleanups), "store.sqlite"),
+        () => now,
+      );
+      expect(await timeline.start()).toMatchObject({ status: "done" });
+      const before = await repository.readContextState();
+      if (before === undefined) throw new Error("the move wrote no context state");
+      expect(before.flushedThroughSeq).toBeLessThan(before.originSeq - 1);
+
+      await expect(
+        timeline.operations.deleteConversationHistory({ scope: "older-than-1-year" }),
+      ).resolves.toEqual({ schemaVersion: 1, status: "deleted", deletedEntries: 0 });
+
+      expect((await repository.readContextState())?.flushedThroughSeq).toBe(
+        before.flushedThroughSeq,
+      );
+    });
+  },
+);
 
 describe.runIf(fixtureRunsHere("three-conversations"))(
   "Delete everything while the move has failed (G5)",
