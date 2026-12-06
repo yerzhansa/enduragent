@@ -14,6 +14,7 @@
     "packages/engine/src/agent/continuous-conversation.ts :: export function withConversationTurn<T>(": "38b51965cab6",
     "apps/desktop-renderer/src/chat/controller.ts :: async historyErased() {": "fefdc1226939",
     "apps/desktop-renderer/src/chat/controller.ts :: const refreshDecision = async (": "e60fb681fabc",
-    "packages/coach/src/coach-timeline/delete-history.ts :: export async function deleteConversationHistory(": "af400a6b709d"
+    "packages/coach/src/coach-timeline/delete-history.ts :: export async function deleteConversationHistory(": "af400a6b709d",
+    "apps/desktop-renderer/src/state/conversation-history-slice.ts :: export function conversationTurnBusy(": "40433633e0c9"
   }
 }

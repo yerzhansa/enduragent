@@ -19,6 +19,7 @@
     "apps/desktop-renderer/src/chat/hydration.ts :: async loadNewer() {": "dbf344a0c20b",
     "apps/desktop-renderer/src/chat/hydration.ts :: reload() {": "b26bfec0edba",
     "apps/desktop-renderer/src/chat/hydration.ts :: dispose() {": "d551e977df04",
-    "apps/desktop-renderer/src/page-wiring.ts :: export function startCoachCards(": "a58b24c18594"
+    "apps/desktop-renderer/src/page-wiring.ts :: export function startCoachCards(": "a58b24c18594",
+    "apps/desktop-renderer/src/boot.ts :: createTrainingSyncCoordinator(": "298f75b54d9a"
   }
 }

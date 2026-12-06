@@ -84,6 +84,9 @@ const CONVERSATION_STORE = "packages/core/src/agent/conversation-store.ts";
 const CHAT_QUEUE_STORE = "packages/core/src/agent/chat-queue-store.ts";
 const TIMELINE_WIRING = "packages/coach/src/coach-timeline/wiring.ts";
 const DELETE_HISTORY = "packages/coach/src/coach-timeline/delete-history.ts";
+const CONVERSATION_ROUTER = "packages/coach/src/coach-timeline/conversation-router.ts";
+const LEGACY_FILES = "packages/coach/src/coach-timeline/legacy-files.ts";
+const HISTORY_SLICE = "apps/desktop-renderer/src/state/conversation-history-slice.ts";
 
 const hasActiveTaskGuard = (code: string): boolean =>
   /\bactiveTask\s*!==\s*undefined|\bactiveTask\s*!=\s*null/.test(code);
@@ -110,8 +113,11 @@ export const COVERED: readonly Covered[] = [
   { file: TIMELINE_WIRING, kind: "statement", needle: "queuedMessages: () =>", models: "daemon-queue-authority" },
   { file: TIMELINE_WIRING, kind: "block", needle: "const lockPausingWriters = <T>(", models: "daemon-queue-authority" },
   { file: DELETE_HISTORY, kind: "block", needle: "export async function deleteConversationHistory(", models: "daemon-queue-authority" },
+  { file: CONVERSATION_ROUTER, kind: "statement", needle: "getChatQueue: (chatId) =>", models: "daemon-queue-authority" },
+  { file: HISTORY_SLICE, kind: "block", needle: "export function conversationTurnBusy(", models: "daemon-queue-authority" },
   { file: TIMELINE_WIRING, kind: "statement", needle: "removeChatQueueIfEmpty: () =>", models: "queue-revision-reset" },
   { file: DELETE_HISTORY, kind: "block", needle: "export async function completeErasure(", models: "queue-revision-reset" },
+  { file: LEGACY_FILES, kind: "block", needle: "export function chatQueuePath(", models: "queue-revision-reset" },
   { file: CHAT_QUEUE_STORE, kind: "block", needle: "private read(chatId: string): StoredQueue {", models: "queue-revision-reset" },
   { file: CHAT_QUEUE_STORE, kind: "block", needle: "function emptyQueue(): StoredQueue {", models: "queue-revision-reset" },
   { file: CONTROLLER, kind: "block", needle: "async historyErased() {", models: "queue-revision-reset" },

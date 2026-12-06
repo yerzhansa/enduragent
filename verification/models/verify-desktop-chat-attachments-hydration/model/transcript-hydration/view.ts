@@ -60,7 +60,7 @@ const STEP: Record<string, string> = {
   DisposeHydrator: "hydrator.dispose() runs while loading",
   ReloadSupersedesRead: "reload()/loadWindow() bumps generation and starts a new read",
   SupersededReadResolves: "older-generation read settles",
-  StartBackgroundPoll: "loadNewer() (Coach page opened or 15 s timer) takes task quietly",
+  StartBackgroundPoll: "loadNewer() (Coach page, timer, card answer or training sync) takes task quietly",
   LoadEarlierDuringPoll: "athlete loadEarlier() while the poll holds task",
   PollSettlesQuietly: "poll finds nothing new and publishes nothing",
   PollPublishesNewEntries: "poll finds new entries and publishes append",

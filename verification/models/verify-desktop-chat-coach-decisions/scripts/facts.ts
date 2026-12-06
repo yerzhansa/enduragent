@@ -69,6 +69,7 @@ const CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
 const DECISION_PANEL = "apps/desktop-renderer/src/ui/chat/CoachDecisionPanel.tsx";
 const COACH_AGENT = "packages/engine/src/agent/coach-agent.ts";
 const DELETE_HISTORY = "packages/coach/src/coach-timeline/delete-history.ts";
+const HISTORY_SLICE = "apps/desktop-renderer/src/state/conversation-history-slice.ts";
 const CONTINUOUS_CONVERSATION = "packages/engine/src/agent/continuous-conversation.ts";
 
 export const COVERED: readonly Covered[] = [
@@ -86,6 +87,7 @@ export const COVERED: readonly Covered[] = [
   { file: CONTROLLER, kind: "block", needle: "async historyErased() {", models: "coach-decision" },
   { file: CONTROLLER, kind: "block", needle: "const refreshDecision = async (", models: "coach-decision" },
   { file: DELETE_HISTORY, kind: "block", needle: "export async function deleteConversationHistory(", models: "coach-decision" },
+  { file: HISTORY_SLICE, kind: "block", needle: "export function conversationTurnBusy(", models: "coach-decision" },
 ];
 
 export const MODELS: readonly ModelSpec[] = [

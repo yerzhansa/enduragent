@@ -17,7 +17,7 @@ Run this skill whenever a change touches any file in the **Coverage & Sync Recor
 
 **Last confirmed sync commit:** `6330ca8ee`
 
-Re-synced on 2026-12-06 after ADR-0093. The previous sync commit `969fa646d` was a branch commit that landed on `main` as `f54e3aa6a` (#1450). No covered function changed from there to `6330ca8ee`; the only renderer change in between (`openPlanCreation()`) is outside this check.
+Re-synced on 2026-12-06 after ADR-0093. The previous sync commit `969fa646d` was a branch commit that landed on `main` as `f54e3aa6a` (#1450). No covered function changed from there to `6330ca8ee`: the renderer changes in between (`openPlanCreation()` in `controller.ts`, `plan-creation-flow.ts`, `CalendarView.tsx`, `life-happened-controller.ts`, `plan-creation/text.ts`) leave every fingerprint unchanged.
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |

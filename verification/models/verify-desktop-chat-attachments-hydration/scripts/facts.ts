@@ -78,6 +78,7 @@ const ATTACHMENT_PANEL = "apps/desktop-renderer/src/ui/chat/AttachmentPanel.tsx"
 const COMPOSER = "apps/desktop-renderer/src/ui/chat/Composer.tsx";
 const HYDRATION = "apps/desktop-renderer/src/chat/hydration.ts";
 const PAGE_WIRING = "apps/desktop-renderer/src/page-wiring.ts";
+const BOOT = "apps/desktop-renderer/src/boot.ts";
 
 export const COVERED: readonly Covered[] = [
   { file: CONTROLLER, kind: "block", needle: "const refreshAttachments = async (", models: "attachments-draft" },
@@ -99,6 +100,7 @@ export const COVERED: readonly Covered[] = [
   { file: HYDRATION, kind: "block", needle: "reload() {", models: "transcript-hydration" },
   { file: HYDRATION, kind: "block", needle: "dispose() {", models: "transcript-hydration" },
   { file: PAGE_WIRING, kind: "block", needle: "export function startCoachCards(", models: "transcript-hydration" },
+  { file: BOOT, kind: "call", needle: "createTrainingSyncCoordinator(", models: "transcript-hydration" },
 ];
 
 export const MODELS: readonly ModelSpec[] = [
@@ -339,13 +341,14 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "HydratorKeepsAthleteLoadsOutOfBackgroundPoll",
-        says: "An athlete loadEarlier() never resolves on the quiet loadNewer() poll's task: FALSE while load() coalesces every request onto task, quiet \"newer\" loads hold that task without publishing (and publish nothing when no entries arrive), loadEarlier() calls load() directly, and page-wiring.ts runs loadNewer() on opening the Coach page and on a timer",
+        says: "An athlete loadEarlier() never resolves on the quiet loadNewer() poll's task: FALSE while load() coalesces every request onto task, quiet \"newer\" loads hold that task without publishing (and publish nothing when no entries arrive), loadEarlier() calls load() directly, and something runs loadNewer() in the background (page-wiring.ts: opening the Coach page, the 15 s timer, a coach-card answer; boot.ts: each training sync)",
         read: (s) => {
           const fn = s.code(s.block(HYDRATION, "const load = ("));
           const apply = s.code(s.block(HYDRATION, "const applyPage = ("));
           const earlier = s.code(s.block(HYDRATION, "loadEarlier() {"));
           const wiring = s.code(s.block(PAGE_WIRING, "export function startCoachCards("));
-          const coalescesEverything = /if\s*\(\s*task\s*!==\s*undefined\s*\)\s*return\s+task\s*;/.test(fn);
+          const sync = s.code(s.call(BOOT, "createTrainingSyncCoordinator("));
+          const coalescesEverything = /if\s*\(\s*task(?:\s*!==?\s*undefined)?\s*\)\s*return\s+task\s*;/.test(fn);
           const quietPollHoldsTask =
             /const\s+quiet\s*=\s*request\.mode\s*===\s*"newer"/.test(fn) &&
             /if\s*\(\s*!quiet\s*\)\s*publish\s*\(/.test(fn) &&
@@ -355,7 +358,7 @@ export const MODELS: readonly ModelSpec[] = [
           const earlierGoesStraightToLoad =
             /return\s+load\s*\(\s*\{\s*anchor:\s*\{\s*kind:\s*"before"/.test(earlier) &&
             !/\btask\b|\bawait\b/.test(earlier);
-          const pollRuns = (wiring.match(/\.loadNewer\s*\(\s*\)/g)?.length ?? 0) >= 2;
+          const pollRuns = /\.loadNewer\s*\(\s*\)/.test(wiring) || /\.loadNewer\s*\(\s*\)/.test(sync);
           return !(
             coalescesEverything &&
             quietPollHoldsTask &&
@@ -469,7 +472,7 @@ export const MODELS: readonly ModelSpec[] = [
       DisposeHydrator: "hydrator.dispose() runs while readPage is in flight",
       ReloadSupersedesRead: "reload() or loadWindow() bumps generation, clears task, and starts a new read",
       SupersededReadResolves: "the older-generation readPage settles",
-      StartBackgroundPoll: "loadNewer() (Coach page opened or 15 s timer) takes task without publishing loading",
+      StartBackgroundPoll: "loadNewer() (Coach page, timer, card answer or training sync) takes task without publishing loading",
       LoadEarlierDuringPoll: "athlete loadEarlier() while the poll holds task",
       PollSettlesQuietly: "poll finds no new entries and publishes nothing",
       PollPublishesNewEntries: "poll finds new entries and publishes change append",
