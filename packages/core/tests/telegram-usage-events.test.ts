@@ -5,6 +5,7 @@ import type { UsageEvent } from "@enduragent/coach-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createNpmCoachLanguage } from "../src/language-preference.js";
 import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
+import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
 
 const grammyFake = vi.hoisted(() => ({
   bot: undefined as ((token: string) => unknown) | undefined,
@@ -63,11 +64,23 @@ async function buildBot(sharing: boolean) {
     resetSession: vi.fn(async () => ({ memoryFlushed: true })),
     getAthleteState: vi.fn(),
   };
-  const confirmations = { peek: vi.fn(() => undefined), confirm: vi.fn(), cancel: vi.fn() };
+  const confirmations = {
+    peek: vi.fn(() => undefined),
+    confirm: vi.fn(),
+    cancel: vi.fn(),
+    clear: vi.fn(),
+  };
   const { createTelegramBot } = await import("../src/channels/telegram.js");
   const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
+  saveAllowedSenders(dataDir, () => ({
+    ...defaultPairingState(),
+    dmPolicy: "allowlist",
+    allowFrom: ["777"],
+    primaryOperator: "777",
+  }));
   const host = {
     ...createNpmTelegramHost({
+      shutdown: async () => undefined,
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: confirmations as never,
@@ -97,6 +110,7 @@ async function buildBot(sharing: boolean) {
 function ctx(text = "how was my ride?") {
   return {
     chat: { id: 777 },
+    from: { id: 777 },
     match: "",
     message: { text },
     reply: vi.fn(async (_text: string) => undefined),
@@ -137,11 +151,13 @@ describe("Telegram usage events", () => {
   it("counts /start as a new conversation only when the reset succeeds", async () => {
     const ok = await buildBot(true);
     await ok.handler("command", "start")(ctx());
+    await ok.drainPending();
     expect(ok.recorded).toEqual([{ name: "conversation_started" }]);
 
     const failing = await buildBot(true);
     failing.engine.resetSession.mockRejectedValueOnce(new Error("boom"));
     await failing.handler("command", "start")(ctx());
+    await failing.drainPending();
     expect(failing.recorded).toEqual([]);
   });
 });

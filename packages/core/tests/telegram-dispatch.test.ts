@@ -46,6 +46,7 @@ let dataDir: string;
 beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), "cc-tg-dispatch-"));
   mkdirSync(join(dataDir, "sessions"), { recursive: true });
+  configureAllowedSenders(777, [777]);
   vi.resetModules();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -82,6 +83,7 @@ interface StubAgent {
     peek: ReturnType<typeof vi.fn>;
     confirm: ReturnType<typeof vi.fn>;
     cancel: ReturnType<typeof vi.fn>;
+    clear: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -96,6 +98,7 @@ interface BuildBotResult {
   reference: StubReference | undefined;
   drainPending: () => Promise<void>;
   autoRetry: ReturnType<typeof vi.fn>;
+  shutdown: ReturnType<typeof vi.fn>;
 }
 
 async function buildBot(opts?: {
@@ -130,12 +133,15 @@ async function buildBot(opts?: {
       peek: vi.fn(() => undefined),
       confirm: vi.fn(),
       cancel: vi.fn(),
+      clear: vi.fn(),
     },
   };
 
   const { createTelegramBot } = await import("../src/channels/telegram.js");
   const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
+  const shutdown = vi.fn(async () => undefined);
   const host = createNpmTelegramHost({
+    shutdown,
     workoutApprovals: opts?.workoutApprovals,
     language: createNpmCoachLanguage(dataDir),
     binary: cyclingBinary,
@@ -152,7 +158,7 @@ async function buildBot(opts?: {
   });
 
   await drainPending();
-  return { bot, agent, reference: opts?.reference, drainPending, autoRetry };
+  return { bot, agent, reference: opts?.reference, drainPending, autoRetry, shutdown };
 }
 
 function getCommand(bot: FakeBot, name: string) {
@@ -228,6 +234,7 @@ function configureAllowedSenders(primaryOperator: number, allowFrom: number[]): 
 function makeCtx(overrides?: Partial<FakeCtx>): FakeCtx {
   return {
     chat: { id: 777 },
+    from: { id: 777 },
     match: "",
     message: { text: "hi" },
     reply: vi.fn(async () => undefined),
@@ -287,6 +294,7 @@ function chartApprovals(document: WorkoutReviewDocument): WorkoutApprovalChannel
       kind: "completed",
       text: "Saved.",
     })),
+    discard: vi.fn<WorkoutApprovalChannel["discard"]>(async () => {}),
   };
 }
 
@@ -514,6 +522,62 @@ describe("confirmation callbacks", () => {
     });
   });
 
+  it("offers only a cancel button for a workout result that cannot be approved", async () => {
+    const token = "synthetic_dismissal_123456";
+    const approvals: WorkoutApprovalChannel = {
+      review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
+        handle: "blocked-1",
+        text: "The calendar could not be verified.",
+        presentation: { kind: "text" },
+      })),
+      acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => ({
+        token,
+        kind: "dismiss",
+        prompt: "Cancel the remaining changes?",
+      })),
+      resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => ({
+        kind: "canceled",
+        text: "The remaining changes were canceled.",
+      })),
+      discard: vi.fn<WorkoutApprovalChannel["discard"]>(async () => {}),
+    };
+    const { bot, agent, drainPending } = await buildBot({ workoutApprovals: approvals });
+    agent.chat.mockResolvedValue({ text: "Here is where things stand." });
+    const ctx = makeCtx();
+    await getCommand(bot, "plan")(ctx);
+    await drainPending();
+    expect(ctx.reply).toHaveBeenLastCalledWith("Cancel the remaining changes?", {
+      reply_markup: {
+        inline_keyboard: [[{ text: "Cancel", callback_data: `wc:cancel:${token}` }]],
+      },
+    });
+  });
+
+  it("discards old workout and tool approvals once /start resets the conversation", async () => {
+    const approvals = chartApprovals(chartDocument());
+    const { bot, agent, drainPending } = await buildBot({ workoutApprovals: approvals });
+    agent.resetSession.mockResolvedValue({ memoryFlushed: true });
+    await getCommand(bot, "start")(makeCtx());
+    await drainPending();
+    expect(approvals.discard).toHaveBeenCalledWith({ chatId: "telegram:777" });
+    expect(agent.confirmations.clear).toHaveBeenCalledWith("telegram:777");
+    expect(vi.mocked(approvals.discard).mock.invocationCallOrder[0]).toBeGreaterThan(
+      agent.resetSession.mock.invocationCallOrder[0] ?? Infinity,
+    );
+  });
+
+  it("keeps workout and tool approvals when /start cannot reset the conversation", async () => {
+    const approvals = chartApprovals(chartDocument());
+    const { bot, agent, drainPending } = await buildBot({ workoutApprovals: approvals });
+    agent.resetSession.mockRejectedValue(new Error("Session store unavailable"));
+    const ctx = makeCtx();
+    await getCommand(bot, "start")(ctx);
+    await drainPending();
+    expect(approvals.discard).not.toHaveBeenCalled();
+    expect(agent.confirmations.clear).not.toHaveBeenCalled();
+    expect(String(ctx.reply.mock.calls.at(-1)?.[0])).toContain("Something went wrong resetting");
+  });
+
   it("delivers every workout review chunk before enabling one approval", async () => {
     const token = "synthetic_approval_123456";
     const reviewText = Array.from(
@@ -522,6 +586,7 @@ describe("confirmation callbacks", () => {
     ).join("\n");
     const ctx = makeCtx();
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
         handle: "review-1",
         text: reviewText,
@@ -688,6 +753,7 @@ describe("confirmation callbacks", () => {
     const escaped = "&lt;b&gt;ride&lt;/b&gt; **easy** [target](https://example.com)";
     const token = "synthetic_approval_123456";
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
         handle: "review-1",
         text,
@@ -714,6 +780,7 @@ describe("confirmation callbacks", () => {
 
   it("keeps workout approval inactive when a review chunk cannot be delivered", async () => {
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
         handle: "review-1",
         text: "Workout review",
@@ -742,6 +809,7 @@ describe("confirmation callbacks", () => {
     const token = "synthetic_approval_123456";
     const ctx = callbackCtx(`wc:approve:${token}`);
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn(async () => null),
       acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
       resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => {
@@ -863,6 +931,7 @@ describe("confirmation callbacks", () => {
 
   it("logs a failed keyboard cleanup on a workout approval tap and still delivers the outcome", async () => {
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn(async () => null),
       acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
       resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => ({
@@ -906,6 +975,101 @@ describe("confirmation callbacks", () => {
     expect(agent.confirmations.confirm).toHaveBeenCalledTimes(1);
   });
 
+  it("tells the athlete when a workout approval cannot be applied and keeps its buttons", async () => {
+    const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
+      review: vi.fn(async () => null),
+      acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
+      resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => {
+        throw new Error("calendar unavailable");
+      }),
+    };
+    const { bot, drainPending } = await buildBot({ workoutApprovals: approvals });
+    const ctx = callbackCtx("wc:approve:synthetic_approval_123456");
+    await getCallbackQueryData(bot)(ctx);
+    await drainPending();
+    expect(ctx.reply).toHaveBeenCalledWith("Sorry, something went wrong. Please try again.");
+    expect(ctx.editMessageReplyMarkup).not.toHaveBeenCalled();
+  });
+
+  it("tells the athlete when a confirmation cannot be completed", async () => {
+    const { bot, agent, drainPending } = await buildBot();
+    agent.confirmations.confirm.mockRejectedValue(new Error("gate unavailable"));
+    const ctx = callbackCtx("cg:y:server-nonce");
+    await getCallbackQueryData(bot)(ctx);
+    await drainPending();
+    expect(ctx.reply).toHaveBeenCalledWith("Sorry, something went wrong. Please try again.");
+  });
+
+  it("applies a workout approval once when its button is tapped twice", async () => {
+    const pending: Array<(outcome: { kind: "completed"; text: string }) => void> = [];
+    const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
+      review: vi.fn(async () => null),
+      acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
+      resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(
+        () =>
+          new Promise((resolve) => {
+            pending.push(resolve);
+          }),
+      ),
+    };
+    const { bot, drainPending } = await buildBot({ workoutApprovals: approvals });
+    const first = callbackCtx("wc:approve:synthetic_approval_123456");
+    const second = callbackCtx("wc:approve:synthetic_approval_123456");
+
+    await getCallbackQueryData(bot)(first);
+    await vi.waitFor(() => expect(approvals.resolve).toHaveBeenCalledOnce());
+    await getCallbackQueryData(bot)(second);
+    expect(approvals.resolve).toHaveBeenCalledOnce();
+    expect(second.answerCallbackQuery).toHaveBeenCalledOnce();
+
+    for (const finish of pending) finish({ kind: "completed", text: "All changes saved." });
+    await drainPending();
+    expect(first.reply).toHaveBeenCalledWith("All changes saved.", { parse_mode: "HTML" });
+    expect(second.reply).not.toHaveBeenCalled();
+  });
+
+  it("holds old workout and confirmation taps until /start has cleared them", async () => {
+    const order: string[] = [];
+    let finishReset!: () => void;
+    const resetGate = new Promise<void>((resolve) => {
+      finishReset = resolve;
+    });
+    const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {
+        order.push("discard");
+      }),
+      review: vi.fn(async () => null),
+      acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
+      resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => {
+        order.push("resolve");
+        return { kind: "completed", text: "Old change applied." };
+      }),
+    };
+    const { bot, agent, drainPending } = await buildBot({ workoutApprovals: approvals });
+    agent.resetSession.mockImplementation(async () => {
+      await resetGate;
+      return { memoryFlushed: true };
+    });
+    agent.confirmations.clear.mockImplementation(async () => {
+      order.push("clear");
+    });
+    agent.confirmations.confirm.mockImplementation(async () => {
+      order.push("confirm");
+      return { status: "expired" };
+    });
+
+    await getCommand(bot, "start")(makeCtx({ message: { text: "/start" } }));
+    await getCallbackQueryData(bot)(callbackCtx("wc:approve:synthetic_approval_123456"));
+    await getCallbackQueryData(bot)(callbackCtx("cg:y:server-nonce"));
+    finishReset();
+    await drainPending();
+
+    expect(order.indexOf("discard")).toBeLessThan(order.indexOf("resolve"));
+    expect(order.indexOf("clear")).toBeLessThan(order.indexOf("confirm"));
+  });
+
   it("surfaces failed confirmations without exposing nonce mechanics", async () => {
     const { bot, agent, drainPending } = await buildBot();
     agent.confirmations.confirm.mockResolvedValue({
@@ -921,7 +1085,7 @@ describe("confirmation callbacks", () => {
 
   it("inherits update-offset dedupe so a duplicate callback resolves once", async () => {
     const { bot } = await buildBot();
-    const dedupe = bot.use.mock.calls.at(-1)?.[0] as
+    const dedupe = bot.use.mock.calls[2]?.[0] as
       | ((ctx: unknown, next: () => Promise<void>) => Promise<void>)
       | undefined;
     expect(dedupe).toBeDefined();
@@ -1069,6 +1233,36 @@ describe("retry transformer / classified errors / delivery split", () => {
     expect(agent.chat).toHaveBeenCalledTimes(1);
   });
 
+  it("resends pending confirmation buttons along with the cached answer", async () => {
+    const { bot, agent, drainPending } = await buildBot();
+    agent.hasSession.mockResolvedValue({ hasSession: true });
+    agent.chat.mockResolvedValue({ text: "I proposed it." });
+    agent.confirmations.peek.mockReturnValue({ nonce: "server-nonce", summary: "Save plan" });
+    const ctx = makeCtx({ message: { text: "plan my week" } });
+    ctx.reply.mockImplementation(async (_text: string, options?: Record<string, unknown>) => {
+      if (options?.parse_mode === "HTML") throw new Error("Delivery failed");
+      return undefined;
+    });
+    await getMessageText(bot)(ctx);
+    await drainPending();
+    expect(ctx.reply).not.toHaveBeenCalledWith("Save plan", expect.anything());
+
+    const resend = makeCtx({ message: { text: "resend" } });
+    await getMessageText(bot)(resend);
+    await drainPending();
+    expect(someReply(resend, "I proposed it.")).toBe(true);
+    expect(resend.reply).toHaveBeenLastCalledWith("Save plan", {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: "Confirm", callback_data: "cg:y:server-nonce" },
+            { text: "Cancel", callback_data: "cg:n:server-nonce" },
+          ],
+        ],
+      },
+    });
+  });
+
   it("'resend' with no cached answer → guidance reply and NO agent.chat", async () => {
     const { bot, agent, drainPending } = await buildBot();
     agent.hasSession.mockResolvedValue({ hasSession: true });
@@ -1084,6 +1278,7 @@ describe("retry transformer / classified errors / delivery split", () => {
     async (handle) => {
       const token = "synthetic_approval_123456";
       const approvals: WorkoutApprovalChannel = {
+        discard: vi.fn(async () => {}),
         review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
           handle,
           text: "Saved workout content",
@@ -1132,6 +1327,7 @@ describe("retry transformer / classified errors / delivery split", () => {
 
   it("reports missing resend content when neither an answer nor a workout review exists", async () => {
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn(async () => null),
       acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
       resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => ({
@@ -1151,6 +1347,7 @@ describe("retry transformer / classified errors / delivery split", () => {
 
   it("reports a failed durable review resend without missing guidance or approval controls", async () => {
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
         handle: "review-1",
         text: "Saved workout content",
@@ -1642,6 +1839,139 @@ describe("/update — ordering invariant", () => {
   });
 });
 
+describe("/update — owner only, never strands the bot (TG-1)", () => {
+  function mockAvailableUpdate(selfUpdate: ReturnType<typeof vi.fn>): ReturnType<typeof vi.fn> {
+    const checkForUpdate = vi.fn(async () => ({
+      current: "2026.5.5",
+      latest: "2026.5.10",
+      updateAvailable: true,
+    }));
+    vi.doMock("../src/updater.js", async () => {
+      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
+      return { ...real, checkForUpdate, selfUpdate };
+    });
+    return checkForUpdate;
+  }
+
+  it("refuses /update from an allowed sender who is not the bot owner", async () => {
+    configureAllowedSenders(777, [777, 888]);
+    const selfUpdate = vi.fn();
+    const checkForUpdate = mockAvailableUpdate(selfUpdate);
+    const { bot, shutdown } = await buildBot();
+    const ctx = makeCtx({ chat: { id: 888 }, from: { id: 888 } });
+
+    await getCommand(bot, "update")(ctx);
+
+    expect(someReply(ctx, "Only the bot owner can install updates.")).toBe(true);
+    expect(checkForUpdate).not.toHaveBeenCalled();
+    expect(bot.stop).not.toHaveBeenCalled();
+    expect(selfUpdate).not.toHaveBeenCalled();
+    expect(shutdown).not.toHaveBeenCalled();
+  });
+
+  it("tells the owner and shuts down cleanly when the install fails", async () => {
+    const selfUpdate = vi.fn(() => {
+      throw new Error("npm install failed");
+    });
+    mockAvailableUpdate(selfUpdate);
+    const { bot, shutdown } = await buildBot();
+    const ctx = makeCtx();
+
+    await getCommand(bot, "update")(ctx);
+    await vi.waitFor(() => expect(shutdown).toHaveBeenCalledTimes(1));
+
+    const failureReply = ctx.reply.mock.calls.findIndex((call: unknown[]) =>
+      String(call[0]).includes("Update failed. Please run"),
+    );
+    expect(failureReply).toBeGreaterThanOrEqual(0);
+    expect(someReply(ctx, "cycling-coach@2026.5.10")).toBe(true);
+    expect(ctx.reply.mock.invocationCallOrder[failureReply]).toBeLessThan(
+      shutdown.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("shuts down cleanly after a successful install", async () => {
+    const selfUpdate = vi.fn();
+    mockAvailableUpdate(selfUpdate);
+    const { bot, shutdown } = await buildBot();
+    const ctx = makeCtx();
+
+    await getCommand(bot, "update")(ctx);
+    await vi.waitFor(() => expect(shutdown).toHaveBeenCalledTimes(1));
+
+    expect(selfUpdate).toHaveBeenCalledWith("cycling-coach", "2026.5.10");
+    expect(selfUpdate.mock.invocationCallOrder[0]).toBeLessThan(
+      shutdown.mock.invocationCallOrder[0],
+    );
+    expect(someReply(ctx, "Update failed")).toBe(false);
+  });
+});
+
+describe("revoked sender gets no buffered or in-flight turn (ACC-6)", () => {
+  function revokeSender888(): void {
+    configureAllowedSenders(777, [777]);
+  }
+
+  function ctxFrom888(): FakeCtx {
+    return makeCtx({
+      chat: { id: 888 },
+      from: { id: 888 },
+      message: { text: "how did my ride go?" },
+    });
+  }
+
+  it("drops a buffered message when its sender is removed before the coach runs", async () => {
+    configureAllowedSenders(777, [777, 888]);
+    const { bot, agent, drainPending } = await buildBot();
+    agent.hasSession.mockResolvedValue({ hasSession: true });
+    agent.chat.mockResolvedValue({ text: "private coaching reply" });
+    const ctx = ctxFrom888();
+
+    await getMessageText(bot)(ctx);
+    revokeSender888();
+    await drainPending();
+
+    expect(agent.chat).not.toHaveBeenCalled();
+    expect(ctx.reply).not.toHaveBeenCalled();
+  });
+
+  it("withholds the reply when the sender is removed while the coach is answering", async () => {
+    configureAllowedSenders(777, [777, 888]);
+    const { bot, agent, drainPending } = await buildBot();
+    agent.hasSession.mockResolvedValue({ hasSession: true });
+    let answer!: (response: { text: string }) => void;
+    agent.chat.mockReturnValue(
+      new Promise<{ text: string }>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const ctx = ctxFrom888();
+
+    await getMessageText(bot)(ctx);
+    const drained = drainPending();
+    await vi.waitFor(() => expect(agent.chat).toHaveBeenCalledTimes(1));
+    revokeSender888();
+    answer({ text: "private coaching reply" });
+    await drained;
+
+    expect(ctx.reply).not.toHaveBeenCalled();
+  });
+
+  it("still answers a sender who stays allowed", async () => {
+    configureAllowedSenders(777, [777, 888]);
+    const { bot, agent, drainPending } = await buildBot();
+    agent.hasSession.mockResolvedValue({ hasSession: true });
+    agent.chat.mockResolvedValue({ text: "coaching reply" });
+    const ctx = ctxFrom888();
+
+    await getMessageText(bot)(ctx);
+    await drainPending();
+
+    expect(agent.chat).toHaveBeenCalledTimes(1);
+    expect(someReply(ctx, "coaching reply")).toBe(true);
+  });
+});
+
 describe("feedback command", () => {
   const id = "a1b2c3d4-e5f6-4789-a012-3456789abcde";
 
@@ -1740,9 +2070,10 @@ describe("version / whatsnew / sync", () => {
       })),
       loadLatest: vi.fn(),
     };
-    const { bot } = await buildBot({ reference });
+    const { bot, drainPending } = await buildBot({ reference });
     const ctx = makeCtx();
     await getCommand(bot, "sync")(ctx);
+    await drainPending();
     expect(reference.runSync).toHaveBeenCalledWith({ chatId: "telegram:777" });
     expect(someReply(ctx, "Syncing training data from intervals.icu...")).toBe(true);
     expect(someReply(ctx, "Sync")).toBe(true);
@@ -1755,9 +2086,10 @@ describe("version / whatsnew / sync", () => {
       }),
       loadLatest: vi.fn(),
     };
-    const { bot } = await buildBot({ reference });
+    const { bot, drainPending } = await buildBot({ reference });
     const ctx = makeCtx();
     await getCommand(bot, "sync")(ctx);
+    await drainPending();
     expect(someReply(ctx, "something went wrong syncing")).toBe(true);
   });
 });

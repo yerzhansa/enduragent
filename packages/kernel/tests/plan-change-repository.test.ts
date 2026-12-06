@@ -62,27 +62,24 @@ async function activePlan() {
     creationId: id(1),
     seed: { schemaVersion: 1, eventCandidates: [] },
   });
-  await creation.recordDraft({
-    command: stamp("draft", 2),
-    creationId: id(1),
-    expectedVersion: 1,
-    draftId: id(2),
-    inputSnapshotJson: "{}",
-    inputFingerprint: "e".repeat(64),
-    outputSnapshotJson: JSON.stringify(snapshot),
-    builderId: "cycling",
-    builderVersion: "1",
-    activationFingerprint: fingerprint,
-  });
   await creation.activate({
     command: stamp("activate", 3),
     incumbent: null,
     creationId: id(1),
-    expectedVersion: 2,
+    expectedVersion: 1,
     activatedAt: "1998-01-01",
     todayDateKey: 19980101,
     mirrorJobId: id(4),
     revisionId: id(3),
+    draft: {
+      id: id(2),
+      inputSnapshotJson: "{}",
+      inputFingerprint: "e".repeat(64),
+      outputSnapshotJson: JSON.stringify(snapshot),
+      builderId: "cycling",
+      builderVersion: "1",
+      activationFingerprint: fingerprint,
+    },
     materialize: () => ({
       plan: {
         id: planId,

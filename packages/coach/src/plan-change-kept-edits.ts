@@ -13,6 +13,7 @@ import {
 import {
   changeSetTargetView,
   icuCopyChangeApproved,
+  icuCopyEditReplaced,
   readIcuCopies,
   saveIcuCopy,
   storedIcuCopy,
@@ -89,14 +90,19 @@ const WorkoutRowSchema = z.object({
   structure_json: z.string(),
 });
 
+export function isLifeHappened(intent: unknown): boolean {
+  return StoredPlanChangeIntentSchema.safeParse(intent).data?.kind === "life-happened";
+}
+
 function reproposable(intent: PlanChangeIntent): boolean {
   return intent.kind !== "inverse" && intent.kind !== "choose-workout" && intent.kind !== "ftp";
 }
 
-async function keptRows(
+export async function keptRows(
   store: SqlStore,
   planId: string,
   diff: readonly DiffRow[],
+  lifeHappened: boolean,
 ): Promise<KeptRow[]> {
   const workouts = (
     await store.all(
@@ -124,7 +130,8 @@ async function keptRows(
         workout.structure_json,
       ]),
     );
-    if (view.mark !== "replaces-your-edit") continue;
+    if (view.mark !== "replaces-your-edit" && !(lifeHappened && copy.kind === "changed-in-icu"))
+      continue;
     if (copy.kind === "removed-by-you" && after === null) continue;
     rows.push({
       workoutId,
@@ -190,7 +197,7 @@ export async function markKeptEdits(
     (change) => change.status === "pending" && !isAthletePlanChangeIntent(change.intent),
   );
   if (pending === undefined) return listed;
-  const rows = await keptRows(store, planId, pending.diff);
+  const rows = await keptRows(store, planId, pending.diff, isLifeHappened(pending.intent));
   if (rows.length === 0) return listed;
   const updated = new Set(updatedWorkoutIds(pending.premises));
   const marks = new Map(
@@ -229,7 +236,7 @@ export async function admitKeptEdits(
 ): Promise<boolean> {
   const intent = StoredPlanChangeIntentSchema.safeParse(change.intent);
   if (intent.success && isAthletePlanChangeIntent(intent.data)) return true;
-  const rows = await keptRows(store, planId, change.diff);
+  const rows = await keptRows(store, planId, change.diff, isLifeHappened(change.intent));
   if (rows.length === 0) return true;
   const approval = ApprovalSchema.safeParse(
     change.premises.find((premise) => premise.id === APPROVAL)?.value,
@@ -246,6 +253,7 @@ async function handBack(
   deps: PlanCalendarChangeDeps,
   planId: string,
   rows: readonly KeptRow[],
+  lifeHappened: boolean,
 ): Promise<void> {
   const mirror = createPlanCalendarMirrorRepository(deps.store);
   await deps.store.transaction(async () => {
@@ -260,7 +268,9 @@ async function handBack(
           planWorkoutId: row.planWorkoutId,
           fallbackDateKey: row.dateKey,
           stored,
-          copy: icuCopyChangeApproved(row.copy, "replaces-your-edit"),
+          copy: lifeHappened
+            ? icuCopyEditReplaced(row.copy)
+            : icuCopyChangeApproved(row.copy, "replaces-your-edit"),
           lastWrite: stored.lastWrite,
         },
       );
@@ -450,7 +460,8 @@ export async function approveChange(
   const { afterSnapshotJson } = z
     .object({ afterSnapshotJson: z.string() })
     .parse(JSON.parse(z.string().parse(row.reconciliation_effect_json)));
-  const rows = await keptRows(deps.store, request.planId, envelope.diff);
+  const lifeHappened = isLifeHappened(envelope.intent);
+  const rows = await keptRows(deps.store, request.planId, envelope.diff, lifeHappened);
   const shown = new Map(request.shown.map((entry) => [entry.planWorkoutId, entry.basis]));
   if (
     rows.length === 0 ||
@@ -477,7 +488,7 @@ export async function approveChange(
   });
   if (applied.status !== "applied")
     return applied.status === "rejected" && applied.reason === "stale-version" ? UPDATED : REFUSED;
-  if (request.choice === "replace-edits") await handBack(deps, request.planId, rows);
+  if (request.choice === "replace-edits") await handBack(deps, request.planId, rows, lifeHappened);
   const { planId } = request;
   const change = { planId, changeId: previewed, sinceMs, before };
   return { status: "change-approved", intervals: await planChangeIntervals(deps, change) };

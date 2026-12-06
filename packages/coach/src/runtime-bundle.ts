@@ -30,7 +30,7 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
   readonly coachText: RideVerdictModel;
   readonly engine: CoachEngine;
   readonly spendMeter: SpendMeterService;
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel">;
+  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   readonly withChatStore: <T>(
     operation: (store: ConversationStorePort) => Promise<T>,
   ) => Promise<T>;
@@ -135,6 +135,7 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
         run((bundle) => bundle.confirmations.confirm(chatId, nonce, phrasebook)),
       cancel: (chatId, nonce) =>
         pendingReplacements === 0 ? active.confirmations.cancel(chatId, nonce) : "none",
+      clear: (chatId) => active.confirmations.clear(chatId),
     },
     withChatStore: (operation) => run((bundle) => operation(bundle.chatStore)),
     async replace(prepare, commit, whileReplying = "wait") {

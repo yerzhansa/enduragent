@@ -1,6 +1,5 @@
 import { IntervalsClient, type Event, type EventInput } from "intervals-icu-api";
 import { describe, expect, it, vi, onTestFinished } from "vitest";
-import type { PlanCreationAnswerInput } from "@enduragent/coach-contract";
 import { trainingWeek } from "@enduragent/engine/calendar";
 import { createPlanCreationRepository, createPlanRepository } from "@enduragent/kernel/planning";
 import { runMigrations, type SqlStore } from "@enduragent/kernel/store";
@@ -17,6 +16,7 @@ import {
 } from "../src/planning-calendar.js";
 import { planWorkoutDescriber } from "../src/plan-workout-description.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
+import { activatePlanCreation, FITNESS_INPUTS, FIXED_WEEK } from "./helpers/plan-creation-v2.js";
 
 const NO_ARCHIVE = {
   writeSnapshot: () => Promise.reject(new Error("No archive is used by these calendar tests.")),
@@ -46,48 +46,15 @@ async function activateSyntheticPlan() {
     todayDateKey: () => 19980902,
     now,
   });
-  const started = await host["plan_creation.start"]({ commandId: "start" });
-  if (started.status !== "started") throw new Error("Expected creation");
-  let card = started.planCreation;
-  const answers: readonly PlanCreationAnswerInput[] = [
-    { kind: "goal", goal: { kind: "fitness" } },
-    { kind: "plan-length", weeks: 4 },
-    { kind: "schedule-mode", mode: "fixed" },
+  const activated = await activatePlanCreation(
+    host,
     {
-      kind: "availability",
-      mode: "fixed",
-      weeklyHoursLimit: 8,
-      longestWorkoutHours: 3,
-      usableWeekdays: [2, 4, 6],
+      ...FITNESS_INPUTS,
+      week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [2, 4, 6] },
+      overrides: { start: "1998-09-02" },
     },
-    { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-    { kind: "commitments", commitments: { kind: "none" } },
-    { kind: "baseline", baseline: "regular" },
-    { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
-    { kind: "restriction", restriction: { kind: "none" } },
-  ];
-  for (const answer of answers) {
-    const result = await host["plan_creation.answer"]({
-      commandId: `answer-${newId()}`,
-      creationId: card.creationId,
-      expectedVersion: card.version,
-      answer,
-    });
-    if (result.status !== "answered") throw new Error("Expected answer");
-    card = result.planCreation;
-  }
-  const preview = await host["plan_creation.preview"]({
-    commandId: "preview",
-    creationId: card.creationId,
-    expectedVersion: card.version,
-  });
-  if (preview.status !== "previewed") throw new Error("Expected preview");
-  const activated = await host["plan_creation.activate"]({
-    commandId: "activate",
-    creationId: card.creationId,
-    expectedVersion: preview.planCreation.version,
-    incumbent: null,
-  });
+    newId,
+  );
   const plans = createPlanRepository(store);
   const plan = await plans.read(activated.planId);
   if (plan === undefined) throw new Error("Expected active Plan");

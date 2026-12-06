@@ -12,7 +12,7 @@ import type {
 } from "@enduragent/kernel/store";
 import type { PlanningRequestSourceCleanupTarget } from "../planning-request-source-cleanup.js";
 import type { CoachTimelineMigrationState } from "./importer.js";
-import { deleteLegacyDesktopFiles } from "./legacy-files.js";
+import { deleteLegacyDesktopFiles, listLegacyDesktopFiles } from "./legacy-files.js";
 import { decisionEntryId, TIMELINE_CHAT_ID } from "./records.js";
 
 const ID_BATCH = 200;
@@ -177,11 +177,16 @@ export async function deleteConversationHistory(
   });
 }
 
-export async function resumePendingErasure(deps: DeleteHistoryDependencies): Promise<boolean> {
-  return deps.withLock(async () => {
-    const pending = await deps.repository.readPendingErasure();
-    if (pending === undefined) return false;
-    await completeErasure(deps, pending);
-    return true;
-  });
+async function unfinishedErasure(
+  deps: DeleteHistoryDependencies,
+): Promise<CoachTimelineErasure | undefined> {
+  const pending = await deps.repository.readPendingErasure();
+  if (pending !== undefined) return pending;
+  if (listLegacyDesktopFiles(deps.root, deps.platform).all.length === 0) return undefined;
+  return deps.repository.readLatestErasure();
+}
+
+export async function finishUnfinishedErasure(deps: DeleteHistoryDependencies): Promise<void> {
+  const erasure = await unfinishedErasure(deps);
+  if (erasure !== undefined) await completeErasure(deps, erasure);
 }

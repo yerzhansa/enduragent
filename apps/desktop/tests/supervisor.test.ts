@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({
-  app: { getPreferredSystemLanguages: () => ["en-US"] },
+  app: { getPreferredSystemLanguages: () => ["en-US"], getLocaleCountryCode: () => "US" },
+  systemPreferences: { getUserDefault: () => ({}) },
   utilityProcess: { fork: vi.fn() },
 }));
 
@@ -335,7 +336,7 @@ describe("desktop main supervisor", () => {
     expect(handle.pid).toBe(91);
     expect(fork).toHaveBeenCalledWith(
       "/synthetic/daemon-utility.js",
-      [],
+      ["--enduragent-first-day=7"],
       expect.objectContaining({
         serviceName: "enduragent serve",
         stdio: "ignore",

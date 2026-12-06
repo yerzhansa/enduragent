@@ -6,6 +6,7 @@ import {
   isoDay,
   launch,
   openCalendar,
+  openWorkoutCard,
   snap,
   type Playwright,
   type Scenario,
@@ -377,11 +378,10 @@ test.describe("The workout card", () => {
       );
       await snap(scenario, "workout-card-content-ftp-light");
       await card.getByRole("button", { name: "Close", exact: true }).click();
-      await scenario.page
-        .locator("[data-workout-id]")
-        .filter({ hasText: "Controlled effort" })
-        .first()
-        .click();
+      await openWorkoutCard(
+        scenario.page,
+        scenario.page.locator("[data-workout-id]").filter({ hasText: "Controlled effort" }).first(),
+      );
       const hard = scenario.page.getByRole("dialog", { name: "Controlled effort", exact: true });
       await expect(hard.locator("[data-workout-zone]")).toHaveText("Sweet spot");
       await expect(

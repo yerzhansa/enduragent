@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  ASAR_BUNDLED_CATALOG_ENTRY,
   IMAGE_BUNDLED_CATALOG_ENTRY,
   NPM_BUNDLED_CATALOG_ENTRY,
   writeBundledCatalogArtifact,
@@ -14,6 +15,7 @@ import {
 import {
   assertArtifactMatchesGroup,
   extractBundledCatalog,
+  normalizeAsarEntryPath,
   type DockerCommandRunner,
 } from "./extract-bundled-model-catalog.js";
 import { jsonBytes, sha256 } from "./model-catalog-bytes.js";
@@ -364,6 +366,15 @@ describe("materialize and bundled catalog extract", () => {
     expect(extracted.digest).toBe(prepared.record.digest);
     expect(extracted.revision).toBe(prepared.record.revision);
     assertArtifactMatchesGroup(extracted, prepared.binding);
+  });
+
+  it("normalizes ASAR catalog entry paths to platform separators for Windows lookups", () => {
+    expect(normalizeAsarEntryPath(ASAR_BUNDLED_CATALOG_ENTRY, "\\")).toBe(
+      "node_modules\\@enduragent\\core\\dist\\bundled-model-catalog.json",
+    );
+    expect(normalizeAsarEntryPath(ASAR_BUNDLED_CATALOG_ENTRY, "/")).toBe(
+      "node_modules/@enduragent/core/dist/bundled-model-catalog.json",
+    );
   });
 
   it("oci-image extract via docker shim for both GHCR names and both platforms", async () => {

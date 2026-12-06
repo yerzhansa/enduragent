@@ -152,5 +152,6 @@ export interface CoachTimelineRepository {
   readMigrations(): Promise<CoachTimelineMigrationRecord[]>;
   recordErasure(draft: CoachTimelineErasureDraft): Promise<CoachTimelineErasure>;
   readPendingErasure(): Promise<CoachTimelineErasure | undefined>;
+  readLatestErasure(): Promise<CoachTimelineErasure | undefined>;
   erase(erasure: CoachTimelineErasure): Promise<CoachTimelineErasureResult>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import type { PlanCalendarTick, PlanCreationAnswerInput } from "@enduragent/coach-contract";
+import type { PlanCalendarTick } from "@enduragent/coach-contract";
 import { PLAN_MIRROR_EXTERNAL_ID_PREFIX, planMirrorExternalIdPrefix } from "@enduragent/engine";
 import {
   addCivilDays,
@@ -15,6 +15,7 @@ import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
 import { manualTimers, type Later } from "./helpers/manual-timers.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
+import { activatePlanCreation, FITNESS_INPUTS, FIXED_WEEK } from "./helpers/plan-creation-v2.js";
 
 const closedOn = 19980902;
 const retryableCleanup = "Calendar cleanup failed. Retry available.";
@@ -95,50 +96,15 @@ async function harness(
   });
   const activate = async (approve = true) => {
     nowMs += 1_000;
-    const start = await creation["plan_creation.start"]({ commandId: `start-${++sequence}` });
-    if (start.status !== "started") throw new Error("Expected creation");
-    let card = start.planCreation;
-    const answers: PlanCreationAnswerInput[] = [
-      { kind: "goal", goal: { kind: "fitness" } },
-      { kind: "plan-length", weeks: 4 },
-      { kind: "schedule-mode", mode: "fixed" },
+    const result = await activatePlanCreation(
+      creation,
       {
-        kind: "availability",
-        mode: "fixed",
-        weeklyHoursLimit: 8,
-        longestWorkoutHours: 3,
-        usableWeekdays: [1, 2, 3, 4, 5, 6, 7],
+        ...FITNESS_INPUTS,
+        week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [1, 2, 3, 4, 5, 6, 7] },
+        overrides: { start: String(today).replace(/^(\d{4})(\d{2})(\d{2})$/u, "$1-$2-$3") },
       },
-      { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-      { kind: "commitments", commitments: { kind: "none" } },
-      { kind: "baseline", baseline: "regular" },
-      { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
-      { kind: "restriction", restriction: { kind: "none" } },
-    ];
-    for (const answer of answers) {
-      const result = await creation["plan_creation.answer"]({
-        commandId: `answer-${++sequence}`,
-        creationId: card.creationId,
-        expectedVersion: card.version,
-        answer,
-      });
-      if (result.status !== "answered") throw new Error("Expected answer");
-      card = result.planCreation;
-    }
-    const preview = await creation["plan_creation.preview"]({
-      commandId: `preview-${++sequence}`,
-      creationId: card.creationId,
-      expectedVersion: card.version,
-    });
-    if (preview.status !== "previewed") throw new Error("Expected Draft");
-    const { active } = await creation["plan.list"]({});
-    const result = await creation["plan_creation.activate"]({
-      commandId: `activate-${++sequence}`,
-      incumbent: active === null ? null : { planId: active.planId, version: active.version },
-      creationId: card.creationId,
-      expectedVersion: preview.planCreation.version,
-    });
-    if (result.planId === null) throw new Error("Expected active Plan");
+      () => `barrier-${++sequence}`,
+    );
     if (!approve) return result.planId;
     const approved = await calendarOperations["plan.calendar"]({
       action: "approve-weeks",
@@ -637,7 +603,7 @@ describe("Replace as one Change Set", () => {
       status: "waiting-for-approve",
     });
     const replacing = await test.replacing();
-    expect(replacing).toMatchObject({ cleanup: "held", planName: "Improve fitness" });
+    expect(replacing).toMatchObject({ cleanup: "held", planName: "General fitness" });
     expect(replacing?.staysToday.map((entry) => entry.dateKey)).toEqual([closedOn]);
     expect(replacing?.athleteChanges.map((entry) => entry.tick.eventId)).toEqual([edited.id]);
     expect(replacing?.removes.map((entry) => entry.dateKey)).toEqual(
@@ -762,7 +728,7 @@ describe("Replace as one Change Set", () => {
     expect(test.datesOf(oldPlan), "the first Plan after two Replaces and Not now").toEqual(before);
     expect(test.writesOf(middlePlan)).toEqual([]);
     expect(test.writesOf(newPlan)).toEqual([]);
-    expect(await test.replacing()).toMatchObject({ cleanup: "held", planName: "Improve fitness" });
+    expect(await test.replacing()).toMatchObject({ cleanup: "held", planName: "General fitness" });
     expect(
       await test.approve(middlePlan).then(
         () => "approved",

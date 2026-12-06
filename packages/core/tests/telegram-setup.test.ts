@@ -1,3 +1,4 @@
+import type { ApiClientOptions } from "grammy";
 import { describe, expect, it, vi } from "vitest";
 import {
   deleteTelegramWebhook,
@@ -58,10 +59,11 @@ describe("Telegram credential setup", () => {
     expect(JSON.stringify(result)).not.toContain("example.invalid");
   });
 
-  it("classifies only Telegram 401 failures as an invalid token", async () => {
+  it("classifies Telegram 401 and malformed-token 404 failures as an invalid token", async () => {
     for (const error of [
       { error_code: 401, description: "12345:secret-token" },
       Object.assign(new Error("unauthorized"), { error_code: 401 }),
+      { error_code: 404, description: "Not Found" },
     ]) {
       const client = api({
         getMe: vi.fn(async () => {
@@ -203,6 +205,38 @@ describe("Telegram credential setup", () => {
     expect(client.getMe).not.toHaveBeenCalled();
     expect(client.getWebhookInfo).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain("secret-token");
+  });
+
+  it("gives up on a silent Telegram request well before grammY's 500 second default", async () => {
+    const clientOptions: (ApiClientOptions | undefined)[] = [];
+    vi.resetModules();
+    vi.doMock("grammy", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("grammy")>();
+      return {
+        ...actual,
+        Api: class extends actual.Api {
+          constructor(token: string, options?: ApiClientOptions) {
+            super(token, options);
+            clientOptions.push(options);
+          }
+
+          override getMe(): never {
+            throw { error_code: 401, description: "Unauthorized" };
+          }
+        },
+      };
+    });
+    try {
+      const setup = await import("../src/channels/telegram-setup.js");
+      await expect(setup.inspectTelegramCredential("123:test")).resolves.toEqual({
+        status: "invalid-token",
+      });
+      expect(clientOptions).toHaveLength(1);
+      expect(clientOptions[0]?.timeoutSeconds).toBeLessThanOrEqual(30);
+    } finally {
+      vi.doUnmock("grammy");
+      vi.resetModules();
+    }
   });
 
   it("reports a malformed proxy setting as unavailable instead of failing to load", async () => {
