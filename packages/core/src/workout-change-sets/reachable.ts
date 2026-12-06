@@ -50,10 +50,12 @@ function reconnectingWorkoutChangeSets(open: () => Promise<WorkoutChangeSets>): 
     if (connection.kind === "closed")
       return Promise.reject(new Error("Workout approval service is closed."));
     if (connection.kind === "unavailable") {
-      const attempt = open().then(adopt, (error: unknown) => {
-        if (connection.kind === "connecting") connection = { kind: "unavailable" };
-        throw error;
-      });
+      const attempt = open()
+        .then(adopt)
+        .catch((error: unknown) => {
+          if (connection.kind === "connecting") connection = { kind: "unavailable" };
+          throw error;
+        });
       connection = { kind: "connecting", attempt };
     }
     return connection.attempt;

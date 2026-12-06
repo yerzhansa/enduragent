@@ -231,6 +231,36 @@ describe("workout change sets when intervals.icu is unreachable at start", () =>
     await expect(service.review({ chatId: "chat", language: "en" })).resolves.toBeNull();
   });
 
+  it("tries again on the next use when a kept discard fails as it reconnects", async () => {
+    const dataDir = await dataDirectory();
+    const fake = calendar();
+    fake.goOffline();
+    let failDiscard = true;
+    const opens = vi.fn(async (): Promise<WorkoutChangeSets> => {
+      const opened = await openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" });
+      if (!failDiscard) return opened;
+      failDiscard = false;
+      return {
+        ...opened,
+        discard: async () => {
+          throw new Error("synthetic disk full");
+        },
+      };
+    });
+    const service = await openWorkoutChangeSetsWhenReachable(opens, vi.fn());
+    services.push(service);
+    await service.discard({ chatId: "chat" });
+    fake.comeBack();
+
+    await expect(service.preparation.readPending({ chatId: "chat" })).rejects.toThrow(
+      "synthetic disk full",
+    );
+    await expect(service.preparation.readPending({ chatId: "chat" })).resolves.toMatchObject({
+      kind: "none",
+    });
+    expect(opens).toHaveBeenCalledTimes(3);
+  });
+
   it("opens once for calls that arrive while it is connecting", async () => {
     const dataDir = await dataDirectory();
     const fake = calendar();
