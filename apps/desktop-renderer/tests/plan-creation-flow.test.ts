@@ -342,6 +342,43 @@ describe("plan creation flow", () => {
     expect(test.flow.surface().limits).toMatchObject({ rules: [HARD_SATURDAY], reading: false });
   });
 
+  it("keeps the shown step while an answer saves", async () => {
+    const saving = deferred<unknown>();
+    const test = harness({ "plan_creation.set": () => saving.promise });
+    test.flow.receive(planCreationCard("draft", { version: 4 }));
+    const set = test.flow.set({ key: "week", value: HISTORY_WEEK });
+    await vi.waitFor(() => expect(test.sent("plan_creation.set")).toHaveLength(1));
+
+    test.flow.edit("goal");
+
+    expect(test.flow.surface().editing).toBeNull();
+    saving.resolve({ status: "set", planCreation: planCreationCard("draft", { version: 5 }) });
+    await set;
+  });
+
+  it("keeps the Limits step and Discard closed while typed limits are read", async () => {
+    const read = deferred<unknown>();
+    const test = harness({
+      "plan_creation.preview": () => ({ status: "no-workouts", explanation: "Too little time." }),
+      "plan_creation.read_limits": () => read.promise,
+    });
+    test.flow.receive(planCreationCard("limits"));
+    const reading = test.flow.readLimits("no hard Saturdays");
+    await vi.waitFor(() => expect(test.sent("plan_creation.read_limits")).toHaveLength(1));
+
+    test.flow.edit("goal");
+    test.flow.openDiscard();
+
+    expect(test.flow.surface()).toMatchObject({
+      editing: null,
+      discardConfirmationOpen: false,
+      limits: { reading: true },
+    });
+    read.resolve({ status: "read", rules: [HARD_SATURDAY], unmatched: [] });
+    await reading;
+    expect(test.flow.surface().limits?.rules).toEqual([HARD_SATURDAY]);
+  });
+
   it("opens an answered step from the Draft and returns to the Draft when it saves", async () => {
     const test = harness({
       "plan_creation.preview": () => ({
