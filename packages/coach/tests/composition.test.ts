@@ -640,8 +640,10 @@ function tokenResponse(access: string, refresh = "synthetic-rotated-refresh"): R
 function singleUseTokenEndpoint(input: {
   readonly refresh: string;
   readonly issued: { readonly access: string; readonly refresh: string };
+  readonly reportsReuseFirst?: boolean;
 }) {
   let live = input.refresh;
+  let reportsReuse = input.reportsReuseFirst === true;
   const requests: string[] = [];
   let respond = (): void => {
     throw new Error("No token request is waiting.");
@@ -650,7 +652,8 @@ function singleUseTokenEndpoint(input: {
     if (init?.signal?.aborted === true) return Promise.reject(init.signal.reason);
     const presented = new URLSearchParams(String(init?.body)).get("refresh_token") ?? "";
     requests.push(presented);
-    if (presented !== live) {
+    if (presented !== live || reportsReuse) {
+      reportsReuse = false;
       return Promise.resolve(
         new Response(JSON.stringify({ error: { code: "refresh_token_reused" } }), {
           status: 400,
@@ -1712,6 +1715,40 @@ describe("local coach composition", () => {
     ).resolves.toBe(rotatedAccess);
     expect(endpoint.requests).toEqual(["synthetic-refresh"]);
     expect(stoppedTurn).toBe(rotatedAccess);
+    await lifecycle.close();
+  });
+
+  it("keeps a token rotation the retry already received when the turn stops mid-retry", async () => {
+    const home = await freshHome();
+    await writeExpiredOAuthProfile(home);
+    const profilesPath = join(home.configDir, "auth-profiles.json");
+    const rotatedAccess = codexAccessToken("synthetic-retry-account");
+    const endpoint = singleUseTokenEndpoint({
+      refresh: "synthetic-refresh",
+      issued: { access: rotatedAccess, refresh: "synthetic-retry-refresh" },
+      reportsReuseFirst: true,
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(endpoint.fetch);
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+    const controller = new AbortController();
+
+    vi.useFakeTimers();
+    const stopped = engineInput.ports
+      .getAccessToken("openai-codex", controller.signal, "synthetic-expired-access")
+      .then(
+        (access) => access,
+        (error: unknown) => error,
+      );
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(endpoint.requests).toEqual(["synthetic-refresh", "synthetic-refresh"]);
+    controller.abort(new Error("synthetic turn stopped"));
+    endpoint.respond();
+
+    expect(await stopped).toBe(rotatedAccess);
+    expect(JSON.parse(await readFile(profilesPath, "utf8"))["openai-codex"]).toMatchObject({
+      access: rotatedAccess,
+      refresh: "synthetic-retry-refresh",
+    });
     await lifecycle.close();
   });
 

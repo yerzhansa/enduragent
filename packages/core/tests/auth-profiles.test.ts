@@ -85,8 +85,10 @@ function codexAccessToken(accountId: string): string {
 function singleUseTokenEndpoint(input: {
   readonly refresh: string;
   readonly issued: { readonly access: string; readonly refresh: string };
+  readonly reportsReuseFirst?: boolean;
 }) {
   let live = input.refresh;
+  let reportsReuse = input.reportsReuseFirst === true;
   const requests: string[] = [];
   let respond = (): void => {
     throw new Error("No token request is waiting.");
@@ -95,7 +97,8 @@ function singleUseTokenEndpoint(input: {
     if (init?.signal?.aborted === true) return Promise.reject(init.signal.reason);
     const presented = new URLSearchParams(String(init?.body)).get("refresh_token") ?? "";
     requests.push(presented);
-    if (presented !== live) {
+    if (presented !== live || reportsReuse) {
+      reportsReuse = false;
       return Promise.resolve(
         new Response(JSON.stringify({ error: { code: "refresh_token_reused" } }), {
           status: 400,
@@ -764,6 +767,87 @@ describe("auth/profiles", () => {
     ).resolves.toBe(rotatedAccess);
     expect(endpoint.requests).toEqual(["synthetic-refresh"]);
     expect(stoppedTurn).toBe(rotatedAccess);
+  });
+
+  it("getFreshToken keeps a rotation the retry already received when the turn stops mid-retry", async () => {
+    vi.doUnmock("../src/agent/codex/oauth.js");
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(tempHome, ".cycling-coach"), { recursive: true });
+    const rotatedAccess = codexAccessToken("synthetic-retry-account");
+    const endpoint = singleUseTokenEndpoint({
+      refresh: "synthetic-refresh",
+      issued: { access: rotatedAccess, refresh: "synthetic-retry-refresh" },
+      reportsReuseFirst: true,
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(endpoint.fetch);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const { saveProfile, loadProfile, getFreshToken } = await loadModule();
+    saveProfile("openai-codex", {
+      type: "oauth",
+      access: "synthetic-expired-access",
+      refresh: "synthetic-refresh",
+      expires: Date.now() - 1_000,
+    });
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const stopped = getFreshToken(
+      "openai-codex",
+      controller.signal,
+      "synthetic-expired-access",
+    ).then(
+      (access) => access,
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(endpoint.requests).toEqual(["synthetic-refresh", "synthetic-refresh"]);
+    controller.abort(new Error("synthetic turn stopped"));
+    endpoint.respond();
+
+    expect(await stopped).toBe(rotatedAccess);
+    expect(loadProfile("openai-codex")).toMatchObject({
+      access: rotatedAccess,
+      refresh: "synthetic-retry-refresh",
+    });
+  });
+
+  it("getFreshToken reports the stop, not a reused token, when a stopped turn's retry is rejected", async () => {
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(join(tempHome, ".cycling-coach"), { recursive: true });
+    const controller = new AbortController();
+    const abortReason = new Error("synthetic turn stopped");
+    const refreshMock = vi
+      .fn()
+      .mockRejectedValueOnce(refreshFailure("reauth"))
+      .mockImplementationOnce(async () => {
+        controller.abort(abortReason);
+        throw refreshFailure("reauth");
+      });
+    vi.doMock("../src/agent/codex/oauth.js", () => ({
+      refreshCodexToken: refreshMock,
+      loginCodex: vi.fn(),
+    }));
+
+    const { saveProfile, getFreshToken } = await loadModule();
+    saveProfile("openai-codex", {
+      type: "oauth",
+      access: "synthetic-expired-access",
+      refresh: "synthetic-refresh",
+      expires: Date.now() - 1_000,
+    });
+    vi.useFakeTimers();
+    const settled = getFreshToken(
+      "openai-codex",
+      controller.signal,
+      "synthetic-expired-access",
+    ).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(await settled).toBe(abortReason);
+    expect(refreshMock).toHaveBeenCalledTimes(2);
   });
 
   it("getFreshToken does not spend the refresh token for a turn that already stopped", async () => {

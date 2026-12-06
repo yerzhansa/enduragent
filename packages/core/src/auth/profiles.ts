@@ -131,6 +131,7 @@ async function refreshWithReauthConfirmation(
         requestSnapshot: onDisk,
       };
     } catch (retryErr) {
+      signal?.throwIfAborted();
       if (firstFailureReason === "reauth" && readRefreshFailureReason(retryErr) === "reauth") {
         throw new RefreshTokenReusedError(name, retryErr);
       }
