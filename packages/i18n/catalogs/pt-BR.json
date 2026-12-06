@@ -1496,6 +1496,17 @@
       "trainingWeek": "Semana de treinamento {{week}} · {{range}}",
       "yesterday": "Ontem · {{date}}"
     },
+    "jump": {
+      "failed": "Não foi possível carregar este mês.",
+      "footer": "Um ponto marca um dia com mensagens.",
+      "loading": "Carregando dias…",
+      "nextMonth": "Próximo mês",
+      "open": "Ir para uma data",
+      "previousMonth": "Mês anterior",
+      "today": "{{date}}, hoje",
+      "withMessages": "{{date}}, tem mensagens",
+      "withMessagesToday": "{{date}}, tem mensagens, hoje"
+    },
     "notice": {
       "attachmentFailure": "Não foi possível atualizar esse anexo. O rascunho da sua mensagem foi preservado.",
       "checkingTraining": "Verificando seus dados de treinamento…",
@@ -1982,6 +1993,18 @@
       "run": "Executar comando",
       "title": "Mensagens em fila",
       "waitingForRetry": "Será enviada depois que você tentar novamente ou descartar a mensagem anterior."
+    },
+    "search": {
+      "count": "{{index}} de {{total}}",
+      "done": "Concluído",
+      "failed": "Não foi possível pesquisar",
+      "field": "Pesquise na sua conversa",
+      "next": "Próximo resultado",
+      "none": "Nenhum resultado",
+      "open": "Pesquisar na conversa",
+      "openHint": "Pesquisar ({{shortcut}})",
+      "placeholder": "Pesquisar",
+      "previous": "Resultado anterior"
     },
     "slashPopup": {
       "choose": "escolher",

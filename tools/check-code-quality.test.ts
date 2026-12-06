@@ -143,9 +143,10 @@ describe("scanSource comments", () => {
     expect(scanSource("packages/a/src/view.tsx", source).comment).toBeUndefined();
   });
 
-  it("exempts build directives everywhere and suppression directives only in tests", () => {
+  it("exempts build and lint-skip directives everywhere and suppression directives only in tests", () => {
     const source = [
       '/// <reference types="vite/client" />',
+      "// trademark-lint:skip-file",
       "export const frozen = /* #__PURE__ */ Object.freeze({});",
       "export const sealed = /*@__PURE__*/ Object.seal({});",
       "export const load = (url: string) => import(/* @vite-ignore */ url);",

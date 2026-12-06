@@ -1496,6 +1496,17 @@
       "trainingWeek": "Semaine d’entraînement {{week}} · {{range}}",
       "yesterday": "Hier · {{date}}"
     },
+    "jump": {
+      "failed": "Impossible de charger ce mois.",
+      "footer": "Un point signale un jour avec des messages.",
+      "loading": "Chargement des jours…",
+      "nextMonth": "Mois suivant",
+      "open": "Aller à une date",
+      "previousMonth": "Mois précédent",
+      "today": "{{date}}, aujourd’hui",
+      "withMessages": "{{date}}, contient des messages",
+      "withMessagesToday": "{{date}}, contient des messages, aujourd’hui"
+    },
     "notice": {
       "attachmentFailure": "Cette pièce jointe n’a pas pu être mise à jour. Ton brouillon de message est conservé.",
       "checkingTraining": "Vérification de tes données d’entraînement…",
@@ -1982,6 +1993,18 @@
       "run": "Exécuter la commande",
       "title": "Messages en attente",
       "waitingForRetry": "Sera envoyé une fois que tu auras réessayé ou abandonné le message précédent."
+    },
+    "search": {
+      "count": "{{index}} sur {{total}}",
+      "done": "Terminé",
+      "failed": "Recherche impossible",
+      "field": "Recherche dans ta conversation",
+      "next": "Résultat suivant",
+      "none": "Aucun résultat",
+      "open": "Rechercher dans la conversation",
+      "openHint": "Rechercher ({{shortcut}})",
+      "placeholder": "Rechercher",
+      "previous": "Résultat précédent"
     },
     "slashPopup": {
       "choose": "choisir",

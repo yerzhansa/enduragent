@@ -1035,6 +1035,20 @@ describe("coach request and event projection", () => {
       deleteConversationHistory: async () => ({ schemaVersion: 1, status: "busy" }),
       getConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
       retryConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
+      searchTimeline: async () => ({
+        schemaVersion: 1,
+        status: "results",
+        total: 0,
+        firstIndex: 0,
+        matches: [],
+      }),
+      listTimelineDays: async () => ({
+        schemaVersion: 1,
+        month: "1998-03",
+        days: [],
+        firstDay: null,
+        today: "1998-03-02",
+      }),
       getAthleteState: async () =>
         AthleteStateSchema.parse({
           schemaVersion: "1",

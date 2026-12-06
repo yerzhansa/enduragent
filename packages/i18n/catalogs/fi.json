@@ -1496,6 +1496,17 @@
       "trainingWeek": "Harjoitusviikko {{week}} · {{range}}",
       "yesterday": "Eilen · {{date}}"
     },
+    "jump": {
+      "failed": "Tätä kuukautta ei voitu ladata.",
+      "footer": "Piste merkitsee päivää, jolla on viestejä.",
+      "loading": "Ladataan päiviä…",
+      "nextMonth": "Seuraava kuukausi",
+      "open": "Siirry päivämäärään",
+      "previousMonth": "Edellinen kuukausi",
+      "today": "{{date}}, tänään",
+      "withMessages": "{{date}}, sisältää viestejä",
+      "withMessagesToday": "{{date}}, sisältää viestejä, tänään"
+    },
     "notice": {
       "attachmentFailure": "Liitettä ei voitu päivittää. Viestiluonnoksesi säilyy.",
       "checkingTraining": "Tarkistetaan harjoitustietojasi…",
@@ -1982,6 +1993,18 @@
       "run": "Suorita komento",
       "title": "Jonossa olevat viestit",
       "waitingForRetry": "Lähetetään, kun yrität aiempaa viestiä uudelleen tai hylkäät sen."
+    },
+    "search": {
+      "count": "{{index}}/{{total}}",
+      "done": "Valmis",
+      "failed": "Haku epäonnistui",
+      "field": "Hae keskustelustasi",
+      "next": "Seuraava osuma",
+      "none": "Ei osumia",
+      "open": "Hae keskustelusta",
+      "openHint": "Hae ({{shortcut}})",
+      "placeholder": "Hae",
+      "previous": "Edellinen osuma"
     },
     "slashPopup": {
       "choose": "valitse",

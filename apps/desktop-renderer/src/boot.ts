@@ -271,6 +271,13 @@ export function bootRenderer(): Disposer {
     openOpenRouterCredits: () =>
       void window.enduragentAuth.openOpenRouterPage("credits").catch(() => false),
     loadEarlier: () => void chatController.loadEarlier(),
+    loadLater: () => void chatController.timeline.loadLater(),
+    loadTimelineWindow: (anchor) =>
+      void (anchor.kind === "latest"
+        ? chatController.timeline.reload()
+        : chatController.timeline.loadWindow(anchor)),
+    searchTimeline: (request) => window.enduragentAuth.searchTimeline(request),
+    listTimelineDays: (request) => window.enduragentAuth.listTimelineDays(request),
     retryHydration: () => void chatController.retryHydration(),
     retryMigration: () => void chatController.retryMigration(),
     retryDecision: () => void chatController.retryDecision(),
