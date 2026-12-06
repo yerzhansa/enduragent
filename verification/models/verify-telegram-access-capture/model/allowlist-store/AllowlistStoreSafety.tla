@@ -567,7 +567,7 @@ FenceOnlyActivatesAfterDurableWriteAndRecovers ==
   /\ ~staleFenceLockout
   /\ ~recoveryBlocked
 
-\* Rule 6 (Finding ACC-6, HIGH):
+\* Rule 6 (guard; Finding ACC-6 fixed):
 \* Once a sender is removed from the allowlist, a previously buffered or in-flight turn must not
 \* execute engine.chat or deliver replies to the revoked sender.
 RevokedSenderReceivesNoBufferedTurn ==

@@ -2803,6 +2803,7 @@
       "instruction": "変更内容を見るには{{whatsnew}}、インストールするには{{update}}を送ってください。",
       "latest": "最新バージョン（{{version}}）を使用しています。",
       "managedInstruction": "変更内容を見るには{{whatsnew}}を送ってください。{{notice}}",
+      "operatorOnly": "更新をインストールできるのはボットの所有者だけです。",
       "prepareFailed": "今回は更新を安全に準備できませんでした。少し待ってから{{command}}をもう一度お試しください。"
     },
     "welcome": "{{product}}へようこそ！\n\nAIサイクリングコーチです。{{service}}のデータを使ってトレーニングプランを作成し、ワークアウトを提案し、フィットネスの変化を確認できます。\n\nコマンド:\n{{plan}} — トレーニングプランを作成\n{{workout}} — 今日のワークアウトを確認\n{{status}} — 現在のフィットネス、ファティーグ、フォームを確認\n{{review}} — 前回のトレーニングを振り返る\n{{feedback}} — Enduragentの作者にメモを送る\n{{sync}} — {{service}}からトレーニングデータを強制更新\n{{version}} — 現在のバージョンを表示\n{{whatsnew}} — 最新バージョンの変更内容を見る\n{{update}} — {{updateDescription}}\n\nトレーニングについて、気軽に話しかけてください！",

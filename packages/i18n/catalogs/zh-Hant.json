@@ -2803,6 +2803,7 @@
       "instruction": "傳送 {{whatsnew}} 查看變更，傳送 {{update}} 安裝更新。",
       "latest": "目前已是最新版本（{{version}}）。",
       "managedInstruction": "傳送 {{whatsnew}} 查看變更。{{notice}}",
+      "operatorOnly": "只有機器人擁有者可以安裝更新。",
       "prepareFailed": "暫時無法安全地準備更新。請稍後再次嘗試 {{command}}。"
     },
     "welcome": "歡迎使用 {{product}}！\n\n我是 AI 自行車教練，可以使用 {{service}} 資料制定訓練計畫、推薦訓練課表並追蹤體能。\n\n指令：\n{{plan}} — 產生訓練計畫\n{{workout}} — 取得今日訓練課表\n{{status}} — 查看目前體能、疲勞和狀態\n{{review}} — 回顧上次訓練\n{{feedback}} — 向 Enduragent 作者傳送備註\n{{sync}} — 強制從 {{service}} 重新整理訓練資料\n{{version}} — 顯示目前版本\n{{whatsnew}} — 查看最新版本的變更\n{{update}} — {{updateDescription}}\n\n也可以直接和我聊聊訓練！",

@@ -2647,6 +2647,7 @@
       "instruction": "Send {{whatsnew}} for å se hva som er nytt, og {{update}} for å installere.",
       "latest": "Du bruker den nyeste versjonen ({{version}}).",
       "managedInstruction": "Send {{whatsnew}} for å se hva som er nytt. {{notice}}",
+      "operatorOnly": "Bare eieren av boten kan installere oppdateringer.",
       "prepareFailed": "Kunne ikke klargjøre oppdateringen trygt akkurat nå. Prøv {{command}} igjen om litt."
     },
     "welcome": "Velkommen til {{product}}!\n\nJeg er KI-sykkeltreneren din. Jeg kan lage treningsplaner, foreslå treningsøkter og følge med på kondisjonen din med data fra {{service}}.\n\nKommandoer:\n{{plan}} — Lag en treningsplan\n{{workout}} — Hent dagens treningsøkt\n{{status}} — Sjekk kondisjon, tretthet og form\n{{review}} — Se gjennom den siste treningsøkten din\n{{feedback}} — Send et notat til forfatterne av Enduragent\n{{sync}} — Hent oppdaterte treningsdata fra {{service}}\n{{version}} — Vis nåværende versjon\n{{whatsnew}} — Se hva som er nytt i den nyeste versjonen\n{{update}} — {{updateDescription}}\n\nDu kan også bare prate med meg om treningen din!",

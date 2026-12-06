@@ -2803,6 +2803,7 @@
       "instruction": "发送 {{whatsnew}} 查看变化，发送 {{update}} 安装更新。",
       "latest": "当前已是最新版本（{{version}}）。",
       "managedInstruction": "发送 {{whatsnew}} 查看变化。{{notice}}",
+      "operatorOnly": "只有机器人所有者可以安装更新。",
       "prepareFailed": "暂时无法安全地准备更新。请稍后再次尝试 {{command}}。"
     },
     "welcome": "欢迎使用 {{product}}！\n\n我是 AI 骑行教练，可以使用 {{service}} 数据制定训练计划、推荐训练课程并追踪体能。\n\n命令：\n{{plan}} — 生成训练计划\n{{workout}} — 获取今日训练课程\n{{status}} — 查看当前体能、疲劳和状态\n{{review}} — 回顾上次训练\n{{feedback}} — 向 Enduragent 作者发送备注\n{{sync}} — 强制从 {{service}} 刷新训练数据\n{{version}} — 显示当前版本\n{{whatsnew}} — 查看最新版本的变化\n{{update}} — {{updateDescription}}\n\n也可以直接和我聊聊训练！",

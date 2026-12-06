@@ -2647,6 +2647,7 @@
       "instruction": "Envoie {{whatsnew}} pour voir les changements, {{update}} pour installer.",
       "latest": "Tu utilises la dernière version ({{version}}).",
       "managedInstruction": "Envoie {{whatsnew}} pour voir les changements. {{notice}}",
+      "operatorOnly": "Seul le propriétaire du bot peut installer les mises à jour.",
       "prepareFailed": "Impossible de préparer la mise à jour en toute sécurité pour le moment. Réessaie {{command}} dans un instant."
     },
     "welcome": "Bienvenue dans {{product}} !\n\nJe suis ton coach de cyclisme IA. Je peux créer des plans d’entraînement, te proposer des entraînements et suivre ta condition physique avec les données de {{service}}.\n\nCommandes :\n{{plan}} — Générer un plan d’entraînement\n{{workout}} — Voir l’entraînement du jour\n{{status}} — Voir ta condition physique, ta fatigue et ta forme actuelles\n{{review}} — Analyser ta dernière séance\n{{feedback}} — Envoie une note aux autrices et auteurs d’Enduragent\n{{sync}} — Forcer l’actualisation des données d’entraînement depuis {{service}}\n{{version}} — Afficher la version actuelle\n{{whatsnew}} — Voir les changements de la dernière version\n{{update}} — {{updateDescription}}\n\nTu peux aussi simplement me parler de ton entraînement !",

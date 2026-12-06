@@ -254,21 +254,18 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.UpdateRequiresPrimaryOperator,
             fixedWith: { UpdateRequiresPrimaryOperator: true },
-            finding: "TG-1",
             because:
               'telegram.ts bot.command("update") does not check host.authorization.isPrimaryOperator',
           },
           {
             when: (f) => !f.UpdateFailureNotifiesAndRecovers,
             fixedWith: { UpdateFailureNotifiesAndRecovers: true },
-            finding: "TG-1",
             because:
               "telegram.ts /update install .catch only logs self_update_failed without notifying the athlete, restarting polling, or exiting",
           },
           {
             when: (f) => !f.UpdateSuccessRunsCleanShutdown,
             fixedWith: { UpdateSuccessRunsCleanShutdown: true },
-            finding: "TG-1",
             because:
               "updater.ts selfUpdate() calls process.exit(0) directly without closeRuntime() or markCleanShutdown()",
           },
