@@ -84,8 +84,21 @@ async function freshHome(plannedWorkouts: readonly unknown[]): Promise<AthleteHo
   };
   await mkdir(join(root, "data"), { recursive: true });
   await mkdir(home.configDir, { recursive: true });
+  await syncPlannedWorkouts(home, plannedWorkouts);
   await writeFile(
-    join(root, "data", "latest.json"),
+    join(root, "data", ".scheduler.json"),
+    JSON.stringify({
+      schema_version: SCHEDULER_SCHEMA_VERSION,
+      last_sync_at: "1998-09-02T06:00:00.000Z",
+      next_sync_at: "1998-09-02T12:00:00.000Z",
+    }),
+  );
+  return home;
+}
+
+async function syncPlannedWorkouts(home: AthleteHome, plannedWorkouts: readonly unknown[]) {
+  await writeFile(
+    join(home.root, "data", "latest.json"),
     JSON.stringify({
       metadata: {
         schema_version: LATEST_SCHEMA_VERSION,
@@ -100,15 +113,6 @@ async function freshHome(plannedWorkouts: readonly unknown[]): Promise<AthleteHo
       wellness_data: {},
     }),
   );
-  await writeFile(
-    join(root, "data", ".scheduler.json"),
-    JSON.stringify({
-      schema_version: SCHEDULER_SCHEMA_VERSION,
-      last_sync_at: "1998-09-02T06:00:00.000Z",
-      next_sync_at: "1998-09-02T12:00:00.000Z",
-    }),
-  );
-  return home;
 }
 
 function runtime(): LocalStoreRuntime {
@@ -291,6 +295,110 @@ describe("Plan creation goal candidates in the composed coach", () => {
     ]);
   });
 
+  it("rebuilds the Draft on the chosen race's new date after intervals.icu moves it, and activate says the Draft changed", async () => {
+    const home = await freshHome(syncedEvents);
+    const lifecycle = await composeProduction(home, "synthetic-intervals-key");
+    const started = await startCreation(lifecycle);
+    const race = started.candidates.find((candidate) => candidate.name === "Synthetic Gran Fondo");
+    if (race === undefined) throw new Error("Expected the synced race as a goal candidate");
+    let sequence = 0;
+    const shown = await setPlanCreationInputs(
+      lifecycle.operations,
+      started,
+      {
+        goal: { kind: "event-candidate", candidateId: race.candidateId },
+        week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [2, 4, 6] },
+        limits: { rules: [] },
+      },
+      () => `moved-race-${++sequence}`,
+    );
+    const activate = (commandId: string, outputFingerprint: string) =>
+      lifecycle.operations["plan_creation.activate"]({
+        commandId,
+        creationId: shown.creationId,
+        expectedVersion: shown.version,
+        incumbent: null,
+        outputFingerprint,
+      });
+
+    await syncPlannedWorkouts(
+      home,
+      syncedEvents.map((event) =>
+        event.id === 32 ? { ...event, start_date_local: "1998-10-24T07:00:00" } : event,
+      ),
+    );
+    const read = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
+    const changed = await activate("activate-shown", shown.draft?.outputFingerprint ?? "");
+
+    const moved = { kind: "event", name: "Synthetic Gran Fondo", date: "1998-10-24" };
+    expect(read?.planCreation?.candidates).toContainEqual(
+      expect.objectContaining({ candidateId: race.candidateId, date: "1998-10-24" }),
+    );
+    expect(read?.planCreation?.draft?.goal).toEqual(moved);
+    expect(
+      read?.planCreation?.draft?.weeks
+        .flatMap((week) => week.workouts)
+        .filter((workout) => workout.kind === "event"),
+    ).toEqual([expect.objectContaining({ name: "Synthetic Gran Fondo", date: "1998-10-24" })]);
+    expect(changed).toMatchObject({
+      status: "draft-changed",
+      planCreation: { draft: { goal: moved } },
+    });
+    await expect(
+      activate("activate-moved", read?.planCreation?.draft?.outputFingerprint ?? ""),
+    ).resolves.toMatchObject({ status: "activated" });
+  });
+
+  it("keeps the chosen race and its Draft when intervals.icu no longer lists the race", async () => {
+    const home = await freshHome(syncedEvents);
+    const lifecycle = await composeProduction(home, "synthetic-intervals-key");
+    const started = await startCreation(lifecycle);
+    const race = started.candidates.find((candidate) => candidate.name === "Synthetic Gran Fondo");
+    if (race === undefined) throw new Error("Expected the synced race as a goal candidate");
+    let sequence = 0;
+    const shown = await setPlanCreationInputs(
+      lifecycle.operations,
+      started,
+      {
+        goal: { kind: "event-candidate", candidateId: race.candidateId },
+        week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [2, 4, 6] },
+        limits: { rules: [] },
+      },
+      () => `removed-race-${++sequence}`,
+    );
+
+    await syncPlannedWorkouts(
+      home,
+      syncedEvents.filter((event) => event.id !== 32),
+    );
+    const read = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
+
+    expect(read?.planCreation).toEqual(shown);
+  });
+
+  it("shows a listed race's new date and priority after intervals.icu changes it, nearest first", async () => {
+    const home = await freshHome(syncedEvents);
+    const lifecycle = await composeProduction(home, "synthetic-intervals-key");
+    await startCreation(lifecycle);
+
+    await syncPlannedWorkouts(
+      home,
+      syncedEvents.map((event) =>
+        event.id === 36
+          ? { ...event, start_date_local: "1998-09-27T18:00:00", category: "RACE_A" }
+          : event,
+      ),
+    );
+    const read = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
+
+    expect(read?.planCreation?.candidates.map(({ candidateId: _id, ...race }) => race)).toEqual([
+      { name: "Evening criterium", date: "1998-09-02", priority: "B", weeksAway: 1 },
+      { name: "Club hill climb", date: "1998-09-20", priority: "C", weeksAway: 2 },
+      { name: "Midweek criterium", date: "1998-09-27", priority: "A", weeksAway: 3 },
+      { name: "Synthetic Gran Fondo", date: "1998-10-17", priority: "A", weeksAway: 6 },
+    ]);
+  });
+
   it("offers the races once the desktop's deferred startup has checked the sign-in", async () => {
     const lifecycle = await composeProduction(
       await freshHome(syncedEvents),
@@ -366,11 +474,11 @@ describe("Goal candidates from synced races", () => {
     });
 
     await expect(source.read()).resolves.toEqual([
-      { name: "Today's crit", date: "1998-09-02", priority: "B" },
-      { name: "Criterium", date: "1998-09-13", priority: "A" },
-      { name: "Criterium", date: "1998-09-13", priority: "C" },
-      { name: "Hill climb", date: "1998-09-13", priority: "B" },
-      { name: "Autumn classic", date: "1998-10-04", priority: "A" },
+      { providerId: "6", name: "Today's crit", date: "1998-09-02", priority: "B" },
+      { providerId: "2", name: "Criterium", date: "1998-09-13", priority: "A" },
+      { providerId: "3", name: "Criterium", date: "1998-09-13", priority: "C" },
+      { providerId: "4", name: "Hill climb", date: "1998-09-13", priority: "B" },
+      { providerId: "5", name: "Autumn classic", date: "1998-10-04", priority: "A" },
     ]);
   });
 });
