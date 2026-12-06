@@ -349,6 +349,33 @@ describe("Plan creation goal candidates in the composed coach", () => {
     ).resolves.toMatchObject({ status: "activated" });
   });
 
+  it("keeps the chosen race and its Draft when intervals.icu no longer lists the race", async () => {
+    const home = await freshHome(syncedEvents);
+    const lifecycle = await composeProduction(home, "synthetic-intervals-key");
+    const started = await startCreation(lifecycle);
+    const race = started.candidates.find((candidate) => candidate.name === "Synthetic Gran Fondo");
+    if (race === undefined) throw new Error("Expected the synced race as a goal candidate");
+    let sequence = 0;
+    const shown = await setPlanCreationInputs(
+      lifecycle.operations,
+      started,
+      {
+        goal: { kind: "event-candidate", candidateId: race.candidateId },
+        week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [2, 4, 6] },
+        limits: { rules: [] },
+      },
+      () => `removed-race-${++sequence}`,
+    );
+
+    await syncPlannedWorkouts(
+      home,
+      syncedEvents.filter((event) => event.id !== 32),
+    );
+    const read = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
+
+    expect(read?.planCreation).toEqual(shown);
+  });
+
   it("shows a listed race's new date and priority after intervals.icu changes it, nearest first", async () => {
     const home = await freshHome(syncedEvents);
     const lifecycle = await composeProduction(home, "synthetic-intervals-key");
@@ -447,11 +474,11 @@ describe("Goal candidates from synced races", () => {
     });
 
     await expect(source.read()).resolves.toEqual([
-      { name: "Today's crit", date: "1998-09-02", priority: "B" },
-      { name: "Criterium", date: "1998-09-13", priority: "A" },
-      { name: "Criterium", date: "1998-09-13", priority: "C" },
-      { name: "Hill climb", date: "1998-09-13", priority: "B" },
-      { name: "Autumn classic", date: "1998-10-04", priority: "A" },
+      { providerId: "6", name: "Today's crit", date: "1998-09-02", priority: "B" },
+      { providerId: "2", name: "Criterium", date: "1998-09-13", priority: "A" },
+      { providerId: "3", name: "Criterium", date: "1998-09-13", priority: "C" },
+      { providerId: "4", name: "Hill climb", date: "1998-09-13", priority: "B" },
+      { providerId: "5", name: "Autumn classic", date: "1998-10-04", priority: "A" },
     ]);
   });
 });

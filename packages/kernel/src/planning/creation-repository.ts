@@ -31,6 +31,7 @@ export const PlanCreationSeedV1Schema = z
         z
           .object({
             candidateId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u),
+            providerId: z.string().min(1).optional(),
             name: z.string().min(1).max(512),
             date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
             sourceLabel: z.string().min(1).max(128).optional(),
