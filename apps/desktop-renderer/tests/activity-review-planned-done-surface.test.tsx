@@ -249,7 +249,7 @@ describe("planned against done on a confirmed ride", () => {
     expect(figure).toHaveTextContent("Shaded: planned · line: done");
     expect(figure).toHaveTextContent("1:50 short");
     expect(figure).toHaveTextContent(
-      "Steps line up with the laps in your file, so a long warm-up or a stop at a light does not shift the reps.",
+      "Steps line up with your laps, so a long warm-up or a stop doesn’t shift the reps.",
     );
     const facts = document.querySelector<HTMLElement>('dl[aria-label="Ride facts"]');
     if (facts === null) throw new Error("The ride facts are missing");
@@ -716,7 +716,7 @@ describe("planned against done on a confirmed ride", () => {
     [
       "heart rate but no heart-rate zone times",
       { averageHeartRateBpm: 138 },
-      "This ride has no power, and intervals.icu has no heart-rate zones for it, so only its length is compared.",
+      "With no power and no heart-rate zones in intervals.icu, only this ride’s length is compared.",
     ],
   ] as const)(
     "compares only the length of a ride with %s, even when its laps fit",

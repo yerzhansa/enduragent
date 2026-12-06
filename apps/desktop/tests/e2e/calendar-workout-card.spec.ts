@@ -286,7 +286,7 @@ test.describe("The workout card", () => {
       await source.click();
       const card = page.getByRole("dialog", { name: workoutName, exact: true });
       await expect(card, "clicking a workout opens no card").toBeVisible();
-      await expect(card).toContainText("Plan Workout");
+      await expect(card).toContainText("Planned workout");
       await expect(card.locator("[data-workout-copy]")).toHaveText("On intervals.icu");
       await expect(card.getByRole("heading", { name: workoutName })).toBeFocused();
       await expect(source).toHaveAttribute("aria-expanded", "true");

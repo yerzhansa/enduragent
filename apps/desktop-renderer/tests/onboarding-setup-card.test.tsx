@@ -723,16 +723,16 @@ describe("setup card", () => {
     const wizard = mountWizard({ bridge: coldBridge() });
     await wizard.open();
     const title = setupRow("ai").querySelector("[data-setup-row-title]");
-    const trigger = title?.querySelector<HTMLElement>("[data-info-tip]");
+    const trigger = title?.querySelector<HTMLElement>('[data-slot="info-tooltip-trigger"]');
     expect(trigger).not.toBeNull();
     expect(trigger).toHaveClass("size-6");
 
     await user.hover(trigger as HTMLElement);
 
     await waitFor(() => {
-      expect(document.querySelector("[data-info-tip-popup]")).not.toBeNull();
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).not.toBeNull();
     });
-    const popup = document.querySelector("[data-info-tip-popup]") as HTMLElement;
+    const popup = document.querySelector('[data-slot="info-tooltip-content"]') as HTMLElement;
     expect(setupCard().contains(popup)).toBe(false);
     wizard.controller.dispose();
   });
@@ -741,16 +741,16 @@ describe("setup card", () => {
     const user = userEvent.setup();
     const wizard = mountWizard({ bridge: coldBridge() });
     await wizard.open();
-    const trigger = setupRow("ai").querySelector<HTMLElement>("[data-info-tip]");
+    const trigger = setupRow("ai").querySelector<HTMLElement>('[data-slot="info-tooltip-trigger"]');
     if (trigger === null) throw new TypeError("info trigger missing");
 
     trigger.focus();
     await user.keyboard("{Enter}");
 
     await waitFor(() => {
-      expect(document.querySelector("[data-info-tip-popup]")).not.toBeNull();
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).not.toBeNull();
     });
-    const popup = document.querySelector<HTMLElement>("[data-info-tip-popup]");
+    const popup = document.querySelector<HTMLElement>('[data-slot="info-tooltip-content"]');
     if (popup === null) throw new TypeError("info popup missing");
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(trigger).toHaveAttribute("aria-controls", popup.id);
@@ -1057,7 +1057,7 @@ describe("setup card", () => {
 
     expect(
       apiKey.getByText(
-        "claude-sonnet-4 is no longer on the model list. Your coach keeps using it until you switch. Pick another model when you’re ready.",
+        "claude-sonnet-4 is no longer on the model list. Your coach keeps using it until you pick another.",
       ),
     ).toBeInTheDocument();
     expect(apiKey.queryByRole("button", { name: /^Switch to/u })).toBeNull();
@@ -1635,7 +1635,7 @@ describe("setup card accessibility", () => {
     const compactCopy = [
       setupRow("ai").querySelector("[data-setup-row-title]")?.nextElementSibling,
       screen.getByText(FOOTER_NOTE),
-      document.querySelector("[data-info-tip]"),
+      document.querySelector('[data-slot="info-tooltip-trigger"]'),
     ];
     for (const element of compactCopy) {
       expect(element?.className).toContain("text-ink-2");
