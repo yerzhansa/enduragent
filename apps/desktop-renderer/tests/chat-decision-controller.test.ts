@@ -595,9 +595,9 @@ describe("Coach decision controller", () => {
     void controller.start();
     await vi.waitFor(() => expect(refreshes).toBe(1));
 
-    const erasing = controller.historyErased();
+    await controller.historyErased();
+    expect(resumes).toEqual(["resumeCoachDecision"]);
     settling.resolve();
-    await erasing;
 
     await vi.waitFor(() => expect(resumes).toEqual(["resumeCoachDecision", "resumeCoachDecision"]));
     await vi.waitFor(() =>

@@ -1959,14 +1959,14 @@ export function createChatController(input: {
     },
     async historyErased() {
       if (!disposed) state = reduceChatState(state, { type: "history-erased" });
-      const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", async () => {
+      void reportBestEffortAsync("desktop-chat-decision-reload-failed", async () => {
         await Promise.allSettled([decisionActionTask]);
         const loaded = await refreshDecision();
         if (savedChoicePending(loaded) && decisionActionTask === undefined) {
           void continueDecision("resumeCoachDecision", loaded, undefined);
         }
       });
-      await Promise.all([hydrator.reload(), reread]);
+      await hydrator.reload();
     },
     async retryDecision() {
       if (disposed || decisionLoadTask !== undefined) return decisionLoadTask;
