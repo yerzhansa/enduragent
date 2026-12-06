@@ -151,11 +151,13 @@ describe("Telegram usage events", () => {
   it("counts /start as a new conversation only when the reset succeeds", async () => {
     const ok = await buildBot(true);
     await ok.handler("command", "start")(ctx());
+    await ok.drainPending();
     expect(ok.recorded).toEqual([{ name: "conversation_started" }]);
 
     const failing = await buildBot(true);
     failing.engine.resetSession.mockRejectedValueOnce(new Error("boom"));
     await failing.handler("command", "start")(ctx());
+    await failing.drainPending();
     expect(failing.recorded).toEqual([]);
   });
 });

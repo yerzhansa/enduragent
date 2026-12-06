@@ -933,6 +933,133 @@ describe("Telegram polling generation release", () => {
     expect(setLastNotifiedVersion).not.toHaveBeenCalled();
     await runtime.captureDrain().wait();
   });
+
+  it("leaves a batch update that arrives after stop for Telegram to deliver again", async () => {
+    const bot = createComposingBot();
+    grammyFake.bot = () => bot;
+    vi.doMock("@grammyjs/auto-retry", () => ({
+      autoRetry: () => (previous: ApiCall, method: string, payload: Record<string, unknown>) =>
+        previous(method, payload),
+    }));
+    const [{ createTelegramBot }, { TelegramUpdateOffsetStore }] = await Promise.all([
+      import("../src/channels/telegram.js"),
+      import("../src/channels/telegram-update-offsets.js"),
+    ]);
+    const runtime = createTelegramBot(makeRuntimeInput());
+    await runtime.start();
+    await runtime.stop();
+
+    const reply = vi.fn(async () => undefined);
+    await bot.dispatch({
+      update: { update_id: 41 },
+      chat: { id: 12345, type: "private" },
+      from: { id: 12345 },
+      message: { text: "/status" },
+      reply,
+    });
+    await runtime.captureDrain().wait();
+
+    expect(reply).not.toHaveBeenCalled();
+    expect(new TelegramUpdateOffsetStore(dataDir, "synthetic-token").shouldDispatch(41)).toBe(true);
+  });
+
+  it("keeps a second stop pending until the first stop's final offset is acknowledged", async () => {
+    const finalOffset = deferred<unknown>();
+    let running = true;
+    const bot = createComposingBot({
+      rawApi: (method, payload) =>
+        method === "getUpdates" && payload.timeout === 0
+          ? finalOffset.promise
+          : Promise.resolve({ ok: true, result: true }),
+      stop: async (callApi) => {
+        if (!running) return;
+        running = false;
+        await callApi("getUpdates", { offset: 8, timeout: 0 });
+      },
+      isRunning: () => running,
+    });
+    grammyFake.bot = () => bot;
+    vi.doMock("@grammyjs/auto-retry", () => ({
+      autoRetry: () => (previous: ApiCall, method: string, payload: Record<string, unknown>) =>
+        previous(method, payload),
+    }));
+    const { createTelegramBot } = await import("../src/channels/telegram.js");
+    const runtime = createTelegramBot(makeRuntimeInput());
+
+    const first = runtime.stop();
+    let secondSettled = false;
+    const second = runtime.stop().then(() => {
+      secondSettled = true;
+    });
+    await waitUntil(() =>
+      bot.rawApi.mock.calls.some(
+        ([method, payload]) => method === "getUpdates" && payload.timeout === 0,
+      ),
+    );
+    await yieldEventLoop();
+    expect(secondSettled).toBe(false);
+
+    finalOffset.resolve({ ok: true, result: [] });
+    await Promise.all([first, second]);
+    await runtime.captureDrain().wait();
+  });
+
+  it("keeps a turn buffered by a stopped generation inside that generation's drain", async () => {
+    const admitted = deferred<void>();
+    const entered = deferred<void>();
+    const answer = deferred<{ text: string }>();
+    const bot = createComposingBot();
+    grammyFake.bot = () => bot;
+    vi.doMock("@grammyjs/auto-retry", () => ({
+      autoRetry: () => (previous: ApiCall, method: string, payload: Record<string, unknown>) =>
+        previous(method, payload),
+    }));
+    const { createTelegramBot } = await import("../src/channels/telegram.js");
+    const input = makeRuntimeInput();
+    const chat = vi.fn(() => answer.promise);
+    const runtime = createTelegramBot({
+      ...input,
+      engine: { ...input.engine, chat, hasSession: vi.fn(async () => ({ hasSession: true })) },
+      host: {
+        ...input.host,
+        access: {
+          middleware: async (_ctx: unknown, next: () => Promise<void>) => {
+            entered.resolve();
+            await admitted.promise;
+            await next();
+          },
+        },
+      },
+    });
+    await runtime.start();
+    const handling = bot.dispatch({
+      update: { update_id: 3 },
+      chat: { id: 12345, type: "private" },
+      from: { id: 12345 },
+      message: { text: "hello" },
+      reply: vi.fn(async () => undefined),
+      replyWithChatAction: vi.fn(async () => true),
+    });
+    await entered.promise;
+    await runtime.stop();
+    const snapshot = runtime.captureDrain();
+    await runtime.start();
+    let drained = false;
+    const draining = snapshot.wait().then(() => {
+      drained = true;
+    });
+
+    admitted.resolve();
+    await handling;
+    await waitUntil(() => chat.mock.calls.length === 1);
+    await yieldEventLoop();
+    expect(drained).toBe(false);
+
+    answer.resolve({ text: "answer" });
+    await draining;
+    await runtime.stop();
+    await runtime.captureDrain().wait();
+  });
 });
 
 function makeRuntimeInput(): CreateTelegramChannelInput {

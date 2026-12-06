@@ -143,7 +143,10 @@ CoachProposesGatedTool ==
   /\ UNCHANGED <<channel, convEpoch, wcsState, wcsEpoch, blockedDelivered, termControl, terminalYesNoTested>>
 
 \* Athlete starts a new conversation with /start -> engine.resetSession()
-\* (telegram.ts:627-650, coach-agent.ts:2083-2114).
+\* (telegram.ts:604-634, coach-agent.ts:2083-2114). /start runs in dispatch(), but
+\* resetSession, workoutApprovals.discard and confirmations.clear share one
+\* engine-start slot, and wc:/cg: taps queue behind it (desktop: per-chat FIFO
+\* reservations), so a later tap never runs between the reset and the clear.
 StartNewConversation ==
   /\ channel = "telegram"
   /\ convEpoch = 1
@@ -167,7 +170,7 @@ StartNewConversation ==
   /\ fault' = "none"
   /\ UNCHANGED <<channel, termControl, terminalYesNoTested>>
 
-\* Athlete clicks a stale wc:approve inline button from conversation 1 after /start (telegram.ts:959-986).
+\* Athlete clicks a stale wc:approve inline button from conversation 1 after /start (telegram.ts:970-1007).
 ClickOldWorkoutButtonAfterReset ==
   /\ channel = "telegram"
   /\ convEpoch = 2
@@ -177,7 +180,7 @@ ClickOldWorkoutButtonAfterReset ==
   /\ fault' = "stale-after-reset"
   /\ UNCHANGED <<channel, convEpoch, wcsEpoch, blockedDelivered, cgPending, cgEpoch, termControl, terminalYesNoTested>>
 
-\* Athlete clicks a stale cg:y inline button from conversation 1 after /start (telegram.ts:988-1014).
+\* Athlete clicks a stale cg:y inline button from conversation 1 after /start (telegram.ts:1009-1043).
 ClickOldConfirmButtonAfterReset ==
   /\ channel = "telegram"
   /\ convEpoch = 2

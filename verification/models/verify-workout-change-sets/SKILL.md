@@ -11,11 +11,11 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log d1cb24ad0..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log 5ab4ad552..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `d1cb24ad0`
+**Last confirmed sync commit:** `5ab4ad552`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -43,10 +43,10 @@ node verification/models/verify-workout-change-sets/scripts/check.ts --confirm
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, all ten rules hold as regression guards (no open findings), all witnesses and broken mutants fail as expected, and fingerprints match `d1cb24ad0`.
+- `0`: live code facts match committed `.cfg` files, all ten rules hold as regression guards (no open findings), all witnesses and broken mutants fail as expected, and fingerprints match `5ab4ad552`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/` on first run; override via `JAVA` and `TLA2TOOLS`).
-- `3`: a covered function changed since `d1cb24ad0` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `5ab4ad552` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 
@@ -63,7 +63,7 @@ None. The seven findings `WCS-1`, `WCS-2`, `WCS-3`, `WCS-4`, `WCS-5`, `WCS-6`, a
 | `CrashAfterLastWriteRecoversCompleted` | `WCS-5` | `change-set` | Crashing between `preflighting(pending=[])` and `completed` after the final write recovers as `completed`. *Harm if broken:* restart surfaces a bogus 0-item `retry-ready` proposal. |
 | `RetryPreflightDriftPreservesRetryMode` | `WCS-6` | `change-set` | Preflight drift (`checked.changed`) during a `retry` keeps `retry-ready` mode instead of downgrading to `review-ready`. *Harm if broken:* re-arms initial approval and double-fires `onDecision("approved")`. |
 | `BlockedStateDoesNotTrapOrSpamChat` | `WCS-3` | `channel-approval` | A `blocked` result is delivered once through the delivery handshake, offers a cancel-only control, and is shown again only on an explicit resend. *Harm if broken:* every unrelated Telegram/CLI reply repeats the blocked error forever with no cancel control. |
-| `SessionResetClearsPendingApprovals` | `WCS-4` | `channel-approval` | After a successful `/start` reset, Telegram calls `WorkoutChangeSets.discard()` and `ConfirmationGate.clear()` for the chat, so old buttons run nothing. *Harm if broken:* old buttons still execute prior-conversation mutations and replies re-prompt stale confirmations. |
+| `SessionResetClearsPendingApprovals` | `WCS-4` | `channel-approval` | After a successful `/start` reset, Telegram calls `WorkoutChangeSets.discard()` and `ConfirmationGate.clear()` for the chat, so old buttons run nothing. `/start` runs in `dispatch()`, so `wc:` and `cg:` taps that arrive during the reset wait behind its engine-start slot. *Harm if broken:* old buttons still execute prior-conversation mutations and replies re-prompt stale confirmations. |
 | `TerminalApprovalNeverHijacksReply` | `WCS-8` | `channel-approval` | Terminal approval drops a stale `control` when a review is delivered without a new control, and accepts only `approve`, `retry`, and `cancel` (never bare `yes`/`no`). *Harm if broken:* answering a coach question with `yes`/`no` writes or cancels workouts, and a stale `control` swallows later CLI input. |
 | `CloseWaitsForAllQueuedOps` | none | `change-set` | `service.close()` awaits the active `queue` before setting `closed = true` and closing the store, and `serial()` rejects operations queued after `close()` once JS Promise FIFO settlement runs (verified live in Node). *Harm if broken:* removing `await queue` or `if (closed)` lets a store write execute after shutdown releases the writer lock. |
 | `TokenBoundSingleUseApproval` | none | `change-set` | `resolve()` acts only when the record is `awaiting-approval` with a matching token digest, and claims `preflighting` before async I/O so the same token cannot execute twice. *Harm if broken:* replaying or double-tapping a button duplicates calendar writes or acts on a superseded proposal. |

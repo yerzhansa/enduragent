@@ -284,13 +284,79 @@ describe("non-blocking dispatch", () => {
     );
     expect(chatOrder).toEqual(["first", "second"]);
   });
+
+  it("/start hands the update loop back before the session reset finishes", async () => {
+    const { bot, agent, drainPending } = await buildBot();
+    const g = gate();
+    const events: string[] = [];
+    agent.resetSession.mockImplementation(async () => {
+      events.push("reset-started");
+      await g.promise;
+      events.push("reset-finished");
+      return { memoryFlushed: true };
+    });
+    const ctx = makeCtx({ message: { text: "/start" } });
+
+    const handling = getCommand(
+      bot,
+      "start",
+    )(ctx).then(() => {
+      events.push("handler-returned");
+    });
+    await vi.waitFor(() => expect(events).toEqual(["reset-started", "handler-returned"]));
+
+    g.release();
+    await handling;
+    await drainPending();
+    expect(events).toEqual(["reset-started", "handler-returned", "reset-finished"]);
+    expect(someReply(ctx, "Welcome to Cycling Coach!")).toBe(true);
+  });
+
+  it("/sync hands the update loop back before intervals.icu answers", async () => {
+    const g = gate();
+    const events: string[] = [];
+    const reference: StubReference = {
+      runSync: vi.fn(async () => {
+        events.push("sync-started");
+        await g.promise;
+        events.push("sync-finished");
+        return {
+          kind: "ran",
+          lastSyncAt: "1998-05-09T14:23:00.000Z",
+          refreshed: ["latest"],
+          droppedActivities: {
+            overall: { total: 0, visible: 0, restrictions: [], other: 0 },
+            recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
+          },
+        };
+      }),
+      loadLatest: vi.fn(),
+    };
+    const { bot, drainPending } = await buildBot({ reference });
+    const ctx = makeCtx({ message: { text: "/sync" } });
+
+    const handling = getCommand(
+      bot,
+      "sync",
+    )(ctx).then(() => {
+      events.push("handler-returned");
+    });
+    await vi.waitFor(() => expect(events).toEqual(["sync-started", "handler-returned"]));
+
+    g.release();
+    await handling;
+    await drainPending();
+    expect(events).toEqual(["sync-started", "handler-returned", "sync-finished"]);
+    expect(someReply(ctx, "Sync ✅")).toBe(true);
+  });
 });
 
 describe("setMyCommands menu list", () => {
   it("includes the full command set (with start) and excludes snapshot when reference is present", async () => {
     const reference: StubReference = { runSync: vi.fn(), loadLatest: vi.fn() };
-    const { bot } = await buildBot({ reference });
-    await vi.waitFor(() => expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16));
+    const { bot, drainPending } = await buildBot({ reference });
+    await drainPending();
+    expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16);
     const menu = bot.api.setMyCommands.mock.calls[0][0] as {
       command: string;
       description: string;
@@ -317,8 +383,9 @@ describe("setMyCommands menu list", () => {
   });
 
   it("excludes sync when reference is undefined", async () => {
-    const { bot } = await buildBot();
-    await vi.waitFor(() => expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16));
+    const { bot, drainPending } = await buildBot();
+    await drainPending();
+    expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16);
     const menu = bot.api.setMyCommands.mock.calls[0][0] as {
       command: string;
       description: string;

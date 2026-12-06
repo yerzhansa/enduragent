@@ -1,5 +1,5 @@
 {
-  "syncCommit": "d1cb24ad0",
+  "syncCommit": "5ab4ad552",
   "fingerprints": {
     "packages/core/src/workout-change-sets/service.ts :: export interface WorkoutChangeSets {": "2e82d8977acd",
     "packages/core/src/workout-change-sets/service.ts :: function serial<T>(": "df3fa0ec2483",
@@ -18,11 +18,11 @@
     "packages/core/src/workout-change-sets/service.ts :: async close() {": "231fed76e48f",
     "packages/core/src/channels/workout-approval.ts :: export async function deliverWorkoutReview(": "c67ca0356188",
     "packages/core/src/channels/workout-approval.ts :: export function createTerminalWorkoutApproval(": "5094c17d1d9e",
-    "packages/core/src/channels/telegram.ts :: function runTurn(": "143077302601",
+    "packages/core/src/channels/telegram.ts :: function runTurn(": "bd3a3516408e",
     "packages/core/src/channels/telegram.ts :: async function presentWorkoutReview(": "60c8e832491f",
-    "packages/core/src/channels/telegram.ts :: bot.command(\"start\",": "403fedcf70a2",
-    "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx, next) => {\n    if (!ctx.callbackQuery.data.startsWith(\"wc:\"))": "fe8e32ab5519",
-    "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx) => {": "0c59f6c24537",
+    "packages/core/src/channels/telegram.ts :: bot.command(\"start\",": "c1ce86a870f3",
+    "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx, next) => {\n    if (!ctx.callbackQuery.data.startsWith(\"wc:\"))": "2510a8630c88",
+    "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx) => {": "07c19a0fd73e",
     "packages/core/src/run-binary.ts :: export async function _promptProposalConfirm(": "b6399508ae16",
     "packages/core/src/run-binary.ts :: const terminalWorkoutApproval =": "64589dc6aa52",
     "packages/core/src/run-binary.ts :: rl.on(\n      \"line\",": "a22e200fd998",
