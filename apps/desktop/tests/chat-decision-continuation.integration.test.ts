@@ -719,10 +719,13 @@ async function readCompleted(fixture: RunningDesktopFixture) {
       partialRow = rows.find((row) => row.textContent?.includes(partial));
       completedRow = rows.find((row) => row.textContent?.includes(completed));
       const choice = document.querySelector('[aria-label="Choice consequence"]');
+      const send = document.querySelector('button[aria-label="Send message"]');
       if (
         partialRow instanceof HTMLElement &&
         completedRow instanceof HTMLElement &&
-        choice instanceof HTMLElement
+        choice instanceof HTMLElement &&
+        send instanceof HTMLButtonElement &&
+        !send.disabled
       ) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
