@@ -17,6 +17,7 @@ import {
   fixtureRunsHere,
   seedFixtureAttachments,
   type CoachTimelineFixtureName,
+  type CopiedFixtureHome,
 } from "./helpers/coach-timeline-homes.js";
 
 const NOW = Date.parse("1998-06-05T12:00:00.000Z");
@@ -348,6 +349,84 @@ describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
     expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
   });
 });
+
+async function launchAfterFailedMove(
+  fixture: CopiedFixtureHome,
+  store: ReturnType<typeof openSqliteStorage>,
+  faults: { readonly refuseMove?: boolean; readonly quitDuringErase?: boolean } = {},
+) {
+  let refusing = faults.refuseMove === true;
+  const jsonl = createConversationStore(fixture.home, 0, { platform: fixture.seed.platform });
+  const timeline = await openCoachTimeline({
+    root: fixture.home,
+    platform: fixture.seed.platform,
+    store: {
+      ...store,
+      transaction: <T>(work: () => Promise<T>): Promise<T> =>
+        refusing ? Promise.reject(new Error("disk I/O error")) : store.transaction(work),
+    },
+    timezone: () => fixture.seed.timezone,
+    now: () => NOW,
+    withChatStore: (work) => work(jsonl),
+    planningCleanup: () => async () => {
+      if (faults.quitDuringErase === true) throw new Error("the app quit");
+    },
+    attachmentCleanup: async () => undefined,
+  });
+  const started = await timeline.start();
+  refusing = false;
+  return { timeline, started };
+}
+
+describe.runIf(fixtureRunsHere("three-conversations"))(
+  "Everything cut short after a failed move",
+  () => {
+    it.each([
+      { liveTurn: true, when: "after the athlete talked to the coach" },
+      { liveTurn: false, when: "before the athlete said anything" },
+    ])("keeps the old history deleted on the next start $when", async ({ liveTurn }) => {
+      const fixture = copyFixtureHome("three-conversations");
+      roots.push(fixture.root);
+      const store = openSqliteStorage(":memory:");
+      stores.push(store);
+      await runMigrations(store, MIGRATIONS);
+      const first = await launchAfterFailedMove(fixture, store, {
+        refuseMove: true,
+        quitDuringErase: true,
+      });
+      expect(first.started).toEqual({ status: "failed", failureCode: "write_failed" });
+      if (liveTurn) {
+        await first.timeline.conversation.appendTurnRecord("turn-completed", {
+          chatId: "desktop",
+          turnId: "turn-live",
+          completedAt: new Date(NOW).toISOString(),
+          athleteText: "Can I ride tomorrow?",
+          coachText: "Yes, keep it easy.",
+        });
+      }
+      await expect(
+        first.timeline.operations.deleteConversationHistory({ scope: "everything" }),
+      ).rejects.toThrow("the app quit");
+
+      const second = await launchAfterFailedMove(fixture, store);
+
+      expect(
+        await second.timeline.operations.getTimelinePage({ anchor: { kind: "latest" }, limit: 50 }),
+      ).toEqual({
+        schemaVersion: 1,
+        status: "page",
+        items: [],
+        reachedStart: true,
+        reachedEnd: true,
+      });
+      expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
+      expect(await second.timeline.operations.getConversationMigration()).toEqual({
+        schemaVersion: 1,
+        status: "empty",
+      });
+    });
+  },
+);
 
 describe("Delete history on a Windows home", () => {
   it("removes the hashed session file, its reset archive and the transcript with Everything", async () => {
