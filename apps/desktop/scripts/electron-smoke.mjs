@@ -289,6 +289,7 @@ async function security() {
           JSON.stringify([
             "acknowledgeTelegramGapWarning",
             "addTelegramAllowedSender",
+            "answerCoachCard",
             "applyLlmSelection",
             "beginTelegramPairing",
             "cancelChatgptLogin",

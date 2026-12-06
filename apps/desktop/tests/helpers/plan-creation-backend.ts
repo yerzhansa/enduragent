@@ -5,6 +5,8 @@ import { mapActivityLanding } from "../../../../packages/sync-intervals-icu/src/
 import { fitFile } from "../../../../packages/coach/tests/helpers/fit-file.js";
 import { ScriptedAnswerChecker } from "./answer-check-translator.js";
 import {
+  AnswerCoachCardRpcParamsSchema,
+  GetTimelinePageRpcParamsSchema,
   ListPlansParamsSchema,
   PlanCloseRpcParamsSchema,
   PlanCreationDraftSchema,
@@ -50,14 +52,19 @@ import {
 import { seedPastFtpChange } from "./past-ftp-change.js";
 import { createFakeRideFiles, type FakeRideFile } from "./ride-file-fake.js";
 import { recordSuccessfulIntervalsSync } from "./intervals-sync.js";
-import type { PlanMirrorCalendarPort } from "@enduragent/engine";
+import { ConversationCompactionScheduler, type PlanMirrorCalendarPort } from "@enduragent/engine";
 import type { CalendarMirrorPort } from "@enduragent/engine/calendar";
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
 import {
   createPlanCalendarDrain,
   type PlanCalendarDrain,
 } from "../../../../packages/coach/src/plan-calendar-drain.js";
-import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
+import {
+  createCoachTimelineRepository,
+  runMigrations,
+  type MigratorStore,
+  type SqlStore,
+} from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import {
@@ -72,7 +79,22 @@ import { createPlanChangeEventSourceReader } from "../../../../packages/coach/sr
 import { createGoalEventCandidateSource } from "../../../../packages/coach/src/goal-event-candidate-source.js";
 import { usualWeekWindow } from "../../../../packages/coach/src/usual-week.js";
 import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calendar-review.js";
-import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
+import type {
+  CoachTextFacts,
+  MorningCheckWriterFacts,
+  WeekReviewWriterFacts,
+} from "@enduragent/engine/coach-text-writer";
+import {
+  createCoachCards,
+  type CoachCards,
+} from "../../../../packages/coach/src/coach-timeline/cards.js";
+import { SqliteConversationStore } from "../../../../packages/coach/src/coach-timeline/sqlite-conversation-store.js";
+import { readTimelinePage } from "../../../../packages/coach/src/coach-timeline/timeline-page.js";
+import { createMorningChecks } from "../../../../packages/coach/src/proactive-cards/morning-check.js";
+import {
+  createProactiveCards,
+  type ProactiveCards,
+} from "../../../../packages/coach/src/proactive-cards/wiring.js";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import type { DesktopFixtureScript } from "./desktop-fixture.js";
 import { createBaseFixtureScript } from "./base-fixture-script.js";
@@ -197,6 +219,12 @@ export class PlanCreationBackend {
   readonly oldPlanRequests: PlanningRequestDelivery[] = [];
   readonly verdictRequests: CoachTextFacts[] = [];
   readonly verdictReplies: string[] = [];
+  readonly morningCheckRequests: MorningCheckWriterFacts[] = [];
+  readonly morningCheckReplies: string[] = [];
+  readonly weekReviewRequests: WeekReviewWriterFacts[] = [];
+  readonly weekReviewReplies: string[] = [];
+  credentialRejected = false;
+  readonly requestedMethods: string[] = [];
   private readonly verdicts: RideVerdictModel = {
     available: () => true,
     writeCoachText: async (facts) => {
@@ -205,6 +233,12 @@ export class PlanCreationBackend {
     },
   };
   private store: (SqlStore & MigratorStore) | undefined;
+  private timeline:
+    | {
+        readonly repository: ReturnType<typeof createCoachTimelineRepository>;
+        readonly cards: CoachCards;
+      }
+    | undefined;
   private repository: PlanCreationRepository | undefined;
   private host: PlanCreationHost | undefined;
   private changes: ReturnType<typeof createPlanChangeOperations> | undefined;
@@ -217,6 +251,9 @@ export class PlanCreationBackend {
         readonly store: SqlStore & MigratorStore;
         readonly operations: ReturnType<typeof createPlanCalendarOperations>;
       }
+    | undefined;
+  private proactive:
+    | { readonly store: SqlStore & MigratorStore; readonly cards: ProactiveCards }
     | undefined;
   readonly rideFiles = createFakeRideFiles();
   planStateReadFails = false;
@@ -271,6 +308,7 @@ export class PlanCreationBackend {
       readonly keepsDraftText?: boolean;
       readonly syncKicksCalendar?: boolean;
       readonly turnStartDelayMs?: number;
+      readonly proactiveCards?: boolean;
     } = {},
   ) {
     const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
@@ -295,6 +333,22 @@ export class PlanCreationBackend {
       },
       onRequest: async (value) => {
         const request = value as ScriptRequest;
+        this.requestedMethods.push(request.method);
+        if (this.options.proactiveCards === true && request.method === "getTimelinePage") {
+          return response(
+            await readTimelinePage(
+              this.requireTimeline().repository,
+              GetTimelinePageRpcParamsSchema.parse(request.params),
+            ),
+          );
+        }
+        if (request.method === "answerCoachCard") {
+          return response(
+            await this.requireTimeline().cards.answer(
+              AnswerCoachCardRpcParamsSchema.parse(request.params),
+            ),
+          );
+        }
         if (request.method.startsWith("plan_creation.")) this.creationRequests.push(request);
         if (request.method.startsWith("plan_change.")) this.creationRequests.push(request);
         if (coexistence && request.method === "getRuntimeConfig") {
@@ -394,6 +448,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           this.syncs += 1;
           if (this.syncCapture !== null) await this.syncCapture(this.requireStore());
           if (this.options.syncKicksCalendar === true) void this.calendarDrain?.kick();
+          if (this.options.proactiveCards === true) await this.syncProactiveCards();
           const empty = { total: 0, visible: 0, restrictions: [], other: 0 };
           return [
             JSON.stringify({ event: { phase: "started", completed: 0, total: 1 } }),
@@ -485,6 +540,25 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
   async open(): Promise<void> {
     this.store = openSqliteStorage(this.databasePath);
     await runMigrations(this.store, MIGRATIONS);
+    const timelineRepository = createCoachTimelineRepository(this.store);
+    const store = this.store;
+    this.timeline = {
+      repository: timelineRepository,
+      cards: createCoachCards({
+        conversation: await SqliteConversationStore.open({
+          repository: timelineRepository,
+          compaction: new ConversationCompactionScheduler({
+            localDay: () => "1998-01-01",
+            onError: () => undefined,
+          }),
+          timezone: () => "UTC",
+          now: () => this.instant,
+        }),
+        store,
+        timezone: () => "UTC",
+        now: () => this.instant,
+      }),
+    };
     this.repository = createPlanCreationRepository(this.store);
     const identity = {
       deviceId: async () => "fixture-device",
@@ -615,6 +689,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         rideFile: this.rideFiles.port,
       },
       coachText: this.verdicts,
+      ...(this.options.proactiveCards === true ? { cards: this.requireTimeline().cards } : {}),
       ftp: { icu: this.icuFtp.port, athleteId: () => "i1998" },
       refreshFtp: () => this.syncFtp(),
       identity: {
@@ -629,6 +704,124 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     });
     this.calendar = { store, operations };
     return operations;
+  }
+
+  private requireTimeline() {
+    if (this.timeline === undefined) throw new TypeError("Coach timeline is unavailable");
+    return this.timeline;
+  }
+
+  private proactiveCards(): ProactiveCards {
+    const store = this.requireStore();
+    if (this.proactive?.store === store) return this.proactive.cards;
+    const cards = createProactiveCards({
+      store,
+      cards: this.requireTimeline().cards,
+      coachText: {
+        available: () => true,
+        writeMorningCheck: async (facts) => {
+          this.morningCheckRequests.push(facts);
+          return this.morningCheckReplies.shift() ?? "Ride it as planned and keep it easy.";
+        },
+        writeWeekReview: async (facts) => {
+          this.weekReviewRequests.push(facts);
+          return this.weekReviewReplies.shift() ?? "A steady week. Next week builds gently.";
+        },
+      },
+      identity: {
+        deviceId: async () => "fixture-device",
+        newUlid: () => `${++this.sequence}`.padStart(26, "0"),
+        hlcStamp: () => ({ physicalMs: this.instant++, counter: 0 }),
+      },
+      todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
+      dateKeyOfMs: (ms: number) =>
+        Number(new Date(ms).toISOString().slice(0, 10).replaceAll("-", "")),
+      now: () => this.instant,
+      timezone: () => "UTC",
+      credentialRejected: () => this.credentialRejected,
+      rideDebriefsAfterSync: () => this.calendarOperations().afterSync(),
+      enabled: true,
+      closing: () => false,
+      scheduler: {
+        nowEpochMs: () => this.instant,
+        setTimeout: (() => ({ unref: () => undefined })) as unknown as typeof setTimeout,
+        clearTimeout: () => undefined,
+      },
+    });
+    cards.start();
+    this.proactive = { store, cards };
+    return cards;
+  }
+
+  private async syncProactiveCards(): Promise<void> {
+    const proactive = this.proactiveCards();
+    await proactive.afterSync(
+      async () => {
+        if (!this.syncFails) await this.recordSuccessfulSync();
+        return !this.syncFails;
+      },
+      (good) => good,
+    )();
+    await proactive.settled();
+  }
+
+  async planShape(planId: string) {
+    const row = await this.requireStore().get(
+      "SELECT start_date_key,week_start_day,total_weeks FROM plan WHERE id=?",
+      [planId],
+    );
+    if (row === undefined) throw new TypeError("Training Plan is unavailable");
+    return {
+      startDateKey: Number(row.start_date_key),
+      weekStartDay: Number(row.week_start_day),
+      totalWeeks: Number(row.total_weeks),
+    };
+  }
+
+  async considerMorningCheck(options: { readonly writerFails?: boolean } = {}): Promise<void> {
+    await createMorningChecks({
+      store: this.requireStore(),
+      cards: this.requireTimeline().cards,
+      coachText: {
+        available: () => options.writerFails !== true,
+        writeMorningCheck: async (facts) => {
+          this.morningCheckRequests.push(facts);
+          return this.morningCheckReplies.shift() ?? "Ride it as planned and keep it easy.";
+        },
+      },
+      todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
+      dateKeyOfMs: (ms: number) =>
+        Number(new Date(ms).toISOString().slice(0, 10).replaceAll("-", "")),
+      now: () => this.instant,
+      timezone: () => "UTC",
+    }).consider();
+  }
+
+  async seedWellness(
+    dateKey: number,
+    morning: {
+      readonly hrvMs?: number;
+      readonly sleepS?: number;
+      readonly restingHeartRateBpm?: number;
+      readonly fitness?: number;
+      readonly fatigue?: number;
+    },
+  ): Promise<void> {
+    await this.requireStore().run(
+      `INSERT INTO wellness (id, date_key, provenance, source, resting_hr, hrv, sleep_s, fields_json)
+       VALUES (?, ?, 'sync', 'intervals-icu', ?, ?, ?, ?)`,
+      [
+        `wellness-${dateKey}`,
+        dateKey,
+        morning.restingHeartRateBpm ?? null,
+        morning.hrvMs ?? null,
+        morning.sleepS ?? null,
+        JSON.stringify({
+          source: "intervals-icu",
+          load: { fitness: morning.fitness ?? null, fatigue: morning.fatigue ?? null },
+        }),
+      ],
+    );
   }
 
   private requireChanges(): ReturnType<typeof createPlanChangeOperations> {
@@ -789,6 +982,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     this.calendarDrain = undefined;
     await this.store?.close();
     this.store = undefined;
+    this.timeline = undefined;
     this.repository = undefined;
     this.host = undefined;
     this.changes = undefined;
@@ -799,6 +993,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     this.calendarDrain = undefined;
     await this.store?.close();
     this.store = undefined;
+    this.timeline = undefined;
     this.repository = undefined;
     this.host = undefined;
     this.changes = undefined;

@@ -274,6 +274,10 @@ export async function openSyncingCoach(
   intervals: FakeIntervals,
   clock: SyncClock = { now: SYNC_NOW },
   captureDependencies: Pick<RunReferenceCaptureDependencies, "writeSidecars"> = {},
+  wrapRuntime?: (
+    runtime: ReturnType<typeof createStoreRuntime>,
+    store: CoachStoreWriterContext["store"],
+  ) => Promise<void>,
 ) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   await runMigrations(store, MIGRATIONS);
@@ -327,6 +331,7 @@ export async function openSyncingCoach(
       monotonicNow: () => (monotonic += 250),
     },
   });
+  await wrapRuntime?.(runtime, store);
   const operations = createCoachOperations(
     {
       home,

@@ -2056,6 +2056,102 @@
       "reviewDraft": "초안 검토",
       "showContext": "훈련 맥락 보기",
       "title": "코치"
+    },
+    "card": {
+      "answerFailed": "답변을 저장하지 못했습니다. 다시 시도하세요.",
+      "duration": {
+        "hoursCompact": "{{hours}}시간",
+        "hoursMinutes": "{{hours}}시간 {{minutes}}분",
+        "hoursMinutesCompact": "{{hours}}시간 {{minutes}}분",
+        "minutes": "{{minutes}}분"
+      },
+      "rideDebrief": {
+        "eyebrow": "라이딩 리뷰 · {{time}}",
+        "untitled": "라이딩",
+        "load": "부하",
+        "intensity": "강도",
+        "averagePower": "평균 파워",
+        "averageHeartRate": "평균 심박",
+        "open": "활동 검토 열기"
+      },
+      "morningCheck": {
+        "eyebrow": "아침 체크 · {{time}}",
+        "title": "오늘의 {{workout}}: {{duration}}",
+        "titleNoDuration": "오늘의 {{workout}}",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "수면",
+        "form": "폼",
+        "restingHeartRate": "안정 시 심박",
+        "fallback": "오늘 아침 컨디션입니다.",
+        "rideAsPlanned": "계획대로 타기",
+        "makeItEasier": "더 쉽게 하기",
+        "receipt": "계획대로 탑니다 · {{workout}}, {{duration}}",
+        "receiptNoDuration": "계획대로 탑니다 · {{workout}}",
+        "easierAsk": "오늘 {{workout}}을 더 쉽게 바꿔 줄 수 있나요?",
+        "easierSleepHrv": "{{sleep}} 잤고 HRV가 평소보다 {{percent}}% 낮아요.",
+        "easierSleep": "{{sleep}} 잤어요.",
+        "easierHrv": "HRV가 평소보다 {{percent}}% 낮아요.",
+        "collapsed": "아침 체크 · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "운동 변경 · 승인 필요",
+        "title": "{{day}}: {{workout}}이(가) {{duration}}(으)로 변경",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "승인하면 intervals.icu로 전송되어 사이클링 컴퓨터에서 받을 수 있습니다.",
+        "approve": "승인",
+        "notNow": "나중에",
+        "approved": "승인됨 · {{day}} {{workout}}은(는) intervals.icu에서 {{duration}}입니다",
+        "approvedLocal": "승인됨 · {{day}} {{workout}}은(는) {{duration}}입니다",
+        "notApplied": "적용 안 됨 · {{day}} {{workout}}은(는) {{duration}} 그대로입니다"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{counted}}개 중 {{done}}개 완료",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "놓친 워크아웃 · {{time}}",
+        "title": "어제: {{workouts}}",
+        "thisWeek": "이번 주",
+        "next": "다음 워크아웃",
+        "body": "이 워크아웃에 동기화된 라이딩이 없습니다. 어떻게 할지 고르면 코치가 이번 주 나머지를 조정합니다.",
+        "bodyMany": "이 워크아웃들에 동기화된 라이딩이 없습니다. 어떻게 할지 고르면 코치가 이번 주 나머지를 조정합니다.",
+        "moveIt": "옮기기",
+        "dropIt": "빼기",
+        "swapIt": "바꾸기",
+        "moveDraft": "어제의 {{workout}}을 이번 주 다른 날로 옮겨 줄 수 있나요?",
+        "dropDraft": "어제의 {{workout}}은 빼죠. 이번 주 나머지도 바꿔야 할까요?",
+        "swapDraft": "어제의 {{workout}}을 이번 주에 더 잘 맞는 것으로 바꿔 줄 수 있나요?",
+        "collapsed": "놓친 워크아웃 · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "주간 리뷰 · {{time}}",
+        "workouts": "워크아웃",
+        "time": "시간",
+        "timeValue": "{{planned}} 중 {{done}}",
+        "load": "부하",
+        "form": "폼",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "다음 주",
+        "fallback": "이번 주는 이렇게 지나갔습니다.",
+        "openCalendar": "캘린더 열기",
+        "askAboutNextWeek": "다음 주에 대해 묻기",
+        "askDraft": "다음 주는 어떻게 접근하면 좋을까요?"
+      },
+      "syncProblem": {
+        "eyebrow": "동기화 문제 · {{time}}",
+        "titleRejected": "intervals.icu에서 로그인을 더 이상 허용하지 않습니다",
+        "titleNotSyncing": "intervals.icu가 {{day}} 이후 동기화되지 않았습니다",
+        "lastGoodSync": "마지막으로 성공한 동기화",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "대기 중",
+        "waitingValue": "새 라이딩, 웰니스",
+        "body": "새 라이딩과 웰니스 데이터가 들어오지 않아 라이딩 리뷰와 아침 체크도 기다리고 있습니다.",
+        "signInAgain": "다시 로그인",
+        "syncNow": "지금 동기화",
+        "receipt": "intervals.icu가 다시 동기화됩니다 · {{time}}"
+      }
     }
   },
   "plan": {

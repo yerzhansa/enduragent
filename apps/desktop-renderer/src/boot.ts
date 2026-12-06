@@ -4,6 +4,7 @@ import {
   refreshOpenCalendarPage,
   refreshPlanCreationAfterSync,
   startCalendarPages,
+  startCoachCards,
 } from "./page-wiring";
 import { createChatController } from "./chat/controller";
 import { createConversationHistoryController } from "./settings/conversation-history-controller";
@@ -133,6 +134,7 @@ export function bootRenderer(): Disposer {
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
       refreshOpenCalendarPage(store);
       refreshPlanCreationAfterSync(store, () => chatController.refreshPlanCreation());
+      void chatController.timeline.loadNewer();
     },
     intervalsSignInSaved: () =>
       store.getState().onboarding.wizard.credentialStatus["intervals-icu"] === "configured",
@@ -227,6 +229,7 @@ export function bootRenderer(): Disposer {
   });
   const disposePlanLibraryRefresh = subscribePlanLibraryRefresh(planController);
   const disposeCalendar = startCalendarPages(store, clients);
+  const disposeCoachCards = startCoachCards(store, chatController);
   const firstSyncController = createFirstSyncController({
     coordinator: trainingSyncCoordinator,
     focusComposer,
@@ -483,6 +486,7 @@ export function bootRenderer(): Disposer {
     store.getState().bindConversationHistoryActions(null);
     conversationHistory.dispose();
     disposePlanLibraryRefresh();
+    disposeCoachCards();
     disposeCalendar();
     store.getState().bindPlanLibraryActions(null);
     window.removeEventListener("enduragent-lifecycle", onLifecycle);

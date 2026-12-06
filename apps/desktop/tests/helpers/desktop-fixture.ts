@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AnswerCoachCardRpcResultSchema,
   ConversationHistoryRpcResultSchema,
   ConversationMigrationRpcResultSchema,
   DeleteConversationHistoryRpcResultSchema,
@@ -475,6 +476,11 @@ export async function launchDesktopFixture(input: {
     async listTimelineDays(request) {
       return ListTimelineDaysRpcResultSchema.parse(
         finalFrame(await invoke("listTimelineDays", request)),
+      );
+    },
+    async answerCoachCard(request) {
+      return AnswerCoachCardRpcResultSchema.parse(
+        finalFrame(await invoke("answerCoachCard", request)),
       );
     },
     async configureRuntime(request) {

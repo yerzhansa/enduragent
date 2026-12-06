@@ -236,6 +236,33 @@ describe("the coach's text for an Activity or a missed workout", () => {
     expect(decided.effect).toEqual({ kind: "write", for: THURSDAY });
   });
 
+  it("writes a synced ride's first verdict once, and never while its match waits", () => {
+    expect(
+      coachTextStep(COACH_TEXT_NOT_WRITTEN, { type: "ride-synced", basis: basis("pending") })
+        .effect,
+    ).toEqual({ kind: "none" });
+    expect(
+      coachTextStep(COACH_TEXT_NOT_WRITTEN, {
+        type: "ride-synced",
+        basis: basis("workout:thu", "waiting-for-file"),
+      }).effect,
+    ).toEqual({ kind: "none" });
+    const synced = coachTextStep(COACH_TEXT_NOT_WRITTEN, {
+      type: "ride-synced",
+      basis: basis("no-workout"),
+    });
+    expect(synced.effect).toEqual({ kind: "write", for: NO_WORKOUT });
+    for (const text of [
+      synced.text,
+      { kind: "kept", writtenFor: NO_WORKOUT, writtenFrom: "file" },
+      { kind: "failed", startedFor: NO_WORKOUT, failedBy: "interrupted" },
+    ] as const) {
+      expect(
+        coachTextStep(text, { type: "ride-synced", basis: basis("no-workout") }).effect,
+      ).toEqual({ kind: "none" });
+    }
+  });
+
   it("never rewrites a kept text by itself", () => {
     const kept: CoachText = { kind: "kept", writtenFor: NO_WORKOUT, writtenFrom: "file" };
     expect(

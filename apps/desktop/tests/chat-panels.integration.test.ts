@@ -1336,13 +1336,20 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     expect(calls.filter((call) => call.method === "resumeChatQueue")).toEqual([
       { jsonrpc: "2.0", method: "resumeChatQueue", params: { chatId: "desktop" } },
     ]);
-    expect(calls.filter((call) => call.method === "getTimelinePage")).toEqual([
-      {
+    const [hydrate, ...newerOnReturn] = calls.filter((call) => call.method === "getTimelinePage");
+    expect(hydrate).toEqual({
+      jsonrpc: "2.0",
+      method: "getTimelinePage",
+      params: { anchor: { kind: "latest" }, limit: 25 },
+    });
+    expect(newerOnReturn).not.toHaveLength(0);
+    for (const call of newerOnReturn) {
+      expect(call).toEqual({
         jsonrpc: "2.0",
         method: "getTimelinePage",
-        params: { anchor: { kind: "latest" }, limit: 25 },
-      },
-    ]);
+        params: { anchor: { kind: "after", seq: expect.any(Number) }, limit: 25 },
+      });
+    }
     expect(calls.filter((call) => call.method === "enqueueChatMessage")).toEqual([
       {
         jsonrpc: "2.0",
@@ -1719,6 +1726,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       bridgeKeys: [
         "acknowledgeTelegramGapWarning",
         "addTelegramAllowedSender",
+        "answerCoachCard",
         "applyLlmSelection",
         "beginTelegramPairing",
         "cancelChatgptLogin",

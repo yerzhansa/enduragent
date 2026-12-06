@@ -262,7 +262,7 @@ export interface ChatController {
   retry(): Promise<void>;
   discardRetry(): Promise<void>;
   loadEarlier(): Promise<void>;
-  readonly timeline: Pick<TranscriptHydrator, "loadLater" | "loadWindow" | "reload">;
+  readonly timeline: Pick<TranscriptHydrator, "loadLater" | "loadWindow" | "loadNewer" | "reload">;
   retryHydration(): Promise<void>;
   retryMigration(): Promise<void>;
   historyErased(): Promise<void>;

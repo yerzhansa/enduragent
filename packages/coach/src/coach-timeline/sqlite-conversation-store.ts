@@ -15,15 +15,16 @@ import type {
   TranscriptTurnRecord,
 } from "@enduragent/core";
 import {
-  makeSummaryMessage,
-  UNKNOWN_PROVENANCE,
+  conversationMessages,
   type ChatLineage,
+  type CompactionControl,
+  type ConversationContextPort,
   type TranscriptCompletedTurnInput,
 } from "@enduragent/engine";
 import type { CoachTimelineEntry, CoachTimelineRepository } from "@enduragent/kernel/store";
+import { createConversationContextPort } from "./context-port.js";
 import {
   localDayFormatter,
-  messagesOf,
   modelColumns,
   turnModelLines,
   decisionModelLines,
@@ -41,6 +42,13 @@ import {
   turnEntryId,
   type TimelineContentRecord,
 } from "./records.js";
+import {
+  assertCardRecord,
+  cardEntryIdOf,
+  cardOccurredAtOf,
+  isCardRecord,
+  type TimelineCardContentRecord,
+} from "./card-records.js";
 
 const DECISION_PARTS = ["requested", "answered", "skipped", "abandoned", "continuation"] as const;
 
@@ -48,6 +56,7 @@ export interface SqliteConversationStoreOptions {
   readonly repository: CoachTimelineRepository;
   readonly timezone: () => string;
   readonly now: () => number;
+  readonly compaction: CompactionControl;
 }
 
 class TimelineRecordTooLargeError extends Error {
@@ -69,8 +78,16 @@ export class SqliteConversationStore {
   private terminalTurnIds = new Set<string>();
   private visibleEntries = 0;
   private pendingModel: { readonly turnId: string; readonly lines: SessionLine[] } | null = null;
+  readonly context: ConversationContextPort;
 
-  private constructor(private readonly options: SqliteConversationStoreOptions) {}
+  private constructor(private readonly options: SqliteConversationStoreOptions) {
+    this.context = createConversationContextPort({
+      repository: options.repository,
+      compaction: options.compaction,
+      getDecision: (decisionId) => this.getDecision(decisionId),
+      now: options.now,
+    });
+  }
 
   static async open(options: SqliteConversationStoreOptions): Promise<SqliteConversationStore> {
     const store = new SqliteConversationStore(options);
@@ -92,17 +109,11 @@ export class SqliteConversationStore {
   }
 
   async load(): Promise<{ messages: ModelMessage[]; lastMessageTime: string | null }> {
-    const repository = this.options.repository;
-    const state = await repository.readContextState();
-    if (state === undefined) return { messages: [], lastMessageTime: null };
-    const episode = await repository.readNewestEpisode();
-    const afterSeq = Math.max(state.originSeq - 1, episode?.lastSeq ?? 0);
-    const lines = (await repository.readModelEntries(afterSeq)).flatMap(
-      (entry) => JSON.parse(entry.modelJson ?? "[]") as SessionLine[],
-    );
-    const earlier =
-      episode === undefined ? [] : [makeSummaryMessage(episode.text, UNKNOWN_PROVENANCE)];
-    return { messages: [...earlier, ...messagesOf(lines)], lastMessageTime: null };
+    const snapshot = await this.context.read();
+    return {
+      messages: snapshot === undefined ? [] : conversationMessages(snapshot),
+      lastMessageTime: null,
+    };
   }
 
   appendTurn(
@@ -300,6 +311,25 @@ export class SqliteConversationStore {
     return entries.map((entry) => recordOf<TranscriptTurnRecord>(entry));
   }
 
+  async appendCardRecord(
+    record: TimelineCardContentRecord,
+    line: SessionLine,
+  ): Promise<CoachTimelineEntry> {
+    await this.insert(record, [line], { ifAbsent: true });
+    const entry = await this.options.repository.readEntry(cardEntryIdOf(record));
+    if (entry === undefined) throw new Error("Coach timeline card was not stored.");
+    return entry;
+  }
+
+  async readCardEntry(entryId: string): Promise<CoachTimelineEntry | undefined> {
+    const entry = await this.options.repository.readEntry(entryId);
+    return entry?.kind === "card" || entry?.kind === "card-resolved" ? entry : undefined;
+  }
+
+  readNewestCardEntry(idPrefix: string): Promise<CoachTimelineEntry | undefined> {
+    return this.options.repository.readNewestWithIdPrefix("card", idPrefix);
+  }
+
   private async newestRequest() {
     const repository = this.options.repository;
     const state = await repository.readContextState();
@@ -334,25 +364,32 @@ export class SqliteConversationStore {
   }
 
   private async insert(
-    record: TimelineContentRecord,
+    record: TimelineContentRecord | TimelineCardContentRecord,
     lines: readonly SessionLine[] | null,
+    options: { readonly ifAbsent: boolean } = { ifAbsent: false },
   ): Promise<void> {
     if (record.chatId !== TIMELINE_CHAT_ID) throw new TypeError("Coach timeline chat is invalid.");
-    assertTimelineRecord(record);
+    if (isCardRecord(record)) assertCardRecord(record);
+    else assertTimelineRecord(record);
     const displayJson = JSON.stringify(record);
     if (Buffer.byteLength(displayJson, "utf8") + 1 > MAX_RECORD_BYTES) {
       throw new TimelineRecordTooLargeError("Coach timeline record is too large.");
     }
-    const occurredAtMs = Date.parse(occurredAtOf(record));
+    const occurredAtMs = Date.parse(
+      isCardRecord(record) ? cardOccurredAtOf(record) : occurredAtOf(record),
+    );
     const repository = this.options.repository;
-    await repository.transaction(async () => {
+    const inserted = await repository.transaction(async () => {
+      const id = isCardRecord(record)
+        ? cardEntryIdOf(record)
+        : record.kind === "turn-completed" || record.kind === "turn-interrupted"
+          ? await this.nextTurnEntryId(record.turnId)
+          : entryIdOf(record);
+      if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return false;
       const [seq] = await repository.insertEntries([
         {
-          id:
-            record.kind === "turn-completed" || record.kind === "turn-interrupted"
-              ? await this.nextTurnEntryId(record.turnId)
-              : entryIdOf(record),
-          kind: entryKindOf(record),
+          id,
+          kind: isCardRecord(record) ? record.kind : entryKindOf(record),
           occurredAtMs,
           localDay: localDayFormatter(this.options.timezone())(occurredAtMs),
           displayJson,
@@ -367,7 +404,8 @@ export class SqliteConversationStore {
           updatedAtMs: this.options.now(),
         });
       }
+      return true;
     });
-    this.visibleEntries += 1;
+    if (inserted) this.visibleEntries += 1;
   }
 }

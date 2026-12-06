@@ -11,6 +11,7 @@ export const DESKTOP_INITIAL_SETUP_STATUS_SETTLED_CHANNEL =
 export const DESKTOP_TIMELINE_PAGE_CHANNEL = "desktop:get-timeline-page" as const;
 export const DESKTOP_SEARCH_TIMELINE_CHANNEL = "desktop:search-timeline" as const;
 export const DESKTOP_TIMELINE_DAYS_CHANNEL = "desktop:list-timeline-days" as const;
+export const DESKTOP_ANSWER_COACH_CARD_CHANNEL = "desktop:answer-coach-card" as const;
 export const DESKTOP_CONVERSATION_HISTORY_CHANNEL = "desktop:get-conversation-history" as const;
 export const DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL =
   "desktop:delete-conversation-history" as const;

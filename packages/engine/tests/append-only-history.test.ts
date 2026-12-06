@@ -8,6 +8,8 @@ import { cyclingSport } from "@enduragent/sport-cycling";
 import type { Sport } from "../src/sport.js";
 import type { ChatStorePort } from "../src/host-ports.js";
 import { SUMMARY_PREFIX } from "../src/agent/history-limit.js";
+import { ConversationCompactionScheduler } from "../src/agent/compaction-scheduler.js";
+import type { ContextEntry, ConversationContextPort } from "../src/agent/conversation-context.js";
 
 let tempHome: string;
 let origHome: string | undefined;
@@ -56,7 +58,45 @@ function seedSession(chatId: string): void {
   );
 }
 
-async function setupAgent(complete: ReturnType<typeof vi.fn>, appendOnlyChatId: string) {
+function desktopContext(): ConversationContextPort {
+  const tail: ContextEntry[] = Array.from({ length: 15 }, (_, index) => ({
+    seq: index + 2,
+    kind: "turn",
+    localDay: "1998-03-02",
+    tokens: 1_440,
+    messages: [
+      { role: "user", content: `TRIM-MARK-${index * 2} ${"x".repeat(2_400)}` },
+      { role: "assistant", content: `TRIM-MARK-${index * 2 + 1} ${"x".repeat(2_400)}` },
+    ],
+    facts: {},
+  }));
+  return {
+    chatId: "desktop",
+    compaction: new ConversationCompactionScheduler({
+      localDay: () => "1998-03-02",
+      onError: () => undefined,
+    }),
+    read: async () => ({
+      originSeq: 1,
+      flushedThroughSeq: 0,
+      episodes: [
+        {
+          firstSeq: 1,
+          lastSeq: 1,
+          firstDay: "1998-03-01",
+          lastDay: "1998-03-01",
+          text: "Protect the knee.",
+        },
+      ],
+      tail,
+    }),
+    readFlushWindow: async () => [],
+    advanceFlushWatermark: async () => undefined,
+    commitEpisode: async () => "stale",
+  };
+}
+
+async function setupAgent(complete: ReturnType<typeof vi.fn>, continuousChatId: string) {
   vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
   vi.doMock("../src/agent/codex/oauth.js", () => ({
     refreshCodexToken: vi.fn(),
@@ -75,7 +115,7 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>, appendOnlyChatId: 
   const archivePreCompact = vi.fn(inner.archivePreCompact.bind(inner));
   const chatStore: ChatStorePort = {
     hasSession: (chatId) => inner.hasSession(chatId),
-    historyIsAppendOnly: (chatId) => chatId === appendOnlyChatId,
+    ...(continuousChatId === "desktop" ? { conversationContext: desktopContext() } : {}),
     load: (chatId) => inner.load(chatId),
     appendTurn: (...args) => inner.appendTurn(...args),
     persistDecisionContext: (input) => inner.persistDecisionContext(input),
@@ -94,7 +134,7 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>, appendOnlyChatId: 
 }
 
 describe("append-only conversation history", () => {
-  it("drops the oldest turns from the request only for an append-only chat", async () => {
+  it("reads the desktop request from the conversation context without rewriting history", async () => {
     const complete = vi.fn(async () => reply("final-reply"));
     const { agent, overwriteHistory, archivePreCompact } = await setupAgent(complete, "desktop");
     seedSession("desktop");
@@ -109,6 +149,7 @@ describe("append-only conversation history", () => {
     expect(request).not.toContain("TRIM-MARK-0 ");
     expect(request).toContain("TRIM-MARK-29 ");
     expect(request).toContain("Protect the knee.");
+    expect(request).toContain("[Earlier in this conversation]");
     expect(request).toContain("hello");
     const session = readFileSync(join(dataDir, "sessions", "desktop.jsonl"), "utf-8");
     expect(session).toContain("TRIM-MARK-0 ");
