@@ -34,7 +34,7 @@ for (const appearance of ["light", "dark"] as const) {
       await telegram.getByRole("button", { name: "Cancel Telegram bot setup" }).click();
       await expect(connect).toBeFocused();
       await connect.click();
-      await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+      await navigation.getByRole("button", { name: "Coach", exact: true }).click();
       await navigation.getByRole("button", { name: "Settings", exact: true }).click();
       await expect(connect).toBeVisible();
       await expect(

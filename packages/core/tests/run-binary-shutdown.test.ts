@@ -43,7 +43,6 @@ describe("makeBotShutdown — graceful shutdown ordering", () => {
     expect(rec.markCleanShutdown).toHaveBeenCalledWith({ dataDir: "/tmp/cc-shutdown-test" });
     expect(rec.exit).toHaveBeenCalledWith(0);
 
-    // stop before drain before markCleanShutdown before exit.
     expect(rec.stop.mock.invocationCallOrder[0]).toBeLessThan(
       rec.drainPending.mock.invocationCallOrder[0],
     );
@@ -145,6 +144,44 @@ describe("makeBotShutdown — graceful shutdown ordering", () => {
       "clean",
       "exit",
     ]);
+  });
+
+  it("still closes the runtime and model catalog when stopping polling fails", async () => {
+    const order: string[] = [];
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const shutdown = makeBotShutdown({
+      stop: async () => {
+        order.push("stop");
+        throw new Error("synthetic stop failure");
+      },
+      drainPending: async () => {
+        order.push("drain");
+      },
+      dataDir: "synthetic-data",
+      stopTimer: () => {
+        order.push("timer");
+      },
+      closeReference: () => {
+        order.push("reference");
+      },
+      closePrepared: async () => {
+        order.push("prepared");
+      },
+      shutdownCatalog: async () => {
+        order.push("catalog");
+      },
+      markCleanShutdown: () => {
+        order.push("clean");
+      },
+      exit: () => {
+        order.push("exit");
+      },
+      log: () => {},
+    });
+    await shutdown();
+    await shutdown();
+    expect(order).toEqual(["stop", "timer", "reference", "prepared", "catalog", "exit"]);
+    errorSpy.mockRestore();
   });
 
   it("wires modelCatalog.shutdown on Telegram and CLI teardown", async () => {

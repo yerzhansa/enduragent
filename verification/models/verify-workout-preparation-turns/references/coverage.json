@@ -1,0 +1,25 @@
+{
+  "syncCommit": "4009c0b00",
+  "fingerprints": {
+    "packages/engine/src/agent/coach-agent.ts :: workoutSession = chatId.startsWith": "af5cf21e0463",
+    "packages/engine/src/agent/coach-agent.ts :: while (true) {": "ec8e19373f07",
+    "packages/engine/src/agent/coach-agent.ts :: } catch (terminalErr) {": "b3dfcef293df",
+    "packages/engine/src/agent/workout-preparation.ts :: function attemptForPhase(": "deada6ed873f",
+    "packages/engine/src/agent/workout-preparation.ts :: function isPreparationClosed(": "da5c9513f0a0",
+    "packages/engine/src/agent/workout-preparation.ts :: begin(context: TurnContext,": "80494838b045",
+    "packages/engine/src/agent/workout-preparation.ts :: private attemptedPreparation(": "81dcb0f06b3b",
+    "packages/engine/src/agent/workout-preparation.ts :: async submit(": "55cb35f9a0bd",
+    "packages/engine/src/agent/workout-preparation.ts :: wrap(tool: Tool,": "4dae31442841",
+    "packages/engine/src/agent/workout-preparation.ts :: private async inspect(": "045ecf80a568",
+    "packages/engine/src/agent/workout-preparation.ts :: private async settle(": "e216b8520137",
+    "packages/engine/src/agent/workout-reply.ts :: function completesStagedReply(": "c3aec37b1183",
+    "packages/engine/src/agent/workout-reply.ts :: async function verifyWorkoutReply(": "66438b64c17c",
+    "packages/engine/src/agent/workout-reply.ts :: export async function resolveTurnReply(": "ad6b34dce9d2",
+    "packages/engine/src/agent/workout-preparation-recovery.ts :: export function assessWorkoutPreparation(": "578aa435eb94",
+    "packages/engine/src/agent/workout-preparation-recovery.ts :: export function assessDeclinedWorkoutReply(": "3a8b407058a8",
+    "packages/engine/src/agent/workout-preparation-recovery.ts :: export function workoutPreparationCorrectionMessages(": "a17706b4a13a",
+    "packages/engine/src/agent/codex/responses.ts :: function convertMessagesToInput(": "d046405c4a95",
+    "packages/engine/src/agent/claude-cli/bridge.ts :: export function splitPrompt(": "47ebc2915762",
+    "packages/engine/src/agent/codex-agent/bridge.ts :: export function splitPrompt(": "47ebc2915762"
+  }
+}

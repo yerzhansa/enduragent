@@ -1,0 +1,3746 @@
+{
+  "builderId": "cycling-creation-draft",
+  "builderVersion": "6",
+  "computedWeeks": 16,
+  "end": "1999-03-28",
+  "ftp": 248,
+  "goal": {
+    "date": "1999-03-27",
+    "kind": "event",
+    "name": "Valley Gran Fondo"
+  },
+  "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+  "inputFingerprint": "bdf6d983ce789b2f3e6a6903edcef1e0341512a68049a4dadeaa50ad17736b65",
+  "kind": "draft",
+  "mode": "fixed",
+  "notes": [],
+  "outputFingerprint": "0c32d738191ff953c648f625e5263b54e04fa38e8d2007c4d25a64ceaf2e6fcc",
+  "spanKind": "Event preparation",
+  "start": "1998-12-07",
+  "weeks": [
+    {
+      "end": "1998-12-13",
+      "notes": [],
+      "number": 1,
+      "phase": {
+        "block": "base",
+        "easier": false,
+        "emphasis": "aerobic-development"
+      },
+      "start": "1998-12-07",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 780,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 720,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 67,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1998-12-08",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w1-template-1",
+          "kind": "hard",
+          "minutes": 70,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 44,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1998-12-10",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w1-template-2",
+          "kind": "endurance",
+          "minutes": 70,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 44,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1998-12-12",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w1-template-3",
+          "kind": "endurance",
+          "minutes": 70,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 8100,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 105,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1998-12-13",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w1-template-4",
+          "kind": "long",
+          "minutes": 155,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1998-12-20",
+      "notes": [],
+      "number": 2,
+      "phase": {
+        "block": "base",
+        "easier": false,
+        "emphasis": "aerobic-development"
+      },
+      "start": "1998-12-14",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 780,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 720,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 67,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1998-12-15",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w2-template-1",
+          "kind": "hard",
+          "minutes": 70,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 44,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1998-12-17",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w2-template-2",
+          "kind": "endurance",
+          "minutes": 70,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 44,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1998-12-19",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w2-template-3",
+          "kind": "endurance",
+          "minutes": 70,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 8100,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 105,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1998-12-20",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w2-template-4",
+          "kind": "long",
+          "minutes": 155,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1998-12-27",
+      "notes": [],
+      "number": 3,
+      "phase": {
+        "block": "base",
+        "easier": false,
+        "emphasis": "aerobic-development"
+      },
+      "start": "1998-12-21",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 780,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 720,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 67,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1998-12-22",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w3-template-1",
+          "kind": "hard",
+          "minutes": 70,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 44,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1998-12-24",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w3-template-2",
+          "kind": "endurance",
+          "minutes": 70,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 44,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1998-12-26",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w3-template-3",
+          "kind": "endurance",
+          "minutes": 70,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 8100,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 105,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1998-12-27",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w3-template-4",
+          "kind": "long",
+          "minutes": 155,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-01-03",
+      "notes": [],
+      "number": 4,
+      "phase": {
+        "block": "base",
+        "easier": true,
+        "emphasis": "aerobic-development"
+      },
+      "start": "1998-12-28",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1998-12-29",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w4-template-1",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1998-12-31",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w4-template-2",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-01-02",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w4-template-3",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 5100,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 69,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-01-03",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w4-template-4",
+          "kind": "long",
+          "minutes": 105,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-01-10",
+      "notes": [],
+      "number": 5,
+      "phase": {
+        "block": "build",
+        "easier": false,
+        "emphasis": "threshold"
+      },
+      "start": "1999-01-04",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-01-05",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w5-template-1",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-01-07",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w5-template-2",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 51,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-01-09",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w5-template-3",
+          "kind": "endurance",
+          "minutes": 80,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 116,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-01-10",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w5-template-4",
+          "kind": "long",
+          "minutes": 170,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-01-17",
+      "notes": [],
+      "number": 6,
+      "phase": {
+        "block": "build",
+        "easier": false,
+        "emphasis": "threshold"
+      },
+      "start": "1999-01-11",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-01-12",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w6-template-1",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-01-14",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w6-template-2",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 51,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-01-16",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w6-template-3",
+          "kind": "endurance",
+          "minutes": 80,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 116,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-01-17",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w6-template-4",
+          "kind": "long",
+          "minutes": 170,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-01-24",
+      "notes": [],
+      "number": 7,
+      "phase": {
+        "block": "build",
+        "easier": false,
+        "emphasis": "threshold"
+      },
+      "start": "1999-01-18",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-01-19",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w7-template-1",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-01-21",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w7-template-2",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 51,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-01-23",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w7-template-3",
+          "kind": "endurance",
+          "minutes": 80,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 116,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-01-24",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w7-template-4",
+          "kind": "long",
+          "minutes": 170,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-01-31",
+      "notes": [],
+      "number": 8,
+      "phase": {
+        "block": "build",
+        "easier": true,
+        "emphasis": "threshold"
+      },
+      "start": "1999-01-25",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-01-26",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w8-template-1",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-01-28",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w8-template-2",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-01-30",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w8-template-3",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 5100,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 69,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-01-31",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w8-template-4",
+          "kind": "long",
+          "minutes": 105,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-02-07",
+      "notes": [],
+      "number": 9,
+      "phase": {
+        "block": "build",
+        "easier": false,
+        "emphasis": "threshold"
+      },
+      "start": "1999-02-01",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-02-02",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w9-template-1",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-02-04",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w9-template-2",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 51,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-02-06",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w9-template-3",
+          "kind": "endurance",
+          "minutes": 80,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 116,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-02-07",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w9-template-4",
+          "kind": "long",
+          "minutes": 170,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-02-14",
+      "notes": [],
+      "number": 10,
+      "phase": {
+        "block": "build",
+        "easier": false,
+        "emphasis": "vo2max"
+      },
+      "start": "1999-02-08",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-02-09",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w10-template-1",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-02-11",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w10-template-2",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 51,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-02-13",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w10-template-3",
+          "kind": "endurance",
+          "minutes": 80,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 116,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-02-14",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w10-template-4",
+          "kind": "long",
+          "minutes": 170,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-02-21",
+      "notes": [],
+      "number": 11,
+      "phase": {
+        "block": "build",
+        "easier": false,
+        "emphasis": "vo2max"
+      },
+      "start": "1999-02-15",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-02-16",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w11-template-1",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-02-18",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w11-template-2",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 51,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-02-20",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w11-template-3",
+          "kind": "endurance",
+          "minutes": 80,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 116,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-02-21",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w11-template-4",
+          "kind": "long",
+          "minutes": 170,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-02-28",
+      "notes": [],
+      "number": 12,
+      "phase": {
+        "block": "build",
+        "easier": true,
+        "emphasis": "vo2max"
+      },
+      "start": "1999-02-22",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-02-23",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w12-template-1",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-02-25",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w12-template-2",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 1800,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 30,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-02-27",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w12-template-3",
+          "kind": "endurance",
+          "minutes": 50,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 5100,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 69,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-02-28",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w12-template-4",
+          "kind": "long",
+          "minutes": 105,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-03-07",
+      "notes": [],
+      "number": 13,
+      "phase": {
+        "block": "build",
+        "easier": false,
+        "emphasis": "vo2max"
+      },
+      "start": "1999-03-01",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-03-02",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w13-template-1",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 840,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 71,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-03-04",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w13-template-2",
+          "kind": "hard",
+          "minutes": 75,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 51,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-03-06",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w13-template-3",
+          "kind": "endurance",
+          "minutes": 80,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9000,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 116,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-03-07",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w13-template-4",
+          "kind": "long",
+          "minutes": 170,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-03-14",
+      "notes": [],
+      "number": 14,
+      "phase": {
+        "block": "peak",
+        "easier": false,
+        "emphasis": "race-prep"
+      },
+      "start": "1999-03-08",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 960,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 780,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 79,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-03-09",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w14-template-1",
+          "kind": "hard",
+          "minutes": 80,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 960,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 780,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 79,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-03-11",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w14-template-2",
+          "kind": "hard",
+          "minutes": 80,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 3600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 51,
+            "version": 1,
+            "why": "aerobic-base",
+            "zone": "endurance"
+          },
+          "date": "1999-03-13",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w14-template-3",
+          "kind": "endurance",
+          "minutes": 80,
+          "name": "Endurance ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 123,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-03-14",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w14-template-4",
+          "kind": "long",
+          "minutes": 180,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-03-21",
+      "notes": [],
+      "number": 15,
+      "phase": {
+        "block": "peak",
+        "easier": false,
+        "emphasis": "race-prep"
+      },
+      "start": "1999-03-15",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 1140,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 92,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-03-16",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w15-template-1",
+          "kind": "hard",
+          "minutes": 90,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 1140,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 840,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 92,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-03-18",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w15-template-2",
+          "kind": "hard",
+          "minutes": 90,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 9600,
+                  "target": {
+                    "high": 75,
+                    "kind": "range",
+                    "low": 56
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 600,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 123,
+            "version": 1,
+            "why": "endurance",
+            "zone": "endurance"
+          },
+          "date": "1999-03-20",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w15-template-3",
+          "kind": "long",
+          "minutes": 180,
+          "name": "Long ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 300,
+                  "target": {
+                    "high": 54,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 2400,
+                  "target": {
+                    "high": 54,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              }
+            ],
+            "load": 18,
+            "version": 1,
+            "why": "recover",
+            "zone": "recovery"
+          },
+          "date": "1999-03-21",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w15-template-4",
+          "kind": "easy",
+          "minutes": 45,
+          "name": "Easy ride",
+          "pinned": false,
+          "power": null
+        }
+      ]
+    },
+    {
+      "end": "1999-03-28",
+      "notes": [],
+      "number": 16,
+      "phase": {
+        "block": "taper",
+        "easier": false,
+        "emphasis": "taper"
+      },
+      "start": "1999-03-22",
+      "workouts": [
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 600,
+                  "target": {
+                    "high": 65,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "repeat",
+                "steps": [
+                  {
+                    "part": "interval",
+                    "seconds": 360,
+                    "target": {
+                      "high": 94,
+                      "kind": "range",
+                      "low": 88
+                    }
+                  },
+                  {
+                    "part": "recovery",
+                    "seconds": 180,
+                    "target": {
+                      "kind": "steady",
+                      "percent": 50
+                    }
+                  }
+                ],
+                "times": 3
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "cool-down",
+                  "seconds": 480,
+                  "target": {
+                    "kind": "steady",
+                    "percent": 45
+                  }
+                }
+              }
+            ],
+            "load": 36,
+            "version": 1,
+            "why": "sustained-power",
+            "zone": "sweet-spot"
+          },
+          "date": "1999-03-23",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w16-template-1",
+          "kind": "hard",
+          "minutes": 45,
+          "name": "Controlled effort",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "content": {
+            "blocks": [
+              {
+                "kind": "step",
+                "step": {
+                  "part": "warm-up",
+                  "seconds": 300,
+                  "target": {
+                    "high": 54,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              },
+              {
+                "kind": "step",
+                "step": {
+                  "part": "main",
+                  "seconds": 2400,
+                  "target": {
+                    "high": 54,
+                    "kind": "range",
+                    "low": 45
+                  }
+                }
+              }
+            ],
+            "load": 18,
+            "version": 1,
+            "why": "recover",
+            "zone": "recovery"
+          },
+          "date": "1999-03-25",
+          "guidance": "Use comfortable perceived effort or your known heart-rate guidance",
+          "id": "w16-template-2",
+          "kind": "easy",
+          "minutes": 45,
+          "name": "Easy ride",
+          "pinned": false,
+          "power": null
+        },
+        {
+          "date": "1999-03-27",
+          "guidance": "Follow the confirmed event limit",
+          "id": "w16-main-goal",
+          "kind": "event",
+          "minutes": 60,
+          "name": "Valley Gran Fondo",
+          "pinned": true,
+          "power": null
+        }
+      ]
+    }
+  ]
+}

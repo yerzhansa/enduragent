@@ -1,3 +1,5 @@
+import type { ZodType } from "zod";
+
 export const RUNTIME_STATES = new Set(["active", "stored-inactive", "failed", "retired"]);
 export const SLOTS: ReadonlySet<string> = new Set([
   "anthropic",
@@ -35,4 +37,14 @@ export function safeString(value: unknown, maximumLength: number): value is stri
     if (code <= 0x1f || code === 0x7f) return false;
   }
   return true;
+}
+
+export function parsedResult<T>(schema: ZodType<T>, value: unknown): T {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new TypeError();
+  return parsed.data;
+}
+
+export function requireZeroArguments(args: readonly unknown[]): void {
+  if (args.length !== 0) throw new TypeError();
 }

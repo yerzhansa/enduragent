@@ -1,0 +1,16 @@
+{
+  "font-size": {
+    "apps/desktop-renderer/src/ui/onboarding/LanguageGate.tsx": 1,
+    "apps/desktop-renderer/src/ui/onboarding/OnboardingWizard.tsx": 1,
+    "apps/desktop-renderer/src/ui/settings/PalettePicker.tsx": 1,
+    "apps/desktop-renderer/src/ui/settings/TelegramSection.tsx": 18,
+    "apps/desktop-renderer/src/ui/settings/TrainingRestrictionCard.tsx": 6,
+    "apps/desktop-renderer/src/ui/settings/styles.ts": 13,
+    "apps/desktop-renderer/src/ui/sidebar/SyncChip.tsx": 1
+  },
+  "corner-radius": {
+    "apps/desktop-renderer/src/ui/chat/SlashPopup.tsx": 3,
+    "apps/desktop-renderer/src/ui/settings/TelegramSection.tsx": 1
+  },
+  "raw-color": {}
+}

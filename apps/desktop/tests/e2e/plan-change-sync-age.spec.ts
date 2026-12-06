@@ -55,7 +55,7 @@ async function connect(
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true });
     await appearance.click();
     await expect(appearance).toHaveAttribute("aria-pressed", "true");
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   expect(await page.evaluate(() => localStorage.getItem("enduragent.ui.appearance"))).toBe(
@@ -206,7 +206,7 @@ function pendingCard(scenario: Scenario) {
     .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
 }
 
-async function navigate(scenario: Scenario, destination: "Chat" | "Calendar") {
+async function navigate(scenario: Scenario, destination: "Coach" | "Calendar") {
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: destination, exact: true })
@@ -216,7 +216,7 @@ async function navigate(scenario: Scenario, destination: "Chat" | "Calendar") {
 async function refreshLibrary(scenario: Scenario) {
   const before = scenario.backend.planListRequests.length;
   await navigate(scenario, "Calendar");
-  await navigate(scenario, "Chat");
+  await navigate(scenario, "Coach");
   await expect.poll(() => scenario.backend.planListRequests.length).toBeGreaterThan(before);
 }
 

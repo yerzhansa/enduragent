@@ -55,6 +55,7 @@ export type {
   CallerRole,
   ChatLineage,
   ChatStorePort,
+  MaybePromise,
   ChatAttachmentActivitySummary,
   ChatAttachmentTurnPort,
   ChatAttachmentTurnPreparation,
@@ -62,6 +63,9 @@ export type {
   AttachmentCapabilitiesPort,
   CoachDecisionStorePort,
   ConversationResetInput,
+  ConversationSearchPort,
+  ConversationSearchRequest,
+  ConversationSearchSnippet,
   EngineConfig,
   EngineDataSource,
   EngineHostPorts,
@@ -80,7 +84,9 @@ export type {
   ModelTransportRequest,
   PlatformCalendarMutationsPort,
   PlatformClientPort,
+  PlannedWorkoutRow,
   PlanningReadPort,
+  PlanCreationChangeResult,
   PlanCreationOpenResult,
   PlanCreationPort,
   ReferenceStateSnapshot,
@@ -99,6 +105,7 @@ export type {
 } from "./host-ports.js";
 
 export { isFailedCallWithoutKnownUsage } from "./agent/turn-usage.js";
+export type { PlanCreationChange } from "./agent/plan-creation-tool.js";
 
 export interface CreateCoachEngineInput {
   readonly sport: Sport;
@@ -249,7 +256,7 @@ export function createCoachEngine(
     const channel: QueueEventChannel = { events, subscribers };
     const task = withQueueAuthority(chatId, async (): Promise<ChatQueueRunResult> => {
       const before = await snapshot(chatId);
-      const pendingDecision = input.ports.coachDecisions?.getDecision(chatId);
+      const pendingDecision = await input.ports.coachDecisions?.getDecision(chatId);
       if (
         pendingDecision?.status === "unanswered" ||
         (pendingDecision?.status === "answered" &&
@@ -518,20 +525,20 @@ export function createCoachEngine(
       for (const [key, turn] of deferredPlanTurns) {
         if (turn.chatId === request.chatId) deferredPlanTurns.delete(key);
       }
-      agent.replacePlanConversationHistory(request.chatId, request.turns);
+      await agent.replacePlanConversationHistory(request.chatId, request.turns);
     },
     commitPlanChatTurn: async (request) => {
       const key = deferredKey(request.chatId, request.turnId);
       const turn = deferredPlanTurns.get(key);
       if (turn === undefined) return;
-      agent.commitDeferredPlanTurn(turn);
+      await agent.commitDeferredPlanTurn(turn);
       deferredPlanTurns.delete(key);
     },
     getPlanDecisionIntakePatch: async (request) =>
-      input.ports.coachDecisions?.getDecisionPlanIntakePatch?.(
+      (await input.ports.coachDecisions?.getDecisionPlanIntakePatch?.(
         request.chatId,
         request.decisionId,
-      ) ?? undefined,
+      )) ?? undefined,
   };
 }
 
@@ -569,6 +576,22 @@ export {
   type WorkoutMatchIdentity,
 } from "./planning/workout-match.js";
 export { makeSummaryMessage, splitHistoryByBudget, SUMMARY_PREFIX } from "./agent/history-limit.js";
+export { ConversationCompactionScheduler } from "./agent/compaction-scheduler.js";
+export type { CompactionControl } from "./agent/compaction-scheduler.js";
+export { conversationMessages } from "./agent/conversation-context.js";
+export { withToolResultsAdjacent } from "./agent/tool-result-order.js";
+export type {
+  ContextEntry,
+  ContextEntryFacts,
+  ContextEntryKind,
+  ContextEpisode,
+  ConversationContextPort,
+  ConversationContextSnapshot,
+  EpisodeDraft,
+} from "./agent/conversation-context.js";
+export { isSessionLockHeld, withSessionLock } from "./agent/session-lock.js";
+export { estimateMessagesTokens } from "./agent/token-utils.js";
+export { decisionRequestInput } from "./agent/coach-decision-tool.js";
 export { truncateUtf16Safe } from "./text-truncate.js";
 export { warnOrphanSections, _resetOrphanWarnCacheForTesting } from "./sport/orphan-sections.js";
 export { capToolResult, TOOL_RESULT_MAX_TOKENS } from "./agent/tool-result-cap.js";

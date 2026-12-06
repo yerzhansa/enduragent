@@ -4,8 +4,8 @@ import {
   type SupportingEvent,
   digest,
   isHardKind,
-  rulesFor,
 } from "./creation-draft-builder.js";
+import { rulesFor, type CreationLimits } from "./creation-limits.js";
 import {
   combinedLimits,
   everyDayLimit,
@@ -13,7 +13,6 @@ import {
   weekdayLimit,
   type ChangeLimits,
   type FtpTestRemoval,
-  type PlanDayRules,
 } from "./ftp-test-move.js";
 import { validateManualPlanFtp } from "./plan-ftp.js";
 import { raceWindowStartKey } from "./race-window.js";
@@ -25,6 +24,7 @@ export type ScheduleIntent =
   | { kind: "hard-weekday"; day: number }
   | { kind: "weekly-duration"; hours: number }
   | { kind: "longest-workout"; minutes: number }
+  | { kind: "no-hard-training"; start: string; end: string }
   | { kind: "ftp"; watts: number }
   | { kind: "choose-workout"; workoutId: string };
 
@@ -32,7 +32,7 @@ type Workout = CreationDraft["weeks"][number]["workouts"][number];
 
 export type LimitIntent = Exclude<ScheduleIntent, { kind: "ftp" | "choose-workout" }>;
 
-export type PlanRules = PlanDayRules & { readonly changes?: readonly LimitIntent[] };
+export type PlanRules = CreationLimits & { readonly changes?: readonly LimitIntent[] };
 
 const IMPORTANT_WEEK_MINUTES = 30;
 
@@ -97,7 +97,7 @@ function refreshContent(draft: CreationDraft, after: CreationDraft): void {
   }
 }
 
-function changeResult<Draft extends CreationDraft>(
+export function changeResult<Draft extends CreationDraft>(
   draft: Draft,
   after: Draft,
   removals: ReadonlyMap<string, FtpTestRemoval> = new Map(),
@@ -303,10 +303,10 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
             if (weekday === intent.day) workout.minutes = 0;
             break;
           case "hard-weekday":
-            if (weekday === intent.day && workout.kind === "hard") {
-              workout.kind = "easy";
-              workout.name = "Easy ride";
-            }
+            if (weekday === intent.day && workout.kind === "hard") easeHard(workout);
+            break;
+          case "no-hard-training":
+            if (intent.start <= workout.date && workout.date <= intent.end) easeHard(workout);
             break;
           case "longest-workout":
             workout.minutes = Math.min(workout.minutes, intent.minutes);
@@ -322,6 +322,12 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
   }
   refreshContent(draft, after);
   return changeResult(draft, after, removals);
+}
+
+function easeHard(workout: Workout): void {
+  if (workout.kind !== "hard") return;
+  workout.kind = "easy";
+  workout.name = "Easy ride";
 }
 
 function earlierLimits(rules: PlanRules, events: readonly SupportingEvent[]): ChangeLimits {
@@ -340,6 +346,18 @@ function scheduleLimits(intent: LimitIntent): ChangeLimits {
       return everyDayLimit({}, Math.floor(intent.hours * 60));
     case "longest-workout":
       return everyDayLimit({ minutes: intent.minutes });
+    case "no-hard-training": {
+      const start = dateKeyFromText(intent.start);
+      const end = dateKeyFromText(intent.end);
+      return {
+        day: (key) => ({
+          unavailable: false,
+          noHard: start <= key && key <= end,
+          minutes: Infinity,
+        }),
+        weekMinutes: Infinity,
+      };
+    }
   }
 }
 

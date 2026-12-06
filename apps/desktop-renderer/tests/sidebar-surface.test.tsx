@@ -33,13 +33,13 @@ function stubActions(): ChatActions {
     selectAttachmentWorkout: vi.fn(),
     retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
-    buildPlanCreationDraft: vi.fn(),
-    answerPlanCreation: vi.fn(),
-    pausePlanCreation: vi.fn(),
-    continuePlanCreation: vi.fn(),
+    setPlanCreation: vi.fn(),
+    quickChangePlanCreation: vi.fn(),
+    editPlanCreationStep: vi.fn(),
+    readPlanCreationLimits: vi.fn(),
+    removePlanCreationLimit: vi.fn(),
+    confirmPlanCreationLimits: vi.fn(),
     openPlanCreation: vi.fn(),
-    editPlanCreation: vi.fn(),
-    cancelPlanCreationEdit: vi.fn(),
     openPlanCreationDiscard: vi.fn(),
     cancelPlanCreationDiscard: vi.fn(),
     confirmPlanCreationDiscard: vi.fn(),
@@ -53,11 +53,12 @@ function stubActions(): ChatActions {
     retry: vi.fn(),
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
+    loadLater: vi.fn(),
+    loadTimelineWindow: vi.fn(),
+    searchTimeline: vi.fn(),
+    listTimelineDays: vi.fn(),
     retryHydration: vi.fn(),
-    openNewConversation: vi.fn(),
-    cancelNewConversation: vi.fn(),
-    confirmNewConversation: vi.fn(),
-    checkNewConversation: vi.fn(),
+    retryMigration: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -111,7 +112,7 @@ function noDroppedActivities() {
 beforeEach(() => {
   useEnduragentStore.setState({
     activeView: "chat",
-    chat: { ...EMPTY_CHAT_SURFACE, newConversationUnavailable: false },
+    chat: EMPTY_CHAT_SURFACE,
     chatActions: stubActions(),
     training: EMPTY_TRAINING_SURFACE,
     sync: IDLE_MANUAL_SYNC,
@@ -554,13 +555,13 @@ describe("sidebar sync chip", () => {
       name: "60 hidden by Strava. How to fix this",
     });
     expect(link).toHaveAttribute("href", "#strava-restricted-activities");
-    expect(link).toHaveAttribute("data-info-tip");
+    expect(link).toHaveAttribute("data-slot", "info-tooltip-trigger");
     await user.hover(link);
     await waitFor(() => {
-      expect(document.querySelector("[data-info-tip-popup]")).not.toBeNull();
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).not.toBeNull();
     });
     expect(screen.getByText("60 activities hidden by Strava")).toBeInTheDocument();
-    const popup = document.querySelector<HTMLElement>("[data-info-tip-popup]");
+    const popup = document.querySelector<HTMLElement>('[data-slot="info-tooltip-content"]');
     const help = screen.getByRole("link", { name: "How to get those rides" });
     expect(help).toHaveAttribute("href", "https://enduragent.icu/help/strava");
     expect(help).toHaveAttribute("target", "_blank");
@@ -611,10 +612,10 @@ describe("sidebar sync chip", () => {
         },
       }),
     });
-    expect(chipSurface()).toHaveTextContent("Local training-data processing completed.");
+    expect(chipSurface()).toHaveTextContent("Sync finished.");
     expect(chipSurface()).not.toHaveTextContent("1998-07-19 07:55:00 UTC");
     expect(chip()).not.toHaveAttribute("title");
-    expect(chipSurface().querySelector("[data-info-tip]")).toBeNull();
+    expect(chipSurface().querySelector('[data-slot="info-tooltip-trigger"]')).toBeNull();
   });
 
   it("reports never-synced and unavailable training data honestly", () => {
@@ -694,7 +695,7 @@ describe("sidebar setup gating", () => {
     render(<Sidebar />);
 
     expect(screen.queryByRole("button", { name: "Setup" })).toBeNull();
-    expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Calendar" }));
     expect(useEnduragentStore.getState().activeView).toBe("calendar");
@@ -708,9 +709,8 @@ it("reads navigation and accessible labels from the selected language catalog", 
   });
   await renderWithCatalog(<Sidebar />, {
     sidebar: {
-      newChat: "Nuova chat",
       navigation: "Navigazione principale",
-      views: { archive: "Chat passate" },
+      views: { calendar: "Calendario" },
       sync: {
         headline: { loading: "Caricamento allenamenti" },
         action: { now: "Sincronizza ora" },
@@ -718,8 +718,7 @@ it("reads navigation and accessible labels from the selected language catalog", 
     },
   });
   expect(screen.getByRole("navigation", { name: "Navigazione principale" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Nuova chat" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Chat passate" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Calendario" })).toBeInTheDocument();
   expect(screen.getByText("Caricamento allenamenti")).toBeInTheDocument();
   expect(screen.getByText("Sincronizza ora")).toBeInTheDocument();
   useEnduragentStore.setState({ settings });

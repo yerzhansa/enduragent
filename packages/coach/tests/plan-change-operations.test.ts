@@ -8,7 +8,7 @@ import {
   PlanCreationDraftSchema,
   shownWorkoutGuidance,
   PlanChangePendingCheckSchema,
-  type PlanCreationAnswerInput,
+  type PlanCreationLimitRule,
   type PlanChangeIntent,
   type PlanChangeEventSource,
   type PlanChangePendingCheck,
@@ -29,6 +29,11 @@ import { seedPastFtpChange } from "../../../apps/desktop/tests/helpers/past-ftp-
 import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
 import {
+  activatePlanCreation,
+  FITNESS_GOAL,
+  type PlanCreationTestInputs,
+} from "./helpers/plan-creation-v2.js";
+import {
   createPlanChangeOperations,
   projectPendingChangeCheck,
 } from "../src/plan-change-operations.js";
@@ -42,7 +47,7 @@ async function activatedPlan(
   eventDate: string | null = null,
   mode: "fixed" | "flexible" = "fixed",
   translator?: IntentTranslationPort,
-  commitmentText?: string,
+  rules: readonly PlanCreationLimitRule[] = [],
 ) {
   const store = openSqliteStorage(":memory:");
   onTestFinished(() => store.close());
@@ -83,22 +88,6 @@ async function activatedPlan(
     eventCandidates: { read: async () => [] },
     eventSources,
     today: () => "1998-09-02",
-    translator: {
-      async translateIntent(text, schema, context) {
-        const value =
-          context.field === "event"
-            ? { name: "Autumn ride", date: eventDate }
-            : text === "Thu unavailable"
-              ? [{ kind: "weekday-unavailable", day: 4 }]
-              : [{ kind: "time-off", start: "1998-09-03", end: "1998-09-04" }];
-        return schema.parse({
-          outcome: "understood",
-          title: "Did I read this right?",
-          body: "Confirm the answer.",
-          value,
-        });
-      },
-    },
   });
   let manual: PlanFtpSourceValue | null = null;
   let intervalsFtp: PlanFtpSourceValue | null = null;
@@ -121,83 +110,33 @@ async function activatedPlan(
     eventSources,
     ...(translator === undefined ? {} : { translator }),
   });
-  const start = await creation["plan_creation.start"]({ commandId: "start" });
-  if (start.status !== "started") throw new Error("Expected creation");
-  let card = start.planCreation;
-  const answers: PlanCreationAnswerInput[] = [
-    ...(eventDate === null
-      ? ([
-          { kind: "goal", goal: { kind: "fitness" } },
-          { kind: "plan-length", weeks: 4 },
-        ] satisfies PlanCreationAnswerInput[])
-      : ([
-          { kind: "goal", goal: { kind: "event-manual", name: "Autumn ride", date: eventDate } },
-        ] satisfies PlanCreationAnswerInput[])),
-    { kind: "schedule-mode", mode },
-    mode === "fixed"
-      ? {
-          kind: "availability",
-          mode,
-          weeklyHoursLimit: 8,
-          longestWorkoutHours: 3,
-          usableWeekdays: [6, 2, 4],
-        }
-      : { kind: "availability", mode, weeklyHoursLimit: 8, longestWorkoutHours: 3 },
-    { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-    {
-      kind: "commitments",
-      commitments:
-        commitmentText === undefined
-          ? { kind: "none" }
-          : { kind: "interpreted", text: commitmentText },
-    },
-    { kind: "baseline", baseline: "regular" },
-    {
-      kind: "success",
-      success:
-        eventDate === null
-          ? { kind: "fitness-choice", choice: "climb-stronger" }
-          : { kind: "event-finish", choice: "finish-fast" },
-    },
-    { kind: "restriction", restriction: { kind: "none" } },
-  ];
-  for (const answer of answers) {
-    const result = await creation["plan_creation.answer"]({
-      commandId: `answer-${++sequence}`,
-      creationId: card.creationId,
-      expectedVersion: card.version,
-      answer,
-    });
-    if (result.status !== "answered") throw new Error("Expected answer");
-    card = result.planCreation;
-    if (card.pendingCheck !== null) {
-      const confirmed = await creation["plan_creation.answer"]({
-        commandId: `confirm-${++sequence}`,
-        creationId: card.creationId,
-        expectedVersion: card.version,
-        answer: { kind: "check-action", checkId: card.pendingCheck.checkId, action: "confirm" },
-      });
-      if (confirmed.status !== "answered") throw new Error("Expected confirmed answer");
-      card = confirmed.planCreation;
-    }
-  }
-  const draftResult = await creation["plan_creation.preview"]({
-    commandId: "draft",
-    creationId: card.creationId,
-    expectedVersion: card.version,
-  });
-  if (draftResult.status !== "previewed" || draftResult.planCreation.draft === null)
-    throw new Error("Expected Draft");
-  const activated = await creation["plan_creation.activate"]({
-    commandId: "activate",
-    incumbent: null,
-    creationId: card.creationId,
-    expectedVersion: draftResult.planCreation.version,
-  });
-  expect(activated.planId).toBeTruthy();
-  const listed = await creation["plan.list"]({});
-  if (listed.active === null) throw new Error("Expected active Plan summary");
-  const planId = listed.active.planId;
+  const inputs: PlanCreationTestInputs = {
+    goal:
+      eventDate === null
+        ? FITNESS_GOAL
+        : { kind: "event-manual", name: "Autumn ride", date: eventDate },
+    week:
+      mode === "fixed"
+        ? {
+            mode,
+            usableWeekdays: [2, 4, 6],
+            weeklyHoursLimit: 8,
+            longestWorkoutHours: 3,
+            baseline: "regular",
+            source: { kind: "athlete" },
+          }
+        : {
+            mode,
+            weeklyHoursLimit: 8,
+            longestWorkoutHours: 3,
+            baseline: "regular",
+            source: { kind: "athlete" },
+          },
+    limits: { rules: [...rules] },
+    overrides: { start: "1998-09-02" },
+  };
+  const nextId = () => `creation-${++sequence}`;
+  const { planId, draft } = await activatePlanCreation(creation, inputs, nextId);
   const preview = async (
     intent: PlanChangeIntent = { kind: "longest-workout", minutes: 30 },
     commandId = "change-preview",
@@ -217,44 +156,7 @@ async function activatedPlan(
     store.all("SELECT * FROM plan_workout WHERE plan_id = ? ORDER BY id", [planId]);
   return {
     async activateNext() {
-      const started = await creation["plan_creation.start"]({
-        commandId: `next-start-${++sequence}`,
-      });
-      if (started.status !== "started") throw new Error("Expected next creation");
-      let next = started.planCreation;
-      for (const answer of answers) {
-        const result = await creation["plan_creation.answer"]({
-          commandId: `next-answer-${++sequence}`,
-          creationId: next.creationId,
-          expectedVersion: next.version,
-          answer,
-        });
-        if (result.status !== "answered") throw new Error("Expected next answer");
-        next = result.planCreation;
-        if (next.pendingCheck !== null) {
-          const confirmed = await creation["plan_creation.answer"]({
-            commandId: `next-confirm-${++sequence}`,
-            creationId: next.creationId,
-            expectedVersion: next.version,
-            answer: { kind: "check-action", checkId: next.pendingCheck.checkId, action: "confirm" },
-          });
-          if (confirmed.status !== "answered") throw new Error("Expected confirmed answer");
-          next = confirmed.planCreation;
-        }
-      }
-      const preview = await creation["plan_creation.preview"]({
-        commandId: `next-preview-${++sequence}`,
-        creationId: next.creationId,
-        expectedVersion: next.version,
-      });
-      if (preview.status !== "previewed") throw new Error("Expected next Draft");
-      const result = await creation["plan_creation.activate"]({
-        commandId: `next-activate-${++sequence}`,
-        creationId: next.creationId,
-        expectedVersion: preview.planCreation.version,
-        incumbent: { planId, version: 2 },
-      });
-      return result.planId;
+      return (await activatePlanCreation(creation, inputs, nextId)).planId;
     },
     store,
     dependencies,
@@ -300,7 +202,7 @@ async function activatedPlan(
         })
       ).changeId,
     workouts,
-    draft: draftResult.planCreation.draft,
+    draft,
   };
 }
 
@@ -443,8 +345,7 @@ describe("Plan Change operations", () => {
           id: "confirmed-limits",
           label: "Confirmed Plan limits",
           source: "Your confirmed answers",
-          value:
-            "Up to 8 h a week, longest Workout 3 h, Tue, Thu, Sat · No fixed commitments · No training restrictions",
+          value: "Up to 8 h a week, longest Workout 3 h, Tue, Thu, Sat · Nothing to plan around",
         },
       ],
     });
@@ -736,7 +637,7 @@ describe("confirmed inverse Changes", () => {
         undo: null,
         intent: { kind: "inverse", changeId: forward.change.changeId },
         premises: [
-          { id: "confirmed-limits", value: expect.stringContaining("No training restrictions") },
+          { id: "confirmed-limits", value: expect.stringContaining("Nothing to plan around") },
           {
             id: "undone-change",
             value: { changeId: forward.change.changeId, title: forward.change.title },
@@ -2957,17 +2858,18 @@ describe("written Plan Change checks", () => {
   });
 });
 
-it.each(["Thu unavailable", "Time off 1998-09-03 to 1998-09-04"])(
-  "rejects Supporting Event add and move under confirmed commitments: %s",
-  async (commitmentText) => {
-    const test = await activatedPlan(
-      undefined,
-      undefined,
-      null,
-      "fixed",
-      undefined,
-      commitmentText,
-    );
+const LIMITED_THURSDAYS = [
+  ["Thu unavailable", [{ kind: "weekday-unavailable", day: 4 }]],
+  [
+    "Time off 1998-09-03 to 1998-09-04",
+    [{ kind: "time-off", start: "1998-09-03", end: "1998-09-04" }],
+  ],
+] as const satisfies readonly (readonly [string, readonly PlanCreationLimitRule[]])[];
+
+it.each(LIMITED_THURSDAYS)(
+  "rejects Supporting Event add and move under the Plan's limits: %s",
+  async (_, rules) => {
+    const test = await activatedPlan(undefined, undefined, null, "fixed", undefined, rules);
     const intent = {
       kind: "supporting-event",
       operation: "add",
@@ -3004,18 +2906,11 @@ it.each(["Thu unavailable", "Time off 1998-09-03 to 1998-09-04"])(
   },
 );
 
-it.each(["Thu unavailable", "Time off 1998-09-03 to 1998-09-04"])(
-  "keeps blocked commitment days out of plan.list, preview, and apply: %s",
-  async (commitmentText) => {
+it.each(LIMITED_THURSDAYS)(
+  "keeps days blocked by the Plan's limits out of plan.list, preview, and apply: %s",
+  async (_, rules) => {
     let today = 19980902;
-    const test = await activatedPlan(
-      () => today,
-      undefined,
-      null,
-      "flexible",
-      undefined,
-      commitmentText,
-    );
+    const test = await activatedPlan(() => today, undefined, null, "flexible", undefined, rules);
     const selected = (await test.creation["plan.list"]({})).active?.todayChoice?.eligible[0];
     if (!selected) throw new Error("Expected choice on available day");
     const pending = await test.preview({ kind: "choose-workout", workoutId: selected.workoutId });

@@ -109,24 +109,6 @@ const operations: CoachOperations & PlanCreationOperations & PlanChangeRpcOperat
       recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
     },
   }),
-  getTranscriptPage: async () => ({
-    schemaVersion: 1,
-    status: "page",
-    turns: [],
-    nextCursor: null,
-  }),
-  listArchivedConversations: async () => ({
-    schemaVersion: 1,
-    conversations: [],
-    truncated: false,
-  }),
-  deleteArchivedConversation: async () => ({ schemaVersion: 1, status: "deleted" }),
-  getArchivedTranscriptPage: async () => ({
-    schemaVersion: 1,
-    status: "page",
-    turns: [],
-    nextCursor: null,
-  }),
   configureRuntime: async ({ llm, intervals, session }) => ({
     schemaVersion: 3,
     status: "applied",
@@ -509,13 +491,13 @@ describe.skipIf(!hasLoopback)("CLI verbs over real RPC framing", () => {
       expect(requests).toHaveLength(3);
 
       const relaunched = createConversationStore(dataDir);
-      const persisted = relaunched.readCurrentConversationPage(chatId, { cursor: null, limit: 10 });
+      const persisted = relaunched.readCurrentConversation(chatId);
       expect(
-        persisted.turns.map(({ turnId, athleteText, coachText, delivery }) => ({
+        persisted.map(({ turnId, athleteText, coachText, kind }) => ({
           turnId,
           athleteText,
           coachText,
-          delivery,
+          delivery: kind === "turn-interrupted" ? "interrupted" : undefined,
         })),
       ).toEqual([
         {
@@ -537,7 +519,7 @@ describe.skipIf(!hasLoopback)("CLI verbs over real RPC framing", () => {
           delivery: undefined,
         },
       ]);
-      expect(persisted.turns[2]?.turnId).not.toBe(firstTurnId);
+      expect(persisted[2]?.turnId).not.toBe(firstTurnId);
     } finally {
       finishRetry?.();
       if (firstTurnId !== undefined) {

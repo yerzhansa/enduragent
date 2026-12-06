@@ -7,6 +7,7 @@ import {
   icuCopyDeleted,
   icuCopyKeep,
   icuCopyDrag,
+  icuCopyEditReplaced,
   icuCopyOnRun,
   icuCopyPutBack,
   icuCopyWritten,
@@ -741,6 +742,54 @@ describe("a Plan Workout's copy on intervals.icu", () => {
     expect(coachProposes(due, { kind: "change-to-q" }).proposal).toMatchObject({
       view: { mark: "replaces-your-edit" },
     });
+  });
+});
+
+describe("a Life happened tap approved over an edit made in intervals.icu", () => {
+  const E_THURSDAY: Icu = { kind: "there", content: "E", day: THURSDAY };
+
+  function tapApproved(world: World, plan: PlanWorkout): World {
+    const shown = shownIcu(world.copy);
+    return {
+      ...world,
+      plan,
+      copy: icuCopyEditReplaced(world.copy),
+      agreed: shown.kind === "none" ? world.agreed : shown,
+    };
+  }
+
+  it("writes today's new ride over the version the athlete saw", () => {
+    const card = appRuns(athleteChanges(start(), E_THURSDAY));
+    expect(card.copy.kind).toBe("changed-in-icu");
+    const written = appRuns(tapApproved(card, { kind: "workout", content: "Q", day: THURSDAY }));
+    expect(written.icu).toEqual({ kind: "there", content: "Qn", day: THURSDAY });
+    expect(written.lost).toBe(false);
+    expect(written.copy).toMatchObject({ kind: "on-icu", baseline: { owner: "plan" } });
+  });
+
+  it("writes the original ride back on Undo though the Plan's version did not change", () => {
+    const card = appRuns(athleteChanges(start(), E_THURSDAY));
+    const written = appRuns(tapApproved(card, { kind: "workout", content: "P", day: THURSDAY }));
+    expect(written.icu).toEqual(P_THURSDAY);
+    expect(written.lost).toBe(false);
+  });
+
+  it("opens the card again instead of writing over a newer edit", () => {
+    const card = appRuns(athleteChanges(start(), E_THURSDAY));
+    const approved = tapApproved(card, { kind: "workout", content: "Q", day: THURSDAY });
+    const later = appRuns(athleteChanges(approved, { kind: "there", content: "F", day: THURSDAY }));
+    expect(later.icu).toEqual({ kind: "there", content: "F", day: THURSDAY });
+    expect(later.copy).toMatchObject({
+      kind: "changed-in-icu",
+      shown: { version: { fingerprint: "F@19980820" } },
+    });
+  });
+
+  it("sends a new event when the athlete had deleted it in intervals.icu", () => {
+    const card = appRuns(athleteChanges(start(), { kind: "gone" }));
+    const approved = tapApproved(card, { kind: "workout", content: "Q", day: THURSDAY });
+    expect(approved.copy).toEqual(ICU_COPY_NOT_SENT);
+    expect(appRuns(approved).icu).toEqual({ kind: "there", content: "Qn", day: THURSDAY });
   });
 });
 

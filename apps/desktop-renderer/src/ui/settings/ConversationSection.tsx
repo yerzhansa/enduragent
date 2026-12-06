@@ -13,6 +13,7 @@ import {
   conversationSaveErrorCopy,
   conversationValidationMessage,
 } from "./copy";
+import { ConversationHistoryRow } from "./ConversationHistory";
 import { settingsStyles as styles } from "./styles";
 
 function formState(state: SessionSettingsState): SessionSettingsFormState | null {
@@ -118,6 +119,7 @@ export function ConversationSection(): ReactElement {
                 </div>
               );
             })}
+        <ConversationHistoryRow />
         {feedback === null ? null : (
           <p className={styles.feedback} role="status" aria-live="polite" aria-atomic="true">
             {feedback}

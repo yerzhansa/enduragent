@@ -22,12 +22,14 @@ import { Button } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
 import { AthleteMessage } from "./AthleteMessage";
 import { CoachMessage } from "./CoachMessage";
-import { HistoryControls } from "./HistoryControls";
 import { PlanReferenceCard } from "./PlanReferenceCard";
 import { StreamingMessage } from "./StreamingMessage";
-import { PlanCreationConversation, PlanCreationDiscardConsequence } from "./PlanCreationCards";
-import { AddOpenRouterCreditsButton, RETRY_WAIT_COPY } from "./Notice";
+import { PlanCreationDiscardConsequence } from "./plan-creation/chrome";
+import { PlanCreationConversation } from "./plan-creation/FlowCard";
+import { CoachCard } from "./CoachCards";
+import { AddOpenRouterCreditsButton } from "./Notice";
 import { useWireMessageText } from "./use-wire-message-text";
+import { useRowHighlight } from "./search-marks";
 
 function PlanHandoffCard(props: { readonly suggestion: PlanHandoffSuggestion }): ReactElement {
   const { say } = usePhrasebook();
@@ -45,9 +47,6 @@ function PlanHandoffCard(props: { readonly suggestion: PlanHandoffSuggestion }):
 function FailedAthleteLine(props: { readonly message: ChatMessageView }): ReactElement {
   const { say } = usePhrasebook();
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
-  const retryBlocked = useEnduragentStore(
-    (state) => state.chat.workBlocked || state.chat.retryWaitsForPlan !== null,
-  );
   const retryRequired = useEnduragentStore((state) => state.chat.retryRequired);
   const actions = useEnduragentStore((state) => state.chatActions);
   const error = props.message.error;
@@ -84,9 +83,9 @@ function FailedAthleteLine(props: { readonly message: ChatMessageView }): ReactE
         variant="ghost"
         size="icon-sm"
         aria-label={say("chat.notice.retryMessage")}
-        disabled={retryBlocked || actions === null}
+        disabled={workBlocked || actions === null}
         onClick={() => {
-          if (retryBlocked) return;
+          if (workBlocked) return;
           actions?.retry();
         }}
       >
@@ -120,9 +119,9 @@ function MessageRow(props: {
     const sent = state.chat.sentHandoffMessageIds;
     return sent === null || sent.includes(sourceMessageId);
   });
-  const retryWaitsForPlan = useEnduragentStore((state) => state.chat.retryWaitsForPlan);
   const streaming = message.role === "coach" && message.delivery === "streaming";
   const silent = message.historical || message.role === "athlete";
+  const highlight = useRowHighlight(message.id);
 
   const turn = (
     <ChatTurn
@@ -138,6 +137,7 @@ function MessageRow(props: {
           : undefined
       }
       data-message-id={message.id}
+      data-timeline-seq={message.seq}
       data-delivery={message.delivery}
       aria-live={silent ? "off" : undefined}
       aria-atomic={message.role === "coach" ? "true" : "false"}
@@ -176,14 +176,14 @@ function MessageRow(props: {
           {message.retry === true ? (
             <FailedAthleteLine message={message} />
           ) : message.text.length === 0 ? null : (
-            <AthleteMessage text={message.text} />
+            <AthleteMessage text={message.text} highlight={highlight} />
           )}
         </div>
       ) : streaming && props.bufferedStreaming && message.message === undefined ? (
         <StreamingMessage messageId={message.id} />
       ) : (
         <div className="min-w-0">
-          <CoachMessage text={message.text} message={message.message} />
+          <CoachMessage text={message.text} message={message.message} highlight={highlight} />
           {message.planReference === undefined ? null : (
             <PlanReferenceCard selection={message.planReference} />
           )}
@@ -195,17 +195,11 @@ function MessageRow(props: {
     </ChatTurn>
   );
   const failed = message.role === "athlete" && message.retry === true;
-  const waitingFor = failed ? retryWaitsForPlan : null;
-  if (waitingFor === null && (!failed || message.errorNotice === undefined)) return turn;
+  if (!failed || message.errorNotice === undefined) return turn;
   return (
     <div className="grid gap-inset">
       {turn}
-      {waitingFor === null ? null : (
-        <p className="m-0 justify-self-end text-xs leading-4 text-ink-2">
-          {say(RETRY_WAIT_COPY[waitingFor])}
-        </p>
-      )}
-      {message.errorNotice === undefined ? null : <FailureNotice message={message} />}
+      <FailureNotice message={message} />
     </div>
   );
 }
@@ -258,6 +252,8 @@ export function transcriptItemKey(item: ChatTranscriptItemView): string {
       return `plan-creation:${item.model?.creationId ?? "active"}`;
     case "plan-creation-discard":
       return `plan-creation-discard:${item.eventId}`;
+    case "coach-card":
+      return `coach-card:${item.card.cardId}`;
     default: {
       const exhaustive: never = item;
       return exhaustive;
@@ -279,6 +275,8 @@ export function TranscriptItem(props: {
       return <PlanCreationConversation model={item.model} />;
     case "plan-creation-discard":
       return <PlanCreationDiscardConsequence eventId={item.eventId} />;
+    case "coach-card":
+      return <CoachCard view={item.card} />;
     default: {
       const exhaustive: never = item;
       return exhaustive;
@@ -289,7 +287,6 @@ export function TranscriptItem(props: {
 export function ConversationTranscript(props: {
   readonly messages: readonly ChatMessageView[];
   readonly timeline?: readonly ChatTranscriptItemView[];
-  readonly historyControls?: boolean;
   readonly bufferedStreaming?: boolean;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -309,7 +306,6 @@ export function ConversationTranscript(props: {
       aria-atomic="false"
       aria-label={say("chat.transcript.label")}
     >
-      {props.historyControls === false ? null : <HistoryControls />}
       <div className="chat-messages grid gap-7">
         {items.length === 0 ? null : (
           <div className="contents">

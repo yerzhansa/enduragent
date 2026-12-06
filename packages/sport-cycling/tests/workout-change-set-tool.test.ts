@@ -1,3 +1,4 @@
+import { asSchema } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { Preparation, PreparationResult } from "@enduragent/engine/sport";
@@ -431,5 +432,32 @@ describe("whole-set cycling preparation", () => {
     expect(JSON.stringify(schema)).not.toContain("chatId");
     expect(JSON.stringify(schema)).not.toContain("turnId");
     expect(setupTool().registration.name).toBe("prepare_workout_changes");
+  });
+
+  it("emits a flat JSON Schema without $ref, definitions, or propertyNames", async () => {
+    const { registration } = setupTool();
+    const zodJson = JSON.stringify(z.toJSONSchema(registration.inputSchema));
+    const sdkJson = JSON.stringify(
+      await Promise.resolve(asSchema(registration.tool.inputSchema).jsonSchema),
+    );
+    for (const serialized of [zodJson, sdkJson]) {
+      expect(serialized).not.toContain("$ref");
+      expect(serialized).not.toContain("definitions");
+      expect(serialized).not.toContain("$defs");
+      expect(serialized).not.toContain("propertyNames");
+    }
+  });
+
+  it.each([
+    { label: "function", structure: { bad: () => 1 } },
+    { label: "NaN", structure: { bad: Number.NaN } },
+    { label: "nested undefined", structure: { nested: { bad: undefined } } },
+  ])("rejects non-JSON edit structure values ($label) at runtime", ({ structure }) => {
+    expect(() =>
+      prepareCyclingWorkoutChanges({
+        kind: "complete",
+        changes: [{ kind: "edit", eventId: 101, patch: { structure } }],
+      }),
+    ).toThrow();
   });
 });

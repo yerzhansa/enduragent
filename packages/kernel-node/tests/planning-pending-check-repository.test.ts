@@ -51,18 +51,6 @@ const ready = (check = busy()): PlanningPendingCheck => ({
 });
 const readyResult = '{ "status": "checked", "check": {"state":"ready"} }';
 const staleResult = '{"status":"rejected","reason":"stale-version"}';
-const draftInput = {
-  command: stamp("draft"),
-  creationId,
-  expectedVersion: 1,
-  draftId: id("3"),
-  inputSnapshotJson: "{}",
-  inputFingerprint: "b".repeat(64),
-  outputSnapshotJson: '{"weeks":[]}',
-  builderId: "cycling",
-  builderVersion: "1",
-  activationFingerprint: "c".repeat(64),
-};
 
 describe("durable planning checks", () => {
   let store: SqlStore & MigratorStore;
@@ -313,14 +301,6 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
     expect(await checks.listLive()).toEqual([error]);
   });
 
-  it("blocks draft building while any field has a pending check", async () => {
-    await checks.admit({ command: stamp("check"), check: busy() });
-    await expect(createPlanCreationRepository(store).recordDraft(draftInput)).rejects.toMatchObject(
-      { code: "not-ready" },
-    );
-    expect(await store.all("SELECT * FROM plan_creation_draft_revision")).toEqual([]);
-  });
-
   it("keeps old answer replay free of a newer mutable check", async () => {
     const input = {
       command: stamp("answer"),
@@ -445,19 +425,6 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
     ).rejects.toThrow();
   });
 
-  it("defaults historical Draft command snapshots to no pending check", async () => {
-    const creation = createPlanCreationRepository(store);
-    await creation.recordDraft(draftInput);
-    await store.run(`INSERT INTO planning_command
-      SELECT command_name,'historical-draft',request_digest,status,aggregate_refs_json,
-        json_remove(result_json,'$.pendingCheckJson'),error_code,error_json,version,
-        created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter
-      FROM planning_command WHERE command_id='draft'`);
-    await checks.admit({ command: stamp("check", 2), check: busy({ ...owner, sourceVersion: 2 }) });
-    expect((await creation.replayDraft(stamp("historical-draft")))?.pendingCheckJson).toBeNull();
-    expect((await creation.readUnfinished())?.pendingCheckJson).not.toBeNull();
-  });
-
   it("clears pending checks when an active Plan expires", async () => {
     await makePlan();
     await checks.admit({ command: stamp("check"), check: busy(changeOwner) });
@@ -495,7 +462,7 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
         {
           sink: createSqliteImportSink(destination),
           presence: { hasArtifact: async () => true },
-          targetUserVersion: 46,
+          targetUserVersion: 49,
           ...webCryptoExportEnv,
         },
         { container: built.container },

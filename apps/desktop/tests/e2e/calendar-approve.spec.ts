@@ -81,7 +81,7 @@ test.describe("Approving a new Plan's first weeks", () => {
       await expect(weekHeader(scenario, 1)).toContainText("Waiting for Approve");
       await scenario.page
         .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Chat", exact: true })
+        .getByRole("button", { name: "Coach", exact: true })
         .click();
       await openCalendar(scenario);
       await expect(sheet(scenario)).toBeVisible();

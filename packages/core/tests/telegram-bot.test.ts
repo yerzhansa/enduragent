@@ -20,8 +20,6 @@ function sampleUpdatePorts(knownChatIds: string[]) {
   return {
     checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
     getKnownTelegramChatIds: vi.fn(() => knownChatIds),
-    getLastNotifiedVersion: vi.fn(() => null),
-    setLastNotifiedVersion: vi.fn(),
   };
 }
 
@@ -130,7 +128,7 @@ async function createTestTelegramBot(
     readonly resetSession: unknown;
     readonly hasSession: unknown;
     readonly getAthleteState: unknown;
-    readonly confirmations?: { peek: unknown; confirm: unknown; cancel: unknown };
+    readonly confirmations?: { peek: unknown; confirm: unknown; cancel: unknown; clear: unknown };
   },
   reference?: object,
   webhookPolicy: "delete-before-polling" | "preserve" = "delete-before-polling",
@@ -147,12 +145,14 @@ async function createTestTelegramBot(
     peek: vi.fn(),
     confirm: vi.fn(),
     cancel: vi.fn(),
+    clear: vi.fn(),
   };
   return createTelegramBot({
     token: "FAKE_TOKEN",
     webhookPolicy,
     engine: agent as never,
     host: createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: confirmations as never,
@@ -273,6 +273,45 @@ describe("createTelegramBot — webhook ownership", () => {
     ).rejects.toBe(failure);
     expect(onPollingFailure).toHaveBeenCalledOnce();
   });
+
+  it("reports a Telegram error envelope from getUpdates as a failed poll", async () => {
+    const transformers: TestApiTransformer[] = [];
+    const bot = {
+      api: {
+        sendMessage: vi.fn(async () => undefined),
+        setMyCommands: vi.fn(async () => true),
+        config: {
+          use: vi.fn((transformer: TestApiTransformer) => transformers.push(transformer)),
+        },
+      },
+      use: vi.fn(),
+      callbackQuery: vi.fn(),
+      command: vi.fn(),
+      on: vi.fn(),
+      catch: vi.fn(),
+      start: vi.fn(async () => undefined),
+      stop: vi.fn(async () => undefined),
+    };
+    grammyFake.bot = () => bot;
+    const onPollingSuccess = vi.fn();
+    const onPollingFailure = vi.fn();
+    await createTestTelegramBot(
+      { chat: vi.fn(), resetSession: vi.fn(), hasSession: vi.fn(), getAthleteState: vi.fn() },
+      undefined,
+      "delete-before-polling",
+      { onPollingSuccess, onPollingFailure },
+    );
+    const invoke = transformers.reduce<TestApiCall>(
+      (previous, transformer) => (method, payload, signal) =>
+        transformer(previous, method, payload, signal),
+      vi.fn(async () => ({ ok: false, error_code: 409, description: "Conflict" })),
+    );
+
+    await expect(invoke("getUpdates", {})).resolves.toMatchObject({ ok: false });
+
+    expect(onPollingSuccess).not.toHaveBeenCalled();
+    expect(onPollingFailure).toHaveBeenCalledOnce();
+  });
 });
 
 describe("createTelegramBot — Garmin attribution carriage", () => {
@@ -284,14 +323,21 @@ describe("createTelegramBot — Garmin attribution carriage", () => {
       resetSession: vi.fn(),
       hasSession: vi.fn(async () => ({ hasSession: true })),
       getAthleteState: vi.fn(),
-      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn() },
+      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), clear: vi.fn() },
     };
     vi.spyOn(console, "error").mockImplementation(() => {});
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["73"],
+      primaryOperator: "73",
+    }));
 
     const handle = await createTestTelegramBot(agent);
     const replies: string[] = [];
     const ctx = {
       chat: { id: 73 },
+      from: { id: 73 },
       message: { text: "/status", message_id: 10 },
       reply: vi.fn(async (text: string) => {
         replies.push(text);
@@ -323,7 +369,7 @@ describe("createTelegramBot — Garmin attribution carriage", () => {
       resetSession: vi.fn(),
       hasSession: vi.fn(),
       getAthleteState: vi.fn(),
-      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn() },
+      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), clear: vi.fn() },
     };
     const reference = {
       runSync: vi.fn(),
@@ -370,37 +416,108 @@ describe("createTelegramBot — Garmin attribution carriage", () => {
 });
 
 describe("notifyUpdate — broadcast filtering (L3)", () => {
-  it("records the release only after at least one configured destination succeeds", async () => {
+  it("retries a chat whose notice failed on the next check without re-sending to delivered chats", async () => {
     saveAllowedSenders(dataDir, () => ({
       ...defaultPairingState(),
       dmPolicy: "allowlist",
       allowFrom: ["11111", "22222"],
       primaryOperator: "11111",
     }));
-    const ports = sampleUpdatePorts(["11111", "22222"]);
+    const ports = {
+      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
+      getKnownTelegramChatIds: vi.fn(() => ["11111", "22222"]),
+    };
+    const sentTo = async (sendMessage: (chatId: string) => Promise<unknown>) => {
+      const sender = { sendMessage: vi.fn(sendMessage) };
+      await notifyNpmTelegramUpdate(sender, dataDir, cyclingBinary, broadcastLanguage(), ports);
+      return sender.sendMessage.mock.calls.map(([chatId]) => chatId);
+    };
+
+    const first = await sentTo(async (chatId) => {
+      if (chatId === "11111") throw new Error("unavailable");
+    });
+    const second = await sentTo(async () => undefined);
+    const third = await sentTo(async () => undefined);
+
+    expect({ first, second, third }).toEqual({
+      first: ["11111", "22222"],
+      second: ["11111"],
+      third: [],
+    });
+  });
+
+  it("retries every chat on the next check when every notice failed", async () => {
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["11111", "22222"],
+      primaryOperator: "11111",
+    }));
+    const ports = {
+      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
+      getKnownTelegramChatIds: vi.fn(() => ["11111", "22222"]),
+    };
+    const sendMessage = vi.fn(async (chatId: string) => {
+      if (sendMessage.mock.calls.length <= 2) throw new Error(`sealed ${chatId}`);
+    });
 
     await notifyNpmTelegramUpdate(
-      { sendMessage: vi.fn(async () => Promise.reject(new Error("sealed"))) },
+      { sendMessage },
       dataDir,
       cyclingBinary,
       broadcastLanguage(),
       ports,
     );
-    expect(ports.setLastNotifiedVersion).not.toHaveBeenCalled();
-
     await notifyNpmTelegramUpdate(
-      {
-        sendMessage: vi.fn(async (chatId: string) => {
-          if (chatId === "11111") throw new Error("unavailable");
-        }),
-      },
+      { sendMessage },
       dataDir,
       cyclingBinary,
       broadcastLanguage(),
       ports,
     );
-    expect(ports.setLastNotifiedVersion).toHaveBeenCalledOnce();
-    expect(ports.setLastNotifiedVersion).toHaveBeenCalledWith(dataDir, "2026.5.10");
+
+    expect(sendMessage.mock.calls.map(([chatId]) => chatId)).toEqual([
+      "11111",
+      "22222",
+      "11111",
+      "22222",
+    ]);
+  });
+
+  it("does not re-send a release that an older version already recorded as notified", async () => {
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["11111"],
+      primaryOperator: "11111",
+    }));
+    writeFileSync(join(dataDir, "last-notified-version"), SAMPLE_UPDATE.latest);
+    const sendMessage = vi.fn(async () => undefined);
+
+    await notifyNpmTelegramUpdate({ sendMessage }, dataDir, cyclingBinary, broadcastLanguage(), {
+      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
+      getKnownTelegramChatIds: vi.fn(() => ["11111"]),
+    });
+
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("announces a newer release after an older version recorded the previous one", async () => {
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["11111"],
+      primaryOperator: "11111",
+    }));
+    writeFileSync(join(dataDir, "last-notified-version"), SAMPLE_UPDATE.current);
+    const sendMessage = vi.fn(async () => undefined);
+
+    await notifyNpmTelegramUpdate({ sendMessage }, dataDir, cyclingBinary, broadcastLanguage(), {
+      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
+      getKnownTelegramChatIds: vi.fn(() => ["11111"]),
+    });
+
+    expect(sendMessage).toHaveBeenCalledOnce();
   });
 
   it("filters chat-ids to allowFrom subset (allowlist mode)", async () => {
@@ -526,7 +643,6 @@ describe("notifyUpdate — broadcast filtering (L3)", () => {
 
 describe("createTelegramBot — startup diagnostic + no security broadcast", () => {
   it("REGRESSION (CRITICAL): startup with no allowed-senders.json does NOT call bot.api.sendMessage", async () => {
-    // Mock grammy.Bot so we can spy on sendMessage and avoid network calls.
     const sendMessage = vi.fn(async () => undefined);
     const middleware: unknown[] = [];
     const use = vi.fn((handler: unknown) => {
@@ -551,7 +667,7 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
       resetSession: vi.fn(),
       hasSession: vi.fn(),
       getAthleteState: vi.fn(),
-      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn() },
+      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), clear: vi.fn() },
     };
 
     const [{ createTelegramBot }, { createNpmTelegramHost }] = await Promise.all([
@@ -559,6 +675,7 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
       import("../src/channels/npm-telegram-host.js"),
     ]);
     const host = createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: agent.confirmations,
@@ -572,14 +689,10 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
       dataDir,
     });
 
-    // No bot.api.sendMessage anywhere in createTelegramBot — security info goes
-    // to stderr only (the operator-constraint).
     expect(sendMessage).not.toHaveBeenCalled();
-    // The root ledger wrapper is first; authentication is the first functional gate.
     expect(middleware[0]).not.toBe(host.access.middleware);
     expect(middleware[1]).toBe(host.access.middleware);
     expect(on).toHaveBeenCalledWith("callback_query:data", expect.any(Function));
-    // Diagnostic stderr logging fired.
     expect(errSpy).toHaveBeenCalledWith(
       expect.stringMatching(/\[security\] Telegram allowlist: pairing mode/),
     );

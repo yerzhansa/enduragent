@@ -29,7 +29,7 @@ import {
 } from "./onboarding-harness";
 
 const IDLE_HINT =
-  "Opens OpenRouter in your browser. Approve there, and the key it makes stays on this Mac. The approval page calls this app localhost.";
+  "Opens OpenRouter in your browser; the key you approve stays on this Mac. The approval page calls this app localhost.";
 const SIGN_IN = "Sign in with OpenRouter";
 const PASTE = "Paste a key instead";
 const ACTIVE = { slot: "openrouter", state: "configured", runtimeState: "active" } as const;
@@ -308,7 +308,7 @@ describe("OpenRouter sign-in panel", () => {
     await click(user, "Use copied code");
     await waitFor(() => expect(panelState()).toBe("code-problem"));
     expect(openRouterPanel()).toHaveTextContent(
-      "Your clipboard does not hold an OpenRouter code. Copy the code from the browser, then choose Use copied code again. This sign-in stays open.",
+      "Your clipboard does not hold an OpenRouter code. Copy the code from the browser, then choose Use copied code again.",
     );
 
     bridge.useCopiedOpenRouterCode.mockResolvedValueOnce({
@@ -346,7 +346,7 @@ describe("OpenRouter sign-in panel", () => {
     },
     {
       reason: "not-saved",
-      copy: "OpenRouter made a key, but this Mac could not save it. Try again. The unused key stays on OpenRouter until you delete it there.",
+      copy: "OpenRouter made a key, but this Mac could not save it. Try again; the unused key stays on OpenRouter until you delete it.",
       names: ["Cancel", "Try again", "Open my keys on OpenRouter"],
     },
   ] as const)("shows the $reason failure with its actions", async ({ reason, copy, names }) => {
@@ -727,10 +727,10 @@ describe("OpenRouter sign-in panel", () => {
   it("warns that deleting the OpenRouter key leaves it working on OpenRouter", async () => {
     const { say } = await createPhrasebook({ tag: "en", locale: "en-US" });
     expect(say(deleteDetailMessage("openrouter"))).toBe(
-      "This removes it from this Mac only. Enduragent will stop using it if it is active. The key keeps working on OpenRouter until you delete it there.",
+      "This removes it from this Mac only, and Enduragent stops using it. The key works on OpenRouter until you delete it there.",
     );
     expect(say(deleteDetailMessage("anthropic"))).toBe(
-      "This removes it from this Mac only. Enduragent will stop using it if it is active. Your provider account is unchanged.",
+      "This removes it from this Mac only, and Enduragent stops using it. Your provider account is unchanged.",
     );
   });
 });

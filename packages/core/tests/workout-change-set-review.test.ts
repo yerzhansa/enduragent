@@ -528,7 +528,7 @@ describe("workout change review localization", () => {
     );
     expect(text).toContain("Synthetic recovery");
     expect(text).toContain("not a confirmed coach deletion");
-    expect(text).toContain("Retry remains disabled");
+    expect(text).toContain("Review remaining work before retrying");
   });
 
   it("keeps unknown values honest and formats fractional minutes with the selected locale", async () => {

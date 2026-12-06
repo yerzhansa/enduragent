@@ -197,7 +197,7 @@ test.describe("Chat opens the Calendar where the old Plan page used to open", ()
       await expect(open, "the Chat header offers Open Calendar").toBeEnabled();
       await expect(header.getByRole("button", { name: "Open Active Plan" })).toHaveCount(0);
       const panel = page.locator("aside.training-context");
-      await expect(panel).toContainText("Improve fitness");
+      await expect(panel).toContainText("General fitness");
       await expect(panel.getByRole("button", { name: "Open Calendar", exact: true })).toBeEnabled();
       await snap(scenario, "1-chat-header-and-panel");
       await open.click();
@@ -464,7 +464,7 @@ test.describe("Open Calendar from Chat shows this week with no sheet left open",
         const card = await askAboutWorkout(scenario, plan);
         await card.getByRole("button", { name: "Open workout", exact: true }).click();
         await expect(scenario.page.locator("[data-workout-sheet]")).toBeVisible();
-        await sidebar(scenario, "Chat");
+        await sidebar(scenario, "Coach");
         await expect(scenario.page.locator(".chat-surface")).toBeVisible();
         await entry.open(scenario, plan);
         await expectCalendarOnThisWeek(scenario);

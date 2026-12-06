@@ -1,5 +1,11 @@
-import type { CoachDecisionReadModel, TranscriptPageEntry } from "@enduragent/coach-contract";
+import type {
+  CoachDecisionReadModel,
+  TimelinePageItem,
+  TranscriptPageEntry,
+} from "@enduragent/coach-contract";
 import {
+  CHAT_DRAFT_PLACEHOLDER_COPY,
+  CHAT_MESSAGE_PLACEHOLDER_COPY,
   CHAT_SEND_CONNECTING_COPY,
   type ChatView,
   type ChatViewControls,
@@ -26,6 +32,8 @@ import {
   type ChatStreamBuffer,
 } from "../chat-stream";
 import { CHAT_RESPONSE_STOPPED_COPY, type ChatErrorView } from "../../turn-state";
+import { transcriptEntries } from "../../chat/hydration";
+import { coachCardViews } from "../../chat/coach-cards";
 
 type StreamAction =
   | { readonly kind: "append"; readonly messageId: string; readonly delta: string }
@@ -304,7 +312,7 @@ function liveTurns(messages: readonly ChatMessageView[]): LiveTurns {
 }
 
 function historicalTimeline(
-  entries: readonly TranscriptPageEntry[],
+  items: readonly TimelinePageItem[],
   liveDecisionIds: ReadonlySet<string>,
   live: LiveTurns,
 ): readonly ChatTranscriptItemView[] {
@@ -315,7 +323,13 @@ function historicalTimeline(
   >();
   const turnAttempts = new Map<string, number>();
   const timeline: ChatTranscriptItemView[] = [];
-  for (const entry of entries) {
+  const cards = coachCardViews(items);
+  for (const { entry, localDay, seq } of items) {
+    if (entry.kind === "card" || entry.kind === "card-resolved") {
+      const card = entry.kind === "card" ? cards.get(entry.cardId) : undefined;
+      if (card !== undefined) timeline.push({ kind: "coach-card", card });
+      continue;
+    }
     if (entry.kind === "turn") {
       if (live.sentTurnIds.has(entry.turnId)) continue;
       const attempt = (turnAttempts.get(entry.turnId) ?? 0) + 1;
@@ -330,6 +344,8 @@ function historicalTimeline(
           message: {
             id: historyAthleteId(entry.turnId),
             occurredAtMs: Date.parse(entry.completedAt),
+            localDay,
+            seq,
             turnId: entry.turnId,
             role: "athlete",
             delivery: "complete",
@@ -349,6 +365,8 @@ function historicalTimeline(
               ? `history:coach:${entry.turnId}`
               : `history:coach:${entry.turnId}:attempt:${attempt}`,
           occurredAtMs: Date.parse(entry.completedAt),
+          localDay,
+          seq,
           turnId: entry.turnId,
           role: "coach",
           delivery: entry.delivery ?? "complete",
@@ -371,6 +389,8 @@ function historicalTimeline(
           message: {
             id: `history:decision-athlete:${entry.decision.decisionId}`,
             occurredAtMs: Date.parse(entry.recordedAt),
+            localDay,
+            seq,
             role: "athlete",
             delivery: "complete",
             historical: true,
@@ -390,6 +410,8 @@ function historicalTimeline(
         choice: {
           id: entry.decisionId,
           occurredAtMs: Date.parse(entry.recordedAt),
+          localDay,
+          seq,
           label: "Question skipped",
           consequence: "No coaching choice was applied.",
           skipped: true,
@@ -413,6 +435,8 @@ function historicalTimeline(
           choice: {
             id: entry.decisionId,
             occurredAtMs: Date.parse(savedAnswer.recordedAt),
+            localDay,
+            seq,
             label,
             consequence: answer.kind === "custom" ? null : savedAnswer.consequence,
             skipped: false,
@@ -426,6 +450,8 @@ function historicalTimeline(
         message: {
           id: `history:decision-coach:${entry.continuationId}`,
           occurredAtMs: Date.parse(entry.completedAt),
+          localDay,
+          seq,
           turnId: entry.turnId,
           role: "coach",
           delivery: "complete",
@@ -494,17 +520,27 @@ export function createChatViewAdapter(input: {
       planNotice: planCreation?.notice,
       planError: planCreation?.error,
       planValueMissing: planCreation?.value == null,
-      entries: hydration?.entries ?? [],
+      entries: transcriptEntries(hydration?.items ?? []),
     });
     const visible = state.messages.filter(
       (message) => message.role === "athlete" || message.text.length > 0,
     );
+    const turnSeqs = new Map(
+      (hydration?.items ?? []).flatMap(({ entry, seq }) =>
+        entry.kind === "turn" ? [[entry.turnId, seq] as const] : [],
+      ),
+    );
+    const seqOf = (turnId: string | undefined): { readonly seq?: number } => {
+      const seq = turnId === undefined ? undefined : turnSeqs.get(turnId);
+      return seq === undefined ? {} : { seq };
+    };
     const messages: readonly ChatMessageView[] = visible.map((message) =>
       stampRecoveredMessage(
         {
           id: message.id,
           ...(message.occurredAtMs === undefined ? {} : { occurredAtMs: message.occurredAtMs }),
           ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
+          ...seqOf(message.turnId),
           ...(message.decisionId === undefined ? {} : { decisionId: message.decisionId }),
           role: message.role,
           delivery: message.delivery,
@@ -523,14 +559,7 @@ export function createChatViewAdapter(input: {
         recovery,
       ),
     );
-    const workBlocked =
-      controls?.workBlocked ??
-      (state.session.resetPhase === "confirming" || state.session.resetPhase === "resetting");
-    const newConversationUnavailable =
-      controls?.newConversationDisabled ??
-      (state.session.presence !== "present" ||
-        state.session.resetPhase !== "idle" ||
-        state.status === "streaming");
+    const workBlocked = controls?.workBlocked ?? false;
     const claimed = new Set([
       ...(state.retryRequired?.queuedMessageIds ?? []),
       ...(state.status === "streaming" ? (state.activeTurn?.queuedMessageIds ?? []) : []),
@@ -553,7 +582,7 @@ export function createChatViewAdapter(input: {
       ),
     );
     const historicalItems = historicalTimeline(
-      hydration?.entries ?? [],
+      hydration?.items ?? [],
       liveDecisionIds,
       liveTurns(messages),
     );
@@ -599,20 +628,9 @@ export function createChatViewAdapter(input: {
       planCreationItems,
     );
     const timeline = stampRecoveredTimeline(conversationItems, recovery);
-    const planCreationPaused = planCreation?.paused ?? false;
-    const planCreationEditingKey = planCreation?.editingKey ?? null;
     const planCreationBlocksWork =
       planCreation?.discardConfirmationOpen === true ||
-      planCreation?.activateConfirmationOpen === true ||
-      (!planCreationPaused &&
-        planCreation?.value != null &&
-        (planCreationEditingKey !== null || planCreation.value.openQuestion !== null));
-    const pendingCheckDocked =
-      !planCreationPaused &&
-      (planCreation?.value?.pendingCommitment != null ||
-        planCreation?.value?.pendingCheck != null) &&
-      planCreationEditingKey === null;
-    const planCreationHoldsChat = planCreationBlocksWork || pendingCheckDocked;
+      planCreation?.activateConfirmationOpen === true;
     const decisionLoading = controls?.decisionLoading === true;
     const decisionLoadError = controls?.queueLoadError ?? controls?.decisionLoadError ?? null;
     const decisionUnavailable = decisionLoading || decisionLoadError !== null;
@@ -652,9 +670,9 @@ export function createChatViewAdapter(input: {
       planCreationLoading: controls?.planCreationLoading ?? false,
       planCreationBusy: planCreation?.busy ?? false,
       planCreationError: planCreation?.error ?? null,
-      planCreationPaused,
-      planCreationEditingKey,
-      planCreationFocusRevision: planCreation?.focusRevision ?? 0,
+      planCreationEditing: planCreation?.editing ?? null,
+      planCreationLimits: planCreation?.limits ?? null,
+      planCreationDraftChanged: planCreation?.draftChanged ?? false,
       planCreationDiscardConfirmationOpen: planCreation?.discardConfirmationOpen ?? false,
       planCreationActivateConfirmationOpen: planCreation?.activateConfirmationOpen ?? false,
       planCreationActivePlanKnowledge:
@@ -667,11 +685,6 @@ export function createChatViewAdapter(input: {
       noticeTone: discardFailure === null ? recovery.noticeTone : "danger",
       noticeRetry: recovery.noticeRetry,
       noticeAddCredits: recovery.noticeAddCredits,
-      retryWaitsForPlan: pendingCheckDocked
-        ? "correction"
-        : planCreationBlocksWork
-          ? "question"
-          : null,
       coachProgress:
         state.status === "streaming" && state.activeTurn?.error === null ? state.progress : null,
       interrupted: state.status === "interrupted" && !decisionBlocksWork && !planCreationBlocksWork,
@@ -681,32 +694,28 @@ export function createChatViewAdapter(input: {
         decisionBlocksWork ||
         decisionUnavailable ||
         attachmentUnavailable ||
-        planCreationHoldsChat,
-      inputDisabled: workBlocked || planCreationHoldsChat,
-      composerPlaceholder: pendingCheckDocked
-        ? "Finish the correction above"
-        : planCreationBlocksWork
-          ? "Finish the Plan question above"
-          : "Message your coach",
+        planCreationBlocksWork,
+      inputDisabled: workBlocked,
+      composerPlaceholder:
+        planCreation?.value?.draft != null && planCreation.editing === null
+          ? CHAT_DRAFT_PLACEHOLDER_COPY
+          : CHAT_MESSAGE_PLACEHOLDER_COPY,
       composerStatus:
         decisionLoading &&
         decisionLoadError === null &&
         !workBlocked &&
         !decisionBlocksWork &&
         !attachmentUnavailable &&
-        !planCreationHoldsChat
+        !planCreationBlocksWork
           ? CHAT_SEND_CONNECTING_COPY
           : null,
-      newConversationUnavailable: newConversationUnavailable || decisionUnavailable,
-      newConversationCheck: controls?.newConversationCheck ?? "hidden",
-      resetPhase: state.session.resetPhase,
-      resetCount: state.session.resetCount,
       announcement: state.session.announcement,
-      hasHydratedHistory: messages.some((message) => message.historical),
       hydrationStatus: hydration?.status ?? "idle",
       hydrationHasEarlier: hydration?.hasEarlier ?? false,
+      hydrationHasLater: hydration?.hasLater ?? false,
       hydrationRevision: hydration?.revision ?? 0,
       hydrationChange: hydration?.change ?? "none",
+      migration: controls?.migration ?? "ok",
     };
   };
 

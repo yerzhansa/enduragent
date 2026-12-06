@@ -29,14 +29,17 @@ import {
 import { Composer, type ComposerHandle } from "./Composer";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { ConversationTimeline } from "./ConversationTimeline";
-import { NewConversationDialog } from "./NewConversationDialog";
 import { Notice } from "./Notice";
 import { QueuedMessages } from "./QueuedMessages";
 import { SpendNotice } from "./SpendNotice";
 import { TrainingContextPanel } from "./TrainingContextPanel";
 import { PlanChangeNotice } from "./PlanChangeCards";
-import { PlanCreationActivateDialog, PlanCreationDiscardDialog } from "./PlanCreationCards";
-import { PlanCreationHeaderActions, PlanCreationSubtitle } from "./PlanCreationHeader";
+import {
+  PlanCreationActivateDialog,
+  PlanCreationDiscardDialog,
+  PlanCreationHeaderActions,
+  PlanCreationSubtitle,
+} from "./plan-creation/chrome";
 import {
   compensateScrollTop,
   destinationScrollTop,
@@ -45,6 +48,13 @@ import {
   type PendingNavigation,
 } from "./conversation-timeline";
 import { UsageNoticeCard } from "../usage/UsageNoticeCard";
+import { FloatingPillButton } from "../kit-next/timeline";
+import { TimelineSearchMarksContext } from "./search-marks";
+import {
+  CoachFindBar,
+  TimelineNavigationActions,
+  useTimelineNavigation,
+} from "./TimelineNavigation";
 
 const COMPACT_CHAT_WIDTH = 900;
 
@@ -99,29 +109,26 @@ export function ChatView(): ReactElement {
   const [contextDrawerOpen, setContextDrawerOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [decisionCustomOpen, setDecisionCustomOpen] = useState(false);
-  const [planCreationEditorOpen, setPlanCreationEditorOpen] = useState(false);
   const [planChangeEditorOpen, setPlanChangeEditorOpen] = useState(false);
   const [prefillReveal, setPrefillReveal] = useState(0);
   const revealedPrefill = useRef(0);
   const [visiblePendingKeys, setVisiblePendingKeys] = useState<readonly string[]>([]);
+  const [farFromLatest, setFarFromLatest] = useState(false);
   const [navigatingKey, setNavigatingKey] = useState<PendingNavigation["key"] | null>(null);
   const activeView = useEnduragentStore((state) => state.activeView);
   const status = useEnduragentStore((state) => state.chat.status);
-  const resetPhase = useEnduragentStore((state) => state.chat.resetPhase);
   const announcement = useEnduragentStore((state) => state.chat.announcement);
   const announcementMessage = announcement === null ? null : chatFeedbackMessage(announcement);
-  const newConversationCheck = useEnduragentStore((state) => state.chat.newConversationCheck);
-  const newConversationStatus =
-    resetPhase === "uncertain"
-      ? say("chat.notice.newConversationUncertain")
-      : announcementMessage === null
-        ? (announcement ?? "")
-        : say(announcementMessage);
+  const announcementText =
+    announcementMessage === null ? (announcement ?? "") : say(announcementMessage);
   const composerStatus = useEnduragentStore((state) => state.chat.composerStatus);
   const composerStatusMessage =
     composerStatus === null ? null : chatFeedbackMessage(composerStatus);
   const hydrationStatus = useEnduragentStore((state) => state.chat.hydrationStatus);
   const hasEarlier = useEnduragentStore((state) => state.chat.hydrationHasEarlier);
+  const hasLater = useEnduragentStore((state) => state.chat.hydrationHasLater);
+  const navigation = useTimelineNavigation(conversation);
+  const hydrationRevision = useEnduragentStore((state) => state.chat.hydrationRevision);
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
   const planCreationFocusRequest = useEnduragentStore(
     (state) => state.chat.planCreationFocusRequest,
@@ -190,16 +197,10 @@ export function ChatView(): ReactElement {
   useEffect(() => {
     const wasRouting = wasPlanChangeRouting.current;
     wasPlanChangeRouting.current = planChangeRouting;
-    if (resetPhase === "resetting") {
-      if (planChangeDraftRef.current.kind !== "none") {
-        setPlanChangeDraft({ kind: "none" });
-      }
-      return;
-    }
     if (wasRouting && !planChangeRouting) {
       restorePlanChangeDraft();
     }
-  }, [planChangeRouting, resetPhase, restorePlanChangeDraft, setPlanChangeDraft]);
+  }, [planChangeRouting, restorePlanChangeDraft]);
   useEffect(() => {
     if (prefill === null) return;
     clearPrefill(prefill.revision);
@@ -402,30 +403,52 @@ export function ChatView(): ReactElement {
     const onScroll = (): void => {
       updatePendingNavigation();
       if (target.offsetParent === null) return;
-      if (
-        target.scrollTop <= CHAT_AUTO_LOAD_EARLIER_THRESHOLD &&
-        hasEarlier &&
-        hydrationStatus !== "loading" &&
-        hydrationStatus !== "failed" &&
-        !workBlocked
-      ) {
+      setFarFromLatest(
+        target.scrollHeight - target.scrollTop - target.clientHeight > target.clientHeight,
+      );
+      const loadable =
+        hydrationStatus !== "loading" && hydrationStatus !== "failed" && !workBlocked;
+      if (target.scrollTop <= CHAT_AUTO_LOAD_EARLIER_THRESHOLD && hasEarlier && loadable) {
         actions?.loadEarlier();
       }
+      const below = target.scrollHeight - target.scrollTop - target.clientHeight;
+      if (below <= CHAT_AUTO_LOAD_EARLIER_THRESHOLD && hasLater && loadable) actions?.loadLater();
     };
     target.addEventListener("scroll", onScroll);
     return () => {
       target.removeEventListener("scroll", onScroll);
     };
-  }, [actions, hasEarlier, hydrationStatus, updatePendingNavigation, workBlocked]);
+  }, [actions, hasEarlier, hasLater, hydrationStatus, updatePendingNavigation, workBlocked]);
+
+  useEffect(() => {
+    const target = conversation.current;
+    if (
+      target === null ||
+      target.offsetParent === null ||
+      !hasEarlier ||
+      hydrationStatus !== "ready" ||
+      workBlocked ||
+      target.scrollHeight > target.clientHeight + CHAT_AUTO_LOAD_EARLIER_THRESHOLD
+    ) {
+      return;
+    }
+    actions?.loadEarlier();
+  }, [actions, activeView, hasEarlier, hydrationRevision, hydrationStatus, workBlocked]);
+
+  const jumpToLatest = (): void => {
+    const target = conversation.current;
+    if (hasLater) actions?.loadTimelineWindow({ kind: "latest" });
+    if (target === null) return;
+    target.scrollTop = target.scrollHeight;
+    setFarFromLatest(false);
+  };
 
   const hasSetAsideDraft =
     planChangeDraft.kind === "clean" && planChangeDraft.earlierDraft !== null;
-  const inlineEditorOpen = decisionCustomOpen || planCreationEditorOpen || planChangeEditorOpen;
-  const composerLockedPlaceholder = planCreationEditorOpen
-    ? say("chat.composer.finishPlanQuestion")
-    : inlineEditorOpen
-      ? say("chat.composer.finishAnswer")
-      : undefined;
+  const inlineEditorOpen = decisionCustomOpen || planChangeEditorOpen;
+  const composerLockedPlaceholder = inlineEditorOpen
+    ? say("chat.composer.finishAnswer")
+    : undefined;
   const planChangeBarVisible =
     !inlineEditorOpen &&
     (hasSetAsideDraft || (planChangeRouting && !planChangeCheckPending && !hasPendingPlanChange));
@@ -437,15 +460,12 @@ export function ChatView(): ReactElement {
   const setCustomDecisionOpen = useCallback((open: boolean): void => {
     setDecisionCustomOpen(open);
   }, []);
-  const setPlanEditorOpen = useCallback((open: boolean): void => {
-    setPlanCreationEditorOpen(open);
-  }, []);
   const subtitleId = useId();
 
   return (
     <section
       ref={surface}
-      className="chat-surface grid min-h-0 min-w-0 flex-1 grid-rows-[52px_minmax(0,1fr)] bg-bg"
+      className="chat-surface grid min-h-0 min-w-0 flex-1 grid-rows-[52px_auto_minmax(0,1fr)] bg-bg"
       aria-label={say("chat.view.title")}
       aria-describedby={planCreation === null ? undefined : subtitleId}
     >
@@ -474,6 +494,7 @@ export function ChatView(): ReactElement {
               {say("chat.planChange.openPlan")}
             </Button>
           )}
+          <TimelineNavigationActions navigation={navigation} />
           {compact ? (
             <Dialog open={contextDrawerOpen} onOpenChange={setContextDrawerOpen}>
               <DialogTrigger
@@ -514,8 +535,9 @@ export function ChatView(): ReactElement {
           )}
         </div>
       </header>
+      <CoachFindBar navigation={navigation} />
       <div
-        className={`chat-layout grid min-h-0 min-w-0 ${contextOpen && !compact ? "grid-cols-[minmax(0,1fr)_252px]" : "grid-cols-[minmax(0,1fr)]"}`}
+        className={`chat-layout row-start-3 grid min-h-0 min-w-0 ${contextOpen && !compact ? "grid-cols-[minmax(0,1fr)_252px]" : "grid-cols-[minmax(0,1fr)]"}`}
       >
         <div className="chat-reading-column grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] px-6 max-md:px-4">
           <div
@@ -561,49 +583,40 @@ export function ChatView(): ReactElement {
             })}
           </div>
           <main
-            className="conversation row-start-2 overflow-auto [scrollbar-width:none] pt-[calc(var(--inset)*4)] pb-row [overflow-anchor:none] max-md:pt-5.5"
+            className="conversation relative row-start-2 overflow-auto [scrollbar-width:none] pt-[calc(var(--inset)*4)] pb-row [overflow-anchor:none] max-md:pt-5.5"
             aria-label={say("chat.view.conversation")}
             data-chat-status={status}
             ref={conversation}
           >
             <div className="thread mx-auto grid w-full max-w-[720px] gap-7">
-              <ConversationTimeline
-                onDecisionEditorOpenChange={setCustomDecisionOpen}
-                onPlanCreationEditorOpenChange={setPlanEditorOpen}
-                onPlanChangeEditorOpenChange={setPlanChangeEditorOpen}
-              />
+              <TimelineSearchMarksContext.Provider value={navigation.marks}>
+                <ConversationTimeline
+                  onDecisionEditorOpenChange={setCustomDecisionOpen}
+                  onPlanChangeEditorOpenChange={setPlanChangeEditorOpen}
+                />
+              </TimelineSearchMarksContext.Provider>
             </div>
           </main>
-          <div className="composer-wrap z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
+          <div className="composer-wrap relative z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
+            {farFromLatest || hasLater ? (
+              <div className="pointer-events-none absolute inset-x-0 bottom-full flex justify-center pb-3">
+                <FloatingPillButton className="pointer-events-auto" onClick={jumpToLatest}>
+                  {say("chat.history.jumpToLatest")}
+                </FloatingPillButton>
+              </div>
+            ) : null}
             <div className="composer-feedback empty:hidden">
               <div className="chat-notice-host empty:hidden">
-                <div
+                <p
                   className={cn(
-                    "flex items-center justify-between gap-inset",
-                    newConversationStatus === "" ? undefined : "px-3.5 pb-inset",
+                    "chat-announcement m-0 text-sm text-ink-2",
+                    announcementText === "" ? undefined : "px-3.5 pb-inset",
                   )}
+                  role="status"
+                  aria-live="polite"
                 >
-                  <p
-                    className="new-conversation-status m-0 text-sm text-ink-2"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    {newConversationStatus}
-                  </p>
-                  {newConversationCheck === "hidden" ? null : (
-                    <Button
-                      type="button"
-                      className="shrink-0 text-ink-2 hover:text-ink"
-                      variant="ghost"
-                      size="xs"
-                      disabled={newConversationCheck === "busy"}
-                      focusableWhenDisabled
-                      onClick={() => actions?.checkNewConversation()}
-                    >
-                      {say("chat.notice.checkNewConversation")}
-                    </Button>
-                  )}
-                </div>
+                  {announcementText}
+                </p>
                 {composerStatus === null ? null : (
                   <p
                     className="composer-send-hold m-0 text-sm text-ink-2 not-empty:px-3.5 not-empty:pb-inset"
@@ -661,12 +674,6 @@ export function ChatView(): ReactElement {
         </div>
         {contextOpen && !compact ? <TrainingContextPanel /> : null}
       </div>
-      <NewConversationDialog
-        onComposerReset={() => {
-          setPlanChangeDraft({ kind: "none" });
-          composer.current?.reset();
-        }}
-      />
       <PlanCreationDiscardDialog />
       <PlanCreationActivateDialog />
       <FollowLatest />

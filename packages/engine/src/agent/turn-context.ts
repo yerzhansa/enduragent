@@ -34,31 +34,19 @@ export interface TurnPlanIntakeRecord {
   patch: PlanIntakePatch | null;
 }
 
-// Explicit per-turn state, threaded to tool execution through the
-// tool-execution options instead of an ambient per-process store: chat()
-// creates one TurnContext per turn and attaches it to the generate call; the
-// model SDK delivers it to each tool execute's options, and the codex bridge
-// mirrors the same key. Concurrent turns — different chats, or rapid same-chat
-// sends whose synchronous prologues interleave before each turn's lock body
-// resumes — each carry their OWN object, so no turn can read or clobber
-// another's anchor, read cache, or write record, while the tool set (built
-// once at construction) and the cached template hash never rebuild.
 export interface TurnContext {
   readonly language: LanguageResolution;
-  /** Resolved primary anchor (running critical speed) for this turn; null when the channel supplies none. */
   readonly resolvedCs: ResolvedCs | null;
-  /** Chat this turn belongs to; the key a host confirmation surface resolves a proposal against. */
   readonly chatId: string;
   readonly turnId: string;
   readonly athleteText: string;
-  /** Per-turn read-tool memoizer cache. */
   readonly readToolCache: Map<string, unknown>;
-  /** Committed-write record; a committed write makes the turn non-replayable. */
   readonly turnWrites: TurnWriteRecord;
-  readonly toolExecution: { failed: boolean; readonly failedTools: Set<string> };
-  /** Running union of the source labels this turn's reply may rest on. */
+  readonly toolExecution: {
+    failureCount: number;
+    readonly failedTools: Set<string>;
+  };
   readonly provenance: TurnProvenanceRecord;
-  /** Source labels of the reference snapshot the channel resolved this turn's anchor from. */
   readonly referenceProvenance: SourceProvenance;
   readonly decision: TurnDecisionRecord;
   readonly planReference: TurnPlanReferenceRecord;
@@ -96,7 +84,7 @@ export function createTurnContext({
     athleteText,
     readToolCache: new Map<string, unknown>(),
     turnWrites: { writesCommitted: 0 },
-    toolExecution: { failed: false, failedTools: new Set() },
+    toolExecution: { failureCount: 0, failedTools: new Set() },
     provenance: { value: EMPTY_PROVENANCE },
     referenceProvenance,
     decision: { requested: null, fallbackText: null },
@@ -107,10 +95,6 @@ export function createTurnContext({
   return ctx;
 }
 
-// Tool-execution options are `unknown` at the wrapper seams. A tool executing
-// with no turn in scope (e.g. the memory flush during an explicit session
-// reset) resolves to undefined, and every consumer fails open: reads run
-// unmemoized, writes go unrecorded, the anchor reads null.
 export function getTurnContext(options: unknown): TurnContext | undefined {
   if (options === null || typeof options !== "object") return undefined;
   const candidate = (options as { experimental_context?: unknown }).experimental_context;
@@ -123,7 +107,7 @@ export function getTurnContext(options: unknown): TurnContext | undefined {
 export function markTurnToolFailure(context: unknown, toolName: string): void {
   const turn = getTurnContext({ experimental_context: context });
   if (turn !== undefined) {
-    turn.toolExecution.failed = true;
+    turn.toolExecution.failureCount += 1;
     turn.toolExecution.failedTools.add(toolName);
   }
 }

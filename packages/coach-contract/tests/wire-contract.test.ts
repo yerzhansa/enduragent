@@ -19,19 +19,11 @@ import {
   ConfigureRuntimeRpcParamsSchema,
   ConfigureRuntimeRpcResultSchema,
   ConfigureTelegramRpcParamsSchema,
-  DeleteArchivedConversationRpcParamsSchema,
-  DeleteArchivedConversationRpcResultSchema,
   DeleteTelegramWebhookRpcParamsSchema,
   GetRuntimeConfigRpcParamsSchema,
   GetRuntimeConfigRpcResultSchema,
   GetSetupStatusRpcParamsSchema,
   GetSetupStatusRpcResultSchema,
-  GetArchivedTranscriptPageRpcParamsSchema,
-  GetArchivedTranscriptPageRpcResultSchema,
-  GetTranscriptPageRpcParamsSchema,
-  GetTranscriptPageRpcResultSchema,
-  ListArchivedConversationsRpcParamsSchema,
-  ListArchivedConversationsRpcResultSchema,
   GetUnitsPreferenceRpcParamsSchema,
   GetUnitsPreferenceRpcResultSchema,
   ImportFilesRpcParamsSchema,
@@ -120,13 +112,6 @@ const progressNotification = {
   },
 } as const;
 
-function transcriptCursor(): string {
-  const bytes = Buffer.alloc(114);
-  bytes[0] = 1;
-  return bytes.toString("base64url");
-}
-
-const BOUNDARY_REF = "a".repeat(64);
 const INTERVALS_APPROVAL = "b".repeat(64);
 
 describe("Telegram clipboard credentials", () => {
@@ -157,14 +142,6 @@ describe("Telegram clipboard credentials", () => {
     }
   });
 });
-
-function archivedTranscriptCursor(): string {
-  const bytes = Buffer.alloc(114);
-  bytes[0] = 2;
-  bytes[1] = 1;
-  bytes.fill(0xab, 34, 66);
-  return bytes.toString("base64url");
-}
 
 function roundTrip(value: unknown): CoachRpcEnvelope {
   const serialized = serializeCoachRpcEnvelope(value);
@@ -307,25 +284,6 @@ describe("coach request and event projection", () => {
         params: { dailyCapUsd: 0.75 },
       },
       { jsonrpc: "2.0", id: 14, method: "selfTest", params: {} },
-      {
-        jsonrpc: "2.0",
-        id: 15,
-        method: "getTranscriptPage",
-        params: { cursor: null, limit: 25 },
-      },
-      { jsonrpc: "2.0", id: 16, method: "listArchivedConversations", params: {} },
-      {
-        jsonrpc: "2.0",
-        id: 38,
-        method: "deleteArchivedConversation",
-        params: { boundaryRef: BOUNDARY_REF },
-      },
-      {
-        jsonrpc: "2.0",
-        id: 17,
-        method: "getArchivedTranscriptPage",
-        params: { boundaryRef: BOUNDARY_REF, cursor: null, limit: 25 },
-      },
       { jsonrpc: "2.0", id: 18, method: "configureTelegram", params: { token: "bot-token" } },
       { jsonrpc: "2.0", id: 19, method: "enableTelegram", params: {} },
       { jsonrpc: "2.0", id: 20, method: "disableTelegram", params: {} },
@@ -397,186 +355,6 @@ describe("coach request and event projection", () => {
         params: { stop: true },
       }).success,
     ).toBe(false);
-  });
-
-  it("enforces the exact bounded transcript page wire shape", () => {
-    const cursor = transcriptCursor();
-    expect(GetTranscriptPageRpcParamsSchema.parse({ cursor, limit: 50 })).toEqual({
-      cursor,
-      limit: 50,
-    });
-    expect(
-      GetTranscriptPageRpcResultSchema.parse({
-        schemaVersion: 1,
-        status: "page",
-        turns: [
-          {
-            turnId: "turn-1",
-            completedAt: "1998-07-06T00:00:00.000Z",
-            athleteText: "a",
-            coachText: "b",
-            attachments: [
-              {
-                attachmentId: "attachment-1",
-                displayName: "training-notes.txt",
-                kind: "document",
-                extension: "txt",
-              },
-            ],
-          },
-        ],
-        nextCursor: cursor,
-      }),
-    ).toMatchObject({ status: "page", nextCursor: cursor });
-    for (const request of [
-      { cursor: null, limit: 0 },
-      { cursor: null, limit: 51 },
-      { cursor: "a".repeat(152), limit: 25 },
-      { cursor: null, limit: 25, chatId: "other" },
-    ]) {
-      expect(GetTranscriptPageRpcParamsSchema.safeParse(request).success).toBe(false);
-    }
-    for (const result of [
-      {
-        schemaVersion: 1,
-        status: "restart-required",
-        turns: [],
-        nextCursor: cursor,
-      },
-      {
-        schemaVersion: 1,
-        status: "page",
-        turns: [],
-        nextCursor: null,
-        path: "/synthetic/private/transcript",
-      },
-      {
-        schemaVersion: 1,
-        status: "page",
-        turns: [
-          {
-            turnId: "turn-1",
-            completedAt: "1998-07-06T00:00:00.000Z",
-            athleteText: "a",
-            coachText: "b",
-            attachments: [
-              {
-                attachmentId: "attachment-1",
-                displayName: "ride.fit",
-                kind: "activity",
-                extension: "fit",
-                sourcePath: "/private/ride.fit",
-              },
-            ],
-          },
-        ],
-        nextCursor: null,
-      },
-    ]) {
-      expect(GetTranscriptPageRpcResultSchema.safeParse(result).success).toBe(false);
-    }
-  });
-
-  it("keeps the archived conversation wire shape bounded and cursor-namespaced", () => {
-    const archived = archivedTranscriptCursor();
-    expect(
-      GetArchivedTranscriptPageRpcParamsSchema.parse({
-        boundaryRef: BOUNDARY_REF,
-        cursor: archived,
-        limit: 50,
-      }),
-    ).toEqual({ boundaryRef: BOUNDARY_REF, cursor: archived, limit: 50 });
-    expect(
-      GetArchivedTranscriptPageRpcResultSchema.parse({
-        schemaVersion: 1,
-        status: "page",
-        turns: [
-          {
-            turnId: "turn-1",
-            completedAt: "1998-07-06T00:00:00.000Z",
-            athleteText: "a",
-            coachText: "b",
-          },
-        ],
-        nextCursor: archived,
-      }),
-    ).toMatchObject({ status: "page", nextCursor: archived });
-    for (const request of [
-      { boundaryRef: BOUNDARY_REF, cursor: null, limit: 0 },
-      { boundaryRef: BOUNDARY_REF, cursor: null, limit: 51 },
-      { boundaryRef: BOUNDARY_REF.toUpperCase(), cursor: null, limit: 25 },
-      { boundaryRef: "a".repeat(63), cursor: null, limit: 25 },
-      { boundaryRef: BOUNDARY_REF, cursor: transcriptCursor(), limit: 25 },
-      { cursor: null, limit: 25 },
-      { boundaryRef: BOUNDARY_REF, cursor: null, limit: 25, chatId: "other" },
-    ]) {
-      expect(GetArchivedTranscriptPageRpcParamsSchema.safeParse(request).success).toBe(false);
-    }
-    expect(
-      GetArchivedTranscriptPageRpcResultSchema.safeParse({
-        schemaVersion: 1,
-        status: "page",
-        turns: [],
-        nextCursor: transcriptCursor(),
-      }).success,
-    ).toBe(false);
-    expect(
-      GetTranscriptPageRpcParamsSchema.safeParse({ cursor: archived, limit: 25 }).success,
-    ).toBe(false);
-
-    const summary = {
-      boundaryRef: BOUNDARY_REF,
-      boundaryAt: "1998-07-06T00:00:00.000Z",
-      reason: "explicit-reset",
-      turnCount: 4,
-    };
-    expect(ListArchivedConversationsRpcParamsSchema.parse({})).toEqual({});
-    expect(
-      ListArchivedConversationsRpcResultSchema.parse({
-        schemaVersion: 1,
-        conversations: [summary],
-        truncated: false,
-      }),
-    ).toEqual({ schemaVersion: 1, conversations: [summary], truncated: false });
-    for (const result of [
-      { schemaVersion: 1, conversations: [summary, summary], truncated: false },
-      { schemaVersion: 1, conversations: [summary], truncated: true },
-      { schemaVersion: 1, conversations: [{ ...summary, reason: "idle-reset" }], truncated: false },
-      {
-        schemaVersion: 1,
-        conversations: [{ ...summary, boundaryAt: "1998-07-06T00:00:00Z" }],
-        truncated: false,
-      },
-      { schemaVersion: 1, conversations: [{ ...summary, turnCount: -1 }], truncated: false },
-      { schemaVersion: 1, conversations: [summary], truncated: false, chatId: "desktop" },
-    ]) {
-      expect(ListArchivedConversationsRpcResultSchema.safeParse(result).success).toBe(false);
-    }
-    expect(ListArchivedConversationsRpcParamsSchema.safeParse({ chatId: "desktop" }).success).toBe(
-      false,
-    );
-    expect(DeleteArchivedConversationRpcParamsSchema.parse({ boundaryRef: BOUNDARY_REF })).toEqual({
-      boundaryRef: BOUNDARY_REF,
-    });
-    for (const request of [
-      { boundaryRef: BOUNDARY_REF.toUpperCase() },
-      { boundaryRef: BOUNDARY_REF, chatId: "desktop" },
-      {},
-    ]) {
-      expect(DeleteArchivedConversationRpcParamsSchema.safeParse(request).success).toBe(false);
-    }
-    for (const status of ["deleted", "not-found"] as const) {
-      expect(DeleteArchivedConversationRpcResultSchema.parse({ schemaVersion: 1, status })).toEqual(
-        { schemaVersion: 1, status },
-      );
-    }
-    for (const result of [
-      { schemaVersion: 2, status: "deleted" },
-      { schemaVersion: 1, status: "missing" },
-      { schemaVersion: 1, status: "deleted", boundaryRef: BOUNDARY_REF },
-    ]) {
-      expect(DeleteArchivedConversationRpcResultSchema.safeParse(result).success).toBe(false);
-    }
   });
 
   it("rejects every nested non-JSON resolvedCs value at every wire boundary", () => {
@@ -1242,26 +1020,39 @@ describe("coach request and event projection", () => {
           },
         },
       }),
-      getTranscriptPage: async () => ({
+      getTimelinePage: async () => ({
         schemaVersion: 1,
         status: "page",
-        turns: [],
-        nextCursor: null,
+        items: [],
+        reachedStart: true,
+        reachedEnd: true,
       }),
-      listArchivedConversations: async () => ({
+      getConversationHistory: async () => ({
         schemaVersion: 1,
-        conversations: [],
-        truncated: false,
+        messages: 0,
+        firstLocalDay: null,
       }),
-      deleteArchivedConversation: async () => ({
+      deleteConversationHistory: async () => ({ schemaVersion: 1, status: "busy" }),
+      getConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
+      retryConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
+      searchTimeline: async () => ({
         schemaVersion: 1,
-        status: "deleted" as const,
+        status: "results",
+        total: 0,
+        firstIndex: 0,
+        matches: [],
       }),
-      getArchivedTranscriptPage: async () => ({
+      listTimelineDays: async () => ({
         schemaVersion: 1,
-        status: "page",
-        turns: [],
-        nextCursor: null,
+        month: "1998-03",
+        days: [],
+        firstDay: null,
+        today: "1998-03-02",
+      }),
+      answerCoachCard: async () => ({
+        schemaVersion: 1,
+        status: "refused",
+        reason: "unknown-card",
       }),
       getAthleteState: async () =>
         AthleteStateSchema.parse({
@@ -1401,11 +1192,17 @@ describe("coach request and event projection", () => {
         status: "rejected",
         reason: "command-conflict",
       }),
-      "plan_creation.answer": async () => ({
+      "plan_creation.set": async () => ({
         status: "rejected",
         reason: "no-unfinished-creation",
         planCreation: null,
       }),
+      "plan_creation.quick_change": async () => ({
+        status: "rejected",
+        reason: "no-unfinished-creation",
+        planCreation: null,
+      }),
+      "plan_creation.read_limits": async () => ({ status: "failed" }),
       "plan_creation.preview": async () => ({
         status: "rejected",
         reason: "no-unfinished-creation",
@@ -1413,6 +1210,7 @@ describe("coach request and event projection", () => {
       }),
       "plan_creation.discard": async () => ({ status: "discarded" }),
       "plan_creation.activate": async () => ({
+        status: "activated",
         creationId: "01J00000000000000000000000",
         planId: "01J00000000000000000000001",
         closedPlanId: null,
@@ -1439,30 +1237,6 @@ describe("coach request and event projection", () => {
       wireName: "hasSession",
       requestSchema: HasSessionRequestSchema,
       responseSchema: HasSessionResponseSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.getTranscriptPage).toEqual({
-      wireName: "getTranscriptPage",
-      requestSchema: GetTranscriptPageRpcParamsSchema,
-      responseSchema: GetTranscriptPageRpcResultSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.listArchivedConversations).toEqual({
-      wireName: "listArchivedConversations",
-      requestSchema: ListArchivedConversationsRpcParamsSchema,
-      responseSchema: ListArchivedConversationsRpcResultSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.deleteArchivedConversation).toEqual({
-      wireName: "deleteArchivedConversation",
-      requestSchema: DeleteArchivedConversationRpcParamsSchema,
-      responseSchema: DeleteArchivedConversationRpcResultSchema,
-      eventSchema: NoRpcEventSchema,
-    });
-    expect(COACH_RPC_METHOD_REGISTRY.getArchivedTranscriptPage).toEqual({
-      wireName: "getArchivedTranscriptPage",
-      requestSchema: GetArchivedTranscriptPageRpcParamsSchema,
-      responseSchema: GetArchivedTranscriptPageRpcResultSchema,
       eventSchema: NoRpcEventSchema,
     });
     expect(COACH_RPC_METHOD_REGISTRY.getAthleteState).toEqual({
@@ -1642,10 +1416,6 @@ describe("coach request and event projection", () => {
     for (const method of [
       "resetSession",
       "hasSession",
-      "getTranscriptPage",
-      "listArchivedConversations",
-      "deleteArchivedConversation",
-      "getArchivedTranscriptPage",
       "getAthleteState",
       "configureRuntime",
       "verify_intervals_credential",
@@ -1906,7 +1676,7 @@ describe("coach request and event projection", () => {
 });
 
 describe("handshake", () => {
-  it("round trips a protocol-41 accepted frame with its authenticated home and renderer capability", () => {
+  it("round trips a protocol-42 accepted frame with its authenticated home and renderer capability", () => {
     const accepted = createAcceptedServerHandshakeFrame("service-managed", PROTOCOL_VERSION, {
       ...acceptedHandshakeBinding,
     });
@@ -1914,8 +1684,8 @@ describe("handshake", () => {
     expect(ServerHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(accepted)))).toEqual({
       type: "handshake",
       status: "accepted",
-      clientProtocolVersion: 41,
-      serverProtocolVersion: 41,
+      clientProtocolVersion: 42,
+      serverProtocolVersion: 42,
       owner: "service-managed",
       athleteHome: "/synthetic/athlete",
       rendererCapability: "A".repeat(43),
@@ -1924,7 +1694,7 @@ describe("handshake", () => {
 
   it("refuses a previous-protocol client with a version-mismatch frame instead of a parse error", () => {
     const previous = PROTOCOL_VERSION - 1;
-    expect(previous).toBe(40);
+    expect(previous).toBe(41);
     expect(() =>
       createAcceptedServerHandshakeFrame("service-managed", previous, {
         ...acceptedHandshakeBinding,
@@ -1997,9 +1767,9 @@ describe("handshake", () => {
     }
   });
 
-  it("accepts aligned protocol 41 peers and classifies mismatches in both directions", () => {
+  it("accepts aligned protocol 42 peers and classifies mismatches in both directions", () => {
     const client = createClientHandshakeFrame("synthetic-test-token");
-    expect(client.clientProtocolVersion).toBe(41);
+    expect(client.clientProtocolVersion).toBe(42);
     expect(ClientHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(client)))).toEqual(client);
     const accepted = createAcceptedServerHandshakeFrame(
       "service-managed",
@@ -2131,8 +1901,8 @@ describe("additive protocol signals", () => {
     expect(AgentErrorKindSchema.safeParse("aborted").success).toBe(false);
   });
 
-  it("uses protocol version 41", () => {
-    expect(PROTOCOL_VERSION).toBe(41);
+  it("uses protocol version 42", () => {
+    expect(PROTOCOL_VERSION).toBe(42);
   });
 });
 

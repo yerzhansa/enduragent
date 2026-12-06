@@ -7,6 +7,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
+import { EMPTY_TIMELINE_PAGE } from "./helpers/timeline-pages.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -64,17 +65,9 @@ function makeScript(): DesktopFixtureScript {
           durableTrainingData: true,
         });
       }
-      if (request.method === "getTranscriptPage") {
-        return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-      }
-      if (request.method === "listArchivedConversations") {
-        return response({ schemaVersion: 1, conversations: [], nextCursor: null });
-      }
+      if (request.method === "getTimelinePage") return response(EMPTY_TIMELINE_PAGE);
       if (request.method === "getUnitsPreference") {
         return response({ value: "metric", source: "default" });
-      }
-      if (request.method === "hasSession") {
-        return response({ hasSession: false });
       }
       if (request.method === "getSpendSummary") {
         return response({

@@ -177,19 +177,48 @@ describe("TelegramWorkLedger", () => {
     expect(drained).toBe(true);
   });
 
-  it("releases completed sealed generations after their snapshot is fully drained", async () => {
+  it("releases a completed sealed generation once a later polling generation replaces it", async () => {
     const ledger = new TelegramWorkLedger();
     const releasedScope = ledger.currentScope();
     ledger.sealCurrentGeneration();
     ledger.markCurrentGenerationStopped();
-    const released = ledger.captureSealedGenerations();
-    await released.wait();
-    released.release();
+    const first = ledger.captureSealedGenerations();
+    await first.wait();
+    first.release();
 
     ledger.startGeneration(async () => undefined);
     ledger.sealCurrentGeneration();
     ledger.markCurrentGenerationStopped();
-    const next = ledger.captureSealedGenerations();
-    expect(next.includes(releasedScope)).toBe(false);
+    const second = ledger.captureSealedGenerations();
+    expect(second.includes(releasedScope)).toBe(true);
+    await second.wait();
+    second.release();
+
+    expect(ledger.captureSealedGenerations().includes(releasedScope)).toBe(false);
+  });
+
+  it("keeps the current generation drainable after its snapshot is released", async () => {
+    const ledger = new TelegramWorkLedger();
+    ledger.sealCurrentGeneration();
+    ledger.markCurrentGenerationStopped();
+    const first = ledger.captureSealedGenerations();
+    await first.wait();
+    first.release();
+
+    const lateStop = deferred<void>();
+    void ledger.stopCurrentGeneration(() => lateStop.promise);
+    let drained = false;
+    const draining = ledger
+      .captureSealedGenerations()
+      .wait()
+      .then(() => {
+        drained = true;
+      });
+    await Promise.resolve();
+    expect(drained).toBe(false);
+
+    lateStop.resolve();
+    await draining;
+    expect(drained).toBe(true);
   });
 });

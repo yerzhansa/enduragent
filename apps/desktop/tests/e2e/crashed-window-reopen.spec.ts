@@ -54,8 +54,18 @@ const script: DesktopFixtureScript = {
         return response({ hasSession: false });
       case "getCoachDecision":
         return response({ decision: null });
-      case "getTranscriptPage":
-        return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
+      case "getTimelinePage":
+        return response({
+          schemaVersion: 1,
+          status: "page",
+          items: [],
+          reachedStart: true,
+          reachedEnd: true,
+        });
+      case "getConversationMigration":
+        return response({ schemaVersion: 1, status: "empty" });
+      case "getConversationHistory":
+        return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
       case "listPlanningRequests":
         return response({ deliveries: [], planCreation: null });
       case "resumePlanningRequests":

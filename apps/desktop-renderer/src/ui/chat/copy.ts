@@ -57,14 +57,6 @@ export function chatFeedbackMessage(value: string): Message | null {
       return msg("chat.notice.creationDiscardConflict");
     case "There is no unfinished Plan Creation to discard.":
       return msg("chat.notice.creationDiscardMissing");
-    case "New conversation started.":
-      return msg("chat.notice.newConversationSuccess");
-    case "New conversation started. Some recent details may not have been saved to coach memory.":
-      return msg("chat.notice.newConversationMemoryWarning");
-    case "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.":
-      return msg("chat.notice.newConversationUncertain");
-    case "The new conversation didn’t start. Your conversation is unchanged.":
-      return msg("chat.notice.newConversationNotStarted");
     case "Coach is working…":
       return msg("chat.notice.working");
     case "Checking your training data…":
@@ -75,8 +67,6 @@ export function chatFeedbackMessage(value: string): Message | null {
       return msg("chat.notice.questionSkipped");
     case "No coaching choice was applied.":
       return msg("chat.notice.choiceUnchanged");
-    case "Finish the Plan question above":
-      return msg("chat.composer.finishPlanQuestion");
     case "Message your coach":
       return msg("chat.composer.messagePlaceholder");
     case "Keep your change request to 500 characters or fewer.":
@@ -145,12 +135,8 @@ export function chatFeedbackMessage(value: string): Message | null {
       return msg("chat.planChange.feedback.sourcesResumed");
     case "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.":
       return msg("chat.planCreation.feedback.workoutsUnavailable");
-    case "Answer the remaining question before building.":
-      return msg("chat.planCreation.feedback.answerRequired");
-    case "The answers changed. Start a fresh build.":
-      return msg("chat.planCreation.feedback.answersChanged");
-    case "Build failed. Your answers and last complete Draft are preserved.":
-      return msg("chat.planCreation.feedback.buildFailed");
+    case "Choose an event date on or after the Plan start.":
+      return msg("chat.planCreation.feedback.eventBeforeStart");
     case "The current Plan could not be read. Refresh the Plan library before activating.":
       return msg("chat.planCreation.feedback.planReadFailed");
     case "Read the Plan library and confirm again.":

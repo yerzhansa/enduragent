@@ -5,7 +5,6 @@ import type {
   PlanChangeModel,
   PlanChangePendingCheck,
   PlanChangeWorkout,
-  PlanCreationCardModel,
 } from "@enduragent/coach-contract";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -65,13 +64,13 @@ function stubActions(): ChatActions {
     selectAttachmentWorkout: vi.fn(),
     retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
-    buildPlanCreationDraft: vi.fn(),
-    answerPlanCreation: vi.fn(),
-    pausePlanCreation: vi.fn(),
-    continuePlanCreation: vi.fn(),
+    setPlanCreation: vi.fn(),
+    quickChangePlanCreation: vi.fn(),
+    editPlanCreationStep: vi.fn(),
+    readPlanCreationLimits: vi.fn(),
+    removePlanCreationLimit: vi.fn(),
+    confirmPlanCreationLimits: vi.fn(),
     openPlanCreation: vi.fn(),
-    editPlanCreation: vi.fn(),
-    cancelPlanCreationEdit: vi.fn(),
     openPlanCreationDiscard: vi.fn(),
     cancelPlanCreationDiscard: vi.fn(),
     confirmPlanCreationDiscard: vi.fn(),
@@ -85,12 +84,13 @@ function stubActions(): ChatActions {
     retry: vi.fn(),
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
+    loadLater: vi.fn(),
+    loadTimelineWindow: vi.fn(),
+    searchTimeline: vi.fn(),
+    listTimelineDays: vi.fn(),
     retryHydration: vi.fn(),
+    retryMigration: vi.fn(),
     retryDecision: vi.fn(),
-    openNewConversation: vi.fn(),
-    cancelNewConversation: vi.fn(),
-    confirmNewConversation: vi.fn(),
-    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -124,6 +124,8 @@ const workout: PlanChangeWorkout = {
   guidance: "Ride comfortably",
   power: null,
 };
+const nextWorkout: PlanChangeWorkout = { ...workout, id: "workout-two", date: "1998-09-16" };
+
 function change(patch: Partial<PlanChangeModel> = {}): PlanChangeModel {
   return {
     changeId: "change-pending",
@@ -132,7 +134,10 @@ function change(patch: Partial<PlanChangeModel> = {}): PlanChangeModel {
     status: "pending",
     title: "Limit Wednesday training",
     intent: { kind: "weekday-duration", day: 3, minutes: 30 },
-    diff: [{ workoutId: workout.id, before: workout, after: { ...workout, minutes: 30 } }],
+    diff: [
+      { workoutId: workout.id, before: workout, after: { ...workout, minutes: 30 } },
+      { workoutId: nextWorkout.id, before: nextWorkout, after: { ...nextWorkout, minutes: 30 } },
+    ],
     totals: {
       before: { plan: 1234, weeks: [{ number: 1, minutes: 321 }] },
       after: { plan: 1204, weeks: [{ number: 1, minutes: 291 }] },
@@ -624,63 +629,6 @@ describe("Plan Change cards", () => {
     expect(useEnduragentStore.getState().planChange.notice).toBeNull();
   });
 
-  it("restores pending Changes in Chat alongside separate creation and an enabled composer", async () => {
-    const creation: PlanCreationCardModel = {
-      creationId: "separate-creation",
-      version: 1,
-      status: "in-progress",
-      readiness: "incomplete",
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCheck: null,
-      pendingCommitment: null,
-      answeredSummaries: [],
-      openQuestion: null,
-    };
-    useEnduragentStore.setState({
-      runtimeReady: true,
-      onboarding: READY_ONBOARDING,
-      chat: {
-        ...EMPTY_CHAT_SURFACE,
-        planCreation: creation,
-        planCreationLoaded: true,
-        planCreationPaused: true,
-        timeline: [{ kind: "plan-creation", model: creation }],
-      },
-      planLibrary: {
-        status: "ready",
-        value: {
-          calendarConnected: false,
-          legacy: null,
-          active,
-          creation,
-          closed: [],
-          pendingChangeCheck: null,
-          changesPaused: null,
-          changes: [
-            change({ changeId: "change-history", title: "Earlier Change", status: "applied" }),
-            change(),
-          ],
-        },
-      },
-    });
-    patchChange({ open: false, planId: null });
-    render(<ChatView />);
-    expect(document.querySelector('[data-conversation-projection^="plan-change:"]')).toBeVisible();
-    expect(document.querySelector(".thread")).toHaveClass("grid", "gap-7");
-    expect(document.querySelector(".composer-wrap")).not.toHaveClass("pt-7");
-    expect(screen.getByRole("button", { name: "Discard" })).toBeVisible();
-    expect(screen.getByText("Paused", { exact: true })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Limit Wednesday training" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Earlier Change" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Open Calendar" })).toBeVisible();
-    const composer = screen.getByRole("combobox", { name: "Message your coach" });
-    expect(composer).toBeEnabled();
-    await userEvent.type(composer, "How should I pace tomorrow?");
-    expect(composer).toHaveValue("How should I pace tomorrow?");
-  });
-
   it("does not replay a fulfilled Change focus request on library refresh", async () => {
     useEnduragentStore.setState({
       runtimeReady: true,
@@ -815,29 +763,33 @@ describe("Plan Change cards", () => {
     const afterTime = Date.parse("1998-09-01T10:00:00.000Z");
     let hydrated = EMPTY_CHAT_SURFACE;
     createChatViewAdapter({ publish: (next) => (hydrated = next) }).view.render(EMPTY_CHAT_STATE, {
-      newConversationDisabled: false,
       workBlocked: false,
       hydration: {
         status: "ready",
         hasEarlier: false,
+        hasLater: false,
         revision: 1,
         change: "initial",
-        entries: [
+        items: [
           {
-            kind: "turn",
+            kind: "turn" as const,
             turnId: "before",
             completedAt: new Date(beforeTime).toISOString(),
             athleteText: "Earlier question",
             coachText: "Earlier coaching",
           },
           {
-            kind: "turn",
+            kind: "turn" as const,
             turnId: "later",
             completedAt: new Date(afterTime).toISOString(),
             athleteText: "Test the connection",
             coachText: "Test received. Everything is working.",
           },
-        ],
+        ].map((entry, index) => ({
+          seq: index + 1,
+          localDay: entry.completedAt.slice(0, 10),
+          entry,
+        })),
       },
     });
     setChanges([
@@ -1335,7 +1287,7 @@ describe("Plan Change cards", () => {
       within(facts)
         .getAllByRole("rowheader")
         .map((row) => row.textContent),
-    ).toEqual(["Main Goal", "Supporting Events before", "Supporting Events after", "Confidence"]);
+    ).toEqual(["Main Goal", "Other races before", "Other races after", "Confidence"]);
     expect(within(facts).getAllByText("None", { exact: true })).toHaveLength(2);
     expect(screen.getByText("Main Goal", { exact: true })).toBeVisible();
     expect(screen.getByText("Confidence", { exact: true })).toBeVisible();
@@ -1529,8 +1481,8 @@ describe("Plan Change cards", () => {
     ]);
     render(<PlanChangeCards />);
     const facts = screen.getByRole("table", { name: "Facts" });
-    expect(facts).toHaveTextContent("Supporting Events beforeNone");
-    expect(facts).toHaveTextContent("Supporting Events afterRiver ride · 13 Sept 1998 · Training");
+    expect(facts).toHaveTextContent("Other races beforeNone");
+    expect(facts).toHaveTextContent("Other races afterRiver ride · 13 Sept 1998 · Training");
     await userEvent.click(screen.getByRole("button", { name: "View evidence" }));
     const source = screen.getByRole("region", { name: "Source details" });
     expect(source).toHaveTextContent("Intervals.icu event");

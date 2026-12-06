@@ -1,4 +1,4 @@
-import type { PlanCreationCardModel } from "@enduragent/coach-contract";
+import type { PlanningReadModel } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import {
@@ -9,34 +9,26 @@ import {
 } from "../../state/chat-slice";
 import { useEnduragentStore } from "../../state/store";
 import { CoachDecisionPanel } from "./CoachDecisionPanel";
+import { localTodayDateKey } from "../../calendar/dates";
+import {
+  dateKeyOfLocalDay,
+  dateKeyOfTime,
+  withTimelineDividers,
+  type RunningPlan,
+} from "../../chat/timeline-dividers";
+import { rendererPlatformProjection } from "../../platform-copy";
 import { CoachProgress } from "./Notice";
-import { HistoryControls } from "./HistoryControls";
+import { TimelineDividerRow, TimelineTop } from "./TimelineParts";
 import { CurrentPlanChangeCards, PlanChangeCard, PlanChangeCheckDock } from "./PlanChangeCards";
-import { PlanCreationDock } from "./PlanCreationCards";
+import { calendarChangeRows } from "./PlanChangeReceipts";
 import { TranscriptItem, transcriptItemKey } from "./Transcript";
 import {
   conversationProjectionKey,
   conversationUlidTime,
   orderConversationRows,
   type ConversationProjectionRow,
+  type OrderedConversationRow,
 } from "./conversation-timeline";
-
-function planCreationDockVisible(input: {
-  readonly loaded: boolean;
-  readonly paused: boolean;
-  readonly model: PlanCreationCardModel | null;
-  readonly editing: boolean;
-}): boolean {
-  return (
-    input.loaded &&
-    !input.paused &&
-    input.model !== null &&
-    (input.editing ||
-      input.model.pendingCheck !== null ||
-      input.model.pendingCommitment !== null ||
-      input.model.openQuestion !== null)
-  );
-}
 
 function transcriptItemOccurredAtMs(item: ChatTranscriptItemView): number | null {
   switch (item.kind) {
@@ -48,6 +40,8 @@ function transcriptItemOccurredAtMs(item: ChatTranscriptItemView): number | null
       return item.model === null ? null : conversationUlidTime(item.model.creationId);
     case "plan-creation-discard":
       return null;
+    case "coach-card":
+      return item.card.occurredAtMs;
     default: {
       const exhaustive: never = item;
       return exhaustive;
@@ -55,9 +49,42 @@ function transcriptItemOccurredAtMs(item: ChatTranscriptItemView): number | null
   }
 }
 
+function itemLocalDay(item: ChatTranscriptItemView): string | undefined {
+  if (item.kind === "message") return item.message.localDay;
+  if (item.kind === "choice") return item.choice.localDay;
+  if (item.kind === "coach-card") return item.card.localDay;
+  return undefined;
+}
+
+function rowDateKey(
+  row: OrderedConversationRow<ChatTranscriptItemView, ReactElement>,
+): number | null {
+  const localDay = row.kind === "durable" ? itemLocalDay(row.value) : undefined;
+  const fromDay = localDay === undefined ? null : dateKeyOfLocalDay(localDay);
+  if (fromDay !== null) return fromDay;
+  return row.occurredAtMs === null ? null : dateKeyOfTime(row.occurredAtMs);
+}
+
+function runningPlan(model: PlanningReadModel | null): RunningPlan | null {
+  if (model?.status !== "ready" || model.plan?.lifecycle !== "active") return null;
+  return {
+    name: model.plan.name,
+    startDateKey: model.plan.startDateKey,
+    totalWeeks: model.plan.totalWeeks,
+  };
+}
+
 function restoredCardProjection(
   item: ChatTranscriptItemView,
 ): ConversationProjectionRow<ReactElement> | null {
+  if (item.kind === "coach-card") {
+    return {
+      projection: { kind: "coach-card", id: item.card.cardId },
+      value: <TranscriptItem item={item} bufferedStreaming />,
+      occurredAtMs: item.card.occurredAtMs,
+      pinned: true,
+    };
+  }
   if (item.kind !== "plan-creation" || item.model === null) return null;
   const occurredAtMs = conversationUlidTime(item.model.creationId);
   if (occurredAtMs === null) return null;
@@ -65,27 +92,23 @@ function restoredCardProjection(
     projection: { kind: "plan-creation", id: item.model.creationId },
     value: <TranscriptItem item={item} bufferedStreaming />,
     occurredAtMs,
+    pinned: true,
   };
 }
 
 export function ConversationTimeline(props: {
   readonly onDecisionEditorOpenChange: (open: boolean) => void;
-  readonly onPlanCreationEditorOpenChange: (open: boolean) => void;
   readonly onPlanChangeEditorOpenChange: (open: boolean) => void;
 }): ReactElement {
   const { say } = usePhrasebook();
   const timeline = useEnduragentStore((state) => state.chat.timeline);
   const messages = useEnduragentStore((state) => state.chat.messages);
-  const planCreation = useEnduragentStore((state) => state.chat.planCreation);
-  const planCreationLoaded = useEnduragentStore((state) => state.chat.planCreationLoaded);
-  const planCreationPaused = useEnduragentStore((state) => state.chat.planCreationPaused);
-  const planCreationEditing = useEnduragentStore(
-    (state) => state.chat.planCreationEditingKey !== null,
-  );
   const decision = useEnduragentStore((state) => state.chat.decision);
   const decisionPhase = useEnduragentStore((state) => state.chat.decisionPhase);
   const decisionLoadError = useEnduragentStore((state) => state.chat.decisionLoadError);
   const coachProgress = useEnduragentStore((state) => state.chat.coachProgress);
+  const hasEarlier = useEnduragentStore((state) => state.chat.hydrationHasEarlier);
+  const planning = useEnduragentStore((state) => state.planSurface.value);
   const library = useEnduragentStore((state) => state.planLibrary.value);
   const planChange = useEnduragentStore((state) => state.planChange);
   const pendingPlanChangeCheck = planChangePendingCheck(planChange, library);
@@ -122,10 +145,16 @@ export function ConversationTimeline(props: {
       });
     }
     for (const change of library.changes) {
+      const receipts = calendarChangeRows(change);
+      if (receipts !== null) {
+        projections.push(...receipts);
+        continue;
+      }
       projections.push({
         projection: { kind: "plan-change", id: change.changeId },
         value: <PlanChangeCard change={change} />,
         occurredAtMs: conversationUlidTime(change.changeId),
+        ...(change.status === "pending" ? { pinned: true as const } : {}),
       });
     }
   }
@@ -152,30 +181,23 @@ export function ConversationTimeline(props: {
       occurredAtMs: null,
     });
   }
-  if (
-    planCreationDockVisible({
-      loaded: planCreationLoaded,
-      paused: planCreationPaused,
-      model: planCreation,
-      editing: planCreationEditing,
-    }) &&
-    planCreation !== null
-  ) {
-    projections.push({
-      projection: { kind: "plan-creation-dock", id: planCreation.creationId },
-      value: <PlanCreationDock onEditorOpenChange={props.onPlanCreationEditorOpenChange} />,
-      occurredAtMs: null,
-    });
-  }
   if (library?.active != null && pendingPlanChangeCheck !== null) {
     projections.push({
       projection: { kind: "plan-change-check", id: pendingPlanChangeCheck.checkId },
       value: <PlanChangeCheckDock onEditorOpenChange={props.onPlanChangeEditorOpenChange} />,
       occurredAtMs: conversationUlidTime(pendingPlanChangeCheck.checkId),
+      pinned: true,
     });
   }
 
-  const rows = orderConversationRows({ durable, projections });
+  const rows = withTimelineDividers({
+    rows: orderConversationRows({ durable, projections, earlierUnloaded: hasEarlier }),
+    dateKeyOf: rowDateKey,
+    plan: runningPlan(planning),
+    firstDay: rendererPlatformProjection().firstDayOfWeek,
+  });
+  const todayDateKey = localTodayDateKey();
+  const firstDivider = rows.find((row) => row.kind === "divider" && row.divider.kind === "day");
   return (
     <section
       className="chat-transcript grid gap-[18px]"
@@ -185,10 +207,26 @@ export function ConversationTimeline(props: {
       aria-atomic="false"
       aria-label={say("chat.transcript.label")}
     >
-      <HistoryControls />
+      <TimelineTop
+        firstDateKey={
+          firstDivider?.kind === "divider" && firstDivider.divider.kind === "day"
+            ? firstDivider.divider.dateKey
+            : null
+        }
+      />
       <div className="chat-messages grid gap-7">
-        {rows.map((row) =>
-          row.kind === "durable" ? (
+        {rows.map((entry) => {
+          if (entry.kind === "divider") {
+            return (
+              <TimelineDividerRow
+                key={entry.divider.key}
+                divider={entry.divider}
+                todayDateKey={todayDateKey}
+              />
+            );
+          }
+          const row = entry.row;
+          return row.kind === "durable" ? (
             <TranscriptItem key={row.key} item={row.value} bufferedStreaming />
           ) : (
             <div
@@ -197,8 +235,8 @@ export function ConversationTimeline(props: {
             >
               {row.value}
             </div>
-          ),
-        )}
+          );
+        })}
       </div>
     </section>
   );

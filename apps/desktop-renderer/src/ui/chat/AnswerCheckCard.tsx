@@ -3,23 +3,11 @@ import {
   type AnswerCheckAction,
   type PlanChangeIntent,
   type PlanChangePendingCheck,
-  type PlanCreationCommitmentRule,
-  type PlanCreationPendingCheck,
 } from "@enduragent/coach-contract";
 import { Button } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement } from "react";
 import { Fact, PlanCard } from "./plan-card";
 
-type PendingCheck = PlanCreationPendingCheck | PlanChangePendingCheck;
-type ReadyCheck = Extract<PendingCheck, { state: "ready" }>;
-type CheckedValue = Extract<ReadyCheck["result"], { outcome: "understood" }>["value"];
-
-const fieldLabels = {
-  commitments: "Commitments",
-  success: "Success",
-  event: "Event",
-  change: "Change",
-};
 const days = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function supportingEventText(
@@ -45,7 +33,7 @@ function supportingEventText(
   }
 }
 
-function ruleText(rule: PlanCreationCommitmentRule | PlanChangeIntent): string {
+function ruleText(rule: PlanChangeIntent): string {
   switch (rule.kind) {
     case "weekday-duration":
       return `${days[rule.day]} · at most ${rule.minutes} min`;
@@ -53,8 +41,6 @@ function ruleText(rule: PlanCreationCommitmentRule | PlanChangeIntent): string {
       return `${days[rule.day]} · unavailable`;
     case "hard-weekday":
       return `${days[rule.day]} · no hard training`;
-    case "time-off":
-      return `Off ${formatCivilDate(rule.start)} to ${formatCivilDate(rule.end)}`;
     case "weekly-duration":
       return `At most ${rule.hours} hours each week`;
     case "longest-workout":
@@ -67,6 +53,10 @@ function ruleText(rule: PlanCreationCommitmentRule | PlanChangeIntent): string {
       return "Undo the selected Plan change";
     case "supporting-event":
       return supportingEventText(rule);
+    case "no-hard-training":
+      return `Keep it easy · ${formatCivilDate(rule.start)} to ${formatCivilDate(rule.end)}`;
+    case "end-no-hard-training":
+      return "Hard workouts come back";
     default: {
       const exhaustive: never = rule;
       return exhaustive;
@@ -74,23 +64,13 @@ function ruleText(rule: PlanCreationCommitmentRule | PlanChangeIntent): string {
   }
 }
 
-function checkedValueText(value: CheckedValue): string[] {
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.map(ruleText);
-  if ("kind" in value) return [ruleText(value)];
-  return [`${value.name} · ${formatCivilDate(value.date)}`];
-}
-
 export function AnswerCheckCard(props: {
-  readonly check: PendingCheck;
+  readonly check: PlanChangePendingCheck;
   readonly onAction: (action: AnswerCheckAction["action"]) => void;
   readonly onEdit: () => void;
   readonly neutralDefault: string;
   readonly focusRevision?: number;
   readonly disabled?: boolean;
-  readonly fieldLabel?: string;
-  readonly scope?: string;
-  readonly summaryId?: string;
 }): ReactElement {
   const { check, onAction, onEdit } = props;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -108,9 +88,7 @@ export function AnswerCheckCard(props: {
     );
   }
 
-  const fieldLabel = props.fieldLabel ?? fieldLabels[check.submission.field];
-  const scope =
-    props.scope ?? (check.submission.field === "change" ? "Plan change" : "Plan creation");
+  const fieldLabel = "Change";
   const title = check.state === "error" ? "I could not check that answer" : check.result.title;
   const secondary = (): { label: string; run: () => void } => {
     if (check.state === "error") return { label: "Cancel", run: () => onAction("cancel") };
@@ -120,9 +98,7 @@ export function AnswerCheckCard(props: {
       case "skip":
         return { label: "Let me answer again", run: onEdit };
       case "ask":
-        return check.submission.field === "event"
-          ? { label: "Back to list", run: () => onAction("cancel") }
-          : { label: "Skip for now", run: () => onAction("skip") };
+        return { label: "Skip for now", run: () => onAction("skip") };
     }
   };
   const primary = (): { label: string; run: () => void } => {
@@ -145,11 +121,10 @@ export function AnswerCheckCard(props: {
 
   return (
     <PlanCard
-      eyebrow={`${scope} · ${fieldLabel}`}
+      eyebrow={`Plan change · ${fieldLabel}`}
       title={title}
       aria-label={title}
       summary={check.state === "ready" ? check.result.body : undefined}
-      summaryId={props.summaryId}
       headingRef={heading}
       headingTabIndex={-1}
     >
@@ -160,16 +135,9 @@ export function AnswerCheckCard(props: {
       ) : null}
       <div role="table" aria-label={fieldLabel} className="border-t border-line">
         <Fact label="You wrote">{check.submission.text}</Fact>
-        {check.submission.field === "event" ? (
-          <Fact label="Date">{formatCivilDate(check.submission.date)}</Fact>
+        {check.state === "ready" && check.result.outcome === "understood" ? (
+          <Fact label="I understood">{ruleText(check.result.value)}</Fact>
         ) : null}
-        {check.state === "ready" && check.result.outcome === "understood"
-          ? checkedValueText(check.result.value).map((value, index) => (
-              <Fact key={index} label="I understood">
-                {value}
-              </Fact>
-            ))
-          : null}
       </div>
       <div className="mt-[var(--row-inset)] flex flex-wrap gap-2">
         {buttonActions.map((action) => (

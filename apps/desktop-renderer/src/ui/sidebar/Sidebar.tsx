@@ -1,12 +1,9 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Plus } from "lucide-react";
-import { useEffect, useRef, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { cn } from "@enduragent/ui";
 import { VIEWS } from "../../app/views";
-import { registerNewConversationOpener } from "../../state/new-conversation-opener";
 import { settingsMutationActive } from "../../state/settings-slice";
-import { setupReady } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { SyncChip } from "./SyncChip";
 import { UpdateAvailableButton } from "./UpdateAvailableButton";
@@ -15,46 +12,13 @@ export function Sidebar(): ReactElement {
   const { say } = usePhrasebook();
   const activeView = useEnduragentStore((state) => state.activeView);
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
-  const unavailable = useEnduragentStore((state) => state.chat.newConversationUnavailable);
-  const resetPhase = useEnduragentStore((state) => state.chat.resetPhase);
-  const actions = useEnduragentStore((state) => state.chatActions);
-  const canChat = useEnduragentStore(setupReady);
   const settingsBusy = useEnduragentStore((state) => settingsMutationActive(state.settings));
-  const opener = useRef<HTMLButtonElement>(null);
   const navigationLocked = activeView === "settings" && settingsBusy;
-
-  useEffect(() => {
-    registerNewConversationOpener(opener.current);
-    return () => {
-      registerNewConversationOpener(null);
-    };
-  }, []);
-
-  const focusableUncertain = unavailable && resetPhase === "uncertain";
 
   return (
     <aside className="flex min-h-0 flex-col border-r border-line bg-rail">
       <div className="px-inset pt-3.5">
         <div className="px-row pb-3.5 text-sm font-semibold tracking-normal">Enduragent</div>
-        <Button
-          type="button"
-          ref={opener}
-          variant="outline"
-          size="default"
-          className="new-conversation-button w-full justify-start gap-2 bg-surface text-ink hover:bg-surface-2"
-          disabled={
-            !canChat || navigationLocked || actions === null || (unavailable && !focusableUncertain)
-          }
-          aria-disabled={focusableUncertain ? "true" : undefined}
-          onClick={() => {
-            if (focusableUncertain) return;
-            setActiveView("chat");
-            actions?.openNewConversation();
-          }}
-        >
-          <Plus className="text-ink-2" size={16} aria-hidden="true" />
-          {say("sidebar.newChat")}
-        </Button>
       </div>
       <nav className="flex flex-col gap-0.5 px-inset pt-3" aria-label={say("sidebar.navigation")}>
         {VIEWS.map((view) => {

@@ -71,6 +71,7 @@ describe("runBinary CLI language", { timeout: 15_000 }, () => {
     vi.doMock("../src/config.js", () => ({
       CONFIG_DIR: dataDir,
       readConfigYaml: () => ({}),
+      configuredDataDir: () => dataDir,
       envInt: () => undefined,
       loadConfig: () => config,
       resolveConfigSecrets: async (value: Config) => value,
@@ -78,6 +79,7 @@ describe("runBinary CLI language", { timeout: 15_000 }, () => {
     vi.doMock("../src/process-guard.js", () => ({
       installCrashHandlers: vi.fn(),
       logBootLine: vi.fn(),
+      markCleanShutdown: vi.fn(),
     }));
     vi.doMock("../src/sport.js", () => ({ getEffectiveSections: () => [] }));
     vi.doMock("../src/agent/error-classify.js", () => ({

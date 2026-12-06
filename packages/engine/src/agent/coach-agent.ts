@@ -1,5 +1,6 @@
 import { WorkoutPreparationTurns, type WorkoutPreparationSession } from "./workout-preparation.js";
 import { resolveTurnReply } from "./workout-reply.js";
+import { committedWriteSummary, transcriptWriteFailureReason } from "./turn-write-outcomes.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
 import { createPendingWorkoutTool } from "./pending-workout-tool.js";
 import { stepCountIs } from "ai";
@@ -35,7 +36,6 @@ import type {
   MemoryStorePort,
   ToolConfirmationPort,
   TranscriptCompletedTurnInput,
-  TranscriptInterruptedTurnInput,
 } from "../host-ports.js";
 import type { Sport, SportRuntimePorts } from "../sport.js";
 import { messageText } from "../sport/model-message.js";
@@ -88,23 +88,29 @@ import {
 } from "./token-utils.js";
 import { summarizeInStages, summarizeDroppedMessages } from "./compaction.js";
 import { persistCompactionSummary } from "./compaction-note.js";
+import { shouldRunMemoryFlush } from "./memory-flush.js";
+import { ChatMemoryFlusher } from "./chat-memory-flusher.js";
 import {
-  runMemoryFlush,
-  FLUSH_ZERO_WRITE_MIN_MESSAGES,
-  shouldRunMemoryFlush,
-} from "./memory-flush.js";
-import type { MemoryFlushOutcome } from "./memory-flush.js";
+  CONVERSATION_RULES,
+  createCompactionRunner,
+  withConversationRules,
+  withConversationTurn,
+  withLeadingSystemMessage,
+} from "./continuous-conversation.js";
+import { readConversationRequest, type ConversationContextPort } from "./conversation-context.js";
+import { withToolResultsAdjacent } from "./tool-result-order.js";
+import {
+  contextReadFailureReason,
+  createTrainingContextCache,
+  loadTrainingContextBlock,
+} from "./training-context.js";
 import { evaluateSessionFreshness, shouldDeferDailyReset } from "./session-freshness.js";
 import { LLM } from "../llm.js";
 import { createIntentTranslator, type IntentTranslationPort } from "../intent-translation.js";
 import { TurnUsageLedger, type TurnStatus } from "./turn-usage.js";
 import { createMemorySnapshot } from "../sport/memory-snapshot.js";
 import { resolveUserTimezone, appendCurrentTimeLine, todayInTZ } from "../sport/user-time.js";
-import {
-  ATHLETE_SNAPSHOT_FALLBACK,
-  AthleteSnapshotTimeoutError,
-  loadAthleteSnapshotBlock,
-} from "./athlete-snapshot.js";
+import { ATHLETE_SNAPSHOT_FALLBACK, loadAthleteSnapshotBlock } from "./athlete-snapshot.js";
 import { createTurnBudget, TurnBudgetExceededError, type TurnBudget } from "./turn-budget.js";
 import {
   TAINTED_BY_WRITES_MESSAGE,
@@ -149,7 +155,6 @@ const RATE_LIMIT_FALLBACK_BASE_MS = 5_000;
 const RATE_LIMIT_FALLBACK_MULTIPLIER = 2;
 const RATE_LIMIT_FALLBACK_MAX_MS = 30_000;
 const RATE_LIMIT_MAX_WAIT_MS = 120_000;
-const MAX_FLUSH_ATTEMPTS = 2;
 
 const REPLAY_UNSAFE_TOOL_NAMES = new Set([
   "intervals_create_strength_workout",
@@ -199,19 +204,6 @@ export function __resetPersistenceNoticeState(): void {
   persistenceNoticeShown = false;
 }
 
-type MemoryFlushTrigger =
-  | "stale-reset"
-  | "explicit-reset"
-  | "trim"
-  | "pre-compaction"
-  | "overflow-recovery"
-  | "soft-threshold";
-
-interface FlushScope {
-  readonly budget?: Pick<TurnBudget, "chargeGenerateCall">;
-  readonly turnId?: string;
-}
-
 interface TurnOutcome {
   turnId: string;
   chatId: string;
@@ -222,24 +214,6 @@ interface TurnOutcome {
   rateLimitAttempts: number;
   duration_ms: number;
   compactions: number;
-}
-
-function transcriptWriteFailureReason(
-  error: unknown,
-): "record-too-large" | "storage-full" | "permission-denied" | "unsafe-target" | "write-failed" {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  if (code === "TRANSCRIPT_RECORD_TOO_LARGE") return "record-too-large";
-  if (code === "ENOSPC") return "storage-full";
-  if (code === "EACCES" || code === "EPERM") return "permission-denied";
-  if (
-    code === "ELOOP" ||
-    code === "EISDIR" ||
-    code === "ENOTDIR" ||
-    code === "TRANSCRIPT_UNSAFE_TARGET"
-  ) {
-    return "unsafe-target";
-  }
-  return "write-failed";
 }
 
 function backoffWithSentinelError(
@@ -256,26 +230,6 @@ function backoffWithSentinelError(
     },
     { ...opts, attempts: 2, shouldRetry: () => true },
   );
-}
-
-function committedWriteSummary(name: string, result: unknown): string | undefined {
-  if (result === null || typeof result !== "object") return undefined;
-  const out = result as {
-    created?: unknown;
-    deleted?: unknown;
-    saved?: unknown;
-    recorded?: unknown;
-    updated?: unknown;
-  };
-  if (out.created === true) return "created a workout on the calendar";
-  if (out.deleted === true) return "deleted a scheduled workout";
-  if (out.updated === true && name === "intervals_update_workout") {
-    return "updated a scheduled workout";
-  }
-  if (out.saved === true && name === "memory_write") return "saved athlete memory";
-  if (out.recorded === true && name === "ledger_append") return "recorded an athlete event";
-  if (out.saved === true && name === "plan_save") return "saved the training plan";
-  return undefined;
 }
 
 export function gateMutatingTool(
@@ -342,8 +296,8 @@ export class CoachAgent {
   private readonly planReferenceTool: Tool | undefined;
   private tz: string;
   private readonly excludedSectionNames: readonly string[];
-  private lastFlushMessageCount = new Map<string, number>();
-  private pendingFlushMessages = new Map<string, ModelMessage[]>();
+  private readonly flusher: ChatMemoryFlusher;
+  private readonly trainingContext = createTrainingContextCache();
   private readonly confirmationGate: boolean;
   private readonly workoutPreparation: WorkoutPreparationTurns | undefined;
   private readonly activeChatTurns = new Map<
@@ -381,6 +335,31 @@ export class CoachAgent {
     this.memory = ports.memory;
     this.chatStore = ports.chatStore;
     this.log = ports.logger;
+    const memorySections = getEffectiveSections(sport);
+    this.flusher = new ChatMemoryFlusher({
+      llm: this.flushLlm,
+      memory: this.memory,
+      memorySections,
+      tz: this.tz,
+      log: this.log,
+    });
+    const conversation = ports.chatStore.conversationContext;
+    conversation?.compaction.attach(
+      createCompactionRunner({
+        port: conversation,
+        flushLlm: this.flushLlm,
+        compactLlm: this.compactLlm,
+        compactModel: config.models.compact.model,
+        memory: this.memory,
+        memorySections,
+        tz: this.tz,
+        log: this.log,
+        contextWindowTokens: config.models.chat.contextWindowTokens,
+        budgetRatio: config.session.historyTokenBudgetRatio,
+        systemPrompt: async () =>
+          (await this.buildChatSystemPrompt(conversation.chatId, undefined)).systemPrompt,
+      }),
+    );
 
     const runtimePorts: SportRuntimePorts = {
       llm: this.llm,
@@ -443,19 +422,19 @@ export class CoachAgent {
         gated
       );
     };
+    const readTool = (name: string, inner: Tool): Tool =>
+      this.observeToolProvenance(
+        name,
+        memoizeReadTool(
+          name,
+          capToolResult(markUntrustedResult(inner), { maxResultTokens }),
+          (options: unknown) => getTurnContext(options)?.readToolCache,
+        ),
+      );
     const sportTools = Object.fromEntries(
       registrations.map((r) => [
         r.name,
-        this.observeToolProvenance(
-          r.name,
-          memoizeReadTool(
-            r.name,
-            capToolResult(markUntrustedResult(this.wrapWriteTool(r.name, prepareTool(r))), {
-              maxResultTokens,
-            }),
-            (options: unknown) => getTurnContext(options)?.readToolCache,
-          ),
-        ),
+        readTool(r.name, this.wrapWriteTool(r.name, prepareTool(r))),
       ]),
     ) as ToolSet;
     const coachDecisions = ports.coachDecisions;
@@ -472,21 +451,16 @@ export class CoachAgent {
     this.planReferenceTool =
       ports.planningRead === undefined
         ? undefined
-        : this.observeToolProvenance(
+        : readTool(
             PLAN_REFERENCE_TOOL_NAME,
-            memoizeReadTool(
-              PLAN_REFERENCE_TOOL_NAME,
-              capToolResult(
-                markUntrustedResult(createPlanReferenceTool({ planning: ports.planningRead })),
-                { maxResultTokens },
-              ),
-              (options: unknown) => getTurnContext(options)?.readToolCache,
-            ),
+            createPlanReferenceTool({ planning: ports.planningRead }),
           );
     this.toolSets = assembleCoachToolSets({
       sportTools,
       decisionTool: this.decisionTool,
       planReferenceTool: this.planReferenceTool,
+      conversationSearch: ports.conversationSearch,
+      readTool,
       planCreation: ports.planCreation,
     });
     ports.onToolsAssembled?.(Object.freeze(Object.keys(this.toolSets.chat)));
@@ -530,15 +504,23 @@ export class CoachAgent {
       );
       return { systemPrompt, athleteSnapshot: undefined };
     }
-    const athleteSnapshot = await loadAthleteSnapshotBlock({
+    const continuous = this.continuousConversation(chatId) !== undefined;
+    const read = {
       reader: this.ports.platform.athleteData,
       today: todayInTZ(this.tz, new Date(this.ports.now())),
       sportTypes: this.sport.intervalsActivityTypes,
-      onError: (error) =>
+      onError: (error: unknown) =>
         this.log.warn("athlete_snapshot_read_failed", error, {
-          reason: error instanceof AthleteSnapshotTimeoutError ? "timeout" : "read",
+          reason: contextReadFailureReason(error),
         }),
-    });
+    };
+    const athleteSnapshot = continuous
+      ? await loadTrainingContextBlock({
+          ...read,
+          planning: this.ports.planningRead,
+          cache: this.trainingContext,
+        })
+      : await loadAthleteSnapshotBlock(read);
     const systemPrompt = buildSystemPrompt(
       this.sport,
       this.memory,
@@ -553,7 +535,23 @@ export class CoachAgent {
         planNone,
       },
     );
-    return { systemPrompt, athleteSnapshot };
+    return {
+      systemPrompt: continuous ? withConversationRules(systemPrompt) : systemPrompt,
+      athleteSnapshot,
+    };
+  }
+
+  private historyTokenBudget(systemPrompt: string): number {
+    return computeHistoryTokenBudget({
+      contextWindowTokens: this.config.models.chat.contextWindowTokens,
+      systemPrompt,
+      budgetRatio: this.config.session.historyTokenBudgetRatio,
+    });
+  }
+
+  private continuousConversation(chatId: string): ConversationContextPort | undefined {
+    const conversation = this.chatStore.conversationContext;
+    return conversation?.chatId === chatId ? conversation : undefined;
   }
 
   private templateHashForChat(chatId: string, tools: ToolSet): string {
@@ -562,10 +560,13 @@ export class CoachAgent {
       skills: chatId.startsWith("plan:") ? {} : this.sport.skills,
       ruleBlocks: chatId.startsWith("plan:")
         ? planCoachRuleBlocks()
-        : staticRuleBlocks(this.sport.sessionClusterGapMinutes, {
-            confirmationGate: this.confirmationGate,
-            workoutPreparation: this.workoutPreparation !== undefined,
-          }),
+        : [
+            ...staticRuleBlocks(this.sport.sessionClusterGapMinutes, {
+              confirmationGate: this.confirmationGate,
+              workoutPreparation: this.workoutPreparation !== undefined,
+            }),
+            ...(this.continuousConversation(chatId) === undefined ? [] : [CONVERSATION_RULES]),
+          ],
       toolSchemas: tools,
       model: this.config.models.chat.model,
     });
@@ -657,119 +658,9 @@ export class CoachAgent {
     );
   }
 
-  private async flushMemory(
-    messages: ModelMessage[],
-    trigger: MemoryFlushTrigger,
-    scope: FlushScope = {},
-  ): Promise<MemoryFlushOutcome> {
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= MAX_FLUSH_ATTEMPTS; attempt++) {
-      try {
-        return await runMemoryFlush({
-          llm: this.flushLlm,
-          messages,
-          memory: this.memory,
-          memorySections: getEffectiveSections(this.sport),
-          tz: this.tz,
-          budget: scope.budget,
-          turnId: scope.turnId,
-        });
-      } catch (err) {
-        lastError = err;
-        console.warn(
-          JSON.stringify({
-            event: "memory_flush_failed",
-            trigger,
-            attempt,
-            maxAttempts: MAX_FLUSH_ATTEMPTS,
-            error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
-          }),
-        );
-      }
-    }
-    throw lastError;
-  }
-
-  private unflushedMessages(chatId: string, history: ModelMessage[]): ModelMessage[] {
-    return history.slice(this.lastFlushMessageCount.get(chatId) ?? 0);
-  }
-
-  private markFlushed(chatId: string, messageCount: number): void {
-    this.pendingFlushMessages.delete(chatId);
-    this.lastFlushMessageCount.set(chatId, messageCount);
-  }
-
-  private deferUnflushed(chatId: string, history: ModelMessage[], messageCount: number): void {
-    const unflushed = this.unflushedMessages(chatId, history);
-    if (unflushed.length > 0) {
-      this.pendingFlushMessages.set(chatId, [
-        ...(this.pendingFlushMessages.get(chatId) ?? []),
-        ...unflushed,
-      ]);
-    }
-    this.lastFlushMessageCount.set(chatId, messageCount);
-  }
-
-  private async flushNewMessages(
-    chatId: string,
-    history: ModelMessage[],
-    trigger: MemoryFlushTrigger,
-    scope: FlushScope = {},
-    currentTurn: ModelMessage[] = [],
-  ): Promise<void> {
-    const window = [
-      ...(this.pendingFlushMessages.get(chatId) ?? []),
-      ...this.unflushedMessages(chatId, history),
-      ...currentTurn,
-    ];
-    if (window.length === 0) {
-      this.log.info("memory_flush_skipped", { trigger, reason: "no_new_messages" });
-      return;
-    }
-    await this.flushMemory(window, trigger, scope);
-    this.markFlushed(chatId, history.length + currentTurn.length);
-  }
-
   settle(chatId?: string): Promise<void> {
     if (chatId === undefined) return drainSessionLocks();
     return withSessionLock(chatId, async () => undefined);
-  }
-
-  private queueFlush(
-    chatId: string,
-    messages: ModelMessage[],
-    trigger: "stale-reset" | "soft-threshold",
-    turnId: string,
-    onFlushed?: () => void,
-  ): void {
-    void withSessionLock(chatId, async () => {
-      const window = [...(this.pendingFlushMessages.get(chatId) ?? []), ...messages];
-      if (window.length === 0) {
-        this.log.info("memory_flush_skipped", { trigger, reason: "no_new_messages" });
-        onFlushed?.();
-        return;
-      }
-      try {
-        const outcome = await this.flushMemory(window, trigger, { turnId });
-        const zeroWrite =
-          outcome.writes === 0 &&
-          outcome.ledgerAppends === 0 &&
-          window.length >= FLUSH_ZERO_WRITE_MIN_MESSAGES;
-        if (zeroWrite && trigger === "stale-reset") {
-          console.warn(
-            JSON.stringify({
-              event: "memory_flush_zero_write_retry",
-              messageCount: window.length,
-            }),
-          );
-          await this.flushMemory(window, trigger, { turnId });
-        }
-        this.pendingFlushMessages.delete(chatId);
-        onFlushed?.();
-      } catch (err) {
-        this.log.warn(`Queued ${trigger} memory flush failed`, err);
-      }
-    });
   }
 
   private compactionParams(budget: Pick<TurnBudget, "chargeGenerateCall">, turnId: string) {
@@ -800,28 +691,18 @@ export class CoachAgent {
     }
   }
 
-  private recordCompletedTurn(input: TranscriptCompletedTurnInput): void {
+  private async recordTurn(
+    operation: "turn-completed" | "turn-interrupted",
+    input: TranscriptCompletedTurnInput,
+  ): Promise<void> {
+    const writer = this.ports.transcriptWriter;
     try {
-      this.ports.transcriptWriter.appendCompletedTurn(input);
+      if (operation === "turn-completed") await writer.appendCompletedTurn(input);
+      else await writer.appendInterruptedTurn?.(input);
     } catch (error) {
       try {
         this.log.warn("transcript_record_failed", undefined, {
-          operation: "turn-completed",
-          reason: transcriptWriteFailureReason(error),
-        });
-      } catch {
-        return;
-      }
-    }
-  }
-
-  private recordInterruptedTurn(input: TranscriptInterruptedTurnInput): void {
-    try {
-      this.ports.transcriptWriter.appendInterruptedTurn?.(input);
-    } catch (error) {
-      try {
-        this.log.warn("transcript_record_failed", undefined, {
-          operation: "turn-interrupted",
+          operation,
           reason: transcriptWriteFailureReason(error),
         });
       } catch {
@@ -853,7 +734,8 @@ export class CoachAgent {
   ): Promise<string> {
     const book = await this.english;
     const turnId = requestedTurnId ?? this.ports.randomId();
-    return withSessionLock(chatId, async () => {
+    const conversation = this.continuousConversation(chatId);
+    return withConversationTurn(conversation, chatId, async () => {
       const abortController = new AbortController();
       const activeTurn = { turnId, controller: abortController };
       this.activeChatTurns.set(chatId, activeTurn);
@@ -876,7 +758,7 @@ export class CoachAgent {
         workoutSession = chatId.startsWith("plan:")
           ? undefined
           : this.workoutPreparation?.begin(ctx, abortController.signal);
-        const existingDecision = this.ports.coachDecisions?.getDecision(chatId);
+        const existingDecision = await this.ports.coachDecisions?.getDecision(chatId);
         if (existingDecision?.status === "unanswered") {
           throw new Error(
             "Answer or skip the active Coach decision before sending another message.",
@@ -893,7 +775,7 @@ export class CoachAgent {
           (existingDecision?.status === "answered" &&
             existingDecision.continuation.status === "completed")
         ) {
-          this.repairCoachDecisionSession(existingDecision);
+          await this.repairCoachDecisionSession(existingDecision);
         }
         const turnStart = this.ports.now();
         this.turnUsage.begin(turnId, turn?.resumesTurn === true);
@@ -907,8 +789,8 @@ export class CoachAgent {
         emitEvent({ type: "turn-start", turnId, chatId });
         let compactions = 0;
         const turnBudget = createTurnBudget(this.ports.now);
-        let flushedThisTurn = false;
-        let { messages: history, lastMessageTime } = this.chatStore.load(chatId);
+        let flushHandled = conversation !== undefined;
+        let { messages: history, lastMessageTime } = await this.chatStore.load(chatId);
 
         const { fresh, reason } = evaluateSessionFreshness({
           lastMessageTime,
@@ -921,40 +803,23 @@ export class CoachAgent {
 
         let archivedAt: string | undefined;
 
-        if (!fresh && !deferDaily) {
+        if (!fresh && !deferDaily && chatId !== "desktop") {
           const boundaryAt = new Date(this.ports.now()).toISOString();
           this.chatStore.resetConversation({
             chatId,
             boundaryAt,
             reason: "stale-reset",
           });
-          this.lastFlushMessageCount.delete(chatId);
+          this.flusher.forget(chatId);
           history = [];
           archivedAt = boundaryAt;
         }
 
-        let recoveryFlushQueued = false;
-        const unflushed = this.chatStore.loadUnflushedResetArchive(chatId);
-        const ramPending = this.pendingFlushMessages.get(chatId) ?? [];
-        if (unflushed !== null || ramPending.length > 0) {
-          const markDiskFlushed = (): void => {
-            if (unflushed !== null) {
-              this.chatStore.markResetArchiveFlushed(chatId, unflushed.archiveRef);
-            }
-          };
-          if (unflushed !== null && unflushed.messages.length === 0 && ramPending.length === 0) {
-            markDiskFlushed();
-          } else {
-            recoveryFlushQueued = true;
-            this.queueFlush(
-              chatId,
-              ramPending.length > 0 ? [] : (unflushed?.messages ?? []),
-              "stale-reset",
-              turnId,
-              markDiskFlushed,
-            );
-          }
-        }
+        const recoveryFlushQueued = this.flusher.recoverResetArchive(
+          chatId,
+          turnId,
+          this.chatStore,
+        );
 
         const { systemPrompt, athleteSnapshot } = await this.buildChatSystemPrompt(
           chatId,
@@ -969,24 +834,23 @@ export class CoachAgent {
           athleteSnapshot === undefined ? EMPTY_PROVENANCE : UNKNOWN_PROVENANCE,
         );
 
-        const budget = computeHistoryTokenBudget({
-          contextWindowTokens: this.config.models.chat.contextWindowTokens,
-          systemPrompt,
-          budgetRatio: this.config.session.historyTokenBudgetRatio,
-        });
-        const { kept, dropped, previousSummary, previousSummaryProvenance } = splitHistoryByBudget({
-          messages: history,
-          tokenBudget: budget,
-        });
+        const budget = this.historyTokenBudget(systemPrompt);
+        const { kept, dropped, previousSummary, previousSummaryProvenance } =
+          conversation === undefined
+            ? splitHistoryByBudget({ messages: history, tokenBudget: budget })
+            : await readConversationRequest(conversation, budget);
 
         let summaryMsg: ModelMessage | undefined;
         let requeued: ModelMessage[] = [];
         if (dropped.length > 0) {
           let trimFlushFailed = false;
-          if (!flushedThisTurn) {
-            flushedThisTurn = true;
+          if (!flushHandled) {
+            flushHandled = true;
             try {
-              await this.flushNewMessages(chatId, history, "trim", { budget: turnBudget, turnId });
+              await this.flusher.flushNewMessages(chatId, history, "trim", {
+                budget: turnBudget,
+                turnId,
+              });
             } catch (err) {
               trimFlushFailed = true;
               this.log.warn(
@@ -1011,8 +875,8 @@ export class CoachAgent {
             requeued = unsummarized;
             const compacted = [summaryMsg, ...requeued, ...kept];
             this.chatStore.archivePreCompact(chatId, { flushPending: trimFlushFailed });
-            this.chatStore.overwriteHistory(chatId, compacted);
-            this.deferUnflushed(chatId, history, compacted.length);
+            await this.chatStore.overwriteHistory(chatId, compacted);
+            this.flusher.deferUnflushed(chatId, history, compacted.length);
           } catch (err) {
             this.log.warn("Dropped message summarization failed, retaining original messages", err);
             requeued = dropped;
@@ -1035,18 +899,18 @@ export class CoachAgent {
           shouldRunMemoryFlush({
             estimatedTokens: estimateMessagesTokens(history),
             tokenBudget: budget,
-            lastFlushMessageCount: this.lastFlushMessageCount.get(chatId) ?? 0,
+            lastFlushMessageCount: this.flusher.flushedMessageCount(chatId),
             currentMessageCount: history.length,
           })
         ) {
-          if (!flushedThisTurn && !recoveryFlushQueued) {
-            flushedThisTurn = true;
-            this.queueFlush(
+          if (!flushHandled && !recoveryFlushQueued) {
+            flushHandled = true;
+            this.flusher.queueFlush(
               chatId,
-              this.unflushedMessages(chatId, history),
+              this.flusher.unflushedMessages(chatId, history),
               "soft-threshold",
               turnId,
-              () => this.markFlushed(chatId, history.length),
+              () => this.flusher.markFlushed(chatId, history.length),
             );
           }
         }
@@ -1077,9 +941,7 @@ export class CoachAgent {
         let messages: ModelMessage[] = [
           ...(summaryMsg ? [summaryMsg] : []),
           ...(archiveMarkerMsg ? [archiveMarkerMsg] : []),
-          ...(attachmentContextMsg ? [attachmentContextMsg] : []),
-          ...requeued,
-          ...kept,
+          ...withLeadingSystemMessage([...requeued, ...kept], attachmentContextMsg),
           userTurnMessage,
         ];
 
@@ -1128,7 +990,7 @@ export class CoachAgent {
             );
           }
           messages = compacted.messages;
-          if (compacted.summary && compacted.summaryProvenance) {
+          if (compacted.summary && compacted.summaryProvenance && !conversation) {
             this.persistSummaryToDailyNote(compacted.summary, compacted.summaryProvenance);
           }
           compactions++;
@@ -1150,10 +1012,10 @@ export class CoachAgent {
                 contextWindowTokens: this.config.models.chat.contextWindowTokens,
               })
             ) {
-              if (!flushedThisTurn) {
-                flushedThisTurn = true;
+              if (!flushHandled) {
+                flushHandled = true;
                 try {
-                  await this.flushNewMessages(
+                  await this.flusher.flushNewMessages(
                     chatId,
                     history,
                     "pre-compaction",
@@ -1213,7 +1075,7 @@ export class CoachAgent {
                 const decision = ctx.decision.requested;
                 if (ctx.planIntake.patch !== null) onPlanIntake?.(ctx.planIntake.patch);
                 try {
-                  this.chatStore.persistDecisionContext({
+                  await this.chatStore.persistDecisionContext({
                     chatId,
                     decisionId: decision.decisionId,
                     athleteText: userMessage,
@@ -1311,7 +1173,14 @@ export class CoachAgent {
               let persistenceNote = "";
               if (!deferPlanTurn) {
                 try {
-                  this.chatStore.appendTurn(chatId, userMessageWithTime, effectiveText, lineage);
+                  await this.chatStore.appendTurn(
+                    chatId,
+                    userMessageWithTime,
+                    effectiveText,
+                    lineage,
+                    turnId,
+                  );
+                  this.flusher.markTurnPersisted(chatId, turnId);
                 } catch (persistErr) {
                   console.warn("Session persistence failed; delivering reply unsaved", persistErr);
                   persistenceNote = noteForPersistenceFailure(persistErr, book);
@@ -1343,7 +1212,7 @@ export class CoachAgent {
                     : { planIntakePatch: ctx.planIntake.patch }),
                 });
               } else {
-                this.recordCompletedTurn({
+                await this.recordTurn("turn-completed", {
                   chatId,
                   turnId,
                   completedAt,
@@ -1369,16 +1238,16 @@ export class CoachAgent {
               });
               return responseText;
             } catch (err) {
-              workoutSession?.fail();
-              if (err instanceof TurnBudgetExceededError) throw err;
-              const committedWrites = ctx.turnWrites;
-              if (committedWrites.writesCommitted > 0) {
+              if (err instanceof TurnBudgetExceededError || abortController.signal.aborted)
+                throw err;
+              workoutSession?.failAttempt();
+              if (ctx.turnWrites.writesCommitted > 0) {
                 const failure = this.classifyTurnFailure(err);
                 console.warn(
                   JSON.stringify({
                     event: "turn_failed_after_write",
-                    writesCommitted: committedWrites.writesCommitted,
-                    lastWriteSummary: committedWrites.lastWriteSummary,
+                    writesCommitted: ctx.turnWrites.writesCommitted,
+                    lastWriteSummary: ctx.turnWrites.lastWriteSummary,
                     error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
                   }),
                 );
@@ -1395,7 +1264,7 @@ export class CoachAgent {
                     compactions,
                   }),
                 );
-                this.recordCompletedTurn({
+                await this.recordTurn("turn-completed", {
                   chatId,
                   turnId,
                   completedAt: new Date(this.ports.now()).toISOString(),
@@ -1416,10 +1285,10 @@ export class CoachAgent {
               if (failure === "overflow" && overflowAttempts < MAX_OVERFLOW_ATTEMPTS) {
                 overflowAttempts++;
                 try {
-                  if (!flushedThisTurn) {
-                    flushedThisTurn = true;
+                  if (!flushHandled) {
+                    flushHandled = true;
                     try {
-                      await this.flushNewMessages(
+                      await this.flusher.flushNewMessages(
                         chatId,
                         history,
                         "overflow-recovery",
@@ -1534,18 +1403,25 @@ export class CoachAgent {
             );
             const templateHash = this.templateHashForChat(chatId, turnTools);
             try {
-              this.chatStore.appendTurn(chatId, userMessageWithTime, streamedText, {
-                templateHash,
-                assembledHash: computeAssembledHash(systemPrompt, providerMessages),
-                provider: this.config.models.chat.provider,
-                model: this.config.models.chat.model,
-                lineageVersion: promptLineageSchemaVersion(providerMessages),
-                provenance: ctx.provenance.value,
-              });
+              await this.chatStore.appendTurn(
+                chatId,
+                userMessageWithTime,
+                streamedText,
+                {
+                  templateHash,
+                  assembledHash: computeAssembledHash(systemPrompt, providerMessages),
+                  provider: this.config.models.chat.provider,
+                  model: this.config.models.chat.model,
+                  lineageVersion: promptLineageSchemaVersion(providerMessages),
+                  provenance: ctx.provenance.value,
+                },
+                turnId,
+              );
+              this.flusher.markTurnPersisted(chatId, turnId);
             } catch (persistErr) {
               console.warn("Interrupted session persistence failed", persistErr);
             }
-            this.recordInterruptedTurn({
+            await this.recordTurn("turn-interrupted", {
               chatId,
               turnId,
               completedAt: new Date(this.ports.now()).toISOString(),
@@ -1586,7 +1462,7 @@ export class CoachAgent {
     });
   }
 
-  commitDeferredPlanTurn(turn: DeferredPlanTurn): void {
+  async commitDeferredPlanTurn(turn: DeferredPlanTurn): Promise<void> {
     if (
       !turn.chatId.startsWith("plan:") ||
       turn.turnId.length === 0 ||
@@ -1596,8 +1472,13 @@ export class CoachAgent {
     ) {
       throw new TypeError("Deferred Plan turn is invalid.");
     }
-    this.chatStore.appendTurn(turn.chatId, turn.sentAthleteText, turn.coachText, turn.lineage);
-    this.recordCompletedTurn({
+    await this.chatStore.appendTurn(
+      turn.chatId,
+      turn.sentAthleteText,
+      turn.coachText,
+      turn.lineage,
+    );
+    await this.recordTurn("turn-completed", {
       chatId: turn.chatId,
       turnId: turn.turnId,
       completedAt: turn.completedAt,
@@ -1606,10 +1487,10 @@ export class CoachAgent {
     });
   }
 
-  replacePlanConversationHistory(
+  async replacePlanConversationHistory(
     chatId: string,
     turns: readonly { readonly athleteText: string; readonly coachText: string }[],
-  ): void {
+  ): Promise<void> {
     if (!chatId.startsWith("plan:")) throw new TypeError("Plan chat id is invalid.");
     const messages: ModelMessage[] = [];
     for (const turn of turns) {
@@ -1621,8 +1502,8 @@ export class CoachAgent {
         { role: "assistant", content: turn.coachText },
       );
     }
-    this.chatStore.overwriteHistory(chatId, messages);
-    this.lastFlushMessageCount.delete(chatId);
+    await this.chatStore.overwriteHistory(chatId, messages);
+    this.flusher.forget(chatId);
   }
 
   stopChat(chatId: string, turnId: string): boolean {
@@ -1681,16 +1562,17 @@ export class CoachAgent {
 
   async getCoachDecision(request: GetCoachDecisionRpcParams): Promise<GetCoachDecisionRpcResult> {
     const store = this.requireCoachDecisionStore();
-    return { decision: store.getDecision(request.chatId, request.decisionId) };
+    return { decision: await store.getDecision(request.chatId, request.decisionId) };
   }
 
   async answerCoachDecision(
     request: AnswerCoachDecisionRpcParams,
     onEvent?: TurnEventHandler,
   ): Promise<AnswerCoachDecisionRpcResult> {
-    return withSessionLock(request.chatId, async () => {
+    const conversation = this.continuousConversation(request.chatId);
+    return withConversationTurn(conversation, request.chatId, async () => {
       const store = this.requireCoachDecisionStore();
-      const current = store.getDecision(request.chatId, request.decisionId);
+      const current = await store.getDecision(request.chatId, request.decisionId);
       if (current === null) throw new Error("Decision was not found.");
       let answered: CoachDecisionReadModel;
       if (current.status === "answered") {
@@ -1701,7 +1583,7 @@ export class CoachAgent {
       } else {
         if (current.status !== "unanswered") throw new Error("Decision is already terminal.");
         const consequence = decisionConsequence(current, request.answer);
-        answered = store.answerDecision({
+        answered = await store.answerDecision({
           chatId: request.chatId,
           decisionId: request.decisionId,
           answer: request.answer,
@@ -1720,17 +1602,17 @@ export class CoachAgent {
   ): Promise<SkipCoachDecisionRpcResult> {
     return withSessionLock(request.chatId, async () => {
       const store = this.requireCoachDecisionStore();
-      const current = store.getDecision(request.chatId, request.decisionId);
+      const current = await store.getDecision(request.chatId, request.decisionId);
       if (current === null) throw new Error("Decision was not found.");
-      const decision = store.skipDecision({
+      const decision = await store.skipDecision({
         chatId: request.chatId,
         decisionId: request.decisionId,
         skippedAt: new Date(this.ports.now()).toISOString(),
       });
-      const athleteText = store.getDecisionAthleteText(request.chatId, request.decisionId);
+      const athleteText = await store.getDecisionAthleteText(request.chatId, request.decisionId);
       if (athleteText === null) throw new Error("Decision athlete context was not found.");
       try {
-        this.chatStore.persistDecisionContext({
+        await this.chatStore.persistDecisionContext({
           chatId: request.chatId,
           decisionId: request.decisionId,
           athleteText,
@@ -1751,8 +1633,9 @@ export class CoachAgent {
     request: ResumeCoachDecisionRpcParams,
     onEvent?: TurnEventHandler,
   ): Promise<ResumeCoachDecisionRpcResult> {
-    return withSessionLock(request.chatId, async () => {
-      const current = this.requireCoachDecisionStore().getDecision(
+    const conversation = this.continuousConversation(request.chatId);
+    return withConversationTurn(conversation, request.chatId, async () => {
+      const current = await this.requireCoachDecisionStore().getDecision(
         request.chatId,
         request.decisionId,
       );
@@ -1779,11 +1662,11 @@ export class CoachAgent {
     return this.ports.coachDecisions;
   }
 
-  private repairCoachDecisionSession(decision: CoachDecisionReadModel): void {
+  private async repairCoachDecisionSession(decision: CoachDecisionReadModel): Promise<void> {
     if (decision.status !== "skipped" && decision.status !== "answered") return;
     if (decision.status === "answered" && decision.continuation.status !== "completed") return;
     const store = this.requireCoachDecisionStore();
-    const athleteText = store.getDecisionAthleteText(decision.chatId, decision.decisionId);
+    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
     if (athleteText === null) throw new Error("Decision athlete context was not found.");
     const result =
       decision.status === "skipped"
@@ -1801,7 +1684,7 @@ export class CoachAgent {
       decision.status === "answered" && decision.continuation.status === "completed"
         ? decision.continuation
         : undefined;
-    this.chatStore.persistDecisionContext({
+    await this.chatStore.persistDecisionContext({
       chatId: decision.chatId,
       decisionId: decision.decisionId,
       athleteText,
@@ -1831,7 +1714,7 @@ export class CoachAgent {
         turnId: decision.continuation.turnId,
         chatId: decision.chatId,
       });
-      this.repairCoachDecisionSession(decision);
+      await this.repairCoachDecisionSession(decision);
       this.notifyDecisionEvent(onEvent, {
         type: "final-text",
         turnId: decision.continuation.turnId,
@@ -1840,13 +1723,13 @@ export class CoachAgent {
       return decision;
     }
     const store = this.requireCoachDecisionStore();
-    const active = store.getDecision(decision.chatId);
+    const active = await store.getDecision(decision.chatId);
     if (active?.status === "unanswered" && active.decisionId !== decision.decisionId) {
       throw new Error("Another Coach decision is active.");
     }
     const turnId = this.ports.randomId();
     this.notifyDecisionEvent(onEvent, { type: "turn-start", turnId, chatId: decision.chatId });
-    const athleteText = store.getDecisionAthleteText(decision.chatId, decision.decisionId);
+    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
     if (athleteText === null) throw new Error("Decision athlete context was not found.");
     const latestAthleteText =
       decision.answer.kind === "custom" ? decision.answer.text : athleteText;
@@ -1880,14 +1763,17 @@ export class CoachAgent {
     const system =
       (await this.buildChatSystemPrompt(decision.chatId, context.language)).systemPrompt +
       `\n\n# Decision Continuation\n\n${decisionContinuationMessage(decision)}`;
-    const { messages: history } = this.chatStore.load(decision.chatId);
+    const conversation = this.continuousConversation(decision.chatId);
+    const history =
+      conversation === undefined
+        ? (await this.chatStore.load(decision.chatId)).messages
+        : (await readConversationRequest(conversation, this.historyTokenBudget(system))).kept;
     const historyWithAthlete =
       athleteText === "" ||
       history.some((message) => message.role === "user" && messageText(message) === athleteText)
         ? history
         : [...history, { role: "user", content: athleteText } as ModelMessage];
     const toolCallId = `decision-${decision.decisionId}`;
-    const toolInput = decisionRequestInput(decision);
     const toolResult = RequestUserDecisionResultSchema.parse({
       status: "answered",
       decisionId: decision.decisionId,
@@ -1905,7 +1791,7 @@ export class CoachAgent {
             part.toolName === COACH_DECISION_TOOL_NAME,
         ),
     );
-    const messages = [
+    const messages = withToolResultsAdjacent([
       ...historyWithAthlete,
       ...(hasDecisionCall
         ? []
@@ -1917,7 +1803,7 @@ export class CoachAgent {
                   type: "tool-call",
                   toolCallId,
                   toolName: COACH_DECISION_TOOL_NAME,
-                  input: toolInput,
+                  input: decisionRequestInput(decision),
                 },
               ],
             },
@@ -1933,7 +1819,7 @@ export class CoachAgent {
           },
         ],
       },
-    ] as ModelMessage[];
+    ] as ModelMessage[]);
     const abortController = new AbortController();
     let streamedText = "";
     const activeTurn = { turnId, controller: abortController };
@@ -1964,10 +1850,10 @@ export class CoachAgent {
           if (coachText === "") throw new Error("Decision continuation returned no Coach text.");
           if (isPlan) assertPlanCoachReplyAuthority(coachText);
           const requestedPatch =
-            this.requireCoachDecisionStore().getDecisionPlanIntakePatch?.(
+            (await this.requireCoachDecisionStore().getDecisionPlanIntakePatch?.(
               decision.chatId,
               decision.decisionId,
-            ) ?? null;
+            )) ?? null;
           const combinedPatch =
             requestedPatch === null && context.planIntake.patch === null
               ? null
@@ -1992,7 +1878,7 @@ export class CoachAgent {
       );
     } catch (error) {
       if (!abortController.signal.aborted) throw error;
-      this.recordInterruptedTurn({
+      await this.recordTurn("turn-interrupted", {
         chatId: decision.chatId,
         turnId,
         completedAt: new Date(this.ports.now()).toISOString(),
@@ -2005,7 +1891,7 @@ export class CoachAgent {
         chatId: decision.chatId,
         text: streamedText,
       });
-      const interruptedDecision = this.requireCoachDecisionStore().getDecision(
+      const interruptedDecision = await this.requireCoachDecisionStore().getDecision(
         decision.chatId,
         decision.decisionId,
       );
@@ -2019,7 +1905,7 @@ export class CoachAgent {
     }
   }
 
-  private completeCoachDecisionContinuation(
+  private async completeCoachDecisionContinuation(
     decision: Extract<CoachDecisionReadModel, { status: "answered" }>,
     coachText: string,
     turnId: string,
@@ -2030,7 +1916,7 @@ export class CoachAgent {
       readonly planIntakePatch: PlanIntakePatch | null;
     },
     onEvent?: TurnEventHandler,
-  ): CoachDecisionReadModel {
+  ): Promise<CoachDecisionReadModel> {
     const store = this.requireCoachDecisionStore();
     const lineage: CoachDecisionContinuationLineage = {
       templateHash: lineageInput.templateHash,
@@ -2042,7 +1928,7 @@ export class CoachAgent {
         ? {}
         : { planIntakePatch: lineageInput.planIntakePatch }),
     };
-    const completed = store.completeDecisionContinuation({
+    const completed = await store.completeDecisionContinuation({
       chatId: decision.chatId,
       decisionId: decision.decisionId,
       continuationId: decision.continuation.continuationId,
@@ -2051,10 +1937,10 @@ export class CoachAgent {
       lineage,
       completedAt: new Date(this.ports.now()).toISOString(),
     });
-    const athleteText = store.getDecisionAthleteText(decision.chatId, decision.decisionId);
+    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
     if (athleteText === null) throw new Error("Decision athlete context was not found.");
     try {
-      this.chatStore.persistDecisionContext({
+      await this.chatStore.persistDecisionContext({
         chatId: decision.chatId,
         decisionId: decision.decisionId,
         athleteText,
@@ -2082,7 +1968,7 @@ export class CoachAgent {
 
   async resetSession(chatId: string): Promise<{ memoryFlushed: boolean }> {
     return withSessionLock(chatId, async () => {
-      const decision = this.ports.coachDecisions?.getDecision(chatId);
+      const decision = await this.ports.coachDecisions?.getDecision(chatId);
       if (decision?.status === "answered" && decision.continuation.status === "pending") {
         throw new Error("Resume the active Coach decision before starting a new conversation.");
       }
@@ -2090,17 +1976,17 @@ export class CoachAgent {
       let flushPending = false;
       let history: ModelMessage[] = [];
       try {
-        ({ messages: history } = this.chatStore.load(chatId));
+        ({ messages: history } = await this.chatStore.load(chatId));
       } catch (err) {
         sessionLoaded = false;
         this.log.warn("Pre-reset session load failed; archiving session anyway", err);
       }
       if (history.length > 0) {
         try {
-          await this.flushNewMessages(chatId, history, "explicit-reset");
+          await this.flusher.flushNewMessages(chatId, history, "explicit-reset");
         } catch (err) {
           flushPending = true;
-          this.deferUnflushed(chatId, history, 0);
+          this.flusher.deferUnflushed(chatId, history, 0);
           this.log.warn("Pre-reset memory flush failed; archiving session anyway", err);
         }
       }
@@ -2108,7 +1994,7 @@ export class CoachAgent {
         { chatId, boundaryAt: new Date(this.ports.now()).toISOString(), reason: "explicit-reset" },
         { flushPending },
       );
-      this.lastFlushMessageCount.delete(chatId);
+      this.flusher.forget(chatId);
       return { memoryFlushed: sessionLoaded && !flushPending };
     });
   }

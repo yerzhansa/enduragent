@@ -4,7 +4,8 @@ import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
-import { PlanCreationActivateDialog } from "../src/ui/chat/PlanCreationCards";
+import { planCreationCard } from "./plan-creation-fixtures";
+import { PlanCreationActivateDialog } from "../src/ui/chat/plan-creation/chrome";
 
 const summary: NonNullable<ListPlansResult["active"]> = {
   planId: "calendar-plan",
@@ -23,19 +24,7 @@ const summary: NonNullable<ListPlansResult["active"]> = {
   creationId: null,
 };
 
-const creation: PlanCreationCardModel = {
-  creationId: "01J00000000000000000000000",
-  version: 1,
-  status: "in-progress",
-  draft: null,
-  draftStale: false,
-  calendarWindow: null,
-  pendingCheck: null,
-  pendingCommitment: null,
-  readiness: "ready",
-  answeredSummaries: [],
-  openQuestion: null,
-};
+const creation: PlanCreationCardModel = planCreationCard("draft");
 
 beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2000, 0, 1));
@@ -95,14 +84,14 @@ describe("activation calendar consequence", () => {
       expect(
         await screen.findByText(
           closing
-            ? "Nothing changes on intervals.icu until you approve. The Calendar opens next with one Change Set: the old Plan’s workouts from tomorrow on come off, then the new Plan’s first two Training Weeks go on."
+            ? "Nothing changes on intervals.icu until you approve the calendar changes on the next screen."
             : "Nothing goes to intervals.icu until you approve. The Calendar opens next with your first two Training Weeks.",
         ),
       ).toBeVisible();
       expect(
         screen.getByText(
           closing
-            ? "Steady riding closes. Today’s calendar Workout stays. The new Plan activates now."
+            ? "Steady riding closes and the new Plan starts now; today’s workout stays."
             : "The new Plan activates now.",
         ),
       ).toBeVisible();

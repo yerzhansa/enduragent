@@ -13,7 +13,7 @@ import {
   type Scenario,
 } from "../helpers/calendar-app.js";
 
-const PAGES = ["Chat", "Past chats", "Calendar", "Activity review", "Settings"];
+const PAGES = ["Coach", "Calendar", "Activity review", "Settings"];
 const OLD_PLAN_RETURN_KEY = "enduragent.plan.return-on-launch";
 
 interface Seeded {
@@ -67,22 +67,21 @@ function navigation(scenario: Scenario) {
 }
 
 test.describe("The sidebar without the old Plan and Training pages", () => {
-  test("lists New chat, Chat, Past chats, Calendar, Activity review and Settings, and nothing else", async ({
+  test("lists Coach, Calendar, Activity review and Settings, with no Past chats or New chat anywhere", async ({
     playwright,
   }) => {
     const { scenario } = await launchWithRide(playwright);
     try {
-      await expect(
-        scenario.page.getByRole("button", { name: "New chat", exact: true }),
-      ).toBeVisible();
       await expect(navigation(scenario).getByRole("button")).toHaveText(PAGES);
+      await expect(scenario.page.getByRole("button", { name: /new chat/iu })).toHaveCount(0);
+      await expect(scenario.page.locator("body")).not.toContainText(/new chat/iu);
       await snap(scenario, "sidebar-light", scenario.page.locator("aside").first());
     } finally {
       await close(scenario);
     }
   });
 
-  test("a relaunch saved while the old Plan page was open opens Chat", async ({ playwright }) => {
+  test("a relaunch saved while the old Plan page was open opens Coach", async ({ playwright }) => {
     const { scenario, today } = await launchWithRide(playwright);
     try {
       await scenario.page.evaluate((key) => localStorage.setItem(key, "true"), OLD_PLAN_RETURN_KEY);
@@ -92,8 +91,8 @@ test.describe("The sidebar without the old Plan and Training pages", () => {
       await relaunch(playwright, scenario, today);
       await expect(
         navigation(scenario).locator('[aria-current="page"]'),
-        "the relaunch lands on Chat",
-      ).toHaveText(["Chat"]);
+        "the relaunch lands on Coach",
+      ).toHaveText(["Coach"]);
       await expect(scenario.page.locator("#message")).toBeVisible();
       await expect(navigation(scenario).getByRole("button")).toHaveText(PAGES);
     } finally {
@@ -101,13 +100,13 @@ test.describe("The sidebar without the old Plan and Training pages", () => {
     }
   });
 
-  test("Chat, Activity review, the Calendar, Plan details and End Plan still work", async ({
+  test("Coach, Activity review, the Calendar, Plan details and End Plan still work", async ({
     playwright,
   }) => {
     const { scenario, workoutName } = await launchWithRide(playwright);
     try {
       const page = scenario.page;
-      await navigation(scenario).getByRole("button", { name: "Chat", exact: true }).click();
+      await navigation(scenario).getByRole("button", { name: "Coach", exact: true }).click();
       await expect(page.locator("#message")).toBeVisible();
 
       await navigation(scenario)
@@ -118,7 +117,7 @@ test.describe("The sidebar without the old Plan and Training pages", () => {
         .getByRole("navigation", { name: "Activities" })
         .locator(`[data-ride-id="${rideKey(1)}"]`);
       await expect(row).toContainText("Synthetic road ride");
-      await expect(page.getByRole("region", { name: "Plan Workout match" })).toContainText(
+      await expect(page.getByRole("region", { name: "Planned workout match" })).toContainText(
         `${workoutName}?`,
       );
 

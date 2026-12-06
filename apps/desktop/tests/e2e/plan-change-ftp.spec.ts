@@ -47,7 +47,7 @@ async function connect(
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true });
     await appearance.click();
     await expect(appearance).toHaveAttribute("aria-pressed", "true");
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   expect(await page.evaluate(() => localStorage.getItem("enduragent.ui.appearance"))).toBe(
@@ -189,7 +189,7 @@ for (const appearance of appearances) {
       expect(pastDiff.length).toBeGreaterThan(0);
       const navigation = scenario.page.getByRole("navigation", { name: "Main navigation" });
       await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
-      await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+      await navigation.getByRole("button", { name: "Coach", exact: true }).click();
       const applied = changeCard(scenario, changeTitle, "Applied");
       await expect(applied.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
       await capture(scenario, "applied-ftp-change");

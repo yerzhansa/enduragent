@@ -162,11 +162,18 @@ class ScriptedCoach {
           return response({ hasSession: this.hasSession });
         case "getCoachDecision":
           return response({ decision: null });
-        case "getTranscriptPage":
-        case "getArchivedTranscriptPage":
-          return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-        case "listArchivedConversations":
-          return response({ schemaVersion: 1, conversations: [], truncated: false });
+        case "getTimelinePage":
+          return response({
+            schemaVersion: 1,
+            status: "page",
+            items: [],
+            reachedStart: true,
+            reachedEnd: true,
+          });
+        case "getConversationMigration":
+          return response({ schemaVersion: 1, status: "empty" });
+        case "getConversationHistory":
+          return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
         case "resumePlanningRequests":
           return response({ deliveries: [] });
         case "listPlanningRequests":
@@ -319,7 +326,7 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -386,7 +393,7 @@ test("Setup still saves a key after two catalog updates while the app stayed ope
   await publishCatalogRevision(athleteHome, bootRevision + 1);
   await navigate(page, "Settings");
   await expect(page.locator("#coach-provider-label")).toContainText("Anthropic");
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
 
   await publishCatalogRevision(athleteHome, bootRevision + 2);
   await navigate(page, "Settings");

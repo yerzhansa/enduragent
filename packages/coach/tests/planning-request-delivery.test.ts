@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { CreatePlanningRequestPayload } from "@enduragent/coach-contract";
+import {
+  PlanCreationCardModelSchema,
+  type CreatePlanningRequestPayload,
+} from "@enduragent/coach-contract";
 import { createPlanningRequestRepository } from "@enduragent/kernel/planning";
 import {
   createChatPlanOutboxRepository,
@@ -83,35 +86,29 @@ describe("Planning request list", () => {
       }),
     );
 
-    const planCreation = {
+    const planCreation = PlanCreationCardModelSchema.parse({
       creationId: "01J60HFQ7T0000000000000001",
       version: 1,
-      status: "in-progress" as const,
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCommitment: null,
-      pendingCheck: null,
-      readiness: "incomplete" as const,
-      answeredSummaries: [],
-      openQuestion: {
-        kind: "goal-question" as const,
-        step: { current: 1, total: 9 },
-        prompt: "Goal?",
-        candidates: [],
-        eventNotListedOption: {
-          label: "Event not listed" as const,
-          detail: "Tell me the event name and its exact date.",
-          placeholder: "Event name",
-          nameLabel: "Event name",
-          dateLabel: "Event date",
-        },
-        fitnessOption: {
-          label: "Improve without an event",
-          detail: "Build fitness for a fixed number of weeks.",
-        },
+      status: "in-progress",
+      step: "goal",
+      goal: null,
+      candidates: [],
+      week: {
+        value: null,
+        prefill: null,
+        history: null,
+        evidence: null,
+        window: { start: "1998-07-13", end: "1998-08-23" },
       },
-    };
+      limits: null,
+      overrides: {},
+      ftp: { kind: "none", reason: "not-connected" },
+      startDefault: "1998-08-31",
+      draft: null,
+      draftProblem: null,
+      quickChanges: [],
+      calendarWindow: null,
+    });
     const result = await service(async () => planCreation).listPlanningRequests?.({
       chatId: "chat-1",
     });

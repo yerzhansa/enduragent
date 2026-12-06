@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LifeHappenedOptionSchema } from "./life-happened.js";
 import { LlmProviderSchema } from "./llm-provider.js";
 
 export const USAGE_EVENTS_ENDPOINT = "https://events.enduragent.icu/v1/events" as const;
@@ -21,13 +22,7 @@ export const USAGE_EVENT_SURFACES_WITH_OS: ReadonlySet<UsageEventSurface> = new 
 export const UsageEventOsSchema = z.enum(["macos", "windows", "linux"]);
 export type UsageEventOs = z.infer<typeof UsageEventOsSchema>;
 
-export const USAGE_EVENT_PAGES = [
-  "chat",
-  "archive",
-  "calendar",
-  "activity-review",
-  "settings",
-] as const;
+export const USAGE_EVENT_PAGES = ["chat", "calendar", "activity-review", "settings"] as const;
 export const UsageEventPageSchema = z.enum(USAGE_EVENT_PAGES);
 export type UsageEventPage = z.infer<typeof UsageEventPageSchema>;
 
@@ -79,10 +74,19 @@ export const UsageEventPropertySchemas = {
     outcome: z.enum(["completed", "stopped", "failed"]),
   }),
   plan_created: NoProperties,
+  plan_creation_step_reached: z.strictObject({
+    step: z.enum(["goal", "week", "limits", "draft"]),
+  }),
+  plan_creation_week_accepted: z.strictObject({
+    source: z.enum(["history", "preference", "preset", "athlete"]),
+  }),
   change_set_decided: z.strictObject({
     decision: z.enum(["approved", "rejected"]),
     workout_count: boundedCount(1000),
   }),
+  life_happened_applied: z.strictObject({ option: LifeHappenedOptionSchema }),
+  life_happened_undone: NoProperties,
+  keep_it_easy_decided: z.strictObject({ decision: z.enum(["started", "ended-early"]) }),
   activity_review_opened: NoProperties,
   free_model_offered: NoProperties,
   free_model_used: NoProperties,
@@ -101,6 +105,11 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   Partial<Record<UsageEventName, readonly UsageEventSurface[]>>
 > = Object.freeze({
   page_opened: ["desktop"],
+  plan_creation_step_reached: ["desktop"],
+  plan_creation_week_accepted: ["desktop"],
+  life_happened_applied: ["desktop"],
+  life_happened_undone: ["desktop"],
+  keep_it_easy_decided: ["desktop"],
   telegram_bot_connected: ["desktop"],
   telegram_paired: ["desktop", "telegram-desktop", "telegram-self-hosted"],
   telegram_disconnected: ["desktop"],
@@ -127,17 +136,26 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
   chat: {
     events: [
       "page_opened",
-      "conversation_started",
       "message_sent",
       "coach_reply_finished",
       "plan_created",
+      "plan_creation_step_reached",
+      "plan_creation_week_accepted",
       "change_set_decided",
       "free_model_offered",
       "free_model_used",
     ],
   },
-  archive: { events: ["page_opened"] },
-  calendar: { events: ["page_opened", "plan_created", "change_set_decided"] },
+  calendar: {
+    events: [
+      "page_opened",
+      "plan_created",
+      "change_set_decided",
+      "life_happened_applied",
+      "life_happened_undone",
+      "keep_it_easy_decided",
+    ],
+  },
   "activity-review": { events: ["page_opened", "activity_review_opened"] },
   settings: {
     events: [

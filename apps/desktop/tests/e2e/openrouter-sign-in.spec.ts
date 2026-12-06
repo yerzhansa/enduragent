@@ -102,13 +102,18 @@ class OpenRouterCoach {
           return response({ hasSession: false });
         case "getCoachDecision":
           return response({ decision: null });
-        case "getTranscriptPage":
-        case "getArchivedTranscriptPage":
-          return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-        case "listArchivedConversations":
-          return response({ schemaVersion: 1, conversations: [], truncated: false });
-        case "deleteArchivedConversation":
-          return response({ schemaVersion: 1, status: "not-found" });
+        case "getTimelinePage":
+          return response({
+            schemaVersion: 1,
+            status: "page",
+            items: [],
+            reachedStart: true,
+            reachedEnd: true,
+          });
+        case "getConversationMigration":
+          return response({ schemaVersion: 1, status: "empty" });
+        case "getConversationHistory":
+          return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
         case "resumePlanningRequests":
           return response({ deliveries: [] });
         case "listPlanningRequests":
@@ -358,7 +363,7 @@ test("connects OpenRouter by signing in through the browser, with no key pasted"
   await chooseOpenRouter(page);
   const panel = page.locator('[data-setup-panel="openrouter"]');
   await expect(panel).toContainText(
-    "Opens OpenRouter in your browser. Approve there, and the key it makes stays on this Mac. The approval page calls this app localhost.",
+    "Opens OpenRouter in your browser; the key you approve stays on this Mac. The approval page calls this app localhost.",
   );
   await panel.getByRole("button", { name: "Sign in with OpenRouter", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Waiting for browser…" })).toBeDisabled();
