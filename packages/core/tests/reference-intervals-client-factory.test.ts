@@ -162,6 +162,7 @@ describe("wrapFetchWithSignal", () => {
 describe("shared request bucket", () => {
   it("two chat clients share one process-wide bucket (burst 30, refill 10 req/s)", async () => {
     vi.useFakeTimers();
+    resetSharedRequestBucketForTests();
     mockAbortSignalTimeout();
 
     const stubA = stub500();
