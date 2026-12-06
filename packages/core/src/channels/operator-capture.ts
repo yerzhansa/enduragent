@@ -17,6 +17,8 @@ export type CaptureStatus =
   | "captured"
   | "declined"
   | "timeout"
+  | "skipped"
+  | "polling-failed"
   | "getme-failed"
   | "lockfile-contention"
   | "write-failed";
@@ -42,8 +44,18 @@ export interface CaptureOpts {
   binary: BinaryConfig;
   dataDir: string;
   timeoutMs?: number;
+  /** Aborting ends the capture window early, reported as "skipped". */
+  signal?: AbortSignal;
   confirm: (info: ConfirmInfo) => Promise<boolean>;
   log?: (line: string) => void;
+}
+
+/** Ctrl+C ends the capture window early, reported as "skipped", until release() runs. */
+export function skipCaptureOnInterrupt(): { readonly signal: AbortSignal; release(): void } {
+  const skip = new AbortController();
+  const onInterrupt = () => skip.abort();
+  process.once("SIGINT", onInterrupt);
+  return { signal: skip.signal, release: () => process.removeListener("SIGINT", onInterrupt) };
 }
 
 interface CapturedFrom {
@@ -75,10 +87,16 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
   }
   const botUsername = me.username;
   const pairingCode = randomBytes(3).toString("hex").toUpperCase();
-  log(book.say(msg("telegram.capture.code", { username: `@${botUsername}`, code: pairingCode })));
-  log(book.say(msg("telegram.capture.sendCode")));
 
   let capturedFrom: CapturedFrom | undefined;
+  let stopping: Promise<void> | undefined;
+  // grammY's stop() confirms the update offset with one last getUpdates call, which can fail.
+  const stopPolling = () =>
+    (stopping ??= (async () => {
+      try {
+        await bot.stop();
+      } catch {}
+    })());
 
   bot.use(async (ctx) => {
     if (ctx.chat?.type !== "private") return;
@@ -91,22 +109,51 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
       username: ctx.from.username,
       first_name: ctx.from.first_name,
     };
-    void bot.stop();
+    void stopPolling();
   });
 
-  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    bot.start({ drop_pending_updates: true }),
-    new Promise<void>((res) => {
-      timeoutHandle = setTimeout(() => {
-        void bot.stop();
-        res();
-      }, timeoutMs);
-    }),
-  ]);
-  if (timeoutHandle) clearTimeout(timeoutHandle);
+  if (opts.signal?.aborted) return { status: "skipped", botUsername };
+  let stopReason: "timeout" | "skipped" | undefined;
+  const endCapture = (reason: "timeout" | "skipped") => {
+    stopReason ??= reason;
+    void stopPolling();
+  };
+  const timeoutHandle = setTimeout(() => endCapture("timeout"), timeoutMs);
+  const onAbort = () => endCapture("skipped");
+  opts.signal?.addEventListener("abort", onAbort, { once: true });
+  let pollingError: unknown;
+  try {
+    await bot.start({
+      drop_pending_updates: true,
+      // Telegram has dropped the pending updates by now, so a code sent from here on is kept.
+      onStart: () => {
+        log(
+          book.say(
+            msg("telegram.capture.code", { username: `@${botUsername}`, code: pairingCode }),
+          ),
+        );
+        log(book.say(msg("telegram.capture.sendCode")));
+      },
+    });
+  } catch (error) {
+    pollingError = error;
+  } finally {
+    clearTimeout(timeoutHandle);
+    opts.signal?.removeEventListener("abort", onAbort);
+  }
+  // The main bot may poll the same token next; Telegram answers 409 while this poll is open.
+  await stopPolling();
 
-  if (!capturedFrom) return { status: "timeout", botUsername };
+  if (!capturedFrom) {
+    if (stopReason !== undefined) return { status: stopReason, botUsername };
+    return {
+      status: "polling-failed",
+      botUsername,
+      ...(pollingError === undefined
+        ? {}
+        : { reason: pollingError instanceof Error ? pollingError.message : String(pollingError) }),
+    };
+  }
 
   const capturedId = String(capturedFrom.id);
 

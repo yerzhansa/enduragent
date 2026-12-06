@@ -105,6 +105,7 @@ afterEach(() => {
   else process.env.CYCLING_COACH_OPERATOR_ID = savedEnv;
   rmSync(dataDir, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.doUnmock("../src/channels/allowed-senders.js");
 });
 
 async function importHelper() {

@@ -1,5 +1,5 @@
 import { cliPhrasebook, say } from "../cli-copy.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
   closeSync,
@@ -320,7 +320,9 @@ const fileCache = new Map<
   string,
   { identity: AllowedSendersFileIdentity; value: AllowedSenders }
 >();
-const uncertainAccessFences = new Set<string>();
+// A fence this process could not prove settled, keyed by dataDir, with the
+// allowlist identity it left behind (null when that file was absent).
+const uncertainAccessFences = new Map<string, AllowedSendersFileIdentity | null | "unreadable">();
 
 function allowedSendersFileIdentity(path: string): AllowedSendersFileIdentity {
   const metadata = statSync(path, { bigint: true });
@@ -344,6 +346,20 @@ function sameAllowedSendersFileIdentity(
   );
 }
 
+function currentAllowedSendersFileIdentity(
+  dataDir: string,
+): AllowedSendersFileIdentity | null | "unreadable" {
+  try {
+    return allowedSendersFileIdentity(join(dataDir, ALLOWED_SENDERS_FILE));
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : "unreadable";
+  }
+}
+
+function markAccessFenceUncertain(dataDir: string): void {
+  uncertainAccessFences.set(dataDir, currentAllowedSendersFileIdentity(dataDir));
+}
+
 function pathExistsOrIsUninspectable(path: string): boolean {
   try {
     lstatSync(path);
@@ -355,7 +371,8 @@ function pathExistsOrIsUninspectable(path: string): boolean {
 
 function accessFenceActive(dataDir: string, platform: NodeJS.Platform): boolean {
   const markerPath = join(dataDir, ACCESS_RESET_MARKER);
-  if (platform === "win32" && !uncertainAccessFences.has(dataDir)) {
+  if (!uncertainAccessFences.has(dataDir)) {
+    if (platform !== "win32") return pathExistsOrIsUninspectable(markerPath);
     try {
       lstatSync(markerPath);
       return true;
@@ -364,7 +381,19 @@ function accessFenceActive(dataDir: string, platform: NodeJS.Platform): boolean 
       throw classifyWindowsPrivatePathFailure("read-check", error);
     }
   }
-  return uncertainAccessFences.has(dataDir) || pathExistsOrIsUninspectable(markerPath);
+  if (pathExistsOrIsUninspectable(markerPath)) return true;
+  // Another process finished the recovery once the marker is gone and the
+  // allowlist this process left behind has been replaced.
+  const leftBehind = uncertainAccessFences.get(dataDir) ?? null;
+  const current = currentAllowedSendersFileIdentity(dataDir);
+  if (leftBehind === "unreadable" || current === "unreadable") return true;
+  const replaced =
+    leftBehind === null || current === null
+      ? leftBehind !== current
+      : !sameAllowedSendersFileIdentity(leftBehind, current);
+  if (!replaced) return true;
+  uncertainAccessFences.delete(dataDir);
+  return false;
 }
 
 function loadFromFileCached(dataDir: string, platform: NodeJS.Platform): AllowedSenders | null {
@@ -531,23 +560,15 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
-function lockfileIsStale(lockPath: string): boolean {
-  let raw: string;
-  try {
-    raw = readFileSync(lockPath, "utf-8");
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT";
-  }
-  const [pidStr] = raw.split("\n");
+function lockClaimIsStale(content: string): boolean {
+  const [pidStr] = content.split("\n");
   const pid = Number(pidStr);
   if (!Number.isFinite(pid) || pid <= 0) return false;
   return !isProcessAlive(pid);
 }
 
-function windowsLockfileIsStale(dataDir: string, lockPath: string): boolean {
-  const raw = readWindowsAllowedSendersFile(dataDir, lockPath);
-  if (raw === null) return true;
-  const parts = raw.split("\n");
+function windowsLockClaimIsStale(content: string): boolean {
+  const parts = content.split("\n");
   const pid = Number(parts[0]);
   if (
     parts.length !== 3 ||
@@ -559,6 +580,34 @@ function windowsLockfileIsStale(dataDir: string, lockPath: string): boolean {
     throw new WindowsPrivatePathPolicyError("read-check", "corruption");
   }
   return !isProcessAlive(pid);
+}
+
+type LockClaimObservation =
+  | { readonly state: "missing" }
+  | { readonly state: "live" }
+  | { readonly state: "stale"; readonly content: string };
+
+// A claim that is gone by the time it is read was released by its owner, so
+// the caller retries the link rather than deleting whoever claims next.
+function inspectLockClaim(
+  dataDir: string,
+  path: string,
+  context: AllowedSendersStorageContext,
+): LockClaimObservation {
+  if (context.platform === "win32") {
+    const content = readWindowsAllowedSendersFile(dataDir, path);
+    if (content === null) return { state: "missing" };
+    return windowsLockClaimIsStale(content) ? { state: "stale", content } : { state: "live" };
+  }
+  let content: string;
+  try {
+    content = readFileSync(path, "utf-8");
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT"
+      ? { state: "missing" }
+      : { state: "live" };
+  }
+  return lockClaimIsStale(content) ? { state: "stale", content } : { state: "live" };
 }
 
 interface LockfileOwnership {
@@ -578,37 +627,44 @@ function assertWindowsIdentity(expected: WindowsPrivatePathIdentity, metadata: S
   }
 }
 
-function prepareLockfileClaim(
-  lockPath: string,
+function writeExclusiveClaim(
+  path: string,
   content: string,
-  token: string,
   context: AllowedSendersStorageContext,
-): string {
-  const tempPath = `${lockPath}.tmp.${token}`;
+): boolean {
   let descriptor: number | undefined;
   let stage: WindowsPrivatePathPolicyStage = "content-write";
   try {
-    descriptor = openSync(
-      tempPath,
-      fsConstants.O_CREAT |
-        fsConstants.O_EXCL |
-        fsConstants.O_WRONLY |
-        (context.platform === "win32" ? 0 : fsConstants.O_NOFOLLOW),
-      0o600,
-    );
+    try {
+      descriptor = openSync(
+        path,
+        fsConstants.O_CREAT |
+          fsConstants.O_EXCL |
+          fsConstants.O_WRONLY |
+          (context.platform === "win32" ? 0 : fsConstants.O_NOFOLLOW),
+        0o600,
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+      throw error;
+    }
+  } catch (error) {
+    throw context.platform === "win32" ? classifyWindowsPrivatePathFailure(stage, error) : error;
+  }
+  try {
     let windowsIdentity: WindowsPrivatePathIdentity | undefined;
     if (context.platform === "win32") {
       const opened = fstatSync(descriptor);
       assertWindowsPrivateFileMetadata(opened);
       windowsIdentity = windowsPrivatePathIdentity(opened);
-      assertWindowsPrivateFileBinding(context.windowsDirectory!, tempPath, windowsIdentity);
+      assertWindowsPrivateFileBinding(context.windowsDirectory!, path, windowsIdentity);
     }
     writeFileSync(descriptor, content, "utf8");
     if (context.platform === "win32") {
       const written = fstatSync(descriptor);
       assertWindowsPrivateFileMetadata(written);
       assertWindowsIdentity(windowsIdentity!, written);
-      assertWindowsPrivateFileBinding(context.windowsDirectory!, tempPath, windowsIdentity!);
+      assertWindowsPrivateFileBinding(context.windowsDirectory!, path, windowsIdentity!);
     }
     stage = "file-flush";
     fsyncSync(descriptor);
@@ -616,12 +672,12 @@ function prepareLockfileClaim(
       const flushed = fstatSync(descriptor);
       assertWindowsPrivateFileMetadata(flushed);
       assertWindowsIdentity(windowsIdentity!, flushed);
-      assertWindowsPrivateFileBinding(context.windowsDirectory!, tempPath, windowsIdentity!);
+      assertWindowsPrivateFileBinding(context.windowsDirectory!, path, windowsIdentity!);
       assertWindowsPrivateDirectoryStable(context.windowsDirectory!);
     }
     closeSync(descriptor);
     descriptor = undefined;
-    return tempPath;
+    return true;
   } catch (error) {
     if (descriptor !== undefined) {
       try {
@@ -629,10 +685,64 @@ function prepareLockfileClaim(
       } catch {}
     }
     try {
-      unlinkSync(tempPath);
+      unlinkSync(path);
     } catch {}
     throw context.platform === "win32" ? classifyWindowsPrivatePathFailure(stage, error) : error;
   }
+}
+
+const MAX_RECLAIM_HANDOFFS = 4;
+
+// Only the process that creates the reclaim claim named after the exact stale
+// lock content may delete that lock, so two reclaimers of one dead owner can
+// never delete each other's fresh lock. A reclaim claim whose own owner died
+// is taken over the same way, one level up.
+function reclaimStaleLockfile(
+  dataDir: string,
+  lockPath: string,
+  stale: string,
+  claimContent: string,
+  context: AllowedSendersStorageContext,
+): void {
+  const abandonedClaims: string[] = [];
+  let target = stale;
+  for (let handoff = 0; handoff < MAX_RECLAIM_HANDOFFS; handoff++) {
+    const claimPath = `${lockPath}.reclaim.${createHash("sha256").update(target).digest("hex").slice(0, 32)}`;
+    if (!writeExclusiveClaim(claimPath, claimContent, context)) {
+      const holder = inspectLockClaim(dataDir, claimPath, context);
+      if (holder.state !== "stale") return;
+      abandonedClaims.push(claimPath);
+      target = holder.content;
+      continue;
+    }
+    try {
+      const current = inspectLockClaim(dataDir, lockPath, context);
+      if (current.state === "stale" && current.content === stale) {
+        try {
+          unlinkSync(lockPath);
+          if (context.platform === "win32") {
+            assertWindowsPrivateDirectoryStable(context.windowsDirectory!);
+          }
+        } catch (error) {
+          if (context.platform === "win32" && (error as NodeJS.ErrnoException).code !== "ENOENT") {
+            throw classifyWindowsPrivatePathFailure("rename", error);
+          }
+        }
+      }
+      for (const abandoned of abandonedClaims) removeLockfileClaim(abandoned, context);
+    } finally {
+      removeLockfileClaim(claimPath, context);
+    }
+    return;
+  }
+}
+
+function lockAcquisitionFailed(
+  lockPath: string,
+  context: AllowedSendersStorageContext,
+): LockfileContentionError {
+  if (context.platform === "win32") return new WindowsLockfileContentionError();
+  return new LockfileContentionError(say("telegram.security.lockFailed", { path: lockPath }));
 }
 
 function acquireLockfile(
@@ -642,7 +752,10 @@ function acquireLockfile(
   const lockPath = join(dataDir, LOCK_FILE);
   const token = randomUUID();
   const content = `${process.pid}\n${new Date().toISOString()}\n${token}`;
-  const tempPath = prepareLockfileClaim(lockPath, content, token, context);
+  const tempPath = `${lockPath}.tmp.${token}`;
+  if (!writeExclusiveClaim(tempPath, content, context)) {
+    throw lockAcquisitionFailed(lockPath, context);
+  }
   let windowsIdentity: WindowsPrivatePathIdentity | undefined;
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -658,24 +771,10 @@ function acquireLockfile(
         return { path: lockPath, content, windowsIdentity };
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-        const stale =
-          context.platform === "win32"
-            ? windowsLockfileIsStale(dataDir, lockPath)
-            : lockfileIsStale(lockPath);
-        if (stale) {
-          try {
-            unlinkSync(lockPath);
-            if (context.platform === "win32") {
-              assertWindowsPrivateDirectoryStable(context.windowsDirectory!);
-            }
-          } catch (error) {
-            if (
-              context.platform === "win32" &&
-              (error as NodeJS.ErrnoException).code !== "ENOENT"
-            ) {
-              throw classifyWindowsPrivatePathFailure("rename", error);
-            }
-          }
+        const holder = inspectLockClaim(dataDir, lockPath, context);
+        if (holder.state === "missing") continue;
+        if (holder.state === "stale") {
+          reclaimStaleLockfile(dataDir, lockPath, holder.content, content, context);
           continue;
         }
         if (context.platform === "win32") throw new WindowsLockfileContentionError();
@@ -687,8 +786,7 @@ function acquireLockfile(
         );
       }
     }
-    if (context.platform === "win32") throw new WindowsLockfileContentionError();
-    throw new LockfileContentionError(say("telegram.security.lockFailed", { path: lockPath }));
+    throw lockAcquisitionFailed(lockPath, context);
   } catch (error) {
     throw context.platform === "win32" && !(error instanceof LockfileContentionError)
       ? classifyWindowsPrivatePathFailure("rename", error)
@@ -909,9 +1007,9 @@ function withAllowedSendersLock<T>(
 }
 
 function publishAccessFenceLocked(dataDir: string, context: AllowedSendersStorageContext): void {
-  uncertainAccessFences.add(dataDir);
   fileCache.delete(dataDir);
   writeFileDurably(join(dataDir, ACCESS_RESET_MARKER), "reset\n", context);
+  markAccessFenceUncertain(dataDir);
   syncDirectory(dataDir, context);
 }
 
@@ -924,7 +1022,7 @@ function removeAccessFenceLocked(dataDir: string, context: AllowedSendersStorage
     syncDirectory(dataDir, context);
     uncertainAccessFences.delete(dataDir);
   } catch (error) {
-    uncertainAccessFences.add(dataDir);
+    markAccessFenceUncertain(dataDir);
     if (unlinked) {
       if (context.platform === "win32") {
         writeFileDurably(markerPath, "reset\n", context);
@@ -993,7 +1091,7 @@ function commitAllowedSendersLocked(
       throw new AllowedSendersCommitUncertainError(dataDir, error);
     }
   } catch (error) {
-    uncertainAccessFences.add(dataDir);
+    markAccessFenceUncertain(dataDir);
     fileCache.delete(dataDir);
     throw error;
   }
@@ -1008,25 +1106,48 @@ function recoveryState(current: AllowedSenders | null): AllowedSenders {
   };
 }
 
-function mutateAllowedSenders(
+// Recovery replaces whatever is on disk, so an unreadable allowlist must not block it.
+function loadAllowedSendersForRecovery(
   dataDir: string,
-  transform: (current: AllowedSenders | null) => AllowedSenders,
+  platform: NodeJS.Platform,
+): AllowedSenders | null {
+  try {
+    return loadFromFile(dataDir, platform);
+  } catch (error) {
+    if (error instanceof WindowsPrivatePathPolicyError && error.category === "corruption") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+// A transform that returns `current` unchanged, including null, writes nothing.
+function mutateAllowedSenders<Next extends AllowedSenders | null>(
+  dataDir: string,
+  transform: (current: AllowedSenders | null) => Next,
   recoverPendingFence: boolean,
   options: AllowedSendersStorageOptions,
-): AllowedSenders {
+): Next {
   return withAllowedSendersLock(
     dataDir,
     (context) => {
-      let current = loadFromFile(dataDir, context.platform);
+      let current: AllowedSenders | null;
       if (accessFenceActive(dataDir, context.platform)) {
         if (!recoverPendingFence) {
           throw new AllowedSendersRecoveryRequiredError(dataDir, { platform: context.platform });
         }
-        current = commitAllowedSendersLocked(dataDir, recoveryState(current), context);
+        current = commitAllowedSendersLocked(
+          dataDir,
+          recoveryState(loadAllowedSendersForRecovery(dataDir, context.platform)),
+          context,
+        );
+      } else {
+        current = loadFromFile(dataDir, context.platform);
       }
       const next = transform(current);
-      if (next === current) return next;
-      return commitAllowedSendersLocked(dataDir, next, context);
+      if (next === current || next === null) return next;
+      commitAllowedSendersLocked(dataDir, next, context);
+      return next;
     },
     options,
   );
@@ -1049,7 +1170,7 @@ export function resetDesktopAllowedSenders(
     (context) => {
       commitAllowedSendersLocked(
         dataDir,
-        recoveryState(loadFromFile(dataDir, context.platform)),
+        recoveryState(loadAllowedSendersForRecovery(dataDir, context.platform)),
         context,
       );
     },
@@ -1069,7 +1190,7 @@ export function bindDesktopTelegramAccess(
     dataDir,
     (context) => {
       const pendingReset = accessFenceActive(dataDir, context.platform);
-      const current = loadFromFile(dataDir, context.platform);
+      const current = loadAllowedSendersForRecovery(dataDir, context.platform);
       if (!pendingReset && current?.desktopBotId === desktopBotId) return "preserved";
       commitAllowedSendersLocked(dataDir, { ...defaultPairingState(), desktopBotId }, context);
       return "reset";
@@ -1330,7 +1451,7 @@ export function addSender(
 ): void {
   assertSenderId(senderId);
   const nowIso = new Date().toISOString();
-  saveAllowedSenders(
+  mutateAllowedSenders(
     dataDir,
     (current) => {
       const base = current ?? defaultPairingState();
@@ -1349,6 +1470,7 @@ export function addSender(
         primaryOperator: base.primaryOperator ?? senderId,
       };
     },
+    true,
     options,
   );
 }
@@ -1411,10 +1533,9 @@ export function removeSender(
   mutateAllowedSenders(
     dataDir,
     (current) => {
-      if (!current) return defaultPairingState();
-      if (!current.allowFrom.includes(senderId)) return current;
+      if (!current || !current.allowFrom.includes(senderId)) return current;
       const filtered = current.allowFrom.filter((id) => id !== senderId);
-      const { [senderId]: _dropped, ...remainingAddedAt } = current.addedAt;
+      const { [senderId]: _dropped, ...remainingAddedAt } = current.addedAt ?? {};
       return {
         ...current,
         allowFrom: filtered,

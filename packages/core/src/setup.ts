@@ -25,7 +25,7 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync, unlinkSync, chmodSy
 import { join } from "node:path";
 import { stringify as toYaml } from "yaml";
 import { type BinaryConfig, binaryEnvVar } from "./binary.js";
-import { CONFIG_DIR, CONFIG_FILE, envInt, readConfigYaml } from "./config.js";
+import { CONFIG_DIR, CONFIG_FILE, configuredDataDir, envInt, readConfigYaml } from "./config.js";
 import { isKeylessProvider } from "./runtime-config.js";
 import { modelCatalogSelectorConfiguration } from "./model-catalog.js";
 import { openModelCatalog } from "./model-catalog-owner.js";
@@ -294,8 +294,7 @@ export async function selectSetupLanguage(
 }
 
 export async function runSetup(binary: BinaryConfig): Promise<void> {
-  const previous = readConfigYaml();
-  const dataDir = typeof previous.data_dir === "string" ? previous.data_dir : CONFIG_DIR;
+  const dataDir = configuredDataDir();
   const modelCatalog = openModelCatalog({
     installationRoot: dataDir,
     cacheDirectory: join(dataDir, "config", "model-catalog", "cli-setup"),
@@ -674,6 +673,7 @@ async function _runWizardCore(
     });
     handleCancel(ok, ctx, binary);
     if (!ok) {
+      _printOrphanCleanup(ctx, binary);
       log.info(say("cli.setup.noChangesWritten"));
       return;
     }
@@ -708,6 +708,9 @@ async function _runWizardCore(
       process.exit(1);
     }
   }
+  // config.yaml now references every secret created this run, so a later
+  // failure or Ctrl+C must not offer to delete them as orphans.
+  ctx.createdThisRun.length = 0;
 
   // Operator capture runs AFTER config.yaml is committed: cancelling at the
   // confirm-write prompt above leaves no orphan allowed-senders.json. Only fires
@@ -732,7 +735,8 @@ async function runOperatorCaptureStep(
   binary: BinaryConfig,
   ctx: WizardCtx,
 ): Promise<void> {
-  const existing = loadAllowedSenders(CONFIG_DIR);
+  const dataDir = configuredDataDir();
+  const existing = loadAllowedSenders(dataDir);
   const hasAllowlist = existing.allowFrom.length > 0;
   if (hasAllowlist) {
     const reCapture = await confirm({
@@ -752,17 +756,19 @@ async function runOperatorCaptureStep(
     }
   }
 
+  const timeoutMs = envInt(binaryEnvVar(binary.binaryName, "SETUP_CAPTURE_TIMEOUT_MS")) ?? 60_000;
   log.info(
     say("cli.setup.setupWillRegisterYourTelegramAccount", {
       telegram: "Telegram",
-      seconds: cliPhrasebook().format.number(60, { useGrouping: false }),
+      seconds: cliPhrasebook().format.number(Math.round(timeoutMs / 1000), {
+        useGrouping: false,
+      }),
     }),
   );
-  const timeoutMs = envInt(binaryEnvVar(binary.binaryName, "SETUP_CAPTURE_TIMEOUT_MS")) ?? 60_000;
   const result = await captureAndPersistOperator({
     botToken,
     binary,
-    dataDir: CONFIG_DIR,
+    dataDir,
     phrasebook: cliPhrasebook(),
     timeoutMs,
     confirm: async (info) => {
@@ -795,6 +801,8 @@ async function runOperatorCaptureStep(
       );
       return;
     case "timeout":
+    case "skipped":
+    case "polling-failed":
       log.warn(
         say("cli.setup.noPairingCodeReceivedWithinThe", {
           binaryName: binary.binaryName,

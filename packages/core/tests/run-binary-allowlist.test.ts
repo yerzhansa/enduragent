@@ -234,7 +234,10 @@ describe("startup-capture predicate (T3)", () => {
       status: "timeout" as const,
       botUsername: "testbot",
     }));
-    vi.doMock("../src/channels/operator-capture.js", () => ({
+    vi.doMock("../src/channels/operator-capture.js", async () => ({
+      ...(await vi.importActual<typeof import("../src/channels/operator-capture.js")>(
+        "../src/channels/operator-capture.js",
+      )),
       captureAndPersistOperator: captureFn,
     }));
 
@@ -422,7 +425,10 @@ describe("startup-capture predicate (T3)", () => {
       status: "getme-failed" as const,
       reason: "401",
     }));
-    vi.doMock("../src/channels/operator-capture.js", () => ({
+    vi.doMock("../src/channels/operator-capture.js", async () => ({
+      ...(await vi.importActual<typeof import("../src/channels/operator-capture.js")>(
+        "../src/channels/operator-capture.js",
+      )),
       captureAndPersistOperator: captureFn,
     }));
     vi.doMock("../src/config.js", async () => {

@@ -76,7 +76,9 @@ vi.mock("node:fs", async () => {
     },
     readFileSync: (...args: Parameters<typeof actual.readFileSync>) => {
       const read = () => Reflect.apply(actual.readFileSync, actual, args);
-      return fileName(args[0]) === ".allowed-senders.lock" ? runFaultable("read:lock", read) : read();
+      return fileName(args[0]) === ".allowed-senders.lock"
+        ? runFaultable("read:lock", read)
+        : read();
     },
     closeSync: (descriptor: number) => {
       try {
@@ -1368,9 +1370,9 @@ describe("saveAllowedSenders — PID lockfile", () => {
     addSender(dataDir, "67890");
 
     expect(loadAllowedSenders(dataDir).allowFrom).toEqual(["12345", "67890"]);
-    expect(readdirSync(dataDir).filter((entry) => entry.startsWith(".allowed-senders.lock"))).toEqual(
-      [],
-    );
+    expect(
+      readdirSync(dataDir).filter((entry) => entry.startsWith(".allowed-senders.lock")),
+    ).toEqual([]);
   });
 
   it("malformed lockfile is treated as contention and preserved", () => {
