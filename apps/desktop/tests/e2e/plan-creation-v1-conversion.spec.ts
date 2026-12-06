@@ -4,12 +4,14 @@ import {
   loadV1Fixture,
   type V1FixtureName,
 } from "../../../../packages/coach/tests/helpers/plan-creation-v1-fixtures.js";
+import { askForChange } from "../helpers/calendar-app.js";
 import {
   activate,
   answeredRow,
   answers,
   coachPage,
   draftCard,
+  draftChip,
   launchFlow,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
@@ -90,6 +92,83 @@ test.describe("An unfinished Plan creation from the 10-question intake", () => {
         goal: { kind: "focus", focus: "general", weeks: 8 },
         limits: null,
       });
+    } finally {
+      await scenario.finish();
+    }
+  });
+
+  test("opens a creation in review on a Draft for its race, and activates it", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
+      await backend.syncFtp();
+      await backend.landIcuEstimates([19980104], 276);
+      await landV1Creation(backend, databasePath, "in-review-event");
+    });
+    try {
+      const { page, backend } = scenario;
+      await coachPage(page).click();
+      const draft = draftCard(page);
+      await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
+        "16 weeks to Valley Gran Fondo",
+      );
+      const carried = answers(page);
+      await expect(carried.locator('[data-parity="draft.answer.goal"]')).toContainText(
+        "Valley Gran Fondo · Sat 25 Apr",
+      );
+      await expect(carried.locator('[data-parity="draft.answer.week"]')).toContainText(
+        "6 h · ride days change · longest 2 h",
+      );
+      const limits = carried.locator('[data-parity="draft.answer.limits"]');
+      await expect(limits).toContainText(" every Wed");
+      await expect(limits).toContainText("Rides up to 1 h 30 until Sun 25 Jan");
+      await expect(draftChip(page, /^Any days$/u)).toBeVisible();
+      await expect(
+        draftChip(page, /^FTP 276 W$/u),
+        "the confirmed eFTP carries over",
+      ).toBeVisible();
+      await expect(
+        draft.locator('[data-parity="draft.phases"]').getByRole("img"),
+        "a race Plan ends on its Race phase",
+      ).toHaveAttribute("aria-label", /^Weekly time over 16 weeks: Base .+, and Race /u);
+
+      await activate(page);
+      await expect(draft).toHaveCount(0);
+      await expect
+        .poll(async () => (await backend.library()).active?.name)
+        .toBe("Valley Gran Fondo");
+    } finally {
+      await scenario.finish();
+    }
+  });
+});
+
+test.describe("An active Plan from the 10-question intake", () => {
+  test("still takes a Plan Change", async ({ playwright }, testInfo) => {
+    test.setTimeout(150_000);
+    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
+      await landV1Creation(backend, databasePath, "activated-fixed-week-with-an-eftp");
+    });
+    try {
+      const { page } = scenario;
+      await askForChange(scenario, "Keep Monday rides to 30 minutes", {
+        kind: "weekday-duration",
+        day: 1,
+        minutes: 30,
+      });
+      const card = page
+        .locator('[data-conversation-projection^="plan-change"]')
+        .getByRole("region", { name: "Limit weekday duration", exact: true });
+      await expect(card.getByText("Pending", { exact: true })).toBeVisible();
+      await expect(card, "the v1 Plan's Monday ride is cut to 30 minutes").toContainText(
+        "Controlled effort5 Jan 1998 · 90 min → 5 Jan 1998 · 30 min",
+      );
+      await card.getByRole("button", { name: "Apply to Plan", exact: true }).click();
+      await expect(page.locator("#plan-changes-notice")).toContainText(
+        "Change applied to your Plan.",
+      );
+      await expect(card.getByText("Applied", { exact: true })).toBeVisible();
     } finally {
       await scenario.finish();
     }
