@@ -1,8 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   answeredRow,
+  draftCard,
+  draftChip,
   launchFlow,
   pickFocus,
+  skipLimits,
   startCreation,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
@@ -179,6 +182,61 @@ test.describe("Plan creation's usual week step", () => {
         baseline: "starting-again",
         source: { kind: "athlete" },
       });
+    } finally {
+      await scenario.finish();
+    }
+  });
+
+  test("edits a week filled in from intervals.icu, and the ride-days box makes it flexible", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(150_000);
+    const scenario = await launchFlow(playwright, testInfo);
+    try {
+      const { page, backend } = scenario;
+      await startCreation(page);
+      await backend.seedUsualWeekHistory();
+      await pickFocus(page, "General fitness");
+      const week = stepCard(page, "week");
+      const hours = week.getByRole("group", { name: "Hours a week" });
+      const longest = week.getByRole("group", { name: "Longest ride" });
+      await hours.getByRole("button", { name: "More", exact: true }).click();
+      await expect(hours).toContainText("7 h 30");
+      await longest.getByRole("button", { name: "Longer", exact: true }).click();
+      await expect(longest).toContainText("3 h 30");
+      const monday = week.getByRole("button", { name: "Monday", exact: true });
+      await monday.click();
+      await expect(monday).toHaveAttribute("aria-pressed", "true");
+
+      const flexible = week.getByRole("checkbox", {
+        name: "My ride days change from week to week",
+      });
+      await flexible.check();
+      await expect(monday, "a flexible week asks for no ride days").toHaveCount(0);
+      await expect(week).toContainText("You pick a day for each workout during the week.");
+      await flexible.uncheck();
+      await expect(monday, "the ride days come back as they were").toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(week).not.toContainText("You pick a day for each workout during the week.");
+      await flexible.check();
+      await week.getByRole("button", { name: "Looks right", exact: true }).click();
+      await expect(stepCard(page, "limits")).toBeVisible();
+      await expect(answeredRow(page, "week")).toContainText(
+        "7 h 30 · ride days change · longest 3 h 30",
+      );
+
+      await skipLimits(page);
+      await expect(draftChip(page, /^Any days$/u)).toBeVisible();
+      await expect(draftChip(page, /^Up to 7 h 30 a week$/u)).toBeVisible();
+      await expect(draftChip(page, /^Longest 3 h 30$/u)).toBeVisible();
+      const firstWeek = draftCard(page).getByRole("region", { name: "Week 1", exact: true });
+      await expect(firstWeek.getByText("Any day", { exact: true }).first()).toBeVisible();
+      await expect(
+        firstWeek.getByText(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ Jan$/u),
+        "a flexible week dates no workout",
+      ).toHaveCount(0);
     } finally {
       await scenario.finish();
     }

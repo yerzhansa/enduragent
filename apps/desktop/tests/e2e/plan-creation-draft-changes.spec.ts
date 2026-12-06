@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { PlanCreationCardDraft } from "@enduragent/coach-contract";
 import {
   acceptHistoryWeek,
   answers,
@@ -19,6 +20,13 @@ async function card(scenario: FlowScenario) {
   const value = await scenario.backend.card();
   if (value === null) throw new TypeError("Plan creation is not open");
   return value;
+}
+
+function hardestWeek(draft: PlanCreationCardDraft | null): number {
+  if (draft === null) throw new TypeError("Plan creation has no Draft");
+  return Math.max(
+    ...draft.weeks.map((week) => week.workouts.filter((workout) => workout.kind === "hard").length),
+  );
 }
 
 function quickChanges(page: Page) {
@@ -58,14 +66,20 @@ test.describe("Plan creation's Draft changes", () => {
       const offered = quickChanges(page);
       await expect(offered).toContainText("Quick changes");
 
-      const hardDays = (await card(scenario)).draft?.input.overrides.maxHardSessionsPerWeek;
+      const hardDays = hardestWeek((await card(scenario)).draft);
+      expect(
+        hardDays,
+        "One less hard day is offered for a week with two hard days or more",
+      ).toBeGreaterThanOrEqual(2);
       await offered.getByRole("button", { name: "One less hard day", exact: true }).click();
+      const fewer = hardDays - 1;
       await expect
         .poll(async () => (await card(scenario)).overrides.maxHardSessionsPerWeek)
-        .toBeDefined();
-      const fewer = (await card(scenario)).overrides.maxHardSessionsPerWeek ?? 0;
-      expect(fewer, "one less hard day lowers the weekly cap").toBeGreaterThan(0);
-      if (hardDays !== undefined) expect(fewer).toBeLessThan(hardDays);
+        .toBe(fewer);
+      expect(
+        hardestWeek((await card(scenario)).draft),
+        "no week of the rebuilt Draft has more hard days than the new cap",
+      ).toBe(fewer);
 
       await offered.getByRole("button", { name: "Longer weekend ride", exact: true }).click();
       await expect(draftChip(page, /^Longest 3 h 30/u)).toBeVisible();
@@ -149,6 +163,92 @@ test.describe("Plan creation's Draft changes", () => {
       expect(afterWeek.limits).toEqual(before.limits);
       expect(afterWeek.overrides).toEqual(before.overrides);
       await expect(answers(page)).toContainText("No rides on Fri");
+    } finally {
+      await scenario.finish();
+    }
+  });
+
+  test("reopens Limits from the Draft, and Back to Draft keeps the confirmed limits", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(150_000);
+    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+      await backend.syncFtp();
+      await backend.landIcuEstimates([19980104], 276);
+    });
+    try {
+      const { page, backend } = scenario;
+      await reachDraft(scenario, "General fitness");
+      const row = answers(page).locator('[data-parity="draft.answer.limits"]');
+      await expect(row).toContainText("No rides on Fri");
+      await row.getByRole("button", { name: "Change", exact: true }).click();
+
+      const limits = stepCard(page, "limits");
+      const chips = limits.getByRole("list", { name: "Limits in this Plan" });
+      await expect(chips.getByRole("listitem"), "Limits opens on the confirmed chips").toHaveText([
+        "No rides on Fri",
+      ]);
+      await expect(limits.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+      await limits.getByRole("button", { name: "Remove No rides on Fri" }).click();
+      await expect(limits.getByRole("button", { name: "Skip", exact: true })).toBeVisible();
+      await limits.getByRole("button", { name: "Back to Draft", exact: true }).click();
+      await expect(draftCard(page)).toBeVisible();
+      await expect(row, "Back to Draft drops the unconfirmed removal").toContainText(
+        "No rides on Fri",
+      );
+
+      await row.getByRole("button", { name: "Change", exact: true }).click();
+      await expect(chips.getByRole("listitem")).toHaveText(["No rides on Fri"]);
+      backend.checker.understandLimits("Rides up to 2 hours", {
+        rules: [{ kind: "max-duration", minutes: 120 }],
+        unmatched: [],
+      });
+      await limits.getByLabel("Limits to plan around").fill("Rides up to 2 hours");
+      await limits.getByLabel("Limits to plan around").press("Enter");
+      await expect(chips.getByRole("listitem")).toHaveText(["No rides on Fri", "Rides up to 2 h"]);
+      await limits.getByRole("button", { name: "Continue", exact: true }).click();
+      await expect(draftCard(page)).toBeVisible();
+      await expect(row).toContainText("No rides on Fri");
+      await expect(row).toContainText("Rides up to 2 h");
+      await expect(
+        draftChip(page, /^Starts Mon 5 Jan$/u),
+        "the Draft keeps its chips",
+      ).toBeVisible();
+    } finally {
+      await scenario.finish();
+    }
+  });
+
+  test("adds the first limit from the Draft, and Back to Draft adds nothing", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = await launchFlow(playwright, testInfo);
+    try {
+      const { page, backend } = scenario;
+      await startCreation(page);
+      await backend.seedUsualWeekHistory();
+      await pickFocus(page, "General fitness");
+      await acceptHistoryWeek(page);
+      await stepCard(page, "limits").getByRole("button", { name: "Skip", exact: true }).click();
+      const row = answers(page).locator('[data-parity="draft.answer.limits"]');
+      await expect(row).toContainText("None");
+      await row.getByRole("button", { name: "Add", exact: true }).click();
+
+      const limits = stepCard(page, "limits");
+      backend.checker.understandLimits(LIMIT, {
+        rules: [{ kind: "weekday-unavailable", day: 5 }],
+        unmatched: [],
+      });
+      await limits.getByLabel("Limits to plan around").fill(LIMIT);
+      await limits.getByLabel("Limits to plan around").press("Enter");
+      await expect(limits.getByRole("list", { name: "Limits in this Plan" })).toContainText(
+        "No rides on Fri",
+      );
+      await limits.getByRole("button", { name: "Back to Draft", exact: true }).click();
+      await expect(draftCard(page)).toBeVisible();
+      await expect(row).toContainText("None");
+      await expect(row.getByRole("button", { name: "Add", exact: true })).toBeVisible();
     } finally {
       await scenario.finish();
     }
