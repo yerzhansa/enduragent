@@ -14,6 +14,8 @@ export const state = (v: Vars) => {
   if (v.slot === "tapConfirm") return "Tap waits for the intervals.icu confirm";
   if (v.slot === "keepEasy") return "Keep it easy confirm open";
   if (v.slot === "A" || v.slot === "B") return `Main Chat proposal ${String(v.slot)} pending`;
+  if (v.standing !== "none" && v.rode === true)
+    return `Today: ${String(v.standing)} applied, then a ride synced`;
   if (v.standing !== "none") return `Today: ${String(v.standing)} applied`;
   return "Today as planned";
 };

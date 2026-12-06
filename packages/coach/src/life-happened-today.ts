@@ -84,14 +84,14 @@ export function lifeHappenedToday(input: {
   readonly completedWorkoutIds: ReadonlySet<string>;
   readonly rodeToday: boolean;
 }): LifeHappenedToday | null {
+  if (input.rodeToday) return null;
   const episode = standingEpisode(input.changes, input.date);
   if (episode !== null) {
     const { original, applied } = episode;
     if (input.completedWorkoutIds.has(original.id)) return null;
-    const taken = input.draft.weeks.some((week) =>
+    const open = !input.draft.weeks.some((week) =>
       week.workouts.some((workout) => workout.date === input.date && workout.id !== original.id),
     );
-    const open = !input.rodeToday && !taken;
     return {
       date: input.date,
       draft: input.draft,
@@ -101,7 +101,6 @@ export function lifeHappenedToday(input: {
       undo: open,
     };
   }
-  if (input.rodeToday) return null;
   const original = input.draft.weeks
     .flatMap((week) => week.workouts)
     .find(

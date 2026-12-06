@@ -23,7 +23,8 @@ export type TapFlag =
   | "TapConfirmRefusedOnceRidden"
   | "ReplaceAndUndoNeedFreeToday"
   | "UndoStartsFromFirstTap"
-  | "TapChecksExpectedVersion";
+  | "TapChecksExpectedVersion"
+  | "EpisodeEndsOnceRidden";
 
 export type KeepEasyFlag =
   | "KeepEasyRefusedWhileRunning"
@@ -347,6 +348,15 @@ export const MODELS: readonly ModelSpec[] = [
             s.code(s.block(TAP, TAP_INSIDE)),
           ),
       },
+      {
+        name: "EpisodeEndsOnceRidden",
+        says: "life-happened-today.ts lifeHappenedToday() returns null once today's ride synced, before it looks for a standing episode, so no Life happened section stays on today",
+        read: (s) => {
+          const body = todayBody(s);
+          const episode = body.indexOf("standingEpisode(");
+          return episode >= 0 && /if\s*\(\s*input\.rodeToday\s*\)\s*return\s+null\b/.test(body.slice(0, episode));
+        },
+      },
     ],
     rules: [
       {
@@ -488,6 +498,27 @@ export const MODELS: readonly ModelSpec[] = [
         ],
         breakWith: [{ TapChecksExpectedVersion: false }],
         witness: "WitnessStaleTap",
+      },
+      {
+        name: "LifeHappenedEndsOnceRidden",
+        says: "Once a ride for today synced, today shows no Life happened section (no options, pressed option, result line or Undo), whether or not a tap stands.",
+        harm: "After the athlete rode, today's popover still shows Life happened with the tap's pressed option and result line, against ADR-0094.",
+        breaksWhen: [
+          {
+            when: (f) => !f.EpisodeEndsOnceRidden,
+            fixedWith: { EpisodeEndsOnceRidden: true },
+            finding: "LH-8",
+            because: "life-happened-today.ts lifeHappenedToday() keeps a standing episode's view after today's ride synced",
+          },
+          {
+            when: (f) => !f.NoOptionsOnceRidden,
+            fixedWith: { NoOptionsOnceRidden: true },
+            finding: "LH-6",
+            because: "life-happened-today.ts lifeHappenedToday() offers every option once today's ride synced before any tap",
+          },
+        ],
+        breakWith: [{ EpisodeEndsOnceRidden: false }, { NoOptionsOnceRidden: false }],
+        witness: "WitnessRideAfterTap",
       },
     ],
     steps: {
