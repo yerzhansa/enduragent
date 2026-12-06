@@ -1,4 +1,8 @@
-import type { PlanCreationLimitRule, PlanCreationWeek } from "@enduragent/coach-contract";
+import type {
+  PlanCreationCardModel,
+  PlanCreationLimitRule,
+  PlanCreationWeek,
+} from "@enduragent/coach-contract";
 import { describe, expect, it, vi } from "vitest";
 import { CHAT_PLAN_CREATION_FAILURE_COPY } from "../src/chat/controller-helpers";
 import {
@@ -109,6 +113,35 @@ describe("plan creation flow", () => {
       error: null,
       focusRequest: { target: "step" },
     });
+  });
+
+  it("starts a fresh card after a discard when an earlier start lost its reply", async () => {
+    const lost = planCreationCard("goal");
+    const fresh = planCreationCard("goal", { creationId: "01J0000000000000000000000E" });
+    const replies = new Map<unknown, PlanCreationCardModel>();
+    const test = harness({
+      "plan_creation.start": ({ commandId }) => {
+        const replay = replies.get(commandId);
+        if (replay !== undefined)
+          return { status: "started", outcome: "resumed", planCreation: replay };
+        if (replies.size === 0) {
+          replies.set(commandId, lost);
+          throw new TypeError("connection lost");
+        }
+        replies.set(commandId, fresh);
+        return { status: "started", outcome: "created", planCreation: fresh };
+      },
+      "plan_creation.discard": () => ({ status: "discarded" }),
+    });
+    test.flow.receive(null);
+    await test.flow.start();
+    test.flow.receive(lost);
+    test.flow.openDiscard();
+    await test.flow.confirmDiscard();
+
+    await test.flow.start();
+
+    expect(test.flow.surface().value?.creationId).toBe(fresh.creationId);
   });
 
   it("keeps only the newest answer for a key while an earlier one is still saving", async () => {
@@ -411,20 +444,23 @@ describe("plan creation flow", () => {
         quickChanges: [],
       }),
     ],
-  ])("does not open activation when the card %s while the Plan library is read", async (_, next) => {
-    const list = deferred<unknown>();
-    const test = harness({ "plan.list": () => list.promise });
-    test.flow.receive(planCreationCard("draft"));
-    const opening = test.flow.openActivate();
-    await vi.waitFor(() => expect(test.sent("plan.list")).toHaveLength(1));
+  ])(
+    "does not open activation when the card %s while the Plan library is read",
+    async (_, next) => {
+      const list = deferred<unknown>();
+      const test = harness({ "plan.list": () => list.promise });
+      test.flow.receive(planCreationCard("draft"));
+      const opening = test.flow.openActivate();
+      await vi.waitFor(() => expect(test.sent("plan.list")).toHaveLength(1));
 
-    test.flow.receive(next);
-    list.resolve({ active: null });
-    await opening;
+      test.flow.receive(next);
+      list.resolve({ active: null });
+      await opening;
 
-    expect(test.flow.surface()).toMatchObject({ activateConfirmationOpen: false, busy: false });
-    expect(test.flow.blocksWork()).toBe(false);
-  });
+      expect(test.flow.surface()).toMatchObject({ activateConfirmationOpen: false, busy: false });
+      expect(test.flow.blocksWork()).toBe(false);
+    },
+  );
 
   it("does not open activation for a Draft with no workouts", async () => {
     const card = planCreationCard("draft", {
