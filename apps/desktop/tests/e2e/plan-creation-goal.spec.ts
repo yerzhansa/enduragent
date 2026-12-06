@@ -1,8 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { syncRaces } from "../helpers/plan-creation-sources.js";
 import {
+  acceptHistoryWeek,
   answeredRow,
+  answers,
+  draftCard,
   launchFlow,
   pickFocus,
+  skipLimits,
   startCreation,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
@@ -129,6 +134,78 @@ test.describe("Plan creation's goal step", () => {
         name: "Hill Climb",
         date: "1998-04-19",
       });
+    } finally {
+      await scenario.finish();
+    }
+  });
+
+  test("lists every upcoming A, B and C race by date, unselected, and takes the one tapped", async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(150_000);
+    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+      syncRaces(backend, [
+        {
+          id: 51,
+          name: "Valley Gran Fondo",
+          start_date_local: "1998-04-19T08:00:00",
+          category: "RACE_A",
+        },
+        {
+          id: 52,
+          name: "Spring Classic",
+          start_date_local: "1998-03-01T09:00:00",
+          category: "RACE_B",
+        },
+        {
+          id: 53,
+          name: "Winter Crit",
+          start_date_local: "1998-02-01T10:00:00",
+          category: "RACE_C",
+        },
+        {
+          id: 54,
+          name: "December Cross",
+          start_date_local: "1997-12-20T10:00:00",
+          category: "RACE_A",
+        },
+      ]);
+    });
+    try {
+      const { page, backend } = scenario;
+      await startCreation(page);
+      const races = stepCard(page, "goal").getByRole("radiogroup", { name: "Races" });
+      const rows = races.locator('[data-parity="goal.race"]');
+      await expect(rows).toHaveCount(3);
+      await expect(races.getByRole("radio", { name: /^Another event/u })).toBeVisible();
+      await expect(rows.nth(0)).toContainText("Winter Crit");
+      await expect(rows.nth(0)).toContainText("Sun 1 Feb · C race · 4 weeks away");
+      await expect(rows.nth(1)).toContainText("Spring Classic");
+      await expect(rows.nth(1)).toContainText("Sun 1 Mar · B race · 8 weeks away");
+      await expect(rows.nth(2)).toContainText("Valley Gran Fondo");
+      await expect(rows.nth(2)).toContainText("Sun 19 Apr · A race · 15 weeks away");
+      for (const row of await rows.all())
+        await expect(row).toHaveAttribute("aria-checked", "false");
+      await expect(races, "a race already past is not offered").not.toContainText("December Cross");
+
+      await backend.seedUsualWeekHistory();
+      await rows.nth(1).click();
+      await expect(answeredRow(page, "goal")).toContainText("Spring Classic · Sun 1 Mar");
+      await acceptHistoryWeek(page);
+      await skipLimits(page);
+      await expect(draftCard(page).getByRole("heading", { level: 2 })).toHaveText(
+        "8 weeks to Spring Classic",
+      );
+      await answers(page)
+        .locator('[data-parity="draft.answer.goal"]')
+        .getByRole("button", { name: "Change", exact: true })
+        .click();
+      await expect(rows.nth(1), "the reopened goal step shows the race taken").toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      await expect(rows.nth(0)).toHaveAttribute("aria-checked", "false");
+      await expect(rows.nth(2)).toHaveAttribute("aria-checked", "false");
     } finally {
       await scenario.finish();
     }
