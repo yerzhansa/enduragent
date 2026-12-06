@@ -19,12 +19,12 @@
 EXTENDS Naturals
 
 CONSTANTS
-  HydratorClearsTaskBeforePublishingReady,       \* Finding AH-4 (FALSE in current code)
+  HydratorClearsTaskBeforePublishingReady,       \* Holding guard, fixed AH-4 (TRUE in current code)
   HydratorGuardsConcurrentLoad,                  \* Holding guard (TRUE in current code)
   RestartRequiredClearsAndLimitsRetry,           \* Holding guard (TRUE in current code)
   HydratorChecksDisposedBeforePublish,           \* Holding guard (TRUE in current code)
   HydratorChecksGenerationBeforePublish,         \* Holding guard (TRUE in current code)
-  HydratorKeepsAthleteLoadsOutOfBackgroundPoll   \* Finding AH-5 (FALSE in current code)
+  HydratorKeepsAthleteLoadsOutOfBackgroundPoll   \* Holding guard, fixed AH-5 (TRUE in current code)
 
 VARIABLES
   status,                       \* "idle" | "loading" | "ready" | "failed"
@@ -400,8 +400,8 @@ AtMostOneCurrentHydrationRequestInFlight == ~concurrentHydrationRequests
 SupersededReadNeverPublishes == ~publishedSupersededRead
 RestartRequiredNeverLoopsOrKeepsStaleTurns == ~restartLoopOrStaleTurns
 DisposedHydratorNeverPublishes == ~publishedAfterDispose
-
-\* --- Finding invariants ---
+\* Fixed AH-4 (release() frees task before the final publish) and AH-5 (loadEarlier()
+\* waits for the quiet poll, then reads, unless reload()/loadWindow() superseded it).
 SyncLoadEarlierOnReadyStartsNextPage == ~syncLoadEarlierDropped
 AthleteLoadEarlierNeverLostToBackgroundPoll == ~earlierLostToPoll
 
