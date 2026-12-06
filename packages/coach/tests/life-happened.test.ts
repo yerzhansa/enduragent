@@ -347,7 +347,7 @@ describe("Life happened on today's workout", () => {
     expect((await todayRows(test, planId)).map((row) => row.name)).toEqual([choice.name]);
   });
 
-  it("closes Undo and the options once another pool workout is chosen for today", async () => {
+  it("ends Life happened for today once another pool workout is chosen for today after a tap", async () => {
     const test = await harness();
     const { planId } = await test.activate("flexible", START);
     await test.approve(planId);
@@ -370,10 +370,7 @@ describe("Life happened on today's workout", () => {
       reason: "life-happened-unavailable",
     });
     expect((await todayRows(test, planId)).map((row) => row.name)).toEqual([second.name]);
-    expect((await read(test)).lifeHappened).toMatchObject({
-      applied: { option: "cant-ride", undo: false },
-      options: [],
-    });
+    expect((await read(test)).lifeHappened).toBeNull();
   });
 
   it("refuses a workout that is not today's Plan workout", async () => {
