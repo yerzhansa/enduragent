@@ -397,7 +397,7 @@
     "packages/coach/src/daemon/rpc-server.ts": 2038,
     "packages/coach/src/desktop-telegram-controller.ts": 1060,
     "packages/coach/src/enduragent.ts": 2574,
-    "packages/coach/src/plan-change-operations.ts": 870,
+    "packages/coach/src/plan-change-operations.ts": 868,
     "packages/core/src/agent/chat-store.ts": 1336,
     "packages/core/src/agent/transcript-store.ts": 2114,
     "packages/core/src/channels/allowed-senders.ts": 1287,
