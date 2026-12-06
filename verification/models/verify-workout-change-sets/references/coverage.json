@@ -1,5 +1,5 @@
 {
-  "syncCommit": "5ab4ad552",
+  "syncCommit": "9d5631a8a",
   "fingerprints": {
     "packages/core/src/workout-change-sets/service.ts :: export interface WorkoutChangeSets {": "2e82d8977acd",
     "packages/core/src/workout-change-sets/service.ts :: function serial<T>(": "df3fa0ec2483",
@@ -25,7 +25,7 @@
     "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", async (ctx) => {": "07c19a0fd73e",
     "packages/core/src/run-binary.ts :: export async function _promptProposalConfirm(": "b6399508ae16",
     "packages/core/src/run-binary.ts :: const terminalWorkoutApproval =": "64589dc6aa52",
-    "packages/core/src/run-binary.ts :: rl.on(\n      \"line\",": "a22e200fd998",
+    "packages/core/src/run-binary.ts :: rl.on(\n      \"line\",": "85d1dcffee1c",
     "packages/core/src/agent/confirmation-gate.ts :: export class ConfirmationGate {": "95adb8bb4b3f",
     "packages/engine/src/agent/coach-agent.ts :: async resetSession(chatId: string): Promise<{ memoryFlushed: boolean }> {": "9d19412433f9"
   }
