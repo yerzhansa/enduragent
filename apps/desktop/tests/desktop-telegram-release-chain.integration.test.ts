@@ -468,11 +468,6 @@ async function createFixture(): Promise<ReleaseChainFixture> {
       status: "rejected" as const,
       reason: "command-conflict" as const,
     }),
-    "plan_creation.answer": async () => ({
-      status: "rejected" as const,
-      reason: "no-unfinished-creation" as const,
-      planCreation: null,
-    }),
     sync: async () => ({
       schemaVersion: 1 as const,
       published: false,

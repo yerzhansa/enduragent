@@ -150,8 +150,15 @@ async function close(scenario: Scenario): Promise<void> {
 
 function goalQuestion(scenario: Scenario) {
   return scenario.page
-    .locator('[data-parity="question.card"][data-question="goal"]')
-    .getByRole("heading");
+    .locator('[data-parity="step.goal"]')
+    .getByRole("heading", { name: /What are you training for\?/u });
+}
+
+async function pickGeneralFitness(scenario: Scenario) {
+  await scenario.page
+    .locator('[data-parity="step.goal"]')
+    .getByRole("button", { name: /^General fitness/u })
+    .click();
 }
 
 function startRequests(scenario: Scenario) {
@@ -200,7 +207,7 @@ for (const appearance of appearances) {
       await expect(scenario.page.locator("#message")).toHaveValue("");
       expect(startRequests(scenario)).toHaveLength(1);
       await capture(scenario, "intake-from-calendar");
-      await scenario.page.locator('[data-parity="choice.row"][data-answer="fitness"]').click();
+      await pickGeneralFitness(scenario);
       await expect.poll(async () => (await scenario.backend.card())?.version).toBe(2);
       await navigation().getByRole("button", { name: "Calendar", exact: true }).click();
       await expect(noPlan()).toBeVisible();
@@ -235,7 +242,7 @@ for (const appearance of [appearances[0], appearances[3]]) {
       expect(startRequests(scenario)).toHaveLength(0);
       expect(await scenario.backend.card()).toMatchObject({ version: 1 });
       await capture(scenario, "intake-from-plain-words");
-      await scenario.page.locator('[data-parity="choice.row"][data-answer="fitness"]').click();
+      await pickGeneralFitness(scenario);
       await expect.poll(async () => (await scenario.backend.card())?.version).toBe(2);
       expect((await scenario.backend.library()).active).toBeNull();
     } finally {

@@ -5,7 +5,7 @@ import {
   digest,
   isHardKind,
 } from "./creation-draft-builder.js";
-import { rulesFor } from "./creation-limits.js";
+import { rulesFor, type CreationLimits } from "./creation-limits.js";
 import {
   combinedLimits,
   everyDayLimit,
@@ -13,7 +13,6 @@ import {
   weekdayLimit,
   type ChangeLimits,
   type FtpTestRemoval,
-  type PlanDayRules,
 } from "./ftp-test-move.js";
 import { validateManualPlanFtp } from "./plan-ftp.js";
 import { raceWindowStartKey } from "./race-window.js";
@@ -33,7 +32,7 @@ type Workout = CreationDraft["weeks"][number]["workouts"][number];
 
 export type LimitIntent = Exclude<ScheduleIntent, { kind: "ftp" | "choose-workout" }>;
 
-export type PlanRules = PlanDayRules & { readonly changes?: readonly LimitIntent[] };
+export type PlanRules = CreationLimits & { readonly changes?: readonly LimitIntent[] };
 
 const IMPORTANT_WEEK_MINUTES = 30;
 

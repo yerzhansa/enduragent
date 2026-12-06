@@ -56,11 +56,10 @@ function harness(
     if (next instanceof Error) throw next;
     return typeof next === "function" ? (next as () => Promise<T>)() : next;
   };
-  const call = vi.fn(
-    async (request: { readonly action: string }): Promise<PlanCalendarRpcResult> =>
-      request.action === "plan-details"
-        ? (reads.shift() ?? DETAILS)
-        : answer<PlanCalendarRpcResult>(saves, { status: "end-choice-saved" }),
+  const call = vi.fn(async (request: { readonly action: string }): Promise<PlanCalendarRpcResult> =>
+    request.action === "plan-details"
+      ? (reads.shift() ?? DETAILS)
+      : answer<PlanCalendarRpcResult>(saves, { status: "end-choice-saved" }),
   );
   const closePlan = vi.fn(async (_request: { readonly commandId: string }) =>
     answer<PlanCloseResult>(closes, {

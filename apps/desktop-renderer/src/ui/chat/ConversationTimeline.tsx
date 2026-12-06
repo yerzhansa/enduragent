@@ -1,4 +1,3 @@
-import type { PlanCreationCardModel } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import {
@@ -12,7 +11,6 @@ import { CoachDecisionPanel } from "./CoachDecisionPanel";
 import { CoachProgress } from "./Notice";
 import { HistoryControls } from "./HistoryControls";
 import { CurrentPlanChangeCards, PlanChangeCard, PlanChangeCheckDock } from "./PlanChangeCards";
-import { PlanCreationDock } from "./PlanCreationCards";
 import { calendarChangeRows } from "./PlanChangeReceipts";
 import { TranscriptItem, transcriptItemKey } from "./Transcript";
 import {
@@ -21,23 +19,6 @@ import {
   orderConversationRows,
   type ConversationProjectionRow,
 } from "./conversation-timeline";
-
-function planCreationDockVisible(input: {
-  readonly loaded: boolean;
-  readonly paused: boolean;
-  readonly model: PlanCreationCardModel | null;
-  readonly editing: boolean;
-}): boolean {
-  return (
-    input.loaded &&
-    !input.paused &&
-    input.model !== null &&
-    (input.editing ||
-      input.model.pendingCheck !== null ||
-      input.model.pendingCommitment !== null ||
-      input.model.openQuestion !== null)
-  );
-}
 
 function transcriptItemOccurredAtMs(item: ChatTranscriptItemView): number | null {
   switch (item.kind) {
@@ -71,18 +52,11 @@ function restoredCardProjection(
 
 export function ConversationTimeline(props: {
   readonly onDecisionEditorOpenChange: (open: boolean) => void;
-  readonly onPlanCreationEditorOpenChange: (open: boolean) => void;
   readonly onPlanChangeEditorOpenChange: (open: boolean) => void;
 }): ReactElement {
   const { say } = usePhrasebook();
   const timeline = useEnduragentStore((state) => state.chat.timeline);
   const messages = useEnduragentStore((state) => state.chat.messages);
-  const planCreation = useEnduragentStore((state) => state.chat.planCreation);
-  const planCreationLoaded = useEnduragentStore((state) => state.chat.planCreationLoaded);
-  const planCreationPaused = useEnduragentStore((state) => state.chat.planCreationPaused);
-  const planCreationEditing = useEnduragentStore(
-    (state) => state.chat.planCreationEditingKey !== null,
-  );
   const decision = useEnduragentStore((state) => state.chat.decision);
   const decisionPhase = useEnduragentStore((state) => state.chat.decisionPhase);
   const decisionLoadError = useEnduragentStore((state) => state.chat.decisionLoadError);
@@ -155,21 +129,6 @@ export function ConversationTimeline(props: {
           ? { kind: "coach-decision-availability" }
           : { kind: "coach-decision", id: decision.decisionId },
       value: <CoachDecisionPanel onCustomOpenChange={props.onDecisionEditorOpenChange} />,
-      occurredAtMs: null,
-    });
-  }
-  if (
-    planCreationDockVisible({
-      loaded: planCreationLoaded,
-      paused: planCreationPaused,
-      model: planCreation,
-      editing: planCreationEditing,
-    }) &&
-    planCreation !== null
-  ) {
-    projections.push({
-      projection: { kind: "plan-creation-dock", id: planCreation.creationId },
-      value: <PlanCreationDock onEditorOpenChange={props.onPlanCreationEditorOpenChange} />,
       occurredAtMs: null,
     });
   }

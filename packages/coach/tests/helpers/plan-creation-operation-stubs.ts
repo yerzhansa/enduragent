@@ -9,11 +9,17 @@ export const planCreationOperationStubs = {
     status: "rejected",
     reason: "command-conflict",
   }),
-  "plan_creation.answer": async () => ({
+  "plan_creation.set": async () => ({
     status: "rejected",
     reason: "no-unfinished-creation",
     planCreation: null,
   }),
+  "plan_creation.quick_change": async () => ({
+    status: "rejected",
+    reason: "no-unfinished-creation",
+    planCreation: null,
+  }),
+  "plan_creation.read_limits": async () => ({ status: "failed" }),
   "plan_creation.preview": async () => ({
     status: "rejected",
     reason: "no-unfinished-creation",

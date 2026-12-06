@@ -33,7 +33,9 @@ const PROVIDERS = new Set([
 ]);
 const REPLY_OUTCOMES = new Set(["completed", "stopped", "failed"]);
 const CHANGE_SET_DECISIONS = new Set(["approved", "rejected"]);
-// Life happened values from the desktop's ADR-0094.
+// Plan creation and Life happened values from the desktop's ADR-0094.
+const PLAN_CREATION_STEPS = new Set(["goal", "week", "limits", "draft"]);
+const USUAL_WEEK_SOURCES = new Set(["history", "preference", "preset", "athlete"]);
 const LIFE_HAPPENED_OPTIONS = new Set(["only-45-min", "cant-ride", "tired-or-sick"]);
 const KEEP_IT_EASY_DECISIONS = new Set(["started", "ended-early"]);
 // Bot commands from the desktop's packages/core/src/channels/telegram-command-menu.ts.
@@ -52,7 +54,7 @@ const catalogModel = (value) =>
 // Every property an event may carry, all required. Anything else is refused.
 const EVENTS = new Map([
   ["app_opened", { properties: {} }],
-  ["page_opened", { surfaces: new Set(["desktop"]), properties: { page: oneOf(DESKTOP_PAGES) } }],
+  ["page_opened", { surfaces: DESKTOP_ONLY, properties: { page: oneOf(DESKTOP_PAGES) } }],
   ["provider_connected", { properties: { provider: oneOf(PROVIDERS) } }],
   ["intervals_connected", { properties: {} }],
   ["conversation_started", { properties: {} }],
@@ -76,14 +78,16 @@ const EVENTS = new Map([
     { properties: { decision: oneOf(CHANGE_SET_DECISIONS), workout_count: countUpTo(1000) } },
   ],
   ["activity_review_opened", { properties: {} }],
+  ["plan_creation_step_reached", { surfaces: DESKTOP_ONLY, properties: { step: oneOf(PLAN_CREATION_STEPS) } }],
+  ["plan_creation_week_accepted", { surfaces: DESKTOP_ONLY, properties: { source: oneOf(USUAL_WEEK_SOURCES) } }],
   ["life_happened_applied", { surfaces: DESKTOP_ONLY, properties: { option: oneOf(LIFE_HAPPENED_OPTIONS) } }],
   ["life_happened_undone", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["keep_it_easy_decided", { surfaces: DESKTOP_ONLY, properties: { decision: oneOf(KEEP_IT_EASY_DECISIONS) } }],
   ["free_model_offered", { properties: {} }],
   ["free_model_used", { properties: {} }],
-  ["telegram_bot_connected", { surfaces: new Set(["desktop"]), properties: {} }],
+  ["telegram_bot_connected", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["telegram_paired", { surfaces: new Set(["desktop", ...TELEGRAM_BOT_SURFACES]), properties: {} }],
-  ["telegram_disconnected", { surfaces: new Set(["desktop"]), properties: {} }],
+  ["telegram_disconnected", { surfaces: DESKTOP_ONLY, properties: {} }],
   [
     "telegram_command_used",
     { surfaces: TELEGRAM_BOT_SURFACES, properties: { command: oneOf(TELEGRAM_COMMANDS) } },

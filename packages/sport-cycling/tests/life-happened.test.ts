@@ -99,8 +99,7 @@ const rules: SupportingEventRules = {
     longestWorkoutHours: 3,
     weeklyHoursLimit: 10,
   },
-  restriction: { kind: "none" },
-  commitments: { kind: "none" },
+  rules: [],
 };
 
 describe("Life happened today", () => {

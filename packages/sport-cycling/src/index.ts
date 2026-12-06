@@ -50,13 +50,7 @@ export {
   projectPowerCurveDelta,
 } from "./reference/index.js";
 
-export {
-  buildCreationDraft,
-  creationStart,
-  ftpTestPlacement,
-  pickedStart,
-  type FtpTestPlacement,
-} from "./creation-draft-builder.js";
+export { buildCreationDraft, pickedStart } from "./creation-draft-builder.js";
 export {
   COOL_DOWN_PERCENT,
   POWER_RANGE,
@@ -84,16 +78,16 @@ export type {
 } from "./plan-change.js";
 export type {
   SupportingEvent,
-  CreationDraftInput,
   CreationDraft,
   CreationDraftResult,
 } from "./creation-draft-builder.js";
-export type {
-  CreationBuildInput,
-  CreationFocus,
-  CreationFtpChoice,
-  CreationWeek,
-  WeekPhase,
+export {
+  defaultStart,
+  type CreationBuildInput,
+  type CreationFocus,
+  type CreationFtpChoice,
+  type CreationWeek,
+  type WeekPhase,
 } from "./creation-build-input.js";
 
 export {

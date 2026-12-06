@@ -4,33 +4,9 @@ import { createPlanController } from "../src/plan/controller";
 import { subscribePlanLibraryRefresh } from "../src/plan/library-refresh";
 import { EMPTY_CHAT_SURFACE, EMPTY_PLAN_CHANGE_SURFACE } from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
+import { planCreationCard } from "./plan-creation-fixtures";
 
-const creation: PlanCreationCardModel = {
-  creationId: "creation-library",
-  version: 1,
-  status: "in-progress",
-  readiness: "incomplete",
-  draft: null,
-  draftStale: false,
-  calendarWindow: null,
-  pendingCheck: null,
-  pendingCommitment: null,
-  answeredSummaries: [],
-  openQuestion: {
-    kind: "goal-question",
-    step: { current: 1, total: 9 },
-    prompt: "What are you training for?",
-    candidates: [],
-    eventNotListedOption: {
-      label: "Event not listed",
-      detail: "Add your event.",
-      placeholder: "Event name",
-      nameLabel: "Name",
-      dateLabel: "Date",
-    },
-    fitnessOption: { label: "General fitness", detail: "Build fitness." },
-  },
-};
+const creation: PlanCreationCardModel = planCreationCard("goal");
 const active: NonNullable<ListPlansResult["active"]> = {
   supportingEventCandidates: [],
   planId: "active-library",

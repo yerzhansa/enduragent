@@ -34,8 +34,12 @@ import { QueuedMessages } from "./QueuedMessages";
 import { SpendNotice } from "./SpendNotice";
 import { TrainingContextPanel } from "./TrainingContextPanel";
 import { PlanChangeNotice } from "./PlanChangeCards";
-import { PlanCreationActivateDialog, PlanCreationDiscardDialog } from "./PlanCreationCards";
-import { PlanCreationHeaderActions, PlanCreationSubtitle } from "./PlanCreationHeader";
+import {
+  PlanCreationActivateDialog,
+  PlanCreationDiscardDialog,
+  PlanCreationHeaderActions,
+  PlanCreationSubtitle,
+} from "./plan-creation/chrome";
 import {
   compensateScrollTop,
   destinationScrollTop,
@@ -98,7 +102,6 @@ export function ChatView(): ReactElement {
   const [contextDrawerOpen, setContextDrawerOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [decisionCustomOpen, setDecisionCustomOpen] = useState(false);
-  const [planCreationEditorOpen, setPlanCreationEditorOpen] = useState(false);
   const [planChangeEditorOpen, setPlanChangeEditorOpen] = useState(false);
   const [prefillReveal, setPrefillReveal] = useState(0);
   const revealedPrefill = useRef(0);
@@ -407,12 +410,10 @@ export function ChatView(): ReactElement {
 
   const hasSetAsideDraft =
     planChangeDraft.kind === "clean" && planChangeDraft.earlierDraft !== null;
-  const inlineEditorOpen = decisionCustomOpen || planCreationEditorOpen || planChangeEditorOpen;
-  const composerLockedPlaceholder = planCreationEditorOpen
-    ? say("chat.composer.finishPlanQuestion")
-    : inlineEditorOpen
-      ? say("chat.composer.finishAnswer")
-      : undefined;
+  const inlineEditorOpen = decisionCustomOpen || planChangeEditorOpen;
+  const composerLockedPlaceholder = inlineEditorOpen
+    ? say("chat.composer.finishAnswer")
+    : undefined;
   const planChangeBarVisible =
     !inlineEditorOpen &&
     (hasSetAsideDraft || (planChangeRouting && !planChangeCheckPending && !hasPendingPlanChange));
@@ -423,9 +424,6 @@ export function ChatView(): ReactElement {
   };
   const setCustomDecisionOpen = useCallback((open: boolean): void => {
     setDecisionCustomOpen(open);
-  }, []);
-  const setPlanEditorOpen = useCallback((open: boolean): void => {
-    setPlanCreationEditorOpen(open);
   }, []);
   const subtitleId = useId();
 
@@ -556,7 +554,6 @@ export function ChatView(): ReactElement {
             <div className="thread mx-auto grid w-full max-w-[720px] gap-7">
               <ConversationTimeline
                 onDecisionEditorOpenChange={setCustomDecisionOpen}
-                onPlanCreationEditorOpenChange={setPlanEditorOpen}
                 onPlanChangeEditorOpenChange={setPlanChangeEditorOpen}
               />
             </div>
