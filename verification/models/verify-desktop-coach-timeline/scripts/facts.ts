@@ -1,0 +1,685 @@
+// Source facts, model specifications, rules, witnesses, and covered code anchors
+// for the desktop Coach timeline in SQLite (ADR-0093): its writers, Delete
+// history, and the memory flush watermark.
+//
+// Every flag is extracted from live TypeScript code (with comments stripped),
+// never from prose or comments.
+
+export type ModelName = "timeline-writers" | "flush-watermark";
+
+export type WritersFlag =
+  | "CardAnswerWaitsForMove"
+  | "CardPostResolveWaitForMove"
+  | "CardSourcesStartAfterMove"
+  | "OperationsPublishedAfterStartupMove"
+  | "ImportFinishesErasureFirst"
+  | "LeftoverLegacyFilesMeanUnfinishedErasure"
+  | "PauseHoldsCardWrites"
+  | "PauseWaitsForRunningCardWrites"
+  | "PauseStopsCompaction"
+  | "PauseWaitsForRunningCompaction"
+  | "ResolveNeedsPostedCard"
+  | "ErasureBoundedBySeq"
+  | "FailedEraseKeepsWritersPaused"
+  | "EraseKeepsCardsWithReceipts";
+
+export type WatermarkFlag =
+  | "FailedFlushAfterWriteAdvancesWatermark"
+  | "FlushFailureWithoutWriteKeepsWatermark"
+  | "ExhaustedBudgetKeepsWatermark"
+  | "FlushWindowStartsAtWatermark"
+  | "FlushWindowSkipsLegacyFlushed"
+  | "DesktopTurnsSkipInRamFlusher"
+  | "WatermarkMovesAtFirstWrite"
+  | "EraseKeepsUnflushedWindow";
+
+export type FlagName = WritersFlag | WatermarkFlag;
+export type FlagMap = Record<string, boolean>;
+
+export interface Source {
+  read(file: string): string;
+  block(file: string, needle: string, nth?: number): string;
+  call(file: string, needle: string): string;
+  statement(file: string, needle: string): string;
+  code(text: string): string;
+}
+
+export interface FlagFact {
+  readonly name: FlagName;
+  readonly says: string;
+  readonly read: (source: Source) => boolean;
+}
+
+export interface BreakCause {
+  readonly when: (flags: FlagMap) => boolean;
+  readonly fixedWith: Partial<Record<FlagName, boolean>>;
+  readonly finding?: string;
+  readonly because: string;
+}
+
+export interface RuleFact {
+  readonly name: string;
+  readonly says: string;
+  readonly harm: string;
+  readonly breaksWhen: readonly BreakCause[];
+  readonly breakWith: readonly Partial<Record<FlagName, boolean>>[];
+  readonly witness: string;
+}
+
+export interface Covered {
+  readonly file: string;
+  readonly kind: "block" | "call" | "statement";
+  readonly needle: string;
+  readonly nth?: number;
+  readonly models: string;
+}
+
+export interface ModelSpec {
+  readonly name: ModelName;
+  readonly dir: string;
+  readonly module: string;
+  readonly flags: readonly FlagFact[];
+  readonly rules: readonly RuleFact[];
+  readonly steps: Readonly<Record<string, string>>;
+}
+
+const WIRING = "packages/coach/src/coach-timeline/wiring.ts";
+const DELETE = "packages/coach/src/coach-timeline/delete-history.ts";
+const IMPORTER = "packages/coach/src/coach-timeline/importer.ts";
+const IMPORT_PLAN = "packages/coach/src/coach-timeline/import-plan.ts";
+const CARDS = "packages/coach/src/coach-timeline/cards.ts";
+const STORE = "packages/coach/src/coach-timeline/sqlite-conversation-store.ts";
+const CONTEXT_PORT = "packages/coach/src/coach-timeline/context-port.ts";
+const ROUTER = "packages/coach/src/coach-timeline/conversation-router.ts";
+const REPOSITORY = "packages/kernel/src/coach-timeline/repository.ts";
+const SQLITE = "packages/kernel-node/src/sqlite/database.ts";
+const SCHEDULER = "packages/engine/src/agent/compaction-scheduler.ts";
+const JOB = "packages/engine/src/agent/compaction-job.ts";
+const MEMORY_FLUSH = "packages/engine/src/agent/memory-flush.ts";
+const FLUSHER = "packages/engine/src/agent/chat-memory-flusher.ts";
+const AGENT = "packages/engine/src/agent/coach-agent.ts";
+const COMPOSITION = "packages/coach/src/composition.ts";
+const PROACTIVE = "packages/coach/src/proactive-cards/wiring.ts";
+
+const WRITE_ONCE_MOVED = "const writeOnceMoved = <T>(";
+const LOCK_PAUSING = "const lockPausingWriters = <T>(";
+const ERASE = "async erase(erasure: CoachTimelineErasure)";
+
+const writeOnceMovedChecksMove = (s: Source): boolean =>
+  /isMigrated\s*\(\s*await\s+migrationState\s*\(\s*\)\s*\)\s*\?\s*work\s*\(\s*\)\s*:\s*otherwise/.test(
+    s.code(s.statement(WIRING, WRITE_ONCE_MOVED)),
+  );
+
+const cardsObject = (s: Source): string => s.code(s.block(WIRING, "const cards: CoachCards = {"));
+
+const lockPausing = (s: Source): string => s.code(s.statement(WIRING, LOCK_PAUSING));
+
+const insideSessionLock = (s: Source): string => {
+  const fn = lockPausing(s);
+  const at = fn.indexOf("withSessionLock(");
+  return at === -1 ? "" : fn.slice(at);
+};
+
+const finallyPart = (text: string): string => {
+  const at = text.search(/\.finally\s*\(|finally\s*\{/);
+  return at === -1 ? "" : text.slice(at);
+};
+
+const flushThrough = (s: Source): string =>
+  s.code(s.block(JOB, "async function flushThrough("));
+
+const flushCatch = (s: Source): string => {
+  const fn = flushThrough(s);
+  const at = fn.search(/catch\s*\(/);
+  return at === -1 ? "" : fn.slice(at);
+};
+
+const flushTry = (s: Source): string => {
+  const fn = flushThrough(s);
+  const at = fn.search(/catch\s*\(/);
+  return at === -1 ? fn : fn.slice(0, at);
+};
+
+export const COVERED: readonly Covered[] = [
+  { file: WIRING, kind: "block", needle: "function createWriteHold() {", models: "timeline-writers" },
+  { file: WIRING, kind: "statement", needle: WRITE_ONCE_MOVED, models: "timeline-writers" },
+  { file: WIRING, kind: "block", needle: "const cards: CoachCards = {", models: "timeline-writers" },
+  { file: WIRING, kind: "statement", needle: LOCK_PAUSING, models: "timeline-writers" },
+  { file: WIRING, kind: "block", needle: "const runImport = async () => {", models: "timeline-writers" },
+  { file: WIRING, kind: "block", needle: "async start() {", models: "timeline-writers" },
+  { file: WIRING, kind: "block", needle: "async stop() {", models: "flush-watermark" },
+  { file: DELETE, kind: "block", needle: "async function cutBeforeSplitDecisions(", models: "timeline-writers" },
+  { file: DELETE, kind: "block", needle: "async function completeErasure(", models: "timeline-writers" },
+  { file: DELETE, kind: "block", needle: "export async function deleteConversationHistory(", models: "timeline-writers" },
+  { file: DELETE, kind: "block", needle: "async function unfinishedErasure(", models: "timeline-writers" },
+  { file: DELETE, kind: "block", needle: "export async function finishUnfinishedErasure(", models: "timeline-writers" },
+  { file: IMPORTER, kind: "block", needle: "export async function importCoachTimeline(", models: "timeline-writers, flush-watermark" },
+  { file: IMPORT_PLAN, kind: "statement", needle: "const flushedThroughIndex =", models: "flush-watermark" },
+  { file: CARDS, kind: "block", needle: "async resolve(cardId, resolution) {", models: "timeline-writers" },
+  { file: CARDS, kind: "block", needle: "async answer(request) {", models: "timeline-writers" },
+  { file: STORE, kind: "block", needle: "private async insert(", models: "timeline-writers" },
+  { file: REPOSITORY, kind: "block", needle: "async recordErasure(", models: "timeline-writers" },
+  { file: REPOSITORY, kind: "block", needle: ERASE, models: "timeline-writers, flush-watermark" },
+  { file: REPOSITORY, kind: "block", needle: "async advanceFlushWatermark(", models: "flush-watermark" },
+  { file: SQLITE, kind: "block", needle: "async transaction(fn) {", models: "timeline-writers" },
+  { file: SCHEDULER, kind: "block", needle: "turnStarted(): void {", models: "timeline-writers, flush-watermark" },
+  { file: SCHEDULER, kind: "block", needle: "private fire(): void {", models: "timeline-writers, flush-watermark" },
+  { file: SCHEDULER, kind: "block", needle: "settled(): Promise<void> {", models: "timeline-writers" },
+  { file: JOB, kind: "block", needle: "async function flushThrough(", models: "flush-watermark" },
+  { file: JOB, kind: "block", needle: "export async function runCompactionJob(", models: "flush-watermark" },
+  { file: MEMORY_FLUSH, kind: "block", needle: "function createFlushMemoryWriteTool(", models: "flush-watermark" },
+  { file: CONTEXT_PORT, kind: "block", needle: "async read() {", models: "flush-watermark" },
+  { file: CONTEXT_PORT, kind: "statement", needle: "const legacyFlushedThrough = async", models: "flush-watermark" },
+  { file: CONTEXT_PORT, kind: "block", needle: "async readFlushWindow(afterSeq, throughSeq) {", models: "flush-watermark" },
+  { file: ROUTER, kind: "statement", needle: "loadUnflushedResetArchive: (chatId) =>", models: "flush-watermark" },
+  { file: AGENT, kind: "statement", needle: "let flushHandled =", models: "flush-watermark" },
+  { file: FLUSHER, kind: "block", needle: "export class ChatMemoryFlusher", models: "flush-watermark" },
+  { file: COMPOSITION, kind: "statement", needle: "onMigrated: () =>", models: "timeline-writers" },
+  { file: COMPOSITION, kind: "statement", needle: "await timeline.start()", models: "timeline-writers" },
+  { file: PROACTIVE, kind: "block", needle: "start() {", models: "timeline-writers" },
+];
+
+export const MODELS: readonly ModelSpec[] = [
+  {
+    name: "timeline-writers",
+    dir: "timeline-writers",
+    module: "CoachTimelineWriters",
+    flags: [
+      {
+        name: "CardAnswerWaitsForMove",
+        says: "wiring.ts cards.answer goes through writeOnceMoved, which runs the work only when isMigrated(await migrationState())",
+        read: (s) =>
+          writeOnceMovedChecksMove(s) &&
+          /answer\s*:\s*\(request\)\s*=>\s*writeOnceMoved\s*\(/.test(cardsObject(s)),
+      },
+      {
+        name: "CardPostResolveWaitForMove",
+        says: "wiring.ts cards.post and cards.resolve go through writeOnceMoved, which runs the work only when isMigrated(await migrationState())",
+        read: (s) => {
+          const cards = cardsObject(s);
+          return (
+            writeOnceMovedChecksMove(s) &&
+            /post\s*:\s*\(cardId,\s*card\)\s*=>\s*writeOnceMoved\s*\(/.test(cards) &&
+            /resolve\s*:\s*\(cardId,\s*resolution\)\s*=>\s*writeOnceMoved\s*\(/.test(cards)
+          );
+        },
+      },
+      {
+        name: "CardSourcesStartAfterMove",
+        says: "composition.ts starts proactive card sources only from onMigrated, and wiring.ts runImport calls onMigrated only when isMigrated(state)",
+        read: (s) => {
+          const composition = s.code(s.read(COMPOSITION));
+          const runImport = s.code(s.block(WIRING, "const runImport = async () => {"));
+          return (
+            /onMigrated\s*:\s*\(\)\s*=>\s*proactive\.start\s*\(\s*\)/.test(composition) &&
+            (composition.match(/proactive\.start\s*\(/g) ?? []).length === 1 &&
+            /if\s*\(\s*isMigrated\s*\(\s*state\s*\)\s*\)\s*input\.onMigrated/.test(runImport)
+          );
+        },
+      },
+      {
+        name: "OperationsPublishedAfterStartupMove",
+        says: "composition.ts awaits timeline.start() before it builds the RPC operations that carry live turns, Delete history and Try again",
+        read: (s) => {
+          const composition = s.code(s.read(COMPOSITION));
+          const started = composition.indexOf("await timeline.start()");
+          const published = composition.indexOf("...timeline.operations");
+          return started !== -1 && published !== -1 && started < published;
+        },
+      },
+      {
+        name: "ImportFinishesErasureFirst",
+        says: "wiring.ts runImport awaits finishUnfinishedErasure(erasure) inside lockPausingWriters before importCoachTimeline",
+        read: (s) => {
+          const fn = s.code(s.block(WIRING, "const runImport = async () => {"));
+          const lock = fn.indexOf("lockPausingWriters(");
+          const finish = fn.indexOf("await finishUnfinishedErasure(erasure)");
+          const move = fn.indexOf("importCoachTimeline(");
+          return lock !== -1 && finish > lock && move > finish;
+        },
+      },
+      {
+        name: "LeftoverLegacyFilesMeanUnfinishedErasure",
+        says: "delete-history.ts unfinishedErasure() falls back to readLatestErasure() while listLegacyDesktopFiles() still finds files",
+        read: (s) => {
+          const fn = s.code(s.block(DELETE, "async function unfinishedErasure("));
+          return (
+            /readPendingErasure\s*\(/.test(fn) &&
+            /listLegacyDesktopFiles\s*\([^)]*\)\.all\.length\s*===\s*0\s*\)\s*return\s+undefined/.test(fn) &&
+            /return\s+deps\.repository\.readLatestErasure\s*\(/.test(fn)
+          );
+        },
+      },
+      {
+        name: "PauseHoldsCardWrites",
+        says: "wiring.ts lockPausingWriters calls cardWrites.hold(), and createWriteHold's write() waits while holds > 0",
+        read: (s) => {
+          const hold = s.code(s.block(WIRING, "function createWriteHold() {"));
+          return (
+            /cardWrites\.hold\s*\(\s*\)/.test(lockPausing(s)) &&
+            /while\s*\(\s*holds\s*>\s*0\s*\)\s*await\s+resumed/.test(hold)
+          );
+        },
+      },
+      {
+        name: "PauseWaitsForRunningCardWrites",
+        says: "wiring.ts lockPausingWriters awaits cardWrites.settled() inside the session lock before its work, and write() tracks running work",
+        read: (s) => {
+          const hold = s.code(s.block(WIRING, "function createWriteHold() {"));
+          return (
+            /await\s+Promise\.all\s*\(\s*\[[^\]]*cardWrites\.settled\s*\(\s*\)/.test(insideSessionLock(s)) &&
+            /writing\.add\s*\(\s*pending\s*\)/.test(hold)
+          );
+        },
+      },
+      {
+        name: "PauseStopsCompaction",
+        says: "wiring.ts lockPausingWriters calls compaction.turnStarted(), which aborts a running job and stops fire() while turns > 0",
+        read: (s) => {
+          const started = s.code(s.block(SCHEDULER, "turnStarted(): void {"));
+          const fire = s.code(s.block(SCHEDULER, "private fire(): void {"));
+          return (
+            /compaction\.turnStarted\s*\(\s*\)/.test(lockPausing(s)) &&
+            /this\.running\?\.controller\.abort\s*\(\s*\)/.test(started) &&
+            /this\.turns\s*>\s*0\s*\)\s*return/.test(fire)
+          );
+        },
+      },
+      {
+        name: "PauseWaitsForRunningCompaction",
+        says: "wiring.ts lockPausingWriters awaits compaction.settled() inside the session lock before its work",
+        read: (s) =>
+          /await\s+Promise\.all\s*\(\s*\[[^\]]*compaction\.settled\s*\(\s*\)/.test(insideSessionLock(s)),
+      },
+      {
+        name: "ResolveNeedsPostedCard",
+        says: "cards.ts resolve() returns when readCardEntry(cardId) is undefined, and answer(ride-as-planned) refuses with unknown-card",
+        read: (s) => {
+          const resolve = s.code(s.block(CARDS, "async resolve(cardId, resolution) {"));
+          const answer = s.code(s.block(CARDS, "async answer(request) {"));
+          return (
+            /if\s*\(\s*\(\s*await\s+conversation\.readCardEntry\s*\(\s*cardId\s*\)\s*\)\s*===\s*undefined\s*\)\s*return/.test(resolve) &&
+            /if\s*\(\s*entry\s*===\s*undefined\s*\)\s*return\s+UNKNOWN_CARD/.test(answer)
+          );
+        },
+      },
+      {
+        name: "ErasureBoundedBySeq",
+        says: "repository.ts erase() deletes only entries with seq <= erasure.throughSeq (the newest seq when the erasure row was written)",
+        read: (s) => {
+          const fn = s.code(s.block(REPOSITORY, ERASE));
+          return (
+            /const\s+range\s*=\s*"entry\.seq\s*<=\s*\?\s+AND\s+entry\.occurred_at_ms\s*<\s*\?"/.test(fn) &&
+            /const\s+bounds\s*=\s*\[\s*erasure\.throughSeq\s*,\s*erasure\.beforeMs\s*\]/.test(fn)
+          );
+        },
+      },
+      {
+        name: "FailedEraseKeepsWritersPaused",
+        says: "an erase that throws keeps card writes and compaction paused until it finishes (current code: lockPausingWriters releases both in .finally, so this is false)",
+        read: (s) => {
+          const release = finallyPart(lockPausing(s));
+          return !(/cardWrites\.release\s*\(\s*\)/.test(release) && /compaction\.turnEnded\s*\(\s*\)/.test(release));
+        },
+      },
+      {
+        name: "EraseKeepsCardsWithReceipts",
+        says: "a narrower Delete history keeps a card whose receipt it keeps (current code: cutBeforeSplitDecisions widens the cut-off only for decisions, so this is false)",
+        read: (s) => {
+          const cut = s.code(s.block(DELETE, "async function cutBeforeSplitDecisions("));
+          const erase = s.code(s.block(REPOSITORY, ERASE));
+          return /card-resolved|cardResolvedEntryId|CARD_RESOLVED/.test(cut + erase);
+        },
+      },
+    ],
+    rules: [
+      {
+        name: "CardsNeverStartContextBeforeMove",
+        says: "No proactive card, card receipt or compact Not now receipt writes the first coach_context_state row before the move into SQLite is done.",
+        harm: "A card written first starts the model context, so a later import treats the legacy history as display-only and the coach never sees it.",
+        breaksWhen: [
+          {
+            when: (f) => !f.CardAnswerWaitsForMove,
+            fixedWith: { CardAnswerWaitsForMove: true },
+            because: "cards.answer no longer waits for a finished move (writeOnceMoved).",
+          },
+          {
+            when: (f) => !f.CardPostResolveWaitForMove && !f.CardSourcesStartAfterMove,
+            fixedWith: { CardPostResolveWaitForMove: true },
+            because: "cards.post and resolve no longer wait for a finished move, and card sources start before it.",
+          },
+        ],
+        breakWith: [
+          { CardAnswerWaitsForMove: false },
+          { CardPostResolveWaitForMove: false, CardSourcesStartAfterMove: false },
+        ],
+        witness: "WitnessCardRefusedBeforeMove",
+      },
+      {
+        name: "LiveTurnsWaitForStartupMove",
+        says: "No live turn writes the first coach_context_state row before the first startup move attempt ends.",
+        harm: "A turn sent while the first move is still running makes the import skip model lines, so the coach loses the old conversation.",
+        breaksWhen: [
+          {
+            when: (f) => !f.OperationsPublishedAfterStartupMove,
+            fixedWith: { OperationsPublishedAfterStartupMove: true },
+            because: "composition.ts publishes the RPC operations before await timeline.start().",
+          },
+        ],
+        breakWith: [{ OperationsPublishedAfterStartupMove: false }],
+        witness: "WitnessLiveTurnAfterFailedMove",
+      },
+      {
+        name: "ErasureFinishesBeforeImport",
+        says: "An unfinished Delete history (pending erasure row, or legacy files left after the latest erasure) finishes before any import at startup or on Try again.",
+        harm: "The import moves back into the timeline the history the athlete asked to delete.",
+        breaksWhen: [
+          {
+            when: (f) => !f.ImportFinishesErasureFirst,
+            fixedWith: { ImportFinishesErasureFirst: true },
+            because: "runImport no longer calls finishUnfinishedErasure before importCoachTimeline.",
+          },
+          {
+            when: (f) => !f.LeftoverLegacyFilesMeanUnfinishedErasure,
+            fixedWith: { LeftoverLegacyFilesMeanUnfinishedErasure: true },
+            because: "unfinishedErasure no longer treats leftover legacy files as an unfinished erasure.",
+          },
+        ],
+        breakWith: [
+          { ImportFinishesErasureFirst: false },
+          { LeftoverLegacyFilesMeanUnfinishedErasure: false },
+        ],
+        witness: "WitnessErasureFinishedBeforeImport",
+      },
+      {
+        name: "ErasureFinishesBeforeCardWrite",
+        says: "While a recorded Delete history has not finished, no card or receipt is written.",
+        harm: "A card lands in the middle of an erase, between the erasure row and the delete, and a later finish of that erase can split it from its receipt.",
+        breaksWhen: [
+          {
+            when: (f) => !f.FailedEraseKeepsWritersPaused,
+            fixedWith: { FailedEraseKeepsWritersPaused: true },
+            finding: "TL-1",
+            because:
+              "an erase step that throws after recordErasure (a cleanup, or rmSync in deleteLegacyDesktopFiles) rejects inside lockPausingWriters, whose .finally releases card writes while the erasure is unfinished.",
+          },
+          {
+            when: (f) => !f.PauseHoldsCardWrites || !f.PauseWaitsForRunningCardWrites,
+            fixedWith: { PauseHoldsCardWrites: true, PauseWaitsForRunningCardWrites: true },
+            because: "lockPausingWriters no longer holds new card writes or waits for running ones.",
+          },
+        ],
+        breakWith: [{ PauseHoldsCardWrites: false }, { PauseWaitsForRunningCardWrites: false }],
+        witness: "WitnessCardWriteAfterErasure",
+      },
+      {
+        name: "NoOrphanReceipt",
+        says: "Delete history never leaves a card-resolved receipt whose card entry is gone.",
+        harm: "The receipt keeps its model lines, so the coach still reads the athlete's answer, while the chat never shows it, because receipts render only through their card.",
+        breaksWhen: [
+          {
+            when: (f) => !f.EraseKeepsCardsWithReceipts,
+            fixedWith: { EraseKeepsCardsWithReceipts: true },
+            finding: "TL-2",
+            because:
+              "cutBeforeSplitDecisions widens an older-than cut-off only for decisions, so a card posted before the cut-off is erased and its receipt after the cut-off is kept.",
+          },
+          {
+            when: (f) => !f.FailedEraseKeepsWritersPaused,
+            fixedWith: { FailedEraseKeepsWritersPaused: true },
+            finding: "TL-1",
+            because:
+              "after a failed Delete everything a resolve writes a receipt past through_seq; a restart then finishes the erasure, which erases the card and keeps the receipt.",
+          },
+          {
+            when: (f) => !f.ResolveNeedsPostedCard || !f.PauseHoldsCardWrites || !f.PauseWaitsForRunningCardWrites,
+            fixedWith: { ResolveNeedsPostedCard: true, PauseHoldsCardWrites: true, PauseWaitsForRunningCardWrites: true },
+            because: "resolve no longer needs a posted card, or Delete history no longer pauses card writes.",
+          },
+        ],
+        breakWith: [
+          { ResolveNeedsPostedCard: false },
+          { PauseHoldsCardWrites: false },
+          { PauseWaitsForRunningCardWrites: false },
+        ],
+        witness: "WitnessCardErasedWithReceipt",
+      },
+      {
+        name: "CompactionPausedWhileErasing",
+        says: "Background compaction never flushes or summarizes entries that an unfinished Delete history covers.",
+        harm: "The memory flush copies text the athlete asked to delete into memory, and an episode summary keeps it in context.",
+        breaksWhen: [
+          {
+            when: (f) => !f.FailedEraseKeepsWritersPaused,
+            fixedWith: { FailedEraseKeepsWritersPaused: true },
+            finding: "TL-1",
+            because:
+              "the same failed erase calls compaction.turnEnded() in lockPausingWriters' .finally, so the next scheduled job runs over the entries still waiting to be erased.",
+          },
+          {
+            when: (f) => !f.PauseStopsCompaction || !f.PauseWaitsForRunningCompaction,
+            fixedWith: { PauseStopsCompaction: true, PauseWaitsForRunningCompaction: true },
+            because: "lockPausingWriters no longer stops compaction or waits for the running job.",
+          },
+        ],
+        breakWith: [{ PauseStopsCompaction: false }, { PauseWaitsForRunningCompaction: false }],
+        witness: "WitnessDeleteDuringCompaction",
+      },
+      {
+        name: "ErasureKeepsLaterEntries",
+        says: "An erasure, finished now or after a restart, never deletes an entry written after its erasure row.",
+        harm: "Finishing an old Delete history after a restart silently deletes newer messages and cards.",
+        breaksWhen: [
+          {
+            when: (f) => !f.ErasureBoundedBySeq,
+            fixedWith: { ErasureBoundedBySeq: true },
+            because: "repository.erase no longer bounds the delete by through_seq.",
+          },
+        ],
+        breakWith: [{ ErasureBoundedBySeq: false }],
+        witness: "WitnessLaterEntryKept",
+      },
+    ],
+    steps: {
+      Initial: "The daemon starts with legacy desktop chat files or none",
+      DayPasses: "A day passes, so what exists is older than a narrower Delete cut-off",
+      Restart: "The daemon dies and starts again; locks, holds and running work are lost",
+      StartupMoveBegins: "start() calls runImport, which pauses card writes and compaction",
+      TryAgain: "The athlete taps Try again after a failed move (retryConversationMigration)",
+      ImportTakesLock: "runImport takes the session lock",
+      ImportWritersSettled: "runImport waits for running card writes and compaction, then checks for an unfinished erasure",
+      ImportErasesFiles: "finishUnfinishedErasure runs the cleanups and deletes the legacy files",
+      ImportCommitsErase: "finishUnfinishedErasure commits repository.erase",
+      ImportEraseThrows: "A cleanup or file removal in finishUnfinishedErasure throws",
+      ImportMoves: "importCoachTimeline commits the move (done, failed, or nothing to move)",
+      ImportReleases: "runImport releases the pause; onMigrated starts card sources when the move is done",
+      DeleteRequested: "The athlete confirms Delete history; lockPausingWriters pauses card writes and compaction",
+      DeleteTakesLock: "Delete history takes the session lock",
+      DeleteRecordsErasure: "Delete history waits for running writers, then records the erasure row (through_seq)",
+      DeleteErasesFiles: "completeErasure runs the cleanups and deletes the legacy files",
+      DeleteEraseThrows: "A cleanup, rmSync or the chat queue removal throws; the RPC rejects",
+      DeleteCommitsErase: "repository.erase commits and the pause ends",
+      TurnStarts: "The athlete sends a message; the turn aborts compaction",
+      TurnTakesLock: "The turn takes the session lock",
+      TurnCommits: "The turn commits its entry (the first entry also writes coach_context_state)",
+      CardWriteAsked: "A card source posts or resolves a card, or the athlete answers one (Ride as planned, Not now)",
+      CardWriteEnters: "The card write passes the write hold",
+      CardChecksMove: "writeOnceMoved checks that the move is done",
+      CardChecksPosted: "resolve or answer checks that the card entry exists",
+      CardInserts: "The card or receipt entry commits (the first entry also writes coach_context_state)",
+      CompactionFires: "A compaction job starts",
+      CompactionFlushes: "The job's memory flush writes",
+      CompactionCommits: "The job commits its episode",
+      CompactionStopsOnAbort: "The job stops on its abort signal",
+    },
+  },
+  {
+    name: "flush-watermark",
+    dir: "flush-watermark",
+    module: "FlushWatermark",
+    flags: [
+      {
+        name: "FailedFlushAfterWriteAdvancesWatermark",
+        says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything",
+        read: (s) => /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)),
+      },
+      {
+        name: "FlushFailureWithoutWriteKeepsWatermark",
+        says: "compaction-job.ts flushThrough's catch advances the watermark only under if (wrote)",
+        read: (s) => {
+          const handler = flushCatch(s);
+          const advances = (handler.match(/advanceFlushWatermark\s*\(/g) ?? []).length;
+          const guarded = (handler.match(/if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(/g) ?? []).length;
+          return advances === guarded;
+        },
+      },
+      {
+        name: "ExhaustedBudgetKeepsWatermark",
+        says: "compaction-job.ts flushThrough returns without advancing when no maintenance model call is left today",
+        read: (s) => {
+          const body = flushTry(s);
+          const stop = body.search(/if\s*\(\s*maxSteps\s*===\s*0\s*\)\s*return\s*;/);
+          const advance = body.indexOf("advanceFlushWatermark(");
+          return stop !== -1 && advance > stop;
+        },
+      },
+      {
+        name: "FlushWindowStartsAtWatermark",
+        says: "runCompactionJob flushes from snapshot.flushedThroughSeq, and flushThrough reads readFlushWindow(flushedThroughSeq, cut)",
+        read: (s) => {
+          const job = s.code(s.block(JOB, "export async function runCompactionJob("));
+          return (
+            /flushThrough\s*\(\s*input\s*,\s*snapshot\.flushedThroughSeq\s*,\s*range\.lastSeq\s*\)/.test(job) &&
+            /port\.readFlushWindow\s*\(\s*flushedThroughSeq\s*,\s*cut\s*\)/.test(flushThrough(s))
+          );
+        },
+      },
+      {
+        name: "FlushWindowSkipsLegacyFlushed",
+        says: "context-port.ts readFlushWindow drops migrated entries up to the newest legacy boundary at or after origin_seq",
+        read: (s) => {
+          const window = s.code(s.block(CONTEXT_PORT, "async readFlushWindow(afterSeq, throughSeq) {"));
+          const legacy = s.code(s.statement(CONTEXT_PORT, "const legacyFlushedThrough = async"));
+          return (
+            /entry\.source\s*!==\s*"migrated"\s*\|\|\s*entry\.seq\s*>\s*flushedByLegacyChat/.test(window) &&
+            /readEntriesFrom\s*\(\s*state\.originSeq\s*,\s*\[\s*"legacy-boundary"\s*\]\s*\)/.test(legacy)
+          );
+        },
+      },
+      {
+        name: "DesktopTurnsSkipInRamFlusher",
+        says: "coach-agent.ts starts flushHandled = conversation !== undefined, so a desktop turn never runs the in-RAM ChatMemoryFlusher",
+        read: (s) =>
+          /let\s+flushHandled\s*=\s*conversation\s*!==\s*undefined/.test(s.code(s.statement(AGENT, "let flushHandled ="))),
+      },
+      {
+        name: "WatermarkMovesAtFirstWrite",
+        says: "the flush's first memory write advances the watermark (current code: it advances only after runMemoryFlush returns or throws, so this is false)",
+        read: (s) => {
+          const body = flushTry(s);
+          const at = body.indexOf("chargedFlush(");
+          return at !== -1 && /=>\s*\{[^}]*advanceFlushWatermark/.test(body.slice(at));
+        },
+      },
+      {
+        name: "EraseKeepsUnflushedWindow",
+        says: "Delete history keeps the watermark below migrated entries that still wait for a flush (current code: erase raises it to origin_seq - 1, so this is false)",
+        read: (s) =>
+          !/flushedThroughSeq\s*:\s*Math\.max\s*\(\s*current\.flushedThroughSeq\s*,\s*originSeq\s*-\s*1\s*\)/.test(
+            s.code(s.block(REPOSITORY, ERASE)),
+          ),
+      },
+    ],
+    rules: [
+      {
+        name: "NoDoubleFlush",
+        says: "No flush writes memory for an entry that an earlier flush already wrote for, unless that write was lost to a daemon kill.",
+        harm: "Memory sections are rewritten from the same turns and dated ledger lines are appended twice.",
+        breaksWhen: [
+          {
+            when: (f) =>
+              !f.FailedFlushAfterWriteAdvancesWatermark ||
+              !f.FlushWindowSkipsLegacyFlushed ||
+              !f.DesktopTurnsSkipInRamFlusher,
+            fixedWith: {
+              FailedFlushAfterWriteAdvancesWatermark: true,
+              FlushWindowSkipsLegacyFlushed: true,
+              DesktopTurnsSkipInRamFlusher: true,
+            },
+            because:
+              "a flush that wrote and then threw keeps the watermark, the window includes legacy-flushed history, or desktop turns flush in RAM.",
+          },
+        ],
+        breakWith: [
+          { FailedFlushAfterWriteAdvancesWatermark: false },
+          { FlushWindowSkipsLegacyFlushed: false },
+          { DesktopTurnsSkipInRamFlusher: false },
+        ],
+        witness: "WitnessLegacyFlushedSkipped",
+      },
+      {
+        name: "NoDoubleFlushAcrossRestart",
+        says: "A daemon kill during a flush never makes the next flush write memory again for the turns that flush already wrote for.",
+        harm: "After a crash or force quit mid-flush, the window is flushed again and its dated ledger lines are appended twice.",
+        breaksWhen: [
+          {
+            when: (f) => !f.WatermarkMovesAtFirstWrite,
+            fixedWith: { WatermarkMovesAtFirstWrite: true },
+            finding: "TL-3",
+            because:
+              "flushThrough advances flushed_through_seq only after runMemoryFlush returns or throws; the memory_write and ledger_append tools write earlier, and a kill in between leaves the watermark behind.",
+          },
+        ],
+        breakWith: [],
+        witness: "WitnessFlushAfterRestart",
+      },
+      {
+        name: "NoSkippedTurn",
+        says: "flushed_through_seq never passes an entry that still needs a flush before a flush has read it.",
+        harm: "Facts from those turns never reach memory, and once compaction summarizes them the coach keeps only the summary.",
+        breaksWhen: [
+          {
+            when: (f) => !f.EraseKeepsUnflushedWindow,
+            fixedWith: { EraseKeepsUnflushedWindow: true },
+            finding: "TL-4",
+            because:
+              "repository.erase raises flushed_through_seq to origin_seq - 1 even when the migrated flush-pending segment below origin_seq survives, so even a Delete history that erases nothing skips it.",
+          },
+          {
+            when: (f) =>
+              !f.FlushFailureWithoutWriteKeepsWatermark ||
+              !f.ExhaustedBudgetKeepsWatermark ||
+              !f.FlushWindowStartsAtWatermark,
+            fixedWith: {
+              FlushFailureWithoutWriteKeepsWatermark: true,
+              ExhaustedBudgetKeepsWatermark: true,
+              FlushWindowStartsAtWatermark: true,
+            },
+            because:
+              "a failed or skipped flush advances the watermark, or the flush window starts after the watermark.",
+          },
+        ],
+        breakWith: [
+          { FlushFailureWithoutWriteKeepsWatermark: false },
+          { ExhaustedBudgetKeepsWatermark: false },
+          { FlushWindowStartsAtWatermark: false },
+        ],
+        witness: "WitnessPendingSegmentFlushed",
+      },
+    ],
+    steps: {
+      Initial: "The timeline right after the move: first try with a flush-pending segment, or Try again after a live turn",
+      BudgetChanges: "The daily maintenance budget runs out, or a new day starts",
+      Restart: "The daemon is killed and starts again (a normal quit aborts the job first)",
+      JobStarts: "A compaction job reads the context state and the flush window",
+      FlushWrites: "The memory flush's first memory_write or ledger_append lands",
+      FlushReturns: "runMemoryFlush returns and flushThrough advances the watermark to the cut",
+      FlushThrows: "runMemoryFlush throws (provider error, or the abort from a new message)",
+      JobEnds: "The job summarizes and commits the episode, or stops",
+      TurnStarts: "The athlete sends a message; the turn aborts the job",
+      TurnFlushesInRam: "The turn runs the in-RAM soft-threshold flush",
+      TurnCommits: "The turn commits its entry",
+      DeleteHistory: "Delete history commits repository.erase",
+    },
+  },
+];
