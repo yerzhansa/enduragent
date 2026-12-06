@@ -376,7 +376,8 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
     set: (input) => enqueue({ kind: "set", input }),
     quickChange: (change) => enqueue({ kind: "quick-change", change }),
     edit(step) {
-      if (!live() || model === null || confirmation !== null) return;
+      if (!live() || busy() || model === null || confirmation !== null || limits?.reading === true)
+        return;
       editing = step;
       limits = null;
       previewToken += 1;
@@ -428,7 +429,15 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
       });
     },
     openDiscard() {
-      if (!live() || busy() || !loaded || model === null || confirmation !== null) return;
+      if (
+        !live() ||
+        busy() ||
+        !loaded ||
+        model === null ||
+        confirmation !== null ||
+        limits?.reading === true
+      )
+        return;
       confirmation = "discard";
       error = null;
       notice = null;
