@@ -97,7 +97,13 @@ export function isLifeHappened(intent: unknown): boolean {
 }
 
 function reproposable(intent: PlanChangeIntent): boolean {
-  return intent.kind !== "inverse" && intent.kind !== "choose-workout" && intent.kind !== "ftp";
+  return (
+    intent.kind !== "inverse" &&
+    intent.kind !== "choose-workout" &&
+    intent.kind !== "ftp" &&
+    intent.kind !== "no-hard-training" &&
+    intent.kind !== "end-no-hard-training"
+  );
 }
 
 export async function keptRows(
