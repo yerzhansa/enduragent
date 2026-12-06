@@ -1,5 +1,5 @@
 {
-  "syncCommit": "161fde5cb",
+  "syncCommit": "11e4f8820",
   "fingerprints": {
     "packages/core/src/run-binary.ts :: installCrashHandlers({": "5522c28f6543",
     "packages/core/src/run-binary.ts :: logBootLine({": "eeddb7fd68bd",
@@ -12,8 +12,8 @@
     "packages/core/src/reference/sync/scheduler.ts :: stop(): void {": "49b743d468da",
     "packages/core/src/reference/sync/scheduler.ts :: private scheduleNext(): void {": "c3f493a2035b",
     "packages/core/src/reference/runtime.ts :: export async function bootstrapReference(": "c6e45c89a521",
-    "packages/engine/src/agent/session-lock.ts :: export async function withSessionLock<T>(": "fb534351a67e",
-    "packages/engine/src/agent/session-lock.ts :: drainSessionLocks(": "d42c55c768c9",
+    "packages/engine/src/agent/session-lock.ts :: export async function withSessionLock<T>(": "9ea1d6c95d32",
+    "packages/engine/src/agent/session-lock.ts :: drainSessionLocks(": "2411fd4cdc8e",
     "packages/engine/src/agent/coach-agent.ts :: private async flushNewMessages(": "b590526c9f5e",
     "packages/engine/src/agent/coach-agent.ts :: settle(chatId?: string): Promise<void> {": "001d9090ec98",
     "packages/engine/src/agent/coach-agent.ts :: private queueFlush(": "398e07585c72",
