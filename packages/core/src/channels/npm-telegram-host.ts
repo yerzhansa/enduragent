@@ -163,6 +163,7 @@ export type NotifyNpmTelegramUpdatePorts = {
   readonly getLastNotifiedVersion: typeof getLastNotifiedVersion;
   readonly setLastNotifiedVersion: typeof setLastNotifiedVersion;
   readonly isManagedDeploy: typeof isManagedDeploy;
+  readonly platform: NodeJS.Platform;
 };
 
 async function deliverUpdateNotice(
@@ -211,13 +212,14 @@ export async function notifyNpmTelegramUpdate(
   const lastNotified = ports.getLastNotifiedVersion ?? getLastNotifiedVersion;
   const rememberVersion = ports.setLastNotifiedVersion ?? setLastNotifiedVersion;
   const managed = ports.isManagedDeploy ?? isManagedDeploy;
+  const platform = ports.platform ?? process.platform;
   try {
     const info = await checkUpdate(binary.binaryName, dataDir);
     if (!info?.updateAvailable || lastNotified(dataDir) === info.latest) return false;
 
-    const allowed = loadAllowedSenders(dataDir);
+    const allowed = loadAllowedSenders(dataDir, { platform });
     const allowSet = new Set(allowed.allowFrom);
-    const knownChats = knownIds(dataDir);
+    const knownChats = knownIds(dataDir, { platform, senders: allowed });
     const chatIds =
       allowed.dmPolicy === "open" ? knownChats : knownChats.filter((id) => allowSet.has(id));
     let delivered = false;

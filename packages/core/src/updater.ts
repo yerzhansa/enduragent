@@ -7,7 +7,10 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { binaryEnvVar } from "./binary.js";
-import { enumerateTelegramSessions } from "./channels/telegram-sessions.js";
+import {
+  enumerateTelegramSessions,
+  type TelegramSessionLookup,
+} from "./channels/telegram-sessions.js";
 import { atomicWriteFileSync } from "./io/atomic-write-file-sync.js";
 import { withInterprocessFileLockSync } from "./io/interprocess-file-lock-sync.js";
 
@@ -305,8 +308,11 @@ export function selfUpdate(binaryName: string, version?: string): void {
   execSync(buildSelfUpdateCommand(binaryName, version), { stdio: "inherit" });
 }
 
-export function getKnownTelegramChatIds(dataDir: string): string[] {
-  return enumerateTelegramSessions(dataDir).map((s) => s.chatId);
+export function getKnownTelegramChatIds(
+  dataDir: string,
+  lookup: TelegramSessionLookup = {},
+): string[] {
+  return enumerateTelegramSessions(dataDir, lookup).map((s) => s.chatId);
 }
 
 const NOTIFIED_VERSION_FILE = "last-notified-version";

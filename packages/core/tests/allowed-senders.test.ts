@@ -148,9 +148,9 @@ import {
   removeSecondarySender,
   resetDesktopAllowedSenders,
   listSenders,
-  readKnownSessions,
   type AllowedSenders,
 } from "../src/channels/allowed-senders.js";
+import { readKnownSessions } from "../src/channels/telegram-sessions.js";
 import { WindowsPrivatePathPolicyError } from "../src/io/windows-private-path-policy.js";
 
 let dataDir: string;
