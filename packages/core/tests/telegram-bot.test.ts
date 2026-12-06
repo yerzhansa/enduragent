@@ -275,6 +275,45 @@ describe("createTelegramBot — webhook ownership", () => {
     ).rejects.toBe(failure);
     expect(onPollingFailure).toHaveBeenCalledOnce();
   });
+
+  it("reports a Telegram error envelope from getUpdates as a failed poll", async () => {
+    const transformers: TestApiTransformer[] = [];
+    const bot = {
+      api: {
+        sendMessage: vi.fn(async () => undefined),
+        setMyCommands: vi.fn(async () => true),
+        config: {
+          use: vi.fn((transformer: TestApiTransformer) => transformers.push(transformer)),
+        },
+      },
+      use: vi.fn(),
+      callbackQuery: vi.fn(),
+      command: vi.fn(),
+      on: vi.fn(),
+      catch: vi.fn(),
+      start: vi.fn(async () => undefined),
+      stop: vi.fn(async () => undefined),
+    };
+    grammyFake.bot = () => bot;
+    const onPollingSuccess = vi.fn();
+    const onPollingFailure = vi.fn();
+    await createTestTelegramBot(
+      { chat: vi.fn(), resetSession: vi.fn(), hasSession: vi.fn(), getAthleteState: vi.fn() },
+      undefined,
+      "delete-before-polling",
+      { onPollingSuccess, onPollingFailure },
+    );
+    const invoke = transformers.reduce<TestApiCall>(
+      (previous, transformer) => (method, payload, signal) =>
+        transformer(previous, method, payload, signal),
+      vi.fn(async () => ({ ok: false, error_code: 409, description: "Conflict" })),
+    );
+
+    await expect(invoke("getUpdates", {})).resolves.toMatchObject({ ok: false });
+
+    expect(onPollingSuccess).not.toHaveBeenCalled();
+    expect(onPollingFailure).toHaveBeenCalledOnce();
+  });
 });
 
 describe("createTelegramBot — Garmin attribution carriage", () => {

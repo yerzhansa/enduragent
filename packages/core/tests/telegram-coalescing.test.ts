@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CHAT_COALESCE_MS } from "../src/channels/telegram.js";
 import type {
+  TelegramAuthorizationCapabilities,
   TelegramInvocationCapabilities,
   TelegramInvocationReservation,
   TelegramOperationsCapabilities,
@@ -75,6 +76,7 @@ async function buildBot(
   overrides: Partial<StubEngine> = {},
   operations?: TelegramOperationsCapabilities,
   invocations?: TelegramInvocationCapabilities,
+  authorization?: Partial<TelegramAuthorizationCapabilities>,
 ): Promise<BuildBotResult> {
   const bot: FakeBot = {
     api: {
@@ -110,6 +112,7 @@ async function buildBot(
     authorization: {
       isPrimaryOperator: vi.fn(async () => false),
       isAllowedSender: vi.fn(async () => true),
+      ...authorization,
     },
     ...(operations === undefined ? {} : { operations }),
     ...(invocations === undefined ? {} : { invocations }),
@@ -150,7 +153,7 @@ function getCommand(bot: FakeBot, name: string) {
 }
 
 function getFlushMiddleware(bot: FakeBot) {
-  const call = bot.use.mock.calls[2];
+  const call = bot.use.mock.calls[3];
   if (!call) throw new Error("flush middleware not registered");
   return call[0] as (ctx: unknown, next: () => Promise<void>) => Promise<void>;
 }
@@ -167,7 +170,18 @@ function getHandlerTrackingMiddleware(bot: FakeBot) {
   return call[0] as (ctx: unknown, next: () => Promise<void>) => Promise<void>;
 }
 
+function runUpdate(bot: FakeBot, ctx: unknown, terminal: () => Promise<void>): Promise<void> {
+  const chain = bot.use.mock.calls.map(
+    (call: unknown[]) => call[0] as (ctx: unknown, next: () => Promise<void>) => Promise<void>,
+  );
+  return chain.reduceRight<() => Promise<void>>(
+    (next, middleware) => () => middleware(ctx, next),
+    terminal,
+  )();
+}
+
 interface FakeCtx {
+  update?: { update_id: number };
   chat: { id: number };
   from: { id: number };
   match: string;
@@ -406,21 +420,88 @@ describe("inbound coalescing (fake timers)", () => {
     );
   });
 
-  it("registration order: auth → handler tracking → flush → update guard → commands", async () => {
+  it("registration order: handler tracking → auth → update guard → flush → commands", async () => {
     const { bot, drainPending } = await buildBot();
     expect(bot.use).toHaveBeenCalledTimes(4);
-    const authOrder = bot.use.mock.invocationCallOrder[0];
-    const trackingOrder = bot.use.mock.invocationCallOrder[1];
-    const flushOrder = bot.use.mock.invocationCallOrder[2];
-    const guardOrder = bot.use.mock.invocationCallOrder[3];
-    expect(authOrder).toBeLessThan(trackingOrder);
-    expect(trackingOrder).toBeLessThan(flushOrder);
-    expect(flushOrder).toBeLessThan(guardOrder);
+    const trackingOrder = bot.use.mock.invocationCallOrder[0];
+    const authOrder = bot.use.mock.invocationCallOrder[1];
+    const guardOrder = bot.use.mock.invocationCallOrder[2];
+    const flushOrder = bot.use.mock.invocationCallOrder[3];
+    expect(trackingOrder).toBeLessThan(authOrder);
+    expect(authOrder).toBeLessThan(guardOrder);
+    expect(guardOrder).toBeLessThan(flushOrder);
     expect(bot.command.mock.invocationCallOrder.length).toBeGreaterThan(0);
     for (const commandOrder of bot.command.mock.invocationCallOrder) {
-      expect(guardOrder).toBeLessThan(commandOrder);
+      expect(flushOrder).toBeLessThan(commandOrder);
     }
     await drainPending();
+  });
+
+  it("a replayed slash update leaves pending text to coalesce with what follows", async () => {
+    const { bot, engine, drainPending } = await buildBot();
+    const handler = getMessageText(bot);
+    const fresh = makeCtx({ update: { update_id: 11 }, message: { text: "/version" } });
+    await runUpdate(bot, fresh, () => getCommand(bot, "version")(fresh));
+
+    await handler(makeCtx({ message: { text: "part one" } }));
+    const replay = makeCtx({ update: { update_id: 11 }, message: { text: "/version" } });
+    await runUpdate(bot, replay, () => getCommand(bot, "version")(replay));
+    await handler(makeCtx({ message: { text: "part two" } }));
+    await vi.advanceTimersByTimeAsync(CHAT_COALESCE_MS);
+    await drainPending();
+
+    expect(replay.reply).not.toHaveBeenCalled();
+    expect(engine.chat).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ chatId: "telegram:777", message: "part one\npart two" }),
+      expect.any(Function),
+    );
+  });
+
+  it("keeps a pending text turn ahead of /start while its sender check is still running", async () => {
+    let allowSender!: (allowed: boolean) => void;
+    const isAllowedSender = vi
+      .fn<TelegramAuthorizationCapabilities["isAllowedSender"]>()
+      .mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          allowSender = resolve;
+        }),
+      )
+      .mockResolvedValue(true);
+    const { bot, engine, drainPending } = await buildBot({}, undefined, undefined, {
+      isAllowedSender,
+    });
+    const bufferedCtx = makeCtx({ message: { text: "pending thought", message_id: 51 } });
+    const startCtx = makeCtx({ message: { text: "/start", message_id: 52 } });
+
+    await getMessageText(bot)(bufferedCtx);
+    await runUpdate(bot, startCtx, () => getCommand(bot, "start")(startCtx));
+    allowSender(true);
+    await drainPending();
+
+    expect(engine.chat).toHaveBeenCalledWith(
+      expect.objectContaining({ chatId: "telegram:777", message: "pending thought" }),
+      expect.any(Function),
+    );
+    expect(engine.resetSession).toHaveBeenCalledWith({ chatId: "telegram:777" });
+    expect(engine.chat.mock.invocationCallOrder[0]).toBeLessThan(
+      engine.resetSession.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("treats resend as a turn boundary for text typed before it", async () => {
+    const { bot, engine, drainPending } = await buildBot();
+    const handler = getMessageText(bot);
+
+    await handler(makeCtx({ message: { text: "part one" } }));
+    await handler(makeCtx({ message: { text: "resend" } }));
+    await handler(makeCtx({ message: { text: "part two" } }));
+    await vi.advanceTimersByTimeAsync(CHAT_COALESCE_MS);
+    await drainPending();
+
+    expect(engine.chat.mock.calls.map(([request]) => request.message)).toEqual([
+      "part one",
+      "part two",
+    ]);
   });
 
   it("drainPending flushes buffered text immediately — no debounce-timer wait", async () => {

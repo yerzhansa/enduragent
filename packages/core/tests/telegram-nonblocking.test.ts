@@ -284,6 +284,63 @@ describe("non-blocking dispatch", () => {
     );
     expect(chatOrder).toEqual(["first", "second"]);
   });
+
+  it("/start hands the update loop back before the session reset finishes", async () => {
+    const { bot, agent, drainPending } = await buildBot();
+    const g = gate();
+    const events: string[] = [];
+    agent.resetSession.mockImplementation(async () => {
+      events.push("reset-started");
+      await g.promise;
+      events.push("reset-finished");
+      return { memoryFlushed: true };
+    });
+    const ctx = makeCtx({ message: { text: "/start" } });
+
+    const handling = getCommand(
+      bot,
+      "start",
+    )(ctx).then(() => {
+      events.push("handler-returned");
+    });
+    await vi.waitFor(() => expect(events).toEqual(["reset-started", "handler-returned"]));
+
+    g.release();
+    await handling;
+    await drainPending();
+    expect(events).toEqual(["reset-started", "handler-returned", "reset-finished"]);
+    expect(someReply(ctx, "Welcome to Cycling Coach!")).toBe(true);
+  });
+
+  it("/sync hands the update loop back before intervals.icu answers", async () => {
+    const g = gate();
+    const events: string[] = [];
+    const reference: StubReference = {
+      runSync: vi.fn(async () => {
+        events.push("sync-started");
+        await g.promise;
+        events.push("sync-finished");
+        return { kind: "ran", lastSyncAt: "1998-05-09T14:23:00.000Z", refreshed: ["latest"] };
+      }),
+      loadLatest: vi.fn(),
+    };
+    const { bot, drainPending } = await buildBot({ reference });
+    const ctx = makeCtx({ message: { text: "/sync" } });
+
+    const handling = getCommand(
+      bot,
+      "sync",
+    )(ctx).then(() => {
+      events.push("handler-returned");
+    });
+    await vi.waitFor(() => expect(events).toEqual(["sync-started", "handler-returned"]));
+
+    g.release();
+    await handling;
+    await drainPending();
+    expect(events).toEqual(["sync-started", "handler-returned", "sync-finished"]);
+    expect(someReply(ctx, "Sync ✅")).toBe(true);
+  });
 });
 
 describe("setMyCommands menu list", () => {

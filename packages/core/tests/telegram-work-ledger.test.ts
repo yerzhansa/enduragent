@@ -192,4 +192,29 @@ describe("TelegramWorkLedger", () => {
     const next = ledger.captureSealedGenerations();
     expect(next.includes(releasedScope)).toBe(false);
   });
+
+  it("keeps the current generation drainable after its snapshot is released", async () => {
+    const ledger = new TelegramWorkLedger();
+    ledger.sealCurrentGeneration();
+    ledger.markCurrentGenerationStopped();
+    const first = ledger.captureSealedGenerations();
+    await first.wait();
+    first.release();
+
+    const lateStop = deferred<void>();
+    void ledger.stopCurrentGeneration(() => lateStop.promise);
+    let drained = false;
+    const draining = ledger
+      .captureSealedGenerations()
+      .wait()
+      .then(() => {
+        drained = true;
+      });
+    await Promise.resolve();
+    expect(drained).toBe(false);
+
+    lateStop.resolve();
+    await draining;
+    expect(drained).toBe(true);
+  });
 });

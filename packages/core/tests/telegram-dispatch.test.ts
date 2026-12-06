@@ -555,9 +555,10 @@ describe("confirmation callbacks", () => {
 
   it("discards old workout and tool approvals once /start resets the conversation", async () => {
     const approvals = chartApprovals(chartDocument());
-    const { bot, agent } = await buildBot({ workoutApprovals: approvals });
+    const { bot, agent, drainPending } = await buildBot({ workoutApprovals: approvals });
     agent.resetSession.mockResolvedValue({ memoryFlushed: true });
     await getCommand(bot, "start")(makeCtx());
+    await drainPending();
     expect(approvals.discard).toHaveBeenCalledWith({ chatId: "telegram:777" });
     expect(agent.confirmations.clear).toHaveBeenCalledWith("telegram:777");
     expect(vi.mocked(approvals.discard).mock.invocationCallOrder[0]).toBeGreaterThan(
@@ -567,10 +568,11 @@ describe("confirmation callbacks", () => {
 
   it("keeps workout and tool approvals when /start cannot reset the conversation", async () => {
     const approvals = chartApprovals(chartDocument());
-    const { bot, agent } = await buildBot({ workoutApprovals: approvals });
+    const { bot, agent, drainPending } = await buildBot({ workoutApprovals: approvals });
     agent.resetSession.mockRejectedValue(new Error("Session store unavailable"));
     const ctx = makeCtx();
     await getCommand(bot, "start")(ctx);
+    await drainPending();
     expect(approvals.discard).not.toHaveBeenCalled();
     expect(agent.confirmations.clear).not.toHaveBeenCalled();
     expect(String(ctx.reply.mock.calls.at(-1)?.[0])).toContain("Something went wrong resetting");
@@ -973,6 +975,61 @@ describe("confirmation callbacks", () => {
     expect(agent.confirmations.confirm).toHaveBeenCalledTimes(1);
   });
 
+  it("tells the athlete when a workout approval cannot be applied and keeps its buttons", async () => {
+    const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
+      review: vi.fn(async () => null),
+      acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
+      resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => {
+        throw new Error("calendar unavailable");
+      }),
+    };
+    const { bot, drainPending } = await buildBot({ workoutApprovals: approvals });
+    const ctx = callbackCtx("wc:approve:synthetic_approval_123456");
+    await getCallbackQueryData(bot)(ctx);
+    await drainPending();
+    expect(ctx.reply).toHaveBeenCalledWith("Sorry, something went wrong. Please try again.");
+    expect(ctx.editMessageReplyMarkup).not.toHaveBeenCalled();
+  });
+
+  it("tells the athlete when a confirmation cannot be completed", async () => {
+    const { bot, agent, drainPending } = await buildBot();
+    agent.confirmations.confirm.mockRejectedValue(new Error("gate unavailable"));
+    const ctx = callbackCtx("cg:y:server-nonce");
+    await getCallbackQueryData(bot)(ctx);
+    await drainPending();
+    expect(ctx.reply).toHaveBeenCalledWith("Sorry, something went wrong. Please try again.");
+  });
+
+  it("applies a workout approval once when its button is tapped twice", async () => {
+    const pending: Array<(outcome: { kind: "completed"; text: string }) => void> = [];
+    const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
+      review: vi.fn(async () => null),
+      acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
+      resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(
+        () =>
+          new Promise((resolve) => {
+            pending.push(resolve);
+          }),
+      ),
+    };
+    const { bot, drainPending } = await buildBot({ workoutApprovals: approvals });
+    const first = callbackCtx("wc:approve:synthetic_approval_123456");
+    const second = callbackCtx("wc:approve:synthetic_approval_123456");
+
+    await getCallbackQueryData(bot)(first);
+    await vi.waitFor(() => expect(approvals.resolve).toHaveBeenCalledOnce());
+    await getCallbackQueryData(bot)(second);
+    expect(approvals.resolve).toHaveBeenCalledOnce();
+    expect(second.answerCallbackQuery).toHaveBeenCalledOnce();
+
+    for (const finish of pending) finish({ kind: "completed", text: "All changes saved." });
+    await drainPending();
+    expect(first.reply).toHaveBeenCalledWith("All changes saved.", { parse_mode: "HTML" });
+    expect(second.reply).not.toHaveBeenCalled();
+  });
+
   it("surfaces failed confirmations without exposing nonce mechanics", async () => {
     const { bot, agent, drainPending } = await buildBot();
     agent.confirmations.confirm.mockResolvedValue({
@@ -1134,6 +1191,36 @@ describe("retry transformer / classified errors / delivery split", () => {
     expect(someReply(ctx3, "cached answer body")).toBe(true);
 
     expect(agent.chat).toHaveBeenCalledTimes(1);
+  });
+
+  it("resends pending confirmation buttons along with the cached answer", async () => {
+    const { bot, agent, drainPending } = await buildBot();
+    agent.hasSession.mockResolvedValue({ hasSession: true });
+    agent.chat.mockResolvedValue({ text: "I proposed it." });
+    agent.confirmations.peek.mockReturnValue({ nonce: "server-nonce", summary: "Save plan" });
+    const ctx = makeCtx({ message: { text: "plan my week" } });
+    ctx.reply.mockImplementation(async (_text: string, options?: Record<string, unknown>) => {
+      if (options?.parse_mode === "HTML") throw new Error("Delivery failed");
+      return undefined;
+    });
+    await getMessageText(bot)(ctx);
+    await drainPending();
+    expect(ctx.reply).not.toHaveBeenCalledWith("Save plan", expect.anything());
+
+    const resend = makeCtx({ message: { text: "resend" } });
+    await getMessageText(bot)(resend);
+    await drainPending();
+    expect(someReply(resend, "I proposed it.")).toBe(true);
+    expect(resend.reply).toHaveBeenLastCalledWith("Save plan", {
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: "Confirm", callback_data: "cg:y:server-nonce" },
+            { text: "Cancel", callback_data: "cg:n:server-nonce" },
+          ],
+        ],
+      },
+    });
   });
 
   it("'resend' with no cached answer → guidance reply and NO agent.chat", async () => {
@@ -1943,9 +2030,10 @@ describe("version / whatsnew / sync", () => {
       })),
       loadLatest: vi.fn(),
     };
-    const { bot } = await buildBot({ reference });
+    const { bot, drainPending } = await buildBot({ reference });
     const ctx = makeCtx();
     await getCommand(bot, "sync")(ctx);
+    await drainPending();
     expect(reference.runSync).toHaveBeenCalledWith({ chatId: "telegram:777" });
     expect(someReply(ctx, "Syncing training data from intervals.icu...")).toBe(true);
     expect(someReply(ctx, "Sync")).toBe(true);
@@ -1958,9 +2046,10 @@ describe("version / whatsnew / sync", () => {
       }),
       loadLatest: vi.fn(),
     };
-    const { bot } = await buildBot({ reference });
+    const { bot, drainPending } = await buildBot({ reference });
     const ctx = makeCtx();
     await getCommand(bot, "sync")(ctx);
+    await drainPending();
     expect(someReply(ctx, "something went wrong syncing")).toBe(true);
   });
 });
