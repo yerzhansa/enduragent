@@ -1969,7 +1969,13 @@ export function createChatController(input: {
     },
     async historyErased() {
       if (!disposed) state = reduceChatState(state, { type: "history-erased" });
-      const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", refreshDecision);
+      const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", async () => {
+        await Promise.allSettled([decisionActionTask]);
+        const loaded = await refreshDecision();
+        if (savedChoicePending(loaded) && decisionActionTask === undefined) {
+          await continueDecision("resumeCoachDecision", loaded, undefined);
+        }
+      });
       await Promise.all([hydrator.reload(), reread]);
     },
     async retryDecision() {

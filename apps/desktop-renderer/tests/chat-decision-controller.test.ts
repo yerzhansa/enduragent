@@ -89,6 +89,7 @@ function subject(
     | Promise<CoachDecisionReadModel | null>
     | (() => Promise<CoachDecisionReadModel | null>),
   canChat?: () => boolean,
+  refreshTrainingContext: () => Promise<void> = async () => {},
 ) {
   const states: ChatState[] = [];
   const controls: ChatViewControls[] = [];
@@ -193,7 +194,7 @@ function subject(
         if (next !== undefined) controls.push(structuredClone(next));
       },
     },
-    refreshTrainingContext: async () => {},
+    refreshTrainingContext,
     refreshSpend: async () => {},
     initialQueueSnapshot: { schemaVersion: 1, revision: 0, items: [] },
     ...(canChat === undefined ? {} : { canChat }),
@@ -503,5 +504,94 @@ describe("Coach decision controller", () => {
     await vi.waitFor(() => expect(controls.at(-1)?.decisionLoading).toBe(false));
     await controller.submit("Send after recovery check");
     expect(call.mock.calls.filter(([method]) => method === "resumeChatQueue")).toHaveLength(1);
+  });
+
+  it("continues a failed saved choice after Delete history keeps the decision", async () => {
+    const pending: CoachDecisionReadModel = {
+      ...unanswered(),
+      status: "answered",
+      answer: { kind: "option", optionId: "recovery" },
+      consequence: "Tomorrow becomes a recovery day.",
+      continuation: { continuationId: "continuation-1", status: "pending" },
+    };
+    const resumes: string[] = [];
+    const { controller, controls } = subject(pending, async (method, options) => {
+      resumes.push(method);
+      if (resumes.length === 1) throw new Error("connection lost");
+      emit(options, method, { type: "turn-start", turnId: "turn-2", chatId: "desktop" }, 2);
+      emit(
+        options,
+        method,
+        { type: "final-text", turnId: "turn-2", text: "We’ll keep tomorrow easy." },
+        2,
+      );
+      options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 2, result: { decision: completed() } });
+      return { decision: completed() };
+    });
+    await controller.start();
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.decision).toMatchObject({
+        phase: "recovering",
+        error: "We couldn’t continue from your choice. Please try again.",
+      }),
+    );
+
+    await controller.historyErased();
+
+    await vi.waitFor(() => expect(resumes).toEqual(["resumeCoachDecision", "resumeCoachDecision"]));
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.decision).toMatchObject({
+        phase: "idle",
+        error: null,
+        value: { status: "answered", continuation: { status: "completed" } },
+      }),
+    );
+    await expect(controller.submit("Thanks, and Thursday?")).resolves.toBe(true);
+  });
+
+  it("waits for a failed continuation to finish before continuing the saved choice after Delete history", async () => {
+    const pending: CoachDecisionReadModel = {
+      ...unanswered(),
+      status: "answered",
+      answer: { kind: "option", optionId: "recovery" },
+      consequence: "Tomorrow becomes a recovery day.",
+      continuation: { continuationId: "continuation-1", status: "pending" },
+    };
+    const resumes: string[] = [];
+    const settling = deferred<void>();
+    let refreshes = 0;
+    const { controller, controls } = subject(
+      pending,
+      async (method, options) => {
+        resumes.push(method);
+        if (resumes.length === 1) throw new Error("connection lost");
+        emit(options, method, { type: "turn-start", turnId: "turn-2", chatId: "desktop" }, 2);
+        emit(
+          options,
+          method,
+          { type: "final-text", turnId: "turn-2", text: "We’ll keep tomorrow easy." },
+          2,
+        );
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 2, result: { decision: completed() } });
+        return { decision: completed() };
+      },
+      undefined,
+      undefined,
+      async () => {
+        refreshes += 1;
+        if (refreshes === 1) await settling.promise;
+      },
+    );
+    void controller.start();
+    await vi.waitFor(() => expect(refreshes).toBe(1));
+
+    const erasing = controller.historyErased();
+    settling.resolve();
+    await erasing;
+
+    expect(resumes).toEqual(["resumeCoachDecision", "resumeCoachDecision"]);
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.decision).toMatchObject({ phase: "idle", error: null }),
+    );
   });
 });

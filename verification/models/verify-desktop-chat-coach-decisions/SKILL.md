@@ -7,7 +7,7 @@ description: Formally verifies Desktop Chat Coach Decision lifecycle — request
 
 Models the implicit state machine governing Coach Decisions across the desktop chat controller, `CoachDecisionPanel`, and daemon `CoachAgent`.
 
-- **Sync commit:** `6330ca8ee`
+- **Sync commit:** `@@SYNC@@` (CD-5 fixed on 2026-12-06; previous sync `6330ca8ee`)
   - Re-synced on 2026-12-06 after ADR-0093. Two covered changes since `57b97da77`, both from `d0bda492d` (#1426): `answerCoachDecision()` now runs under `withConversationTurn` (the same session lock, plus compaction hooks) with `getDecision` awaited inside it, so the `DecisionAnswerNeverMutatesOnceSaved` fact now also checks the lock; and Settings > Delete history added `historyErased()`, modeled as `HistoryErasedRefresh` (finding `CD-5`).
 - **Model:**
   - `coach-decision` ([CoachDecisionLifecycle.tla](model/coach-decision/CoachDecisionLifecycle.tla)) — decision persistence on protocol fault, stopping continuation, Retry vs `decisionActionTask` `finally` race, `capLifted()` resume race, history erase re-reading a saved choice, UI busy guards, and daemon answer immutability under the session lock.
@@ -31,9 +31,15 @@ Optional flags:
 | Model | Rule | What it guarantees |
 | --- | --- | --- |
 | `coach-decision` | `AnswerBlockedWhileStreamingOrBusy` | `answerDecision()` and `skipDecision()` refuse while streaming or while a decision action task is in flight. |
+| `coach-decision` | `HistoryEraseNeverStrandsSavedChoice` | Erasing history while a saved choice is pending never leaves a busy decision card with no Retry: `historyErased()` waits for any decision action, re-reads the decision, and continues the saved choice. |
 | `coach-decision` | `DecisionAnswerNeverMutatesOnceSaved` | Daemon `answerCoachDecision()` rejects conflicting answers once a decision is answered. Since #1426 the store's read and write are separate awaits, so this holds only because `answerCoachDecision()` (via `withConversationTurn`) and `skipCoachDecision()` run under the chat's `withSessionLock`; the fact checks that too. |
 
-### Open findings at `6330ca8ee`
+### Fixed at `@@SYNC@@`
+
+- `CD-5` (`HistoryEraseNeverStrandsSavedChoice`): after a time-scoped erase that keeps a recent decision, `historyErased()` called `refreshDecision()`, which cleared `decisionError` and set `decisionPhase = "recovering"`, and never continued the saved choice, so the card spun with no Retry and Chat stayed locked until restart. `historyErased()` now first waits for any `decisionActionTask` (`await Promise.allSettled([decisionActionTask])`), then re-reads with `refreshDecision()`, and, like `start()` and `retryDecision()`, calls `continueDecision("resumeCoachDecision", loaded, undefined)` when `savedChoicePending(loaded) && decisionActionTask === undefined`. Red then green in `apps/desktop-renderer/tests/chat-decision-controller.test.ts`: "continues a failed saved choice after Delete history keeps the decision", and "waits for a failed continuation to finish before continuing the saved choice after Delete history" (red without the wait, because `continueDecision()` returns the dying task).
+- The reader `HistoryErasedRelaunchesSavedChoice` is TRUE when `historyErased()` does not call `refreshDecision()`, or `refreshDecision()` never clears `decisionError`, or, in this order, `historyErased()` awaits `Promise.allSettled([decisionActionTask])`, assigns `const loaded = await refreshDecision()`, and runs `if (savedChoicePending(loaded) && decisionActionTask === undefined) continueDecision("resumeCoachDecision", loaded, ...)`. The rule is a regression guard now.
+
+### Open findings at `@@SYNC@@`
 
 | ID | Model | Rule | Summary |
 | --- | --- | --- | --- |
@@ -41,7 +47,6 @@ Optional flags:
 | `CD-2` | `coach-decision` | `RetryDecisionNeverDeadlocksSpinner` | Clicking Retry while the previous `continueDecision` is still in `finally` clears `decisionError` via `refreshDecision()`, skips `continueDecision()` because `decisionActionTask !== undefined`, and leaves `CoachDecisionPanel` in an infinite spinner with no Retry button while locking Chat permanently. |
 | `CD-3` | `coach-decision` | `ClientNeverForgetsPersistedDaemonDecision` | A protocol fault after `decision-requested` wipes `decision = null` on the client while the daemon already persisted the unanswered decision in `TranscriptStore`, stalling subsequent queue drains silently. |
 | `CD-4` | `coach-decision` | `CapLiftedAlwaysResumesRefusedDecision` | `capLifted()` calls `continueDecision("resumeCoachDecision", ...)` without coordinating with `decisionActionTask`, so if the prior spend-refused continuation is still in `finally`, `continueDecision()` returns the dying task and never resumes the saved choice. |
-| `CD-5` | `coach-decision` | `HistoryEraseNeverStrandsSavedChoice` | After a saved-choice continuation fails, erasing history "older than 90 days" or "older than 1 year" keeps the recent decision. `controller.ts` `historyErased()` then calls `refreshDecision()`, which sets `decisionPhase = "recovering"` and `decisionError = null`, and never calls `continueDecision("resumeCoachDecision", ...)`. The Settings erase button is enabled in that state (`conversationTurnBusy()` is false: chat idle, nothing queued, no retry required). `CoachDecisionPanel` shows a busy card with no Retry, and Chat stays locked until the app restarts, when `start()` resumes the choice. Introduced by `d0bda492d` (#1426). |
 
 ## Scope & Bounds
 
