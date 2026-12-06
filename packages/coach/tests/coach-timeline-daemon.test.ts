@@ -439,11 +439,15 @@ describe("desktop proactive cards and the conversation move", () => {
       schemaVersion: 1,
       status: "done",
     });
+    expect(await moved.operations.answerCoachCard!({ answer: "not-now", changeId })).toMatchObject({
+      status: "answered",
+    });
     await moved.engine.chat({ chatId: "desktop", message: "How did my week go?" });
 
     const sent = JSON.stringify(provider.chatRequests.at(-1));
     expect(sent).toContain("Feeling fresher today.");
     expect(sent).toContain("The upload failed halfway.");
+    expect(sent).toContain("[Card answered");
   }, 30_000);
 
   it("starts the cards once Try again moves the conversation, and the coach reads both", async () => {
