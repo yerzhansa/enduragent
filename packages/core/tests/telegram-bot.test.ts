@@ -418,37 +418,108 @@ describe("createTelegramBot — Garmin attribution carriage", () => {
 });
 
 describe("notifyUpdate — broadcast filtering (L3)", () => {
-  it("records the release only after at least one configured destination succeeds", async () => {
+  it("retries a chat whose notice failed on the next check without re-sending to delivered chats", async () => {
     saveAllowedSenders(dataDir, () => ({
       ...defaultPairingState(),
       dmPolicy: "allowlist",
       allowFrom: ["11111", "22222"],
       primaryOperator: "11111",
     }));
-    const ports = sampleUpdatePorts(["11111", "22222"]);
+    const ports = {
+      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
+      getKnownTelegramChatIds: vi.fn(() => ["11111", "22222"]),
+    };
+    const sentTo = async (sendMessage: (chatId: string) => Promise<unknown>) => {
+      const sender = { sendMessage: vi.fn(sendMessage) };
+      await notifyNpmTelegramUpdate(sender, dataDir, cyclingBinary, broadcastLanguage(), ports);
+      return sender.sendMessage.mock.calls.map(([chatId]) => chatId);
+    };
+
+    const first = await sentTo(async (chatId) => {
+      if (chatId === "11111") throw new Error("unavailable");
+    });
+    const second = await sentTo(async () => undefined);
+    const third = await sentTo(async () => undefined);
+
+    expect({ first, second, third }).toEqual({
+      first: ["11111", "22222"],
+      second: ["11111"],
+      third: [],
+    });
+  });
+
+  it("retries every chat on the next check when every notice failed", async () => {
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["11111", "22222"],
+      primaryOperator: "11111",
+    }));
+    const ports = {
+      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
+      getKnownTelegramChatIds: vi.fn(() => ["11111", "22222"]),
+    };
+    const sendMessage = vi.fn(async (chatId: string) => {
+      if (sendMessage.mock.calls.length <= 2) throw new Error(`sealed ${chatId}`);
+    });
 
     await notifyNpmTelegramUpdate(
-      { sendMessage: vi.fn(async () => Promise.reject(new Error("sealed"))) },
+      { sendMessage },
       dataDir,
       cyclingBinary,
       broadcastLanguage(),
       ports,
     );
-    expect(ports.setLastNotifiedVersion).not.toHaveBeenCalled();
-
     await notifyNpmTelegramUpdate(
-      {
-        sendMessage: vi.fn(async (chatId: string) => {
-          if (chatId === "11111") throw new Error("unavailable");
-        }),
-      },
+      { sendMessage },
       dataDir,
       cyclingBinary,
       broadcastLanguage(),
       ports,
     );
-    expect(ports.setLastNotifiedVersion).toHaveBeenCalledOnce();
-    expect(ports.setLastNotifiedVersion).toHaveBeenCalledWith(dataDir, "2026.5.10");
+
+    expect(sendMessage.mock.calls.map(([chatId]) => chatId)).toEqual([
+      "11111",
+      "22222",
+      "11111",
+      "22222",
+    ]);
+  });
+
+  it("does not re-send a release that an older version already recorded as notified", async () => {
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["11111"],
+      primaryOperator: "11111",
+    }));
+    writeFileSync(join(dataDir, "last-notified-version"), SAMPLE_UPDATE.latest);
+    const sendMessage = vi.fn(async () => undefined);
+
+    await notifyNpmTelegramUpdate({ sendMessage }, dataDir, cyclingBinary, broadcastLanguage(), {
+      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
+      getKnownTelegramChatIds: vi.fn(() => ["11111"]),
+    });
+
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("announces a newer release after an older version recorded the previous one", async () => {
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["11111"],
+      primaryOperator: "11111",
+    }));
+    writeFileSync(join(dataDir, "last-notified-version"), SAMPLE_UPDATE.current);
+    const sendMessage = vi.fn(async () => undefined);
+
+    await notifyNpmTelegramUpdate({ sendMessage }, dataDir, cyclingBinary, broadcastLanguage(), {
+      checkForUpdateWithDailyTelemetry: vi.fn(async () => SAMPLE_UPDATE),
+      getKnownTelegramChatIds: vi.fn(() => ["11111"]),
+    });
+
+    expect(sendMessage).toHaveBeenCalledOnce();
   });
 
   it("filters chat-ids to allowFrom subset (allowlist mode)", async () => {
