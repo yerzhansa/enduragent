@@ -335,4 +335,27 @@ test.describe("Plan creation's anything to plan around step", () => {
       await scenario.finish();
     }
   });
+
+  test("names a ride-time limit under an hour in minutes", async ({ playwright }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = await launchFlow(playwright, testInfo);
+    try {
+      const { page, backend } = scenario;
+      await reachLimits(scenario);
+      const limits = stepCard(page, "limits");
+      backend.checker.understandLimits("Rides no longer than 45 minutes", {
+        rules: [{ kind: "max-duration", minutes: 45 }],
+        unmatched: [],
+      });
+      await limits.getByRole("button", { name: "+ Max ride time", exact: true }).click();
+      await field(page).pressSequentially("45 minutes");
+      await field(page).press("Enter");
+      await expect(chips(page).getByRole("listitem")).toHaveText(["Rides up to 45 min"]);
+      await limits.getByRole("button", { name: "Continue", exact: true }).click();
+      await expect(draftCard(page)).toBeVisible();
+      await expect(answers(page)).toContainText("Rides up to 45 min");
+    } finally {
+      await scenario.finish();
+    }
+  });
 });
