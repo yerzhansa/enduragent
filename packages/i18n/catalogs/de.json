@@ -34,30 +34,30 @@
         "averagePower": "Durchschnitt {{power}}",
         "cancel": "Abbrechen",
         "change": "Ändern",
-        "confirmed": "Dem Plan-Training vom {{weekday}} zugeordnet · von dir bestätigt",
-        "extra": "Dieser Fahrt ist kein Plan-Training zugeordnet, daher zählt sie als zusätzlich.",
+        "confirmed": "Dem geplanten Training vom {{weekday}} zugeordnet · von dir bestätigt",
+        "extra": "Dieser Fahrt ist kein geplantes Training zugeordnet, daher zählt sie als zusätzlich.",
         "failed": "Die App hat nicht geantwortet, daher wurde nichts geändert. Versuche es erneut.",
-        "label": "Zuordnung zum Plan-Training",
+        "label": "Zuordnung zum geplanten Training",
         "no": "Nein, es war etwas anderes",
         "noPlan": "Kein Plan, daher gibt es nichts Geplantes zum Vergleichen.",
         "otherDay": "Es war das Training eines anderen Tages",
-        "paired": "Dem Plan-Training vom {{weekday}} zugeordnet · in intervals.icu verknüpft",
+        "paired": "Dem geplanten Training vom {{weekday}} zugeordnet · in intervals.icu verknüpft",
         "pickItem": "{{day}} · {{name}}",
         "pickItemLength": "{{day}} · {{name}} · {{duration}}",
-        "pickNone": "Innerhalb von drei Tagen um diese Fahrt ist kein anderes Plan-Training frei.",
-        "pickTitle": "Welches Plan-Training war es?",
-        "planWorkout": "Plan-Training · {{day}}",
+        "pickNone": "Innerhalb von drei Tagen um diese Fahrt ist kein anderes geplantes Training frei.",
+        "pickTitle": "Welches geplante Training war es?",
+        "planWorkout": "Geplantes Training · {{day}}",
         "question": "Ist das {{name}} vom {{weekday}}?",
         "refused": "Die Zuordnung dieser Fahrt hat sich inzwischen geändert. Die Liste zeigt jetzt den neuesten Stand.",
         "rideFacts": "{{distance}}, Durchschnitt {{power}}",
         "rideTitle": "{{name}}, {{duration}}",
         "saving": "Deine Antwort wird gespeichert…",
         "thisRide": "Diese Fahrt",
-        "waiting": "Bis du antwortest, zählt diese Fahrt nicht für den Plan, und der Kalender zeigt {{weekday}} als wartend, nicht als absolviert oder verpasst.",
+        "waiting": "Bis du antwortest, zählt diese Fahrt nicht, und der Kalender zeigt {{weekday}} als wartend.",
         "yes": "Ja, das ist es",
         "confirmedEvent": "Der Veranstaltung vom {{weekday}} zugeordnet · von dir bestätigt",
         "pairedEvent": "Der Veranstaltung vom {{weekday}} zugeordnet · in intervals.icu verknüpft",
-        "planWorkoutEvent": "Plan-Training · {{day}} · Veranstaltung"
+        "planWorkoutEvent": "Geplantes Training · {{day}} · Veranstaltung"
       },
       "note": {
         "failed": "Die Notiz konnte nicht gespeichert werden. Versuche es erneut.",
@@ -78,7 +78,7 @@
         },
         "chart": {
           "captionByTime": "Nicht nach Runden ausgerichtet, daher verschiebt ein Stopp oder ein langes Aufwärmen die Linie.",
-          "captionLaps": "Die Schritte richten sich nach den Runden in deiner Datei, daher verschieben ein langes Aufwärmen oder ein Halt an der Ampel die Wiederholungen nicht. Bei einer Fahrt ohne Leistung zeigt das Diagramm stattdessen die Herzfrequenz im Vergleich zu den geplanten Zonen.",
+          "captionLaps": "Die Schritte richten sich nach deinen Runden, daher verschieben langes Aufwärmen oder ein Halt die Wiederholungen nicht.",
           "label": "Diagramm: geplante Schritte als schattierte Flächen, absolvierte Leistung als Linie.",
           "legend": "Schattiert: geplant · Linie: absolviert",
           "long": "+{{time}}",
@@ -111,7 +111,7 @@
         "line": {
           "failed": "Die Runden in deiner Datei konnten nicht gelesen werden, daher wird nur die gesamte Fahrt verglichen.",
           "lapsDontMatch": "Deine Runden passen nicht zu den geplanten Schritten, daher wird nur die gesamte Fahrt verglichen.",
-          "noHeartRateZones": "Diese Fahrt hat keine Leistung, und intervals.icu hat keine Herzfrequenzzonen dafür, daher wird nur ihre Dauer verglichen.",
+          "noHeartRateZones": "Ohne Leistung und ohne Herzfrequenzzonen in intervals.icu wird nur die Dauer dieser Fahrt verglichen.",
           "noLaps": "In deiner Datei wurden keine Runden gefunden, daher wird nur die gesamte Fahrt verglichen.",
           "noPowerOrHeartRate": "Diese Fahrt hat weder Leistung noch Herzfrequenz, daher wird nur ihre Dauer verglichen.",
           "noPowerOverTime": "intervals.icu hat die Durchschnittsleistung dieser Fahrt, aber nicht ihren Leistungsverlauf, daher wird nur ihre Dauer verglichen.",
@@ -163,7 +163,7 @@
         "afterAnswer": "Der Coach schreibt sein Fazit, nachdem du geantwortet hast: eine Antwort über dein eigenes Modell.",
         "failed": "Der Coach konnte sein Fazit diesmal nicht schreiben, daher wurde nichts gespeichert.",
         "failedKeepsEarlier": "Der Coach konnte diesmal kein neues Fazit schreiben, daher bleibt das bisherige.",
-        "noFile": "Diese Fahrt hat nur eine Zeit und eine Distanz, ohne Leistung oder Herzfrequenz aus einer Datei, daher schreibt der Coach kein Fazit dazu.",
+        "noFile": "Diese Fahrt hat keine Datei mit Leistung oder Herzfrequenz, daher schreibt der Coach kein Fazit.",
         "noModel": "Der Coach schreibt sein Fazit über dein eigenes Modell, und es ist noch keins eingerichtet. Wähle eins in den Einstellungen und öffne diese Fahrt dann erneut.",
         "reason": {
           "fileArrived": "Geschrieben, bevor die Datei dieser Fahrt ankam.",
@@ -203,7 +203,7 @@
         "zone4Up": "Zone 4 und höher · {{time}}"
       },
       "waiting": {
-        "body": "Dein Radcomputer oder deine Trainings-App hat die Datei noch nicht an intervals.icu gesendet, oder intervals.icu verarbeitet sie noch. Die Auswertung startet von selbst, sobald die Datei ankommt.",
+        "body": "Die Auswertung startet von selbst, sobald intervals.icu die Datei der Fahrt hat.",
         "checkNow": "Jetzt prüfen",
         "lastChecked": "Zuletzt geprüft um {{time}}.",
         "lastCheckedOn": "Zuletzt geprüft am {{date}} um {{time}}.",
@@ -218,7 +218,7 @@
         "chartStep": "{{watts}} W ab {{date}}",
         "chartWatts": "{{watts}} W",
         "close": "Schließen",
-        "closing": "Es gibt nur eine FTP: die in intervals.icu. Wenn du sie dort änderst, liest die App sie bei der nächsten Synchronisierung und fügt hier eine Zeile hinzu; du musst nichts auswählen. Eine separate Indoor-FTP, die in intervals.icu festgelegt ist, wird für Indoor-Fahrten angezeigt und von der App nie geändert.",
+        "closing": "Deine FTP liegt in intervals.icu. Ändere sie dort, dann erscheint sie hier nach der nächsten Synchronisierung.",
         "confirm": {
           "cancel": "Abbrechen",
           "changed": "intervals.icu zeigt jetzt {{watts}} W.",
@@ -277,19 +277,19 @@
         "open": "FTP-Verlauf",
         "outdoorUses": "Outdoor-Fahrten verwenden {{watts}} W.",
         "proposal": {
-          "driftAboveBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr über {{ftp}} W. Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung der letzten 14 Tage ({{lowest}} W). Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 solche Tage.",
-          "driftAboveLapsed": "Die eFTP von intervals.icu lag 14 Tage lang 3% oder mehr über {{ftp}} W. Der Coach schlägt {{watts}} W vor. Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 solche Tage.",
-          "driftAboveLapsedRide": "Die eFTP von intervals.icu lag 14 Tage lang 3% oder mehr über {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor. Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 solche Tage.",
-          "driftAboveRideBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr über {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung der letzten 14 Tage ({{lowest}} W). Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 solche Tage.",
+          "driftAboveBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr über {{ftp}} W. Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung ({{lowest}} W).",
+          "driftAboveLapsed": "Die eFTP von intervals.icu lag 14 Tage lang 3% oder mehr über {{ftp}} W. Der Coach schlägt {{watts}} W vor.",
+          "driftAboveLapsedRide": "Die eFTP von intervals.icu lag 14 Tage lang 3% oder mehr über {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor.",
+          "driftAboveRideBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr über {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung ({{lowest}} W).",
           "driftAboveTitle": "Die Schätzung von intervals.icu liegt seit 14 Tagen über deiner FTP",
-          "driftBelowBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr unter {{ftp}} W. Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung der letzten 14 Tage ({{lowest}} W). Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 solche Tage.",
-          "driftBelowLapsed": "Die eFTP von intervals.icu lag 14 Tage lang 3% oder mehr unter {{ftp}} W. Der Coach schlägt {{watts}} W vor. Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 solche Tage.",
-          "driftBelowLapsedRide": "Die eFTP von intervals.icu lag 14 Tage lang 3% oder mehr unter {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor. Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 solche Tage.",
-          "driftBelowRideBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr unter {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung der letzten 14 Tage ({{lowest}} W). Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 solche Tage.",
+          "driftBelowBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr unter {{ftp}} W. Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung ({{lowest}} W).",
+          "driftBelowLapsed": "Die eFTP von intervals.icu lag 14 Tage lang 3% oder mehr unter {{ftp}} W. Der Coach schlägt {{watts}} W vor.",
+          "driftBelowLapsedRide": "Die eFTP von intervals.icu lag 14 Tage lang 3% oder mehr unter {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor.",
+          "driftBelowRideBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr unter {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung ({{lowest}} W).",
           "driftBelowTitle": "Die Schätzung von intervals.icu liegt seit 14 Tagen unter deiner FTP",
-          "effectDown": "„{{watts}} W übernehmen“ trägt den Wert nach einer weiteren Bestätigung in deine intervals.icu-Einstellungen ein. Alle Zielwerte, auch die bereits eingetragenen, sinken dadurch automatisch um etwa {{percent}}%. Das gilt ab heute: Vergangene Fahrten und frühere Auswertungen behalten die FTP, die sie verwendet haben. Nach „Behalten“ wartet der Coach 4 Wochen, bevor er wieder anhand der Schätzung etwas vorschlägt; auf einen geplanten FTP-Test reagiert er immer.",
-          "effectNoFtp": "„{{watts}} W übernehmen“ trägt den Wert nach einer weiteren Bestätigung in deine intervals.icu-Einstellungen ein. Das gilt ab heute: Vergangene Fahrten und frühere Auswertungen behalten die FTP, die sie verwendet haben. Nach „Behalten“ wartet der Coach 4 Wochen, bevor er wieder anhand der Schätzung etwas vorschlägt; auf einen geplanten FTP-Test reagiert er immer.",
-          "effectUp": "„{{watts}} W übernehmen“ trägt den Wert nach einer weiteren Bestätigung in deine intervals.icu-Einstellungen ein. Alle Zielwerte, auch die bereits eingetragenen, steigen dadurch automatisch um etwa {{percent}}%. Das gilt ab heute: Vergangene Fahrten und frühere Auswertungen behalten die FTP, die sie verwendet haben. Nach „Behalten“ wartet der Coach 4 Wochen, bevor er wieder anhand der Schätzung etwas vorschlägt; auf einen geplanten FTP-Test reagiert er immer.",
+          "effectDown": "Alle Zielwerte deiner Trainings sinken ab heute um etwa {{percent}}%. Vergangene Fahrten und Auswertungen behalten ihre FTP.",
+          "effectNoFtp": "Die neue FTP gilt ab heute. Vergangene Fahrten und Auswertungen behalten ihre FTP.",
+          "effectUp": "Alle Zielwerte deiner Trainings steigen ab heute um etwa {{percent}}%. Vergangene Fahrten und Auswertungen behalten ihre FTP.",
           "keep": "{{watts}} W behalten",
           "keepNone": "Nicht jetzt",
           "label": "FTP-Vorschlag des Coachs",
@@ -300,11 +300,13 @@
           "rideHeld": "Beim Training {{workout}} am {{date}} hast du {{range}} gehalten.",
           "rideHeldLevel": "Beim Training {{workout}} am {{date}} hast du {{range}} mit stabiler Herzfrequenz gehalten.",
           "tag": "Vom Coach vorgeschlagen · {{date}}",
-          "testBestBody": "Bei deinem geplanten 20-Minuten-Test am {{date}} hast du in den besten 20 Minuten {{best}} W gehalten. Der Coach schlägt {{watts}} W vor, 95% davon. Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 Tage mit der Schätzung von intervals.icu.",
-          "testBody": "Dein geplanter 20-Minuten-Test am {{date}} ergibt eine FTP von {{watts}} W, 95% seiner besten 20 Minuten. Eine einzelne Fahrt löst nie einen Vorschlag aus; das tun nur ein geplanter FTP-Test oder 14 Tage mit der Schätzung von intervals.icu.",
+          "testBestBody": "Bei deinem geplanten 20-Minuten-Test am {{date}} hast du in den besten 20 Minuten {{best}} W gehalten. Der Coach schlägt {{watts}} W vor, 95% davon.",
+          "testBody": "Dein geplanter 20-Minuten-Test am {{date}} ergibt eine FTP von {{watts}} W, 95% seiner besten 20 Minuten.",
           "testRequest": "Bitte füge meinem Plan einen 20-Minuten-FTP-Test hinzu, damit wir meine FTP überprüfen können.",
           "testTitle": "Dein 20-Minuten-Test deutet auf {{watts}} W hin",
-          "use": "{{watts}} W ab heute übernehmen"
+          "use": "{{watts}} W ab heute übernehmen",
+          "whyInfo": "Nur ein geplanter FTP-Test oder 14 Tage mit der Schätzung von intervals.icu lösen einen Vorschlag aus. Nach „Behalten“ wartet der Coach 4 Wochen, außer du machst einen Test.",
+          "whyInfoLabel": "Wann der Coach eine FTP vorschlägt"
         },
         "sourceCoach": "am {{date}} nach dem Vorschlag des Coachs in intervals.icu festgelegt",
         "sourceFromIntervals": "aus intervals.icu",
@@ -312,7 +314,9 @@
         "sourcePlan": "am {{date}} in intervals.icu festgelegt, als du deinem Plan zugestimmt hast",
         "sourceYou": "von dir am {{date}} in intervals.icu festgelegt",
         "title": "FTP",
-        "unavailable": "Deine FTP konnte nicht gelesen werden. Schließe diese Ansicht und versuche es erneut."
+        "unavailable": "Deine FTP konnte nicht gelesen werden. Schließe diese Ansicht und versuche es erneut.",
+        "closingInfo": "Eine Indoor-FTP aus intervals.icu gilt für Indoor-Fahrten, und die App ändert sie nie.",
+        "closingInfoLabel": "Über die Indoor-FTP"
       },
       "next": {
         "askPlan": "Den Coach um einen Plan bitten",
@@ -356,7 +360,7 @@
         "noteLine": "Platzierung und offizielle Zeit stehen nicht in der Datei der Fahrt. Trag sie in deine Notiz ein, wenn der Coach sie kennen soll."
       },
       "legacyKey": {
-        "body": "Die Synchronisierung ist pausiert: Eingefügte API-Schlüssel funktionieren nicht mehr. Melde dich mit {{intervals}} an, damit weiter synchronisiert wird. Deine Fahrten und Auswertungen bleiben hier.",
+        "body": "Eingefügte API-Schlüssel funktionieren nicht mehr. Melde dich mit {{intervals}} an, damit weiter synchronisiert wird; deine Fahrten und Auswertungen bleiben hier.",
         "signIn": "Anmelden"
       }
     }
@@ -543,7 +547,7 @@
       },
       "retiredModel": "{{model}} (nicht mehr gelistet)",
       "retiredNotice": "{{model}} ist nicht mehr in der Modellliste. Dein Coach nutzt es weiter, bis du wechselst.",
-      "retiredNoticeNoReplacement": "{{model}} ist nicht mehr in der Modellliste. Dein Coach nutzt es weiter, bis du wechselst. Wähle ein anderes Modell, wenn du so weit bist.",
+      "retiredNoticeNoReplacement": "{{model}} ist nicht mehr in der Modellliste. Dein Coach nutzt es weiter, bis du ein anderes wählst.",
       "retry": "Erneut versuchen",
       "reviewSetup": "Einrichtung prüfen",
       "route": "Coach-Verbindung",
@@ -554,7 +558,7 @@
       "title": "Coach",
       "unavailable": "Die Coach-Einstellungen sind gerade nicht verfügbar. Versuche es erneut.",
       "unsaved": "Nicht gespeichert",
-      "unsupported": "Der {{codex}}-Agent wird unter {{operatingSystem}} nicht unterstützt. Wähle das {{claude}}-Abo oder einen Anbieter mit API-Schlüssel. Deine Zugangsdaten, Athletendaten, Gespräche und anderen Einstellungen bleiben unverändert.",
+      "unsupported": "Der {{codex}}-Agent wird unter {{operatingSystem}} nicht unterstützt. Wähle das {{claude}}-Abo oder einen Anbieter mit API-Schlüssel; deine Daten bleiben erhalten.",
       "validation": {
         "modelControlCharacters": "Modellnamen dürfen keine Steuerzeichen enthalten.",
         "modelRequired": "Gib einen Modellnamen ein.",
@@ -620,7 +624,7 @@
         "busy": "Warte, bis der Coach fertig ist",
         "dialog": {
           "title": "Gesprächsverlauf löschen?",
-          "detail": "Nachrichten, Karten, ihre Anhänge und die Zusammenfassungen des Coachs dazu werden von diesem Computer entfernt und lassen sich nicht wiederherstellen. Dein Plan, deine Fahrten und was der Coach im Gedächtnis gespeichert hat, bleiben erhalten.",
+          "detail": "Nachrichten, Karten, Anhänge und die Zusammenfassungen des Coachs werden endgültig von diesem Computer gelöscht. Dein Plan, deine Fahrten und was der Coach im Gedächtnis gespeichert hat, bleiben erhalten.",
           "legend": "Löschen",
           "ninetyDays": "Älter als 90 Tage",
           "oneYear": "Älter als 1 Jahr",
@@ -646,8 +650,8 @@
         "aria": "Zugangsdaten für {{provider}} löschen",
         "confirmAria": "Löschen der Zugangsdaten für {{provider}} bestätigen",
         "credential": "Zugangsdaten löschen",
-        "detail": "Dadurch werden sie nur von {{computer}} entfernt. {{product}} verwendet sie nicht mehr, falls sie aktiv sind. Dein Konto beim Anbieter bleibt unverändert.",
-        "openrouterDetail": "Dadurch werden sie nur von {{computer}} entfernt. {{product}} verwendet sie nicht mehr, falls sie aktiv sind. Der Schlüssel funktioniert bei {{openrouter}} weiter, bis du ihn dort löschst.",
+        "detail": "Dadurch werden sie nur von {{computer}} entfernt, und {{product}} verwendet sie nicht mehr. Dein Konto beim Anbieter bleibt unverändert.",
+        "openrouterDetail": "Dadurch werden sie nur von {{computer}} entfernt, und {{product}} verwendet sie nicht mehr. Der Schlüssel funktioniert bei {{openrouter}}, bis du ihn dort löschst.",
         "title": "Zugangsdaten für {{provider}} löschen?"
       },
       "feedback": {
@@ -660,10 +664,10 @@
           "keyUnverified": "Die Zugangsdaten wurden beibehalten, weil der sichere Speicher ihren Verschlüsselungsschlüssel nicht bestätigen konnte.",
           "managed": "Diese Zugangsdaten werden außerhalb der Einstellungen verwaltet und können hier nicht gelöscht werden.",
           "notStored": "Diese Zugangsdaten sind nicht mehr gespeichert. Lade neu, um die Liste zu aktualisieren.",
-          "reconcileFailed": "Die gespeicherten und aktiven Zugangsdaten konnten nicht abgeglichen werden. Verbinde dich erneut und lade neu, bevor du es noch einmal versuchst.",
+          "reconcileFailed": "Die App konnte nicht bestätigen, welche Zugangsdaten gespeichert und aktiv sind. Verbinde dich erneut, lade neu und versuche es dann noch einmal.",
           "reconnecting": "Die Zugangsdaten wurden nicht gelöscht. Verbindung zum Coach wird wiederhergestellt…",
           "refreshFailed": "Zugangsdaten lokal gelöscht. Ihr aktueller Status konnte nicht aktualisiert werden.",
-          "retained": "Die Zugangsdaten bleiben gespeichert. Es wurde nichts vollständig gelöscht. Versuche es erneut.",
+          "retained": "Die Zugangsdaten sind noch gespeichert, weil das Löschen nicht abgeschlossen wurde. Versuche es erneut.",
           "setupRefreshFailed": "Zugangsdaten lokal gelöscht, aber der Einrichtungsstatus konnte nicht aktualisiert werden. Lade den Status der Zugangsdaten neu.",
           "stopFailed": "Der Coach konnte die Verwendung dieser Zugangsdaten nicht sicher beenden. Sie wurden nicht gelöscht.",
           "unverified": "Das Löschen der Zugangsdaten konnte nicht bestätigt werden, weil der sichere Speicher nicht überprüft werden konnte. Starte {{product}} neu und lade neu, bevor du es noch einmal versuchst."
@@ -687,7 +691,7 @@
         },
         "unavailable": "Gespeicherte Zugangsdaten sind nicht verfügbar. Verbinde dich erneut und lade neu.",
         "disconnect": {
-          "apiKeyRemoved": "Getrennt. Der API-Schlüssel wurde von {{computer}} entfernt. Er funktioniert auf {{intervals}} weiter, bis du ihn dort löschst.",
+          "apiKeyRemoved": "Verbindung getrennt und API-Schlüssel von {{computer}} entfernt. Er funktioniert auf {{intervals}}, bis du ihn dort löschst.",
           "cancelled": "Trennen abgebrochen.",
           "cleanupPending": "Die Bereinigung des sicheren Speichers wird erneut versucht.",
           "confirm": "Trennen von {{intervals}} bestätigen.",
@@ -709,7 +713,7 @@
       "repairRequired": "Der Status der gespeicherten Zugangsdaten muss neu geladen werden, bevor die Einrichtung fortgesetzt werden kann.",
       "reset": {
         "confirm": "Alle Zugangsdaten entfernen",
-        "detail": "Dies entfernt alle gespeicherten KI-Zugangsdaten, {{chatgpt}}-Profile, {{intervals}}-Schlüssel, {{telegram}}-Token und den gemeinsamen Verschlüsselungsschlüssel von {{computer}}. Konten und importierte Daten bleiben unverändert.",
+        "detail": "Dies entfernt alle gespeicherten KI-Zugangsdaten, {{chatgpt}}-Profile, {{intervals}}-Schlüssel und {{telegram}}-Token von {{computer}}. Konten und importierte Daten bleiben erhalten.",
         "title": "Alle Zugangsdaten entfernen?"
       },
       "retry": "Erneut versuchen",
@@ -725,7 +729,7 @@
         "action": "Trennen",
         "aria": "{{intervals}} trennen",
         "busy": "Wird getrennt…",
-        "detail": "Der Zugriff von {{product}} auf {{intervals}} wird widerrufen und die Anmeldung wird von {{computer}} entfernt. Deine synchronisierten Fahrten und dein Gespräch mit dem Coach bleiben auf {{computer}}.",
+        "detail": "Der Zugriff von {{product}} auf {{intervals}} wird widerrufen und die Anmeldung wird entfernt. Deine synchronisierten Fahrten und dein Gespräch mit dem Coach bleiben auf {{computer}}.",
         "title": "{{intervals}} trennen?"
       }
     },
@@ -800,8 +804,8 @@
     },
     "telegram": {
       "attention": {
-        "conflict": "Eine andere App oder Installation ruft Nachrichten dieses Bots ab. Beende das dort und wähle dann „Erneut prüfen“. Verschiedene Bots können weiterhin gleichzeitig laufen.",
-        "credentialUnavailable": "Das gespeicherte Bot-Token konnte nicht aus dem sicheren Speicher gelesen werden. Beende {{product}}, öffne es erneut und wähle dann „Erneut prüfen“. Falls es weiterhin nicht gelesen werden kann, lösche diese Verbindung und verbinde einen neuen Bot.",
+        "conflict": "Eine andere App nutzt diesen Bot bereits. Beende das dort und wähle dann „Erneut prüfen“.",
+        "credentialUnavailable": "Das gespeicherte Bot-Token kann nicht gelesen werden. Beende {{product}}, öffne es erneut und wähle „Erneut prüfen“, oder lösche den Bot und verbinde ihn neu.",
         "daemonUnavailable": "Der lokale Coaching-Dienst ist nicht verfügbar. Lasse {{product}} geöffnet und wähle dann „Erneut prüfen“.",
         "drainRequired": "Eine {{telegram}}-Antwort wird noch fertiggestellt. Warte kurz und versuche es dann erneut.",
         "encryption": "Der sichere Token-Speicher ist nicht verfügbar. Beende {{product}} und öffne es erneut, {{recoveryAction}} und wähle dann „Erneut prüfen“.",
@@ -813,7 +817,7 @@
         "storageFailed": "Die verschlüsselten Bot-Zugangsdaten konnten nicht gespeichert werden. Prüfe den Zugriff auf den lokalen Datenträger und versuche es erneut.",
         "storageUncertain": "Die {{telegram}}-Einstellungen wurden möglicherweise nicht vollständig gespeichert. Lasse {{telegram}} unverändert und wähle „Erneut prüfen“, bevor du eine andere Aktion versuchst.",
         "transferRequired": "Dieser Bot gehört zu einer anderen {{product}}-Installation oder einem gehosteten Dienst. Lösche die Verbindung dort und verbinde ihn dann hier mit einem kopierten Token erneut.",
-        "unsafeBackend": "Es ist kein sicherer Speicher für Zugangsdaten verfügbar. Daher hat {{product}} den unverschlüsselten Zugriff auf das gespeicherte Bot-Token verweigert. Beende {{product}}, öffne es erneut und wähle dann „Erneut prüfen“."
+        "unsafeBackend": "{{product}} liest das Bot-Token ohne sicheren Speicher nicht. Beende {{product}}, öffne es erneut und wähle dann „Erneut prüfen“."
       },
       "availability": "{{telegram}} funktioniert nur, solange {{product}} und sein lokaler Coaching-Dienst laufen und {{computer}} wach und online ist.",
       "channel": {
@@ -835,7 +839,7 @@
         "detail": "Dies schaltet den Bot aus und löscht sein verschlüsseltes Token sowie den Zugriff zugelassener Nutzer von {{computer}}. Der {{telegram}}-Bot und sein Chat bleiben in {{telegram}} erhalten.",
         "title": "@{{botUsername}} von {{computer}} löschen?"
       },
-      "detail": "Ein eigener Bot wird empfohlen. Dadurch entstehen ein neuer @username und ein neuer {{telegram}}-Chat; der sichtbare Verlauf eines bisherigen Bots wird nicht übertragen. Gespeicherte Erinnerungen über dich, Trainingsdaten und Pläne werden gemeinsam genutzt.",
+      "detail": "Am besten nutzt du einen eigenen Bot; er teilt die gespeicherten Erinnerungen über dich, deine Trainingsdaten und Pläne. Der Chatverlauf eines bisherigen Bots wird nicht übertragen.",
       "disable": "Ausschalten",
       "enable": "Einschalten",
       "feedback": {
@@ -845,21 +849,21 @@
           "changeUncertain": "Die Änderung an {{telegram}} wurde möglicherweise begonnen, aber {{product}} konnte ihren Abschluss nicht bestätigen. Starte {{product}} neu und prüfe diese Einstellung, bevor du es noch einmal versuchst.",
           "clipboardClearFailed": "Die Zwischenablage konnte nicht geleert werden, daher wurde das kopierte Token nicht verwendet. Der aktuelle {{telegram}}-Bot bleibt unverändert.",
           "clipboardUnavailable": "Die Zwischenablage konnte nicht gelesen werden. Es wurde kein {{telegram}}-Token verwendet.",
-          "connectUncertain": "Die {{telegram}}-Verbindung wurde möglicherweise gestartet, aber {{product}} konnte ihren Abschluss nicht bestätigen. Starte {{product}} neu und prüfe {{telegram}}, bevor du es noch einmal versuchst.",
+          "connectUncertain": "{{product}} konnte die {{telegram}}-Verbindung nicht bestätigen. Starte {{product}} neu und prüfe {{telegram}}, bevor du es noch einmal versuchst.",
           "invalidToken": "{{telegram}} hat das kopierte Token abgelehnt. Der aktuelle {{telegram}}-Bot bleibt unverändert.",
           "invalidTokenFormat": "Die Zwischenablage enthält kein gültiges {{telegram}}-Bot-Token. Der aktuelle {{telegram}}-Bot bleibt unverändert.",
           "pairing": "Die Kopplung konnte nicht gestartet werden. Prüfe die Bot-Verbindung und versuche es erneut.",
           "pairingUncertain": "Der Hauptnutzer von {{telegram}} wurde möglicherweise gespeichert, aber {{product}} konnte den Speicher nicht überprüfen. Starte {{product}} neu und prüfe {{telegram}}, bevor du erneut koppelst.",
           "pasteToken": "Das Bot-Token konnte nicht überprüft oder gespeichert werden. Kopiere ein neues Token von {{botFather}} und versuche es erneut.",
-          "removeStorageUnverified": "Das Löschen der {{telegram}}-Verbindung konnte nicht bestätigt werden, weil der sichere Speicher nicht überprüft werden konnte. Starte {{product}} neu und prüfe {{telegram}}, bevor du es noch einmal versuchst.",
+          "removeStorageUnverified": "{{product}} konnte nicht bestätigen, dass die {{telegram}}-Verbindung gelöscht wurde. Starte {{product}} neu und prüfe {{telegram}}, bevor du es noch einmal versuchst.",
           "removeUncertain": "Das Löschen der {{telegram}}-Verbindung wurde möglicherweise nicht abgeschlossen. Starte {{product}} neu und prüfe, ob der Bot noch verbunden ist, bevor du es noch einmal versuchst.",
           "senders": "Die Liste zugelassener Nutzer konnte nicht geändert werden. Prüfe die Nutzer-ID und versuche es erneut.",
           "storageFailed": "Das kopierte Token konnte nicht gespeichert werden. Der aktuelle {{telegram}}-Bot bleibt unverändert.",
           "tokenNotApplied": "Das kopierte Token wurde nicht übernommen. Der aktuelle {{telegram}}-Bot bleibt unverändert.",
-          "tokenStorageUnverified": "Das kopierte Token wurde nicht übernommen, weil der sichere Speicher nicht überprüft werden konnte. Der aktuelle {{telegram}}-Bot bleibt unverändert. Starte {{product}} neu und prüfe {{telegram}}, bevor du es noch einmal versuchst.",
-          "unsafeAccess": "Es ist kein sicherer Speicher für Zugangsdaten verfügbar. Daher hat {{product}} den unverschlüsselten Zugriff auf das gespeicherte Bot-Token verweigert. Beende {{product}}, öffne es erneut und wähle dann „Erneut prüfen“.",
-          "unsafeToken": "Es ist kein sicherer Speicher für Zugangsdaten verfügbar. Daher hat {{product}} das unverschlüsselte Speichern des Bot-Tokens verweigert. Beende {{product}}, öffne es erneut, kopiere das Bot-Token nochmals und versuche es dann erneut.",
-          "unsafeTokenUnchanged": "Der aktuelle {{telegram}}-Bot bleibt unverändert, weil kein sicherer Speicher für Zugangsdaten verfügbar ist. {{product}} hat das unverschlüsselte Speichern des kopierten Tokens verweigert. Beende {{product}}, öffne es erneut, kopiere das Bot-Token nochmals und versuche es dann erneut.",
+          "tokenStorageUnverified": "Das kopierte Token wurde nicht gespeichert; dein {{telegram}}-Bot bleibt unverändert. Starte {{product}} neu und prüfe {{telegram}}, bevor du es noch einmal versuchst.",
+          "unsafeAccess": "{{product}} liest das Bot-Token ohne sicheren Speicher nicht. Beende {{product}}, öffne es erneut und wähle dann „Erneut prüfen“.",
+          "unsafeToken": "{{product}} speichert das Bot-Token ohne sicheren Speicher nicht. Beende {{product}}, öffne es erneut, kopiere das Token nochmals und versuche es dann erneut.",
+          "unsafeTokenUnchanged": "Ohne sicheren Speicher wurde das Token nicht gespeichert; dein {{telegram}}-Bot bleibt unverändert. Beende {{product}}, öffne es erneut und kopiere das Token nochmals.",
           "validationUnavailable": "{{telegram}} konnte das kopierte Token gerade nicht überprüfen. Der aktuelle {{telegram}}-Bot bleibt unverändert.",
           "webhook": "Der Webhook konnte nicht entfernt werden. Prüfe die Internetverbindung und versuche es erneut.",
           "webhookRemovalRequired": "Der Bot zum kopierten Token verwendet noch einen Webhook. Entferne den Webhook, lösche dann die aktuelle Verbindung und verbinde diesen Bot."
@@ -889,7 +893,7 @@
         "platform": {
           "encryptionAccess": "Der sichere Token-Speicher ist nicht verfügbar. Beende {{product}} und öffne es erneut, {{recoveryAction}} und wähle dann „Erneut prüfen“.",
           "encryptionSave": "Der sichere Token-Speicher ist nicht verfügbar. Beende {{product}} und öffne es erneut, {{recoveryAction}}, kopiere das Bot-Token nochmals und versuche es dann erneut.",
-          "encryptionUnchanged": "Der aktuelle {{telegram}}-Bot bleibt unverändert, weil der sichere Token-Speicher nicht verfügbar ist. Beende {{product}} und öffne es erneut, {{recoveryAction}}, kopiere das Bot-Token nochmals und versuche es dann erneut.",
+          "encryptionUnchanged": "Der sichere Speicher ist nicht verfügbar, daher bleibt dein {{telegram}}-Bot unverändert. Beende {{product}} und öffne es erneut, {{recoveryAction}} und kopiere dann das Token nochmals.",
           "offline": "{{telegram}} ist offline. {{product}} versucht es weiter, solange {{computer}} wach und online ist.",
           "removed": "{{telegram}}-Verbindung von {{computer}} gelöscht.",
           "suspended": "Der Nachrichtenabruf von {{telegram}} pausiert, während {{computer}} im Ruhezustand ist.",
@@ -898,7 +902,7 @@
         },
         "sender": {
           "added": "{{telegram}}-Nutzer hinzugefügt.",
-          "daemonUncertain": "Die Liste zugelassener Nutzer wurde möglicherweise geändert, aber {{product}} hat die Bestätigung des lokalen Coaching-Dienstes verloren. Starte {{product}} neu und prüfe die Liste, bevor du es noch einmal versuchst.",
+          "daemonUncertain": "Die Liste zugelassener Nutzer wurde möglicherweise geändert, aber {{product}} konnte das nicht bestätigen. Starte {{product}} neu und prüfe die Liste.",
           "removed": "{{telegram}}-Nutzer entfernt.",
           "storageUncertain": "Die Liste zugelassener Nutzer wurde möglicherweise geändert, aber {{product}} konnte den Speicher nicht überprüfen. Starte {{product}} neu und prüfe die Liste, bevor du es noch einmal versuchst."
         },
@@ -954,7 +958,7 @@
         "remove": "Entfernen",
         "removeAria": "{{telegram}}-Nutzer {{senderId}} entfernen",
         "removeConfirm": "Nutzer entfernen",
-        "removeDetail": "Dieser Nutzer verliert den Zugriff auf deinen Coach und deine gemeinsam genutzten Athletendaten, bis du ihn mit der Absender-ID {{senderId}} erneut hinzufügst.",
+        "removeDetail": "Dieser Nutzer verliert den Zugriff auf deinen Coach und deine Athletendaten, bis du die Absender-ID {{senderId}} erneut hinzufügst.",
         "removeTitle": "{{telegram}}-Nutzer {{senderId}} entfernen?",
         "validation": "Gib eine {{telegram}}-Nutzer-ID mit mindestens zwei Ziffern ein."
       },
@@ -1016,10 +1020,10 @@
         "recheck": "Erneut prüfen",
         "statusDetail": {
           "absentBinary": "Die {{claudeCode}}-CLI wurde nicht gefunden oder die installierte Version ist zu alt. Installiere oder aktualisiere sie und wähle dann „Erneut prüfen“.",
-          "apiKeyToken": "Die {{claudeCode}}-CLI ist mit einem API-Schlüssel oder Token authentifiziert, nicht mit einem Abo. Melde dich in {{command}} mit deinem Abo an oder aktiviere in deiner Konfiguration die Abrechnung per API-Schlüssel.",
+          "apiKeyToken": "Die {{claudeCode}}-CLI nutzt einen API-Schlüssel, kein Abo. Melde dich in {{command}} mit deinem Abo an oder erlaube in deiner Konfiguration die Abrechnung per API-Schlüssel.",
           "checking": "Die Anmeldung der {{claudeCode}}-CLI auf {{computer}} wird geprüft…",
           "disabled": "Die Option für das {{claude}}-Abo ist auf {{computer}} ausgeschaltet. Wähle einen anderen Anbieter.",
-          "notLoggedIn": "Die {{claudeCode}}-CLI ist nicht angemeldet. Öffne ein Terminal, führe {{command}} aus und melde dich mit deinem {{claude}}-Abo an. {{product}} meldet dich niemals selbst an.",
+          "notLoggedIn": "Die {{claudeCode}}-CLI ist nicht angemeldet. Führe in einem Terminal {{command}} aus und melde dich mit deinem {{claude}}-Abo an.",
           "workingAreaUnavailable": "{{product}} konnte den privaten Arbeitsbereich für {{claude}} nicht vorbereiten. Starte {{product}} neu und wähle dann „Erneut prüfen“."
         }
       },
@@ -1074,7 +1078,7 @@
       "provider": "Anbieter",
       "retiredModel": "{{model}} (nicht mehr gelistet)",
       "retiredNotice": "{{model}} ist nicht mehr in der Modellliste. Dein Coach nutzt es weiter, bis du wechselst.",
-      "retiredNoticeNoReplacement": "{{model}} ist nicht mehr in der Modellliste. Dein Coach nutzt es weiter, bis du wechselst. Wähle ein anderes Modell, wenn du so weit bist.",
+      "retiredNoticeNoReplacement": "{{model}} ist nicht mehr in der Modellliste. Dein Coach nutzt es weiter, bis du ein anderes wählst.",
       "saveLabel": "API-Schlüssel speichern",
       "subtitle": "Erforderlich — {{product}} enthält keine eigene KI",
       "switchModel": "Zu {{model}} wechseln",
@@ -1152,13 +1156,13 @@
     "footerNote": "Deine Trainingsdaten bleiben auf {{computer}}.",
     "heading": "Richte deinen Coach ein, bevor du chatten kannst",
     "import": {
-      "available": "Import in die lokale Bibliothek: {{imported}} importiert. {{quarantined}} in Quarantäne. Der Coach kann auf Aktivitäten und Messreihen zugreifen.",
+      "available": "{{imported}} importiert und {{quarantined}} zurückgestellt. Der Coach kann deine Fahrten nutzen.",
       "choosing": "Warten auf die Auswahl von Fahrtdateien…",
-      "failed": "Import in die lokale Bibliothek fehlgeschlagen. {{imported}} importiert. {{quarantined}} in Quarantäne. Für den Coach sind keine neuen Fahrtdateien verfügbar.",
+      "failed": "Import fehlgeschlagen: {{imported}} importiert und {{quarantined}} zurückgestellt. Neue Fahrten erreichen den Coach nicht.",
       "fileCount_one": "{{formattedCount}} Fahrtdatei",
       "fileCount_other": "{{formattedCount}} Fahrtdateien",
       "importing": "Fahrtdateien werden importiert…",
-      "unavailable": "Import in die lokale Bibliothek: {{imported}} importiert. {{quarantined}} in Quarantäne. Der Coach kann vorübergehend nicht auf Aktivitäten und Messreihen zugreifen; versuche den Import erneut.",
+      "unavailable": "{{imported}} importiert und {{quarantined}} zurückgestellt, aber der Coach kann sie noch nicht nutzen. Versuche den Import erneut.",
       "unconfirmed": "Import in die lokale Bibliothek fehlgeschlagen. Das Ergebnis konnte nicht bestätigt werden; prüfe die Bibliothek, bevor du es noch einmal versuchst."
     },
     "openrouter": {
@@ -1167,7 +1171,7 @@
         "heading": "Mit einem Code anmelden",
         "hint": "Nutze diese Option, wenn der Browser die Anmeldung nicht an {{product}} zurückgeben kann.",
         "newCode": "Neuen Code anfordern",
-        "noCode": "Deine Zwischenablage enthält keinen {{openrouter}}-Code. Kopiere den Code aus dem Browser und wähle dann erneut „Kopierten Code verwenden“. Diese Anmeldung bleibt geöffnet.",
+        "noCode": "Deine Zwischenablage enthält keinen {{openrouter}}-Code. Kopiere den Code aus dem Browser und wähle dann erneut „Kopierten Code verwenden“.",
         "open": "Anmeldeseite öffnen",
         "status": "Ein Code funktioniert nur einmal und läuft nach 10 Minuten ab.",
         "step1": "Wähle „Anmeldeseite öffnen“ und gib die Anmeldung dann in deinem Browser frei.",
@@ -1179,13 +1183,13 @@
       "enterCode": "Stattdessen einen Code eingeben",
       "failed": {
         "notFinished": "Die Anmeldung wurde im Browser nicht abgeschlossen. Versuche es erneut, wenn du bereit bist.",
-        "notSaved": "{{openrouter}} hat einen Schlüssel erstellt, aber {{computer}} konnte ihn nicht speichern. Versuche es erneut. Der ungenutzte Schlüssel bleibt bei {{openrouter}}, bis du ihn dort löschst.",
+        "notSaved": "{{openrouter}} hat einen Schlüssel erstellt, aber {{computer}} konnte ihn nicht speichern. Versuche es erneut; der ungenutzte Schlüssel bleibt bei {{openrouter}}, bis du ihn löschst.",
         "openKeys": "Meine Schlüssel bei {{openrouter}} öffnen",
         "savedHint": "Der Schlüssel ist auf {{computer}} gespeichert.",
         "savedNotActive": "Angemeldet, aber der Coach konnte nicht starten. Versuche es erneut, ohne dich nochmals anzumelden.",
         "unreachable": "{{openrouter}} hat nicht geantwortet, daher wurde nichts gespeichert. Versuche es in einer Minute erneut."
       },
-      "hint": "Öffnet {{openrouter}} in deinem Browser. Gib dort die Freigabe, und der dabei erstellte Schlüssel bleibt auf {{computer}}. Auf der Freigabeseite heißt diese App localhost.",
+      "hint": "Öffnet {{openrouter}} in deinem Browser; der Schlüssel, den du freigibst, bleibt auf {{computer}}. Auf der Freigabeseite heißt diese App localhost.",
       "noCredits": {
         "addCredits": "Guthaben aufladen",
         "hint": "Für dieses {{openrouter}}-Konto wurde noch nie Guthaben gekauft. Der Coach braucht Guthaben, um zu antworten, meist nur Centbeträge pro Gespräch.",
@@ -1248,7 +1252,7 @@
         "legacyKey": "Melde dich mit {{intervals}} an, damit weiter synchronisiert wird. Deine Fahrten bleiben auf {{computer}}."
       },
       "tooltip": {
-        "body": "Eine kostenlose Trainingswebsite, auf der deine Fahrten bereits gespeichert sind. {{product}} liest sie von dort, statt direkt auf den Anbieter deiner Uhr oder deines Radcomputers zuzugreifen. Du benötigst ein kostenloses Konto, mit dem deine Uhr oder dein Radcomputer verbunden ist. Melde dich dann hier an.",
+        "body": "Eine kostenlose Trainingswebsite, die Fahrten von deiner Uhr oder deinem Radcomputer sammelt. Erstelle dort ein Konto, verbinde dein Gerät und melde dich dann hier an.",
         "label": "Über {{intervals}}"
       },
       "trigger": {
@@ -1259,7 +1263,7 @@
       "signInAgain": "Erneut anmelden",
       "signInShort": "Anmelden",
       "legacyTitle": "Anmelden, um weiter zu synchronisieren",
-      "legacyHint": "{{product}} synchronisiert nicht mehr mit einem eingefügten API-Schlüssel. Melde dich stattdessen mit {{intervals}} an. Deine Fahrten, Pläne, Auswertungen und Notizen bleiben auf {{computer}}.",
+      "legacyHint": "{{product}} synchronisiert nicht mehr mit einem eingefügten API-Schlüssel. Melde dich mit {{intervals}} an; deine Fahrten, Pläne, Auswertungen und Notizen bleiben erhalten.",
       "signInAgainTitle": "Erneut bei {{intervals}} anmelden",
       "disclosure": {
         "title": "Was {{product}} mit {{intervals}} macht",
@@ -1326,9 +1330,9 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "Verbindung unterbrochen. {{product}} prüft die Synchronisierung erneut, sobald die Verbindung wiederhergestellt ist.",
-        "noChange": "Lokale Verarbeitung der Trainingsdaten abgeschlossen.",
-        "noChangeRestricted_one": "Lokale Verarbeitung der Trainingsdaten abgeschlossen. {{source}} erlaubt Drittanbieter-KI-Tools nicht, Daten aus seiner API zu nutzen, daher ist eine Aktivität nicht enthalten.",
-        "noChangeRestricted_other": "Lokale Verarbeitung der Trainingsdaten abgeschlossen. {{source}} erlaubt Drittanbieter-KI-Tools nicht, Daten aus seiner API zu nutzen, daher sind {{formattedCount}} Aktivitäten nicht enthalten.",
+        "noChange": "Synchronisierung abgeschlossen.",
+        "noChangeRestricted_one": "Synchronisierung abgeschlossen. {{source}} erlaubt Drittanbieter-KI-Tools nicht, Daten aus seiner API zu nutzen, daher ist eine Aktivität nicht enthalten.",
+        "noChangeRestricted_other": "Synchronisierung abgeschlossen. {{source}} erlaubt Drittanbieter-KI-Tools nicht, Daten aus seiner API zu nutzen, daher sind {{formattedCount}} Aktivitäten nicht enthalten.",
         "operationFailure": "Die Prüfung der Trainingsdaten konnte nicht abgeschlossen werden. Deine vorhandenen Daten sind weiterhin verfügbar.",
         "partial": "Verarbeitung der Trainingsdaten teilweise abgeschlossen. Versuche es erneut, um sie abzuschließen.",
         "protocol": "{{product}} konnte das Synchronisierungsergebnis nicht überprüfen. Beende {{product}} und öffne es erneut.",
@@ -1552,9 +1556,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "Dein früherer Entwurf kommt nach dieser Änderung zurück.",
-      "events": "Ergänzende Veranstaltungen",
-      "eventsAfter": "Ergänzende Veranstaltungen danach",
-      "eventsBefore": "Ergänzende Veranstaltungen davor",
+      "events": "Weitere Rennen",
+      "eventsAfter": "Weitere Rennen danach",
+      "eventsBefore": "Weitere Rennen davor",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "Belege",
       "facts": "Fakten",
@@ -1586,7 +1590,7 @@
         "sourcesPaused": "Planänderungen sind pausiert, weil die synchronisierten Trainingsdaten älter als 24 Stunden sind. Aktualisiere die Verbindung und fordere dann eine neue Vorschau an.",
         "sourcesResumed": "Die Quellen sind wieder verfügbar. Fordere vor dem Anwenden eine neue Vorschau an.",
         "superseded": "Diese Vorschau ersetzt „{{title}}“. Training bleibt bis zur Bestätigung unverändert.",
-        "supportingEventRequired": "Wähle eine ergänzende Veranstaltung, die bereits in diesem Plan angenommen wurde.",
+        "supportingEventRequired": "Wähle ein Rennen, das bereits in diesem Plan angenommen wurde.",
         "undoIneligible": "Die letzte Änderung kann nicht mehr rückgängig gemacht werden.",
         "weekdayRequired": "Wähle den Wochentag, den du ändern möchtest.",
         "weeklyDurationPositive": "Gib eine wöchentliche Dauer über null ein.",
@@ -1885,7 +1889,7 @@
         "startAWeekLater": "Eine Woche später starten",
         "title": "Schnelle Änderungen"
       },
-      "replaceDetail": "{{name}} wird abgeschlossen. Das heutige Training im Kalender bleibt. Der neue Plan wird jetzt aktiviert.",
+      "replaceDetail": "{{name}} wird abgeschlossen und der neue Plan startet jetzt; das heutige Training bleibt.",
       "replaceTitle": "Abschließen und aktivieren?",
       "rows": {
         "add": "Hinzufügen",
@@ -1900,7 +1904,7 @@
       "stepPrefix": "Schritt {{step}} von 3: ",
       "stepStatus": "Schritt {{step}} von 3.",
       "syncToday": "Nichts geht an intervals.icu, bevor du zustimmst. Danach öffnet sich der Kalender mit deinen ersten zwei Trainingswochen.",
-      "syncTomorrow": "In intervals.icu ändert sich nichts, bevor du zustimmst. Danach öffnet sich der Kalender mit einem Änderungspaket: Die Trainings des alten Plans ab morgen werden entfernt, dann kommen die ersten zwei Trainingswochen des neuen Plans hinzu.",
+      "syncTomorrow": "In intervals.icu ändert sich nichts, bis du den Kalenderänderungen im nächsten Schritt zustimmst.",
       "syncWait": "Kalenderaktualisierungen warten, bis {{service}} verbunden ist.",
       "title": "Planerstellung",
       "week": {
@@ -2192,10 +2196,10 @@
         "approve": "Zustimmen",
         "approveCount_one": "{{count}} Training zustimmen",
         "approveCount_other": "{{count}} Trainings zustimmen",
-        "body_one": "{{count}} Training wird deinem intervals.icu-Kalender hinzugefügt. Was dort schon steht, wird weder geändert noch gelöscht. Dein Radcomputer lädt es aus intervals.icu herunter.",
-        "body_other": "{{count}} Trainings werden deinem intervals.icu-Kalender hinzugefügt. Was dort schon steht, wird weder geändert noch gelöscht. Dein Radcomputer lädt jedes davon aus intervals.icu herunter.",
-        "captionFirst": "Trainings-Änderungspaket · aus deinem neuen Plan",
-        "captionWeek": "Trainings-Änderungspaket · nächste Trainingswoche",
+        "body_one": "Fügt deinem intervals.icu-Kalender {{count}} Training hinzu und ändert nichts, was dort schon steht.",
+        "body_other": "Fügt deinem intervals.icu-Kalender {{count}} Trainings hinzu und ändert nichts, was dort schon steht.",
+        "captionFirst": "Kalenderänderungen · aus deinem neuen Plan",
+        "captionWeek": "Kalenderänderungen · nächste Trainingswoche",
         "connect": "intervals.icu verbinden",
         "dayRange": "{{first}}–{{last}}",
         "failed": "{{sent}} von {{total}} gesendet. Fehlgeschlagen: {{days}}, weil intervals.icu nicht geantwortet hat.",
@@ -2207,14 +2211,14 @@
           "icuHas": "intervals.icu hat jetzt eine FTP: {{watts}} W. Deine Trainings verwenden sie, daher legt die App nicht {{chosen}} W fest.",
           "icuHasSame": "intervals.icu hat bereits deine FTP von {{watts}} W, daher muss die App sie nicht festlegen.",
           "noRide": "intervals.icu hat keine Radsport-Einstellungen mehr. Füge in deinen Sporteinstellungen die Sportart „Ride“ hinzu und versuche es dann erneut.",
-          "notAllowed": "Deine FTP wurde nicht festgelegt: intervals.icu hat der App nicht erlaubt, sie zu ändern. Melde dich erneut an, um es zu erlauben. Es wurde noch nichts gesendet.",
+          "notAllowed": "intervals.icu hat der App nicht erlaubt, deine FTP festzulegen, daher wurde nichts gesendet. Melde dich erneut an, um es zu erlauben.",
           "sets": "Legt deine FTP in intervals.icu auf {{watts}} W fest"
         },
-        "loginBody": "Spätere Wochen werden nur gesendet, während die App läuft; ein geschlossenes Fenster ist kein Problem. Schalte das ein, damit sie pünktlich gesendet werden. Es ist derselbe Schalter wie in den Einstellungen.",
+        "loginBody": "Spätere Wochen werden nur gesendet, während die App läuft, auch bei geschlossenem Fenster. Schalte das ein, damit sie pünktlich gesendet werden.",
         "loginTitle": "Enduragent bei der Anmeldung starten",
         "notConnected": "intervals.icu ist nicht verbunden. Der Plan ist gespeichert, und diese Trainings warten hier mit der Markierung „nur im Plan“.",
         "notNow": "Nicht jetzt",
-        "refused": "Dieses Änderungspaket ist veraltet. Der Kalender zeigt jetzt den neuesten Plan.",
+        "refused": "Diese Kalenderänderungen sind veraltet. Der Kalender zeigt jetzt den neuesten Plan.",
         "replace": {
           "approve": "Zustimmen: {{off}} entfernen, {{on}} hinzufügen",
           "bannerDetail_one": "{{count}} Training aus {{old}} ist noch dort, daher zeigt dein Radcomputer den alten Plan.",
@@ -2226,7 +2230,7 @@
           "bodyOn_other": "Sobald sie entfernt sind, werden {{count}} Trainings aus deinem neuen Plan hinzugefügt. Dein Radcomputer lädt jedes neue aus intervals.icu herunter.",
           "bodyOnAfterOne_one": "Sobald es entfernt ist, wird {{count}} Training aus deinem neuen Plan hinzugefügt. Dein Radcomputer lädt es aus intervals.icu herunter.",
           "bodyOnAfterOne_other": "Sobald es entfernt ist, werden {{count}} Trainings aus deinem neuen Plan hinzugefügt. Dein Radcomputer lädt jedes neue aus intervals.icu herunter.",
-          "caption": "Trainings-Änderungspaket · dein neuer Plan ersetzt {{old}}",
+          "caption": "Kalenderänderungen · dein neuer Plan ersetzt {{old}}",
           "checking_one": "Wird geprüft, ob es entfernt ist…",
           "checking_other": "Wird geprüft, ob sie entfernt sind…",
           "offHeader_one": "Wird entfernt · {{old}} · {{count}} Training",
@@ -2234,7 +2238,7 @@
           "onHeader": "Kommt hinzu · dein neuer Plan",
           "removeChanges_one": "Auch das von dir geänderte entfernen",
           "removeChanges_other": "Auch diese {{count}} von dir geänderten entfernen",
-          "removeFailed": "{{done}} von {{total}} entfernt. Fehlgeschlagen: {{days}}, weil intervals.icu nicht geantwortet hat. Aus deinem neuen Plan wurde noch nichts gesendet.",
+          "removeFailed": "{{done}} von {{total}} entfernt; {{days}} fehlgeschlagen, weil intervals.icu nicht geantwortet hat. Aus deinem neuen Plan wurde noch nichts gesendet.",
           "removing_one": "{{count}} Training wird aus intervals.icu entfernt…",
           "removing_other": "{{count}} Trainings werden aus intervals.icu entfernt…",
           "staysChanged": "{{name}} · von dir in intervals.icu geändert",
@@ -2335,7 +2339,7 @@
         "endRemoves_one": "Entfernt ab morgen {{count}} Training.",
         "endRemoves_other": "Entfernt ab morgen {{count}} Trainings.",
         "endRemovesNone": "In intervals.icu wird nichts entfernt.",
-        "endSectionBody": "Beendet den Plan heute. Im nächsten Schritt siehst du die Trainings, die ab morgen entfernt werden; das heutige Training und vergangene bleiben. Trainings, die du in intervals.icu geändert hast, bleiben als deine erhalten, außer du entscheidest dich, sie zu entfernen.",
+        "endSectionBody": "Beendet den Plan heute; du siehst, welche Trainings entfernt werden, bevor sich etwas ändert.",
         "endSectionTitle": "Plan beenden",
         "endTitle": "Plan beenden?",
         "endToday": "Das heutige Training {{name}} bleibt in intervals.icu.",
@@ -2354,7 +2358,7 @@
         "progressTitle": "Fortschritt",
         "raceLabel": "Rennen",
         "replaceAction": "Plan ersetzen",
-        "replaceBody": "Erstellt mit dem Coach einen neuen Plan. Was sich in intervals.icu ändert, bekommst du als ein Änderungspaket, bevor etwas geschrieben wird. Nach deiner Zustimmung werden zuerst die Trainings des alten Plans ab morgen entfernt und geprüft, dann werden die ersten zwei Wochen des neuen Plans gesendet.",
+        "replaceBody": "Erstelle mit dem Coach einen neuen Plan und stimme dann seinen Kalenderänderungen zu.",
         "replaceTitle": "Plan ersetzen",
         "title": "Plandetails",
         "unavailable": "Die Plandetails konnten nicht gelesen werden. Versuche es erneut.",
@@ -2362,7 +2366,11 @@
         "weeksDone_other": "{{done}} von {{count}} Trainingswochen abgeschlossen.",
         "workoutsDone_one": "{{done}} von {{count}} Training absolviert, wie geplant oder anders. Verpasst: {{missed}}. Zu bestätigen: {{toConfirm}}.",
         "workoutsDone_other": "{{done}} von {{count}} Trainings absolviert, wie geplant oder anders. Verpasst: {{missed}}. Zu bestätigen: {{toConfirm}}.",
-        "endsLabel": "Ende"
+        "endsLabel": "Ende",
+        "endInfo": "Das heutige Training und vergangene bleiben. Trainings, die du in intervals.icu geändert hast, bleiben, außer du entfernst sie.",
+        "endInfoLabel": "Was beim Beenden eines Plans bleibt",
+        "replaceInfo": "Nach deiner Zustimmung werden zuerst die Trainings des alten Plans ab morgen entfernt. Dann kommen die ersten zwei Wochen des neuen Plans hinzu.",
+        "replaceInfoLabel": "So funktioniert das Ersetzen eines Plans"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2411,7 +2419,7 @@
       },
       "next": "Nächste Woche",
       "noPlan": {
-        "body": "Ein Plan setzt Trainings auf diese Tage und in deinen intervals.icu-Kalender, von wo dein Radcomputer sie übernimmt. Der Coach erstellt ihn mit dir im Chat, und nichts wird gesendet, bevor du zustimmst.",
+        "body": "Erstelle mit dem Coach im Chat einen Plan; nach deiner Zustimmung kommen seine Trainings über intervals.icu auf deinen Radcomputer.",
         "start": "Einen Plan im Chat starten",
         "title": "Noch kein Plan"
       },
@@ -2566,7 +2574,7 @@
         "percentRange": "{{low}}–{{high}}%",
         "planOnly": "Nur im Plan, noch nicht gesendet",
         "planOnlyGoesOut": "Nur im Plan, wird am {{date}} gesendet",
-        "planWorkout": "Plan-Training",
+        "planWorkout": "Geplantes Training",
         "repeat": "{{times}} × {{duration}}",
         "repeatDetail": "Intervalle, danach jeweils {{duration}} locker",
         "steps": "Schritte",
@@ -3139,17 +3147,17 @@
       "workoutArchive": "Trainingsarchiv"
     },
     "lifecycle": {
-      "contentionContent": "Ein anderer Prozess von {{product}} läuft bereits oder reagiert nicht mehr. Beende diesen Prozess und öffne {{product}} erneut. Wenn du ihn nicht findest, melde dich ab und wieder an.",
+      "contentionContent": "Ein anderer Prozess von {{product}} läuft oder reagiert nicht mehr. Beende ihn und öffne {{product}} erneut, oder melde dich ab und wieder an.",
       "contentionTitle": "{{product}} konnte keine Verbindung zum Hintergrunddienst herstellen",
       "malformedContent": "Korrigiere oder ersetze die ungültige Datei {{configFile}} und öffne {{product}} erneut.",
       "malformedTitle": "{{product}} konnte seine Konfiguration nicht verwenden",
       "notConfiguredContent": "Die Konfigurationsdatei fehlt. Führe die Einrichtung von {{product}} aus oder stelle {{configFile}} wieder her und öffne {{product}} erneut.",
       "notConfiguredTitle": "{{product}} ist nicht eingerichtet",
-      "restartExhaustedContent": "Der Hintergrunddienst wurde wiederholt beendet und {{product}} konnte ihn nicht neu starten. Beende {{product}} und öffne es erneut. Wenn das nicht hilft, melde dich ab und wieder an.",
+      "restartExhaustedContent": "Der Hintergrunddienst wurde immer wieder beendet und {{product}} konnte ihn nicht neu starten. Beende {{product}} und öffne es erneut, oder melde dich ab und wieder an.",
       "restartExhaustedTitle": "Der Hintergrunddienst von {{product}} wurde beendet",
-      "unavailableContent": "Der Hintergrunddienst konnte nicht gestartet oder sein gespeicherter Verbindungsstatus nicht gelesen werden. Beende {{product}} und öffne es erneut. Wenn das Problem weiterhin besteht, {{restartComputer}}, bevor du es erneut versuchst.",
+      "unavailableContent": "Der Hintergrunddienst konnte nicht starten. Beende {{product}} und öffne es erneut; wenn das nicht hilft, {{restartComputer}} und versuche es noch einmal.",
       "unavailableTitle": "{{product}} konnte seinen Hintergrunddienst nicht starten",
-      "unexpectedContent": "Beim Starten von {{product}} ist ein unerwartetes Problem aufgetreten. Beende {{product}} und versuche es erneut. Wenn das Problem weiterhin auftritt, melde dich ab und wieder an, bevor du es erneut öffnest.",
+      "unexpectedContent": "Beim Starten von {{product}} ist ein Problem aufgetreten. Beende es und versuche es erneut, oder melde dich ab und wieder an, wenn es weiter passiert.",
       "unexpectedTitle": "{{product}} konnte nicht geöffnet werden",
       "unreadableContent": "Prüfe, ob die Datei {{configFile}} lesbar und ihr Ordner zugänglich ist, und öffne {{product}} erneut.",
       "unreadableTitle": "{{product}} konnte seine Konfiguration nicht lesen",

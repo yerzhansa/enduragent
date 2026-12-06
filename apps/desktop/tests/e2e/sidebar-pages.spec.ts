@@ -117,7 +117,7 @@ test.describe("The sidebar without the old Plan and Training pages", () => {
         .getByRole("navigation", { name: "Activities" })
         .locator(`[data-ride-id="${rideKey(1)}"]`);
       await expect(row).toContainText("Synthetic road ride");
-      await expect(page.getByRole("region", { name: "Plan Workout match" })).toContainText(
+      await expect(page.getByRole("region", { name: "Planned workout match" })).toContainText(
         `${workoutName}?`,
       );
 

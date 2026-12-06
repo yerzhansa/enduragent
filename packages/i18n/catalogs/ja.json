@@ -34,30 +34,30 @@
         "averagePower": "平均{{power}}",
         "cancel": "キャンセル",
         "change": "変更",
-        "confirmed": "{{weekday}}のプランのワークアウトと対応 · 自分で確認済み",
-        "extra": "このライドに対応するプランのワークアウトがないため、追加としてカウントされます。",
+        "confirmed": "{{weekday}}の予定のワークアウトと対応 · 自分で確認済み",
+        "extra": "このライドに対応する予定のワークアウトがないため、追加としてカウントされます。",
         "failed": "アプリから応答がなかったため、何も変更されていません。もう一度お試しください。",
-        "label": "プランのワークアウトとの対応",
+        "label": "予定のワークアウトとの対応",
         "no": "いいえ、別のものです",
         "noPlan": "プランがないため、比較する予定はありません。",
         "otherDay": "別の日のワークアウトでした",
-        "paired": "{{weekday}}のプランのワークアウトと対応 · intervals.icuで紐付け済み",
+        "paired": "{{weekday}}の予定のワークアウトと対応 · intervals.icuで紐付け済み",
         "pickItem": "{{day}} · {{name}}",
         "pickItemLength": "{{day}} · {{name}} · {{duration}}",
-        "pickNone": "このライドの前後3日以内に、空いているプランのワークアウトはほかにありません。",
-        "pickTitle": "どのプランのワークアウトでしたか？",
-        "planWorkout": "プランのワークアウト · {{day}}",
+        "pickNone": "このライドの前後3日以内に、空いている予定のワークアウトはほかにありません。",
+        "pickTitle": "どの予定のワークアウトでしたか？",
+        "planWorkout": "予定のワークアウト · {{day}}",
         "question": "これは{{weekday}}の{{name}}ですか？",
         "refused": "その間にこのライドの対応が変更されました。リストには最新の内容が表示されています。",
         "rideFacts": "{{distance}}、平均{{power}}",
         "rideTitle": "{{name}}、{{duration}}",
         "saving": "回答を保存中…",
         "thisRide": "このライド",
-        "waiting": "回答するまで、このライドはプランにカウントされず、カレンダーでは{{weekday}}が完了でも未実施でもなく、確認待ちとして表示されます。",
+        "waiting": "回答するまで、このライドはカウントされず、カレンダーでは{{weekday}}が確認待ちと表示されます。",
         "yes": "はい、そうです",
         "confirmedEvent": "{{weekday}}のイベントと対応 · 自分で確認済み",
         "pairedEvent": "{{weekday}}のイベントと対応 · intervals.icuで紐付け済み",
-        "planWorkoutEvent": "プランのワークアウト · {{day}} · イベント"
+        "planWorkoutEvent": "予定のワークアウト · {{day}} · イベント"
       },
       "note": {
         "failed": "メモを保存できませんでした。もう一度お試しください。",
@@ -78,7 +78,7 @@
         },
         "chart": {
           "captionByTime": "ラップで揃えていないため、停止や長めのウォームアップがあると線がずれます。",
-          "captionLaps": "ステップをファイル内のラップに揃えるため、長めのウォームアップや信号での停止があっても各回の位置はずれません。パワーのないライドでは、代わりに心拍数を予定のゾーンと比べて表示します。",
+          "captionLaps": "ステップをラップに揃えるため、長めのウォームアップや途中の停止があっても各回の位置はずれません。",
           "label": "グラフ: 予定のステップを網掛けで、実施したパワーを線で示しています。",
           "legend": "網掛け: 予定 · 線: 実施",
           "long": "+{{time}}",
@@ -111,7 +111,7 @@
         "line": {
           "failed": "ファイル内のラップを読み取れなかったため、ライド全体のみを比較します。",
           "lapsDontMatch": "ラップが予定のステップと一致しないため、ライド全体のみを比較します。",
-          "noHeartRateZones": "このライドにはパワーがなく、intervals.icu にも心拍ゾーンがないため、時間のみを比較します。",
+          "noHeartRateZones": "パワーがなく、intervals.icuにも心拍ゾーンがないため、このライドは時間のみを比較します。",
           "noLaps": "ファイル内にラップが見つからなかったため、ライド全体のみを比較します。",
           "noPowerOrHeartRate": "このライドにはパワーも心拍数もないため、時間のみを比較します。",
           "noPowerOverTime": "intervals.icu にはこのライドの平均パワーはありますが、時間ごとのパワーがないため、時間のみを比較します。",
@@ -163,7 +163,7 @@
         "afterAnswer": "回答すると、コーチが評価を書きます。ご自身のモデルで返信1回分を使います。",
         "failed": "今回はコーチが評価を書けなかったため、何も保存されていません。",
         "failedKeepsEarlier": "今回はコーチが新しい評価を書けなかったため、前の評価がそのまま残ります。",
-        "noFile": "このライドには時間と距離しかなく、ファイルからのパワーや心拍数がないため、コーチは評価を書きません。",
+        "noFile": "このライドにはパワーや心拍数を含むファイルがないため、コーチは評価を書きません。",
         "noModel": "コーチはご自身のモデルで評価を書きますが、まだ設定されていません。設定でモデルを選んでから、このライドをもう一度開いてください。",
         "reason": {
           "fileArrived": "このライドのファイルが届く前に作成されました。",
@@ -203,7 +203,7 @@
         "zone4Up": "ゾーン4以上 · {{time}}"
       },
       "waiting": {
-        "body": "サイクルコンピューターまたはトレーニングアプリから、まだintervals.icuにファイルが送信されていないか、intervals.icuでまだ処理中です。ファイルが届くと、確認は自動で始まります。",
+        "body": "intervals.icuにライドファイルが届くと、確認は自動で始まります。",
         "checkNow": "今すぐ確認",
         "lastChecked": "{{time}}に最終確認しました。",
         "lastCheckedOn": "{{date}} {{time}}に最終確認しました。",
@@ -218,7 +218,7 @@
         "chartStep": "{{date}}から{{watts}} W",
         "chartWatts": "{{watts}} W",
         "close": "閉じる",
-        "closing": "FTPはintervals.icuにある1つだけです。intervals.icuで変更すると、アプリは次回の同期でその値を読み込み、ここに1行追加します。選ぶ必要はありません。intervals.icuで別に設定した屋内FTPは屋内ライドに表示され、アプリが変更することはありません。",
+        "closing": "FTPはintervals.icuで管理されています。そこで変更すると、次回の同期後にここに反映されます。",
         "confirm": {
           "cancel": "キャンセル",
           "changed": "intervals.icuの現在の値は{{watts}} Wです。",
@@ -276,19 +276,19 @@
         "open": "FTP履歴",
         "outdoorUses": "屋外ライドでは{{watts}} Wを使用します。",
         "proposal": {
-          "driftAboveBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上高くなっています。コーチは、14日間で最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、このような状態が14日間続いた場合だけです。",
-          "driftAboveLapsed": "intervals.icuのeFTPが14日間、{{ftp}} Wより3%以上高い状態が続きました。コーチは{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、このような状態が14日間続いた場合だけです。",
-          "driftAboveLapsedRide": "intervals.icuのeFTPが14日間、{{ftp}} Wより3%以上高い状態が続きました。{{ride}}コーチは{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、このような状態が14日間続いた場合だけです。",
-          "driftAboveRideBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上高くなっています。{{ride}}コーチは、14日間で最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、このような状態が14日間続いた場合だけです。",
+          "driftAboveBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上高くなっています。コーチは、最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。",
+          "driftAboveLapsed": "intervals.icuのeFTPが14日間、{{ftp}} Wより3%以上高い状態が続きました。コーチは{{watts}} Wを提案します。",
+          "driftAboveLapsedRide": "intervals.icuのeFTPが14日間、{{ftp}} Wより3%以上高い状態が続きました。{{ride}}コーチは{{watts}} Wを提案します。",
+          "driftAboveRideBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上高くなっています。{{ride}}コーチは、最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。",
           "driftAboveTitle": "intervals.icuの推定値が14日間FTPを上回っています",
-          "driftBelowBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上低くなっています。コーチは、14日間で最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、このような状態が14日間続いた場合だけです。",
-          "driftBelowLapsed": "intervals.icuのeFTPが14日間、{{ftp}} Wより3%以上低い状態が続きました。コーチは{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、このような状態が14日間続いた場合だけです。",
-          "driftBelowLapsedRide": "intervals.icuのeFTPが14日間、{{ftp}} Wより3%以上低い状態が続きました。{{ride}}コーチは{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、このような状態が14日間続いた場合だけです。",
-          "driftBelowRideBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上低くなっています。{{ride}}コーチは、14日間で最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、このような状態が14日間続いた場合だけです。",
+          "driftBelowBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上低くなっています。コーチは、最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。",
+          "driftBelowLapsed": "intervals.icuのeFTPが14日間、{{ftp}} Wより3%以上低い状態が続きました。コーチは{{watts}} Wを提案します。",
+          "driftBelowLapsedRide": "intervals.icuのeFTPが14日間、{{ftp}} Wより3%以上低い状態が続きました。{{ride}}コーチは{{watts}} Wを提案します。",
+          "driftBelowRideBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上低くなっています。{{ride}}コーチは、最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。",
           "driftBelowTitle": "intervals.icuの推定値が14日間FTPを下回っています",
-          "effectDown": "「{{watts}} Wを使用」を選ぶと、もう一度確認したあとでintervals.icuの設定に書き込まれます。すでに登録されているものを含め、すべての目標値が自動的に約{{percent}}%下がります。適用は今日からで、過去のライドと過去の確認は当時のFTPのままです。「維持」を選ぶと、コーチは推定値に基づく提案を4週間控えます。予定されたFTPテストには必ず対応します。",
-          "effectNoFtp": "「{{watts}} Wを使用」を選ぶと、もう一度確認したあとでintervals.icuの設定に書き込まれます。適用は今日からで、過去のライドと過去の確認は当時のFTPのままです。「維持」を選ぶと、コーチは推定値に基づく提案を4週間控えます。予定されたFTPテストには必ず対応します。",
-          "effectUp": "「{{watts}} Wを使用」を選ぶと、もう一度確認したあとでintervals.icuの設定に書き込まれます。すでに登録されているものを含め、すべての目標値が自動的に約{{percent}}%上がります。適用は今日からで、過去のライドと過去の確認は当時のFTPのままです。「維持」を選ぶと、コーチは推定値に基づく提案を4週間控えます。予定されたFTPテストには必ず対応します。",
+          "effectDown": "今日から、すべてのワークアウトの目標値が約{{percent}}%下がります。過去のライドと確認は当時のFTPのままです。",
+          "effectNoFtp": "新しいFTPは今日から適用されます。過去のライドと確認は当時のFTPのままです。",
+          "effectUp": "今日から、すべてのワークアウトの目標値が約{{percent}}%上がります。過去のライドと確認は当時のFTPのままです。",
           "keep": "{{watts}} Wを維持",
           "keepNone": "今はしない",
           "label": "コーチのFTP提案",
@@ -299,11 +299,13 @@
           "rideHeld": "{{date}}の{{workout}}では{{range}}を維持しました。",
           "rideHeldLevel": "{{date}}の{{workout}}では、心拍数が安定したまま{{range}}を維持しました。",
           "tag": "コーチの提案 · {{date}}",
-          "testBestBody": "{{date}}に予定した20分テストでは、ベストの20分間で{{best}} Wを維持しました。コーチはその95%の{{watts}} Wを提案します。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、14日間のintervals.icuの推定値だけです。",
-          "testBody": "{{date}}に予定した20分テストから、ベストの20分間の95%にあたる{{watts}} WがFTPとして算出されました。1回のライドで提案が始まることはありません。提案のきっかけになるのは、予定されたFTPテストか、14日間のintervals.icuの推定値だけです。",
+          "testBestBody": "{{date}}に予定した20分テストでは、ベストの20分間で{{best}} Wを維持しました。コーチはその95%の{{watts}} Wを提案します。",
+          "testBody": "{{date}}に予定した20分テストから、ベストの20分間の95%にあたる{{watts}} WがFTPとして算出されました。",
           "testRequest": "FTPを確認できるように、プランに20分のFTPテストを追加してください。",
           "testTitle": "20分テストの結果は{{watts}} Wです",
-          "use": "今日から{{watts}} Wを使用"
+          "use": "今日から{{watts}} Wを使用",
+          "whyInfo": "提案のきっかけになるのは、予定されたFTPテストか、14日間のintervals.icuの推定値だけです。「維持」を選ぶと、テストをしない限りコーチは4週間提案を控えます。",
+          "whyInfoLabel": "コーチがFTPを提案するタイミング"
         },
         "sourceCoach": "{{date}}にコーチの提案からintervals.icuで設定",
         "sourceFromIntervals": "intervals.icuから取得",
@@ -311,7 +313,9 @@
         "sourcePlan": "{{date}}のプラン承認時にintervals.icuで設定",
         "sourceYou": "{{date}}にintervals.icuでご自身が設定",
         "title": "FTP",
-        "unavailable": "FTPを読み込めませんでした。閉じてからもう一度お試しください。"
+        "unavailable": "FTPを読み込めませんでした。閉じてからもう一度お試しください。",
+        "closingInfo": "intervals.icuで設定した屋内FTPは屋内ライドに使われ、アプリが変更することはありません。",
+        "closingInfoLabel": "屋内FTPについて"
       },
       "next": {
         "askPlan": "コーチにプランを依頼",
@@ -353,7 +357,7 @@
         "noteLine": "順位と公式タイムはライドのファイルに含まれていません。コーチに知らせたい場合は、メモに追加してください。"
       },
       "legacyKey": {
-        "body": "同期を一時停止しています。貼り付けたAPIキーは使えなくなりました。同期を続けるには{{intervals}}でサインインしてください。ライドと確認はここに残ります。",
+        "body": "貼り付けたAPIキーは使えなくなりました。ライドと確認はここに残るので、{{intervals}}でサインインして同期を続けてください。",
         "signIn": "サインイン"
       }
     }
@@ -539,7 +543,7 @@
       },
       "retiredModel": "{{model}}（一覧から削除済み）",
       "retiredNotice": "{{model}}はモデル一覧から削除されました。切り替えるまで、コーチは引き続きこのモデルを使います。",
-      "retiredNoticeNoReplacement": "{{model}}はモデル一覧から削除されました。切り替えるまで、コーチは引き続きこのモデルを使います。準備ができたら別のモデルを選んでください。",
+      "retiredNoticeNoReplacement": "{{model}}はモデル一覧から削除されました。別のモデルを選ぶまで、コーチは引き続きこのモデルを使います。",
       "retry": "再試行",
       "reviewSetup": "セットアップを確認",
       "route": "コーチの接続先",
@@ -550,7 +554,7 @@
       "title": "コーチ",
       "unavailable": "現在、コーチ設定を利用できません。もう一度お試しください。",
       "unsaved": "未保存",
-      "unsupported": "{{codex}}エージェントは{{operatingSystem}}に対応していません。{{claude}}サブスクリプションまたはAPIキーを使うプロバイダーを選んでください。認証情報、アスリートデータ、会話、その他の設定は変更されません。",
+      "unsupported": "{{codex}}エージェントは{{operatingSystem}}に対応していません。データはそのまま残るので、{{claude}}サブスクリプションまたはAPIキーを使うプロバイダーを選んでください。",
       "validation": {
         "modelControlCharacters": "モデル名に制御文字は使用できません。",
         "modelRequired": "モデル名を入力してください。",
@@ -615,7 +619,7 @@
         "busy": "コーチの応答が終わるまでお待ちください",
         "dialog": {
           "title": "会話履歴を削除しますか？",
-          "detail": "メッセージ、カード、その添付ファイル、およびそれらについてのコーチの要約は、このコンピュータから削除され、元に戻せません。プラン、ライド、コーチが記憶した内容は残ります。",
+          "detail": "メッセージ、カード、添付ファイル、コーチの要約は、このコンピュータから完全に削除されます。プラン、ライド、コーチが記憶した内容は残ります。",
           "legend": "削除",
           "ninetyDays": "90日より前",
           "oneYear": "1年より前",
@@ -641,8 +645,8 @@
         "aria": "{{provider}}の認証情報を削除",
         "confirmAria": "{{provider}}の認証情報の削除を確認",
         "credential": "認証情報を削除",
-        "detail": "{{computer}}からのみ削除します。有効な場合、{{product}}はその使用を停止します。プロバイダーのアカウントは変更されません。",
-        "openrouterDetail": "{{computer}}からのみ削除します。有効な場合、{{product}}はその使用を停止します。キーは、{{openrouter}}で削除するまで引き続き使える状態のままです。",
+        "detail": "{{computer}}からのみ削除され、{{product}}はその使用を停止します。プロバイダーのアカウントは変更されません。",
+        "openrouterDetail": "{{computer}}からのみ削除され、{{product}}はその使用を停止します。キーは、{{openrouter}}で削除するまで使える状態のままです。",
         "title": "{{provider}}の認証情報を削除しますか？"
       },
       "feedback": {
@@ -655,10 +659,10 @@
           "keyUnverified": "安全なストレージで暗号化キーを確認できなかったため、認証情報は保持されています。",
           "managed": "この認証情報は設定の外部で管理されているため、ここでは削除できません。",
           "notStored": "その認証情報はすでに保存されていません。再読み込みして一覧を更新してください。",
-          "reconcileFailed": "保存済みの認証情報と使用中の認証情報の状態を一致させられませんでした。再接続して再読み込みしてから、もう一度お試しください。",
+          "reconcileFailed": "どの認証情報が保存され使用中なのか、アプリで確認できませんでした。再接続して再読み込みしてから、もう一度お試しください。",
           "reconnecting": "認証情報は削除されていません。コーチに再接続中…",
           "refreshFailed": "認証情報をこのコンピュータから削除しました。現在の認証情報の状態を更新できませんでした。",
-          "retained": "認証情報は保存されたままです。削除は完了していません。もう一度お試しください。",
+          "retained": "削除が完了しなかったため、認証情報は保存されたままです。もう一度お試しください。",
           "setupRefreshFailed": "認証情報をこのコンピュータから削除しましたが、セットアップの準備状況を更新できませんでした。認証情報の状態を再読み込みしてください。",
           "stopFailed": "コーチがこの認証情報の使用を安全に停止できなかったため、削除されませんでした。",
           "unverified": "安全なストレージを検証できなかったため、認証情報の削除を確認できませんでした。{{product}}を再起動して再読み込みしてから、もう一度お試しください。"
@@ -682,7 +686,7 @@
         },
         "unavailable": "保存済みの認証情報を利用できません。再接続して再読み込みしてください。",
         "disconnect": {
-          "apiKeyRemoved": "接続を解除しました。APIキーを{{computer}}から削除しました。{{intervals}}で削除するまで、このキーは引き続き有効です。",
+          "apiKeyRemoved": "接続を解除し、APIキーを{{computer}}から削除しました。{{intervals}}で削除するまで、このキーは引き続き有効です。",
           "cancelled": "接続の解除をキャンセルしました。",
           "cleanupPending": "安全なストレージのクリーンアップを再試行します。",
           "confirm": "{{intervals}}との接続の解除を確認してください。",
@@ -704,7 +708,7 @@
       "repairRequired": "セットアップを続けるには、保存済みの認証情報の状態を再読み込みする必要があります。",
       "reset": {
         "confirm": "すべての認証情報を削除",
-        "detail": "保存済みのAI認証情報、{{chatgpt}}プロファイル、{{intervals}}キー、{{telegram}}トークン、共有暗号化キーをすべて{{computer}}から削除します。アカウントとインポートしたデータは変更されません。",
+        "detail": "保存済みのAI認証情報、{{chatgpt}}プロファイル、{{intervals}}キー、{{telegram}}トークンをすべて{{computer}}から削除します。アカウントとインポートしたデータは残ります。",
         "title": "すべての認証情報を削除しますか？"
       },
       "retry": "再試行",
@@ -720,7 +724,7 @@
         "action": "接続を解除",
         "aria": "{{intervals}}との接続を解除",
         "busy": "接続を解除しています…",
-        "detail": "{{intervals}}での{{product}}のアクセス権を取り消し、{{computer}}からサインイン情報を削除します。同期済みのライドとコーチとの会話は{{computer}}に残ります。",
+        "detail": "{{intervals}}での{{product}}のアクセス権を取り消し、サインイン情報を削除します。同期済みのライドとコーチとの会話は{{computer}}に残ります。",
         "title": "{{intervals}}との接続を解除しますか？"
       }
     },
@@ -796,8 +800,8 @@
     "title": "設定",
     "telegram": {
       "attention": {
-        "conflict": "別のアプリまたは稼働環境がこのボットをポーリングしています。そちらで停止してから「再確認」を選んでください。異なるボットは同時に実行できます。",
-        "credentialUnavailable": "安全なストレージから保存済みのボットトークンを読み取れませんでした。{{product}}を終了して開き直し、「再確認」を選んでください。それでも読み取れない場合は、この接続を削除して新しいボットを接続してください。",
+        "conflict": "別のアプリがすでにこのボットを使用しています。そちらで停止してから「再確認」を選んでください。",
+        "credentialUnavailable": "保存済みのボットトークンを読み取れません。{{product}}を終了して開き直し「再確認」を選ぶか、ボットを削除して接続し直してください。",
         "daemonUnavailable": "このコンピュータのコーチサービスを利用できません。{{product}}を開いたまま「再確認」を選んでください。",
         "drainRequired": "{{telegram}}の返信処理がまだ終わっていません。少し待ってから、もう一度お試しください。",
         "encryption": "トークンの安全なストレージを利用できません。{{product}}を終了して開き直し、{{recoveryAction}}、「再確認」を選んでください。",
@@ -809,7 +813,7 @@
         "storageFailed": "暗号化したボットの認証情報を保存できませんでした。このコンピュータのディスクへのアクセスを確認して、もう一度お試しください。",
         "storageUncertain": "{{telegram}}設定の保存が完了していない可能性があります。{{telegram}}を変更せず、別の操作を試す前に「再確認」を選んでください。",
         "transferRequired": "このボットは別の{{product}}インストールまたはホスティング環境に属しています。そちらの接続を削除してから、コピーしたトークンを使ってここで接続し直してください。",
-        "unsafeBackend": "安全な認証情報ストレージを利用できないため、{{product}}は暗号化せずに保存済みのボットトークンにアクセスすることを拒否しました。{{product}}を終了して開き直し、「再確認」を選んでください。"
+        "unsafeBackend": "安全なストレージがないため、{{product}}はボットトークンを読み取りません。{{product}}を終了して開き直し、「再確認」を選んでください。"
       },
       "availability": "{{telegram}}は、{{product}}とこのコンピュータのコーチサービスが実行中で、{{computer}}がスリープせずオンラインの間のみ動作します。",
       "channel": {
@@ -831,7 +835,7 @@
         "detail": "ボットをオフにし、暗号化したトークンと許可ユーザーのアクセス権を{{computer}}から削除します。{{telegram}}のボットとチャットは{{telegram}}に残ります。",
         "title": "{{computer}}から@{{botUsername}}を削除しますか？"
       },
-      "detail": "専用のボットをおすすめします。新しい@usernameと{{telegram}}チャットが作成され、以前のボットの表示履歴は引き継がれません。アスリートに関する記憶、トレーニングデータ、プランは共有されます。",
+      "detail": "専用のボットがおすすめで、アスリートに関する記憶、トレーニングデータ、プランを共有します。以前のボットのチャット履歴は引き継がれません。",
       "disable": "オフにする",
       "enable": "オンにする",
       "feedback": {
@@ -841,21 +845,21 @@
           "changeUncertain": "{{telegram}}の変更は開始された可能性がありますが、{{product}}は完了を確認できませんでした。{{product}}を再起動し、この設定を確認してから、もう一度お試しください。",
           "clipboardClearFailed": "クリップボードを消去できなかったため、コピーしたトークンは使用されませんでした。現在の{{telegram}}ボットは変更されていません。",
           "clipboardUnavailable": "クリップボードを読み取れませんでした。{{telegram}}のトークンは使用されていません。",
-          "connectUncertain": "{{telegram}}の接続は開始された可能性がありますが、{{product}}は完了を確認できませんでした。{{product}}を再起動し、{{telegram}}を確認してから、もう一度お試しください。",
+          "connectUncertain": "{{product}}は{{telegram}}の接続を確認できませんでした。{{product}}を再起動し、{{telegram}}を確認してから、もう一度お試しください。",
           "invalidToken": "{{telegram}}がコピーしたトークンを拒否しました。現在の{{telegram}}ボットは変更されていません。",
           "invalidTokenFormat": "クリップボードに有効な{{telegram}}ボットトークンがありません。現在の{{telegram}}ボットは変更されていません。",
           "pairing": "ペアリングを開始できませんでした。ボットの接続を確認して、もう一度お試しください。",
           "pairingUncertain": "{{telegram}}のメインユーザーは保存された可能性がありますが、{{product}}はストレージを検証できませんでした。{{product}}を再起動して{{telegram}}を確認してから、ペアリングをやり直してください。",
           "pasteToken": "ボットトークンを確認または保存できませんでした。{{botFather}}から新しいトークンをコピーして、もう一度お試しください。",
-          "removeStorageUnverified": "安全なストレージを検証できなかったため、{{telegram}}接続の削除を確認できませんでした。{{product}}を再起動して{{telegram}}を確認してから、もう一度お試しください。",
+          "removeStorageUnverified": "{{product}}は{{telegram}}接続が削除されたことを確認できませんでした。{{product}}を再起動して{{telegram}}を確認してから、もう一度お試しください。",
           "removeUncertain": "{{telegram}}接続の削除が完了していない可能性があります。{{product}}を再起動し、ボットがまだ接続されているか確認してから、もう一度お試しください。",
           "senders": "許可ユーザーの一覧を変更できませんでした。ユーザーIDを確認して、もう一度お試しください。",
           "storageFailed": "コピーしたトークンを保存できませんでした。現在の{{telegram}}ボットは変更されていません。",
           "tokenNotApplied": "コピーしたトークンは適用されませんでした。現在の{{telegram}}ボットは変更されていません。",
-          "tokenStorageUnverified": "安全なストレージを検証できなかったため、コピーしたトークンは適用されませんでした。現在の{{telegram}}ボットは変更されていません。{{product}}を再起動して{{telegram}}を確認してから、もう一度お試しください。",
-          "unsafeAccess": "安全な認証情報ストレージを利用できないため、{{product}}は暗号化せずに保存済みのボットトークンにアクセスすることを拒否しました。{{product}}を終了して開き直し、「再確認」を選んでください。",
-          "unsafeToken": "安全な認証情報ストレージを利用できないため、{{product}}は暗号化せずにボットトークンを保存することを拒否しました。{{product}}を終了して開き直し、ボットトークンをコピーし直して再試行してください。",
-          "unsafeTokenUnchanged": "安全な認証情報ストレージを利用できないため、現在の{{telegram}}ボットは変更されていません。{{product}}は暗号化せずにコピーしたトークンを保存することを拒否しました。{{product}}を終了して開き直し、ボットトークンをコピーし直して再試行してください。",
+          "tokenStorageUnverified": "コピーしたトークンは保存されず、{{telegram}}ボットは変更されていません。{{product}}を再起動して{{telegram}}を確認してから、もう一度お試しください。",
+          "unsafeAccess": "安全なストレージがないため、{{product}}はボットトークンを読み取りません。{{product}}を終了して開き直し、「再確認」を選んでください。",
+          "unsafeToken": "安全なストレージがないため、{{product}}はボットトークンを保存しません。{{product}}を終了して開き直し、トークンをコピーし直してから再試行してください。",
+          "unsafeTokenUnchanged": "安全なストレージがないためトークンは保存されず、{{telegram}}ボットは変更されていません。{{product}}を終了して開き直し、もう一度コピーしてください。",
           "validationUnavailable": "現在、{{telegram}}でコピーしたトークンを確認できません。現在の{{telegram}}ボットは変更されていません。",
           "webhook": "Webhookを削除できませんでした。インターネット接続を確認して、もう一度お試しください。",
           "webhookRemovalRequired": "コピーしたトークンのボットはまだWebhookを使用しています。Webhookを削除し、現在の接続を削除してから、このボットを接続してください。"
@@ -885,7 +889,7 @@
         "platform": {
           "encryptionAccess": "トークンの安全なストレージを利用できません。{{product}}を終了して開き直し、{{recoveryAction}}、「再確認」を選んでください。",
           "encryptionSave": "トークンの安全なストレージを利用できません。{{product}}を終了して開き直し、{{recoveryAction}}、ボットトークンをコピーし直して再試行してください。",
-          "encryptionUnchanged": "トークンの安全なストレージを利用できないため、現在の{{telegram}}ボットは変更されていません。{{product}}を終了して開き直し、{{recoveryAction}}、ボットトークンをコピーし直して再試行してください。",
+          "encryptionUnchanged": "安全なストレージを利用できないため、{{telegram}}ボットは変更されていません。{{product}}を終了して開き直し、{{recoveryAction}}、トークンをコピーし直してください。",
           "offline": "{{telegram}}はオフラインです。{{computer}}がスリープせずオンラインの間、{{product}}が再試行を続けます。",
           "removed": "{{computer}}から{{telegram}}の接続を削除しました。",
           "suspended": "{{computer}}のスリープ中は{{telegram}}のポーリングを一時停止します。",
@@ -894,7 +898,7 @@
         },
         "sender": {
           "added": "{{telegram}}ユーザーを追加しました。",
-          "daemonUncertain": "許可ユーザーの一覧は変更された可能性がありますが、{{product}}はこのコンピュータのコーチサービスから確認を受け取れませんでした。{{product}}を再起動して一覧を確認してから、もう一度お試しください。",
+          "daemonUncertain": "許可ユーザーの一覧は変更された可能性がありますが、{{product}}は確認できませんでした。{{product}}を再起動して一覧を確認してください。",
           "removed": "{{telegram}}ユーザーを削除しました。",
           "storageUncertain": "許可ユーザーの一覧は変更された可能性がありますが、{{product}}はストレージを検証できませんでした。{{product}}を再起動して一覧を確認してから、もう一度お試しください。"
         },
@@ -950,7 +954,7 @@
         "remove": "削除",
         "removeAria": "{{telegram}}ユーザー{{senderId}}を削除",
         "removeConfirm": "ユーザーを削除",
-        "removeDetail": "送信者ID{{senderId}}で再追加するまで、このユーザーはコーチと共有アスリートデータにアクセスできなくなります。",
+        "removeDetail": "送信者ID{{senderId}}を再び追加するまで、このユーザーはコーチとアスリートデータにアクセスできなくなります。",
         "removeTitle": "{{telegram}}ユーザー{{senderId}}を削除しますか？",
         "validation": "2桁以上の数字で{{telegram}}ユーザーIDを入力してください。"
       },
@@ -1011,10 +1015,10 @@
         "recheck": "再確認",
         "statusDetail": {
           "absentBinary": "{{claudeCode}} CLIが見つからないか、インストール済みのバージョンが古すぎます。インストールまたは更新してから「再確認」を選んでください。",
-          "apiKeyToken": "{{claudeCode}} CLIはサブスクリプションではなく、APIキーまたはトークンで認証されています。{{command}}でサブスクリプションを使ってサインインするか、設定でAPIキー課金を有効にしてください。",
+          "apiKeyToken": "{{claudeCode}} CLIはサブスクリプションではなくAPIキーを使用しています。{{command}}でサブスクリプションを使ってサインインするか、設定でAPIキー課金を許可してください。",
           "checking": "{{computer}}で{{claudeCode}} CLIのサインイン状態を確認中…",
           "disabled": "{{computer}}では{{claude}}サブスクリプションの利用がオフになっています。別のプロバイダーを選んでください。",
-          "notLoggedIn": "{{claudeCode}} CLIにサインインしていません。ターミナルを開いて{{command}}を実行し、{{claude}}サブスクリプションでサインインしてください。{{product}}が代わりにサインインすることはありません。",
+          "notLoggedIn": "{{claudeCode}} CLIにサインインしていません。ターミナルで{{command}}を実行し、{{claude}}サブスクリプションでサインインしてください。",
           "workingAreaUnavailable": "{{product}}は{{claude}}専用の非公開作業領域を準備できませんでした。{{product}}を再起動して「再確認」を選んでください。"
         }
       },
@@ -1069,7 +1073,7 @@
       "provider": "プロバイダー",
       "retiredModel": "{{model}}（一覧から削除済み）",
       "retiredNotice": "{{model}}はモデル一覧から削除されました。切り替えるまで、コーチは引き続きこのモデルを使います。",
-      "retiredNoticeNoReplacement": "{{model}}はモデル一覧から削除されました。切り替えるまで、コーチは引き続きこのモデルを使います。準備ができたら別のモデルを選んでください。",
+      "retiredNoticeNoReplacement": "{{model}}はモデル一覧から削除されました。別のモデルを選ぶまで、コーチは引き続きこのモデルを使います。",
       "saveLabel": "APIキーを保存",
       "subtitle": "必須 — {{product}}には含まれていません",
       "switchModel": "{{model}}に切り替える",
@@ -1147,12 +1151,12 @@
     "footerNote": "トレーニングデータは{{computer}}に保存されたままです。",
     "heading": "チャットを始める前にコーチを設定してください",
     "import": {
-      "available": "ローカルライブラリへのインポート: {{imported}}件をインポート、{{quarantined}}件を隔離しました。コーチはアクティビティと時系列データを利用できます。",
+      "available": "{{imported}}をインポートし、{{quarantined}}を保留にしました。コーチはライドを利用できます。",
       "choosing": "ライドファイルの選択を待機中…",
-      "failed": "ローカルライブラリへのインポートに失敗しました。{{imported}}件をインポート、{{quarantined}}件を隔離しました。コーチに使用できる新しいライドファイルはありません。",
+      "failed": "インポートに失敗しました: {{imported}}をインポートし、{{quarantined}}を保留にしました。新しいライドはコーチに届きません。",
       "fileCount_other": "{{formattedCount}}件のライドファイル",
       "importing": "ライドファイルをインポート中…",
-      "unavailable": "ローカルライブラリへのインポート: {{imported}}件をインポート、{{quarantined}}件を隔離しました。コーチはアクティビティと時系列データを一時的に利用できません。インポートを再試行してください。",
+      "unavailable": "{{imported}}をインポートし、{{quarantined}}を保留にしましたが、コーチはまだ利用できません。インポートを再試行してください。",
       "unconfirmed": "ローカルライブラリへのインポートに失敗しました。結果を確認できませんでした。再試行する前にライブラリを確認してください。"
     },
     "openrouter": {
@@ -1161,7 +1165,7 @@
         "heading": "コードでサインイン",
         "hint": "ブラウザから{{product}}にサインインを戻せない場合に使用します。",
         "newCode": "新しいコードを取得",
-        "noCode": "クリップボードに{{openrouter}}のコードがありません。ブラウザでコードをコピーしてから、もう一度「コピーしたコードを使用」を選んでください。このサインインは開いたままです。",
+        "noCode": "クリップボードに{{openrouter}}のコードがありません。ブラウザでコードをコピーしてから、もう一度「コピーしたコードを使用」を選んでください。",
         "open": "サインインページを開く",
         "status": "コードは1回だけ使用でき、10分で有効期限が切れます。",
         "step1": "「サインインページを開く」を選び、ブラウザで許可してください。",
@@ -1173,13 +1177,13 @@
       "enterCode": "代わりにコードを入力",
       "failed": {
         "notFinished": "ブラウザでサインインが完了しませんでした。準備ができたら、もう一度お試しください。",
-        "notSaved": "{{openrouter}}でキーが作成されましたが、{{computer}}に保存できませんでした。もう一度お試しください。未使用のキーは、{{openrouter}}で削除するまでそこに残ります。",
+        "notSaved": "{{openrouter}}でキーが作成されましたが、{{computer}}に保存できなかったため、もう一度お試しください。未使用のキーは、削除するまで{{openrouter}}に残ります。",
         "openKeys": "{{openrouter}}で自分のキーを開く",
         "savedHint": "キーは{{computer}}に保存されています。",
         "savedNotActive": "サインインは完了しましたが、コーチを開始できませんでした。サインインし直さずに再試行してください。",
         "unreachable": "{{openrouter}}から応答がなかったため、何も保存されていません。1分後にもう一度お試しください。"
       },
-      "hint": "ブラウザで{{openrouter}}を開きます。そのページで許可すると、作成されたキーは{{computer}}に保存されます。許可ページでは、このアプリはlocalhostと表示されます。",
+      "hint": "ブラウザで{{openrouter}}を開き、許可したキーは{{computer}}に保存されます。許可ページでは、このアプリはlocalhostと表示されます。",
       "noCredits": {
         "addCredits": "クレジットを追加",
         "hint": "この{{openrouter}}アカウントでは、クレジットを購入したことがありません。コーチが返信するにはクレジットが必要です。通常は1回の会話につき数セントです。",
@@ -1242,7 +1246,7 @@
         "legacyKey": "同期を続けるには{{intervals}}でサインインしてください。ライドは{{computer}}に残ります。"
       },
       "tooltip": {
-        "body": "ライドを保存できる無料のトレーニングサイトです。{{product}}はウォッチやサイクルコンピュータのメーカーに直接接続せず、このサイトからライドを読み取ります。ウォッチやサイクルコンピュータを接続した無料アカウントが必要です。そのうえで、ここでサインインしてください。",
+        "body": "ウォッチやサイクルコンピュータからライドを集める無料のトレーニングサイトです。そこでアカウントを作成してデバイスを接続してから、ここでサインインしてください。",
         "label": "{{intervals}}について"
       },
       "trigger": {
@@ -1253,7 +1257,7 @@
       "signInAgain": "もう一度サインイン",
       "signInShort": "サインイン",
       "legacyTitle": "同期を続けるにはサインイン",
-      "legacyHint": "{{product}}は貼り付けたAPIキーでは同期しなくなりました。代わりに{{intervals}}でサインインしてください。ライド、プラン、確認、メモは{{computer}}に残ります。",
+      "legacyHint": "{{product}}は貼り付けたAPIキーでは同期しなくなりました。ライド、プラン、確認、メモはそのまま残るので、{{intervals}}でサインインしてください。",
       "signInAgainTitle": "{{intervals}}にもう一度サインイン",
       "disclosure": {
         "title": "{{product}}が{{intervals}}で行うこと",
@@ -1320,8 +1324,8 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "接続が中断されました。再接続すると、{{product}}が同期をもう一度確認します。",
-        "noChange": "このコンピュータでのトレーニングデータの処理が完了しました。",
-        "noChangeRestricted_other": "このコンピュータでのトレーニングデータの処理が完了しました。{{source}}はサードパーティーのAIツールがAPIのデータを使うことを認めていないため、{{formattedCount}}件のアクティビティは含まれていません。",
+        "noChange": "同期が完了しました。",
+        "noChangeRestricted_other": "同期が完了しました。{{source}}はサードパーティーのAIツールがAPIのデータを使うことを認めていないため、{{formattedCount}}件のアクティビティは含まれていません。",
         "operationFailure": "トレーニングデータの確認を完了できませんでした。既存のデータは引き続き利用できます。",
         "partial": "トレーニングデータの処理が一部完了しました。完了するには、もう一度お試しください。",
         "protocol": "{{product}}は同期結果を確認できませんでした。{{product}}を終了して開き直してください。",
@@ -1542,9 +1546,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "この変更が終わると、以前の下書きが戻ります。",
-      "events": "補助イベント",
-      "eventsAfter": "変更後の補助イベント",
-      "eventsBefore": "変更前の補助イベント",
+      "events": "その他のレース",
+      "eventsAfter": "変更後のその他のレース",
+      "eventsBefore": "変更前のその他のレース",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "根拠",
       "facts": "確認済みの情報",
@@ -1576,7 +1580,7 @@
         "sourcesPaused": "同期されたトレーニングデータが24時間以上前のため、プランの変更を一時停止しています。接続を更新してから、新しいプレビューを取得してください。",
         "sourcesResumed": "参照元を再び利用できるようになりました。適用する前に新しいプレビューを取得してください。",
         "superseded": "このプレビューは「{{title}}」に代わるものです。確定するまでトレーニングは変更されません。",
-        "supportingEventRequired": "このプランですでに承認されている補助イベントを選んでください。",
+        "supportingEventRequired": "このプランですでに承認されているレースを選んでください。",
         "undoIneligible": "最新の変更は、すでに元に戻せなくなっています。",
         "weekdayRequired": "変更する曜日を選んでください。",
         "weeklyDurationPositive": "0より大きい週あたりの時間を入力してください。",
@@ -1859,7 +1863,7 @@
         "startAWeekLater": "1週間遅く開始",
         "title": "クイック変更"
       },
-      "replaceDetail": "{{name}}を終了します。カレンダーにある今日のワークアウトは残ります。新しいプランが今すぐ有効になります。",
+      "replaceDetail": "{{name}}を終了して新しいプランを今すぐ開始し、今日のワークアウトは残します。",
       "replaceTitle": "終了して新しいプランを有効にしますか？",
       "rows": {
         "add": "追加",
@@ -1874,7 +1878,7 @@
       "stepPrefix": "ステップ{{step}}/3：",
       "stepStatus": "ステップ{{step}}/3。",
       "syncToday": "承認するまで、intervals.icuには何も送信されません。次に、最初の2つのトレーニング週が入ったカレンダーが開きます。",
-      "syncTomorrow": "承認するまで、intervals.icuでは何も変わりません。次に、1つの変更セットが入ったカレンダーが開きます。まず旧プランの明日以降のワークアウトが削除され、その後新しいプランの最初の2つのトレーニング週が追加されます。",
+      "syncTomorrow": "次の画面でカレンダーの変更を承認するまで、intervals.icuでは何も変わりません。",
       "syncWait": "{{service}}に接続するまで、カレンダーの更新は保留されます。",
       "title": "プラン作成",
       "week": {
@@ -2160,9 +2164,9 @@
       "approve": {
         "approve": "承認",
         "approveCount_other": "{{count}}件のワークアウトを承認",
-        "body_other": "{{count}}件のワークアウトがintervals.icuカレンダーに追加されます。すでにある予定は変更も削除もされません。各ワークアウトはサイクルコンピュータがintervals.icuからダウンロードします。",
-        "captionFirst": "ワークアウト変更セット · 新しいプランから",
-        "captionWeek": "ワークアウト変更セット · 次のトレーニング週",
+        "body_other": "intervals.icuカレンダーに{{count}}件のワークアウトを追加し、すでにある予定は変更しません。",
+        "captionFirst": "カレンダーの変更 · 新しいプランから",
+        "captionWeek": "カレンダーの変更 · 次のトレーニング週",
         "connect": "intervals.icuに接続",
         "dayRange": "{{first}}〜{{last}}",
         "failed": "{{total}}件中{{sent}}件を送信しました。送信できなかった日: {{days}}。intervals.icuから応答がありませんでした。",
@@ -2174,14 +2178,14 @@
           "icuHas": "intervals.icuにFTPが設定されています: {{watts}} W。ワークアウトにはこの値が使われるため、アプリは{{chosen}} Wを設定しません。",
           "icuHasSame": "intervals.icuにはすでにあなたのFTP（{{watts}} W）が設定されているため、アプリで設定する必要はありません。",
           "noRide": "intervals.icuにサイクリングの設定がなくなりました。スポーツ設定で「Ride」を追加してから、再試行してください。",
-          "notAllowed": "FTPを設定できませんでした。intervals.icuがアプリによる変更を許可しませんでした。許可するには、もう一度サインインしてください。まだ何も送信されていません。",
+          "notAllowed": "intervals.icuがアプリによるFTPの設定を許可しなかったため、何も送信されていません。許可するには、もう一度サインインしてください。",
           "sets": "intervals.icuのFTPを{{watts}} Wに設定します"
         },
-        "loginBody": "以降の週は、アプリの実行中にのみ送信されます。ウィンドウは閉じていてもかまいません。予定どおりに送信されるよう、オンにしてください。設定と同じスイッチです。",
+        "loginBody": "以降の週は、アプリの実行中にのみ送信されます（ウィンドウは閉じていてもかまいません）。予定どおりに送信されるよう、オンにしてください。",
         "loginTitle": "ログイン時にEnduragentを起動",
         "notConnected": "intervals.icuに接続されていません。プランは保存済みで、これらのワークアウトは「プランのみ」としてここで待機します。",
         "notNow": "今はしない",
-        "refused": "この変更セットは古くなっています。カレンダーには最新のプランが表示されています。",
+        "refused": "このカレンダーの変更は古くなっています。カレンダーには最新のプランが表示されています。",
         "replace": {
           "approve": "承認（削除{{off}}件、追加{{on}}件）",
           "bannerDetail_other": "{{old}}のワークアウト{{count}}件がまだ残っているため、サイクルコンピュータには旧プランが表示されます。",
@@ -2189,12 +2193,12 @@
           "bodyOff_other": "明日以降の{{old}}のワークアウト{{count}}件が削除されます。",
           "bodyOn_other": "削除が終わると、新しいプランのワークアウト{{count}}件が追加されます。新しいワークアウトはサイクルコンピュータがintervals.icuからダウンロードします。",
           "bodyOnAfterOne_other": "削除が終わると、新しいプランのワークアウト{{count}}件が追加されます。新しいワークアウトはサイクルコンピュータがintervals.icuからダウンロードします。",
-          "caption": "ワークアウト変更セット · 新しいプランが{{old}}を置き換えます",
+          "caption": "カレンダーの変更 · 新しいプランが{{old}}を置き換えます",
           "checking_other": "削除されたか確認中…",
           "offHeader_other": "削除 · {{old}} · ワークアウト{{count}}件",
           "onHeader": "追加 · 新しいプラン",
           "removeChanges_other": "自分で変更した{{count}}件も削除する",
-          "removeFailed": "{{total}}件中{{done}}件を削除しました。削除できなかった日: {{days}}。intervals.icuから応答がありませんでした。新しいプランはまだ何も送信されていません。",
+          "removeFailed": "{{total}}件中{{done}}件を削除しましたが、intervals.icuから応答がなく{{days}}は失敗しました。新しいプランはまだ何も送信されていません。",
           "removing_other": "intervals.icuからワークアウト{{count}}件を削除中…",
           "staysChanged": "{{name}} · intervals.icuで自分で変更",
           "staysHeader": "intervals.icuに残る",
@@ -2277,7 +2281,7 @@
         "endRemoveChanges_other": "この{{count}}件も削除する",
         "endRemoves_other": "明日以降のワークアウト{{count}}件を削除します。",
         "endRemovesNone": "intervals.icuからは何も削除されません。",
-        "endSectionBody": "今日でプランを停止します。次のステップで、明日以降に削除されるワークアウトが表示されます。今日のワークアウトと過去のワークアウトは残ります。intervals.icuで変更したワークアウトは、削除を選ばない限り自分のワークアウトとして残ります。",
+        "endSectionBody": "今日でプランを停止し、変更が加わる前に削除されるワークアウトを確認できます。",
         "endSectionTitle": "プランを終了",
         "endTitle": "プランを終了しますか？",
         "endToday": "今日の{{name}}はintervals.icuに残ります。",
@@ -2295,13 +2299,17 @@
         "progressTitle": "進捗",
         "raceLabel": "レース",
         "replaceAction": "プランを置き換え",
-        "replaceBody": "コーチと新しいプランを作成します。intervals.icuで変わる内容は、書き込まれる前に1つの変更セットとして確認できます。承認すると、まず旧プランの明日以降のワークアウトが削除・確認され、その後新しいプランの最初の2週間が送信されます。",
+        "replaceBody": "コーチと新しいプランを作成し、そのカレンダーの変更を承認します。",
         "replaceTitle": "プランを置き換え",
         "title": "プランの詳細",
         "unavailable": "プランの詳細を読み込めませんでした。もう一度お試しください。",
         "weeksDone_other": "{{count}}トレーニング週中{{done}}週が完了しました。",
         "workoutsDone_other": "ワークアウト{{count}}件中{{done}}件が完了（予定どおり、または異なる内容で）、未実施{{missed}}件、確認待ち{{toConfirm}}件。",
-        "endsLabel": "終了日"
+        "endsLabel": "終了日",
+        "endInfo": "今日のワークアウトと過去のワークアウトは残ります。intervals.icuで変更したワークアウトは、削除しない限り残ります。",
+        "endInfoLabel": "プランを終了しても残るもの",
+        "replaceInfo": "承認すると、まず旧プランの明日以降のワークアウトが削除されます。その後、新しいプランの最初の2週間が追加されます。",
+        "replaceInfoLabel": "プランの置き換えのしくみ"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2345,7 +2353,7 @@
       },
       "next": "翌週",
       "noPlan": {
-        "body": "プランを作成すると、これらの日とintervals.icuカレンダーにワークアウトが登録され、サイクルコンピュータに取り込まれます。プランはチャットでコーチと一緒に作成します。承認するまで何も送信されません。",
+        "body": "チャットでコーチと一緒にプランを作成し、承認するとワークアウトがintervals.icu経由でサイクルコンピュータに届きます。",
         "start": "チャットでプランの作成を開始",
         "title": "プランはまだありません"
       },
@@ -2493,7 +2501,7 @@
         "percentRange": "{{low}}〜{{high}}%",
         "planOnly": "プランのみ、まだ送信されていません",
         "planOnlyGoesOut": "プランのみ、{{date}}に送信",
-        "planWorkout": "プランのワークアウト",
+        "planWorkout": "予定のワークアウト",
         "repeat": "{{times}} × {{duration}}",
         "repeatDetail": "インターバル、各回の後に{{duration}}軽め",
         "steps": "ステップ",
@@ -3054,17 +3062,17 @@
       "workoutArchive": "ワークアウトのアーカイブ"
     },
     "lifecycle": {
-      "contentionContent": "別の{{product}}プロセスがすでに実行中か、応答しなくなっています。そのプロセスを終了してから、{{product}}を開き直してください。見つからない場合は、ログアウトしてからログインし直してください。",
+      "contentionContent": "別の{{product}}プロセスが実行中か、応答しなくなっています。そのプロセスを終了して{{product}}を開き直すか、ログアウトしてからログインし直してください。",
       "contentionTitle": "{{product}}のバックグラウンドサービスに接続できませんでした",
       "malformedContent": "無効な{{configFile}}ファイルを修正または置き換えてから、{{product}}を開き直してください。",
       "malformedTitle": "{{product}}の設定を使用できませんでした",
       "notConfiguredContent": "設定ファイルがありません。{{product}}のセットアップを実行するか、{{configFile}}を復元してから、{{product}}を開き直してください。",
       "notConfiguredTitle": "{{product}}が設定されていません",
-      "restartExhaustedContent": "バックグラウンドサービスが繰り返し停止し、{{product}}で再起動できませんでした。{{product}}を終了して開き直してください。解決しない場合は、ログアウトしてからログインし直してください。",
+      "restartExhaustedContent": "バックグラウンドサービスが停止を繰り返し、{{product}}で再起動できませんでした。{{product}}を終了して開き直すか、ログアウトしてからログインし直してください。",
       "restartExhaustedTitle": "{{product}}のバックグラウンドサービスが停止しました",
-      "unavailableContent": "バックグラウンドサービスを起動できなかったか、保存された接続状態を読み取れませんでした。{{product}}を終了して開き直してください。問題が続く場合は、{{restartComputer}}から、もう一度お試しください。",
+      "unavailableContent": "バックグラウンドサービスを起動できませんでした。{{product}}を終了して開き直し、それでも起動しない場合は{{restartComputer}}から、もう一度お試しください。",
       "unavailableTitle": "{{product}}のバックグラウンドサービスを起動できませんでした",
-      "unexpectedContent": "{{product}}の起動中に予期しない問題が発生しました。{{product}}を終了して、もう一度お試しください。繰り返し発生する場合は、ログアウトしてからログインし直し、アプリを開き直してください。",
+      "unexpectedContent": "{{product}}の起動中に問題が発生しました。終了してもう一度試すか、繰り返し発生する場合はログアウトしてからログインし直してください。",
       "unexpectedTitle": "{{product}}を開けませんでした",
       "unreadableContent": "{{configFile}}が読み取り可能なファイルで、そのフォルダにアクセスできることを確認してから、{{product}}を開き直してください。",
       "unreadableTitle": "{{product}}の設定を読み取れませんでした",

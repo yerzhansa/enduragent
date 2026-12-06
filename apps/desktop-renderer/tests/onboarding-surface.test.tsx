@@ -1268,7 +1268,7 @@ describe("mounted onboarding", () => {
       expect(wizard.controller.state().importedRideFileCount).toBe(1);
     });
     expect(document.body.textContent).toContain(
-      "Local library import: 1 ride file imported. 1 ride file quarantined. Coaching access to activities and streams is available.",
+      "1 ride file imported and 1 ride file set aside. The coach can use your rides.",
     );
     expect(rowState("training")).toBe("ready");
     expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
@@ -1281,7 +1281,7 @@ describe("mounted onboarding", () => {
     });
     await waitFor(() => {
       expect(document.body.textContent).toContain(
-        "Local library import failed. 0 ride files imported. 2 ride files quarantined. No new ride files are available for coaching.",
+        "Import failed: 0 ride files imported and 2 ride files set aside. No new rides reach the coach.",
       );
     });
     expect(wizard.controller.state().importedRideFileCount).toBe(1);
@@ -1483,7 +1483,7 @@ describe("mounted onboarding", () => {
       await imports.importPaths("resident", ["/synthetic/outside-training.fit"]);
     });
     expect(document.body.textContent).toContain(
-      "Local library import: 1 ride file imported. 1 ride file quarantined. Coaching access to activities and streams is available.",
+      "1 ride file imported and 1 ride file set aside. The coach can use your rides.",
     );
 
     act(() => {

@@ -1287,7 +1287,7 @@ describe("Plan Change cards", () => {
       within(facts)
         .getAllByRole("rowheader")
         .map((row) => row.textContent),
-    ).toEqual(["Main Goal", "Supporting Events before", "Supporting Events after", "Confidence"]);
+    ).toEqual(["Main Goal", "Other races before", "Other races after", "Confidence"]);
     expect(within(facts).getAllByText("None", { exact: true })).toHaveLength(2);
     expect(screen.getByText("Main Goal", { exact: true })).toBeVisible();
     expect(screen.getByText("Confidence", { exact: true })).toBeVisible();
@@ -1481,8 +1481,8 @@ describe("Plan Change cards", () => {
     ]);
     render(<PlanChangeCards />);
     const facts = screen.getByRole("table", { name: "Facts" });
-    expect(facts).toHaveTextContent("Supporting Events beforeNone");
-    expect(facts).toHaveTextContent("Supporting Events afterRiver ride · 13 Sept 1998 · Training");
+    expect(facts).toHaveTextContent("Other races beforeNone");
+    expect(facts).toHaveTextContent("Other races afterRiver ride · 13 Sept 1998 · Training");
     await userEvent.click(screen.getByRole("button", { name: "View evidence" }));
     const source = screen.getByRole("region", { name: "Source details" });
     expect(source).toHaveTextContent("Intervals.icu event");

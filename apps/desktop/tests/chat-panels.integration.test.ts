@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createPhrasebook } from "@enduragent/i18n/messages";
 import { afterEach, describe, expect, it } from "vitest";
 import { preferencesContract } from "../../../tools/ui-verification/contracts.js";
 import {
@@ -2116,14 +2117,14 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         disabledWhileSyncing: true,
         ariaBusyAbsentWhileSyncing: true,
         terminalStatus: "synced",
-        terminalLabel: "Sync · Training data synced · Local training-data processing completed.",
+        terminalLabel: "Sync · Training data synced · Sync finished.",
         busyCleared: true,
         keyboardFocusRestored: true,
         syncDetailChanged: true,
         reviewSettledAfterSync: true,
         reviewUnchanged: true,
         detailBefore: "",
-        detailAfter: "Local training-data processing completed.",
+        detailAfter: "Sync finished.",
         chipFitsSidebar: true,
         chipHasNoOverflow: true,
         buttonReachable: true,
@@ -2275,7 +2276,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         syncHasNoOverflow: syncSurface.scrollWidth <= syncSurface.clientWidth,
         conciseSuccessVisible:
           headline.textContent === "Training data synced" &&
-          detail.textContent === "Local training-data processing completed." &&
+          detail.textContent === "Sync finished." &&
           action.textContent === "Sync" &&
           headline.classList.contains("sr-only") &&
           detail.classList.contains("sr-only") &&
@@ -2293,7 +2294,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         syncOutcomeAnnounced:
           detail.getAttribute("role") === "status" &&
           detail.getAttribute("aria-live") === "polite" &&
-          detail.textContent === "Local training-data processing completed.",
+          detail.textContent === "Sync finished.",
         horizontalOverflow: page.scrollWidth > page.clientWidth,
       };
     `);
@@ -2311,14 +2312,24 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       readableWrapping: true,
       reviewOpen: true,
       chipResident: true,
-      chipAccessibleLabel:
-        "Sync · Training data synced · Local training-data processing completed.",
+      chipAccessibleLabel: "Sync · Training data synced · Sync finished.",
       syncOutcomeAnnounced: true,
       horizontalOverflow: false,
     });
     const runtimeReadsBeforeSettings = calls.filter(
       (call) => call.method === "getRuntimeConfig",
     ).length;
+    const english = await createPhrasebook({ tag: "en", locale: "en-US" });
+    const settingsLoadingCopy = (
+      [
+        "settings.athlete.loading",
+        "settings.coach.loading",
+        "settings.conversation.loading",
+        "settings.conversation.refreshing",
+        "settings.credentials.loading",
+        "settings.telegram.sender.loading",
+      ] as const
+    ).map((key) => english.say(key));
     const compactSettingsGeometry = await fixture.evaluate<{
       readonly open: boolean;
       readonly onePage: boolean;
@@ -2344,6 +2355,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       const page = document.querySelector('section[aria-label="Settings"]');
       const timezone = document.querySelector("#conversation-timezone");
       if (!(timezone instanceof HTMLInputElement)) throw new Error("timezone input did not mount");
+      const loadingCopy = ${JSON.stringify(settingsLoadingCopy)};
+      const stillLoading = () =>
+        timezone.disabled || loadingCopy.some((text) => page.textContent.includes(text));
+      while (stillLoading() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      if (stillLoading()) throw new Error("Settings sections did not finish loading");
       const rect = page.getBoundingClientRect();
       const scroll = page.querySelector("[data-page-scroll]");
       if (!(scroll instanceof HTMLElement)) throw new Error("page scrollport did not mount");
