@@ -109,7 +109,9 @@ export const MODELS: readonly ModelSpec[] = [
         says: "service.ts recoverRecords() resolves a delete confirmed NotFound (sets found or transitions to completed/retry-ready) instead of keeping kind: 'uncertain'",
         read: (s) => {
           const delBlock = s.code(s.block(SERVICE, 'if (change.kind === "delete") {'));
-          return /\bfound\s*=/.test(delBlock) || /kind:\s*"(?:completed|retry-ready)"/.test(delBlock);
+          return (
+            /\bfound\s*=/.test(delBlock) || /kind:\s*"(?:completed|retry-ready)"/.test(delBlock)
+          );
         },
       },
       {
@@ -164,7 +166,8 @@ export const MODELS: readonly ModelSpec[] = [
           const preBranch = s.code(s.block(SERVICE, 'else if (state.kind === "preflighting") {'));
           const execBody = s.code(s.block(SERVICE, "async function execute("));
           return (
-            (/pending\.length\s*===\s*0/.test(preBranch) && /kind:\s*"completed"/.test(preBranch)) ||
+            (/pending\.length\s*===\s*0/.test(preBranch) &&
+              /kind:\s*"completed"/.test(preBranch)) ||
             /remaining\.length\s*(?:>\s*0|!==\s*0|===\s*0)/.test(execBody)
           );
         },
@@ -279,21 +282,19 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "UncertainStateAlwaysRecoverable",
         says: "Once a calendar write ends in uncertain, the chat is never permanently trapped: a delete confirmed NotFound resolves, and dropped writes have a cancel/dismiss escape path.",
-        harm: "A dropped HTTP write or uncertain delete (even after intervals.icu confirms NotFound) permanently traps the chat in uncertain, refusing all future workout preparations with no cancel button.",
+        harm: "A dropped HTTP write or uncertain delete (even after intervals.icu confirms NotFound) would permanently trap the chat in uncertain, refusing all future workout preparations with no cancel button.",
         breaksWhen: [
           {
             when: (f) => !f.RecoverDeleteAbsentResolves,
             fixedWith: { RecoverDeleteAbsentResolves: true },
-            finding: "WCS-1",
             because:
-              "service.ts recoverRecords() keeps kind: 'uncertain' even when delete returns NotFound",
+              "service.ts recoverRecords() again keeps kind: 'uncertain' when a delete target returns NotFound instead of recording it as observed",
           },
           {
             when: (f) => !f.UncertainHasEscapeAction,
             fixedWith: { UncertainHasEscapeAction: true },
-            finding: "WCS-1",
             because:
-              "service.ts has no cancel/dismiss escape path for an unresolved uncertain write (prepare refuses, review returns handle: null, resolve requires awaiting-approval)",
+              "service.ts no longer offers a cancel path for an unresolved uncertain write (prepare refuses, review returns no handle, or resolve accepts only awaiting-approval)",
           },
         ],
         breakWith: [
@@ -305,21 +306,19 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "FailedRevisionPreservesPriorProposal",
         says: "If a revise or replace turn fails or crashes after staging, the athlete's previous active proposal remains intact, and an abandoned set never leaks finished entries into a later unrelated complete set.",
-        harm: "An LLM timeout, abort, duplicate call, or crash during a revision wipes out the athlete's prior approved/pending proposal to abandoned, and the next unrelated complete set inherits stale finished receipts.",
+        harm: "An LLM timeout, abort, duplicate call, or crash during a revision would wipe out the athlete's prior approved/pending proposal to abandoned, and the next unrelated complete set would inherit stale finished receipts.",
         breaksWhen: [
           {
             when: (f) => !f.StagedPreservesPriorState,
             fixedWith: { StagedPreservesPriorState: true },
-            finding: "WCS-2",
             because:
-              "service.ts prepare() overwrites the single chat record with staged without saving the prior active proposal, so settleTurn('abandon') and recoverRecords() destroy it as abandoned",
+              "service.ts prepare() no longer saves the prior active proposal with the staged record, or settleTurn('abandon') and recoverRecords() no longer roll back to it, so a failed revision destroys it as abandoned",
           },
           {
             when: (f) => !f.CompleteStartsFreshFromAbandoned,
             fixedWith: { CompleteStartsFreshFromAbandoned: true },
-            finding: "WCS-2",
             because:
-              "service.ts prepare() sets retain = true for previous.state.kind === 'abandoned', leaking old finished receipts and setId into a brand-new complete change-set",
+              "service.ts prepare() again retains an abandoned record (retain no longer requires an active proposal), leaking old finished receipts and setId into a brand-new complete change-set",
           },
         ],
         breakWith: [
@@ -331,14 +330,13 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "CrashAfterLastWriteRecoversCompleted",
         says: "Crashing between preflighting(pending = []) and completed after the final write recovers as completed, never as an empty 0-item retry-ready proposal.",
-        harm: "A crash in the window between the final confirmed write checkpoint and saving completed leaves the athlete with a bogus 0-item 'Retry remaining' proposal.",
+        harm: "A crash in the window between the final confirmed write checkpoint and saving completed would leave the athlete with a bogus 0-item 'Retry remaining' proposal.",
         breaksWhen: [
           {
             when: (f) => !f.RecoverPreflightingEmptyCompletes,
             fixedWith: { RecoverPreflightingEmptyCompletes: true },
-            finding: "WCS-5",
             because:
-              "service.ts execute() saves preflighting with pending: [] after the last write and recoverRecords() turns every preflighting record into retry-ready without checking pending.length === 0",
+              "service.ts recoverRecords() again turns every preflighting record into retry-ready without checking pending.length === 0, although execute() saves preflighting with pending: [] after the last write",
           },
         ],
         breakWith: [{ RecoverPreflightingEmptyCompletes: false }],
@@ -347,14 +345,13 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "RetryPreflightDriftPreservesRetryMode",
         says: "When preflight() detects calendar drift during a retry, the refreshed review stays in retry-ready mode instead of downgrading to review-ready.",
-        harm: "Downgrading a partial retry to review-ready switches buttons back to initial Approval and double-fires onDecision('approved') (or records 'rejected' on cancel after workouts were already written).",
+        harm: "Downgrading a partial retry to review-ready would switch buttons back to initial Approval and double-fire onDecision('approved') (or record 'rejected' on cancel after workouts were already written).",
         breaksWhen: [
           {
             when: (f) => !f.PreflightDriftPreservesRetryMode,
             fixedWith: { PreflightDriftPreservesRetryMode: true },
-            finding: "WCS-6",
             because:
-              "service.ts resolve() hardcodes kind: 'review-ready' inside if (checked.changed) instead of preserving retry-ready when state.mode === 'retry'",
+              "service.ts resolve() again saves kind: 'review-ready' inside if (checked.changed) instead of preserving retry-ready when state.mode === 'retry'",
           },
         ],
         breakWith: [{ PreflightDriftPreservesRetryMode: false }],
@@ -368,7 +365,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.CloseAwaitsQueue,
             fixedWith: { CloseAwaitsQueue: true },
-            because: "service.ts close() no longer awaits queue before setting closed = true and closing the store",
+            because:
+              "service.ts close() no longer awaits queue before setting closed = true and closing the store",
           },
           {
             when: (f) => !f.SerialChecksClosed,
@@ -421,10 +419,7 @@ export const MODELS: readonly ModelSpec[] = [
               "service.ts resolve() no longer runs preflight() and saves blocked on error before calling execute()",
           },
         ],
-        breakWith: [
-          { PreflightVerifiesAccount: false },
-          { ResolvePreflightsBeforeExecute: false },
-        ],
+        breakWith: [{ PreflightVerifiesAccount: false }, { ResolvePreflightsBeforeExecute: false }],
         witness: "WitnessBlockedByAccountChange",
       },
     ],
@@ -445,8 +440,7 @@ export const MODELS: readonly ModelSpec[] = [
       ResolveCancel: "resolve({ kind: 'cancel' }) cancels the awaiting-approval proposal",
       ResolveApproveOrRetry:
         "resolve({ kind: 'approve' | 'retry-remaining' }) claims preflighting and starts preflight",
-      ResolveWithInvalidToken:
-        "A stale/mismatched token or non-awaiting call invokes resolve()",
+      ResolveWithInvalidToken: "A stale/mismatched token or non-awaiting call invokes resolve()",
       ReplayTokenDuringPreflight:
         "The same approval token is replayed while resolve() is in flight",
       PreflightAccountBlocked:
@@ -556,21 +550,19 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "BlockedStateDoesNotTrapOrSpamChat",
         says: "A blocked proposal offers a dismissal/cancel path and never re-emits its blocked notice on subsequent unrelated chat replies.",
-        harm: "Every unrelated Telegram or CLI reply re-sends the blocked workout error forever because review() returns handle: null with no delivery acknowledgment and no cancel button.",
+        harm: "Every unrelated Telegram or CLI reply would re-send the blocked workout error forever if review() returned handle: null with no delivery acknowledgment and no cancel button.",
         breaksWhen: [
           {
             when: (f) => !f.BlockedReviewDeliveredOnce,
             fixedWith: { BlockedReviewDeliveredOnce: true },
-            finding: "WCS-3",
             because:
-              "service.ts review() unconditionally returns the blocked notice with handle: null even when redisplay is false, so runTurn() and CLI present() spam it after every reply",
+              "service.ts review() again returns the blocked notice with handle: null even when redisplay is false, so runTurn() and CLI present() repeat it after every reply",
           },
           {
             when: (f) => !f.BlockedHasCancelPath,
             fixedWith: { BlockedHasCancelPath: true },
-            finding: "WCS-3",
             because:
-              "service.ts provides no cancel/dismiss path for a blocked proposal (review returns handle: null and resolve requires awaiting-approval)",
+              "service.ts no longer offers a cancel path for a blocked proposal (acknowledgeDelivery() arms no dismiss token or resolve() accepts only awaiting-approval)",
           },
         ],
         breakWith: [
@@ -582,21 +574,19 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "SessionResetClearsPendingApprovals",
         says: "Starting a new conversation (/start / resetSession) clears or cancels stale pending WorkoutChangeSets and ConfirmationGate proposals from the old conversation.",
-        harm: "Old workout proposals and gated tool confirmations survive /start: tapping an old inline button executes the old conversation's mutation, and subsequent replies re-prompt stale confirmations.",
+        harm: "Old workout proposals and gated tool confirmations would survive /start: tapping an old inline button would execute the old conversation's mutation, and later replies would re-prompt stale confirmations.",
         breaksWhen: [
           {
             when: (f) => !f.ResetClearsWorkoutApprovals,
             fixedWith: { ResetClearsWorkoutApprovals: true },
-            finding: "WCS-4",
             because:
-              "telegram.ts /start and coach-agent.ts resetSession() never cancel or clear pending WorkoutChangeSets proposals",
+              "telegram.ts /start no longer discards pending WorkoutChangeSets proposals after resetSession() succeeds",
           },
           {
             when: (f) => !f.ResetClearsConfirmationGate,
             fixedWith: { ResetClearsConfirmationGate: true },
-            finding: "WCS-4",
             because:
-              "telegram.ts /start and coach-agent.ts resetSession() never clear pending ConfirmationGate proposals (and ConfirmationGate has no clear(chatId) method)",
+              "telegram.ts /start no longer clears pending ConfirmationGate proposals after resetSession() succeeds",
           },
         ],
         breakWith: [
@@ -608,21 +598,19 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "TerminalApprovalNeverHijacksReply",
         says: "Terminal approval clears stale control when a set is abandoned or changed and never treats bare conversational 'yes'/'no' replies as immediate calendar execution.",
-        harm: "Replying 'yes' or 'no' to a coach question in CLI immediately executes or cancels an armed calendar proposal, and after an abandoned revision stale control swallows future CLI input.",
+        harm: "Replying 'yes' or 'no' to a coach question in CLI would immediately execute or cancel an armed calendar proposal, and after an abandoned revision stale control would swallow later CLI input.",
         breaksWhen: [
           {
             when: (f) => !f.TerminalRejectsBareYesNo,
             fixedWith: { TerminalRejectsBareYesNo: true },
-            finding: "WCS-8",
             because:
-              "workout-approval.ts createTerminalWorkoutApproval.handle() matches bare 'y'/'yes'/'n'/'no' before engine.chat() sees the line",
+              "workout-approval.ts createTerminalWorkoutApproval.handle() again matches bare 'y'/'yes'/'n'/'no' before engine.chat() sees the line",
           },
           {
             when: (f) => !f.TerminalPresentClearsStaleControl,
             fixedWith: { TerminalPresentClearsStaleControl: true },
-            finding: "WCS-8",
             because:
-              "workout-approval.ts createTerminalWorkoutApproval.present() never resets control = null when deliverWorkoutReview does not arm a new control (e.g. abandoned set)",
+              "workout-approval.ts createTerminalWorkoutApproval.present() no longer resets control = null when deliverWorkoutReview delivers a review without arming a new control (e.g. abandoned set)",
           },
         ],
         breakWith: [
@@ -714,6 +702,12 @@ export const COVERED: readonly Covered[] = [
   },
   {
     file: SERVICE,
+    kind: "block",
+    needle: "function rollback(",
+    models: "change-set (FailedRevisionPreservesPriorProposal)",
+  },
+  {
+    file: SERVICE,
     kind: "statement",
     needle: "settleTurn: (request) =>",
     models: "change-set (FailedRevisionPreservesPriorProposal)",
@@ -737,7 +731,13 @@ export const COVERED: readonly Covered[] = [
     kind: "statement",
     needle: "resolve: (request) =>",
     models:
-      "change-set (TokenBoundSingleUseApproval, AccountChangeBlocksExecution, RetryPreflightDriftPreservesRetryMode), channel-approval (BlockedStateDoesNotTrapOrSpamChat)",
+      "change-set (TokenBoundSingleUseApproval, AccountChangeBlocksExecution, RetryPreflightDriftPreservesRetryMode, UncertainStateAlwaysRecoverable), channel-approval (BlockedStateDoesNotTrapOrSpamChat)",
+  },
+  {
+    file: SERVICE,
+    kind: "statement",
+    needle: "discard: (request) =>",
+    models: "channel-approval (SessionResetClearsPendingApprovals)",
   },
   {
     file: SERVICE,
@@ -749,7 +749,8 @@ export const COVERED: readonly Covered[] = [
     file: WORKOUT_APPROVAL,
     kind: "block",
     needle: "export async function deliverWorkoutReview(",
-    models: "channel-approval (BlockedStateDoesNotTrapOrSpamChat, TerminalApprovalNeverHijacksReply)",
+    models:
+      "channel-approval (BlockedStateDoesNotTrapOrSpamChat, TerminalApprovalNeverHijacksReply)",
   },
   {
     file: WORKOUT_APPROVAL,

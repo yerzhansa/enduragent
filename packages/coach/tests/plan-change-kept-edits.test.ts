@@ -127,15 +127,15 @@ async function keptAWeekFromToday(test: Harness) {
     .sort((left, right) => left.dateKey - right.dateKey)
     .find((entry) =>
       long.some(
-        (other) => other.dateKey === addCivilDays(entry.dateKey, 7) && other.durationS !== 5_100,
+        (other) => other.dateKey === addCivilDays(entry.dateKey, 7) && other.durationS !== 4_200,
       ),
     );
   const event = long.find((entry) => entry.dateKey === addCivilDays(today?.dateKey ?? 0, 7));
   if (today === undefined || event === undefined)
-    throw new Error("Expected two long workouts on one weekday a week apart, the later not 85 min");
+    throw new Error("Expected two long workouts on one weekday a week apart, the later not 70 min");
   while (test.today() < today.dateKey) test.advanceDay();
   const planWorkoutId = event.externalId?.split(":").at(-1) ?? "";
-  test.calendar.editByAthlete(event.id, { durationS: 5_100 });
+  test.calendar.editByAthlete(event.id, { durationS: 4_200 });
   await test.drain.kick();
   expect(await choose(test, "keep-change", { planId, planWorkoutId })).toEqual({
     status: "change-resolved",
@@ -155,7 +155,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
   it("marks a coach change over a kept edit as replacing it", async () => {
     const test = await harness();
     const sent = await keepEdit(test, (id) =>
-      test.calendar.editByAthlete(id, { durationS: 5_100 }),
+      test.calendar.editByAthlete(id, { durationS: 4_200 }),
     );
     const editedAt = test.calendar.events.find((entry) => entry.id === sent.event.id)?.updated;
     await preview(test, sent.planId, { kind: "weekday-duration", day: sent.day, minutes: 60 });
@@ -163,7 +163,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
     const marked = change.diff.filter((row) => row.keptEdit !== undefined);
     expect(marked).toHaveLength(1);
     expect(marked[0]).toMatchObject({
-      before: { minutes: 85 },
+      before: { minutes: 70 },
       after: { minutes: 60 },
       keptEdit: {
         planWorkoutId: sent.planWorkoutId,
@@ -179,7 +179,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
   it("sends the coach's version over a kept edit only after Approve replaces it", async () => {
     const test = await harness();
     const sent = await keepEdit(test, (id) =>
-      test.calendar.editByAthlete(id, { durationS: 5_100 }),
+      test.calendar.editByAthlete(id, { durationS: 4_200 }),
     );
     const coach = await preview(test, sent.planId, {
       kind: "weekday-duration",
@@ -207,7 +207,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
   it("writes the coach's version at once on Approve and says intervals.icu has it", async () => {
     const test = await harness();
     const sent = await keepEdit(test, (id) =>
-      test.calendar.editByAthlete(id, { durationS: 5_100 }),
+      test.calendar.editByAthlete(id, { durationS: 4_200 }),
     );
     await preview(test, sent.planId, { kind: "weekday-duration", day: sent.day, minutes: 60 });
     test.changed.mockImplementation(async () => {
@@ -224,7 +224,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
   it("keeps the athlete's edit and the Plan's kept version on Approve, keep my", async () => {
     const test = await harness();
     const sent = await keepEdit(test, (id) =>
-      test.calendar.editByAthlete(id, { durationS: 5_100 }),
+      test.calendar.editByAthlete(id, { durationS: 4_200 }),
     );
     const other = sent.others.find((entry) => entry.dateKey <= addCivilDays(test.today(), 13));
     if (other === undefined) throw new Error("Expected another workout on the same weekday");
@@ -234,7 +234,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
       intervals: "waiting",
     });
     await test.drain.kick();
-    expect(await planMinutes(test, sent.planId, sent.planWorkoutId)).toBe(85);
+    expect(await planMinutes(test, sent.planId, sent.planWorkoutId)).toBe(70);
     expect(await copyOf(test, sent.planWorkoutId)).toEqual({
       kind: "on-icu",
       owner: "athlete-edit",
@@ -242,7 +242,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
     expect(updatesTo(test, sent.event.id)).toEqual([]);
     expect(updatesTo(test, other.id)).toHaveLength(1);
     expect(updatesTo(test, other.id)[0]).toMatchObject({ durationS: 3_600 });
-    expect(test.calendar.events.find((entry) => entry.id === sent.event.id)?.durationS).toBe(5_100);
+    expect(test.calendar.events.find((entry) => entry.id === sent.event.id)?.durationS).toBe(4_200);
   });
 
   it("re-proposes a coach change that a Keep superseded, marked as updated", async () => {
@@ -253,7 +253,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
       day: sent.day,
       minutes: 60,
     });
-    test.calendar.editByAthlete(sent.event.id, { durationS: 5_100 });
+    test.calendar.editByAthlete(sent.event.id, { durationS: 4_200 });
     await test.drain.kick();
     expect(
       await choose(test, "keep-change", { planId: sent.planId, planWorkoutId: sent.planWorkoutId }),
@@ -305,7 +305,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
   it("refuses a plain Apply that would replace a kept edit", async () => {
     const test = await harness();
     const sent = await keepEdit(test, (id) =>
-      test.calendar.editByAthlete(id, { durationS: 5_100 }),
+      test.calendar.editByAthlete(id, { durationS: 4_200 }),
     );
     const coach = await preview(test, sent.planId, {
       kind: "weekday-duration",
@@ -321,7 +321,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
         decision: "apply",
       }),
     ).toEqual({ status: "rejected", reason: "stale-version" });
-    expect(await planMinutes(test, sent.planId, sent.planWorkoutId)).toBe(85);
+    expect(await planMinutes(test, sent.planId, sent.planWorkoutId)).toBe(70);
     await test.drain.kick();
     expect(updatesTo(test, sent.event.id)).toEqual([]);
   });
@@ -329,7 +329,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
   it("keeps a second edit to a workout already kept", async () => {
     const test = await harness();
     const sent = await keepEdit(test, (id) =>
-      test.calendar.editByAthlete(id, { durationS: 5_100 }),
+      test.calendar.editByAthlete(id, { durationS: 4_200 }),
     );
     test.calendar.editByAthlete(sent.event.id, { durationS: 4_800 });
     await test.drain.kick();
@@ -376,7 +376,7 @@ describe("A failed Approve over a kept intervals.icu edit", () => {
       kind: "on-icu",
       owner: "athlete-edit",
     });
-    expect(await planMinutes(test, kept.planId, kept.planWorkoutId)).toBe(85);
+    expect(await planMinutes(test, kept.planId, kept.planWorkoutId)).toBe(70);
   });
 
   it("keeps the edit as the athlete's when a changed workout is ridden before Approve", async () => {
@@ -408,7 +408,7 @@ describe("A failed Approve over a kept intervals.icu edit", () => {
       kind: "on-icu",
       owner: "athlete-edit",
     });
-    expect(await planMinutes(test, kept.planId, kept.planWorkoutId)).toBe(85);
+    expect(await planMinutes(test, kept.planId, kept.planWorkoutId)).toBe(70);
   });
 
   it("still marks the next coach change over the edit, and sends nothing over it", async () => {
@@ -441,6 +441,6 @@ describe("A failed Approve over a kept intervals.icu edit", () => {
     await test.drain.kick();
     await test.drain.kick();
     expect(updatesTo(test, kept.event.id)).toEqual([]);
-    expect(test.calendar.events.find((entry) => entry.id === kept.event.id)?.durationS).toBe(5_100);
+    expect(test.calendar.events.find((entry) => entry.id === kept.event.id)?.durationS).toBe(4_200);
   });
 });

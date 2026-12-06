@@ -14,12 +14,20 @@ import {
   type PlanChangeApplyRpcParams,
   type PlanChangeApplyRpcResult,
   type PlanChangePreviewRpcParams,
-  type PlanCreationAnswerInput,
   PlanCreationActivateRpcParamsSchema,
   PlanCreationPreviewRpcParamsSchema,
+  PlanCreationQuickChangeRpcParamsSchema,
+  PlanCreationReadLimitsRpcParamsSchema,
+  PlanCreationSetRpcParamsSchema,
   PlanCalendarRpcParamsSchema,
   type LegacyPlanSummary,
+  type PlanCreationActivateRpcResult,
+  type PlanCreationCardDraft,
   type PlanCreationCardModel,
+  type PlanCreationInputGoal,
+  type PlanCreationLimits,
+  type PlanCreationOverrides,
+  type PlanCreationWeek,
   type PlanningRequestDelivery,
   type ChatAttachmentComposerItem,
   type PlanReferenceSelection,
@@ -62,15 +70,14 @@ import { planCreationPort } from "../../../../packages/coach/src/desktop-plan-cr
 import { createPlanningReadService } from "../../../../packages/coach/src/planning-read-service.js";
 import { createPlanChangeEventSourceReader } from "../../../../packages/coach/src/plan-change-event-source-reader.js";
 import { createGoalEventCandidateSource } from "../../../../packages/coach/src/goal-event-candidate-source.js";
+import { usualWeekWindow } from "../../../../packages/coach/src/usual-week.js";
 import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calendar-review.js";
 import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import type { DesktopFixtureScript } from "./desktop-fixture.js";
 import { createBaseFixtureScript } from "./base-fixture-script.js";
-import {
-  createPlanInspectionFixtureScript,
-  PLAN_INSPECTION_TURNS,
-} from "./plan-inspection-live.js";
+import { timelineItemsOf, timelinePageOf } from "./timeline-pages.js";
+import { createPlanInspectionFixtureScript } from "./plan-inspection-live.js";
 
 export interface IntervalsRideActivity extends Readonly<Record<string, unknown>> {
   readonly id: string;
@@ -134,29 +141,53 @@ const NO_CALENDAR: CalendarMirrorPort = {
 const fixtureId = (value: string) => `${"0".repeat(26 - value.length)}${value}`;
 const activePlanId = fixtureId("A");
 const closedPlanId = fixtureId("B");
-const pastChats = [
-  {
-    boundaryRef: "a".repeat(64),
-    boundaryAt: "1998-08-01T00:00:00.000Z",
-    reason: "explicit-reset" as const,
-    turnCount: 2,
-  },
-];
 
-export interface StoredPlanCreationAnswerRow {
-  readonly sequence: number;
-  readonly creation_version: number;
-  readonly answer_key: string;
-  readonly scope: string;
-  readonly value_json: string;
+export interface TrainingCreationInputs {
+  readonly goal?: PlanCreationInputGoal;
+  readonly week?: PlanCreationWeek;
+  readonly limits?: PlanCreationLimits;
+  readonly overrides?: PlanCreationOverrides;
 }
+
+const TRAINING_GOAL: PlanCreationInputGoal = { kind: "focus", focus: "general", weeks: 4 };
+const TRAINING_WEEK: PlanCreationWeek = {
+  mode: "fixed",
+  usableWeekdays: [1, 3, 6],
+  weeklyHoursLimit: 6,
+  longestWorkoutHours: 2,
+  baseline: "regular",
+  source: { kind: "athlete" },
+};
+const FLEXIBLE_TRAINING_WEEK: PlanCreationWeek = {
+  mode: "flexible",
+  weeklyHoursLimit: 6,
+  longestWorkoutHours: 2,
+  baseline: "regular",
+  source: { kind: "athlete" },
+};
+export const TRAINING_INPUTS: TrainingCreationInputs = {
+  goal: TRAINING_GOAL,
+  week: TRAINING_WEEK,
+  limits: { rules: [] },
+};
+
+const USUAL_WEEK_RIDES = [
+  { weekday: 2, minutes: 75 },
+  { weekday: 4, minutes: 75 },
+  { weekday: 6, minutes: 180 },
+  { weekday: 7, minutes: 90 },
+] as const;
+
+const DAY_MS = 86_400_000;
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const isoWeekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
 
 const response = (value: unknown): readonly string[] => [JSON.stringify(value)];
 
 export class PlanCreationBackend {
   readonly script: DesktopFixtureScript;
   readonly creationRequests: ScriptRequest[] = [];
-  readonly checker = new ScriptedAnswerChecker(() => this.civilDate);
+  readonly checker = new ScriptedAnswerChecker();
   readonly closeRequests: ScriptRequest[] = [];
   readonly changeApplyResponses: {
     readonly params: PlanChangeApplyRpcParams;
@@ -195,6 +226,8 @@ export class PlanCreationBackend {
   syncs = 0;
   syncCapture: ((store: SqlStore & MigratorStore) => Promise<void>) | null = null;
   private sequence = 0;
+  private commands = 0;
+  private firstDay = 1;
   private instant = 883_612_800_000;
   readonly icuFtp = createFakeIcuSportSettings(
     { id: 77, ftp: null, indoorFtp: null, updated: "1998-01-01T00:00:00.000+00:00" },
@@ -244,15 +277,6 @@ export class PlanCreationBackend {
     this.script = {
       onStreamRequest: async (value, emitFrame) => {
         const request = value as ScriptRequest;
-        if (request.method === "plan_creation.answer") {
-          this.creationRequests.push(request);
-          return JSON.stringify(
-            await this.requireHost()["plan_creation.answer"](
-              request.params as Parameters<PlanCreationHost["plan_creation.answer"]>[0],
-              (event) => emitFrame(JSON.stringify({ event })),
-            ),
-          );
-        }
         if (request.method === "plan_change.preview") {
           this.creationRequests.push(request);
           if (this.changes === undefined)
@@ -273,28 +297,6 @@ export class PlanCreationBackend {
         const request = value as ScriptRequest;
         if (request.method.startsWith("plan_creation.")) this.creationRequests.push(request);
         if (request.method.startsWith("plan_change.")) this.creationRequests.push(request);
-        if (coexistence && request.method === "listArchivedConversations") {
-          return response({
-            schemaVersion: 1,
-            conversations: [
-              {
-                boundaryRef: "b".repeat(64),
-                boundaryAt: "1998-08-25T08:00:00.000Z",
-                reason: "explicit-reset",
-                turnCount: 2,
-              },
-            ],
-            truncated: false,
-          });
-        }
-        if (coexistence && request.method === "getArchivedTranscriptPage") {
-          return response({
-            schemaVersion: 1,
-            status: "page",
-            turns: PLAN_INSPECTION_TURNS,
-            nextCursor: null,
-          });
-        }
         if (coexistence && request.method === "getRuntimeConfig") {
           const frames = await base.onRequest(value);
           const config = JSON.parse(frames[0] ?? "null");
@@ -336,16 +338,8 @@ export class PlanCreationBackend {
           await delay(this.options.turnStartDelayMs ?? 0);
           return this.runScriptedCoach();
         }
-        if (!coexistence && request.method === "getTranscriptPage") {
-          return response({
-            schemaVersion: 1,
-            status: "page",
-            turns: this.transcript,
-            nextCursor: null,
-          });
-        }
-        if (request.method === "listArchivedConversations") {
-          return response({ schemaVersion: 1, conversations: pastChats, truncated: false });
+        if (!coexistence && request.method === "getTimelinePage") {
+          return response(timelinePageOf(timelineItemsOf(this.transcript), request.params));
         }
         if (request.method === "listPlanningRequests") {
           if (this.planningRequestsReadFails) {
@@ -448,10 +442,24 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
             ),
           );
         }
-        if (request.method === "plan_creation.answer") {
+        if (request.method === "plan_creation.set") {
           return response(
-            await this.requireHost()["plan_creation.answer"](
-              request.params as Parameters<PlanCreationHost["plan_creation.answer"]>[0],
+            await this.requireHost()["plan_creation.set"](
+              PlanCreationSetRpcParamsSchema.parse(request.params),
+            ),
+          );
+        }
+        if (request.method === "plan_creation.quick_change") {
+          return response(
+            await this.requireHost()["plan_creation.quick_change"](
+              PlanCreationQuickChangeRpcParamsSchema.parse(request.params),
+            ),
+          );
+        }
+        if (request.method === "plan_creation.read_limits") {
+          return response(
+            await this.requireHost()["plan_creation.read_limits"](
+              PlanCreationReadLimitsRpcParamsSchema.parse(request.params),
             ),
           );
         }
@@ -542,12 +550,12 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       legacyPlan: async () => this.options.legacy ?? null,
       calendarConnected,
       ftp: { athleteId: () => "i1998" },
+      firstDay: () => this.firstDay,
       today: () => this.civilDate,
       todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
       now: () => this.instant,
     });
     await this.changes.ready();
-    await this.host.ready();
     if (this.options.calendar !== undefined) {
       const drain = createPlanCalendarDrain({
         store: this.store,
@@ -565,7 +573,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         ...host,
         "plan_creation.activate": async (input) => {
           const result = await host["plan_creation.activate"](input);
-          if (this.options.waitForApprove !== true && typeof result.planId === "string") {
+          if (this.options.waitForApprove !== true && result.status === "activated") {
             await this.calendarOperations()["plan.calendar"]({
               action: "approve-weeks",
               planId: result.planId,
@@ -658,6 +666,18 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     });
   }
 
+  async landFtpChange(watts: number): Promise<void> {
+    if (!(this.options.calendarConnected ?? Boolean(this.options.calendar)))
+      throw new TypeError("An FTP sync reaches Plan creation only with intervals.icu connected");
+    this.icuFtp.settings = {
+      ...this.icuFtp.settings,
+      ftp: watts,
+      updated: new Date(this.instant).toISOString(),
+    };
+    await this.syncFtp();
+    await this.recordSuccessfulSync();
+  }
+
   holdFtpReads(): () => void {
     this.ftpReadsHeld = [];
     return () => {
@@ -707,6 +727,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
   setCivilDate(date: string): void {
     this.civilDate = date;
     this.instant = Date.parse(`${date}T00:00:00.000Z`);
+  }
+
+  setFirstDay(day: number): void {
+    this.firstDay = day;
   }
 
   setSyncClock(nowMs: number): void {
@@ -789,121 +813,52 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
   }
 
   async seedTrainingCreation(
-    commitments: Extract<PlanCreationAnswerInput, { kind: "commitments" }>["commitments"] = {
-      kind: "none",
-    },
-    goal: Extract<PlanCreationAnswerInput, { kind: "goal" }>["goal"] = { kind: "fitness" },
-    mode: Extract<PlanCreationAnswerInput, { kind: "schedule-mode" }>["mode"] = "fixed",
-    ftp: "by-feel" | "ask" = "by-feel",
+    inputs: TrainingCreationInputs = TRAINING_INPUTS,
   ): Promise<PlanCreationCardModel> {
-    const host = this.requireHost();
-    if (goal.kind === "event-manual")
-      this.checker.results.set(goal.name, {
-        outcome: "understood",
-        title: "Did I read this right?",
-        body: "Confirm this event before I use it in your plan.",
-        value: { name: goal.name, date: goal.date },
-      });
-    const started = await host["plan_creation.start"]({ commandId: "seed-training-start" });
-    if (started.status !== "started") throw new TypeError("Training seed was not started");
+    const started = await this.requireHost()["plan_creation.start"]({
+      commandId: this.nextCommandId(),
+    });
+    if (started.status !== "started") throw new TypeError("Plan creation was not started");
     let card = started.planCreation;
-    const answers: PlanCreationAnswerInput[] = [
-      { kind: "goal", goal },
-      ...(goal.kind === "fitness"
-        ? [{ kind: "plan-length", weeks: 4 } satisfies PlanCreationAnswerInput]
-        : []),
-      { kind: "schedule-mode", mode },
-      mode === "fixed"
-        ? {
-            kind: "availability",
-            mode,
-            weeklyHoursLimit: 6,
-            longestWorkoutHours: 2,
-            usableWeekdays: [1, 3, 6],
-          }
-        : {
-            kind: "availability",
-            mode,
-            weeklyHoursLimit: 6,
-            longestWorkoutHours: 2,
-          },
-      { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-      {
-        kind: "commitments",
-        commitments,
-      },
-      { kind: "baseline", baseline: "regular" },
-      { kind: "success", success: { kind: "authored", text: "Ride four steady hours" } },
-      { kind: "restriction", restriction: { kind: "none" } },
-    ];
-    for (const [index, answer] of answers.entries()) {
-      const answered = await host["plan_creation.answer"]({
-        commandId: `seed-training-answer-${index}`,
-        creationId: card.creationId,
-        expectedVersion: card.version,
-        answer,
-      });
-      if (answered.status !== "answered") throw new TypeError("Training seed answer was rejected");
-      card = answered.planCreation;
-      if (
-        card.pendingCheck?.state === "ready" &&
-        card.pendingCheck.result.outcome === "understood"
-      ) {
-        const confirmed = await host["plan_creation.answer"]({
-          commandId: `seed-training-confirm-${index}`,
+    for (const key of ["goal", "week", "limits", "overrides"] as const) {
+      if (inputs[key] === undefined) continue;
+      const set = await this.requireHost()["plan_creation.set"](
+        PlanCreationSetRpcParamsSchema.parse({
+          commandId: this.nextCommandId(),
           creationId: card.creationId,
           expectedVersion: card.version,
-          answer: { kind: "check-action", checkId: card.pendingCheck.checkId, action: "confirm" },
-        });
-        if (confirmed.status !== "answered")
-          throw new TypeError("Training seed confirmation was rejected");
-        card = confirmed.planCreation;
-      }
+          key,
+          value: inputs[key],
+        }),
+      );
+      if (set.status !== "set") throw new TypeError(`Plan creation refused ${key}: ${set.reason}`);
+      card = set.planCreation;
     }
-    return ftp === "ask" ? card : this.answerFtpByFeel(card);
+    return card;
   }
 
-  async answerFtpByFeel(card: PlanCreationCardModel): Promise<PlanCreationCardModel> {
-    const question = card.openQuestion;
-    if (question?.kind !== "ftp-question") return card;
-    if (!question.options.some((option) => option.choice === "by-feel"))
-      throw new TypeError("The FTP question offers no by-feel answer");
-    const answered = await this.requireHost()["plan_creation.answer"]({
-      commandId: "seed-training-answer-ftp",
+  async previewCreation(card: PlanCreationCardModel): Promise<PlanCreationCardDraft> {
+    const previewed = await this.requireHost()["plan_creation.preview"]({
       creationId: card.creationId,
       expectedVersion: card.version,
-      answer: { kind: "ftp", ftp: { kind: "by-feel" } },
     });
-    if (answered.status !== "answered")
-      throw new TypeError("Training seed FTP answer was rejected");
-    return answered.planCreation;
+    if (previewed.status !== "previewed")
+      throw new TypeError(`Plan creation has no Draft: ${previewed.status}`);
+    return previewed.draft;
   }
 
-  async seedLegacyCommitments(text: string): Promise<void> {
-    const card = await this.requireHost().readCard();
-    if (card === null || this.repository === undefined)
-      throw new TypeError("Creation is unavailable");
-    const stamp = this.instant++;
-    await this.repository.recordAnswer({
-      command: {
-        commandId: `legacy-commitments-${++this.sequence}`,
-        requestDigest: "a".repeat(64),
-        nowMs: stamp,
-        deviceId: "fixture-device",
-        hlcPhysicalMs: stamp,
-        hlcCounter: 0,
-      },
+  async activateCreation(
+    card: PlanCreationCardModel,
+    draft: PlanCreationCardDraft,
+  ): Promise<PlanCreationActivateRpcResult> {
+    const host = this.requireHost();
+    const { active } = await host["plan.list"]({});
+    return host["plan_creation.activate"]({
+      commandId: this.nextCommandId(),
       creationId: card.creationId,
       expectedVersion: card.version,
-      answerId: `${++this.sequence}`.padStart(26, "0"),
-      answerKey: "commitments",
-      valueJson: JSON.stringify({
-        answer: {
-          kind: "commitments",
-          commitments: { kind: "interpreted", text, rules: [], status: "clarify" },
-        },
-        source: { kind: "athlete" },
-      }),
+      incumbent: active === null ? null : { planId: active.planId, version: active.version },
+      outputFingerprint: draft.outputFingerprint,
     });
   }
 
@@ -911,43 +866,69 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     options: {
       readonly goal?: "fitness" | "event";
       readonly event?: { readonly name: string; readonly date: string };
-      readonly mode?: Extract<PlanCreationAnswerInput, { kind: "schedule-mode" }>["mode"];
+      readonly mode?: PlanCreationWeek["mode"];
     } = {},
   ) {
-    const host = this.requireHost();
     await this.requireStore().run(
       "INSERT INTO anchor_history (id, sport, anchor_type, value, unit, valid_from, source, confidence, note, provenance, device_id, hlc_physical_ms, hlc_counter) VALUES (?, 'cycling', 'ftp', 210, 'W', 883612800, 'intervals-icu', 'platform', NULL, 'sync', 'fixture-device', 883612800000, 0)",
       [fixtureId("FTP")],
     );
-    const card = await this.seedTrainingCreation(
-      { kind: "none" },
-      options.goal === "event"
-        ? {
-            kind: "event-manual",
-            name: options.event?.name ?? "Local cycling event",
-            date:
-              options.event?.date ??
-              new Date(Date.parse(`${this.civilDate}T00:00:00.000Z`) + 6 * 86_400_000)
-                .toISOString()
-                .slice(0, 10),
-          }
-        : { kind: "fitness" },
-      options.mode,
-    );
-    const previewed = await host["plan_creation.preview"]({
-      commandId: "seed-training-preview",
-      creationId: card.creationId,
-      expectedVersion: card.version,
+    const week = options.mode === "flexible" ? FLEXIBLE_TRAINING_WEEK : TRAINING_WEEK;
+    const card = await this.seedTrainingCreation({
+      ...TRAINING_INPUTS,
+      goal:
+        options.goal === "event"
+          ? {
+              kind: "event-manual",
+              name: options.event?.name ?? "Local cycling event",
+              date:
+                options.event?.date ??
+                isoDay(Date.parse(`${this.civilDate}T00:00:00.000Z`) + 6 * DAY_MS),
+            }
+          : TRAINING_GOAL,
+      week,
+      overrides: { start: this.firstRideDay(week) },
     });
-    if (previewed.status !== "previewed" || previewed.planCreation.draft === null)
-      throw new TypeError("Training seed Draft is unavailable");
-    const activated = await host["plan_creation.activate"]({
-      commandId: "seed-training-activate",
-      incumbent: null,
-      creationId: card.creationId,
-      expectedVersion: previewed.planCreation.version,
-    });
-    return { planId: activated.planId, draft: previewed.planCreation.draft };
+    const draft = await this.previewCreation(card);
+    const activated = await this.activateCreation(card, draft);
+    if (activated.status !== "activated")
+      throw new TypeError(`Training Plan was not activated: ${activated.status}`);
+    return { planId: activated.planId, draft };
+  }
+
+  async seedUsualWeekHistory(
+    rides: readonly { readonly weekday: number; readonly minutes: number }[] = USUAL_WEEK_RIDES,
+  ): Promise<void> {
+    const window = usualWeekWindow(this.civilDate, this.firstDay);
+    const start = Date.parse(`${window.start}T00:00:00.000Z`);
+    for (let ms = start; isoDay(ms) <= window.end; ms += DAY_MS) {
+      const date = isoDay(ms);
+      for (const [index, ride] of rides.entries()) {
+        if (ride.weekday !== isoWeekday(date)) continue;
+        const dateKey = Number(date.replaceAll("-", ""));
+        await this.seedCalendarRide({
+          key: `${dateKey}${index}`.padStart(64, "e"),
+          dateKey,
+          name: "Usual week ride",
+          movingS: ride.minutes * 60,
+          distanceM: ride.minutes * 500,
+        });
+      }
+    }
+    await this.recordSuccessfulSync();
+  }
+
+  private firstRideDay(week: PlanCreationWeek): string {
+    const today = Date.parse(`${this.civilDate}T00:00:00.000Z`);
+    if (week.mode === "flexible") return this.civilDate;
+    for (let offset = 0; ; offset++) {
+      const date = isoDay(today + offset * DAY_MS);
+      if (week.usableWeekdays.includes(isoWeekday(date))) return date;
+    }
+  }
+
+  private nextCommandId(): string {
+    return `fixture-creation-command-${++this.commands}`;
   }
 
   async seedActiveTrainingWithManualEvent(
@@ -1168,20 +1149,7 @@ fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter
       ] as const)
         await insertPlan(plan);
     }
-    if (presence.creation) {
-      const started = await this.requireHost()["plan_creation.start"]({
-        commandId: "seed-library-creation",
-      });
-      if (started.status !== "started") throw new TypeError("Plan Creation seed was rejected");
-      const answered = await this.requireHost()["plan_creation.answer"]({
-        commandId: "seed-library-goal",
-        creationId: started.planCreation.creationId,
-        expectedVersion: started.planCreation.version,
-        answer: { kind: "goal", goal: { kind: "fitness" } },
-      });
-      if (answered.status !== "answered")
-        throw new TypeError("Plan Creation goal seed was rejected");
-    }
+    if (presence.creation) await this.seedTrainingCreation({ goal: TRAINING_GOAL });
   }
 
   async physicalWorkouts(planId: string) {
@@ -1231,78 +1199,6 @@ fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter
       commands: await store.all(
         "SELECT * FROM planning_command WHERE command_name IN ('plan_creation.activate','plan.close','plan_change.preview','plan_change.apply') ORDER BY created_at_ms,command_id",
       ),
-    };
-  }
-
-  async setActivationFailure(enabled: boolean): Promise<void> {
-    const store = this.requireStore();
-    if (enabled) {
-      await store.run(`CREATE TRIGGER reject_activation BEFORE INSERT ON planning_command
-WHEN NEW.command_name='plan_creation.activate'
-BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous Plan is unchanged.'); END`);
-    } else {
-      await store.run("drop trigger if exists reject_activation");
-    }
-  }
-
-  async answers(): Promise<readonly StoredPlanCreationAnswerRow[]> {
-    return (await this.requireStore().all(
-      "SELECT sequence,creation_version,answer_key,scope,value_json FROM plan_creation_answer ORDER BY sequence",
-    )) as unknown as readonly StoredPlanCreationAnswerRow[];
-  }
-
-  async inspect() {
-    const store = this.requireStore();
-    return {
-      creation: await store.get("SELECT status,version FROM plan_creation"),
-      answers: await store.all(
-        "SELECT sequence,creation_version,answer_key FROM plan_creation_answer ORDER BY sequence",
-      ),
-      commands: await store.all(
-        "SELECT command_name,status FROM planning_command WHERE command_name IN ('plan_creation.start','plan_creation.answer') ORDER BY created_at_ms,command_id",
-      ),
-    };
-  }
-
-  async inspectDrafts() {
-    const store = this.requireStore();
-    return {
-      creations: await store.all(
-        "SELECT id,status,version,current_draft_revision_number FROM plan_creation ORDER BY created_at_ms,id",
-      ),
-      revisions: await store.all(
-        "SELECT * FROM plan_creation_draft_revision ORDER BY creation_id,revision_number",
-      ),
-      commands: await store.all(
-        "SELECT * FROM planning_command WHERE command_name='plan_creation.preview' ORDER BY created_at_ms,command_id",
-      ),
-    };
-  }
-
-  async inspectDiscard() {
-    const store = this.requireStore();
-    const creations = await store.all(
-      "SELECT id,status,version,terminal_at_ms FROM plan_creation ORDER BY created_at_ms,id",
-    );
-    const answers = await store.all(
-      "SELECT id,creation_id,sequence,creation_version,answer_key,value_json FROM plan_creation_answer ORDER BY creation_id,sequence,id",
-    );
-    return {
-      commands: await store.all("SELECT * FROM planning_command ORDER BY command_name,command_id"),
-      creations: creations.map((row) => ({
-        id: String(row.id),
-        status: String(row.status),
-        version: Number(row.version),
-        terminalAtMs: row.terminal_at_ms === null ? null : Number(row.terminal_at_ms),
-      })),
-      answers: answers.map((row) => ({
-        id: String(row.id),
-        creationId: String(row.creation_id),
-        sequence: Number(row.sequence),
-        creationVersion: Number(row.creation_version),
-        answerKey: String(row.answer_key),
-        valueJson: String(row.value_json),
-      })),
     };
   }
 
@@ -1483,79 +1379,6 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
     );
     if (typeof row?.session_key !== "string") throw new TypeError("The ride did not land");
     return row.session_key;
-  }
-
-  async seedUnrelatedPlans(): Promise<void> {
-    const store = this.requireStore();
-    const existing = await store.get("SELECT count(*) count FROM planning_plan");
-    if (existing?.count === 2) return;
-    if (existing?.count !== 0) throw new TypeError("Unrelated Plan fixture is incomplete");
-    await store.run(
-      `INSERT INTO plan (
-id,origin_id,name,primary_goal,start_date_key,target_date_key,status,kind,total_weeks,
-week_start_day,structure_json,created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter
-) VALUES (?,NULL,?,?,19980803,19981025,'active','full_plan',12,1,'{}',?,?,?,?,0)`,
-      [
-        activePlanId,
-        "Active endurance Plan",
-        "Complete an autumn endurance event",
-        883_000_000_000,
-        883_200_000_000,
-        "fixture-device",
-        883_200_000_000,
-      ],
-    );
-    await store.run(
-      `INSERT INTO planning_plan (
-plan_id,status,version,current_revision_number,activated_at_ms,closed_at_ms,close_reason,close_actor,
-updated_at_ms,device_id,hlc_physical_ms,hlc_counter
-) VALUES (?,'active',1,1,883000000000,NULL,NULL,NULL,883200000000,'fixture-device',883200000000,0)`,
-      [activePlanId],
-    );
-    await store.run(
-      `INSERT INTO plan (
-id,origin_id,name,primary_goal,start_date_key,target_date_key,status,kind,total_weeks,
-week_start_day,structure_json,created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter
-) VALUES (?,NULL,?,?,19980406,19980628,'ended','full_plan',12,1,'{}',?,?,?,?,0)`,
-      [
-        closedPlanId,
-        "Closed base Plan",
-        "Build aerobic durability",
-        875_000_000_000,
-        882_000_000_000,
-        "fixture-device",
-        882_000_000_000,
-      ],
-    );
-    await store.run(
-      `INSERT INTO planning_plan (
-plan_id,status,version,current_revision_number,activated_at_ms,closed_at_ms,close_reason,close_actor,
-updated_at_ms,device_id,hlc_physical_ms,hlc_counter
-) VALUES (?,'closed',2,1,875000000000,882000000000,'stopped','athlete',882000000000,'fixture-device',882000000000,0)`,
-      [closedPlanId],
-    );
-    await store.run(`INSERT INTO planned_workout (id,date_key,sport,structure_json,provenance,device_id,hlc_physical_ms,hlc_counter)
-VALUES ('0000000000000000000000000C',19980714,'cycling','{"durationMinutes":45}','manual','fixture-device',883200000000,0)`);
-    await store.run(`INSERT INTO athlete_preference (id,preference_key,value_json,status,version,created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter)
-VALUES ('0000000000000000000000000D','weekly-hours','8','active',1,883200000000,883200000000,'fixture-device',883200000000,0)`);
-    await store.run(`INSERT INTO training_restriction (id,kind,status,version,start_date_key,end_date_key,confirmed_at_ms,created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter)
-VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,19980720,883200000000,883200000000,883200000000,'fixture-device',883200000000,0)`);
-  }
-
-  async inspectUnrelated() {
-    const store = this.requireStore();
-    return {
-      plans: await store.all("SELECT * FROM plan ORDER BY id"),
-      schedule: await store.all("SELECT * FROM planned_workout ORDER BY id"),
-      preferences: await store.all("SELECT * FROM athlete_preference ORDER BY id"),
-      restrictions: await store.all("SELECT * FROM training_restriction ORDER BY id"),
-      activePlans: await store.all(
-        "SELECT * FROM planning_plan WHERE status='active' ORDER BY plan_id",
-      ),
-      closedPlans: await store.all(
-        "SELECT * FROM planning_plan WHERE status='closed' ORDER BY plan_id",
-      ),
-    };
   }
 
   private queueSnapshot() {

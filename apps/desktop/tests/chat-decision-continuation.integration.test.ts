@@ -12,7 +12,6 @@ import type {
 import {
   Memory,
   classifyFailure,
-  createConversationStore,
   createMissingPlatformCalendarMutations,
   extractRetryAfterMs,
   type ConversationStorePort,
@@ -23,6 +22,9 @@ import {
   type ModelTransportRequest,
 } from "@enduragent/engine";
 import type { GenerateResult, Sport } from "@enduragent/engine/sport";
+import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
+import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
+import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { testModelProfiles } from "../../../packages/engine/tests/helpers/model-profiles.js";
 import {
@@ -32,6 +34,10 @@ import {
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
 import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
+import {
+  openDesktopConversation,
+  type DesktopConversation,
+} from "./helpers/desktop-conversation.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -123,13 +129,17 @@ class DecisionContinuationBackend {
   readonly script: DesktopFixtureScript;
   decisionLoadFailures = 0;
   providerCalls = 0;
-  private conversation: ConversationStorePort | undefined;
+  private store: (SqlStore & MigratorStore) | undefined;
+  private desktop: DesktopConversation | undefined;
   private engine: CoachEngine | undefined;
   private failNextDecisionLoad = false;
   private instant = Date.UTC(1998, 7, 24, 8);
   private idSequence = 0;
 
-  constructor(private readonly conversationDir: string) {
+  constructor(
+    private readonly databasePath: string,
+    private readonly conversationDir: string,
+  ) {
     const base = createBaseFixtureScript();
     this.script = {
       onRequest: async (value) => {
@@ -166,16 +176,8 @@ class DecisionContinuationBackend {
         if (request.method === "hasSession") {
           return response(await this.requireEngine().hasSession({ chatId }));
         }
-        if (request.method === "getTranscriptPage") {
-          const cursor = request.params.cursor;
-          const limit = request.params.limit;
-          if ((cursor !== null && typeof cursor !== "string") || typeof limit !== "number") {
-            throw new TypeError("invalid transcript page request");
-          }
-          return response(
-            this.requireConversation().readCurrentConversationPage(chatId, { cursor, limit }),
-          );
-        }
+        const timelineReply = await this.requireDesktop().answer(request);
+        if (timelineReply !== undefined) return timelineReply;
         if (request.method === "resumePlanningRequests") return response({ deliveries: [] });
         if (request.method === "listPlanningRequests") {
           return response({ deliveries: [], planCreation: null });
@@ -206,8 +208,15 @@ class DecisionContinuationBackend {
 
   async open(): Promise<void> {
     await mkdir(this.conversationDir, { recursive: true, mode: 0o700 });
-    const conversation = createConversationStore(this.conversationDir);
-    this.conversation = conversation;
+    const store = openSqliteStorage(this.databasePath);
+    await runMigrations(store, MIGRATIONS);
+    this.store = store;
+    this.desktop = await openDesktopConversation({
+      store,
+      root: this.conversationDir,
+      now: () => this.instant,
+    });
+    const conversation = this.desktop.store;
     const ports: EngineHostPorts = {
       language: {
         resolveFor: async () => ({ language: "en", source: "default", locale: "en-GB" }),
@@ -270,7 +279,7 @@ class DecisionContinuationBackend {
     this.engine = createCoachEngine({ sport: decisionSport, ports });
   }
 
-  seedDecision(): CoachDecisionReadModel {
+  async seedDecision(): Promise<CoachDecisionReadModel> {
     return this.requireConversation().appendDecisionRequested({
       turnId: decisionRequestTurnId,
       toolCallId: decisionToolCallId,
@@ -303,24 +312,23 @@ class DecisionContinuationBackend {
   }
 
   async reopen(failDecisionLoad: boolean): Promise<void> {
-    this.conversation = undefined;
-    this.engine = undefined;
+    await this.close();
     await this.open();
     this.failNextDecisionLoad = failDecisionLoad;
   }
 
-  close(): void {
-    this.conversation = undefined;
+  async close(): Promise<void> {
+    const store = this.store;
+    this.store = undefined;
+    this.desktop = undefined;
     this.engine = undefined;
+    if (store !== undefined) await store.close();
   }
 
-  snapshot() {
+  async snapshot() {
     return {
-      decision: this.requireConversation().getDecision(chatId),
-      transcript: this.requireConversation().readCurrentConversationPage(chatId, {
-        cursor: null,
-        limit: 25,
-      }),
+      decision: await this.requireConversation().getDecision(chatId),
+      entries: await this.requireDesktop().latestEntries(),
     };
   }
 
@@ -349,8 +357,12 @@ class DecisionContinuationBackend {
   }
 
   private requireConversation(): ConversationStorePort {
-    if (this.conversation === undefined) throw new TypeError("conversation store is closed");
-    return this.conversation;
+    return this.requireDesktop().store;
+  }
+
+  private requireDesktop(): DesktopConversation {
+    if (this.desktop === undefined) throw new TypeError("conversation store is closed");
+    return this.desktop;
   }
 
   private requireEngine(): CoachEngine {
@@ -555,7 +567,13 @@ async function readLoadFailure(fixture: RunningDesktopFixture) {
       partialRow = [...document.querySelectorAll(".chat-message--coach")].find(
         (row) => row.textContent?.includes(partial),
       );
-      if (reconnect instanceof HTMLButtonElement && partialRow instanceof HTMLElement) break;
+      const typing = document.querySelector("textarea#message");
+      if (
+        reconnect instanceof HTMLButtonElement &&
+        partialRow instanceof HTMLElement &&
+        typing instanceof HTMLTextAreaElement &&
+        !typing.disabled
+      ) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     if (!(reconnect instanceof HTMLButtonElement)) throw new Error("Reconnect action missing");
@@ -701,10 +719,13 @@ async function readCompleted(fixture: RunningDesktopFixture) {
       partialRow = rows.find((row) => row.textContent?.includes(partial));
       completedRow = rows.find((row) => row.textContent?.includes(completed));
       const choice = document.querySelector('[aria-label="Choice consequence"]');
+      const send = document.querySelector('button[aria-label="Send message"]');
       if (
         partialRow instanceof HTMLElement &&
         completedRow instanceof HTMLElement &&
-        choice instanceof HTMLElement
+        choice instanceof HTMLElement &&
+        send instanceof HTMLButtonElement &&
+        !send.disabled
       ) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
@@ -751,7 +772,7 @@ async function readCompleted(fixture: RunningDesktopFixture) {
 
 afterEach(async () => {
   await Promise.all(fixtures.splice(0).map((fixture) => fixture.close()));
-  for (const backend of backends.splice(0)) backend.close();
+  await Promise.all(backends.splice(0).map((backend) => backend.close()));
   await Promise.all(
     scratchPaths
       .splice(0)
@@ -769,10 +790,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           join(await realpath(tmpdir()), "chat-decision-continuation-"),
         );
         scratchPaths.push(scratch);
-        const backend = new DecisionContinuationBackend(join(scratch, "conversation"));
+        const backend = new DecisionContinuationBackend(
+          join(scratch, "decision.sqlite"),
+          join(scratch, "conversation"),
+        );
         backends.push(backend);
         await backend.open();
-        expect(backend.seedDecision()).toMatchObject({
+        expect(await backend.seedDecision()).toMatchObject({
           status: "unanswered",
           decisionId,
           messageId: decisionMessageId,
@@ -802,7 +826,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           status: "streaming",
           choiceCount: 0,
         });
-        expect(backend.snapshot().decision).toMatchObject({
+        expect((await backend.snapshot()).decision).toMatchObject({
           status: "answered",
           decisionId,
           answer: { kind: "option", optionId: "recovery" },
@@ -824,36 +848,32 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           attachmentErrorCount: 0,
         });
         await checkpoint(fixture, "dec-02-stopped-continuation");
-        const interrupted = backend.snapshot();
+        const interrupted = await backend.snapshot();
         expect(interrupted.decision).toMatchObject({
           status: "answered",
           decisionId,
           continuation: { status: "pending", continuationId },
         });
-        expect(interrupted.transcript).toMatchObject({
-          schemaVersion: 2,
-          status: "page",
-          entries: [
-            {
-              kind: "decision-requested",
-              athleteText,
-              decision: { decisionId, messageId: decisionMessageId },
-            },
-            {
-              kind: "decision-answered",
-              decisionId,
-              continuationId,
-              answer: { kind: "option", optionId: "recovery" },
-            },
-            {
-              kind: "turn",
-              turnId: interruptedTurnId,
-              athleteText: "",
-              coachText: partialText,
-              delivery: "interrupted",
-            },
-          ],
-        });
+        expect(interrupted.entries).toMatchObject([
+          {
+            kind: "decision-requested",
+            athleteText,
+            decision: { decisionId, messageId: decisionMessageId },
+          },
+          {
+            kind: "decision-answered",
+            decisionId,
+            continuationId,
+            answer: { kind: "option", optionId: "recovery" },
+          },
+          {
+            kind: "turn",
+            turnId: interruptedTurnId,
+            athleteText: "",
+            coachText: partialText,
+            delivery: "interrupted",
+          },
+        ]);
         expect(backend.providerCalls).toBe(1);
 
         await fixture.relaunch(() => backend.reopen(true));
@@ -893,7 +913,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           timelineOrder: ["athlete", "partial", "choice", "completed"],
           attachmentErrorCount: 0,
         });
-        const completed = backend.snapshot();
+        const completed = await backend.snapshot();
         expect(completed.decision).toMatchObject({
           status: "answered",
           decisionId,
@@ -904,29 +924,25 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
             coachText: completedText,
           },
         });
-        expect(completed.transcript).toMatchObject({
-          schemaVersion: 2,
-          status: "page",
-          entries: [
-            { kind: "decision-requested", decision: { decisionId } },
-            { kind: "decision-answered", decisionId, continuationId },
-            { kind: "turn", turnId: interruptedTurnId, delivery: "interrupted" },
-            {
-              kind: "decision-continuation-completed",
-              decisionId,
-              continuationId,
-              turnId: resumedTurnId,
-              coachText: completedText,
-            },
-          ],
-        });
+        expect(completed.entries).toMatchObject([
+          { kind: "decision-requested", decision: { decisionId } },
+          { kind: "decision-answered", decisionId, continuationId },
+          { kind: "turn", turnId: interruptedTurnId, delivery: "interrupted" },
+          {
+            kind: "decision-continuation-completed",
+            decisionId,
+            continuationId,
+            turnId: resumedTurnId,
+            coachText: completedText,
+          },
+        ]);
         expect(backend.providerCalls).toBe(2);
 
         await fixture.relaunch(() => backend.reopen(false));
         const cleanRelaunch = await readCompleted(fixture);
         await checkpoint(fixture, "dec-02-clean-relaunch");
         expect(cleanRelaunch).toEqual(completedSurface);
-        expect(backend.snapshot().decision).toEqual(completed.decision);
+        expect((await backend.snapshot()).decision).toEqual(completed.decision);
         expect(backend.providerCalls).toBe(2);
         expect(backend.decisionLoadFailures).toBe(1);
 

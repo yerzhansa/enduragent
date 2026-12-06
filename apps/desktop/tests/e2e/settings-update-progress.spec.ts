@@ -100,13 +100,18 @@ function createScript(unexpected: string[]): DesktopFixtureScript {
           return response({ hasSession: false });
         case "getCoachDecision":
           return response({ decision: null });
-        case "getTranscriptPage":
-        case "getArchivedTranscriptPage":
-          return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-        case "listArchivedConversations":
-          return response({ schemaVersion: 1, conversations: [], truncated: false });
-        case "deleteArchivedConversation":
-          return response({ schemaVersion: 1, status: "not-found" });
+        case "getTimelinePage":
+          return response({
+            schemaVersion: 1,
+            status: "page",
+            items: [],
+            reachedStart: true,
+            reachedEnd: true,
+          });
+        case "getConversationMigration":
+          return response({ schemaVersion: 1, status: "empty" });
+        case "getConversationHistory":
+          return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
         case "resumePlanningRequests":
           return response({ deliveries: [] });
         case "listPlanningRequests":

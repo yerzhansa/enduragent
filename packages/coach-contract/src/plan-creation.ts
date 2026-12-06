@@ -1,393 +1,85 @@
 import { z } from "zod";
 import {
-  PLAN_CREATION_ANSWER_KEYS,
   PlanCreationEstimateWattsSchema,
-  PlanCreationAnswerInputSchema,
-  PlanCreationAnswerSchema,
-  PlanCreationPendingCheckSchema,
-  PlanCreationPendingCommitmentSchema,
-} from "./plan-creation-answer.js";
+  PlanCreationFocusSchema,
+  PlanCreationHistorySchema,
+  PlanCreationInputGoalSchema,
+  PlanCreationInputSchema,
+  PlanCreationLimitRuleSchema,
+  PlanCreationLimitsSchema,
+  PlanCreationOverridesSchema,
+  PlanCreationWeekSchema,
+} from "./plan-creation-input.js";
 import {
   PlanCreationCivilDateSchema,
   PlanCreationPlanLengthWeeksSchema,
   PlanCreationUlidSchema,
-  PlanCreationWeekdaySchema,
 } from "./plan-creation-values.js";
 import { PlanCreationDraftWorkoutSchema } from "./plan-workout-content.js";
 
 const PlanCreationCommandIdSchema = z.string().min(1).max(512);
-const completeOptionSet = <T extends string | number>(
-  values: readonly T[],
-  expected: readonly T[],
-): boolean =>
-  values.length === expected.length &&
-  new Set(values).size === expected.length &&
-  expected.every((value) => values.includes(value));
+const PlanCreationFingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/u);
+
+export const PLAN_CREATION_STEPS = ["goal", "week", "limits", "draft"] as const;
+export const PlanCreationStepSchema = z.enum(PLAN_CREATION_STEPS);
+export type PlanCreationStep = z.infer<typeof PlanCreationStepSchema>;
+
+export const PlanCreationRacePrioritySchema = z.enum(["A", "B", "C"]);
+export type PlanCreationRacePriority = z.infer<typeof PlanCreationRacePrioritySchema>;
 
 export const GoalEventCandidateSchema = z
   .object({
     candidateId: PlanCreationUlidSchema,
     name: z.string().min(1).max(512),
     date: PlanCreationCivilDateSchema,
-    sourceLabel: z.string().min(1).max(128),
+    priority: PlanCreationRacePrioritySchema.nullable(),
+    weeksAway: z.number().int().min(0).max(5_000),
   })
   .strict();
 export type GoalEventCandidate = z.infer<typeof GoalEventCandidateSchema>;
 
-const PlanCreationQuestionStepSchema = z
-  .object({
-    current: z.number().int().min(1).max(10),
-    total: z.number().int().min(1).max(10),
-  })
-  .strict()
-  .refine((step) => step.current <= step.total, { path: ["current"] });
+export const PlanCreationFtpFactsSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("intervals"), watts: PlanCreationEstimateWattsSchema }).strict(),
+  z.object({ kind: z.literal("estimate"), watts: PlanCreationEstimateWattsSchema }).strict(),
+  z
+    .object({
+      kind: z.literal("none"),
+      reason: z.enum(["not-connected", "no-ride-settings", "no-estimate"]),
+    })
+    .strict(),
+]);
+export type PlanCreationFtpFacts = z.infer<typeof PlanCreationFtpFactsSchema>;
 
-const PlanCreationAuthoredOptionSchema = z
+export const PlanCreationWeekEvidenceSchema = z
   .object({
-    label: z.enum(["Something else", "Add commitments or time off"]),
-    detail: z.string().min(1).max(240),
-    editorLabel: z.string().min(1).max(240),
-    placeholder: z.string().min(1).max(240),
+    fullestWeeksMeanSeconds: z.number().int().min(0),
+    riddenWeeks: z.number().int().min(0),
+    rideDayMinWeeks: z.number().int().min(1),
   })
   .strict();
+export type PlanCreationWeekEvidence = z.infer<typeof PlanCreationWeekEvidenceSchema>;
 
-export const PlanCreationOpenQuestionSchema = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("goal-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      candidates: z.array(GoalEventCandidateSchema).max(10),
-      eventNotListedOption: z
-        .object({
-          label: z.literal("Event not listed"),
-          detail: z.string().min(1).max(240),
-          editorLabel: z.string().min(1).max(240).optional(),
-          placeholder: z.string().min(1).max(240),
-          nameLabel: z.string().min(1).max(128),
-          dateLabel: z.string().min(1).max(128),
-        })
-        .strict(),
-      fitnessOption: z
-        .object({
-          label: z.string().min(1).max(128),
-          detail: z.string().min(1).max(240),
-        })
-        .strict(),
-      authoredOption: PlanCreationAuthoredOptionSchema.optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("success-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      input: z.discriminatedUnion("kind", [
-        z
-          .object({
-            kind: z.literal("event-finish"),
-            options: z
-              .array(
-                z
-                  .object({
-                    choice: z.enum(["finish-comfortably", "finish-fast", "race-for-result"]),
-                    label: z.string().min(1).max(128),
-                    detail: z.string().min(1).max(240),
-                  })
-                  .strict(),
-              )
-              .length(3),
-            authored: PlanCreationAuthoredOptionSchema,
-          })
-          .strict(),
-        z
-          .object({
-            kind: z.literal("fitness-choice"),
-            options: z
-              .array(
-                z
-                  .object({
-                    choice: z.enum(["train-consistently", "climb-stronger", "ride-farther"]),
-                    label: z.string().min(1).max(128),
-                    detail: z.string().min(1).max(240),
-                  })
-                  .strict(),
-              )
-              .length(3)
-              .refine((options) =>
-                completeOptionSet(
-                  options.map((option) => option.choice),
-                  ["train-consistently", "climb-stronger", "ride-farther"],
-                ),
-              ),
-            authored: PlanCreationAuthoredOptionSchema.omit({ placeholder: true }).strict(),
-            placeholder: z.string().min(1).max(240),
-          })
-          .strict(),
-      ]),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("plan-length-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      options: z
-        .array(
-          z
-            .object({
-              weeks: PlanCreationPlanLengthWeeksSchema,
-              label: z.string().min(1).max(128),
-              detail: z.string().min(1).max(240).optional(),
-            })
-            .strict(),
-        )
-        .length(4)
-        .refine((options) =>
-          completeOptionSet(
-            options.map((option) => option.weeks),
-            [4, 8, 12, 16],
-          ),
-        ),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("start-timing-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      earliestAllowed: PlanCreationCivilDateSchema,
-      latestAllowed: PlanCreationCivilDateSchema.optional(),
-      options: z
-        .array(
-          z
-            .object({
-              timing: z.enum(["first-day-of-week", "earliest", "as-soon-as-possible"]),
-              label: z.string().min(1).max(128),
-              detail: z.string().min(1).max(240),
-            })
-            .strict(),
-        )
-        .length(2)
-        .refine((options) => options.filter((option) => option.timing === "earliest").length === 1),
-      dateLabel: z.string().min(1).max(128),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("schedule-mode-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      options: z
-        .array(
-          z
-            .object({
-              mode: z.enum(["fixed", "flexible"]),
-              label: z.string().min(1).max(128),
-              detail: z.string().min(1).max(240),
-            })
-            .strict(),
-        )
-        .length(2)
-        .refine((options) =>
-          completeOptionSet(
-            options.map((option) => option.mode),
-            ["fixed", "flexible"],
-          ),
-        ),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("availability-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      mode: z.enum(["fixed", "flexible"]),
-      weeklyHoursOptions: z
-        .array(
-          z
-            .object({
-              id: z.enum(["hours-6", "hours-8", "hours-10"]),
-              weeklyHoursLimit: z.union([z.literal(6), z.literal(8), z.literal(10)]),
-              label: z.string().min(1).max(128),
-              detail: z.string().min(1).max(240).optional(),
-            })
-            .strict(),
-        )
-        .length(3)
-        .refine(
-          (options) =>
-            completeOptionSet(
-              options.map((option) => option.id),
-              ["hours-6", "hours-8", "hours-10"],
-            ) &&
-            completeOptionSet(
-              options.map((option) => option.weeklyHoursLimit),
-              [6, 8, 10],
-            ),
-        ),
-      longestWorkoutLabel: z.string().min(1).max(128),
-      weekdayOptions: z
-        .array(
-          z
-            .object({
-              weekday: PlanCreationWeekdaySchema,
-              label: z.string().min(1).max(32),
-            })
-            .strict(),
-        )
-        .length(7)
-        .refine((options) =>
-          completeOptionSet(
-            options.map((option) => option.weekday),
-            [1, 2, 3, 4, 5, 6, 7],
-          ),
-        ),
-      derivedPoolNote: z.string().min(1).max(240).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("commitments-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      noneOption: z
-        .object({
-          label: z.string().min(1).max(128),
-          detail: z.string().min(1).max(240).optional(),
-        })
-        .strict(),
-      authoredOption: PlanCreationAuthoredOptionSchema,
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("baseline-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      options: z
-        .array(
-          z
-            .object({
-              baseline: z.enum(["regular", "occasional", "starting-again"]),
-              label: z.string().min(1).max(128),
-              detail: z.string().min(1).max(240),
-            })
-            .strict(),
-        )
-        .length(3)
-        .refine((options) =>
-          completeOptionSet(
-            options.map((option) => option.baseline),
-            ["regular", "occasional", "starting-again"],
-          ),
-        ),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("restriction-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      options: z
-        .array(
-          z
-            .object({
-              kind: z.enum(["none", "no-training", "no-hard-training", "max-duration"]),
-              label: z.string().min(1).max(128),
-              detail: z.string().min(1).max(240).optional(),
-            })
-            .strict(),
-        )
-        .length(4)
-        .refine((options) =>
-          completeOptionSet(
-            options.map((option) => option.kind),
-            ["none", "no-training", "no-hard-training", "max-duration"],
-          ),
-        ),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("ftp-question"),
-      step: PlanCreationQuestionStepSchema,
-      prompt: z.string().min(1).max(240),
-      options: z
-        .array(
-          z.discriminatedUnion("choice", [
-            z
-              .object({
-                choice: z.literal("eftp"),
-                watts: PlanCreationEstimateWattsSchema,
-                label: z.string().min(1).max(128),
-                detail: z.string().min(1).max(240),
-              })
-              .strict(),
-            z
-              .object({
-                choice: z.literal("test-first"),
-                label: z.string().min(1).max(128),
-                detail: z.string().min(1).max(240),
-              })
-              .strict(),
-            z
-              .object({
-                choice: z.literal("by-feel"),
-                label: z.string().min(1).max(128),
-                detail: z.string().min(1).max(240),
-              })
-              .strict(),
-            z
-              .object({
-                choice: z.literal("intervals-ftp"),
-                label: z.string().min(1).max(128),
-                detail: z.string().min(1).max(240),
-              })
-              .strict(),
-          ]),
-        )
-        .max(2)
-        .refine(
-          (options) => new Set(options.map((option) => option.choice)).size === options.length,
-        ),
-      typedOption: z
-        .object({
-          label: z.string().min(1).max(128),
-          detail: z.string().min(1).max(240),
-          estimateWatts: PlanCreationEstimateWattsSchema.nullable(),
-        })
-        .strict()
-        .optional(),
-      note: z.string().min(1).max(600),
-    })
-    .strict()
-    .refine((question) => question.options.length + (question.typedOption ? 1 : 0) > 0),
-]);
-export type PlanCreationOpenQuestion = z.infer<typeof PlanCreationOpenQuestionSchema>;
+export const PLAN_CREATION_QUICK_CHANGES = [
+  "one-less-hard-day",
+  "longer-weekend-ride",
+  "start-a-week-later",
+] as const;
+export const PlanCreationQuickChangeSchema = z.enum(PLAN_CREATION_QUICK_CHANGES);
+export type PlanCreationQuickChange = z.infer<typeof PlanCreationQuickChangeSchema>;
 
-export const PlanCreationAnswerSummarySchema = z
+const PlanCreationLegacyAnswerSummarySchema = z
   .object({
-    answerKey: z.enum(PLAN_CREATION_ANSWER_KEYS),
+    answerKey: z.string().min(1).max(64),
     title: z.string().min(1).max(128),
     detail: z.string().min(1).max(2_000),
     source: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("athlete") }).strict(),
       z.object({ kind: z.literal("derived"), label: z.string().min(1).max(128) }).strict(),
     ]),
-    question: PlanCreationOpenQuestionSchema,
-    answer: PlanCreationAnswerSchema,
+    question: z.unknown(),
+    answer: z.unknown(),
   })
-  .strict()
-  .superRefine((summary, context) => {
-    if (summary.answer.kind !== summary.answerKey) {
-      context.addIssue({ code: "custom", path: ["answer"], message: "answer key mismatch" });
-    }
-    if (summary.question.kind.replace(/-question$/u, "") !== summary.answerKey) {
-      context.addIssue({ code: "custom", path: ["question"], message: "question key mismatch" });
-    }
-  });
-export type PlanCreationAnswerSummary = z.infer<typeof PlanCreationAnswerSummarySchema>;
+  .strict();
 
 export const SupportingEventRoleSchema = z.enum(["Important", "Training"]);
 
@@ -411,10 +103,30 @@ export const SupportingEventSchema = z
   .strict();
 export type SupportingEvent = z.infer<typeof SupportingEventSchema>;
 
+export const PlanCreationDraftWeekPhaseSchema = z
+  .object({
+    block: z.enum(["base", "build", "peak", "taper"]),
+    emphasis: z.enum([
+      "base-building",
+      "aerobic-development",
+      "threshold",
+      "vo2max",
+      "race-prep",
+      "taper",
+      "recovery",
+      "maintenance",
+      "general-fitness",
+    ]),
+    easier: z.boolean(),
+  })
+  .strict();
+export type PlanCreationDraftWeekPhase = z.infer<typeof PlanCreationDraftWeekPhaseSchema>;
+
 export const PlanCreationDraftSchema = z
   .object({
     kind: z.literal("draft"),
-    answeredSummaries: z.array(PlanCreationAnswerSummarySchema).max(16),
+    input: PlanCreationInputSchema.optional(),
+    answeredSummaries: z.array(PlanCreationLegacyAnswerSummarySchema).max(16).optional(),
     goal: z.discriminatedUnion("kind", [
       z
         .object({
@@ -430,6 +142,13 @@ export const PlanCreationDraftSchema = z
           date: PlanCreationCivilDateSchema,
         })
         .strict(),
+      z
+        .object({
+          kind: z.literal("focus"),
+          focus: PlanCreationFocusSchema,
+          weeks: z.number().int().min(4).max(24),
+        })
+        .strict(),
     ]),
     mode: z.enum(["fixed", "flexible"]),
     start: PlanCreationCivilDateSchema,
@@ -443,8 +162,9 @@ export const PlanCreationDraftSchema = z
             number: z.number().int().min(1).max(24),
             start: PlanCreationCivilDateSchema,
             end: PlanCreationCivilDateSchema,
-            workouts: z.array(PlanCreationDraftWorkoutSchema).max(6),
+            workouts: z.array(PlanCreationDraftWorkoutSchema).max(7),
             notes: z.array(z.string().min(1).max(2_000)).max(32),
+            phase: PlanCreationDraftWeekPhaseSchema.optional(),
           })
           .strict(),
       )
@@ -462,13 +182,51 @@ export const PlanCreationDraftSchema = z
   .strict();
 export type PlanCreationDraft = z.infer<typeof PlanCreationDraftSchema>;
 
+export const PlanCreationCardDraftSchema = PlanCreationDraftSchema.omit({
+  answeredSummaries: true,
+}).extend({ input: PlanCreationInputSchema });
+export type PlanCreationCardDraft = z.infer<typeof PlanCreationCardDraftSchema>;
+
+const PlanCreationDraftProblemSchema = z
+  .object({ reason: z.literal("no-workouts"), explanation: z.string().min(1).max(2_000) })
+  .strict();
+
+export function planCreationStep(inputs: {
+  readonly goal: unknown;
+  readonly week: { readonly value: unknown };
+  readonly limits: unknown;
+}): PlanCreationStep {
+  if (inputs.goal === null) return "goal";
+  if (inputs.week.value === null) return "week";
+  return inputs.limits === null ? "limits" : "draft";
+}
+
 export const PlanCreationCardModelSchema = z
   .object({
     creationId: PlanCreationUlidSchema,
     version: z.number().int().positive(),
     status: z.enum(["in-progress", "review"]),
-    draft: PlanCreationDraftSchema.nullable(),
-    draftStale: z.boolean(),
+    step: PlanCreationStepSchema,
+    goal: PlanCreationInputGoalSchema.nullable(),
+    candidates: z.array(GoalEventCandidateSchema).max(10),
+    week: z
+      .object({
+        value: PlanCreationWeekSchema.nullable(),
+        prefill: PlanCreationWeekSchema.nullable(),
+        history: PlanCreationHistorySchema.nullable(),
+        evidence: PlanCreationWeekEvidenceSchema.nullable(),
+        window: z
+          .object({ start: PlanCreationCivilDateSchema, end: PlanCreationCivilDateSchema })
+          .strict(),
+      })
+      .strict(),
+    limits: PlanCreationLimitsSchema.nullable(),
+    overrides: PlanCreationOverridesSchema,
+    ftp: PlanCreationFtpFactsSchema,
+    startDefault: PlanCreationCivilDateSchema,
+    draft: PlanCreationCardDraftSchema.nullable(),
+    draftProblem: PlanCreationDraftProblemSchema.nullable(),
+    quickChanges: z.array(PlanCreationQuickChangeSchema).max(PLAN_CREATION_QUICK_CHANGES.length),
     calendarWindow: z
       .object({
         startDate: PlanCreationCivilDateSchema,
@@ -476,37 +234,34 @@ export const PlanCreationCardModelSchema = z
       })
       .strict()
       .nullable(),
-    pendingCommitment: PlanCreationPendingCommitmentSchema.nullable(),
-    pendingCheck: PlanCreationPendingCheckSchema.nullable().default(null),
-    readiness: z.enum(["incomplete", "ready"]),
-    answeredSummaries: z.array(PlanCreationAnswerSummarySchema).max(16),
-    openQuestion: PlanCreationOpenQuestionSchema.nullable(),
-    ftpWatts: z.number().int().min(1).max(9_999).nullable().optional(),
   })
   .strict()
   .superRefine((card, context) => {
-    if ((card.status === "review") !== (card.draft !== null)) {
-      context.addIssue({ code: "custom", path: ["draft"], message: "review requires a Draft" });
+    if (card.step !== planCreationStep(card)) {
+      context.addIssue({ code: "custom", path: ["step"], message: "step contradicts the inputs" });
     }
-    if (card.draft === null && card.draftStale) {
+    const built = (card.draft === null ? 0 : 1) + (card.draftProblem === null ? 0 : 1);
+    if (built !== (card.step === "draft" ? 1 : 0)) {
       context.addIssue({
         code: "custom",
-        path: ["draftStale"],
-        message: "missing Draft cannot be stale",
+        path: ["draft"],
+        message: "only the draft step carries exactly one Draft or Draft problem",
       });
     }
-    if (
-      (card.readiness === "ready") !==
-      (card.openQuestion === null && card.pendingCheck === null)
-    ) {
+    if (card.draft === null && card.quickChanges.length > 0) {
       context.addIssue({
         code: "custom",
-        path: ["readiness"],
-        message: "readiness and open question contradict each other",
+        path: ["quickChanges"],
+        message: "quick changes need a Draft",
       });
     }
   });
 export type PlanCreationCardModel = z.infer<typeof PlanCreationCardModelSchema>;
+
+const PlanCreationCardRejectionFields = {
+  status: z.literal("rejected"),
+  planCreation: PlanCreationCardModelSchema.nullable(),
+};
 
 export const PlanCreationStartRpcParamsSchema = z
   .object({ commandId: PlanCreationCommandIdSchema })
@@ -525,50 +280,94 @@ export const PlanCreationStartRpcResultSchema = z.discriminatedUnion("status", [
 ]);
 export type PlanCreationStartRpcResult = z.infer<typeof PlanCreationStartRpcResultSchema>;
 
-export const PlanCreationAnswerRpcParamsSchema = z
-  .object({
-    commandId: PlanCreationCommandIdSchema,
-    creationId: PlanCreationUlidSchema,
-    expectedVersion: z.number().int().positive(),
-    answer: PlanCreationAnswerInputSchema,
-  })
-  .strict();
-export type PlanCreationAnswerRpcParams = z.infer<typeof PlanCreationAnswerRpcParamsSchema>;
+const PlanCreationCommandFields = {
+  commandId: PlanCreationCommandIdSchema,
+  creationId: PlanCreationUlidSchema,
+  expectedVersion: z.number().int().positive(),
+};
 
-export const PlanCreationAnswerRpcResultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("answered"), planCreation: PlanCreationCardModelSchema }).strict(),
+export const PlanCreationSetRpcParamsSchema = z.discriminatedUnion("key", [
   z
     .object({
-      status: z.literal("rejected"),
+      ...PlanCreationCommandFields,
+      key: z.literal("goal"),
+      value: PlanCreationInputGoalSchema,
+    })
+    .strict(),
+  z
+    .object({ ...PlanCreationCommandFields, key: z.literal("week"), value: PlanCreationWeekSchema })
+    .strict(),
+  z
+    .object({
+      ...PlanCreationCommandFields,
+      key: z.literal("limits"),
+      value: PlanCreationLimitsSchema,
+    })
+    .strict(),
+  z
+    .object({
+      ...PlanCreationCommandFields,
+      key: z.literal("overrides"),
+      value: PlanCreationOverridesSchema,
+    })
+    .strict(),
+]);
+export type PlanCreationSetRpcParams = z.infer<typeof PlanCreationSetRpcParamsSchema>;
+
+export const PlanCreationSetRpcResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("set"), planCreation: PlanCreationCardModelSchema }).strict(),
+  z
+    .object({
+      ...PlanCreationCardRejectionFields,
       reason: z.enum([
         "stale-version",
         "command-conflict",
         "no-unfinished-creation",
-        "answer-not-expected",
-        "invalid-answer",
+        "invalid-input",
       ]),
-      planCreation: PlanCreationCardModelSchema.nullable(),
     })
     .strict(),
 ]);
-export type PlanCreationAnswerRpcResult = z.infer<typeof PlanCreationAnswerRpcResultSchema>;
+export type PlanCreationSetRpcResult = z.infer<typeof PlanCreationSetRpcResultSchema>;
 
-export const PlanCreationDiscardRpcParamsSchema = z
-  .object({
-    commandId: PlanCreationCommandIdSchema,
-    creationId: PlanCreationUlidSchema,
-    expectedVersion: z.number().int().positive(),
-  })
+export const PlanCreationQuickChangeRpcParamsSchema = z
+  .object({ ...PlanCreationCommandFields, change: PlanCreationQuickChangeSchema })
   .strict();
+export type PlanCreationQuickChangeRpcParams = z.infer<
+  typeof PlanCreationQuickChangeRpcParamsSchema
+>;
+
+export const PlanCreationReadLimitsRpcParamsSchema = z
+  .object({ text: z.string().trim().min(1).max(2_000) })
+  .strict();
+export type PlanCreationReadLimitsRpcParams = z.infer<typeof PlanCreationReadLimitsRpcParamsSchema>;
+
+export const PLAN_CREATION_UNMATCHED_LIMITS = { fragments: 5, length: 200 } as const;
+export const PlanCreationUnmatchedLimitTextSchema = z
+  .array(z.string().trim().min(1).max(PLAN_CREATION_UNMATCHED_LIMITS.length))
+  .max(PLAN_CREATION_UNMATCHED_LIMITS.fragments);
+
+export const PlanCreationReadLimitsRpcResultSchema = z.discriminatedUnion("status", [
+  z
+    .object({
+      status: z.literal("read"),
+      rules: z.array(PlanCreationLimitRuleSchema).max(32),
+      unmatched: PlanCreationUnmatchedLimitTextSchema,
+    })
+    .strict(),
+  z.object({ status: z.literal("failed") }).strict(),
+]);
+export type PlanCreationReadLimitsRpcResult = z.infer<typeof PlanCreationReadLimitsRpcResultSchema>;
+
+export const PlanCreationDiscardRpcParamsSchema = z.object(PlanCreationCommandFields).strict();
 export type PlanCreationDiscardRpcParams = z.infer<typeof PlanCreationDiscardRpcParamsSchema>;
 
 export const PlanCreationDiscardRpcResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("discarded") }).strict(),
   z
     .object({
-      status: z.literal("rejected"),
+      ...PlanCreationCardRejectionFields,
       reason: z.enum(["stale-version", "command-conflict", "no-unfinished-creation"]),
-      planCreation: PlanCreationCardModelSchema.nullable(),
     })
     .strict(),
 ]);
@@ -576,64 +375,57 @@ export type PlanCreationDiscardRpcResult = z.infer<typeof PlanCreationDiscardRpc
 
 export const PlanCreationPreviewRpcParamsSchema = z
   .object({
-    commandId: PlanCreationCommandIdSchema,
     creationId: PlanCreationUlidSchema,
     expectedVersion: z.number().int().positive(),
+    limits: PlanCreationLimitsSchema.optional(),
   })
   .strict();
 export type PlanCreationPreviewRpcParams = z.infer<typeof PlanCreationPreviewRpcParamsSchema>;
 
 export const PlanCreationPreviewRpcResultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("previewed"), planCreation: PlanCreationCardModelSchema }).strict(),
-  z.discriminatedUnion("reason", [
-    z
-      .object({
-        status: z.literal("rejected"),
-        reason: z.enum([
-          "stale-version",
-          "command-conflict",
-          "no-unfinished-creation",
-          "not-ready",
-        ]),
-        planCreation: PlanCreationCardModelSchema.nullable(),
-      })
-      .strict(),
-    z
-      .object({
-        status: z.literal("rejected"),
-        reason: z.literal("commitments-pending"),
-        explanation: z.literal("Clarify or cancel the pending commitment correction."),
-        planCreation: PlanCreationCardModelSchema.nullable(),
-      })
-      .strict(),
-    z
-      .object({
-        status: z.literal("rejected"),
-        reason: z.literal("no-workouts"),
-        explanation: z.string().min(1).max(2_000),
-        planCreation: PlanCreationCardModelSchema.nullable(),
-      })
-      .strict(),
-  ]),
+  z.object({ status: z.literal("previewed"), draft: PlanCreationCardDraftSchema }).strict(),
+  z
+    .object({ status: z.literal("no-workouts"), explanation: z.string().min(1).max(2_000) })
+    .strict(),
+  z
+    .object({
+      ...PlanCreationCardRejectionFields,
+      reason: z.enum(["stale-version", "no-unfinished-creation", "not-ready"]),
+    })
+    .strict(),
 ]);
 export type PlanCreationPreviewRpcResult = z.infer<typeof PlanCreationPreviewRpcResultSchema>;
 
-export const PlanCreationActivateRpcParamsSchema = PlanCreationDiscardRpcParamsSchema.extend({
-  incumbent: z
-    .object({ planId: PlanCreationUlidSchema, version: z.number().int().positive() })
-    .strict()
-    .nullable(),
-});
-export type PlanCreationActivateRpcParams = z.infer<typeof PlanCreationActivateRpcParamsSchema>;
-
-export const PlanCreationActivateRpcResultSchema = z
+export const PlanCreationActivateRpcParamsSchema = z
   .object({
-    creationId: PlanCreationUlidSchema,
-    planId: PlanCreationUlidSchema,
-    closedPlanId: PlanCreationUlidSchema.nullable(),
-    activatedAt: PlanCreationCivilDateSchema,
+    ...PlanCreationCommandFields,
+    incumbent: z
+      .object({ planId: PlanCreationUlidSchema, version: z.number().int().positive() })
+      .strict()
+      .nullable(),
+    outputFingerprint: PlanCreationFingerprintSchema,
   })
   .strict();
+export type PlanCreationActivateRpcParams = z.infer<typeof PlanCreationActivateRpcParamsSchema>;
+
+export const PlanCreationActivateRpcResultSchema = z.discriminatedUnion("status", [
+  z
+    .object({
+      status: z.literal("activated"),
+      creationId: PlanCreationUlidSchema,
+      planId: PlanCreationUlidSchema,
+      closedPlanId: PlanCreationUlidSchema.nullable(),
+      activatedAt: PlanCreationCivilDateSchema,
+    })
+    .strict(),
+  z
+    .object({ status: z.literal("draft-changed"), planCreation: PlanCreationCardModelSchema })
+    .strict()
+    .refine((result) => result.planCreation.draft !== null, { path: ["planCreation", "draft"] }),
+  z
+    .object({ ...PlanCreationCardRejectionFields, reason: z.enum(["not-ready", "no-workouts"]) })
+    .strict(),
+]);
 export type PlanCreationActivateRpcResult = z.infer<typeof PlanCreationActivateRpcResultSchema>;
 
 export const PlanCloseRpcParamsSchema = z
@@ -663,14 +455,6 @@ export const PlanCloseResultSchema = z.discriminatedUnion("status", [
 ]);
 export type PlanCloseResult = z.infer<typeof PlanCloseResultSchema>;
 
-export const PlanCreationCheckProgressSchema = z
-  .object({
-    type: z.literal("answer-check"),
-    planCreation: PlanCreationCardModelSchema,
-  })
-  .strict();
-export type PlanCreationCheckProgress = z.infer<typeof PlanCreationCheckProgressSchema>;
-
 export interface PlanCreationOperations {
   "plan.close"(request: PlanCloseRpcParams): Promise<PlanCloseResult>;
   "plan_creation.activate"(
@@ -680,10 +464,13 @@ export interface PlanCreationOperations {
     request: PlanCreationPreviewRpcParams,
   ): Promise<PlanCreationPreviewRpcResult>;
   "plan_creation.start"(request: PlanCreationStartRpcParams): Promise<PlanCreationStartRpcResult>;
-  "plan_creation.answer"(
-    request: PlanCreationAnswerRpcParams,
-    onEvent?: (event: PlanCreationCheckProgress) => void,
-  ): Promise<PlanCreationAnswerRpcResult>;
+  "plan_creation.set"(request: PlanCreationSetRpcParams): Promise<PlanCreationSetRpcResult>;
+  "plan_creation.quick_change"(
+    request: PlanCreationQuickChangeRpcParams,
+  ): Promise<PlanCreationSetRpcResult>;
+  "plan_creation.read_limits"(
+    request: PlanCreationReadLimitsRpcParams,
+  ): Promise<PlanCreationReadLimitsRpcResult>;
   "plan_creation.discard"(
     request: PlanCreationDiscardRpcParams,
   ): Promise<PlanCreationDiscardRpcResult>;

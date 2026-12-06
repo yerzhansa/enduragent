@@ -20,10 +20,6 @@ import {
   type PlanChangePreviewRpcParams,
   type SubmitFeedbackResult,
   type PlanChangeApplyRpcParams,
-  type PlanCreationActivateRpcParams,
-  type PlanCreationAnswerInput,
-  type PlanCreationAnswerSummary,
-  type PlanCreationCardModel,
   type TurnEvent,
 } from "@enduragent/coach-contract";
 import {
@@ -34,8 +30,6 @@ import {
   CHAT_DECISION_SKIP_FAILURE_COPY,
   CHAT_EMPTY_RESPONSE_COPY,
   CHAT_FAILURE_COPY,
-  CHAT_PLAN_CREATION_DISCARD_MISSING_COPY,
-  CHAT_PLAN_CREATION_FAILURE_COPY,
   CHAT_PLAN_CREATION_LOAD_FAILURE_COPY,
   CHAT_PROTOCOL_FAILURE_COPY,
   CHAT_QUEUE_LOAD_FAILURE_COPY,
@@ -51,20 +45,13 @@ import {
   savedChoicePending,
   stillRefusedChoice,
   PLAN_CHANGE_TEXT_LENGTH_COPY,
-  clearPlanCreationPause,
   planChangeAppliedCopy,
   planChangeApplyRejectionCopy,
   planChangeRejectionRefreshesLibrary,
   planChangeParameterCopy,
-  planCreationBuildRejectionCopy,
-  planCreationDiscardNoticeCopy,
-  planCreationQuestionKey,
-  readPlanCreationPause,
   reportBestEffortAsync,
   reportBestEffortSync,
   sendStopRequest,
-  writePlanCreationPause,
-  type ActivePlanKnowledge,
   type ActiveStopRequest,
   type ChatAppendDelta,
   type ChatController,
@@ -72,12 +59,12 @@ import {
   type ChatRun,
   type ChatView,
   type InterruptedQueueOrigin,
-  type PlanCreationDiscardEvent,
   type QueuedRetry,
   unansweredDrainAction,
   unfinishedDecision,
 } from "./controller-helpers";
 import { previewPlanChange, applyPlanChange } from "./plan-change-rpc";
+import { createPlanCreationFlow } from "./plan-creation-flow";
 import {
   EMPTY_PLAN_CHANGE_SURFACE,
   PLAN_CHANGES_PAUSED_NOTICE,
@@ -95,9 +82,13 @@ import { reduceChatState } from "./message-state";
 import {
   createTranscriptHydrator,
   emptyTranscriptHydration,
-  mergeHydratedMessages,
-  readEmptyTranscript,
-  type TranscriptPage,
+  latestHydratedMessageId,
+  readEmptyTimeline,
+  createConversationMigration,
+  hydrationControls,
+  withHydratedMessages,
+  type ConversationMigrationPort,
+  type TimelinePageReader,
 } from "./hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "./limits";
 import { createAttachmentDraftSaver } from "./failed-draft-save";
@@ -114,10 +105,8 @@ export function createChatController(input: {
   readonly publishPlanChange?: (next: PlanChangeSurfaceState) => void;
   readonly refreshPlanLibrary?: () => Promise<void>;
   readonly openChat?: () => void;
-  readonly readTranscriptPage?: (request: {
-    readonly cursor: string | null;
-    readonly limit: number;
-  }) => Promise<TranscriptPage>;
+  readonly readTimelinePage?: TimelinePageReader;
+  readonly migration?: ConversationMigrationPort;
   readonly canChat?: () => boolean;
   readonly initialQueueSnapshot?: ChatQueueSnapshot;
   readonly nativeAttachments?: {
@@ -134,6 +123,7 @@ export function createChatController(input: {
           snapshot: input.initialQueueSnapshot,
         });
   let hydration = emptyTranscriptHydration();
+  const migration = createConversationMigration(input.migration, () => !disposed && render());
   let sequence = 0;
   let disposed = false;
   let activeTask: Promise<void> | undefined;
@@ -175,30 +165,10 @@ export function createChatController(input: {
   >();
   const attachmentSummaries = new Map<string, ChatSentAttachment>();
   let sentHandoffMessageIds: readonly string[] | null = null;
-  let planCreation: PlanCreationCardModel | null = null;
-  let planCreationLoaded = false;
   let planCreationLoadError: string | null = null;
   let planCreationLoadTask: Promise<void> | undefined;
-  let planCreationBusy = false;
-  let activationAttempt: PlanCreationActivateRpcParams | null = null;
   let previewAttempt: PlanChangePreviewRpcParams | null = null;
   let applyAttempt: PlanChangeApplyRpcParams | null = null;
-  let planCreationError: string | null = null;
-  let planCreationPaused = false;
-  let planCreationEditingKey: PlanCreationAnswerSummary["answerKey"] | null = null;
-  let planCreationEditReturnPaused = false;
-  let planCreationFocusRevision = 0;
-  let planCreationDiscardConfirmationOpen = false;
-  let planCreationActivateConfirmationOpen = false;
-  let activePlanKnowledge: ActivePlanKnowledge = { kind: "unknown" };
-  let planCreationDiscardEvents: readonly PlanCreationDiscardEvent[] = [];
-  let planCreationNotice: string | null = null;
-  let planCreationFocusRequest: {
-    readonly target: "discard" | "activate" | "edit" | "start" | "change" | "composer";
-    readonly revision: number;
-  } | null = null;
-  let planCreationActionFocusRevision = 0;
-  let pendingPlanCreationCommand: { readonly key: string; readonly id: string } | null = null;
   let decisionActionTask: Promise<void> | undefined;
   let initialized = false;
   let stalledDrainHeadId: string | null = null;
@@ -212,77 +182,49 @@ export function createChatController(input: {
     reportBestEffortAsync("desktop-chat-refresh-plan-library-failed", () =>
       input.refreshPlanLibrary?.(),
     );
-  const loadPlanCreationBestEffort = (): Promise<void> =>
-    reportBestEffortAsync("desktop-chat-load-plan-creation-failed", () => loadPlanCreation());
+  const planCreationFlow = createPlanCreationFlow({
+    getClient: () => input.clients.getClient(),
+    render: () => render(),
+    disposed: () => disposed,
+    latestMessageId: () => latestMessageId(),
+    readPlanLibrary: () => input.readPlanLibrary?.() ?? null,
+    refreshPlanLibrary: refreshPlanLibraryBestEffort,
+    refreshPlan: async () => input.refreshPlan?.(),
+    openChat: () => input.openChat?.(),
+  });
   const now = input.now ?? Date.now;
   const decisionBlocksWork = (): boolean =>
     !decisionLoaded || decision?.status === "unanswered" || savedChoicePending(decision);
-  const planCreationBlocksWork = (): boolean =>
-    planCreationDiscardConfirmationOpen ||
-    planCreationActivateConfirmationOpen ||
-    (!planCreationPaused &&
-      (planCreation?.pendingCheck != null || planCreation?.pendingCommitment != null) &&
-      planCreationEditingKey === null) ||
-    (!planCreationPaused &&
-      planCreation !== null &&
-      (planCreationEditingKey !== null || planCreation.openQuestion !== null));
   const render = (appendDelta?: ChatAppendDelta): void => {
     if (disposed) return;
     reportBestEffortSync("desktop-chat-view-render-failed", () => {
-      input.view.render(
-        hydration.turns.length === 0 && hydration.entries.length === 0
-          ? state
-          : {
-              ...state,
-              messages: mergeHydratedMessages(hydration.turns, state.messages, hydration.entries),
-            },
-        {
-          workBlocked: !queueLoaded,
-          decisionLoading: !decisionLoaded,
-          decisionLoadError,
-          queueLoadError,
-          queueMutationError,
-          attachments: {
-            value: attachmentSurface,
-            admissions: attachmentAdmissions,
-            busy: attachmentBusyTokens.size > 0,
-            draftError: draftSaver?.error() ?? null,
-            error: attachmentError,
-          },
-          sentHandoffMessageIds,
-          planCreationLoadError,
-          planCreationLoading: planCreationLoadTask !== undefined,
-          planCreation: {
-            value: planCreation,
-            loaded: planCreationLoaded,
-            busy: planCreationBusy,
-            error: planCreationError,
-            paused: planCreationPaused,
-            editingKey: planCreationEditingKey,
-            focusRevision: planCreationFocusRevision,
-            discardConfirmationOpen: planCreationDiscardConfirmationOpen,
-            activateConfirmationOpen: planCreationActivateConfirmationOpen,
-            activePlanKnowledge,
-            discardEvents: planCreationDiscardEvents,
-            notice: planCreationNotice,
-            focusRequest: planCreationFocusRequest,
-          },
-          ...(appendDelta === undefined ? {} : { appendDelta }),
-          hydration: {
-            status: hydration.status,
-            hasEarlier: hydration.nextCursor !== null,
-            revision: hydration.revision,
-            change: hydration.change,
-            entries: hydration.entries,
-          },
-          decision: {
-            value: decision,
-            phase: decisionPhase,
-            answerLabel: decisionAnswerLabel,
-            error: decisionError,
-          },
+      input.view.render(withHydratedMessages(state, hydration), {
+        workBlocked: !queueLoaded,
+        decisionLoading: !decisionLoaded,
+        decisionLoadError,
+        queueLoadError,
+        queueMutationError,
+        attachments: {
+          value: attachmentSurface,
+          admissions: attachmentAdmissions,
+          busy: attachmentBusyTokens.size > 0,
+          draftError: draftSaver?.error() ?? null,
+          error: attachmentError,
         },
-      );
+        sentHandoffMessageIds,
+        planCreationLoadError,
+        planCreationLoading: planCreationLoadTask !== undefined,
+        planCreation: planCreationFlow.surface(),
+        ...(appendDelta === undefined ? {} : { appendDelta }),
+        migration: migration.view(),
+        hydration: hydrationControls(hydration),
+        decision: {
+          value: decision,
+          phase: decisionPhase,
+          answerLabel: decisionAnswerLabel,
+          error: decisionError,
+        },
+      });
     });
     scheduleDrainIfEligible();
   };
@@ -344,13 +286,13 @@ export function createChatController(input: {
     }
     render();
   };
-  const readPage = input.readTranscriptPage ?? readEmptyTranscript;
+  const readPage = input.readTimelinePage ?? readEmptyTimeline;
   const queueRunBlocked = (): boolean =>
     disposed ||
     !queueLoaded ||
     queueMutationCount > 0 ||
     decisionBlocksWork() ||
-    planCreationBlocksWork();
+    planCreationFlow.blocksWork();
   const mutateQueue = async (
     request: (client: DesktopCoachClient) => Promise<ChatQueueSnapshot>,
     beforeSnapshot: () => void = () => undefined,
@@ -866,84 +808,12 @@ export function createChatController(input: {
     sentHandoffMessageIds = result.deliveries.flatMap((delivery) =>
       delivery.state !== "delivered" || delivery.source === null ? [] : [delivery.source.messageId],
     );
-    installPlanCreation(result.planCreation);
-    planCreationLoaded = true;
+    planCreationFlow.receive(result.planCreation);
     planCreationLoadError = null;
     render();
   };
 
-  const installPlanCreation = (
-    next: PlanCreationCardModel | null,
-    focusTarget?: "discard" | "activate" | "edit" | "start" | "change" | "composer",
-  ): void => {
-    const previous = planCreation;
-    let actionFocusRequested = false;
-    const requestActionFocus = (
-      target: "discard" | "activate" | "edit" | "start" | "change" | "composer",
-    ): void => {
-      requestPlanCreationFocus(target);
-      actionFocusRequested = true;
-    };
-    if (focusTarget !== undefined) requestActionFocus(focusTarget);
-    let installed = false;
-    if (next === null) {
-      planCreation = null;
-      planCreationActivateConfirmationOpen = false;
-      installed = true;
-      if (planCreationDiscardConfirmationOpen) {
-        planCreationDiscardConfirmationOpen = false;
-        planCreationNotice = CHAT_PLAN_CREATION_DISCARD_MISSING_COPY;
-        if (!actionFocusRequested) requestActionFocus("start");
-      }
-    } else if (
-      planCreation === null ||
-      next.creationId !== planCreation.creationId ||
-      next.version >= planCreation.version
-    ) {
-      planCreation = next;
-      installed = true;
-    }
-    if (installed) {
-      const modelIdentityChanged =
-        previous?.creationId !== planCreation?.creationId ||
-        previous?.version !== planCreation?.version;
-      const editedAnswerRemoved =
-        planCreationEditingKey !== null &&
-        planCreation?.answeredSummaries.some(
-          (summary) => summary.answerKey === planCreationEditingKey,
-        ) !== true;
-      const resetInteraction = modelIdentityChanged || editedAnswerRemoved;
-      if (!resetInteraction) return;
-      planCreationEditingKey = null;
-      planCreationEditReturnPaused = false;
-      const pausedIdentity = readPlanCreationPause();
-      if (planCreation === null) {
-        planCreationPaused = false;
-        clearPlanCreationPause();
-      } else if (
-        pausedIdentity?.creationId === planCreation.creationId &&
-        (planCreation.openQuestion === null
-          ? null
-          : planCreationQuestionKey(planCreation.openQuestion)) === pausedIdentity.answerKey
-      ) {
-        planCreationPaused = true;
-      } else {
-        planCreationPaused = false;
-        clearPlanCreationPause();
-      }
-      if (!actionFocusRequested) planCreationFocusRevision += 1;
-    }
-  };
-  const latestMessageId = (): string | null =>
-    mergeHydratedMessages(hydration.turns, state.messages, hydration.entries)
-      .filter((message) => message.role === "athlete" || message.text.length > 0)
-      .at(-1)?.id ?? null;
-  const requestPlanCreationFocus = (
-    target: "discard" | "activate" | "edit" | "start" | "change" | "composer",
-  ): void => {
-    planCreationFocusRequest = { target, revision: ++planCreationActionFocusRevision };
-  };
-  const planCreationDiscardNotice = planCreationDiscardNoticeCopy;
+  const latestMessageId = (): string | null => latestHydratedMessageId(state, hydration);
   const trackPlanCreationLoad = (task: Promise<void>): Promise<void> => {
     planCreationLoadTask = task;
     render();
@@ -958,13 +828,6 @@ export function createChatController(input: {
   const waitForPlanCreationLoad = async (): Promise<void> => {
     while (planCreationLoadTask !== undefined) await planCreationLoadTask;
   };
-  const planCommandId = (key: string): string => {
-    if (pendingPlanCreationCommand?.key !== key) {
-      pendingPlanCreationCommand = { key, id: globalThis.crypto.randomUUID() };
-    }
-    return pendingPlanCreationCommand.id;
-  };
-
   const showOpenedPlanCreation = async (): Promise<void> => {
     await runPlanCreationLoad();
     await controller.openPlanCreation();
@@ -1326,8 +1189,8 @@ export function createChatController(input: {
       !queueLoaded ||
       disposed ||
       decisionBlocksWork() ||
-      planCreationBlocksWork() ||
-      planCreationBusy ||
+      planCreationFlow.blocksWork() ||
+      planCreationFlow.busy() ||
       planCreationLoadTask !== undefined ||
       decisionLoadTask !== undefined ||
       queueMutationCount > 0 ||
@@ -1390,6 +1253,7 @@ export function createChatController(input: {
     } else if (hydration.status === "failed") {
       tasks.push(hydrator.retry());
     }
+    tasks.push(migration.load());
     if (bootProbes.decision !== "succeeded") {
       decisionLoaded = false;
       decisionLoadError = null;
@@ -1490,102 +1354,10 @@ export function createChatController(input: {
   render();
   initialized = true;
 
-  async function answerPlanCreation(answer: PlanCreationAnswerInput): Promise<void> {
-    if (
-      disposed ||
-      planCreationBusy ||
-      planCreationDiscardConfirmationOpen ||
-      planCreationActivateConfirmationOpen ||
-      planCreation === null ||
-      (!(
-        !planCreationPaused &&
-        (planCreationEditingKey !== null || planCreation.openQuestion !== null)
-      ) &&
-        !(
-          planCreation.pendingCheck !== null &&
-          (answer.kind === "check-action" || answer.kind === "check-submit")
-        ) &&
-        !(
-          planCreation.pendingCommitment !== null &&
-          (answer.kind === "commitments" ||
-            answer.kind === "commitments-confirm" ||
-            answer.kind === "commitments-cancel")
-        ))
-    )
-      return;
-    const key = JSON.stringify({
-      creationId: planCreation.creationId,
-      expectedVersion: planCreation.version,
-      answer,
-    });
-    const submittedEditingKey = planCreationEditingKey;
-    const submittedEditReturnPaused = planCreationEditReturnPaused;
-    planCreationBusy = true;
-    planCreationError = null;
-    planCreationNotice = null;
-    render();
-    try {
-      const result = await (
-        await input.clients.getClient()
-      ).call(
-        "plan_creation.answer",
-        {
-          commandId: planCommandId(key),
-          creationId: planCreation.creationId,
-          expectedVersion: planCreation.version,
-          answer,
-        },
-        {
-          onEvent(event) {
-            if (disposed || event.type !== "answer-check") return;
-            installPlanCreation(event.planCreation);
-            if (event.planCreation.pendingCheck !== null) planCreationEditingKey = null;
-            render();
-          },
-        },
-      );
-      if (disposed) return;
-      pendingPlanCreationCommand = null;
-      installPlanCreation(result.planCreation);
-      if (result.planCreation?.pendingCheck != null) planCreationEditingKey = null;
-      if (
-        result.status !== "rejected" &&
-        (answer.kind === "commitments-confirm" ||
-          answer.kind === "commitments-cancel" ||
-          answer.kind === "check-action") &&
-        planCreation?.pendingCheck === null &&
-        planCreation.pendingCommitment === null &&
-        planCreation.openQuestion === null
-      )
-        requestPlanCreationFocus("composer");
-      if (result.status === "rejected") {
-        if (
-          submittedEditingKey !== null &&
-          planCreation?.answeredSummaries.some(
-            (summary) => summary.answerKey === submittedEditingKey,
-          ) === true
-        ) {
-          planCreationEditingKey = submittedEditingKey;
-          planCreationEditReturnPaused = submittedEditReturnPaused;
-          planCreationPaused = false;
-        }
-        planCreationError = CHAT_PLAN_CREATION_FAILURE_COPY;
-      }
-    } catch {
-      if (disposed) return;
-      planCreationError = CHAT_PLAN_CREATION_FAILURE_COPY;
-    } finally {
-      if (!disposed) {
-        planCreationBusy = false;
-        render();
-      }
-    }
-  }
-
   const controller: ChatController = {
     requestPlanLibraryFocus(target) {
       if (disposed) return;
-      planCreationFocusRequest = { target, revision: ++planCreationActionFocusRevision };
+      planCreationFlow.requestFocus(target);
       render();
     },
     closePlanChange() {
@@ -1711,7 +1483,7 @@ export function createChatController(input: {
           });
           await refreshPlanLibraryBestEffort();
           if (disposed || epoch !== previewEpoch) return;
-          if (result.pendingCheck === null) requestPlanCreationFocus("composer");
+          if (result.pendingCheck === null) planCreationFlow.requestFocus("composer");
           render();
           return;
         }
@@ -1930,7 +1702,7 @@ export function createChatController(input: {
           (/^\s*\//u.test(message) && attachmentIds.length > 0) ||
           disposed ||
           decisionBlocksWork() ||
-          planCreationBlocksWork()
+          planCreationFlow.blocksWork()
         ) {
           return Promise.resolve(false);
         }
@@ -1998,7 +1770,6 @@ export function createChatController(input: {
                   attachmentSurface === null ? null : { ...attachmentSurface, draft: null };
               }
               draftSaver.clearThrough(submittedTextRevision);
-              planCreationNotice = null;
               stalledDrainHeadId = null;
               applyQueueSnapshot(acknowledged);
               void refreshAttachments(client, ownership.generation, false);
@@ -2066,380 +1837,27 @@ export function createChatController(input: {
     async openPlanCreation() {
       await Promise.all([queueLoadTask, decisionLoadTask]);
       if (disposed || !canChat() || !queueLoaded || decisionBlocksWork()) return false;
-      if (!planCreationLoaded) await (planCreationLoadTask ?? runPlanCreationLoad());
-      if (planCreation === null) await controller.startPlanCreation();
-      else if (planCreationPaused) controller.continuePlanCreation();
-      else return false;
-      return !disposed && planCreation !== null;
-    },
-    async startPlanCreation() {
-      if (
-        disposed ||
-        planCreationBusy ||
-        !planCreationLoaded ||
-        planCreation !== null ||
-        decisionBlocksWork()
-      ) {
-        return;
-      }
-      planCreationBusy = true;
-      planCreationError = null;
-      planCreationNotice = null;
-      render();
-      try {
-        const result = await (
-          await input.clients.getClient()
-        ).call("plan_creation.start", {
-          commandId: planCommandId("start"),
-        });
-        if (disposed) return;
-        pendingPlanCreationCommand = null;
-        if (result.status === "started") installPlanCreation(result.planCreation);
-        else planCreationError = CHAT_PLAN_CREATION_FAILURE_COPY;
-      } catch {
-        if (disposed) return;
-        planCreationError = CHAT_PLAN_CREATION_FAILURE_COPY;
-      } finally {
-        if (!disposed) {
-          planCreationBusy = false;
-          render();
-        }
-      }
-    },
-    async buildPlanCreationDraft() {
-      if (
-        disposed ||
-        planCreationBusy ||
-        planCreationDiscardConfirmationOpen ||
-        planCreationActivateConfirmationOpen ||
-        planCreation === null ||
-        planCreation.readiness !== "ready" ||
-        planCreation.pendingCommitment !== null ||
-        planCreation.pendingCheck !== null ||
-        planCreationEditingKey !== null
-      )
-        return;
-      const creationId = planCreation.creationId;
-      const expectedVersion = planCreation.version;
-      const key = JSON.stringify({ operation: "preview", creationId, expectedVersion });
-      planCreationBusy = true;
-      planCreationError = null;
-      planCreationNotice = null;
-      render();
-      try {
-        const result = await (
-          await input.clients.getClient()
-        ).call("plan_creation.preview", {
-          commandId: planCommandId(key),
-          creationId,
-          expectedVersion,
-        });
-        if (disposed) return;
-        pendingPlanCreationCommand = null;
-        installPlanCreation(result.planCreation);
-        if (result.status === "rejected" && result.reason === "commitments-pending") {
-          planCreationError = result.explanation;
-          await loadPlanCreationBestEffort();
-        } else if (result.status === "rejected") {
-          planCreationNotice = planCreationBuildRejectionCopy(result.reason);
-        }
-      } catch (error) {
-        if (disposed) return;
-        if (
-          error instanceof CoachRpcRemoteError &&
-          error.data !== null &&
-          typeof error.data === "object" &&
-          "code" in error.data &&
-          error.data.code === "commitments-pending"
-        ) {
-          pendingPlanCreationCommand = null;
-          planCreationError = error.message;
-          await loadPlanCreationBestEffort();
-        } else {
-          planCreationNotice = "Build failed. Your answers and last complete Draft are preserved.";
-        }
-      } finally {
-        if (!disposed) {
-          planCreationBusy = false;
-          render();
-        }
-      }
-    },
-    answerPlanCreation,
-    pausePlanCreation() {
-      if (
-        disposed ||
-        planCreationBusy ||
-        planCreation === null ||
-        planCreationPaused ||
-        (planCreationEditingKey === null && planCreation.openQuestion === null)
-      )
-        return;
-      planCreationEditingKey = null;
-      planCreationEditReturnPaused = false;
-      if (planCreation?.openQuestion !== null && planCreation?.openQuestion !== undefined) {
-        writePlanCreationPause({
-          creationId: planCreation.creationId,
-          answerKey: planCreationQuestionKey(planCreation.openQuestion),
-        });
-        planCreationPaused = true;
-      } else {
-        clearPlanCreationPause();
-        planCreationPaused = false;
-      }
-      render();
-    },
-    continuePlanCreation() {
-      if (
-        disposed ||
-        planCreationBusy ||
-        planCreation === null ||
-        !planCreationPaused ||
-        planCreation.openQuestion === null
-      ) {
-        return;
-      }
-      clearPlanCreationPause();
-      implicitPlanChangeRouting = false;
-      publishChange({ textRouting: false });
-      planCreationPaused = false;
-      planCreationFocusRevision += 1;
-      render();
-    },
-    editPlanCreation(answerKey) {
-      if (
-        disposed ||
-        planCreationBusy ||
-        planCreation === null ||
-        (!(answerKey === "commitments" && planCreation.pendingCommitment !== null) &&
-          !(
-            planCreation.pendingCheck !== null &&
-            answerKey ===
-              (planCreation.pendingCheck.submission.field === "event"
-                ? "goal"
-                : planCreation.pendingCheck.submission.field)
-          ) &&
-          !planCreation.answeredSummaries.some((summary) => summary.answerKey === answerKey))
-      ) {
-        return;
-      }
-      planCreationEditReturnPaused = planCreationPaused;
-      planCreationEditingKey = answerKey;
-      planCreationPaused = false;
-      planCreationFocusRevision += 1;
-      render();
-    },
-    cancelPlanCreationEdit(returnFocus) {
-      if (disposed || planCreationBusy || (planCreationEditingKey === null && !returnFocus)) return;
-      if (planCreationEditingKey !== null) {
-        planCreationEditingKey = null;
-        planCreationPaused = planCreationEditReturnPaused;
-        planCreationEditReturnPaused = false;
-        planCreationFocusRevision += 1;
-      }
-      if (returnFocus) requestPlanCreationFocus(returnFocus);
-      render();
-    },
-    openPlanCreationDiscard() {
-      if (
-        disposed ||
-        planCreationBusy ||
-        !planCreationLoaded ||
-        planCreation === null ||
-        planCreationDiscardConfirmationOpen ||
-        planCreationActivateConfirmationOpen
-      ) {
-        return;
-      }
-      planCreationDiscardConfirmationOpen = true;
-      planCreationError = null;
-      planCreationNotice = null;
-      render();
-    },
-    cancelPlanCreationDiscard() {
-      if (disposed || planCreationBusy || !planCreationDiscardConfirmationOpen) return;
-      planCreationDiscardConfirmationOpen = false;
-      requestPlanCreationFocus("discard");
-      render();
-    },
-    async confirmPlanCreationDiscard() {
-      if (
-        disposed ||
-        planCreationBusy ||
-        !planCreationDiscardConfirmationOpen ||
-        planCreation === null
-      ) {
-        return;
-      }
-      const target = planCreation;
-      const key = JSON.stringify({
-        action: "discard",
-        creationId: target.creationId,
-        expectedVersion: target.version,
-      });
-      planCreationBusy = true;
-      planCreationError = null;
-      planCreationNotice = null;
-      render();
-      try {
-        const result = await (
-          await input.clients.getClient()
-        ).call("plan_creation.discard", {
-          commandId: planCommandId(key),
-          creationId: target.creationId,
-          expectedVersion: target.version,
-        });
-        if (disposed) return;
-        pendingPlanCreationCommand = null;
-        planCreationDiscardConfirmationOpen = false;
-        if (result.status === "discarded") {
-          input.openChat?.();
-          installPlanCreation(null, "start");
-          if (!planCreationDiscardEvents.some((event) => event.eventId === target.creationId)) {
-            planCreationDiscardEvents = [
-              ...planCreationDiscardEvents,
-              { eventId: target.creationId, afterMessageId: latestMessageId() },
-            ];
-          }
-        } else {
-          installPlanCreation(
-            result.planCreation,
-            result.planCreation === null ? "start" : "discard",
-          );
-          planCreationNotice = planCreationDiscardNotice(result.reason);
-        }
-      } catch {
-        if (disposed) return;
-        planCreationError = CHAT_PLAN_CREATION_FAILURE_COPY;
-      } finally {
-        if (!disposed) {
-          planCreationBusy = false;
-          render();
-        }
-      }
-    },
-    async openPlanCreationActivate() {
-      if (
-        disposed ||
-        planCreationBusy ||
-        !planCreationLoaded ||
-        planCreationDiscardConfirmationOpen ||
-        planCreationActivateConfirmationOpen ||
-        planCreation === null ||
-        planCreation.draft === null ||
-        planCreation.draftStale ||
-        planCreation.pendingCommitment !== null ||
-        planCreation.pendingCheck !== null ||
-        !planCreation.draft.weeks.some((week) => week.workouts.length > 0)
-      )
-        return;
-      const knowledge: ActivePlanKnowledge = { kind: "unknown" };
-      activePlanKnowledge = knowledge;
-      planCreationBusy = true;
-      planCreationError = null;
-      planCreationNotice = null;
-      render();
-      try {
-        const { active } = await (await input.clients.getClient()).call("plan.list", {});
-        if (disposed || activePlanKnowledge !== knowledge) return;
-        activePlanKnowledge =
-          active === null ? { kind: "none" } : { kind: "active", name: active.name };
-        planCreationActivateConfirmationOpen = true;
-      } catch {
-        if (disposed || activePlanKnowledge !== knowledge) return;
-        planCreationError =
-          "The current Plan could not be read. Refresh the Plan library before activating.";
-      }
-      planCreationBusy = false;
-      render();
-    },
-    cancelPlanCreationActivate() {
-      if (disposed || planCreationBusy || !planCreationActivateConfirmationOpen) return;
-      planCreationActivateConfirmationOpen = false;
-      planCreationError = null;
-      requestPlanCreationFocus("activate");
-      render();
-    },
-    async confirmPlanCreationActivate() {
-      if (
-        disposed ||
-        planCreationBusy ||
-        !planCreationActivateConfirmationOpen ||
-        activePlanKnowledge.kind === "unknown" ||
-        planCreation === null
-      )
-        return;
-      const library = input.readPlanLibrary?.();
-      if (library == null) {
-        planCreationError = "Read the Plan library and confirm again.";
+      if (!planCreationFlow.loaded()) await (planCreationLoadTask ?? runPlanCreationLoad());
+      if (planCreationFlow.model() === null) await planCreationFlow.start();
+      else {
+        planCreationFlow.requestFocus("step");
         render();
-        return;
       }
-      const incumbent =
-        library.active === null
-          ? null
-          : { planId: library.active.planId, version: library.active.version };
-      const target = planCreation;
-      if (
-        activationAttempt?.creationId !== target.creationId ||
-        activationAttempt.expectedVersion !== target.version
-      ) {
-        activationAttempt = {
-          commandId: globalThis.crypto.randomUUID(),
-          creationId: target.creationId,
-          expectedVersion: target.version,
-          incumbent,
-        };
-      }
-      planCreationBusy = true;
-      planCreationError = null;
-      render();
-      try {
-        await (await input.clients.getClient()).call("plan_creation.activate", activationAttempt);
-        if (disposed) return;
-        activationAttempt = null;
-      } catch (error) {
-        if (disposed) return;
-        const rejection =
-          error instanceof CoachRpcRemoteError &&
-          error.data !== null &&
-          typeof error.data === "object" &&
-          "code" in error.data
-            ? error.data.code
-            : null;
-        if (rejection === "commitments-pending" && error instanceof CoachRpcRemoteError) {
-          activationAttempt = null;
-          planCreationActivateConfirmationOpen = false;
-          planCreationError = error.message;
-          await loadPlanCreationBestEffort();
-        } else if (
-          rejection === "version-conflict" ||
-          rejection === "not-ready" ||
-          rejection === "command-conflict"
-        ) {
-          activationAttempt = null;
-          planCreationError =
-            rejection === "version-conflict"
-              ? "The Plan changed. Read the Plan library and confirm again."
-              : "Activation could not be saved locally. Your previous Plan is unchanged.";
-        } else {
-          planCreationError =
-            "The activation result could not be confirmed. The Plan library will show the current state after refresh.";
-        }
-        if (disposed) return;
-        await refreshPlanLibraryBestEffort();
-        if (disposed) return;
-        planCreationBusy = false;
-        render();
-        return;
-      }
-      planCreationActivateConfirmationOpen = false;
-      installPlanCreation(null, "start");
-      planCreationNotice = "Plan activated locally.";
-      planCreationBusy = false;
-      render();
-      await input.refreshPlan?.();
+      return !disposed && planCreationFlow.model() !== null;
     },
+    startPlanCreation: () => (decisionBlocksWork() ? Promise.resolve() : planCreationFlow.start()),
+    setPlanCreation: (setInput) => planCreationFlow.set(setInput),
+    quickChangePlanCreation: (change) => planCreationFlow.quickChange(change),
+    editPlanCreationStep: (step) => planCreationFlow.edit(step),
+    readPlanCreationLimits: (text) => planCreationFlow.readLimits(text),
+    removePlanCreationLimit: (index) => planCreationFlow.removeLimit(index),
+    confirmPlanCreationLimits: () => planCreationFlow.confirmLimits(),
+    openPlanCreationDiscard: () => planCreationFlow.openDiscard(),
+    cancelPlanCreationDiscard: () => planCreationFlow.cancelDiscard(),
+    confirmPlanCreationDiscard: () => planCreationFlow.confirmDiscard(),
+    openPlanCreationActivate: () => planCreationFlow.openActivate(),
+    cancelPlanCreationActivate: () => planCreationFlow.cancelActivate(),
+    confirmPlanCreationActivate: () => planCreationFlow.confirmActivate(),
     stop() {
       if (disposed || state.status !== "streaming" || state.activeTurn === null) return;
       activeStopRequest?.request();
@@ -2485,7 +1903,7 @@ export function createChatController(input: {
         state.status !== "interrupted" ||
         state.retryRequired != null ||
         state.activeTurn === null ||
-        planCreationBlocksWork()
+        planCreationFlow.blocksWork()
       ) {
         return activeTask ?? Promise.resolve();
       }
@@ -2506,7 +1924,7 @@ export function createChatController(input: {
             disposed ||
             state.status !== "interrupted" ||
             state.activeTurn?.requestKey !== requestKey ||
-            planCreationBlocksWork()
+            planCreationFlow.blocksWork()
           ) {
             return;
           }
@@ -2549,6 +1967,14 @@ export function createChatController(input: {
     },
     retryHydration() {
       return hydrator.retry();
+    },
+    async retryMigration() {
+      if (await migration.retry()) await hydrator.reload();
+    },
+    async historyErased() {
+      if (!disposed) state = reduceChatState(state, { type: "history-erased" });
+      const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", refreshDecision);
+      await Promise.all([hydrator.reload(), reread]);
     },
     async retryDecision() {
       if (disposed || decisionLoadTask !== undefined) return decisionLoadTask;

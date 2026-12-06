@@ -20,8 +20,8 @@ async function sentWorkout() {
 }
 
 function editedSteps(steps: string, range = "62-70%"): string {
-  const edited = steps.replace(/^- 70m 56-75%$/mu, `- 70m ${range}`);
-  if (edited === steps) throw new Error("Expected the Endurance ride's 70m main step at 56-75%");
+  const edited = steps.replace(/^- (\d+m) \d+-\d+%$/mu, `- $1 ${range}`);
+  if (edited === steps) throw new Error("Expected a timed step with a power range");
   return edited;
 }
 

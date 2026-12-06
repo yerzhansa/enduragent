@@ -1,50 +1,66 @@
+import type {
+  GetTimelinePageRpcParams,
+  GetTimelinePageRpcResult,
+  TimelinePageItem,
+  TranscriptPageEntry,
+} from "@enduragent/coach-contract";
 import { describe, expect, it, vi } from "vitest";
 import {
-  TRANSCRIPT_HYDRATION_PAGE_LIMIT,
+  TIMELINE_PAGE_LIMIT,
   createTranscriptHydrator,
   mergeHydratedMessages,
   type TranscriptHydrationSnapshot,
-  type TranscriptPage,
-  type TranscriptTurn,
 } from "../src/chat/hydration";
 import type { ChatTranscriptMessage } from "../src/turn-state";
 
-function turn(turnId: string): TranscriptTurn {
+type TurnEntry = Extract<TranscriptPageEntry, { readonly kind: "turn" }>;
+
+function turn(turnId: string, patch: Partial<TurnEntry> = {}): TurnEntry {
   return {
+    kind: "turn",
     turnId,
     completedAt: "2001-01-01T00:00:00.000Z",
     athleteText: `Athlete ${turnId}`,
     coachText: `Coach ${turnId}`,
+    ...patch,
   };
 }
 
-function page(turns: readonly TranscriptTurn[], nextCursor: string | null): TranscriptPage {
-  return { schemaVersion: 1, status: "page", turns, nextCursor };
+function item(seq: number, entry: TranscriptPageEntry): TimelinePageItem {
+  return { seq, localDay: "2001-01-01", entry };
 }
+
+function page(items: readonly TimelinePageItem[], reachedStart: boolean): GetTimelinePageRpcResult {
+  return { schemaVersion: 1, status: "page", items: [...items], reachedStart, reachedEnd: true };
+}
+
+const RESTART: GetTimelinePageRpcResult = { schemaVersion: 1, status: "restart-required" };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((onResolve, onReject) => {
+  const promise = new Promise<T>((onResolve) => {
     resolve = onResolve;
-    reject = onReject;
   });
-  return { promise, resolve, reject };
+  return { promise, resolve };
 }
 
 function subject(
-  readPage: (request: { cursor: string | null; limit: number }) => Promise<TranscriptPage>,
+  readPage: (request: GetTimelinePageRpcParams) => Promise<GetTimelinePageRpcResult>,
 ) {
   const snapshots: TranscriptHydrationSnapshot[] = [];
   const hydrator = createTranscriptHydrator({
     readPage,
     onChange: (snapshot) => snapshots.push(snapshot),
   });
-  return { hydrator, snapshots };
+  return { hydrator, snapshots, last: () => snapshots.at(-1)! };
 }
 
-describe("chat transcript hydration", () => {
-  it("hydrates v2 decision entries as the original athlete message and completed Coach response", async () => {
+function seqs(snapshot: TranscriptHydrationSnapshot): readonly number[] {
+  return snapshot.items.map((entry) => entry.seq);
+}
+
+describe("coach timeline hydration", () => {
+  it("hydrates decision entries as the original athlete message and completed Coach response", async () => {
     const decision = {
       decisionId: "decision-1",
       chatId: "desktop",
@@ -68,119 +84,120 @@ describe("chat transcript hydration", () => {
         },
       ],
     };
-    const { hydrator, snapshots } = subject(async () => ({
-      schemaVersion: 2,
-      status: "page",
-      turns: [],
-      entries: [
-        {
-          kind: "decision-requested",
-          recordedAt: "2001-01-01T00:00:00.000Z",
-          athleteText: "What should I do tomorrow?",
-          decision,
-        },
-        {
-          kind: "decision-answered",
-          recordedAt: "2001-01-01T00:01:00.000Z",
-          decisionId: "decision-1",
-          answer: { kind: "option", optionId: "recovery" },
-          consequence: "Tomorrow becomes a recovery day.",
-          continuationId: "continuation-1",
-        },
-        {
-          kind: "decision-continuation-completed",
-          recordedAt: "2001-01-01T00:02:00.000Z",
-          completedAt: "2001-01-01T00:02:00.000Z",
-          decisionId: "decision-1",
-          continuationId: "continuation-1",
-          turnId: "turn-1",
-          coachText: "We’ll keep tomorrow easy.",
-        },
-      ],
-      nextCursor: null,
-    }));
+    const { hydrator, last } = subject(async () =>
+      page(
+        [
+          item(1, {
+            kind: "decision-requested",
+            recordedAt: "2001-01-01T00:00:00.000Z",
+            athleteText: "What should I do tomorrow?",
+            decision,
+          }),
+          item(2, {
+            kind: "decision-answered",
+            recordedAt: "2001-01-01T00:01:00.000Z",
+            decisionId: "decision-1",
+            answer: { kind: "option", optionId: "recovery" },
+            consequence: "Tomorrow becomes a recovery day.",
+            continuationId: "continuation-1",
+          }),
+          item(3, {
+            kind: "decision-continuation-completed",
+            recordedAt: "2001-01-01T00:02:00.000Z",
+            completedAt: "2001-01-01T00:02:00.000Z",
+            decisionId: "decision-1",
+            continuationId: "continuation-1",
+            turnId: "turn-1",
+            coachText: "We’ll keep tomorrow easy.",
+          }),
+        ],
+        true,
+      ),
+    );
 
     await hydrator.start();
-    const snapshot = snapshots.at(-1)!;
-    expect(snapshot.entries).toHaveLength(3);
-    expect(mergeHydratedMessages(snapshot.turns, [], snapshot.entries)).toMatchObject([
+
+    expect(last().entries).toHaveLength(3);
+    expect(mergeHydratedMessages([], last().entries)).toMatchObject([
       { role: "athlete", text: "What should I do tomorrow?", historical: true },
       { role: "coach", text: "We’ll keep tomorrow easy.", historical: true },
     ]);
   });
 
-  it("loads the newest bounded page and exposes only its backward cursor", async () => {
-    const readPage = vi.fn(async () => page([turn("turn-3"), turn("turn-4")], "older"));
-    const { hydrator, snapshots } = subject(readPage);
+  it("reads the latest bounded page first", async () => {
+    const readPage = vi.fn(async () =>
+      page([item(3, turn("turn-3")), item(4, turn("turn-4"))], false),
+    );
+    const { hydrator, last } = subject(readPage);
 
     await hydrator.start();
 
     expect(readPage).toHaveBeenCalledWith({
-      cursor: null,
-      limit: TRANSCRIPT_HYDRATION_PAGE_LIMIT,
+      anchor: { kind: "latest" },
+      limit: TIMELINE_PAGE_LIMIT,
     });
-    expect(snapshots.at(-1)).toMatchObject({
+    expect(last()).toMatchObject({
       status: "ready",
-      turns: [{ turnId: "turn-3" }, { turnId: "turn-4" }],
-      nextCursor: "older",
+      reachedStart: false,
       revision: 1,
       change: "initial",
     });
+    expect(seqs(last())).toEqual([3, 4]);
   });
 
-  it("prepends one explicit page at a time without replacing stable newer turns", async () => {
-    const newest = [turn("turn-3"), turn("turn-4")];
-    const earlier = [turn("turn-1"), turn("turn-2")];
+  it("asks for the page before the oldest loaded entry and prepends it", async () => {
     const readPage = vi
       .fn()
-      .mockResolvedValueOnce(page(newest, "older"))
-      .mockResolvedValueOnce(page(earlier, null));
-    const { hydrator, snapshots } = subject(readPage);
+      .mockResolvedValueOnce(page([item(3, turn("turn-3")), item(4, turn("turn-4"))], false))
+      .mockResolvedValueOnce(page([item(1, turn("turn-1")), item(2, turn("turn-2"))], true));
+    const { hydrator, last } = subject(readPage);
 
     await hydrator.start();
-    const newerReferences = snapshots.at(-1)!.turns;
+    const newer = last().items;
     await hydrator.loadEarlier();
 
-    expect(readPage).toHaveBeenCalledTimes(2);
     expect(readPage.mock.calls[1]?.[0]).toEqual({
-      cursor: "older",
-      limit: TRANSCRIPT_HYDRATION_PAGE_LIMIT,
+      anchor: { kind: "before", seq: 3 },
+      limit: TIMELINE_PAGE_LIMIT,
     });
-    expect(snapshots.at(-1)?.turns.map(({ turnId }) => turnId)).toEqual([
-      "turn-1",
-      "turn-2",
-      "turn-3",
-      "turn-4",
-    ]);
-    expect(snapshots.at(-1)?.turns[2]).toBe(newerReferences[0]);
-    expect(snapshots.at(-1)?.turns[3]).toBe(newerReferences[1]);
-    expect(snapshots.at(-1)).toMatchObject({ nextCursor: null, change: "prepend" });
+    expect(seqs(last())).toEqual([1, 2, 3, 4]);
+    expect(last().items[2]).toBe(newer[0]);
+    expect(last().items[3]).toBe(newer[1]);
+    expect(last()).toMatchObject({ reachedStart: true, change: "prepend" });
   });
 
-  it("deduplicates exact records across overlapping pages without collapsing retry attempts", async () => {
-    const interrupted = {
-      ...turn("turn-recovered"),
-      coachText: "Partial",
-      delivery: "interrupted" as const,
-    };
-    const recovered = {
-      ...turn("turn-recovered"),
+  it("stops asking for earlier pages once the first entry is loaded", async () => {
+    const readPage = vi.fn(async () => page([item(1, turn("turn-1"))], true));
+    const { hydrator } = subject(readPage);
+
+    await hydrator.start();
+    await hydrator.loadEarlier();
+
+    expect(readPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops entries a later page repeats but keeps every retry attempt of a turn", async () => {
+    const interrupted = turn("turn-recovered", { coachText: "Partial", delivery: "interrupted" });
+    const recovered = turn("turn-recovered", {
       completedAt: "2001-01-01T00:01:00.000Z",
       coachText: "Recovered",
-    };
+    });
     const readPage = vi
       .fn()
-      .mockResolvedValueOnce(page([recovered, turn("turn-later")], "older"))
-      .mockResolvedValueOnce(page([interrupted, recovered], null));
-    const { hydrator, snapshots } = subject(readPage);
+      .mockResolvedValueOnce(page([item(2, recovered), item(3, turn("turn-later"))], false))
+      .mockResolvedValueOnce(page([item(1, interrupted), item(2, recovered)], true));
+    const { hydrator, last } = subject(readPage);
 
     await hydrator.start();
     await hydrator.loadEarlier();
 
-    expect(snapshots.at(-1)?.turns.map(({ turnId, coachText }) => [turnId, coachText])).toEqual([
-      ["turn-recovered", "Partial"],
-      ["turn-recovered", "Recovered"],
-      ["turn-later", "Coach turn-later"],
+    expect(seqs(last())).toEqual([1, 2, 3]);
+    expect(mergeHydratedMessages([], last().entries).map(({ id, text }) => [id, text])).toEqual([
+      ["history:athlete:turn-recovered", "Athlete turn-recovered"],
+      ["history:coach:turn-recovered", "Partial"],
+      ["history:coach:turn-recovered:attempt:2", "Recovered"],
+      ["history:athlete:turn-later", "Athlete turn-later"],
+      ["history:coach:turn-later", "Coach turn-later"],
     ]);
   });
 
@@ -202,7 +219,7 @@ describe("chat transcript hydration", () => {
       },
     ];
 
-    const merged = mergeHydratedMessages([turn("turn-1"), turn("turn-2")], live);
+    const merged = mergeHydratedMessages(live, [turn("turn-1"), turn("turn-2")]);
 
     expect(merged.map(({ id }) => id)).toEqual([
       "history:athlete:turn-1",
@@ -214,9 +231,7 @@ describe("chat transcript hydration", () => {
   });
 
   it("restores an interrupted coach response after relaunch", () => {
-    const interrupted = { ...turn("turn-stopped"), delivery: "interrupted" as const };
-
-    expect(mergeHydratedMessages([interrupted], [])).toEqual([
+    expect(mergeHydratedMessages([], [turn("turn-stopped", { delivery: "interrupted" })])).toEqual([
       {
         id: "history:athlete:turn-stopped",
         turnId: "turn-stopped",
@@ -236,110 +251,13 @@ describe("chat transcript hydration", () => {
     ]);
   });
 
-  it("relaunches a recovered durable turn with one athlete row and every Coach attempt", async () => {
-    const interrupted = {
-      ...turn("turn-recovered"),
-      athleteText: "First",
-      coachText: "Partial",
-      delivery: "interrupted" as const,
-    };
-    const recovered = {
-      ...turn("turn-recovered"),
-      completedAt: "2001-01-01T00:01:00.000Z",
-      athleteText: "First",
-      coachText: "Recovered",
-    };
-    const later = {
-      ...turn("turn-later"),
-      completedAt: "2001-01-01T00:02:00.000Z",
-      athleteText: "Later one\n\nLater two",
-      coachText: "Later reply",
-    };
-    const { hydrator, snapshots } = subject(async () =>
-      page([interrupted, recovered, later], null),
-    );
-
-    await hydrator.start();
-
-    expect(mergeHydratedMessages(snapshots.at(-1)!.turns, [])).toMatchObject([
-      { role: "athlete", text: "First", delivery: "complete" },
-      { role: "coach", text: "Partial", delivery: "interrupted" },
-      { role: "coach", text: "Recovered", delivery: "complete" },
-      { role: "athlete", text: "Later one\n\nLater two", delivery: "complete" },
-      { role: "coach", text: "Later reply", delivery: "complete" },
-    ]);
-  });
-
-  it("projects schema-v2 retry entries with one athlete row and unique Coach rows", async () => {
-    const interrupted = {
-      kind: "turn" as const,
-      ...turn("turn-recovered-v2"),
-      athleteText: "First",
-      coachText: "Partial",
-      delivery: "interrupted" as const,
-    };
-    const recovered = {
-      kind: "turn" as const,
-      ...turn("turn-recovered-v2"),
-      completedAt: "2001-01-01T00:01:00.000Z",
-      athleteText: "First",
-      coachText: "Recovered",
-    };
-    const readPage = vi
-      .fn()
-      .mockResolvedValueOnce({
-        schemaVersion: 2,
-        status: "page",
-        turns: [recovered],
-        entries: [recovered],
-        nextCursor: "older",
-      })
-      .mockResolvedValueOnce({
-        schemaVersion: 2,
-        status: "page",
-        turns: [interrupted, recovered],
-        entries: [interrupted, recovered],
-        nextCursor: null,
-      });
-    const { hydrator, snapshots } = subject(readPage);
-
-    await hydrator.start();
-    await hydrator.loadEarlier();
-
+  it("does not restore an empty athlete row for an interrupted decision continuation", () => {
     expect(
-      mergeHydratedMessages(snapshots.at(-1)!.turns, [], snapshots.at(-1)!.entries).map(
-        ({ id, role, text, delivery }) => ({ id, role, text, delivery }),
+      mergeHydratedMessages(
+        [],
+        [turn("turn-decision-stopped", { athleteText: "", delivery: "interrupted" })],
       ),
     ).toEqual([
-      {
-        id: "history:athlete:turn-recovered-v2",
-        role: "athlete",
-        text: "First",
-        delivery: "complete",
-      },
-      {
-        id: "history:coach:turn-recovered-v2",
-        role: "coach",
-        text: "Partial",
-        delivery: "interrupted",
-      },
-      {
-        id: "history:coach:turn-recovered-v2:attempt:2",
-        role: "coach",
-        text: "Recovered",
-        delivery: "complete",
-      },
-    ]);
-  });
-
-  it("does not restore an empty athlete row for an interrupted decision continuation", () => {
-    const interrupted = {
-      ...turn("turn-decision-stopped"),
-      athleteText: "",
-      delivery: "interrupted" as const,
-    };
-
-    expect(mergeHydratedMessages([interrupted], [])).toEqual([
       {
         id: "history:coach:turn-decision-stopped",
         turnId: "turn-decision-stopped",
@@ -351,77 +269,19 @@ describe("chat transcript hydration", () => {
     ]);
   });
 
-  it("preserves newer schema-v1 retry turns after an older schema-v2 page loads", async () => {
-    const interrupted = {
-      ...turn("turn-recovered-mixed"),
-      athleteText: "First",
-      coachText: "Partial",
-      delivery: "interrupted" as const,
-    };
-    const recovered = {
-      ...turn("turn-recovered-mixed"),
-      completedAt: "2001-01-01T00:01:00.000Z",
-      athleteText: "First",
-      coachText: "Recovered",
-    };
-    const later = {
-      ...turn("turn-later-mixed"),
-      completedAt: "2001-01-01T00:02:00.000Z",
-      athleteText: "Later one\n\nLater two",
-      coachText: "Later reply",
-    };
-    const older = {
-      kind: "turn" as const,
-      ...turn("turn-older-mixed"),
-      athleteText: "Older",
-      coachText: "Older reply",
-    };
-    const readPage = vi
-      .fn()
-      .mockResolvedValueOnce(page([interrupted, recovered, later], "older"))
-      .mockResolvedValueOnce({
-        schemaVersion: 2,
-        status: "page",
-        turns: [older],
-        entries: [older],
-        nextCursor: null,
-      });
-    const { hydrator, snapshots } = subject(readPage);
-
-    await hydrator.start();
-    await hydrator.loadEarlier();
-
-    expect(
-      mergeHydratedMessages([], [], snapshots.at(-1)!.entries).map(({ role, text, delivery }) => ({
-        role,
-        text,
-        delivery,
-      })),
-    ).toEqual([
-      { role: "athlete", text: "Older", delivery: "complete" },
-      { role: "coach", text: "Older reply", delivery: "complete" },
-      { role: "athlete", text: "First", delivery: "complete" },
-      { role: "coach", text: "Partial", delivery: "interrupted" },
-      { role: "coach", text: "Recovered", delivery: "complete" },
-      { role: "athlete", text: "Later one\n\nLater two", delivery: "complete" },
-      { role: "coach", text: "Later reply", delivery: "complete" },
-    ]);
-  });
-
   it("restores sent attachment cards on the athlete message after relaunch", () => {
-    const attached = {
-      ...turn("turn-attached"),
+    const attached = turn("turn-attached", {
       attachments: [
         {
           attachmentId: "attachment-1",
           displayName: "training-notes.txt",
-          kind: "document" as const,
-          extension: "txt" as const,
+          kind: "document",
+          extension: "txt",
         },
       ],
-    };
+    });
 
-    expect(mergeHydratedMessages([attached], [])).toMatchObject([
+    expect(mergeHydratedMessages([], [attached])).toMatchObject([
       {
         id: "history:athlete:turn-attached",
         role: "athlete",
@@ -432,103 +292,97 @@ describe("chat transcript hydration", () => {
     ]);
   });
 
-  it("clears stale history and restarts from newest once after a reset signal", async () => {
-    const recovery = deferred<TranscriptPage>();
+  it("clears a stale page and reads the latest page once after a restart signal", async () => {
+    const recovery = deferred<GetTimelinePageRpcResult>();
     const readPage = vi
       .fn()
-      .mockResolvedValueOnce(page([turn("turn-3"), turn("turn-4")], "older"))
-      .mockResolvedValueOnce({
-        schemaVersion: 1,
-        status: "restart-required",
-        turns: [],
-        nextCursor: null,
-      })
+      .mockResolvedValueOnce(page([item(3, turn("turn-3")), item(4, turn("turn-4"))], false))
+      .mockResolvedValueOnce(RESTART)
       .mockImplementationOnce(() => recovery.promise);
-    const { hydrator, snapshots } = subject(readPage);
+    const { hydrator, last } = subject(readPage);
     await hydrator.start();
 
     const loading = hydrator.loadEarlier();
     await vi.waitFor(() => {
-      expect(snapshots.at(-1)).toMatchObject({
-        turns: [],
-        status: "loading",
-        change: "clear",
-      });
+      expect(last()).toMatchObject({ items: [], status: "loading", change: "clear" });
     });
     expect(readPage).toHaveBeenCalledTimes(3);
-    expect(readPage.mock.calls[2]?.[0]).toMatchObject({ cursor: null });
+    expect(readPage.mock.calls[2]?.[0]).toMatchObject({ anchor: { kind: "latest" } });
 
-    recovery.resolve(page([turn("turn-8")], null));
+    recovery.resolve(page([item(8, turn("turn-8"))], true));
     await loading;
 
-    expect(snapshots.at(-1)).toMatchObject({
-      turns: [{ turnId: "turn-8" }],
-      status: "ready",
-      change: "initial",
-    });
+    expect(seqs(last())).toEqual([8]);
+    expect(last()).toMatchObject({ status: "ready", change: "initial" });
   });
 
-  it("does not loop when the one newest-page recovery also requests a restart", async () => {
-    const restart: TranscriptPage = {
-      schemaVersion: 1,
-      status: "restart-required",
-      turns: [],
-      nextCursor: null,
-    };
-    const readPage = vi.fn(async () => restart);
-    const { hydrator, snapshots } = subject(readPage);
+  it("does not loop when the latest page also asks for a restart", async () => {
+    const readPage = vi.fn(async () => RESTART);
+    const { hydrator, last } = subject(readPage);
 
     await hydrator.start();
 
     expect(readPage).toHaveBeenCalledTimes(2);
-    expect(snapshots.at(-1)).toMatchObject({ status: "failed", turns: [] });
+    expect(last()).toMatchObject({ status: "failed", items: [] });
   });
 
-  it("retries the newest page after reset recovery fails", async () => {
-    const restart: TranscriptPage = {
-      schemaVersion: 1,
-      status: "restart-required",
-      turns: [],
-      nextCursor: null,
-    };
+  it("retries the latest page after the restart read fails", async () => {
     const readPage = vi
       .fn()
-      .mockResolvedValueOnce(page([turn("turn-2")], "older"))
-      .mockResolvedValueOnce(restart)
+      .mockResolvedValueOnce(page([item(2, turn("turn-2"))], false))
+      .mockResolvedValueOnce(RESTART)
       .mockRejectedValueOnce(new Error("internal detail"))
-      .mockResolvedValueOnce(page([turn("turn-8")], null));
-    const { hydrator, snapshots } = subject(readPage);
+      .mockResolvedValueOnce(page([item(8, turn("turn-8"))], true));
+    const { hydrator, last } = subject(readPage);
     await hydrator.start();
 
     await hydrator.loadEarlier();
-    expect(snapshots.at(-1)).toMatchObject({ status: "failed", turns: [] });
+    expect(last()).toMatchObject({ status: "failed", items: [] });
 
     await hydrator.retry();
 
-    expect(readPage.mock.calls[3]?.[0]).toMatchObject({ cursor: null });
-    expect(snapshots.at(-1)).toMatchObject({
-      status: "ready",
-      turns: [{ turnId: "turn-8" }],
-    });
+    expect(readPage.mock.calls[3]?.[0]).toMatchObject({ anchor: { kind: "latest" } });
+    expect(seqs(last())).toEqual([8]);
+    expect(last().status).toBe("ready");
   });
 
-  it("keeps failures non-fatal and retries only the failed page", async () => {
+  it("keeps an earlier-page failure non-fatal and retries only that page", async () => {
     const readPage = vi
       .fn()
+      .mockResolvedValueOnce(page([item(5, turn("turn-5"))], false))
       .mockRejectedValueOnce(new Error("internal detail"))
-      .mockResolvedValueOnce(page([turn("turn-1")], null));
-    const { hydrator, snapshots } = subject(readPage);
+      .mockResolvedValueOnce(page([item(4, turn("turn-4"))], true));
+    const { hydrator, last } = subject(readPage);
 
     await hydrator.start();
-    expect(snapshots.at(-1)).toMatchObject({ status: "failed", turns: [] });
+    await hydrator.loadEarlier();
+    expect(last()).toMatchObject({ status: "failed" });
+    expect(seqs(last())).toEqual([5]);
 
     await hydrator.retry();
 
-    expect(readPage).toHaveBeenCalledTimes(2);
-    expect(readPage.mock.calls[1]?.[0]).toMatchObject({ cursor: null });
-    expect(snapshots.at(-1)).toMatchObject({
-      status: "ready",
-      turns: [{ turnId: "turn-1" }],
-    });
+    expect(readPage.mock.calls[2]?.[0]).toMatchObject({ anchor: { kind: "before", seq: 5 } });
+    expect(seqs(last())).toEqual([4, 5]);
+    expect(last().status).toBe("ready");
+  });
+
+  it("reloads from the latest page and ignores a page still in flight", async () => {
+    const stale = deferred<GetTimelinePageRpcResult>();
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(5, turn("turn-5"))], false))
+      .mockImplementationOnce(() => stale.promise)
+      .mockResolvedValueOnce(page([item(9, turn("turn-9"))], true));
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    const earlier = hydrator.loadEarlier();
+    await hydrator.reload();
+    stale.resolve(page([item(4, turn("turn-4"))], true));
+    await earlier;
+
+    expect(readPage.mock.calls[2]?.[0]).toMatchObject({ anchor: { kind: "latest" } });
+    expect(seqs(last())).toEqual([9]);
+    expect(last()).toMatchObject({ status: "ready", change: "initial" });
   });
 });

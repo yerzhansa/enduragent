@@ -91,18 +91,21 @@ export type PeriodizationProfile = Pick<
 
 export interface PeriodizedWeek {
   readonly focus: CycleFocus;
+  readonly phase: CycleFocus;
   readonly load: number;
 }
 
 export function periodizedWeeks(
   profile: PeriodizationProfile,
   totalWeeks: number,
+  model: PeriodizationModel = selectPeriodizationModel(profile, totalWeeks),
 ): PeriodizedWeek[] {
-  const phases = buildPhases(profile, totalWeeks, selectPeriodizationModel(profile, totalWeeks), 7);
+  const phases = buildPhases(profile, totalWeeks, model, 7);
   const taper = phases.at(-1)?.focus === "taper" ? (phases.at(-1)?.durationWeeks ?? 0) : 0;
   const weeks = phases.flatMap((phase, index) =>
     Array.from({ length: phase.durationWeeks }, () => ({
       focus: phase.focus,
+      phase: phase.focus,
       multiplier: phaseVolumeMultiplier(index, phases.length, taper > 0),
     })),
   );
@@ -110,11 +113,15 @@ export function periodizedWeeks(
   const { build } = BUILD_RECOVERY_RATIOS[profile.experienceLevel];
   const shaped = weeks.map((week, index) =>
     week.focus !== "taper" && (index + 1) % (build + 1) === 0 && index !== lastBeforeTaper
-      ? { focus: "recovery" as const, multiplier: VOLUME_PROGRESSION.recovery }
+      ? { ...week, focus: "recovery" as const, multiplier: VOLUME_PROGRESSION.recovery }
       : week,
   );
   const peak = Math.max(...shaped.map((week) => week.multiplier));
-  return shaped.map((week) => ({ focus: week.focus, load: week.multiplier / peak }));
+  return shaped.map((week) => ({
+    focus: week.focus,
+    phase: week.phase,
+    load: week.multiplier / peak,
+  }));
 }
 
 function buildPhases(

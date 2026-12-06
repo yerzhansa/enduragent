@@ -5,12 +5,13 @@ The full policy, covering both the website and the software, is at
 heartbeats made by the self-hosted bot and official Desktop releases.
 
 Your training data stays on your machine. There is no Enduragent account and no server of ours
-that holds your training history. The terminal app and the self-hosted Telegram bot send anonymous
-usage counts, such as app opened or message sent
-([listed below](#terminal-app-and-self-hosted-bot-usage-events)), never message text, your Plan,
-your rides or keys; set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn them off, and they
-are always off on CI. Your prompt and the training numbers in it go to the model provider you
-chose; your intervals.icu key goes to intervals.icu.
+that holds your training history. The Desktop app keeps your conversation with the coach in its
+local database on this computer, and Settings › Conversation & time › Delete history removes it.
+The terminal app and the self-hosted Telegram bot send anonymous usage counts, such as app opened
+or message sent ([listed below](#terminal-app-and-self-hosted-bot-usage-events)), never message
+text, your Plan, your rides or keys; set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn them
+off, and they are always off on CI. Your prompt and the training numbers in it go to the model
+provider you chose; your intervals.icu key goes to intervals.icu.
 
 Access to a self-hosted Telegram bot is limited to an allowlist you control — see
 [telegram.md](./telegram.md).
@@ -76,9 +77,8 @@ fields listed here:
 | Where | Events |
 | --- | --- |
 | Whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
-| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
-| Past chats | `page_opened` |
-| Calendar | `page_opened`; `plan_created`; `change_set_decided` |
+| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `plan_creation_step_reached` (the step of making a new Plan you reached: goal, week, limits, or draft); `plan_creation_week_accepted` (you accepted your usual week, and where it came from: history, preference, preset, or athlete); `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
+| Calendar | `page_opened`; `plan_created`; `change_set_decided`; `life_happened_applied` (the "Life happened" option you used on today's workout: `only-45-min`, `cant-ride` or `tired-or-sick`; never the workout or its duration); `life_happened_undone` (you undid it); `keep_it_easy_decided` (you started or ended-early "Keep it easy until I feel better") |
 | Activity review | `page_opened`; `activity_review_opened` |
 | Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |
 | Telegram bot the app runs | `app_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (the same fields as in Coach); `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`) |

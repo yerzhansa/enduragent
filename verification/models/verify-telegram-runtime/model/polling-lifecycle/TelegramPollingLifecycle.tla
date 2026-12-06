@@ -310,7 +310,7 @@ TriggerUpdatePrimary ==
   /\ lastEvent' = "update-installing"
   /\ UNCHANGED <<gen, currentInLedger, stopInFlight, batchPending, inlineCmd, shutdownPhase>>
 
-\* updater.ts selfUpdate(): npm install -g succeeds and calls process.exit(0).
+\* updater.ts selfUpdate(): npm install -g succeeds; telegram.ts then exits through release.shutdown() (makeBotShutdown).
 UpdateInstallSucceeds ==
   /\ updatePhase = "installing"
   /\ updatePhase' = "none"
@@ -321,7 +321,7 @@ UpdateInstallSucceeds ==
        batchPending, inlineCmd, shutdownPhase
      >>
 
-\* updater.ts selfUpdate(): npm install -g throws after stopPolling() already stopped the bot.
+\* updater.ts selfUpdate(): npm install -g throws after stopPolling() already stopped the bot; telegram.ts replies and exits through release.shutdown().
 UpdateInstallFails ==
   /\ updatePhase = "installing"
   /\ updatePhase' = "none"
@@ -394,7 +394,7 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* Finding TG-1 (CRITICAL):
+\* Guard (Finding TG-1 fixed):
 \* /update requires isPrimaryOperator, never leaves the bot a dead silent zombie
 \* when release.install fails, and runs clean shutdown (closeRuntime/markCleanShutdown)
 \* before exiting on success.

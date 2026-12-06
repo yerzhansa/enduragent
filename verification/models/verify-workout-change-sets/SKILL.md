@@ -11,16 +11,16 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log 161fde5cb..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log 5ab4ad552..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `161fde5cb`
+**Last confirmed sync commit:** `5ab4ad552`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
-| `model/change-set/WorkoutChangeSetLifecycle.tla` | 12-state persistent store, revision/abandon, uncertain recovery, crash after final write, retry preflight drift, `serial` + `close()` queue drain, single-use token binding, intervals.icu account binding | `packages/core/src/workout-change-sets/service.ts` (`WorkoutChangeSets`, `serial`, `verifyAccount`, `preflight`, `execute`, `recoverRecords`, `readPending`, `prepare`, `settleTurn`, `review`, `acknowledgeDelivery`, `resolve`, `close`) |
-| `model/channel-approval/ChannelApprovalHandshake.tla` | Telegram & Terminal delivery, blocked-notice re-emission & dismissal, `/start` + `resetSession` coupling (`WorkoutChangeSets` & `ConfirmationGate`), Terminal readline `control` arming & bare `yes`/`no` handling | `packages/core/src/workout-change-sets/service.ts` (`review`, `acknowledgeDelivery`, `resolve`); `packages/core/src/channels/workout-approval.ts` (`deliverWorkoutReview`, `createTerminalWorkoutApproval`); `packages/core/src/channels/telegram.ts` (`runTurn`, `presentWorkoutReview`, `/start`, `wc:` callback, `cg:` callback); `packages/core/src/run-binary.ts` (`_promptProposalConfirm`, `terminalWorkoutApproval`, readline `line` handler); `packages/core/src/agent/confirmation-gate.ts` (`ConfirmationGate`); `packages/engine/src/agent/coach-agent.ts` (`resetSession`) |
+| `model/change-set/WorkoutChangeSetLifecycle.tla` | 12-state persistent store, revision/abandon with rollback to the prior proposal, uncertain recovery and cancel, crash after final write, retry preflight drift, `serial` + `close()` queue drain, single-use token binding, intervals.icu account binding | `packages/core/src/workout-change-sets/service.ts` (`WorkoutChangeSets`, `serial`, `verifyAccount`, `preflight`, `execute`, `recoverRecords`, `rollback`, `readPending`, `prepare`, `settleTurn`, `review`, `acknowledgeDelivery`, `resolve`, `close`) |
+| `model/channel-approval/ChannelApprovalHandshake.tla` | Telegram & Terminal delivery, blocked-notice single delivery & cancel-only control, `/start` + `resetSession` coupling (`WorkoutChangeSets.discard` & `ConfirmationGate.clear`), Terminal readline `control` arming & bare `yes`/`no` handling | `packages/core/src/workout-change-sets/service.ts` (`review`, `acknowledgeDelivery`, `resolve`, `discard`); `packages/core/src/channels/workout-approval.ts` (`deliverWorkoutReview`, `createTerminalWorkoutApproval`); `packages/core/src/channels/telegram.ts` (`runTurn`, `presentWorkoutReview`, `/start`, `wc:` callback, `cg:` callback); `packages/core/src/run-binary.ts` (`_promptProposalConfirm`, `terminalWorkoutApproval`, readline `line` handler); `packages/core/src/agent/confirmation-gate.ts` (`ConfirmationGate`, including `clear`); `packages/engine/src/agent/coach-agent.ts` (`resetSession`) |
 
 ## One-command run
 
@@ -43,34 +43,31 @@ node verification/models/verify-workout-change-sets/scripts/check.ts --confirm
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, holding guards hold, documented open findings break for their known causes and hold when fixed, all witnesses and broken mutants fail as expected, and fingerprints match `161fde5cb`.
+- `0`: live code facts match committed `.cfg` files, all ten rules hold as regression guards (no open findings), all witnesses and broken mutants fail as expected, and fingerprints match `5ab4ad552`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/` on first run; override via `JAVA` and `TLA2TOOLS`).
-- `3`: a covered function changed since `161fde5cb` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `5ab4ad552` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 
-### Open baseline findings (confirmed breaking on `161fde5cb`; hold when fixed)
+### Open findings
 
-Do **not** weaken an invariant to make a finding disappear. Fix the product code, verify `scripts/facts.ts` flips the corresponding flag to `true`, update the model's `.cfg`, and remove `finding` from `breaksWhen` so the rule becomes a permanent regression guard.
-
-| Rule | Finding | Severity | Model | Property & Harm |
-| --- | --- | --- | --- | --- |
-| `UncertainStateAlwaysRecoverable` | `WCS-1` | CRITICAL | `change-set` | Uncertain writes never permanently trap the chat: a `delete` confirmed `NotFound` resolves, and dropped writes offer a cancel/dismiss escape. *Harm:* `prepare()` refuses forever and no cancel button exists. |
-| `FailedRevisionPreservesPriorProposal` | `WCS-2` | CRITICAL | `change-set` | A failed or crashed `revise`/`replace` turn preserves the athlete's prior active proposal, and an `abandoned` set never leaks `finished` receipts into a later unrelated `complete` set. *Harm:* prior proposal is wiped to `abandoned`, and the next unrelated set claims old finished writes. |
-| `BlockedStateDoesNotTrapOrSpamChat` | `WCS-3` | HIGH | `channel-approval` | A `blocked` proposal offers a cancel/dismiss path and does not re-emit its blocked notice on every subsequent unrelated chat reply. *Harm:* every unrelated Telegram/CLI reply spams the blocked error forever with no cancel control. |
-| `SessionResetClearsPendingApprovals` | `WCS-4` | HIGH | `channel-approval` | `/start` (`resetSession`) clears or cancels stale pending `WorkoutChangeSets` and `ConfirmationGate` proposals from the previous conversation. *Harm:* old buttons still execute prior-conversation mutations and replies re-prompt stale confirmations. |
-| `CrashAfterLastWriteRecoversCompleted` | `WCS-5` | MEDIUM | `change-set` | Crashing between `preflighting(pending=[])` and `completed` after the final write recovers as `completed`. *Harm:* restart surfaces a bogus 0-item `retry-ready` proposal. |
-| `RetryPreflightDriftPreservesRetryMode` | `WCS-6` | MEDIUM | `change-set` | Preflight drift (`checked.changed`) during a `retry` preserves `retry-ready` mode instead of downgrading to `review-ready`. *Harm:* re-arms initial approval and double-fires `onDecision("approved")`. |
-| `TerminalApprovalNeverHijacksReply` | `WCS-8` | HIGH | `channel-approval` | Terminal approval clears stale `control` when a set is abandoned/changed and never treats bare `"yes"`/`"no"` replies as immediate calendar execution. *Harm:* answering a coach question with `"yes"`/`"no"` immediately writes/cancels workouts, and stale `control` swallows later CLI input. |
+None. The seven findings `WCS-1`, `WCS-2`, `WCS-3`, `WCS-4`, `WCS-5`, `WCS-6`, and `WCS-8` are fixed, and their rules are now permanent regression guards. If a new finding is documented later, tag its cause with `finding` in `scripts/facts.ts`, keep its `.cfg` flag at the value the code has, and list it here. Do **not** weaken an invariant to make a finding disappear.
 
 ### Holding regression guards (must stay green)
 
-| Rule | Model | Property & Harm |
-| --- | --- | --- |
-| `CloseWaitsForAllQueuedOps` | `change-set` | `service.close()` awaits the active `queue` before setting `closed = true` and closing the store, and `serial()` rejects operations queued after `close()` once JS Promise FIFO settlement runs (verified live in Node). *Harm:* removing `await queue` or `if (closed)` lets a store write execute after shutdown releases the writer lock. |
-| `TokenBoundSingleUseApproval` | `change-set` | `resolve()` acts only when the record is `awaiting-approval` with a matching token digest, and claims `preflighting` before async I/O so the same token cannot execute twice. *Harm:* replaying or double-tapping a button duplicates calendar writes or acts on a superseded proposal. |
-| `AccountChangeBlocksExecution` | `change-set` | If the intervals.icu account identity changes before `preflight()`, execution transitions to `blocked` and writes zero workouts. *Harm:* writes one athlete's planned workouts to a different intervals.icu account. |
+| Rule | Fixed finding | Model | Property & Harm |
+| --- | --- | --- | --- |
+| `UncertainStateAlwaysRecoverable` | `WCS-1` | `change-set` | Uncertain writes never permanently trap the chat: a `delete` whose target is `NotFound` on restart is recorded as `observed-desired-state` (never as a confirmed coach deletion), and an unverifiable write is shown once with a cancel-only control. *Harm if broken:* `prepare()` refuses forever and no cancel button exists. |
+| `FailedRevisionPreservesPriorProposal` | `WCS-2` | `change-set` | A failed or crashed `revise`/`replace` turn rolls back to the athlete's prior active proposal (saved as `prior` on the staged record), and a fresh `complete` set never inherits `finished` receipts from an `abandoned` set. *Harm if broken:* the prior proposal is wiped to `abandoned`, and the next unrelated set claims old finished writes. |
+| `CrashAfterLastWriteRecoversCompleted` | `WCS-5` | `change-set` | Crashing between `preflighting(pending=[])` and `completed` after the final write recovers as `completed`. *Harm if broken:* restart surfaces a bogus 0-item `retry-ready` proposal. |
+| `RetryPreflightDriftPreservesRetryMode` | `WCS-6` | `change-set` | Preflight drift (`checked.changed`) during a `retry` keeps `retry-ready` mode instead of downgrading to `review-ready`. *Harm if broken:* re-arms initial approval and double-fires `onDecision("approved")`. |
+| `BlockedStateDoesNotTrapOrSpamChat` | `WCS-3` | `channel-approval` | A `blocked` result is delivered once through the delivery handshake, offers a cancel-only control, and is shown again only on an explicit resend. *Harm if broken:* every unrelated Telegram/CLI reply repeats the blocked error forever with no cancel control. |
+| `SessionResetClearsPendingApprovals` | `WCS-4` | `channel-approval` | After a successful `/start` reset, Telegram calls `WorkoutChangeSets.discard()` and `ConfirmationGate.clear()` for the chat, so old buttons run nothing. `/start` runs in `dispatch()`, so `wc:` and `cg:` taps that arrive during the reset wait behind its engine-start slot. *Harm if broken:* old buttons still execute prior-conversation mutations and replies re-prompt stale confirmations. |
+| `TerminalApprovalNeverHijacksReply` | `WCS-8` | `channel-approval` | Terminal approval drops a stale `control` when a review is delivered without a new control, and accepts only `approve`, `retry`, and `cancel` (never bare `yes`/`no`). *Harm if broken:* answering a coach question with `yes`/`no` writes or cancels workouts, and a stale `control` swallows later CLI input. |
+| `CloseWaitsForAllQueuedOps` | none | `change-set` | `service.close()` awaits the active `queue` before setting `closed = true` and closing the store, and `serial()` rejects operations queued after `close()` once JS Promise FIFO settlement runs (verified live in Node). *Harm if broken:* removing `await queue` or `if (closed)` lets a store write execute after shutdown releases the writer lock. |
+| `TokenBoundSingleUseApproval` | none | `change-set` | `resolve()` acts only when the record is `awaiting-approval` with a matching token digest, and claims `preflighting` before async I/O so the same token cannot execute twice. *Harm if broken:* replaying or double-tapping a button duplicates calendar writes or acts on a superseded proposal. |
+| `AccountChangeBlocksExecution` | none | `change-set` | If the intervals.icu account identity changes before `preflight()`, execution transitions to `blocked` and writes zero workouts. *Harm if broken:* writes one athlete's planned workouts to a different intervals.icu account. |
 
 ## Telling a real bug from a modeling error
 

@@ -5,6 +5,7 @@ import {
   isoDay,
   launch,
   openCalendar,
+  openWorkoutCard,
   rideKey,
   snap,
   type Playwright,
@@ -71,7 +72,7 @@ async function launchWithPlan(playwright: Playwright): Promise<{
 }
 
 async function openCard(scenario: Scenario, workout: Picked): Promise<Locator> {
-  await scenario.page.locator(`[data-workout-id="${workout.id}"]`).click();
+  await openWorkoutCard(scenario.page, scenario.page.locator(`[data-workout-id="${workout.id}"]`));
   const card = scenario.page.getByRole("dialog", { name: workout.name, exact: true });
   await expect(card, "clicking a workout opens no card").toBeVisible();
   return card;

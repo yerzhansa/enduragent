@@ -1,6 +1,8 @@
 import type { PlanChangeEventSource } from "@enduragent/coach-contract";
 import type { GoalEventCandidateSource } from "./plan-creation-operations.js";
 
+const PRIORITIES = { RACE_A: "A", RACE_B: "B", RACE_C: "C" } as const;
+
 export function createGoalEventCandidateSource(deps: {
   eventSources: { read(): Promise<readonly PlanChangeEventSource[]> };
   today(): string;
@@ -16,7 +18,7 @@ export function createGoalEventCandidateSource(deps: {
             left.name.localeCompare(right.name) ||
             left.providerId.localeCompare(right.providerId),
         )
-        .map(({ name, date }) => ({ name, date, sourceLabel: "Intervals.icu event" }));
+        .map(({ name, date, category }) => ({ name, date, priority: PRIORITIES[category] }));
     },
   };
 }

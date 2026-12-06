@@ -4,7 +4,7 @@
 (*                                                                         *)
 (* One streaming chat reply, one Stop, one coach change (a model change    *)
 (* from Settings, a key delete, or a ChatGPT activation), one runtime-     *)
-(* config read and one transcript read, on one coach process.              *)
+(* config read and one decision read, on one coach process.                *)
 (*                                                                         *)
 (* Granularity follows the JavaScript event loop. A step is one run of     *)
 (* code between two awaits. "Macro" steps are things that arrive from      *)
@@ -19,9 +19,9 @@
 (*   Stop client call 10 s   (packages/coach-client/src/call-timeouts.ts:8)  *)
 (*   ChatGPT activation 10 s (apps/desktop/src/main/chatgpt-auth.ts:26)    *)
 (*   coach deadline 25 s     (packages/coach/src/operations.ts:165-168)    *)
-(*   configureRuntime 30 s   (packages/coach-client/src/call-timeouts.ts:45) *)
-(*   getRuntimeConfig and transcript reads 30 s, started after the change  *)
-(*   (packages/coach-client/src/call-timeouts.ts:29,47), so they fire      *)
+(*   configureRuntime 30 s   (packages/coach-client/src/call-timeouts.ts:46) *)
+(*   getRuntimeConfig and decision reads 30 s, started after the change    *)
+(*   (packages/coach-client/src/call-timeouts.ts:24,48), so they fire      *)
 (*   only after the coach deadline.                                        *)
 (*                                                                         *)
 (* Each design constant is one fix point. FALSE is the code at the sync    *)
@@ -32,7 +32,7 @@ EXTENDS Naturals, TLC
 CONSTANTS
     ChangeKinds,               \* subset of {"model-change", "key-delete", "chatgpt-activation"}
     StopBypassesAdmission,     \* stopChat runs on the active bundle without awaiting admission
-    ReadsBypassAdmission,      \* transcript reads run on the active bundle without awaiting admission
+    ReadsBypassAdmission,      \* getCoachDecision runs on the active bundle without awaiting admission
     RuntimeConfigReadOffLane,  \* getRuntimeConfig does not wait on the serialized lane
     QueueCallsBypassAdmission, \* getChatQueue and enqueueChatMessage run without awaiting admission
     ReplaceHonoursDeadline,    \* replace() stops waiting for the drain when the change's signal aborts
@@ -58,7 +58,7 @@ VARIABLES
     clientGaveUp,   \* the desktop's call for the change timed out
     barrier,        \* replace()'s admission barrier: "none", "held", "released"
     cfgRead,        \* getRuntimeConfig: "absent", "queued", "answered", "timed-out"
-    pageRead,       \* getTranscriptPage: "absent", "admitting", "answered", "timed-out"
+    pageRead,       \* getCoachDecision: "absent", "admitting", "answered", "timed-out"
     pageCapture,
     queueCall,      \* getChatQueue or enqueueChatMessage: "absent", "admitting", "answered", "timed-out"
     queueCapture,
@@ -250,7 +250,7 @@ CfgReadTimesOut == \* onboarding-ipc.ts then reports active as null: Coach shows
                    kind, aborted, deadlineFired, clientGaveUp, barrier, pageRead,
                    pageCapture, coachParts, desktop, windowParts>>
 
-PageReadArrives == \* getTranscriptPage, runtime-bundle.ts:117-118
+PageReadArrives == \* getCoachDecision, runtime-bundle.ts:115
     /\ Settled /\ pageRead = "absent"
     /\ pageRead' = "admitting"
     /\ pageCapture' = IF ReadsBypassAdmission THEN "open" ELSE Capture

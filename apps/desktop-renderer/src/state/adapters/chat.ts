@@ -1,5 +1,11 @@
-import type { CoachDecisionReadModel, TranscriptPageEntry } from "@enduragent/coach-contract";
+import type {
+  CoachDecisionReadModel,
+  TimelinePageItem,
+  TranscriptPageEntry,
+} from "@enduragent/coach-contract";
 import {
+  CHAT_DRAFT_PLACEHOLDER_COPY,
+  CHAT_MESSAGE_PLACEHOLDER_COPY,
   CHAT_SEND_CONNECTING_COPY,
   type ChatView,
   type ChatViewControls,
@@ -304,7 +310,7 @@ function liveTurns(messages: readonly ChatMessageView[]): LiveTurns {
 }
 
 function historicalTimeline(
-  entries: readonly TranscriptPageEntry[],
+  items: readonly TimelinePageItem[],
   liveDecisionIds: ReadonlySet<string>,
   live: LiveTurns,
 ): readonly ChatTranscriptItemView[] {
@@ -315,7 +321,7 @@ function historicalTimeline(
   >();
   const turnAttempts = new Map<string, number>();
   const timeline: ChatTranscriptItemView[] = [];
-  for (const entry of entries) {
+  for (const { entry, localDay } of items) {
     if (entry.kind === "turn") {
       if (live.sentTurnIds.has(entry.turnId)) continue;
       const attempt = (turnAttempts.get(entry.turnId) ?? 0) + 1;
@@ -330,6 +336,7 @@ function historicalTimeline(
           message: {
             id: historyAthleteId(entry.turnId),
             occurredAtMs: Date.parse(entry.completedAt),
+            localDay,
             turnId: entry.turnId,
             role: "athlete",
             delivery: "complete",
@@ -349,6 +356,7 @@ function historicalTimeline(
               ? `history:coach:${entry.turnId}`
               : `history:coach:${entry.turnId}:attempt:${attempt}`,
           occurredAtMs: Date.parse(entry.completedAt),
+          localDay,
           turnId: entry.turnId,
           role: "coach",
           delivery: entry.delivery ?? "complete",
@@ -371,6 +379,7 @@ function historicalTimeline(
           message: {
             id: `history:decision-athlete:${entry.decision.decisionId}`,
             occurredAtMs: Date.parse(entry.recordedAt),
+            localDay,
             role: "athlete",
             delivery: "complete",
             historical: true,
@@ -390,6 +399,7 @@ function historicalTimeline(
         choice: {
           id: entry.decisionId,
           occurredAtMs: Date.parse(entry.recordedAt),
+          localDay,
           label: "Question skipped",
           consequence: "No coaching choice was applied.",
           skipped: true,
@@ -413,6 +423,7 @@ function historicalTimeline(
           choice: {
             id: entry.decisionId,
             occurredAtMs: Date.parse(savedAnswer.recordedAt),
+            localDay,
             label,
             consequence: answer.kind === "custom" ? null : savedAnswer.consequence,
             skipped: false,
@@ -426,6 +437,7 @@ function historicalTimeline(
         message: {
           id: `history:decision-coach:${entry.continuationId}`,
           occurredAtMs: Date.parse(entry.completedAt),
+          localDay,
           turnId: entry.turnId,
           role: "coach",
           delivery: "complete",
@@ -494,7 +506,7 @@ export function createChatViewAdapter(input: {
       planNotice: planCreation?.notice,
       planError: planCreation?.error,
       planValueMissing: planCreation?.value == null,
-      entries: hydration?.entries ?? [],
+      entries: (hydration?.items ?? []).map((item) => item.entry),
     });
     const visible = state.messages.filter(
       (message) => message.role === "athlete" || message.text.length > 0,
@@ -546,7 +558,7 @@ export function createChatViewAdapter(input: {
       ),
     );
     const historicalItems = historicalTimeline(
-      hydration?.entries ?? [],
+      hydration?.items ?? [],
       liveDecisionIds,
       liveTurns(messages),
     );
@@ -592,20 +604,9 @@ export function createChatViewAdapter(input: {
       planCreationItems,
     );
     const timeline = stampRecoveredTimeline(conversationItems, recovery);
-    const planCreationPaused = planCreation?.paused ?? false;
-    const planCreationEditingKey = planCreation?.editingKey ?? null;
     const planCreationBlocksWork =
       planCreation?.discardConfirmationOpen === true ||
-      planCreation?.activateConfirmationOpen === true ||
-      (!planCreationPaused &&
-        planCreation?.value != null &&
-        (planCreationEditingKey !== null || planCreation.value.openQuestion !== null));
-    const pendingCheckDocked =
-      !planCreationPaused &&
-      (planCreation?.value?.pendingCommitment != null ||
-        planCreation?.value?.pendingCheck != null) &&
-      planCreationEditingKey === null;
-    const planCreationHoldsChat = planCreationBlocksWork || pendingCheckDocked;
+      planCreation?.activateConfirmationOpen === true;
     const decisionLoading = controls?.decisionLoading === true;
     const decisionLoadError = controls?.queueLoadError ?? controls?.decisionLoadError ?? null;
     const decisionUnavailable = decisionLoading || decisionLoadError !== null;
@@ -645,9 +646,9 @@ export function createChatViewAdapter(input: {
       planCreationLoading: controls?.planCreationLoading ?? false,
       planCreationBusy: planCreation?.busy ?? false,
       planCreationError: planCreation?.error ?? null,
-      planCreationPaused,
-      planCreationEditingKey,
-      planCreationFocusRevision: planCreation?.focusRevision ?? 0,
+      planCreationEditing: planCreation?.editing ?? null,
+      planCreationLimits: planCreation?.limits ?? null,
+      planCreationDraftChanged: planCreation?.draftChanged ?? false,
       planCreationDiscardConfirmationOpen: planCreation?.discardConfirmationOpen ?? false,
       planCreationActivateConfirmationOpen: planCreation?.activateConfirmationOpen ?? false,
       planCreationActivePlanKnowledge:
@@ -660,11 +661,6 @@ export function createChatViewAdapter(input: {
       noticeTone: discardFailure === null ? recovery.noticeTone : "danger",
       noticeRetry: recovery.noticeRetry,
       noticeAddCredits: recovery.noticeAddCredits,
-      retryWaitsForPlan: pendingCheckDocked
-        ? "correction"
-        : planCreationBlocksWork
-          ? "question"
-          : null,
       coachProgress:
         state.status === "streaming" && state.activeTurn?.error === null ? state.progress : null,
       interrupted: state.status === "interrupted" && !decisionBlocksWork && !planCreationBlocksWork,
@@ -674,20 +670,19 @@ export function createChatViewAdapter(input: {
         decisionBlocksWork ||
         decisionUnavailable ||
         attachmentUnavailable ||
-        planCreationHoldsChat,
-      inputDisabled: workBlocked || planCreationHoldsChat,
-      composerPlaceholder: pendingCheckDocked
-        ? "Finish the correction above"
-        : planCreationBlocksWork
-          ? "Finish the Plan question above"
-          : "Message your coach",
+        planCreationBlocksWork,
+      inputDisabled: workBlocked,
+      composerPlaceholder:
+        planCreation?.value?.draft != null && planCreation.editing === null
+          ? CHAT_DRAFT_PLACEHOLDER_COPY
+          : CHAT_MESSAGE_PLACEHOLDER_COPY,
       composerStatus:
         decisionLoading &&
         decisionLoadError === null &&
         !workBlocked &&
         !decisionBlocksWork &&
         !attachmentUnavailable &&
-        !planCreationHoldsChat
+        !planCreationBlocksWork
           ? CHAT_SEND_CONNECTING_COPY
           : null,
       announcement: state.session.announcement,
@@ -695,6 +690,7 @@ export function createChatViewAdapter(input: {
       hydrationHasEarlier: hydration?.hasEarlier ?? false,
       hydrationRevision: hydration?.revision ?? 0,
       hydrationChange: hydration?.change ?? "none",
+      migration: controls?.migration ?? "ok",
     };
   };
 

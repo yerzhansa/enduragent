@@ -1,5 +1,5 @@
 import { renderLocalized as render } from "./language-harness";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
   PlanCalendarFtpProposal,
@@ -297,8 +297,19 @@ describe("the FTP history panel", () => {
       "268 WIn intervals.icu when the app first synced",
     ]);
     expect(sheet).toHaveTextContent(
-      "There is one FTP, the one in intervals.icu. If you change it there, the app reads it at the next sync and adds a line here; there is nothing to choose. A separate indoor FTP set in intervals.icu is shown for indoor rides and never changed by the app.",
+      "Your FTP lives in intervals.icu. Change it there and it shows here after the next sync.",
     );
+    const indoor = within(sheet).getByRole("button", { name: "About indoor FTP" });
+    await userEvent.hover(indoor);
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).toHaveTextContent(
+        "An indoor FTP set in intervals.icu applies to indoor rides, and the app never changes it.",
+      );
+    });
+    await userEvent.unhover(indoor);
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).toBeNull();
+    });
     expect(sheet.querySelector("[data-ftp-proposal]")).toBeNull();
     await userEvent.keyboard("{Escape}");
     expect(actions.close).toHaveBeenCalledOnce();
@@ -317,9 +328,20 @@ describe("the FTP history panel", () => {
     expect(text(card)).toContain("Proposed by the coach · Wed 19 Aug");
     expect(text(card)).toContain("intervals.icu’s estimate has stayed above your FTP for 14 days");
     expect(text(card)).toContain(
-      "eFTP has read 291 to 293 W since Wed 5 Aug, 3% or more above 282 W. The coach proposes 288 W, just under your lowest estimate in 14 days (291 W). A single ride never starts a proposal; only a planned FTP test or 14 days like this do.",
+      "eFTP has read 291 to 293 W since Wed 5 Aug, 3% or more above 282 W. The coach proposes 288 W, just under your lowest estimate (291 W).",
     );
-    expect(text(card)).toContain("rises about 2% by itself");
+    const why = within(card).getByRole("button", { name: "When the coach proposes an FTP" });
+    await userEvent.hover(why);
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).toHaveTextContent(
+        "Only a planned FTP test or 14 days of intervals.icu’s estimate start a proposal.",
+      );
+    });
+    await userEvent.unhover(why);
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).toBeNull();
+    });
+    expect(text(card)).toContain("rises about 2% from today");
     expect(document.querySelector("[data-ftp-proposed]")).not.toBeNull();
     await userEvent.click(within(card).getByRole("button", { name: "Keep 282 W" }));
     await userEvent.click(within(card).getByRole("button", { name: "Use 288 W from today" }));
@@ -360,7 +382,7 @@ describe("the FTP history panel", () => {
       return reason;
     };
     expect(reasonWith({ kind: "held", lowWatts: 274, highWatts: 279, heartRateLevel: true })).toBe(
-      "eFTP has read 291 to 293 W since Wed 5 Aug, 3% or more above 282 W. Threshold 4×8 on Wed 19 Aug held 274 to 279 W with heart rate level. The coach proposes 288 W, just under your lowest estimate in 14 days (291 W). A single ride never starts a proposal; only a planned FTP test or 14 days like this do.",
+      "eFTP has read 291 to 293 W since Wed 5 Aug, 3% or more above 282 W. Threshold 4×8 on Wed 19 Aug held 274 to 279 W with heart rate level. The coach proposes 288 W, just under your lowest estimate (291 W).",
     );
     expect(
       reasonWith({ kind: "held", lowWatts: 274, highWatts: 279, heartRateLevel: false }),
@@ -400,7 +422,7 @@ describe("the FTP history panel", () => {
     render(<ActivityReviewView />);
     const card = screen.getByRole("region", { name: "The coach’s FTP proposal" });
     expect(text(card.querySelector("p"))).toBe(
-      "intervals.icu’s eFTP stayed 3% or more below 282 W for 14 days. Threshold 4×8 on Wed 19 Aug came in below its targets. The coach proposes 288 W. A single ride never starts a proposal; only a planned FTP test or 14 days like this do.",
+      "intervals.icu’s eFTP stayed 3% or more below 282 W for 14 days. Threshold 4×8 on Wed 19 Aug came in below its targets. The coach proposes 288 W.",
     );
   });
 

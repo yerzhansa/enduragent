@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  ConversationHistoryRpcResultSchema,
+  ConversationMigrationRpcResultSchema,
+  DeleteConversationHistoryRpcResultSchema,
   GetPlanningReadModelRpcResultSchema,
+  GetTimelinePageRpcResultSchema,
   ListPlansResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
@@ -16,6 +20,7 @@ import {
 import type {
   CoachEngine,
   CoachOperations,
+  CoachTimelineOperations,
   SpendOperations,
   OperationProgressEvent,
   PlanCreationOperations,
@@ -414,6 +419,7 @@ export async function launchDesktopFixture(input: {
     },
   };
   const operations: CoachOperations &
+    CoachTimelineOperations &
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
@@ -434,25 +440,30 @@ export async function launchDesktopFixture(input: {
         ReturnType<NonNullable<CoachOperations["getSetupStatus"]>>
       >;
     },
-    async getTranscriptPage(request) {
-      return finalFrame(await invoke("getTranscriptPage", request)) as Awaited<
-        ReturnType<CoachOperations["getTranscriptPage"]>
-      >;
+    async getTimelinePage(request) {
+      return GetTimelinePageRpcResultSchema.parse(
+        finalFrame(await invoke("getTimelinePage", request)),
+      );
     },
-    async listArchivedConversations(request) {
-      return finalFrame(await invoke("listArchivedConversations", request)) as Awaited<
-        ReturnType<CoachOperations["listArchivedConversations"]>
-      >;
+    async getConversationHistory(request) {
+      return ConversationHistoryRpcResultSchema.parse(
+        finalFrame(await invoke("getConversationHistory", request)),
+      );
     },
-    async getArchivedTranscriptPage(request) {
-      return finalFrame(await invoke("getArchivedTranscriptPage", request)) as Awaited<
-        ReturnType<CoachOperations["getArchivedTranscriptPage"]>
-      >;
+    async deleteConversationHistory(request) {
+      return DeleteConversationHistoryRpcResultSchema.parse(
+        finalFrame(await invoke("deleteConversationHistory", request)),
+      );
     },
-    async deleteArchivedConversation(request) {
-      return finalFrame(await invoke("deleteArchivedConversation", request)) as Awaited<
-        ReturnType<CoachOperations["deleteArchivedConversation"]>
-      >;
+    async getConversationMigration(request) {
+      return ConversationMigrationRpcResultSchema.parse(
+        finalFrame(await invoke("getConversationMigration", request)),
+      );
+    },
+    async retryConversationMigration(request) {
+      return ConversationMigrationRpcResultSchema.parse(
+        finalFrame(await invoke("retryConversationMigration", request)),
+      );
     },
     async configureRuntime(request) {
       return finalFrame(await invoke("configureRuntime", request)) as Awaited<
@@ -599,14 +610,20 @@ export async function launchDesktopFixture(input: {
         ReturnType<PlanCreationOperations["plan_creation.start"]>
       >;
     },
-    async "plan_creation.answer"(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "plan_creation.answer",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<PlanCreationOperations["plan_creation.answer"]>>;
+    async "plan_creation.set"(request) {
+      return finalFrame(await invoke("plan_creation.set", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.set"]>
+      >;
+    },
+    async "plan_creation.quick_change"(request) {
+      return finalFrame(await invoke("plan_creation.quick_change", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.quick_change"]>
+      >;
+    },
+    async "plan_creation.read_limits"(request) {
+      return finalFrame(await invoke("plan_creation.read_limits", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.read_limits"]>
+      >;
     },
     async "plan_creation.preview"(request) {
       return finalFrame(await invoke("plan_creation.preview", request)) as Awaited<

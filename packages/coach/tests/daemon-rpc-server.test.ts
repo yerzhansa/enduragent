@@ -35,6 +35,7 @@ import {
   type CoachEngine,
   type CoachOperations,
   type GetPlanningReadModelRpcResult,
+  PlanCreationCardModelSchema,
   type PlanCreationCardModel,
   type PlanCreationOperations,
   type PlanChangeRpcOperations,
@@ -147,27 +148,6 @@ const operations: CoachOperations &
       overall: { total: 0, visible: 0, restrictions: [], other: 0 },
       recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
     },
-  }),
-  getTranscriptPage: async () => ({
-    schemaVersion: 1,
-    status: "page",
-    turns: [],
-    nextCursor: null,
-  }),
-  listArchivedConversations: async () => ({
-    schemaVersion: 1,
-    conversations: [],
-    truncated: false,
-  }),
-  deleteArchivedConversation: async () => ({
-    schemaVersion: 1,
-    status: "deleted",
-  }),
-  getArchivedTranscriptPage: async () => ({
-    schemaVersion: 1,
-    status: "page",
-    turns: [],
-    nextCursor: null,
   }),
   "plan.list": async () => ({
     calendarConnected: false,
@@ -1789,243 +1769,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     await client.close();
   });
 
-  it("dispatches bounded transcript reads and refuses malformed hydration requests", async () => {
-    const token = "x".repeat(43);
-    const getTranscriptPage = vi.fn(async () => ({
-      schemaVersion: 1 as const,
-      status: "page" as const,
-      turns: [
-        {
-          turnId: "turn-1",
-          completedAt: "1998-07-06T00:00:00.000Z",
-          athleteText: "a",
-          coachText: "b",
-        },
-      ],
-      nextCursor: null,
-    }));
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      operations: { ...operations, getTranscriptPage },
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "transcript-page",
-        method: "getTranscriptPage",
-        params: { cursor: null, limit: 25 },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      id: "transcript-page",
-      result: await getTranscriptPage.mock.results[0]!.value,
-    });
-    expect(getTranscriptPage).toHaveBeenCalledWith({ cursor: null, limit: 25 });
-
-    for (const [index, params] of [
-      {},
-      { cursor: null, limit: 0 },
-      { cursor: null, limit: 51 },
-      { cursor: "a".repeat(152), limit: 25 },
-      { cursor: null, limit: 25, chatId: "other" },
-    ].entries()) {
-      client.ws.send(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: `transcript-invalid-${index}`,
-          method: "getTranscriptPage",
-          params,
-        }),
-      );
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-        jsonrpc: "2.0",
-        id: `transcript-invalid-${index}`,
-        error: { code: -32602, message: "Invalid params" },
-      });
-    }
-    expect(getTranscriptPage).toHaveBeenCalledTimes(1);
-    await client.close();
-  });
-
-  it("dispatches archived conversation reads and refuses malformed archive requests", async () => {
-    const token = "x".repeat(43);
-    const boundaryRef = "b".repeat(64);
-    const listArchivedConversations = vi.fn(async () => ({
-      schemaVersion: 1 as const,
-      conversations: [
-        {
-          boundaryRef,
-          boundaryAt: "1998-07-06T00:00:00.000Z",
-          reason: "explicit-reset" as const,
-          turnCount: 2,
-        },
-      ],
-      truncated: false,
-    }));
-    const getArchivedTranscriptPage = vi.fn(async () => ({
-      schemaVersion: 1 as const,
-      status: "page" as const,
-      turns: [
-        {
-          turnId: "turn-1",
-          completedAt: "1998-07-06T00:00:00.000Z",
-          athleteText: "a",
-          coachText: "b",
-        },
-      ],
-      nextCursor: null,
-    }));
-    const deleteArchivedConversation = vi.fn(async () => ({
-      schemaVersion: 1 as const,
-      status: "deleted" as const,
-    }));
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      operations: {
-        ...operations,
-        listArchivedConversations,
-        deleteArchivedConversation,
-        getArchivedTranscriptPage,
-      },
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "archive-list",
-        method: "listArchivedConversations",
-        params: {},
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      id: "archive-list",
-      result: await listArchivedConversations.mock.results[0]!.value,
-    });
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "archive-page",
-        method: "getArchivedTranscriptPage",
-        params: { boundaryRef, cursor: null, limit: 25 },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      id: "archive-page",
-      result: await getArchivedTranscriptPage.mock.results[0]!.value,
-    });
-    expect(getArchivedTranscriptPage).toHaveBeenCalledWith({
-      boundaryRef,
-      cursor: null,
-      limit: 25,
-    });
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "archive-delete",
-        method: "deleteArchivedConversation",
-        params: { boundaryRef },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      id: "archive-delete",
-      result: { schemaVersion: 1, status: "deleted" },
-    });
-    expect(deleteArchivedConversation).toHaveBeenCalledWith({ boundaryRef });
-
-    const renderer = await openSocket(rpc);
-    renderer.ws.send(
-      JSON.stringify(
-        createClientHandshakeFrame(TEST_RENDERER_CAPABILITY_BYTES.toString("base64url")),
-      ),
-    );
-    await renderer.frames.next();
-    renderer.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "renderer-archive-delete",
-        method: "deleteArchivedConversation",
-        params: { boundaryRef },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await renderer.frames.next())).toMatchObject({
-      id: "renderer-archive-delete",
-      result: { schemaVersion: 1, status: "deleted" },
-    });
-
-    for (const [index, params] of [
-      {},
-      { boundaryRef, cursor: null, limit: 0 },
-      { boundaryRef, cursor: null, limit: 51 },
-      { boundaryRef: "z".repeat(64), cursor: null, limit: 25 },
-      { boundaryRef, cursor: "a".repeat(152), limit: 25 },
-      { boundaryRef, cursor: null, limit: 25, chatId: "other" },
-    ].entries()) {
-      client.ws.send(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: `archive-invalid-${index}`,
-          method: "getArchivedTranscriptPage",
-          params,
-        }),
-      );
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-        jsonrpc: "2.0",
-        id: `archive-invalid-${index}`,
-        error: { code: -32602, message: "Invalid params" },
-      });
-    }
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "archive-list-invalid",
-        method: "listArchivedConversations",
-        params: { chatId: "other" },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      id: "archive-list-invalid",
-      error: { code: -32602, message: "Invalid params" },
-    });
-    for (const [index, params] of [
-      {},
-      { boundaryRef: boundaryRef.toUpperCase() },
-      { boundaryRef, chatId: "other" },
-    ].entries()) {
-      client.ws.send(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: `archive-delete-invalid-${index}`,
-          method: "deleteArchivedConversation",
-          params,
-        }),
-      );
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-        jsonrpc: "2.0",
-        id: `archive-delete-invalid-${index}`,
-        error: { code: -32602, message: "Invalid params" },
-      });
-    }
-    expect(listArchivedConversations).toHaveBeenCalledTimes(1);
-    expect(deleteArchivedConversation).toHaveBeenCalledTimes(2);
-    expect(getArchivedTranscriptPage).toHaveBeenCalledTimes(1);
-    await renderer.close();
-    await client.close();
-  });
-
   it("dispatches strict spend reads and cap writes exactly once without notifications", async () => {
     const token = "x".repeat(43);
     const getSpendSummary = vi.fn(async () => spendSummary);
@@ -2210,8 +1953,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
   });
 
   it.each([
-    ["not-ready", "Build a current complete Draft and resolve pending answers before activation."],
-    ["commitments-pending", "Clarify or cancel the pending commitment correction."],
+    ["not-ready", "Set the goal and the usual week before activation."],
     ["version-conflict", "version-conflict"],
     ["command-conflict", "command-conflict"],
   ] as const)(
@@ -2247,6 +1989,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
             incumbent: null,
             creationId: "01J00000000000000000000000",
             expectedVersion: 2,
+            outputFingerprint: "a".repeat(64),
           },
         }),
       );
@@ -2262,134 +2005,60 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
   it("dispatches strict Plan library and creation operations for the renderer", async () => {
     const token = "x".repeat(43);
     const creationId = "01J00000000000000000000000";
-    const startedCard: PlanCreationCardModel = {
+    const startedCard: PlanCreationCardModel = PlanCreationCardModelSchema.parse({
       creationId,
       version: 1,
       status: "in-progress",
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCommitment: null,
-      pendingCheck: null,
-      readiness: "incomplete",
-      answeredSummaries: [],
-      openQuestion: {
-        kind: "goal-question",
-        step: { current: 1, total: 9 },
-        prompt: "Goal?",
-        candidates: [],
-        eventNotListedOption: {
-          label: "Event not listed",
-          detail: "Tell me the event name and its exact date.",
-          placeholder: "Event name",
-          nameLabel: "Event name",
-          dateLabel: "Event date",
-        },
-        fitnessOption: {
-          label: "Improve without an event",
-          detail: "Build fitness for a fixed number of weeks.",
-        },
+      step: "goal",
+      goal: null,
+      candidates: [],
+      week: {
+        value: null,
+        prefill: null,
+        history: null,
+        evidence: null,
+        window: { start: "1998-07-27", end: "1998-09-06" },
       },
-    };
-    const answeredCard: PlanCreationCardModel = {
-      creationId,
+      limits: null,
+      overrides: {},
+      ftp: { kind: "none", reason: "not-connected" },
+      startDefault: "1998-09-07",
+      draft: null,
+      draftProblem: null,
+      quickChanges: [],
+      calendarWindow: null,
+    });
+    const goalCard: PlanCreationCardModel = PlanCreationCardModelSchema.parse({
+      ...startedCard,
       version: 2,
-      status: "in-progress",
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCommitment: null,
-      pendingCheck: null,
-      readiness: "incomplete",
-      answeredSummaries: [
-        {
-          answerKey: "goal",
-          title: "Main Goal",
-          detail: "Build power",
-          source: { kind: "athlete" },
-          question: {
-            kind: "goal-question",
-            step: { current: 1, total: 9 },
-            prompt: "Goal?",
-            candidates: [],
-            eventNotListedOption: {
-              label: "Event not listed",
-              detail: "Tell me the event name and its exact date.",
-              placeholder: "Event name",
-              nameLabel: "Event name",
-              dateLabel: "Event date",
-            },
-            fitnessOption: {
-              label: "Improve without an event",
-              detail: "Build fitness for a fixed number of weeks.",
-            },
-          },
-          answer: { kind: "goal", goal: { kind: "fitness", outcome: "Build power" } },
-        },
-      ],
-      openQuestion: {
-        kind: "success-question",
-        step: { current: 2, total: 9 },
-        prompt: "Success?",
-        input: {
-          kind: "fitness-choice",
-          options: [
-            {
-              choice: "train-consistently",
-              label: "Train consistently",
-              detail: "Complete most planned weeks without forcing missed Workouts back in.",
-            },
-            {
-              choice: "climb-stronger",
-              label: "Climb stronger",
-              detail: "Hold a steadier effort on longer climbs.",
-            },
-            {
-              choice: "ride-farther",
-              label: "Ride farther comfortably",
-              detail: "Finish longer rides with stable energy and form.",
-            },
-          ],
-          authored: {
-            label: "Something else",
-            detail: "Describe what success should feel like.",
-            editorLabel: "Write your answer.",
-          },
-          placeholder: "Describe success",
-        },
-      },
-    };
+      step: "week",
+      goal: { kind: "focus", focus: "raise-ftp", weeks: 8 },
+    });
     const startPlanCreation = vi.fn<PlanCreationOperations["plan_creation.start"]>(async () => ({
       status: "started",
       outcome: "created",
       planCreation: startedCard,
     }));
-    const busyCard: PlanCreationCardModel = {
-      ...answeredCard,
-      pendingCheck: {
-        schemaVersion: 1,
-        checkId: "answer-check",
-        commandId: "typed-answer",
-        sourceVersion: answeredCard.version,
-        attempt: 1,
-        submission: { field: "success", text: "Ride comfortably" },
-        state: "busy",
-      },
-    };
-    const answerPlanCreation = vi.fn<PlanCreationOperations["plan_creation.answer"]>(
-      async (request, onEvent) => {
-        if (request.answer.kind === "check-submit")
-          onEvent?.({ type: "answer-check", planCreation: busyCard });
-        return { status: "answered", planCreation: answeredCard };
-      },
+    const setPlanCreation = vi.fn<PlanCreationOperations["plan_creation.set"]>(async () => ({
+      status: "set",
+      planCreation: goalCard,
+    }));
+    const quickChangePlanCreation = vi.fn<PlanCreationOperations["plan_creation.quick_change"]>(
+      async () => ({ status: "rejected", reason: "invalid-input", planCreation: goalCard }),
     );
+    const readLimits = vi.fn<PlanCreationOperations["plan_creation.read_limits"]>(async () => ({
+      status: "read",
+      rules: [{ kind: "weekday-unavailable", day: 4 }],
+      unmatched: ["after the school run"],
+    }));
     const previewPlanCreation = vi.fn<PlanCreationOperations["plan_creation.preview"]>(
-      async () => ({ status: "rejected", reason: "not-ready", planCreation: answeredCard }),
+      async () => ({ status: "rejected", reason: "not-ready", planCreation: goalCard }),
     );
     const discardPlanCreation = vi.fn<PlanCreationOperations["plan_creation.discard"]>(
       async () => ({ status: "discarded" }),
     );
     const activationResult = {
+      status: "activated" as const,
       creationId,
       planId: "01J00000000000000000000001",
       closedPlanId: null,
@@ -2431,7 +2100,9 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         "plan_change.preview": previewPlanChange,
         "plan_change.apply": applyPlanChange,
         "plan_creation.start": startPlanCreation,
-        "plan_creation.answer": answerPlanCreation,
+        "plan_creation.set": setPlanCreation,
+        "plan_creation.quick_change": quickChangePlanCreation,
+        "plan_creation.read_limits": readLimits,
         "plan_creation.preview": previewPlanCreation,
         "plan_creation.discard": discardPlanCreation,
         "plan_creation.activate": activatePlanCreation,
@@ -2460,19 +2131,28 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       decision: "apply",
     };
     const startParams = { commandId: "start-1" };
-    const answerParams = {
-      commandId: "answer-1",
+    const setParams = {
+      commandId: "set-1",
       creationId,
       expectedVersion: 1,
-      answer: { kind: "goal" as const, goal: { kind: "fitness" as const, outcome: "Build power" } },
+      key: "goal",
+      value: { kind: "focus", focus: "raise-ftp", weeks: 8 },
     };
-    const previewParams = { commandId: "preview-1", creationId, expectedVersion: 2 };
+    const quickChangeParams = {
+      commandId: "quick-change-1",
+      creationId,
+      expectedVersion: 2,
+      change: "one-less-hard-day",
+    };
+    const readLimitsParams = { text: "Thursdays off after the school run" };
+    const previewParams = { creationId, expectedVersion: 2, limits: { rules: [] } };
     const discardParams = { commandId: "discard-1", creationId, expectedVersion: 2 };
     const activateParams = {
       commandId: "activate-1",
       incumbent: null,
       creationId,
       expectedVersion: 2,
+      outputFingerprint: "a".repeat(64),
     };
     const closeParams = {
       commandId: "close-1",
@@ -2487,16 +2167,32 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         result: { status: "started", outcome: "created", planCreation: startedCard },
       },
       {
-        id: "answer",
-        method: "plan_creation.answer",
-        params: answerParams,
-        result: { status: "answered", planCreation: answeredCard },
+        id: "set",
+        method: "plan_creation.set",
+        params: setParams,
+        result: { status: "set", planCreation: goalCard },
+      },
+      {
+        id: "quick-change",
+        method: "plan_creation.quick_change",
+        params: quickChangeParams,
+        result: { status: "rejected", reason: "invalid-input", planCreation: goalCard },
+      },
+      {
+        id: "read-limits",
+        method: "plan_creation.read_limits",
+        params: readLimitsParams,
+        result: {
+          status: "read",
+          rules: [{ kind: "weekday-unavailable", day: 4 }],
+          unmatched: ["after the school run"],
+        },
       },
       {
         id: "preview",
         method: "plan_creation.preview",
         params: previewParams,
-        result: { status: "rejected", reason: "not-ready", planCreation: answeredCard },
+        result: { status: "rejected", reason: "not-ready", planCreation: goalCard },
       },
       {
         id: "discard",
@@ -2557,7 +2253,9 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       });
     }
     expect(startPlanCreation).toHaveBeenCalledWith(startParams);
-    expect(answerPlanCreation).toHaveBeenCalledWith(answerParams, expect.any(Function));
+    expect(setPlanCreation).toHaveBeenCalledWith(setParams);
+    expect(quickChangePlanCreation).toHaveBeenCalledWith(quickChangeParams);
+    expect(readLimits).toHaveBeenCalledWith(readLimitsParams);
     expect(previewPlanCreation).toHaveBeenCalledWith(previewParams);
     expect(discardPlanCreation).toHaveBeenCalledWith(discardParams);
     expect(activatePlanCreation).toHaveBeenCalledWith(activateParams);
@@ -2566,36 +2264,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     expect(previewPlanChange).toHaveBeenCalledWith(changePreviewParams, expect.any(Function));
     expect(applyPlanChange).toHaveBeenCalledWith(changeApplyParams);
 
-    const typedAnswerParams = {
-      commandId: "typed-answer",
-      creationId,
-      expectedVersion: answeredCard.version,
-      answer: { kind: "check-submit", submission: { field: "success", text: "Ride comfortably" } },
-    };
-    renderer.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "typed-answer",
-        method: "plan_creation.answer",
-        params: typedAnswerParams,
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await renderer.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      method: "coach.operationProgress",
-      params: {
-        requestId: "typed-answer",
-        requestMethod: "plan_creation.answer",
-        event: { type: "answer-check", planCreation: busyCard },
-      },
-    });
-    expect(parseCoachRpcEnvelope(await renderer.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      id: "typed-answer",
-      result: { status: "answered", planCreation: answeredCard },
-    });
-    expect(answerPlanCreation).toHaveBeenLastCalledWith(typedAnswerParams, expect.any(Function));
-
     for (const request of [
       {
         id: "invalid-start",
@@ -2603,14 +2271,24 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         params: { ...startParams, extra: true },
       },
       {
-        id: "invalid-answer",
-        method: "plan_creation.answer",
-        params: { ...answerParams, extra: true },
+        id: "invalid-set",
+        method: "plan_creation.set",
+        params: { ...setParams, key: "week" },
+      },
+      {
+        id: "invalid-quick-change",
+        method: "plan_creation.quick_change",
+        params: { ...quickChangeParams, change: "two-more-hard-days" },
+      },
+      {
+        id: "invalid-read-limits",
+        method: "plan_creation.read_limits",
+        params: { text: " " },
       },
       {
         id: "invalid-preview",
         method: "plan_creation.preview",
-        params: { ...previewParams, extra: true },
+        params: { ...previewParams, commandId: "preview-1" },
       },
       {
         id: "invalid-discard",
@@ -2620,7 +2298,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       {
         id: "invalid-activate",
         method: "plan_creation.activate",
-        params: { ...activateParams, extra: true },
+        params: { ...activateParams, outputFingerprint: undefined },
       },
       {
         id: "invalid-list",
@@ -2655,7 +2333,9 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       });
     }
     expect(startPlanCreation).toHaveBeenCalledOnce();
-    expect(answerPlanCreation).toHaveBeenCalledTimes(2);
+    expect(setPlanCreation).toHaveBeenCalledOnce();
+    expect(quickChangePlanCreation).toHaveBeenCalledOnce();
+    expect(readLimits).toHaveBeenCalledOnce();
     expect(previewPlanCreation).toHaveBeenCalledOnce();
     expect(discardPlanCreation).toHaveBeenCalledOnce();
     expect(activatePlanCreation).toHaveBeenCalledOnce();

@@ -60,13 +60,13 @@ function stubActions(): ChatActions {
     selectAttachmentWorkout: vi.fn(),
     retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
-    buildPlanCreationDraft: vi.fn(),
-    answerPlanCreation: vi.fn(),
-    pausePlanCreation: vi.fn(),
-    continuePlanCreation: vi.fn(),
+    setPlanCreation: vi.fn(),
+    quickChangePlanCreation: vi.fn(),
+    editPlanCreationStep: vi.fn(),
+    readPlanCreationLimits: vi.fn(),
+    removePlanCreationLimit: vi.fn(),
+    confirmPlanCreationLimits: vi.fn(),
     openPlanCreation: vi.fn(),
-    editPlanCreation: vi.fn(),
-    cancelPlanCreationEdit: vi.fn(),
     openPlanCreationDiscard: vi.fn(),
     cancelPlanCreationDiscard: vi.fn(),
     confirmPlanCreationDiscard: vi.fn(),
@@ -81,6 +81,7 @@ function stubActions(): ChatActions {
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
+    retryMigration: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -108,7 +109,6 @@ function stravaDroppedActivities() {
 
 async function preloadLazyViews(): Promise<void> {
   await Promise.all([
-    import("../src/ui/archive/ArchiveView"),
     import("../src/ui/calendar/CalendarView"),
     import("../src/ui/activity-review/ActivityReviewView"),
     loadSettingsView(),
@@ -202,9 +202,6 @@ describe("shell", () => {
   it("switches the main region between the registered views", async () => {
     const user = userEvent.setup();
     await renderWithLanguage(<Shell onReady={() => {}} />);
-
-    await user.click(screen.getByRole("button", { name: "Past chats" }));
-    expect(await screen.findByRole("region", { name: "Past chats" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Calendar" }));
     expect(await screen.findByRole("region", { name: "Calendar" })).toBeInTheDocument();

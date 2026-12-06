@@ -15,17 +15,11 @@ export function startCalendarPages(
   };
 }
 
-export function refreshOpenFtpQuestion(
+export function refreshPlanCreationAfterSync(
   store: typeof useEnduragentStore,
   refresh: () => void,
 ): void {
-  const planCreation = store.getState().chat.planCreation;
-  if (
-    planCreation?.openQuestion?.kind === "ftp-question" ||
-    planCreation?.answeredSummaries.some((summary) => summary.answerKey === "ftp") === true
-  ) {
-    refresh();
-  }
+  if (store.getState().chat.planCreation !== null) refresh();
 }
 
 export function refreshOpenCalendarPage(store: typeof useEnduragentStore): void {

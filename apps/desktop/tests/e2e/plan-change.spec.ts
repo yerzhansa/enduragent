@@ -178,7 +178,7 @@ const durationCap = {
   title: "Limit weekday duration",
   intent: { kind: "weekday-duration", day: 3, minutes: 30 },
   affected: 4,
-  weekMinutes: [220, 220, 240, 170],
+  weekMinutes: [220, 230, 240, 170],
 } satisfies ChangeCase;
 
 interface ChangeCase {
@@ -239,7 +239,7 @@ async function enterChanges(scenario: Scenario) {
     ),
   ).toEqual([
     [ride("Long ride", 100, 6), ride("Controlled effort", 90, 1), ride("Endurance ride", 100, 3)],
-    [ride("Long ride", 100, 6), ride("Controlled effort", 90, 1), ride("Endurance ride", 100, 3)],
+    [ride("Long ride", 110, 6), ride("Controlled effort", 90, 1), ride("Endurance ride", 110, 3)],
     [ride("Long ride", 120, 6), ride("Controlled effort", 90, 1), ride("Endurance ride", 120, 3)],
     [ride("Long ride", 70, 6), ride("Endurance ride", 70, 1), ride("Endurance ride", 70, 3)],
   ]);
@@ -348,7 +348,7 @@ async function preview(scenario: Scenario, change: ChangeCase) {
 async function assertPreview(scenario: Scenario, change: ChangeCase) {
   const expected = expectedChange(scenario.seed.draft, change.intent);
   expect(expected.diff).toHaveLength(change.affected);
-  expect(expected.totals.before.weeks.map((week) => week.minutes)).toEqual([290, 290, 330, 210]);
+  expect(expected.totals.before.weeks.map((week) => week.minutes)).toEqual([290, 310, 330, 210]);
   expect(expected.totals.after.weeks.map((week) => week.minutes)).toEqual(change.weekMinutes);
   const pending = changeCard(scenario, change.title, "Pending");
   await expect(pending.getByText("Pending", { exact: true })).toBeVisible();
@@ -380,11 +380,11 @@ async function assertPreview(scenario: Scenario, change: ChangeCase) {
   const facts = pending.getByRole("table", { name: "Facts", exact: true });
   await expect(facts.getByRole("rowheader")).toHaveText([
     "Main Goal",
-    "Supporting Events before",
-    "Supporting Events after",
+    "Other races before",
+    "Other races after",
     "Confidence",
   ]);
-  await expect(facts.getByRole("cell")).toHaveText(["Improve fitness", "None", "None", confidence]);
+  await expect(facts.getByRole("cell")).toHaveText(["General fitness", "None", "None", confidence]);
   await expect(pending.getByRole("button")).toHaveText([
     "View evidence",
     "Cancel",
@@ -526,7 +526,7 @@ for (const appearance of appearances) {
       ]);
       await expect(details.getByRole("cell")).toHaveText([
         durationCap.text,
-        "Up to 6 h a week, longest Workout 2 h, Mon, Wed, Sat · No fixed commitments · No training restrictions",
+        "Up to 6 h a week, longest Workout 2 h, Mon, Wed, Sat · Nothing to plan around",
       ]);
       await source.getByRole("button", { name: "Back", exact: true }).click();
       await expect(card.getByRole("button", { name: "View evidence", exact: true })).toBeFocused();
@@ -559,7 +559,7 @@ const otherChanges: ChangeCase[] = [
     title: "Keep a weekday free",
     intent: { kind: "weekday-unavailable", day: 3 },
     affected: 4,
-    weekMinutes: [190, 190, 210, 140],
+    weekMinutes: [190, 200, 210, 140],
   },
   {
     label: "No hard training on a weekday",
@@ -567,7 +567,7 @@ const otherChanges: ChangeCase[] = [
     title: "No hard training on a weekday",
     intent: { kind: "hard-weekday", day: 1 },
     affected: 3,
-    weekMinutes: [290, 290, 330, 210],
+    weekMinutes: [290, 310, 330, 210],
   },
   {
     label: "Weekly duration cap",

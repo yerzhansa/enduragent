@@ -18,19 +18,21 @@ import {
   MANAGED_DEPLOY_UPDATE_NOTICE,
   selfUpdate,
   setLastNotifiedVersion,
+  type UpdateInfo,
 } from "../updater.js";
 import { loadAllowedSenders, loadAllowedSendersWithSource } from "./allowed-senders.js";
 import { createAuthMiddleware } from "./telegram-access.js";
-import type { TelegramHostCapabilities } from "./telegram-host.js";
+import { senderIsAllowed, type TelegramHostCapabilities } from "./telegram-host.js";
 import type { WorkoutApprovalChannel } from "./workout-approval.js";
 
 export interface CreateNpmTelegramHostInput {
   readonly workoutApprovals?: WorkoutApprovalChannel;
   readonly language: CoachLanguage;
   readonly binary: BinaryConfig;
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel">;
+  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   readonly dataDir: string;
   readonly reference?: Pick<ReferenceServices, "loadLatest" | "runSync">;
+  readonly shutdown: () => Promise<void>;
 }
 
 function logSecurityStartup(dataDir: string, binaryName: string): void {
@@ -95,6 +97,7 @@ export function createNpmTelegramHost(input: CreateNpmTelegramHostInput): Telegr
         binaryName: input.binary.binaryName,
         check: () => checkForUpdate(input.binary.binaryName),
         install: async (version: string) => selfUpdate(input.binary.binaryName, version),
+        shutdown: input.shutdown,
       };
   const reference = input.reference;
 
@@ -115,6 +118,7 @@ export function createNpmTelegramHost(input: CreateNpmTelegramHostInput): Telegr
       confirm: ({ chatId, nonce, phrasebook }) =>
         input.confirmations.confirm(chatId, nonce, phrasebook),
       cancel: async ({ chatId, nonce }) => input.confirmations.cancel(chatId, nonce),
+      clear: async ({ chatId }) => input.confirmations.clear(chatId),
     },
     ...(reference === undefined
       ? {}
@@ -142,6 +146,8 @@ export function createNpmTelegramHost(input: CreateNpmTelegramHostInput): Telegr
     authorization: {
       isPrimaryOperator: async ({ senderId }) =>
         loadAllowedSenders(input.dataDir).primaryOperator === senderId,
+      isAllowedSender: async ({ senderId }) =>
+        senderIsAllowed(loadAllowedSenders(input.dataDir), senderId),
     },
     release,
   };
@@ -159,13 +165,47 @@ export type NotifyNpmTelegramUpdatePorts = {
   readonly isManagedDeploy: typeof isManagedDeploy;
 };
 
+async function deliverUpdateNotice(
+  sender: TelegramUpdateMessageSender,
+  chatId: string,
+  info: UpdateInfo,
+  binary: BinaryConfig,
+  language: CoachLanguage,
+  managed: (binaryName: string) => boolean,
+): Promise<boolean> {
+  try {
+    const book = await language.phrasebookFor({ chatId: `telegram:${chatId}` });
+    const updateInstruction = managed(binary.binaryName)
+      ? book.say(
+          msg("telegram.update.managedInstruction", {
+            whatsnew: "/whatsnew",
+            notice: book.say(MANAGED_DEPLOY_UPDATE_NOTICE),
+          }),
+        )
+      : book.say(msg("telegram.update.instruction", { whatsnew: "/whatsnew", update: "/update" }));
+    const message = book.say(
+      msg("telegram.update.available", {
+        current: info.current,
+        latest: info.latest,
+        updateInstruction,
+        desktopUrl: "https://enduragent.icu",
+        platform: "macOS",
+      }),
+    );
+    await sender.sendMessage(chatId, message);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function notifyNpmTelegramUpdate(
   sender: TelegramUpdateMessageSender,
   dataDir: string,
   binary: BinaryConfig,
   language: CoachLanguage,
   ports: Partial<NotifyNpmTelegramUpdatePorts> = {},
-): Promise<void> {
+): Promise<boolean> {
   const checkUpdate = ports.checkForUpdateWithDailyTelemetry ?? checkForUpdateWithDailyTelemetry;
   const knownIds = ports.getKnownTelegramChatIds ?? getKnownTelegramChatIds;
   const lastNotified = ports.getLastNotifiedVersion ?? getLastNotifiedVersion;
@@ -173,7 +213,7 @@ export async function notifyNpmTelegramUpdate(
   const managed = ports.isManagedDeploy ?? isManagedDeploy;
   try {
     const info = await checkUpdate(binary.binaryName, dataDir);
-    if (!info?.updateAvailable || lastNotified(dataDir) === info.latest) return;
+    if (!info?.updateAvailable || lastNotified(dataDir) === info.latest) return false;
 
     const allowed = loadAllowedSenders(dataDir);
     const allowSet = new Set(allowed.allowFrom);
@@ -182,31 +222,13 @@ export async function notifyNpmTelegramUpdate(
       allowed.dmPolicy === "open" ? knownChats : knownChats.filter((id) => allowSet.has(id));
     let delivered = false;
     for (const chatId of chatIds) {
-      try {
-        const book = await language.phrasebookFor({ chatId: `telegram:${chatId}` });
-        const updateInstruction = managed(binary.binaryName)
-          ? book.say(
-              msg("telegram.update.managedInstruction", {
-                whatsnew: "/whatsnew",
-                notice: book.say(MANAGED_DEPLOY_UPDATE_NOTICE),
-              }),
-            )
-          : book.say(
-              msg("telegram.update.instruction", { whatsnew: "/whatsnew", update: "/update" }),
-            );
-        const message = book.say(
-          msg("telegram.update.available", {
-            current: info.current,
-            latest: info.latest,
-            updateInstruction,
-            desktopUrl: "https://enduragent.icu",
-            platform: "macOS",
-          }),
-        );
-        await sender.sendMessage(chatId, message);
+      if (await deliverUpdateNotice(sender, chatId, info, binary, language, managed)) {
         delivered = true;
-      } catch {}
+      }
     }
     if (delivered) rememberVersion(dataDir, info.latest);
-  } catch {}
+    return delivered;
+  } catch {
+    return false;
+  }
 }

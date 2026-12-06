@@ -6,6 +6,11 @@ import {
   type RunningDesktopFixture,
 } from "./desktop-fixture.js";
 import { recordScreencast } from "./screencast.js";
+import {
+  DONE_CONVERSATION_MIGRATION,
+  EMPTY_CONVERSATION_HISTORY,
+  EMPTY_TIMELINE_PAGE,
+} from "./timeline-pages.js";
 
 export interface ChatRpcRequest {
   readonly method: string;
@@ -66,10 +71,12 @@ export function chatRpcDefault(request: ChatRpcRequest): readonly string[] {
       return rpcReply({ decision: null });
     case "getChatQueue":
       return rpcReply({ schemaVersion: 1, revision: 0, items: [] });
-    case "getTranscriptPage":
-      return rpcReply({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-    case "listArchivedConversations":
-      return rpcReply({ schemaVersion: 1, conversations: [], truncated: false });
+    case "getTimelinePage":
+      return rpcReply(EMPTY_TIMELINE_PAGE);
+    case "getConversationMigration":
+      return rpcReply(DONE_CONVERSATION_MIGRATION);
+    case "getConversationHistory":
+      return rpcReply(EMPTY_CONVERSATION_HISTORY);
     case "resumePlanningRequests":
       return rpcReply({ deliveries: [] });
     case "listPlanningRequests":

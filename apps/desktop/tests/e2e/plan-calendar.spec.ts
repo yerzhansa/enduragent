@@ -163,59 +163,43 @@ async function physicalWorkoutIds(backend: PlanCreationBackend, planId: string) 
   };
 }
 
-async function choose(scenario: Scenario, answer: string) {
-  const before = await scenario.backend.card();
-  if (before === null) throw new TypeError("Plan Creation is unavailable");
-  await scenario.page.locator(`[data-parity="choice.row"][data-answer="${answer}"]`).click();
-  await expect.poll(async () => (await scenario.backend.card())?.version).toBe(before.version + 1);
-}
-
-async function continueAnswer(scenario: Scenario, confirm = false) {
-  const before = await scenario.backend.card();
-  if (before === null) throw new TypeError("Plan Creation is unavailable");
-  await scenario.page.getByRole("button", { name: "Continue", exact: true }).click();
-  if (confirm)
-    await scenario.page
-      .getByRole("region", { name: "Did I read this right?", exact: true })
-      .getByRole("button", { name: "Confirm", exact: true })
-      .click();
-  await expect.poll(async () => (await scenario.backend.card())?.version).toBe(before.version + 1);
-}
-
 async function replacementDraft(scenario: Scenario, mode: "fixed" | "flexible" = "fixed") {
-  await scenario.page.locator("#message").fill("/plan");
-  await scenario.page.locator("#message").press("Enter");
-  await expect(
-    scenario.page.locator('[data-parity="question.card"][data-question="goal"]'),
-  ).toBeVisible();
+  const page = scenario.page;
+  await page.locator("#message").fill("/plan");
+  await page.locator("#message").press("Enter");
+  const goal = page.locator('[data-parity="step.goal"]');
+  await expect(goal).toBeVisible();
   await expect.poll(async () => (await scenario.backend.card())?.status).toBe("in-progress");
-  await choose(scenario, "fitness");
-  await choose(scenario, "4");
-  await choose(scenario, mode);
-  await scenario.page.locator('[data-answer="hours-6"]').click();
-  await scenario.page.locator('[data-parity="availability.longest"]').fill("2");
+  await goal.getByRole("radio", { name: "Other length, 4 to 24 weeks" }).click();
+  const fewer = goal.getByRole("button", { name: "One week fewer" });
+  for (let step = 0; step < 6; step++) await fewer.click();
+  await goal.getByRole("button", { name: /^Endurance/u }).click();
+  const week = page.locator('[data-parity="step.week"]');
+  await week.getByRole("radio", { name: /^Set my own/u }).click();
+  const own = week.getByRole("group", { name: "Your own week" });
+  await own.getByRole("button", { name: "More", exact: true }).click();
+  await own.getByRole("button", { name: "Longer", exact: true }).click();
   if (mode === "fixed") {
-    for (const day of [1, 3, 6])
-      await scenario.page.locator(`input[name="usableWeekdays"][value="${day}"]`).check();
+    for (const day of ["Monday", "Wednesday", "Saturday"])
+      await own.getByRole("button", { name: day, exact: true }).click();
+  } else {
+    await own.getByRole("checkbox", { name: /My ride days change from week to week/u }).check();
   }
-  await continueAnswer(scenario);
-  await scenario.page.locator('[data-answer="earliest"]').click();
-  await scenario.page.getByLabel("Plan starts", { exact: true }).fill(today);
-  await continueAnswer(scenario);
-  await choose(scenario, "none");
-  await choose(scenario, "regular");
-  await scenario.page.locator('[data-parity="choice.custom"][data-answer="custom"]').click();
-  await scenario.page.locator('[data-parity="custom.textarea"]').fill("Ride four steady hours");
-  await continueAnswer(scenario, true);
-  await choose(scenario, "none");
-  await expect(
-    scenario.page.getByRole("heading", { name: "Set your FTP before the Plan is built" }),
-  ).toBeVisible();
-  await choose(scenario, "by-feel");
-  await scenario.page.getByRole("button", { name: "Build Draft", exact: true }).click();
-  await expect(
-    scenario.page.getByRole("button", { name: "Activate Plan", exact: true }),
-  ).toBeEnabled();
+  await week.getByRole("radio", { name: "Most weeks", exact: true }).click();
+  await week.getByRole("button", { name: "Continue", exact: true }).click();
+  await page
+    .locator('[data-parity="step.limits"]')
+    .getByRole("button", { name: "Skip", exact: true })
+    .click();
+  const draft = page.locator('[data-parity="draft.card"]');
+  await draft
+    .getByRole("group", { name: "Edit the Draft" })
+    .getByRole("button", { name: /^Starts / })
+    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sat 3 Jan", exact: true }).click();
+  await expect.poll(async () => (await scenario.backend.card())?.overrides.start).toBe(today);
+  await page.keyboard.press("Escape");
+  await expect(draft.getByRole("button", { name: "Activate Plan", exact: true })).toBeEnabled();
   const card = await scenario.backend.card();
   if (card?.draft === null || card?.draft === undefined)
     throw new TypeError("Replacement Draft is unavailable");
@@ -228,26 +212,24 @@ async function confirmReplacement(scenario: Scenario, connected = true) {
   );
   await scenario.page.getByRole("button", { name: "Activate Plan", exact: true }).click();
   const dialog = scenario.page.getByRole("dialog", { name: "Close and activate?", exact: true });
-  await expect(dialog).toContainText("Today’s calendar Workout stays. The new Plan activates now.");
+  await expect(dialog).toContainText("closes and the new Plan starts now; today’s workout stays.");
   await expect(dialog).toContainText(
     connected
-      ? "Nothing changes on intervals.icu until you approve. The Calendar opens next with one Change Set: the old Plan’s workouts from tomorrow on come off, then the new Plan’s first two Training Weeks go on."
+      ? "Nothing changes on intervals.icu until you approve the calendar changes on the next screen."
       : "Calendar updates wait until intervals.icu is connected.",
   );
   await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(
-    scenario.page.getByRole("region", { name: "Improve fitness", exact: true }),
-  ).toHaveCount(0);
+  await expect(scenario.page.getByRole("region", { name: "Endurance", exact: true })).toHaveCount(
+    0,
+  );
   await expect(
     scenario.page
       .locator(".chat-surface > header")
       .getByRole("button", { name: "Open Calendar", exact: true }),
   ).toBeEnabled();
   await showCalendar(scenario);
-  await expect(
-    scenario.page.getByText(/^Improve fitness · Training Week 1 of \d+$/u),
-  ).toBeVisible();
+  await expect(scenario.page.getByText(/^Endurance · Training Week 1 of \d+$/u)).toBeVisible();
   await navigate(scenario, "Coach");
 }
 
@@ -307,7 +289,7 @@ test("keeps the old Plan on intervals.icu until the Replace is approved, then ta
     await expect
       .soft(dialog)
       .toContainText(
-        "Nothing changes on intervals.icu until you approve. The Calendar opens next with one Change Set: the old Plan’s workouts from tomorrow on come off, then the new Plan’s first two Training Weeks go on.",
+        "Nothing changes on intervals.icu until you approve the calendar changes on the next screen.",
       );
     await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
     const sheet = scenario.page.locator("[data-approve-sheet]");
@@ -317,12 +299,12 @@ test("keeps the old Plan on intervals.icu until the Replace is approved, then ta
       .toBeVisible();
     await expect
       .soft(sheet)
-      .toContainText("Workout Change Set · your new Plan replaces Local cycling event");
+      .toContainText("Calendar changes · your new Plan replaces Local cycling event");
     await expect
       .soft(
         scenario.page
           .getByRole("region", { name: "Calendar", exact: true })
-          .getByText(/^Improve fitness · Training Week \d+ of \d+$/u),
+          .getByText(/^Endurance · Training Week \d+ of \d+$/u),
         "the Calendar header names the new Plan",
       )
       .toBeVisible();

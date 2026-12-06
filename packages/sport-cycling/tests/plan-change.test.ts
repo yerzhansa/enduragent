@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import { describe, expect, it } from "vitest";
-import { type CreationDraft, type CreationDraftInput } from "../src/creation-draft-builder.js";
+import { type CreationDraft } from "../src/creation-draft-builder.js";
+import type { CreationLimitRule, CreationLimits } from "../src/creation-limits.js";
 import {
   applyScheduleIntent,
   applySupportingEventIntent,
@@ -685,8 +686,7 @@ const eventRules: SupportingEventRules = {
     longestWorkoutHours: 2,
     weeklyHoursLimit: 8,
   },
-  restriction: { kind: "none" },
-  commitments: { kind: "none" },
+  rules: [],
 };
 const sourceEvent = {
   providerId: "race-fixture",
@@ -943,10 +943,7 @@ describe("Supporting Event Plan Changes", () => {
     } as const;
     for (const rules of [
       { ...eventRules, availability: { ...eventRules.availability, longestWorkoutHours: 0.5 } },
-      {
-        ...eventRules,
-        restriction: { kind: "max-duration", hours: 0.5, endDate: "1998-09-02" } as const,
-      },
+      { ...eventRules, rules: [{ kind: "max-duration", minutes: 30, end: "1998-09-02" }] as const },
     ]) {
       const result = eventChange(intent, fixture(), rules);
       if (result.status !== "changed") throw new Error(result.explanation);
@@ -1060,7 +1057,7 @@ describe("Supporting Event Plan Changes", () => {
           usableWeekdays: [1],
         } as const,
       },
-      { ...eventRules, restriction: { kind: "no-training", endDate: "1998-09-02" } as const },
+      { ...eventRules, rules: [{ kind: "no-training", end: "1998-09-02" }] as const },
     ])
       expect(eventChange(intent, fixture(), rules)).toEqual({
         status: "invalid",
@@ -1326,13 +1323,9 @@ it.each(["mutable", "pinned", "completed"])(
 );
 
 describe("flexible daily choice", () => {
-  const answers: Pick<
-    CreationDraftInput["answers"],
-    "availability" | "restriction" | "commitments"
-  > = {
+  const answers: CreationLimits = {
     availability: { mode: "flexible", weeklyHoursLimit: 6, longestWorkoutHours: 2 },
-    restriction: { kind: "none" },
-    commitments: { kind: "none" },
+    rules: [],
   };
 
   function flexibleDraft() {
@@ -1344,11 +1337,11 @@ describe("flexible daily choice", () => {
     return draft;
   }
 
-  function choice(restriction: CreationDraftInput["answers"]["restriction"] = { kind: "none" }) {
+  function choice(rules: CreationLimitRule[] = []) {
     return readTodayChoice({
       draft: flexibleDraft(),
       todayDateKey,
-      answers: { ...answers, restriction },
+      answers: { ...answers, rules },
     });
   }
 
@@ -1386,7 +1379,7 @@ describe("flexible daily choice", () => {
     const result = readTodayChoice({
       draft,
       todayDateKey,
-      answers: { ...answers, restriction: { kind: "no-training" } },
+      answers: { ...answers, rules: [{ kind: "no-training" }] },
       occupiedByClosedPlan: closed,
     });
     expect(result?.eligible).toEqual([]);
@@ -1396,28 +1389,25 @@ describe("flexible daily choice", () => {
   });
 
   it("blocks every candidate under a current no-training restriction", () => {
-    const result = choice({ kind: "no-training", endDate: "1998-08-24" });
+    const result = choice([{ kind: "no-training", end: "1998-08-24" }]);
     expect(result?.eligible).toEqual([]);
     expect(result?.reason).toBe("Today is unavailable under your confirmed limits.");
     expect(result?.blocked.every((item) => item.reason === result.reason)).toBe(true);
   });
 
   it.each([
-    { kind: "no-training", endDate: "1998-08-23" },
-    { kind: "no-hard-training", endDate: "1998-08-23" },
-    { kind: "max-duration", hours: 0.5, endDate: "1998-08-23" },
-  ] satisfies CreationDraftInput["answers"]["restriction"][])(
-    "ignores the expired restriction $kind",
-    (restriction) => {
-      const result = choice(restriction);
-      expect(result?.eligible).toHaveLength(4);
-      expect(result?.blocked).toEqual([]);
-      expect(result?.reason).toBeNull();
-    },
-  );
+    { kind: "no-training", end: "1998-08-23" },
+    { kind: "no-hard-training", end: "1998-08-23" },
+    { kind: "max-duration", minutes: 30, end: "1998-08-23" },
+  ] satisfies CreationLimitRule[])("ignores the expired restriction $kind", (rule) => {
+    const result = choice([rule]);
+    expect(result?.eligible).toHaveLength(4);
+    expect(result?.blocked).toEqual([]);
+    expect(result?.reason).toBeNull();
+  });
 
   it("caps today's duration at the lower answered limit and includes the exact boundary", () => {
-    const result = choice({ kind: "max-duration", hours: 0.75 });
+    const result = choice([{ kind: "max-duration", minutes: 45 }]);
     expect(result?.eligible.map((workout) => workout.workoutId)).toEqual(["w2-hard"]);
     expect(result?.blocked.map((workout) => workout.reason)).toEqual(
       Array<string>(3).fill("Today is limited to 45 minutes."),
@@ -1429,7 +1419,7 @@ describe("flexible daily choice", () => {
       answers: {
         ...answers,
         availability: { ...answers.availability, longestWorkoutHours: 0.5 },
-        restriction: { kind: "max-duration", hours: 1 },
+        rules: [{ kind: "max-duration", minutes: 60 }],
       },
     });
     expect(longest?.eligible).toEqual([]);
@@ -1437,7 +1427,7 @@ describe("flexible daily choice", () => {
   });
 
   it("blocks hard training after duration checks and permits other kinds", () => {
-    const result = choice({ kind: "no-hard-training" });
+    const result = choice([{ kind: "no-hard-training" }]);
     expect(result?.blocked).toEqual([
       { workoutId: "w2-hard", name: "Controlled effort", reason: "No hard training today." },
     ]);
@@ -1448,7 +1438,7 @@ describe("flexible daily choice", () => {
       answers: {
         ...answers,
         availability: { ...answers.availability, longestWorkoutHours: 0.5 },
-        restriction: { kind: "no-hard-training" },
+        rules: [{ kind: "no-hard-training" }],
       },
     });
     expect(capped?.blocked[0].reason).toBe("Today is limited to 30 minutes.");
@@ -1458,7 +1448,7 @@ describe("flexible daily choice", () => {
       readTodayChoice({
         draft,
         todayDateKey,
-        answers: { ...answers, restriction: { kind: "no-hard-training" } },
+        answers: { ...answers, rules: [{ kind: "no-hard-training" }] },
       })?.reason,
     ).toBe("No hard training today.");
   });
@@ -1520,15 +1510,7 @@ it.each([
 ] satisfies CommitmentRule[])(
   "rejects Supporting Event additions and moves blocked by confirmed $kind",
   (rule) => {
-    const rules: SupportingEventRules = {
-      ...eventRules,
-      commitments: {
-        kind: "interpreted",
-        text: "Confirmed limits",
-        status: "confirmed",
-        rules: [rule],
-      },
-    };
+    const rules: SupportingEventRules = { ...eventRules, rules: [rule] };
     expect(
       eventChange(
         {
@@ -1580,15 +1562,7 @@ it("caps Supporting Events at confirmed weekday duration", () => {
       role: "Training",
     },
     fixture(),
-    {
-      ...eventRules,
-      commitments: {
-        kind: "interpreted",
-        text: "Wed 30 minutes",
-        status: "confirmed",
-        rules: [{ kind: "weekday-duration", day: 3, minutes: 30 }],
-      },
-    },
+    { ...eventRules, rules: [{ kind: "weekday-duration", day: 3, minutes: 30 }] },
   );
   if (result.status !== "changed") throw new Error(result.explanation);
   expect(

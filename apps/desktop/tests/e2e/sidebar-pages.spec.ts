@@ -13,7 +13,7 @@ import {
   type Scenario,
 } from "../helpers/calendar-app.js";
 
-const PAGES = ["Coach", "Past chats", "Calendar", "Activity review", "Settings"];
+const PAGES = ["Coach", "Calendar", "Activity review", "Settings"];
 const OLD_PLAN_RETURN_KEY = "enduragent.plan.return-on-launch";
 
 interface Seeded {
@@ -67,7 +67,7 @@ function navigation(scenario: Scenario) {
 }
 
 test.describe("The sidebar without the old Plan and Training pages", () => {
-  test("lists Coach, Past chats, Calendar, Activity review and Settings, and no New chat anywhere", async ({
+  test("lists Coach, Calendar, Activity review and Settings, with no Past chats or New chat anywhere", async ({
     playwright,
   }) => {
     const { scenario } = await launchWithRide(playwright);
@@ -117,7 +117,7 @@ test.describe("The sidebar without the old Plan and Training pages", () => {
         .getByRole("navigation", { name: "Activities" })
         .locator(`[data-ride-id="${rideKey(1)}"]`);
       await expect(row).toContainText("Synthetic road ride");
-      await expect(page.getByRole("region", { name: "Plan Workout match" })).toContainText(
+      await expect(page.getByRole("region", { name: "Planned workout match" })).toContainText(
         `${workoutName}?`,
       );
 

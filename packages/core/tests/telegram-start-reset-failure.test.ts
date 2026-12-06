@@ -66,8 +66,12 @@ async function buildStartHandler(resetSession: ReturnType<typeof vi.fn>) {
       peek: vi.fn(async () => undefined),
       confirm: vi.fn(),
       cancel: vi.fn(),
+      clear: vi.fn(),
     },
-    authorization: { isPrimaryOperator: vi.fn(async () => false) },
+    authorization: {
+      isPrimaryOperator: vi.fn(async () => false),
+      isAllowedSender: vi.fn(async () => true),
+    },
     release: {
       updatePolicy: "desktop-owned" as const,
       updateDescription: "Check for updates",
@@ -79,7 +83,7 @@ async function buildStartHandler(resetSession: ReturnType<typeof vi.fn>) {
   };
 
   const { createTelegramBot } = await import("../src/channels/telegram.js");
-  createTelegramBot({
+  const runtime = createTelegramBot({
     webhookPolicy: "delete-before-polling",
     token: "FAKE_TOKEN",
     engine: engine as unknown as Parameters<typeof createTelegramBot>[0]["engine"],
@@ -88,7 +92,10 @@ async function buildStartHandler(resetSession: ReturnType<typeof vi.fn>) {
   });
 
   const start = bot.command.mock.calls.find((c: unknown[]) => c[0] === "start")![1];
-  return start;
+  return async (ctx: unknown): Promise<void> => {
+    await start(ctx);
+    await runtime.drainPending();
+  };
 }
 
 describe("/start reset-failure reply", () => {

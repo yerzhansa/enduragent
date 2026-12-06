@@ -20,11 +20,19 @@ export interface TelegramSetupDependencies {
   readonly createApi: (token: string) => TelegramSetupApi;
 }
 
+const SETUP_REQUEST_TIMEOUT_SECONDS = 15;
+
 let setupClientOptions: ApiClientOptions | undefined;
 
 const DEFAULT_DEPENDENCIES: TelegramSetupDependencies = {
   createApi: (token) =>
-    new Api(token, (setupClientOptions ??= telegramApiClientOptions(process.env))),
+    new Api(
+      token,
+      (setupClientOptions ??= {
+        ...telegramApiClientOptions(process.env),
+        timeoutSeconds: SETUP_REQUEST_TIMEOUT_SECONDS,
+      }),
+    ),
 };
 
 const INVALID_TOKEN = Object.freeze({ status: "invalid-token" } as const);
@@ -39,7 +47,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function failure(error: unknown): TelegramCredentialInspectionResult {
-  return isRecord(error) && error.error_code === 401 ? INVALID_TOKEN : UNAVAILABLE;
+  return isRecord(error) && (error.error_code === 401 || error.error_code === 404)
+    ? INVALID_TOKEN
+    : UNAVAILABLE;
 }
 
 async function inspectWithApi(api: TelegramSetupApi): Promise<TelegramCredentialInspectionResult> {

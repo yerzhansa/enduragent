@@ -5,6 +5,7 @@ import type { DesktopFixtureScript, RunningDesktopFixture } from "./desktop-fixt
 import { launchDesktopFixture } from "./desktop-fixture.js";
 import { PLAN_QA_ATHLETE_STATE } from "./inspection-athlete-states.js";
 import { createBaseFixtureScript } from "./base-fixture-script.js";
+import { timelineItemsOf, timelinePageOf } from "./timeline-pages.js";
 import { TRAINING_CURRENT_ATHLETE_STATE } from "./training-current-athlete-state.js";
 import { TRAINING_INCOMPLETE_ATHLETE_STATE } from "./training-incomplete-athlete-state.js";
 import { TRAINING_LIMITED_ATHLETE_STATE } from "./training-limited-athlete-state.js";
@@ -64,15 +65,10 @@ export function createPlanInspectionFixtureScript(
   const base = createBaseFixtureScript(athleteState);
   return {
     onRequest(value) {
-      const request = value as { readonly method: string };
+      const request = value as { readonly method: string; readonly params: unknown };
       if (request.method === "hasSession") return response({ hasSession: true });
-      if (request.method === "getTranscriptPage") {
-        return response({
-          schemaVersion: 1,
-          status: "page",
-          turns: PLAN_INSPECTION_TURNS,
-          nextCursor: null,
-        });
+      if (request.method === "getTimelinePage") {
+        return response(timelinePageOf(timelineItemsOf(PLAN_INSPECTION_TURNS), request.params));
       }
       if (request.method === "getChatAttachmentComposer") {
         return response(PLAN_INSPECTION_ATTACHMENT_COMPOSER);

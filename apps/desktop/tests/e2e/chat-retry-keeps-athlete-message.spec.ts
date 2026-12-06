@@ -63,14 +63,22 @@ function createCoach() {
         switch (request.method) {
           case "getChatQueue":
             return rpcReply(snapshot());
-          case "getTranscriptPage":
+          case "getTimelinePage":
             return rpcReply({
-              schemaVersion: 2,
+              schemaVersion: 1,
               status: "page",
-              turns: [savedTurn],
-              entries: [{ kind: "turn", ...savedTurn }],
-              nextCursor: null,
+              items: [
+                {
+                  seq: 1,
+                  localDay: savedTurn.completedAt.slice(0, 10),
+                  entry: { kind: "turn", ...savedTurn },
+                },
+              ],
+              reachedStart: true,
+              reachedEnd: true,
             });
+          case "getConversationMigration":
+            return rpcReply({ schemaVersion: 1, status: "done" });
           default:
             return chatRpcDefault(request);
         }

@@ -51,14 +51,14 @@ test("preserves a draft and an in-flight response across navigation", async ({ c
   const finalText = `${firstDelta}${secondDelta}`;
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   const chatButton = navigation.getByRole("button", { name: "Coach", exact: true });
-  const pastChatsButton = navigation.getByRole("button", { name: "Past chats", exact: true });
+  const calendarButton = navigation.getByRole("button", { name: "Calendar", exact: true });
   const transcript = page.getByRole("log", { name: "Coach conversation" });
   const composer = page.getByRole("combobox", { name: "Message your coach" });
 
   await composer.fill(prompt);
-  await pastChatsButton.click();
-  await expect(page.getByRole("heading", { name: "Past chats" })).toBeVisible();
-  await expect(pastChatsButton).toHaveAttribute("aria-current", "page");
+  await calendarButton.click();
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
+  await expect(calendarButton).toHaveAttribute("aria-current", "page");
   await chatButton.click();
   await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
   await expect(composer).toHaveValue(prompt);
@@ -71,13 +71,13 @@ test("preserves a draft and an in-flight response across navigation", async ({ c
   coach.emitText(firstDelta);
   await expect(coachArticle.getByText(firstDelta, { exact: true })).toBeVisible();
 
-  await pastChatsButton.click();
-  await expect(page.getByRole("heading", { name: "Past chats" })).toBeVisible();
+  await calendarButton.click();
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
   coach.emitText(secondDelta);
   coach.finish(finalText);
   await expect(coachArticle).toContainText(finalText);
   await expect(coachArticle).toHaveAttribute("data-delivery", "complete");
-  await expect(pastChatsButton).toHaveAttribute("aria-current", "page");
+  await expect(calendarButton).toHaveAttribute("aria-current", "page");
 
   await chatButton.click();
   await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();

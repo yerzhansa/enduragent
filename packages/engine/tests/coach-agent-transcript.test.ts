@@ -236,7 +236,7 @@ describe("CoachAgent transcript recording", () => {
     const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const }));
     const answers: unknown[] = [];
     const setup = harness({
-      planCreation: { open },
+      planCreation: { open, change: vi.fn() },
       generate: async (request) => {
         const start = request.options.tools?.start_plan_creation;
         if (start?.execute === undefined) throw new TypeError("Plan creation tool missing");
@@ -277,11 +277,11 @@ describe("CoachAgent transcript recording", () => {
     ]);
   });
 
-  it("keeps Plan creation on the desktop Chat: a Telegram Plan request opens nothing", async () => {
+  it("keeps Plan creation on the desktop Coach page: a Telegram Plan request opens nothing", async () => {
     const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const }));
     const answers: unknown[] = [];
     const setup = harness({
-      planCreation: { open },
+      planCreation: { open, change: vi.fn() },
       generate: async (request) => {
         const start = request.options.tools?.start_plan_creation;
         if (start?.execute === undefined) throw new TypeError("Plan creation tool missing");
@@ -291,7 +291,7 @@ describe("CoachAgent transcript recording", () => {
             { toolCallId: "tool-1", experimental_context: request.options.context },
           ),
         );
-        return result("Plans are made in Chat in the Enduragent desktop app.");
+        return result("Plans are made on the Coach page of the Enduragent desktop app.");
       },
     });
     const events: TurnEvent[] = [];
@@ -301,6 +301,82 @@ describe("CoachAgent transcript recording", () => {
     );
 
     expect(open).not.toHaveBeenCalled();
+    expect(answers).toEqual([{ status: "unavailable" }]);
+    expect(events.map((event) => event.type)).not.toContain("plan-creation-opened");
+  });
+
+  const changeHarness = (
+    change: NonNullable<EngineHostPorts["planCreation"]>["change"],
+    answers: unknown[],
+  ) =>
+    harness({
+      planCreation: { open: vi.fn(), change },
+      generate: async (request) => {
+        const tool = request.options.tools?.change_plan_creation;
+        if (tool?.execute === undefined) throw new TypeError("Plan creation change tool missing");
+        answers.push(
+          await (tool.execute as (input: unknown, options: unknown) => Promise<unknown>)(
+            { change: { kind: "week", weeklyHoursLimit: 6 } },
+            { toolCallId: "tool-1", experimental_context: request.options.context },
+          ),
+        );
+        return result("Your usual week is now 6 hours.");
+      },
+    });
+
+  it("changes one Plan creation input from desktop words and tells the window once before final text", async () => {
+    const change = vi.fn(async () => ({ status: "changed" as const }));
+    const answers: unknown[] = [];
+    const setup = changeHarness(change, answers);
+    const events: TurnEvent[] = [];
+
+    await setup.agent.chat("desktop", "Make my week 6 hours", undefined, (event) =>
+      events.push(event),
+    );
+
+    expect(change).toHaveBeenCalledWith({ kind: "week", weeklyHoursLimit: 6 });
+    expect(answers).toEqual([{ status: "changed" }]);
+    expect(events.slice(-2)).toEqual([
+      { type: "plan-creation-opened", turnId: "turn-transcript-1" },
+      {
+        type: "final-text",
+        turnId: "turn-transcript-1",
+        text: "Your usual week is now 6 hours.",
+      },
+    ]);
+  });
+
+  it.each([
+    { status: "rejected" as const, reason: "invalid-input" },
+    { status: "no-creation" as const },
+  ])(
+    "passes a desktop change result $status through without telling the window",
+    async (outcome) => {
+      const change = vi.fn(async () => outcome);
+      const answers: unknown[] = [];
+      const setup = changeHarness(change, answers);
+      const events: TurnEvent[] = [];
+
+      await setup.agent.chat("desktop", "Make my week 6 hours", undefined, (event) =>
+        events.push(event),
+      );
+
+      expect(answers).toEqual([outcome]);
+      expect(events.map((event) => event.type)).not.toContain("plan-creation-opened");
+    },
+  );
+
+  it("changes nothing from Telegram", async () => {
+    const change = vi.fn(async () => ({ status: "changed" as const }));
+    const answers: unknown[] = [];
+    const setup = changeHarness(change, answers);
+    const events: TurnEvent[] = [];
+
+    await setup.agent.chat("telegram:42", "Make my week 6 hours", undefined, (event) =>
+      events.push(event),
+    );
+
+    expect(change).not.toHaveBeenCalled();
     expect(answers).toEqual([{ status: "unavailable" }]);
     expect(events.map((event) => event.type)).not.toContain("plan-creation-opened");
   });

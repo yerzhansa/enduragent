@@ -176,24 +176,6 @@ describe.skipIf(!hasLoopback)("local CLI redaction boundary", () => {
                 recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
               },
             }),
-            getTranscriptPage: async () => ({
-              schemaVersion: 1,
-              status: "page",
-              turns: [],
-              nextCursor: null,
-            }),
-            listArchivedConversations: async () => ({
-              schemaVersion: 1,
-              conversations: [],
-              truncated: false,
-            }),
-            deleteArchivedConversation: async () => ({ schemaVersion: 1, status: "deleted" }),
-            getArchivedTranscriptPage: async () => ({
-              schemaVersion: 1,
-              status: "page",
-              turns: [],
-              nextCursor: null,
-            }),
             configureRuntime: async ({ llm, intervals, session }) => ({
               schemaVersion: 3,
               status: "applied",
@@ -236,6 +218,7 @@ describe.skipIf(!hasLoopback)("local CLI redaction boundary", () => {
             peek: () => undefined,
             confirm: async () => ({ status: "none" }),
             cancel: () => "none",
+            clear: () => {},
           },
           listener: context.listener,
           startInitialRefresh: async () => {},

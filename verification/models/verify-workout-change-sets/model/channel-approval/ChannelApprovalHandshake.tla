@@ -5,12 +5,12 @@ EXTENDS Naturals
 \* coupling (WorkoutChangeSets + ConfirmationGate), and Terminal readline
 \* control arming & conversational reply handling.
 \*
-\* Code anchors (sync commit 161fde5cb):
-\*   - packages/core/src/workout-change-sets/service.ts: review, acknowledgeDelivery, resolve
+\* Code anchors (sync commit d1cb24ad0):
+\*   - packages/core/src/workout-change-sets/service.ts: review, acknowledgeDelivery, resolve, discard
 \*   - packages/core/src/channels/workout-approval.ts: deliverWorkoutReview, createTerminalWorkoutApproval
 \*   - packages/core/src/channels/telegram.ts: runTurn, presentWorkoutReview, /start, wc:, cg:
 \*   - packages/core/src/run-binary.ts: terminalWorkoutApproval, readline line handler, _promptProposalConfirm
-\*   - packages/core/src/agent/confirmation-gate.ts: ConfirmationGate
+\*   - packages/core/src/agent/confirmation-gate.ts: ConfirmationGate (clear)
 \*   - packages/engine/src/agent/coach-agent.ts: resetSession
 
 CONSTANTS
@@ -143,7 +143,10 @@ CoachProposesGatedTool ==
   /\ UNCHANGED <<channel, convEpoch, wcsState, wcsEpoch, blockedDelivered, termControl, terminalYesNoTested>>
 
 \* Athlete starts a new conversation with /start -> engine.resetSession()
-\* (telegram.ts:627-650, coach-agent.ts:2083-2114).
+\* (telegram.ts:604-634, coach-agent.ts:2083-2114). /start runs in dispatch(), but
+\* resetSession, workoutApprovals.discard and confirmations.clear share one
+\* engine-start slot, and wc:/cg: taps queue behind it (desktop: per-chat FIFO
+\* reservations), so a later tap never runs between the reset and the clear.
 StartNewConversation ==
   /\ channel = "telegram"
   /\ convEpoch = 1
@@ -167,7 +170,7 @@ StartNewConversation ==
   /\ fault' = "none"
   /\ UNCHANGED <<channel, termControl, terminalYesNoTested>>
 
-\* Athlete clicks a stale wc:approve inline button from conversation 1 after /start (telegram.ts:959-986).
+\* Athlete clicks a stale wc:approve inline button from conversation 1 after /start (telegram.ts:970-1007).
 ClickOldWorkoutButtonAfterReset ==
   /\ channel = "telegram"
   /\ convEpoch = 2
@@ -177,7 +180,7 @@ ClickOldWorkoutButtonAfterReset ==
   /\ fault' = "stale-after-reset"
   /\ UNCHANGED <<channel, convEpoch, wcsEpoch, blockedDelivered, cgPending, cgEpoch, termControl, terminalYesNoTested>>
 
-\* Athlete clicks a stale cg:y inline button from conversation 1 after /start (telegram.ts:988-1014).
+\* Athlete clicks a stale cg:y inline button from conversation 1 after /start (telegram.ts:1009-1043).
 ClickOldConfirmButtonAfterReset ==
   /\ channel = "telegram"
   /\ convEpoch = 2
@@ -287,13 +290,13 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* WCS-3 (HIGH, open finding):
+\* Regression guard (WCS-3, HIGH, fixed):
 \* A blocked proposal must offer a dismissal/cancel path and must not re-emit its
 \* blocked notice on every subsequent unrelated chat reply.
 BlockedStateDoesNotTrapOrSpamChat ==
   fault \notin {"blocked-spam", "blocked-trapped"}
 
-\* WCS-4 (HIGH, open finding):
+\* Regression guard (WCS-4, HIGH, fixed):
 \* Starting a new conversation (/start / resetSession) must clear or cancel stale
 \* pending WorkoutChangeSets and ConfirmationGate proposals from the old conversation.
 SessionResetClearsPendingApprovals ==
@@ -301,7 +304,7 @@ SessionResetClearsPendingApprovals ==
   /\ ~(convEpoch = 2 /\ wcsState \in {"review-ready", "awaiting-approval", "blocked"} /\ wcsEpoch = 1)
   /\ ~(convEpoch = 2 /\ cgPending /\ cgEpoch = 1)
 
-\* WCS-8 (HIGH, open finding):
+\* Regression guard (WCS-8, HIGH, fixed):
 \* Terminal approval clears stale control when a set is abandoned/changed and never
 \* treats bare conversational "yes"/"no" replies as immediate calendar execution.
 TerminalApprovalNeverHijacksReply ==

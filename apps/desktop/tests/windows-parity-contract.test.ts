@@ -42,19 +42,8 @@ describe("Windows parity automation contract", () => {
     for (const id of requiredVmProofs) expect(scenarios.get(id)?.automation, id).toBe("vm-only");
   });
 
-  it("builds once and invokes one hosted installed driver without 7-Zip", async () => {
+  it("builds the Windows Store package once and self-tests it on Windows 11 and below without 7-Zip", async () => {
     const workflow = await readFile(join(repositoryRoot, ".github/workflows/ci.yml"), "utf8");
-    const manifest = JSON.parse(
-      await readFile(join(repositoryRoot, "apps/desktop/package.json"), "utf8"),
-    ) as { scripts: Record<string, string> };
-    const driver = await readFile(
-      join(repositoryRoot, "apps/desktop/scripts/windows-installed-package.mjs"),
-      "utf8",
-    );
-    const nativeEvidence = await readFile(
-      join(repositoryRoot, "apps/desktop/scripts/windows-installed-evidence.ps1"),
-      "utf8",
-    );
     const packagedSelfTest = await readFile(
       join(repositoryRoot, "apps/desktop/scripts/verify-windows-packaged-self-test.mjs"),
       "utf8",
@@ -63,79 +52,29 @@ describe("Windows parity automation contract", () => {
       join(repositoryRoot, "apps/desktop/src/main/index.ts"),
       "utf8",
     );
-    const packageCommands =
-      workflow.match(/pnpm --filter @enduragent\/desktop package:win$/gmu) ?? [];
     const storePackageCommands =
       workflow.match(/pnpm --filter @enduragent\/desktop package:win-store$/gmu) ?? [];
-    const installedCommands =
+    const packagedSelfTestCommands =
       workflow.match(
-        /pnpm --filter @enduragent\/desktop test:windows-installed-self-test --github-hosted --signature-policy unsigned-private/g,
+        /node apps\/desktop\/scripts\/verify-windows-packaged-self-test\.mjs --executable \$env:ENDURAGENT_STORE_EXECUTABLE/g,
       ) ?? [];
     const windowsJob = workflow
       .split("  windows-desktop-package:")[1]
       ?.split(/\r?\n  [a-z0-9_-]+:/u)[0];
     const linuxCheckJob = workflow.split("  check:")[1]?.split(/\r?\n  [a-z0-9_-]+:/u)[0];
-    expect(packageCommands).toHaveLength(1);
-    expect(installedCommands).toHaveLength(1);
     expect(storePackageCommands).toHaveLength(1);
+    expect(packagedSelfTestCommands).toHaveLength(2);
     expect(windowsJob).toContain(storePackageCommands[0]);
-    expect(workflow.indexOf(installedCommands[0]!)).toBeLessThan(
-      workflow.indexOf(storePackageCommands[0]!),
-    );
+    expect(windowsJob).toContain(packagedSelfTestCommands[0]);
     expect(linuxCheckJob).toContain("pnpm exec vitest run --shard=1/2");
     expect(linuxCheckJob).toContain("pnpm exec vitest run --shard=2/2");
     expect(windowsJob).not.toContain("Run Windows package contract tests");
     expect(windowsJob).not.toContain("pnpm exec vitest run apps/desktop/tests ");
     expect(windowsJob).not.toContain("@enduragent/desktop-renderer test");
-    expect(workflow.indexOf(packageCommands[0]!)).toBeLessThan(
-      workflow.indexOf(installedCommands[0]!),
-    );
     expect(workflow).not.toMatch(
-      /7-zip|7z\.exe|verify:win-package|test:windows-packaged-self-test/iu,
+      /7-zip|7z\.exe|package:win$|verify:win-package|test:windows-installed-self-test|test:windows-packaged-self-test/imu,
     );
     expect(workflow).toContain("timeout-minutes: 45");
-    expect(manifest.scripts["test:windows-installed-self-test"]).toBe(
-      "node scripts/verify-windows-installed-self-test.mjs",
-    );
-    expect(
-      driver.match(/dependencies\.verifyWindowsPackage \?\? verifyWindowsPackage/gu),
-    ).toHaveLength(1);
-    expect(driver).toContain('await run(installer, ["/S"]');
-    expect(driver).toContain("installed.quietArgs");
-    expect(driver).toContain("new AggregateError");
-    expect(driver).toContain('child.once("close"');
-    expect(driver).toContain('"pwsh.exe"');
-    expect(driver).not.toContain('"powershell.exe"');
-    const commonRequest = driver.slice(
-      driver.indexOf("function commonNativeRequest"),
-      driver.indexOf("function validateHostedEnvironment"),
-    );
-    expect(commonRequest).toContain("treeRoots: []");
-    expect(commonRequest).toContain("signaturePaths: []");
-    expect(nativeEvidence).toContain("ConvertFrom-Json");
-    expect(nativeEvidence).toContain("Get-AuthenticodeSignature");
-    expect(nativeEvidence).toContain('$installRoot = "HKCU:\\Software\\$($Request.guid)"');
-    expect(nativeEvidence).toContain(
-      "[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames",
-    );
-    expect(nativeEvidence).toContain('code = "NATIVE_EVIDENCE_FAILED"');
-    expect(nativeEvidence).not.toContain("$_.Exception.Message");
-    expect(nativeEvidence).toContain("[Collections.Generic.Stack[string]]::new()");
-    expect(nativeEvidence).not.toMatch(/Get-ChildItem[^\r\n]*-Recurse/u);
-    expect(nativeEvidence).toMatch(
-      /if \(\(\$item\.Attributes -band \[IO\.FileAttributes\]::ReparsePoint\) -ne 0\) \{\s+\$paths \+= \$item\.FullName\s+continue\s+\}\s+if \(-not \$item\.PSIsContainer\) \{ continue \}/u,
-    );
-    expect(nativeEvidence).toMatch(
-      /if \(\(\$child\.Attributes -band \[IO\.FileAttributes\]::ReparsePoint\) -ne 0\) \{\s+\$paths \+= \$child\.FullName\s+\} elseif \(\$child\.PSIsContainer\) \{\s+\$pending\.Push\(\$child\.FullName\)\s+\}/u,
-    );
-    expect(nativeEvidence).toContain("installLocation = $installLocation");
-    expect(nativeEvidence).toMatch(
-      /catch \[System\.Management\.Automation\.ItemNotFoundException\] \{\s+continue\s+\}/u,
-    );
-    expect(nativeEvidence).toContain("WScript.Shell");
-    expect(nativeEvidence).toContain("Get-CimInstance Win32_Process -Filter");
-    expect(nativeEvidence).not.toContain("[IO.Path]::GetFileName");
-    expect(nativeEvidence).not.toContain("Invoke-Expression");
     const secondaryExit = desktopMain.indexOf("async function exitSecondaryDesktop");
     const evidenceGate = desktopMain.indexOf(
       'process.argv.includes("--desktop-security-smoke") && desktopAcceptanceHidden',

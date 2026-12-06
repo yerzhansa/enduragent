@@ -119,6 +119,27 @@ const payload = {
   notice: noticeSchema,
 };
 const ready = { ...payload, delivery: z.string() };
+const dismissible = {
+  delivery: z.string().nullable().default(null),
+  tokenDigest: z.string().nullable().default(null),
+};
+const activeStateSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("review-ready"), ...ready }),
+  z.strictObject({ kind: z.literal("retry-ready"), ...ready }),
+  z.strictObject({
+    kind: z.literal("awaiting-approval"),
+    ...payload,
+    tokenDigest: z.string(),
+    mode: z.enum(["approval", "retry"]),
+  }),
+  z.strictObject({ kind: z.literal("blocked"), ...payload, ...dismissible }),
+]);
+const unsettled = {
+  turnId: z.string(),
+  prior: z
+    .strictObject({ revision: z.number().int().positive(), state: activeStateSchema })
+    .optional(),
+};
 export const recordSchema = z.strictObject({
   version: z.literal(1),
   account: z.string(),
@@ -127,20 +148,13 @@ export const recordSchema = z.strictObject({
   revision: z.number().int().positive(),
   settledTurns: z.array(z.string()),
   state: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("staged"), ...payload, turnId: z.string() }),
+    z.strictObject({ kind: z.literal("staged"), ...payload, ...unsettled }),
     z.strictObject({
       kind: z.literal("incomplete"),
-      turnId: z.string(),
       finished: z.array(receiptSchema),
+      ...unsettled,
     }),
-    z.strictObject({ kind: z.literal("review-ready"), ...ready }),
-    z.strictObject({ kind: z.literal("retry-ready"), ...ready }),
-    z.strictObject({
-      kind: z.literal("awaiting-approval"),
-      ...payload,
-      tokenDigest: z.string(),
-      mode: z.enum(["approval", "retry"]),
-    }),
+    ...activeStateSchema.options,
     z.strictObject({ kind: z.literal("preflighting"), ...payload }),
     z.strictObject({
       kind: z.literal("executing"),
@@ -153,8 +167,8 @@ export const recordSchema = z.strictObject({
       ...payload,
       attempting: changeSchema,
       attemptId: z.string(),
+      ...dismissible,
     }),
-    z.strictObject({ kind: z.literal("blocked"), ...payload }),
     z.strictObject({
       kind: z.literal("abandoned"),
       finished: z.array(receiptSchema),

@@ -9,6 +9,14 @@ let dataDir: string;
 let sessionsDir: string;
 let store: ChatStore;
 
+const LINEAGE = {
+  templateHash: "0123456789abcdef",
+  assembledHash: "fedcba9876543210",
+  provider: "anthropic",
+  model: "claude-x",
+  lineageVersion: PROMPT_LINEAGE_SCHEMA_VERSION,
+};
+
 beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), "cc-lineage-"));
   sessionsDir = join(dataDir, "sessions");
@@ -28,14 +36,8 @@ function readLines(chatId: string): Record<string, unknown>[] {
 
 describe("ChatStore lineage", () => {
   it("writes the four lineage fields on an assistant line", () => {
-    store.appendMessage("c1", "assistant", "reply", {
-      templateHash: "0123456789abcdef",
-      assembledHash: "fedcba9876543210",
-      provider: "anthropic",
-      model: "claude-x",
-      lineageVersion: PROMPT_LINEAGE_SCHEMA_VERSION,
-    });
-    const [line] = readLines("c1");
+    store.appendTurn("c1", "hi", "reply", LINEAGE);
+    const [, line] = readLines("c1");
     expect(line.role).toBe("assistant");
     expect(line.content).toBe("reply");
     expect(line.templateHash).toBe("0123456789abcdef");
@@ -47,13 +49,7 @@ describe("ChatStore lineage", () => {
   });
 
   it("stamps the version on the assistant line of a turn, not the user line", () => {
-    store.appendTurn("c1", "how am I doing?", "great", {
-      templateHash: "0123456789abcdef",
-      assembledHash: "fedcba9876543210",
-      provider: "anthropic",
-      model: "claude-x",
-      lineageVersion: PROMPT_LINEAGE_SCHEMA_VERSION,
-    });
+    store.appendTurn("c1", "how am I doing?", "great", LINEAGE);
     const [userLine, assistantLine] = readLines("c1");
     expect(userLine.role).toBe("user");
     expect("lineageVersion" in userLine).toBe(false);
@@ -62,7 +58,7 @@ describe("ChatStore lineage", () => {
   });
 
   it("writes no lineage on a user line", () => {
-    store.appendMessage("c1", "user", "hi");
+    store.appendTurn("c1", "hi", "reply", LINEAGE);
     const [line] = readLines("c1");
     expect(line.role).toBe("user");
     expect(line.content).toBe("hi");
@@ -73,14 +69,7 @@ describe("ChatStore lineage", () => {
   });
 
   it("round-trips a session containing a lineage-bearing assistant line", () => {
-    store.appendMessage("c1", "user", "hi");
-    store.appendMessage("c1", "assistant", "reply", {
-      templateHash: "0123456789abcdef",
-      assembledHash: "fedcba9876543210",
-      provider: "anthropic",
-      model: "claude-x",
-      lineageVersion: PROMPT_LINEAGE_SCHEMA_VERSION,
-    });
+    store.appendTurn("c1", "hi", "reply", LINEAGE);
     const { messages } = store.load("c1");
     expect(messages).toHaveLength(2);
     expect(messages[1]).toEqual({ role: "assistant", content: "reply" });

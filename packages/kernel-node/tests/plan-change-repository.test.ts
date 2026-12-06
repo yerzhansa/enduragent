@@ -123,28 +123,25 @@ describe("Plan Change repository", () => {
       creationId: id("1"),
       seed: { schemaVersion: 1, eventCandidates: [] },
     });
-    await creation.recordDraft({
-      command: stamp("draft", 2),
-      creationId: id("1"),
-      expectedVersion: 1,
-      draftId: id("2"),
-      inputSnapshotJson: "{}",
-      inputFingerprint: "e".repeat(64),
-      outputSnapshotJson: JSON.stringify(snapshot),
-      builderId: "cycling",
-      builderVersion: "1",
-      activationFingerprint: fingerprint,
-    });
     const command = stamp("activate", 3);
     await creation.activate({
       command,
       incumbent: null,
       creationId: id("1"),
-      expectedVersion: 2,
+      expectedVersion: 1,
       activatedAt: "1998-01-01",
       todayDateKey: 19980101,
       mirrorJobId: id("4"),
       revisionId: id("3"),
+      draft: {
+        id: id("2"),
+        inputSnapshotJson: "{}",
+        inputFingerprint: "e".repeat(64),
+        outputSnapshotJson: JSON.stringify(snapshot),
+        builderId: "cycling",
+        builderVersion: "1",
+        activationFingerprint: fingerprint,
+      },
       materialize: () => ({
         plan: {
           id: planId,
@@ -282,7 +279,9 @@ describe("Plan Change repository", () => {
       },
     ],
   });
-  const chooseToday = async () => {
+  const chooseToday = async (
+    intent: PlanChangeEnvelope["intent"] = { kind: "choose-workout", workoutId: poolWorkout.id },
+  ) => {
     const chosen = { ...poolWorkout, date: "1998-01-03" };
     await repository.preview({
       ...previewInput(),
@@ -292,7 +291,7 @@ describe("Plan Change repository", () => {
           ...envelope,
           title: "Choose a Workout for today",
           details: "Only this Workout will receive today’s date after confirmation.",
-          intent: { kind: "choose-workout", workoutId: poolWorkout.id },
+          intent,
           diff: [{ workoutId: poolWorkout.id, before: poolWorkout, after: chosen }],
           premises: [
             { id: "today", label: "Today", source: "Current day", value: { date: chosen.date } },
@@ -361,6 +360,7 @@ describe("Plan Change repository", () => {
   it.each<PlanChangeEnvelope["intent"]>([
     { kind: "weekly-duration", hours: 1.5 },
     { kind: "choose-workout", workoutId: "another-workout" },
+    { kind: "life-happened", workoutId: "another-workout" },
   ])("refuses dating an undated Workout outside its own choice intent: %j", async (intent) => {
     await activate();
     await repository.preview({
@@ -481,6 +481,34 @@ describe("Plan Change repository", () => {
       }
     },
   );
+
+  it("lets a Life happened tap send today's Workout to the pool and bring it back", async () => {
+    await activate();
+    const lifeHappened = { kind: "life-happened", workoutId: poolWorkout.id };
+    const input = await chooseToday(lifeHappened);
+    await expect(repository.apply(input)).resolves.toMatchObject({ status: "applied", version: 2 });
+    await repository.preview({
+      ...previewInput(40),
+      expectedVersion: 2,
+      build: () => ({
+        afterSnapshotJson: JSON.stringify(draft),
+        envelope: { ...envelope, intent: lifeHappened },
+      }),
+    });
+    await expect(
+      repository.apply({
+        ...input,
+        command: stamp("rest-today", 50),
+        nowMs: nowMs + 50,
+        changeId: id("120"),
+        expectedVersion: 2,
+        materialize: () => ({ insert: [], update: [], delete: [poolWorkout.id] }),
+      }),
+    ).resolves.toMatchObject({ status: "applied", revisionNumber: 3 });
+    expect(
+      await store.get("SELECT id FROM plan_workout WHERE id=?", [poolWorkout.id]),
+    ).toBeUndefined();
+  });
 
   it("refuses an inverse of another applied intent that undates a Workout", async () => {
     await activate();

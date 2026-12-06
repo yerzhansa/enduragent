@@ -66,9 +66,19 @@ vi.mock("node:fs", async () => {
   return {
     ...actual,
     openSync: (...args: Parameters<typeof actual.openSync>) => {
-      const descriptor = Reflect.apply(actual.openSync, actual, args) as number;
+      const open = () => Reflect.apply(actual.openSync, actual, args) as number;
+      const descriptor =
+        fileName(args[0]) === ".telegram-access-reset"
+          ? runFaultable("open:reset-marker", open)
+          : open();
       descriptorPaths.set(descriptor, String(args[0]));
       return descriptor;
+    },
+    readFileSync: (...args: Parameters<typeof actual.readFileSync>) => {
+      const read = () => Reflect.apply(actual.readFileSync, actual, args);
+      return fileName(args[0]) === ".allowed-senders.lock"
+        ? runFaultable("read:lock", read)
+        : read();
     },
     closeSync: (descriptor: number) => {
       try {
@@ -112,11 +122,10 @@ vi.mock("node:fs", async () => {
       return run(event, () => Reflect.apply(actual.renameSync, actual, args));
     },
     unlinkSync: (...args: Parameters<typeof actual.unlinkSync>) => {
-      const event =
-        fileName(args[0]) === ".telegram-access-reset" ? "unlink:reset-marker" : "unlink:file";
-      return event === "unlink:reset-marker"
-        ? run(event, () => Reflect.apply(actual.unlinkSync, actual, args))
-        : Reflect.apply(actual.unlinkSync, actual, args);
+      const unlink = () => Reflect.apply(actual.unlinkSync, actual, args);
+      if (fileName(args[0]) === ".telegram-access-reset") return run("unlink:reset-marker", unlink);
+      if (fileName(args[0]) === ".allowed-senders.lock") return runFaultable("unlink:lock", unlink);
+      return unlink();
     },
   };
 });
@@ -243,7 +252,7 @@ describe("loadAllowedSenders — CYCLING_COACH_OPERATOR_ID env-var", () => {
     process.env.CYCLING_COACH_OPERATOR_ID = "";
     const result = loadAllowedSenders(dataDir);
     expect(result).toEqual(defaultPairingState());
-    expect(errSpy).not.toHaveBeenCalled(); // empty is "unset", no warn
+    expect(errSpy).not.toHaveBeenCalled();
     errSpy.mockRestore();
   });
 
@@ -387,7 +396,6 @@ describe("loadAllowedSenders — schema validation", () => {
     const result = loadAllowedSenders(dataDir);
     expect(result.dmPolicy).toBe("allowlist");
     expect(result.allowFrom).toEqual(["12345", "67890"]);
-    // Per-dropped-item warning expected for each of: "abc", "0", null, "1"
     expect(errSpy.mock.calls.length).toBeGreaterThanOrEqual(4);
     errSpy.mockRestore();
   });
@@ -415,7 +423,6 @@ describe("loadAllowedSenders — schema validation", () => {
         primaryOperator: "12345",
         capturedAt: null,
         addedAt: {},
-        // Hypothetical future fields:
         lastUsedAt: { "12345": "2026-05-09T10:00:00.000Z" },
         provenance: "wizard",
       }),
@@ -540,7 +547,7 @@ describe("addSender / removeSender — validation and lifecycle", () => {
     addSender(dataDir, "67890");
     const result = loadAllowedSenders(dataDir);
     expect(result.allowFrom).toEqual(["12345", "67890"]);
-    expect(result.primaryOperator).toBe("12345"); // first sender stays primary
+    expect(result.primaryOperator).toBe("12345");
   });
 
   it("removeSender on non-allowlisted id is a no-op (does not throw)", () => {
@@ -556,6 +563,87 @@ describe("addSender / removeSender — validation and lifecycle", () => {
     const result = loadAllowedSenders(dataDir);
     expect(result.allowFrom).toEqual(["67890"]);
     expect(result.primaryOperator).toBeNull();
+  });
+
+  it("ACC-7: remove-sender without an allowlist file keeps the environment operator", () => {
+    process.env.CYCLING_COACH_OPERATOR_ID = "12345";
+
+    removeSender(dataDir, "67890");
+
+    expect(existsSync(join(dataDir, "allowed-senders.json"))).toBe(false);
+    expect(loadAllowedSenders(dataDir).allowFrom).toEqual(["12345"]);
+  });
+
+  it("ACC-7: remove-sender accepts a file that omits the optional addedAt map", () => {
+    writeFileSync(
+      join(dataDir, "allowed-senders.json"),
+      JSON.stringify({
+        version: 1,
+        dmPolicy: "allowlist",
+        allowFrom: ["12345", "67890"],
+        primaryOperator: "12345",
+      }),
+      { mode: 0o600 },
+    );
+
+    removeSender(dataDir, "67890");
+
+    expect(loadAllowedSenders(dataDir)).toMatchObject({
+      allowFrom: ["12345"],
+      primaryOperator: "12345",
+    });
+  });
+});
+
+describe("access fence recovery (ACC-3)", () => {
+  const markerPath = () => join(dataDir, ".telegram-access-reset");
+
+  it("keeps access when the fence write fails before the marker exists", () => {
+    addSender(dataDir, "12345");
+    traceDurability("open:reset-marker");
+
+    expect(() => addSender(dataDir, "67890")).toThrow(
+      "synthetic durability failure at open:reset-marker",
+    );
+
+    durabilityFs.enabled = false;
+    expect(existsSync(markerPath())).toBe(false);
+    expect(loadAllowedSenders(dataDir).allowFrom).toEqual(["12345"]);
+  });
+
+  it("lifts this process's fence once another process finishes the recovery", () => {
+    addSender(dataDir, "12345");
+    traceDurability("rename:allowlist");
+    expect(() => addSender(dataDir, "67890")).toThrow(
+      "synthetic durability failure at rename:allowlist",
+    );
+    durabilityFs.enabled = false;
+    expect(loadAllowedSenders(dataDir)).toEqual(defaultPairingState());
+
+    const recovered = join(dataDir, "peer-recovery.json");
+    writeFileSync(
+      recovered,
+      JSON.stringify({ ...defaultPairingState(), dmPolicy: "allowlist", allowFrom: ["12345"] }),
+      { mode: 0o600 },
+    );
+    renameSync(recovered, join(dataDir, "allowed-senders.json"));
+    rmSync(markerPath());
+
+    expect(loadAllowedSenders(dataDir).allowFrom).toEqual(["12345"]);
+  });
+
+  it("CLI add-sender finishes a pending access reset instead of refusing", () => {
+    addSender(dataDir, "12345");
+    writeFileSync(markerPath(), "reset\n", { mode: 0o600 });
+
+    addSender(dataDir, "67890");
+
+    expect(loadAllowedSenders(dataDir)).toMatchObject({
+      dmPolicy: "allowlist",
+      allowFrom: ["67890"],
+      primaryOperator: "67890",
+    });
+    expect(existsSync(markerPath())).toBe(false);
   });
 });
 
@@ -1127,10 +1215,8 @@ describe("saveAllowedSenders — PID lockfile", () => {
 
   it("contention with live PID + fresh timestamp → LockfileContentionError", async () => {
     const { LockfileContentionError } = await import("../src/channels/allowed-senders.js");
-    // Plant a lockfile claiming THIS process owns it (this process IS alive).
     writeFileSync(lockPath(), `${process.pid}\n${new Date().toISOString()}`);
     expect(() => addSender(dataDir, "12345")).toThrow(LockfileContentionError);
-    // Cleanup so afterEach doesn't fail
     rmSync(lockPath(), { force: true });
   });
 
@@ -1205,11 +1291,103 @@ describe("saveAllowedSenders — PID lockfile", () => {
   });
 
   it("stale lockfile (dead PID, old timestamp) is reclaimed", () => {
-    // PID 999999 is almost certainly not alive; old timestamp regardless ensures reclaim.
     const oldTs = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     writeFileSync(lockPath(), `999999\n${oldTs}`);
     addSender(dataDir, "12345");
     expect(existsSync(lockPath())).toBe(false);
+    expect(loadAllowedSenders(dataDir).allowFrom).toEqual(["12345"]);
+  });
+
+  it("ACC-1: retries a lock released mid-inspection without deleting the next holder's lock", () => {
+    const released = `${process.pid}\n${new Date().toISOString()}\nreleased-owner`;
+    const successor = `${process.pid}\n${new Date().toISOString()}\nsuccessor-owner`;
+    writeFileSync(lockPath(), released, { mode: 0o600 });
+    let phase: "holder-releases" | "successor-acquires" | "done" = "holder-releases";
+    traceDurability();
+    durabilityFs.beforeEvent = (event) => {
+      if (phase === "holder-releases" && event === "read:lock") {
+        rmSync(lockPath());
+        phase = "successor-acquires";
+      } else if (phase === "successor-acquires") {
+        writeFileSync(lockPath(), successor, { mode: 0o600 });
+        phase = "done";
+      }
+    };
+
+    expect(() => addSender(dataDir, "12345")).toThrow(LockfileContentionError);
+    durabilityFs.beforeEvent = null;
+    expect(readFileSync(lockPath(), "utf8")).toBe(successor);
+    expect(existsSync(join(dataDir, "allowed-senders.json"))).toBe(false);
+  });
+
+  it("ACC-1: a second reclaimer of one dead lock never deletes the first reclaimer's lock", () => {
+    const dead = `999999\n${new Date(Date.now() - 60_000).toISOString()}\ndead-owner`;
+    const firstReclaimer = `${process.pid}\n${new Date().toISOString()}\nfirst-reclaimer`;
+    writeFileSync(lockPath(), dead, { mode: 0o600 });
+    let reads = 0;
+    traceDurability();
+    durabilityFs.beforeEvent = (event) => {
+      if (event === "read:lock") reads += 1;
+      const secondReclaimerActs = reads === 2 || (reads === 1 && event === "unlink:lock");
+      if (!secondReclaimerActs) return;
+      rmSync(lockPath(), { force: true });
+      writeFileSync(lockPath(), firstReclaimer, { mode: 0o600 });
+      durabilityFs.beforeEvent = null;
+    };
+
+    expect(() => addSender(dataDir, "12345")).toThrow(LockfileContentionError);
+    durabilityFs.beforeEvent = null;
+    expect(readFileSync(lockPath(), "utf8")).toBe(firstReclaimer);
+    expect(existsSync(join(dataDir, "allowed-senders.json"))).toBe(false);
+  });
+
+  it("ACC-1: a reclaim left behind by a crashed process does not wedge the lock", () => {
+    const dead = `999999\n${new Date(Date.now() - 60_000).toISOString()}\ndead-owner`;
+    writeFileSync(lockPath(), dead, { mode: 0o600 });
+    let reclaimMarker: string | undefined;
+    traceDurability();
+    durabilityFs.beforeEvent = (event) => {
+      if (event !== "read:lock" || durabilityFs.counts["read:lock"] !== 2) return;
+      reclaimMarker = readdirSync(dataDir).find(
+        (entry) => entry.startsWith(".allowed-senders.lock.") && !entry.includes(".tmp."),
+      );
+    };
+    addSender(dataDir, "12345");
+    durabilityFs.beforeEvent = null;
+    expect(reclaimMarker).toBeDefined();
+    writeFileSync(lockPath(), dead, { mode: 0o600 });
+    writeFileSync(
+      join(dataDir, reclaimMarker as string),
+      `999998\n${new Date(Date.now() - 30_000).toISOString()}\ncrashed-reclaimer`,
+      { mode: 0o600 },
+    );
+
+    addSender(dataDir, "67890");
+
+    expect(loadAllowedSenders(dataDir).allowFrom).toEqual(["12345", "67890"]);
+    expect(
+      readdirSync(dataDir).filter((entry) => entry.startsWith(".allowed-senders.lock")),
+    ).toEqual([]);
+  });
+
+  it("ACC-1: a reclaim claim is never visible before its owner is written down", () => {
+    const dead = `999999\n${new Date(Date.now() - 60_000).toISOString()}\ndead-owner`;
+    writeFileSync(lockPath(), dead, { mode: 0o600 });
+    const claimsVisibleMidWrite: string[] = [];
+    traceDurability();
+    durabilityFs.beforeEvent = (event) => {
+      if (event !== "fsync:file") return;
+      claimsVisibleMidWrite.push(
+        ...readdirSync(dataDir).filter(
+          (entry) => entry.includes(".reclaim.") && !entry.includes(".tmp."),
+        ),
+      );
+    };
+
+    addSender(dataDir, "12345");
+
+    durabilityFs.beforeEvent = null;
+    expect(claimsVisibleMidWrite).toEqual([]);
     expect(loadAllowedSenders(dataDir).allowFrom).toEqual(["12345"]);
   });
 
@@ -1225,8 +1403,6 @@ describe("saveAllowedSenders — PID lockfile", () => {
   });
 
   it("T1 (CRITICAL): concurrent addSender preserves both writes (transformer pattern)", async () => {
-    // In a single process this is serial via the sync save loop; the test guards
-    // against any future refactor that re-introduces load-then-save-outside-lock.
     await Promise.all([
       Promise.resolve().then(() => addSender(dataDir, "11111")),
       Promise.resolve().then(() => addSender(dataDir, "22222")),
@@ -1288,9 +1464,7 @@ describe("listSenders / readKnownSessions", () => {
 describe("loadAllowedSenders — mtime cache", () => {
   it("re-uses parsed state when mtime is unchanged (cache hit)", () => {
     addSender(dataDir, "12345");
-    // First call populates / refreshes the cache.
     const first = loadAllowedSenders(dataDir);
-    // Spy on JSON.parse to detect cache hits.
     const parseSpy = vi.spyOn(JSON, "parse");
     const second = loadAllowedSenders(dataDir);
     const third = loadAllowedSenders(dataDir);
@@ -1388,6 +1562,21 @@ describe("win32 sender authorization storage", () => {
     expect(failure).toBeInstanceOf(WindowsPrivatePathPolicyError);
     expect(failure).toMatchObject({ stage: "read-check", category: "corruption" });
     expect((failure as Error).message).not.toContain(dataDir);
+  });
+
+  it("ACC-3: Desktop reset and rebind recover a corrupt allowlist", () => {
+    const path = join(dataDir, "allowed-senders.json");
+    writeFileSync(path, "{invalid", { mode: 0o600 });
+
+    resetDesktopAllowedSenders(dataDir, windows);
+    expect(loadAllowedSendersFromFile(dataDir, windows)).toEqual(defaultPairingState());
+
+    writeFileSync(path, "{invalid", { mode: 0o600 });
+    expect(bindDesktopTelegramAccess(dataDir, "10001", windows)).toBe("reset");
+    expect(loadAllowedSendersFromFile(dataDir, windows)).toEqual({
+      ...defaultPairingState(),
+      desktopBotId: "10001",
+    });
   });
 
   it("rejects invalid UTF-8 state with path-free stage diagnostics", () => {

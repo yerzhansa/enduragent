@@ -8,27 +8,11 @@ import { useEnduragentStore } from "../src/state/store";
 import { Page } from "../src/ui/Page";
 import { ChatView } from "../src/ui/chat/ChatView";
 import { renderLocalized } from "./language-harness";
+import { planCreationCard } from "./plan-creation-fixtures";
 
 const sourceRoot = resolve(import.meta.dirname, "..", "src");
 
-const activePlanCreation: PlanCreationCardModel = {
-  creationId: "creation-header",
-  version: 1,
-  status: "in-progress",
-  draft: null,
-  draftStale: false,
-  calendarWindow: null,
-  pendingCheck: null,
-  pendingCommitment: null,
-  readiness: "incomplete",
-  answeredSummaries: [],
-  openQuestion: {
-    kind: "plan-length-question",
-    step: { current: 1, total: 9 },
-    prompt: "Choose a Plan length",
-    options: [{ weeks: 4, label: "Four weeks", detail: "A short training block" }],
-  },
-};
+const activePlanCreation: PlanCreationCardModel = planCreationCard("goal");
 
 async function sourceFiles(): Promise<readonly string[]> {
   const entries = await readdir(sourceRoot, { recursive: true });

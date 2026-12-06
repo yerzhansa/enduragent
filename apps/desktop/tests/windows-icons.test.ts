@@ -132,19 +132,8 @@ describe("Windows icon generation", () => {
       signExecutable: false,
       requestedExecutionLevel: "asInvoker",
       files: ["resources/tray.ico"],
-      target: [{ target: "nsis", arch: ["x64"] }],
+      target: [{ target: "dir", arch: ["x64"] }],
     });
-  });
-
-  it("keeps the runtime login value names aligned with the uninstall hook", async () => {
-    const installer = await readFile(join(desktopRoot, "build", "installer.nsh"), "utf8");
-
-    expect(installer).toContain(
-      `DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${DESKTOP_APP_USER_MODEL_ID}"`,
-    );
-    expect(installer).toContain(
-      `DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run" "${DESKTOP_APP_USER_MODEL_ID}"`,
-    );
   });
 
   it.each([

@@ -5,10 +5,10 @@ EXTENDS Naturals
 \* preflight/execution, single-use approval token, account binding, and
 \* serialized close drain.
 \*
-\* Code anchors (sync commit 161fde5cb):
+\* Code anchors (sync commit d1cb24ad0):
 \*   - packages/core/src/workout-change-sets/service.ts:
 \*       openWorkoutChangeSets, serial, verifyAccount, preflight, execute,
-\*       recoverRecords, readPending, prepare, settleTurn, review,
+\*       recoverRecords, rollback, readPending, prepare, settleTurn, review,
 \*       acknowledgeDelivery, resolve, close
 
 CONSTANTS
@@ -605,26 +605,26 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* WCS-1 (CRITICAL, open finding):
+\* Regression guard (WCS-1, CRITICAL, fixed):
 \* Uncertain calendar outcomes never permanently trap the chat: delete NotFound resolves
 \* and unresolved uncertain writes offer a cancel/dismiss escape path.
 UncertainStateAlwaysRecoverable ==
   /\ ~(recState = "uncertain" /\ uncertainKind = "delete-absent" /\ recoveryChecked)
   /\ fault /= "uncertain-trapped"
 
-\* WCS-2 (CRITICAL, open finding):
+\* Regression guard (WCS-2, CRITICAL, fixed):
 \* A failed or crashed revise/replace preserves the prior active proposal, and a fresh
 \* complete set after abandoned never inherits finished receipts from the abandoned set.
 FailedRevisionPreservesPriorProposal ==
   fault \notin {"prior-lost", "leaked-finished"}
 
-\* WCS-5 (MEDIUM, open finding):
+\* Regression guard (WCS-5, MEDIUM, fixed):
 \* Crashing between preflighting(pending = []) and completed recovers as completed,
 \* never as an empty 0-item retry-ready or awaiting-approval proposal.
 CrashAfterLastWriteRecoversCompleted ==
   (recState \in {"retry-ready", "review-ready", "awaiting-approval"}) => pending > 0
 
-\* WCS-6 (MEDIUM, open finding):
+\* Regression guard (WCS-6, MEDIUM, fixed):
 \* Preflight drift during retry preserves retry-ready mode instead of downgrading to
 \* review-ready and double-firing onDecision("approved").
 RetryPreflightDriftPreservesRetryMode ==

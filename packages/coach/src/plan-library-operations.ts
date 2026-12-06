@@ -31,13 +31,14 @@ import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
 import {
-  projectPlanChanges,
   projectPendingChangeCheck,
   readPlanChangesPaused,
   projectTodayChoice,
   readClosedPlanOccupiesToday,
 } from "./plan-change-operations.js";
 import { markKeptEdits } from "./plan-change-kept-edits.js";
+import { projectPlanChanges } from "./plan-change-undo.js";
+import { withReceipts } from "./plan-change-receipts.js";
 
 export interface PlanLibraryOperations {
   "plan.list"(request: ListPlansParams): Promise<ListPlansResult>;
@@ -59,7 +60,6 @@ export function createPlanLibraryOperations(input: {
   readonly stamp: (commandId: string, digest: string) => Promise<PlanCreationCommandStamp>;
   readonly digest: (value: unknown) => Promise<string>;
   readonly project: (snapshot: PlanCreationSnapshot) => Promise<PlanCreationCardModel>;
-  readonly ready: () => Promise<void>;
 }): PlanLibraryOperations {
   const {
     calendarConnected,
@@ -71,7 +71,6 @@ export function createPlanLibraryOperations(input: {
     stamp,
     digest,
     project,
-    ready,
   } = input;
   const plans = createPlanRepository(input.store);
   const lifecycle = createPlanLifecycleRepository(input.store, {
@@ -125,7 +124,6 @@ export function createPlanLibraryOperations(input: {
   return {
     async "plan.list"(request) {
       ListPlansParamsSchema.parse(request);
-      await ready();
       const legacy = await legacyPlan();
       const sources = intervalsConfigured() ? await input.eventSources.read() : [];
       return input.store.transaction(async () => {
@@ -229,15 +227,18 @@ export function createPlanLibraryOperations(input: {
           changes:
             active === null
               ? []
-              : await markKeptEdits(
-                  transactionStore,
-                  active.planId,
-                  await projectPlanChanges({
-                    repository: planChanges,
-                    store: transactionStore,
-                    planId: active.planId,
-                    todayDateKey: todayDateKey(),
-                  }),
+              : withReceipts(
+                  await markKeptEdits(
+                    transactionStore,
+                    active.planId,
+                    await projectPlanChanges({
+                      repository: planChanges,
+                      store: transactionStore,
+                      planId: active.planId,
+                      todayDateKey: todayDateKey(),
+                    }),
+                  ),
+                  { todayDateKey: todayDateKey(), timezone: timezone() },
                 ),
           closed: summaries.filter((plan) => plan.status === "closed"),
         });

@@ -275,6 +275,20 @@ describe("dropped ride import routing", () => {
   });
 });
 
+function shownImportCopy(
+  state: RideImportState,
+  counts: { readonly imported: string; readonly quarantined: string },
+): string {
+  if (state.result === null) return rideImportStatusCopy(state);
+  const { imported, quarantined } = counts;
+  if (state.status === "failed") {
+    return `Import failed: ${imported} imported and ${quarantined} set aside. No new rides reach the coach.`;
+  }
+  return state.result.publication.status === "available"
+    ? `${imported} imported and ${quarantined} set aside. The coach can use your rides.`
+    : `${imported} imported and ${quarantined} set aside, but the coach can’t use them yet. Retry the import.`;
+}
+
 describe("setup ride import messages", () => {
   it("preserves the existing English for every status and both count forms", async () => {
     const { say, format } = await createPhrasebook({ tag: "en", locale: "en-US" });
@@ -310,15 +324,16 @@ describe("setup ride import messages", () => {
     for (const state of states) {
       const imported = state.result?.files.imported ?? 0;
       const quarantined = state.result?.files.quarantined ?? 0;
-      const message = rideImportStatusMessage(state, {
+      const counts = {
         imported: say(
           rideFileCountMessage(imported, format.number(imported, { useGrouping: false })),
         ),
         quarantined: say(
           rideFileCountMessage(quarantined, format.number(quarantined, { useGrouping: false })),
         ),
-      });
-      expect(message === null ? "" : say(message)).toBe(rideImportStatusCopy(state));
+      };
+      const message = rideImportStatusMessage(state, counts);
+      expect(message === null ? "" : say(message)).toBe(shownImportCopy(state, counts));
     }
   });
 });

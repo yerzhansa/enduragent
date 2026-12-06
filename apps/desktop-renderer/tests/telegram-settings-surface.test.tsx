@@ -179,12 +179,12 @@ describe("Telegram settings surface", () => {
     expect(port.pasteToken).not.toHaveBeenCalled();
     await user.click(initialConnect);
 
-    expect(within(section).getByText(/creates a new @username and Telegram chat/u)).toBeVisible();
+    expect(within(section).getByText(/A dedicated bot is best/u)).toBeVisible();
     expect(
-      within(section).getByText(/visible history from a previous bot does not move/u),
+      within(section).getByText(/Chat history from a previous bot does not move/u),
     ).toBeVisible();
     expect(
-      within(section).getByText(/athlete memory, training data and plans are shared/iu),
+      within(section).getByText(/it shares your athlete memory, training data, and Plans/iu),
     ).toBeVisible();
     expect(within(section).getByText(/Mac is awake and online/u)).toBeVisible();
     expect(within(section).getByRole("link", { name: "@BotFather" })).toHaveAttribute(
@@ -481,7 +481,7 @@ describe("Telegram settings surface", () => {
       name: "Remove Telegram user 202?",
     });
     expect(confirmation).toHaveAccessibleDescription(
-      /lose access to your coach and shared athlete data until you re-add them by sender ID 202/iu,
+      /loses access to your coach and athlete data until you add sender ID 202 again/iu,
     );
     let confirmationButtons = within(confirmation).getAllByRole("button");
     expect(confirmationButtons.map((button) => button.textContent)).toEqual([
@@ -645,16 +645,16 @@ describe("Telegram settings surface", () => {
     [
       "telegram-credential-encryption-unavailable" as const,
       /quit and reopen Enduragent, unlock your login keychain, then choose Check again/iu,
-      /without encryption/iu,
+      /without secure storage/iu,
     ],
     [
       "telegram-credential-unsafe-backend" as const,
-      /refused to access the saved bot token without encryption.*choose Check again/iu,
+      /won’t read the bot token without secure storage.*choose Check again/iu,
       /macOS|Keychain/iu,
     ],
     [
       "telegram-credential-unavailable" as const,
-      /saved bot token could not be read from secure storage.*delete this connection, then connect a new bot/iu,
+      /saved bot token can’t be read.*delete and reconnect the bot/iu,
       /macOS|Keychain/iu,
     ],
   ])("offers actionable recovery for %s", async (errorCode, expected, forbidden) => {
@@ -685,9 +685,7 @@ describe("Telegram settings surface", () => {
       ),
     );
 
-    expect(
-      screen.getByText(/saved bot token could not be read from secure storage/iu),
-    ).toBeVisible();
+    expect(screen.getByText(/saved bot token can’t be read/iu)).toBeVisible();
     expect(screen.getByRole("button", { name: "Check again" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Paste token from clipboard" })).toBeNull();
@@ -778,7 +776,7 @@ describe("Telegram settings surface", () => {
     ],
     [
       "telegram-credential-unsafe-backend" as const,
-      /refused to access the saved bot token without encryption.*choose Check again/iu,
+      /won’t read the bot token without secure storage.*choose Check again/iu,
     ],
   ])("keeps the current paired bot visible during %s recovery", (errorCode, expected) => {
     setup(

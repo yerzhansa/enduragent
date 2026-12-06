@@ -113,12 +113,14 @@ describe("CI cost contract", () => {
     expect(ci).not.toContain("playwright install chromium");
   });
 
-  it("scopes Windows packaging and leaves synthetic contracts on Linux", () => {
+  it("scopes Windows Store packaging and leaves synthetic contracts on Linux", () => {
     const windows = job(ci, "windows-desktop-package");
     expect(windows).toContain("needs: desktop-scope");
     expect(windows).toContain("needs.desktop-scope.outputs.native == 'true'");
-    expect(windows).toContain("package:win");
-    expect(windows).toContain("test:windows-installed-self-test");
+    expect(windows).toContain("package:win-store");
+    expect(windows).toContain("verify-windows-packaged-self-test.mjs --executable");
+    expect(windows).not.toContain("package:win\n");
+    expect(windows).not.toContain("test:windows-installed-self-test");
     expect(windows).not.toContain("vitest run");
   });
 
@@ -132,7 +134,7 @@ describe("CI cost contract", () => {
     expect(store).toContain("verify-windows-packaged-self-test.mjs --executable");
     expect(store).toContain('pnpm --filter "@enduragent/coach..." build');
     expect(store).toContain("Import-Module Appx -UseWindowsPowerShell");
-    expect(store).not.toContain("package:win");
+    expect(store).not.toContain("package:win-store");
   });
 
   it("caches Docker layers and cancels obsolete image builds", () => {
