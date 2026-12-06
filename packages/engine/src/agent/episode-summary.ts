@@ -70,6 +70,7 @@ export async function summarizeEpisode(input: {
   readonly entries: readonly ContextEntry[];
   readonly signal: AbortSignal;
   readonly chargeModelCall: () => boolean;
+  readonly chatId?: string;
 }): Promise<string> {
   const generate = async (content: string): Promise<string> => {
     if (!input.chargeModelCall()) throw new MaintenanceBudgetExhaustedError();
@@ -79,6 +80,7 @@ export async function summarizeEpisode(input: {
       maxOutputTokens: EPISODE_MAX_OUTPUT_TOKENS,
       deadlineMs: EPISODE_SUMMARY_TIMEOUT_MS,
       caller: "compact",
+      ...(input.chatId === undefined ? {} : { chatId: input.chatId }),
       signal: input.signal,
     });
     return capEpisodeText(text);

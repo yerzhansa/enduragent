@@ -10,7 +10,7 @@ export const NOT_IN_USE_RECHECK_MS = 30_000;
 const SIGN_IN_RECHECK_MS = 60_000;
 
 export interface IntervalsSignInHealthStore {
-  getState(): { setIntervalsSignInRejected(rejected: boolean): void };
+  getState(): { setIntervalsSignInRejected(rejected: boolean, checked: boolean): void };
 }
 
 export interface IntervalsSignInHealth {
@@ -33,6 +33,10 @@ function signInNotInUse(state: TrainingSyncState): boolean {
   return state.status === "failed" && state.kind === "not-in-use";
 }
 
+function syncReachedIntervals(state: TrainingSyncState): boolean {
+  return state.status === "succeeded" || (state.status === "failed" && !signInNotInUse(state));
+}
+
 function syncInProgress(state: TrainingSyncState): boolean {
   return state.status === "queued" || state.status === "running";
 }
@@ -49,9 +53,13 @@ export function createIntervalsSignInHealth(
   const wrappers = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   let revision = 0;
+  let checked = false;
+  provider.onConnectionOpen(() => {
+    checked = false;
+  });
 
   const publish = (rejected: boolean): void => {
-    store.getState().setIntervalsSignInRejected(rejected);
+    store.getState().setIntervalsSignInRejected(rejected, checked);
   };
 
   const snapshotListeners = new Set<(snapshot: RuntimeConfigSnapshot) => void>();
@@ -138,6 +146,7 @@ export function createIntervalsSignInHealth(
         notInUse = signInNotInUse(state);
         if (!notInUse && !syncInProgress(state)) requestedForKey = false;
         recheckEvery(recheckEveryMs(state));
+        if (syncReachedIntervals(state)) checked = true;
         if (state.status === "succeeded" || state.status === "failed") void refresh();
       });
       const onFocus = (): void => {
@@ -156,6 +165,7 @@ export function createIntervalsSignInHealth(
       return result.then((value) => {
         if (value.outcome === "applied") {
           revision += 1;
+          checked = true;
           publish(false);
         }
         return value;

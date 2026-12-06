@@ -74,12 +74,19 @@ export function createCompactionRunner(input: CompactionRunnerInput): Compaction
           memory: input.memory,
           memorySections: input.memorySections,
           tz: input.tz,
+          chatId: input.port.chatId,
           ...options,
         });
         return { steps: outcome.steps };
       },
       summarize: async (entries, signal, chargeModelCall) => ({
-        text: await summarizeEpisode({ llm: input.compactLlm, entries, signal, chargeModelCall }),
+        text: await summarizeEpisode({
+          llm: input.compactLlm,
+          entries,
+          signal,
+          chargeModelCall,
+          chatId: input.port.chatId,
+        }),
         model: input.compactModel,
       }),
     });

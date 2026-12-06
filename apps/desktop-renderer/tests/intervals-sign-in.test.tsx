@@ -485,7 +485,7 @@ describe("Intervals.icu sign-in panel", () => {
     const SIGN_IN_AGAIN = "Sign in again";
 
     afterEach(() => {
-      useEnduragentStore.getState().setIntervalsSignInRejected(false);
+      useEnduragentStore.getState().setIntervalsSignInRejected(false, false);
     });
 
     function rejectedBridge() {
@@ -520,7 +520,7 @@ describe("Intervals.icu sign-in panel", () => {
         expect(trainingRowActions()).toEqual(["Disconnect Intervals.icu"]);
 
         act(() => {
-          useEnduragentStore.getState().setIntervalsSignInRejected(true);
+          useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
         });
 
         expect(rowState("training")).toBe("attention");
@@ -546,7 +546,7 @@ describe("Intervals.icu sign-in panel", () => {
         await wizard.open();
         if (rejectedBeforeSignIn) {
           act(() => {
-            useEnduragentStore.getState().setIntervalsSignInRejected(true);
+            useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
           });
           await signInAgain(user);
         } else {
@@ -561,7 +561,7 @@ describe("Intervals.icu sign-in panel", () => {
         if (!rejectedBeforeSignIn) {
           expect(errorText()).toContain("Choose Retry saved keys to try again.");
           act(() => {
-            useEnduragentStore.getState().setIntervalsSignInRejected(true);
+            useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
           });
         }
 
@@ -585,7 +585,7 @@ describe("Intervals.icu sign-in panel", () => {
       const wizard = mountWizard({ bridge, placement: "settings" });
       await wizard.open();
       act(() => {
-        useEnduragentStore.getState().setIntervalsSignInRejected(true);
+        useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
       });
 
       await user.click(screen.getByRole("button", { name: SIGN_IN_AGAIN }));
@@ -610,7 +610,7 @@ describe("Intervals.icu sign-in panel", () => {
 
       signIn.resolve({ outcome: "applied", current: ACTIVE, athleteName: "Test Athlete" });
       act(() => {
-        useEnduragentStore.getState().setIntervalsSignInRejected(false);
+        useEnduragentStore.getState().setIntervalsSignInRejected(false, true);
       });
       await waitFor(() => {
         expect(rowState("training")).toBe("ready");
@@ -631,7 +631,7 @@ describe("Intervals.icu sign-in panel", () => {
       const wizard = mountWizard({ bridge });
       await wizard.open();
       act(() => {
-        useEnduragentStore.getState().setIntervalsSignInRejected(true);
+        useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
       });
       await signInAgain(user);
       await waitFor(() => {
@@ -664,7 +664,7 @@ describe("Intervals.icu sign-in panel", () => {
         expect(screen.getByRole("button", { name: "Retry saved keys" })).toBeInTheDocument();
 
         act(() => {
-          useEnduragentStore.getState().setIntervalsSignInRejected(true);
+          useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
         });
 
         expect(rowState("training")).toBe("attention");
@@ -681,7 +681,7 @@ describe("Intervals.icu sign-in panel", () => {
 
         signIn.resolve({ outcome: "applied", current: ACTIVE });
         act(() => {
-          useEnduragentStore.getState().setIntervalsSignInRejected(false);
+          useEnduragentStore.getState().setIntervalsSignInRejected(false, true);
         });
         await waitFor(() => {
           expect(rowState("training")).toBe("ready");
@@ -696,7 +696,7 @@ describe("Intervals.icu sign-in panel", () => {
       const wizard = mountWizard({ bridge });
       await wizard.open();
       act(() => {
-        useEnduragentStore.getState().setIntervalsSignInRejected(true);
+        useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
       });
 
       expect(rowState("training")).toBe("pending");
@@ -836,12 +836,12 @@ describe("Intervals.icu sign-in panel", () => {
         expect(panel("training")).toBeNull();
         expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toHaveFocus();
         act(() => {
-          useEnduragentStore.getState().setIntervalsSignInRejected(true);
+          useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
         });
         expect(rowState("training")).toBe("attention");
         expect(panel("training"), "an old request must not reopen the panel").toBeNull();
         act(() => {
-          useEnduragentStore.getState().setIntervalsSignInRejected(false);
+          useEnduragentStore.getState().setIntervalsSignInRejected(false, true);
         });
         expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
         wizard.controller.dispose();

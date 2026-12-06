@@ -6,9 +6,12 @@ import type {
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
+import { createIntervalsSignInHealth } from "../src/intervals-sign-in-health";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
+import type { TrainingSyncState, TrainingSyncStateListener } from "../src/training-sync";
 import {
   cardItem,
   publishTimeline,
@@ -16,6 +19,7 @@ import {
   resolvedItem,
   stubCardActions,
 } from "./coach-cards-harness";
+import { runtimeSnapshot } from "./fake-coach-socket";
 
 const PLAN_ID = `${"0".repeat(25)}P`;
 
@@ -128,6 +132,7 @@ beforeEach(() => {
     chat: EMPTY_CHAT_SURFACE,
     coachCardActions: actions,
     planLibrary: { status: "unavailable", value: null },
+    intervalsSignInChecked: false,
   });
   liveSignIn(false);
 });
@@ -307,6 +312,104 @@ describe("the sync problem card", () => {
     });
     expect(within(rejected).getByRole("button", { name: "Sign in again" })).toBeEnabled();
     expect(within(rejected).queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
+  });
+
+  it("offers Sync now once the sign-in works again but intervals.icu still isn't syncing (F1)", async () => {
+    const user = userEvent.setup();
+    publishTimeline([problemItem(PROBLEM)]);
+    renderTimeline();
+
+    act(() => useEnduragentStore.getState().setIntervalsSignInRejected(false, true));
+
+    const card = screen.getByRole("region", {
+      name: "intervals.icu hasn’t synced since Mon 9 Mar",
+    });
+    expect(within(card).queryByRole("button", { name: "Sign in again" })).not.toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Sync now" }));
+    expect(actions.syncNow).toHaveBeenCalledOnce();
+  });
+
+  it("asks to sign in again when the sign-in is rejected and the saved sign-in can't be read (F1)", () => {
+    publishTimeline([problemItem({ ...PROBLEM, cause: "not-syncing" })]);
+    renderTimeline();
+
+    act(() => {
+      useEnduragentStore.setState({
+        onboarding: {
+          ...READY_ONBOARDING,
+          wizard: {
+            ...READY_ONBOARDING.wizard,
+            credentialStatus: {
+              ...READY_ONBOARDING.wizard.credentialStatus,
+              "intervals-icu": "re-prompt",
+            },
+          },
+        },
+      });
+      useEnduragentStore.getState().setIntervalsSignInRejected(true, false);
+    });
+
+    const card = screen.getByRole("region", {
+      name: "intervals.icu stopped accepting your sign-in",
+    });
+    expect(within(card).getByRole("button", { name: "Sign in again" })).toBeEnabled();
+    expect(within(card).queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
+  });
+
+  it("keeps Sign in again when the sign-in has never synced, whatever the live state says", () => {
+    publishTimeline([problemItem({ ...PROBLEM, lastGoodSyncAt: null })]);
+    renderTimeline();
+
+    act(() => useEnduragentStore.getState().setIntervalsSignInRejected(false, true));
+
+    const card = screen.getByRole("region", {
+      name: "intervals.icu stopped accepting your sign-in",
+    });
+    expect(within(card).getByRole("button", { name: "Sign in again" })).toBeEnabled();
+  });
+
+  it("keeps Sign in again after launch until a sync gets an answer from intervals.icu (F1)", async () => {
+    const runtime = vi.fn(async () => runtimeSnapshot());
+    const client = { handshake: {}, call: runtime } as unknown as DesktopCoachClient;
+    const provider = {
+      getClient: async () => client,
+      reconnect: async () => client,
+      close: async () => undefined,
+      onConnectionOpen: () => () => undefined,
+    } satisfies DesktopCoachClientProvider;
+    const listeners = new Set<TrainingSyncStateListener>();
+    const coordinator = {
+      subscribe: (listener: TrainingSyncStateListener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      request: async () => undefined,
+    };
+    const emit = (state: TrainingSyncState): void => {
+      for (const listener of listeners) listener(state);
+    };
+    publishTimeline([problemItem(PROBLEM)]);
+    renderTimeline();
+    const health = createIntervalsSignInHealth(provider, useEnduragentStore);
+    const stop = health.follow(coordinator, new EventTarget() as unknown as Window);
+    try {
+      await vi.waitFor(() => expect(runtime).toHaveBeenCalledOnce());
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      const launched = screen.getByRole("region", {
+        name: "intervals.icu stopped accepting your sign-in",
+      });
+      expect(within(launched).getByRole("button", { name: "Sign in again" })).toBeEnabled();
+
+      act(() => emit({ status: "failed", operation: 1, kind: "operation", retryable: true }));
+      const answered = await screen.findByRole("region", {
+        name: "intervals.icu hasn’t synced since Mon 9 Mar",
+      });
+      expect(within(answered).getByRole("button", { name: "Sync now" })).toBeEnabled();
+    } finally {
+      stop();
+    }
   });
 
   it("turns into its receipt, at the time of the good sync, once intervals.icu syncs again", () => {

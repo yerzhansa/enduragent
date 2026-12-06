@@ -363,6 +363,24 @@ export class PlanCreationBackend {
             },
           });
         }
+        if (request.method === "verify_intervals_credential") {
+          return response({ reason: "validation-unavailable" });
+        }
+        if (request.method === "configureRuntime") {
+          return response({
+            schemaVersion: 3,
+            status: "applied",
+            applied: { llm: true, intervals: true, session: true },
+          });
+        }
+        if (!coexistence && this.credentialRejected && request.method === "getRuntimeConfig") {
+          const frames = await base.onRequest(value);
+          const config = JSON.parse(frames[0] ?? "null");
+          return response({
+            ...config,
+            intervals: { ...config.intervals, credential_rejected: true },
+          });
+        }
         if (
           (this.options.keepsDraftText === true || this.draftAttachments.length > 0) &&
           !coexistence &&
