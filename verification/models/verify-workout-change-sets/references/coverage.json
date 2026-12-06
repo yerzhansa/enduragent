@@ -1,5 +1,5 @@
 {
-  "syncCommit": "7619b98c5",
+  "syncCommit": "4009c0b00",
   "fingerprints": {
     "packages/core/src/workout-change-sets/service.ts :: export interface WorkoutChangeSets {": "2e82d8977acd",
     "packages/core/src/workout-change-sets/service.ts :: function serial<T>(": "df3fa0ec2483",
@@ -27,6 +27,6 @@
     "packages/core/src/run-binary.ts :: const terminalWorkoutApproval =": "64589dc6aa52",
     "packages/core/src/run-binary.ts :: rl.on(\n      \"line\",": "39faa7c09896",
     "packages/core/src/agent/confirmation-gate.ts :: export class ConfirmationGate {": "95adb8bb4b3f",
-    "packages/engine/src/agent/coach-agent.ts :: async resetSession(chatId: string): Promise<{ memoryFlushed: boolean }> {": "24b2c5b0be38"
+    "packages/engine/src/agent/coach-agent.ts :: async resetSession(chatId: string): Promise<{ memoryFlushed: boolean }> {": "b4e1e144323b"
   }
 }
