@@ -338,6 +338,18 @@ describe("coach timeline hydration", () => {
     expect(last()).toMatchObject({ status: "failed", items: [] });
   });
 
+  it("shows the failed state when reading a page throws before it returns a promise", async () => {
+    const readPage = vi.fn((): Promise<GetTimelinePageRpcResult> => {
+      throw new Error("internal detail");
+    });
+    const { hydrator, last } = subject(readPage);
+
+    await expect(hydrator.start()).resolves.toBeUndefined();
+
+    expect(readPage).toHaveBeenCalledTimes(1);
+    expect(last()).toMatchObject({ status: "failed", items: [] });
+  });
+
   it("retries the latest page after the restart read fails", async () => {
     const readPage = vi
       .fn()

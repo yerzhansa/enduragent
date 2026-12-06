@@ -302,12 +302,13 @@ export function createTranscriptHydrator(input: {
     const quiet = request.mode === "newer";
     if (!quiet) publish({ ...snapshot, status: "loading", change: "none" }, false);
     const current = (): boolean => !disposed && loadGeneration === generation;
+    let pending: Promise<void> | undefined;
     const release = (): void => {
       if (task !== pending) return;
       task = undefined;
       polling = false;
     };
-    const pending = (async () => {
+    pending = (async () => {
       let failureRequest = request;
       try {
         const page = await input.readPage({ anchor: request.anchor, limit: TIMELINE_PAGE_LIMIT });
