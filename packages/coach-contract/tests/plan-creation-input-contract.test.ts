@@ -3,7 +3,6 @@ import {
   PLAN_CREATION_INPUT_KEYS,
   PLAN_CREATION_WEEK_PRESETS,
   PLAN_CREATION_WEEK_PRESET_IDS,
-  PlanCreationAnswerSchema,
   PlanCreationDraftSchema,
   PlanCreationHistorySchema,
   PlanCreationInputGoalSchema,
@@ -273,16 +272,6 @@ describe("Plan creation v2 input contract", () => {
     expect(PlanCreationDraftSchema.parse({ ...legacyDraft, input }).input).toEqual(input);
     expect(
       PlanCreationDraftSchema.safeParse({ ...legacyDraft, input: { ...input, version: 1 } })
-        .success,
-    ).toBe(false);
-  });
-
-  it("still reads a v1 FTP answer through the moved FTP choice", () => {
-    expect(
-      PlanCreationAnswerSchema.parse({ kind: "ftp", ftp: { kind: "eftp", watts: 276 } }),
-    ).toEqual({ kind: "ftp", ftp: { kind: "eftp", watts: 276 } });
-    expect(
-      PlanCreationAnswerSchema.safeParse({ kind: "ftp", ftp: { kind: "typed", watts: 49 } })
         .success,
     ).toBe(false);
   });

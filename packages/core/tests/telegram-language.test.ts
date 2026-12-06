@@ -123,6 +123,7 @@ async function buildBot(env: NodeJS.ProcessEnv = {}, operations?: TelegramOperat
       status: "none",
     })),
     cancel: vi.fn<TelegramHostCapabilities["confirmations"]["cancel"]>(async () => "canceled"),
+    clear: vi.fn<TelegramHostCapabilities["confirmations"]["clear"]>(async () => {}),
   };
   const host: TelegramHostCapabilities = {
     language,
@@ -143,7 +144,7 @@ async function buildBot(env: NodeJS.ProcessEnv = {}, operations?: TelegramOperat
       }),
     },
     confirmations,
-    authorization: { isPrimaryOperator: async () => true },
+    authorization: { isPrimaryOperator: async () => true, isAllowedSender: async () => true },
     ...(operations === undefined ? {} : { operations }),
     release: {
       updatePolicy: "desktop-owned",
@@ -326,6 +327,22 @@ describe("Telegram language preference", () => {
       method: "answerCallbackQuery",
       payload: expect.objectContaining({ callback_query_id: "callback-1" }),
     });
+  });
+
+  it("answers the tap when the language choice cannot be saved", async () => {
+    const { bot, calls, language } = await buildBot();
+    const saveFailure = new Error("preference store unavailable");
+    vi.spyOn(language, "set").mockRejectedValue(saveFailure);
+
+    await expect(bot.handleUpdate(callback("lang:it"))).rejects.toMatchObject({
+      error: saveFailure,
+    });
+
+    expect(calls).toContainEqual({
+      method: "answerCallbackQuery",
+      payload: expect.objectContaining({ callback_query_id: "callback-1" }),
+    });
+    expect(calls.map(({ method }) => method)).not.toContain("editMessageReplyMarkup");
   });
 
   it("keeps the environment choice marked while persisting another preference", async () => {

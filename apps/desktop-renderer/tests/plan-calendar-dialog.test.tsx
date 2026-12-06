@@ -4,7 +4,8 @@ import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
-import { PlanCreationActivateDialog } from "../src/ui/chat/PlanCreationCards";
+import { planCreationCard } from "./plan-creation-fixtures";
+import { PlanCreationActivateDialog } from "../src/ui/chat/plan-creation/chrome";
 
 const summary: NonNullable<ListPlansResult["active"]> = {
   planId: "calendar-plan",
@@ -23,19 +24,7 @@ const summary: NonNullable<ListPlansResult["active"]> = {
   creationId: null,
 };
 
-const creation: PlanCreationCardModel = {
-  creationId: "01J00000000000000000000000",
-  version: 1,
-  status: "in-progress",
-  draft: null,
-  draftStale: false,
-  calendarWindow: null,
-  pendingCheck: null,
-  pendingCommitment: null,
-  readiness: "ready",
-  answeredSummaries: [],
-  openQuestion: null,
-};
+const creation: PlanCreationCardModel = planCreationCard("draft");
 
 beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2000, 0, 1));

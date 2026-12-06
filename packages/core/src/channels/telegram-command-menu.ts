@@ -5,6 +5,15 @@ import { join } from "node:path";
 import { describeLanguage, msg, telegramRegistrationCodes, type Message } from "@enduragent/i18n";
 import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
 
+async function readMenuRecord(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
 export function commandMenuFor(
   book: Phrasebook,
   syncEnabled: boolean,
@@ -59,7 +68,7 @@ export async function registerTelegramCommandMenus(input: {
       const commands = commandMenuFor(book, input.syncEnabled, input.updateDescription);
       const hash = createHash("sha256").update(JSON.stringify(commands)).digest("hex");
       const path = join(directory, `${code || "default"}.sha256`);
-      const previous = await readFile(path, "utf8").catch(() => undefined);
+      const previous = await readMenuRecord(path);
       if (previous === hash) return;
       await input.api.setMyCommands(commands, code === "" ? undefined : { language_code: code });
       await writeFile(path, hash, { mode: 0o600 });
@@ -84,10 +93,10 @@ export async function registerTelegramChatCommandMenu(input: {
   const directory = join(input.dataDir, "telegram-command-menus", tokenHash);
   await mkdir(directory, { recursive: true });
   const path = join(directory, `chat-${input.chatId}.sha256`);
-  const previous = await readFile(path, "utf8").catch(() => undefined);
+  const previous = await readMenuRecord(path);
   const scope = { type: "chat" as const, chat_id: input.chatId };
   if (input.automatic) {
-    if (previous === undefined || previous === "automatic") return;
+    if (previous === "automatic") return;
     await input.api.deleteMyCommands({ scope });
     await writeFile(path, "automatic", { mode: 0o600 });
     return;

@@ -5,7 +5,12 @@ import {
   createConversationSearchTool,
 } from "./conversation-search-tool.js";
 import type { ConversationSearchPort, PlanCreationPort } from "../host-ports.js";
-import { PLAN_CREATION_TOOL_NAME, createPlanCreationTool } from "./plan-creation-tool.js";
+import {
+  PLAN_CREATION_CHANGE_TOOL_NAME,
+  PLAN_CREATION_TOOL_NAME,
+  createPlanCreationChangeTool,
+  createPlanCreationTool,
+} from "./plan-creation-tool.js";
 import { PLAN_INTAKE_TOOL_NAME, createPlanIntakeTool } from "./plan-intake-tool.js";
 import { PLAN_REFERENCE_TOOL_NAME } from "./plan-reference-tool.js";
 import { traceToolSet } from "./turn-trace.js";
@@ -43,6 +48,9 @@ export function assembleCoachToolSets(input: {
       ? {}
       : {
           [PLAN_CREATION_TOOL_NAME]: createPlanCreationTool({ planCreation: input.planCreation }),
+          [PLAN_CREATION_CHANGE_TOOL_NAME]: createPlanCreationChangeTool({
+            planCreation: input.planCreation,
+          }),
         }),
   };
   return {

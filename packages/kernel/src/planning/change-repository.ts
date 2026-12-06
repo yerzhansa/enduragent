@@ -210,7 +210,10 @@ const SnapshotSchema = z.object({
   ),
 });
 const DraftIdSchema = z.object({ id: z.string() }).passthrough();
-const ChoiceIntentSchema = z.object({ kind: z.literal("choose-workout"), workoutId: z.string() });
+const ChoiceIntentSchema = z.object({
+  kind: z.enum(["choose-workout", "life-happened"]),
+  workoutId: z.string(),
+});
 const draftId = (workout: PlanWorkoutRecord) =>
   DraftIdSchema.parse(JSON.parse(workout.structureJson)).id;
 
@@ -632,7 +635,8 @@ export function createPlanChangeRepository(
           const inverse = z
             .object({ kind: z.literal("inverse"), changeId: UlidSchema })
             .safeParse(envelope.intent);
-          let undoneChoiceWorkoutId: string | undefined;
+          let undoneChoiceWorkoutId =
+            choice.data?.kind === "life-happened" ? choice.data.workoutId : undefined;
           if (inverse.success) {
             const applied = await store.get(
               "SELECT * FROM plan_change WHERE id=? AND plan_id=? AND status='applied'",

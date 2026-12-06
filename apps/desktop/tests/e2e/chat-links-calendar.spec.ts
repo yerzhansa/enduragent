@@ -197,7 +197,7 @@ test.describe("Chat opens the Calendar where the old Plan page used to open", ()
       await expect(open, "the Chat header offers Open Calendar").toBeEnabled();
       await expect(header.getByRole("button", { name: "Open Active Plan" })).toHaveCount(0);
       const panel = page.locator("aside.training-context");
-      await expect(panel).toContainText("Improve fitness");
+      await expect(panel).toContainText("General fitness");
       await expect(panel.getByRole("button", { name: "Open Calendar", exact: true })).toBeEnabled();
       await snap(scenario, "1-chat-header-and-panel");
       await open.click();

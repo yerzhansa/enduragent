@@ -1,0 +1,21 @@
+{
+  "syncCommit": "57b97da77",
+  "fingerprints": {
+    "packages/sport-cycling/src/plan-change.ts :: function totalMinutes(workouts: Workout[]): number {": "8adaff50963f",
+    "packages/sport-cycling/src/plan-change.ts :: export function applyScheduleIntent<Draft extends CreationDraft>(": "d32ab5c4bdde",
+    "packages/coach/src/plan-change-operations.ts :: const ready = (): Promise<void> =>": "fc59e6add78a",
+    "packages/coach/src/plan-change-operations.ts :: const runCheck = async (": "e44ff71f1f36",
+    "packages/coach/src/plan-change-operations.ts :: async \"plan_change.preview\"(request, onEvent) {": "cb8559f0d049",
+    "packages/coach/src/plan-change-operations.ts :: async \"plan_change.apply\"(request) {": "8303e4990f45",
+    "packages/kernel/src/planning/pending-check-repository.ts :: async admit(input) {": "712bb94a3719",
+    "packages/kernel/src/planning/pending-check-repository.ts :: async settle(input) {": "f25893b697e7",
+    "packages/kernel/src/planning/pending-check-repository.ts :: async resolve(input) {": "0237f9c31a44",
+    "apps/desktop-renderer/src/chat/controller.ts :: const routesTextToPlanChange = (): boolean => {": "18ee3fbcc110",
+    "apps/desktop-renderer/src/chat/controller.ts :: closePlanChange() {": "67f90fceb687",
+    "apps/desktop-renderer/src/chat/controller.ts :: async previewPlanChange(intent) {": "aa397e81f6e1",
+    "apps/desktop-renderer/src/chat/controller.ts :: async applyPlanChange(decision) {": "bba7241a6698",
+    "apps/desktop-renderer/src/chat/controller.ts :: async submit(message, attachmentIds = []) {": "73aa4dc7d676",
+    "apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx :: export function PlanChangeCheckDock(": "bd0eb23d9384",
+    "apps/desktop-renderer/src/ui/chat/ChatView.tsx :: const planChangeRouting =": "e2ba418853f8"
+  }
+}

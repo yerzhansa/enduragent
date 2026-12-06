@@ -49,6 +49,8 @@ import { pendingStartFtpBlock } from "./plan-start-ftp.js";
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
 import { readPlanSpans, refreshSuggestions } from "./plan-calendar-ride-plans.js";
 import { raceRoleOf, readPlanRaces } from "./plan-races.js";
+import { readActiveDraft } from "./life-happened-today.js";
+import { readLifeHappenedView } from "./plan-calendar-life-happened.js";
 
 export type PlanCalendarRead = Extract<PlanCalendarRpcResult, { status: "calendar" }>;
 
@@ -422,6 +424,19 @@ async function readInside(
     todayDateKey: deps.todayDateKey,
   });
   const startFtp = await pendingStartFtpBlock(deps.store, plan.id, async () => ftp?.watts ?? null);
+  const draft = await readActiveDraft(deps.store, plan.id);
+  const view =
+    draft === null
+      ? { lifeHappened: null, keepingEasy: null, wasPlanned: [] }
+      : await readLifeHappenedView(
+          {
+            store: deps.store,
+            calendarConnected: () => deps.calendarConnected,
+            todayDateKey: () => deps.todayDateKey,
+            ftp: { athleteId: () => deps.athleteId },
+          },
+          { planId: plan.id, draft: draft.draft, workouts, copies },
+        );
   return {
     ...base,
     startFtp,
@@ -437,6 +452,7 @@ async function readInside(
       sendsFromDateKey: await sendsFrom(deps.store, plan.id, deps.todayDateKey),
       weeks,
       workouts: calendarWorkouts,
+      ...view,
     },
     replacing,
     oldPlanCleanup: await readOldPlanCleanup(deps.store, true),

@@ -1,19 +1,17 @@
 import { addCivilDays, dateKeyFromText, weekdayForDateKey } from "@enduragent/kernel/planning";
 import {
-  civilText,
   displaceNearestHard,
   isHardKind,
   nearestHard,
   type CreationDraft,
 } from "./creation-draft-builder.js";
-import { creationLimitsOf, rulesFor, type CreationLimitsOrAnswers } from "./creation-limits.js";
+import { rulesFor, type CreationLimits } from "./creation-limits.js";
+import { civilText } from "./creation-week-sessions.js";
 import { raceWindowStartKey } from "./race-window.js";
 import { FTP_TEST_MINUTES } from "./workout-steps.js";
 
 type Workout = CreationDraft["weeks"][number]["workouts"][number];
 type Week = CreationDraft["weeks"][number];
-
-export type PlanDayRules = CreationLimitsOrAnswers;
 
 export interface ChangeDayLimit {
   readonly unavailable: boolean;
@@ -94,14 +92,13 @@ interface Search {
 
 export function keepFtpTestsFit(input: {
   readonly after: CreationDraft;
-  readonly rules: PlanDayRules;
+  readonly rules: CreationLimits;
   readonly earlier: ChangeLimits;
   readonly limits: ChangeLimits;
   readonly todayDateKey: number;
   readonly completedWorkoutIds: ReadonlySet<string>;
 }): ReadonlyMap<string, FtpTestRemoval> {
-  const { after, earlier, todayDateKey, completedWorkoutIds } = input;
-  const rules = creationLimitsOf(input.rules);
+  const { after, rules, earlier, todayDateKey, completedWorkoutIds } = input;
   const { availability } = rules;
   const limits = combinedLimits([earlier, input.limits]);
   const removals = new Map<string, FtpTestRemoval>();

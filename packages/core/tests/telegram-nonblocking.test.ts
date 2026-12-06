@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
+import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
 
 const grammyFake = vi.hoisted(() => ({
   bot: undefined as ((token: string) => unknown) | undefined,
@@ -100,13 +101,21 @@ async function buildBot(opts?: { reference?: StubReference }): Promise<BuildBotR
     import("../src/channels/telegram.js"),
     import("../src/channels/npm-telegram-host.js"),
   ]);
+  saveAllowedSenders(dataDir, () => ({
+    ...defaultPairingState(),
+    dmPolicy: "allowlist",
+    allowFrom: ["777"],
+    primaryOperator: "777",
+  }));
   const host = createNpmTelegramHost({
+    shutdown: vi.fn(async () => undefined),
     language: createNpmCoachLanguage(dataDir),
     binary: cyclingBinary,
     confirmations: {
       peek: vi.fn(),
       confirm: vi.fn(),
       cancel: vi.fn(),
+      clear: vi.fn(),
     },
     dataDir,
     ...(opts?.reference === undefined ? {} : { reference: opts.reference as never }),
@@ -136,6 +145,7 @@ function getMessageText(bot: FakeBot) {
 
 interface FakeCtx {
   chat: { id: number };
+  from: { id: number };
   match: string;
   message: { text: string };
   reply: ReturnType<typeof vi.fn>;
@@ -145,6 +155,7 @@ interface FakeCtx {
 function makeCtx(overrides?: Partial<FakeCtx>): FakeCtx {
   return {
     chat: { id: 777 },
+    from: { id: 777 },
     match: "",
     message: { text: "hi" },
     reply: vi.fn(async () => undefined),
@@ -252,9 +263,6 @@ describe("non-blocking dispatch", () => {
     const ctxB = makeCtx({ chat: { id: 333 }, message: { text: "second" } });
     agent.hasSession.mockResolvedValue({ hasSession: true });
 
-    // Advance past the coalesce window between sends so each message is its
-    // own turn (fragments inside the window are a single coalesced turn —
-    // covered in telegram-coalescing.test.ts).
     vi.useFakeTimers();
     try {
       await getMessageText(bot)(ctxA);
@@ -274,19 +282,81 @@ describe("non-blocking dispatch", () => {
       expect.objectContaining({ chatId: "telegram:333", message: "second" }),
       expect.any(Function),
     );
-    // The synchronous handler prologue captures each message before dispatching,
-    // so the two turns must reach agent.chat in send order. A future change that
-    // awaited anything before capturing the text (reordering the prologue) would
-    // let "second" jump ahead and fail this.
     expect(chatOrder).toEqual(["first", "second"]);
+  });
+
+  it("/start hands the update loop back before the session reset finishes", async () => {
+    const { bot, agent, drainPending } = await buildBot();
+    const g = gate();
+    const events: string[] = [];
+    agent.resetSession.mockImplementation(async () => {
+      events.push("reset-started");
+      await g.promise;
+      events.push("reset-finished");
+      return { memoryFlushed: true };
+    });
+    const ctx = makeCtx({ message: { text: "/start" } });
+
+    const handling = getCommand(
+      bot,
+      "start",
+    )(ctx).then(() => {
+      events.push("handler-returned");
+    });
+    await vi.waitFor(() => expect(events).toEqual(["reset-started", "handler-returned"]));
+
+    g.release();
+    await handling;
+    await drainPending();
+    expect(events).toEqual(["reset-started", "handler-returned", "reset-finished"]);
+    expect(someReply(ctx, "Welcome to Cycling Coach!")).toBe(true);
+  });
+
+  it("/sync hands the update loop back before intervals.icu answers", async () => {
+    const g = gate();
+    const events: string[] = [];
+    const reference: StubReference = {
+      runSync: vi.fn(async () => {
+        events.push("sync-started");
+        await g.promise;
+        events.push("sync-finished");
+        return {
+          kind: "ran",
+          lastSyncAt: "1998-05-09T14:23:00.000Z",
+          refreshed: ["latest"],
+          droppedActivities: {
+            overall: { total: 0, visible: 0, restrictions: [], other: 0 },
+            recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
+          },
+        };
+      }),
+      loadLatest: vi.fn(),
+    };
+    const { bot, drainPending } = await buildBot({ reference });
+    const ctx = makeCtx({ message: { text: "/sync" } });
+
+    const handling = getCommand(
+      bot,
+      "sync",
+    )(ctx).then(() => {
+      events.push("handler-returned");
+    });
+    await vi.waitFor(() => expect(events).toEqual(["sync-started", "handler-returned"]));
+
+    g.release();
+    await handling;
+    await drainPending();
+    expect(events).toEqual(["sync-started", "handler-returned", "sync-finished"]);
+    expect(someReply(ctx, "Sync ✅")).toBe(true);
   });
 });
 
 describe("setMyCommands menu list", () => {
   it("includes the full command set (with start) and excludes snapshot when reference is present", async () => {
     const reference: StubReference = { runSync: vi.fn(), loadLatest: vi.fn() };
-    const { bot } = await buildBot({ reference });
-    await vi.waitFor(() => expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16));
+    const { bot, drainPending } = await buildBot({ reference });
+    await drainPending();
+    expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16);
     const menu = bot.api.setMyCommands.mock.calls[0][0] as {
       command: string;
       description: string;
@@ -313,8 +383,9 @@ describe("setMyCommands menu list", () => {
   });
 
   it("excludes sync when reference is undefined", async () => {
-    const { bot } = await buildBot();
-    await vi.waitFor(() => expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16));
+    const { bot, drainPending } = await buildBot();
+    await drainPending();
+    expect(bot.api.setMyCommands).toHaveBeenCalledTimes(16);
     const menu = bot.api.setMyCommands.mock.calls[0][0] as {
       command: string;
       description: string;

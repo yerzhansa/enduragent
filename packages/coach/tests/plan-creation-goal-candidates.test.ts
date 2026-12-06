@@ -5,14 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   EMPTY_DROPPED_ACTIVITIES,
   type CoachEngine,
-  type PlanCreationAnswerInput,
+  type PlanChangeEventSource,
   type PlanCreationCardModel,
+  type PlanCreationInputGoal,
 } from "@enduragent/coach-contract";
 import { bundledAcceptedCatalog, type Config } from "@enduragent/core";
 import {
   LATEST_SCHEMA_VERSION,
   SCHEDULER_SCHEMA_VERSION,
 } from "@enduragent/kernel/reference/schemas";
+import { createPlanCreationRepository } from "@enduragent/kernel/planning";
 import { createPhysicalRequestLedger, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
@@ -23,7 +25,10 @@ import {
   type LocalCoachComposition,
   type LocalStoreRuntime,
 } from "../src/composition.js";
+import { createGoalEventCandidateSource } from "../src/goal-event-candidate-source.js";
+import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { FIXED_WEEK, setPlanCreationInputs } from "./helpers/plan-creation-v2.js";
 
 const roots: string[] = [];
 const stores: CoachStoreWriterContext["store"][] = [];
@@ -54,6 +59,12 @@ const syncedEvents = [
     type: "Ride",
   },
   { id: 34, name: "Club hill climb", start_date_local: "1998-09-20T10:00:00", category: "RACE_C" },
+  {
+    id: 36,
+    name: "Midweek criterium",
+    start_date_local: "1998-09-09T18:00:00",
+    category: "RACE_C",
+  },
   {
     id: 35,
     name: "Evening criterium",
@@ -221,8 +232,11 @@ async function startCreation(lifecycle: LocalCoachComposition): Promise<PlanCrea
   return started.planCreation;
 }
 
-describe("Plan creation goal question in the composed coach", () => {
-  it("offers the athlete's upcoming intervals.icu races, nearest first", async () => {
+const candidatesOf = (card: PlanCreationCardModel) =>
+  card.candidates.map(({ candidateId: _id, ...candidate }) => candidate);
+
+describe("Plan creation goal candidates in the composed coach", () => {
+  it("offers the athlete's upcoming intervals.icu races, nearest first, with priority and weeks away", async () => {
     const lifecycle = await composeProduction(
       await freshHome(syncedEvents),
       "synthetic-intervals-key",
@@ -230,74 +244,48 @@ describe("Plan creation goal question in the composed coach", () => {
 
     const card = await startCreation(lifecycle);
 
-    expect(card.openQuestion).toMatchObject({ kind: "goal-question" });
-    const candidates =
-      card.openQuestion?.kind === "goal-question" ? card.openQuestion.candidates : [];
-    expect(candidates.map(({ candidateId: _id, ...candidate }) => candidate)).toEqual([
-      { name: "Evening criterium", date: "1998-09-02", sourceLabel: "Intervals.icu event" },
-      { name: "Club hill climb", date: "1998-09-20", sourceLabel: "Intervals.icu event" },
-      { name: "Synthetic Gran Fondo", date: "1998-10-17", sourceLabel: "Intervals.icu event" },
+    expect(card).toMatchObject({ step: "goal", goal: null });
+    expect(candidatesOf(card)).toEqual([
+      { name: "Evening criterium", date: "1998-09-02", priority: "B", weeksAway: 1 },
+      { name: "Midweek criterium", date: "1998-09-09", priority: "C", weeksAway: 1 },
+      { name: "Club hill climb", date: "1998-09-20", priority: "C", weeksAway: 2 },
+      { name: "Synthetic Gran Fondo", date: "1998-10-17", priority: "A", weeksAway: 6 },
     ]);
   });
 
-  it("carries a chosen race's name and date into the answer and the Draft", async () => {
+  it("carries a chosen race's name and date into the Draft as its pinned event", async () => {
     const lifecycle = await composeProduction(
       await freshHome(syncedEvents),
       "synthetic-intervals-key",
     );
-    let card = await startCreation(lifecycle);
-    const race =
-      card.openQuestion?.kind === "goal-question"
-        ? card.openQuestion.candidates.find(
-            (candidate) => candidate.name === "Synthetic Gran Fondo",
-          )
-        : undefined;
+    const started = await startCreation(lifecycle);
+    const race = started.candidates.find((candidate) => candidate.name === "Synthetic Gran Fondo");
     if (race === undefined) throw new Error("Expected the synced race as a goal candidate");
-    const answers: PlanCreationAnswerInput[] = [
-      { kind: "goal", goal: { kind: "event-candidate", candidateId: race.candidateId } },
-      { kind: "schedule-mode", mode: "fixed" },
-      {
-        kind: "availability",
-        mode: "fixed",
-        weeklyHoursLimit: 8,
-        longestWorkoutHours: 3,
-        usableWeekdays: [2, 4, 6],
-      },
-      { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-      { kind: "commitments", commitments: { kind: "none" } },
-      { kind: "baseline", baseline: "regular" },
-      { kind: "success", success: { kind: "event-finish", choice: "finish-comfortably" } },
-      { kind: "restriction", restriction: { kind: "none" } },
-      { kind: "ftp", ftp: { kind: "by-feel" } },
-    ];
-    for (const [index, answer] of answers.entries()) {
-      const result = await lifecycle.operations["plan_creation.answer"]({
-        commandId: `answer-${index}`,
-        creationId: card.creationId,
-        expectedVersion: card.version,
-        answer,
-      });
-      if (result.status !== "answered") throw new Error(`Expected ${answer.kind} answered`);
-      card = result.planCreation;
-    }
-    expect(card.answeredSummaries.find((summary) => summary.answerKey === "goal")).toMatchObject({
-      detail: "Synthetic Gran Fondo · 17 Oct 1998 · Intervals.icu event",
-    });
+    let sequence = 0;
+    const goal: PlanCreationInputGoal = { kind: "event-candidate", candidateId: race.candidateId };
 
-    const previewed = await lifecycle.operations["plan_creation.preview"]({
-      commandId: "draft",
-      creationId: card.creationId,
-      expectedVersion: card.version,
-    });
-    if (previewed.status !== "previewed") throw new Error("Expected Draft");
-    const draft = previewed.planCreation.draft;
-    expect(draft?.goal).toEqual({
+    const card = await setPlanCreationInputs(
+      lifecycle.operations,
+      started,
+      {
+        goal,
+        week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [2, 4, 6] },
+        limits: { rules: [] },
+      },
+      () => `candidate-${++sequence}`,
+    );
+
+    expect(card.goal).toEqual(goal);
+    expect(card.draft?.goal).toEqual({
       kind: "event",
       name: "Synthetic Gran Fondo",
       date: "1998-10-17",
     });
+    expect(card.draft?.weeks).toHaveLength(race.weeksAway);
     expect(
-      draft?.weeks.flatMap((week) => week.workouts).filter((workout) => workout.kind === "event"),
+      card.draft?.weeks
+        .flatMap((week) => week.workouts)
+        .filter((workout) => workout.kind === "event"),
     ).toEqual([
       expect.objectContaining({ name: "Synthetic Gran Fondo", date: "1998-10-17", pinned: true }),
     ]);
@@ -313,10 +301,9 @@ describe("Plan creation goal question in the composed coach", () => {
     await lifecycle.startInitialRefresh();
     const card = await startCreation(lifecycle);
 
-    const candidates =
-      card.openQuestion?.kind === "goal-question" ? card.openQuestion.candidates : [];
-    expect(candidates.map((candidate) => candidate.name)).toEqual([
+    expect(card.candidates.map((candidate) => candidate.name)).toEqual([
       "Evening criterium",
+      "Midweek criterium",
       "Club hill climb",
       "Synthetic Gran Fondo",
     ]);
@@ -333,13 +320,11 @@ describe("Plan creation goal question in the composed coach", () => {
 
     const card = await startCreation(lifecycle);
 
-    const candidates =
-      card.openQuestion?.kind === "goal-question" ? card.openQuestion.candidates : [];
     const nearest = races
       .map((race) => race.start_date_local.slice(0, 10))
       .sort()
       .slice(0, 10);
-    expect(candidates.map((candidate) => candidate.date)).toEqual(nearest);
+    expect(card.candidates.map((candidate) => candidate.date)).toEqual(nearest);
   });
 
   it("offers no synced races without an intervals.icu sign-in", async () => {
@@ -347,6 +332,153 @@ describe("Plan creation goal question in the composed coach", () => {
 
     const card = await startCreation(lifecycle);
 
-    expect(card.openQuestion).toMatchObject({ kind: "goal-question", candidates: [] });
+    expect(card.candidates).toEqual([]);
+  });
+});
+
+describe("Goal candidates from synced races", () => {
+  const race = (
+    providerId: string,
+    name: string,
+    date: string,
+    category: PlanChangeEventSource["category"],
+  ): PlanChangeEventSource => ({
+    providerId,
+    sourceRevision: "0".repeat(64),
+    name,
+    date,
+    category,
+  });
+
+  it("drops past races, sorts by date, name and provider, and maps each race priority", async () => {
+    const source = createGoalEventCandidateSource({
+      eventSources: {
+        read: async () => [
+          race("5", "Autumn classic", "1998-10-04", "RACE_A"),
+          race("4", "Hill climb", "1998-09-13", "RACE_B"),
+          race("3", "Criterium", "1998-09-13", "RACE_C"),
+          race("2", "Criterium", "1998-09-13", "RACE_A"),
+          race("1", "Season opener", "1998-09-01", "RACE_A"),
+          race("6", "Today's crit", "1998-09-02", "RACE_B"),
+        ],
+      },
+      today: () => "1998-09-02",
+    });
+
+    await expect(source.read()).resolves.toEqual([
+      { name: "Today's crit", date: "1998-09-02", priority: "B" },
+      { name: "Criterium", date: "1998-09-13", priority: "A" },
+      { name: "Criterium", date: "1998-09-13", priority: "C" },
+      { name: "Hill climb", date: "1998-09-13", priority: "B" },
+      { name: "Autumn classic", date: "1998-10-04", priority: "A" },
+    ]);
+  });
+});
+
+describe("Setting a race as the goal", () => {
+  const UNKNOWN_CANDIDATE = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+
+  async function creation() {
+    const store = openSqliteStorage(":memory:");
+    stores.push(store);
+    await runMigrations(store, MIGRATIONS);
+    let sequence = 100;
+    let today = "1998-09-02";
+    const host = createPlanCreationOperations({
+      store,
+      repository: createPlanCreationRepository(store),
+      identity: {
+        deviceId: async () => "goal-candidates-device",
+        newUlid: () => String(++sequence).padStart(26, "0"),
+        hlcStamp: () => ({ physicalMs: 904_737_600_000, counter: sequence }),
+      },
+      crypto: globalThis.crypto,
+      eventCandidates: {
+        read: async () => [
+          { name: "Club race", date: "1998-09-05", priority: null },
+          { name: "Autumn race", date: "1998-09-20", priority: "B" },
+        ],
+      },
+      eventSources: { read: async () => [] },
+      today: () => today,
+      todayDateKey: () => Number(today.replaceAll("-", "")),
+      now: () => 904_737_600_000,
+    });
+    const started = await host["plan_creation.start"]({ commandId: "start" });
+    if (started.status !== "started") throw new Error("Expected a creation");
+    const card = started.planCreation;
+    return {
+      host,
+      card,
+      setToday: (next: string) => {
+        today = next;
+      },
+      setGoal: (value: PlanCreationInputGoal) =>
+        host["plan_creation.set"]({
+          commandId: `goal-${++sequence}`,
+          creationId: card.creationId,
+          expectedVersion: card.version,
+          key: "goal",
+          value,
+        }),
+    };
+  }
+
+  it("lists a race with no priority as none, a race this week as 1 week away, and a race that has passed as 0 weeks away", async () => {
+    const test = await creation();
+    expect(candidatesOf(test.card)).toEqual([
+      { name: "Club race", date: "1998-09-05", priority: null, weeksAway: 1 },
+      { name: "Autumn race", date: "1998-09-20", priority: "B", weeksAway: 2 },
+    ]);
+
+    test.setToday("1998-09-07");
+    const later = await test.host.readCard();
+
+    expect(later === null ? [] : candidatesOf(later)).toEqual([
+      { name: "Club race", date: "1998-09-05", priority: null, weeksAway: 0 },
+      { name: "Autumn race", date: "1998-09-20", priority: "B", weeksAway: 2 },
+    ]);
+  });
+
+  it("takes a listed race as the goal", async () => {
+    const test = await creation();
+    const candidateId = test.card.candidates[1]?.candidateId ?? "";
+
+    const result = await test.setGoal({ kind: "event-candidate", candidateId });
+
+    expect(result).toMatchObject({
+      status: "set",
+      planCreation: { goal: { kind: "event-candidate", candidateId }, step: "week" },
+    });
+  });
+
+  it.each([
+    ["a race the card does not list", { kind: "event-candidate", candidateId: UNKNOWN_CANDIDATE }],
+    [
+      "a typed race dated yesterday",
+      { kind: "event-manual", name: "Late race", date: "1998-09-01" },
+    ],
+  ] satisfies readonly [string, PlanCreationInputGoal][])(
+    "refuses %s and keeps the card as it was",
+    async (_label, goal) => {
+      const test = await creation();
+
+      expect(await test.setGoal(goal)).toEqual({
+        status: "rejected",
+        reason: "invalid-input",
+        planCreation: test.card,
+      });
+    },
+  );
+
+  it("takes a typed race dated today", async () => {
+    const test = await creation();
+    const goal: PlanCreationInputGoal = {
+      kind: "event-manual",
+      name: "Same-day race",
+      date: "1998-09-02",
+    };
+
+    expect(await test.setGoal(goal)).toMatchObject({ status: "set", planCreation: { goal } });
   });
 });

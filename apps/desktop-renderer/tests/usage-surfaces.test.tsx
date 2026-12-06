@@ -234,7 +234,16 @@ describe("settings privacy section", () => {
     expect(section).toHaveTextContent("Anonymous counts that show us what to improve.");
     const sent = within(section).getByRole("heading", { name: "What we send" }).parentElement;
     const never = within(section).getByRole("heading", { name: "Never sent" }).parentElement;
-    expect(within(sent as HTMLElement).getAllByRole("listitem")).toHaveLength(8);
+    expect(within(sent as HTMLElement).getAllByRole("listitem")).toHaveLength(11);
+    expect(sent).toHaveTextContent(
+      "When you use Life happened on today's workout (only 45 min, can't ride, or tired or sick), undo it, or start or end Keep it easy early; never the workout or its duration",
+    );
+    expect(sent).toHaveTextContent(
+      "The step of making a new Plan you reached: goal, week, limits, or draft",
+    );
+    expect(sent).toHaveTextContent(
+      "You accepted your usual week, and where it came from: history, preference, preset, or athlete",
+    );
     expect(sent).toHaveTextContent(
       "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
     );

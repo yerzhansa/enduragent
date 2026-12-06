@@ -130,6 +130,32 @@ function stepRow(
   };
 }
 
+export function useMainSet(
+  content: PlanWorkoutContent | undefined,
+  ftp: number | null,
+): string | null {
+  const phrasebook = usePhrasebook();
+  const text = useCalendarText();
+  const block = content?.blocks.find(
+    (entry) =>
+      entry.kind !== "step" || entry.step.part === "main" || entry.step.part === "interval",
+  );
+  if (block === undefined) return null;
+  const work = block.kind === "step" ? block.step : block.steps[0];
+  const duration =
+    block.kind === "step"
+      ? text.duration(work.seconds)
+      : phrasebook.say("plan.calendar.workout.repeat", {
+          times: whole(phrasebook, block.times),
+          duration: text.duration(work.seconds),
+        });
+  const target =
+    ftp === null || work.target.kind === "max"
+      ? percentText(phrasebook, work.target)
+      : wattsText(phrasebook, work.target, ftp);
+  return phrasebook.say("plan.calendar.lifeHappened.mainSet", { duration, target });
+}
+
 export function WorkoutContentMeta(props: { readonly content: PlanWorkoutContent }): ReactElement {
   const phrasebook = usePhrasebook();
   return (

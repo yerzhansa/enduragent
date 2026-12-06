@@ -623,14 +623,20 @@ export async function launchDesktopFixture(input: {
         ReturnType<PlanCreationOperations["plan_creation.start"]>
       >;
     },
-    async "plan_creation.answer"(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "plan_creation.answer",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<PlanCreationOperations["plan_creation.answer"]>>;
+    async "plan_creation.set"(request) {
+      return finalFrame(await invoke("plan_creation.set", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.set"]>
+      >;
+    },
+    async "plan_creation.quick_change"(request) {
+      return finalFrame(await invoke("plan_creation.quick_change", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.quick_change"]>
+      >;
+    },
+    async "plan_creation.read_limits"(request) {
+      return finalFrame(await invoke("plan_creation.read_limits", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.read_limits"]>
+      >;
     },
     async "plan_creation.preview"(request) {
       return finalFrame(await invoke("plan_creation.preview", request)) as Awaited<
