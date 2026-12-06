@@ -500,7 +500,9 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
         if (!live() || activePlanKnowledge !== knowledge) return;
         activePlanKnowledge =
           active === null ? { kind: "none" } : { kind: "active", name: active.name };
-        confirmation = "activate";
+        if (model?.draft?.weeks.some((week) => week.workouts.length > 0) === true) {
+          confirmation = "activate";
+        }
       } catch {
         if (!live() || activePlanKnowledge !== knowledge) return;
         error = PLAN_CREATION_PLAN_READ_FAILED_COPY;
