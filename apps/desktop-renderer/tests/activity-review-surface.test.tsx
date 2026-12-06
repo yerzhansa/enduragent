@@ -134,12 +134,12 @@ describe("the Activity review page", () => {
       screen.getByText("Thu 20 Aug, 6:55 AM · Road ride · from intervals.icu"),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Road ride", level: 2 })).toBeInTheDocument();
-    const card = screen.getByRole("region", { name: "Plan Workout match" });
+    const card = screen.getByRole("region", { name: "Planned workout match" });
     expect(within(card).getByText("Is this Thursday’s Easy endurance?")).toBeInTheDocument();
-    expect(card).toHaveTextContent("Plan Workout · Thu 20Easy endurance50m");
+    expect(card).toHaveTextContent("Planned workout · Thu 20Easy endurance50m");
     expect(card).toHaveTextContent("This rideRoad ride, 52m24.1 km, average 181 W");
     expect(card).toHaveTextContent(
-      "Until you answer, this ride does not count toward the Plan, and the calendar shows Thursday as waiting, not done or missed.",
+      "Until you answer, this ride doesn’t count and the calendar shows Thursday as waiting.",
     );
     const stats = document.querySelector("dl");
     expect(stats).toHaveTextContent(
@@ -169,9 +169,9 @@ describe("the Activity review page", () => {
     const view = render(<ActivityReviewView />);
     expect(screen.getByText("Wed 19 Aug · Threshold 4×8")).toBeInTheDocument();
     expect(
-      screen.getByText("Matched to Wednesday’s Plan Workout · confirmed by you"),
+      screen.getByText("Matched to Wednesday’s planned workout · confirmed by you"),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Plan Workout match" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Planned workout match" })).toBeNull();
     expect(document.querySelector("dl")).toHaveTextContent("Perceived exertion7 of 10");
     await user.click(screen.getByRole("button", { name: "Show in calendar" }));
     expect(bound.showInCalendar).toHaveBeenCalledWith(19980819);
@@ -179,7 +179,7 @@ describe("the Activity review page", () => {
     expect(bound.change).toHaveBeenCalledOnce();
     show(withPlan(), { selectedId: rideId("b"), choices: "open", saving: "refused" }, bound);
     view.rerender(<ActivityReviewView />);
-    const card = screen.getByRole("region", { name: "Plan Workout match" });
+    const card = screen.getByRole("region", { name: "Planned workout match" });
     expect(within(card).getByText("Is this Wednesday’s Threshold 4×8?")).toBeInTheDocument();
     expect(within(card).getByRole("alert")).toHaveTextContent(
       "This ride’s match changed meanwhile.",
@@ -224,9 +224,9 @@ describe("the Activity review page", () => {
     const bound = show(withPlan(), { selectedId: rideId("d") });
     const view = render(<ActivityReviewView />);
     expect(
-      screen.getByText("No Plan Workout is matched to this ride, so it counts as Extra."),
+      screen.getByText("No planned workout is matched to this ride, so it counts as Extra."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Plan Workout match" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Planned workout match" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Change" }));
     expect(bound.otherDay).toHaveBeenCalledOnce();
     const extra = rides([
@@ -238,8 +238,8 @@ describe("the Activity review page", () => {
     ]);
     show(extra, { selectedId: rideId("d"), choices: "other-day" }, bound);
     view.rerender(<ActivityReviewView />);
-    const picker = screen.getByRole("region", { name: "Plan Workout match" });
-    expect(within(picker).getByText("Which Plan Workout was it?")).toBeInTheDocument();
+    const picker = screen.getByRole("region", { name: "Planned workout match" });
+    expect(within(picker).getByText("Which planned workout was it?")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
     await user.click(within(picker).getByRole("button", { name: /^Sat 15 · Long endurance/u }));
     expect(bound.rematch).toHaveBeenCalledWith(workoutId(5));
@@ -248,7 +248,7 @@ describe("the Activity review page", () => {
     show(rides([ride("d", 19980814)]), { selectedId: rideId("d"), choices: "other-day" }, bound);
     view.rerender(<ActivityReviewView />);
     expect(
-      screen.getByText("No other Plan Workout within three days of this ride is free."),
+      screen.getByText("No other planned workout within three days of this ride is free."),
     ).toBeInTheDocument();
   });
 
@@ -296,7 +296,7 @@ describe("the Activity review page", () => {
     const bound = show(past, { selectedId: rideId("b") });
     const view = render(<ActivityReviewView />);
     expect(
-      screen.getByText("Matched to Wednesday’s Plan Workout · confirmed by you"),
+      screen.getByText("Matched to Wednesday’s planned workout · confirmed by you"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show in calendar" })).not.toBeInTheDocument();
@@ -306,10 +306,10 @@ describe("the Activity review page", () => {
     show(past, { selectedId: rideId("d") }, bound);
     view.rerender(<ActivityReviewView />);
     expect(
-      screen.getByText("No Plan Workout is matched to this ride, so it counts as Extra."),
+      screen.getByText("No planned workout is matched to this ride, so it counts as Extra."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Plan Workout match" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Planned workout match" })).not.toBeInTheDocument();
     const list = screen.getByRole("navigation", { name: "Activities" });
     expect(within(list).getByText("Fri 14").closest("button")).toHaveTextContent("Extra");
   });

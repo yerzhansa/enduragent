@@ -183,8 +183,8 @@ async function previewEvent(
   await askForChange(scenario, text, intent);
   const card = changeCard(scenario, title, "Pending");
   await expect(card.getByRole("heading", { name: title, exact: true })).toBeFocused();
-  await expect(card.getByText("Supporting Events before", { exact: true })).toBeVisible();
-  await expect(card.getByText("Supporting Events after", { exact: true })).toBeVisible();
+  await expect(card.getByText("Other races before", { exact: true })).toBeVisible();
+  await expect(card.getByText("Other races after", { exact: true })).toBeVisible();
   return card;
 }
 

@@ -94,7 +94,7 @@ test.describe("One FTP", () => {
         "intervals.icu’s estimate has stayed above your FTP for 14 days",
       );
       await expect(card).toContainText(
-        "The coach proposes 288 W, just under your lowest estimate in 14 days (291 W).",
+        "The coach proposes 288 W, just under your lowest estimate (291 W).",
       );
       await snap(scenario, "one-ftp-proposal");
       await card.getByRole("button", { name: "Use 288 W from today" }).click();
@@ -330,7 +330,7 @@ test.describe("One FTP", () => {
       await expect(sheet, "FTP history sheet did not open").toContainText(
         "intervals.icu has no FTP set yet.",
       );
-      await expect(sheet).toContainText("There is one FTP, the one in intervals.icu.");
+      await expect(sheet).toContainText("Your FTP lives in intervals.icu.");
       await sheet.getByRole("button", { name: "Close" }).click();
     } finally {
       await close(scenario);

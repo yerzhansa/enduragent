@@ -16,7 +16,7 @@ const TODAY = 19980820;
 const RIDE = rideKey(6);
 const SYNTHETIC_PASTED_KEY = "synthetic-pasted-intervals-key-0000";
 const PASTED_NOTICE =
-  "Sync is paused: pasted API keys no longer work. Sign in with Intervals.icu to keep syncing. Your rides and reviews stay here.";
+  "Pasted API keys no longer work. Sign in with Intervals.icu to keep syncing; your rides and reviews stay here.";
 const PASTED_HEADLINE = "Sign in to Intervals.icu to keep syncing";
 const PRIVACY_HREF = "https://enduragent.icu/privacy.html";
 
