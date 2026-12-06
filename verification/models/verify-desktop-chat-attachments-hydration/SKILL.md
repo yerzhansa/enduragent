@@ -7,7 +7,7 @@ description: Formally verifies Desktop Chat attachment write ownership, Attachme
 
 Models the implicit state machines governing attachment draft mutations, debounced composer draft persistence, and transcript page hydration against live TypeScript code.
 
-- **Sync commit:** `4c238e19f` (AH-4 and AH-5 fixed on 2026-12-06; previous sync `6330ca8ee`, re-synced after ADR-0093)
+- **Sync commit:** `de72e51bf` (AH-4 and AH-5 fixed on 2026-12-06 at `4c238e19f`; re-synced at `de72e51bf` after `load()` declared `pending` before `release()`, so a read that throws at once still publishes the failed state; previous sync `6330ca8ee`, re-synced after ADR-0093)
 - **Models:**
   - `attachments-draft` ([AttachmentsAndDraft.tla](model/attachments-draft/AttachmentsAndDraft.tla)) — `beginAttachmentWrite` busy ownership during `submit()`, `AttachmentPanel` button disabling, 300ms debounced draft saves vs completing `/plan` / `/feedback` / plan-change submits, stale refresh revision guards, and reconnect retry gating.
   - `transcript-hydration` ([TranscriptHydration.tla](model/transcript-hydration/TranscriptHydration.tla)) — the ADR-0093 timeline hydrator: single-flight `load()`, `restart-required` change `clear` + one latest-anchor recovery read, disposal gating, generation superseding by `reload()` / `loadWindow()`, the quiet `loadNewer()` poll that `page-wiring.ts` `startCoachCards()` runs on opening the Coach page, every 15 s and after a coach-card answer, and `boot.ts` runs after each training sync, and synchronous `loadEarlier()` during `onChange("ready")`.
@@ -48,7 +48,7 @@ Optional flags:
 - `AH-4` (`SyncLoadEarlierOnReadyStartsNextPage`): `hydration.ts` `load()` used to clear `task` only in `pending.finally()`, after `applyPage() -> onChange(ready)` had already run. `ChatView`'s fill effect runs inside that `onChange` (React flushes sync-lane effects inside `boot.ts`'s `flushSync`), so its `loadEarlier()` got the finished task back. `load()` now calls `release()` right before each final publish (`applyPage`, the recovery result, and `fail` in the catch), and keeps `task` through the intermediate restart-required `clear`. Red then green: "fills a first page shorter than the view with the page before it" in `apps/desktop-renderer/tests/chat-timeline-earlier-pages.test.tsx` (real controller, real hydrator, React 19 `ChatView` through the `flushSync` chat adapter) and "starts the earlier page when the ready publish asks for it" in `chat-hydration.test.ts`.
 - `AH-5` (`AthleteLoadEarlierNeverLostToBackgroundPoll`): the quiet `loadNewer()` poll shared `task` with athlete loads, so an athlete `loadEarlier()` during the poll got the poll's task back, and an empty poll published nothing to retry it. `load()` now marks the poll's task (`polling = quiet`), and `loadEarlier()` waits while the poll holds `task`, drops the request if `reload()` / `loadWindow()` changed the generation, then reads. Red then green: "reads the earlier page the athlete scrolled to while the Coach poll is reading" (`chat-timeline-earlier-pages.test.tsx`), plus "reads the earlier page asked for while the quiet poll reads newer entries" and "reads the earlier page after a poll that reads several newer pages" in `chat-hydration.test.ts`. "drops an earlier page asked for during the poll once a reload replaces the timeline" pins the generation check.
 
-### Open findings at `4c238e19f`
+### Open findings at `de72e51bf`
 
 | ID | Model | Rule | Summary |
 | --- | --- | --- | --- |
