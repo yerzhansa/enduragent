@@ -1,5 +1,5 @@
 {
-  "syncCommit": "bb7eb607a",
+  "syncCommit": "ad07a86ae",
   "fingerprints": {
     "apps/desktop-renderer/src/calendar/life-happened-controller.ts :: const run = async (": "7dd621c48dcc",
     "apps/desktop-renderer/src/calendar/life-happened-controller.ts :: const confirmOpen = (): PlanChangeModel | null => {": "d79492083dfe",
@@ -18,7 +18,7 @@
     "packages/coach/src/life-happened-tap.ts :: async function tapInside(": "a0d3a145913a",
     "packages/coach/src/life-happened-tap.ts :: export async function lifeHappenedTap(": "17143469a904",
     "packages/coach/src/life-happened-today.ts :: export function standingEpisode(": "e7ba086b0231",
-    "packages/coach/src/life-happened-today.ts :: export function lifeHappenedToday(": "76c7c7e02d21",
+    "packages/coach/src/life-happened-today.ts :: export function lifeHappenedToday(": "1c7d2e786e66",
     "packages/coach/src/life-happened-today.ts :: export async function readLifeHappenedToday(": "7becba616778",
     "packages/coach/src/plan-change-kept-edits.ts :: function reproposable(": "52d0c82e3cb8",
     "packages/coach/src/plan-change-kept-edits.ts :: export async function pendingCoachChange(": "5740c70c04c2",

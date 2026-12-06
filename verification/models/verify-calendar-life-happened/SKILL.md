@@ -15,11 +15,11 @@ Read every TLC result and trace with the pstack `/statechart` skill. When a rule
 
 ## When to run this skill
 
-Run it whenever a change touches a file in the coverage table below. `check.ts` exits `3` when any fingerprinted function changed since the sync commit; `git log bb7eb607a..HEAD -- <covered files>` shows what changed.
+Run it whenever a change touches a file in the coverage table below. `check.ts` exits `3` when any fingerprinted function changed since the sync commit; `git log ad07a86ae..HEAD -- <covered files>` shows what changed.
 
 ## Coverage and sync record
 
-**Last confirmed sync commit:** `bb7eb607a`
+**Last confirmed sync commit:** `ad07a86ae`
 
 | Model | Scope | Covered files and functions |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ node verification/models/verify-calendar-life-happened/scripts/check.ts --trace 
 node verification/models/verify-calendar-life-happened/scripts/check.ts --confirm
 ```
 
-Exit codes: `0` models, code facts, witnesses and broken variants agree (open findings are reported and expected); `1` a flag read from the code disagrees with a `.cfg`, a rule broke with no known cause, or a witness or broken variant failed; `2` Java or TLC missing; `3` covered code changed since `bb7eb607a`.
+Exit codes: `0` models, code facts, witnesses and broken variants agree (open findings are reported and expected); `1` a flag read from the code disagrees with a `.cfg`, a rule broke with no known cause, or a witness or broken variant failed; `2` Java or TLC missing; `3` covered code changed since `ad07a86ae`.
 
 For each model `check.ts` runs the holding rules together, each open rule alone (printing its trace), a fixed variant with every finding flag fixed, each rule's witness (it must fail, or the rule is vacuous), and each rule's broken variants (they must break).
 
@@ -51,7 +51,7 @@ For each model `check.ts` runs the holding rules together, each open rule alone 
 
 ### Fixed findings
 
-Each finding was first reproduced live with a scratch Vitest test against the real code at `853811b2f`, then fixed on `fix/life-happened-findings` with a failing test committed before its fix. Every rule below now holds at `bb7eb607a`, and its flag reads `TRUE`.
+Each finding was first reproduced live with a scratch Vitest test against the real code at `853811b2f`, then fixed on `fix/life-happened-findings` with a failing test committed before its fix. Every rule below now holds at `ad07a86ae`, and its flag reads `TRUE`.
 
 | Finding | Rule | Harm before the fix | Counterexample at `853811b2f` | Red test, fix |
 | --- | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ Each finding was first reproduced live with a scratch Vitest test against the re
 | `LH-4` | `TapNeverDropsMainChatChange`, `TapNeverRevivesCancelledChange` | Main Chat changes made while a tap runs are lost, replaced, or come back after Not now. | (a) Main Chat proposes; athlete taps; the tap reads the proposal outside its transaction; athlete says Not now; the tap commits and proposes it again. (b) Athlete taps; the tap reads nothing; Main Chat proposes; the tap's transaction retires it. (c) Main Chat proposes A; athlete taps; the tap commits; Main Chat proposes B; the tap proposes A again over B. | `ebda69d8a`, `ffa1f019b` |
 | `LH-5` | `KeepEasyConfirmOnlyWhileTiredOrSick` | After Undo, or after replacing Tired or sick, the Keep it easy confirm comes back for a day the athlete no longer marks as tired. | 1. Athlete taps Tired or sick, then Keep it easy (confirm pending). 2. Athlete taps Undo (or Only 45 min). 3. `pendingCoachChange()` counts the `no-hard-training` preview as Main Chat's and the tap proposes it again. | `2d0605622`, `1fd8a06f5` |
 | `LH-6` | `EveryAppliedTapCanBeUndone` | A tap applied after today's ride synced moves or removes today's workout with no Undo. | (a) Today's ride syncs; with no tap yet, `lifeHappenedToday()` still offers every option; athlete taps Can't ride today; it applies with `undo: false`. (b) Athlete edits today in intervals.icu and taps, getting the confirm; the ride syncs; athlete approves; `approveChange()` applies it with `undo: false`. | `b4955b9a5`, `42dbe8928` |
-| `LH-7` | `TodayHoldsOneWorkout` | In a Flexible Plan, Undo after choosing another pool workout for today puts two workouts on today. | 1. Athlete chooses workout 1 for today, then taps Can't ride today. 2. Athlete chooses workout 2 for today. 3. Athlete taps Undo: workout 1 comes back next to workout 2. | `658846f17`, `2c3f5d411` |
+| `LH-7` | `TodayHoldsOneWorkout`, `LifeHappenedEndsOnceTodayTaken` | In a Flexible Plan, Undo after choosing another pool workout for today puts two workouts on today, and today's popover keeps the tap's result line beside the workout the athlete chose. | 1. Athlete chooses workout 1 for today, then taps Can't ride today. 2. Athlete chooses workout 2 for today. 3. Athlete taps Undo: workout 1 comes back next to workout 2. | `658846f17`, `c15250c37`; `2c3f5d411`, `ad07a86ae` |
 | `LH-8` | `LifeHappenedEndsOnceRidden` | After today's ride syncs, today's popover still shows Life happened with the tap's pressed option and result line, though ADR-0094 keeps the result line and Undo only until a ride for today syncs. | 1. Athlete taps Only 45 min. 2. Today's ride syncs: Undo and the options close. 3. Athlete opens today's popover: the Life happened heading, the pressed option and the result line still show. | `0c9732961` (coach), `badfd4c91` (E2E), `bb7eb607a` |
 
 What each fix does, and what its flag reads:
@@ -72,14 +72,14 @@ What each fix does, and what its flag reads:
 - `LH-4` (`TapReadsMainChatChangeInTransaction`, `TapReproposesInTransaction`): `tapInside()` reads Main Chat's change and proposes it again inside the same `store.transaction()` as its preview and apply, passing `store` through `ReproposeRequest`. Moving only the read closes (a) and (b), not (c).
 - `LH-5` (`TapReproposesOnlyMainChatChanges`): `reproposable()` leaves out `no-hard-training` and `end-no-hard-training`, so neither Keep it easy nor I feel better counts as Main Chat's change.
 - `LH-6` (`NoOptionsOnceRidden`, `TapConfirmRefusedOnceRidden`): `lifeHappenedToday()` returns null once `input.rodeToday`, before it looks for a standing episode, and `approveChange()` returns `change-updated` for a Life happened confirm once `rodeOn()` finds a ride on the tap's date. The fact reads `rodeOn(`, `rodeToday`, `readLifeHappenedToday(` or `readWindow(` in `approveChange()`. Fixing one path leaves the other open.
-- `LH-7` (`ReplaceAndUndoNeedFreeToday`): the episode branch closes the options and Undo while another workout sits on `input.date`. The fact reads only that the branch looks at `input.draft.weeks`.
+- `LH-7` (`ReplaceAndUndoNeedFreeToday`, `EpisodeEndsOnceTodayTaken`): once another workout sits on `input.date`, the episode branch returns null, so Undo, the options and the result line all end, and the tap path refuses Undo. The `ReplaceAndUndoNeedFreeToday` fact reads only that the branch looks at `input.draft.weeks`.
 - `LH-8` (`EpisodeEndsOnceRidden`): the same `if (input.rodeToday) return null;` comes before `standingEpisode()`, so a standing tap's view (heading, pressed option, result line, Undo, Keep it easy offer) ends too; today's card shows the Plan's changed workout and opens like any other day with a synced ride. One check serves `LH-6` and `LH-8`.
 
 Why `LH-3` was a finding while Keep it easy replacing Main Chat's preview is not: `lifeHappenedTap()` deliberately proposes Main Chat's change again after an applied tap, so the tap is meant to keep it; Keep it easy and I feel better are previews the athlete asked for, which replace the one preview row like any other Plan Change.
 
 ### Holding regression guards
 
-- `RunEndsOnItsOwnSurface`, `FeelBetterAlwaysGetsItsConfirm`, `TapNeverDropsMainChatChange`, `TapNeverRevivesCancelledChange`, `KeepEasyConfirmOnlyWhileTiredOrSick`, `EveryAppliedTapCanBeUndone`, `TodayHoldsOneWorkout`, `LifeHappenedEndsOnceRidden`: the fixed findings above.
+- `RunEndsOnItsOwnSurface`, `FeelBetterAlwaysGetsItsConfirm`, `TapNeverDropsMainChatChange`, `TapNeverRevivesCancelledChange`, `KeepEasyConfirmOnlyWhileTiredOrSick`, `EveryAppliedTapCanBeUndone`, `TodayHoldsOneWorkout`, `LifeHappenedEndsOnceTodayTaken`, `LifeHappenedEndsOnceRidden`: the fixed findings above.
 - `OneActionAtATime`: the controller never runs two actions at once (`run()` returns while busy; only `feelBetter()` reaches it while busy).
 - `ConfirmActsOnShownSurface`: Approve and Not now act on the confirm of the popover that is open (`confirmOpen()`).
 - `NoActionAfterDispose`: no Calendar control starts an action after teardown (`bindLifeHappenedActions(null)`).
@@ -91,9 +91,9 @@ Why `LH-3` was a finding while Keep it easy replacing Main Chat's preview is not
 - `HardComesBackOnlyAfterToday`: I feel better ends Keep it easy today and puts hard workouts back only after today.
 - `FeelBetterOnlyEndsRunningWindow`: I feel better from a stale read cannot end a window that already ended.
 
-## Mutation proof at `bb7eb607a`
+## Mutation proof at `ad07a86ae`
 
-Each row is a scratch edit to the product code, `check.ts --model <model>` on it, then a restore of the file and the same command again. Fix rows undo one finding's fix; guard rows break a guard. Every edit made `check.ts` exit `1` with exactly one `.cfg disagrees with the code on <Flag>` problem naming its flag (guard rows also report the rule that regressed), and every restore exited `0`. Deleting `lifeHappenedToday()`'s `if (input.rodeToday) return null;` names `EpisodeEndsOnceRidden` too, because that one check closes both `LH-6` and `LH-8`; moving it below the standing-episode branch drifts only `EpisodeEndsOnceRidden`.
+Each row is a scratch edit to the product code, `check.ts --model <model>` on it, then a restore of the file and the same command again. Fix rows undo one finding's fix; guard rows break a guard. Every edit made `check.ts` exit `1` with exactly one `.cfg disagrees with the code on <Flag>` problem naming its flag (guard rows also report the rule that regressed), and every restore exited `0`. Two rows name a second flag because one check serves both: deleting the `rodeToday` return also drifts `EpisodeEndsOnceRidden`, and deleting `taken` also drifts `EpisodeEndsOnceTodayTaken`. The `EpisodeEndsOnceRidden` and `EpisodeEndsOnceTodayTaken` rows drift alone. The `controller` and `keep-easy` rows ran at `bb917df7a`, whose code for those models is byte-identical to `ad07a86ae`.
 
 | Model | Flag | Scratch edit | `check.ts` | After restore |
 | --- | --- | --- | --- | --- |
@@ -108,7 +108,8 @@ Each row is a scratch edit to the product code, `check.ts --model <model>` on it
 | `tap` | `TapReproposesOnlyMainChatChanges` | break LH-5 fix: reproposable() no longer leaves out `"no-hard-training"` | exit 1, `.cfg disagrees with the code on TapReproposesOnlyMainChatChanges` | exit 0 |
 | `tap` | `NoOptionsOnceRidden` | break LH-6 and LH-8 fix: delete lifeHappenedToday()'s `if (input.rodeToday) return null;` | exit 1, `.cfg disagrees with the code on NoOptionsOnceRidden, EpisodeEndsOnceRidden` | exit 0 |
 | `tap` | `TapConfirmRefusedOnceRidden` | break LH-6 fix: delete approveChange()'s `rodeOn()` return | exit 1, `.cfg disagrees with the code on TapConfirmRefusedOnceRidden` | exit 0 |
-| `tap` | `ReplaceAndUndoNeedFreeToday` | break LH-7 fix: the episode branch sets `const open = true` | exit 1, `.cfg disagrees with the code on ReplaceAndUndoNeedFreeToday` | exit 0 |
+| `tap` | `ReplaceAndUndoNeedFreeToday` | break both LH-7 fixes: delete `taken` and its `return null` from the episode branch | exit 1, `.cfg disagrees with the code on ReplaceAndUndoNeedFreeToday, EpisodeEndsOnceTodayTaken` | exit 0 |
+| `tap` | `EpisodeEndsOnceTodayTaken` | break the LH-7 section fix: keep the episode's view with `options: taken ? [] : ...` and `undo: !taken` instead of `if (taken) return null;` | exit 1, `.cfg disagrees with the code on EpisodeEndsOnceTodayTaken` | exit 0 |
 | `tap` | `EpisodeEndsOnceRidden` | break LH-8 fix: move `if (input.rodeToday) return null;` below the standing-episode branch | exit 1, `.cfg disagrees with the code on EpisodeEndsOnceRidden` | exit 0 |
 | `tap` | `UndoStartsFromFirstTap` | break guard: delete the `while (first > 0 && ...)` walk-back in standingEpisode() | exit 1, `.cfg disagrees with the code on UndoStartsFromFirstTap`, `UndoRestoresOriginal` regressed | exit 0 |
 | `tap` | `TapChecksExpectedVersion` | break guard: delete the `active.version !== request.expectedVersion` return in tapInside() | exit 1, `.cfg disagrees with the code on TapChecksExpectedVersion`, `StaleTapNeverApplies` regressed | exit 0 |
@@ -139,4 +140,4 @@ When a finding is fixed, its flag reads `TRUE`, `check.ts` exits `1` on the `.cf
 - **Tap bounds:** two Main Chat proposals, the Keep it easy confirm, the tap's intervals.icu confirm, three options plus Undo, one ride sync, one intervals.icu edit, one other Flexible Plan workout, and Plan versions up to 4. Each step is one SQLite transaction or one read outside a transaction; `store.transaction()` queues transactions, so another RPC can commit only between steps.
 - **Keep it easy bounds:** days 0 to 3, a window of 2 days (7 in the code), two Keep it easy changes, and a hard workout on each of days 1 to 3.
 - **Not covered:** the intervals.icu write of a tap and its confirm on an edited copy (modeled in `verify-calendar-machines`, `model/icu`), the result line's sending state (`planChangeIntervals`), which edits `keptRows` and `handBack` treat as kept, completed workouts in `restoreAfterKeepEasy`, and how the Calendar renders each state.
-- **Noted, not findings:** `observe()` skips closing a popover whose card went away while busy, and the next publish closes it. An action in flight at teardown still publishes once; `boot.ts` tears the Calendar down once, on `pagehide`. Undo puts back today's planned workout over an unrelated change to that same workout, as ADR-0094 says. Once another workout sits on today (`LH-7`), the result line stays with no Undo and no options. Once today's ride syncs, the Calendar stops showing a pending tap confirm or Keep it easy confirm along with the rest of Life happened; the preview row stays until the next Plan Change replaces it, and `plan_change.apply` refuses a tap confirm without the replace-edits approval that only `approveChange()` writes.
+- **Noted, not findings:** `observe()` skips closing a popover whose card went away while busy, and the next publish closes it. An action in flight at teardown still publishes once; `boot.ts` tears the Calendar down once, on `pagehide`. Undo puts back today's planned workout over an unrelated change to that same workout, as ADR-0094 says. Once another workout sits on today after a tap (`LH-7`), that workout gets no Life happened options of its own that day. Once today's ride syncs, the Calendar stops showing a pending tap confirm or Keep it easy confirm along with the rest of Life happened; the preview row stays until the next Plan Change replaces it, and `plan_change.apply` refuses a tap confirm without the replace-edits approval that only `approveChange()` writes.
