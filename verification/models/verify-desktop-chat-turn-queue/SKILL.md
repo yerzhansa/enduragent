@@ -7,7 +7,7 @@ description: Formally verifies Desktop Chat turn streaming, renderer queue drain
 
 Models the implicit state machines governing Desktop Chat turn lifecycle, queued message draining, stop/interrupt recovery, and daemon queue serialization against live TypeScript code.
 
-- **Sync commit:** `57b97da77`
+- **Sync commit:** `f54e3aa6a`
 - **Models:**
   - `renderer-turn-queue` ([RendererTurnQueue.tla](model/renderer-turn-queue/RendererTurnQueue.tla)) — renderer turn status, `activeTask` `finally` window, `canDrainState`, `retryInterrupted`, `discardRetry`, and `queue-snapshot` revision monotonicity.
   - `daemon-queue-authority` ([DaemonQueueAuthority.tla](model/daemon-queue-authority/DaemonQueueAuthority.tla)) — daemon `withQueueAuthority`, `getChatQueue` and history-erase reconciliation vs live `runQueue` claims, the window between a claim and the turn taking the session lock, `enqueueChatMessage` attachment acceptance atomicity, decision gating, and `discardQueuedTurn`.

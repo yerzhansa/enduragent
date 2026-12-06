@@ -7,7 +7,7 @@ description: Formally verifies Desktop Chat attachment write ownership, Attachme
 
 Models the implicit state machines governing attachment draft mutations, debounced composer draft persistence, and transcript page hydration against live TypeScript code.
 
-- **Sync commit:** `57b97da77`
+- **Sync commit:** `f54e3aa6a`
 - **Models:**
   - `attachments-draft` ([AttachmentsAndDraft.tla](model/attachments-draft/AttachmentsAndDraft.tla)) — `beginAttachmentWrite` busy ownership during `submit()`, `AttachmentPanel` button disabling, 300ms debounced draft saves vs completing `/plan` / `/feedback` / plan-change submits, stale refresh revision guards, and reconnect retry gating.
   - `transcript-hydration` ([TranscriptHydration.tla](model/transcript-hydration/TranscriptHydration.tla)) — single-flight `readPage` for the current generation, `restart-required` clear + single `LATEST` retry cap, disposal gating, `reload()` / `loadWindow()` superseding a `readPage` in flight (generation guard), and synchronous `loadEarlier()` during `onChange("ready")`. `loadLater()`, `loadNewer()`, and `retry()` go through the same `load()` guard.

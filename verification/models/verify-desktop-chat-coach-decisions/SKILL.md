@@ -7,7 +7,7 @@ description: Formally verifies Desktop Chat Coach Decision lifecycle — request
 
 Models the implicit state machine governing Coach Decisions across the desktop chat controller, `CoachDecisionPanel`, and daemon `CoachAgent`.
 
-- **Sync commit:** `57b97da77`
+- **Sync commit:** `f54e3aa6a`
 - **Model:**
   - `coach-decision` ([CoachDecisionLifecycle.tla](model/coach-decision/CoachDecisionLifecycle.tla)) — decision persistence on protocol fault, stopping continuation, Retry vs `decisionActionTask` `finally` race, `capLifted()` resume race, history erase re-reading a saved choice, UI busy guards, and daemon answer immutability under the session lock.
 
