@@ -363,7 +363,7 @@ test("connects OpenRouter by signing in through the browser, with no key pasted"
   await chooseOpenRouter(page);
   const panel = page.locator('[data-setup-panel="openrouter"]');
   await expect(panel).toContainText(
-    "Opens OpenRouter in your browser. Approve there, and the key it makes stays on this Mac. The approval page calls this app localhost.",
+    "Opens OpenRouter in your browser; the key you approve stays on this Mac. The approval page calls this app localhost.",
   );
   await panel.getByRole("button", { name: "Sign in with OpenRouter", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Waiting for browser…" })).toBeDisabled();

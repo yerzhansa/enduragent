@@ -555,13 +555,13 @@ describe("sidebar sync chip", () => {
       name: "60 hidden by Strava. How to fix this",
     });
     expect(link).toHaveAttribute("href", "#strava-restricted-activities");
-    expect(link).toHaveAttribute("data-info-tip");
+    expect(link).toHaveAttribute("data-slot", "info-tooltip-trigger");
     await user.hover(link);
     await waitFor(() => {
-      expect(document.querySelector("[data-info-tip-popup]")).not.toBeNull();
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).not.toBeNull();
     });
     expect(screen.getByText("60 activities hidden by Strava")).toBeInTheDocument();
-    const popup = document.querySelector<HTMLElement>("[data-info-tip-popup]");
+    const popup = document.querySelector<HTMLElement>('[data-slot="info-tooltip-content"]');
     const help = screen.getByRole("link", { name: "How to get those rides" });
     expect(help).toHaveAttribute("href", "https://enduragent.icu/help/strava");
     expect(help).toHaveAttribute("target", "_blank");
@@ -612,10 +612,10 @@ describe("sidebar sync chip", () => {
         },
       }),
     });
-    expect(chipSurface()).toHaveTextContent("Local training-data processing completed.");
+    expect(chipSurface()).toHaveTextContent("Sync finished.");
     expect(chipSurface()).not.toHaveTextContent("1998-07-19 07:55:00 UTC");
     expect(chip()).not.toHaveAttribute("title");
-    expect(chipSurface().querySelector("[data-info-tip]")).toBeNull();
+    expect(chipSurface().querySelector('[data-slot="info-tooltip-trigger"]')).toBeNull();
   });
 
   it("reports never-synced and unavailable training data honestly", () => {

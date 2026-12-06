@@ -10,3 +10,4 @@ Monorepo for the Enduragent desktop app, `cycling-coach` / `enduragent` CLIs, Te
 - For desktop UI fixes, attach before (base) and after (head) hidden-window videos recorded against stubbed responses and synthetic data.
 - Add a changeset (`pnpm exec changeset`) with plain-English `User-facing:` line(s) for athlete-visible changes; omit `User-facing:` for infra-only changes.
 - Run `pnpm check` and focused tests (`vitest run`) before finishing; automated gates enforce types, formatting, comments, trademarks, privacy, package layers, Reference boundaries, test determinism, UI tokens, and TS-only rules.
+- Write athlete-facing desktop strings by `guides/ui-copy-standard.md`: put optional detail in an ⓘ `InfoTooltip`, never in a paragraph above a button. `pnpm check:ui-copy` checks length and banned words.

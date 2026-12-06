@@ -1,5 +1,5 @@
 import { renderLocalized as render } from "./language-harness";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_START } from "../src/calendar/controller";
@@ -133,8 +133,19 @@ describe("the Plan details sheet", () => {
       "1 of 3 Training Weeks done. 1 of 3 workouts done or done differently, 1 missed, 1 to confirm.",
     );
     expect(sheet).toHaveTextContent(
-      "What changes on intervals.icu comes to you as one Change Set before anything is written. After you approve, the old Plan’s workouts from tomorrow on are removed and checked first, then the new Plan’s first two weeks go out.",
+      "Build a new Plan with the coach, then approve its calendar changes.",
     );
+    const replacing = within(sheet).getByRole("button", { name: "How replacing a Plan works" });
+    await user.hover(replacing);
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).toHaveTextContent(
+        "After you approve, the old Plan’s workouts from tomorrow on come off first. Then the new Plan’s first two weeks go on.",
+      );
+    });
+    await user.unhover(replacing);
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')).toBeNull();
+    });
     const history = within(sheet)
       .getAllByRole("listitem")
       .map((item) => item.textContent);

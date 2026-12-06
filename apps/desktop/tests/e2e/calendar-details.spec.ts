@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { PlanMirrorEvent } from "@enduragent/engine";
 import { close, isoDay, launch, openCalendar, snap } from "../helpers/calendar-app.js";
+import { recordScreencast } from "../helpers/screencast.js";
 
 const MONDAY = 19980105;
 
@@ -118,6 +119,66 @@ test.describe("Plan details", () => {
       await expect(page.locator("#message")).toHaveValue(`Please change my ${weekday} rides:`);
       expect(scenario.backend.chatSubmissions, "asking the coach sent a message").toBe(0);
     } finally {
+      await close(scenario);
+    }
+  });
+
+  test("says Replace Plan and End Plan in one line each and keeps the detail behind ⓘ", async ({
+    playwright,
+  }, testInfo) => {
+    const scenario = await launch(playwright, async (backend) => {
+      const seed = await backend.seedActiveTraining();
+      if (seed.planId === null) throw new TypeError("Training Plan was not activated");
+      await backend.calendarIdle();
+      return isoDay(MONDAY);
+    });
+    const page = scenario.page;
+    const stopScreencast = await recordScreencast(page.context(), page, { testInfo });
+    try {
+      await openCalendar(scenario);
+      await page.getByRole("button", { name: "Plan details", exact: true }).click();
+      const sheet = page.locator("[data-plan-details]");
+      await expect(sheet.getByRole("heading", { name: "Plan details" })).toBeVisible();
+      await expect(sheet).toContainText(
+        "Build a new Plan with the coach, then approve its calendar changes.",
+      );
+      await expect(sheet).toContainText(
+        "Stops the Plan today; you see which workouts come off before anything changes.",
+      );
+      await expect(sheet, "no engineering words in Plan details").not.toContainText("Change Set");
+      await expect(sheet).not.toContainText("first two weeks go out");
+      await snap(scenario, "details-info-closed");
+
+      const replaceTip = page.getByRole("dialog", { name: "How replacing a Plan works" });
+      const endTip = page.getByRole("dialog", { name: "What ending a Plan keeps" });
+      const replace = sheet.getByRole("button", { name: "How replacing a Plan works" });
+      await replace.hover();
+      await expect(replaceTip, "hovering ⓘ shows how replacing works").toContainText(
+        "the old Plan’s workouts from tomorrow on come off first",
+      );
+      await snap(scenario, "details-info-replace");
+
+      const end = sheet.getByRole("button", { name: "What ending a Plan keeps" });
+      await end.click();
+      await page.mouse.move(0, 0);
+      await expect(endTip, "clicking ⓘ keeps what ending keeps on screen").toContainText(
+        "Today’s workout and past ones stay.",
+      );
+      await snap(scenario, "details-info-end");
+      await page.keyboard.press("Escape");
+      await expect(endTip).toBeHidden();
+      await expect(end).toBeFocused();
+      await expect(sheet, "Escape closes only the ⓘ").toBeVisible();
+
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(replace).toBeFocused();
+      await expect(replaceTip, "keyboard focus on ⓘ shows the detail").toContainText(
+        "Then the new Plan’s first two weeks go on.",
+      );
+      await snap(scenario, "details-info-focus");
+    } finally {
+      await stopScreencast(testInfo.outputPath("plan-details-info.webm"));
       await close(scenario);
     }
   });

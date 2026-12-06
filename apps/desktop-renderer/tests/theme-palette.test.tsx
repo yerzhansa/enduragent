@@ -30,4 +30,11 @@ describe("theme preferences", () => {
     expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe("patrol");
     expect(readStoredAppearance()).toBe("system");
   });
+
+  it("keeps a saved Telegram palette as Sky Blue", () => {
+    localStorage.setItem(PALETTE_STORAGE_KEY, "telegram");
+
+    expect(readStoredPaletteId()).toBe("sky-blue");
+    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe("sky-blue");
+  });
 });

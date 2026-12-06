@@ -726,7 +726,7 @@ describe("plan creation activation and discard", () => {
       expect(
         screen.getByText(
           hasActivePlan
-            ? "Steady autumn closes. Today’s calendar Workout stays. The new Plan activates now."
+            ? "Steady autumn closes and the new Plan starts now; today’s workout stays."
             : "The new Plan activates now.",
         ),
       ).toBeVisible();

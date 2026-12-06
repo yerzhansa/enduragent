@@ -29,7 +29,7 @@ describe("desktop lifecycle messages", () => {
     [
       "contention",
       "Enduragent couldn’t connect to its background service",
-      "Another Enduragent process is already running or stuck. Quit that process, then reopen Enduragent. If you can’t find it, log out and back in.",
+      "Another Enduragent process is running or stuck. Quit it and reopen Enduragent, or log out and back in.",
     ],
     [
       "version-mismatch",
@@ -39,7 +39,7 @@ describe("desktop lifecycle messages", () => {
     [
       "never-published",
       "Enduragent couldn’t start its background service",
-      "The background service could not start or its saved connection state could not be read. Quit Enduragent and reopen it. If the problem continues, restart your Mac before trying again.",
+      "The background service could not start. Quit and reopen Enduragent; if that fails, restart your Mac and try again.",
     ],
   ] as const)("gives %s a specific recovery path", (classification, title, content) => {
     expect(startupRefusalCopy(classification, "darwin")).toEqual({ title, content });
@@ -49,7 +49,7 @@ describe("desktop lifecycle messages", () => {
     expect(startupRefusalCopy("never-published", "win32")).toEqual({
       title: "Enduragent couldn’t start its background service",
       content:
-        "The background service could not start or its saved connection state could not be read. Quit Enduragent and reopen it. If the problem continues, restart your PC before trying again.",
+        "The background service could not start. Quit and reopen Enduragent; if that fails, restart your PC and try again.",
     });
   });
 
