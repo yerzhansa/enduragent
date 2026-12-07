@@ -236,6 +236,12 @@ describe("buildQueryOptions", () => {
     expect(built.settingSources).toEqual([]);
   });
 
+  it("asks the CLI to deliver athlete text as written, with its commands and skills off", () => {
+    const built = options();
+    expect(built.verbatimPrompts).toBe(true);
+    expect(built.extraArgs).toEqual({ "disable-slash-commands": null });
+  });
+
   it("never permits a permission bypass", () => {
     const built = options({ tools: [], allowedTools: [] });
     expect("permissionMode" in built).toBe(false);
