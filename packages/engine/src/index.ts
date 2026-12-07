@@ -169,7 +169,7 @@ export function createCoachEngine(
         messageIds: completedClaim.messageIds,
       });
     }
-    return queuePort("getChatQueue").call(input.ports.chatStore, chatId);
+    return queuePort("reconcileChatQueue").call(input.ports.chatStore, chatId);
   };
   const queueText = (items: readonly QueuedChatMessage[]): string =>
     items.map((item) => item.text).join("\n\n");

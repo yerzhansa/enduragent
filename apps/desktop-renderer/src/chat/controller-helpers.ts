@@ -107,6 +107,16 @@ export function spendCapRefusalCopy(refusal: TurnRefusal): string {
   return `${SPEND_CAP_REFUSAL_PREFIX}$${cap} daily cap, so the coach didn’t answer. To keep going today, raise the cap or switch it to Warn in Settings › Spending.`;
 }
 
+export function answerLabel(
+  currentDecision: CoachDecisionReadModel,
+  answer: CoachDecisionAnswer,
+): string {
+  if (answer.kind === "custom") return answer.text;
+  return (
+    currentDecision.options.find((option) => option.id === answer.optionId)?.label ?? "Saved choice"
+  );
+}
+
 export function savedChoicePending(
   decision: CoachDecisionReadModel | null | undefined,
 ): decision is Extract<CoachDecisionReadModel, { status: "answered" }> {

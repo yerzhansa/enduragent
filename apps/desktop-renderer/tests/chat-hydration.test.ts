@@ -67,6 +67,10 @@ function seqs(snapshot: TranscriptHydrationSnapshot): readonly number[] {
   return snapshot.items.map((entry) => entry.seq);
 }
 
+function anchors(readPage: { readonly mock: { readonly calls: readonly unknown[][] } }) {
+  return readPage.mock.calls.map(([request]) => (request as GetTimelinePageRpcParams).anchor);
+}
+
 describe("coach timeline hydration", () => {
   it("hydrates decision entries as the original athlete message and completed Coach response", async () => {
     const decision = {
@@ -334,6 +338,18 @@ describe("coach timeline hydration", () => {
     expect(last()).toMatchObject({ status: "failed", items: [] });
   });
 
+  it("shows the failed state when reading a page throws before it returns a promise", async () => {
+    const readPage = vi.fn((): Promise<GetTimelinePageRpcResult> => {
+      throw new Error("internal detail");
+    });
+    const { hydrator, last } = subject(readPage);
+
+    await expect(hydrator.start()).resolves.toBeUndefined();
+
+    expect(readPage).toHaveBeenCalledTimes(1);
+    expect(last()).toMatchObject({ status: "failed", items: [] });
+  });
+
   it("retries the latest page after the restart read fails", async () => {
     const readPage = vi
       .fn()
@@ -575,5 +591,105 @@ describe("coach timeline hydration", () => {
     expect(readPage).toHaveBeenCalledTimes(2);
     expect(seqs(last())).toEqual([7, 8]);
     expect(last()).toMatchObject({ status: "ready", reachedEnd: false });
+  });
+
+  it("starts the earlier page when the ready publish asks for it", async () => {
+    const readPage = vi.fn(async (request: GetTimelinePageRpcParams) =>
+      request.anchor.kind === "before"
+        ? page([item(3, turn("turn-3"))], true)
+        : page([item(4, turn("turn-4"))], false),
+    );
+    const snapshots: TranscriptHydrationSnapshot[] = [];
+    const earlier: Promise<void>[] = [];
+    const hydrator = createTranscriptHydrator({
+      readPage,
+      onChange: (snapshot) => {
+        snapshots.push(snapshot);
+        if (snapshot.status === "ready" && !snapshot.reachedStart) {
+          earlier.push(hydrator.loadEarlier());
+        }
+      },
+    });
+
+    await hydrator.start();
+    await Promise.all(earlier);
+
+    expect(anchors(readPage)).toEqual([{ kind: "latest" }, { kind: "before", seq: 4 }]);
+    expect(seqs(snapshots.at(-1)!)).toEqual([3, 4]);
+  });
+
+  it("reads the earlier page asked for while the quiet poll reads newer entries", async () => {
+    const poll = deferred<GetTimelinePageRpcResult>();
+    const readPage = vi.fn(async (request: GetTimelinePageRpcParams) => {
+      if (request.anchor.kind === "after") return poll.promise;
+      return request.anchor.kind === "before"
+        ? page([item(3, turn("turn-3"))], true)
+        : page([item(4, turn("turn-4"))], false);
+    });
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    const polling = hydrator.loadNewer();
+    const earlier = hydrator.loadEarlier();
+    poll.resolve(newer([], true));
+    await Promise.all([polling, earlier]);
+
+    expect(anchors(readPage)).toEqual([
+      { kind: "latest" },
+      { kind: "after", seq: 4 },
+      { kind: "before", seq: 4 },
+    ]);
+    expect(seqs(last())).toEqual([3, 4]);
+    expect(last()).toMatchObject({ status: "ready", reachedStart: true, change: "prepend" });
+  });
+
+  it("reads the earlier page after a poll that reads several newer pages", async () => {
+    const readPage = vi.fn(async (request: GetTimelinePageRpcParams) => {
+      if (request.anchor.kind === "before") return page([item(3, turn("turn-3"))], true);
+      if (request.anchor.kind === "after") {
+        return request.anchor.seq === 4
+          ? newer([item(5, turn("turn-5"))], false)
+          : newer([item(6, turn("turn-6"))], true);
+      }
+      return page([item(4, turn("turn-4"))], false);
+    });
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    const polling = hydrator.loadNewer();
+    const earlier = hydrator.loadEarlier();
+    await Promise.all([polling, earlier]);
+
+    expect(anchors(readPage)).toEqual([
+      { kind: "latest" },
+      { kind: "after", seq: 4 },
+      { kind: "after", seq: 5 },
+      { kind: "before", seq: 4 },
+    ]);
+    expect(seqs(last())).toEqual([3, 4, 5, 6]);
+  });
+
+  it("drops an earlier page asked for during the poll once a reload replaces the timeline", async () => {
+    const poll = deferred<GetTimelinePageRpcResult>();
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(4, turn("turn-4"))], false))
+      .mockImplementationOnce(() => poll.promise)
+      .mockResolvedValueOnce(page([item(9, turn("turn-9"))], false));
+    const { hydrator, last } = subject(readPage);
+    await hydrator.start();
+
+    const polling = hydrator.loadNewer();
+    const earlier = hydrator.loadEarlier();
+    const reloading = hydrator.reload();
+    poll.resolve(newer([item(5, turn("turn-5"))], true));
+    await Promise.all([polling, earlier, reloading]);
+
+    expect(anchors(readPage)).toEqual([
+      { kind: "latest" },
+      { kind: "after", seq: 4 },
+      { kind: "latest" },
+    ]);
+    expect(seqs(last())).toEqual([9]);
   });
 });

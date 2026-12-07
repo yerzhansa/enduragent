@@ -71,9 +71,10 @@ export function createAccessTokenReader(configDir: string): EngineHostPorts["get
     current: OAuthCredential,
     signal?: AbortSignal,
   ) => {
+    signal?.throwIfAborted();
     try {
       return {
-        refreshed: await refreshCodexToken(current.refresh, signal),
+        refreshed: await refreshCodexToken(current.refresh),
         requestSnapshot: initial,
         requestProfile: current,
       };
@@ -86,7 +87,7 @@ export function createAccessTokenReader(configDir: string): EngineHostPorts["get
       const requestProfile = credential(requestSnapshot.profile);
       try {
         return {
-          refreshed: await refreshCodexToken(requestProfile.refresh, signal),
+          refreshed: await refreshCodexToken(requestProfile.refresh),
           requestSnapshot,
           requestProfile,
         };

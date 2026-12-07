@@ -8,7 +8,8 @@
  *     - run() (requestedDecision protocolFault branch)
  *     - continueDecision() (interruptedText branch, decisionActionTask guard, finally)
  *     - retryDecision(), capLifted(), answerDecision(), skipDecision()
- *     - historyErased() -> refreshDecision() after the athlete erases conversation history
+ *     - historyErased(): waits for decisionActionTask, refreshDecision(), then
+ *       continueDecision("resumeCoachDecision") for a saved choice still pending
  *   packages/coach/src/coach-timeline/delete-history.ts
  *     - deleteConversationHistory(): refuses only while a turn holds the session lock or
  *       messages are queued; "older-than-90-days" / "older-than-1-year" keep a recent decision
@@ -24,7 +25,7 @@ CONSTANTS
   RetryDecisionCoordinatesWithActionTask,     \* Finding CD-2 (FALSE in current code)
   ProtocolFaultKeepsOrRefreshesPersistedDecision, \* Finding CD-3 (FALSE in current code)
   CapLiftedCoordinatesWithActionTask,         \* Finding CD-4 (FALSE in current code)
-  HistoryErasedRelaunchesSavedChoice,         \* Finding CD-5 (FALSE in current code)
+  HistoryErasedRelaunchesSavedChoice,         \* Holding guard 3, fixed CD-5 (TRUE in current code)
   ClientGuardsAnswerAndSkipWhileBusy,         \* Holding guard 1 (TRUE in current code)
   DaemonRejectsMutatingSavedAnswer            \* Holding guard 2 (TRUE in current code)
 
@@ -306,11 +307,15 @@ CapLiftedTriggered ==
                  answeredWhileBusy, mutatedSavedAnswer,
                  didEraseWithSavedChoice, strandedAfterErase>>
 
-\* CD-5: The athlete erases conversation history in Settings while a saved choice is pending.
+\* The athlete erases conversation history in Settings while a saved choice is pending.
 \* The daemon allows it (no turn holds the session lock, nothing queued) and a time-scoped erase
 \* keeps the recent decision. historyErased() calls refreshDecision(), which sets
-\* decisionPhase = "recovering" and decisionError = null, and never calls continueDecision().
-\* With the error gone CoachDecisionPanel shows a busy card with no Retry, and Chat stays locked.
+\* decisionPhase = "recovering" and decisionError = null.
+\*   HistoryErasedRelaunchesSavedChoice = TRUE (fixed CD-5): historyErased() first awaits any
+\*     decisionActionTask (so the re-read happens once ~actionTaskInFlight), then relaunches the
+\*     saved choice with continueDecision("resumeCoachDecision").
+\*   FALSE (CD-5 before the fix): it never calls continueDecision(); with the error gone
+\*     CoachDecisionPanel shows a busy card with no Retry, and Chat stays locked.
 HistoryErasedRefresh ==
   /\ clientDecision = "answered_pending"
   /\ daemonDecision = "answered_pending"
@@ -351,13 +356,13 @@ Spec == Init /\ [][Next]_vars
 \* --- Holding invariants ---
 AnswerBlockedWhileStreamingOrBusy == ~answeredWhileBusy
 DecisionAnswerNeverMutatesOnceSaved == ~mutatedSavedAnswer
+HistoryEraseNeverStrandsSavedChoice == ~strandedAfterErase
 
 \* --- Finding invariants ---
 StoppedDecisionContinuationLeavesNoDanglingTurn == ~danglingStoppedTurn
 RetryDecisionNeverDeadlocksSpinner == ~deadlockedOnRetry
 ClientNeverForgetsPersistedDaemonDecision == ~forgotPersistedDecision
 CapLiftedAlwaysResumesRefusedDecision == ~capLiftResumeDropped
-HistoryEraseNeverStrandsSavedChoice == ~strandedAfterErase
 
 \* --- Witness invariants ---
 WitnessCleanComplete == ~didCleanComplete

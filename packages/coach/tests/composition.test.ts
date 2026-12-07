@@ -637,6 +637,43 @@ function tokenResponse(access: string, refresh = "synthetic-rotated-refresh"): R
   );
 }
 
+function singleUseTokenEndpoint(input: {
+  readonly refresh: string;
+  readonly issued: { readonly access: string; readonly refresh: string };
+  readonly reportsReuseFirst?: boolean;
+}) {
+  let live = input.refresh;
+  let reportsReuse = input.reportsReuseFirst === true;
+  const requests: string[] = [];
+  let respond = (): void => {
+    throw new Error("No token request is waiting.");
+  };
+  const fetch = (_url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    if (init?.signal?.aborted === true) return Promise.reject(init.signal.reason);
+    const presented = new URLSearchParams(String(init?.body)).get("refresh_token") ?? "";
+    requests.push(presented);
+    if (presented !== live || reportsReuse) {
+      reportsReuse = false;
+      return Promise.resolve(
+        new Response(JSON.stringify({ error: { code: "refresh_token_reused" } }), {
+          status: 400,
+        }),
+      );
+    }
+    live = input.issued.refresh;
+    return new Promise<Response>((resolve, reject) => {
+      const signal = init?.signal ?? undefined;
+      const onAbort = (): void => reject(signal?.reason);
+      signal?.addEventListener("abort", onAbort, { once: true });
+      respond = () => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve(tokenResponse(input.issued.access, input.issued.refresh));
+      };
+    });
+  };
+  return { fetch, requests, respond: () => respond() };
+}
+
 function codexTextResponse(text: string): Response {
   const events = [
     {
@@ -1642,6 +1679,104 @@ describe("local coach composition", () => {
       refresh: "synthetic-late-abort-refresh",
       accountId: "synthetic-late-abort-account",
     });
+    await lifecycle.close();
+  });
+
+  it("keeps a token rotation the endpoint already issued when the turn stops mid-request", async () => {
+    const home = await freshHome();
+    await writeExpiredOAuthProfile(home);
+    const profilesPath = join(home.configDir, "auth-profiles.json");
+    const rotatedAccess = codexAccessToken("synthetic-mid-request-account");
+    const endpoint = singleUseTokenEndpoint({
+      refresh: "synthetic-refresh",
+      issued: { access: rotatedAccess, refresh: "synthetic-mid-request-refresh" },
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(endpoint.fetch);
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+    const controller = new AbortController();
+
+    const stopped = engineInput.ports
+      .getAccessToken("openai-codex", controller.signal, "synthetic-expired-access")
+      .then(
+        (access) => access,
+        (error: unknown) => error,
+      );
+    await vi.waitFor(() => expect(endpoint.requests).toHaveLength(1));
+    controller.abort(new Error("synthetic turn stopped"));
+    endpoint.respond();
+
+    const stoppedTurn = await stopped;
+    expect(JSON.parse(await readFile(profilesPath, "utf8"))["openai-codex"]).toMatchObject({
+      access: rotatedAccess,
+      refresh: "synthetic-mid-request-refresh",
+    });
+    await expect(
+      engineInput.ports.getAccessToken("openai-codex", undefined, "synthetic-expired-access"),
+    ).resolves.toBe(rotatedAccess);
+    expect(endpoint.requests).toEqual(["synthetic-refresh"]);
+    expect(stoppedTurn).toBe(rotatedAccess);
+    await lifecycle.close();
+  });
+
+  it("keeps a token rotation the retry already received when the turn stops mid-retry", async () => {
+    const home = await freshHome();
+    await writeExpiredOAuthProfile(home);
+    const profilesPath = join(home.configDir, "auth-profiles.json");
+    const rotatedAccess = codexAccessToken("synthetic-retry-account");
+    const endpoint = singleUseTokenEndpoint({
+      refresh: "synthetic-refresh",
+      issued: { access: rotatedAccess, refresh: "synthetic-retry-refresh" },
+      reportsReuseFirst: true,
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(endpoint.fetch);
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+    const controller = new AbortController();
+
+    vi.useFakeTimers();
+    const stopped = engineInput.ports
+      .getAccessToken("openai-codex", controller.signal, "synthetic-expired-access")
+      .then(
+        (access) => access,
+        (error: unknown) => error,
+      );
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(endpoint.requests).toEqual(["synthetic-refresh", "synthetic-refresh"]);
+    controller.abort(new Error("synthetic turn stopped"));
+    endpoint.respond();
+
+    expect(await stopped).toBe(rotatedAccess);
+    expect(JSON.parse(await readFile(profilesPath, "utf8"))["openai-codex"]).toMatchObject({
+      access: rotatedAccess,
+      refresh: "synthetic-retry-refresh",
+    });
+    await lifecycle.close();
+  });
+
+  it("does not spend the refresh token for a turn that already stopped", async () => {
+    const home = await freshHome();
+    await writeExpiredOAuthProfile(home);
+    const profilesPath = join(home.configDir, "auth-profiles.json");
+    const originalBytes = await readFile(profilesPath, "utf8");
+    const endpoint = singleUseTokenEndpoint({
+      refresh: "synthetic-refresh",
+      issued: { access: codexAccessToken("synthetic-unused"), refresh: "synthetic-unused" },
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(endpoint.fetch);
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+    const controller = new AbortController();
+    const abortReason = new Error("synthetic turn stopped");
+    controller.abort(abortReason);
+
+    await expect(
+      engineInput.ports.getAccessToken(
+        "openai-codex",
+        controller.signal,
+        "synthetic-expired-access",
+      ),
+    ).rejects.toBe(abortReason);
+
+    expect(endpoint.requests).toEqual([]);
+    expect(await readFile(profilesPath, "utf8")).toBe(originalBytes);
     await lifecycle.close();
   });
 

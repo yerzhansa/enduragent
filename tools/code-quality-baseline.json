@@ -138,7 +138,6 @@
     "packages/engine/src/agent/codex-bridge.ts": 24,
     "packages/engine/src/agent/codex/cost.ts": 13,
     "packages/engine/src/agent/codex/jwt.ts": 3,
-    "packages/engine/src/agent/codex/responses.ts": 60,
     "packages/engine/src/agent/history-limit.ts": 3,
     "packages/engine/src/agent/prompt-fence.ts": 23,
     "packages/engine/src/agent/prompt-lineage.ts": 3,
@@ -347,7 +346,6 @@
     "packages/core/src/release-notes.ts": 3,
     "packages/core/src/secrets/backends/detect.ts": 1,
     "packages/core/src/usage-ledger.ts": 2,
-    "packages/engine/src/agent/codex/responses.ts": 4,
     "packages/kernel-node/src/lock/write-temp.ts": 2,
     "packages/kernel-node/tests/lock.test.ts": 1,
     "tools/check-fixture-privacy.ts": 1
@@ -374,7 +372,7 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 2082,
+    "apps/desktop-renderer/src/chat/controller.ts": 2078,
     "apps/desktop-renderer/src/onboarding/controller.ts": 1047,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1742,
