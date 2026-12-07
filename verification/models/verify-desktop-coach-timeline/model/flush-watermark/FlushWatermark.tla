@@ -23,16 +23,17 @@
  *   packages/coach/src/coach-timeline/conversation-router.ts
  *     loadUnflushedResetArchive returns null for "desktop"
  *   packages/coach/src/coach-timeline/context-port.ts
- *     read, readFlushWindow (legacyFlushedThrough), advanceFlushWatermark
+ *     read, readFlushWindow, advanceFlushWatermark
  *   packages/coach/src/coach-timeline/import-plan.ts
  *     flushedThroughIndex (the flush-pending segment)
  *   packages/kernel/src/coach-timeline/repository.ts
- *     advanceFlushWatermark (only forward), erase (raises the watermark)
+ *     advanceFlushWatermark (only forward), erase (raises the watermark),
+ *     readLegacyFlushedThroughSeq (the legacy-flushed filter's anchor)
  *
  * Variables are records: db survives a restart, run does not, bad has one flag
  * per rule, saw one flag per witness.
  *
- * Two starting timelines, both from the move into SQLite:
+ * Three starting timelines, all from the move into SQLite:
  *   "firstTry": the move worked at the first start. seq 1 is the old segment
  *     whose reset flush never ran (.flush-pending), seq 2 its legacy boundary,
  *     seq 3 the current segment (model_json, origin). The watermark is 0.
@@ -40,7 +41,13 @@
  *     then Try again appended the legacy history after it without model lines:
  *     seq 2 an old segment the legacy chat flushed, seq 3 its boundary, seq 4
  *     the legacy current segment, which no flush has seen. The watermark is 0.
- * Live turns append model entries after these.
+ *   "retryAfterInterrupted": the same, but the live turn at seq 1 was stopped
+ *     before any reply, so it has no model_json. Delete history then moves
+ *     origin_seq past every legacy boundary, while a flush still reads seq 1.
+ * Migrated entries are older than every live entry, so an older-than Delete
+ * history that erases a live entry also erases all migrated history.
+ * Live turns append model entries, or interrupted entries with no model text,
+ * after these.
  *)
 EXTENDS Naturals, FiniteSets
 
@@ -52,7 +59,8 @@ CONSTANTS
   FlushWindowSkipsLegacyFlushed,           \* Holding guard (TRUE in current code)
   DesktopTurnsSkipInRamFlusher,            \* Holding guard (TRUE in current code)
   WatermarkMovesAtFirstWrite,              \* Fixed TL-3 guard (TRUE in current code)
-  EraseKeepsUnflushedWindow                \* Fixed TL-4 guard (TRUE in current code)
+  EraseKeepsUnflushedWindow,               \* Fixed TL-4 guard (TRUE in current code)
+  LegacyFlushedAnchoredOnLiveEntry         \* Fixed TL-4 guard (TRUE in current code)
 
 MaxSeq == 6
 Seqs == 1..MaxSeq
@@ -61,9 +69,12 @@ MaxRestarts == 1
 MaxTime == MaxSeq + 5
 
 \* Entry kinds. "pending", "legacyDone" and "migratedCur" are migrated entries
-\* with model_json = NULL; "model" has model_json.
-Kinds == {"none", "pending", "legacyDone", "boundary", "migratedCur", "model", "erased"}
-NeedsFlush == {"pending", "migratedCur", "model"}
+\* with model_json = NULL; "model" has model_json; "liveNoModel" is a live
+\* interrupted turn with no reply: model_json = NULL, but a flush reads its
+\* athlete text.
+Kinds == {"none", "pending", "legacyDone", "boundary", "migratedCur", "model", "liveNoModel",
+          "erased"}
+NeedsFlush == {"pending", "migratedCur", "model", "liveNoModel"}
 
 Max(a, b) == IF a >= b THEN a ELSE b
 MaxOf(S) == CHOOSE x \in S : \A y \in S : y <= x
@@ -96,6 +107,8 @@ RetryAfterLive ==
                     [] s = 3 -> Entry("boundary", TRUE, 2)
                     [] s = 4 -> Entry("migratedCur", TRUE, 3)
                     [] OTHER -> Empty]
+
+RetryAfterInterrupted == [RetryAfterLive EXCEPT ![1] = Entry("liveNoModel", FALSE, 4)]
 
 \* Memory state of each entry: how flushes took it to memory.
 \*   wrote: "no"
@@ -131,16 +144,24 @@ TypeOK ==
 \* context-port read(): afterSeq = max(originSeq - 1, newest episode lastSeq).
 TailStart == Max(db.origin - 1, db.episodeLast)
 
-\* legacyFlushedThrough(): the newest legacy-boundary at or after origin_seq.
+Live(s) == ~db.ent[s].migrated /\ db.ent[s].kind \notin {"none", "erased"}
+
+\* readLegacyFlushedThroughSeq(): the newest migrated legacy-boundary above the
+\* first live entry, which only a Try again after live turns writes. The old
+\* anchor was the newest legacy-boundary at or after origin_seq, which Delete
+\* history moves.
 LegacyFlushedThrough ==
-  LET bs == {s \in Seqs : s >= db.origin /\ db.ent[s].kind = "boundary"}
+  LET bs == {s \in Seqs : /\ db.ent[s].kind = "boundary"
+                          /\ IF LegacyFlushedAnchoredOnLiveEntry
+                               THEN \E l \in Seqs : l < s /\ Live(l)
+                               ELSE s >= db.origin}
   IN IF bs = {} THEN 0 ELSE MaxOf(bs)
 
 \* readFlushWindow(afterSeq, throughSeq) -> flushMessages: entries that give messages.
 InWindow(s, lo, cut) ==
   /\ lo < s
   /\ s <= cut
-  /\ db.ent[s].kind \in {"pending", "legacyDone", "migratedCur", "model"}
+  /\ db.ent[s].kind \in {"pending", "legacyDone", "migratedCur", "model", "liveNoModel"}
   /\ (~db.ent[s].migrated \/ s > LegacyFlushedThrough \/ ~FlushWindowSkipsLegacyFlushed)
 
 Window(lo, cut) == {s \in Seqs : InWindow(s, lo, cut)}
@@ -158,7 +179,7 @@ ReadMemory(win) ==
 ----------------------------------------------------------------------------
 
 Init ==
-  /\ \E start \in {FirstTry, RetryAfterLive} :
+  /\ \E start \in {FirstTry, RetryAfterLive, RetryAfterInterrupted} :
        db = [ent |-> start,
              mem |-> [s \in Seqs |-> IF start[s].kind = "legacyDone"
                                        THEN Mem("yes", TRUE) ELSE Mem("no", FALSE)],
@@ -304,11 +325,13 @@ TurnFlushesInRam ==
   /\ run' = [run EXCEPT !.ramFlushed = TRUE]
   /\ UNCHANGED saw
 
+\* The turn commits its entry; a turn stopped before any reply has no model text.
 TurnCommits ==
   /\ run.turn = "running"
-  /\ db' = [db EXCEPT !.ent[db.top + 1] = Entry("model", FALSE, 5 + db.top),
-                      !.top = @ + 1,
-                      !.turns = @ + 1]
+  /\ \E kind \in {"model", "liveNoModel"} :
+       db' = [db EXCEPT !.ent[db.top + 1] = Entry(kind, FALSE, 5 + db.top),
+                        !.top = @ + 1,
+                        !.turns = @ + 1]
   /\ run' = [run EXCEPT !.turn = "idle"]
   /\ UNCHANGED <<bad, saw>>
 

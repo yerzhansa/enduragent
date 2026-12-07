@@ -432,6 +432,13 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
       return readEntries("WHERE seq >= ? AND seq <= ? ORDER BY seq", [fromSeq, throughSeq]);
     },
 
+    async readLegacyFlushedThroughSeq() {
+      const row = await store.get(
+        "SELECT MAX(seq) AS seq FROM coach_timeline_entry WHERE kind = 'legacy-boundary' AND source = 'migrated' AND seq > (SELECT MIN(seq) FROM coach_timeline_entry WHERE source = 'live')",
+      );
+      return row === undefined || row.seq === null ? 0 : integer(row, "seq");
+    },
+
     async advanceFlushWatermark(throughSeq, atMs) {
       if (!Number.isSafeInteger(throughSeq) || throughSeq < 0 || !Number.isSafeInteger(atMs)) {
         throw new CoachTimelineInvariantError("context_state");

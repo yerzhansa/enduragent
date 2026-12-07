@@ -172,6 +172,39 @@ describe("desktop conversation context port", () => {
     expect(text).not.toContain("Flushed before the reset.");
   });
 
+  it("flushes a Try again's history once after Delete history moves the origin past it", async () => {
+    const { clock, coach } = await open();
+    const conversation = coach.timeline.conversation;
+    await conversation.appendTurnRecord("turn-interrupted", {
+      chatId: "desktop",
+      turnId: "stopped-0",
+      completedAt: new Date(clock.ms).toISOString(),
+      athleteText: "Stopped before any reply.",
+      coachText: "",
+    });
+    clock.ms += 60_000;
+    await coach.repository.insertEntries([
+      migratedTurn("old-1", "Flushed before the reset.", LEGACY_DAY_MS),
+      migratedBoundary("reset-1", LEGACY_DAY_MS + 1_000),
+      migratedTurn("old-2", "Said after the last reset.", LEGACY_DAY_MS + 2_000),
+    ]);
+    await seedTurns(coach, clock, syntheticTurns(1, "later", 100), "later");
+
+    await expect(
+      coach.timeline.operations.deleteConversationHistory({ scope: "older-than-1-year" }),
+    ).resolves.toEqual({ schemaVersion: 1, status: "deleted", deletedEntries: 0 });
+    const state = await coach.repository.readContextState();
+    expect(state).toMatchObject({ originSeq: 5 });
+    const text = JSON.stringify(
+      await conversation.context.readFlushWindow(state?.flushedThroughSeq ?? 5, 5),
+    );
+
+    expect(text).toContain("Stopped before any reply.");
+    expect(text).toContain("Said after the last reset.");
+    expect(text).toContain("later question 0");
+    expect(text).not.toContain("Flushed before the reset.");
+  });
+
   it("still flushes the import's unflushed span before the origin", async () => {
     const { clock, coach } = await open();
     await coach.repository.insertEntries([
