@@ -32,7 +32,8 @@ export type WatermarkFlag =
   | "FlushWindowSkipsLegacyFlushed"
   | "DesktopTurnsSkipInRamFlusher"
   | "WatermarkMovesAtFirstWrite"
-  | "EraseKeepsUnflushedWindow";
+  | "EraseKeepsUnflushedWindow"
+  | "LegacyFlushedAnchoredOnLiveEntry";
 
 export type FlagName = WritersFlag | WatermarkFlag;
 export type FlagMap = Record<string, boolean>;
@@ -115,6 +116,7 @@ const RESUME_WRITERS = "const resumeWriters = (pauses: number) =>";
 const CUT = "async function cutBeforeSplitPairs(";
 const FLUSH_BEFORE_WRITE = "const beforeWrite = async (): Promise<void> =>";
 const ERASE = "async erase(erasure: CoachTimelineErasure)";
+const LEGACY_FLUSHED = "async readLegacyFlushedThroughSeq() {";
 
 const writeOnceMovedChecksMove = (s: Source): boolean =>
   /isMigrated\s*\(\s*await\s+migrationState\s*\(\s*\)\s*\)\s*\?\s*work\s*\(\s*\)\s*:\s*otherwise/.test(
@@ -209,7 +211,7 @@ export const COVERED: readonly Covered[] = [
   { file: MEMORY_FLUSH, kind: "block", needle: "function createFlushMemoryWriteTool(", models: "flush-watermark" },
   { file: MEMORY_FLUSH, kind: "statement", needle: FLUSH_BEFORE_WRITE, models: "flush-watermark" },
   { file: CONTEXT_PORT, kind: "block", needle: "async read() {", models: "flush-watermark" },
-  { file: CONTEXT_PORT, kind: "statement", needle: "const legacyFlushedThrough = async", models: "flush-watermark" },
+  { file: REPOSITORY, kind: "block", needle: LEGACY_FLUSHED, models: "flush-watermark" },
   { file: CONTEXT_PORT, kind: "block", needle: "async readFlushWindow(afterSeq, throughSeq) {", models: "flush-watermark" },
   { file: ROUTER, kind: "statement", needle: "loadUnflushedResetArchive: (chatId) =>", models: "flush-watermark" },
   { file: AGENT, kind: "statement", needle: "let flushHandled =", models: "flush-watermark" },
@@ -640,13 +642,12 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "FlushWindowSkipsLegacyFlushed",
-        says: "context-port.ts readFlushWindow drops migrated entries up to the newest legacy boundary at or after origin_seq",
+        says: "context-port.ts readFlushWindow drops migrated entries up to the seq that repository.readLegacyFlushedThroughSeq returns",
         read: (s) => {
           const window = s.code(s.block(CONTEXT_PORT, "async readFlushWindow(afterSeq, throughSeq) {"));
-          const legacy = s.code(s.statement(CONTEXT_PORT, "const legacyFlushedThrough = async"));
           return (
-            /entry\.source\s*!==\s*"migrated"\s*\|\|\s*entry\.seq\s*>\s*flushedByLegacyChat/.test(window) &&
-            /readEntriesFrom\s*\(\s*state\.originSeq\s*,\s*\[\s*"legacy-boundary"\s*\]\s*\)/.test(legacy)
+            /const\s+flushedByLegacyChat\s*=\s*await\s+repository\.readLegacyFlushedThroughSeq\s*\(\s*\)/.test(window) &&
+            /entry\.source\s*!==\s*"migrated"\s*\|\|\s*entry\.seq\s*>\s*flushedByLegacyChat/.test(window)
           );
         },
       },
@@ -677,7 +678,19 @@ export const MODELS: readonly ModelSpec[] = [
           return (
             /MIN\(seq\)[^"]*WHERE\s+seq\s*>\s*\?\s+AND\s+seq\s*<\s*\?\s+AND\s+\(model_json IS NOT NULL OR kind IN \('turn', 'turn-interrupted'\)\)/.test(fn) &&
             /\[\s*current\.flushedThroughSeq\s*,\s*originSeq\s*\]/.test(fn) &&
+            /const\s+flushableThroughSeq\s*=\s*firstUnflushed\s*===\s*undefined\s*\|\|\s*firstUnflushed\.seq\s*===\s*null\s*\?\s*originSeq\s*-\s*1\s*:\s*integer\s*\(\s*firstUnflushed\s*,\s*"seq"\s*\)\s*-\s*1\s*;/.test(fn) &&
             /flushedThroughSeq\s*:\s*Math\.max\s*\(\s*current\.flushedThroughSeq\s*,\s*flushableThroughSeq\s*\)/.test(fn)
+          );
+        },
+      },
+      {
+        name: "LegacyFlushedAnchoredOnLiveEntry",
+        says: "repository.ts readLegacyFlushedThroughSeq() returns the newest migrated legacy-boundary above the first live entry, so Delete history moving origin_seq does not move it",
+        read: (s) => {
+          const fn = s.code(s.block(REPOSITORY, LEGACY_FLUSHED));
+          return (
+            /"SELECT MAX\(seq\) AS seq FROM coach_timeline_entry WHERE kind = 'legacy-boundary' AND source = 'migrated' AND seq > \(SELECT MIN\(seq\) FROM coach_timeline_entry WHERE source = 'live'\)"/.test(fn) &&
+            /return\s+row\s*===\s*undefined\s*\|\|\s*row\.seq\s*===\s*null\s*\?\s*0\s*:\s*integer\s*\(\s*row\s*,\s*"seq"\s*\)\s*;/.test(fn)
           );
         },
       },
@@ -701,11 +714,21 @@ export const MODELS: readonly ModelSpec[] = [
             because:
               "a flush that wrote and then threw keeps the watermark, the window includes legacy-flushed history, or desktop turns flush in RAM.",
           },
+          {
+            when: (f) =>
+              f.EraseKeepsUnflushedWindow &&
+              f.FlushWindowSkipsLegacyFlushed &&
+              !f.LegacyFlushedAnchoredOnLiveEntry,
+            fixedWith: { LegacyFlushedAnchoredOnLiveEntry: true },
+            because:
+              "the legacy-flushed filter is anchored on origin_seq, so after a Try again behind an interrupted first turn, Delete history moves origin_seq past the legacy boundaries while that turn holds the watermark, and the next flush reads history the legacy chat flushed (TL-4).",
+          },
         ],
         breakWith: [
           { FailedFlushAfterWriteAdvancesWatermark: false, WatermarkMovesAtFirstWrite: false },
           { FlushWindowSkipsLegacyFlushed: false },
           { DesktopTurnsSkipInRamFlusher: false },
+          { LegacyFlushedAnchoredOnLiveEntry: false },
         ],
         witness: "WitnessLegacyFlushedSkipped",
       },
@@ -720,8 +743,17 @@ export const MODELS: readonly ModelSpec[] = [
             because:
               "the memory_write or ledger_append tools write before flushThrough advances flushed_through_seq, so a kill in between leaves the watermark behind (TL-3).",
           },
+          {
+            when: (f) =>
+              f.EraseKeepsUnflushedWindow &&
+              f.FlushWindowSkipsLegacyFlushed &&
+              !f.LegacyFlushedAnchoredOnLiveEntry,
+            fixedWith: { LegacyFlushedAnchoredOnLiveEntry: true },
+            because:
+              "the legacy-flushed filter is anchored on origin_seq, so once Delete history moves origin_seq past a Try again's legacy boundaries, the history the legacy chat flushed is neither below the watermark nor filtered, and the flush after a restart reads it (TL-4).",
+          },
         ],
-        breakWith: [{ WatermarkMovesAtFirstWrite: false }],
+        breakWith: [{ WatermarkMovesAtFirstWrite: false }, { LegacyFlushedAnchoredOnLiveEntry: false }],
         witness: "WitnessFlushAfterRestart",
       },
       {
@@ -732,9 +764,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.EraseKeepsUnflushedWindow,
             fixedWith: { EraseKeepsUnflushedWindow: true },
-            finding: "TL-4",
             because:
-              "repository.erase raises flushed_through_seq to origin_seq - 1 even when the migrated flush-pending segment below origin_seq survives, so even a Delete history that erases nothing skips it.",
+              "repository.erase raises flushed_through_seq past a surviving flush-pending segment below origin_seq, so even a Delete history that erases nothing skips it (TL-4).",
           },
           {
             when: (f) =>
@@ -751,6 +782,7 @@ export const MODELS: readonly ModelSpec[] = [
           },
         ],
         breakWith: [
+          { EraseKeepsUnflushedWindow: false },
           { FlushFailureWithoutWriteKeepsWatermark: false },
           { ExhaustedBudgetKeepsWatermark: false },
           { FlushWindowStartsAtWatermark: false },
@@ -759,7 +791,7 @@ export const MODELS: readonly ModelSpec[] = [
       },
     ],
     steps: {
-      Initial: "The timeline right after the move: first try with a flush-pending segment, or Try again after a live turn",
+      Initial: "The timeline right after the move: first try with a flush-pending segment, or Try again after a live turn, with or without model text",
       BudgetChanges: "The daily maintenance budget runs out, or a new day starts",
       Restart: "The daemon is killed and starts again (a normal quit aborts the job first)",
       JobStarts: "A compaction job reads the context state and the flush window",
@@ -769,7 +801,7 @@ export const MODELS: readonly ModelSpec[] = [
       JobEnds: "The job summarizes and commits the episode, or stops",
       TurnStarts: "The athlete sends a message; the turn aborts the job",
       TurnFlushesInRam: "The turn runs the in-RAM soft-threshold flush",
-      TurnCommits: "The turn commits its entry",
+      TurnCommits: "The turn commits its entry, with model text or stopped before any reply",
       DeleteHistory: "Delete history commits repository.erase",
     },
   },

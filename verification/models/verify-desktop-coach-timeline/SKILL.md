@@ -11,16 +11,16 @@ The tool is TLC (`tla2tools` 1.7.4), because the question is whether async steps
 
 Read every result with the pstack `/statechart` skill. For a broken rule it shows TLC's shortest path in plain words. For a passing model it draws how the timeline moves between states. Give it the model's `.tla`, a config and the model's `view.ts`.
 
-Both models are larger than the chart budget of `/statechart`, so it draws only the paths to broken rules. The committed `.cfg` lists only the holding rules. To read the open finding, copy it to a scratch folder and add its rule name under `INVARIANTS`. To read a fixed finding's old counterexample, also set that finding's flag to `FALSE`. `/statechart` checks rules only up to a state bound after the first break, so `check.ts` remains the authority on which rules hold.
+Both models are larger than the chart budget of `/statechart`, so it draws only the paths to broken rules. The committed `.cfg` lists every rule, since all of them hold. To read a fixed finding's old counterexample, copy the `.cfg` to a scratch folder and set that finding's flag to `FALSE`. `/statechart` checks rules only up to a state bound after the first break, so `check.ts` remains the authority on which rules hold.
 
-- **Sync commit:** `277b78522`
+- **Sync commit:** `a9cd420d9`
 - **Models:**
   - `timeline-writers` ([CoachTimelineWriters.tla](model/timeline-writers/CoachTimelineWriters.tla)): the startup move and Try again (`runImport`), Delete history (`deleteConversationHistory`, `finishUnfinishedErasure`), a live turn, card post, resolve, Ride as planned and compact Not now, compaction, and one restart.
   - `flush-watermark` ([FlushWatermark.tla](model/flush-watermark/FlushWatermark.tla)): `coach_context_state.flushed_through_seq` through `flushThrough`, aborts by a new message, provider errors, the daily maintenance budget, Delete history and a daemon kill, from the two layouts the move leaves behind.
 
 ## When to run
 
-Run it before and after any change to a file listed in [Covered code](#covered-code). To see whether one did, run `git log 277b78522..HEAD -- <file>`, or just run the check: it exits 3 (STALE) when a covered function changed since the sync commit.
+Run it before and after any change to a file listed in [Covered code](#covered-code). To see whether one did, run `git log a9cd420d9..HEAD -- <file>`, or just run the check: it exits 3 (STALE) when a covered function changed since the sync commit.
 
 ## Run
 
@@ -39,7 +39,7 @@ A full run takes about a minute. Exit codes: `0` everything agrees, `1` a proble
 | Output | Meaning | What to do |
 | --- | --- | --- |
 | `holds` | The rule holds in every order the model allows. | Nothing. |
-| `BREAKS (finding TL-4 …)` | The known open finding below. | Nothing, unless your change meant to fix it. |
+| `BREAKS (finding …)` | A known open finding. There are none now. | Nothing, unless your change meant to fix it. |
 | `BREAKS (REGRESSION: …)` and `PROBLEM` | A guard the code had is gone. | A real bug: restore the guard, or show why the rule no longer matters. |
 | `holds (UNEXPECTED …)` | A finding's cause is still in the code, but the rule held. | The model no longer matches the code. Fix the model. |
 | `BREAKS (UNEXPECTED: no known cause)` | A rule broke with every code guard in place. | Run `--trace`. If each step is real code, it is a new finding. If a step cannot happen in the code, fix the model. |
@@ -61,31 +61,22 @@ To tell a real bug from a modeling error, walk the `--trace` steps against the c
 | `timeline-writers` | `ErasureFinishesBeforeCardWrite` | (5) While a recorded Delete history has not finished, no card or receipt is written. | `FailedEraseKeepsWritersPaused`, `PauseHoldsCardWrites`, `PauseWaitsForRunningCardWrites` |
 | `timeline-writers` | `NoOrphanReceipt` | (6) Delete history never leaves a `card-resolved` receipt whose card is gone. | `EraseKeepsCardsWithReceipts`, `FailedEraseKeepsWritersPaused`, `ResolveNeedsPostedCard`, `PauseHoldsCardWrites`, `PauseWaitsForRunningCardWrites` |
 | `timeline-writers` | `CompactionPausedWhileErasing` | (7) Compaction never flushes or summarizes entries an unfinished Delete history covers. | `FailedEraseKeepsWritersPaused`, `PauseStopsCompaction`, `PauseWaitsForRunningCompaction` |
-| `flush-watermark` | `NoDoubleFlush` | (4) No flush writes memory again for turns an earlier flush wrote for, after an abort, a provider error, a Try again after live turns, or a live turn. | `FailedFlushAfterWriteAdvancesWatermark` with `WatermarkMovesAtFirstWrite`, `FlushWindowSkipsLegacyFlushed`, `DesktopTurnsSkipInRamFlusher` |
-| `flush-watermark` | `NoDoubleFlushAcrossRestart` | (8) A daemon kill during a flush never makes the next flush write memory again for turns it already wrote for. | `WatermarkMovesAtFirstWrite` |
+| `flush-watermark` | `NoDoubleFlush` | (4) No flush writes memory again for turns an earlier flush wrote for, after an abort, a provider error, a Try again after live turns (also once Delete history moves `origin_seq`), or a live turn. | `FailedFlushAfterWriteAdvancesWatermark` with `WatermarkMovesAtFirstWrite`, `FlushWindowSkipsLegacyFlushed`, `DesktopTurnsSkipInRamFlusher`, `LegacyFlushedAnchoredOnLiveEntry` |
+| `flush-watermark` | `NoDoubleFlushAcrossRestart` | (8) A daemon kill during a flush never makes the next flush write memory again for turns it already wrote for. | `WatermarkMovesAtFirstWrite`, `LegacyFlushedAnchoredOnLiveEntry` |
+| `flush-watermark` | `NoSkippedTurn` | (9) `flushed_through_seq` never passes an entry that still needs a flush. | `EraseKeepsUnflushedWindow`, `FlushFailureWithoutWriteKeepsWatermark`, `ExhaustedBudgetKeepsWatermark`, `FlushWindowStartsAtWatermark` |
 
 `cards.post` has two callers: the proactive card sources, and the plan-calendar RPCs that post ride debriefs (`createRideDebriefs` in `plan-calendar-operations.ts`). The RPCs run right after a failed move, so `CardPostWaitsForMove` alone guards post. `cards.resolve` has one caller, the sync-problem source, which starts only after the move, and resolve needs a posted card. So `CardResolveWaitsForMove`, `CardSourcesStartAfterMove` and `ResolveNeedsPostedCard` back each other up. Breaking one or two of them leaves the rule holding, so the check breaks all three together. That proves the three matter together, not each one alone. `FailedFlushAfterWriteAdvancesWatermark` and `WatermarkMovesAtFirstWrite` pair up for `NoDoubleFlush`: once the watermark moves at the first write, the `catch` advance is a second line of defence.
 
 ### Fixed findings
 
-The three findings below broke rules (5) to (8) at `6330ca8ee`. Each now has a code guard that the check reads, so reverting a fix reports `BREAKS (REGRESSION: …)`.
+The four findings below broke rules (5) to (9) at `6330ca8ee`. Each now has a code guard that the check reads, so reverting a fix reports `BREAKS (REGRESSION: …)`.
 
 | ID | Rule | What broke | Fix |
 | --- | --- | --- | --- |
 | `TL-1` | `ErasureFinishesBeforeCardWrite`, `NoOrphanReceipt`, `CompactionPausedWhileErasing` | A Delete history step that threw after the erasure row released card writes and compaction while the erase was unfinished. | `lockPausingWriters` checks `unfinishedErasure` inside the lock. While one is left, it keeps its pause and retries `runImport` with backoff; the next call that finds nothing unfinished releases every kept pause. A held write is refused when the timeline stops. |
 | `TL-2` | `NoOrphanReceipt` | An older-than Delete history erased a card posted before the cut-off and kept its receipt from after it. | `cutBeforeSplitPairs` also moves the cut-off back to the card of every `card-resolved` receipt it keeps. |
 | `TL-3` | `NoDoubleFlushAcrossRestart` | A kill after a flush's first memory write, before `runMemoryFlush` returned, made the next job flush the same turns again. | `memory_write` and `ledger_append` await a `beforeWrite` that advances the watermark to the cut before they write. A kill later in that flush can lose its remaining writes, the loss the error path already accepts. |
-
-### Open finding
-
-| ID | Model | Rule | Summary |
-| --- | --- | --- | --- |
-| `TL-4` | `flush-watermark` | `NoSkippedTurn` | Delete history raises `flushed_through_seq` past the move's flush-pending segment, so that segment is never flushed. |
-
-`NoSkippedTurn` also has code guards. With the fix applied, the check breaks each one and sees the rule fail: `FlushFailureWithoutWriteKeepsWatermark`, `ExhaustedBudgetKeepsWatermark`, `FlushWindowStartsAtWatermark`.
-
-**TL-4.** When the move finds a `.flush-pending.*` reset, it sets `flushed_through_seq` just before that segment, which lies below `origin_seq`, so the first compaction job flushes it. That job runs only when the tail outgrows its budget, so the wait can be days. A Delete history in that time that keeps the segment, such as an older-than one that erases nothing, still calls `repository.erase`. That sets `flushed_through_seq` to at least `origin_seq - 1`. The segment survives, but no flush will ever read it, so its facts never reach memory. ADR-0093 states both rules ("raised to at least `origin_seq − 1`" in Delete history, and the flush-pending watermark for the move) and does not reconcile them. A throwaway test of the real repository reproduced it: an erase that deleted nothing moved the watermark from 0 to 2 while the segment's entry at seq 1 remained.
-
+| `TL-4` | `NoSkippedTurn`, `NoDoubleFlush`, `NoDoubleFlushAcrossRestart` | Delete history raised `flushed_through_seq` to `origin_seq - 1` past the move's surviving flush-pending segment, or past a Try again's legacy current segment. Keeping the watermark down alone made the next flush reread history the legacy chat had flushed, because the legacy-flushed filter was anchored on `origin_seq`, which Delete history moves. | `erase` raises the watermark only to just below the first kept entry in (`flushed_through_seq`, `origin_seq`) that a flush reads (`EraseKeepsUnflushedWindow`). `readLegacyFlushedThroughSeq` anchors the filter on the newest migrated legacy boundary above the first live entry, which Delete history does not move (`LegacyFlushedAnchoredOnLiveEntry`). |
 
 ## When a change is intended
 
@@ -99,7 +90,7 @@ The three findings below broke rules (5) to (8) at `6330ca8ee`. Each now has a c
 `scripts/facts.ts` (`COVERED`) lists every fingerprinted function. These are the files:
 
 - `packages/coach/src/coach-timeline/`: `wiring.ts` (`createWriteHold`, `writeOnceMoved`, `isMigrated`, `cards`, `resumeWriters`, `lockPausingWriters`, `runImport`, `start`, `stop`), `delete-history.ts` (`cutBeforeSplitPairs` and the erase steps), `importer.ts` (`importCoachTimeline`, `migrationStateOf`, `writePlan`), `import-plan.ts` (`flushedThroughIndex`), `cards.ts` (`resolve`, `answer`), `sqlite-conversation-store.ts` (`insert`), `context-port.ts`, `conversation-router.ts` (`loadUnflushedResetArchive`)
-- `packages/kernel/src/coach-timeline/repository.ts` (`recordErasure`, `readPendingErasure`, `erase`, `advanceFlushWatermark`), `packages/kernel-node/src/sqlite/database.ts` (`transaction`)
+- `packages/kernel/src/coach-timeline/repository.ts` (`recordErasure`, `readPendingErasure`, `erase`, `advanceFlushWatermark`, `readLegacyFlushedThroughSeq`), `packages/kernel-node/src/sqlite/database.ts` (`transaction`)
 - `packages/engine/src/agent/`: `compaction-scheduler.ts`, `compaction-job.ts` (`chargedFlush`, `flushThrough`, `runCompactionJob`), `memory-flush.ts` (`createFlushMemoryWriteTool`, `flushTools`), `continuous-conversation.ts` (`flush`), `chat-memory-flusher.ts`, `coach-agent.ts` (`flushHandled`), `session-lock.ts`; `packages/engine/src/sport/memory-tools.ts` (`createLedgerAppendTool`)
 - `packages/coach/src/composition.ts` (`onMigrated`, `await timeline.start()`), `packages/coach/src/proactive-cards/wiring.ts` (`queue`, `start`), `proactive-cards/sync-problem.ts`, `proactive-cards/ride-debrief.ts` (`createRideDebriefs`), `packages/coach/src/plan-calendar-operations.ts` (`createRideDebriefs`), `plan-calendar-review.ts` (`verdictKept`)
 
@@ -111,7 +102,8 @@ The three findings below broke rules (5) to (8) at `6330ca8ee`. Each now has a c
   - Abstractions: compaction is one flush step and one commit step. The chat queue check and the erase cleanups are one step that can throw.
 - **`flush-watermark`:**
   - Bounds: at most 6 entries, two live turns, one Delete history, one daemon kill.
-  - Starting layouts: a first move with a flush-pending segment, and a Try again after a live turn.
+  - Starting layouts: a first move with a flush-pending segment, a Try again after a live turn, and a Try again after a first live turn stopped before any reply (no model text). Live turns commit with model text or stopped before any reply.
+  - Assumption: migrated history is older than every live entry, so an older-than Delete history that erases a live entry also erases all migrated history. A clock set backwards between the last legacy turn and the first live one breaks it, and so do legacy turns the old app wrote after a downgrade that Try again then moves. Either can make a later flush reread history the legacy chat flushed.
   - Abstraction: a job may start whenever the tail has new model entries.
 - **A pass covers these models at these bounds.** It does not cover the whole system.
 - **Not covered:**
