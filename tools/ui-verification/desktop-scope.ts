@@ -38,6 +38,10 @@ const nativePackageTestFiles = new Set(["packages/coach/tests/language-fixture.t
 
 const nonNativeRootFiles = new Set([
   ".gitignore",
+  ".github/dependabot.yml",
+  ".github/workflows/merge-train.yml",
+  ".github/workflows/publish-image.yml",
+  ".github/workflows/version-pr.yml",
   "AGENTS.md",
   "CONTEXT-MAP.md",
   "CONTRIBUTING.md",
@@ -46,7 +50,14 @@ const nonNativeRootFiles = new Set([
   "README.md",
 ]);
 
-const nonNativeDirectories = [".agents/", "docs/", "guides/", "probes/", "verification/"];
+const nonNativeDirectories = [
+  ".agents/",
+  ".githooks/",
+  "docs/",
+  "guides/",
+  "probes/",
+  "verification/",
+];
 
 export function requiresNative(path: string): boolean {
   if (nonNativeRootFiles.has(path)) return false;
