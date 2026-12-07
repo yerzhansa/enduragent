@@ -139,6 +139,7 @@ class DecisionContinuationBackend {
   constructor(
     private readonly databasePath: string,
     private readonly conversationDir: string,
+    private readonly failFirstContinuation = false,
   ) {
     const base = createBaseFixtureScript();
     this.script = {
@@ -175,6 +176,9 @@ class DecisionContinuationBackend {
         }
         if (request.method === "hasSession") {
           return response(await this.requireEngine().hasSession({ chatId }));
+        }
+        if (request.method === "deleteConversationHistory") {
+          return response({ schemaVersion: 1, status: "deleted", deletedEntries: 0 });
         }
         const timelineReply = await this.requireDesktop().answer(request);
         if (timelineReply !== undefined) return timelineReply;
@@ -334,6 +338,9 @@ class DecisionContinuationBackend {
 
   private async generate(request: ModelTransportRequest): Promise<GenerateResult> {
     this.providerCalls += 1;
+    if (this.failFirstContinuation && this.providerCalls === 1) {
+      throw new Error("synthetic provider failure");
+    }
     if (this.providerCalls === 1) {
       request.options.onTextDelta?.(partialText);
       await new Promise<void>((_resolve, reject) => {
@@ -537,6 +544,151 @@ async function stopAndReadInterrupted(fixture: RunningDesktopFixture) {
       attachmentErrorCount: [...document.querySelectorAll('[role="alert"]')].filter(
         (element) => element.textContent?.includes(attachmentError),
       ).length,
+    };
+  `);
+}
+
+async function chooseAndReadFailure(fixture: RunningDesktopFixture) {
+  return fixture.evaluate<{
+    readonly status: string | null;
+    readonly decisionRetryCount: number;
+    readonly choiceCount: number;
+  }>(`
+    const choice = ${JSON.stringify(choiceLabel)};
+    const option = [...document.querySelectorAll(".conversation button")].find(
+      (button) => button.textContent?.includes(choice),
+    );
+    if (!(option instanceof HTMLButtonElement)) throw new Error("recommended option missing");
+    option.click();
+    const retryButtons = () =>
+      [...document.querySelectorAll("button")].filter(
+        (button) => !button.hidden && button.textContent?.trim() === "Try again",
+      );
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const status = document.querySelector(".conversation")?.getAttribute("data-chat-status");
+      if (status === "idle" && retryButtons().length > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    return {
+      status: document.querySelector(".conversation")?.getAttribute("data-chat-status") ?? null,
+      decisionRetryCount: retryButtons().length,
+      choiceCount: document.querySelectorAll('[aria-label="Choice consequence"]').length,
+    };
+  `);
+}
+
+async function deleteOlderHistory(fixture: RunningDesktopFixture) {
+  return fixture.evaluate<{ readonly result: string; readonly dialogOpen: boolean }>(`
+    const wait = async (find, what) => {
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline) {
+        const found = find();
+        if (found) return found;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      throw new Error(what + " missing");
+    };
+    const navButton = (name) =>
+      [...document.querySelectorAll('nav[aria-label="Main navigation"] button')].find(
+        (button) =>
+          button.getAttribute("aria-label") === name || button.textContent?.trim() === name,
+      );
+    (await wait(() => navButton("Settings"), "Settings navigation")).click();
+    const row = await wait(() => document.querySelector("[data-conversation-history]"), "history row");
+    const open = await wait(
+      () =>
+        [...row.querySelectorAll("button")].find(
+          (button) => button.textContent?.trim() === "Delete history…" && !button.disabled,
+        ),
+      "enabled Delete history button",
+    );
+    open.click();
+    const dialog = await wait(
+      () =>
+        [...document.querySelectorAll('[role="dialog"]')].find((element) =>
+          element.textContent?.includes("Delete conversation history?"),
+        ),
+      "Delete history dialog",
+    );
+    const ninety = [...dialog.querySelectorAll('[role="radio"], input[type="radio"]')].find(
+      (radio) =>
+        radio.getAttribute("aria-checked") === "true" || (radio instanceof HTMLInputElement && radio.checked),
+    );
+    if (ninety === undefined) throw new Error("a scope must be chosen");
+    const confirm = [...dialog.querySelectorAll("button")].find(
+      (button) => button.textContent?.trim() === "Delete",
+    );
+    if (!(confirm instanceof HTMLButtonElement)) throw new Error("Delete action missing");
+    confirm.click();
+    const status = await wait(
+      () =>
+        [...row.querySelectorAll('[role="status"]')].find(
+          (element) => element.textContent?.trim() === "History deleted.",
+        ),
+      "History deleted status",
+    );
+    const dialogShown = () =>
+      [...document.querySelectorAll('[role="dialog"]')].some((element) =>
+        element.textContent?.includes("Delete conversation history?"),
+      );
+    // The dialog keeps its element through a short exit animation after it closes.
+    const closed = await wait(() => !dialogShown(), "closed dialog").catch(() => false);
+    return {
+      result: status.textContent?.trim() ?? "",
+      dialogOpen: !closed,
+    };
+  `);
+}
+
+async function readResumedAfterErase(fixture: RunningDesktopFixture) {
+  return fixture.evaluate<{
+    readonly completedCount: number;
+    readonly choiceCount: number;
+    readonly decisionRetryCount: number;
+    readonly busyRecoveryCount: number;
+    readonly sendDisabled: boolean;
+  }>(`
+    const completed = ${JSON.stringify(completedText)};
+    const choice = ${JSON.stringify(choiceLabel)};
+    const coach = [...document.querySelectorAll('nav[aria-label="Main navigation"] button')].find(
+      (button) => button.getAttribute("aria-label") === "Coach" || button.textContent?.trim() === "Coach",
+    );
+    if (!(coach instanceof HTMLButtonElement)) throw new Error("Coach navigation missing");
+    coach.click();
+    // The saved-choice card leaves its busy state on the render after the reply.
+    const busyRecoveryCount = () =>
+      [...document.querySelectorAll(".conversation section")].filter(
+        (section) =>
+          section.textContent?.includes(choice) && section.getAttribute("aria-busy") === "true",
+      ).length;
+    const deadline = Date.now() + 10000;
+    while (Date.now() < deadline) {
+      const send = document.querySelector('button[aria-label="Send message"]');
+      const reply = [...document.querySelectorAll(".chat-message--coach")].find((row) =>
+        row.textContent?.includes(completed),
+      );
+      if (
+        reply instanceof HTMLElement &&
+        send instanceof HTMLButtonElement &&
+        !send.disabled &&
+        busyRecoveryCount() === 0
+      ) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const send = document.querySelector('button[aria-label="Send message"]');
+    return {
+      completedCount: [...document.querySelectorAll(".chat-message--coach")].filter((row) =>
+        row.textContent?.includes(completed),
+      ).length,
+      choiceCount: document.querySelectorAll('[aria-label="Choice consequence"]').length,
+      decisionRetryCount: [...document.querySelectorAll("button")].filter(
+        (button) => !button.hidden && button.textContent?.trim() === "Try again",
+      ).length,
+      busyRecoveryCount: busyRecoveryCount(),
+      sendDisabled: !(send instanceof HTMLButtonElement) || send.disabled,
     };
   `);
 }
@@ -968,6 +1120,79 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         } satisfies ResumeCoachDecisionRpcParams);
         expect(decisionReads).toHaveLength(4);
         expect(decisionReads.every(({ params }) => params.chatId === chatId)).toBe(true);
+
+        expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
+        fixtures.splice(fixtures.indexOf(fixture), 1);
+      },
+      process.env.DEC_02_VISIBLE === "1" ? 600_000 : 150_000,
+    );
+    it(
+      "continues a failed saved choice after Delete history keeps the decision",
+      async () => {
+        const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-decision-erase-"));
+        scratchPaths.push(scratch);
+        const backend = new DecisionContinuationBackend(
+          join(scratch, "decision.sqlite"),
+          join(scratch, "conversation"),
+          true,
+        );
+        backends.push(backend);
+        await backend.open();
+        await backend.seedDecision();
+
+        const fixture = await launchDesktopFixture({
+          script: backend.script,
+          token,
+          width: 1180,
+          height: 820,
+          colorScheme: "light",
+          reducedMotion: true,
+          hidden: process.env.DEC_02_VISIBLE === "1" ? false : true,
+          routeChatAttachmentComposer: true,
+        });
+        fixtures.push(fixture);
+
+        expect((await readDecisionPrompt(fixture)).questionCount).toBe(1);
+        expect(await chooseAndReadFailure(fixture)).toEqual({
+          status: "idle",
+          decisionRetryCount: 1,
+          choiceCount: 0,
+        });
+        await checkpoint(fixture, "cd-05-failed-continuation");
+        expect((await backend.snapshot()).decision).toMatchObject({
+          status: "answered",
+          decisionId,
+          continuation: { status: "pending", continuationId },
+        });
+        expect(backend.providerCalls).toBe(1);
+
+        expect(await deleteOlderHistory(fixture)).toEqual({
+          result: "History deleted.",
+          dialogOpen: false,
+        });
+        await checkpoint(fixture, "cd-05-history-deleted");
+
+        const resumed = await readResumedAfterErase(fixture);
+        await checkpoint(fixture, "cd-05-resumed-after-erase");
+        expect(resumed, "the coach goes on with the saved choice after the erase").toEqual({
+          completedCount: 1,
+          choiceCount: 1,
+          decisionRetryCount: 0,
+          busyRecoveryCount: 0,
+          sendDisabled: false,
+        });
+        expect((await backend.snapshot()).decision).toMatchObject({
+          status: "answered",
+          decisionId,
+          continuation: { status: "completed", continuationId, coachText: completedText },
+        });
+        expect(backend.providerCalls).toBe(2);
+        expect(
+          backend.calls.filter(({ method }) => method === "deleteConversationHistory"),
+        ).toHaveLength(1);
+        expect(backend.calls.filter(({ method }) => method === "resumeCoachDecision")).toHaveLength(
+          1,
+        );
 
         expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
         fixtures.splice(fixtures.indexOf(fixture), 1);

@@ -23,6 +23,7 @@ import {
   type TurnEvent,
 } from "@enduragent/coach-contract";
 import {
+  answerLabel,
   CHAT_ATTACHMENT_FAILURE_COPY,
   CHAT_CONNECTION_INTERRUPTED_COPY,
   CHAT_DECISION_FAILURE_COPY,
@@ -719,17 +720,6 @@ export function createChatController(input: {
     const attachments = queuedAttachments(queueCall.queuedMessageIds);
     const chatRun = run(userMessage, includeUser, false, queueCall, attachments);
     return chatRun.task.then(() => drain(chatRun.allowInterruptedDrain()));
-  };
-
-  const answerLabel = (
-    currentDecision: CoachDecisionReadModel,
-    answer: CoachDecisionAnswer,
-  ): string => {
-    if (answer.kind === "custom") return answer.text;
-    return (
-      currentDecision.options.find((option) => option.id === answer.optionId)?.label ??
-      "Saved choice"
-    );
   };
 
   const refreshDecision = async (
@@ -1969,8 +1959,14 @@ export function createChatController(input: {
     },
     async historyErased() {
       if (!disposed) state = reduceChatState(state, { type: "history-erased" });
-      const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", refreshDecision);
-      await Promise.all([hydrator.reload(), reread]);
+      const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", async () => {
+        await Promise.allSettled([decisionActionTask]);
+        const loaded = await refreshDecision();
+        if (savedChoicePending(loaded) && decisionActionTask === undefined) {
+          void continueDecision("resumeCoachDecision", loaded, undefined);
+        }
+      });
+      await Promise.all([hydrator.reload(), decisionActionTask === undefined ? reread : null]);
     },
     async retryDecision() {
       if (disposed || decisionLoadTask !== undefined) return decisionLoadTask;

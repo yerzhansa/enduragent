@@ -1,5 +1,5 @@
 {
-  "syncCommit": "a2f6b53d9",
+  "syncCommit": "90ac6fb26",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/controller.ts :: const queueRunBlocked = (): boolean =>": "701eb8cb2819",
     "apps/desktop-renderer/src/chat/controller.ts :: const continueDecision = (": "3d9bd76637c0",
@@ -20,8 +20,8 @@
     "packages/core/src/agent/chat-queue-store.ts :: reconcile(chatId: string, completedTurnIds: ReadonlySet<string>): ChatQueueSnapshot {": "5d1e43f3cc33",
     "packages/core/src/agent/chat-queue-store.ts :: complete(chatId: string, claimId: string): ChatQueueSnapshot {": "4908e6114bec",
     "packages/coach/src/coach-timeline/wiring.ts :: queuedMessages: () =>": "feafb6e786a6",
-    "packages/coach/src/coach-timeline/wiring.ts :: const lockPausingWriters = <T>(": "687fcba033b3",
-    "packages/coach/src/coach-timeline/delete-history.ts :: export async function deleteConversationHistory(": "af400a6b709d",
+    "packages/coach/src/coach-timeline/wiring.ts :: const lockPausingWriters = <T>(": "df78556e060a",
+    "packages/coach/src/coach-timeline/delete-history.ts :: export async function deleteConversationHistory(": "5ec508b22db2",
     "packages/coach/src/coach-timeline/conversation-router.ts :: getChatQueue: (chatId) =>": "ece8bb40e3e8",
     "apps/desktop-renderer/src/state/conversation-history-slice.ts :: export function conversationTurnBusy(": "40433633e0c9",
     "packages/coach/src/coach-timeline/wiring.ts :: removeChatQueueIfEmpty: () =>": "a0f8164c9309",
@@ -29,7 +29,7 @@
     "packages/coach/src/coach-timeline/legacy-files.ts :: export function chatQueuePath(": "8c8a166b2fe4",
     "packages/core/src/agent/chat-queue-store.ts :: private read(chatId: string): StoredQueue {": "2528638e9424",
     "packages/core/src/agent/chat-queue-store.ts :: function emptyQueue(): StoredQueue {": "42f24f888f65",
-    "apps/desktop-renderer/src/chat/controller.ts :: async historyErased() {": "fefdc1226939",
+    "apps/desktop-renderer/src/chat/controller.ts :: async historyErased() {": "6c450894d2be",
     "apps/desktop-renderer/src/turn-state.ts :: case \"history-erased\": {": "298f6b4449db"
   }
 }
