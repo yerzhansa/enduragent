@@ -346,6 +346,8 @@ describe("coach timeline repository", () => {
       draft("first-current", 200, { source: "migrated" }),
     ]);
     expect(await repository.readLegacyFlushedThroughSeq()).toBe(0);
+    await repository.insertEntries([draft("first-live", 800)]);
+    expect(await repository.readLegacyFlushedThroughSeq()).toBe(0);
     await repository.insertEntries([
       draft("stopped", 900, { kind: "turn-interrupted", modelJson: null, modelTokens: 0 }),
       draft("retry-old", 300, migrated),
@@ -354,7 +356,7 @@ describe("coach timeline repository", () => {
       draft("retry-later-reset", 450, boundary),
       draft("live-after", 950),
     ]);
-    expect(await repository.readLegacyFlushedThroughSeq()).toBe(8);
+    expect(await repository.readLegacyFlushedThroughSeq()).toBe(9);
   });
 
   it("keeps the watermark below a kept entry a flush still has to read", async () => {
