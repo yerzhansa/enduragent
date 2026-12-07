@@ -869,7 +869,9 @@ describe("chat surface", () => {
 
       await user.click(screen.getByRole("button", { name: /Something else/u }));
       expect(composer()).toHaveValue("/workout ");
-      await waitFor(() => expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/workout "));
+      await waitFor(() =>
+        expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/workout "),
+      );
 
       await user.click(screen.getByRole("button", { name: "Back" }));
       expect(composer()).toHaveValue("/workout ");
