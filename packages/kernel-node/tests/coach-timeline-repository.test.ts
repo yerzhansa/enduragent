@@ -336,6 +336,55 @@ describe("coach timeline repository", () => {
     ]);
   });
 
+  it("reads the newest migrated legacy boundary above the first live entry", async () => {
+    const migrated = { source: "migrated", modelJson: null, modelTokens: 0 } as const;
+    const boundary = { ...migrated, kind: "legacy-boundary" } as const;
+    expect(await repository.readLegacyFlushedThroughSeq()).toBe(0);
+    await repository.insertEntries([
+      draft("first-old", 100, migrated),
+      draft("first-reset", 150, boundary),
+      draft("first-current", 200, { source: "migrated" }),
+    ]);
+    expect(await repository.readLegacyFlushedThroughSeq()).toBe(0);
+    await repository.insertEntries([
+      draft("stopped", 900, { kind: "turn-interrupted", modelJson: null, modelTokens: 0 }),
+      draft("retry-old", 300, migrated),
+      draft("retry-reset", 350, boundary),
+      draft("retry-current", 400, migrated),
+      draft("retry-later-reset", 450, boundary),
+      draft("live-after", 950),
+    ]);
+    expect(await repository.readLegacyFlushedThroughSeq()).toBe(8);
+  });
+
+  it("keeps the watermark below a kept entry a flush still has to read", async () => {
+    await repository.insertEntries([
+      draft("stopped", 900, { kind: "turn-interrupted", modelJson: null, modelTokens: 0 }),
+      draft("old", 300, { source: "migrated", modelJson: null, modelTokens: 0 }),
+      draft("reset", 350, {
+        kind: "legacy-boundary",
+        source: "migrated",
+        modelJson: null,
+        modelTokens: 0,
+      }),
+      draft("current", 400, { source: "migrated", modelJson: null, modelTokens: 0 }),
+      draft("live", 950),
+    ]);
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 0, updatedAtMs: 1 });
+    const erasure = await repository.recordErasure({
+      beforeMs: 100,
+      scope: "older-than-1-year",
+      erasedAtMs: 9,
+    });
+
+    const result = await repository.transaction(() => repository.erase(erasure));
+
+    expect(result).toMatchObject({
+      deletedEntries: 0,
+      state: { originSeq: 5, flushedThroughSeq: 0 },
+    });
+  });
+
   it("only ever moves the flush watermark forward", async () => {
     await repository.writeContextState({ originSeq: 4, flushedThroughSeq: 3, updatedAtMs: 1 });
     await repository.advanceFlushWatermark(9, 20);

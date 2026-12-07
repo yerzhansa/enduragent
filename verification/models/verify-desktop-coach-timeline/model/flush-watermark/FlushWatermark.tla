@@ -45,7 +45,9 @@
  *     before any reply, so it has no model_json. Delete history then moves
  *     origin_seq past every legacy boundary, while a flush still reads seq 1.
  * Migrated entries are older than every live entry, so an older-than Delete
- * history that erases a live entry also erases all migrated history.
+ * history that erases a live entry also erases all migrated history. A clock
+ * set backwards, or legacy turns the old app wrote after a downgrade, would
+ * break that; the model does not cover it.
  * Live turns append model entries, or interrupted entries with no model text,
  * after these.
  *)
@@ -349,7 +351,9 @@ DeleteHistory ==
                                    ELSE db.ent[s]]
            models == {s \in Seqs : s >= db.origin /\ ent2[s].kind = "model"}
            origin2 == IF models = {} THEN Max(db.origin, db.top + 1) ELSE MinOf(models)
-           kept == {s \in Seqs : db.flushed < s /\ s < origin2 /\ ent2[s].kind \in NeedsFlush}
+           \* erase counts every kept turn, also one the legacy chat flushed.
+           kept == {s \in Seqs : db.flushed < s /\ s < origin2
+                                 /\ ent2[s].kind \in NeedsFlush \cup {"legacyDone"}}
            raised == IF EraseKeepsUnflushedWindow /\ kept # {}
                        THEN MinOf(kept) - 1
                        ELSE origin2 - 1

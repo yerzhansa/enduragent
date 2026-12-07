@@ -103,7 +103,7 @@ The four findings below broke rules (5) to (9) at `6330ca8ee`. Each now has a co
 - **`flush-watermark`:**
   - Bounds: at most 6 entries, two live turns, one Delete history, one daemon kill.
   - Starting layouts: a first move with a flush-pending segment, a Try again after a live turn, and a Try again after a first live turn stopped before any reply (no model text). Live turns commit with model text or stopped before any reply.
-  - Assumption: migrated history is older than every live entry, so an older-than Delete history that erases a live entry also erases all migrated history. A clock set backwards between the last legacy turn and the first live one breaks it.
+  - Assumption: migrated history is older than every live entry, so an older-than Delete history that erases a live entry also erases all migrated history. A clock set backwards between the last legacy turn and the first live one breaks it, and so do legacy turns the old app wrote after a downgrade that Try again then moves. Either can make a later flush reread history the legacy chat flushed.
   - Abstraction: a job may start whenever the tail has new model entries.
 - **A pass covers these models at these bounds.** It does not cover the whole system.
 - **Not covered:**
