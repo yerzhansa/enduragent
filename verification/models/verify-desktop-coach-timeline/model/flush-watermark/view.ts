@@ -3,7 +3,7 @@ type Vars = Record<string, any>;
 
 export const title = "Memory flush watermark: compaction flushes, aborts, Delete history and restarts";
 
-const NEEDS_FLUSH = new Set(["pending", "migratedCur", "model"]);
+const NEEDS_FLUSH = new Set(["pending", "migratedCur", "model", "liveNoModel"]);
 const truthy = (value: unknown): boolean => value === true || value === "TRUE";
 
 const memory = (v: Vars): string => {
