@@ -136,14 +136,26 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "HistoryErasedRelaunchesSavedChoice",
-        says: "controller.ts historyErased() relaunches a pending saved choice with continueDecision('resumeCoachDecision', ...) after refreshDecision(), or never clears decisionError",
+        says: "controller.ts historyErased() waits for decisionActionTask to settle (await Promise.allSettled([decisionActionTask])), then re-reads with refreshDecision(), then relaunches a pending saved choice with continueDecision('resumeCoachDecision', loaded, ...) when savedChoicePending(loaded) && decisionActionTask === undefined; or never clears decisionError",
         read: (s) => {
           const erased = s.code(s.block(CONTROLLER, "async historyErased() {"));
           const refresh = s.code(s.block(CONTROLLER, "const refreshDecision = async ("));
           const refreshes = /\brefreshDecision\b/.test(erased);
           const clearsError = /decisionError\s*=\s*null/.test(refresh);
-          const relaunches = /continueDecision\s*\(\s*"resumeCoachDecision"/.test(erased);
-          return !refreshes || !clearsError || relaunches;
+          if (!refreshes || !clearsError) return true;
+          const waitAt = erased.search(/await\s+Promise\.allSettled\s*\(\s*\[\s*decisionActionTask\s*\]\s*\)/);
+          const reread = erased.match(/(?:const|let)\s+(\w+)\s*=\s*await\s+refreshDecision\s*\(\s*\)/);
+          const relaunch = erased.match(
+            /if\s*\(\s*savedChoicePending\s*\(\s*(\w+)\s*\)\s*&&\s*decisionActionTask\s*===\s*undefined\s*\)\s*\{?\s*(?:await\s+|void\s+)?continueDecision\s*\(\s*"resumeCoachDecision"\s*,\s*(\w+)\b/,
+          );
+          if (waitAt === -1 || reread === null || relaunch === null) return false;
+          const rereadAt = erased.indexOf(reread[0]);
+          return (
+            waitAt < rereadAt &&
+            rereadAt < erased.indexOf(relaunch[0]) &&
+            relaunch[1] === reread[1] &&
+            relaunch[2] === reread[1]
+          );
         },
       },
       {
@@ -282,9 +294,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.HistoryErasedRelaunchesSavedChoice,
             fixedWith: { HistoryErasedRelaunchesSavedChoice: true },
-            finding: "CD-5",
             because:
-              "controller.ts historyErased() calls refreshDecision(), which clears decisionError and sets decisionPhase = \"recovering\", and never calls continueDecision('resumeCoachDecision', ...).",
+              "controller.ts historyErased() calls refreshDecision(), which clears decisionError and sets decisionPhase = \"recovering\", but no longer waits for decisionActionTask and relaunches the saved choice with continueDecision('resumeCoachDecision', ...) (fixed CD-5).",
           },
         ],
         breakWith: [{ HistoryErasedRelaunchesSavedChoice: false }],
@@ -306,7 +317,7 @@ export const MODELS: readonly ModelSpec[] = [
       ActionTaskFinallyFinishes: "decisionActionTask finally block completes and clears",
       RetryDecisionClicked: "Athlete clicks Retry Decision",
       CapLiftedTriggered: "Spend cap lifted (capLifted() runs)",
-      HistoryErasedRefresh: "Athlete erases older conversation history in Settings; historyErased() re-reads the decision",
+      HistoryErasedRefresh: "Athlete erases older conversation history in Settings; historyErased() re-reads the decision once no decision action runs, and relaunches a saved choice",
     },
   },
 ];
