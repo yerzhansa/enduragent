@@ -1,5 +1,5 @@
 {
-  "syncCommit": "be8ecf1a9",
+  "syncCommit": "a9cd420d9",
   "fingerprints": {
     "packages/coach/src/coach-timeline/wiring.ts :: function createWriteHold() {": "e40781c8a1b3",
     "packages/coach/src/coach-timeline/wiring.ts :: const writeOnceMoved = <T>(": "5dd210fc9c80",
@@ -47,7 +47,7 @@
     "packages/engine/src/agent/session-lock.ts :: export function isSessionLockHeld(": "10d05b0f771a",
     "packages/coach/src/plan-calendar-operations.ts :: createRideDebriefs({": "aa644ecd8a01",
     "packages/engine/src/agent/memory-flush.ts :: const flushTools = {": "44bc469b09df",
-    "packages/engine/src/agent/continuous-conversation.ts :: flush: async (messages, options) =>": "1ac3d99d60bf",
+    "packages/engine/src/agent/continuous-conversation.ts :: flush: async (messages, options) =>": "fbfb0d410071",
     "packages/engine/src/agent/compaction-job.ts :: async function chargedFlush(": "8ebdeaed2b6f",
     "packages/engine/src/sport/memory-tools.ts :: export function createLedgerAppendTool(": "616463287bd8",
     "packages/coach/src/proactive-cards/wiring.ts :: const queue = (": "4bba8b21d892",
