@@ -113,6 +113,7 @@ export interface GenerateOptions {
   cacheKey?: string;
   caller?: CallerRole;
   turnId?: string;
+  chatId?: string;
   context?: unknown;
   onTextDelta?: (delta: string) => void;
   onStreamActivity?: (activity: ModelStreamActivity) => void;

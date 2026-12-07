@@ -3,7 +3,7 @@ import { useState, type ReactElement } from "react";
 import type { CoachCardView } from "../../chat/coach-cards";
 import { dateKeyOfTime } from "../../chat/timeline-dividers";
 import { useEnduragentStore } from "../../state/store";
-import { intervalsSignInNeedsRenewal } from "../../state/sync-slice";
+import { syncProblemNeedsSignIn } from "../../state/sync-slice";
 import { CardReceipt, CoachCardShell } from "./coach-card-shell";
 import { useCardText } from "./card-text";
 
@@ -13,9 +13,9 @@ export function SyncProblem(props: {
 }): ReactElement {
   const text = useCardText();
   const actions = useEnduragentStore((store) => store.coachCardActions);
-  const signInRejected = useEnduragentStore(intervalsSignInNeedsRenewal);
-  const syncBusy = useEnduragentStore((store) => store.sync.busy);
   const { card, view } = props;
+  const rejected = useEnduragentStore((store) => syncProblemNeedsSignIn(store, card));
+  const syncBusy = useEnduragentStore((store) => store.sync.busy);
   const [openWhenShown] = useState(view.resolution === null);
   if (view.resolution?.answer === "synced-again") {
     return (
@@ -26,7 +26,6 @@ export function SyncProblem(props: {
       </CardReceipt>
     );
   }
-  const rejected = card.cause === "sign-in-rejected" || signInRejected;
   const lastGoodMs = card.lastGoodSyncAt === null ? null : Date.parse(card.lastGoodSyncAt);
   return (
     <CoachCardShell

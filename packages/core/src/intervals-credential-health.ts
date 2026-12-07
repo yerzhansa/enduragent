@@ -6,6 +6,7 @@ export const INTERVALS_CREDENTIAL_PROBE_COOLDOWN_MS = 10 * 60_000;
 export const INTERVALS_CREDENTIAL_PROBE_TIMEOUT_MS = 10_000;
 
 const rejectedCredentials = new Set<string>();
+const answeredCredentials = new Set<string>();
 const probesInFlight = new Map<string, Promise<void>>();
 const probeCooldownUntil = new Map<string, number>();
 
@@ -20,11 +21,13 @@ function credentialKey(credential: string): string {
 }
 
 function markRejected(key: string): void {
+  answeredCredentials.add(key);
   rejectedCredentials.add(key);
   probeCooldownUntil.delete(key);
 }
 
 function clearRejected(key: string): void {
+  answeredCredentials.add(key);
   rejectedCredentials.delete(key);
 }
 
@@ -35,6 +38,11 @@ export function recordIntervalsCredentialResponse(credential: string, status: nu
   } else if (successful(status)) {
     clearRejected(credentialKey(credential));
   }
+}
+
+export function isIntervalsCredentialChecked(credential: string): boolean {
+  if (intervalsCredentialKind(credential) !== "oauth") return false;
+  return answeredCredentials.has(credentialKey(credential));
 }
 
 export function isIntervalsCredentialRejected(credential: string): boolean {
@@ -68,6 +76,7 @@ function applyProbe(key: string, outcome: ProbeOutcome): void {
   if (outcome === "rejected") {
     markRejected(key);
   } else if (outcome === "accepted" && !rejectedCredentials.has(key)) {
+    answeredCredentials.add(key);
     probeCooldownUntil.set(key, Date.now() + INTERVALS_CREDENTIAL_PROBE_COOLDOWN_MS);
   }
 }
@@ -111,6 +120,7 @@ export function trackIntervalsCredentialHealth(
 
 export function resetIntervalsCredentialHealthForTests(): void {
   rejectedCredentials.clear();
+  answeredCredentials.clear();
   probesInFlight.clear();
   probeCooldownUntil.clear();
 }

@@ -50,8 +50,14 @@ function subject(initial: RuntimeConfigSnapshot = snapshot({})) {
     }),
   } satisfies DesktopCoachClientProvider;
   const published: boolean[] = [];
+  const checked: boolean[] = [];
   const health = createIntervalsSignInHealth(provider, {
-    getState: () => ({ setIntervalsSignInRejected: (rejected) => published.push(rejected) }),
+    getState: () => ({
+      setIntervalsSignInRejected: (rejected, wasChecked) => {
+        published.push(rejected);
+        checked.push(wasChecked);
+      },
+    }),
   });
   const listeners = new Set<TrainingSyncStateListener>();
   const coordinator = {
@@ -72,6 +78,7 @@ function subject(initial: RuntimeConfigSnapshot = snapshot({})) {
     inner,
     call,
     published,
+    checked,
     coordinator,
     emit,
     focusTarget: focusTarget as unknown as Window,
@@ -331,6 +338,33 @@ describe("intervals.icu sign-in health", () => {
       ["sync", {}],
       ["sync", {}, { signal }],
     ]);
+  });
+
+  it("counts the sign-in as checked only when the daemon got an answer for it or a sign-in applied, until a new connection", async () => {
+    const test = subject();
+    const dispose = test.health.follow(test.coordinator, test.focusTarget);
+    await vi.waitFor(() => expect(test.checked).toEqual([false]));
+
+    test.emit({ status: "failed", operation: 2, kind: "operation", retryable: true });
+    await vi.waitFor(() => expect(test.checked).toEqual([false, false]));
+
+    test.setRuntime(snapshot({ credential_checked: true }));
+    test.emit({ status: "failed", operation: 3, kind: "operation", retryable: true });
+    await vi.waitFor(() => expect(test.checked).toEqual([false, false, true]));
+
+    test.setRuntime(snapshot({}));
+    await test.health.signedIn(
+      Promise.resolve({
+        outcome: "applied",
+        current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
+      }),
+    );
+    test.focusTarget.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(test.checked).toEqual([false, false, true, true, true]));
+
+    test.openConnection();
+    await vi.waitFor(() => expect(test.checked).toEqual([false, false, true, true, true, false]));
+    dispose();
   });
 
   it("tells listeners on its clients when the provider opens a new connection", () => {

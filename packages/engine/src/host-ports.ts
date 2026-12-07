@@ -459,6 +459,7 @@ export interface UsageLedgerLine {
   readonly durationMs: number;
   readonly caller?: CallerRole;
   readonly turnId?: string;
+  readonly chatId?: string;
   readonly outcome?: UsageCallOutcome;
   readonly errorClass?: TurnErrorClass;
   readonly templateHash?: string;

@@ -1,3 +1,4 @@
+import type { SyncProblemCard } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import type { ManualSyncViewState } from "../training-context/manual-sync";
 import type { EnduragentState } from "./store";
@@ -19,10 +20,11 @@ export interface SyncSlice {
   readonly sync: ManualSyncViewState;
   readonly syncActions: SyncActions | null;
   readonly intervalsSignInRejected: boolean;
+  readonly intervalsSignInChecked: boolean;
   readonly intervalsSignInRequested: boolean;
   setSync: (next: ManualSyncViewState) => void;
   bindSyncActions: (actions: SyncActions | null) => void;
-  setIntervalsSignInRejected: (rejected: boolean) => void;
+  setIntervalsSignInRejected: (rejected: boolean, checked: boolean) => void;
   requestIntervalsSignIn: () => void;
   consumeIntervalsSignInRequest: () => void;
 }
@@ -34,6 +36,17 @@ export function intervalsSignInNeedsRenewal(
     state.intervalsSignInRejected &&
     state.onboarding.wizard.credentialStatus["intervals-icu"] === "configured"
   );
+}
+
+export function syncProblemNeedsSignIn(
+  state: Pick<EnduragentState, "intervalsSignInRejected" | "intervalsSignInChecked" | "onboarding">,
+  card: Pick<SyncProblemCard, "cause" | "lastGoodSyncAt">,
+): boolean {
+  const slot = state.onboarding.wizard.credentialStatus["intervals-icu"];
+  if (state.intervalsSignInRejected && slot !== "missing") return true;
+  const signInWorks =
+    state.intervalsSignInChecked && slot === "configured" && card.lastGoodSyncAt !== null;
+  return !signInWorks && card.cause === "sign-in-rejected";
 }
 
 export function intervalsPastedKeyRetired(state: Pick<EnduragentState, "onboarding">): boolean {
@@ -48,6 +61,7 @@ export const createSyncSlice: StateCreator<EnduragentState, [], [], SyncSlice> =
   sync: IDLE_MANUAL_SYNC,
   syncActions: null,
   intervalsSignInRejected: false,
+  intervalsSignInChecked: false,
   intervalsSignInRequested: false,
   setSync(next) {
     set({ sync: next });
@@ -55,8 +69,8 @@ export const createSyncSlice: StateCreator<EnduragentState, [], [], SyncSlice> =
   bindSyncActions(actions) {
     set({ syncActions: actions });
   },
-  setIntervalsSignInRejected(rejected) {
-    set({ intervalsSignInRejected: rejected });
+  setIntervalsSignInRejected(rejected, checked) {
+    set({ intervalsSignInRejected: rejected, intervalsSignInChecked: checked });
   },
   requestIntervalsSignIn() {
     get().setActiveView("settings");

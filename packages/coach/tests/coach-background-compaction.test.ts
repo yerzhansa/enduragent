@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { ModelMessage } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { usageLedgerPort } from "@enduragent/core";
 import type { AthleteDataReaderPort } from "@enduragent/engine";
 import { SYSTEM_PROMPT_CACHE_BOUNDARY } from "../../engine/src/agent/system-prompt.js";
 import {
@@ -355,6 +356,36 @@ describe("background compaction of the desktop conversation", () => {
     expect(after.calls("compact").length).toBeGreaterThan(0);
   }, 60_000);
 
+  it("counts only the desktop conversation's own calls against its 12 a day, not another chat's compaction (F3)", async () => {
+    const provider = new StubProvider();
+    const { root, clock, coach } = await open(provider, { debounceMs: 0 });
+    const ledger = usageLedgerPort(root);
+    for (let index = 0; index < 12; index += 1) {
+      ledger.append({
+        ts: clock.ms,
+        kind: "generate",
+        provider: "stub",
+        model: "stub-model",
+        durationMs: 1,
+        caller: "compact",
+        turnId: `telegram-turn-${index}`,
+        steps: 1,
+      });
+    }
+    await seedTurns(coach, clock, syntheticTurns(80, "early"), "early");
+    coach.timeline.compaction.request();
+    await vi.waitFor(async () => expect(await episodes(coach.repository)).toHaveLength(1), {
+      timeout: 10_000,
+    });
+    await coach.timeline.compaction.settled();
+
+    expect({
+      kinds: (await episodes(coach.repository)).map((episode) => episode.kind),
+      flushes: provider.calls("flush").length,
+      compactions: provider.calls("compact").length,
+    }).toEqual({ kinds: ["summary"], flushes: 1, compactions: 1 });
+  });
+
   it("spends the day's 12 maintenance calls per provider call, also after a restart", async () => {
     const root = tempRoot(cleanups);
     const storePath = join(root, "store.sqlite");
@@ -403,7 +434,7 @@ describe("background compaction of the desktop conversation", () => {
     expect(after.requests).toEqual([]);
   }, 60_000);
 
-  it("records the job's model calls under the flush and compact roles", async () => {
+  it("records the job's model calls under the flush and compact roles and the desktop chat", async () => {
     const provider = new StubProvider();
     const { clock, coach } = await open(provider, { debounceMs: 0 });
     await seedTurns(coach, clock, syntheticTurns(80, "early"), "early");
@@ -411,9 +442,11 @@ describe("background compaction of the desktop conversation", () => {
     await vi.waitFor(async () => expect(await episodes(coach.repository)).toHaveLength(1));
     await coach.timeline.compaction.settled();
 
-    expect(coach.usage().map((line) => [line.kind, line.caller, line.turnId])).toEqual([
-      ["generate", "flush", undefined],
-      ["generate", "compact", undefined],
-    ]);
+    expect(coach.usage().map((line) => [line.kind, line.caller, line.turnId, line.chatId])).toEqual(
+      [
+        ["generate", "flush", undefined, "desktop"],
+        ["generate", "compact", undefined, "desktop"],
+      ],
+    );
   });
 });

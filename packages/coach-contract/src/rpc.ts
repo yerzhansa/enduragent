@@ -22,6 +22,7 @@ import {
 } from "./engine.js";
 import { TurnEventSchema, type TurnEvent } from "./turn-event.js";
 import { PlatformAbsolutePathSchema } from "./platform-path.js";
+import { RuntimeIntervalsSnapshotSchema } from "./runtime-intervals-snapshot.js";
 import {
   PlanCalendarRpcParamsSchema,
   PlanCalendarRpcResultSchema,
@@ -753,15 +754,7 @@ export const RuntimeConfigSnapshotSchema = z
         credential_configured: z.boolean(),
       })
       .strict(),
-    intervals: z
-      .object({
-        athlete_id: z.string().max(512),
-        credential_configured: z.boolean(),
-        credential_verification_pending: z.boolean().optional(),
-        credential_rejected: z.boolean().optional(),
-        managedByEnvironment: z.object({ athleteId: z.boolean() }).strict(),
-      })
-      .strict(),
+    intervals: RuntimeIntervalsSnapshotSchema,
     session: z
       .object({
         historyTokenBudgetRatio: RuntimeHistoryTokenBudgetRatioSchema,

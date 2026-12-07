@@ -456,7 +456,7 @@ export class LLM {
     model: string = this.profile.model,
   ): Pick<
     UsageLedgerLine,
-    "ts" | "kind" | "caller" | "provider" | "model" | "durationMs" | "turnId"
+    "ts" | "kind" | "caller" | "provider" | "model" | "durationMs" | "turnId" | "chatId"
   > {
     return {
       ts: this.ports.now(),
@@ -466,6 +466,7 @@ export class LLM {
       model,
       durationMs,
       ...(opts.turnId === undefined || opts.turnId === "" ? {} : { turnId: opts.turnId }),
+      ...(opts.chatId === undefined ? {} : { chatId: opts.chatId }),
     };
   }
 }
