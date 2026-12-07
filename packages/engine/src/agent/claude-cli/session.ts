@@ -711,6 +711,8 @@ export function buildQueryOptions(input: BuildQueryOptionsInput): SanitizedQuery
     env,
     strictMcpConfig: true,
     settingSources: [],
+    verbatimPrompts: true,
+    extraArgs: { "disable-slash-commands": null },
     mcpServers: input.mcpServers ?? {},
   };
 

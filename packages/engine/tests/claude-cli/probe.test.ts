@@ -756,7 +756,7 @@ describe("ensureClaudeCliReady", () => {
     };
     const shim = "C:\\Users\\Rider\\AppData\\Roaming\\npm\\claude.cmd";
     const resolveBinary = vi.fn(async () => shim);
-    const probeVersion = vi.fn(async () => "2.1.220");
+    const probeVersion = vi.fn(async () => "2.1.248");
     const preflightMcpConfigTransform = vi.fn();
     const probeAccount = vi.fn(async () => ({
       verified: true as const,
@@ -775,7 +775,7 @@ describe("ensureClaudeCliReady", () => {
         },
         { resolveBinary, probeVersion, preflightMcpConfigTransform, probeAccount },
       ),
-    ).resolves.toMatchObject({ binaryPath: shim, version: "2.1.220" });
+    ).resolves.toMatchObject({ binaryPath: shim, version: "2.1.248" });
     expect(resolveBinary).toHaveBeenCalledWith({
       env: windowsEnv,
       platform: "win32",
@@ -833,7 +833,7 @@ describe("ensureClaudeCliReady", () => {
         },
         {
           resolveBinary: async () => shim,
-          probeVersion: async () => "2.1.220",
+          probeVersion: async () => "2.1.248",
           preflightMcpConfigTransform,
           probeAccount,
         },
