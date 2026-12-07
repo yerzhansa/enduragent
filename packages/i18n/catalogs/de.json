@@ -1434,7 +1434,6 @@
     },
     "commands": {
       "plan": "Einen Plan im Chat starten",
-      "review": "Deine letzte Einheit besprechen",
       "status": "Aktuelle Fitness, Ermüdung und Form prüfen",
       "sync": "Trainingsdaten von {{intervals}} vollständig aktualisieren",
       "update": "Nach Updates suchen und sie installieren",

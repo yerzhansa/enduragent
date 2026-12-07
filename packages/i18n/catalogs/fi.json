@@ -1434,7 +1434,6 @@
     },
     "commands": {
       "plan": "Aloita suunnitelma keskustelussa",
-      "review": "Tarkista viimeisin harjoituksesi",
       "status": "Tarkista nykyinen kunto, väsymys ja tuoreus",
       "sync": "Pakota harjoitustietojen päivitys palvelusta {{intervals}}",
       "update": "Tarkista ja asenna päivitykset",

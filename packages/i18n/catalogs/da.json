@@ -1434,7 +1434,6 @@
     },
     "commands": {
       "plan": "Start en træningsplan i Chat",
-      "review": "Gennemgå din seneste træning",
       "status": "Se din aktuelle fitness, træthed og form",
       "sync": "Gennemtving opdatering af træningsdata fra {{intervals}}",
       "update": "Søg efter og installér opdateringer",

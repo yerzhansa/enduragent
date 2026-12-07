@@ -1454,7 +1454,6 @@
     },
     "commands": {
       "plan": "Zacznij tworzyć plan na czacie",
-      "review": "Sprawdź ostatni trening",
       "status": "Sprawdź bieżące wytrenowanie, zmęczenie i formę",
       "sync": "Wymuś odświeżenie danych treningowych z {{intervals}}",
       "update": "Sprawdź i zainstaluj aktualizacje",

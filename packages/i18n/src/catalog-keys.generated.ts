@@ -447,7 +447,6 @@ export type CatalogKey =
   | "chat.coachDecision.skip"
   | "chat.commands.feedback"
   | "chat.commands.plan"
-  | "chat.commands.review"
   | "chat.commands.status"
   | "chat.commands.sync"
   | "chat.commands.update"

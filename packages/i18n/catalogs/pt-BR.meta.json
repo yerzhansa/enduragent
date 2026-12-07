@@ -2924,10 +2924,6 @@
       "sourceHash": "504b509bc1bec61b8ca9f82a8315ae029c39e02f84248574777d91120588a486",
       "translatedBy": "model"
     },
-    "chat.commands.review": {
-      "sourceHash": "bb77d7268da2a6c3f314a223452582ea7cc7b6b2937ac26ce4fb2c067d60e1d2",
-      "translatedBy": "model"
-    },
     "chat.commands.status": {
       "sourceHash": "cfc52f3d2563a4db30013be26573cd277f58c648c0d74937c1583c30da6bd431",
       "translatedBy": "model"

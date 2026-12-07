@@ -1434,7 +1434,6 @@
     },
     "commands": {
       "plan": "Start en plan i chatten",
-      "review": "Se gjennom den siste samtalen din",
       "status": "Sjekk nåværende kondisjon, tretthet og form",
       "sync": "Tving oppdatering av treningsdata fra {{intervals}}",
       "update": "Se etter og installer oppdateringer",
