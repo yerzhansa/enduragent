@@ -78,6 +78,7 @@ function maintenanceCallsOn(root: string, timezone: string, day: string): number
     .lines.filter(
       (line) =>
         line.kind === "generate" &&
+        line.chatId === TIMELINE_CHAT_ID &&
         MAINTENANCE_CALLERS.has(line.caller) &&
         Number.isFinite(line.ts) &&
         localDay(line.ts) === day,

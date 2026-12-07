@@ -10,7 +10,7 @@ export const NOT_IN_USE_RECHECK_MS = 30_000;
 const SIGN_IN_RECHECK_MS = 60_000;
 
 export interface IntervalsSignInHealthStore {
-  getState(): { setIntervalsSignInRejected(rejected: boolean): void };
+  getState(): { setIntervalsSignInRejected(rejected: boolean, checked: boolean): void };
 }
 
 export interface IntervalsSignInHealth {
@@ -27,6 +27,10 @@ export interface IntervalsSignInHealth {
 
 export function intervalsSignInRejected(snapshot: RuntimeConfigSnapshot): boolean {
   return snapshot.intervals.credential_rejected === true;
+}
+
+function intervalsSignInChecked(snapshot: RuntimeConfigSnapshot): boolean {
+  return snapshot.intervals.credential_checked === true;
 }
 
 function signInNotInUse(state: TrainingSyncState): boolean {
@@ -49,9 +53,10 @@ export function createIntervalsSignInHealth(
   const wrappers = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   let revision = 0;
+  let signedInOnConnection = false;
 
-  const publish = (rejected: boolean): void => {
-    store.getState().setIntervalsSignInRejected(rejected);
+  const publish = (rejected: boolean, checked: boolean): void => {
+    store.getState().setIntervalsSignInRejected(rejected, checked || signedInOnConnection);
   };
 
   const snapshotListeners = new Set<(snapshot: RuntimeConfigSnapshot) => void>();
@@ -63,7 +68,9 @@ export function createIntervalsSignInHealth(
       const snapshot = GetRuntimeConfigRpcResultSchema.safeParse(outcome.value);
       if (!snapshot.success) return;
       for (const listener of snapshotListeners) listener(snapshot.data);
-      if (observed === revision) publish(intervalsSignInRejected(snapshot.data));
+      if (observed === revision) {
+        publish(intervalsSignInRejected(snapshot.data), intervalsSignInChecked(snapshot.data));
+      }
     });
   };
 
@@ -103,6 +110,10 @@ export function createIntervalsSignInHealth(
       clients.getClient().then((client) => client.call("getRuntimeConfig", {})),
     ]);
   };
+  provider.onConnectionOpen(() => {
+    signedInOnConnection = false;
+    void refresh();
+  });
 
   return {
     clients,
@@ -156,7 +167,8 @@ export function createIntervalsSignInHealth(
       return result.then((value) => {
         if (value.outcome === "applied") {
           revision += 1;
-          publish(false);
+          signedInOnConnection = true;
+          publish(false, true);
         }
         return value;
       });

@@ -191,6 +191,7 @@ export async function runMemoryFlush(params: {
   tz?: string;
   budget?: Pick<TurnBudget, "chargeGenerateCall">;
   turnId?: string;
+  chatId?: string;
   signal?: AbortSignal;
   maxSteps?: number;
   beforeWrite?: () => Promise<void>;
@@ -254,6 +255,7 @@ export async function runMemoryFlush(params: {
     maxSteps: params.maxSteps ?? FLUSH_MAX_STEPS,
     caller: "flush",
     turnId: params.turnId,
+    ...(params.chatId === undefined ? {} : { chatId: params.chatId }),
     signal: params.signal,
     ...(params.onStepFinish === undefined ? {} : { onStepUsage: () => params.onStepFinish?.() }),
   });

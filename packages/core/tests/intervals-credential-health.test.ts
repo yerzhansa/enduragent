@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   INTERVALS_CREDENTIAL_PROBE_COOLDOWN_MS,
   INTERVALS_CREDENTIAL_PROBE_URL,
+  isIntervalsCredentialChecked,
   isIntervalsCredentialRejected,
   recordIntervalsCredentialResponse,
   resetIntervalsCredentialHealthForTests,
@@ -72,6 +73,20 @@ describe("intervals.icu credential health", () => {
     expect(isIntervalsCredentialRejected(OTHER_SIGNED_IN)).toBe(false);
   });
 
+  it("counts a credential as checked only once intervals.icu answers for it", () => {
+    expect(isIntervalsCredentialChecked(SIGNED_IN)).toBe(false);
+    recordIntervalsCredentialResponse(SIGNED_IN, 503);
+    recordIntervalsCredentialResponse(SIGNED_IN, 429);
+    expect(isIntervalsCredentialChecked(SIGNED_IN)).toBe(false);
+    recordIntervalsCredentialResponse(SIGNED_IN, 401);
+    expect(isIntervalsCredentialChecked(SIGNED_IN)).toBe(true);
+    expect(isIntervalsCredentialChecked(OTHER_SIGNED_IN)).toBe(false);
+    recordIntervalsCredentialResponse(OTHER_SIGNED_IN, 200);
+    expect(isIntervalsCredentialChecked(OTHER_SIGNED_IN)).toBe(true);
+    recordIntervalsCredentialResponse(API_KEY, 200);
+    expect(isIntervalsCredentialChecked(API_KEY)).toBe(false);
+  });
+
   it("does not mark a credential from a 403 alone", () => {
     recordIntervalsCredentialResponse(SIGNED_IN, 403);
     expect(isIntervalsCredentialRejected(SIGNED_IN)).toBe(false);
@@ -127,6 +142,17 @@ describe("intervals.icu credential health", () => {
     expect(stub.probes()).toBe(1);
     expect(stub.probeAuthorizations).toEqual(["Bearer fixture-token-a"]);
     expect(isIntervalsCredentialRejected(SIGNED_IN)).toBe(false);
+  });
+
+  it("counts a credential as checked when a probe after a 403 accepts it, not when the probe gets no answer", async () => {
+    const accepting = forbiddenWithProbe(200);
+    await trackIntervalsCredentialHealth(SIGNED_IN, accepting.fetch)(OUT_OF_SCOPE_URL);
+    const offline = forbiddenWithProbe("offline");
+    await trackIntervalsCredentialHealth(OTHER_SIGNED_IN, offline.fetch)(OUT_OF_SCOPE_URL);
+    await settleProbes();
+    expect([accepting.probes(), offline.probes()]).toEqual([1, 1]);
+    expect(isIntervalsCredentialChecked(SIGNED_IN)).toBe(true);
+    expect(isIntervalsCredentialChecked(OTHER_SIGNED_IN)).toBe(false);
   });
 
   it("returns the 403 at once and marks the credential when the background probe gets 401", async () => {

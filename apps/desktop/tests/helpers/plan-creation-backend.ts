@@ -224,6 +224,7 @@ export class PlanCreationBackend {
   readonly weekReviewRequests: WeekReviewWriterFacts[] = [];
   readonly weekReviewReplies: string[] = [];
   credentialRejected = false;
+  credentialAnswered = false;
   readonly requestedMethods: string[] = [];
   private readonly verdicts: RideVerdictModel = {
     available: () => true,
@@ -360,6 +361,32 @@ export class PlanCreationBackend {
               ...config.intervals,
               credential_configured:
                 this.options.calendarConnected ?? Boolean(this.options.calendar),
+            },
+          });
+        }
+        if (request.method === "verify_intervals_credential") {
+          return response({ reason: "validation-unavailable" });
+        }
+        if (request.method === "configureRuntime") {
+          return response({
+            schemaVersion: 3,
+            status: "applied",
+            applied: { llm: true, intervals: true, session: true },
+          });
+        }
+        if (
+          !coexistence &&
+          (this.credentialRejected || this.credentialAnswered) &&
+          request.method === "getRuntimeConfig"
+        ) {
+          const frames = await base.onRequest(value);
+          const config = JSON.parse(frames[0] ?? "null");
+          return response({
+            ...config,
+            intervals: {
+              ...config.intervals,
+              credential_checked: true,
+              ...(this.credentialRejected ? { credential_rejected: true } : {}),
             },
           });
         }

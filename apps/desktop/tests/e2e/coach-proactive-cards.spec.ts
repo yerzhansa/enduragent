@@ -127,6 +127,24 @@ async function syncNow(scenario: Scenario): Promise<void> {
   await expect.poll(() => scenario.backend.syncs).toBeGreaterThan(syncs);
 }
 
+async function syncNowAndRereadSignIn(scenario: Scenario): Promise<void> {
+  const methods = scenario.backend.requestedMethods;
+  const from = methods.length;
+  await syncNow(scenario);
+  await expect
+    .poll(() => {
+      const since = methods.slice(from);
+      return since.indexOf("getRuntimeConfig", since.indexOf("sync") + 1) !== -1;
+    })
+    .toBe(true);
+  await scenario.page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
 interface TrainingWeeks {
   readonly planId: string;
   readonly start: number;
@@ -512,6 +530,76 @@ test.describe("Coach proactive cards", () => {
       await expect(cell(scenario, addCivilDays(nextStart, 6))).toBeVisible();
       expect(scenario.backend.requestedMethods).not.toContain("enqueueChatMessage");
       await shot(scenario, "week-review-calendar-light");
+    } finally {
+      await stop?.();
+      await close(scenario);
+    }
+  });
+
+  test("a sign-in intervals.icu accepts again while syncs still fail turns Sign in again into Sync now, also after a reload", async ({
+    playwright,
+  }) => {
+    const scenario = await launch(
+      playwright,
+      async (backend) => {
+        const today = "1998-03-10";
+        backend.setCivilDate(today);
+        await backend.recordSuccessfulSync(Date.parse("1998-03-09T06:00:00Z"));
+        backend.setSyncClock(Date.parse(`${today}T08:30:00Z`));
+        backend.credentialRejected = true;
+        backend.syncFails = true;
+        return today;
+      },
+      "light",
+      { proactiveCards: true, extraEnv: { TZ: "UTC" } },
+    );
+    const page = scenario.page;
+    const saved = await page.evaluate(
+      (value) => window.enduragentAuth.writeCredential({ slot: "intervals-icu", value }),
+      `intervals-oauth:${"k".repeat(43)}`,
+    );
+    expect(saved).toMatchObject({ slot: "intervals-icu", status: "configured" });
+    await page.reload();
+    await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+      timeout: 30_000,
+    });
+    const stop = await film(scenario, "sync-problem-sign-in-works-again");
+    try {
+      await syncNow(scenario);
+      const rejected = conversation(page).getByRole("region", {
+        name: "intervals.icu stopped accepting your sign-in",
+        exact: true,
+      });
+      await expect(rejected).toBeVisible({ timeout: 30_000 });
+      await expect(
+        rejected.getByRole("button", { name: "Sign in again", exact: true }),
+      ).toBeVisible();
+      await shot(scenario, "sync-problem-rejected-light", rejected);
+
+      scenario.backend.credentialRejected = false;
+      await syncNowAndRereadSignIn(scenario);
+      await expect(
+        rejected.getByRole("button", { name: "Sign in again", exact: true }),
+        "a failed sync with no answer for the sign-in says nothing about it",
+      ).toBeVisible();
+
+      scenario.backend.credentialAnswered = true;
+      await syncNow(scenario);
+      const notSyncing = conversation(page).getByRole("region", {
+        name: /^intervals\.icu hasn’t synced since /u,
+      });
+      await expect(notSyncing).toBeVisible({ timeout: 30_000 });
+      await expect(notSyncing.getByRole("button", { name: "Sync now", exact: true })).toBeVisible();
+      await expect(rejected).toHaveCount(0);
+      await shot(scenario, "sync-problem-sign-in-works-again-light", notSyncing);
+
+      await page.reload();
+      await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+        timeout: 30_000,
+      });
+      await expect(notSyncing.getByRole("button", { name: "Sync now", exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
     } finally {
       await stop?.();
       await close(scenario);

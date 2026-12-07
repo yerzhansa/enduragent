@@ -962,7 +962,7 @@ describe("coach operations", () => {
     },
   );
 
-  it("reports a rejected intervals.icu sign-in only for the configured credential", async () => {
+  it("reports a rejected or checked intervals.icu sign-in only for the configured credential", async () => {
     const signedIn = encodeIntervalsOAuthCredential("fixture-rejected-token");
     const snapshot = (credentialConfigured: boolean) => ({
       schemaVersion: 3 as const,
@@ -1003,6 +1003,7 @@ describe("coach operations", () => {
     recordIntervalsCredentialResponse(signedIn, 401);
     const rejected = await read(signedIn);
     expect(rejected.intervals.credential_rejected).toBe(true);
+    expect(rejected.intervals.credential_checked).toBe(true);
     expect(JSON.stringify(rejected)).not.toContain("fixture-rejected-token");
     await expect(read(encodeIntervalsOAuthCredential("fixture-new-token"))).resolves.toEqual(
       snapshot(true),
@@ -1010,7 +1011,11 @@ describe("coach operations", () => {
     await expect(read("")).resolves.toEqual(snapshot(true));
 
     recordIntervalsCredentialResponse(signedIn, 200);
-    await expect(read(signedIn)).resolves.toEqual(snapshot(true));
+    const accepted = await read(signedIn);
+    expect(accepted).toEqual({
+      ...snapshot(true),
+      intervals: { ...snapshot(true).intervals, credential_checked: true },
+    });
   });
 
   it("backfills on a requested sync while intervals.icu rejects the sign-in", async () => {
@@ -1092,13 +1097,17 @@ describe("coach operations", () => {
     expect(rejected.intervals).toMatchObject({
       credential_configured: false,
       credential_rejected: true,
+      credential_checked: true,
     });
     expect(JSON.stringify(rejected)).not.toContain("fixture-refused-offer");
 
     recordIntervalsCredentialResponse(replacement, 200);
     await operations.configureRuntime({ intervals: { api_key: replacement } });
     recordIntervalsCredentialResponse(replacement, 200);
-    await expect(operations.getRuntimeConfig({})).resolves.toEqual(unconfigured);
+    await expect(operations.getRuntimeConfig({})).resolves.toEqual({
+      ...unconfigured,
+      intervals: { ...unconfigured.intervals, credential_checked: true },
+    });
 
     await operations.configureRuntime({ intervals: { api_key: refusedOffer } });
     await expect(operations.getRuntimeConfig({})).resolves.toMatchObject({
