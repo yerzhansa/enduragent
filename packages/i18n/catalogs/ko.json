@@ -1526,7 +1526,7 @@
       "feedbackTooLong": "메모는 4000자 이하로 적어 주세요. 아무것도 전송되지 않았습니다.",
       "feedbackUsage": "/feedback 다음에 메모를 보내세요.",
       "addCredits": "크레딧 추가",
-      "discardMessage": "버리기",
+      "discardMessage": "닫기",
       "discardMessageLabel": "메시지 버리기"
     },
     "planChange": {

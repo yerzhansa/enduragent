@@ -610,7 +610,7 @@
       "decisionFailure": "We couldn’t continue from your choice. Please try again.",
       "decisionLoadFailure": "We couldn’t check for a saved Coach question. Reconnect and try again.",
       "decisionSkipFailure": "We couldn’t skip this question. Please try again.",
-      "discardMessage": "Discard",
+      "discardMessage": "Dismiss",
       "discardMessageLabel": "Discard message",
       "draftSaveFailure": "Couldn’t reach the coach, so your message is still in the box.",
       "emptyResponse": "The coach returned an empty response. Please try again.",

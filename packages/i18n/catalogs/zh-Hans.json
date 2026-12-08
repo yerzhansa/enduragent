@@ -1526,7 +1526,7 @@
       "feedbackTooLong": "请将备注控制在 4000 个字符以内。未发送任何内容。",
       "feedbackUsage": "发送 /feedback，后接你的备注。",
       "addCredits": "添加额度",
-      "discardMessage": "放弃",
+      "discardMessage": "关闭",
       "discardMessageLabel": "放弃消息"
     },
     "planChange": {

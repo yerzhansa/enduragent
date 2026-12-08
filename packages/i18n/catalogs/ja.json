@@ -1526,7 +1526,7 @@
       "feedbackTooLong": "メモは4000文字以内にしてください。送信されていません。",
       "feedbackUsage": "/feedback のあとにメモを送ってください。",
       "addCredits": "クレジットを追加",
-      "discardMessage": "破棄",
+      "discardMessage": "閉じる",
       "discardMessageLabel": "メッセージを破棄"
     },
     "planChange": {
