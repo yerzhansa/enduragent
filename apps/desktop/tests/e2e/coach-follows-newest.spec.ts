@@ -41,6 +41,18 @@ async function syncNow(scenario: Scenario): Promise<void> {
   await expect.poll(() => scenario.backend.syncs).toBeGreaterThan(syncs);
 }
 
+async function syncNowAndRereadSignIn(scenario: Scenario): Promise<void> {
+  const methods = scenario.backend.requestedMethods;
+  const from = methods.length;
+  await syncNow(scenario);
+  await expect
+    .poll(() => {
+      const since = methods.slice(from);
+      return since.indexOf("getRuntimeConfig", since.indexOf("sync") + 1) !== -1;
+    })
+    .toBe(true);
+}
+
 async function shot(page: Page, name: string): Promise<void> {
   if (evidence === undefined) return;
   await mkdir(evidence, { recursive: true });
@@ -75,11 +87,20 @@ test("the Coach page keeps the newest card and the athlete's message in view", a
   const page = scenario.page;
   let stopFilm: ((path: string) => Promise<void>) | undefined;
   try {
+    const saved = await page.evaluate(
+      (value) => window.enduragentAuth.writeCredential({ slot: "intervals-icu", value }),
+      `intervals-oauth:${"k".repeat(43)}`,
+    );
+    expect(saved).toMatchObject({ slot: "intervals-icu", status: "configured" });
+    await page.reload();
+    await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+      timeout: 30_000,
+    });
     if (evidence !== undefined) stopFilm = await recordScreencast(page.context(), page);
     await openView(page, "Coach");
     const newestTurn = conversation(page).getByText(`Past reply ${PAST_TURNS}.`, { exact: false });
     await expect(newestTurn).toBeVisible({ timeout: 30_000 });
-    expect(await belowView(page)).toBeLessThanOrEqual(1);
+    await expect.poll(() => belowView(page), { timeout: 10_000 }).toBeLessThanOrEqual(1);
     expect(
       await scroller(page).evaluate((element) => element.scrollHeight > element.clientHeight * 2),
       "the seeded conversation is taller than the view",
@@ -96,6 +117,7 @@ test("the Coach page keeps the newest card and the athlete's message in view", a
 
     await openView(page, "Settings");
     scenario.backend.credentialRejected = false;
+    await syncNowAndRereadSignIn(scenario);
     scenario.backend.credentialAnswered = true;
     await syncNow(scenario);
     await openView(page, "Coach");

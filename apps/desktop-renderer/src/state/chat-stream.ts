@@ -142,7 +142,7 @@ export function createChatScrollAnchor(): ChatScrollAnchor {
           : new ResizeObserver(() => {
               if (following && !hidden(element)) snap(element);
             });
-      observer?.observe(element);
+      for (const box of [element, ...element.children]) observer?.observe(box);
       detach = () => {
         element.removeEventListener("scroll", remember);
         observer?.disconnect();

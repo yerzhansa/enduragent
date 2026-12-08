@@ -1789,6 +1789,38 @@ describe("chat scroll anchor", () => {
     }
   });
 
+  it("keeps the newest message in view when a row grows on its own", () => {
+    const observed: Element[] = [];
+    const observers: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe(target: Element): void {
+          observed.push(target);
+        }
+        disconnect(): void {}
+      },
+    );
+    try {
+      const element = host(1000, 400, 600);
+      const thread = document.createElement("div");
+      element.append(thread);
+      const anchor = createChatScrollAnchor();
+      anchor.attach(element);
+
+      grow(element, 1012);
+      for (const notify of observers) notify();
+
+      expect(observed).toEqual([element, thread]);
+      expect(element.scrollTop).toBe(1012);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("stays on a search result when the composer grows after the jump", () => {
     const observers: Array<() => void> = [];
     vi.stubGlobal(
