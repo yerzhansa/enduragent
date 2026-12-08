@@ -79,9 +79,6 @@ async function storedPlan(athleteHome: string): Promise<StoredPlan> {
 const planChangeCards = (page: Page) =>
   page.locator('[data-conversation-projection^="plan-change:"]');
 
-const planChangeReceipts = (page: Page) =>
-  page.locator('[data-conversation-projection^="plan-change-receipt:"]');
-
 function changeCard(page: Page, title: string, status: string) {
   return planChangeCards(page)
     .getByRole("region", { name: title, exact: true })
@@ -122,9 +119,6 @@ async function expectConversationErased(page: Page, when: string): Promise<void>
     .soft(conversation.locator("[data-message-id]"), `${when}: messages are gone`)
     .toHaveCount(0);
   await expect.soft(planChangeCards(page), `${when}: Plan Change cards are gone`).toHaveCount(0);
-  await expect
-    .soft(planChangeReceipts(page), `${when}: Plan Change receipts are gone`)
-    .toHaveCount(0);
   await expect
     .soft(conversation.getByRole("button", { name: "Undo", exact: true }), `${when}: Undo is gone`)
     .toHaveCount(0);

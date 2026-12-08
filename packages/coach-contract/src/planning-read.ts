@@ -262,6 +262,7 @@ export const ListPlansResultSchema = z
     changes: z.array(PlanChangeModelSchema),
     changesPaused: PlanChangesPausedSchema,
     pendingChangeCheck: PlanChangePendingCheckSchema.nullable().default(null),
+    conversationErasedChangeIds: z.array(PlanChangeModelSchema.shape.changeId).optional(),
   })
   .strict();
 export type ListPlansResult = z.infer<typeof ListPlansResultSchema>;

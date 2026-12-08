@@ -27,7 +27,11 @@ import {
   type PlanReconciliationJobRecord,
   type PlanSummaryRecord,
 } from "@enduragent/kernel/planning";
-import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
+import {
+  createCoachTimelineRepository,
+  type MigratorStore,
+  type SqlStore,
+} from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
 import {
@@ -43,6 +47,19 @@ import { withReceipts } from "./plan-change-receipts.js";
 export interface PlanLibraryOperations {
   "plan.list"(request: ListPlansParams): Promise<ListPlansResult>;
   "plan.close"(request: PlanCloseRpcParams): Promise<PlanCloseResult>;
+}
+
+async function readConversationErasedChangeIds(
+  store: SqlStore & Pick<MigratorStore, "transaction">,
+  planId: string,
+): Promise<string[] | undefined> {
+  const erasedBeforeMs = await createCoachTimelineRepository(store).readErasedBeforeMs();
+  if (erasedBeforeMs === undefined) return undefined;
+  const rows = await store.all(
+    "SELECT id FROM plan_change WHERE plan_id=? AND terminal_at_ms < ? ORDER BY created_at_ms, id",
+    [planId, erasedBeforeMs],
+  );
+  return rows.map((row) => z.string().parse(row.id));
 }
 
 export function createPlanLibraryOperations(input: {
@@ -196,7 +213,12 @@ export function createPlanLibraryOperations(input: {
               new Set(),
               timezone(),
             );
+        const conversationErasedChangeIds =
+          active === null
+            ? undefined
+            : await readConversationErasedChangeIds(transactionStore, active.planId);
         return ListPlansResultSchema.parse({
+          ...(conversationErasedChangeIds === undefined ? {} : { conversationErasedChangeIds }),
           calendarConnected: calendarConnected(),
           legacy,
           creation: creation === undefined ? null : await project(creation),

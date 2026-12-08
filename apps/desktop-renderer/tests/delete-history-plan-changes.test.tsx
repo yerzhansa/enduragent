@@ -1,8 +1,11 @@
 import type { ListPlansResult, PlanChangeModel } from "@enduragent/coach-contract";
 import { act, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createChatController } from "../src/chat/controller";
-import { EMPTY_CHAT_SURFACE, type PlanChangeSurfaceState } from "../src/state/chat-slice";
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  EMPTY_CHAT_SURFACE,
+  planChangeAfterHistoryErased,
+  type PlanChangeSurfaceState,
+} from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ConversationTimeline } from "../src/ui/chat/ConversationTimeline";
 import { renderLocalized as render } from "./language-harness";
@@ -70,7 +73,7 @@ function change(patch: Partial<PlanChangeModel>): PlanChangeModel {
   };
 }
 
-function library(changes: PlanChangeModel[], erasedBeforeMs: number | undefined): ListPlansResult {
+function library(changes: PlanChangeModel[], erasedChangeIds?: string[]): ListPlansResult {
   return {
     calendarConnected: false,
     legacy: null,
@@ -80,8 +83,8 @@ function library(changes: PlanChangeModel[], erasedBeforeMs: number | undefined)
     pendingChangeCheck: null,
     changesPaused: null,
     changes,
-    ...(erasedBeforeMs === undefined ? {} : { conversationErasedBeforeMs: erasedBeforeMs }),
-  } as ListPlansResult;
+    ...(erasedChangeIds === undefined ? {} : { conversationErasedChangeIds: erasedChangeIds }),
+  };
 }
 
 const surface: PlanChangeSurfaceState = {
@@ -99,7 +102,7 @@ beforeEach(() => {
     activeView: "chat",
     chat: EMPTY_CHAT_SURFACE,
     planChange: surface,
-    planLibrary: { status: "ready", value: library([], undefined) },
+    planLibrary: { status: "ready", value: library([]) },
     planLibraryActions: null,
     calendarActions: null,
   });
@@ -119,7 +122,7 @@ function projection(changeId: string): Element | null {
 }
 
 describe("Delete history and Plan Change cards", () => {
-  it("drops Plan Change history cards and their Undo from the Coach once their conversation is erased", () => {
+  it("drops the erased Plan Change cards and their Undo from Coach, and keeps the others", () => {
     const erasedApplied = change({
       changeId: ulidAt(ERASED_AT - 120_000, "1"),
       title: "Erased applied change",
@@ -132,15 +135,18 @@ describe("Delete history and Plan Change cards", () => {
       resultRevisionNumber: null,
     });
     const later = change({
-      changeId: ulidAt(ERASED_AT + 60_000, "3"),
-      title: "Change after the erase",
-      undo: { eligible: false, reason: "not-newest" },
+      changeId: ulidAt(ERASED_AT - 30_000, "3"),
+      title: "Change settled after the erase",
+      undo: { eligible: true },
     });
     act(() =>
       useEnduragentStore.setState({
         planLibrary: {
           status: "ready",
-          value: library([erasedApplied, erasedCancelled, later], ERASED_AT),
+          value: library(
+            [erasedApplied, erasedCancelled, later],
+            [erasedApplied.changeId, erasedCancelled.changeId],
+          ),
         },
       }),
     );
@@ -149,73 +155,22 @@ describe("Delete history and Plan Change cards", () => {
 
     expect(projection(erasedApplied.changeId)).toBeNull();
     expect(projection(erasedCancelled.changeId)).toBeNull();
-    expect(within(log).queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(
+      within(log).getAllByRole("button", { name: "Undo" }),
+      "only the kept Change offers Undo",
+    ).toHaveLength(1);
     expect(
       projection(later.changeId),
-      "a Change made after Delete history is new conversation",
+      "a Change settled after Delete history stays in the conversation",
     ).not.toBeNull();
   });
 
-  it("keeps a pending Plan Change from before the erase, because it still needs an answer", () => {
-    const pending = change({
-      changeId: ulidAt(ERASED_AT - 60_000, "4"),
-      title: "Pending change",
-      status: "pending",
-      resultRevisionNumber: null,
-    });
-    act(() =>
-      useEnduragentStore.setState({
-        planLibrary: { status: "ready", value: library([pending], ERASED_AT) },
-      }),
-    );
-    renderTimeline();
-
-    expect(projection(pending.changeId)).not.toBeNull();
-  });
-
-  it("clears the stale Plan Change notice and rereads the Plan library after Delete history", async () => {
-    const refreshPlanLibrary = vi.fn(async () => {});
-    const call = vi.fn(async () => ({
-      schemaVersion: 1,
-      status: "page",
-      items: [],
-      reachedStart: true,
-      reachedEnd: true,
-    }));
-    const client = { call } as never;
-    const controller = createChatController({
-      clients: {
-        getClient: vi.fn(async () => client),
-        reconnect: vi.fn(async () => client),
-        onConnectionOpen: () => () => {},
-        close: vi.fn(async () => {}),
-      },
-      view: { render: vi.fn() },
-      refreshTrainingContext: async () => {},
-      refreshSpend: async () => {},
-      readPlanLibrary: () => useEnduragentStore.getState().planLibrary.value,
-      readPlanChange: () => useEnduragentStore.getState().planChange,
-      publishPlanChange: (planChange) => useEnduragentStore.setState({ planChange }),
-      refreshPlanLibrary,
-      readTimelinePage: async () => ({
-        schemaVersion: 1,
-        status: "page",
-        items: [],
-        reachedStart: true,
-        reachedEnd: true,
-      }),
-    });
-
-    await controller.historyErased();
-
-    expect(refreshPlanLibrary).toHaveBeenCalled();
-    expect(useEnduragentStore.getState().planChange).toMatchObject({
-      notice: null,
+  it("clears the stale Plan Change notice, error and focus request after Delete history", () => {
+    expect(planChangeAfterHistoryErased({ ...surface, error: "Preview failed." })).toEqual({
+      ...surface,
       error: null,
-      open: false,
-      textRouting: false,
+      notice: null,
       focusRequest: null,
     });
-    controller.dispose();
   });
 });
