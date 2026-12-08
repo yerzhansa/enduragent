@@ -7,6 +7,7 @@ import type {
   AthleteDataReaderPort,
   EngineHostPorts,
   MemoryStorePort,
+  ModelTransport,
   ModelTransportDecorator,
   PlanningReadPort,
   PlatformCalendarMutationsPort,
@@ -335,6 +336,7 @@ export interface EvalPortsInput {
   readonly today: Date;
   readonly recorder: CaseRecorder;
   readonly meter: SpendMeter;
+  readonly transport?: ModelTransport;
 }
 
 function platformPorts(input: EvalPortsInput, base: EngineHostPorts): EngineHostPorts["platform"] {
@@ -395,8 +397,10 @@ export function createEvalPorts(input: EvalPortsInput): EvalPorts {
   });
   const gate = new ConfirmationGate();
   const base = adapted.ports;
+  const { fallbackModels: _evaluatedAlone, ...llm } = base.config.llm;
   const ports: EngineHostPorts = {
     ...base,
+    config: { ...base.config, llm },
     platform: platformPorts(input, base),
     ...(input.data.kind === "intervals" ? {} : { planningRead: noPlanReadModel(input.today) }),
     memory: recordingMemory(base.memory, input.recorder),
@@ -409,7 +413,8 @@ export function createEvalPorts(input: EvalPortsInput): EvalPorts {
       },
     },
     toolConfirmations: confirmationPort(gate, input.recorder, language, input.data),
-    modelTransportDecorator: recordingDecorator(input.recorder, input.meter),
+    modelTransportDecorator: (next) =>
+      recordingDecorator(input.recorder, input.meter)(input.transport ?? next),
   };
   return {
     ports,
