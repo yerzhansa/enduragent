@@ -1809,6 +1809,15 @@ describe("Plan Change answer box keys", () => {
     await userEvent.type(editor, "x{Escape}");
     expect(within(dock).getByRole("heading", { name: check.result.title })).toBeVisible();
   });
+
+  it("goes back, not forward, when Enter is pressed on Back", async () => {
+    const { actions, editor, dock } = await openEditor();
+    await userEvent.type(editor, "Cap Tuesdays at 45 minutes");
+    within(dock).getByRole("button", { name: "Back" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(actions.previewPlanChange).not.toHaveBeenCalled();
+    expect(within(dock).getByRole("heading", { name: check.result.title })).toBeVisible();
+  });
 });
 
 describe("typed Plan Change dock", () => {

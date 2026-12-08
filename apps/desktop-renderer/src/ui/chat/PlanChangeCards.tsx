@@ -367,11 +367,6 @@ function PlanChangeCheckEditor(props: {
           actions?.previewPlanChange({ kind: "text", text: text.trim() });
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            event.currentTarget.requestSubmit();
-            return;
-          }
           if (event.key !== "Escape" || busy) return;
           event.preventDefault();
           props.onBack();
@@ -388,6 +383,11 @@ function PlanChangeCheckEditor(props: {
             rows={3}
             disabled={busy}
             onChange={(event) => setText(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
           />
         </label>
         {error === null ? null : (
