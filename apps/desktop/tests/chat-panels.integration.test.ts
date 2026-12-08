@@ -1652,7 +1652,10 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
       const streamingQueueCleared = document.querySelector(".chat-queue") === null;
-      textarea.value = "How should I recover?";
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        textarea,
+        "How should I recover?",
+      );
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
       textarea.focus();
       athleteRow ??= document.querySelector(".chat-message--athlete");

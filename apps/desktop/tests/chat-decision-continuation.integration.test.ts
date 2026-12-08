@@ -171,7 +171,10 @@ class DecisionContinuationBackend {
         if (request.method === "getChatQueue") {
           return response(this.requireConversation().getChatQueue(chatId));
         }
-        if (request.method === "getChatAttachmentComposer") {
+        if (
+          request.method === "getChatAttachmentComposer" ||
+          request.method === "saveChatAttachmentDraftText"
+        ) {
           return response(emptyAttachmentComposer);
         }
         if (request.method === "hasSession") {
@@ -390,6 +393,31 @@ async function checkpoint(fixture: RunningDesktopFixture, name: string): Promise
   await visibleQaCheckpoint(name);
 }
 
+// Send is off for an empty draft, so each reader types a draft to see whether
+// anything else holds Send, then clears the draft again.
+const SEND_DISABLED_WITH_DRAFT = `
+  const sendDisabledWithDraft = async () => {
+    const input = document.querySelector("textarea#message");
+    if (!(input instanceof HTMLTextAreaElement)) throw new Error("chat input missing");
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    if (setValue === undefined) throw new Error("textarea value setter missing");
+    const send = () => document.querySelector('button[aria-label="Send message"]');
+    const sendOff = () => !(send() instanceof HTMLButtonElement) || send().disabled;
+    const type = async (text, settled) => {
+      setValue.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const deadline = Date.now() + 3000;
+      while (!settled() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+    await type("Probe draft", () => !sendOff());
+    const disabled = sendOff();
+    await type("", sendOff);
+    return disabled;
+  };
+`;
+
 async function readDecisionPrompt(fixture: RunningDesktopFixture) {
   return fixture.evaluate<{
     readonly questionCount: number;
@@ -397,6 +425,7 @@ async function readDecisionPrompt(fixture: RunningDesktopFixture) {
     readonly sendDisabled: boolean;
     readonly inputDisabled: boolean;
   }>(`
+    ${SEND_DISABLED_WITH_DRAFT}
     const question = ${JSON.stringify(question)};
     const choice = ${JSON.stringify(choiceLabel)};
     const deadline = Date.now() + 10000;
@@ -428,7 +457,7 @@ async function readDecisionPrompt(fixture: RunningDesktopFixture) {
         (element) => element.textContent?.includes(question),
       ).length,
       recommendedCount: recommended.length,
-      sendDisabled: send.disabled,
+      sendDisabled: await sendDisabledWithDraft(),
       inputDisabled: input.disabled,
     };
   `);
@@ -649,6 +678,7 @@ async function readResumedAfterErase(fixture: RunningDesktopFixture) {
     readonly busyRecoveryCount: number;
     readonly sendDisabled: boolean;
   }>(`
+    ${SEND_DISABLED_WITH_DRAFT}
     const completed = ${JSON.stringify(completedText)};
     const choice = ${JSON.stringify(choiceLabel)};
     const coach = [...document.querySelectorAll('nav[aria-label="Main navigation"] button')].find(
@@ -671,14 +701,12 @@ async function readResumedAfterErase(fixture: RunningDesktopFixture) {
       if (
         reply instanceof HTMLElement &&
         send instanceof HTMLButtonElement &&
-        !send.disabled &&
         busyRecoveryCount() === 0
       ) {
         break;
       }
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    const send = document.querySelector('button[aria-label="Send message"]');
     return {
       completedCount: [...document.querySelectorAll(".chat-message--coach")].filter((row) =>
         row.textContent?.includes(completed),
@@ -688,7 +716,7 @@ async function readResumedAfterErase(fixture: RunningDesktopFixture) {
         (button) => !button.hidden && button.textContent?.trim() === "Try again",
       ).length,
       busyRecoveryCount: busyRecoveryCount(),
-      sendDisabled: !(send instanceof HTMLButtonElement) || send.disabled,
+      sendDisabled: await sendDisabledWithDraft(),
     };
   `);
 }
@@ -706,6 +734,7 @@ async function readLoadFailure(fixture: RunningDesktopFixture) {
     readonly partialDelivery: string | null;
     readonly attachmentErrorCount: number;
   }>(`
+    ${SEND_DISABLED_WITH_DRAFT}
     const failure = ${JSON.stringify(loadFailureCopy)};
     const partial = ${JSON.stringify(partialText)};
     const attachmentError = ${JSON.stringify(attachmentErrorCopy)};
@@ -742,7 +771,7 @@ async function readLoadFailure(fixture: RunningDesktopFixture) {
       loadFailureCount: [...document.querySelectorAll('[role="alert"]')].filter(
         (element) => element.textContent?.includes(failure),
       ).length,
-      sendDisabled: send.disabled,
+      sendDisabled: await sendDisabledWithDraft(),
       inputDisabled: input.disabled,
       choiceCount: document.querySelectorAll('[aria-label="Choice consequence"]').length,
       athleteCount: athleteRows.length,
@@ -775,6 +804,7 @@ async function reconnectAndReadCompleted(fixture: RunningDesktopFixture) {
     readonly timelineOrder: readonly string[];
     readonly attachmentErrorCount: number;
   }>(`
+    ${SEND_DISABLED_WITH_DRAFT}
     const partial = ${JSON.stringify(partialText)};
     const completed = ${JSON.stringify(completedText)};
     const consequence = ${JSON.stringify(choiceConsequence)};
@@ -795,8 +825,7 @@ async function reconnectAndReadCompleted(fixture: RunningDesktopFixture) {
       if (
         completedRow instanceof HTMLElement &&
         choice instanceof HTMLElement &&
-        send instanceof HTMLButtonElement &&
-        !send.disabled
+        send instanceof HTMLButtonElement
       ) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
@@ -832,7 +861,7 @@ async function reconnectAndReadCompleted(fixture: RunningDesktopFixture) {
       consequenceCount: [...document.querySelectorAll('[aria-label="Choice consequence"]')].filter(
         (row) => row.textContent?.includes(consequence),
       ).length,
-      sendDisabled: send.disabled,
+      sendDisabled: await sendDisabledWithDraft(),
       reconnectCount: [...document.querySelectorAll(".conversation button")].filter(
         (button) => button.textContent?.trim() === "Reconnect",
       ).length,
@@ -859,6 +888,7 @@ async function readCompleted(fixture: RunningDesktopFixture) {
     readonly timelineOrder: readonly string[];
     readonly attachmentErrorCount: number;
   }>(`
+    ${SEND_DISABLED_WITH_DRAFT}
     const partial = ${JSON.stringify(partialText)};
     const completed = ${JSON.stringify(completedText)};
     const consequence = ${JSON.stringify(choiceConsequence)};
@@ -876,8 +906,7 @@ async function readCompleted(fixture: RunningDesktopFixture) {
         partialRow instanceof HTMLElement &&
         completedRow instanceof HTMLElement &&
         choice instanceof HTMLElement &&
-        send instanceof HTMLButtonElement &&
-        !send.disabled
+        send instanceof HTMLButtonElement
       ) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
@@ -910,7 +939,7 @@ async function readCompleted(fixture: RunningDesktopFixture) {
       consequenceCount: [...document.querySelectorAll('[aria-label="Choice consequence"]')].filter(
         (row) => row.textContent?.includes(consequence),
       ).length,
-      sendDisabled: send.disabled,
+      sendDisabled: await sendDisabledWithDraft(),
       reconnectCount: [...document.querySelectorAll(".conversation button")].filter(
         (button) => button.textContent?.trim() === "Reconnect",
       ).length,
