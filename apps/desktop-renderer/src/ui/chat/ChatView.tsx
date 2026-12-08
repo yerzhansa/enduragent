@@ -632,7 +632,7 @@ export function ChatView(): ReactElement {
           </main>
           <div className="composer-wrap relative z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
             <div className="composer-feedback empty:hidden">
-              {planCreation === null ? <Notice className="mb-inset" /> : null}
+              {planCreation === null ? <Notice className="mb-4" /> : null}
               <div className="chat-notice-host empty:hidden">
                 <p
                   className={cn(

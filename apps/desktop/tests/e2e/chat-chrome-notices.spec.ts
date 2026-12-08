@@ -524,6 +524,16 @@ test("Jump to latest does not cover the conversation while the Stop notice shows
     await expect(page.locator(".chat-notice").filter({ hasText: STOPPED_COPY })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("stopped-scrolled-up.png") });
     await expectPillOnComposerEdge(page, pill, testInfo);
+    const noticeBox = await page
+      .locator(".chat-notice")
+      .filter({ hasText: STOPPED_COPY })
+      .boundingBox();
+    const pillBox = await pill.boundingBox();
+    if (noticeBox === null || pillBox === null) throw new Error("Stop notice or pill has no box");
+    expect(
+      pillBox.y,
+      "Jump to latest covers the bottom of the Stop notice, so the two controls overlap",
+    ).toBeGreaterThanOrEqual(noticeBox.y + noticeBox.height - 0.5);
   } finally {
     await app.close();
   }
