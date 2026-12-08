@@ -8,6 +8,7 @@ import {
 } from "@enduragent/coach-contract/model-catalog";
 import { installedProfileFor, type VisibleModelCatalogProvider } from "./model-catalog-policy.js";
 import { BUNDLED_MODEL_CATALOG } from "./model-catalog-seed.js";
+import { isOpenRouterFreeRoute } from "./openrouter-free-route.js";
 import {
   DEFAULT_MODELS,
   LLM_MODEL_CATALOGUE,
@@ -92,7 +93,8 @@ function effectiveProvider(
       );
       if (
         compatibilityProfile === undefined ||
-        !isModelEnabledForProvider(compiled.provider, model.modelId)
+        !isModelEnabledForProvider(compiled.provider, model.modelId) ||
+        isOpenRouterFreeRoute(compiled.provider, model.modelId)
       ) {
         return [];
       }
@@ -174,7 +176,6 @@ const BUNDLED_SUGGESTED_PROVIDER_IDS = suggestedProviderIds(
   deriveEffectiveCatalog(BUNDLED_MODEL_CATALOG),
 );
 
-/** Live catalogs must keep every bundled suggested provider as suggested. */
 export function catalogMeetsBundledUsableBar(catalog: EffectiveModelCatalog): boolean {
   const suggested = suggestedProviderIds(catalog);
   return (

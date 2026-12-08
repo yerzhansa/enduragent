@@ -277,6 +277,17 @@ export type {
   OpenRouterSignInOptions,
   OpenRouterSignInPhase,
 } from "./auth/openrouter-oauth.js";
+export {
+  OPENROUTER_FREE_ROUTE,
+  OPENROUTER_FREE_ROUTER_ID,
+  decideOpenRouterFreeRoute,
+  isOpenRouterFreeModelId,
+} from "./openrouter-free-route.js";
+export type {
+  FreeModelOfferReason,
+  OpenRouterFreeRoute,
+  OpenRouterFreeRouteDecision,
+} from "./openrouter-free-route.js";
 export { intervalsCredentialKind } from "./intervals-credential.js";
 export {
   isIntervalsCredentialChecked,

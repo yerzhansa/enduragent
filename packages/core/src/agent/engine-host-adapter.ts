@@ -17,6 +17,7 @@ import { resolveUserTimezone } from "@enduragent/engine/sport";
 import { ErrorStateSchema, LatestJsonSchema } from "@enduragent/kernel/reference/schemas";
 import type { Config } from "../config.js";
 import type { AcceptedModelCatalogRecord } from "../model-catalog.js";
+import { withOpenRouterFreeRoute } from "../openrouter-free-route.js";
 import {
   persistResolvedModelProfiles,
   resolveModelRuntimeGeneration,
@@ -64,9 +65,10 @@ export type EngineConfigProjectionOptions =
     };
 
 export function engineConfigFromConfig(
-  config: Config,
+  selected: Config,
   options: EngineConfigProjectionOptions,
 ): EngineConfig {
+  const config = { ...selected, llm: withOpenRouterFreeRoute(selected.llm) };
   if ("models" in options) {
     return freezeEngineConfig(config, options.models);
   }
