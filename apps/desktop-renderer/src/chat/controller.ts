@@ -45,6 +45,7 @@ import {
   savedChoicePending,
   stillRefusedChoice,
   PLAN_CHANGE_TEXT_LENGTH_COPY,
+  PLAN_CHANGE_ONE_AT_A_TIME_COPY,
   planChangeAppliedCopy,
   planChangeApplyRejectionCopy,
   planChangeRejectionRefreshesLibrary,
@@ -623,7 +624,11 @@ export function createChatController(input: ChatControllerInput): ChatController
         interruptedQueueOrigin = undefined;
         stalledDrainHeadId = null;
         reduce({ type: "complete", requestKey, message: result.message });
-        if (requestedPlanChange !== undefined) await handOffPlanChange(requestedPlanChange);
+        const handoff = requestedPlanChange;
+        if (handoff !== undefined)
+          await reportBestEffortAsync("desktop-chat-plan-change-handoff-failed", () =>
+            handOffPlanChange(handoff),
+          );
       } catch (error) {
         if (!current()) return;
         if (activeQueueCall !== undefined && client !== undefined) {
@@ -1301,6 +1306,8 @@ export function createChatController(input: ChatControllerInput): ChatController
   const changesPaused = () => input.readPlanLibrary?.()?.changesPaused != null;
   const handOffPlanChange = async (text: string): Promise<void> => {
     if (changesPaused()) return publishChange({ notice: PLAN_CHANGES_PAUSED_NOTICE });
+    if (readChange().busy || pendingChangeCheck() != null)
+      return publishChange({ notice: PLAN_CHANGE_ONE_AT_A_TIME_COPY });
     await controller.previewPlanChange({ kind: "text", text });
     if (!readChange().open) publishChange({ textRouting: false });
   };

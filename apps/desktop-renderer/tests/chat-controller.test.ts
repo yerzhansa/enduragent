@@ -2485,6 +2485,66 @@ describe("Plan creation and feedback slash commands", () => {
     controller.dispose();
   });
 
+  it("says to finish the open Plan change when a queued change follows an open check", async () => {
+    const check: PlanChangePendingCheck = {
+      schemaVersion: 1,
+      checkId: "change-check-open",
+      commandId: "change-command-open",
+      sourceVersion: 7,
+      attempt: 1,
+      state: "busy",
+      submission: { field: "change", text: "Make next Tuesday easy" },
+    };
+    let releaseReply!: () => void;
+    const reply = new Promise<void>((resolve) => {
+      releaseReply = resolve;
+    });
+    let turn = 0;
+    const preview = vi.fn(async () => ({
+      status: "checked",
+      planId: "plan-active",
+      pendingCheck: check,
+    }));
+    const fake = client(
+      async (request, options) => {
+        turn += 1;
+        const turnId = `turn-${turn}`;
+        if (turn === 1) await reply;
+        deliver(options, { type: "plan-change-requested", turnId, text: request.message });
+        deliver(options, { type: "final-text", turnId, text: "Sent below." });
+        options?.onTerminalEnvelope?.({
+          jsonrpc: "2.0",
+          id: turn,
+          result: { text: "Sent below." },
+        });
+        return { text: "Sent below." };
+      },
+      { previewPlanChange: preview },
+    );
+    const { controller, readPlanLibrary, readPlanChange } = subject(
+      fake,
+      fake,
+      undefined,
+      undefined,
+      undefined,
+      false,
+    );
+    readPlanLibrary.mockReturnValue({ ...emptyLibrary(), active: activePlan() });
+    await controller.start();
+
+    void controller.submit("Make next Tuesday easy");
+    await vi.waitFor(() => expect(chatMessages(fake)).toHaveLength(1));
+    await controller.submit("Cap Saturday at one hour");
+    releaseReply();
+
+    await vi.waitFor(() => expect(chatMessages(fake)).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(readPlanChange().notice).toBe("Finish the open Plan change first, then ask again."),
+    );
+    expect(preview).toHaveBeenCalledOnce();
+    controller.dispose();
+  });
+
   it("sends the next message to the coach after a handed-off change is refused", async () => {
     const preview = vi.fn(async () => ({
       status: "rejected",
