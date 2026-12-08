@@ -30,6 +30,7 @@ import type {
   PlanCreationStartRpcParams,
   PlanCreationStartRpcResult,
   PlanChangePendingCheck,
+  PlanChangePreviewRpcParams,
   QueuedChatMessage,
   TurnEvent,
   GetTimelinePageRpcResult,
@@ -315,6 +316,7 @@ function client(
     readonly discardPlanCreation?: (
       request: PlanCreationDiscardRpcParams,
     ) => Promise<PlanCreationDiscardRpcResult>;
+    readonly previewPlanChange?: (request: PlanChangePreviewRpcParams) => Promise<unknown>;
   } = {},
 ): CoachClient {
   let queueRevision = 0;
@@ -532,6 +534,9 @@ function client(
     if (method === "getCoachDecision") {
       return (sessions.getCoachDecision?.() ?? Promise.resolve({ decision: null })) as never;
     }
+    if (method === "plan_change.preview" && sessions.previewPlanChange !== undefined) {
+      return sessions.previewPlanChange(request as PlanChangePreviewRpcParams) as never;
+    }
     if (method !== "chat") throw new TypeError();
     return implementation(
       request as { chatId: string; message: string },
@@ -555,6 +560,25 @@ function emptyLibrary(): ListPlansResult {
     changes: [],
     changesPaused: null,
     pendingChangeCheck: null,
+  };
+}
+
+function activePlan(): NonNullable<ListPlansResult["active"]> {
+  return {
+    supportingEventCandidates: [],
+    planId: "plan-active",
+    version: 7,
+    name: "Build fitness",
+    start: "1998-09-07",
+    end: "1998-10-04",
+    weeks: 4,
+    status: "active",
+    closeReason: null,
+    closedAt: null,
+    activatedAt: "1998-09-07",
+    todayChoice: null,
+    calendar: { status: "pending", window: null, currentThrough: null, error: null },
+    creationId: null,
   };
 }
 
@@ -2341,6 +2365,42 @@ describe("Plan creation and feedback slash commands", () => {
     );
     expect(start).not.toHaveBeenCalled();
     expect(chatMessages(fake)).toEqual(["Can you make me a plan for a hilly 100 km ride?"]);
+    controller.dispose();
+  });
+
+  it("sends a change the coach handed to Plan Change as the athlete's own words, after the reply", async () => {
+    const athleteText =
+      "Please make next week's Tuesday controlled effort an easy endurance ride instead.";
+    const order: string[] = [];
+    const preview = vi.fn(async (_request: PlanChangePreviewRpcParams) => {
+      order.push("preview");
+      return { status: "checked", planId: "plan-active", pendingCheck: null };
+    });
+    const fake = client(
+      async (_request, options) => {
+        const text = "I sent that to Plan Change below.";
+        deliver(options, { type: "plan-change-requested", turnId: "turn-1", text: athleteText });
+        deliver(options, { type: "final-text", turnId: "turn-1", text });
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text } });
+        order.push("reply");
+        return { text };
+      },
+      { previewPlanChange: preview },
+    );
+    const { controller, readPlanLibrary } = subject(fake);
+    readPlanLibrary.mockReturnValue({ ...emptyLibrary(), active: activePlan() });
+    await controller.start();
+
+    await controller.submit(athleteText);
+
+    await vi.waitFor(() => expect(preview).toHaveBeenCalledOnce());
+    expect(order).toEqual(["reply", "preview"]);
+    expect(preview.mock.calls[0]?.[0]).toMatchObject({
+      planId: "plan-active",
+      expectedVersion: 7,
+      request: { kind: "text", text: athleteText },
+    });
+    expect(chatMessages(fake)).toEqual([athleteText]);
     controller.dispose();
   });
 
