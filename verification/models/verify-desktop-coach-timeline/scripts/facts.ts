@@ -210,7 +210,7 @@ export const COVERED: readonly Covered[] = [
   { file: JOB, kind: "block", needle: "export async function runCompactionJob(", models: "flush-watermark" },
   { file: MEMORY_FLUSH, kind: "block", needle: "function createFlushMemoryWriteTool(", models: "flush-watermark" },
   { file: MEMORY_FLUSH, kind: "statement", needle: FLUSH_BEFORE_WRITE, models: "flush-watermark" },
-  { file: CONTEXT_PORT, kind: "block", needle: "async read() {", models: "flush-watermark" },
+  { file: CONTEXT_PORT, kind: "block", needle: "async read(options) {", models: "flush-watermark" },
   { file: REPOSITORY, kind: "block", needle: LEGACY_FLUSHED, models: "flush-watermark" },
   { file: CONTEXT_PORT, kind: "block", needle: "async readFlushWindow(afterSeq, throughSeq) {", models: "flush-watermark" },
   { file: ROUTER, kind: "statement", needle: "loadUnflushedResetArchive: (chatId) =>", models: "flush-watermark" },
