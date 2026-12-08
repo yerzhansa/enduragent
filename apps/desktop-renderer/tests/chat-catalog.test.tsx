@@ -74,7 +74,7 @@ describe("Chat catalog rendering", () => {
     await renderWithCatalog(<AttachmentPanel />, {
       chat: {
         attachment: {
-          unknownFormat: "Formato sconosciuto",
+          unsupportedDetail: "Impossibile aggiungere {{name}}; usa un file di uscita o documento.",
           unsupportedTitle: "Questo file non è supportato",
           chooseFile: "Scegli un file",
           dismiss: "Chiudi avviso",
@@ -83,7 +83,9 @@ describe("Chat catalog rendering", () => {
     });
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("training.unsupported");
-    expect(alert).toHaveTextContent("Formato sconosciuto");
+    expect(alert).toHaveTextContent(
+      "Impossibile aggiungere training.unsupported; usa un file di uscita o documento.",
+    );
     expect(alert).toHaveTextContent("Questo file non è supportato");
     expect(within(alert).getByRole("button", { name: "Scegli un file" })).toBeVisible();
     expect(within(alert).getByRole("button", { name: "Chiudi avviso" })).toBeVisible();

@@ -1,5 +1,6 @@
 import { desktopPhrasebook, refreshDesktopLanguage } from "./language.js";
 import { randomUUID } from "node:crypto";
+import { basename } from "node:path";
 import { connectCoachClient, type CoachClient } from "@enduragent/coach-client";
 import {
   AttachmentAdmissionReadModelSchema,
@@ -16,6 +17,7 @@ import {
   DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL,
   DESKTOP_CHAT_ATTACHMENT_PASTE_CHANNEL,
   DESKTOP_CHAT_ATTACHMENT_PICK_CHANNEL,
+  DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT,
 } from "./constants.js";
 import { isTrustedConnectionRequest } from "./security.js";
 
@@ -23,7 +25,7 @@ const CHAT_ID = "desktop" as const;
 const DroppedPathsSchema = z
   .array(PlatformAbsolutePathSchema)
   .min(1)
-  .max(CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage);
+  .max(DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT);
 
 export interface DesktopChatAttachmentClient {
   composer(): Promise<ChatAttachmentComposerReadModel>;
@@ -113,6 +115,16 @@ async function admitPaths(
       AttachmentAdmissionReadModelSchema.parse(await client.admitPath(path, randomUUID(), source)),
     );
   }
+  for (const path of paths.slice(CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage)) {
+    results.push(
+      AttachmentAdmissionReadModelSchema.parse({
+        selectionId: randomUUID(),
+        displayName: basename(path),
+        status: "rejected",
+        reason: "message_limit",
+      }),
+    );
+  }
   return results;
 }
 
@@ -184,7 +196,7 @@ export function installDesktopChatAttachmentIpc(input: {
     );
     if (selection.canceled || selection.filePaths.length === 0) return [];
     const paths = DroppedPathsSchema.parse(
-      selection.filePaths.slice(0, CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage),
+      selection.filePaths.slice(0, DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT),
     );
     return admitPaths(client, paths, "picker");
   });

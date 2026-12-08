@@ -643,7 +643,10 @@ export function createChatViewAdapter(input: {
     const attachmentDraft = attachments?.value?.draft;
     const attachmentUnavailable =
       attachments?.busy === true ||
-      (attachments?.admissions.length ?? 0) > 0 ||
+      (attachments?.admissions.some(
+        (admission) => admission.status === "selected" || admission.status === "admitting",
+      ) ??
+        false) ||
       (attachmentDraft?.attachments.some(
         (attachment) =>
           attachment.status !== "ready" ||
