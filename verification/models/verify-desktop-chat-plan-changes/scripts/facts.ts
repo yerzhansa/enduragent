@@ -73,6 +73,7 @@ export interface ModelSpec {
 
 export const PLAN_CHANGE = "packages/sport-cycling/src/plan-change.ts";
 export const PLAN_CHANGE_OPS = "packages/coach/src/plan-change-operations.ts";
+export const KEPT_EDITS = "packages/coach/src/plan-change-kept-edits.ts";
 export const PENDING_CHECK_REPO = "packages/kernel/src/planning/pending-check-repository.ts";
 export const CHAT_CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
 export const PLAN_CHANGE_CARDS = "apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx";
@@ -86,10 +87,16 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "TotalsIncludeUndatedWorkouts",
-        says: "sport-cycling plan-change.ts totalMinutes() counts undated flexible-plan workouts instead of returning 0 when workout.date === null",
+        says: "sport-cycling plan-change.ts planTotals() sums totalMinutes(), which never reads workout.date, and coach kept-edit approval reuses planTotals() for its after totals",
         read: (s) => {
-          const fn = s.code(s.block(PLAN_CHANGE, "function totalMinutes(workouts: Workout[]): number {"));
-          return !/workout\.date\s*===\s*null\s*\?\s*0\s*:\s*workout\.minutes/.test(fn);
+          const sum = s.code(s.block(PLAN_CHANGE, "function totalMinutes(workouts: Workout[]): number {"));
+          const plan = s.code(s.block(PLAN_CHANGE, "export function planTotals(draft: CreationDraft)"));
+          const kept = s.code(s.statement(KEPT_EDITS, "totals: { before: envelope.totals.before,"));
+          return (
+            !/\.date\b/.test(sum) &&
+            /minutes:\s*totalMinutes\(week\.workouts\)/.test(plan) &&
+            /after:\s*planTotals\(after\)/.test(kept)
+          );
         },
       },
       {
@@ -150,8 +157,7 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.TotalsIncludeUndatedWorkouts,
             fixedWith: { TotalsIncludeUndatedWorkouts: true },
-            finding: "PC-1",
-            because: "sport-cycling/src/plan-change.ts totalMinutes() treats workout.date === null as 0 min, zeroing all undated flexible workouts.",
+            because: "plan totals skip undated workouts again (totalMinutes() reads workout.date, or planTotals() or the coach kept-edit totals stop using it), zeroing all undated flexible workouts.",
           },
         ],
         breakWith: [{ TotalsIncludeUndatedWorkouts: false }],
@@ -370,6 +376,8 @@ export const MODELS: readonly ModelSpec[] = [
 
 export const COVERED: readonly Covered[] = [
   { file: PLAN_CHANGE, kind: "block", needle: "function totalMinutes(workouts: Workout[]): number {", models: "plan-change-flow" },
+  { file: PLAN_CHANGE, kind: "block", needle: "export function planTotals(draft: CreationDraft)", models: "plan-change-flow" },
+  { file: KEPT_EDITS, kind: "statement", needle: "totals: { before: envelope.totals.before,", models: "plan-change-flow" },
   { file: PLAN_CHANGE, kind: "block", needle: "export function applyScheduleIntent<Draft extends CreationDraft>(", models: "plan-change-flow" },
   { file: PLAN_CHANGE_OPS, kind: "statement", needle: "const ready = (): Promise<void> =>", models: "answer-check" },
   { file: PLAN_CHANGE_OPS, kind: "block", needle: "const runCheck = async (", models: "answer-check" },

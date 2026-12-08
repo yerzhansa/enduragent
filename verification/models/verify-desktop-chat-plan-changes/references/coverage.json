@@ -1,7 +1,9 @@
 {
-  "syncCommit": "6330ca8ee",
+  "syncCommit": "27b784191",
   "fingerprints": {
-    "packages/sport-cycling/src/plan-change.ts :: function totalMinutes(workouts: Workout[]): number {": "8adaff50963f",
+    "packages/sport-cycling/src/plan-change.ts :: function totalMinutes(workouts: Workout[]): number {": "5d71a4d9c073",
+    "packages/sport-cycling/src/plan-change.ts :: export function planTotals(draft: CreationDraft)": "75c76ee3f17a",
+    "packages/coach/src/plan-change-kept-edits.ts :: totals: { before: envelope.totals.before,": "a1773bd39b3c",
     "packages/sport-cycling/src/plan-change.ts :: export function applyScheduleIntent<Draft extends CreationDraft>(": "d32ab5c4bdde",
     "packages/coach/src/plan-change-operations.ts :: const ready = (): Promise<void> =>": "85a0b5060d51",
     "packages/coach/src/plan-change-operations.ts :: const runCheck = async (": "e44ff71f1f36",
