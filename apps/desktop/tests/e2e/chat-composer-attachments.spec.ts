@@ -76,6 +76,10 @@ async function launch(
   };
 }
 
+async function hold(page: Page): Promise<void> {
+  await page.waitForTimeout(700);
+}
+
 function composer(page: Page): Locator {
   return page.getByRole("combobox", { name: "Message your coach" });
 }
@@ -114,10 +118,13 @@ test("Send stays off until there is something to send", async ({ playwright }, t
     await expect(sendButton(page), "Send looks off while the draft is empty").toBeDisabled();
     await composer(page).fill("   \n  ");
     await expect(sendButton(page), "Send looks off while the draft is only spaces").toBeDisabled();
+    await hold(page);
     await composer(page).fill("Easy spin tomorrow?");
     await expect(sendButton(page), "Send turns on once there is text").toBeEnabled();
+    await hold(page);
     await composer(page).fill("");
     await expect(sendButton(page), "Send turns off again when the draft is cleared").toBeDisabled();
+    await hold(page);
   } finally {
     await scenario.finish();
   }
@@ -138,6 +145,7 @@ test("the composer grows with the draft up to 140px, then scrolls", async ({
         "Line four: race is in 3 weeks",
       ].join("\n"),
     );
+    await hold(page);
     const fourLines = await boxHeights(composer(page));
     expect(
       fourLines.client,
@@ -149,6 +157,7 @@ test("the composer grows with the draft up to 140px, then scrolls", async ({
     ).toBeLessThanOrEqual(1);
 
     await composer(page).fill(Array.from({ length: 12 }, (_, i) => `Line ${i + 1}`).join("\n"));
+    await hold(page);
     const twelveLines = await boxHeights(composer(page));
     expect(twelveLines.client, "the composer stops growing at 140px").toBeLessThanOrEqual(140);
     expect(twelveLines.overflowY, "a long draft scrolls inside the composer").toBe("auto");
@@ -183,6 +192,7 @@ test("a 6th dropped file says the 5-file limit and leaves Send on", async ({
     await limitRow.getByRole("button", { name: "Dismiss" }).click();
     await expect(limitRow).toHaveCount(0);
     await expect(attachmentCards(page)).toHaveCount(5);
+    await hold(page);
   } finally {
     await scenario.finish();
   }
@@ -212,6 +222,10 @@ test("files the picker cannot add past 5 show the same limit row", async ({
     await expect(limitRows, "each file the picker left out gets a row").toHaveCount(2);
     await expect(limitRows.nth(0)).toContainText("Send these first, then add p6.txt.");
     await expect(limitRows.nth(1)).toContainText("Send these first, then add p7.txt.");
+    await expect(sendButton(page), "the 5 picked files can be sent on their own").toBeEnabled();
+    await expect(sendButton(page)).toHaveCSS("opacity", "1");
+    await attachmentCards(page).last().scrollIntoViewIfNeeded();
+    await hold(page);
   } finally {
     await scenario.finish();
   }
@@ -232,11 +246,13 @@ test("an unsupported file names what to use and lists only formats this model ta
       "archive.zip can’t be added; use a ride, workout or document file.",
     );
     await expect(row.getByRole("button", { name: "Choose another file" })).toBeVisible();
+    await hold(page);
     await row.getByRole("button", { name: "Supported files" }).focus();
     const formats = page.locator('[data-slot="info-tooltip-content"]');
     await expect(formats, "the formats list leaves out images this model cannot view").toHaveText(
       "Supported: FIT, TCX, GPX, ZWO, ERG, MRC, PDF, TXT, CSV and DOCX.",
     );
+    await hold(page);
   } finally {
     await scenario.finish();
   }
