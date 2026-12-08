@@ -2,11 +2,12 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { PlanChangePreviewRpcParamsSchema } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { openWorkoutCard } from "../helpers/calendar-app.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
+import { recordScreencast } from "../helpers/screencast.js";
 
 const token = "e".repeat(43);
 const previews = fileURLToPath(new URL("./previews/plan-change-route/", import.meta.url));
@@ -76,7 +77,14 @@ async function launch(playwright: Parameters<Parameters<typeof test>[2]>[0]["pla
   }
 }
 
-async function close(scenario: Scenario): Promise<void> {
+async function record(scenario: Scenario, testInfo: TestInfo) {
+  const context = scenario.browser.contexts()[0];
+  if (context === undefined) throw new TypeError("Playwright did not find the Electron context");
+  return recordScreencast(context, scenario.page, { testInfo });
+}
+
+async function close(scenario: Scenario, stop: (path: string) => Promise<void>): Promise<void> {
+  await stop(test.info().outputPath("video.webm")).catch(() => undefined);
   try {
     await test.info().attach("plan-change-route", {
       body: JSON.stringify({
@@ -148,9 +156,12 @@ function weekdayAndDay(date: string): RegExp {
   );
 }
 
-test("Ask the coach from a Calendar workout targets that workout's day", async ({ playwright }) => {
+test("Ask the coach from a Calendar workout targets that workout's day", async ({
+  playwright,
+}, testInfo) => {
   test.setTimeout(120_000);
   const scenario = await launch(playwright);
+  const stop = await record(scenario, testInfo);
   try {
     const page = scenario.page;
     await page
@@ -185,13 +196,16 @@ test("Ask the coach from a Calendar workout targets that workout's day", async (
     await confirmOneEasyRide(scenario);
     await capture(scenario, "calendar-ask-one-ride");
   } finally {
-    await close(scenario);
+    await close(scenario, stop);
   }
 });
 
-test("a change typed in Coach after Activate reaches Plan Change", async ({ playwright }) => {
+test("a change typed in Coach after Activate reaches Plan Change", async ({
+  playwright,
+}, testInfo) => {
   test.setTimeout(120_000);
   const scenario = await launch(playwright);
+  const stop = await record(scenario, testInfo);
   try {
     const page = scenario.page;
     const text =
@@ -212,6 +226,6 @@ test("a change typed in Coach after Activate reaches Plan Change", async ({ play
     await confirmOneEasyRide(scenario);
     await capture(scenario, "coach-typed-one-ride");
   } finally {
-    await close(scenario);
+    await close(scenario, stop);
   }
 });
