@@ -15,7 +15,7 @@ import type {
   CoachTimelineRepository,
 } from "@enduragent/kernel/store";
 import { messagesOf, type SessionLine } from "./model-lines.js";
-import { TIMELINE_CHAT_ID } from "./records.js";
+import { retriedTurnSeqs, TIMELINE_CHAT_ID } from "./records.js";
 
 const EPISODES_READ = 16;
 
@@ -66,18 +66,24 @@ function modelLines(entry: CoachTimelineEntry): SessionLine[] {
   return entry.modelJson === null ? [] : (JSON.parse(entry.modelJson) as SessionLine[]);
 }
 
+function isRetriedAttempt(entry: CoachTimelineEntry, turnId: string | undefined): boolean {
+  if (turnId === undefined || entry.kind !== "turn-interrupted") return false;
+  return (JSON.parse(entry.displayJson) as TranscriptTurnRecord).turnId === turnId;
+}
+
 export function createConversationContextPort(input: ContextPortInput): ConversationContextPort {
   const { repository } = input;
 
-  const project = async (entry: CoachTimelineEntry): Promise<ContextEntry> => {
+  const project = async (entry: CoachTimelineEntry, replaced: boolean): Promise<ContextEntry> => {
     const kind = KINDS[entry.kind];
     const base = {
       seq: entry.seq,
       kind,
       localDay: entry.localDay,
-      tokens: entry.modelTokens,
-      messages: messagesOf(modelLines(entry)),
+      tokens: replaced ? 0 : entry.modelTokens,
+      messages: replaced ? [] : messagesOf(modelLines(entry)),
     };
+    if (replaced) return { ...base, facts: {} };
     if (kind === "turn") {
       const record = JSON.parse(entry.displayJson) as TranscriptTurnRecord;
       const facts: ContextEntryFacts = {
@@ -118,15 +124,20 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
     chatId: TIMELINE_CHAT_ID,
     compaction: input.compaction,
 
-    async read() {
+    async read(options) {
       const state = await repository.readContextState();
       if (state === undefined) return undefined;
       const episodes = (await repository.readNewestEpisodes(EPISODES_READ)).reverse();
       const newest = episodes[episodes.length - 1];
       const afterSeq = Math.max(state.originSeq - 1, newest?.lastSeq ?? 0);
+      const entries = await repository.readModelEntries(afterSeq);
+      const superseded = await retriedTurnSeqs(repository, entries);
+      const retried = options?.retryingTurnId;
       const tail: ContextEntry[] = [];
-      for (const entry of await repository.readModelEntries(afterSeq))
-        tail.push(await project(entry));
+      for (const entry of entries)
+        tail.push(
+          await project(entry, superseded.has(entry.seq) || isRetriedAttempt(entry, retried)),
+        );
       return {
         originSeq: state.originSeq,
         flushedThroughSeq: state.flushedThroughSeq,
@@ -143,9 +154,12 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
 
     async readFlushWindow(afterSeq, throughSeq) {
       const flushedByLegacyChat = await repository.readLegacyFlushedThroughSeq();
+      const entries = await repository.readEntriesInRange(afterSeq + 1, throughSeq);
+      const superseded = await retriedTurnSeqs(repository, entries);
       return withToolResultsAdjacent(
-        (await repository.readEntriesInRange(afterSeq + 1, throughSeq))
+        entries
           .filter((entry) => entry.source !== "migrated" || entry.seq > flushedByLegacyChat)
+          .filter((entry) => !superseded.has(entry.seq))
           .flatMap(flushMessages),
       );
     },

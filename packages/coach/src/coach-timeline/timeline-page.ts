@@ -11,7 +11,7 @@ import type {
 } from "@enduragent/kernel/store";
 import { cardPageEntryOf, isCardRecord, type TimelineCardContentRecord } from "./card-records.js";
 import { legacyResetOpeners, withoutLegacyResetOpener } from "./legacy-reset-opener.js";
-import { pageEntryOf, type TimelineContentRecord } from "./records.js";
+import { pageEntryOf, retriedTurnSeqs, type TimelineContentRecord } from "./records.js";
 
 const ENCODER = new TextEncoder();
 const RESTART_REQUIRED = { schemaVersion: 1, status: "restart-required" } as const;
@@ -42,16 +42,18 @@ function fitByteBudget<T>(
 export function itemOf(
   entry: CoachTimelineEntry,
   resetOpeners: readonly string[] = [],
+  retried = false,
 ): TimelinePageItem {
   const record = JSON.parse(entry.displayJson) as TimelineContentRecord | TimelineCardContentRecord;
   const page = isCardRecord(record) ? cardPageEntryOf(record) : pageEntryOf(record);
+  const shown = retried && page.kind === "turn" ? { ...page, delivery: "retried" as const } : page;
   return {
     seq: entry.seq,
     localDay: entry.localDay,
     entry:
-      entry.source === "migrated" && page.kind === "turn"
-        ? { ...page, coachText: withoutLegacyResetOpener(page.coachText, resetOpeners) }
-        : page,
+      entry.source === "migrated" && shown.kind === "turn"
+        ? { ...shown, coachText: withoutLegacyResetOpener(shown.coachText, resetOpeners) }
+        : shown,
   };
 }
 
@@ -103,7 +105,11 @@ export async function readTimelinePage(
   const window = await readWindow(repository, request);
   if (window === null) return RESTART_REQUIRED;
   const resetOpeners = await legacyResetOpeners();
-  const items = window.entries.map((entry) => ({ entry, item: itemOf(entry, resetOpeners) }));
+  const retried = await retriedTurnSeqs(repository, window.entries);
+  const items = window.entries.map((entry) => ({
+    entry,
+    item: itemOf(entry, resetOpeners, retried.has(entry.seq)),
+  }));
   const envelope = byteLength({
     schemaVersion: 1,
     status: "page",
