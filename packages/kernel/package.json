@@ -28,7 +28,8 @@
     "./reference/capture": "./dist/reference/capture.js",
     "./reference/capture-once": "./dist/reference/capture-once.js",
     "./reference/local-bundle": "./dist/reference/local-bundle.js",
-    "./concurrency": "./dist/concurrency.js"
+    "./concurrency": "./dist/concurrency.js",
+    "./trainer": "./dist/trainer/index.js"
   },
   "scripts": {
     "build": "tsup",
