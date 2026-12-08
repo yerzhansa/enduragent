@@ -153,8 +153,14 @@ function splitWeeks(change: PlanChangeModel): {
     Math.abs(datedMinutes(row.after) - datedMinutes(row.before)),
   );
   const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+  const rowsStayOnTheirDay = change.diff.every(
+    (row) =>
+      row.before?.date == null || row.after?.date == null || row.before.date === row.after.date,
+  );
   const weekTotalsTraceEveryWorkout =
-    rowDeltas.every((delta) => delta > 0) && sum(rowDeltas) === sum(weeks.map(weekDelta));
+    rowsStayOnTheirDay &&
+    rowDeltas.every((delta) => delta > 0) &&
+    sum(rowDeltas) === sum(weeks.map(weekDelta));
   const unchanged = (number: number) =>
     weekTotalsTraceEveryWorkout &&
     before.weeks.some((week) => week.number === number) &&

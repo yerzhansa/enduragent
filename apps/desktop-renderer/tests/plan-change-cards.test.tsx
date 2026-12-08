@@ -1655,6 +1655,23 @@ describe("Plan Change cards", () => {
   });
 });
 
+const flatWeeks: PlanChangeModel["totals"] = {
+  before: {
+    plan: 600,
+    weeks: [
+      { number: 1, minutes: 300 },
+      { number: 2, minutes: 300 },
+    ],
+  },
+  after: {
+    plan: 600,
+    weeks: [
+      { number: 1, minutes: 300 },
+      { number: 2, minutes: 300 },
+    ],
+  },
+};
+
 describe("chat QA plan cards", () => {
   it("drops weeks whose minutes do not change and names them in one line", () => {
     setChanges([
@@ -1746,6 +1763,7 @@ describe("chat QA plan cards", () => {
     {
       name: "an FTP change rewrites power without changing minutes",
       intent: { kind: "ftp", watts: 250 } as const,
+      totals: flatWeeks,
       diff: [workout, nextWorkout].map((ride) => ({
         workoutId: ride.id,
         before: { ...ride, power: 200 },
@@ -1755,6 +1773,7 @@ describe("chat QA plan cards", () => {
     {
       name: "a week shortens one ride and lengthens another by the same amount",
       intent: { kind: "weekday-duration", day: 3, minutes: 30 } as const,
+      totals: flatWeeks,
       diff: [
         { workoutId: workout.id, before: workout, after: { ...workout, minutes: 30 } },
         {
@@ -1764,27 +1783,50 @@ describe("chat QA plan cards", () => {
         },
       ],
     },
-  ])("keeps every week row when $name", ({ intent, diff }) => {
+    {
+      name: "a shorter event moves into a later week and replaces a ride there",
+      intent: { kind: "weekday-duration", day: 3, minutes: 30 } as const,
+      diff: [
+        {
+          workoutId: "event-ride",
+          before: { ...workout, id: "event-ride", kind: "event" as const, minutes: 45 },
+          after: {
+            ...workout,
+            id: "event-ride",
+            kind: "event" as const,
+            date: "1998-09-19",
+            minutes: 30,
+          },
+        },
+        {
+          workoutId: nextWorkout.id,
+          before: { ...nextWorkout, date: "1998-09-19", minutes: 30 },
+          after: null,
+        },
+      ],
+      totals: {
+        before: {
+          plan: 600,
+          weeks: [
+            { number: 1, minutes: 300 },
+            { number: 2, minutes: 300 },
+          ],
+        },
+        after: {
+          plan: 555,
+          weeks: [
+            { number: 1, minutes: 255 },
+            { number: 2, minutes: 300 },
+          ],
+        },
+      },
+    },
+  ])("keeps every week row when $name", ({ intent, diff, totals: weekTotals }) => {
     setChanges([
       change({
         intent,
         diff,
-        totals: {
-          before: {
-            plan: 600,
-            weeks: [
-              { number: 1, minutes: 300 },
-              { number: 2, minutes: 300 },
-            ],
-          },
-          after: {
-            plan: 600,
-            weeks: [
-              { number: 1, minutes: 300 },
-              { number: 2, minutes: 300 },
-            ],
-          },
-        },
+        totals: weekTotals,
       }),
     ]);
     render(<PlanChangeCards />);
