@@ -185,9 +185,11 @@ test("a 6th dropped file says the 5-file limit and leaves Send on", async ({
       page.locator(".chat-attachment-panel > :first-child"),
       "the limit row is the first row in the tray",
     ).toContainText("Up to 5 files per message");
+    await hold(page);
 
     await composer(page).fill("Compare these notes");
     await expect(sendButton(page), "the 5 added files can still be sent").toBeEnabled();
+    await hold(page);
 
     await limitRow.getByRole("button", { name: "Dismiss" }).click();
     await expect(limitRow).toHaveCount(0);
@@ -285,6 +287,8 @@ test("attachment previews use plain copy, show — for empty values and visible 
       )
       .toHaveText("—");
 
+    await expect(sendButton(page), "the two files can be sent on their own").toBeEnabled();
+    await hold(page);
     for (const card of [noteCard, rideCard]) {
       const colors = await card
         .locator("span:has(> svg)")
