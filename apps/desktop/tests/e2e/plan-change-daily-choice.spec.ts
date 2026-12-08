@@ -233,9 +233,10 @@ for (const appearance of appearances) {
           .getByRole("table", { name: "Before and after totals", exact: true })
           .getByRole("cell"),
       ).toHaveText(
-        [preview.totals.before.plan, ...preview.totals.before.weeks.map((week) => week.minutes)].map(
-          (minutes) => `${minutes} min → ${minutes} min`,
-        ),
+        [
+          preview.totals.before.plan,
+          ...preview.totals.before.weeks.map((week) => week.minutes),
+        ].map((minutes) => `${minutes} min → ${minutes} min`),
       );
       expect(preview.totals.before.weeks.every((week) => week.minutes > 0)).toBe(true);
       expect(preview.totals.after).toEqual(preview.totals.before);

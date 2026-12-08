@@ -372,7 +372,7 @@ function keepingEdits(
   return {
     afterSnapshotJson: canonicalJson(after),
     diff,
-    totals: { before: envelope.totals.before, after: planTotals(after) },
+    totals: { before: planTotals(base), after: planTotals(after) },
   };
 }
 
