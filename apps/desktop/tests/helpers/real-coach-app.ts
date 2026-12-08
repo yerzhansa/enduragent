@@ -18,11 +18,13 @@ export interface ModelRequest {
   readonly body: string;
 }
 
+export type StubReply = string | { readonly stallAfter: string };
+
 export class StubModelProvider {
   readonly requests: ModelRequest[] = [];
   private readonly server: Server;
 
-  constructor(reply: (body: string) => string) {
+  constructor(reply: (body: string) => StubReply) {
     this.server = createServer((request, response) => {
       let body = "";
       request.setEncoding("utf8");
@@ -68,7 +70,10 @@ export class StubModelProvider {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
         });
-        response.write(chunk({ role: "assistant", content: reply(body) }, null));
+        const answer = reply(body);
+        const content = typeof answer === "string" ? answer : answer.stallAfter;
+        response.write(chunk({ role: "assistant", content }, null));
+        if (typeof answer !== "string") return;
         response.write(chunk({}, "stop"));
         response.end("data: [DONE]\n\n");
       });
@@ -136,11 +141,12 @@ export interface RealCoachApp {
   readonly athleteHome: string;
   readonly provider: StubModelProvider;
   onboard(): Promise<void>;
+  relaunch(): Promise<Page>;
 }
 
 export interface RealCoachAppOptions {
   readonly timezone: string;
-  readonly reply: (body: string) => string;
+  readonly reply: (body: string) => StubReply;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
 }
 
@@ -156,10 +162,8 @@ async function dropRideFile(page: Page, path: string): Promise<void> {
   }
 }
 
-async function onboard(page: Page, ride: string): Promise<void> {
+async function connectModelAndStart(page: Page): Promise<void> {
   const shell = page.locator("[data-shell]");
-  await expect(shell).toHaveAttribute("data-shell", "gate", { timeout: 45_000 });
-  await dropRideFile(page, ride);
   await page.locator('[data-setup-trigger="ai"]').click();
   await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
   const panel = page.locator('[data-setup-panel="api-key"]');
@@ -175,6 +179,20 @@ async function onboard(page: Page, ride: string): Promise<void> {
   await page.getByRole("button", { name: "Start coaching", exact: true }).click();
   await expect(shell).toHaveAttribute("data-shell", "app");
   await expect(shell).toHaveAttribute("data-view", "chat");
+}
+
+async function onboard(page: Page, ride: string): Promise<void> {
+  await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "gate", {
+    timeout: 45_000,
+  });
+  await dropRideFile(page, ride);
+  await connectModelAndStart(page);
+}
+
+async function reenterForgottenModelKey(page: Page): Promise<void> {
+  const readiness = page.locator("[data-setup-readiness]");
+  await expect(readiness).toHaveText("1 of 2 required ready", { timeout: 45_000 });
+  await connectModelAndStart(page);
 }
 
 export async function sendToCoach(page: Page, text: string): Promise<void> {
@@ -218,10 +236,15 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       );
       await options.prepareHome?.(athleteHome);
       const messages: string[] = [];
+      let launches = 0;
+      let page: Page | undefined;
       let application: ElectronApplication | undefined;
       let applicationProcess: ReturnType<ElectronApplication["process"]> | undefined;
       let stopScreencast: ((path: string) => Promise<void>) | undefined;
-      try {
+      const videoPath = () =>
+        testInfo.outputPath(launches === 1 ? "video.webm" : `video-${launches}.webm`);
+      const launch = async (): Promise<Page> => {
+        launches += 1;
         application = await playwright._electron.launch({
           executablePath: resolveElectronBinary(),
           args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
@@ -234,17 +257,45 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
         });
         applicationProcess = application.process();
         applicationProcess.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
-        const page = await application.firstWindow({ timeout: 45_000 });
-        page.on("console", (message) =>
+        const window = await application.firstWindow({ timeout: 45_000 });
+        window.on("console", (message) =>
           messages.push(`renderer ${message.type()}: ${message.text()}\n`),
         );
-        await page.setViewportSize({ width: 1280, height: 820 });
-        await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-        await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
-        stopScreencast = await recordScreencast(page.context(), page, { testInfo });
-        await use({ page, athleteHome, provider, onboard: () => onboard(page, ride) });
+        await window.setViewportSize({ width: 1280, height: 820 });
+        await window.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+        await window.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
+        stopScreencast = await recordScreencast(window.context(), window, { testInfo });
+        page = window;
+        return window;
+      };
+      const close = async (): Promise<void> => {
+        await stopScreencast?.(videoPath()).catch(() => undefined);
+        stopScreencast = undefined;
+        await application?.close().catch(() => undefined);
+        if (applicationProcess !== undefined && applicationProcess.exitCode === null) {
+          applicationProcess.kill("SIGKILL");
+        }
+        application = undefined;
+        applicationProcess = undefined;
+      };
+      try {
+        const first = await launch();
+        await use({
+          get page() {
+            if (page === undefined) throw new Error("the desktop app is not running");
+            return page;
+          },
+          athleteHome,
+          provider,
+          onboard: () => onboard(first, ride),
+          relaunch: async () => {
+            await close();
+            const window = await launch();
+            await reenterForgottenModelKey(window);
+            return window;
+          },
+        });
       } finally {
-        await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
         if (testInfo.status !== testInfo.expectedStatus) {
           await writeFile(testInfo.outputPath("desktop.log"), messages.join("\n")).catch(
             () => undefined,
@@ -254,10 +305,7 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
             JSON.stringify(provider.requests, null, 2),
           ).catch(() => undefined);
         }
-        await application?.close().catch(() => undefined);
-        if (applicationProcess !== undefined && applicationProcess.exitCode === null) {
-          applicationProcess.kill("SIGKILL");
-        }
+        await close();
         await provider.stop();
         if (testInfo.status !== testInfo.expectedStatus) {
           await cp(athleteHome, testInfo.outputPath("home"), { recursive: true }).catch(
