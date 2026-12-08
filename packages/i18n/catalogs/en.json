@@ -526,7 +526,6 @@
     "commands": {
       "feedback": "Send a note to the Enduragent authors",
       "plan": "Start a Plan in Chat",
-      "review": "Review your last session",
       "status": "Check current fitness, fatigue, and form",
       "sync": "Force-refresh training data from {{intervals}}",
       "update": "Check for and install updates",
