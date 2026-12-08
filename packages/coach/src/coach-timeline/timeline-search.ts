@@ -16,7 +16,7 @@ import {
   type CoachTimelineStore,
 } from "@enduragent/kernel/store";
 import { localDayFormatter } from "./model-lines.js";
-import type { TimelineContentRecord } from "./records.js";
+import { retriedTurnSeqs, type TimelineContentRecord } from "./records.js";
 
 const SNIPPET_CHARS = 280;
 const SNIPPET_LEAD_CHARS = 80;
@@ -188,11 +188,10 @@ export function createTimelineSearch(input: {
           limit + 1,
         );
         const newest = hits.slice(-limit).reverse();
+        const read = await repository.readTexts(newest.map(({ seq }) => seq));
+        const retried = await retriedTurnSeqs(input.timeline, read);
         const texts = new Map(
-          (await repository.readTexts(newest.map(({ seq }) => seq))).map((text) => [
-            text.seq,
-            text,
-          ]),
+          read.filter(({ seq }) => !retried.has(seq)).map((text) => [text.seq, text]),
         );
         const snippets = newest.flatMap(({ seq }) => {
           const text = texts.get(seq);

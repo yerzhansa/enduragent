@@ -21,7 +21,7 @@ export const TranscriptPageTurnSchema = z
     completedAt: z.string().refine(canonicalTranscriptTimestamp),
     athleteText: z.string(),
     coachText: z.string(),
-    delivery: z.literal("interrupted").optional(),
+    delivery: z.enum(["interrupted", "retried"]).optional(),
     attachments: z.array(ChatAttachmentReferenceSchema).max(5).optional(),
     planReference: PlanReferenceSelectionSchema.optional(),
     planHandoff: PlanHandoffSuggestionSchema.optional(),
@@ -29,7 +29,7 @@ export const TranscriptPageTurnSchema = z
   .strict()
   .superRefine((value, context) => {
     if (
-      value.delivery === "interrupted" &&
+      value.delivery !== undefined &&
       (value.planReference !== undefined || value.planHandoff !== undefined)
     ) {
       context.addIssue({
