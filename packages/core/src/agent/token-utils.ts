@@ -139,7 +139,7 @@ function streamErrorPart(err: unknown): { code?: unknown; message?: unknown } | 
 function mentionsDataPolicy(text: unknown): boolean {
   if (typeof text !== "string") return false;
   const lower = text.toLowerCase();
-  return DATA_POLICY_PHRASES.some((phrase) => lower.includes(phrase));
+  return lower.includes("free model") && DATA_POLICY_PHRASES.some((phrase) => lower.includes(phrase));
 }
 
 const OPENAI_BILLING_LIMIT_CODES: ReadonlySet<unknown> = new Set([

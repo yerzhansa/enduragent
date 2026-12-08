@@ -140,7 +140,7 @@ describe("never-paid free route policy", () => {
     { creditStatus: "paid", freeAccepted: true, kind: "use-paid" },
     { creditStatus: "paid", freeAccepted: false, kind: "use-paid" },
     { creditStatus: "paid", freeAccepted: false, failure: "payment_required", kind: "use-paid" },
-    { creditStatus: "unknown", freeAccepted: true, kind: "use-paid" },
+    { creditStatus: "unknown", freeAccepted: true, kind: "use-free" },
     { creditStatus: "unknown", freeAccepted: false, failure: "payment_required", kind: "use-paid" },
   ];
 

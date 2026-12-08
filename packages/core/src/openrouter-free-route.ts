@@ -66,8 +66,9 @@ export function decideOpenRouterFreeRoute(input: {
   readonly freeAccepted: boolean;
   readonly failure?: FailureReason;
 }): OpenRouterFreeRouteDecision {
-  if (input.creditStatus !== "never-paid") return USE_PAID;
+  if (input.creditStatus === "paid") return USE_PAID;
   if (input.freeAccepted) return { kind: "use-free", route: OPENROUTER_FREE_ROUTE };
+  if (input.creditStatus === "unknown") return USE_PAID;
   return {
     kind: "offer-free",
     reason: input.failure === "payment_required" ? "payment-required" : "never-paid",

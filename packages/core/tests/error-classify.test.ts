@@ -361,6 +361,16 @@ describe("OpenRouter free data policy", () => {
     );
   });
 
+  it("leaves a paid model's data-policy 404 unclassified", () => {
+    for (const policy of ["Paid model training", "Zero data retention"]) {
+      const message = `No endpoints found matching your data policy (${policy}). Configure: https://openrouter.ai/settings/privacy`;
+      expect(
+        classifyFailure(providerError({ statusCode: 404, message, body: { error: { code: 404, message } } }), "openrouter"),
+      ).toBe("unknown");
+      expect(classifyFailure({ code: 404, message })).toBe("unknown");
+    }
+  });
+
   it("keeps other providers and other 404s in their own lanes", () => {
     expect(classifyFailure(dataPolicy404(), "anthropic")).toBe("unknown");
     expect(classifyFailure({ code: 404, message: "Not Found" })).toBe("unknown");
