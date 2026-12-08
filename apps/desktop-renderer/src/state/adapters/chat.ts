@@ -32,7 +32,7 @@ import {
   type ChatStreamBuffer,
 } from "../chat-stream";
 import { CHAT_RESPONSE_STOPPED_COPY, type ChatErrorView } from "../../turn-state";
-import { retriedAttempts, transcriptEntries } from "../../chat/hydration";
+import { retriedAttempts, savedReplyTurnIds, transcriptEntries } from "../../chat/hydration";
 import { coachCardViews } from "../../chat/coach-cards";
 
 type StreamAction =
@@ -277,7 +277,6 @@ function choiceFromDecision(
 interface LiveTurns {
   readonly turnIds: ReadonlySet<string>;
   readonly sentTurnIds: ReadonlySet<string>;
-  readonly completedTurnIds: ReadonlySet<string>;
   readonly retriedTexts: ReadonlyMap<string, string>;
   readonly coachReplies: ReadonlySet<string>;
 }
@@ -289,7 +288,6 @@ function coachReplyKey(turnId: string, delivery: string, text: string): string {
 function liveTurns(messages: readonly ChatMessageView[]): LiveTurns {
   const turnIds = new Set<string>();
   const sentTurnIds = new Set<string>();
-  const completedTurnIds = new Set<string>();
   const retriedTexts = new Map<string, string>();
   const coachReplies = new Set<string>();
   let lastSentText: string | undefined;
@@ -300,7 +298,6 @@ function liveTurns(messages: readonly ChatMessageView[]): LiveTurns {
     turnIds.add(message.turnId);
     if (message.role === "athlete") sentTurnIds.add(message.turnId);
     if (message.role !== "coach") continue;
-    if (message.delivery === "complete") completedTurnIds.add(message.turnId);
     if (
       lastSentText !== undefined &&
       !sentTurnIds.has(message.turnId) &&
@@ -312,13 +309,14 @@ function liveTurns(messages: readonly ChatMessageView[]): LiveTurns {
       coachReplies.add(coachReplyKey(message.turnId, message.delivery, message.text));
     }
   }
-  return { turnIds, sentTurnIds, completedTurnIds, retriedTexts, coachReplies };
+  return { turnIds, sentTurnIds, retriedTexts, coachReplies };
 }
 
 function historicalTimeline(
   items: readonly TimelinePageItem[],
   liveDecisionIds: ReadonlySet<string>,
   live: LiveTurns,
+  savedReplies: ReadonlySet<string>,
 ): readonly ChatTranscriptItemView[] {
   const requested = new Map<string, CoachDecisionReadModel>();
   const answered = new Map<
@@ -362,7 +360,7 @@ function historicalTimeline(
       }
       const savedReply = coachReplyKey(entry.turnId, entry.delivery ?? "complete", entry.coachText);
       if (live.coachReplies.has(savedReply) || retried.has(index)) continue;
-      if (entry.delivery === "interrupted" && live.completedTurnIds.has(entry.turnId)) continue;
+      if (entry.delivery === "interrupted" && savedReplies.has(entry.turnId)) continue;
       timeline.push({
         kind: "message",
         message: {
@@ -591,6 +589,7 @@ export function createChatViewAdapter(input: {
       hydration?.items ?? [],
       liveDecisionIds,
       liveTurns(messages),
+      savedReplyTurnIds(state.messages),
     );
     const historicalMessageIds = new Set(
       historicalItems.flatMap((item) => (item.kind === "message" ? [item.message.id] : [])),

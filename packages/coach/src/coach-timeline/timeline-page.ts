@@ -11,7 +11,7 @@ import type {
 } from "@enduragent/kernel/store";
 import { cardPageEntryOf, isCardRecord, type TimelineCardContentRecord } from "./card-records.js";
 import { legacyResetOpeners, withoutLegacyResetOpener } from "./legacy-reset-opener.js";
-import { pageEntryOf, supersededTurnEntryIds, type TimelineContentRecord } from "./records.js";
+import { pageEntryOf, retriedTurnSeqs, type TimelineContentRecord } from "./records.js";
 
 const ENCODER = new TextEncoder();
 const RESTART_REQUIRED = { schemaVersion: 1, status: "restart-required" } as const;
@@ -105,10 +105,10 @@ export async function readTimelinePage(
   const window = await readWindow(repository, request);
   if (window === null) return RESTART_REQUIRED;
   const resetOpeners = await legacyResetOpeners();
-  const retried = await supersededTurnEntryIds(repository, window.entries);
+  const retried = await retriedTurnSeqs(repository, window.entries);
   const items = window.entries.map((entry) => ({
     entry,
-    item: itemOf(entry, resetOpeners, retried.has(entry.id)),
+    item: itemOf(entry, resetOpeners, retried.has(entry.seq)),
   }));
   const envelope = byteLength({
     schemaVersion: 1,

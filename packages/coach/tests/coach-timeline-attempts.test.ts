@@ -9,6 +9,7 @@ import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { importCoachTimeline } from "../src/coach-timeline/importer.js";
 import { SqliteConversationStore } from "../src/coach-timeline/sqlite-conversation-store.js";
 import { readTimelinePage } from "../src/coach-timeline/timeline-page.js";
+import { createTimelineSearch } from "../src/coach-timeline/timeline-search.js";
 import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
 
 const NOW = Date.parse("1999-02-01T00:00:00.000Z");
@@ -187,6 +188,97 @@ describe("a retried turn on the coach timeline", () => {
     expect(flushed.filter((text) => text.startsWith("Start with an easy"))).toEqual([
       "Start with an easy hour, then add hills.",
     ]);
+  });
+
+  it("keeps a partial that a blank retry saved by an older version follows, until a retry has text", async () => {
+    const { store, repository } = await openRepository();
+    const conversation = await SqliteConversationStore.open({
+      repository,
+      compaction: idleCompaction(),
+      timezone: () => "Europe/Madrid",
+      now: () => NOW,
+    });
+    const lineage = {
+      templateHash: "template",
+      assembledHash: "assembled",
+      provider: "stub",
+      model: "stub-model",
+      lineageVersion: "1",
+    };
+    const input = (completedAt: string, coachText: string) => ({
+      chatId: "desktop",
+      turnId: "turn-retried",
+      completedAt,
+      athleteText: "How should I build up?",
+      coachText,
+    });
+    conversation.appendTurn(
+      "How should I build up?",
+      "Start with an easy",
+      lineage,
+      "turn-retried",
+    );
+    await conversation.appendTurnRecord(
+      "turn-interrupted",
+      input("1999-01-05T07:00:00.000Z", "Start with an easy"),
+    );
+    await repository.insertEntries([
+      {
+        id: "turn-retried:attempt:2",
+        kind: "turn-interrupted",
+        occurredAtMs: Date.parse("1999-01-05T07:01:00.000Z"),
+        localDay: "1999-01-05",
+        displayJson: JSON.stringify({
+          version: 1,
+          kind: "turn-interrupted",
+          ...input("1999-01-05T07:01:00.000Z", ""),
+        }),
+        modelJson: null,
+        modelTokens: 0,
+        source: "live",
+      },
+    ]);
+    const search = createTimelineSearch({
+      store,
+      timeline: repository,
+      timezone: () => "Europe/Madrid",
+      now: () => NOW,
+    });
+    const searchCoach = async () =>
+      (await search.conversationSearch.search({ query: "easy", limit: 10 })).snippets.map(
+        ({ text }) => text,
+      );
+    const loaded = async () =>
+      (await conversation.load()).messages.map(({ content }) => String(content));
+
+    expect(await latestTurns(repository)).toEqual([
+      { coachText: "Start with an easy", delivery: "interrupted" },
+      { coachText: "", delivery: "interrupted" },
+    ]);
+    expect((await loaded()).filter((text) => text.includes("How should I build up?"))).toHaveLength(
+      1,
+    );
+    expect(await loaded()).toContain("Start with an easy");
+    expect(await searchCoach()).toEqual(["Start with an easy"]);
+
+    conversation.appendTurn(
+      "How should I build up?",
+      "Start with an easy hour.",
+      lineage,
+      "turn-retried",
+    );
+    await conversation.appendTurnRecord(
+      "turn-completed",
+      input("1999-01-05T07:02:00.000Z", "Start with an easy hour."),
+    );
+
+    expect(await latestTurns(repository)).toEqual([
+      { coachText: "Start with an easy", delivery: "retried" },
+      { coachText: "", delivery: "retried" },
+      { coachText: "Start with an easy hour.", delivery: "complete" },
+    ]);
+    expect(await loaded()).not.toContain("Start with an easy");
+    expect(await searchCoach()).toEqual(["Start with an easy hour."]);
   });
 
   it("moves every attempt of a retried legacy turn and marks the retried ones", async () => {

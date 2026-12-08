@@ -956,6 +956,73 @@ describe("chat view adapter", () => {
     },
   );
 
+  it.each([
+    ["is stopped again with text", "Stopped again with more", ["Stopped again with more"]],
+    ["fails after some text", null, ["The recovery ride stayed controlled until", "Failed draft"]],
+  ])(
+    "after a restart, a retry that %s replaces the saved partial only once it is saved",
+    (_label, stoppedText, coachTexts) => {
+      const published: ChatSurfaceState[] = [];
+      const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+      let live = reduceChatState(EMPTY_CHAT_STATE, {
+        type: "submit",
+        requestKey: 1,
+        occurredAtMs: 0,
+        userMessage: "Recheck the recovery ride.",
+        userMessageId: "m1",
+        assistantMessageId: "m2",
+        includeUser: false,
+      });
+      live = reduceChatState(live, { type: "bind-turn", requestKey: 1, turnId: "turn-retried" });
+      live =
+        stoppedText === null
+          ? reduceChatState(
+              reduceChatState(live, {
+                type: "event",
+                requestKey: 1,
+                event: { type: "text_delta", turnId: "turn-retried", delta: "Failed draft" },
+              }),
+              { type: "fail", requestKey: 1, copy: "failed" },
+            )
+          : reduceChatState(live, {
+              type: "event",
+              requestKey: 1,
+              event: {
+                type: "interrupted",
+                turnId: "turn-retried",
+                chatId: "desktop",
+                text: stoppedText,
+              },
+            });
+      const entries = [stoppedAttempt];
+
+      adapter.view.render(
+        { ...live, messages: mergeHydratedMessages(live.messages, entries) },
+        controls({
+          hydration: {
+            status: "ready",
+            hasEarlier: false,
+            hasLater: false,
+            revision: 2,
+            change: "initial",
+            items: timelineItems(entries),
+          },
+        }),
+      );
+
+      const timelineMessages =
+        published
+          .at(-1)
+          ?.timeline.flatMap((item) => (item.kind === "message" ? [item.message] : [])) ?? [];
+      expect(
+        timelineMessages.filter(({ role }) => role === "athlete").map(({ text }) => text),
+      ).toEqual(["Recheck the recovery ride."]);
+      expect(
+        timelineMessages.filter(({ role }) => role === "coach").map(({ text }) => text),
+      ).toEqual(coachTexts);
+    },
+  );
+
   function renderTimeline(state: ChatState, entries: readonly TranscriptPageEntry[]) {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });

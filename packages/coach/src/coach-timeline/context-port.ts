@@ -15,7 +15,7 @@ import type {
   CoachTimelineRepository,
 } from "@enduragent/kernel/store";
 import { messagesOf, type SessionLine } from "./model-lines.js";
-import { supersededTurnEntryIds, TIMELINE_CHAT_ID } from "./records.js";
+import { retriedTurnSeqs, TIMELINE_CHAT_ID } from "./records.js";
 
 const EPISODES_READ = 16;
 
@@ -131,12 +131,12 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
       const newest = episodes[episodes.length - 1];
       const afterSeq = Math.max(state.originSeq - 1, newest?.lastSeq ?? 0);
       const entries = await repository.readModelEntries(afterSeq);
-      const superseded = await supersededTurnEntryIds(repository, entries);
+      const superseded = await retriedTurnSeqs(repository, entries);
       const retried = options?.retryingTurnId;
       const tail: ContextEntry[] = [];
       for (const entry of entries)
         tail.push(
-          await project(entry, superseded.has(entry.id) || isRetriedAttempt(entry, retried)),
+          await project(entry, superseded.has(entry.seq) || isRetriedAttempt(entry, retried)),
         );
       return {
         originSeq: state.originSeq,
@@ -155,11 +155,11 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
     async readFlushWindow(afterSeq, throughSeq) {
       const flushedByLegacyChat = await repository.readLegacyFlushedThroughSeq();
       const entries = await repository.readEntriesInRange(afterSeq + 1, throughSeq);
-      const superseded = await supersededTurnEntryIds(repository, entries);
+      const superseded = await retriedTurnSeqs(repository, entries);
       return withToolResultsAdjacent(
         entries
           .filter((entry) => entry.source !== "migrated" || entry.seq > flushedByLegacyChat)
-          .filter((entry) => !superseded.has(entry.id))
+          .filter((entry) => !superseded.has(entry.seq))
           .flatMap(flushMessages),
       );
     },

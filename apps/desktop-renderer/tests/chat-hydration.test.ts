@@ -236,6 +236,21 @@ describe("coach timeline hydration", () => {
     ]);
   });
 
+  it("keeps a stopped reply when the only later attempt of its turn saved no text", () => {
+    const stopped = turn("turn-stopped", { coachText: "Partial", delivery: "interrupted" });
+    const blank = turn("turn-stopped", {
+      completedAt: "2001-01-01T00:01:00.000Z",
+      coachText: "",
+      delivery: "interrupted",
+    });
+
+    expect(mergeHydratedMessages([], [stopped, blank]).map(({ id, text }) => [id, text])).toEqual([
+      ["history:athlete:turn-stopped", "Athlete turn-stopped"],
+      ["history:coach:turn-stopped", "Partial"],
+      ["history:coach:turn-stopped:attempt:2", ""],
+    ]);
+  });
+
   it("deduplicates a hydrated turn against live rows by turn identity", () => {
     const live: readonly ChatTranscriptMessage[] = [
       {

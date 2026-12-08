@@ -146,9 +146,23 @@ export function retriedAttempts(
     ) {
       retried.add(index);
     }
-    laterTurns.add(entry.turnId);
+    if (entry.delivery === undefined || /\S/u.test(entry.coachText)) laterTurns.add(entry.turnId);
   }
   return retried;
+}
+
+export function savedReplyTurnIds(messages: readonly ChatTranscriptMessage[]): ReadonlySet<string> {
+  return new Set(
+    messages.flatMap((message) =>
+      message.historical !== true &&
+      message.role === "coach" &&
+      message.turnId !== undefined &&
+      /\S/u.test(message.text) &&
+      (message.delivery === "complete" || message.stopped === true)
+        ? [message.turnId]
+        : [],
+    ),
+  );
 }
 
 export function mergeHydratedMessages(

@@ -173,21 +173,40 @@ export function turnEntryId(turnId: string, attempt: number): string {
   return attempt === 1 ? turnId : `${turnId}:attempt:${attempt}`;
 }
 
-export async function supersededTurnEntryIds(
+const ATTEMPT_BATCH = 8;
+
+async function turnAttempts(
   repository: Pick<CoachTimelineRepository, "readEntriesById">,
-  entries: readonly CoachTimelineEntry[],
-): Promise<ReadonlySet<string>> {
-  const nextAttempts = new Map<string, string>();
-  for (const entry of entries) {
-    if (entry.kind !== "turn-interrupted") continue;
-    const { turnId } = JSON.parse(entry.displayJson) as TranscriptTurnRecord;
-    const attempt = entry.id === turnId ? 1 : Number(entry.id.slice(`${turnId}:attempt:`.length));
-    if (!Number.isInteger(attempt)) continue;
-    nextAttempts.set(turnEntryId(turnId, attempt + 1), entry.id);
+  turnId: string,
+): Promise<CoachTimelineEntry[]> {
+  const attempts: CoachTimelineEntry[] = [];
+  for (let first = 1; ; first += ATTEMPT_BATCH) {
+    const ids = Array.from({ length: ATTEMPT_BATCH }, (_, n) => turnEntryId(turnId, first + n));
+    const found = await repository.readEntriesById(ids);
+    attempts.push(...found);
+    if (found.length < ATTEMPT_BATCH) return attempts.sort((a, b) => a.seq - b.seq);
   }
-  if (nextAttempts.size === 0) return new Set();
-  const found = await repository.readEntriesById([...nextAttempts.keys()]);
-  return new Set(found.flatMap((entry) => nextAttempts.get(entry.id) ?? []));
+}
+
+export async function retriedTurnSeqs(
+  repository: Pick<CoachTimelineRepository, "readEntriesById">,
+  entries: readonly Pick<CoachTimelineEntry, "displayJson">[],
+): Promise<ReadonlySet<number>> {
+  const turnIds = new Set<string>();
+  for (const entry of entries) {
+    const record = JSON.parse(entry.displayJson) as TimelineRecord;
+    if (record.kind === "turn-interrupted") turnIds.add(record.turnId);
+  }
+  const retried = new Set<number>();
+  for (const turnId of turnIds) {
+    let replaced = false;
+    for (const attempt of (await turnAttempts(repository, turnId)).reverse()) {
+      const record = JSON.parse(attempt.displayJson) as TranscriptTurnRecord;
+      if (replaced && record.kind === "turn-interrupted") retried.add(attempt.seq);
+      if (record.kind === "turn-completed" || /\S/u.test(record.coachText)) replaced = true;
+    }
+  }
+  return retried;
 }
 
 export function entryIdOf(record: Exclude<TimelineRecord, TranscriptTurnRecord>): string {
