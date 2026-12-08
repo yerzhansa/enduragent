@@ -31,20 +31,20 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/alibaba": "^1.0.78",
+    "@ai-sdk/alibaba": "^1.0.80",
     "@ai-sdk/anthropic": "^3.0.69",
     "@ai-sdk/deepseek": "^2.0.84",
     "@ai-sdk/google": "^3.0.63",
     "@ai-sdk/openai": "^3.0.52",
     "@ai-sdk/openai-compatible": "^2.0.96",
     "@ai-sdk/provider-utils": "^4.0.69",
-    "@anthropic-ai/claude-agent-sdk": "0.3.332",
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
     "@enduragent/coach-contract": "workspace:*",
     "@enduragent/i18n": "workspace:*",
     "@enduragent/kernel": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@openrouter/ai-sdk-provider": "^2.9.1",
-    "@opentelemetry/api": "1.9.0",
+    "@opentelemetry/api": "1.10.0",
     "ai": "^6.0.158",
     "intervals-icu-api": "^0.4.0",
     "zod": "^4.6.7"
