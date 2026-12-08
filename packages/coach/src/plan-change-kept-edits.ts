@@ -9,7 +9,6 @@ import {
   type PlanChangeIntent,
   type PlanChangeKeptEdit,
   type PlanChangeModel,
-  type PlanCreationDraft,
 } from "@enduragent/coach-contract";
 import {
   changeSetTargetView,
@@ -21,6 +20,7 @@ import {
   type IcuCopy,
 } from "@enduragent/engine/calendar";
 import { canonicalJson } from "@enduragent/kernel/archive";
+import { planTotals } from "@enduragent/sport-cycling";
 import {
   createPlanCalendarMirrorRepository,
   createPlanChangeRepository,
@@ -332,17 +332,6 @@ export async function reproposeAfterKeep(
   });
 }
 
-function minutesByWeek(draft: PlanCreationDraft) {
-  const weeks = draft.weeks.map((week) => ({
-    number: week.number,
-    minutes: week.workouts.reduce(
-      (sum, workout) => sum + (workout.date === null ? 0 : workout.minutes),
-      0,
-    ),
-  }));
-  return { plan: weeks.reduce((sum, week) => sum + week.minutes, 0), weeks };
-}
-
 function keepingEdits(
   snapshotJson: string,
   afterSnapshotJson: string,
@@ -383,7 +372,7 @@ function keepingEdits(
   return {
     afterSnapshotJson: canonicalJson(after),
     diff,
-    totals: { before: envelope.totals.before, after: minutesByWeek(after) },
+    totals: { before: envelope.totals.before, after: planTotals(after) },
   };
 }
 

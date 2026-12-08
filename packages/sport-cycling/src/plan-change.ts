@@ -8,6 +8,7 @@ import {
 import { rulesFor, type CreationLimits } from "./creation-limits.js";
 import {
   combinedLimits,
+  datedMinutes,
   everyDayLimit,
   keepFtpTestsFit,
   weekdayLimit,
@@ -49,10 +50,10 @@ export interface ScheduleChangeTotals {
 }
 
 function totalMinutes(workouts: Workout[]): number {
-  return workouts.reduce((sum, workout) => sum + (workout.date === null ? 0 : workout.minutes), 0);
+  return workouts.reduce((sum, workout) => sum + workout.minutes, 0);
 }
 
-function totals(draft: CreationDraft): ScheduleChangeTotals["before"] {
+export function planTotals(draft: CreationDraft): ScheduleChangeTotals["before"] {
   const weeks = draft.weeks.map((week) => ({
     number: week.number,
     minutes: totalMinutes(week.workouts),
@@ -122,7 +123,7 @@ export function changeResult<Draft extends CreationDraft>(
   }
   const { inputFingerprint: _input, outputFingerprint: _output, ...snapshot } = after;
   after.outputFingerprint = digest(snapshot);
-  return { after, diff, totals: { before: totals(draft), after: totals(after) } };
+  return { after, diff, totals: { before: planTotals(draft), after: planTotals(after) } };
 }
 
 export function applyScheduleIntent<Draft extends CreationDraft>(
@@ -283,7 +284,7 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
   for (const week of after.weeks) {
     if (intent.kind === "weekly-duration") {
       const budgetMinutes = Math.floor(intent.hours * 60);
-      let used = totalMinutes(week.workouts);
+      let used = datedMinutes(week.workouts);
       for (const workout of [...week.workouts].reverse()) {
         if (!trims(workout) || used <= budgetMinutes) continue;
         const remaining = workout.minutes - (used - budgetMinutes);
