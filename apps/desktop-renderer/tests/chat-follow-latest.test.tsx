@@ -91,8 +91,7 @@ function atBottom(view: HTMLElement): boolean {
   return view.scrollTop >= view.scrollHeight - view.clientHeight;
 }
 
-// Each rendered timeline row is ROW_HEIGHT tall, so the conversation grows as rows arrive.
-function layOutRows(): () => void {
+function layOutEachRowAtRowHeight(): () => void {
   const spies = [
     vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body),
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
@@ -123,7 +122,7 @@ describe("Coach page follows the newest message", () => {
       chatActions: null,
       onboarding: READY_ONBOARDING,
     });
-    restoreLayout = layOutRows();
+    restoreLayout = layOutEachRowAtRowHeight();
   });
 
   afterEach(() => {

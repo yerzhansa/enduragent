@@ -115,7 +115,7 @@ export function createChatScrollAnchor(): ChatScrollAnchor {
   let captured: ScrollMetrics | null = null;
   let reanchorPending = false;
   let following = true;
-  let detach = (): void => {};
+  let detach: (() => void) | null = null;
 
   const remember = (): void => {
     if (host !== null && !hidden(host)) following = nearLatest(host);
@@ -127,8 +127,8 @@ export function createChatScrollAnchor(): ChatScrollAnchor {
 
   return {
     attach(element) {
-      detach();
-      detach = () => {};
+      detach?.();
+      detach = null;
       host = element;
       captured = null;
       reanchorPending = element !== null;
