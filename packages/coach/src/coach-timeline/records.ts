@@ -12,7 +12,11 @@ import {
   type TranscriptPageTurn,
 } from "@enduragent/coach-contract";
 import type { TranscriptDecisionRecord, TranscriptTurnRecord } from "@enduragent/core";
-import type { CoachTimelineEntryKind } from "@enduragent/kernel/store";
+import type {
+  CoachTimelineEntry,
+  CoachTimelineEntryKind,
+  CoachTimelineRepository,
+} from "@enduragent/kernel/store";
 
 export const TIMELINE_CHAT_ID = "desktop";
 export const MAX_RECORD_BYTES = 262_144;
@@ -167,6 +171,23 @@ export function decisionEntryId(
 
 export function turnEntryId(turnId: string, attempt: number): string {
   return attempt === 1 ? turnId : `${turnId}:attempt:${attempt}`;
+}
+
+export async function supersededTurnEntryIds(
+  repository: Pick<CoachTimelineRepository, "readEntriesById">,
+  entries: readonly CoachTimelineEntry[],
+): Promise<ReadonlySet<string>> {
+  const nextAttempts = new Map<string, string>();
+  for (const entry of entries) {
+    if (entry.kind !== "turn-interrupted") continue;
+    const { turnId } = JSON.parse(entry.displayJson) as TranscriptTurnRecord;
+    const attempt = entry.id === turnId ? 1 : Number(entry.id.slice(`${turnId}:attempt:`.length));
+    if (!Number.isInteger(attempt)) continue;
+    nextAttempts.set(turnEntryId(turnId, attempt + 1), entry.id);
+  }
+  if (nextAttempts.size === 0) return new Set();
+  const found = await repository.readEntriesById([...nextAttempts.keys()]);
+  return new Set(found.flatMap((entry) => nextAttempts.get(entry.id) ?? []));
 }
 
 export function entryIdOf(record: Exclude<TimelineRecord, TranscriptTurnRecord>): string {

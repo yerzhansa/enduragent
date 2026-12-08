@@ -366,7 +366,7 @@ describe("chat view adapter", () => {
     ]);
   });
 
-  it("preserves an attachment-only athlete row once across retry attempts", () => {
+  it("preserves an attachment-only athlete row once and shows only the newest retry attempt", () => {
     const attachments = [
       {
         attachmentId: "attachment-retry",
@@ -402,14 +402,6 @@ describe("chat view adapter", () => {
         delivery: "complete",
         historical: true,
         attachments,
-      },
-      {
-        id: "history:coach:turn-retry",
-        turnId: "turn-retry",
-        role: "coach",
-        text: "Interrupted response.",
-        delivery: "interrupted",
-        historical: true,
       },
       {
         id: "history:coach:turn-retry:attempt:2",
@@ -451,20 +443,6 @@ describe("chat view adapter", () => {
           delivery: "complete",
           historical: true,
           attachments,
-        },
-      },
-      {
-        kind: "message",
-        message: {
-          id: "history:coach:turn-retry",
-          occurredAtMs: Date.parse("1998-08-24T08:05:00.000Z"),
-          localDay: "1998-08-24",
-          seq: 1,
-          turnId: "turn-retry",
-          role: "coach",
-          text: "Interrupted response.",
-          delivery: "interrupted",
-          historical: true,
         },
       },
       {
@@ -911,7 +889,7 @@ describe("chat view adapter", () => {
     ["before the page reloads", [stoppedAttempt]],
     ["after the page reloads with the retried reply", [stoppedAttempt, retriedAttempt]],
   ])(
-    "keeps a restored turn's athlete message and stopped reply beside its live retry %s",
+    "keeps a restored turn's athlete message and replaces its stopped reply with the live retry %s",
     (_label, entries) => {
       const published: ChatSurfaceState[] = [];
       const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
@@ -966,12 +944,6 @@ describe("chat view adapter", () => {
           turnId: "turn-retried",
           role: "athlete",
           text: "Recheck the recovery ride.",
-          historical: true,
-        },
-        {
-          turnId: "turn-retried",
-          role: "coach",
-          text: "The recovery ride stayed controlled until",
           historical: true,
         },
         {
@@ -1088,14 +1060,13 @@ describe("chat view adapter", () => {
 
     expect(renderTimeline(live, [stopped])).toEqual([
       { role: "athlete", text: "Yes", historical: true },
-      { role: "coach", text: "Stopped", historical: true },
       { role: "coach", text: "Finished.", historical: false },
       { role: "athlete", text: "Yes", historical: false },
       { role: "coach", text: "Noted.", historical: false },
     ]);
   });
 
-  it("keeps a stopped reply that the retried reply repeats word for word", () => {
+  it("shows a retried reply that repeats the stopped words once", () => {
     const live: ChatState = {
       ...EMPTY_CHAT_STATE,
       messages: [
@@ -1113,7 +1084,6 @@ describe("chat view adapter", () => {
 
     expect(renderTimeline(live, [stopped])).toEqual([
       { role: "athlete", text: "Recheck the ride.", historical: true },
-      { role: "coach", text: "Same words.", historical: true },
       { role: "coach", text: "Same words.", historical: false },
     ]);
   });
@@ -1509,7 +1479,7 @@ describe("chat view adapter", () => {
     });
   });
 
-  it("projects one historical athlete row and every Coach retry attempt", () => {
+  it("projects one historical athlete row and only the newest Coach retry attempt", () => {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
     const interrupted = {
@@ -1561,12 +1531,6 @@ describe("chat view adapter", () => {
         role: "athlete",
         text: "First",
         delivery: "complete",
-      },
-      {
-        id: "history:coach:persisted-retry",
-        role: "coach",
-        text: "Partial",
-        delivery: "interrupted",
       },
       {
         id: "history:coach:persisted-retry:attempt:2",

@@ -133,6 +133,24 @@ export function transcriptEntries(
   );
 }
 
+export function retriedAttempts(
+  entries: readonly TimelinePageItem["entry"][],
+): ReadonlySet<number> {
+  const laterTurns = new Set<string>();
+  const retried = new Set<number>();
+  for (const [index, entry] of [...entries.entries()].reverse()) {
+    if (entry.kind !== "turn") continue;
+    if (
+      entry.delivery === "retried" ||
+      (entry.delivery === "interrupted" && laterTurns.has(entry.turnId))
+    ) {
+      retried.add(index);
+    }
+    laterTurns.add(entry.turnId);
+  }
+  return retried;
+}
+
 export function mergeHydratedMessages(
   liveMessages: readonly ChatTranscriptMessage[],
   entries: readonly TranscriptPageEntry[],
@@ -146,7 +164,8 @@ export function mergeHydratedMessages(
     ),
   );
   const turnAttempts = new Map<string, number>();
-  const history = entries.flatMap((entry): readonly ChatTranscriptMessage[] => {
+  const retried = retriedAttempts(entries);
+  const history = entries.flatMap((entry, index): readonly ChatTranscriptMessage[] => {
     if (entry.kind === "turn") {
       if (liveTurnIds.has(entry.turnId)) return [];
       const attempt = (turnAttempts.get(entry.turnId) ?? 0) + 1;
@@ -159,12 +178,13 @@ export function mergeHydratedMessages(
         turnId: entry.turnId,
         role: "coach",
         text: entry.coachText,
-        delivery: entry.delivery ?? "complete",
+        delivery: entry.delivery === "interrupted" ? "interrupted" : "complete",
         historical: true,
         ...(entry.planReference === undefined ? {} : { planReference: entry.planReference }),
         ...(entry.planHandoff === undefined ? {} : { planHandoff: entry.planHandoff }),
       };
-      if (attempt > 1) return [coach];
+      const coachRows = retried.has(index) ? [] : [coach];
+      if (attempt > 1) return coachRows;
       return [
         ...(/\S/u.test(entry.athleteText) || (entry.attachments?.length ?? 0) > 0
           ? [
@@ -179,7 +199,7 @@ export function mergeHydratedMessages(
               },
             ]
           : []),
-        coach,
+        ...coachRows,
       ];
     }
     if (
