@@ -137,6 +137,7 @@ async function confirmOneEasyRide(scenario: Scenario): Promise<void> {
     .getByRole("region", { name: "Make one ride easy", exact: true })
     .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
   await expect(pending).toBeVisible();
+  await pending.getByRole("heading").scrollIntoViewIfNeeded();
   const change = (await scenario.backend.library()).changes.find(
     (candidate) => candidate.status === "pending",
   );
@@ -147,9 +148,16 @@ async function confirmOneEasyRide(scenario: Scenario): Promise<void> {
   });
 }
 
+function weekdayOf(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "long",
+    timeZone: "UTC",
+  });
+}
+
 function weekdayAndDay(date: string): RegExp {
   const day = new Date(`${date}T00:00:00Z`);
-  const weekday = day.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  const weekday = weekdayOf(date);
   return new RegExp(
     `^Please change my ride on (?=.*${weekday})(?=.*\\b${day.getUTCDate()}\\b).*:$`,
     "u",
@@ -208,8 +216,7 @@ test("a change typed in Coach after Activate reaches Plan Change", async ({
   const stop = await record(scenario, testInfo);
   try {
     const page = scenario.page;
-    const text =
-      "Please make next week's Tuesday controlled effort an easy endurance ride instead.";
+    const text = `Please make next week's ${weekdayOf(scenario.hard.date)} controlled effort an easy endurance ride instead.`;
     scenario.backend.replyNext({
       text: "I sent that to Plan Change below.",
       requestsPlanChange: true,
