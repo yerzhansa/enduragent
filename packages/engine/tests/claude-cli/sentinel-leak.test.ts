@@ -139,7 +139,7 @@ describe.each(BILLING_MODES)("claude-cli sentinel leak scan (%s billing)", (bill
   });
 
   it("keeps the sentinel out of the version probe's success output", async () => {
-    fake = await createFakeClaude({ version: "2.1.220" });
+    fake = await createFakeClaude({ version: "2.1.248" });
 
     const version = await probeVersion(fake.binaryPath, {
       baseEnv: pollutedEnv(),
@@ -147,7 +147,7 @@ describe.each(BILLING_MODES)("claude-cli sentinel leak scan (%s billing)", (bill
       workingArea: fixedClaudeWorkingArea(dirname(fake.binaryPath)),
     });
 
-    expect(version).toBe("2.1.220");
+    expect(version).toBe("2.1.248");
     expect(version).not.toContain(SENTINEL);
     expect(sentinelBearingKeys(await fake.readEnv())).toEqual(
       billing === "api-key" ? ["ANTHROPIC_API_KEY"] : [],

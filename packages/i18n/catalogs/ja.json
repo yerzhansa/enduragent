@@ -1426,7 +1426,6 @@
     },
     "commands": {
       "plan": "チャットでプランの作成を開始",
-      "review": "前回のセッションを振り返る",
       "status": "現在のフィットネス、ファティーグ、フォームを確認",
       "sync": "{{intervals}}からトレーニングデータを強制更新",
       "update": "アップデートを確認してインストール",
@@ -1529,7 +1528,7 @@
       "feedbackTooLong": "メモは4000文字以内にしてください。送信されていません。",
       "feedbackUsage": "/feedback のあとにメモを送ってください。",
       "addCredits": "クレジットを追加",
-      "discardMessage": "破棄",
+      "discardMessage": "閉じる",
       "discardMessageLabel": "メッセージを破棄"
     },
     "planChange": {
@@ -1604,9 +1603,14 @@
       "ftpTestRemovedWeeklyHours": "削除済み: プランの残りの週に、週あたりの時間内で実施できる週がありません。",
       "ftpWatts": "FTP（ワット）",
       "futureChanges": "変更は、今後の未完了のトレーニングに適用されます。",
-      "historicalEvidence": "過去の根拠を確認",
+      "historicalEvidence": "この変更の理由",
       "history": "プランの変更履歴",
-      "historySummary": "以前の判断も引き続き確認できます。",
+      "historyLine": {
+        "applied": "この変更はプランに反映されています。",
+        "cancelled": "トレーニングは変更されていません。",
+        "stale": "先にプランが変更されたため、これは適用されませんでした。",
+        "superseded": "この変更はより新しい変更に置き換えられました。"
+      },
       "keptEdit": {
         "approve_other": "{{count}}件の変更を承認",
         "changed": "{{date}}にintervals.icuで{{day}}のワークアウトを変更し、自分の変更を維持しました。承認すると、代わりにコーチの内容になります。",
@@ -1637,11 +1641,11 @@
       "paused": "同期されたトレーニングデータが{{hours}}時間以上前のため、プランの変更を一時停止しています。接続を更新してから、新しいプレビューを取得してください。",
       "planTotals": "プランの合計",
       "premiseLabel": "{{label}} · {{source}}",
-      "readDifference": "この差分を確認",
+      "readDifference": "変更内容を見る",
       "renamedDifference": "{{before}} → {{after}} · {{name}}",
       "restoreSummary": "プレビューに示した今後のトレーニングを復元します。完了済みと過去のトレーニングは変更されません。",
       "reviewNotice": "確定する前に、変更内容を詳しく確認してください。",
-      "reviewSummary": "この差分を詳しく確認してください。確定するまでトレーニングは変更されません。",
+      "reviewSummary": "これらの変更を適用するまで、トレーニングは変わりません。",
       "reviewWorkout": "{{name}}を確認",
       "section": "プランの変更",
       "separateCreation": "別に進めているプラン作成は引き続き開いています。",
@@ -1656,6 +1660,7 @@
       "title": "プランの変更",
       "today": "今日",
       "totals": "変更前と変更後の合計",
+      "unchangedWeeks_other": "第{{weeks}}週は変わりません。",
       "undated": "日付未定",
       "undo": "元に戻す",
       "viewEvidence": "根拠を表示",
@@ -1910,6 +1915,7 @@
         "looksRight": "これでOK",
         "more": "増やす",
         "noHistory": "基準の週を選んでください。intervals.icuには直近{{weeks}}週間のライドがありません。",
+        "notConnected": "基準の週を選んでください。まだトレーニングデータが接続されていません。",
         "ownWeek": "自分で設定する週",
         "presetDetail": "{{days}} · 最長{{longest}}",
         "presetTitle_other": "{{days}}日 · 週{{hours}}",

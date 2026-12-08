@@ -2908,10 +2908,6 @@
       "sourceHash": "504b509bc1bec61b8ca9f82a8315ae029c39e02f84248574777d91120588a486",
       "translatedBy": "model"
     },
-    "chat.commands.review": {
-      "sourceHash": "bb77d7268da2a6c3f314a223452582ea7cc7b6b2937ac26ce4fb2c067d60e1d2",
-      "translatedBy": "model"
-    },
     "chat.commands.status": {
       "sourceHash": "cfc52f3d2563a4db30013be26573cd277f58c648c0d74937c1583c30da6bd431",
       "translatedBy": "model"
@@ -3397,15 +3393,11 @@
       "translatedBy": "model"
     },
     "chat.planChange.historicalEvidence": {
-      "sourceHash": "887be68c02270886f080f1265dc78b4fcd4e43ee5e73085ce4567fc09b005ce8",
+      "sourceHash": "c41a3fe1665f6d9ad49d44e5eb189c1ce5fd8612d8f139a4c16c44b0e9551945",
       "translatedBy": "model"
     },
     "chat.planChange.history": {
       "sourceHash": "18160f06cb3194bc170b77ab90bb0cefbe1599a80fc7d7909aa46ccc34703230",
-      "translatedBy": "model"
-    },
-    "chat.planChange.historySummary": {
-      "sourceHash": "c62c49ed24792b2ea8f7e0dca7b8171aced68d48b46ba7a7e76530d9acf5605f",
       "translatedBy": "model"
     },
     "chat.planChange.keptEdit.approve_other": {
@@ -3513,7 +3505,7 @@
       "translatedBy": "model"
     },
     "chat.planChange.readDifference": {
-      "sourceHash": "599ae10daf4106601cea038ccea3b9f917a18cd0d799439ebc5b188e343ea598",
+      "sourceHash": "e26ab4442124c2c9501dafcde7be268b801e7b7e690636114897cfd77c58cb9a",
       "translatedBy": "model"
     },
     "chat.planChange.renamedDifference": {
@@ -3529,7 +3521,7 @@
       "translatedBy": "model"
     },
     "chat.planChange.reviewSummary": {
-      "sourceHash": "62452247c57c78525dae395048923083682213b1f33e59910dfa20f626ecc28b",
+      "sourceHash": "b488870060066c05f8c45cddb79f983308ae6822af836243e876905ca3f8feb8",
       "translatedBy": "model"
     },
     "chat.planChange.reviewWorkout": {
@@ -3578,6 +3570,10 @@
     },
     "chat.planChange.totals": {
       "sourceHash": "e248e7cd18613b65992397f4087e4f1957970f862b3c0ed58a7f9dab9e51ffd3",
+      "translatedBy": "model"
+    },
+    "chat.planChange.unchangedWeeks_other": {
+      "sourceHash": "c5ff9ff0b157d0caf7a2884b4fc5074b564e6e05697a880082c2c9af690b451e",
       "translatedBy": "model"
     },
     "chat.planChange.undated": {
@@ -4450,6 +4446,10 @@
     },
     "chat.planCreation.week.noHistory": {
       "sourceHash": "fc69e0b331c6f3a97dd416cb04a4c57c7483522e966a93b700dcd2158ac1963b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.notConnected": {
+      "sourceHash": "33a1f3b621070470ec7ba56f35b252408667477f4073e1c974dbab26d81cb3f2",
       "translatedBy": "model"
     },
     "chat.planCreation.week.ownWeek": {
@@ -8537,7 +8537,7 @@
       "translatedBy": "model"
     },
     "chat.notice.discardMessage": {
-      "sourceHash": "eb1a70e39274bb762b5d7c1adb5debeea2b05e12af28207f21a375b596853273",
+      "sourceHash": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "translatedBy": "model"
     },
     "chat.notice.discardMessageLabel": {
@@ -10394,6 +10394,22 @@
     },
     "plan.calendar.details.replaceInfoLabel": {
       "sourceHash": "a6198024283e3f5ab3ce3a88ebb5d13a369d912db70d54eeb64a0b18e65f50f1",
+      "translatedBy": "model"
+    },
+    "chat.planChange.historyLine.applied": {
+      "sourceHash": "eb0c1ed1c33db4d91f10d14a88a42d25ad575723b79dc2e2d061b62608c905d0",
+      "translatedBy": "model"
+    },
+    "chat.planChange.historyLine.cancelled": {
+      "sourceHash": "ab53bd18c11852ac967ce6845c6c279e80aa7d03f633276ee06fcc889ca7f268",
+      "translatedBy": "model"
+    },
+    "chat.planChange.historyLine.stale": {
+      "sourceHash": "053adb7c5e8f01c07470e951e60c2fa720c54ee9024855d549813d849336c1e3",
+      "translatedBy": "model"
+    },
+    "chat.planChange.historyLine.superseded": {
+      "sourceHash": "6436ecb9c76525a77a0e8a3671b65a5fd463de9c7bcc2e38328fddd078834b8b",
       "translatedBy": "model"
     }
   }

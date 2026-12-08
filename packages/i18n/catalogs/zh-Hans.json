@@ -1426,7 +1426,6 @@
     },
     "commands": {
       "plan": "在聊天中开始制定计划",
-      "review": "回顾上次训练",
       "status": "查看当前体能、疲劳和状态",
       "sync": "强制刷新来自 {{intervals}} 的训练数据",
       "update": "检查并安装更新",
@@ -1529,7 +1528,7 @@
       "feedbackTooLong": "请将备注控制在 4000 个字符以内。未发送任何内容。",
       "feedbackUsage": "发送 /feedback，后接你的备注。",
       "addCredits": "添加额度",
-      "discardMessage": "放弃",
+      "discardMessage": "关闭",
       "discardMessageLabel": "放弃消息"
     },
     "planChange": {
@@ -1604,9 +1603,14 @@
       "ftpTestRemovedWeeklyHours": "已移除：计划中剩余的每一周在每周训练小时数内都没有空间安排。",
       "ftpWatts": "FTP（瓦）",
       "futureChanges": "更改会影响未来尚未完成的训练。",
-      "historicalEvidence": "查看历史依据",
+      "historicalEvidence": "为何做此更改",
       "history": "计划更改历史",
-      "historySummary": "仍可查看此前的决定。",
+      "historyLine": {
+        "applied": "此更改已加入计划。",
+        "cancelled": "训练没有变化。",
+        "stale": "计划已先行更改，因此未应用此项。",
+        "superseded": "较新的更改已取代此项。"
+      },
       "keptEdit": {
         "approve_other": "批准 {{count}} 项更改",
         "changed": "你于 {{date}} 在 intervals.icu 中更改了 {{day}} 的训练课程，并保留了自己的版本。批准后，那天会改用教练的版本。",
@@ -1637,11 +1641,11 @@
       "paused": "同步的训练数据已超过 {{hours}} 小时未更新，计划更改已暂停。请刷新连接后重新请求预览。",
       "planTotals": "计划总计",
       "premiseLabel": "{{label}} · {{source}}",
-      "readDifference": "查看此差异",
+      "readDifference": "查看更改内容",
       "renamedDifference": "{{before}} → {{after}} · {{name}}",
       "restoreSummary": "恢复预览中的未来训练。已完成和过去的训练保持不变。",
       "reviewNotice": "请在确认前查看具体更改。",
-      "reviewSummary": "请查看此处的具体差异。确认前，训练保持不变。",
+      "reviewSummary": "在应用这些更改之前，训练保持不变。",
       "reviewWorkout": "查看 {{name}}",
       "section": "计划更改",
       "separateCreation": "另外进行的计划创建仍未结束。",
@@ -1656,6 +1660,7 @@
       "title": "计划更改",
       "today": "今天",
       "totals": "更改前后总计",
+      "unchangedWeeks_other": "第 {{weeks}} 周保持不变。",
       "undated": "未定日期",
       "undo": "撤销",
       "viewEvidence": "查看依据",
@@ -1910,6 +1915,7 @@
         "looksRight": "没问题",
         "more": "增加",
         "noHistory": "请选择一个基准周；intervals.icu 中没有最近 {{weeks}} 周的骑行记录。",
+        "notConnected": "请选择一个基准周；尚未连接任何训练数据。",
         "ownWeek": "自定义训练周",
         "presetDetail": "{{days}} · 最长 {{longest}}",
         "presetTitle_other": "{{days}} 天 · 每周 {{hours}}",

@@ -162,7 +162,11 @@ describe("AnswerCheckCard", () => {
       expect(onAction).not.toHaveBeenCalled();
       await userEvent.click(screen.getByRole("button", { name: "Change it" }));
       expect(onEdit).toHaveBeenCalledOnce();
-      await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+      expect(
+        screen.queryByRole("button", { name: "Confirm" }),
+        "the interim check does not read as the final confirmation",
+      ).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "See changes" }));
       expect(onAction).toHaveBeenCalledWith("confirm");
     },
   );

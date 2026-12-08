@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   ClaudeCliConfigError,
   ClaudeWorkingAreaError,
@@ -136,6 +139,24 @@ describe("desktop claude-cli status controller", () => {
     });
   });
 
+  it("probes Claude with its state folder inside the athlete home", async () => {
+    const athleteHome = realpathSync(mkdtempSync(join(tmpdir(), "enduragent-claude-state-")));
+    try {
+      const stateDir = join(athleteHome, "claude-cli");
+      const subject = harness({ environment: { ENDURAGENT_HOME: athleteHome } });
+
+      await expect(subject.controller.status()).resolves.toMatchObject({ state: "ready" });
+
+      const state = { baseEnv: { ENDURAGENT_CLAUDE_CLI_STATE_DIR: stateDir } };
+      const versionCall = subject.probeVersion.mock.calls[0] as unknown[] | undefined;
+      expect(versionCall?.[1]).toMatchObject(state);
+      expect(subject.probeAccount.mock.calls[0]?.[0]).toMatchObject(state);
+      if (process.platform !== "win32") expect(statSync(stateDir).mode & 0o777).toBe(0o700);
+    } finally {
+      rmSync(athleteHome, { recursive: true, force: true });
+    }
+  });
+
   it("reports probe-confirmed api-key billing as ready-api-key", async () => {
     const subject = harness({
       settings: settings({ billing: "api-key" }),
@@ -263,12 +284,12 @@ describe("desktop claude-cli status controller", () => {
       platform: "win32",
       environment,
       binary: shim,
-      version: "2.1.220",
+      version: "2.1.248",
     });
 
     await expect(subject.controller.status()).resolves.toMatchObject({
       state: "ready",
-      version: "2.1.220",
+      version: "2.1.248",
     });
     expect(subject.resolveBinary).toHaveBeenCalledWith(
       expect.objectContaining({ env: environment, platform: "win32" }),
@@ -293,7 +314,7 @@ describe("desktop claude-cli status controller", () => {
         SystemRoot: "C:\\Windows",
       },
       binary: "C:\\Users\\Rider\\AppData\\Roaming\\npm\\claude.cmd",
-      version: "2.1.220",
+      version: "2.1.248",
       preflightMcpConfigTransform: () => {
         throw new ClaudeCliConfigError("windows-mcp-config-write", "synthetic transform refusal");
       },

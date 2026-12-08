@@ -1,6 +1,6 @@
 import type { ConversationHistoryScope } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { useId, useRef, useState, type ReactElement } from "react";
+import { useId, useRef, useState, type ReactElement, type RefObject } from "react";
 import {
   Button,
   Dialog,
@@ -35,6 +35,7 @@ const RESULT_COPY = {
 function DeleteHistoryDialog(props: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly trigger: RefObject<HTMLButtonElement | null>;
 }): ReactElement {
   const { say } = usePhrasebook();
   const actions = useEnduragentStore((state) => state.conversationHistoryActions);
@@ -56,6 +57,7 @@ function DeleteHistoryDialog(props: {
         className="w-[min(460px,calc(100vw-32px))] max-w-none gap-0 border-line p-6 shadow-elev-4 sm:max-w-none"
         showCloseButton={false}
         initialFocus={cancel}
+        finalFocus={props.trigger}
         aria-busy={deleting ? "true" : undefined}
         data-delete-history-dialog=""
       >
@@ -134,6 +136,7 @@ export function ConversationHistoryRow(): ReactElement {
   const actions = useEnduragentStore((state) => state.conversationHistoryActions);
   const busy = useEnduragentStore(conversationTurnBusy);
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const detailId = useId();
   const detail =
     summary.status === "loading"
@@ -162,6 +165,7 @@ export function ConversationHistoryRow(): ReactElement {
         </span>
       </div>
       <Button
+        ref={trigger}
         type="button"
         variant="outline"
         size="sm"
@@ -175,7 +179,7 @@ export function ConversationHistoryRow(): ReactElement {
       >
         {say("settings.conversation.history.delete")}
       </Button>
-      <DeleteHistoryDialog open={open} onOpenChange={setOpen} />
+      <DeleteHistoryDialog open={open} onOpenChange={setOpen} trigger={trigger} />
     </div>
   );
 }

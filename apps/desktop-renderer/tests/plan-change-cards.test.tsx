@@ -6,7 +6,7 @@ import type {
   PlanChangePendingCheck,
   PlanChangeWorkout,
 } from "@enduragent/coach-contract";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createChatController } from "../src/chat/controller";
@@ -974,7 +974,7 @@ describe("Plan Change cards", () => {
       within(history)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Read historical evidence", "Undo", "Read this difference"]);
+    ).toEqual(["Why this change", "Undo", "See what changed"]);
     const undo = within(history).getByRole("button", { name: "Undo" });
     await userEvent.click(undo);
     expect(useEnduragentStore.getState().chatActions?.previewPlanChange).toHaveBeenCalledWith({
@@ -995,7 +995,7 @@ describe("Plan Change cards", () => {
       setChanges([change({ status: "applied", undo: { eligible: false, reason } })]);
       render(<PlanChangeCards />);
       expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Read this difference" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "See what changed" })).toBeEnabled();
     },
   );
 
@@ -1021,7 +1021,9 @@ describe("Plan Change cards", () => {
     expect(preview).toHaveTextContent(
       "Restore the previewed future training. Completed and past training stays unchanged.",
     );
-    expect(preview).not.toHaveTextContent("Review this exact difference.");
+    expect(preview).not.toHaveTextContent(
+      "Your training stays the same until you apply these changes.",
+    );
     expect(
       within(preview)
         .getAllByRole("button")
@@ -1309,10 +1311,10 @@ describe("Plan Change cards", () => {
     await userEvent.click(within(source).getByRole("button", { name: "Back" }));
     expect(screen.queryByRole("region", { name: "Source details" })).toBeNull();
     expect(screen.getByText("Superseded", { exact: true })).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Read historical evidence" }));
+    await userEvent.click(screen.getByRole("button", { name: "Why this change" }));
     source = screen.getByRole("region", { name: "Source details" });
     await userEvent.click(within(source).getByRole("button", { name: "Back" }));
-    await userEvent.click(screen.getByRole("button", { name: "Read this difference" }));
+    await userEvent.click(screen.getByRole("button", { name: "See what changed" }));
     const history = screen.getByRole("region", { name: "Source details" });
     expect(
       within(history).getByRole("table", { name: "Affected individual Workouts" }),
@@ -1653,6 +1655,291 @@ describe("Plan Change cards", () => {
   });
 });
 
+const flatWeeks: PlanChangeModel["totals"] = {
+  before: {
+    plan: 600,
+    weeks: [
+      { number: 1, minutes: 300 },
+      { number: 2, minutes: 300 },
+    ],
+  },
+  after: {
+    plan: 600,
+    weeks: [
+      { number: 1, minutes: 300 },
+      { number: 2, minutes: 300 },
+    ],
+  },
+};
+
+describe("chat QA plan cards", () => {
+  it("drops weeks whose minutes do not change and names them in one line", () => {
+    setChanges([
+      change({
+        diff: [
+          { workoutId: workout.id, before: workout, after: { ...workout, minutes: 45 } },
+          {
+            workoutId: nextWorkout.id,
+            before: nextWorkout,
+            after: { ...nextWorkout, minutes: 45 },
+          },
+        ],
+        totals: {
+          before: {
+            plan: 1200,
+            weeks: [
+              { number: 1, minutes: 310 },
+              { number: 2, minutes: 215 },
+              { number: 3, minutes: 330 },
+              { number: 4, minutes: 215 },
+            ],
+          },
+          after: {
+            plan: 1170,
+            weeks: [
+              { number: 1, minutes: 295 },
+              { number: 2, minutes: 215 },
+              { number: 3, minutes: 315 },
+              { number: 4, minutes: 215 },
+            ],
+          },
+        },
+      }),
+    ]);
+    render(<PlanChangeCards />);
+    const preview = screen.getByRole("region", { name: "Limit Wednesday training" });
+    expect(preview).toHaveTextContent(
+      "Your training stays the same until you apply these changes.",
+    );
+    const totals = within(preview).getByRole("table", { name: "Before and after totals" });
+    expect(
+      within(totals)
+        .getAllByRole("rowheader")
+        .map((row) => row.textContent),
+      "unchanged weeks leave the diff",
+    ).toEqual(["Plan totals", "Week 1", "Week 3"]);
+    expect(totals).not.toHaveTextContent("215 min → 215 min");
+    expect(within(preview).getByText("Weeks 2 and 4 stay the same.")).toBeVisible();
+  });
+
+  it("uses the singular line for one unchanged week and no line when every week changes", () => {
+    setChanges([
+      change({
+        diff: [
+          { workoutId: workout.id, before: workout, after: { ...workout, minutes: 45 } },
+          {
+            workoutId: nextWorkout.id,
+            before: nextWorkout,
+            after: { ...nextWorkout, minutes: 45 },
+          },
+        ],
+        totals: {
+          before: {
+            plan: 600,
+            weeks: [
+              { number: 1, minutes: 300 },
+              { number: 2, minutes: 300 },
+            ],
+          },
+          after: {
+            plan: 570,
+            weeks: [
+              { number: 1, minutes: 270 },
+              { number: 2, minutes: 300 },
+            ],
+          },
+        },
+      }),
+    ]);
+    const { unmount } = render(<PlanChangeCards />);
+    expect(screen.getByText("Week 2 stays the same.")).toBeVisible();
+    unmount();
+    setChanges([change()]);
+    render(<PlanChangeCards />);
+    expect(screen.queryByText(/stays? the same\./u)).toBeNull();
+  });
+
+  it.each([
+    {
+      name: "an FTP change rewrites power without changing minutes",
+      intent: { kind: "ftp", watts: 250 } as const,
+      totals: flatWeeks,
+      diff: [workout, nextWorkout].map((ride) => ({
+        workoutId: ride.id,
+        before: { ...ride, power: 200 },
+        after: { ...ride, power: 210 },
+      })),
+    },
+    {
+      name: "a week shortens one ride and lengthens another by the same amount",
+      intent: { kind: "weekday-duration", day: 3, minutes: 30 } as const,
+      totals: flatWeeks,
+      diff: [
+        { workoutId: workout.id, before: workout, after: { ...workout, minutes: 30 } },
+        {
+          workoutId: "workout-three",
+          before: { ...workout, id: "workout-three", date: "1998-09-12" },
+          after: { ...workout, id: "workout-three", date: "1998-09-12", minutes: 90 },
+        },
+      ],
+    },
+    {
+      name: "a shorter event moves into a later week and replaces a ride there",
+      intent: { kind: "weekday-duration", day: 3, minutes: 30 } as const,
+      diff: [
+        {
+          workoutId: "event-ride",
+          before: { ...workout, id: "event-ride", kind: "event" as const, minutes: 45 },
+          after: {
+            ...workout,
+            id: "event-ride",
+            kind: "event" as const,
+            date: "1998-09-19",
+            minutes: 30,
+          },
+        },
+        {
+          workoutId: nextWorkout.id,
+          before: { ...nextWorkout, date: "1998-09-19", minutes: 30 },
+          after: null,
+        },
+      ],
+      totals: {
+        before: {
+          plan: 600,
+          weeks: [
+            { number: 1, minutes: 300 },
+            { number: 2, minutes: 300 },
+          ],
+        },
+        after: {
+          plan: 555,
+          weeks: [
+            { number: 1, minutes: 255 },
+            { number: 2, minutes: 300 },
+          ],
+        },
+      },
+    },
+  ])("keeps every week row when $name", ({ intent, diff, totals: weekTotals }) => {
+    setChanges([
+      change({
+        intent,
+        diff,
+        totals: weekTotals,
+      }),
+    ]);
+    render(<PlanChangeCards />);
+    const totals = screen.getByRole("table", { name: "Before and after totals" });
+    expect(
+      within(totals)
+        .getAllByRole("rowheader")
+        .map((row) => row.textContent),
+      "weeks holding a changed Workout are not called unchanged",
+    ).toEqual(["Plan totals", "Week 1", "Week 2"]);
+    expect(screen.queryByText(/stays? the same\./u)).toBeNull();
+  });
+
+  it.each([
+    ["applied", "This change is in your Plan."],
+    ["cancelled", "Your training didn’t change."],
+    ["superseded", "A newer change replaced this one."],
+    ["stale", "Your Plan changed first, so this wasn’t applied."],
+  ] as const)("says what a %s history card means in its own line", (status, line) => {
+    setChanges([change({ status })]);
+    render(<PlanChangeCards />);
+    const card = screen.getByRole("region", { name: "Limit Wednesday training" });
+    expect(card).toHaveTextContent(line);
+    expect(card).not.toHaveTextContent("Earlier decisions remain readable.");
+  });
+
+  it("closes the Evidence panel when the change leaves Pending", async () => {
+    setChanges([change()]);
+    render(<PlanChangeCards />);
+    await userEvent.click(screen.getByRole("button", { name: "View evidence" }));
+    expect(screen.getByRole("region", { name: "Source details" })).toBeVisible();
+    setChanges([change({ status: "applied", resultRevisionNumber: 2 })]);
+    expect(
+      screen.queryByRole("region", { name: "Source details" }),
+      "Evidence opened on the pending preview closes once the change is applied",
+    ).toBeNull();
+    expect(screen.getByText("This change is in your Plan.")).toBeVisible();
+  });
+});
+
+describe("Plan Change answer box keys", () => {
+  const check: PlanChangePendingCheck = {
+    schemaVersion: 1,
+    checkId: "check-change-keys",
+    commandId: "command-change-keys",
+    sourceVersion: 7,
+    attempt: 1,
+    submission: { field: "change", text: "Cap Tuesdays" },
+    state: "ready",
+    result: {
+      outcome: "ask",
+      title: "How long on Tuesdays?",
+      body: "Tell me the most minutes for Tuesdays.",
+      value: null,
+    },
+  };
+
+  async function openEditor() {
+    const actions = stubActions();
+    const library = useEnduragentStore.getState().planLibrary.value;
+    if (library === null) throw new Error("Plan library fixture is missing");
+    useEnduragentStore.setState({
+      onboarding: READY_ONBOARDING,
+      chatActions: actions,
+      planLibrary: { status: "ready", value: { ...library, pendingChangeCheck: check } },
+    });
+    render(<ChatView />);
+    const dock = screen.getByRole("region", { name: "Plan change dock" });
+    await userEvent.click(within(dock).getByRole("button", { name: "Answer" }));
+    const editor = screen.getByRole("textbox", { name: "Your change" });
+    await userEvent.clear(editor);
+    return { actions, editor, dock };
+  }
+
+  it("submits on Enter and adds a line on Shift+Enter", async () => {
+    const { actions, editor } = await openEditor();
+    await userEvent.type(editor, "Cap Tuesdays{Shift>}{Enter}{/Shift}at 45 minutes");
+    expect(editor).toHaveValue("Cap Tuesdays\nat 45 minutes");
+    expect(actions.previewPlanChange).not.toHaveBeenCalled();
+    await userEvent.type(editor, "{Enter}");
+    expect(
+      actions.previewPlanChange,
+      "Enter sends the answer, the same as Continue",
+    ).toHaveBeenCalledWith({ kind: "text", text: "Cap Tuesdays\nat 45 minutes" });
+    expect(editor).toHaveValue("Cap Tuesdays\nat 45 minutes");
+  });
+
+  it("does not submit while an input method is composing or the answer is empty", async () => {
+    const { actions, editor, dock } = await openEditor();
+    await userEvent.type(editor, "Cap Tuesdays");
+    fireEvent.keyDown(editor, { key: "Enter", isComposing: true });
+    expect(
+      actions.previewPlanChange,
+      "Enter that confirms an IME candidate stays in the box",
+    ).not.toHaveBeenCalled();
+    expect(editor).toHaveValue("Cap Tuesdays");
+    await userEvent.clear(editor);
+    await userEvent.type(editor, "{Enter}");
+    expect(actions.previewPlanChange).not.toHaveBeenCalled();
+    await userEvent.type(editor, "x{Escape}");
+    expect(within(dock).getByRole("heading", { name: check.result.title })).toBeVisible();
+  });
+
+  it("goes back, not forward, when Enter is pressed on Back", async () => {
+    const { actions, editor, dock } = await openEditor();
+    await userEvent.type(editor, "Cap Tuesdays at 45 minutes");
+    within(dock).getByRole("button", { name: "Back" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(actions.previewPlanChange).not.toHaveBeenCalled();
+    expect(within(dock).getByRole("heading", { name: check.result.title })).toBeVisible();
+  });
+});
+
 describe("typed Plan Change dock", () => {
   const check: PlanChangePendingCheck = {
     schemaVersion: 1,
@@ -1701,7 +1988,7 @@ describe("typed Plan Change dock", () => {
     });
     await userEvent.click(within(dock).getByRole("button", { name: "Back" }));
     expect(within(dock).getByRole("heading", { name: check.result.title })).toHaveFocus();
-    await userEvent.click(within(dock).getByRole("button", { name: "Confirm" }));
+    await userEvent.click(within(dock).getByRole("button", { name: "See changes" }));
     expect(actions.previewPlanChange).toHaveBeenLastCalledWith({
       kind: "check-action",
       checkId: check.checkId,

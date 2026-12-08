@@ -767,6 +767,15 @@ describe("chat surface", () => {
       expect(screen.queryByRole("listbox")).toBeNull();
     });
 
+    it("does not offer /review, which the ride cards replace", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+
+      await user.click(composer());
+      await user.keyboard("/rev");
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+
     it("closes once the draft carries whitespace", async () => {
       const user = userEvent.setup();
       render(<Harness />);
@@ -840,11 +849,11 @@ describe("chat surface", () => {
       render(<Harness />);
 
       await user.click(composer());
-      await user.keyboard("/rev");
+      await user.keyboard("/wor");
       setChat({ status: "streaming", sendDisabled: true });
-      await user.click(screen.getByRole("option", { name: /\/review/u }));
+      await user.click(screen.getByRole("option", { name: /\/workout/u }));
 
-      expect(composer()).toHaveValue("/review ");
+      expect(composer()).toHaveValue("/workout ");
       expect(actions.submit).not.toHaveBeenCalled();
     });
 
@@ -854,16 +863,18 @@ describe("chat surface", () => {
       render(<Harness />);
 
       await user.click(composer());
-      await user.keyboard("/rev");
-      await user.click(screen.getByRole("option", { name: /\/review/u }));
-      expect(composer()).toHaveValue("/review ");
+      await user.keyboard("/wor");
+      await user.click(screen.getByRole("option", { name: /\/workout/u }));
+      expect(composer()).toHaveValue("/workout ");
 
       await user.click(screen.getByRole("button", { name: /Something else/u }));
-      expect(composer()).toHaveValue("/review ");
-      await waitFor(() => expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/review "));
+      expect(composer()).toHaveValue("/workout ");
+      await waitFor(() =>
+        expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/workout "),
+      );
 
       await user.click(screen.getByRole("button", { name: "Back" }));
-      expect(composer()).toHaveValue("/review ");
+      expect(composer()).toHaveValue("/workout ");
     });
 
     it("flushes a pending debounced draft when Composer unmounts before the timer fires", () => {
@@ -1927,11 +1938,11 @@ describe("chat surface", () => {
       expect(actions.retry).toHaveBeenCalledTimes(1);
     });
 
-    it("offers Discard before Retry message only while a message waits for retry", async () => {
+    it("offers Dismiss before Retry message only while a message waits for retry", async () => {
       const user = userEvent.setup();
       render(<Harness />);
       setChat({ notice: "Connection interrupted.", noticeRetry: true, retryRequired: null });
-      expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
 
       setChat({
         notice: "Response stopped. Your partial response is preserved.",
@@ -1942,11 +1953,11 @@ describe("chat surface", () => {
           status: "retry-required",
         },
       });
-      const discard = screen.getByRole("button", { name: "Discard" });
+      const discard = screen.getByRole("button", { name: "Dismiss" });
       const pinned = discard.closest(".chat-notice");
       if (!(pinned instanceof HTMLElement)) throw new TypeError("notice missing");
       const buttons = Array.from(pinned.querySelectorAll("button")).filter((b) => !b.hidden);
-      expect(buttons.map((button) => button.textContent)).toEqual(["Discard", "Retry message"]);
+      expect(buttons.map((button) => button.textContent)).toEqual(["Dismiss", "Retry message"]);
       await user.click(discard);
       expect(actions.discardRetry).toHaveBeenCalledTimes(1);
       expect(actions.retry).not.toHaveBeenCalled();
@@ -2201,11 +2212,12 @@ describe("chat surface", () => {
       });
       render(<Harness />);
 
-      const pinned = document.querySelector(".chat-pinned-row");
+      const feedback = document.querySelector(".composer-feedback");
       const queue = screen.getByRole("region", { name: "Queued messages, 2 queued messages" });
-      if (!(pinned instanceof HTMLElement)) throw new TypeError("pinned row missing");
+      if (!(feedback instanceof HTMLElement)) throw new TypeError("composer feedback missing");
 
-      expect(pinned).toContainElement(notice());
+      expect(feedback).toContainElement(notice());
+      expect(document.querySelector(".chat-pinned-row")).not.toContainElement(notice());
       expect(notice()).toContainElement(retry());
       expect(queue).not.toContainElement(retry());
       expect(
@@ -2213,7 +2225,7 @@ describe("chat surface", () => {
       ).toBeTruthy();
     });
 
-    it("pins a turn error in the danger tone with the retry action beside it", () => {
+    it("shows a turn error above the composer in the danger tone with the retry action beside it", () => {
       setChat({
         notice: "Rate limited — please try again shortly.",
         noticeTone: "danger",
@@ -2227,8 +2239,8 @@ describe("chat surface", () => {
       expect(notice().querySelector("svg")).not.toBeNull();
       expect(notice()).toContainElement(retry());
       expect(retry().hidden).toBe(false);
-      expect(document.querySelector(".chat-pinned-row")).toContainElement(notice());
-      expect(document.querySelector(".composer-feedback")).not.toContainElement(retry());
+      expect(document.querySelector(".composer-feedback")).toContainElement(notice());
+      expect(document.querySelector(".chat-pinned-row")).not.toContainElement(retry());
 
       setChat({ notice: "Coach is working…", noticeTone: "neutral", noticeRetry: false });
       expect(notice()).toHaveAttribute("role", "status");
