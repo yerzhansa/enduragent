@@ -216,9 +216,9 @@ async function applyDurationChange(scenario: Scenario) {
     undo: { eligible: true },
   });
   await expect(changeCard(scenario, changeTitle, "Applied").getByRole("button")).toHaveText([
-    "Read historical evidence",
+    "Why this change",
     "Undo",
-    "Read this difference",
+    "See what changed",
   ]);
   await expect(changes(scenario).getByRole("button", { name: "Undo", exact: true })).toHaveCount(1);
   const stored = await scenario.backend.inspectActivation();
@@ -345,8 +345,8 @@ for (const appearance of appearances) {
       );
       await expect(changeCard(scenario, inverseTitle, "Cancelled")).toBeVisible();
       await expect(changeCard(scenario, inverseTitle, "Cancelled").getByRole("button")).toHaveText([
-        "Read historical evidence",
-        "Read this difference",
+        "Why this change",
+        "See what changed",
       ]);
       const cancelled = await scenario.backend.inspectActivation();
       expect(training(cancelled)).toEqual(training(changed));
