@@ -157,7 +157,7 @@ test("Delete history › Everything removes Plan Change cards and Undo, keeps th
   await expect(changeCard(page, INVERSE_TITLE, "Cancelled")).toBeVisible();
   await expect(planChangeCards(page)).toHaveCount(2);
   await expect(applied.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
-  await applied.getByRole("button", { name: "Read historical evidence", exact: true }).click();
+  await applied.getByRole("button", { name: "Why this change", exact: true }).click();
   await expect(page.getByRole("region", { name: "Source details", exact: true })).toBeVisible();
   await shot("01-before-delete");
   const planBefore = await storedPlan(app.athleteHome);
