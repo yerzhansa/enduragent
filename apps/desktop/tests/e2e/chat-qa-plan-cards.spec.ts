@@ -151,7 +151,9 @@ test.describe("Chat QA plan cards", () => {
           `Week ${number} does not change, so it leaves the diff`,
         ).toHaveCount(0);
       await expect(totals.getByText(/^(\d+) min → \1 min$/u)).toHaveCount(0);
-      await expect(pending.getByText("Week 4 stays the same.", { exact: true })).toBeVisible();
+      const unchangedLine = pending.getByText("Week 4 stays the same.", { exact: true });
+      await unchangedLine.scrollIntoViewIfNeeded();
+      await expect(unchangedLine).toBeInViewport();
     } finally {
       await scenario.finish();
     }
