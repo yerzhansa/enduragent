@@ -1250,7 +1250,7 @@ describe("chat surface", () => {
                   mediaTypes: [],
                   reason: "model_incompatible",
                   source: "maintained_catalogue",
-                  checkedAt: "2026-08-26T00:00:00.000Z",
+                  checkedAt: "1998-08-26T00:00:00.000Z",
                 },
               },
           draft: null,
@@ -1285,7 +1285,7 @@ describe("chat surface", () => {
             chatId: "desktop",
             text: "",
             state: "active",
-            updatedAt: "2026-08-26T00:00:00.000Z",
+            updatedAt: "1998-08-26T00:00:00.000Z",
             attachments: [
               {
                 schemaVersion: 1,
@@ -1701,7 +1701,7 @@ describe("chat surface", () => {
             chatId: "desktop",
             text: "Keep my question",
             state: "restored",
-            updatedAt: "2026-08-26T00:00:00.000Z",
+            updatedAt: "1998-08-26T00:00:00.000Z",
             attachments: [],
           },
         },

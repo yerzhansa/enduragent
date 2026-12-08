@@ -110,20 +110,28 @@ async function admitPaths(
   source: "picker" | "drop",
 ): Promise<readonly AttachmentAdmissionReadModel[]> {
   const results: AttachmentAdmissionReadModel[] = [];
-  for (const path of paths.slice(0, CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage)) {
-    results.push(
-      AttachmentAdmissionReadModelSchema.parse(await client.admitPath(path, randomUUID(), source)),
+  let accepted = 0;
+  let full = false;
+  for (const path of paths) {
+    if (full) {
+      results.push(
+        AttachmentAdmissionReadModelSchema.parse({
+          selectionId: randomUUID(),
+          displayName: basename(path),
+          status: "rejected",
+          reason: "message_limit",
+        }),
+      );
+      continue;
+    }
+    const result = AttachmentAdmissionReadModelSchema.parse(
+      await client.admitPath(path, randomUUID(), source),
     );
-  }
-  for (const path of paths.slice(CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage)) {
-    results.push(
-      AttachmentAdmissionReadModelSchema.parse({
-        selectionId: randomUUID(),
-        displayName: basename(path),
-        status: "rejected",
-        reason: "message_limit",
-      }),
-    );
+    results.push(result);
+    if (result.status === "accepted") accepted += 1;
+    full =
+      accepted === CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage ||
+      (result.status === "rejected" && result.reason === "message_limit");
   }
   return results;
 }

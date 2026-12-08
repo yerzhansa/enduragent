@@ -209,6 +209,73 @@ describe("desktop Chat attachment IPC", () => {
     expect(new Set(value.admitPath.mock.calls.map(([, selectionId]) => selectionId)).size).toBe(5);
   });
 
+  it("keeps admitting past a rejected file until five files are in the draft", async () => {
+    const value = setup();
+    value.admitPath.mockImplementation(async (path, selectionId) =>
+      path.endsWith(".zip")
+        ? {
+            selectionId,
+            displayName: "archive.zip",
+            status: "rejected" as const,
+            reason: "format_unsupported" as const,
+          }
+        : {
+            selectionId,
+            displayName: path.slice(9),
+            status: "accepted" as const,
+            attachmentId: path,
+          },
+    );
+    const paths = [
+      "/private/archive.zip",
+      ...Array.from({ length: 6 }, (_, index) => `/private/ride-${index + 1}.fit`),
+    ];
+    const results = (await value.handlers.get(DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL)!(
+      value.trusted,
+      paths,
+    )) as readonly { readonly status: string; readonly displayName: string }[];
+    expect(value.admitPath.mock.calls.map(([path]) => path)).toEqual(paths.slice(0, 6));
+    expect(results.map((result) => result.status)).toEqual([
+      "rejected",
+      "accepted",
+      "accepted",
+      "accepted",
+      "accepted",
+      "accepted",
+      "rejected",
+    ]);
+    expect(results[6]).toMatchObject({ displayName: "ride-6.fit", reason: "message_limit" });
+  });
+
+  it("stops admitting once Coach reports the message is full", async () => {
+    const value = setup();
+    value.admitPath.mockImplementation(async (path, selectionId) =>
+      path.endsWith("-3.txt")
+        ? {
+            selectionId,
+            displayName: "notes-3.txt",
+            status: "rejected" as const,
+            reason: "message_limit" as const,
+          }
+        : {
+            selectionId,
+            displayName: path.slice(9),
+            status: "accepted" as const,
+            attachmentId: path,
+          },
+    );
+    const paths = Array.from({ length: 4 }, (_, index) => `/private/notes-${index + 1}.txt`);
+    const results = (await value.handlers.get(DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL)!(
+      value.trusted,
+      paths,
+    )) as readonly { readonly displayName: string; readonly reason?: string }[];
+    expect(value.admitPath).toHaveBeenCalledTimes(3);
+    expect(results.slice(2)).toEqual([
+      expect.objectContaining({ displayName: "notes-3.txt", reason: "message_limit" }),
+      expect.objectContaining({ displayName: "notes-4.txt", reason: "message_limit" }),
+    ]);
+  });
+
   it("admits the first five dropped paths and reports each one it leaves out", async () => {
     const value = setup();
     const paths = Array.from({ length: 6 }, (_, index) => `/private/notes-${index + 1}.txt`);
