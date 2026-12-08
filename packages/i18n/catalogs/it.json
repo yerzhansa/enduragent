@@ -1434,7 +1434,6 @@
     },
     "commands": {
       "plan": "Inizia un piano in chat",
-      "review": "Rivedi la tua ultima sessione",
       "status": "Controlla fitness, fatica e forma attuali",
       "sync": "Forza l’aggiornamento dei dati di allenamento da {{intervals}}",
       "update": "Cerca e installa aggiornamenti",

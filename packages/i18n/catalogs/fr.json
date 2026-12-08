@@ -1434,7 +1434,6 @@
     },
     "commands": {
       "plan": "Commencer un plan dans la conversation",
-      "review": "Faire le bilan de ta dernière séance",
       "status": "Vérifier ta condition physique, ta fatigue et ta forme actuelles",
       "sync": "Forcer l’actualisation des données d’entraînement depuis {{intervals}}",
       "update": "Rechercher et installer les mises à jour",

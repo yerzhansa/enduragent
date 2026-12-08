@@ -1434,7 +1434,6 @@
     },
     "commands": {
       "plan": "Een trainingsschema starten in Chat",
-      "review": "Je laatste training bekijken",
       "status": "Je huidige conditie, vermoeidheid en vorm bekijken",
       "sync": "Trainingsgegevens uit {{intervals}} geforceerd vernieuwen",
       "update": "Controleren op updates en deze installeren",
