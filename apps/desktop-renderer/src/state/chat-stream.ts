@@ -80,9 +80,10 @@ export function createChatStreamBuffer(): ChatStreamBuffer {
 export interface ChatScrollApply {
   readonly hydrationChanged: boolean;
   readonly hydrationChange: TranscriptHydrationChange;
+  readonly athleteSent?: boolean;
 }
 
-export const CHAT_ANCHOR_ROW_SELECTOR = ".chat-message";
+export const CHAT_ANCHOR_ROW_SELECTOR = "[data-message-id], [data-conversation-projection]";
 
 export interface ChatScrollAnchor {
   attach(element: HTMLElement | null): void;
@@ -99,22 +100,60 @@ interface ScrollMetrics {
   readonly rowTop: number;
 }
 
+function hidden(element: HTMLElement): boolean {
+  return element.clientHeight === 0 && element.scrollHeight === 0;
+}
+
+function nearLatest(metrics: Pick<ScrollMetrics, "scrollTop" | "scrollHeight" | "clientHeight">) {
+  return (
+    metrics.scrollHeight - metrics.scrollTop - metrics.clientHeight <= CHAT_FOLLOW_LATEST_THRESHOLD
+  );
+}
+
 export function createChatScrollAnchor(): ChatScrollAnchor {
   let host: HTMLElement | null = null;
   let captured: ScrollMetrics | null = null;
-  let initialPending = false;
+  let reanchorPending = false;
+  let following = true;
+  let detach: (() => void) | null = null;
+
+  const remember = (): void => {
+    if (host !== null && !hidden(host)) following = nearLatest(host);
+  };
+  const snap = (element: HTMLElement): void => {
+    element.scrollTop = element.scrollHeight;
+    following = true;
+  };
 
   return {
     attach(element) {
+      detach?.();
+      detach = null;
       host = element;
       captured = null;
-      initialPending = element !== null;
+      reanchorPending = element !== null;
+      following = true;
+      if (element === null) return;
+      remember();
+      element.addEventListener("scroll", remember);
+      const observer =
+        typeof ResizeObserver === "undefined"
+          ? null
+          : new ResizeObserver(() => {
+              if (following && !hidden(element)) snap(element);
+            });
+      for (const box of [element, ...element.children]) observer?.observe(box);
+      detach = () => {
+        element.removeEventListener("scroll", remember);
+        observer?.disconnect();
+      };
     },
     capture() {
       if (host === null) {
         captured = null;
         return;
       }
+      remember();
       const candidate = host.querySelector(CHAT_ANCHOR_ROW_SELECTOR);
       const row = candidate instanceof HTMLElement ? candidate : null;
       captured = {
@@ -131,15 +170,24 @@ export function createChatScrollAnchor(): ChatScrollAnchor {
       if (host === null) return;
       if (metrics === null) return;
       if (input.hydrationChanged && input.hydrationChange === "initial") {
-        host.scrollTop = host.scrollHeight;
-        initialPending = host.clientHeight === 0 && host.scrollHeight === 0;
+        snap(host);
+        reanchorPending = hidden(host);
         return;
       }
-      if (host.isConnected && host.clientHeight === 0 && host.scrollHeight === 0) return;
+      if (input.athleteSent === true) following = true;
+      if (host.isConnected && hidden(host)) {
+        if (following) reanchorPending = true;
+        return;
+      }
+      if (input.athleteSent === true) {
+        snap(host);
+        return;
+      }
       if (
         input.hydrationChanged &&
         (input.hydrationChange === "window" || input.hydrationChange === "append")
       ) {
+        remember();
         return;
       }
       if (input.hydrationChanged && input.hydrationChange === "prepend") {
@@ -148,17 +196,15 @@ export function createChatScrollAnchor(): ChatScrollAnchor {
           row !== null && row.isConnected
             ? metrics.scrollTop + (row.getBoundingClientRect().top - metrics.rowTop)
             : metrics.scrollTop + Math.max(0, host.scrollHeight - metrics.scrollHeight);
+        remember();
         return;
       }
-      const followsLatest =
-        metrics.scrollHeight - metrics.scrollTop - metrics.clientHeight <=
-        CHAT_FOLLOW_LATEST_THRESHOLD;
-      if (followsLatest) host.scrollTop = host.scrollHeight;
+      if (following) snap(host);
     },
     reanchor() {
-      if (host === null || !initialPending || host.scrollHeight === 0) return;
-      host.scrollTop = host.scrollHeight;
-      initialPending = false;
+      if (host === null || !reanchorPending || host.scrollHeight === 0) return;
+      snap(host);
+      reanchorPending = false;
     },
   };
 }

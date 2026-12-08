@@ -77,11 +77,23 @@ function sameKeys(left: readonly string[], right: readonly string[]): boolean {
 function FollowLatest(): null {
   const surface = useEnduragentStore((state) => state.chat);
   const appliedRevision = useRef(0);
+  const appliedAthleteMessages = useRef<ReadonlySet<string>>(new Set());
 
   useLayoutEffect(() => {
     const hydrationChanged = surface.hydrationRevision !== appliedRevision.current;
     appliedRevision.current = surface.hydrationRevision;
-    chatScrollAnchor.apply({ hydrationChanged, hydrationChange: surface.hydrationChange });
+    const athleteMessages = new Set(
+      surface.messages
+        .filter((message) => message.role === "athlete" && !message.historical)
+        .map((message) => message.id),
+    );
+    const athleteSent = [...athleteMessages].some((id) => !appliedAthleteMessages.current.has(id));
+    appliedAthleteMessages.current = athleteMessages;
+    chatScrollAnchor.apply({
+      hydrationChanged,
+      hydrationChange: surface.hydrationChange,
+      athleteSent,
+    });
   });
 
   return null;

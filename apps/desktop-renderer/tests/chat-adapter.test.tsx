@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { renderLocalized as render } from "./language-harness";
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TimelinePageItem, TranscriptPageEntry } from "@enduragent/coach-contract";
 import {
   CHAT_DRAFT_PLACEHOLDER_COPY,
@@ -1697,6 +1697,7 @@ describe("chat scroll anchor", () => {
     anchor.attach(element);
     anchor.reanchor();
     element.scrollTop = 500;
+    element.dispatchEvent(new Event("scroll"));
 
     grow(element, 0);
     resize(element, 0);
@@ -1711,6 +1712,142 @@ describe("chat scroll anchor", () => {
 
     expect(element.scrollTop).toBe(500);
     element.remove();
+  });
+
+  it("keeps following the newest message when the Coach view is hidden and shown again", () => {
+    const anchor = createChatScrollAnchor();
+    const element = host(1000, 400, 600);
+    document.body.append(element);
+    anchor.attach(element);
+    anchor.reanchor();
+
+    grow(element, 0);
+    resize(element, 0);
+    anchor.capture();
+    anchor.apply({ hydrationChanged: true, hydrationChange: "newer" });
+
+    grow(element, 1240);
+    resize(element, 400);
+    anchor.reanchor();
+
+    expect(element.scrollTop).toBe(1240);
+    element.remove();
+  });
+
+  it("follows a newer Coach entry when the athlete is at the bottom", () => {
+    const anchor = createChatScrollAnchor();
+    const element = host(1000, 400, 600);
+    anchor.attach(element);
+
+    anchor.capture();
+    grow(element, 1240);
+    anchor.apply({ hydrationChanged: true, hydrationChange: "newer" });
+
+    expect(element.scrollTop).toBe(1240);
+  });
+
+  it("shows the athlete's sent message even when they had scrolled up", () => {
+    const anchor = createChatScrollAnchor();
+    const element = host(2000, 400, 100);
+    anchor.attach(element);
+
+    anchor.capture();
+    grow(element, 2070);
+    anchor.apply({ hydrationChanged: false, hydrationChange: "none", athleteSent: true });
+
+    expect(element.scrollTop).toBe(2070);
+  });
+
+  it("keeps the newest message in view when the composer grows", () => {
+    const observers: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    try {
+      const following = host(1000, 400, 600);
+      const reading = host(1000, 400, 100);
+      const anchor = createChatScrollAnchor();
+      const other = createChatScrollAnchor();
+      anchor.attach(following);
+      other.attach(reading);
+
+      resize(following, 300);
+      resize(reading, 300);
+      for (const notify of observers) notify();
+
+      expect(following.scrollTop).toBe(1000);
+      expect(reading.scrollTop).toBe(100);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps the newest message in view when a row grows on its own", () => {
+    const observed: Element[] = [];
+    const observers: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe(target: Element): void {
+          observed.push(target);
+        }
+        disconnect(): void {}
+      },
+    );
+    try {
+      const element = host(1000, 400, 600);
+      const thread = document.createElement("div");
+      element.append(thread);
+      const anchor = createChatScrollAnchor();
+      anchor.attach(element);
+
+      grow(element, 1012);
+      for (const notify of observers) notify();
+
+      expect(observed).toEqual([element, thread]);
+      expect(element.scrollTop).toBe(1012);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("stays on a search result when the composer grows after the jump", () => {
+    const observers: Array<() => void> = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    try {
+      const element = host(1000, 400, 600);
+      const anchor = createChatScrollAnchor();
+      anchor.attach(element);
+
+      anchor.capture();
+      grow(element, 3000);
+      anchor.apply({ hydrationChanged: true, hydrationChange: "window" });
+      resize(element, 300);
+      for (const notify of observers) notify();
+
+      expect(element.scrollTop).toBe(600);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("jumps to the newest message on the initial hydration", () => {
@@ -1770,7 +1907,7 @@ describe("chat scroll anchor", () => {
     const element = host(1000, 400, 100);
     document.body.append(element);
     const row = document.createElement("article");
-    row.className = "chat-message";
+    row.dataset.messageId = "m1";
     element.append(row);
     let rowTop = 300;
     row.getBoundingClientRect = () =>
