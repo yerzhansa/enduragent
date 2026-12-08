@@ -130,7 +130,7 @@ function previewTexts(scenario: Scenario): string[] {
 async function confirmOneEasyRide(scenario: Scenario): Promise<void> {
   await scenario.page
     .getByRole("region", { name: "Did I read this right?", exact: true })
-    .getByRole("button", { name: "Confirm", exact: true })
+    .getByRole("button", { name: "See changes", exact: true })
     .click();
   const pending = scenario.page
     .locator('[data-conversation-projection^="plan-change"]')
