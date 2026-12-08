@@ -1556,7 +1556,7 @@
       "feedbackTooLong": "Zmniejsz notatkę do 4000 znaków lub mniej. Nic nie zostało wysłane.",
       "feedbackUsage": "Wyślij /feedback, a potem swoją notatkę.",
       "addCredits": "Dodaj środki",
-      "discardMessage": "Odrzuć",
+      "discardMessage": "Zamknij",
       "discardMessageLabel": "Odrzuć wiadomość"
     },
     "planChange": {

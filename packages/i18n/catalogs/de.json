@@ -1536,7 +1536,7 @@
       "feedbackTooLong": "Halte deine Notiz auf 4000 Zeichen oder weniger. Es wurde nichts gesendet.",
       "feedbackUsage": "Schick /feedback gefolgt von deiner Notiz.",
       "addCredits": "Guthaben aufladen",
-      "discardMessage": "Verwerfen",
+      "discardMessage": "Schließen",
       "discardMessageLabel": "Nachricht verwerfen"
     },
     "planChange": {

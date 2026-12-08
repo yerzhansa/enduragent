@@ -16,6 +16,8 @@ import {
   planChangeOpenForActivePlan,
   planChangePendingCheck,
   planChangePendingInLibrary,
+  type ChatMessageView,
+  type ChatQueuedView,
 } from "../../state/chat-slice";
 import { useEnduragentStore } from "../../state/store";
 import { Button, cn } from "@enduragent/ui";
@@ -72,6 +74,27 @@ function pendingElement(
 
 function sameKeys(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((key, index) => key === right[index]);
+}
+
+export function sentAthleteMessageKeys(
+  messages: readonly ChatMessageView[],
+  queued: readonly ChatQueuedView[],
+): string {
+  return [
+    ...messages.flatMap((message) =>
+      message.role === "athlete" && !message.historical ? [`message:${message.id}`] : [],
+    ),
+    ...queued.map((item) => `queued:${item.id}`),
+  ].join("\n");
+}
+
+export function usePlanChangeNoticeVisible(notice: string | null, sentKeys: string): boolean {
+  const [shown, setShown] = useState({ notice, sentKeys: new Set(sentKeys.split("\n")) });
+  if (shown.notice !== notice) {
+    setShown({ notice, sentKeys: new Set(sentKeys.split("\n")) });
+    return notice !== null;
+  }
+  return notice !== null && sentKeys.split("\n").every((key) => shown.sentKeys.has(key));
 }
 
 function FollowLatest(): null {
@@ -149,8 +172,9 @@ export function ChatView(): ReactElement {
   const prefill = useEnduragentStore((state) => state.composerPrefill);
   const clearPrefill = useEnduragentStore((state) => state.clearComposerPrefill);
   const planCreation = useEnduragentStore((state) => state.chat.planCreation);
-  const chatNotice = useEnduragentStore((state) => state.chat.notice);
-  const noticeRetry = useEnduragentStore((state) => state.chat.noticeRetry);
+  const sentMessageKeys = useEnduragentStore((state) =>
+    sentAthleteMessageKeys(state.chat.messages, state.chat.queued),
+  );
   const decision = useEnduragentStore((state) => state.chat.decision);
   const planLibrary = useEnduragentStore((state) => state.planLibrary.value);
   const planChangeOpen = useEnduragentStore((state) => state.planChange.open);
@@ -274,10 +298,10 @@ export function ChatView(): ReactElement {
   );
   const hasPendingPlanChange = planChangePendingInLibrary(planLibrary);
   const planChangesPaused = planLibrary?.changesPaused != null;
-  const persistentNoticeVisible =
-    spendWarning !== null ||
-    ((chatNotice !== null || noticeRetry) && planCreation === null) ||
-    (planLibrary?.active != null && (planChangesPaused || planChangeNotice !== null));
+  const planChangeNoticeVisible = usePlanChangeNoticeVisible(planChangeNotice, sentMessageKeys);
+  const planChangeNoticeShown =
+    planLibrary?.active != null && (planChangesPaused || planChangeNoticeVisible);
+  const persistentNoticeVisible = spendWarning !== null || planChangeNoticeShown;
   const pinnedVisible = persistentNoticeVisible || visiblePending.length > 0;
 
   const updatePendingNavigation = useCallback((): void => {
@@ -523,7 +547,7 @@ export function ChatView(): ReactElement {
               >
                 <PanelRightOpen />
               </DialogTrigger>
-              <DialogContent className="top-0 right-0 left-auto h-full max-h-none w-[min(320px,calc(100%-32px))] max-w-none translate-x-0 translate-y-0 content-start overflow-auto [scrollbar-width:none] rounded-none rounded-l-card border-y-0 border-r-0 p-0">
+              <DialogContent className="top-0 right-0 left-auto h-full max-h-none w-[min(320px,calc(100%-32px))] max-w-none translate-x-0 translate-y-0 grid-rows-[1fr] overflow-auto [scrollbar-width:none] rounded-none rounded-l-card border-y-0 border-r-0 bg-surface-2 p-0">
                 <DialogTitle className="sr-only">{say("chat.view.contextTitle")}</DialogTitle>
                 <DialogDescription className="sr-only">
                   {say("chat.view.contextDetail")}
@@ -558,10 +582,7 @@ export function ChatView(): ReactElement {
             hidden={!pinnedVisible}
           >
             {spendWarning === null ? null : <SpendNotice />}
-            {planCreation === null ? <Notice /> : null}
-            {planLibrary?.active != null && (planChangesPaused || planChangeNotice !== null) ? (
-              <PlanChangeNotice />
-            ) : null}
+            {planChangeNoticeShown ? <PlanChangeNotice /> : null}
             {visiblePending.map((item) => {
               const description =
                 item.kind === "plan-creation"
@@ -595,7 +616,7 @@ export function ChatView(): ReactElement {
             })}
           </div>
           <main
-            className="conversation relative row-start-2 overflow-auto [scrollbar-width:none] pt-[calc(var(--inset)*4)] pb-row [overflow-anchor:none] max-md:pt-5.5"
+            className="conversation relative row-start-2 overflow-auto [scrollbar-width:none] pt-[calc(var(--inset)*4)] pb-3 [overflow-anchor:none] max-md:pt-5.5"
             aria-label={say("chat.view.conversation")}
             data-chat-status={status}
             ref={conversation}
@@ -610,14 +631,8 @@ export function ChatView(): ReactElement {
             </div>
           </main>
           <div className="composer-wrap relative z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
-            {farFromLatest || hasLater ? (
-              <div className="pointer-events-none absolute inset-x-0 bottom-full flex justify-center pb-3">
-                <FloatingPillButton className="pointer-events-auto" onClick={jumpToLatest}>
-                  {say("chat.history.jumpToLatest")}
-                </FloatingPillButton>
-              </div>
-            ) : null}
             <div className="composer-feedback empty:hidden">
+              {planCreation === null ? <Notice className="mb-4" /> : null}
               <div className="chat-notice-host empty:hidden">
                 <p
                   className={cn(
@@ -661,8 +676,15 @@ export function ChatView(): ReactElement {
                 </div>
               ) : null}
             </div>
-            <div className="composer-shell grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] rounded-card border border-line-2 bg-surface shadow-elev-2 transition-[border-color,box-shadow] duration-120 motion-reduce:transition-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
-              <div className="composer-adjacent min-h-0 overflow-y-auto border-b border-line [scrollbar-width:none] overscroll-contain empty:hidden">
+            <div className="composer-shell relative grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] rounded-card border border-line-2 bg-surface shadow-elev-2 transition-[border-color,box-shadow] duration-120 motion-reduce:transition-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
+              {farFromLatest || hasLater ? (
+                <div className="pointer-events-none absolute inset-x-0 bottom-full z-1 flex translate-y-1/2 justify-center">
+                  <FloatingPillButton className="pointer-events-auto" onClick={jumpToLatest}>
+                    {say("chat.history.jumpToLatest")}
+                  </FloatingPillButton>
+                </div>
+              ) : null}
+              <div className="composer-adjacent max-h-[min(40vh,320px)] min-h-0 overflow-y-auto border-b border-line [scrollbar-width:none] overscroll-contain empty:hidden">
                 <UsageNoticeCard placement="composer" />
                 <AttachmentPanel />
                 <QueuedMessages />
