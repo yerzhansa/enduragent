@@ -623,8 +623,7 @@ export function createChatController(input: ChatControllerInput): ChatController
         interruptedQueueOrigin = undefined;
         stalledDrainHeadId = null;
         reduce({ type: "complete", requestKey, message: result.message });
-        if (requestedPlanChange !== undefined)
-          void controller.previewPlanChange({ kind: "text", text: requestedPlanChange });
+        if (requestedPlanChange !== undefined) await handOffPlanChange(requestedPlanChange);
       } catch (error) {
         if (!current()) return;
         if (activeQueueCall !== undefined && client !== undefined) {
@@ -1300,6 +1299,11 @@ export function createChatController(input: ChatControllerInput): ChatController
   const pendingChangeCheck = () =>
     planChangePendingCheck(readChange(), input.readPlanLibrary?.() ?? null);
   const changesPaused = () => input.readPlanLibrary?.()?.changesPaused != null;
+  const handOffPlanChange = async (text: string): Promise<void> => {
+    if (changesPaused()) return publishChange({ notice: PLAN_CHANGES_PAUSED_NOTICE });
+    await controller.previewPlanChange({ kind: "text", text });
+    if (!readChange().open) publishChange({ textRouting: false });
+  };
   const changeFocus = (target: "preview" | "change" | "check") => ({
     target,
     revision: (readChange().focusRequest?.revision ?? 0) + 1,

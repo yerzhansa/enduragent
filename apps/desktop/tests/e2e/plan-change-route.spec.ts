@@ -134,8 +134,8 @@ async function confirmOneEasyRide(scenario: Scenario): Promise<void> {
     .click();
   const pending = scenario.page
     .locator('[data-conversation-projection^="plan-change"]')
-    .getByRole("region")
-    .filter({ has: scenario.page.getByText("Workout change · needs your OK", { exact: true }) });
+    .getByRole("region", { name: "Make one ride easy", exact: true })
+    .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
   await expect(pending).toBeVisible();
   const change = (await scenario.backend.library()).changes.find(
     (candidate) => candidate.status === "pending",

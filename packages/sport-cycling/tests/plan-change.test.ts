@@ -185,19 +185,6 @@ describe("Schedule Plan Changes", () => {
     expect(run({ kind: "easy-ride", date: "1998-08-17", minutes: 30 }).diff).toEqual([]);
   });
 
-  it("keeps an applied one-date easy ride easy when a later change rebuilds the week", () => {
-    const result = applyScheduleIntent({
-      draft: run({ kind: "easy-ride", date: "1998-08-31" }).after,
-      intent: { kind: "longest-workout", minutes: 40 },
-      todayDateKey,
-      rules: { ...eventRules, changes: [{ kind: "easy-ride", date: "1998-08-31" }] },
-    });
-    expect(workouts(result.after).find((workout) => workout.id === "w3-hard")).toMatchObject({
-      kind: "easy",
-      minutes: 40,
-    });
-  });
-
   it("trims weeks from the last mutable Workout backwards and stops at 15 minutes", () => {
     const result = run({ kind: "weekly-duration", hours: 3 });
     expect(

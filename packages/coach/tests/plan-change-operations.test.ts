@@ -391,7 +391,7 @@ describe("Plan Change operations", () => {
     ).resolves.toEqual({
       status: "rejected",
       reason: "invalid-intent",
-      explanation: "There is no ride on that day that I can make easy.",
+      explanation: "That day has no ride I can make easier or shorter.",
     });
   });
 
