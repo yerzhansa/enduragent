@@ -615,25 +615,36 @@ function GridScroller(props: {
   readonly children: ReactNode;
 }): ReactElement {
   const scroller = useRef<HTMLDivElement>(null);
+  const openedFrom = useRef<"data-workout-id" | "data-moved-in">("data-workout-id");
   const [more, setMore] = useState(false);
   const { selected } = props;
   useLayoutEffect(() => {
     const node = scroller.current;
     if (node === null || typeof ResizeObserver === "undefined") return;
     const fade = (): void => setMore(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
+    const clicked = (event: MouseEvent): void => {
+      if (!(event.target instanceof Element)) return;
+      openedFrom.current =
+        event.target.closest("[data-moved-in]") === null ? "data-workout-id" : "data-moved-in";
+    };
+    let width = -1;
     const resized = new ResizeObserver(() => {
-      if (selected !== null) {
-        node
-          .querySelector(`[data-workout-id="${selected}"]`)
-          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (selected !== null && node.clientWidth !== width) {
+        (
+          node.querySelector(`[${openedFrom.current}="${selected}"]`) ??
+          node.querySelector(`[data-workout-id="${selected}"]`)
+        )?.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
+      width = node.clientWidth;
       fade();
     });
     resized.observe(node);
     node.addEventListener("scroll", fade, { passive: true });
+    node.addEventListener("click", clicked, { capture: true });
     return () => {
       resized.disconnect();
       node.removeEventListener("scroll", fade);
+      node.removeEventListener("click", clicked, { capture: true });
     };
   }, [selected]);
   return (

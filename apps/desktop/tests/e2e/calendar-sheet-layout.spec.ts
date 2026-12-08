@@ -46,16 +46,16 @@ async function resize(scenario: Scenario, width: number) {
 async function layoutOf(page: Page, sheetSelector: string): Promise<Layout> {
   await settled(page);
   return page.evaluate((selector) => {
-    const edge = (node: Element | null | undefined) => {
-      if (node === null || node === undefined) throw new TypeError(`missing ${selector}`);
+    const edge = (node: Element | null | undefined, label: string) => {
+      if (node === null || node === undefined) throw new TypeError(`missing ${label}`);
       const box = node.getBoundingClientRect();
       return { left: box.left, right: box.right, width: box.width };
     };
     const sheet = document.querySelector(selector);
     return {
-      region: edge(document.querySelector("[data-calendar-grid]")?.parentElement),
-      sheet: edge(sheet),
-      page: edge(document.querySelector("section.calendar-view")),
+      region: edge(document.querySelector("[data-calendar-grid]")?.parentElement, "week grid"),
+      sheet: edge(sheet, selector),
+      page: edge(document.querySelector("section.calendar-view"), "Calendar page"),
       sheetShadow: sheet === null ? "" : getComputedStyle(sheet).boxShadow,
       sideways: document.documentElement.scrollWidth - window.innerWidth,
     };
@@ -87,6 +87,33 @@ async function expectFullWidth(page: Page, sheetSelector: string, name: string) 
     `the ${name} sheet fills the Calendar page on a narrow window`,
   ).toBeLessThanOrEqual(1);
   expect(layout.sideways, "the window scrolls sideways").toBeLessThanOrEqual(0);
+}
+
+async function expectUndocked(page: Page) {
+  await settled(page);
+  const gap = await page.evaluate(() => {
+    const region = document.querySelector("[data-calendar-grid]")?.parentElement;
+    const section = document.querySelector("section.calendar-view");
+    if (region === null || region === undefined || section === null) return null;
+    return section.getBoundingClientRect().right - region.getBoundingClientRect().right;
+  });
+  expect(gap, "the week grid or the Calendar page is missing").not.toBeNull();
+  expect(gap, "the week grid keeps the space of a closed sheet").toBeLessThanOrEqual(40);
+  await expect(page.locator("[data-calendar-more]"), "a fade shows with no sheet open").toHaveCount(
+    0,
+  );
+}
+
+async function expectFocusKept(page: Page, change: () => Promise<void>) {
+  await page.evaluate(() => document.activeElement?.setAttribute("data-focus-before", ""));
+  await change();
+  expect(
+    await page.evaluate(() => document.activeElement?.hasAttribute("data-focus-before") === true),
+    "resizing the window moved keyboard focus",
+  ).toBe(true);
+  await page.evaluate(() =>
+    document.querySelector("[data-focus-before]")?.removeAttribute("data-focus-before"),
+  );
 }
 
 function scroller(page: Page): Locator {
@@ -121,15 +148,21 @@ async function expectEdgeFadeAndStickyWeeks(page: Page) {
   await expect(fade, "no fade hints at the hidden days on the right").toHaveCount(1);
   await scrollGridTo(page, "end");
   await expect(fade, "the fade stays after the last day is in view").toHaveCount(0);
-  const offset = await page.evaluate(() => {
+  const offsets = await page.evaluate(() => {
     const view = document.querySelector("[data-calendar-scroller]")?.getBoundingClientRect();
     const week = document.querySelector("[data-calendar-grid] [role=rowheader]");
-    return view === undefined || week === null
+    const corner = document.querySelector("[data-calendar-grid] > [role=columnheader]");
+    return view === undefined || week === null || corner === null
       ? null
-      : week.getBoundingClientRect().left - view.left;
+      : [week, corner].map((node) => node.getBoundingClientRect().left - view.left);
   });
-  expect(offset, "the Training Week column scrolls away with the days").not.toBeNull();
-  expect(Math.abs(offset ?? Infinity)).toBeLessThanOrEqual(1);
+  expect(offsets, "the grid or its Training Week column is missing").not.toBeNull();
+  for (const offset of offsets ?? []) {
+    expect(
+      Math.abs(offset),
+      "the Training Week column scrolls away with the days",
+    ).toBeLessThanOrEqual(1);
+  }
   await scrollGridTo(page, "start");
 }
 
@@ -138,6 +171,11 @@ function weekday(dateKey: number): number {
   return new Date(
     Date.UTC(Number(text.slice(0, 4)), Number(text.slice(4, 6)) - 1, Number(text.slice(6, 8))),
   ).getUTCDay();
+}
+
+async function scrollLeftOf(page: Page): Promise<number> {
+  await settled(page);
+  return scroller(page).evaluate((node) => node.scrollLeft);
 }
 
 async function saturdayCard(scenario: Scenario): Promise<Locator> {
@@ -170,7 +208,7 @@ async function expectCardInView(page: Page, card: Locator, sheetSelector: string
         if (right > sheet.x + 1) return "under the sheet";
         return "in view";
       },
-      { message: "the opened Saturday workout is not fully in view", timeout: 5_000 },
+      { message: "the opened workout is not fully in view", timeout: 5_000 },
     )
     .toBe("in view");
 }
@@ -239,6 +277,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectWeekdaysBeside(page, "[data-approve-sheet]");
         await approve.getByRole("button", { name: "Not now", exact: true }).click();
         await expect(approve).toBeHidden();
+        await expectUndocked(page);
         await page.getByRole("button", { name: "Plan details", exact: true }).click();
         await expect(page.locator("[data-plan-details]")).toBeVisible();
         await expectDocked(page, "[data-plan-details]", 440, "Plan details");
@@ -282,10 +321,24 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectDocked(page, sheet, 400, "Workout");
         await expectCardInView(page, card, sheet);
         await snap(scenario, `sheet-layout-workout-1180-${colorScheme}`);
-        await resize(scenario, 1400);
-        await expectCardInView(page, card, sheet);
+        await expectFocusKept(page, async () => {
+          await resize(scenario, 1400);
+          await expectCardInView(page, card, sheet);
+          await resize(scenario, 1180);
+          await expectCardInView(page, card, sheet);
+        });
+        await resize(scenario, 960);
+        await expectFullWidth(page, sheet, "Workout");
         await resize(scenario, 1180);
         await expectCardInView(page, card, sheet);
+        await scrollGridTo(page, "start");
+        await page.getByRole("button", { name: "Next week", exact: true }).click();
+        await expect(page.locator(sheet)).toBeVisible();
+        await expect(card).toBeVisible();
+        expect(
+          await scrollLeftOf(page),
+          "paging weeks pulled the grid back to the opened workout",
+        ).toBeLessThanOrEqual(1);
         await page.locator(sheet).getByRole("button", { name: "FTP history", exact: true }).click();
         await expect(page.locator("[data-ftp-sheet]")).toBeVisible();
         const layout = await layoutOf(page, "[data-ftp-sheet]");
@@ -294,7 +347,17 @@ for (const colorScheme of ["light", "dark"] as const) {
           "the Calendar page is narrower than the Set FTP dock breakpoint at 1180",
         ).toBeGreaterThanOrEqual(920);
         await expectDocked(page, "[data-ftp-sheet]", 560, "Set FTP");
+        await expectCardInView(page, card, "[data-ftp-sheet]");
         await snap(scenario, `sheet-layout-ftp-1180-${colorScheme}`);
+        await page
+          .locator("[data-ftp-sheet]")
+          .getByRole("button", { name: "Close", exact: true })
+          .click();
+        await expect(page.locator("[data-ftp-sheet]")).toBeHidden();
+        await expectDocked(page, sheet, 400, "Workout");
+        await page.locator(sheet).getByRole("button", { name: "Close", exact: true }).click();
+        await expect(page.locator(sheet)).toBeHidden();
+        await expectUndocked(page);
       } finally {
         await stopVideo(testInfo.outputPath("video.webm")).catch(() => undefined);
         await close(scenario);
@@ -314,7 +377,10 @@ for (const colorScheme of ["light", "dark"] as const) {
           await backend.calendarIdle();
           edited = calendar.events
             .filter(
-              (event) => event.externalId?.includes(planId) === true && event.dateKey > MONDAY,
+              (event) =>
+                event.externalId?.includes(planId) === true &&
+                event.dateKey > MONDAY &&
+                weekday(event.dateKey) === 6,
             )
             .sort((left, right) => left.dateKey - right.dateKey)[0];
           if (edited?.durationS == null) throw new TypeError("No workout on intervals.icu");
@@ -329,13 +395,55 @@ for (const colorScheme of ["light", "dark"] as const) {
         const page = scenario.page;
         await resize(scenario, 1180);
         await openCalendar(scenario);
-        await cell(scenario, edited.dateKey).getByRole("button").click();
+        const changed = cell(scenario, edited.dateKey).locator("[data-workout-id]").first();
+        await changed.click();
         await expect(page.locator("[data-change-sheet]")).toHaveAttribute(
           "data-change-sheet",
           "edited",
         );
         await expectDocked(page, "[data-change-sheet]", 400, "Changed in intervals.icu");
+        await expectCardInView(page, changed, "[data-change-sheet]");
         await snap(scenario, `sheet-layout-change-1180-${colorScheme}`);
+      } finally {
+        await close(scenario);
+      }
+    });
+    test("keeps a workout moved in intervals.icu in view where it now sits", async ({
+      playwright,
+    }) => {
+      const SUNDAY = 19980111;
+      const scenario = await launch(
+        playwright,
+        async (backend, calendar) => {
+          const seed = await backend.seedActiveTraining();
+          const planId = seed.planId;
+          if (planId === null) throw new TypeError("Training Plan was not activated");
+          await backend.calendarIdle();
+          const moved = calendar.events
+            .filter(
+              (event) =>
+                event.externalId?.includes(planId) === true &&
+                event.dateKey > MONDAY &&
+                event.dateKey < SUNDAY,
+            )
+            .sort((left, right) => left.dateKey - right.dateKey)[0];
+          if (moved === undefined) throw new TypeError("No workout on intervals.icu");
+          calendar.editByAthlete(moved.id, { dateKey: SUNDAY });
+          await backend.calendarRun();
+          return isoDay(MONDAY);
+        },
+        colorScheme,
+      );
+      try {
+        const page = scenario.page;
+        await resize(scenario, 1180);
+        await openCalendar(scenario);
+        const movedIn = cell(scenario, SUNDAY).locator("[data-moved-in]").first();
+        await expect(movedIn, "the moved workout does not show on Sunday").toBeVisible();
+        await movedIn.click();
+        await expect(page.locator("[data-change-sheet]")).toBeVisible();
+        await expectDocked(page, "[data-change-sheet]", 400, "Changed in intervals.icu");
+        await expectCardInView(page, movedIn, "[data-change-sheet]");
       } finally {
         await close(scenario);
       }
