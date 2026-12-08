@@ -74,6 +74,7 @@ export interface ModelSpec {
 export const PLAN_CHANGE = "packages/sport-cycling/src/plan-change.ts";
 export const PLAN_CHANGE_OPS = "packages/coach/src/plan-change-operations.ts";
 export const KEPT_EDITS = "packages/coach/src/plan-change-kept-edits.ts";
+export const CALENDAR_EDIT = "packages/coach/src/plan-calendar-edit.ts";
 export const PENDING_CHECK_REPO = "packages/kernel/src/planning/pending-check-repository.ts";
 export const CHAT_CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
 export const PLAN_CHANGE_CARDS = "apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx";
@@ -87,15 +88,18 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "TotalsIncludeUndatedWorkouts",
-        says: "sport-cycling plan-change.ts planTotals() sums totalMinutes(), which never reads workout.date, and coach kept-edit approval reuses planTotals() for its after totals",
+        says: "sport-cycling plan-change.ts planTotals() sums totalMinutes(), which never reads workout.date, and coach kept-edit approval and calendar edits build both totals with planTotals()",
         read: (s) => {
           const sum = s.code(s.block(PLAN_CHANGE, "function totalMinutes(workouts: Workout[]): number {"));
           const plan = s.code(s.block(PLAN_CHANGE, "export function planTotals(draft: CreationDraft)"));
-          const kept = s.code(s.statement(KEPT_EDITS, "totals: { before: envelope.totals.before,"));
+          const kept = s.code(s.statement(KEPT_EDITS, "totals: { before: planTotals("));
+          const edit = s.code(s.statement(CALENDAR_EDIT, "totals: { before: planTotals("));
+          const both = /before:\s*planTotals\([^)]*\),\s*after:\s*planTotals\(/;
           return (
             !/\.date\b/.test(sum) &&
             /minutes:\s*totalMinutes\(week\.workouts\)/.test(plan) &&
-            /after:\s*planTotals\(after\)/.test(kept)
+            both.test(kept) &&
+            both.test(edit)
           );
         },
       },
@@ -157,7 +161,7 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.TotalsIncludeUndatedWorkouts,
             fixedWith: { TotalsIncludeUndatedWorkouts: true },
-            because: "plan totals skip undated workouts again (totalMinutes() reads workout.date, or planTotals() or the coach kept-edit totals stop using it), zeroing all undated flexible workouts.",
+            because: "plan totals skip undated workouts again (totalMinutes() reads workout.date, or planTotals(), coach kept-edit totals or calendar-edit totals stop using it), zeroing all undated flexible workouts.",
           },
         ],
         breakWith: [{ TotalsIncludeUndatedWorkouts: false }],
@@ -377,7 +381,8 @@ export const MODELS: readonly ModelSpec[] = [
 export const COVERED: readonly Covered[] = [
   { file: PLAN_CHANGE, kind: "block", needle: "function totalMinutes(workouts: Workout[]): number {", models: "plan-change-flow" },
   { file: PLAN_CHANGE, kind: "block", needle: "export function planTotals(draft: CreationDraft)", models: "plan-change-flow" },
-  { file: KEPT_EDITS, kind: "statement", needle: "totals: { before: envelope.totals.before,", models: "plan-change-flow" },
+  { file: KEPT_EDITS, kind: "statement", needle: "totals: { before: planTotals(", models: "plan-change-flow" },
+  { file: CALENDAR_EDIT, kind: "statement", needle: "totals: { before: planTotals(", models: "plan-change-flow" },
   { file: PLAN_CHANGE, kind: "block", needle: "export function applyScheduleIntent<Draft extends CreationDraft>(", models: "plan-change-flow" },
   { file: PLAN_CHANGE_OPS, kind: "statement", needle: "const ready = (): Promise<void> =>", models: "answer-check" },
   { file: PLAN_CHANGE_OPS, kind: "block", needle: "const runCheck = async (", models: "answer-check" },

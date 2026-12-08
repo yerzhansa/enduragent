@@ -1,6 +1,6 @@
 ---
 name: verify-desktop-chat-plan-changes
-description: Formally verify Desktop Chat Plan Changes, flexible-plan daily workout choice totals, preview/apply busy and epoch guards, composer text routing, and Answer Check DB-vs-UI synchronization with TLC TLA+ models. Use before or after changing packages/sport-cycling/src/plan-change.ts, packages/coach/src/plan-change-operations.ts, packages/coach/src/plan-change-kept-edits.ts, packages/kernel/src/planning/pending-check-repository.ts, apps/desktop-renderer/src/chat/controller.ts (plan change methods), apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx, or apps/desktop-renderer/src/ui/chat/ChatView.tsx (planChangeRouting).
+description: Formally verify Desktop Chat Plan Changes, flexible-plan daily workout choice totals, preview/apply busy and epoch guards, composer text routing, and Answer Check DB-vs-UI synchronization with TLC TLA+ models. Use before or after changing packages/sport-cycling/src/plan-change.ts, packages/coach/src/plan-change-operations.ts, packages/coach/src/plan-change-kept-edits.ts, packages/coach/src/plan-calendar-edit.ts, packages/kernel/src/planning/pending-check-repository.ts, apps/desktop-renderer/src/chat/controller.ts (plan change methods), apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx, or apps/desktop-renderer/src/ui/chat/ChatView.tsx (planChangeRouting).
 ---
 
 # Verify Desktop Chat Plan Changes (Formal Verification)
@@ -11,17 +11,17 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 27b784191..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log e1a449d0e..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `27b784191`
+**Last confirmed sync commit:** `e1a449d0e`
 
-Re-synced on 2026-12-08 when `PC-1` was fixed. `27b784191` is the fix commit on branch `fix/flexible-plan-totals-pc1`, so it lands on `main` under the squash commit's hash. The previous sync `6330ca8ee` held on `main` until then. The fix made `totalMinutes()` sum every workout, exported `planTotals()`, and replaced the coach kept-edit copy (`minutesByWeek`) with `planTotals()`, so those two anchors joined the coverage.
+Re-synced on 2026-12-08 when `PC-1` was fixed. `e1a449d0e` is the last product commit on branch `fix/flexible-plan-totals-pc1`, so it lands on `main` under the squash commit's hash. The previous sync `6330ca8ee` held on `main` until then. The fix made `totalMinutes()` sum every workout and exported `planTotals()`. Coach kept-edit approval (formerly `minutesByWeek`) and calendar edits (formerly a local `totals()`) now build both totals with `planTotals()`, so those three anchors joined the coverage.
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
-| `model/plan-change-flow/PlanChangeFlow.tla` | Flexible-plan `choose-workout` totals, `previewPlanChange`/`applyPlanChange` `busy` vs `epoch` lock, hidden `textRouting` on failed button preview, `previewAttempt` version reuse, paused/invalid submit guard, apply pending guard | `packages/sport-cycling/src/plan-change.ts` (`totalMinutes`, `planTotals`, `applyScheduleIntent`); `packages/coach/src/plan-change-kept-edits.ts` (`keepingEdits` totals); `packages/coach/src/plan-change-operations.ts` (`plan_change.preview`, `plan_change.apply`); `apps/desktop-renderer/src/chat/controller.ts` (`routesTextToPlanChange`, `closePlanChange`, `previewPlanChange`, `applyPlanChange`, `submit`); `apps/desktop-renderer/src/ui/chat/ChatView.tsx` (`planChangeRouting`) |
+| `model/plan-change-flow/PlanChangeFlow.tla` | Flexible-plan `choose-workout` totals, `previewPlanChange`/`applyPlanChange` `busy` vs `epoch` lock, hidden `textRouting` on failed button preview, `previewAttempt` version reuse, paused/invalid submit guard, apply pending guard | `packages/sport-cycling/src/plan-change.ts` (`totalMinutes`, `planTotals`, `applyScheduleIntent`); `packages/coach/src/plan-change-kept-edits.ts` (`keepingEdits` totals); `packages/coach/src/plan-calendar-edit.ts` (calendar edit totals); `packages/coach/src/plan-change-operations.ts` (`plan_change.preview`, `plan_change.apply`); `apps/desktop-renderer/src/chat/controller.ts` (`routesTextToPlanChange`, `closePlanChange`, `previewPlanChange`, `applyPlanChange`, `submit`); `apps/desktop-renderer/src/ui/chat/ChatView.tsx` (`planChangeRouting`) |
 | `model/answer-check/PlanChangeAnswerCheck.tla` | Answer Check `busy`/`ready`/`error` DB vs UI dock sync, Confirm rejection transaction rollback vs Retry loop, stale Plan version revalidation, daemon startup crash recovery | `packages/coach/src/plan-change-operations.ts` (`ready`, `runCheck`, `plan_change.preview`); `packages/kernel/src/planning/pending-check-repository.ts` (`admit`, `settle`, `resolve`); `apps/desktop-renderer/src/chat/controller.ts` (`previewPlanChange`); `apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx` (`PlanChangeCheckDock`) |
 
 ## One-command run
@@ -40,14 +40,14 @@ node verification/models/verify-desktop-chat-plan-changes/scripts/check.ts --con
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, all holding guards pass, all open findings reproduce their counterexamples and hold in the fixed variant, all witnesses and broken mutants fail as expected, and fingerprints match `27b784191`.
+- `0`: live code facts match committed `.cfg` files, all holding guards pass, all open findings reproduce their counterexamples and hold in the fixed variant, all witnesses and broken mutants fail as expected, and fingerprints match `e1a449d0e`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/`).
-- `3`: a covered function changed since `27b784191` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `e1a449d0e` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 
-### Open findings at `27b784191`
+### Open findings at `e1a449d0e`
 
 | Finding | Rule | Plain-English Property | Harm |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ Exit codes:
 
 ### Holding regression guards
 
-- `FlexibleChoicePreservesPlanTotals` (fixed `PC-1`): dating an undated flexible-plan workout keeps plan totals equal. `totalMinutes()` never reads `workout.date`, `planTotals()` sums it, and coach kept-edit approval reuses `planTotals()`.
+- `FlexibleChoicePreservesPlanTotals` (fixed `PC-1`): dating an undated flexible-plan workout keeps plan totals equal. `totalMinutes()` never reads `workout.date`, `planTotals()` sums it, and coach kept-edit approval and calendar edits build both totals with `planTotals()`.
 - `PausedOrInvalidTextNeverAppendsOrphanMessage`: paused/invalid text is rejected before `append-athlete-message`.
 - `ApplyNeverFiresWithoutPendingOrRetry`: `applyPlanChange` requires a pending change or matching retry attempt.
 - `StalePlanVersionNeverConfirmsCheck`: `pending-check-repository.ts` `resolve()` revalidates `current(owner)`.
