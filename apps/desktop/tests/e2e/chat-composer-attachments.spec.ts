@@ -185,6 +185,7 @@ test("a 6th dropped file says the 5-file limit and leaves Send on", async ({
       page.locator(".chat-attachment-panel > :first-child"),
       "the limit row is the first row in the tray",
     ).toContainText("Up to 5 files per message");
+    await expect(limitRow).toBeInViewport();
     await hold(page);
 
     await composer(page).fill("Compare these notes");
@@ -226,7 +227,10 @@ test("files the picker cannot add past 5 show the same limit row", async ({
     await expect(limitRows.nth(1)).toContainText("Send these first, then add p7.txt.");
     await expect(sendButton(page), "the 5 picked files can be sent on their own").toBeEnabled();
     await expect(sendButton(page)).toHaveCSS("opacity", "1");
-    await attachmentCards(page).last().scrollIntoViewIfNeeded();
+    await expect(
+      limitRows.first(),
+      "the limit rows show at the top of the tray without scrolling",
+    ).toBeInViewport();
     await hold(page);
   } finally {
     await scenario.finish();
