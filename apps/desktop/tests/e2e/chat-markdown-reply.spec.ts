@@ -19,11 +19,20 @@ const REPLY_DELTAS = [
   "2. Check the list\n\n",
   "Read more at [example.com](https://example.com).",
 ] as const;
-const REPLY = REPLY_DELTAS.join("");
+const LONG_REPLY_DELTAS = Array.from({ length: 40 }, (_, index) =>
+  index % 8 === 0
+    ? `## Block ${index / 8 + 1}\n\n`
+    : `- Ride ${index} easy, keep cadence smooth and fuel every forty minutes.\n`,
+);
 
 type Pause = "after-dangling-marker" | "before-final";
 
-function createCoach(pauses: ReadonlySet<Pause>) {
+function createCoach(
+  pauses: ReadonlySet<Pause>,
+  deltas: readonly string[] = REPLY_DELTAS,
+  gapMs = 0,
+) {
+  const reply = deltas.join("");
   let revision = 0;
   let items: {
     readonly queuedMessageId: string;
@@ -107,16 +116,17 @@ function createCoach(pauses: ReadonlySet<Pause>) {
           queuedMessageIds: items.map((item) => item.queuedMessageId),
         };
         emitFrame(JSON.stringify({ type: "turn-start", turnId, chatId: CHAT_ID }));
-        for (const delta of REPLY_DELTAS) {
+        for (const delta of deltas) {
           emitFrame(JSON.stringify({ type: "text_delta", turnId, delta }));
           if (delta === "-") await pause("after-dangling-marker");
+          if (gapMs > 0) await new Promise((resolve) => setTimeout(resolve, gapMs));
         }
         await pause("before-final");
-        emitFrame(JSON.stringify({ type: "final-text", turnId, text: REPLY }));
+        emitFrame(JSON.stringify({ type: "final-text", turnId, text: reply }));
         items = [];
         claim = undefined;
         revision += 1;
-        return JSON.stringify({ snapshot: snapshot(), response: { text: REPLY } });
+        return JSON.stringify({ snapshot: snapshot(), response: { text: reply } });
       },
     },
   };
@@ -250,6 +260,35 @@ test("a streaming coach reply is formatted as it arrives and does not reflow whe
     );
     expect(finished.height, "The reply jumps in height when it finishes").toBe(streamed.height);
     await page.screenshot({ path: testInfo.outputPath("finished.png") });
+  } finally {
+    coach.releaseAll();
+    await app.close();
+  }
+});
+
+test("a long streaming coach reply keeps the newest line in view", async ({
+  playwright,
+}, testInfo) => {
+  const coach = createCoach(new Set<Pause>(["before-final"]), LONG_REPLY_DELTAS, 40);
+  const app = await openHiddenChatApp({ playwright, testInfo, script: coach.script, token: TOKEN });
+  try {
+    const { page } = app;
+    await send(page);
+    await expect.poll(() => coach.reached("before-final"), { timeout: 15_000 }).toBe(true);
+    const text = reply(page);
+    await expect(text.locator("li")).toHaveCount(35);
+    const belowView = () =>
+      page
+        .locator(".conversation")
+        .evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
+    expect(
+      await page.locator(".conversation").evaluate((element) => element.scrollHeight > element.clientHeight),
+    ).toBe(true);
+    await expect
+      .poll(belowView, { message: "The transcript stops following the streaming reply" })
+      .toBeLessThanOrEqual(1);
+    await expect(text.locator("li").last()).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath("long-streaming.png") });
   } finally {
     coach.releaseAll();
     await app.close();
