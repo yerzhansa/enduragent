@@ -22,16 +22,19 @@ describe("CI cost contract", () => {
     ]);
   });
 
-  it("consolidates Linux validation into one prepared workspace", () => {
+  it("runs Linux static checks and parallel 4-shard workspace tests concurrently", () => {
     const check = job(ci, "check");
+    const testLinux = job(ci, "test-linux");
+    const testGate = job(ci, "test");
     expect(check.match(/pnpm install --frozen-lockfile/gu)).toHaveLength(1);
     expect(check).toContain("run: pnpm check");
-    expect(check).toContain("pnpm exec vitest run --shard=1/2");
-    expect(check).toContain("pnpm exec vitest run --shard=2/2");
-    expect(ci).not.toMatch(/s8a/iu);
     expect(check).toContain("Pack and smoke cycling-coach");
     expect(check).not.toContain("Test Desktop E2E on Linux");
     expect(check).not.toContain("xvfb-run");
+    expect(testLinux).toContain("shard: [1, 2, 3, 4]");
+    expect(testLinux).toContain("pnpm exec vitest run --shard=${{ matrix.shard }}/4");
+    expect(testGate).toContain("needs: [check, test-linux]");
+    expect(ci).not.toMatch(/s8a/iu);
     expect(ci).not.toContain("test_shards:");
   });
 
@@ -105,7 +108,7 @@ describe("CI cost contract", () => {
     expect(scope).toContain("run: node tools/ui-verification/desktop-scope.ts");
     expect(scope.indexOf("actions/setup-node@")).toBeLessThan(scope.indexOf("- id: scope"));
     expect(scope).toContain(
-      "BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}",
+      "BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.inputs.base_sha || github.event.before }}",
     );
     expect(scope).not.toContain("pnpm install");
     expect(ci).not.toContain("preview-scope");

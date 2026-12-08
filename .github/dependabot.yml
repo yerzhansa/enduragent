@@ -4,11 +4,17 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      actions-updates:
+        patterns:
+          - "*"
   # Dependabot discovers pnpm workspace members from pnpm-workspace.yaml, so one root entry covers their manifests.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
     ignore:
       - dependency-name: "fit-file-parser"
     # Bundle compatible routine updates to keep PR volume manageable; major
@@ -24,6 +30,7 @@ updates:
     directory: /packages/cycling-coach
     schedule:
       interval: weekly
+    open-pull-requests-limit: 2
     # Hold the base image on its current Node LTS line; take digest/minor/patch
     # security updates automatically but bump the major by hand to the next LTS
     # (even majors), skipping odd-numbered Current releases.

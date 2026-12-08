@@ -237,6 +237,7 @@ export class PlanCreationBackend {
   private timeline:
     | {
         readonly repository: ReturnType<typeof createCoachTimelineRepository>;
+        readonly conversation: SqliteConversationStore;
         readonly cards: CoachCards;
       }
     | undefined;
@@ -569,18 +570,20 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     await runMigrations(this.store, MIGRATIONS);
     const timelineRepository = createCoachTimelineRepository(this.store);
     const store = this.store;
+    const conversation = await SqliteConversationStore.open({
+      repository: timelineRepository,
+      compaction: new ConversationCompactionScheduler({
+        localDay: () => "1998-01-01",
+        onError: () => undefined,
+      }),
+      timezone: () => "UTC",
+      now: () => this.instant,
+    });
     this.timeline = {
       repository: timelineRepository,
+      conversation,
       cards: createCoachCards({
-        conversation: await SqliteConversationStore.open({
-          repository: timelineRepository,
-          compaction: new ConversationCompactionScheduler({
-            localDay: () => "1998-01-01",
-            onError: () => undefined,
-          }),
-          timezone: () => "UTC",
-          now: () => this.instant,
-        }),
+        conversation,
         store,
         timezone: () => "UTC",
         now: () => this.instant,
@@ -933,6 +936,13 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
 
   addPastTurn(turn: TranscriptPageTurn): void {
     this.transcript.push(turn);
+  }
+
+  async addPastTimelineTurn(turn: TranscriptPageTurn): Promise<void> {
+    await this.requireTimeline().conversation.appendTurnRecord("turn-completed", {
+      chatId: "desktop",
+      ...turn,
+    });
   }
 
   attachToDraft(attachment: ChatAttachmentComposerItem): void {

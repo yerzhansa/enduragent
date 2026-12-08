@@ -16,12 +16,18 @@ export type {
   ManagedWorkoutSource,
 } from "./reader.js";
 export {
+  MAX_FREE_RIDE_SLOPE_PERCENT,
+  MAX_WORKOUT_CUE_CHARS,
+  MAX_WORKOUT_CUES,
   normalizedWorkoutSetSchema,
   parseNormalizedWorkoutSet,
   validateWorkoutParserLimits,
 } from "./types.js";
 export type {
+  NormalizedRepeatPosition,
+  NormalizedSegmentIntent,
   NormalizedWorkout,
+  NormalizedWorkoutCue,
   NormalizedWorkoutSegment,
   NormalizedWorkoutSet,
   WorkoutCadenceRange,

@@ -14,7 +14,7 @@ import {
   registerTelegramCommandMenus,
   registerTelegramChatCommandMenu,
 } from "./telegram-command-menu.js";
-import { classifyAgentError } from "../agent/error-classify.js";
+import { classifyAgentError, hasNoAgentAdvice } from "../agent/error-classify.js";
 import { TelegramUpdateOffsetStore } from "./telegram-update-offsets.js";
 import { sendSnapshotOutput } from "../reference/sync/send-snapshot.js";
 import { createSubsystemLogger } from "../logging/index.js";
@@ -401,7 +401,7 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
         if (!(await host.authorization.isAllowedSender({ senderId }))) return;
         const { kind, athleteMessage } = classifyAgentError(err, phrasebook.format);
         await opts.ctx.reply(
-          phrasebook.say(kind === "unknown" ? opts.genericReply : athleteMessage),
+          phrasebook.say(hasNoAgentAdvice(kind) ? opts.genericReply : athleteMessage),
         );
         return;
       } finally {

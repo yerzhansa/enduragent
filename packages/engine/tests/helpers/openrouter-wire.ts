@@ -8,7 +8,7 @@ export interface OpenRouterWireUsage {
   readonly prompt_tokens: number;
   readonly completion_tokens: number;
   readonly total_tokens: number;
-  readonly cost: number;
+  readonly cost?: number;
   readonly prompt_tokens_details?: {
     readonly cached_tokens: number;
     readonly cache_write_tokens?: number;
@@ -17,6 +17,7 @@ export interface OpenRouterWireUsage {
 
 export interface SentRequest {
   readonly url: string;
+  readonly headers: Readonly<Record<string, string>>;
   readonly body: Record<string, unknown>;
 }
 
@@ -108,7 +109,11 @@ export function stubOpenRouter(answeredBy: string, usage: OpenRouterWireUsage): 
     "fetch",
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      sent.push({ url: String(input), body });
+      sent.push({
+        url: String(input),
+        headers: Object.fromEntries(new Headers(init?.headers).entries()),
+        body,
+      });
       return body.stream === true
         ? new Response(streamBody(answeredBy, usage), {
             status: 200,

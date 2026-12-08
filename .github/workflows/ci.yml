@@ -5,6 +5,12 @@ on:
     branches: [main, desktop]
   pull_request:
     branches: [main, desktop, "epic/**"]
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Optional base SHA for desktop-scope detection
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -27,7 +33,7 @@ jobs:
           node-version: 24
       - id: scope
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.inputs.base_sha || github.event.before }}
         run: node tools/ui-verification/desktop-scope.ts
 
   check:
@@ -53,11 +59,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - name: Test workspace on Linux
-        run: |
-          pnpm exec vitest run --shard=1/2
-          pnpm exec vitest run --shard=2/2
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.inputs.base_sha }}
       - id: package_smoke
         name: Pack and smoke cycling-coach
         run: |
@@ -89,18 +91,45 @@ jobs:
             echo "::warning::No changeset found for this PR. Behavioral/user-facing changes should ship a .changeset/*.md (see .changeset/README.md). chore:/ci: PRs are exempt."
           fi
 
+  test-linux:
+    needs: desktop-scope
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Require Desktop scope detection
+        if: needs.desktop-scope.result != 'success'
+        run: exit 1
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build workspace packages for Linux tests
+        run: pnpm -r build
+      - name: Test workspace on Linux (shard ${{ matrix.shard }}/4)
+        run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
+
   test:
-    needs: check
+    needs: [check, test-linux]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require consolidated Linux checks
+      - name: Require consolidated Linux checks and parallel test shards
         env:
           CHECK_RESULT: ${{ needs.check.result }}
+          TEST_LINUX_RESULT: ${{ needs.test-linux.result }}
         run: |
-          printf 'check=%s\n' "$CHECK_RESULT"
+          printf 'check=%s\ntest-linux=%s\n' "$CHECK_RESULT" "$TEST_LINUX_RESULT"
           test "$CHECK_RESULT" = success
+          test "$TEST_LINUX_RESULT" = success
 
   smoke:
     needs: check

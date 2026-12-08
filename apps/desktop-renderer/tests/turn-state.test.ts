@@ -575,6 +575,117 @@ describe("desktop turn state", () => {
     expect(discarded.messages).toEqual(stopped.messages);
   });
 
+  describe("retrying a stopped reply", () => {
+    const stoppedTurn = (): ChatState =>
+      reduceChatState(
+        reduceChatState(started(), { type: "bind-turn", requestKey: 1, turnId: "turn-1" }),
+        {
+          type: "event",
+          requestKey: 1,
+          event: {
+            type: "interrupted",
+            turnId: "turn-1",
+            chatId: DESKTOP_CHAT_ID,
+            text: "Partial",
+          },
+        },
+      );
+    const retrying = (state: ChatState, ...deltas: readonly string[]): ChatState =>
+      deltas.reduce(
+        (next, delta) =>
+          reduceChatState(next, {
+            type: "event",
+            requestKey: 2,
+            event: { type: "text_delta", turnId: "turn-1", delta },
+          }),
+        reduceChatState(
+          reduceChatState(state, {
+            type: "submit",
+            requestKey: 2,
+            occurredAtMs: 2,
+            userMessage: "How should I train?",
+            userMessageId: "retry-athlete",
+            assistantMessageId: "retry-coach",
+            includeUser: false,
+          }),
+          { type: "bind-turn", requestKey: 2, turnId: "turn-1" },
+        ),
+      );
+    const visible = (state: ChatState) =>
+      state.messages.map(({ role, text }) => `${role}: ${text}`);
+
+    it("replaces the stopped partial once the retried reply completes", () => {
+      const streaming = retrying(stoppedTurn(), "Full ");
+      expect(visible(streaming)).toEqual([
+        "athlete: How should I train?",
+        "coach: Partial",
+        "coach: Full ",
+      ]);
+      const completed = reduceChatState(
+        reduceChatState(streaming, {
+          type: "event",
+          requestKey: 2,
+          event: { type: "final-text", turnId: "turn-1", text: "Full reply" },
+        }),
+        { type: "complete", requestKey: 2 },
+      );
+      expect(visible(completed)).toEqual(["athlete: How should I train?", "coach: Full reply"]);
+    });
+
+    it("keeps only the newest partial when the retry is stopped with text", () => {
+      const stoppedAgain = reduceChatState(retrying(stoppedTurn(), "Longer"), {
+        type: "event",
+        requestKey: 2,
+        event: { type: "interrupted", turnId: "turn-1", chatId: DESKTOP_CHAT_ID, text: "Longer" },
+      });
+      expect(visible(stoppedAgain)).toEqual(["athlete: How should I train?", "coach: Longer"]);
+    });
+
+    it("keeps the first partial when the retry is stopped before any text", () => {
+      const stoppedAgain = reduceChatState(retrying(stoppedTurn()), {
+        type: "event",
+        requestKey: 2,
+        event: { type: "interrupted", turnId: "turn-1", chatId: DESKTOP_CHAT_ID, text: "" },
+      });
+      expect(visible(stoppedAgain)).toEqual([
+        "athlete: How should I train?",
+        "coach: Partial",
+        "coach: ",
+      ]);
+    });
+
+    it("keeps an earlier turn's stopped partial when a different turn completes", () => {
+      const other = reduceChatState(
+        reduceChatState(
+          reduceChatState(
+            reduceChatState(stoppedTurn(), {
+              type: "submit",
+              requestKey: 2,
+              occurredAtMs: 2,
+              userMessage: "Next question",
+              userMessageId: "message-3",
+              assistantMessageId: "message-4",
+              includeUser: true,
+            }),
+            { type: "bind-turn", requestKey: 2, turnId: "turn-2" },
+          ),
+          {
+            type: "event",
+            requestKey: 2,
+            event: { type: "final-text", turnId: "turn-2", text: "Next reply" },
+          },
+        ),
+        { type: "complete", requestKey: 2 },
+      );
+      expect(visible(other)).toEqual([
+        "athlete: How should I train?",
+        "coach: Partial",
+        "athlete: Next question",
+        "coach: Next reply",
+      ]);
+    });
+  });
+
   it("keeps only a stopped turn's saved lines when later retries of it fail and it is discarded", () => {
     const stopped = reduceChatState(
       reduceChatState(started(), { type: "bind-turn", requestKey: 1, turnId: "turn-1" }),

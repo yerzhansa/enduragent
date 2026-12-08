@@ -147,6 +147,7 @@ export interface CoachTimelineRepository {
   readNewestEpisodes(limit: number): Promise<CoachContextEpisode[]>;
   insertEpisode(draft: CoachContextEpisodeDraft): Promise<void>;
   readEntriesInRange(fromSeq: number, throughSeq: number): Promise<CoachTimelineEntry[]>;
+  readLegacyFlushedThroughSeq(): Promise<number>;
   advanceFlushWatermark(throughSeq: number, atMs: number): Promise<void>;
   commitEpisode(
     draft: CoachContextEpisodeDraft,

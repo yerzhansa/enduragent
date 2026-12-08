@@ -1186,6 +1186,20 @@ describe("retry transformer / classified errors / delivery split", () => {
     ).toBe(true);
   });
 
+  it("generation refused by OpenRouter's data policy keeps the caller genericReply", async () => {
+    const { bot, agent, drainPending } = await buildBot();
+    agent.chat.mockRejectedValue({
+      code: 404,
+      message: "No endpoints found matching your data policy (Free model publication).",
+    });
+    const ctx = makeCtx();
+    await getCommand(bot, "plan")(ctx);
+    await drainPending();
+    expect(
+      someReply(ctx, "Sorry, something went wrong generating your plan. Please try again."),
+    ).toBe(true);
+  });
+
   it("generation succeeds but delivery rejects (non-parse) → delivery copy AND the answer is resendable", async () => {
     const { bot, agent, drainPending } = await buildBot();
     agent.hasSession.mockResolvedValue({ hasSession: true });

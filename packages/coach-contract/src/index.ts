@@ -39,3 +39,4 @@ export * from "./plan-calendar-life-happened.js";
 export * from "./plan-workout-guidance.js";
 export * from "./plan-workout-content.js";
 export * from "./usage-events.js";
+export * from "./openrouter-free-model.js";

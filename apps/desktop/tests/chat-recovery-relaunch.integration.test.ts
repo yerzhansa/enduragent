@@ -476,7 +476,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     ])});
     const expectedRecoveryTexts = ${JSON.stringify([
       recoveredAthleteText,
-      recoveredPartialText,
       recoveredCoachText,
       laterAthleteText,
       laterCoachText,
@@ -651,7 +650,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         },
         recoveryTranscript: [
           { role: "athlete", text: recoveredAthleteText, delivery: "complete" },
-          { role: "coach", text: recoveredPartialText, delivery: "interrupted" },
           { role: "coach", text: recoveredCoachText, delivery: "complete" },
           { role: "athlete", text: laterAthleteText, delivery: "complete" },
           { role: "coach", text: laterCoachText, delivery: "complete" },

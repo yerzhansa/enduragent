@@ -61,13 +61,13 @@ describe("Windows parity automation contract", () => {
     const windowsJob = workflow
       .split("  windows-desktop-package:")[1]
       ?.split(/\r?\n  [a-z0-9_-]+:/u)[0];
-    const linuxCheckJob = workflow.split("  check:")[1]?.split(/\r?\n  [a-z0-9_-]+:/u)[0];
+    const linuxTestJob = workflow.split("  test-linux:")[1]?.split(/\r?\n  [a-z0-9_-]+:/u)[0];
     expect(storePackageCommands).toHaveLength(1);
     expect(packagedSelfTestCommands).toHaveLength(2);
     expect(windowsJob).toContain(storePackageCommands[0]);
     expect(windowsJob).toContain(packagedSelfTestCommands[0]);
-    expect(linuxCheckJob).toContain("pnpm exec vitest run --shard=1/2");
-    expect(linuxCheckJob).toContain("pnpm exec vitest run --shard=2/2");
+    expect(linuxTestJob).toContain("shard: [1, 2, 3, 4]");
+    expect(linuxTestJob).toContain("pnpm exec vitest run --shard=${{ matrix.shard }}/4");
     expect(windowsJob).not.toContain("Run Windows package contract tests");
     expect(windowsJob).not.toContain("pnpm exec vitest run apps/desktop/tests ");
     expect(windowsJob).not.toContain("@enduragent/desktop-renderer test");

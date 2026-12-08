@@ -1,0 +1,120 @@
+name: Merge Train
+
+on:
+  pull_request:
+    types: [labeled, ready_for_review]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: merge-train
+  cancel-in-progress: false
+
+jobs:
+  advance:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' ||
+      github.event.label.name == 'merge-train'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Advance serialized merge train
+        env:
+          GH_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN || secrets.GITHUB_TOKEN }}
+          HAS_CUSTOM_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN != '' }}
+          REPO: ${{ github.repository }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+
+          # Collect FIFO queue of open non-draft owner PRs labeled "merge-train" (never Version Packages)
+          QUEUE_JSON=$(gh pr list -R "$REPO" --state open --label merge-train --limit 30 \
+            --json number,title,isDraft,headRefName,baseRefName,createdAt,author)
+
+          PR_NUMBERS=$(printf '%s' "$QUEUE_JSON" | jq -r --arg owner "$REPO_OWNER" '
+            map(select(
+              .isDraft == false
+              and .baseRefName == "main"
+              and .headRefName != "changeset-release/main"
+              and (.title | startswith("Version Packages") | not)
+              and (.author.login == $owner)
+              and ((.author.is_bot // false) | not)
+            ))
+            | sort_by(.createdAt)
+            | .[].number
+          ')
+
+          if [ -z "$PR_NUMBERS" ]; then
+            echo "Merge train queue is empty."
+            exit 0
+          fi
+
+          for NUM in $PR_NUMBERS; do
+            echo "=== Inspecting queue head PR #$NUM ==="
+            PR=$(gh pr view "$NUM" -R "$REPO" --json number,headRefName,headRefOid,mergeStateStatus,statusCheckRollup)
+            STATE=$(printf '%s' "$PR" | jq -r '.mergeStateStatus')
+            BRANCH=$(printf '%s' "$PR" | jq -r '.headRefName')
+
+            # Inspect required check contexts: test, smoke, secrets-macos, desktop-packaged-self-test
+            CHECK_SUMMARY=$(printf '%s' "$PR" | jq -r '
+              (.statusCheckRollup // [])
+              | map(select((.name // .context) as $n | ["test","smoke","secrets-macos","desktop-packaged-self-test"] | index($n)))
+              | {
+                  count: length,
+                  failed: (map(select((.conclusion // "" | ascii_upcase) | IN("FAILURE","TIMED_OUT","CANCELLED","ACTION_REQUIRED"))) | length),
+                  pending: (map(select(((.status // "" | ascii_upcase) | IN("QUEUED","IN_PROGRESS","PENDING","EXPECTED")) or ((.conclusion // "") == ""))) | length)
+                }
+              | "\(.count) \(.failed) \(.pending)"
+            ')
+            read -r REQ_COUNT REQ_FAILED REQ_PENDING <<< "$CHECK_SUMMARY"
+            echo "PR #$NUM mergeState=$STATE req_count=$REQ_COUNT req_failed=$REQ_FAILED req_pending=$REQ_PENDING"
+
+            if [ "$STATE" = "DIRTY" ]; then
+              echo "PR #$NUM has merge conflicts; removing from merge-train and advancing."
+              gh pr edit "$NUM" -R "$REPO" --remove-label merge-train --add-label merge-train-blocked
+              gh pr comment "$NUM" -R "$REPO" --body "Merge Train paused this PR: branch has merge conflicts with \`main\`. Resolve conflicts and re-add \`merge-train\`."
+              continue
+            fi
+
+            if [ "$REQ_FAILED" -gt 0 ]; then
+              echo "PR #$NUM has failed required check(s); removing from merge-train and advancing."
+              gh pr edit "$NUM" -R "$REPO" --remove-label merge-train --add-label merge-train-blocked
+              gh pr comment "$NUM" -R "$REPO" --body "Merge Train paused this PR: one or more required CI checks failed. Fix CI and re-add \`merge-train\`."
+              continue
+            fi
+
+            if [ "$STATE" = "CLEAN" ] && [ "$REQ_COUNT" -ge 4 ] && [ "$REQ_PENDING" -eq 0 ]; then
+              echo "PR #$NUM is CLEAN and all required checks passed — squash-merging!"
+              gh pr merge "$NUM" -R "$REPO" --squash --delete-branch
+              # When using default GITHUB_TOKEN, push:main will not auto-trigger the next train run; dispatch next pass explicitly.
+              if [ "$HAS_CUSTOM_TOKEN" != "true" ]; then
+                gh workflow run merge-train.yml -R "$REPO" --ref main || true
+              fi
+              exit 0
+            fi
+
+            if [ "$STATE" = "BEHIND" ]; then
+              echo "PR #$NUM is BEHIND main — updating branch cleanly (1 PR at a time)."
+              MAIN_SHA=$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')
+              gh pr update-branch "$NUM" -R "$REPO"
+              if [ "$HAS_CUSTOM_TOKEN" != "true" ]; then
+                echo "Dispatching CI on updated branch $BRANCH (base_sha=$MAIN_SHA)..."
+                gh workflow run ci.yml -R "$REPO" --ref "$BRANCH" -f "base_sha=$MAIN_SHA" || true
+              fi
+              exit 0
+            fi
+
+            # Otherwise CI is running or awaiting status — hold head of queue without updating sibling PRs!
+            echo "PR #$NUM is waiting on CI (state=$STATE, pending=$REQ_PENDING). Holding queue head."
+            exit 0
+          done

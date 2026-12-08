@@ -1,6 +1,7 @@
 import { msg, type Message } from "@enduragent/i18n";
 import type { Phrasebook } from "@enduragent/i18n/messages";
 import type { ApiError } from "intervals-icu-api";
+import { OPENROUTER_PRIVACY_SETTINGS_URL } from "../auth/openrouter-oauth.js";
 import { readRefreshFailureReason } from "../auth/refresh-failure.js";
 import { classifyFailure, extractRetryAfterMs, isRateLimitError } from "./token-utils.js";
 
@@ -9,6 +10,7 @@ export type AgentErrorKind =
   | "provider-auth"
   | "provider-down"
   | "intervals"
+  | "openrouter-free-data-policy"
   | "unknown";
 
 const PROVIDER_DOWN_MESSAGE = msg("coach.error.providerDown");
@@ -64,6 +66,10 @@ function rateLimited(
   };
 }
 
+export function hasNoAgentAdvice(kind: AgentErrorKind): boolean {
+  return kind === "unknown" || kind === "openrouter-free-data-policy";
+}
+
 function assertNever(value: never): never {
   throw new TypeError(`Unhandled failure reason: ${String(value)}`);
 }
@@ -74,6 +80,7 @@ export function classifyAgentError(
 ): {
   kind: AgentErrorKind;
   athleteMessage: Message;
+  recoveryUrl?: string;
 } {
   const refreshFailureReason = readRefreshFailureReason(err);
   switch (refreshFailureReason) {
@@ -141,6 +148,12 @@ export function classifyAgentError(
       return {
         kind: "provider-down",
         athleteMessage: PROVIDER_DOWN_MESSAGE,
+      };
+    case "free_data_policy":
+      return {
+        kind: "openrouter-free-data-policy",
+        athleteMessage: msg("coach.error.unknown"),
+        recoveryUrl: OPENROUTER_PRIVACY_SETTINGS_URL,
       };
     case "payment_required":
     case "model_unavailable":

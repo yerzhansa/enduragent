@@ -188,7 +188,7 @@ describe("coach timeline hydration", () => {
     expect(readPage).toHaveBeenCalledTimes(1);
   });
 
-  it("drops entries a later page repeats but keeps every retry attempt of a turn", async () => {
+  it("drops entries a later page repeats and shows only the newest retry attempt", async () => {
     const interrupted = turn("turn-recovered", { coachText: "Partial", delivery: "interrupted" });
     const recovered = turn("turn-recovered", {
       completedAt: "2001-01-01T00:01:00.000Z",
@@ -206,10 +206,48 @@ describe("coach timeline hydration", () => {
     expect(seqs(last())).toEqual([1, 2, 3]);
     expect(mergeHydratedMessages([], last().entries).map(({ id, text }) => [id, text])).toEqual([
       ["history:athlete:turn-recovered", "Athlete turn-recovered"],
-      ["history:coach:turn-recovered", "Partial"],
       ["history:coach:turn-recovered:attempt:2", "Recovered"],
       ["history:athlete:turn-later", "Athlete turn-later"],
       ["history:coach:turn-later", "Coach turn-later"],
+    ]);
+  });
+
+  it("hides a stopped attempt the Coach marks as retried, even on an earlier page", async () => {
+    const stopped = turn("turn-recovered", { coachText: "Partial", delivery: "retried" });
+    const recovered = turn("turn-recovered", {
+      completedAt: "2001-01-01T00:01:00.000Z",
+      coachText: "Recovered",
+    });
+    const readPage = vi
+      .fn()
+      .mockResolvedValueOnce(page([item(2, recovered), item(3, turn("turn-later"))], false))
+      .mockResolvedValueOnce(page([item(1, stopped)], true));
+    const { hydrator, last } = subject(readPage);
+
+    await hydrator.start();
+    await hydrator.loadEarlier();
+
+    expect(seqs(last())).toEqual([1, 2, 3]);
+    expect(mergeHydratedMessages([], last().entries).map(({ id, text }) => [id, text])).toEqual([
+      ["history:athlete:turn-recovered", "Athlete turn-recovered"],
+      ["history:coach:turn-recovered:attempt:2", "Recovered"],
+      ["history:athlete:turn-later", "Athlete turn-later"],
+      ["history:coach:turn-later", "Coach turn-later"],
+    ]);
+  });
+
+  it("keeps a stopped reply when the only later attempt of its turn saved no text", () => {
+    const stopped = turn("turn-stopped", { coachText: "Partial", delivery: "interrupted" });
+    const blank = turn("turn-stopped", {
+      completedAt: "2001-01-01T00:01:00.000Z",
+      coachText: "",
+      delivery: "interrupted",
+    });
+
+    expect(mergeHydratedMessages([], [stopped, blank]).map(({ id, text }) => [id, text])).toEqual([
+      ["history:athlete:turn-stopped", "Athlete turn-stopped"],
+      ["history:coach:turn-stopped", "Partial"],
+      ["history:coach:turn-stopped:attempt:2", ""],
     ]);
   });
 
@@ -492,7 +530,7 @@ describe("coach timeline hydration", () => {
     });
     expect(snapshots.slice(before).map(({ status }) => status)).toEqual(["ready"]);
     expect(seqs(last())).toEqual([3, 4, 5]);
-    expect(last()).toMatchObject({ reachedStart: false, change: "append" });
+    expect(last()).toMatchObject({ reachedStart: false, change: "newer" });
   });
 
   it("keeps reading newer pages until the daemon reports the end", async () => {
@@ -542,7 +580,7 @@ describe("coach timeline hydration", () => {
 
     expect(readPage.mock.calls[1]?.[0]).toMatchObject({ anchor: { kind: "latest" } });
     expect(seqs(last())).toEqual([1]);
-    expect(last()).toMatchObject({ reachedStart: true, change: "append" });
+    expect(last()).toMatchObject({ reachedStart: true, change: "newer" });
   });
 
   it("waits for an earlier page in flight before reading newer entries", async () => {
