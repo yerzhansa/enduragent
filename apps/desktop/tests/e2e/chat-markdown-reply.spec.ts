@@ -282,7 +282,9 @@ test("a long streaming coach reply keeps the newest line in view", async ({
         .locator(".conversation")
         .evaluate((element) => element.scrollHeight - element.scrollTop - element.clientHeight);
     expect(
-      await page.locator(".conversation").evaluate((element) => element.scrollHeight > element.clientHeight),
+      await page
+        .locator(".conversation")
+        .evaluate((element) => element.scrollHeight > element.clientHeight),
     ).toBe(true);
     await expect
       .poll(belowView, { message: "The transcript stops following the streaming reply" })
