@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { renderLocalized as render } from "./language-harness";
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { TimelinePageItem, TranscriptPageEntry } from "@enduragent/coach-contract";
 import {
   CHAT_DRAFT_PLACEHOLDER_COPY,
@@ -2019,6 +2019,10 @@ describe("streaming fast path", () => {
   });
 
   it("appends deltas into the transcript without re-rendering the message list", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const adapter = createChatViewAdapter({
       publish: (next) => useEnduragentStore.getState().setChatSurface(next),
     });
@@ -2050,6 +2054,9 @@ describe("streaming fast path", () => {
       send(state, step.controls);
     }
 
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(renders.transcript).toBe(afterFirstDelta);
     expect(coachText()).toBe("Ride steady on Tuesday.");
     expect(document.querySelector(".chat-message--coach .chat-message__text")).toBe(textNode);
@@ -2061,8 +2068,12 @@ describe("streaming fast path", () => {
       event: { type: "final-text", turnId: TURN_ID, text: "Ride **steady** on Tuesday." },
     });
     send(state, controls());
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(renders.transcript).toBe(afterFirstDelta);
-    expect(coachText()).toBe("Ride **steady** on Tuesday.");
+    expect(coachText()).toBe("Ride steady on Tuesday.");
+    expect(document.querySelector(".chat-message--coach strong")?.textContent).toBe("steady");
 
     state = reduceChatState(state, { type: "complete", requestKey: 1 });
     send(state, controls());
