@@ -1537,7 +1537,7 @@
       "feedbackTooLong": "Hold notatet på 4000 tegn eller færre. Ingenting ble sendt.",
       "feedbackUsage": "Send /feedback etterfulgt av notatet ditt.",
       "addCredits": "Legg til kreditter",
-      "discardMessage": "Forkast",
+      "discardMessage": "Lukk",
       "discardMessageLabel": "Forkast meldingen"
     },
     "planChange": {

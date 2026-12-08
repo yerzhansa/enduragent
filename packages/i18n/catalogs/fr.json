@@ -1537,7 +1537,7 @@
       "feedbackTooLong": "Garde ta note à 4000 caractères ou moins. Rien n’a été envoyé.",
       "feedbackUsage": "Envoie /feedback suivi de ta note.",
       "addCredits": "Ajouter des crédits",
-      "discardMessage": "Abandonner",
+      "discardMessage": "Fermer",
       "discardMessageLabel": "Abandonner le message"
     },
     "planChange": {

@@ -1537,7 +1537,7 @@
       "feedbackTooLong": "Pidä viesti enintään 4000 merkin pituisena. Mitään ei lähetetty.",
       "feedbackUsage": "Lähetä /feedback ja sen perään viestisi.",
       "addCredits": "Lisää krediittejä",
-      "discardMessage": "Hylkää",
+      "discardMessage": "Sulje",
       "discardMessageLabel": "Hylkää viesti"
     },
     "planChange": {

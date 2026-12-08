@@ -1537,7 +1537,7 @@
       "feedbackTooLong": "Håll anteckningen till 4000 tecken eller färre. Inget skickades.",
       "feedbackUsage": "Skicka /feedback följt av din anteckning.",
       "addCredits": "Lägg till krediter",
-      "discardMessage": "Kasta",
+      "discardMessage": "Stäng",
       "discardMessageLabel": "Kasta meddelandet"
     },
     "planChange": {

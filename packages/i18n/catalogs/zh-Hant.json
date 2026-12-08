@@ -1527,7 +1527,7 @@
       "feedbackTooLong": "請將備註控制在 4000 個字元以內。未傳送任何內容。",
       "feedbackUsage": "傳送 /feedback，後接你的備註。",
       "addCredits": "新增額度",
-      "discardMessage": "捨棄",
+      "discardMessage": "關閉",
       "discardMessageLabel": "捨棄訊息"
     },
     "planChange": {

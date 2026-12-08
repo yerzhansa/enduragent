@@ -1537,7 +1537,7 @@
       "feedbackTooLong": "Houd je bericht op 4000 tekens of minder. Er is niets verzonden.",
       "feedbackUsage": "Stuur /feedback gevolgd door je bericht.",
       "addCredits": "Tegoed toevoegen",
-      "discardMessage": "Verwerpen",
+      "discardMessage": "Sluiten",
       "discardMessageLabel": "Bericht verwerpen"
     },
     "planChange": {

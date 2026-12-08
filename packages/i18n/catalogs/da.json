@@ -1537,7 +1537,7 @@
       "feedbackTooLong": "Hold din note på 4000 tegn eller færre. Der blev ikke sendt noget.",
       "feedbackUsage": "Send /feedback efterfulgt af din note.",
       "addCredits": "Tilføj kreditter",
-      "discardMessage": "Kassér",
+      "discardMessage": "Luk",
       "discardMessageLabel": "Kassér besked"
     },
     "planChange": {
