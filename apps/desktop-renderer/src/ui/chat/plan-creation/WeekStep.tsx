@@ -425,6 +425,10 @@ export function weekStepDetail(model: PlanCreationCardModel, text: PlanCreationT
   const source = model.week.prefill?.source.kind;
   if (source === "history") return text.say("chat.planCreation.week.fromHistory");
   if (source === "preference") return text.say("chat.planCreation.week.fromPreference");
+  const notConnected =
+    model.calendarWindow === null ||
+    (model.ftp.kind === "none" && model.ftp.reason === "not-connected");
+  if (notConnected) return text.say("chat.planCreation.week.notConnected");
   return text.say("chat.planCreation.week.noHistory", { weeks: text.historyWeeks });
 }
 
