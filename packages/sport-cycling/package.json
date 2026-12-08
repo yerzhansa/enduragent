@@ -9,7 +9,8 @@
   "exports": {
     ".": "./dist/index.js",
     "./migrate": "./dist/migrate.js",
-    "./workout-import": "./dist/workout-import/index.js"
+    "./workout-import": "./dist/workout-import/index.js",
+    "./trainer": "./dist/trainer/index.js"
   },
   "files": [
     "dist"

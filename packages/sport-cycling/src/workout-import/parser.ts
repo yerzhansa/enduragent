@@ -6,8 +6,12 @@ import {
   validateDocumentShell,
 } from "@enduragent/kernel/ingest";
 import {
+  MAX_WORKOUT_CUE_CHARS,
+  MAX_WORKOUT_CUES,
   parseNormalizedWorkoutSet,
   validateWorkoutParserLimits,
+  type NormalizedSegmentIntent,
+  type NormalizedWorkoutCue,
   type NormalizedWorkoutSegment,
   type NormalizedWorkoutSet,
   type WorkoutCadenceRange,
@@ -43,6 +47,17 @@ export interface ParseWorkoutInput {
 }
 
 type XmlElement = ReturnType<typeof validateDocumentShell>;
+type RawSegment = Omit<NormalizedWorkoutSegment, "segmentId">;
+
+interface TimedCue {
+  readonly atSeconds: number;
+  readonly text: string;
+}
+
+interface CueCollector {
+  readonly cues: TimedCue[];
+  ignored: number;
+}
 
 const SHA256 = /^[0-9a-f]{64}$/u;
 const HEADER_START = "[COURSE HEADER]";
@@ -164,7 +179,7 @@ function rawSegment(
   seconds: number,
   power?: WorkoutPowerTarget,
   cadenceRpm?: WorkoutCadenceRange,
-): Omit<NormalizedWorkoutSegment, "segmentId"> {
+): RawSegment {
   return {
     kind,
     seconds,
@@ -173,92 +188,218 @@ function rawSegment(
   };
 }
 
-function zwoPower(element: XmlElement, lowName = "Power", highName = lowName): WorkoutPowerTarget {
+function targetSegment(
+  seconds: number,
+  start: number,
+  end: number,
+  power: WorkoutPowerTarget,
+  cadenceRpm: WorkoutCadenceRange | undefined,
+): RawSegment {
+  return {
+    ...rawSegment(start === end ? "steady" : "ramp", seconds, power, cadenceRpm),
+    ...(start > end ? { descending: true as const } : {}),
+  };
+}
+
+function zwoTarget(
+  element: XmlElement,
+  seconds: number,
+  cadenceRpm: WorkoutCadenceRange | undefined,
+  lowName = "Power",
+  highName = lowName,
+): RawSegment {
   const lowRaw = element.getAttribute(lowName);
   const highRaw = element.getAttribute(highName);
   if (lowRaw === null && highRaw === null) return fail("invalid_target");
-  const low = positive(lowRaw ?? highRaw, "invalid_target");
-  const high = positive(highRaw ?? lowRaw, "invalid_target");
-  return ftpFraction(low, high);
+  const start = positive(lowRaw ?? highRaw, "invalid_target");
+  const end = positive(highRaw ?? lowRaw, "invalid_target");
+  return targetSegment(seconds, start, end, ftpFraction(start, end), cadenceRpm);
 }
 
-function parseZwoSegments(
-  workout: XmlElement,
+function withIntent(segment: RawSegment, intent: NormalizedSegmentIntent | null): RawSegment {
+  return intent === null ? segment : { ...segment, intent };
+}
+
+function flatRoadSlope(element: XmlElement): { readonly slopePercent?: number } {
+  const flatRoad = Number(element.getAttribute("FlatRoad") ?? Number.NaN);
+  return Number.isFinite(flatRoad) && flatRoad !== 0 ? { slopePercent: 0 } : {};
+}
+
+function attribute(element: XmlElement, ...names: readonly string[]): string | null {
+  for (const name of names) {
+    const value = element.getAttribute(name);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
+function isTextEvent(element: XmlElement): boolean {
+  return element.localName?.toLowerCase() === "textevent";
+}
+
+function cueText(element: XmlElement): string | null {
+  const text = attribute(element, "message", "Message")?.replace(/\s+/gu, " ").trim() ?? "";
+  return text.length === 0 ? null : text.slice(0, MAX_WORKOUT_CUE_CHARS).trim();
+}
+
+function collectCue(
+  collector: CueCollector,
+  element: XmlElement,
+  startSeconds: number,
+  spanSeconds: number,
+): void {
+  const rawOffset = attribute(element, "timeoffset", "TimeOffset");
+  const offset =
+    rawOffset === null || rawOffset.trim().length === 0 ? Number.NaN : Number(rawOffset);
+  const text = cueText(element);
+  if (
+    text === null ||
+    !Number.isFinite(offset) ||
+    offset < 0 ||
+    offset >= spanSeconds ||
+    collector.cues.length >= MAX_WORKOUT_CUES
+  ) {
+    collector.ignored += 1;
+    return;
+  }
+  collector.cues.push({ atSeconds: startSeconds + Math.floor(offset), text });
+}
+
+function segmentStartIndex(starts: readonly number[], atSeconds: number): number {
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (starts[middle] <= atSeconds) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
+function placeCues(segments: readonly RawSegment[], cues: readonly TimedCue[]): RawSegment[] {
+  const starts: number[] = [];
+  let elapsed = 0;
+  for (const segment of segments) {
+    starts.push(elapsed);
+    elapsed += segment.seconds;
+  }
+  const placed = segments.map((): NormalizedWorkoutCue[] => []);
+  for (const cue of [...cues].sort((left, right) => left.atSeconds - right.atSeconds)) {
+    const index = segmentStartIndex(starts, cue.atSeconds);
+    placed[index].push({ offsetSeconds: cue.atSeconds - starts[index], text: cue.text });
+  }
+  return segments.map((segment, index) =>
+    placed[index].length === 0 ? segment : { ...segment, cues: placed[index] },
+  );
+}
+
+function zwoElementSegments(
+  element: XmlElement,
   maximum: number,
-): readonly Omit<NormalizedWorkoutSegment, "segmentId">[] {
-  const result: Omit<NormalizedWorkoutSegment, "segmentId">[] = [];
-  const add = (...segments: readonly Omit<NormalizedWorkoutSegment, "segmentId">[]): void => {
-    if (result.length + segments.length > maximum) return fail("limit_exceeded");
-    result.push(...segments);
-  };
-  for (const element of childElements(workout)) {
-    switch (element.localName) {
-      case "Warmup":
-      case "Cooldown":
-      case "Ramp": {
-        const seconds = positiveSeconds(element.getAttribute("Duration"));
-        add(
-          rawSegment(
-            "ramp",
-            seconds,
-            zwoPower(element, "PowerLow", "PowerHigh"),
-            optionalCadence(element, "CadenceLow", "CadenceHigh") ?? optionalCadence(element),
-          ),
-        );
-        break;
-      }
-      case "SteadyState": {
-        const seconds = positiveSeconds(element.getAttribute("Duration"));
-        const power =
-          element.getAttribute("Power") === null
-            ? zwoPower(element, "PowerLow", "PowerHigh")
-            : zwoPower(element);
-        add(
-          rawSegment(
-            power.low === power.high ? "steady" : "ramp",
-            seconds,
-            power,
-            optionalCadence(element, "CadenceLow", "CadenceHigh") ?? optionalCadence(element),
-          ),
-        );
-        break;
-      }
-      case "FreeRide": {
-        add(
-          rawSegment(
+  nextGroup: () => number,
+): readonly RawSegment[] | null {
+  switch (element.localName) {
+    case "Warmup":
+    case "Cooldown":
+    case "Ramp": {
+      const segment = zwoTarget(
+        element,
+        positiveSeconds(element.getAttribute("Duration")),
+        optionalCadence(element, "CadenceLow", "CadenceHigh") ?? optionalCadence(element),
+        "PowerLow",
+        "PowerHigh",
+      );
+      const intent =
+        element.localName === "Warmup"
+          ? "warmup"
+          : element.localName === "Cooldown"
+            ? "cooldown"
+            : null;
+      return [withIntent({ ...segment, kind: "ramp" }, intent)];
+    }
+    case "SteadyState": {
+      const seconds = positiveSeconds(element.getAttribute("Duration"));
+      const cadenceRpm =
+        optionalCadence(element, "CadenceLow", "CadenceHigh") ?? optionalCadence(element);
+      return [
+        element.getAttribute("Power") === null
+          ? zwoTarget(element, seconds, cadenceRpm, "PowerLow", "PowerHigh")
+          : zwoTarget(element, seconds, cadenceRpm),
+      ];
+    }
+    case "FreeRide":
+      return [
+        {
+          ...rawSegment(
             "free_ride",
             positiveSeconds(element.getAttribute("Duration")),
             undefined,
             optionalCadence(element),
           ),
-        );
-        break;
-      }
-      case "IntervalsT": {
-        const repeats = positiveInteger(element.getAttribute("Repeat"), "invalid_timing");
-        const on = rawSegment(
-          "steady",
-          positiveSeconds(element.getAttribute("OnDuration")),
-          zwoPower(element, "OnPower"),
-          optionalCadence(element, "OnCadence"),
-        );
-        const off = rawSegment(
-          "steady",
-          positiveSeconds(element.getAttribute("OffDuration")),
-          zwoPower(element, "OffPower"),
-          optionalCadence(element, "OffCadence"),
-        );
-        if (repeats > Math.floor((maximum - result.length) / 2)) return fail("limit_exceeded");
-        for (let repeat = 0; repeat < repeats; repeat += 1) add(on, off);
-        break;
-      }
-      case "textevent":
-        break;
-      default:
-        return fail("unsupported_construct");
+          ...flatRoadSlope(element),
+        },
+      ];
+    case "IntervalsT": {
+      const repeats = positiveInteger(element.getAttribute("Repeat"), "invalid_timing");
+      const on = zwoTarget(
+        element,
+        positiveSeconds(element.getAttribute("OnDuration")),
+        optionalCadence(element, "OnCadence"),
+        "OnPower",
+      );
+      const off = zwoTarget(
+        element,
+        positiveSeconds(element.getAttribute("OffDuration")),
+        optionalCadence(element, "OffCadence"),
+        "OffPower",
+      );
+      if (repeats > Math.floor(maximum / 2)) return fail("limit_exceeded");
+      const group = nextGroup();
+      return Array.from({ length: repeats }, (_, index) => {
+        const repeat = { group, rep: index + 1, reps: repeats };
+        return [
+          { ...on, intent: "work" as const, repeat },
+          { ...off, intent: "recovery" as const, repeat },
+        ];
+      }).flat();
     }
+    default:
+      return null;
   }
-  return result;
+}
+
+interface ZwoSegments {
+  readonly segments: readonly RawSegment[];
+  readonly ignoredCues: number;
+}
+
+function parseZwoSegments(workout: XmlElement, maximum: number): ZwoSegments {
+  const result: RawSegment[] = [];
+  const collector: CueCollector = { cues: [], ignored: 0 };
+  const workoutCues: XmlElement[] = [];
+  let groups = 0;
+  let elapsed = 0;
+  const nextGroup = (): number => {
+    groups += 1;
+    return groups;
+  };
+  for (const element of childElements(workout)) {
+    if (isTextEvent(element)) {
+      workoutCues.push(element);
+      continue;
+    }
+    const segments = zwoElementSegments(element, maximum - result.length, nextGroup);
+    if (segments === null) return fail("unsupported_construct");
+    if (result.length + segments.length > maximum) return fail("limit_exceeded");
+    const span = segments.reduce((sum, segment) => sum + segment.seconds, 0);
+    for (const child of childElements(element)) {
+      if (isTextEvent(child)) collectCue(collector, child, elapsed, span);
+    }
+    result.push(...segments);
+    elapsed += span;
+  }
+  for (const element of workoutCues) collectCue(collector, element, 0, elapsed);
+  return { segments: placeCues(result, collector.cues), ignoredCues: collector.ignored };
 }
 
 function parseZwo(
@@ -282,10 +423,19 @@ function parseZwo(
   ) {
     return fail("invalid_structure");
   }
-  const workoutElements = childElements(root).filter((element) => element.localName === "workout");
-  if (workoutElements.length !== 1) return fail("invalid_structure");
-  const rawSegments = parseZwoSegments(workoutElements[0]!, limits.segmentsPerWorkout);
+  const [workoutElement, ...extraWorkouts] = childElements(root).filter(
+    (element) => element.localName === "workout",
+  );
+  if (workoutElement === undefined || extraWorkouts.length > 0) return fail("invalid_structure");
+  const { segments: rawSegments, ignoredCues } = parseZwoSegments(
+    workoutElement,
+    limits.segmentsPerWorkout,
+  );
   if (rawSegments.length < 1 || rawSegments.length > limits.segmentsPerWorkout) {
+    return fail("limit_exceeded");
+  }
+  const diagnostics = ignoredCues === 0 ? [] : [`Ignored text events: ${ignoredCues}`];
+  if (diagnostics.some((diagnostic) => diagnostic.length > limits.diagnosticChars)) {
     return fail("limit_exceeded");
   }
   const title = scalarChild(root, "name", limits.titleChars) ?? "Cycling workout";
@@ -310,7 +460,7 @@ function parseZwo(
         segments,
       },
     ],
-    diagnostics: [],
+    diagnostics,
   };
 }
 
@@ -396,11 +546,12 @@ function parseCourse(
     });
     if (points.length > limits.segmentsPerWorkout * 2 + 1) return fail("limit_exceeded");
   }
-  if (points.length < 2 || points[0]?.seconds !== 0) return fail("invalid_timing");
+  const [first, ...rest] = points;
+  if (first === undefined || rest.length < 1 || first.seconds !== 0) return fail("invalid_timing");
 
-  const rawSegments: Omit<NormalizedWorkoutSegment, "segmentId">[] = [];
-  let current = points[0]!;
-  for (const next of points.slice(1)) {
+  const rawSegments: RawSegment[] = [];
+  let current = first;
+  for (const next of rest) {
     if (next.seconds === current.seconds) {
       current = next;
       continue;
@@ -411,16 +562,12 @@ function parseCourse(
       format === "mrc"
         ? { kind: "ftp_percent_range", ...target }
         : { kind: "watts_range", ...target };
-    const cadenceRpm =
-      current.cadence === undefined && next.cadence === undefined
-        ? undefined
-        : cadence(
-            Math.min(current.cadence ?? next.cadence!, next.cadence ?? current.cadence!),
-            Math.max(current.cadence ?? next.cadence!, next.cadence ?? current.cadence!),
-          );
-    rawSegments.push(
-      rawSegment(current.target === next.target ? "steady" : "ramp", seconds, power, cadenceRpm),
+    const cadences = [current.cadence, next.cadence].filter(
+      (value): value is number => value !== undefined,
     );
+    const cadenceRpm =
+      cadences.length === 0 ? undefined : cadence(Math.min(...cadences), Math.max(...cadences));
+    rawSegments.push(targetSegment(seconds, current.target, next.target, power, cadenceRpm));
     current = next;
   }
   if (rawSegments.length < 1 || rawSegments.length > limits.segmentsPerWorkout) {
