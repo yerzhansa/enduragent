@@ -131,6 +131,41 @@ function SupportingEventFacts({
   );
 }
 
+type WeekTotals = PlanChangeModel["totals"]["before"]["weeks"];
+
+function weekMinutes(weeks: WeekTotals, number: number): number {
+  return weeks.find((week) => week.number === number)?.minutes ?? 0;
+}
+
+function datedMinutes(workout: PlanChangeModel["diff"][number]["before"]): number {
+  return workout === null || workout.date === null ? 0 : workout.minutes;
+}
+
+function splitWeeks(change: PlanChangeModel): {
+  readonly changedWeeks: readonly number[];
+  readonly unchangedWeeks: readonly number[];
+} {
+  const { before, after } = change.totals;
+  const weeks = [...new Set([...before.weeks, ...after.weeks].map((week) => week.number))];
+  const weekDelta = (number: number) =>
+    Math.abs(weekMinutes(after.weeks, number) - weekMinutes(before.weeks, number));
+  const rowDeltas = change.diff.map((row) =>
+    Math.abs(datedMinutes(row.after) - datedMinutes(row.before)),
+  );
+  const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+  const weekTotalsTraceEveryWorkout =
+    rowDeltas.every((delta) => delta > 0) && sum(rowDeltas) === sum(weeks.map(weekDelta));
+  const unchanged = (number: number) =>
+    weekTotalsTraceEveryWorkout &&
+    before.weeks.some((week) => week.number === number) &&
+    after.weeks.some((week) => week.number === number) &&
+    weekDelta(number) === 0;
+  return {
+    changedWeeks: weeks.filter((number) => !unchanged(number)),
+    unchangedWeeks: weeks.filter(unchanged),
+  };
+}
+
 function Difference({
   change,
   library,
@@ -144,18 +179,7 @@ function Difference({
   const { say, format } = phrasebook;
   const formatCivilDate = useChatDate();
   const events = supportingEventDifference(library, change);
-  const weekMinutes = (weeks: readonly { number: number; minutes: number }[], number: number) =>
-    weeks.find((week) => week.number === number)?.minutes;
-  const allWeeks = [
-    ...new Set(
-      [...change.totals.before.weeks, ...change.totals.after.weeks].map((week) => week.number),
-    ),
-  ];
-  const unchanged = (number: number): boolean =>
-    weekMinutes(change.totals.before.weeks, number) ===
-    weekMinutes(change.totals.after.weeks, number);
-  const weekNumbers = allWeeks.filter((number) => !unchanged(number));
-  const unchangedWeeks = allWeeks.filter(unchanged);
+  const { changedWeeks: weekNumbers, unchangedWeeks } = splitWeeks(change);
   return (
     <>
       {showSupportingEvents &&

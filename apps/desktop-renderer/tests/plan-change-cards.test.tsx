@@ -1659,6 +1659,14 @@ describe("chat QA plan cards", () => {
   it("drops weeks whose minutes do not change and names them in one line", () => {
     setChanges([
       change({
+        diff: [
+          { workoutId: workout.id, before: workout, after: { ...workout, minutes: 45 } },
+          {
+            workoutId: nextWorkout.id,
+            before: nextWorkout,
+            after: { ...nextWorkout, minutes: 45 },
+          },
+        ],
         totals: {
           before: {
             plan: 1200,
@@ -1700,6 +1708,14 @@ describe("chat QA plan cards", () => {
   it("uses the singular line for one unchanged week and no line when every week changes", () => {
     setChanges([
       change({
+        diff: [
+          { workoutId: workout.id, before: workout, after: { ...workout, minutes: 45 } },
+          {
+            workoutId: nextWorkout.id,
+            before: nextWorkout,
+            after: { ...nextWorkout, minutes: 45 },
+          },
+        ],
         totals: {
           before: {
             plan: 600,
@@ -1723,6 +1739,62 @@ describe("chat QA plan cards", () => {
     unmount();
     setChanges([change()]);
     render(<PlanChangeCards />);
+    expect(screen.queryByText(/stays? the same\./u)).toBeNull();
+  });
+
+  it.each([
+    {
+      name: "an FTP change rewrites power without changing minutes",
+      intent: { kind: "ftp", watts: 250 } as const,
+      diff: [workout, nextWorkout].map((ride) => ({
+        workoutId: ride.id,
+        before: { ...ride, power: 200 },
+        after: { ...ride, power: 210 },
+      })),
+    },
+    {
+      name: "a week shortens one ride and lengthens another by the same amount",
+      intent: { kind: "weekday-duration", day: 3, minutes: 30 } as const,
+      diff: [
+        { workoutId: workout.id, before: workout, after: { ...workout, minutes: 30 } },
+        {
+          workoutId: "workout-three",
+          before: { ...workout, id: "workout-three", date: "1998-09-12" },
+          after: { ...workout, id: "workout-three", date: "1998-09-12", minutes: 90 },
+        },
+      ],
+    },
+  ])("keeps every week row when $name", ({ intent, diff }) => {
+    setChanges([
+      change({
+        intent,
+        diff,
+        totals: {
+          before: {
+            plan: 600,
+            weeks: [
+              { number: 1, minutes: 300 },
+              { number: 2, minutes: 300 },
+            ],
+          },
+          after: {
+            plan: 600,
+            weeks: [
+              { number: 1, minutes: 300 },
+              { number: 2, minutes: 300 },
+            ],
+          },
+        },
+      }),
+    ]);
+    render(<PlanChangeCards />);
+    const totals = screen.getByRole("table", { name: "Before and after totals" });
+    expect(
+      within(totals)
+        .getAllByRole("rowheader")
+        .map((row) => row.textContent),
+      "weeks holding a changed Workout are not called unchanged",
+    ).toEqual(["Plan totals", "Week 1", "Week 2"]);
     expect(screen.queryByText(/stays? the same\./u)).toBeNull();
   });
 
@@ -1802,8 +1874,14 @@ describe("Plan Change answer box keys", () => {
 
   it("does not submit while an input method is composing or the answer is empty", async () => {
     const { actions, editor, dock } = await openEditor();
+    await userEvent.type(editor, "Cap Tuesdays");
     fireEvent.keyDown(editor, { key: "Enter", isComposing: true });
-    expect(actions.previewPlanChange).not.toHaveBeenCalled();
+    expect(
+      actions.previewPlanChange,
+      "Enter that confirms an IME candidate stays in the box",
+    ).not.toHaveBeenCalled();
+    expect(editor).toHaveValue("Cap Tuesdays");
+    await userEvent.clear(editor);
     await userEvent.type(editor, "{Enter}");
     expect(actions.previewPlanChange).not.toHaveBeenCalled();
     await userEvent.type(editor, "x{Escape}");

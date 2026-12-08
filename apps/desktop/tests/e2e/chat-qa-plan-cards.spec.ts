@@ -69,9 +69,7 @@ async function sendChange(scenario: Scenario, text: string): Promise<void> {
 
 async function previewChange(scenario: Scenario): Promise<Locator> {
   await sendChange(scenario, ANSWER);
-  await check(scenario)
-    .getByRole("button", { name: /^(?:See changes|Confirm)$/u })
-    .click();
+  await check(scenario).getByRole("button", { name: "See changes", exact: true }).click();
   const pending = changeCard(scenario, "Pending");
   await expect(pending).toBeVisible();
   return pending;
