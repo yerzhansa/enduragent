@@ -26,7 +26,7 @@ import { createTelegramSettingsAdapter } from "./state/adapters/telegram";
 import { createManualSyncViewAdapter } from "./state/adapters/sync";
 import { createTrainingViewAdapter } from "./state/adapters/training";
 import { createUpdateSettingsAdapter } from "./state/adapters/update";
-import { EMPTY_PLAN_CHANGE_SURFACE } from "./state/chat-slice";
+import { EMPTY_PLAN_CHANGE_SURFACE, planChangeAfterHistoryErased } from "./state/chat-slice";
 import { credentialDrafts } from "./state/credential-drafts";
 import { restoreManualSyncFocus } from "./state/manual-sync-focus";
 import { useEnduragentStore } from "./state/store";
@@ -199,7 +199,10 @@ export function bootRenderer(): Disposer {
   const conversationHistory = createConversationHistoryController({
     read: () => window.enduragentAuth.getConversationHistory(),
     erase: (scope) => window.enduragentAuth.deleteConversationHistory(scope),
-    afterErase: () => chatController.historyErased(),
+    afterErase: async () => {
+      store.getState().setPlanChange(planChangeAfterHistoryErased(store.getState().planChange));
+      await Promise.all([chatController.historyErased(), planController.refresh(true)]);
+    },
     publish: (next) => store.getState().setConversationHistory(next),
   });
   store.getState().bindConversationHistoryActions(conversationHistory);

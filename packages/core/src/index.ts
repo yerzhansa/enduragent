@@ -387,6 +387,7 @@ export {
 export {
   ClaudeCliConfigError,
   ClaudeWorkingAreaError,
+  claudeCliStateEnv,
   createClaudeWorkingArea,
   ensureClaudeCliReady,
   invalidateClaudeAccountProbeCache,

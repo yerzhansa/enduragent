@@ -1,5 +1,5 @@
 {
-  "syncCommit": "a9cd420d9",
+  "syncCommit": "729a5dd96",
   "fingerprints": {
     "packages/coach/src/coach-timeline/wiring.ts :: function createWriteHold() {": "e40781c8a1b3",
     "packages/coach/src/coach-timeline/wiring.ts :: const writeOnceMoved = <T>(": "5dd210fc9c80",
@@ -30,9 +30,9 @@
     "packages/engine/src/agent/compaction-job.ts :: export async function runCompactionJob(": "ff9e53948989",
     "packages/engine/src/agent/memory-flush.ts :: function createFlushMemoryWriteTool(": "b129315454d9",
     "packages/engine/src/agent/memory-flush.ts :: const beforeWrite = async (): Promise<void> =>": "7eccf8b563bd",
-    "packages/coach/src/coach-timeline/context-port.ts :: async read() {": "5f22c8067baf",
+    "packages/coach/src/coach-timeline/context-port.ts :: async read(options) {": "4ea68093e3c0",
     "packages/kernel/src/coach-timeline/repository.ts :: async readLegacyFlushedThroughSeq() {": "a534c37e3660",
-    "packages/coach/src/coach-timeline/context-port.ts :: async readFlushWindow(afterSeq, throughSeq) {": "aec87515b2b3",
+    "packages/coach/src/coach-timeline/context-port.ts :: async readFlushWindow(afterSeq, throughSeq) {": "b9e291ab8ba5",
     "packages/coach/src/coach-timeline/conversation-router.ts :: loadUnflushedResetArchive: (chatId) =>": "a4eb8f09987e",
     "packages/engine/src/agent/coach-agent.ts :: let flushHandled =": "fba7d027bbc0",
     "packages/engine/src/agent/chat-memory-flusher.ts :: export class ChatMemoryFlusher": "7c6caeac44a2",

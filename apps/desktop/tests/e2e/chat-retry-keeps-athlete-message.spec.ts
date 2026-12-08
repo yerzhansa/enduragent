@@ -134,8 +134,8 @@ test("retrying a saved stopped reply keeps the athlete's message in Chat", async
     ).toHaveCount(1);
     await expect(
       coachReply(STOPPED_REPLY),
-      "After Retry, the stopped reply disappeared from Chat",
-    ).toHaveCount(1);
+      "After Retry, the stopped reply still shows above the retried reply",
+    ).toHaveCount(0);
   } finally {
     await app.close();
   }

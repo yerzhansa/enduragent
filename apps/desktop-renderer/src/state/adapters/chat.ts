@@ -32,7 +32,7 @@ import {
   type ChatStreamBuffer,
 } from "../chat-stream";
 import { CHAT_RESPONSE_STOPPED_COPY, type ChatErrorView } from "../../turn-state";
-import { transcriptEntries } from "../../chat/hydration";
+import { retriedAttempts, savedReplyTurnIds, transcriptEntries } from "../../chat/hydration";
 import { coachCardViews } from "../../chat/coach-cards";
 
 type StreamAction =
@@ -316,6 +316,7 @@ function historicalTimeline(
   items: readonly TimelinePageItem[],
   liveDecisionIds: ReadonlySet<string>,
   live: LiveTurns,
+  savedReplies: ReadonlySet<string>,
 ): readonly ChatTranscriptItemView[] {
   const requested = new Map<string, CoachDecisionReadModel>();
   const answered = new Map<
@@ -325,7 +326,8 @@ function historicalTimeline(
   const turnAttempts = new Map<string, number>();
   const timeline: ChatTranscriptItemView[] = [];
   const cards = coachCardViews(items);
-  for (const { entry, localDay, seq } of items) {
+  const retried = retriedAttempts(items.map(({ entry }) => entry));
+  for (const [index, { entry, localDay, seq }] of items.entries()) {
     if (entry.kind === "card" || entry.kind === "card-resolved") {
       const card = entry.kind === "card" ? cards.get(entry.cardId) : undefined;
       if (card !== undefined) timeline.push({ kind: "coach-card", card });
@@ -357,7 +359,8 @@ function historicalTimeline(
         });
       }
       const savedReply = coachReplyKey(entry.turnId, entry.delivery ?? "complete", entry.coachText);
-      if (live.coachReplies.has(savedReply)) continue;
+      if (live.coachReplies.has(savedReply) || retried.has(index)) continue;
+      if (entry.delivery === "interrupted" && savedReplies.has(entry.turnId)) continue;
       timeline.push({
         kind: "message",
         message: {
@@ -370,7 +373,7 @@ function historicalTimeline(
           seq,
           turnId: entry.turnId,
           role: "coach",
-          delivery: entry.delivery ?? "complete",
+          delivery: entry.delivery === "interrupted" ? "interrupted" : "complete",
           historical: true,
           text: entry.coachText,
           ...(entry.planReference === undefined ? {} : { planReference: entry.planReference }),
@@ -586,6 +589,7 @@ export function createChatViewAdapter(input: {
       hydration?.items ?? [],
       liveDecisionIds,
       liveTurns(messages),
+      savedReplyTurnIds(state.messages),
     );
     const historicalMessageIds = new Set(
       historicalItems.flatMap((item) => (item.kind === "message" ? [item.message.id] : [])),

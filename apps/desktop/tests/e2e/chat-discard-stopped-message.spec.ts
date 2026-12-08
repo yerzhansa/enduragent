@@ -145,7 +145,7 @@ function createCoach() {
   };
 }
 
-test("a stopped reply can be discarded so the next message sends", async ({
+test("a stopped reply can be dismissed so the next message sends", async ({
   playwright,
 }, testInfo) => {
   const coach = createCoach();
@@ -177,21 +177,21 @@ test("a stopped reply can be discarded so the next message sends", async ({
         "The waiting message does not say it sends after the stopped one is retried or discarded",
       )
       .toBeVisible();
-    const discard = notice.getByRole("button", { name: "Discard", exact: true });
+    const dismiss = notice.getByRole("button", { name: "Dismiss", exact: true });
     await expect(
-      discard,
+      dismiss,
       "The athlete has no way to drop the stopped message, so the waiting message never sends",
     ).toBeVisible();
 
-    await discard.click();
+    await dismiss.click();
     await expect
       .poll(() => coach.discardedClaims, {
-        message: "Discard did not tell Coach to drop the stopped message",
+        message: "Dismiss did not tell Coach to drop the stopped message",
       })
       .toEqual(["claim-1"]);
     await expect(
       page.getByText(SECOND_REPLY),
-      "After Discard, the waiting message was not sent to Coach",
+      "After Dismiss, the waiting message was not sent to Coach",
     ).toBeVisible();
     expect(
       coach.sentTurns,
@@ -202,7 +202,7 @@ test("a stopped reply can be discarded so the next message sends", async ({
     await expect(queue).toHaveCount(0);
     await expect(page.getByText(FIRST_MESSAGE)).toBeVisible();
     await expect(page.getByText(PARTIAL_REPLY)).toBeVisible();
-    await still("discarded");
+    await still("dismissed");
   } finally {
     await app.close();
   }

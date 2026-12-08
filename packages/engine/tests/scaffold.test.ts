@@ -76,6 +76,7 @@ describe("engine scaffold", () => {
       "classifySpendCaching",
       "classifyTrustedSource",
       "claudeCliCacheReadSavingsUsd",
+      "claudeCliStateEnv",
       "claudeIdentityLine",
       "cleanupPlanMirror",
       "codexAgentCacheReadSavingsUsd",

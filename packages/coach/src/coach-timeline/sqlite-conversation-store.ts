@@ -153,6 +153,13 @@ export class SqliteConversationStore {
     };
     const pending = this.pendingModel;
     this.pendingModel = null;
+    if (
+      kind === "turn-interrupted" &&
+      !/\S/u.test(input.coachText) &&
+      (await this.options.repository.readEntry(input.turnId)) !== undefined
+    ) {
+      return;
+    }
     await this.insert(record, pending?.turnId === input.turnId ? pending.lines : null);
     if (kind === "turn-completed") this.terminalTurnIds.add(input.turnId);
   }

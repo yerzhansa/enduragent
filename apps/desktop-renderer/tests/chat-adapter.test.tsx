@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { renderLocalized as render } from "./language-harness";
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { TimelinePageItem, TranscriptPageEntry } from "@enduragent/coach-contract";
 import {
   CHAT_DRAFT_PLACEHOLDER_COPY,
@@ -366,7 +366,7 @@ describe("chat view adapter", () => {
     ]);
   });
 
-  it("preserves an attachment-only athlete row once across retry attempts", () => {
+  it("preserves an attachment-only athlete row once and shows only the newest retry attempt", () => {
     const attachments = [
       {
         attachmentId: "attachment-retry",
@@ -402,14 +402,6 @@ describe("chat view adapter", () => {
         delivery: "complete",
         historical: true,
         attachments,
-      },
-      {
-        id: "history:coach:turn-retry",
-        turnId: "turn-retry",
-        role: "coach",
-        text: "Interrupted response.",
-        delivery: "interrupted",
-        historical: true,
       },
       {
         id: "history:coach:turn-retry:attempt:2",
@@ -451,20 +443,6 @@ describe("chat view adapter", () => {
           delivery: "complete",
           historical: true,
           attachments,
-        },
-      },
-      {
-        kind: "message",
-        message: {
-          id: "history:coach:turn-retry",
-          occurredAtMs: Date.parse("1998-08-24T08:05:00.000Z"),
-          localDay: "1998-08-24",
-          seq: 1,
-          turnId: "turn-retry",
-          role: "coach",
-          text: "Interrupted response.",
-          delivery: "interrupted",
-          historical: true,
         },
       },
       {
@@ -911,7 +889,7 @@ describe("chat view adapter", () => {
     ["before the page reloads", [stoppedAttempt]],
     ["after the page reloads with the retried reply", [stoppedAttempt, retriedAttempt]],
   ])(
-    "keeps a restored turn's athlete message and stopped reply beside its live retry %s",
+    "keeps a restored turn's athlete message and replaces its stopped reply with the live retry %s",
     (_label, entries) => {
       const published: ChatSurfaceState[] = [];
       const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
@@ -971,16 +949,77 @@ describe("chat view adapter", () => {
         {
           turnId: "turn-retried",
           role: "coach",
-          text: "The recovery ride stayed controlled until",
-          historical: true,
-        },
-        {
-          turnId: "turn-retried",
-          role: "coach",
           text: "The recovery ride stayed controlled throughout.",
           historical: false,
         },
       ]);
+    },
+  );
+
+  it.each([
+    ["is stopped again with text", "Stopped again with more", ["Stopped again with more"]],
+    ["fails after some text", null, ["The recovery ride stayed controlled until", "Failed draft"]],
+  ])(
+    "after a restart, a retry that %s replaces the saved partial only once it is saved",
+    (_label, stoppedText, coachTexts) => {
+      const published: ChatSurfaceState[] = [];
+      const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+      let live = reduceChatState(EMPTY_CHAT_STATE, {
+        type: "submit",
+        requestKey: 1,
+        occurredAtMs: 0,
+        userMessage: "Recheck the recovery ride.",
+        userMessageId: "m1",
+        assistantMessageId: "m2",
+        includeUser: false,
+      });
+      live = reduceChatState(live, { type: "bind-turn", requestKey: 1, turnId: "turn-retried" });
+      live =
+        stoppedText === null
+          ? reduceChatState(
+              reduceChatState(live, {
+                type: "event",
+                requestKey: 1,
+                event: { type: "text_delta", turnId: "turn-retried", delta: "Failed draft" },
+              }),
+              { type: "fail", requestKey: 1, copy: "failed" },
+            )
+          : reduceChatState(live, {
+              type: "event",
+              requestKey: 1,
+              event: {
+                type: "interrupted",
+                turnId: "turn-retried",
+                chatId: "desktop",
+                text: stoppedText,
+              },
+            });
+      const entries = [stoppedAttempt];
+
+      adapter.view.render(
+        { ...live, messages: mergeHydratedMessages(live.messages, entries) },
+        controls({
+          hydration: {
+            status: "ready",
+            hasEarlier: false,
+            hasLater: false,
+            revision: 2,
+            change: "initial",
+            items: timelineItems(entries),
+          },
+        }),
+      );
+
+      const timelineMessages =
+        published
+          .at(-1)
+          ?.timeline.flatMap((item) => (item.kind === "message" ? [item.message] : [])) ?? [];
+      expect(
+        timelineMessages.filter(({ role }) => role === "athlete").map(({ text }) => text),
+      ).toEqual(["Recheck the recovery ride."]);
+      expect(
+        timelineMessages.filter(({ role }) => role === "coach").map(({ text }) => text),
+      ).toEqual(coachTexts);
     },
   );
 
@@ -1088,14 +1127,13 @@ describe("chat view adapter", () => {
 
     expect(renderTimeline(live, [stopped])).toEqual([
       { role: "athlete", text: "Yes", historical: true },
-      { role: "coach", text: "Stopped", historical: true },
       { role: "coach", text: "Finished.", historical: false },
       { role: "athlete", text: "Yes", historical: false },
       { role: "coach", text: "Noted.", historical: false },
     ]);
   });
 
-  it("keeps a stopped reply that the retried reply repeats word for word", () => {
+  it("shows a retried reply that repeats the stopped words once", () => {
     const live: ChatState = {
       ...EMPTY_CHAT_STATE,
       messages: [
@@ -1113,7 +1151,6 @@ describe("chat view adapter", () => {
 
     expect(renderTimeline(live, [stopped])).toEqual([
       { role: "athlete", text: "Recheck the ride.", historical: true },
-      { role: "coach", text: "Same words.", historical: true },
       { role: "coach", text: "Same words.", historical: false },
     ]);
   });
@@ -1509,7 +1546,7 @@ describe("chat view adapter", () => {
     });
   });
 
-  it("projects one historical athlete row and every Coach retry attempt", () => {
+  it("projects one historical athlete row and only the newest Coach retry attempt", () => {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
     const interrupted = {
@@ -1561,12 +1598,6 @@ describe("chat view adapter", () => {
         role: "athlete",
         text: "First",
         delivery: "complete",
-      },
-      {
-        id: "history:coach:persisted-retry",
-        role: "coach",
-        text: "Partial",
-        delivery: "interrupted",
       },
       {
         id: "history:coach:persisted-retry:attempt:2",
@@ -1988,6 +2019,10 @@ describe("streaming fast path", () => {
   });
 
   it("appends deltas into the transcript without re-rendering the message list", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const adapter = createChatViewAdapter({
       publish: (next) => useEnduragentStore.getState().setChatSurface(next),
     });
@@ -2019,6 +2054,9 @@ describe("streaming fast path", () => {
       send(state, step.controls);
     }
 
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(renders.transcript).toBe(afterFirstDelta);
     expect(coachText()).toBe("Ride steady on Tuesday.");
     expect(document.querySelector(".chat-message--coach .chat-message__text")).toBe(textNode);
@@ -2030,8 +2068,12 @@ describe("streaming fast path", () => {
       event: { type: "final-text", turnId: TURN_ID, text: "Ride **steady** on Tuesday." },
     });
     send(state, controls());
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(renders.transcript).toBe(afterFirstDelta);
-    expect(coachText()).toBe("Ride **steady** on Tuesday.");
+    expect(coachText()).toBe("Ride steady on Tuesday.");
+    expect(document.querySelector(".chat-message--coach strong")?.textContent).toBe("steady");
 
     state = reduceChatState(state, { type: "complete", requestKey: 1 });
     send(state, controls());

@@ -829,7 +829,7 @@ export class CoachAgent {
         const { kept, dropped, previousSummary, previousSummaryProvenance } =
           conversation === undefined
             ? splitHistoryByBudget({ messages: history, tokenBudget: budget })
-            : await readConversationRequest(conversation, budget);
+            : await readConversationRequest(conversation, budget, turnId, turn?.resumesTurn);
 
         let summaryMsg: ModelMessage | undefined;
         let requeued: ModelMessage[] = [];

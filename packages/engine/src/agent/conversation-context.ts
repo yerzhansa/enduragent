@@ -69,7 +69,9 @@ export interface EpisodeDraft {
 export interface ConversationContextPort {
   readonly chatId: string;
   readonly compaction: CompactionControl;
-  read(): Promise<ConversationContextSnapshot | undefined>;
+  read(options?: {
+    readonly retryingTurnId?: string;
+  }): Promise<ConversationContextSnapshot | undefined>;
   readFlushWindow(afterSeq: number, throughSeq: number): Promise<ModelMessage[]>;
   advanceFlushWatermark(throughSeq: number): Promise<void>;
   commitEpisode(draft: EpisodeDraft): Promise<"committed" | "stale">;
@@ -221,13 +223,17 @@ export function conversationMessages(
 export async function readConversationRequest(
   port: ConversationContextPort,
   historyBudget: number,
+  turnId?: string,
+  resumesTurn = false,
 ): Promise<{
   kept: ModelMessage[];
   dropped: ModelMessage[];
   previousSummary: undefined;
   previousSummaryProvenance: undefined;
 }> {
-  const snapshot = await port.read();
+  const snapshot = await port.read(
+    resumesTurn && turnId !== undefined ? { retryingTurnId: turnId } : undefined,
+  );
   return {
     kept:
       snapshot === undefined ? [] : conversationMessages(snapshot, tailBudgetWithin(historyBudget)),

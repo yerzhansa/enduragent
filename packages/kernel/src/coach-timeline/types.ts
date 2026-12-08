@@ -158,5 +158,6 @@ export interface CoachTimelineRepository {
   recordErasure(draft: CoachTimelineErasureDraft): Promise<CoachTimelineErasure>;
   readPendingErasure(): Promise<CoachTimelineErasure | undefined>;
   readLatestErasure(): Promise<CoachTimelineErasure | undefined>;
+  readErasedBeforeMs(): Promise<number | undefined>;
   erase(erasure: CoachTimelineErasure): Promise<CoachTimelineErasureResult>;
 }

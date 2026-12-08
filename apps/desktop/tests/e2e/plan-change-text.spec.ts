@@ -218,7 +218,7 @@ for (const appearance of appearances) {
         (await scenario.backend.library()).changes.filter((change) => change.status === "pending"),
       ).toHaveLength(0);
       await capture(scenario, "typed-check-duration");
-      await checkBeforePreview.getByRole("button", { name: "Confirm", exact: true }).click();
+      await checkBeforePreview.getByRole("button", { name: "See changes", exact: true }).click();
       const typed = pendingCard(scenario, durationTitle);
       await expect(typed.getByRole("heading")).toBeFocused();
       const typedPreview = (await scenario.backend.library()).changes.find(
@@ -312,7 +312,7 @@ for (const appearance of appearances) {
       await failed.getByRole("button", { name: "Retry", exact: true }).click();
       await scenario.page
         .getByRole("region", { name: "Did I read this right?", exact: true })
-        .getByRole("button", { name: "Confirm", exact: true })
+        .getByRole("button", { name: "See changes", exact: true })
         .click();
       await pendingCard(scenario, durationTitle)
         .getByRole("button", { name: "Cancel", exact: true })

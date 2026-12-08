@@ -524,6 +524,13 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
       return row === undefined ? undefined : erasureOf(row);
     },
 
+    async readErasedBeforeMs() {
+      const row = await store.get(
+        "SELECT MAX(MIN(before_ms, erased_at_ms + 1)) AS before_ms FROM coach_timeline_erasure",
+      );
+      return row === undefined || row.before_ms === null ? undefined : integer(row, "before_ms");
+    },
+
     async erase(erasure: CoachTimelineErasure): Promise<CoachTimelineErasureResult> {
       const range = "entry.seq <= ? AND entry.occurred_at_ms < ?";
       const bounds = [erasure.throughSeq, erasure.beforeMs];

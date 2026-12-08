@@ -109,7 +109,7 @@ export function AnswerCheckCard(props: {
     if (check.state === "error") return { label: "Retry", run: () => onAction("retry") };
     switch (check.result.outcome) {
       case "understood":
-        return { label: "Confirm", run: () => onAction("confirm") };
+        return { label: "See changes", run: () => onAction("confirm") };
       case "skip":
         return { label: `Yes, ${props.neutralDefault}`, run: () => onAction("skip") };
       case "ask":

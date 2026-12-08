@@ -53,6 +53,13 @@ const statusLabels = {
   stale: "chat.planChange.status.stale",
 } satisfies Record<PlanChangeModel["status"], CatalogKey>;
 
+const historyLines = {
+  applied: "chat.planChange.historyLine.applied",
+  cancelled: "chat.planChange.historyLine.cancelled",
+  superseded: "chat.planChange.historyLine.superseded",
+  stale: "chat.planChange.historyLine.stale",
+} satisfies Record<Exclude<PlanChangeModel["status"], "pending">, CatalogKey>;
+
 function sayFeedback(value: string, say: Phrasebook["say"]): string {
   const message = chatFeedbackMessage(value);
   return message === null ? value : say(message);
@@ -124,6 +131,47 @@ function SupportingEventFacts({
   );
 }
 
+type WeekTotals = PlanChangeModel["totals"]["before"]["weeks"];
+
+function weekMinutes(weeks: WeekTotals, number: number): number {
+  return weeks.find((week) => week.number === number)?.minutes ?? 0;
+}
+
+function datedMinutes(workout: PlanChangeModel["diff"][number]["before"]): number {
+  return workout === null || workout.date === null ? 0 : workout.minutes;
+}
+
+function splitWeeks(change: PlanChangeModel): {
+  readonly changedWeeks: readonly number[];
+  readonly unchangedWeeks: readonly number[];
+} {
+  const { before, after } = change.totals;
+  const weeks = [...new Set([...before.weeks, ...after.weeks].map((week) => week.number))];
+  const weekDelta = (number: number) =>
+    Math.abs(weekMinutes(after.weeks, number) - weekMinutes(before.weeks, number));
+  const rowDeltas = change.diff.map((row) =>
+    Math.abs(datedMinutes(row.after) - datedMinutes(row.before)),
+  );
+  const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+  const rowsStayOnTheirDay = change.diff.every(
+    (row) =>
+      row.before?.date == null || row.after?.date == null || row.before.date === row.after.date,
+  );
+  const weekTotalsTraceEveryWorkout =
+    rowsStayOnTheirDay &&
+    rowDeltas.every((delta) => delta > 0) &&
+    sum(rowDeltas) === sum(weeks.map(weekDelta));
+  const unchanged = (number: number) =>
+    weekTotalsTraceEveryWorkout &&
+    before.weeks.some((week) => week.number === number) &&
+    after.weeks.some((week) => week.number === number) &&
+    weekDelta(number) === 0;
+  return {
+    changedWeeks: weeks.filter((number) => !unchanged(number)),
+    unchangedWeeks: weeks.filter(unchanged),
+  };
+}
+
 function Difference({
   change,
   library,
@@ -137,11 +185,7 @@ function Difference({
   const { say, format } = phrasebook;
   const formatCivilDate = useChatDate();
   const events = supportingEventDifference(library, change);
-  const weekNumbers = [
-    ...new Set(
-      [...change.totals.before.weeks, ...change.totals.after.weeks].map((week) => week.number),
-    ),
-  ];
+  const { changedWeeks: weekNumbers, unchangedWeeks } = splitWeeks(change);
   return (
     <>
       {showSupportingEvents &&
@@ -210,6 +254,19 @@ function Difference({
           );
         })}
       </div>
+      {unchangedWeeks.length === 0 ? null : (
+        <p
+          className="m-0 py-[calc(var(--row-inset)+1px)] text-xs leading-4 text-ink-2"
+          data-parity="plan-change.unchanged-weeks"
+        >
+          {say("chat.planChange.unchangedWeeks", {
+            count: unchangedWeeks.length,
+            weeks: format.list(
+              unchangedWeeks.map((number) => format.number(number, { useGrouping: false })),
+            ),
+          })}
+        </p>
+      )}
       {change.diff.length === 0 ? (
         <p className="m-0 text-sm text-ink-2">{say("chat.planChange.noChanges")}</p>
       ) : null}
@@ -357,6 +414,11 @@ function PlanChangeCheckEditor(props: {
             rows={3}
             disabled={busy}
             onChange={(event) => setText(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
           />
         </label>
         {error === null ? null : (
@@ -568,7 +630,7 @@ export function PlanChangeCard(props: { readonly change: PlanChangeModel }): Rea
   const activePlanId = library?.active?.planId ?? null;
   useEffect(() => {
     setSource(null);
-  }, [activePlanId]);
+  }, [activePlanId, change.status]);
   if (library?.active == null) return null;
   const compact = compactWorkoutChange(change);
   if (
@@ -595,7 +657,7 @@ export function PlanChangeCard(props: { readonly change: PlanChangeModel }): Rea
   const pendingNavigationKey = pending ? `plan-change:${change.changeId}` : undefined;
   return (
     <section className="grid min-w-0 gap-4">
-      {pending ? (
+      {change.status === "pending" ? (
         <ChangeCard
           eyebrow={say("chat.planChange.title")}
           title={change.title}
@@ -652,7 +714,7 @@ export function PlanChangeCard(props: { readonly change: PlanChangeModel }): Rea
           eyebrow={say("chat.planChange.history")}
           title={change.title}
           status={say(statusLabels[change.status])}
-          summary={say("chat.planChange.historySummary")}
+          summary={say(historyLines[change.status])}
         >
           <div className="flex flex-wrap gap-inset">
             <Button

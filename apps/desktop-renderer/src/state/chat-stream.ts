@@ -1,4 +1,5 @@
 import type { TranscriptHydrationChange } from "../chat/hydration";
+import { renderCoachMarkdown } from "../chat/markdown";
 
 export const CHAT_FOLLOW_LATEST_THRESHOLD = 80;
 export const CHAT_AUTO_LOAD_EARLIER_THRESHOLD = 32;
@@ -14,8 +15,15 @@ export interface ChatStreamBuffer {
 
 interface StreamEntry {
   text: string;
-  node: Text | null;
   host: HTMLElement | null;
+  frame: number | null;
+}
+
+const TRAILING_BLOCK_MARKER = /(?:^|\n) {0,3}(?:#{1,6}|[-+*]|\d{1,9}[.)])[ \t]*$/u;
+
+function settledMarkdown(text: string): string {
+  const marker = TRAILING_BLOCK_MARKER.exec(text);
+  return marker === null ? text : text.slice(0, marker.index);
 }
 
 export function createChatStreamBuffer(): ChatStreamBuffer {
@@ -23,39 +31,44 @@ export function createChatStreamBuffer(): ChatStreamBuffer {
   const entry = (messageId: string): StreamEntry => {
     const existing = entries.get(messageId);
     if (existing !== undefined) return existing;
-    const created: StreamEntry = { text: "", node: null, host: null };
+    const created: StreamEntry = { text: "", host: null, frame: null };
     entries.set(messageId, created);
     return created;
   };
+  const cancel = (target: StreamEntry): void => {
+    if (target.frame !== null) cancelAnimationFrame(target.frame);
+    target.frame = null;
+  };
   const paint = (target: StreamEntry): void => {
-    const host = target.host;
-    if (host === null) {
-      target.node = null;
-      return;
-    }
-    const node = host.ownerDocument.createTextNode(target.text);
-    host.replaceChildren(node);
-    target.node = node;
+    cancel(target);
+    if (target.host !== null) renderCoachMarkdown(target.host, settledMarkdown(target.text));
+  };
+  const schedule = (target: StreamEntry): void => {
+    if (target.host === null || target.frame !== null) return;
+    target.frame = requestAnimationFrame(() => {
+      target.frame = null;
+      paint(target);
+    });
   };
 
   return {
     set(messageId, text) {
       const target = entry(messageId);
-      if (target.text === text && (target.host === null) === (target.node === null)) return;
+      if (target.text === text) return;
       target.text = text;
-      paint(target);
+      schedule(target);
     },
     append(messageId, delta) {
       const target = entry(messageId);
       target.text += delta;
-      target.node?.appendData(delta);
+      schedule(target);
     },
     attach(messageId, host) {
       if (host === null) {
         const existing = entries.get(messageId);
         if (existing !== undefined) {
+          cancel(existing);
           existing.host = null;
-          existing.node = null;
         }
         return;
       }
@@ -64,14 +77,17 @@ export function createChatStreamBuffer(): ChatStreamBuffer {
       paint(target);
     },
     retain(messageIds) {
-      for (const messageId of entries.keys()) {
-        if (!messageIds.has(messageId)) entries.delete(messageId);
+      for (const [messageId, target] of entries) {
+        if (messageIds.has(messageId)) continue;
+        cancel(target);
+        entries.delete(messageId);
       }
     },
     read(messageId) {
       return entries.get(messageId)?.text ?? "";
     },
     clear() {
+      for (const target of entries.values()) cancel(target);
       entries.clear();
     },
   };

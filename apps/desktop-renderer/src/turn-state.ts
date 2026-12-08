@@ -144,6 +144,21 @@ function updateAssistant(
   );
 }
 
+function withoutReplacedAttempt(
+  messages: readonly ChatTranscriptMessage[],
+  activeTurn: ActiveTurn,
+  text: string,
+): readonly ChatTranscriptMessage[] {
+  if (activeTurn.turnId === null || !/\S/u.test(text)) return messages;
+  return messages.filter(
+    (message) =>
+      message.id === activeTurn.assistantMessageId ||
+      message.turnId !== activeTurn.turnId ||
+      message.role !== "coach" ||
+      message.delivery !== "interrupted",
+  );
+}
+
 function visibleDraft(draft: string): string {
   return /\S/u.test(draft) ? draft : "";
 }
@@ -327,10 +342,14 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             status: "interrupted",
             progress: CHAT_RESPONSE_STOPPED_COPY,
             activeTurn: next,
-            messages: state.messages.map((message) =>
-              message.id === active.assistantMessageId
-                ? { ...message, text, delivery: "interrupted", stopped: true }
-                : message,
+            messages: withoutReplacedAttempt(
+              state.messages.map((message) =>
+                message.id === active.assistantMessageId
+                  ? { ...message, text, delivery: "interrupted", stopped: true }
+                  : message,
+              ),
+              next,
+              text,
             ),
           };
         }
@@ -355,7 +374,11 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         status: "idle",
         progress: null,
         activeTurn: { ...active, error: null },
-        messages: updateAssistant(state, active, active.finalText, "complete"),
+        messages: withoutReplacedAttempt(
+          updateAssistant(state, active, active.finalText, "complete"),
+          active,
+          active.finalText,
+        ),
       };
     }
     case "discard": {

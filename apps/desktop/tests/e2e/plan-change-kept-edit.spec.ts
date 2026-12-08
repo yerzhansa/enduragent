@@ -102,7 +102,7 @@ async function askCoach(scenario: Scenario, kept: Kept, text: string, intent: Pl
   await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
   await scenario.page
     .getByRole("region", { name: "Did I read this right?", exact: true })
-    .getByRole("button", { name: "Confirm", exact: true })
+    .getByRole("button", { name: "See changes", exact: true })
     .click();
 }
 
