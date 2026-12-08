@@ -77,16 +77,18 @@ function sameKeys(left: readonly string[], right: readonly string[]): boolean {
 function FollowLatest(): null {
   const surface = useEnduragentStore((state) => state.chat);
   const appliedRevision = useRef(0);
-  const appliedAthleteMessage = useRef<string | null>(null);
+  const appliedAthleteMessages = useRef<ReadonlySet<string>>(new Set());
 
   useLayoutEffect(() => {
     const hydrationChanged = surface.hydrationRevision !== appliedRevision.current;
     appliedRevision.current = surface.hydrationRevision;
-    const athleteMessage =
-      surface.messages.filter((message) => message.role === "athlete" && !message.historical).at(-1)
-        ?.id ?? null;
-    const athleteSent = athleteMessage !== null && athleteMessage !== appliedAthleteMessage.current;
-    appliedAthleteMessage.current = athleteMessage;
+    const athleteMessages = new Set(
+      surface.messages
+        .filter((message) => message.role === "athlete" && !message.historical)
+        .map((message) => message.id),
+    );
+    const athleteSent = [...athleteMessages].some((id) => !appliedAthleteMessages.current.has(id));
+    appliedAthleteMessages.current = athleteMessages;
     chatScrollAnchor.apply({
       hydrationChanged,
       hydrationChange: surface.hydrationChange,

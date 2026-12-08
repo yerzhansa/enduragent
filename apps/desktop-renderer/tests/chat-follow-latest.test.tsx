@@ -209,4 +209,29 @@ describe("Coach page follows the newest message", () => {
     expect(screen.getByText("test")).toBeInTheDocument();
     expect(atBottom(view)).toBe(true);
   });
+
+  it("leaves the reading position alone when the athlete's newest message goes away", () => {
+    render(<ChatView />);
+    const adapter = publishToStore();
+    let state: ChatState = EMPTY_CHAT_STATE;
+    for (const index of [1, 2, 3, 4, 5]) {
+      state = reduceChatState(state, {
+        type: "append-athlete-message",
+        id: `earlier-${index}`,
+        occurredAtMs: index,
+        text: `Earlier message ${index}`,
+      });
+    }
+    act(() => adapter.view.render(state));
+    const view = conversation();
+    view.scrollTop = 0;
+    act(() => {
+      view.dispatchEvent(new Event("scroll"));
+    });
+
+    act(() => adapter.view.render({ ...state, messages: state.messages.slice(0, -1) }));
+
+    expect(screen.queryByText("Earlier message 5")).toBeNull();
+    expect(view.scrollTop).toBe(0);
+  });
 });
