@@ -29,6 +29,7 @@ afterEach(() => {
   process.env.HOME = origHome;
   rmSync(tempHome, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 async function setupAgent(
@@ -104,6 +105,18 @@ describe("retry loop on the claude-cli path", () => {
       expect(outcome.error.message).not.toContain(workspace);
     }
     expect(agent.state.calls).toBe(0);
+  });
+
+  it("keeps a Claude turn's CLI state inside the coach data folder", async () => {
+    vi.stubEnv("CLAUDE_CONFIG_DIR", undefined);
+    vi.stubEnv("CLAUDE_SECURESTORAGE_CONFIG_DIR", undefined);
+    const agent = await setupAgent(["happy-turn"]);
+
+    await expect(agent.chat("claude-state", "hello")).resolves.toContain("Easy spin today.");
+
+    const env = agent.state.options[0]?.env as NodeJS.ProcessEnv | undefined;
+    expect(env?.CLAUDE_CONFIG_DIR).toBe(join(dataDir, "claude-cli"));
+    expect(env?.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBe("");
   });
 
   it("retries after a rate-limit result and then succeeds", async () => {

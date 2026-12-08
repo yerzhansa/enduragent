@@ -9,7 +9,7 @@ import { ClaudeCliConfigError, binaryMissingError, versionBelowFloorError } from
 import { buildClaudeCliSpawnInvocation } from "./session.js";
 import type { ClaudeWorkingAreaPort } from "./working-area.js";
 
-export const CLAUDE_CLI_VERSION_FLOOR = "2.1.220";
+export const CLAUDE_CLI_VERSION_FLOOR = "2.1.248";
 
 const VERSION_PROBE_TIMEOUT_MS = 15_000;
 const VERSION_PROBE_MAX_BYTES = 64 * 1024;

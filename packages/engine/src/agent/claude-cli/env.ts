@@ -1,5 +1,8 @@
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, resolve as resolvePath, win32 } from "node:path";
+
+import { ClaudeWorkingAreaError } from "./errors.js";
 
 export type ClaudeCliBilling = "subscription" | "api-key";
 
@@ -7,6 +10,18 @@ export interface ClaudeCliRuntime {
   binaryPath: string;
   configDir?: string;
   billing: ClaudeCliBilling;
+}
+
+export const CLAUDE_CLI_STATE_DIR_KEY = "ENDURAGENT_CLAUDE_CLI_STATE_DIR";
+
+export function claudeCliStateEnv(base: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
+  const stateDir = resolvePath(home, "claude-cli");
+  try {
+    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  } catch {
+    throw new ClaudeWorkingAreaError("prepare", "io-failure");
+  }
+  return { ...base, [CLAUDE_CLI_STATE_DIR_KEY]: stateDir };
 }
 
 export const CHILD_ENV_ALLOWLIST: readonly string[] = [
@@ -182,14 +197,18 @@ export function buildChildEnv(
     }
   }
 
-  if (rt.configDir !== undefined && rt.configDir !== "") {
-    out.CLAUDE_CONFIG_DIR = resolveClaudeConfigDir(rt.configDir, {
-      ...options,
-      platform,
-      env: options.env ?? base,
-    });
-  } else if (base.CLAUDE_CONFIG_DIR !== undefined) {
-    out.CLAUDE_CONFIG_DIR = base.CLAUDE_CONFIG_DIR;
+  const configuredDir =
+    rt.configDir !== undefined && rt.configDir !== ""
+      ? resolveClaudeConfigDir(rt.configDir, { ...options, platform, env: options.env ?? base })
+      : undefined;
+  const userConfigDir = configuredDir ?? base.CLAUDE_CONFIG_DIR;
+  const stateDir = platform === "win32" ? undefined : base[CLAUDE_CLI_STATE_DIR_KEY];
+  if (stateDir !== undefined && stateDir !== "") {
+    out.CLAUDE_CONFIG_DIR = stateDir;
+    out.CLAUDE_SECURESTORAGE_CONFIG_DIR =
+      configuredDir ?? base.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? userConfigDir ?? "";
+  } else if (userConfigDir !== undefined) {
+    out.CLAUDE_CONFIG_DIR = userConfigDir;
   }
 
   const introduced: string[] = [];
