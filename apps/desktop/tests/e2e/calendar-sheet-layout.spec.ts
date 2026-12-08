@@ -333,6 +333,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectCardInView(page, card, sheet);
         await scrollGridTo(page, "start");
         await page.getByRole("button", { name: "Next week", exact: true }).click();
+        await expect(cell(scenario, 19980126), "Next week did not page the grid").toBeAttached();
         await expect(page.locator(sheet)).toBeVisible();
         await expect(card).toBeVisible();
         expect(

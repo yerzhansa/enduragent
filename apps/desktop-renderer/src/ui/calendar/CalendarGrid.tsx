@@ -623,16 +623,19 @@ function GridScroller(props: {
     if (node === null || typeof ResizeObserver === "undefined") return;
     const fade = (): void => setMore(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
     const clicked = (event: MouseEvent): void => {
-      if (!(event.target instanceof Element)) return;
-      openedFrom.current =
-        event.target.closest("[data-moved-in]") === null ? "data-workout-id" : "data-moved-in";
+      const card =
+        event.target instanceof Element
+          ? event.target.closest("[data-moved-in], [data-workout-id]")
+          : null;
+      if (card === null) return;
+      openedFrom.current = card.hasAttribute("data-moved-in") ? "data-moved-in" : "data-workout-id";
     };
     let width = -1;
     const resized = new ResizeObserver(() => {
       if (selected !== null && node.clientWidth !== width) {
         (
           node.querySelector(`[${openedFrom.current}="${selected}"]`) ??
-          node.querySelector(`[data-workout-id="${selected}"]`)
+          node.querySelector(`[data-workout-id="${selected}"], [data-moved-in="${selected}"]`)
         )?.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
       width = node.clientWidth;
