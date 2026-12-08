@@ -365,7 +365,10 @@ describe("OpenRouter free data policy", () => {
     for (const policy of ["Paid model training", "Zero data retention"]) {
       const message = `No endpoints found matching your data policy (${policy}). Configure: https://openrouter.ai/settings/privacy`;
       expect(
-        classifyFailure(providerError({ statusCode: 404, message, body: { error: { code: 404, message } } }), "openrouter"),
+        classifyFailure(
+          providerError({ statusCode: 404, message, body: { error: { code: 404, message } } }),
+          "openrouter",
+        ),
       ).toBe("unknown");
       expect(classifyFailure({ code: 404, message })).toBe("unknown");
     }
