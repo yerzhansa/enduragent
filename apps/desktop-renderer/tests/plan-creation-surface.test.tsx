@@ -179,6 +179,8 @@ afterEach(() => {
   resetChatStream();
 });
 
+const CONNECTED_WINDOW = { startDate: "1998-12-07", endDate: "1998-12-13" } as const;
+
 describe("plan creation goal step", () => {
   it("names the step in the header and leaves the composer open", () => {
     show(planCreationCard("goal"));
@@ -299,11 +301,27 @@ describe("plan creation usual week step", () => {
     });
   });
 
+  it("says no training data is connected when intervals.icu is not connected", () => {
+    const empty = planCreationCard("week");
+    show({
+      ...empty,
+      week: { ...empty.week, prefill: null, history: null, evidence: null },
+      ftp: { kind: "none", reason: "not-connected" },
+      calendarWindow: null,
+    });
+    expect(
+      screen.getByText("Pick a starting week; no training data is connected yet."),
+      "a not-connected athlete is not told intervals.icu has no rides",
+    ).toBeVisible();
+    expect(screen.queryByText(/intervals\.icu has no rides/u)).toBeNull();
+  });
+
   it("offers starting weeks when intervals.icu has no recent rides", async () => {
     const empty = planCreationCard("week");
     const user = show({
       ...empty,
       week: { ...empty.week, prefill: null, history: null, evidence: null },
+      calendarWindow: CONNECTED_WINDOW,
     });
     expect(
       screen.getByText("Pick a starting week; intervals.icu has no rides from the last 6 weeks."),
@@ -509,6 +527,23 @@ describe("plan creation Draft", () => {
     await user.click(within(draft).getByRole("button", { name: "Discard" }));
     expect(actions.openPlanCreationDiscard).toHaveBeenCalledOnce();
     expect(composer()).toBeEnabled();
+  });
+
+  it("says Calendar updates wait for intervals.icu when it is not connected", () => {
+    show(planCreationCard("draft", { calendarWindow: null }));
+    const draft = screen.getByRole("article", { name: "3 weeks to Valley Gran Fondo" });
+    expect(
+      draft,
+      "the Draft footer makes the same promise as the Activate dialog",
+    ).toHaveTextContent("Calendar updates wait until intervals.icu is connected.");
+    expect(draft).not.toHaveTextContent("go to intervals.icu after you approve them");
+  });
+
+  it("keeps the approve footer when intervals.icu is connected", () => {
+    show(planCreationCard("draft", { calendarWindow: CONNECTED_WINDOW }));
+    const draft = screen.getByRole("article", { name: "3 weeks to Valley Gran Fondo" });
+    expect(draft).toHaveTextContent("Weeks 1 and 2 go to intervals.icu after you approve them.");
+    expect(draft).not.toHaveTextContent("Calendar updates wait");
   });
 
   it("names a limit under an hour in minutes in its answers", () => {

@@ -131,7 +131,11 @@ function DraftFooter(props: {
       data-pending-navigation-source={`plan-creation:${props.model.creationId}`}
     >
       <span className="min-w-0 flex-1 text-xs leading-4 text-ink-2">
-        {props.draft === null ? null : say("chat.planCreation.draft.footer")}
+        {props.draft === null
+          ? null
+          : props.model.calendarWindow === null
+            ? say("chat.planCreation.syncWait", { service: "intervals.icu" })
+            : say("chat.planCreation.draft.footer")}
       </span>
       <Button
         ref={discard}

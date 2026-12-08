@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import {
   ClaudeCliConfigError,
   claudeCliPatchFrom,
+  claudeCliStateEnv,
   createClaudeWorkingArea,
   ensureClaudeCliReady,
   invalidateClaudeAccountProbeCache,
@@ -209,6 +210,7 @@ export function createClaudeCliStatus(
       return { state: "not-logged-in" };
     }
     const baseEnv = { ...environment() };
+    const athleteHome = baseEnv.ENDURAGENT_HOME;
     if (!isClaudeCliLaneEligible({ environment: baseEnv, enabled: settings.enabled })) {
       return { state: "disabled" };
     }
@@ -220,7 +222,10 @@ export function createClaudeCliStatus(
             ...(settings.binaryPath === undefined ? {} : { binaryPath: settings.binaryPath }),
             ...(settings.configDir === undefined ? {} : { configDir: settings.configDir }),
             billing: settings.billing,
-            baseEnv,
+            baseEnv:
+              athleteHome === undefined || athleteHome === ""
+                ? baseEnv
+                : claudeCliStateEnv(baseEnv, athleteHome),
             platform,
             ...(forceRecheck ? { forceRecheck: true } : {}),
           },

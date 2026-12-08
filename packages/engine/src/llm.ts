@@ -33,6 +33,7 @@ import type {
 } from "./host-ports.js";
 import { codexGenerateText } from "./agent/codex-bridge.js";
 import { claudeCliGenerateText } from "./agent/claude-cli/bridge.js";
+import { claudeCliStateEnv } from "./agent/claude-cli/env.js";
 import { codexAgentGenerateText } from "./agent/codex-agent/bridge.js";
 import {
   assertClaudeCliEnabled,
@@ -200,16 +201,19 @@ export class LLM {
           cursorStorePath: claudeCli.cursorStorePath,
         },
       });
+      const dataDir = dirname(claudeCli.cursorStorePath);
       this.claudeWorkingArea ??= createClaudeWorkingArea({
-        forbiddenRoots: [dirname(claudeCli.cursorStorePath)],
+        forbiddenRoots: [dataDir],
         configDir: claudeCli.configDir,
       });
+      const baseEnv = claudeCliStateEnv(process.env, dataDir);
       const readiness = await ensureClaudeCliReady({
         workingArea: this.claudeWorkingArea,
         billing: claudeCli.billing,
         model: this.profile.model,
         ...(claudeCli.binaryPath === undefined ? {} : { binaryPath: claudeCli.binaryPath }),
         ...(claudeCli.configDir === undefined ? {} : { configDir: claudeCli.configDir }),
+        baseEnv,
       });
       return claudeCliGenerateText(
         {
@@ -224,6 +228,7 @@ export class LLM {
             configDir: claudeCli.configDir,
             billing: claudeCli.billing,
           },
+          baseEnv,
           workingArea: this.claudeWorkingArea,
           pool: this.claudeCliPool,
         },
