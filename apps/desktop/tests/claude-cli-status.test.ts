@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   ClaudeCliConfigError,
   ClaudeWorkingAreaError,
@@ -134,6 +137,24 @@ describe("desktop claude-cli status controller", () => {
       plan: "Max",
       version: "2.9.0",
     });
+  });
+
+  it("probes Claude with its state folder inside the athlete home", async () => {
+    const athleteHome = realpathSync(mkdtempSync(join(tmpdir(), "enduragent-claude-state-")));
+    try {
+      const stateDir = join(athleteHome, "claude-cli");
+      const subject = harness({ environment: { ENDURAGENT_HOME: athleteHome } });
+
+      await expect(subject.controller.status()).resolves.toMatchObject({ state: "ready" });
+
+      const state = { baseEnv: { ENDURAGENT_CLAUDE_CLI_STATE_DIR: stateDir } };
+      const versionCall = subject.probeVersion.mock.calls[0] as unknown[] | undefined;
+      expect(versionCall?.[1]).toMatchObject(state);
+      expect(subject.probeAccount.mock.calls[0]?.[0]).toMatchObject(state);
+      expect(statSync(stateDir).mode & 0o777).toBe(0o700);
+    } finally {
+      rmSync(athleteHome, { recursive: true, force: true });
+    }
   });
 
   it("reports probe-confirmed api-key billing as ready-api-key", async () => {

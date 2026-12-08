@@ -106,6 +106,16 @@ describe("retry loop on the claude-cli path", () => {
     expect(agent.state.calls).toBe(0);
   });
 
+  it("keeps a Claude turn's CLI state inside the coach data folder", async () => {
+    const agent = await setupAgent(["happy-turn"]);
+
+    await expect(agent.chat("claude-state", "hello")).resolves.toContain("Easy spin today.");
+
+    const env = agent.state.options[0]?.env as NodeJS.ProcessEnv | undefined;
+    expect(env?.CLAUDE_CONFIG_DIR).toBe(join(dataDir, "claude-cli"));
+    expect(env?.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBe("");
+  });
+
   it("retries after a rate-limit result and then succeeds", async () => {
     vi.useFakeTimers();
     const agent = await setupAgent(["rate-limit", "happy-turn"]);

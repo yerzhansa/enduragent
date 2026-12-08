@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { homedir } from "node:os";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   query as sdkQuery,
@@ -7,7 +8,7 @@ import {
   type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import type { ClaudeCliRuntime } from "../../src/agent/claude-cli/env.js";
+import { claudeCliStateEnv, type ClaudeCliRuntime } from "../../src/agent/claude-cli/env.js";
 import {
   CLAUDE_CLI_VERSION_FLOOR,
   compareVersions,
@@ -21,6 +22,8 @@ const ENABLED = process.env.CLAUDE_CLI_E2E !== undefined && process.env.CLAUDE_C
 const MODEL = "haiku";
 const DEADLINE_MS = 120_000;
 const workingArea = createClaudeWorkingArea();
+let stateDir = "";
+let baseEnv: NodeJS.ProcessEnv = process.env;
 
 async function withDeadline<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
@@ -40,6 +43,13 @@ async function resolveRuntime(): Promise<ClaudeCliRuntime> {
   const binaryPath = await resolveClaudeBinary({ explicitPath });
   if (binaryPath === null) throw new Error("no Claude Code CLI resolved for the gated e2e run");
   return { binaryPath, billing: "subscription" };
+}
+
+function transcriptsUnder(root: string, sessionId: string): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((entry) => entry.endsWith(`${sessionId}.jsonl`))
+    .map((entry) => join(root, entry));
 }
 
 function neverEndingPrompt(signal: AbortSignal): AsyncIterable<SDKUserMessage> {
@@ -74,12 +84,22 @@ function sessionIdOf(frames: SDKMessage[]): string {
 }
 
 describe.skipIf(!ENABLED)("real Claude Code CLI", () => {
+  beforeAll(() => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "enduragent-claude-e2e-")));
+    baseEnv = claudeCliStateEnv(process.env, root);
+    stateDir = join(root, "claude-cli");
+  });
+
+  afterAll(() => {
+    rmSync(join(stateDir, ".."), { recursive: true, force: true });
+  });
+
   it(
     "runs a version pre-probe at or above the supported floor",
     async () => {
       const runtime = await resolveRuntime();
       const version = await withDeadline(
-        probeVersion(runtime.binaryPath, { workingArea }),
+        probeVersion(runtime.binaryPath, { workingArea, baseEnv }),
         30_000,
         "version probe",
       );
@@ -96,7 +116,7 @@ describe.skipIf(!ENABLED)("real Claude Code CLI", () => {
       const binding = await workingArea.prepareForLaunch("account");
       const options = buildQueryOptions({
         runtime,
-        baseEnv: process.env,
+        baseEnv,
         model: MODEL,
         tools: [],
         allowedTools: [],
@@ -130,7 +150,7 @@ describe.skipIf(!ENABLED)("real Claude Code CLI", () => {
         prompt: "Reply with the single word OK.",
         options: buildQueryOptions({
           runtime,
-          baseEnv: process.env,
+          baseEnv,
           model: MODEL,
           tools: [],
           allowedTools: [],
@@ -150,7 +170,7 @@ describe.skipIf(!ENABLED)("real Claude Code CLI", () => {
         prompt: "Reply with the single word OK.",
         options: buildQueryOptions({
           runtime,
-          baseEnv: process.env,
+          baseEnv,
           model: MODEL,
           tools: [],
           allowedTools: [],
@@ -181,7 +201,7 @@ describe.skipIf(!ENABLED)("real Claude Code CLI", () => {
       const binding = await workingArea.prepareForLaunch("maintenance");
       const options = buildQueryOptions({
         runtime,
-        baseEnv: process.env,
+        baseEnv,
         model: MODEL,
         tools: [],
         allowedTools: [],
@@ -198,6 +218,51 @@ describe.skipIf(!ENABLED)("real Claude Code CLI", () => {
       const frames = await withDeadline(collect(generation.frames()), 60_000, "stateless one-shot");
       expect(frames.some((frame) => frame.type === "result")).toBe(true);
       expect(generation.lastResult()).not.toBeNull();
+    },
+    DEADLINE_MS,
+  );
+  it(
+    "keeps a resumed conversation's transcripts inside the Enduragent state folder",
+    async () => {
+      const runtime = await resolveRuntime();
+      const turn = async (resume?: string): Promise<string> => {
+        const binding = await workingArea.prepareForLaunch(
+          resume === undefined ? "generation" : "resume",
+        );
+        const generation = startGeneration({
+          prompt: "Reply with the single word OK.",
+          options: buildQueryOptions({
+            runtime,
+            baseEnv,
+            model: MODEL,
+            tools: [],
+            allowedTools: [],
+            mcpServers: {},
+            maxTurns: 1,
+            ...(resume === undefined ? {} : { resume }),
+            stderr: () => {},
+            cwd: binding.cwd,
+            assertWorkingArea: binding.assertCurrent,
+          }),
+        });
+        return sessionIdOf(await withDeadline(collect(generation.frames()), 60_000, "turn"));
+      };
+      const sessionId = await turn();
+      expect(await turn(sessionId)).toBe(sessionId);
+
+      const userProjects = join(
+        process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"),
+        "projects",
+      );
+      const leaked = transcriptsUnder(userProjects, sessionId);
+      try {
+        expect({
+          inStateFolder: transcriptsUnder(join(stateDir, "projects"), sessionId).length,
+          leaked,
+        }).toEqual({ inStateFolder: 1, leaked: [] });
+      } finally {
+        for (const path of leaked) rmSync(path);
+      }
     },
     DEADLINE_MS,
   );
