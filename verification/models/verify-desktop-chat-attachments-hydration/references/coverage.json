@@ -1,5 +1,5 @@
 {
-  "syncCommit": "1739a2c61",
+  "syncCommit": "8d65332e9",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/controller.ts :: const refreshAttachments = async (": "3fbc47b2bc09",
     "apps/desktop-renderer/src/chat/controller.ts :: const runNativeAttachmentAction = async (": "c75535a9fda3",
