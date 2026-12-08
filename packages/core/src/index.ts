@@ -264,6 +264,7 @@ export {
   OPENROUTER_KEYS_PAGE_URL,
   OPENROUTER_KEY_EXCHANGE_URL,
   OPENROUTER_KEY_STATUS_URL,
+  OPENROUTER_PRIVACY_SETTINGS_URL,
   OpenRouterSignInError,
   parseOpenRouterCode,
   readOpenRouterCreditStatus,
@@ -277,6 +278,17 @@ export type {
   OpenRouterSignInOptions,
   OpenRouterSignInPhase,
 } from "./auth/openrouter-oauth.js";
+export {
+  OPENROUTER_FREE_ROUTE,
+  OPENROUTER_FREE_ROUTER_ID,
+  decideOpenRouterFreeRoute,
+  isOpenRouterFreeModelId,
+} from "./openrouter-free-route.js";
+export type {
+  FreeModelOfferReason,
+  OpenRouterFreeRoute,
+  OpenRouterFreeRouteDecision,
+} from "./openrouter-free-route.js";
 export { intervalsCredentialKind } from "./intervals-credential.js";
 export {
   isIntervalsCredentialChecked,

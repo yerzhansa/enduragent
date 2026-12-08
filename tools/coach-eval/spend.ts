@@ -119,7 +119,10 @@ export class SpendMeter {
   private refusalUnrecorded = false;
   private haltReason: string | undefined;
 
-  constructor(readonly limitUsd: number) {}
+  constructor(
+    readonly limitUsd: number,
+    private readonly options: { readonly failedCallsCostNothing?: boolean } = {},
+  ) {}
 
   record(line: UsageCostFigures): void {
     const cost = lineCost(line);
@@ -134,7 +137,7 @@ export class SpendMeter {
 
   recordFailedCall(): void {
     this.failed++;
-    this.halt(FAILED_CALL_REASON);
+    if (this.options.failedCallsCostNothing !== true) this.halt(FAILED_CALL_REASON);
   }
 
   halt(reason: string): void {

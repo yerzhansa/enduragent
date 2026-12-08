@@ -97,6 +97,8 @@ export function presentTurnFailure(
       return isKeylessProvider(route.provider)
         ? UNKNOWN_FAILURE
         : { kind: "provider-credits", message: msg("coach.error.providerCredits", { provider }) };
+    case "free_data_policy":
+      return { kind: "openrouter-free-data-policy", message: UNKNOWN_FAILURE.message };
     case "model_unavailable":
       return {
         kind: "model-unavailable",

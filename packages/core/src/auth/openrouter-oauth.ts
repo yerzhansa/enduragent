@@ -15,6 +15,7 @@ export const OPENROUTER_KEY_EXCHANGE_URL = "https://openrouter.ai/api/v1/auth/ke
 export const OPENROUTER_KEY_STATUS_URL = "https://openrouter.ai/api/v1/key";
 export const OPENROUTER_CREDITS_PAGE_URL = "https://openrouter.ai/settings/credits";
 export const OPENROUTER_KEYS_PAGE_URL = "https://openrouter.ai/settings/keys";
+export const OPENROUTER_PRIVACY_SETTINGS_URL = "https://openrouter.ai/settings/privacy";
 export const OPENROUTER_CALLBACK_PATH = "/openrouter/callback";
 export const OPENROUTER_CALLBACK_HOST = "localhost";
 export const OPENROUTER_KEY_LABEL = "Enduragent";

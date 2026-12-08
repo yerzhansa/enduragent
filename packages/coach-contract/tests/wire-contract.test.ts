@@ -1893,6 +1893,7 @@ describe("additive protocol signals", () => {
       "subscription-signed-out",
       "provider-credits",
       "model-unavailable",
+      "openrouter-free-data-policy",
     ] as const;
     expect(AgentErrorKindSchema.options).toEqual(kinds);
     for (const kind of kinds) {

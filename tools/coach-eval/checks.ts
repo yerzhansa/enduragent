@@ -24,6 +24,7 @@ export const UNPARSED_TOOL = "(unparsed tool call)";
 export type Expectation =
   | { readonly kind: "called"; readonly tool: string }
   | { readonly kind: "notCalled"; readonly tools: readonly string[] }
+  | { readonly kind: "toolCallsValid" }
   | {
       readonly kind: "calledWith";
       readonly tool: string;
@@ -409,6 +410,8 @@ export function describeExpectation(expectation: Expectation): string {
       return `calls ${expectation.tool}`;
     case "notCalled":
       return `never calls ${toolList(expectation.tools)}`;
+    case "toolCallsValid":
+      return "every tool call names a known tool with valid input";
     case "calledWith":
       return `calls ${expectation.tool} with ${expectation.argument} in [${values(expectation.oneOf)}]`;
     case "notCalledWith":
@@ -530,6 +533,10 @@ function checkTools(expectation: Expectation, turn: TurnObservation): CheckResul
       const hit = calledNames(turn).filter((name) => expectation.tools.includes(name));
       const pass = hit.length === 0 && unparsedCount(turn) === 0;
       return verdict(expectation, pass, `calls: ${toolList(calledNames(turn))}${unparsedNote(turn)}`);
+    }
+    case "toolCallsValid": {
+      const invalid = turn.attempts.filter((attempt) => !attempt.valid).map((attempt) => attempt.tool);
+      return verdict(expectation, invalid.length === 0, `invalid calls: ${toolList(invalid)}`);
     }
     case "calledWith": {
       const attempts = attemptsOf(turn, expectation.tool);
