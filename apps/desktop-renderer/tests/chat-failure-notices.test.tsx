@@ -114,6 +114,21 @@ describe("Chat failure notices", () => {
     expect(useEnduragentStore.getState().chat.noticeAddCredits).toBe(false);
   });
 
+  it("shows OpenRouter's data-policy refusal exactly like an unknown failure", async () => {
+    const message = msg("coach.error.unknown");
+    const unknown = showFailure("unknown", message);
+    await act(async () => {});
+    const unknownMarkup = unknown.container.innerHTML;
+    const unknownSurface = useEnduragentStore.getState().chat;
+    unknown.unmount();
+
+    const dataPolicy = showFailure("openrouter-free-data-policy", message);
+    await act(async () => {});
+
+    expect(dataPolicy.container.innerHTML).toBe(unknownMarkup);
+    expect(useEnduragentStore.getState().chat).toEqual(unknownSurface);
+  });
+
   it("says what went wrong in the rider's language", async () => {
     const message = CASES[2].message;
     const view = showFailure("model-unavailable", message, "it");

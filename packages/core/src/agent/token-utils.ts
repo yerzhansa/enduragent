@@ -92,6 +92,7 @@ export type FailureReason =
   | "auth"
   | "reauth"
   | "payment_required"
+  | "free_data_policy"
   | "model_unavailable"
   | "invalid_request"
   | "unknown";
@@ -128,6 +129,18 @@ export function isAuthError(err: unknown): boolean {
 }
 
 const PAYMENT_REQUIRED_STREAM_CODES: ReadonlySet<unknown> = new Set([402, "402"]);
+const NOT_FOUND_STREAM_CODES: ReadonlySet<unknown> = new Set([404, "404"]);
+const DATA_POLICY_PHRASES = ["data policy", "settings/privacy", "privacy settings"] as const;
+
+function streamErrorPart(err: unknown): { code?: unknown; message?: unknown } | undefined {
+  return typeof err === "object" && err !== null && !(err instanceof Error) ? err : undefined;
+}
+
+function mentionsDataPolicy(text: unknown): boolean {
+  if (typeof text !== "string") return false;
+  const lower = text.toLowerCase();
+  return DATA_POLICY_PHRASES.some((phrase) => lower.includes(phrase));
+}
 
 const OPENAI_BILLING_LIMIT_CODES: ReadonlySet<unknown> = new Set([
   "insufficient_quota",
@@ -147,12 +160,19 @@ export function isPaymentRequiredError(err: unknown, provider?: LlmProvider): bo
   if (APICallError.isInstance(err)) {
     return err.statusCode === 402 || (provider === "openai" && isOpenAiBillingLimit(err));
   }
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    !(err instanceof Error) &&
-    PAYMENT_REQUIRED_STREAM_CODES.has((err as { code?: unknown }).code)
-  );
+  return PAYMENT_REQUIRED_STREAM_CODES.has(streamErrorPart(err)?.code);
+}
+
+export function isFreeDataPolicyError(err: unknown, provider?: LlmProvider): boolean {
+  if (provider !== undefined && provider !== "openrouter") return false;
+  if (APICallError.isInstance(err)) {
+    return (
+      err.statusCode === 404 &&
+      [providerErrorBody(err)?.message, err.responseBody, err.message].some(mentionsDataPolicy)
+    );
+  }
+  const part = streamErrorPart(err);
+  return NOT_FOUND_STREAM_CODES.has(part?.code) && mentionsDataPolicy(part?.message);
 }
 
 export function isModelUnavailableError(err: unknown, provider?: LlmProvider): boolean {
@@ -170,6 +190,7 @@ export function classifyFailure(err: unknown, provider?: LlmProvider): FailureRe
   const refreshFailureReason = readRefreshFailureReason(err);
   if (refreshFailureReason !== null) return refreshFailureReason;
   if (isPaymentRequiredError(err, provider)) return "payment_required";
+  if (isFreeDataPolicyError(err, provider)) return "free_data_policy";
   if (isModelUnavailableError(err, provider)) return "model_unavailable";
   if (isContextOverflowError(err)) return "overflow";
   if (isTimeoutError(err)) return "timeout";

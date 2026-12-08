@@ -13,7 +13,9 @@ import {
   isOpenRouterFreeModelId,
   modelCatalogSelectorConfiguration,
   persistResolvedModelProfiles,
+  type FreeModelOfferReason,
   type OpenRouterCreditStatus,
+  type OpenRouterFreeRouteDecision,
 } from "../src/index.js";
 import { BUNDLED_MODEL_CATALOG } from "../src/model-catalog-seed.js";
 
@@ -111,23 +113,40 @@ describe("OpenRouter free route registry", () => {
 });
 
 describe("never-paid free route policy", () => {
-  const cases: ReadonlyArray<
-    readonly [OpenRouterCreditStatus, boolean, "payment_required" | undefined, string, string?]
-  > = [
-    ["never-paid", false, undefined, "offer-free", "never-paid"],
-    ["never-paid", false, "payment_required", "offer-free", "payment-required"],
-    ["never-paid", true, undefined, "use-free"],
-    ["never-paid", true, "payment_required", "use-free"],
-    ["paid", true, undefined, "use-paid"],
-    ["paid", false, undefined, "use-paid"],
-    ["paid", false, "payment_required", "use-paid"],
-    ["unknown", true, undefined, "use-paid"],
-    ["unknown", false, "payment_required", "use-paid"],
+  interface PolicyCase {
+    readonly creditStatus: OpenRouterCreditStatus;
+    readonly freeAccepted: boolean;
+    readonly failure?: "payment_required";
+    readonly kind: OpenRouterFreeRouteDecision["kind"];
+    readonly reason?: FreeModelOfferReason;
+  }
+
+  const cases: readonly PolicyCase[] = [
+    { creditStatus: "never-paid", freeAccepted: false, kind: "offer-free", reason: "never-paid" },
+    {
+      creditStatus: "never-paid",
+      freeAccepted: false,
+      failure: "payment_required",
+      kind: "offer-free",
+      reason: "payment-required",
+    },
+    { creditStatus: "never-paid", freeAccepted: true, kind: "use-free" },
+    {
+      creditStatus: "never-paid",
+      freeAccepted: true,
+      failure: "payment_required",
+      kind: "use-free",
+    },
+    { creditStatus: "paid", freeAccepted: true, kind: "use-paid" },
+    { creditStatus: "paid", freeAccepted: false, kind: "use-paid" },
+    { creditStatus: "paid", freeAccepted: false, failure: "payment_required", kind: "use-paid" },
+    { creditStatus: "unknown", freeAccepted: true, kind: "use-paid" },
+    { creditStatus: "unknown", freeAccepted: false, failure: "payment_required", kind: "use-paid" },
   ];
 
   it.each(cases)(
-    "credit status %s, accepted %s, failure %s gives %s",
-    (creditStatus, freeAccepted, failure, kind, reason) => {
+    "credit status $creditStatus, accepted $freeAccepted, failure $failure gives $kind",
+    ({ creditStatus, freeAccepted, failure, kind, reason }) => {
       const decision = decideOpenRouterFreeRoute({
         creditStatus,
         freeAccepted,

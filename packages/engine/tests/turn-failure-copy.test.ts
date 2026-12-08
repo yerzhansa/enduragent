@@ -77,6 +77,13 @@ describe("turn failure copy", () => {
     });
   });
 
+  it("gives OpenRouter's data-policy refusal its own kind with today's generic copy", () => {
+    expect(shown("free_data_policy", "openrouter")).toEqual({
+      kind: "openrouter-free-data-policy",
+      text: GENERIC.text,
+    });
+  });
+
   it("keeps the existing copy for the other failures", () => {
     expect(shown("rate_limit", "openai")).toEqual({
       kind: "rate_limit",

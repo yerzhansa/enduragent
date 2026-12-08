@@ -4,6 +4,7 @@ import { APICallError } from "@ai-sdk/provider";
 import type { ApiError } from "intervals-icu-api";
 import { classifyAgentError as classifyAgentErrorMessage } from "../src/agent/error-classify.js";
 import { classifyFailure, formatRateLimitWait } from "../src/agent/token-utils.js";
+import { OPENROUTER_PRIVACY_SETTINGS_URL } from "../src/index.js";
 
 const book = await createPhrasebook({ tag: "en", locale: "en-GB" });
 
@@ -325,5 +326,63 @@ describe("OpenAI billing limits on a 429", () => {
     expect(classifyFailure(error)).toBe("rate_limit");
     expect(classifyFailure(error, "deepseek")).toBe("rate_limit");
     expect(classifyFailure(error, "openrouter")).toBe("rate_limit");
+  });
+});
+
+describe("OpenRouter free data policy", () => {
+  const DATA_POLICY =
+    "No endpoints found matching your data policy (Free model publication). Configure: https://openrouter.ai/settings/privacy";
+
+  function dataPolicy404(): APICallError {
+    return providerError({
+      statusCode: 404,
+      message: DATA_POLICY,
+      body: { error: { code: 404, message: DATA_POLICY } },
+    });
+  }
+
+  it("classifies the data-policy 404 as free_data_policy before model_unavailable", () => {
+    expect(classifyFailure(dataPolicy404(), "openrouter")).toBe("free_data_policy");
+    expect(classifyFailure(dataPolicy404())).toBe("free_data_policy");
+    expect(
+      classifyFailure(
+        providerError({
+          statusCode: 404,
+          rawBody: JSON.stringify({ error: { message: DATA_POLICY } }),
+        }),
+      ),
+    ).toBe("free_data_policy");
+  });
+
+  it("classifies OpenRouter's mid-stream { code: 404 } data-policy part as free_data_policy", () => {
+    expect(classifyFailure({ code: 404, message: DATA_POLICY })).toBe("free_data_policy");
+    expect(classifyFailure({ code: "404", message: DATA_POLICY }, "openrouter")).toBe(
+      "free_data_policy",
+    );
+  });
+
+  it("keeps other providers and other 404s in their own lanes", () => {
+    expect(classifyFailure(dataPolicy404(), "anthropic")).toBe("unknown");
+    expect(classifyFailure({ code: 404, message: "Not Found" })).toBe("unknown");
+    expect(classifyFailure({ code: 402, message: DATA_POLICY })).toBe("payment_required");
+    expect(classifyFailure(Object.assign(new Error(DATA_POLICY), { code: 404 }))).toBe("unknown");
+    expect(
+      classifyFailure(
+        providerError({
+          statusCode: 404,
+          body: { error: { code: "model_not_found", message: "No such model" } },
+        }),
+        "openrouter",
+      ),
+    ).toBe("model_unavailable");
+  });
+
+  it("points the core classifier at OpenRouter's privacy settings", () => {
+    expect(OPENROUTER_PRIVACY_SETTINGS_URL).toBe("https://openrouter.ai/settings/privacy");
+    expect(classifyAgentError(dataPolicy404())).toEqual({
+      kind: "openrouter-free-data-policy",
+      athleteMessage: "Sorry, something went wrong. Please try again.",
+      recoveryUrl: OPENROUTER_PRIVACY_SETTINGS_URL,
+    });
   });
 });
