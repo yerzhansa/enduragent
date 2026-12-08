@@ -38,6 +38,7 @@ export interface RampBackPhase {
   readonly kind: "ramp_back";
   readonly fromW: number;
   readonly rampedS: number;
+  readonly ergW: number;
 }
 
 export type SoftCatchPhase = NormalPhase | ReliefPhase | RampBackPhase;
@@ -87,6 +88,14 @@ export function prescribedCadenceRpm(range: CadenceRange): number {
 
 function isStrengthDrill(range: CadenceRange | null): boolean {
   return range !== null && prescribedCadenceRpm(range) < STRENGTH_DRILL_CADENCE_RPM;
+}
+
+function isArmed(input: SoftCatchInput): boolean {
+  return (
+    input.mode === "erg" &&
+    input.targetW >= SOFT_CATCH_MIN_TARGET_W &&
+    !isStrengthDrill(input.prescribedCadence)
+  );
 }
 
 function cadenceBaselineRpm(samples: readonly (number | null)[]): number | null {
@@ -147,10 +156,7 @@ function stepNormal(
   baselineRpm: number | null,
 ): PhaseStep {
   const postRampS = phase.postRampS === null ? null : phase.postRampS + 1;
-  const armed =
-    input.mode === "erg" &&
-    input.targetW >= SOFT_CATCH_MIN_TARGET_W &&
-    !isStrengthDrill(input.prescribedCadence);
+  const armed = isArmed(input);
   const cadence = input.cadenceRpm;
   const zeroCadenceS = armed && cadence === 0 ? phase.zeroCadenceS + 1 : 0;
   const powerShort =
@@ -171,19 +177,23 @@ function stepNormal(
   };
 }
 
+function rampFrom(ergW: number): RampBackPhase {
+  return { kind: "ramp_back", fromW: ergW, rampedS: 0, ergW };
+}
+
 function stepRampBack(
   phase: RampBackPhase,
   input: SoftCatchInput,
   events: readonly SoftCatchEvent[],
 ): PhaseStep {
+  const { fromW } = phase;
   const rampedS = phase.rampedS + 1;
-  const toW = resumeErgW(input);
-  const ergW = Math.round(phase.fromW + ((toW - phase.fromW) * rampedS) / RAMP_BACK_S);
+  const ergW = Math.round(fromW + ((resumeErgW(input) - fromW) * rampedS) / RAMP_BACK_S);
   return {
     phase:
       rampedS >= RAMP_BACK_S
         ? { ...NORMAL, postRampS: 0 }
-        : { kind: "ramp_back", fromW: phase.fromW, rampedS },
+        : { kind: "ramp_back", fromW, rampedS, ergW },
     command: { kind: "ramp_back", ergW },
     freezeAdaptation: true,
     events,
@@ -202,21 +212,26 @@ function stepPhase(
       const spinning = input.cadenceRpm !== null && input.cadenceRpm >= SPIN_UP_CADENCE_RPM;
       const spinUpS = spinning ? phase.spinUpS + 1 : 0;
       if (spinUpS < SPIN_UP_S) return relief(input, spinUpS, []);
-      return stepRampBack({ kind: "ramp_back", fromW: reliefErgW(input), rampedS: 0 }, input, [
-        ERG_RESUMED,
-      ]);
+      return stepRampBack(rampFrom(reliefErgW(input)), input, [ERG_RESUMED]);
     }
     case "ramp_back":
       return stepRampBack(phase, input, []);
   }
 }
 
+function enteredPhase(phase: SoftCatchPhase, input: SoftCatchInput): SoftCatchPhase {
+  if (input.mode !== "erg") return NORMAL;
+  if (!input.stepChanged) return phase;
+  if (phase.kind === "normal" || !isArmed(input)) return NORMAL;
+  return phase.kind === "relief" ? { kind: "relief", spinUpS: 0 } : rampFrom(phase.ergW);
+}
+
 export function stepSoftCatch(state: SoftCatchState, input: SoftCatchInput): SoftCatchOutput {
-  const reset = input.stepChanged || input.mode !== "erg";
+  const entered = enteredPhase(state.phase, input);
   const history = input.stepChanged ? [] : state.stepCadenceRpm;
-  const step = stepPhase(reset ? NORMAL : state.phase, input, cadenceBaselineRpm(history));
+  const step = stepPhase(entered, input, cadenceBaselineRpm(history));
   const resetEvents: readonly SoftCatchEvent[] =
-    reset && state.phase.kind === "relief" ? [ERG_RESUMED] : [];
+    state.phase.kind === "relief" && entered.kind !== "relief" ? [ERG_RESUMED] : [];
   return {
     state: {
       phase: step.phase,

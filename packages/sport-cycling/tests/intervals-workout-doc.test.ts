@@ -142,6 +142,61 @@ describe("intervalsWorkoutDocToExecutable", () => {
   });
 });
 
+describe("workout_doc repeat intents", () => {
+  function percentStep(duration: number, value: number): Record<string, unknown> {
+    return { duration, power: { value, units: "%ftp" } };
+  }
+
+  it("labels every step above the repeat's easiest step as work", () => {
+    const workout = intervalsWorkoutDocToExecutable(
+      {
+        steps: [
+          { reps: 3, steps: [percentStep(120, 95), percentStep(60, 105), percentStep(120, 50)] },
+          { reps: 4, steps: [percentStep(60, 50), percentStep(180, 110)] },
+          {
+            reps: 2,
+            steps: [
+              { duration: 180, power: { value: 1, units: "power_zone" } },
+              { duration: 180, power: { value: 5, units: "power_zone" } },
+            ],
+          },
+        ],
+      },
+      "Over-unders",
+    );
+
+    expect(
+      workout.steps
+        .filter((step) => step.repeat?.rep === 1)
+        .map((step) => [step.repeat?.group, step.intent]),
+    ).toEqual([
+      [1, "work"],
+      [1, "work"],
+      [1, "recovery"],
+      [2, "recovery"],
+      [2, "work"],
+      [3, "recovery"],
+      [3, "work"],
+    ]);
+  });
+
+  it("falls back to work first, then recovery, for mixed units", () => {
+    const workout = intervalsWorkoutDocToExecutable(
+      {
+        steps: [
+          {
+            reps: 2,
+            steps: [percentStep(120, 50), { duration: 180, power: { value: 300, units: "w" } }],
+          },
+        ],
+      },
+      "Mixed",
+    );
+
+    expect(workout.steps.slice(0, 2).map((step) => step.intent)).toEqual(["work", "recovery"]);
+  });
+});
+
 describe("workout_doc errors", () => {
   it("rejects heart-rate and pace only steps as unsupported targets", () => {
     expectDocError(

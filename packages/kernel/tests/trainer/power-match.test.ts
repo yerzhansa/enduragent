@@ -40,6 +40,20 @@ function run(
   return outputs;
 }
 
+function runHolding(
+  start: PowerMatchState,
+  inputs: readonly PowerMatchInput[],
+): readonly PowerMatchOutput[] {
+  const outputs: PowerMatchOutput[] = [];
+  let state = start;
+  for (const tick of inputs) {
+    const output = stepPowerMatch(state, { ...tick, trainerW: state.lastCommandW });
+    outputs.push(output);
+    state = output.state;
+  }
+  return outputs;
+}
+
 function repeat(ticks: number, overrides: Partial<PowerMatchInput> = {}): PowerMatchInput[] {
   return Array.from({ length: ticks }, () => input(overrides));
 }
@@ -54,14 +68,15 @@ function commands(outputs: readonly PowerMatchOutput[]): number[] {
   return outputs.map((output) => output.commandW);
 }
 
-function settledWithOffset(offsetW: number): PowerMatchState {
+function settledWithOffset(offsetW: number, targetW = 250): PowerMatchState {
   return {
     ...INITIAL_POWER_MATCH_STATE,
     learnedOffsetW: offsetW,
     appliedOffsetW: offsetW,
     settledErgS: 4,
     previousCadenceRpm: 90,
-    lastValidPmW: 250,
+    lastValidPmW: targetW,
+    lastCommandW: targetW + offsetW,
   };
 }
 
@@ -153,26 +168,26 @@ describe("PowerMatch command", () => {
       const outputs = run(settledWithOffset(0), repeat(30, { pmW }));
       commands(outputs).forEach((commandW) => expect(commandW).toBe(250));
     }
-    const outside = run(settledWithOffset(0), repeat(2, { pmW: 246 }));
+    const outside = runHolding(settledWithOffset(0), repeat(2, { pmW: 246 }));
     expect(commands(outside)).toEqual([251, 252]);
   });
 
   it("moves the offset by at most 4 W per second", () => {
-    const outputs = run(settledWithOffset(0), repeat(8, { pmW: 190 }));
+    const outputs = runHolding(settledWithOffset(0), repeat(8, { pmW: 190 }));
     expect(commands(outputs)).toEqual([254, 258, 262, 266, 270, 274, 278, 282]);
   });
 
   it("clamps the offset to 25% of a low target", () => {
-    const up = run(settledWithOffset(0), repeat(40, { targetW: 100, pmW: 40 }));
+    const up = runHolding(settledWithOffset(0), repeat(40, { targetW: 100, pmW: 40 }));
     expect(up.at(-1)?.commandW).toBe(125);
-    const down = run(settledWithOffset(0), repeat(40, { targetW: 100, pmW: 160 }));
+    const down = runHolding(settledWithOffset(0), repeat(40, { targetW: 100, pmW: 160 }));
     expect(down.at(-1)?.commandW).toBe(75);
   });
 
   it("clamps the offset to -60 W and +80 W at a high target", () => {
-    const up = run(settledWithOffset(0), repeat(60, { targetW: 400, pmW: 250 }));
+    const up = runHolding(settledWithOffset(0), repeat(60, { targetW: 400, pmW: 250 }));
     expect(up.at(-1)?.commandW).toBe(480);
-    const down = run(settledWithOffset(0), repeat(60, { targetW: 400, pmW: 550 }));
+    const down = runHolding(settledWithOffset(0), repeat(60, { targetW: 400, pmW: 550 }));
     expect(down.at(-1)?.commandW).toBe(340);
   });
 
@@ -187,7 +202,7 @@ describe("PowerMatch command", () => {
   });
 
   it("adapts from the clamped offset, so a lower target responds at once", () => {
-    const outputs = run(settledWithOffset(40), repeat(3, { targetW: 100, pmW: 140 }));
+    const outputs = runHolding(settledWithOffset(40), repeat(3, { targetW: 100, pmW: 140 }));
     expect(commands(outputs)).toEqual([121, 117, 113]);
   });
 });
@@ -195,7 +210,9 @@ describe("PowerMatch command", () => {
 describe("PowerMatch adaptation gates", () => {
   it("waits 4 s after a step jump before adapting", () => {
     const jump = [input({ stepChanged: true, pmW: 230 }), ...repeat(5, { pmW: 230 })];
-    expect(commands(run(settledWithOffset(0), jump))).toEqual([250, 250, 250, 250, 254, 258]);
+    expect(commands(runHolding(settledWithOffset(0), jump))).toEqual([
+      250, 250, 250, 250, 254, 258,
+    ]);
   });
 
   it("does not adapt while cadence is unsteady, low, or missing", () => {
@@ -209,7 +226,7 @@ describe("PowerMatch adaptation gates", () => {
     commands(run(settledWithOffset(0), repeat(10, { pmW: 230, cadenceRpm: null }))).forEach(
       (commandW) => expect(commandW).toBe(250),
     );
-    const steadyAgain = run(settledWithOffset(0), [
+    const steadyAgain = runHolding(settledWithOffset(0), [
       input({ pmW: 230, cadenceRpm: 70 }),
       input({ pmW: 230, cadenceRpm: 78 }),
     ]);
@@ -220,13 +237,57 @@ describe("PowerMatch adaptation gates", () => {
     commands(run(settledWithOffset(0), repeat(10, { pmW: 230, freezeAdaptation: true }))).forEach(
       (commandW) => expect(commandW).toBe(250),
     );
-    const outputs = run(settledWithOffset(0), [
+    const outputs = runHolding(settledWithOffset(0), [
       ...repeat(5, { pmW: 230, mode: "slope" }),
       ...repeat(5, { pmW: 230 }),
     ]);
     expect(outputs.map((output) => output.state.learnedOffsetW)).toEqual([
       0, 0, 0, 0, 0, 0, 0, 0, 4, 8,
     ]);
+  });
+});
+
+describe("PowerMatch with a rider who cannot hold the target", () => {
+  function rideTorqueLimited(riderLimitW: number, ticks: number): number[] {
+    const targetW = 288;
+    const commandsW: number[] = [];
+    let state = settledWithOffset(0, targetW);
+    let heldW = targetW;
+    for (let tick = 0; tick < ticks; tick++) {
+      const deliveredW = Math.min(heldW, riderLimitW);
+      const output = stepPowerMatch(
+        state,
+        input({ targetW, pmW: deliveredW, trainerW: deliveredW }),
+      );
+      commandsW.push(output.commandW);
+      heldW = output.commandW;
+      state = output.state;
+    }
+    return commandsW;
+  }
+
+  it("does not learn the shortfall as trainer bias when the trainer reads the rider's real power", () => {
+    expect(new Set(rideTorqueLimited(262, 60))).toEqual(new Set([288]));
+  });
+});
+
+describe("PowerMatch trainer hold gate", () => {
+  it("adapts only while the trainer reads within 10 W of the watts it was last sent", () => {
+    const lagging = run(settledWithOffset(0), repeat(5, { pmW: 230, trainerW: 239 }));
+    commands(lagging).forEach((commandW) => expect(commandW).toBe(250));
+    const holding = run(settledWithOffset(0), [input({ pmW: 230, trainerW: 240 })]);
+    expect(commands(holding)).toEqual([254]);
+    const silent = run(settledWithOffset(0), repeat(5, { pmW: 230, trainerW: null }));
+    commands(silent).forEach((commandW) => expect(commandW).toBe(250));
+  });
+
+  it("waits for a slow trainer to reach a new command before adapting again", () => {
+    const outputs = run(settledWithOffset(0), [
+      input({ pmW: 230, trainerW: 250 }),
+      input({ pmW: 232, trainerW: 242 }),
+      input({ pmW: 238, trainerW: 248 }),
+    ]);
+    expect(commands(outputs)).toEqual([254, 254, 256]);
   });
 });
 

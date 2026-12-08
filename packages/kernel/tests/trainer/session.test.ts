@@ -32,6 +32,7 @@ import {
   RAMP_BACK_S,
   RELIEF_MAX_W,
   RELIEF_TARGET_FRACTION,
+  SPIN_UP_S,
 } from "../../src/trainer/soft-catch.js";
 import {
   HARD_INTENSITY_FTP_FRACTION,
@@ -95,6 +96,16 @@ const SUSTAINED = workout(
 );
 const SUSTAINED_WORK_START = 300;
 const SUSTAINED_WORK_END = 900;
+
+const OVER_UNDER = workout(
+  step(300, steady(0.5), "warmup"),
+  step(120, steady(1), "work"),
+  step(120, steady(1.15), "work"),
+  step(300, steady(0.5), "cooldown"),
+);
+const OVER_START = 420;
+const UNDER_W = 250;
+const OVER_W = 288;
 
 function scenario(overrides: Partial<BenchScenario> = {}): BenchScenario {
   return { ...DEFAULT_BENCH_SCENARIO, trainerBiasW: BIAS_W, ...overrides };
@@ -188,6 +199,37 @@ describe("PowerMatch through the session", () => {
     }
   });
 
+  it("keeps a slow trainer within twice the deadband of each VO2 target while it learns the bias", () => {
+    for (const trainerLagS of [2, 3]) {
+      const run = runBench(VO2, CONFIG, scenario({ trainerLagS }));
+      const overshootsW = run.records
+        .filter((record) => VO2_WORK_STEPS.includes(record.stepIndex))
+        .map((record) => (record.displayPowerW ?? 0) - WORK_W);
+
+      expect(Math.max(...overshootsW)).toBeLessThanOrEqual(2 * OFFSET_DEADBAND_W);
+    }
+  });
+
+  it("does not learn a torque-limited rider's shortfall as trainer bias", () => {
+    const grinding = riderWindow(OVER_START - 15, OVER_START + 10, (second) => ({
+      cadenceRpm: [55, 45, 40, 40][second - (OVER_START - 15)] ?? 50,
+      pushW: null,
+    }));
+    const run = runBench(
+      OVER_UNDER,
+      CONFIG,
+      scenario({ trainerBiasW: 0, riderMaxTorqueNm: 50, rider: grinding }),
+    );
+
+    expect(eventSeconds(run, "erg_paused")).toEqual([]);
+    expect(Math.max(...appliedErg(run, OVER_START - 15, OVER_START))).toBeLessThanOrEqual(
+      UNDER_W + OFFSET_DEADBAND_W,
+    );
+    expect(Math.max(...appliedErg(run, OVER_START, OVER_START + 10))).toBeLessThanOrEqual(
+      OVER_W + OFFSET_DEADBAND_W,
+    );
+  });
+
   it("re-plans the ERG target the tick after a bias change", () => {
     const run = runBench(SUSTAINED, CONFIG, scenario(), [{ atSecond: 600, command: "bias_down" }]);
     const learnedW = ergW(applied(run, 599)) - WORK_W;
@@ -255,6 +297,76 @@ describe("Soft-Catch through the session", () => {
 
     expect(onlySecond(run, "erg_paused")).toBe(paused);
     expect(new Set(appliedErg(run, paused + 1, spinUpAt + 30))).toEqual(new Set([reliefW]));
+  });
+
+  it("keeps relief through a ride pause until the rider spins up after resuming", () => {
+    const collapsed = riderWindow(collapseAt, collapseAt + 60, (second) => ({
+      cadenceRpm: collapseRpm[second - collapseAt] ?? 40,
+      pushW: null,
+    }));
+    const baseline = runBench(
+      SUSTAINED,
+      CONFIG,
+      scenario({ riderMaxTorqueNm: 50, rider: collapsed }),
+    );
+    const paused = onlySecond(baseline, "erg_paused");
+    const resumeAt = paused + 12;
+    const spinsAt = resumeAt + 4;
+    const rider = riderWindow(collapseAt, spinsAt, (second) => ({
+      cadenceRpm: collapseRpm[second - collapseAt] ?? 40,
+      pushW: null,
+    }));
+    const run = runBench(SUSTAINED, CONFIG, scenario({ riderMaxTorqueNm: 50, rider }), [
+      { atSecond: paused + 2, command: "pause" },
+      { atSecond: resumeAt, command: "resume" },
+    ]);
+    const reliefW = Math.min(Math.round(RELIEF_TARGET_FRACTION * WORK_W), RELIEF_MAX_W);
+    const resumed = onlySecond(run, "erg_resumed");
+
+    expect(onlySecond(run, "erg_paused")).toBe(paused);
+    expect(resumed).toBe(spinsAt + SPIN_UP_S - 1);
+    expect(new Set(appliedErg(run, resumeAt + 1, resumed + 1))).toEqual(new Set([reliefW]));
+  });
+});
+
+describe("Soft-Catch across a step boundary", () => {
+  const spinUpAt = OVER_START + 12;
+  const struggling = riderWindow(OVER_START - 10, spinUpAt, (second) => ({
+    cadenceRpm: second < OVER_START - 2 ? 40 : 60,
+    pushW: null,
+  }));
+  const reliefW = Math.min(Math.round(RELIEF_TARGET_FRACTION * OVER_W), RELIEF_MAX_W);
+
+  function expectReliefUntilSpinUp(run: BenchRun, boundary: number): void {
+    const paused = onlySecond(run, "erg_paused");
+    const resumed = onlySecond(run, "erg_resumed");
+    const learnedW = ergW(applied(run, OVER_START - 11)) - UNDER_W;
+    const rampW = appliedErg(run, resumed + 1, resumed + 1 + RAMP_BACK_S);
+
+    expect(paused).toBeLessThan(boundary);
+    expect(resumed).toBe(spinUpAt + SPIN_UP_S - 1);
+    expect(new Set(appliedErg(run, paused + 1, resumed + 1))).toEqual(new Set([reliefW]));
+    expect(rampW.every((w, index) => w > (rampW[index - 1] ?? reliefW))).toBe(true);
+    expect(rampW.at(-1)).toBe(OVER_W + learnedW);
+  }
+
+  it("holds relief across a hard-to-hard boundary until the rider spins up, then ramps back over 6 s", () => {
+    const run = runBench(OVER_UNDER, CONFIG, scenario({ riderMaxTorqueNm: 40, rider: struggling }));
+
+    expectReliefUntilSpinUp(run, OVER_START);
+  });
+
+  it("holds relief when the rider skips into the next hard step", () => {
+    const skipAt = OVER_START - 4;
+    const run = runBench(
+      OVER_UNDER,
+      CONFIG,
+      scenario({ riderMaxTorqueNm: 40, rider: struggling }),
+      [{ atSecond: skipAt, command: "skip" }],
+    );
+
+    expect(run.timeline[skipAt]?.record?.stepIndex).toBe(2);
+    expectReliefUntilSpinUp(run, skipAt);
   });
 });
 
@@ -352,7 +464,7 @@ describe("bailout commands through the session", () => {
       Array.from({ length: 1200 }, (_, index) => index + 1),
     );
     expect(eventSeconds(run, "erg_paused")).toEqual([]);
-    expect(learnedW).toBe(BIAS_W);
+    expect(Math.abs(learnedW - BIAS_W)).toBeLessThanOrEqual(OFFSET_DEADBAND_W);
     expect(ergW(applied(run, resumeAt + 1))).toBe(WORK_W + learnedW);
   });
 

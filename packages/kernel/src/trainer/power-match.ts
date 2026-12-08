@@ -20,6 +20,7 @@ export const MIN_VALID_POWER_W = 30;
 export const PM_DROPOUT_CONFIRM_S = 3;
 export const PM_RECONNECT_PACKETS = 3;
 export const OFFSET_DECAY_S = 10;
+export const SETPOINT_HOLD_TOLERANCE_W = 10;
 export const PM_LOST_PILL_KEY = "trainer.powerMatch.pmLost";
 
 export type PmEwma =
@@ -38,6 +39,7 @@ export interface PowerMatchState {
   readonly settledErgS: number;
   readonly previousCadenceRpm: number | null;
   readonly lastValidPmW: number | null;
+  readonly lastCommandW: number | null;
 }
 
 export interface PowerMatchInput {
@@ -73,6 +75,7 @@ export const INITIAL_POWER_MATCH_STATE: PowerMatchState = {
   settledErgS: 0,
   previousCadenceRpm: null,
   lastValidPmW: null,
+  lastCommandW: null,
 };
 
 function clamp(value: number, low: number, high: number): number {
@@ -116,6 +119,14 @@ function isSteadyCadence(previousRpm: number | null, cadenceRpm: number | null):
     cadenceRpm !== null &&
     cadenceRpm >= STEADY_MIN_CADENCE_RPM &&
     Math.abs(cadenceRpm - previousRpm) <= STEADY_MAX_CADENCE_DELTA_RPM
+  );
+}
+
+function isHoldingSetpoint(trainerW: number | null, setpointW: number | null): boolean {
+  return (
+    trainerW !== null &&
+    setpointW !== null &&
+    Math.abs(trainerW - setpointW) <= SETPOINT_HOLD_TOLERANCE_W
   );
 }
 
@@ -216,7 +227,11 @@ export function stepPowerMatch(state: PowerMatchState, input: PowerMatchInput): 
   const pmW = isValidPmPower(input.pmW) ? input.pmW : null;
   const pedaling = isPedaling(input);
   const { link, event } = nextLink(state.link, pmW !== null, pedaling, state.appliedOffsetW);
-  const estimating = settledErgS >= STEP_SETTLE_S && !input.freezeAdaptation && link.kind === "pm";
+  const estimating =
+    settledErgS >= STEP_SETTLE_S &&
+    !input.freezeAdaptation &&
+    link.kind === "pm" &&
+    isHoldingSetpoint(input.trainerW, state.lastCommandW);
   const pmEwma = nextPmEwma(state.pmEwma, estimating, pmW);
   const adaptationEwmaW =
     estimating &&
@@ -226,6 +241,10 @@ export function stepPowerMatch(state: PowerMatchState, input: PowerMatchInput): 
       ? pmEwma.watts
       : null;
   const offsets = nextOffsets(state, link, input.targetW, adaptationEwmaW);
+  const commandW = clampToTrainerRange(
+    Math.round(input.targetW + clampOffset(offsets.appliedOffsetW, input.targetW)),
+    input.trainerRange,
+  );
   return {
     state: {
       link,
@@ -234,11 +253,9 @@ export function stepPowerMatch(state: PowerMatchState, input: PowerMatchInput): 
       settledErgS,
       previousCadenceRpm: input.cadenceRpm,
       lastValidPmW: pmW ?? state.lastValidPmW,
+      lastCommandW: commandW,
     },
-    commandW: clampToTrainerRange(
-      Math.round(input.targetW + clampOffset(offsets.appliedOffsetW, input.targetW)),
-      input.trainerRange,
-    ),
+    commandW,
     powerSource: link.kind,
     displayPowerW: displayPowerW(link, input, pmW, pedaling, state.lastValidPmW),
     events: event === null ? [] : [event],

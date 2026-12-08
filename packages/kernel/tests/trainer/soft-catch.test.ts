@@ -263,16 +263,89 @@ describe("Soft-Catch trigger", () => {
   });
 });
 
-describe("Soft-Catch reset", () => {
+describe("Soft-Catch across a step change", () => {
   const inRelief = run(repeat(2, { cadenceRpm: 0, actualPowerW: 0 })).at(-1)?.state;
 
-  it("returns to normal on a step change and clears the pause", () => {
+  it("keeps relief into the next hard step at that step's relief watts and restarts the spin-up count", () => {
     if (inRelief === undefined) throw new Error("relief not reached");
-    const [output] = run([input({ stepChanged: true, cadenceRpm: 0, actualPowerW: 0 })], inRelief);
-    expect(output?.state.phase.kind).toBe("normal");
-    expect(output?.command).toEqual({ kind: "power_match" });
-    expect(output?.freezeAdaptation).toBe(false);
-    expect(output?.events).toEqual([{ kind: "erg_resumed" }]);
+    const outputs = run(
+      [
+        input({ cadenceRpm: 75 }),
+        input({ stepChanged: true, targetW: 200, cadenceRpm: 75 }),
+        input({ targetW: 200, cadenceRpm: 75 }),
+      ],
+      inRelief,
+    );
+    expect(phases(outputs)).toEqual(["relief", "relief", "ramp_back"]);
+    expect(outputs[1]?.command).toEqual({ kind: "relief", ergW: 90, resistancePercent: 15 });
+    expect(outputs[1]?.freezeAdaptation).toBe(true);
+    expect(eventKinds(outputs)).toEqual(["", "", "erg_resumed"]);
+  });
+
+  it("holds relief at low cadence through a step change until the rider spins up", () => {
+    if (inRelief === undefined) throw new Error("relief not reached");
+    const outputs = run(
+      [
+        input({ stepChanged: true, targetW: 288, cadenceRpm: 60, actualPowerW: 110 }),
+        ...repeat(10, { targetW: 288, cadenceRpm: 60, actualPowerW: 110 }),
+        ...repeat(8, { targetW: 288, cadenceRpm: 90, actualPowerW: 110 }),
+      ],
+      inRelief,
+    );
+    expect(ergWatts(outputs)).toEqual([
+      ...Array.from({ length: 12 }, () => 110),
+      140,
+      169,
+      199,
+      229,
+      258,
+      288,
+      null,
+    ]);
+    expect(eventKinds(outputs).filter((kinds) => kinds !== "")).toEqual(["erg_resumed"]);
+    expect(eventKinds(outputs)[12]).toBe("erg_resumed");
+  });
+
+  it("restarts a 6 s ramp from the current watts toward the new target when the step changes mid-ramp", () => {
+    if (inRelief === undefined) throw new Error("relief not reached");
+    const outputs = run(
+      [
+        ...repeat(2, { cadenceRpm: 90 }),
+        input({ stepChanged: true, targetW: 360, cadenceRpm: 90 }),
+        ...repeat(5, { targetW: 360, cadenceRpm: 90 }),
+      ],
+      inRelief,
+    );
+    expect(phases(outputs)).toEqual([
+      "relief",
+      "ramp_back",
+      "ramp_back",
+      "ramp_back",
+      "ramp_back",
+      "ramp_back",
+      "ramp_back",
+      "normal",
+    ]);
+    expect(ergWatts(outputs)).toEqual([110, 142, 178, 215, 251, 287, 324, 360]);
+    expect(eventKinds(outputs).filter((kinds) => kinds !== "")).toEqual(["erg_resumed"]);
+  });
+
+  it("resumes at once when the next step is easy, not ERG, or a strength drill", () => {
+    if (inRelief === undefined) throw new Error("relief not reached");
+    for (const next of [
+      { targetW: 100 },
+      { mode: "resistance" as const },
+      { prescribedCadence: { low: 55, high: 65 } },
+    ]) {
+      const [output] = run(
+        [input({ stepChanged: true, cadenceRpm: 40, actualPowerW: 100, ...next })],
+        inRelief,
+      );
+      expect(output?.state.phase.kind).toBe("normal");
+      expect(output?.command).toEqual({ kind: "power_match" });
+      expect(output?.freezeAdaptation).toBe(false);
+      expect(output?.events).toEqual([{ kind: "erg_resumed" }]);
+    }
   });
 
   it("returns to normal when the rider leaves ERG mid-ramp", () => {

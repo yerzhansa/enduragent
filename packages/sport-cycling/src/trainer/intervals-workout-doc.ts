@@ -5,13 +5,14 @@ import {
   MAX_REPEAT_TIMES,
   executableWorkoutFromBlocks,
   fractionTarget,
+  labelRepeatSteps,
   percentTarget,
-  repeatedStepIntent,
   sectionIntent,
   wattsTarget,
   zoneFtpFraction,
   type TrainerBlock,
   type TrainerStepDraft,
+  type UnlabeledStepDraft,
 } from "./blocks.js";
 
 export type IntervalsWorkoutDocErrorReason =
@@ -162,11 +163,7 @@ function cadenceRange(step: DocStep, path: string): CadenceRange | null {
   return { low: Math.min(start, end), high: Math.max(start, end) };
 }
 
-function leafDraft(
-  step: DocStep,
-  intent: TrainerStepDraft["intent"],
-  path: string,
-): TrainerStepDraft {
+function leafDraft(step: DocStep, path: string): UnlabeledStepDraft {
   if ((step.distance ?? 0) > 0) {
     throw new IntervalsWorkoutDocError(
       "unsupported_step",
@@ -181,7 +178,6 @@ function leafDraft(
   const label = step.text?.trim() ?? "";
   return {
     seconds,
-    intent,
     target: stepTarget(step, path),
     cadenceRpm: cadenceRange(step, path),
     label: label.length > 0 ? label : null,
@@ -201,7 +197,9 @@ function topLevelIntent(step: DocStep): TrainerStepDraft["intent"] {
 
 function block(raw: unknown, path: string): TrainerBlock {
   const step = parseAt(stepSchema, raw, path);
-  if (!isGroup(step)) return { kind: "step", step: leafDraft(step, topLevelIntent(step), path) };
+  if (!isGroup(step)) {
+    return { kind: "step", step: { ...leafDraft(step, path), intent: topLevelIntent(step) } };
+  }
   const times = step.reps ?? 0;
   if (times < 1 || times > MAX_REPEAT_TIMES) {
     throw new IntervalsWorkoutDocError(
@@ -224,9 +222,9 @@ function block(raw: unknown, path: string): TrainerBlock {
         "nested repeats are not supported",
       );
     }
-    return leafDraft(child, repeatedStepIntent(index), childPath);
+    return leafDraft(child, childPath);
   });
-  return { kind: "repeat", times, steps };
+  return { kind: "repeat", times, steps: labelRepeatSteps(steps) };
 }
 
 export function intervalsWorkoutDocToExecutable(doc: unknown, title: string): ExecutableWorkout {

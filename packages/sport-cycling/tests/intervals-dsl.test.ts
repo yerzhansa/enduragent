@@ -165,6 +165,54 @@ describe("intervalsTextToExecutableWorkout", () => {
   });
 });
 
+describe("repeat step intents", () => {
+  function firstRepIntents(text: string): string[] {
+    return intervalsTextToExecutableWorkout(text, "Repeat")
+      .steps.filter((step) => step.repeat?.rep === 1)
+      .map((step) => step.intent);
+  }
+
+  it("labels every step above the repeat's easiest step as work", () => {
+    expect(firstRepIntents("Over-unders 3x\n- 2m 95%\n- 1m 105%\n- 2m 50%")).toEqual([
+      "work",
+      "work",
+      "recovery",
+    ]);
+    expect(firstRepIntents("4x\n- 1m 50%\n- 3m 110%")).toEqual(["recovery", "work"]);
+    expect(firstRepIntents("3x\n- 3m Z1\n- 3m Z5")).toEqual(["recovery", "work"]);
+    expect(firstRepIntents("2x\n- 30s freeride\n- 1m ramp 60-90%")).toEqual(["recovery", "work"]);
+    expect(firstRepIntents("2x\n- 3m 95%\n- 2m ramp 100-40%")).toEqual(["work", "recovery"]);
+    expect(firstRepIntents("2x\n- 2m 200w\n- 20s 400w")).toEqual(["recovery", "work"]);
+  });
+
+  it("falls back to work first, then recovery, for a single intensity or mixed units", () => {
+    expect(firstRepIntents("5x\n- 1m 120%")).toEqual(["work"]);
+    expect(firstRepIntents("2x\n- 5m 90%\n- 5m 90%")).toEqual(["work", "recovery"]);
+    expect(firstRepIntents("2x\n- 2m 50%\n- 3m 300w")).toEqual(["work", "recovery"]);
+  });
+});
+
+describe("intervals DSL on very long lines", () => {
+  it("answers a 100k-character line in linear time", () => {
+    const digits = "1".repeat(100_000);
+    const spaces = " ".repeat(100_000);
+    const startedAt = performance.now();
+
+    expectDslError(() => intervalsTextToExecutableWorkout(digits, "x"), "unknown_line", 1);
+    expectDslError(() => intervalsTextToExecutableWorkout(`${digits}x`, "x"), "invalid_step", 1);
+    expectDslError(() => intervalsTextToExecutableWorkout(`a${spaces}b`, "x"), "unknown_line", 1);
+    expect(intervalsTextToExecutableWorkout(`- ${digits}<!> 10m 50%`, "x").steps[0]?.cues).toEqual([
+      { offsetSeconds: 0, text: digits },
+    ]);
+    expect(
+      intervalsTextToExecutableWorkout(`Main set${spaces}2x\n- 1m 100%`, "x").steps.map(
+        (step) => step.intent,
+      ),
+    ).toEqual(["work", "work"]);
+    expect(performance.now() - startedAt).toBeLessThan(500);
+  });
+});
+
 describe("intervals DSL errors", () => {
   it("rejects an unknown line with its line number", () => {
     expectDslError(

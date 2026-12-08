@@ -15,14 +15,14 @@ import {
   MAX_REPEAT_TIMES,
   executableWorkoutFromBlocks,
   fractionTarget,
+  labelRepeatSteps,
   percentTarget,
-  repeatedStepIntent,
   sectionIntent,
   wattsTarget,
   zoneFtpFraction,
   type TrainerBlock,
   type TrainerSection,
-  type TrainerStepDraft,
+  type UnlabeledStepDraft,
 } from "./blocks.js";
 
 export type IntervalsDslErrorReason =
@@ -98,9 +98,10 @@ const PRIME_DURATION = /^(?:(\d+)')?(?:(\d+)")?$/u;
 const DISTANCE = /^\d+(?:\.\d+)?(?:km|mi|mtr|yd)$/iu;
 const UNSUPPORTED_TARGET_SUFFIX = /^(?:hr|lthr|pace|mmp)$/iu;
 const UNSUPPORTED_TARGET = /^(?:cz\d|\d+:\d{2}|%hr|%lthr)/iu;
-const REPEAT_HEADER = /^(.*?)\s*(\d+)\s*x$/iu;
+const REPEAT_SUFFIX = /x$/iu;
+const TRAILING_COUNT = /(?<!\d)(\d+)$/u;
 const SECTION_HEADER = /^(?:(warm[\s-]?up)|(main(?:[\s-]?set)?)|(cool[\s-]?down))$/iu;
-const PROMPT_MARKER = /(\d+)\^/gu;
+const PROMPT_MARKER = /(?<!\d)(\d+)\^/gu;
 const PROMPT_SEPARATOR = "<!>";
 
 function positiveNumber(raw: string | undefined, line: number): number {
@@ -292,14 +293,27 @@ function headerSection(text: string): TrainerSection | null {
   return match[2] !== undefined ? "main" : "cooldown";
 }
 
+interface RepeatHeader {
+  readonly label: string;
+  readonly count: string;
+}
+
+function repeatHeader(text: string): RepeatHeader | null {
+  if (!REPEAT_SUFFIX.test(text)) return null;
+  const body = text.slice(0, -1).trimEnd();
+  const count = TRAILING_COUNT.exec(body);
+  if (count === null) return null;
+  return { label: body.slice(0, count.index).trimEnd(), count: count[1] ?? "" };
+}
+
 function parseHeader(text: string, line: number): Header | null {
   const trimmed = text.replace(/:$/u, "").trim();
-  const repeat = REPEAT_HEADER.exec(trimmed);
+  const repeat = repeatHeader(trimmed);
   if (repeat === null) {
     const section = headerSection(trimmed);
     return section === null ? null : { section, times: null };
   }
-  const times = Number(repeat[2]);
+  const times = Number(repeat.count);
   if (!Number.isSafeInteger(times) || times < 1 || times > MAX_REPEAT_TIMES) {
     throw new IntervalsDslError(
       "invalid_step",
@@ -307,7 +321,7 @@ function parseHeader(text: string, line: number): Header | null {
       `repeat count must be 1..${MAX_REPEAT_TIMES}`,
     );
   }
-  return { section: headerSection(repeat[1] ?? ""), times };
+  return { section: headerSection(repeat.label), times };
 }
 
 interface OpenRepeat {
@@ -368,10 +382,9 @@ function dslTarget(step: DslStep): StepTarget {
   }
 }
 
-function draft(step: DslStep, intent: TrainerStepDraft["intent"]): TrainerStepDraft {
+function draft(step: DslStep): UnlabeledStepDraft {
   return {
     seconds: step.seconds,
-    intent,
     target: dslTarget(step),
     cadenceRpm: step.cadence,
     label: step.label,
@@ -382,12 +395,8 @@ function draft(step: DslStep, intent: TrainerStepDraft["intent"]): TrainerStepDr
 export function intervalsTextToExecutableWorkout(text: string, title: string): ExecutableWorkout {
   const blocks = parseDocument(text).map((block): TrainerBlock =>
     block.kind === "step"
-      ? { kind: "step", step: draft(block.step, sectionIntent(block.section)) }
-      : {
-          kind: "repeat",
-          times: block.times,
-          steps: block.steps.map((step, index) => draft(step, repeatedStepIntent(index))),
-        },
+      ? { kind: "step", step: { ...draft(block.step), intent: sectionIntent(block.section) } }
+      : { kind: "repeat", times: block.times, steps: labelRepeatSteps(block.steps.map(draft)) },
   );
   return executableWorkoutFromBlocks(title, blocks);
 }
