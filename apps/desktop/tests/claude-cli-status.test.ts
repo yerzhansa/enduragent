@@ -151,7 +151,7 @@ describe("desktop claude-cli status controller", () => {
       const versionCall = subject.probeVersion.mock.calls[0] as unknown[] | undefined;
       expect(versionCall?.[1]).toMatchObject(state);
       expect(subject.probeAccount.mock.calls[0]?.[0]).toMatchObject(state);
-      expect(statSync(stateDir).mode & 0o777).toBe(0o700);
+      if (process.platform !== "win32") expect(statSync(stateDir).mode & 0o777).toBe(0o700);
     } finally {
       rmSync(athleteHome, { recursive: true, force: true });
     }

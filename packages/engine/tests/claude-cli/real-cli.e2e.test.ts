@@ -22,6 +22,7 @@ const ENABLED = process.env.CLAUDE_CLI_E2E !== undefined && process.env.CLAUDE_C
 const MODEL = "haiku";
 const DEADLINE_MS = 120_000;
 const workingArea = createClaudeWorkingArea();
+let root: string | undefined;
 let stateDir = "";
 let baseEnv: NodeJS.ProcessEnv = process.env;
 
@@ -85,13 +86,13 @@ function sessionIdOf(frames: SDKMessage[]): string {
 
 describe.skipIf(!ENABLED)("real Claude Code CLI", () => {
   beforeAll(() => {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), "enduragent-claude-e2e-")));
+    root = realpathSync(mkdtempSync(join(tmpdir(), "enduragent-claude-e2e-")));
     baseEnv = claudeCliStateEnv(process.env, root);
     stateDir = join(root, "claude-cli");
   });
 
   afterAll(() => {
-    rmSync(join(stateDir, ".."), { recursive: true, force: true });
+    if (root !== undefined) rmSync(root, { recursive: true, force: true });
   });
 
   it(

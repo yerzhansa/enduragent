@@ -1,6 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve as resolvePath, win32 } from "node:path";
+import { isAbsolute, resolve as resolvePath, win32 } from "node:path";
+
+import { ClaudeWorkingAreaError } from "./errors.js";
 
 export type ClaudeCliBilling = "subscription" | "api-key";
 
@@ -13,8 +15,12 @@ export interface ClaudeCliRuntime {
 export const CLAUDE_CLI_STATE_DIR_KEY = "ENDURAGENT_CLAUDE_CLI_STATE_DIR";
 
 export function claudeCliStateEnv(base: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
-  const stateDir = join(home, "claude-cli");
-  mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  const stateDir = resolvePath(home, "claude-cli");
+  try {
+    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  } catch {
+    throw new ClaudeWorkingAreaError("prepare", "io-failure");
+  }
   return { ...base, [CLAUDE_CLI_STATE_DIR_KEY]: stateDir };
 }
 
@@ -159,12 +165,7 @@ export type BuildClaudeCliChildEnvOptions = ClaudeCliPathOptions;
 
 function windowsRuntimeEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const normalized = { ...env };
-  for (const key of [
-    "CLAUDE_CONFIG_DIR",
-    "CLAUDE_SECURESTORAGE_CONFIG_DIR",
-    CLAUDE_CLI_STATE_DIR_KEY,
-    "ANTHROPIC_API_KEY",
-  ]) {
+  for (const key of ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY"]) {
     const value = readEnvironmentValue(env, key, "win32");
     if (value !== undefined) normalized[key] = value;
   }
@@ -196,15 +197,16 @@ export function buildChildEnv(
     }
   }
 
-  const userConfigDir =
+  const configuredDir =
     rt.configDir !== undefined && rt.configDir !== ""
       ? resolveClaudeConfigDir(rt.configDir, { ...options, platform, env: options.env ?? base })
-      : base.CLAUDE_CONFIG_DIR;
-  const stateDir = base[CLAUDE_CLI_STATE_DIR_KEY];
+      : undefined;
+  const userConfigDir = configuredDir ?? base.CLAUDE_CONFIG_DIR;
+  const stateDir = platform === "win32" ? undefined : base[CLAUDE_CLI_STATE_DIR_KEY];
   if (stateDir !== undefined && stateDir !== "") {
     out.CLAUDE_CONFIG_DIR = stateDir;
     out.CLAUDE_SECURESTORAGE_CONFIG_DIR =
-      base.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? userConfigDir ?? "";
+      configuredDir ?? base.CLAUDE_SECURESTORAGE_CONFIG_DIR ?? userConfigDir ?? "";
   } else if (userConfigDir !== undefined) {
     out.CLAUDE_CONFIG_DIR = userConfigDir;
   }
