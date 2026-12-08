@@ -192,22 +192,22 @@ describe("resolveClaudeBinary", () => {
 
 describe("version parsing and floor", () => {
   it("pins the floor at the spike-validated release", () => {
-    expect(CLAUDE_CLI_VERSION_FLOOR).toBe("2.1.220");
+    expect(CLAUDE_CLI_VERSION_FLOOR).toBe("2.1.248");
   });
 
   it("parses the version out of the CLI banner", () => {
-    expect(parseClaudeVersion("2.1.220 (Claude Code)\n")).toBe("2.1.220");
+    expect(parseClaudeVersion("2.1.248 (Claude Code)\n")).toBe("2.1.248");
     expect(parseClaudeVersion("no version here")).toBeNull();
   });
 
   it("orders versions numerically, not lexically", () => {
-    expect(compareVersions("2.1.220", "2.1.99")).toBe(1);
-    expect(compareVersions("2.1.220", "2.1.220")).toBe(0);
+    expect(compareVersions("2.1.248", "2.1.99")).toBe(1);
+    expect(compareVersions("2.1.248", "2.1.248")).toBe(0);
     expect(compareVersions("2.0.999", "2.1.0")).toBe(-1);
   });
 
   it("accepts a version at or above the floor", () => {
-    expect(() => assertVersionAtLeast("2.1.220")).not.toThrow();
+    expect(() => assertVersionAtLeast("2.1.248")).not.toThrow();
     expect(() => assertVersionAtLeast("3.0.0")).not.toThrow();
   });
 
@@ -219,7 +219,7 @@ describe("version parsing and floor", () => {
       expect(err).toBeInstanceOf(ClaudeCliConfigError);
       expect((err as ClaudeCliConfigError).kind).toBe("version-below-floor");
       expect((err as Error).message).toBe(
-        "Claude Code CLI 2.0.5 is older than the minimum supported 2.1.220. Run: claude update",
+        "Claude Code CLI 2.0.5 is older than the minimum supported 2.1.248. Run: claude update",
       );
     }
   });

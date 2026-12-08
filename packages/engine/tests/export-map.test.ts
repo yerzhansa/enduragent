@@ -61,6 +61,7 @@ describe("engine public export surface", () => {
       "classifySpendCaching",
       "classifyTrustedSource",
       "claudeCliCacheReadSavingsUsd",
+      "claudeCliStateEnv",
       "claudeIdentityLine",
       "cleanupPlanMirror",
       "codexAgentCacheReadSavingsUsd",

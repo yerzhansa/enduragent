@@ -767,6 +767,15 @@ describe("chat surface", () => {
       expect(screen.queryByRole("listbox")).toBeNull();
     });
 
+    it("does not offer /review, which the ride cards replace", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+
+      await user.click(composer());
+      await user.keyboard("/rev");
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+
     it("closes once the draft carries whitespace", async () => {
       const user = userEvent.setup();
       render(<Harness />);
@@ -840,11 +849,11 @@ describe("chat surface", () => {
       render(<Harness />);
 
       await user.click(composer());
-      await user.keyboard("/rev");
+      await user.keyboard("/wor");
       setChat({ status: "streaming", sendDisabled: true });
-      await user.click(screen.getByRole("option", { name: /\/review/u }));
+      await user.click(screen.getByRole("option", { name: /\/workout/u }));
 
-      expect(composer()).toHaveValue("/review ");
+      expect(composer()).toHaveValue("/workout ");
       expect(actions.submit).not.toHaveBeenCalled();
     });
 
@@ -854,16 +863,18 @@ describe("chat surface", () => {
       render(<Harness />);
 
       await user.click(composer());
-      await user.keyboard("/rev");
-      await user.click(screen.getByRole("option", { name: /\/review/u }));
-      expect(composer()).toHaveValue("/review ");
+      await user.keyboard("/wor");
+      await user.click(screen.getByRole("option", { name: /\/workout/u }));
+      expect(composer()).toHaveValue("/workout ");
 
       await user.click(screen.getByRole("button", { name: /Something else/u }));
-      expect(composer()).toHaveValue("/review ");
-      await waitFor(() => expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/review "));
+      expect(composer()).toHaveValue("/workout ");
+      await waitFor(() =>
+        expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/workout "),
+      );
 
       await user.click(screen.getByRole("button", { name: "Back" }));
-      expect(composer()).toHaveValue("/review ");
+      expect(composer()).toHaveValue("/workout ");
     });
 
     it("flushes a pending debounced draft when Composer unmounts before the timer fires", () => {
