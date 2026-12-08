@@ -195,6 +195,38 @@ describe.skipIf(!ENABLED)("real Claude Code CLI", () => {
     DEADLINE_MS,
   );
 
+  it.each(["/status", "/review"])(
+    "delivers %s to the model as plain text instead of running a Claude Code command",
+    async (prompt) => {
+      const runtime = await resolveRuntime();
+      const binding = await workingArea.prepareForLaunch("generation");
+      const generation = startGeneration({
+        prompt,
+        options: buildQueryOptions({
+          runtime,
+          baseEnv: process.env,
+          model: MODEL,
+          systemPrompt: "Reply with the user's message exactly as written and nothing else.",
+          tools: [],
+          allowedTools: [],
+          mcpServers: {},
+          maxTurns: 1,
+          persistSession: false,
+          stderr: () => {},
+          cwd: binding.cwd,
+          assertWorkingArea: binding.assertCurrent,
+        }),
+      });
+      const frames = await withDeadline(collect(generation.frames()), 60_000, prompt);
+
+      const init = frames.find((frame) => frame.type === "system" && frame.subtype === "init");
+      expect(init).toMatchObject({ slash_commands: [], skills: [] });
+      expect(frames.some((frame) => frame.type === "user")).toBe(false);
+      expect(generation.lastResult()).toMatchObject({ subtype: "success", num_turns: 1 });
+    },
+    DEADLINE_MS,
+  );
+
   it(
     "accepts the session-persistence knob",
     async () => {

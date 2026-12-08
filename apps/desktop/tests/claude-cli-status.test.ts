@@ -284,12 +284,12 @@ describe("desktop claude-cli status controller", () => {
       platform: "win32",
       environment,
       binary: shim,
-      version: "2.1.220",
+      version: "2.1.248",
     });
 
     await expect(subject.controller.status()).resolves.toMatchObject({
       state: "ready",
-      version: "2.1.220",
+      version: "2.1.248",
     });
     expect(subject.resolveBinary).toHaveBeenCalledWith(
       expect.objectContaining({ env: environment, platform: "win32" }),
@@ -314,7 +314,7 @@ describe("desktop claude-cli status controller", () => {
         SystemRoot: "C:\\Windows",
       },
       binary: "C:\\Users\\Rider\\AppData\\Roaming\\npm\\claude.cmd",
-      version: "2.1.220",
+      version: "2.1.248",
       preflightMcpConfigTransform: () => {
         throw new ClaudeCliConfigError("windows-mcp-config-write", "synthetic transform refusal");
       },

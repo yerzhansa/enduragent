@@ -1434,7 +1434,6 @@
     },
     "commands": {
       "plan": "Iniciar um plano na Conversa",
-      "review": "Rever a tua última sessão",
       "status": "Ver a condição física, a fadiga e a forma atuais",
       "sync": "Forçar a atualização dos dados de treino de {{intervals}}",
       "update": "Procurar e instalar atualizações",
