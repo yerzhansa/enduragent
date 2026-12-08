@@ -31,28 +31,44 @@ import type { DesktopFixtureScript } from "./desktop-fixture.js";
 const CHAT_ID = "desktop";
 
 export function attachmentCapabilities(images: boolean): AttachmentCapabilitiesReadModel {
-  return {
-    schemaVersion: 1,
+  const shared = {
+    schemaVersion: 1 as const,
     active: { provider: "test", model: images ? "native-inputs" : "text-only", transport: "test" },
-    documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-    completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-    plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-    images: images
-      ? {
+    documents: {
+      enabled: true as const,
+      extensions: ["pdf", "txt", "csv", "docx"] as ["pdf", "txt", "csv", "docx"],
+    },
+    completedActivities: {
+      enabled: true as const,
+      extensions: ["fit", "tcx", "gpx"] as ["fit", "tcx", "gpx"],
+    },
+    plannedWorkouts: {
+      enabled: true as const,
+      extensions: ["zwo", "erg", "mrc"] as ["zwo", "erg", "mrc"],
+    },
+  };
+  const checkedAt = "1998-08-22T08:00:00.000Z";
+  return images
+    ? {
+        ...shared,
+        images: {
           enabled: true,
           mediaTypes: ["image/png", "image/jpeg", "image/webp"],
           reason: "supported",
           source: "maintained_catalogue",
-          checkedAt: "1998-08-22T08:00:00.000Z",
-        }
-      : {
+          checkedAt,
+        },
+      }
+    : {
+        ...shared,
+        images: {
           enabled: false,
           mediaTypes: [],
           reason: "model_incompatible",
           source: "maintained_catalogue",
-          checkedAt: "1998-08-22T08:00:00.000Z",
+          checkedAt,
         },
-  };
+      };
 }
 
 export interface AttachmentScriptRequest {
