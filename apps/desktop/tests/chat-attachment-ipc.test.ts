@@ -18,6 +18,7 @@ import {
   DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL,
   DESKTOP_CHAT_ATTACHMENT_PASTE_CHANNEL,
   DESKTOP_CHAT_ATTACHMENT_PICK_CHANNEL,
+  DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT,
 } from "../src/main/constants.js";
 import { createDesktopRendererUrl } from "../src/main/renderer-navigation.js";
 
@@ -179,17 +180,50 @@ describe("desktop Chat attachment IPC", () => {
     expect(JSON.stringify(pasted)).not.toContain("dataBase64");
   });
 
-  it("admits only the first five native picker paths when the operating system returns more", async () => {
-    const paths = Array.from({ length: 6 }, (_, index) => `/private/ride-${index + 1}.fit`);
+  it("admits the first five picker paths and reports each one it leaves out", async () => {
+    const paths = Array.from({ length: 7 }, (_, index) => `/private/ride-${index + 1}.fit`);
     const value = setup(true, paths);
 
-    await expect(
-      value.handlers.get(DESKTOP_CHAT_ATTACHMENT_PICK_CHANNEL)!(value.trusted),
-    ).resolves.toHaveLength(5);
+    const results = (await value.handlers.get(DESKTOP_CHAT_ATTACHMENT_PICK_CHANNEL)!(
+      value.trusted,
+    )) as readonly { readonly status: string }[];
+    expect(results).toHaveLength(7);
+    expect(results.slice(5)).toEqual([
+      {
+        selectionId: expect.any(String),
+        displayName: "ride-6.fit",
+        status: "rejected",
+        reason: "message_limit",
+      },
+      {
+        selectionId: expect.any(String),
+        displayName: "ride-7.fit",
+        status: "rejected",
+        reason: "message_limit",
+      },
+    ]);
+    expect(JSON.stringify(results)).not.toContain("/private/");
     expect(value.client.admitPath).toHaveBeenCalledTimes(5);
     expect(value.admitPath.mock.calls.map(([path]) => path)).toEqual(paths.slice(0, 5));
     expect(value.admitPath.mock.calls.map(([, selectionId]) => selectionId)).toHaveLength(5);
     expect(new Set(value.admitPath.mock.calls.map(([, selectionId]) => selectionId)).size).toBe(5);
+  });
+
+  it("admits the first five dropped paths and reports each one it leaves out", async () => {
+    const value = setup();
+    const paths = Array.from({ length: 6 }, (_, index) => `/private/notes-${index + 1}.txt`);
+    const results = (await value.handlers.get(DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL)!(
+      value.trusted,
+      paths,
+    )) as readonly unknown[];
+    expect(value.admitPath.mock.calls.map(([path]) => path)).toEqual(paths.slice(0, 5));
+    expect(results).toHaveLength(6);
+    expect(results[5]).toEqual({
+      selectionId: expect.any(String),
+      displayName: "notes-6.txt",
+      status: "rejected",
+      reason: "message_limit",
+    });
   });
 
   it("rejects untrusted, malformed, and over-limit requests before admission", async () => {
@@ -202,7 +236,10 @@ describe("desktop Chat attachment IPC", () => {
     await expect(
       drop(
         value.trusted,
-        Array.from({ length: 6 }, (_, index) => `/private/${index}.fit`),
+        Array.from(
+          { length: DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT + 1 },
+          (_, index) => `/private/${index}.fit`,
+        ),
       ),
     ).rejects.toThrow();
     expect(value.client.admitPath).not.toHaveBeenCalled();

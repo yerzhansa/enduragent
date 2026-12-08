@@ -1173,6 +1173,46 @@ describe("chat view adapter", () => {
     });
   });
 
+  it("blocks Send only while an attachment admission is still in flight", () => {
+    const published: ChatSurfaceState[] = [];
+    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+    const attachments = (
+      admissions: NonNullable<ChatViewControls["attachments"]>["admissions"],
+    ): Partial<ChatViewControls> => ({
+      attachments: { value: null, admissions, busy: false, draftError: null, error: null },
+    });
+
+    adapter.view.render(
+      EMPTY_CHAT_STATE,
+      controls(
+        attachments([
+          {
+            selectionId: "over-limit",
+            displayName: "extra-6.txt",
+            status: "rejected",
+            reason: "message_limit",
+          },
+          {
+            selectionId: "broken",
+            displayName: "notes.bin",
+            status: "storage_failed",
+            failureCode: "storage_failed",
+            retryable: true,
+          },
+        ]),
+      ),
+    );
+    expect(published.at(-1)?.sendDisabled, "a finished rejection leaves Send on").toBe(false);
+
+    for (const status of ["selected", "admitting"] as const) {
+      adapter.view.render(
+        EMPTY_CHAT_STATE,
+        controls(attachments([{ selectionId: status, displayName: "ride.fit", status }])),
+      );
+      expect(published.at(-1)?.sendDisabled, `a ${status} file blocks Send`).toBe(true);
+    }
+  });
+
   it("prefers the turn error copy over generic progress", () => {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
