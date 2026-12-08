@@ -225,7 +225,10 @@ function Difference({
         })}
       </div>
       {unchangedWeeks.length === 0 ? null : (
-        <p className="m-0 text-xs leading-4 text-ink-2" data-parity="plan-change.unchanged-weeks">
+        <p
+          className="m-0 py-[calc(var(--row-inset)+1px)] text-xs leading-4 text-ink-2"
+          data-parity="plan-change.unchanged-weeks"
+        >
           {say("chat.planChange.unchangedWeeks", {
             count: unchangedWeeks.length,
             weeks: format.list(
