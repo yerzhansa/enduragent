@@ -393,8 +393,6 @@ async function checkpoint(fixture: RunningDesktopFixture, name: string): Promise
   await visibleQaCheckpoint(name);
 }
 
-// Send is off for an empty draft, so each reader types a draft to see whether
-// anything else holds Send, then clears the draft again.
 const SEND_DISABLED_WITH_DRAFT = `
   const sendDisabledWithDraft = async () => {
     const input = document.querySelector("textarea#message");
@@ -661,7 +659,6 @@ async function deleteOlderHistory(fixture: RunningDesktopFixture) {
       [...document.querySelectorAll('[role="dialog"]')].some((element) =>
         element.textContent?.includes("Delete conversation history?"),
       );
-    // The dialog keeps its element through a short exit animation after it closes.
     const closed = await wait(() => !dialogShown(), "closed dialog").catch(() => false);
     return {
       result: status.textContent?.trim() ?? "",
@@ -686,7 +683,6 @@ async function readResumedAfterErase(fixture: RunningDesktopFixture) {
     );
     if (!(coach instanceof HTMLButtonElement)) throw new Error("Coach navigation missing");
     coach.click();
-    // The saved-choice card leaves its busy state on the render after the reply.
     const busyRecoveryCount = () =>
       [...document.querySelectorAll(".conversation section")].filter(
         (section) =>
