@@ -467,13 +467,15 @@ describe("the workout card on the Calendar", () => {
     expect(gridCard(workoutId(1))).toHaveFocus();
   });
 
-  it("asks the coach in Chat to change the Plan, with a draft naming the workout's weekday, sending nothing", async () => {
+  it("asks the coach in Chat to change the Plan, with a draft naming the workout's date, sending nothing", async () => {
     const user = userEvent.setup();
     const bound = show();
     render(<CalendarView />);
     await user.click(gridCard(workoutId(1)));
     await user.click(screen.getByRole("button", { name: "Ask the coach to change your Plan" }));
-    expect(bound.prefillComposer).toHaveBeenCalledWith("Please change my Wednesday rides:");
+    expect(bound.prefillComposer).toHaveBeenCalledWith(
+      "Please change my ride on Wednesday, 14 January:",
+    );
     expect(bound.openChangeInChat).toHaveBeenCalledOnce();
     expect(bound.call).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();

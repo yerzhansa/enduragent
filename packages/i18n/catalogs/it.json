@@ -2539,7 +2539,7 @@
       },
       "workout": {
         "ask": "Chiedi al coach di modificare il tuo piano",
-        "askDraft": "Modifica i miei allenamenti di {{weekday}}:",
+        "askDraft": "Modifica il mio allenamento di {{date}}:",
         "byFeel": "Obiettivi a sensazione finché non è impostata un’FTP.",
         "close": "Chiudi",
         "export": "Esporta gli allenamenti di questo giorno",

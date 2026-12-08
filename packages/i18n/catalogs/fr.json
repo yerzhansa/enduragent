@@ -2539,7 +2539,7 @@
       },
       "workout": {
         "ask": "Demander au coach de modifier ton plan",
-        "askDraft": "Modifie mes entraînements du {{weekday}}, s’il te plaît :",
+        "askDraft": "Modifie mon entraînement du {{date}}, s’il te plaît :",
         "byFeel": "Cibles au ressenti tant qu’aucune FTP n’est définie.",
         "close": "Fermer",
         "export": "Exporter les entraînements de ce jour",

@@ -15,7 +15,6 @@ import {
   type CoachDecisionReadModel,
   type ChatQueueSnapshot,
   type CoachTurnEventNotificationEnvelope,
-  type ListPlansResult,
   PlanChangeRequestSchema,
   type PlanChangePreviewRpcParams,
   type SubmitFeedbackResult,
@@ -58,7 +57,6 @@ import {
   type ChatController,
   type ChatQueueCall,
   type ChatRun,
-  type ChatView,
   type InterruptedQueueOrigin,
   type QueuedRetry,
   unansweredDrainAction,
@@ -72,7 +70,7 @@ import {
   planChangePendingCheck,
   type PlanChangeSurfaceState,
 } from "../state/chat-slice";
-import type { DesktopCoachClient, DesktopCoachClientProvider } from "../coach-client";
+import type { DesktopCoachClient } from "../coach-client";
 import {
   DESKTOP_CHAT_ID,
   EMPTY_CHAT_STATE,
@@ -88,34 +86,12 @@ import {
   createConversationMigration,
   hydrationControls,
   withHydratedMessages,
-  type ConversationMigrationPort,
-  type TimelinePageReader,
 } from "./hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "./limits";
 import { createAttachmentDraftSaver } from "./failed-draft-save";
+import type { ChatControllerInput } from "./controller-input";
 
-export function createChatController(input: {
-  readonly clients: DesktopCoachClientProvider;
-  readonly view: ChatView;
-  readonly now?: () => number;
-  readonly refreshTrainingContext: () => Promise<void>;
-  readonly refreshSpend: () => Promise<void>;
-  readonly refreshPlan?: () => Promise<void>;
-  readonly readPlanLibrary?: () => ListPlansResult | null;
-  readonly readPlanChange?: () => PlanChangeSurfaceState;
-  readonly publishPlanChange?: (next: PlanChangeSurfaceState) => void;
-  readonly refreshPlanLibrary?: () => Promise<void>;
-  readonly openChat?: () => void;
-  readonly readTimelinePage?: TimelinePageReader;
-  readonly migration?: ConversationMigrationPort;
-  readonly canChat?: () => boolean;
-  readonly initialQueueSnapshot?: ChatQueueSnapshot;
-  readonly nativeAttachments?: {
-    readonly choose: () => Promise<readonly AttachmentAdmissionReadModel[]>;
-    readonly paste: () => Promise<readonly AttachmentAdmissionReadModel[]>;
-  };
-  readonly submitAthleteFeedback?: (text: string) => Promise<SubmitFeedbackResult>;
-}): ChatController {
+export function createChatController(input: ChatControllerInput): ChatController {
   let state =
     input.initialQueueSnapshot === undefined
       ? EMPTY_CHAT_STATE
@@ -361,6 +337,7 @@ export function createChatController(input: {
       let terminalHadFinal = false;
       let protocolFault = false;
       let requestedDecision: CoachDecisionReadModel | undefined;
+      let requestedPlanChange: string | undefined;
       const callAbortController = new AbortController();
       let client: DesktopCoachClient | undefined;
       let stopRequested = false;
@@ -532,6 +509,7 @@ export function createChatController(input: {
               return;
             }
             if (event.type === "plan-creation-opened") void showOpenedPlanCreation();
+            if (event.type === "plan-change-requested") requestedPlanChange = event.text;
             reduce({ type: "event", requestKey, event }, appendDelta);
           },
           onTerminalEnvelope(envelope) {
@@ -645,6 +623,8 @@ export function createChatController(input: {
         interruptedQueueOrigin = undefined;
         stalledDrainHeadId = null;
         reduce({ type: "complete", requestKey, message: result.message });
+        if (requestedPlanChange !== undefined)
+          void controller.previewPlanChange({ kind: "text", text: requestedPlanChange });
       } catch (error) {
         if (!current()) return;
         if (activeQueueCall !== undefined && client !== undefined) {

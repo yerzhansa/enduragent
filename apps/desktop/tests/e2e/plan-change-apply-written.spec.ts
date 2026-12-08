@@ -63,8 +63,10 @@ async function previewLimit(scenario: Scenario, event: PlanMirrorEvent): Promise
     .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
   const composer = scenario.page.locator("#message");
+  const day = new Date(`${isoDay(event.dateKey)}T12:00:00Z`);
+  const month = day.toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
   await expect(composer).toHaveValue(
-    `Please change my ${WEEKDAYS[isoWeekday(event.dateKey) - 1]} rides:`,
+    `Please change my ride on ${WEEKDAYS[isoWeekday(event.dateKey) - 1]}, ${day.getUTCDate()} ${month}:`,
   );
   await composer.fill(text);
   await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();

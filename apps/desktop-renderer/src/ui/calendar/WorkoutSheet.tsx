@@ -169,7 +169,9 @@ export function WorkoutSheet(props: {
           variant="outline"
           onClick={() =>
             props.onAsk(
-              say("plan.calendar.workout.askDraft", { weekday: text.weekdayLong(workout.dateKey) }),
+              say("plan.calendar.workout.askDraft", {
+                date: text.weekdayDateLong(workout.dateKey),
+              }),
             )
           }
         >

@@ -10,7 +10,6 @@ import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "e".repeat(43);
 const previews = fileURLToPath(new URL("./previews/plan-change-route/", import.meta.url));
-const EASY_RIDE_TITLE = "Make one ride easy";
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
@@ -127,8 +126,8 @@ async function confirmOneEasyRide(scenario: Scenario): Promise<void> {
     .click();
   const pending = scenario.page
     .locator('[data-conversation-projection^="plan-change"]')
-    .getByRole("region", { name: EASY_RIDE_TITLE, exact: true })
-    .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
+    .getByRole("region")
+    .filter({ has: scenario.page.getByText("Workout change · needs your OK", { exact: true }) });
   await expect(pending).toBeVisible();
   const change = (await scenario.backend.library()).changes.find(
     (candidate) => candidate.status === "pending",

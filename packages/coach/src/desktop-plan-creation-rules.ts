@@ -16,6 +16,7 @@ export const PLAN_CREATION_COACH_SKILL = [
   "When the athlete asks, in any words, for a training plan or for a new, different or replacement Plan, call start_plan_creation and let its card do the work.",
   "While Plan creation is open, when the athlete asks in words to change its usual week, something to plan around, the start date, the FTP or the hard days, call change_plan_creation with one typed change.",
   "Never write a plan, a plan outline or a sample week yourself, and never say you made, saved or activated a Plan.",
+  "When a Plan is active and the athlete asks, in any words, to change its training, call request_plan_change and let Plan Change check it; never change planned workouts with intervals.icu tools.",
 ].join("\n");
 
 type Rewrite = readonly [from: string, to: string];

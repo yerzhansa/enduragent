@@ -11,6 +11,7 @@ const LIMIT_CHANGES: ReadonlySet<PlanChangeModel["intent"]["kind"]> = new Set([
   "hard-weekday",
   "weekly-duration",
   "longest-workout",
+  "easy-ride",
   "supporting-event",
 ] satisfies PlanChangeIntent["kind"][]);
 

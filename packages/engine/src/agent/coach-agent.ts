@@ -127,7 +127,6 @@ import {
   decisionContinuationMessage,
   decisionRequestInput,
 } from "./coach-decision-tool.js";
-import { PLAN_REFERENCE_TOOL_NAME, createPlanReferenceTool } from "./plan-reference-tool.js";
 import { turnEndEvents } from "./plan-creation-tool.js";
 import { assembleCoachToolSets, toolSetForChat, type CoachToolSets } from "./coach-tool-sets.js";
 import { traceTurn } from "./turn-trace.js";
@@ -293,7 +292,6 @@ export class CoachAgent {
   private log: LoggerPort;
   private readonly toolSets: CoachToolSets;
   private readonly decisionTool: Tool | undefined;
-  private readonly planReferenceTool: Tool | undefined;
   private tz: string;
   private readonly excludedSectionNames: readonly string[];
   private readonly flusher: ChatMemoryFlusher;
@@ -448,17 +446,10 @@ export class CoachAgent {
             now: ports.now,
           })
         : undefined;
-    this.planReferenceTool =
-      ports.planningRead === undefined
-        ? undefined
-        : readTool(
-            PLAN_REFERENCE_TOOL_NAME,
-            createPlanReferenceTool({ planning: ports.planningRead }),
-          );
     this.toolSets = assembleCoachToolSets({
       sportTools,
       decisionTool: this.decisionTool,
-      planReferenceTool: this.planReferenceTool,
+      planningRead: ports.planningRead,
       conversationSearch: ports.conversationSearch,
       readTool,
       planCreation: ports.planCreation,
