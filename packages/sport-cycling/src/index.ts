@@ -1,5 +1,10 @@
-export { calculateCyclingZones, ZONE_DESCRIPTIONS } from "./zones.js";
-export type { CyclingZoneDisplay } from "./zones.js";
+export {
+  calculateCyclingZones,
+  cyclingPowerZoneBounds,
+  cyclingPowerZoneForWatts,
+  ZONE_DESCRIPTIONS,
+} from "./zones.js";
+export type { CyclingPowerZone, CyclingPowerZoneBounds, CyclingZoneDisplay } from "./zones.js";
 
 export {
   selectPeriodizationModel,
@@ -24,10 +29,26 @@ export { buildPlanSkeleton, type BuildPlanSkeletonOptions } from "./plan-builder
 
 export {
   serializeIntervalsWorkout,
+  serializeIntervalsWorkoutSteps,
   intervalsWorkoutInputSchema,
   InvalidWorkoutError,
 } from "./intervals-serializer.js";
-export type { IntervalsWorkoutInput } from "./intervals-serializer.js";
+export type { IntervalsWorkoutInput, IntervalsWorkoutSteps } from "./intervals-serializer.js";
+
+export {
+  IntervalsDslError,
+  IntervalsWorkoutDocError,
+  intervalsTextToExecutableWorkout,
+  intervalsTextToWorkoutSteps,
+  intervalsWorkoutDocToExecutable,
+  normalizedWorkoutToExecutable,
+  planWorkoutContentToExecutable,
+} from "./trainer/index.js";
+export type {
+  IntervalsDslErrorReason,
+  IntervalsWorkoutDocErrorReason,
+  PlanWorkoutContentInput,
+} from "./trainer/index.js";
 
 export * from "./schemas.js";
 

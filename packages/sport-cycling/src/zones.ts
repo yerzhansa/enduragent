@@ -1,27 +1,9 @@
-// ============================================================================
-// CYCLING ZONE CALCULATOR
-// ============================================================================
-
 export interface CyclingZoneDisplay {
   label: string;
   value: string;
   overlaps?: boolean;
 }
 
-/**
- * Calculate cycling power-zone watt ranges from FTP, mainstream 7-zone numbering.
- *
- * Z1 Active Recovery: < 55% FTP
- * Z2 Endurance:       56-75% FTP
- * Z3 Tempo:           76-90% FTP
- * Z4 Threshold:       91-105% FTP (FTP lives here)
- * Z5 VO2max:          106-120% FTP
- *
- * Sweet Spot is the 88-94% FTP named sub-range (top of Z3 into low Z4), NOT a
- * numbered zone; surfaced here as a "Sweet Spot (88-94%)" row by name, accessed
- * by percent rather than a bare zone integer. Anaerobic (Z6, 121-150%) and
- * Neuromuscular (Z7, > 150%) are above this display helper's range.
- */
 export function calculateCyclingZones(ftpWatts: number): CyclingZoneDisplay[] {
   return [
     { label: "Z1 Active Recovery", value: `< ${Math.round(ftpWatts * 0.55)}W` },
@@ -58,10 +40,6 @@ export const ZONE_DESCRIPTIONS: Record<string, string> = {
   "Z5 VO2max": "High intensity intervals, 3-8 minute efforts",
 };
 
-// Zone intensity midpoints as a fraction of FTP, codifying the band-center
-// semantics of the mainstream 7-zone model. The serializer uses these centers
-// to translate zone-kind ramps into percent-of-FTP bounds. Sweet spot (88-94%
-// FTP) is a named sub-range, accessed by percent, not a zone index.
 export const ZONE_INTENSITY_MIDPOINTS: Record<number, number> = {
   1: 0.45,
   2: 0.65,
@@ -71,3 +49,53 @@ export const ZONE_INTENSITY_MIDPOINTS: Record<number, number> = {
   6: 1.355,
   7: 1.6,
 };
+
+export type CyclingPowerZone = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export interface CyclingPowerZoneBounds {
+  readonly zone: CyclingPowerZone;
+  readonly lowWatts: number;
+  readonly highWatts: number | null;
+}
+
+interface ZoneBandPercent {
+  readonly zone: CyclingPowerZone;
+  readonly lowPercent: number;
+  readonly highPercent: number | null;
+}
+
+const ZONE_BANDS_PERCENT_FTP: readonly ZoneBandPercent[] = [
+  { zone: 1, lowPercent: 0, highPercent: 55 },
+  { zone: 2, lowPercent: 55, highPercent: 75 },
+  { zone: 3, lowPercent: 75, highPercent: 90 },
+  { zone: 4, lowPercent: 90, highPercent: 105 },
+  { zone: 5, lowPercent: 105, highPercent: 120 },
+  { zone: 6, lowPercent: 120, highPercent: 150 },
+  { zone: 7, lowPercent: 150, highPercent: null },
+];
+
+function requireFtp(ftpWatts: number): void {
+  if (!Number.isFinite(ftpWatts) || ftpWatts <= 0) {
+    throw new RangeError(`ftpWatts must be a positive finite number, got ${ftpWatts}`);
+  }
+}
+
+export function cyclingPowerZoneBounds(ftpWatts: number): readonly CyclingPowerZoneBounds[] {
+  requireFtp(ftpWatts);
+  return ZONE_BANDS_PERCENT_FTP.map((band) => ({
+    zone: band.zone,
+    lowWatts: (ftpWatts * band.lowPercent) / 100,
+    highWatts: band.highPercent === null ? null : (ftpWatts * band.highPercent) / 100,
+  }));
+}
+
+export function cyclingPowerZoneForWatts(watts: number, ftpWatts: number): CyclingPowerZone {
+  requireFtp(ftpWatts);
+  if (!Number.isFinite(watts) || watts < 0) {
+    throw new RangeError(`watts must be a non-negative finite number, got ${watts}`);
+  }
+  for (const band of ZONE_BANDS_PERCENT_FTP) {
+    if (band.highPercent !== null && watts * 100 <= ftpWatts * band.highPercent) return band.zone;
+  }
+  return 7;
+}

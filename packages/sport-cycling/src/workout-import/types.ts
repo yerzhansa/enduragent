@@ -22,12 +22,34 @@ export interface WorkoutCadenceRange {
   readonly high: number;
 }
 
+export const MAX_WORKOUT_CUES = 500;
+export const MAX_WORKOUT_CUE_CHARS = 200;
+export const MAX_FREE_RIDE_SLOPE_PERCENT = 25;
+
+export type NormalizedSegmentIntent = "warmup" | "work" | "recovery" | "cooldown";
+
+export interface NormalizedWorkoutCue {
+  readonly offsetSeconds: number;
+  readonly text: string;
+}
+
+export interface NormalizedRepeatPosition {
+  readonly group: number;
+  readonly rep: number;
+  readonly reps: number;
+}
+
 export interface NormalizedWorkoutSegment {
   readonly segmentId: string;
   readonly kind: "steady" | "ramp" | "free_ride";
   readonly seconds: number;
   readonly power?: WorkoutPowerTarget;
   readonly cadenceRpm?: WorkoutCadenceRange;
+  readonly descending?: true;
+  readonly slopePercent?: number;
+  readonly intent?: NormalizedSegmentIntent;
+  readonly repeat?: NormalizedRepeatPosition;
+  readonly cues?: readonly NormalizedWorkoutCue[];
 }
 
 export interface NormalizedWorkout {
@@ -84,6 +106,20 @@ export function normalizedWorkoutSetSchema(limits: WorkoutParserLimits) {
         context.addIssue({ code: "custom", path: ["high"], message: "range must be ordered" });
       }
     });
+  const cue = z
+    .object({
+      offsetSeconds: z.number().int().nonnegative(),
+      text: z.string().min(1).max(MAX_WORKOUT_CUE_CHARS),
+    })
+    .strict();
+  const repeat = z
+    .object({
+      group: z.number().int().positive(),
+      rep: z.number().int().positive(),
+      reps: z.number().int().positive(),
+    })
+    .strict()
+    .refine((value) => value.rep <= value.reps, { message: "rep must not exceed reps" });
   const segment = z
     .object({
       segmentId: id,
@@ -91,15 +127,33 @@ export function normalizedWorkoutSetSchema(limits: WorkoutParserLimits) {
       seconds: z.number().int().positive(),
       power: power.optional(),
       cadenceRpm: range.optional(),
+      descending: z.literal(true).optional(),
+      slopePercent: z
+        .number()
+        .finite()
+        .min(-MAX_FREE_RIDE_SLOPE_PERCENT)
+        .max(MAX_FREE_RIDE_SLOPE_PERCENT)
+        .optional(),
+      intent: z.enum(["warmup", "work", "recovery", "cooldown"]).optional(),
+      repeat: repeat.optional(),
+      cues: z.array(cue).min(1).max(MAX_WORKOUT_CUES).optional(),
     })
     .strict()
     .superRefine((value, context) => {
+      const issue = (path: string, message: string): void => {
+        context.addIssue({ code: "custom", path: [path], message });
+      };
       if (value.kind !== "free_ride" && value.power === undefined) {
-        context.addIssue({
-          code: "custom",
-          path: ["power"],
-          message: "targeted segment requires power",
-        });
+        issue("power", "targeted segment requires power");
+      }
+      if (value.descending !== undefined && value.kind !== "ramp") {
+        issue("descending", "only a ramp can descend");
+      }
+      if (value.slopePercent !== undefined && value.kind !== "free_ride") {
+        issue("slopePercent", "only a free ride has a slope");
+      }
+      if (value.cues?.some((entry) => entry.offsetSeconds >= value.seconds) === true) {
+        issue("cues", "cue must start inside its segment");
       }
     });
   const workout = z
@@ -122,6 +176,12 @@ export function normalizedWorkoutSetSchema(limits: WorkoutParserLimits) {
           path: ["durationSeconds"],
           message: "duration must equal segment sum",
         });
+      }
+      if (
+        value.segments.reduce((total, current) => total + (current.cues?.length ?? 0), 0) >
+        MAX_WORKOUT_CUES
+      ) {
+        context.addIssue({ code: "custom", path: ["segments"], message: "too many cues" });
       }
     });
   return z
