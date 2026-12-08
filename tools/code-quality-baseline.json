@@ -24,7 +24,6 @@
     "packages/core/src/memory/event-ledger.ts": 3,
     "packages/core/src/memory/journal.ts": 2,
     "packages/core/src/memory/store.ts": 30,
-    "packages/core/src/model-catalog.ts": 1,
     "packages/core/src/process-guard.ts": 13,
     "packages/core/src/reference/audit/parse.ts": 2,
     "packages/core/src/reference/audit/writer.ts": 1,

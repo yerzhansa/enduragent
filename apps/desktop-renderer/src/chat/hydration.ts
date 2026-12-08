@@ -20,6 +20,7 @@ export type TranscriptHydrationChange =
   | "initial"
   | "prepend"
   | "append"
+  | "newer"
   | "window"
   | "clear";
 export type TimelineWindowAnchor = Extract<TimelineAnchor, { readonly kind: "around" | "day" }>;
@@ -103,7 +104,7 @@ const CHANGE_OF_MODE = {
   earlier: "prepend",
   later: "append",
   window: "window",
-  newer: "append",
+  newer: "newer",
 } as const satisfies Record<PageRequest["mode"], TranscriptHydrationChange>;
 
 const EMPTY_HYDRATION: TranscriptHydrationSnapshot = Object.freeze({
@@ -265,7 +266,7 @@ export function createTranscriptHydrator(input: {
           reachedStart: snapshot.items.length === 0 ? page.reachedStart : snapshot.reachedStart,
           reachedEnd: page.reachedEnd,
           status: "ready",
-          change: "append",
+          change: "newer",
         },
         true,
       );

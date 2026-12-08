@@ -3,7 +3,11 @@ import { startModelCallSpan } from "./agent/turn-trace.js";
 import { buildAiSdkModel, fallbackAnswer, openRouterFallbackModels } from "./ai-sdk-model.js";
 import { generateText, streamText } from "ai";
 import type { LanguageModel, LanguageModelUsage, ModelMessage } from "ai";
-import { isKeylessProvider, type ResolvedModelProfile } from "@enduragent/coach-contract";
+import {
+  isKeylessProvider,
+  isOpenRouterFreeModelId,
+  type ResolvedModelProfile,
+} from "@enduragent/coach-contract";
 import { dirname } from "node:path";
 
 import { splitSystemPromptAtBoundary } from "./agent/system-prompt.js";
@@ -152,10 +156,9 @@ export class LLM {
           onStepUsage: handleStepUsage,
         },
       });
-      result =
-        generated.answeredByFallback === undefined
-          ? applyResolvedModelMetadata(generated, this.profile)
-          : generated;
+      result = pricedAsConfigured(this.profile, generated.answeredByFallback)
+        ? applyResolvedModelMetadata(generated, this.profile)
+        : generated;
     } catch (err) {
       const failure = relabelCallFailure(err, { watchdog, deadline, callerSignal: opts.signal });
       span.end(this.recordFailedGenerate(opts, tally, this.ports.now() - start, failure));
@@ -555,6 +558,16 @@ function resolvedModelCostFields(
     ...(cost === undefined ? {} : { cost }),
     ...(cacheReadSavingsUsd === undefined ? {} : { cacheReadSavingsUsd }),
   };
+}
+
+function pricedAsConfigured(
+  profile: ResolvedModelProfile,
+  answeredByFallback: string | undefined,
+): boolean {
+  return (
+    answeredByFallback === undefined ||
+    (isOpenRouterFreeModelId(profile.model) && isOpenRouterFreeModelId(answeredByFallback))
+  );
 }
 
 function applyResolvedModelMetadata(

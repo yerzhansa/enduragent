@@ -354,7 +354,7 @@ PollSettlesQuietly ==
                  syncLoadEarlierDropped, concurrentHydrationRequests,
                  restartLoopOrStaleTurns, publishedAfterDispose, publishedSupersededRead>>
 
-\* The poll finds new entries and publishes change "append" with a new revision, which
+\* The poll finds new entries and publishes change "newer" with a new revision, which
 \* gives ChatView's effects another chance to call loadEarlier().
 PollPublishesNewEntries ==
   /\ ~disposed

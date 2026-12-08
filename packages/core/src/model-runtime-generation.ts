@@ -10,6 +10,7 @@ import { atomicWriteFileSync } from "./io/atomic-write-file-sync.js";
 import { withInterprocessFileLockSync } from "./io/interprocess-file-lock-sync.js";
 import type { AcceptedModelCatalogRecord, EffectiveCatalogModel } from "./model-catalog.js";
 import { installedProfileFor } from "./model-catalog-policy.js";
+import { OPENROUTER_FREE_ROUTE, isOpenRouterFreeRoute } from "./openrouter-free-route.js";
 import { isModelEnabledForProvider, type LlmProvider } from "./runtime-config.js";
 
 export const CONSERVATIVE_MODEL_CONTEXT_WINDOW_TOKENS = 200_000;
@@ -103,6 +104,19 @@ function customProfile(
   });
 }
 
+function openRouterFreeProfile(catalogRevision: number, model: string): ResolvedModelProfile {
+  return freezeProfile({
+    kind: "catalog",
+    catalogRevision,
+    provider: "openrouter",
+    model,
+    compatibilityProfile: "openrouter-ai-sdk-v1",
+    contextWindowTokens: CONSERVATIVE_MODEL_CONTEXT_WINDOW_TOKENS,
+    imageInput: "unknown",
+    pricing: OPENROUTER_FREE_ROUTE.pricing,
+  });
+}
+
 function readPersistedProfiles(path: string): readonly ResolvedModelProfile[] {
   try {
     const parsed = SelectedModelProfilesSchema.safeParse(
@@ -128,6 +142,9 @@ function baseProfile(input: {
   readonly model: string;
   readonly persisted: ReadonlyMap<string, ResolvedModelProfile>;
 }): ResolvedModelProfile {
+  if (isOpenRouterFreeRoute(input.provider, input.model)) {
+    return openRouterFreeProfile(input.catalog.snapshot.revision, input.model);
+  }
   const current = catalogModel(input.catalog, input.provider, input.model);
   if (current.status === "compatible") {
     return freezeProfile({

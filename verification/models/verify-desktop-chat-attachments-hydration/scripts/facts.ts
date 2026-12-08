@@ -478,7 +478,7 @@ export const MODELS: readonly ModelSpec[] = [
       StartBackgroundPoll: "loadNewer() (Coach page, timer, card answer or training sync) takes task without publishing loading",
       LoadEarlierDuringPoll: "athlete loadEarlier() while the poll holds task",
       PollSettlesQuietly: "poll finds no new entries and publishes nothing",
-      PollPublishesNewEntries: "poll finds new entries and publishes change append",
+      PollPublishesNewEntries: "poll finds new entries and publishes change newer",
     },
   },
 ];

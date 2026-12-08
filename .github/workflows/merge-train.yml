@@ -21,6 +21,10 @@ concurrency:
 
 jobs:
   advance:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'labeled' ||
+      github.event.label.name == 'merge-train'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,20 +33,22 @@ jobs:
           GH_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN || secrets.GITHUB_TOKEN }}
           HAS_CUSTOM_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN != '' }}
           REPO: ${{ github.repository }}
+          REPO_OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
 
           # Collect FIFO queue of open non-draft owner PRs labeled "merge-train" (never Version Packages)
           QUEUE_JSON=$(gh pr list -R "$REPO" --state open --label merge-train --limit 30 \
-            --json number,title,isDraft,headRefName,baseRefName,createdAt,authorAssociation)
+            --json number,title,isDraft,headRefName,baseRefName,createdAt,author)
 
-          PR_NUMBERS=$(printf '%s' "$QUEUE_JSON" | jq -r '
+          PR_NUMBERS=$(printf '%s' "$QUEUE_JSON" | jq -r --arg owner "$REPO_OWNER" '
             map(select(
               .isDraft == false
               and .baseRefName == "main"
               and .headRefName != "changeset-release/main"
               and (.title | startswith("Version Packages") | not)
-              and (.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR")
+              and (.author.login == $owner)
+              and ((.author.is_bot // false) | not)
             ))
             | sort_by(.createdAt)
             | .[].number

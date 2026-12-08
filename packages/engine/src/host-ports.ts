@@ -491,6 +491,7 @@ export type FailureReason =
   | "auth"
   | "reauth"
   | "payment_required"
+  | "free_data_policy"
   | "model_unavailable"
   | "invalid_request"
   | "unknown";

@@ -130,7 +130,10 @@ test("past chats move into one coach timeline with only the current segment in c
     conversation.getByRole("separator", { name: /^Today · / }),
     "the new turn sits under today's divider",
   ).toHaveCount(1);
-  await page.getByRole("button", { name: "Jump to latest", exact: true }).click();
-  await expect(conversation.getByText(REPLY)).toBeInViewport();
+  await expect(
+    conversation.getByText(REPLY),
+    "sending brings the reply into view",
+  ).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Jump to latest", exact: true })).toHaveCount(0);
   await shot("03-next-reply");
 });

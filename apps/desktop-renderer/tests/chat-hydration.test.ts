@@ -492,7 +492,7 @@ describe("coach timeline hydration", () => {
     });
     expect(snapshots.slice(before).map(({ status }) => status)).toEqual(["ready"]);
     expect(seqs(last())).toEqual([3, 4, 5]);
-    expect(last()).toMatchObject({ reachedStart: false, change: "append" });
+    expect(last()).toMatchObject({ reachedStart: false, change: "newer" });
   });
 
   it("keeps reading newer pages until the daemon reports the end", async () => {
@@ -542,7 +542,7 @@ describe("coach timeline hydration", () => {
 
     expect(readPage.mock.calls[1]?.[0]).toMatchObject({ anchor: { kind: "latest" } });
     expect(seqs(last())).toEqual([1]);
-    expect(last()).toMatchObject({ reachedStart: true, change: "append" });
+    expect(last()).toMatchObject({ reachedStart: true, change: "newer" });
   });
 
   it("waits for an earlier page in flight before reading newer entries", async () => {
