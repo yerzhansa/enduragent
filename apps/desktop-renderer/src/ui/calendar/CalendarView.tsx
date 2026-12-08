@@ -12,23 +12,15 @@ import {
   type PlanCalendarRead,
 } from "../../calendar/grid";
 import type { MoveDialogState } from "../../calendar/move-controller";
+import type { WorkoutCardState } from "../../calendar/workout-card-controller";
 import { rendererPlatformProjection } from "../../platform-copy";
 import { useEnduragentStore } from "../../state/store";
 import type { CalendarActions } from "../../state/calendar-slice";
-import {
-  approvalFor,
-  approvedWeeks,
-  firstApproval,
-  replacingOf,
-  replaceWaiting,
-  sendingFailures,
-  weekApprovals,
-  type PendingApproval,
-} from "../../calendar/approval";
-import type { ApproveSheetState } from "../../calendar/approve-controller";
+import { firstApproval, replaceWaiting, weekApprovals } from "../../calendar/approval";
 import { FtpSheet } from "../activity-review/FtpSheet";
-import { ApproveSheet, type ApproveSheetPhase, type ApproveSheetReplace } from "./ApproveSheet";
-import type { PlanCalendarStartFtp, PlanCalendarWorkout } from "@enduragent/coach-contract";
+import { ApproveSheet } from "./ApproveSheet";
+import { beingApproved, sheetView, type SheetView } from "./approve-view";
+import type { PlanCalendarWorkout } from "@enduragent/coach-contract";
 import { CalendarGrid, type CalendarMoving } from "./CalendarGrid";
 import { ChangeSheet } from "./ChangeSheet";
 import { CleanupBanner } from "./CleanupBanner";
@@ -40,6 +32,7 @@ import { detailsEnding } from "../../calendar/details-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
 import { KeepingEasyBanner } from "./KeepingEasyBanner";
 import { SeasonStrip } from "./SeasonStrip";
+import { dockClass, dockedSheet, FTP_SHEET_PLACE } from "./sheet-frame";
 import { WorkoutSheet } from "./WorkoutSheet";
 import { useCalendarText } from "./calendar-text";
 
@@ -107,104 +100,10 @@ function RefreshFailed(props: { readonly onRetry: () => void }): ReactElement {
   );
 }
 
-interface SheetView {
-  readonly pending: PendingApproval;
-  readonly phase: ApproveSheetPhase;
-  readonly replace: ApproveSheetReplace | null;
-  readonly startFtp?: PlanCalendarStartFtp | null;
-}
-
-function sheetView(read: PlanCalendarRead, sheet: ApproveSheetState): SheetView | null {
-  switch (sheet.kind) {
-    case "closed":
-      return null;
-    case "open":
-    case "approving":
-    case "setting-ftp":
-    case "ftp-failed":
-    case "refused": {
-      const pending = approvalFor(read, sheet.scope);
-      const replacing = sheet.scope.kind === "first-weeks" ? replacingOf(read) : null;
-      const removeChanges = sheet.kind !== "refused" && sheet.removeChanges === true;
-      const startFtp = sheet.kind === "refused" ? null : (sheet.startFtp ?? null);
-      return pending === null
-        ? null
-        : {
-            pending,
-            phase:
-              sheet.kind === "ftp-failed"
-                ? { kind: "ftp-failed", cause: sheet.cause }
-                : { kind: sheet.kind },
-            replace: replacing === null ? null : { replacing, removeChanges },
-            startFtp: startFtp ?? (sheet.scope.kind === "first-weeks" ? read.startFtp : null),
-          };
-    }
-    case "sending":
-    case "remove-failed":
-    case "send-failed": {
-      const pending = approvedWeeks(read, sheet.scope, sheet.weeks);
-      if (pending === null) return null;
-      const replacing = read.replacing;
-      if (sheet.kind !== "send-failed" && sheet.removing !== undefined && replacing !== null) {
-        const replace = { replacing, removeChanges: false };
-        if (sheet.kind === "remove-failed") {
-          const left = replacing.removes;
-          return {
-            pending,
-            replace,
-            phase: {
-              kind: "remove-failed",
-              done: Math.max(0, sheet.removing - left.length),
-              total: sheet.removing,
-              left,
-            },
-            startFtp: sheet.startFtp ?? null,
-          };
-        }
-        return {
-          pending,
-          replace,
-          phase: {
-            kind: replacing.removes.length > 0 ? "removing" : "checking",
-            count: sheet.removing,
-          },
-          startFtp: sheet.startFtp ?? null,
-        };
-      }
-      if (sheet.kind !== "send-failed")
-        return {
-          pending,
-          phase: { kind: "sending" },
-          replace: null,
-          startFtp: sheet.kind === "sending" ? (sheet.startFtp ?? null) : null,
-        };
-      const progress = sendingFailures(read, sheet.weeks);
-      return {
-        pending,
-        replace: null,
-        phase: {
-          kind: "send-failed",
-          sent: progress.sent,
-          failed: [...progress.failed, ...progress.waiting].sort(
-            (left, right) => left.dateKey - right.dateKey,
-          ),
-        },
-      };
-    }
-  }
-}
-
-const NOTHING_HIGHLIGHTED: ReadonlySet<string> = new Set();
-
-function beingApproved(read: PlanCalendarRead, sheet: ApproveSheetState): ReadonlySet<string> {
-  if (sheet.kind !== "open" && sheet.kind !== "approving" && sheet.kind !== "setting-ftp")
-    return NOTHING_HIGHLIGHTED;
-  const pending = approvalFor(read, sheet.scope);
-  if (pending === null) return NOTHING_HIGHLIGHTED;
-  return new Set(pending.weeks.flatMap((entry) => entry.workouts.map((workout) => workout.id)));
-}
-
-function ApprovalLayer(props: { readonly read: PlanCalendarRead }): ReactElement | null {
+function ApprovalLayer(props: {
+  readonly read: PlanCalendarRead;
+  readonly view: SheetView | null;
+}): ReactElement | null {
   const sheet = useEnduragentStore((store) => store.calendarApproval);
   const actions = useEnduragentStore((store) => store.calendarApproveActions);
   const login = useEnduragentStore((store) => store.calendarSettings.startAtLogin);
@@ -213,7 +112,7 @@ function ApprovalLayer(props: { readonly read: PlanCalendarRead }): ReactElement
   useEffect(() => {
     if (open) settingsActions?.load();
   }, [open, settingsActions]);
-  const view = sheetView(props.read, sheet);
+  const view = props.view;
   if (view === null) return null;
   return (
     <ApproveSheet
@@ -449,11 +348,18 @@ function FtpLayer(): ReactElement {
     actions?.close();
     return () => actions?.close();
   }, [actions]);
-  return <FtpSheet state={state} actions={actions} className="top-13" />;
+  return <FtpSheet state={state} actions={actions} className={FTP_SHEET_PLACE} />;
+}
+
+function cardWorkout(read: PlanCalendarRead, card: WorkoutCardState): PlanCalendarWorkout | null {
+  if (card.kind === "closed" || read.plan?.planId !== card.planId) return null;
+  const workout = read.plan.workouts.find((entry) => entry.id === card.workoutId);
+  return workout === undefined || workout.copy.kind === "changed-in-intervals" ? null : workout;
 }
 
 function WorkoutLayer(props: {
   readonly read: PlanCalendarRead;
+  readonly workout: PlanCalendarWorkout | null;
   readonly onMove: (planId: string, workout: PlanCalendarWorkout, toDateKey: number) => void;
   readonly onClose: (workoutId: string) => void;
 }): ReactElement | null {
@@ -461,17 +367,13 @@ function WorkoutLayer(props: {
   const actions = useEnduragentStore((store) => store.calendarWorkoutActions);
   const ftpActions = useEnduragentStore((store) => store.ftpActions);
   const open = state.kind === "closed" ? null : state;
-  const workout =
-    open === null || props.read.plan?.planId !== open.planId
-      ? undefined
-      : props.read.plan.workouts.find((entry) => entry.id === open.workoutId);
-  const gone =
-    open !== null && (workout === undefined || workout.copy.kind === "changed-in-intervals");
+  const workout = props.workout;
+  const gone = open !== null && workout === null;
   const { onClose } = props;
   useEffect(() => {
     if (gone && open !== null) onClose(open.workoutId);
   }, [gone, open, onClose]);
-  if (open === null || workout === undefined || gone) return null;
+  if (open === null || workout === null) return null;
   const day = firstDropDay(props.read, workout);
   return (
     <>
@@ -575,14 +477,16 @@ export function CalendarView(): ReactElement {
   const moveActions = useEnduragentStore((store) => store.calendarMoveActions);
   const workoutCard = useEnduragentStore((store) => store.calendarWorkout);
   const workoutActions = useEnduragentStore((store) => store.calendarWorkoutActions);
+  const ftpOpen = useEnduragentStore((store) => store.ftpPanel.open);
   const read = state.kind === "ready" ? state.read : null;
+  const sheetsClosed =
+    change.kind === "closed" &&
+    move.kind === "closed" &&
+    details.kind === "closed" &&
+    workoutCard.kind === "closed";
   const returnFocus = useReturnFocus(
     read,
-    workoutCard.kind !== "closed" ||
-      move.kind !== "closed" ||
-      change.kind !== "closed" ||
-      details.kind !== "closed" ||
-      approval.kind !== "closed",
+    !sheetsClosed || approval.kind !== "closed",
     move.kind === "moving",
   );
   const landing = useLandingMove(read, move);
@@ -602,6 +506,15 @@ export function CalendarView(): ReactElement {
       : "detail" in change
         ? change.detail.planWorkoutId
         : change.planWorkoutId;
+  const approveView = read !== null && sheetsClosed ? sheetView(read, approval) : null;
+  const shownWorkout = read === null ? null : cardWorkout(read, workoutCard);
+  const docked = dockedSheet({
+    approve: approveView !== null,
+    workout: shownWorkout !== null,
+    ftp: ftpOpen,
+    change: read !== null && change.kind !== "closed",
+    details: read !== null && details.kind !== "closed",
+  });
   const subtitle = useSubtitle(read);
   const firstDay = rendererPlatformProjection().firstDayOfWeek;
   const stepper = (
@@ -668,13 +581,14 @@ export function CalendarView(): ReactElement {
       {...(subtitle === undefined ? {} : { subtitle })}
       busy={state.kind === "loading" || (state.kind === "ready" && state.refresh === "refreshing")}
       action={navigation}
-      className="calendar-view relative"
+      className="calendar-view relative @container/calendar"
       contentMode="workspace"
     >
       <div
         className={cn(
           "h-full min-h-0 overflow-auto scrollbar-gutter-stable px-5 pt-3.5",
           move.kind === "closed" ? "pb-6" : "pb-96",
+          dockClass(docked),
         )}
         data-page-scroll=""
       >
@@ -740,16 +654,13 @@ export function CalendarView(): ReactElement {
           </div>
         ) : null}
       </div>
-      {state.kind === "ready" &&
-      change.kind === "closed" &&
-      move.kind === "closed" &&
-      details.kind === "closed" &&
-      workoutCard.kind === "closed" ? (
-        <ApprovalLayer read={state.read} />
+      {state.kind === "ready" && sheetsClosed ? (
+        <ApprovalLayer read={state.read} view={approveView} />
       ) : null}
       {state.kind === "ready" ? (
         <WorkoutLayer
           read={state.read}
+          workout={shownWorkout}
           onMove={(planId, workout, toDateKey) => {
             if (!clearSheets("move")) return;
             returnFocus(workout.id);

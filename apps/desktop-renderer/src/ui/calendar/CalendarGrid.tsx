@@ -6,7 +6,14 @@ import type {
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { cn } from "@enduragent/ui";
-import { useState, type DragEvent, type ReactElement } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { reviewRange } from "../../activity-review/rides";
 import { daysBetween, weekdayOrder, type FirstDayOfWeek } from "../../calendar/dates";
 import {
@@ -603,6 +610,48 @@ function DayCell(props: {
   );
 }
 
+function GridScroller(props: {
+  readonly selected: string | null;
+  readonly children: ReactNode;
+}): ReactElement {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const { selected } = props;
+  useLayoutEffect(() => {
+    const node = scroller.current;
+    if (node === null || typeof ResizeObserver === "undefined") return;
+    const fade = (): void => setMore(node.scrollLeft + node.clientWidth < node.scrollWidth - 1);
+    const resized = new ResizeObserver(() => {
+      if (selected !== null) {
+        node
+          .querySelector(`[data-workout-id="${selected}"]`)
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      fade();
+    });
+    resized.observe(node);
+    node.addEventListener("scroll", fade, { passive: true });
+    return () => {
+      resized.disconnect();
+      node.removeEventListener("scroll", fade);
+    };
+  }, [selected]);
+  return (
+    <div className="relative">
+      <div ref={scroller} className="overflow-x-auto scroll-pl-32" data-calendar-scroller="">
+        {props.children}
+      </div>
+      {more ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-bg to-transparent"
+          data-calendar-more=""
+        />
+      ) : null}
+    </div>
+  );
+}
+
 export function CalendarGrid(props: {
   readonly read: PlanCalendarRead;
   readonly rows: readonly CalendarRow[];
@@ -635,15 +684,18 @@ export function CalendarGrid(props: {
     },
   };
   return (
-    <div className="overflow-x-auto">
+    <GridScroller selected={props.selected}>
       <div
-        className="grid min-w-205 grid-cols-[128px_repeat(7,minmax(0,1fr))] overflow-hidden rounded-card border border-line bg-surface"
+        className="grid min-w-205 grid-cols-[128px_repeat(7,minmax(0,1fr))] overflow-clip rounded-card border border-line bg-surface"
         role="table"
         aria-label={say("sidebar.views.calendar")}
         tabIndex={-1}
         data-calendar-grid=""
       >
-        <div className="bg-surface-2 px-2 py-1.5 text-xs text-ink-2" role="columnheader">
+        <div
+          className="sticky left-0 z-1 bg-surface-2 px-2 py-1.5 text-xs text-ink-2"
+          role="columnheader"
+        >
           {props.read.plan === null
             ? say("plan.calendar.column.week")
             : say("plan.calendar.column.trainingWeek")}
@@ -682,6 +734,6 @@ export function CalendarGrid(props: {
           </div>
         ))}
       </div>
-    </div>
+    </GridScroller>
   );
 }

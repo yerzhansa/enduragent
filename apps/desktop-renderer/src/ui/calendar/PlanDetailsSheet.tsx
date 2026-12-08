@@ -15,11 +15,9 @@ import {
 import { addDays } from "../../calendar/dates";
 import type { PlanCalendarRead } from "../../calendar/grid";
 import { useCalendarText, type CalendarText } from "./calendar-text";
+import { DETAILS_SHEET_FRAME } from "./sheet-frame";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
-
-const FRAME =
-  "absolute top-13 right-0 bottom-0 z-10 flex w-110 max-w-full flex-col gap-3 overflow-auto border-l border-line bg-surface px-5 py-4.5 shadow-elev-3";
 
 function dateKeyOfMs(ms: number): number {
   const at = new Date(ms);
@@ -258,7 +256,11 @@ export function PlanDetailsSheet(props: {
   );
   if (state.kind !== "open" || plan === null) {
     return (
-      <aside className={FRAME} aria-label={say("plan.calendar.details.title")} data-plan-details="">
+      <aside
+        className={DETAILS_SHEET_FRAME}
+        aria-label={say("plan.calendar.details.title")}
+        data-plan-details=""
+      >
         {header}
         <p className="m-0 text-sm text-ink-2" role={state.kind === "loading" ? "status" : "alert"}>
           {state.kind === "loading"
@@ -291,7 +293,11 @@ export function PlanDetailsSheet(props: {
   );
   if (phases !== null) rows.push([say("plan.calendar.details.phasesLabel"), phases]);
   return (
-    <aside className={FRAME} aria-label={say("plan.calendar.details.title")} data-plan-details="">
+    <aside
+      className={DETAILS_SHEET_FRAME}
+      aria-label={say("plan.calendar.details.title")}
+      data-plan-details=""
+    >
       {header}
       <dl className="m-0 grid grid-cols-[120px_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
         {rows.map(([label, value]) => (

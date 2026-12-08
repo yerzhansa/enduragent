@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactElement } from "react";
 import type { ChangeDetail, ChangeSheetState } from "../../calendar/change-controller";
 import type { PlanCalendarRead } from "../../calendar/grid";
 import { useCalendarText, type CalendarText } from "./calendar-text";
+import { SHEET_FRAME } from "./sheet-frame";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -221,9 +222,6 @@ function editedAt(
   });
 }
 
-const FRAME =
-  "absolute top-13 right-0 bottom-0 z-10 flex w-100 max-w-full flex-col gap-3 overflow-auto border-l border-line bg-surface px-5 py-4.5 shadow-elev-3";
-
 export function ChangeSheet(props: {
   readonly state: Exclude<ChangeSheetState, { kind: "closed" }>;
   readonly read: PlanCalendarRead;
@@ -242,7 +240,7 @@ export function ChangeSheet(props: {
   if (state.kind === "loading" || state.kind === "unavailable") {
     return (
       <aside
-        className={FRAME}
+        className={SHEET_FRAME}
         aria-label={say("plan.calendar.change.sheet")}
         aria-busy={state.kind === "loading"}
         data-change-sheet={state.kind}
@@ -281,7 +279,12 @@ export function ChangeSheet(props: {
   const caption = [text.weekdayDayMonth(detail.plan.dateKey), detail.plan.name];
   if (deleted && detail.plan.durationS !== null) caption.push(text.duration(detail.plan.durationS));
   return (
-    <aside className={FRAME} aria-label={title} aria-busy={busy} data-change-sheet={detail.change}>
+    <aside
+      className={SHEET_FRAME}
+      aria-label={title}
+      aria-busy={busy}
+      data-change-sheet={detail.change}
+    >
       <span className="text-xs text-ink-2">{caption.join(say("plan.calendar.separator"))}</span>
       <h2
         ref={heading}
