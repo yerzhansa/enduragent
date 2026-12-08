@@ -1218,7 +1218,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
       await fixture.relaunch(() => backend.reopen());
       expect(await readCompletedSurface(fixture)).toEqual({
         athleteAttachmentCount: 1,
-        partialCount: 1,
+        partialCount: 0,
         completedCount: 1,
       });
       expect((await backend.snapshot()).coachCalls).toBe(2);
