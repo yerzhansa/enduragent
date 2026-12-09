@@ -652,7 +652,11 @@ function GridScroller(props: {
   }, [selected]);
   return (
     <div className="relative">
-      <div ref={scroller} className="overflow-x-auto scroll-pl-32" data-calendar-scroller="">
+      <div
+        ref={scroller}
+        className="overflow-x-auto scroll-pl-32 scroll-pr-6"
+        data-calendar-scroller=""
+      >
         {props.children}
       </div>
       {more ? (
@@ -707,7 +711,7 @@ export function CalendarGrid(props: {
         data-calendar-grid=""
       >
         <div
-          className="sticky left-0 z-1 bg-surface-2 px-2 py-1.5 text-xs text-ink-2"
+          className="sticky left-0 z-1 -mr-px border-r border-line bg-surface-2 px-2 py-1.5 text-xs text-ink-2"
           role="columnheader"
         >
           {props.read.plan === null
