@@ -427,7 +427,10 @@ export function AiRow(props: {
                 data-setup-trigger="ai"
                 disabled={controlsDisabled}
                 aria-expanded={false}
-                onClick={() => setPickerOpen(true)}
+                onClick={() => {
+                  actions?.detectClaudeCli();
+                  setPickerOpen(true);
+                }}
               >
                 {say(COACH_SETUP_COPY.chooseAi)}
               </Button>

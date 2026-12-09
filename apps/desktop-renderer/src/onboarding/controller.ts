@@ -106,6 +106,7 @@ export interface OnboardingActions {
   cancelChatGptLogin(): void;
   retryChatGptActivation(): void;
   recheckClaudeCli(): void;
+  detectClaudeCli(): void;
   chooseImportFiles(): void;
   selectProvider(provider: string): void;
   selectModel(model: string): void;
@@ -663,17 +664,24 @@ export function createOnboardingController(
     publish();
   });
 
-  const detectClaudeCli = (expectedVisit: number): void => {
-    void settleWithin(options.bridge.claudeCliStatus(), ONBOARDING_STATUS_REFRESH_TIMEOUT_MS).then(
-      (result) => {
-        if (result.status !== "fulfilled" || disposed || visit !== expectedVisit || !presenting) {
-          return;
-        }
-        if (state.busy || state.claudeCliState !== null) return;
-        state = withClaudeCliStatus(state, result.value);
-        publish();
-      },
-    );
+  let claudeCliDetection: Promise<void> | undefined;
+  const detectClaudeCli = (): void => {
+    if (disposed || !presenting || claudeCliDetection !== undefined) return;
+    if (state.busy || state.claudeCliState !== null) return;
+    const expectedVisit = visit;
+    const detection = settleWithin(
+      options.bridge.claudeCliStatus(),
+      ONBOARDING_STATUS_REFRESH_TIMEOUT_MS,
+    ).then((result) => {
+      if (claudeCliDetection === detection) claudeCliDetection = undefined;
+      if (result.status !== "fulfilled" || disposed || visit !== expectedVisit || !presenting) {
+        return;
+      }
+      if (state.busy || state.claudeCliState !== null) return;
+      state = withClaudeCliStatus(state, result.value);
+      publish();
+    });
+    claudeCliDetection = detection;
   };
 
   const load = async (fromOpen: boolean, moveFocus = true): Promise<void> => {
@@ -741,7 +749,6 @@ export function createOnboardingController(
     if (moveFocus) focusTitle();
     publish();
     openRouter.refreshCredit();
-    if (!currentReadiness().provider) detectClaudeCli(openVisit);
     opening = false;
   };
 
@@ -957,6 +964,7 @@ export function createOnboardingController(
     recheckClaudeCli(): void {
       checkClaudeCliForSelection(true);
     },
+    detectClaudeCli,
     chooseImportFiles(): void {
       if (setupLocked() || credentialMutationsBlocked()) return;
       void rideImports.chooseAndImport("onboarding");
