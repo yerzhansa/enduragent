@@ -256,9 +256,7 @@ describe("Coach with no AI credential saved", () => {
         operations.getTimelinePage?.({ chatId: "desktop", anchor: { kind: "latest" }, limit: 20 }),
       ).resolves.toMatchObject({ status: "page" });
       await expect(operations.getConversationMigration?.({})).resolves.toBeDefined();
-      await expect(
-        operations.listPlanningRequests?.({ chatId: "desktop" }),
-      ).resolves.toBeDefined();
+      await expect(operations.listPlanningRequests?.({ chatId: "desktop" })).resolves.toBeDefined();
       await expect(
         operations.getChatAttachmentComposer?.({ chatId: "desktop" }),
       ).resolves.toBeDefined();
@@ -282,9 +280,7 @@ describe("Coach with no AI credential saved", () => {
         "Synthetic question before any AI.",
       ]);
       const reread = await lifecycle.engine.getChatQueue?.({ chatId: "desktop" });
-      expect(reread?.items.map((item) => item.text)).toEqual([
-        "Synthetic question before any AI.",
-      ]);
+      expect(reread?.items.map((item) => item.text)).toEqual(["Synthetic question before any AI."]);
       const again = await enqueue?.({
         chatId: "desktop",
         submissionId: "synthetic-submission",

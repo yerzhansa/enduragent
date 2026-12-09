@@ -3,7 +3,11 @@ import { useEffect, useRef, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { rideFileCountMessage, rideImportStatusMessage } from "../../ride-import";
 import { useEnduragentStore } from "../../state/store";
-import { AdditionalCredentialRows, CredentialSettingsFeedback, desktopCredentialId } from "../settings/CredentialsSection";
+import {
+  AdditionalCredentialRows,
+  CredentialSettingsFeedback,
+  desktopCredentialId,
+} from "../settings/CredentialsSection";
 import { AiRow } from "./AiRow";
 import {
   ERROR_COPY,

@@ -132,9 +132,7 @@ let lastInputs: CoachSetupInputs | null = null;
 let lastView: CoachSetupView | null = null;
 
 function sameInputs(left: CoachSetupInputs, right: CoachSetupInputs): boolean {
-  return (Object.keys(left) as (keyof CoachSetupInputs)[]).every(
-    (key) => left[key] === right[key],
-  );
+  return (Object.keys(left) as (keyof CoachSetupInputs)[]).every((key) => left[key] === right[key]);
 }
 
 export function coachSetup(
@@ -198,11 +196,7 @@ export function nextConnectedAt(
   current: CoachSetupConnectedAt,
   nowMs: number,
 ): CoachSetupConnectedAt {
-  const stamp = (
-    was: boolean,
-    is: boolean,
-    at: number | null,
-  ): number | null => {
+  const stamp = (was: boolean, is: boolean, at: number | null): number | null => {
     if (!is) return null;
     if (was || !previous.hasSuccessfulLoad) return at;
     return at ?? nowMs;
@@ -219,6 +213,15 @@ export function nextConnectedAt(
 function readRidesChipDismissed(): boolean {
   try {
     return globalThis.localStorage?.getItem(RIDES_CHIP_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function persistRidesChipDismissed(): boolean {
+  try {
+    globalThis.localStorage?.setItem(RIDES_CHIP_DISMISSED_KEY, "1");
+    return true;
   } catch {
     return false;
   }
@@ -252,9 +255,7 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
     set({ onboardingStartupSettled: settled });
   },
   dismissRidesChip() {
-    try {
-      globalThis.localStorage?.setItem(RIDES_CHIP_DISMISSED_KEY, "1");
-    } catch {}
+    persistRidesChipDismissed();
     set({ ridesChipDismissed: true });
   },
 });

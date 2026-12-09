@@ -1,7 +1,12 @@
 import { useEffect, useRef, type ReactElement } from "react";
 import type { DesktopCredentialSlot } from "../../onboarding/constants";
 import { registerCredentialDraft, releaseCredentialDraft } from "../../state/credential-drafts";
-import { placementId, SETUP_FIELD_CLASS, SETUP_LABEL_CLASS, type SetupPlacement } from "./SetupCard";
+import {
+  placementId,
+  SETUP_FIELD_CLASS,
+  SETUP_LABEL_CLASS,
+  type SetupPlacement,
+} from "./SetupCard";
 
 export function CredentialField(props: {
   readonly slot: DesktopCredentialSlot;

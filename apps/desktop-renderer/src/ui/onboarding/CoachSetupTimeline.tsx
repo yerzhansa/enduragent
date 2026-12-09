@@ -26,7 +26,9 @@ export function CoachSetupReceipt(props: { readonly receipt: CoachReceipt }): Re
   } else {
     const fixed = RECEIPT_PROVIDER_NAMES[receipt.provider];
     const label =
-      ONBOARDING_LLM_PROVIDER_LABELS[receipt.provider as keyof typeof ONBOARDING_LLM_PROVIDER_LABELS];
+      ONBOARDING_LLM_PROVIDER_LABELS[
+        receipt.provider as keyof typeof ONBOARDING_LLM_PROVIDER_LABELS
+      ];
     const message = label === undefined ? null : providerLabelMessage(label);
     const name = fixed ?? (message === null ? (label ?? receipt.provider) : say(message));
     text = say(COACH_RECEIPT_COPY.ai(name));

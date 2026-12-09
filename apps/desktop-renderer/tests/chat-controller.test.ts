@@ -752,7 +752,13 @@ describe("chat controller", () => {
 
   it("starts Coach before any AI is ready without calling the model", async () => {
     const fake = client(replies());
-    const { controller } = subject(fake, fake, async () => {}, async () => {}, () => false);
+    const { controller } = subject(
+      fake,
+      fake,
+      async () => {},
+      async () => {},
+      () => false,
+    );
 
     await controller.start();
 

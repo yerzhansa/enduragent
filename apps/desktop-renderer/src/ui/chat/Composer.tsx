@@ -334,7 +334,10 @@ export function Composer(props: {
                   className="gap-inset text-ink-3 disabled:text-ink-3 disabled:opacity-100"
                   aria-label={say("chat.composer.attach")}
                   disabled={
-                    actions === null || inputDisabled || !typingEnabled || attachmentSurface === null
+                    actions === null ||
+                    inputDisabled ||
+                    !typingEnabled ||
+                    attachmentSurface === null
                   }
                   onClick={() => void actions?.chooseAttachments()}
                 >

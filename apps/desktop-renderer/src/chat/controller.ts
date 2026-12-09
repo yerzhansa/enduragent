@@ -153,8 +153,7 @@ export function createChatController(input: ChatControllerInput): ChatController
   let activeDrainTask: Promise<void> | undefined;
   const bootProbes = idleBootProbes();
   let epoch = 0;
-  const canType = input.canType ?? (() => true);
-  const canDrain = input.canDrain ?? (() => true);
+  const { canType = () => true, canDrain = () => true } = input;
 
   const nextId = (prefix: "request" | "message"): string => `${prefix}-${++sequence}`;
   const refreshPlanLibraryBestEffort = (): Promise<void> =>
@@ -260,9 +259,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     const claimId = state.retryRequired?.claimId;
     state = reduceChatState(state, { type: "queue-snapshot", snapshot });
     if (state.retryRequired?.claimId !== claimId) queueMutationError = null;
-    if (stalledDrainHeadId !== null && state.queued[0]?.id !== stalledDrainHeadId) {
-      stalledDrainHeadId = null;
-    }
+    if (state.queued[0]?.id !== stalledDrainHeadId) stalledDrainHeadId = null;
     render();
   };
   const readPage = input.readTimelinePage ?? readEmptyTimeline;

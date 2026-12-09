@@ -25,8 +25,7 @@ export function coachAiOptions(input: {
 }): readonly CoachAiOption[] {
   const order: readonly CoachAiOption[] = ["claude-cli", "openrouter", "openai-codex"];
   return order.filter(
-    (option) =>
-      input.offered.includes(option) && (option !== "claude-cli" || input.claudeFound),
+    (option) => input.offered.includes(option) && (option !== "claude-cli" || input.claudeFound),
   );
 }
 

@@ -21,9 +21,21 @@ const BASE: CoachSetupInputs = {
 function everyInput(): readonly CoachSetupInputs[] {
   const inputs: CoachSetupInputs[] = [];
   for (const languageDone of [false, true])
-    for (const setupStatus of ["checking", "loaded", "unavailable"] as const satisfies readonly SetupStatus[])
-      for (const ai of ["none", "connecting", "connected"] as const satisfies readonly CoachAiConnection[])
-        for (const training of [null, "intervals", "files"] as const satisfies readonly (TrainingSource | null)[])
+    for (const setupStatus of [
+      "checking",
+      "loaded",
+      "unavailable",
+    ] as const satisfies readonly SetupStatus[])
+      for (const ai of [
+        "none",
+        "connecting",
+        "connected",
+      ] as const satisfies readonly CoachAiConnection[])
+        for (const training of [
+          null,
+          "intervals",
+          "files",
+        ] as const satisfies readonly (TrainingSource | null)[])
           for (const ridesChipDismissed of [false, true])
             for (const stamped of [false, true])
               inputs.push({
