@@ -52,11 +52,14 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.keyboard.type("/s");
       const sync = option(page, "/sync");
       const status = option(page, "/status");
-      await expect(sync, "/sync disappears from the menu instead of staying findable").toBeVisible();
-      await expect(sync, "/sync looks usable although intervals.icu is not connected").toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
+      await expect(
+        sync,
+        "/sync disappears from the menu instead of staying findable",
+      ).toBeVisible();
+      await expect(
+        sync,
+        "/sync looks usable although intervals.icu is not connected",
+      ).toHaveAttribute("aria-disabled", "true");
       await expect(sync, "/sync does not say why it cannot run").toContainText(REASON);
       const tone = await sync.evaluate((row) => {
         const probe = document.createElement("span");
@@ -69,7 +72,9 @@ for (const colorScheme of ["light", "dark"] as const) {
       });
       expect(tone.command, "/sync is not greyed").toBe(tone.ink2);
       await hold(page);
-      await page.screenshot({ path: testInfo.outputPath(`slash-sync-disabled-${colorScheme}.png`) });
+      await page.screenshot({
+        path: testInfo.outputPath(`slash-sync-disabled-${colorScheme}.png`),
+      });
 
       await expect(status).toHaveAttribute("aria-selected", "true");
       await page.keyboard.press("ArrowDown");
