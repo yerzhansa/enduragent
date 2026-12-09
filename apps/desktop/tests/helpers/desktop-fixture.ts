@@ -314,6 +314,7 @@ export async function launchDesktopFixture(input: {
   readonly seedConfig?: boolean;
   readonly sessionTimezonePinned?: false | "embedded" | "legacy";
   readonly extraEnv?: Readonly<Record<string, string>>;
+  readonly prepareHome?: (athleteHome: string) => Promise<void>;
   readonly invocations?: InvocationCoordinator;
   readonly scratchRoot?: string;
 }): Promise<RunningDesktopFixture> {
@@ -975,6 +976,7 @@ export async function launchDesktopFixture(input: {
   };
   let closed = false;
   try {
+    await input.prepareHome?.(athleteHome);
     await launchApplication();
   } catch (error) {
     closed = true;

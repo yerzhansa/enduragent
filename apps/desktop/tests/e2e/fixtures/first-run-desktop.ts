@@ -16,6 +16,7 @@ interface FirstRunDesktopFixtures {
 
 interface FirstRunDesktopOptions {
   readonly desktopExtraEnv: Readonly<Record<string, string>>;
+  readonly desktopPrepareHome: ((athleteHome: string) => Promise<void>) | undefined;
 }
 
 function response(value: unknown): readonly string[] {
@@ -100,7 +101,8 @@ function createFirstRunScript(): DesktopFixtureScript {
 
 export const test = base.extend<FirstRunDesktopFixtures & FirstRunDesktopOptions>({
   desktopExtraEnv: [{}, { option: true }],
-  firstRunDesktop: async ({ playwright, desktopExtraEnv }, use, testInfo) => {
+  desktopPrepareHome: [undefined, { option: true }],
+  firstRunDesktop: async ({ playwright, desktopExtraEnv, desktopPrepareHome }, use, testInfo) => {
     let fixture: RunningDesktopFixture | undefined;
     let browser: Browser | undefined;
     let page: Page | undefined;
@@ -116,6 +118,7 @@ export const test = base.extend<FirstRunDesktopFixtures & FirstRunDesktopOptions
         hidden: desktopFixtureWindowHidden(process.env.PWDEBUG),
         seedConfig: false,
         extraEnv: desktopExtraEnv,
+        prepareHome: desktopPrepareHome,
       });
       browser = await playwright.chromium.connectOverCDP(fixture.remoteDebuggingUrl);
       const context = browser.contexts()[0];

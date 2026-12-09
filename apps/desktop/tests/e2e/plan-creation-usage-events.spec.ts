@@ -14,7 +14,6 @@ import {
   TODAY,
 } from "../helpers/plan-creation-flow.js";
 import {
-  shareUsageData,
   startWorker,
   usageEventsEnv,
   type WorkerRecorder,
@@ -52,7 +51,6 @@ test("counts each Plan creation step once per creation, the accepted week and on
   );
   try {
     const { backend } = scenario;
-    await shareUsageData(scenario.page);
     await startCreation(scenario.page);
     await scenario.page.locator("[data-plan-creation-discard]").first().click();
     await scenario.page
