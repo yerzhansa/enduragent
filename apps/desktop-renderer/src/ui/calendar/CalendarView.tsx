@@ -1,7 +1,14 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, cn } from "@enduragent/ui";
 import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, type ReactElement } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type RefObject,
+} from "react";
 import { Page } from "../Page";
 import {
   calendarRows,
@@ -32,7 +39,14 @@ import { detailsEnding } from "../../calendar/details-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
 import { KeepingEasyBanner } from "./KeepingEasyBanner";
 import { SeasonStrip } from "./SeasonStrip";
-import { dockClass, dockedSheet, FTP_SHEET_PLACE } from "./sheet-frame";
+import {
+  DOCK_BREAKPOINT,
+  dockClass,
+  dockedSheet,
+  fillsPage,
+  FTP_SHEET_PLACE,
+  type DockedSheet,
+} from "./sheet-frame";
 import { WorkoutSheet } from "./WorkoutSheet";
 import { useCalendarText } from "./calendar-text";
 
@@ -463,6 +477,50 @@ function WeekReady(props: {
   );
 }
 
+const SHEET: Readonly<Record<DockedSheet, string>> = {
+  approve: "[data-approve-sheet]",
+  workout: "[data-workout-sheet]",
+  change: "[data-change-sheet]",
+  details: "[data-plan-details]",
+  ftp: "[data-ftp-sheet]",
+};
+
+const DOCK_STEPS = Object.values(DOCK_BREAKPOINT);
+
+function usePageWidth(): {
+  readonly page: RefObject<HTMLElement | null>;
+  readonly width: number | null;
+} {
+  const page = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const node = page.current;
+    if (node === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry === undefined) return;
+      const pageWidth = entry.contentRect.width;
+      setWidth(Math.max(0, ...DOCK_STEPS.filter((step) => step <= pageWidth)));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return { page, width };
+}
+
+function usePausedStepper(
+  page: RefObject<HTMLElement | null>,
+  docked: DockedSheet | null,
+  paused: boolean,
+): RefObject<HTMLDivElement | null> {
+  const stepper = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!paused || docked === null) return;
+    if (stepper.current?.contains(document.activeElement) !== true) return;
+    page.current?.querySelector<HTMLElement>(`${SHEET[docked]} h2[tabindex="-1"]`)?.focus();
+  }, [page, docked, paused]);
+  return stepper;
+}
+
 export function CalendarView(): ReactElement {
   const { say } = usePhrasebook();
   const state = useEnduragentStore((store) => store.calendar);
@@ -515,15 +573,19 @@ export function CalendarView(): ReactElement {
     change: read !== null && change.kind !== "closed",
     details: read !== null && details.kind !== "closed",
   });
+  const pageWidth = usePageWidth();
+  const paused = pageWidth.width !== null && fillsPage(docked, pageWidth.width);
+  const stepperRef = usePausedStepper(pageWidth.page, docked, paused);
   const subtitle = useSubtitle(read);
   const firstDay = rendererPlatformProjection().firstDayOfWeek;
   const stepper = (
-    <div className="flex shrink-0 flex-nowrap items-center gap-2">
+    <div ref={stepperRef} className="flex shrink-0 flex-nowrap items-center gap-2">
       <Button
         type="button"
         variant="outline"
         size="icon"
         aria-label={say("plan.calendar.previous")}
+        disabled={paused}
         onClick={() => {
           paging.athleteNavigates();
           actions?.previous();
@@ -534,6 +596,7 @@ export function CalendarView(): ReactElement {
       <Button
         type="button"
         variant="outline"
+        disabled={paused}
         onClick={() => {
           paging.athleteNavigates();
           actions?.today();
@@ -546,6 +609,7 @@ export function CalendarView(): ReactElement {
         variant="outline"
         size="icon"
         aria-label={say("plan.calendar.next")}
+        disabled={paused}
         onClick={() => {
           paging.athleteNavigates();
           actions?.next();
@@ -577,6 +641,7 @@ export function CalendarView(): ReactElement {
     );
   return (
     <Page
+      ref={pageWidth.page}
       title={say("sidebar.views.calendar")}
       {...(subtitle === undefined ? {} : { subtitle })}
       busy={state.kind === "loading" || (state.kind === "ready" && state.refresh === "refreshing")}
