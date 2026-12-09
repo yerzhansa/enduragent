@@ -238,7 +238,9 @@ export function ConversationTimeline(props: {
         firstDateKey={
           firstDivider?.kind === "divider" && firstDivider.divider.kind === "day"
             ? firstDivider.divider.dateKey
-            : null
+            : rows.length > 0 && setup.setupCard !== null
+              ? todayDateKey
+              : null
         }
       />
       <div className="chat-messages grid gap-7">

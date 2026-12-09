@@ -23,7 +23,7 @@ async function connectStubKey(page: Page): Promise<void> {
   await panel.locator("#onboarding-llm-provider-coach").click();
   await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
   await panel.locator("#credential-deepseek-coach").fill(STUB_KEY);
-  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await panel.locator("button", { hasText: /^Save$/u }).click();
   await expect(card.locator('[data-setup-row="ai"]')).toHaveCount(0, { timeout: 30_000 });
 }
 
@@ -67,7 +67,7 @@ test.describe("Coach opens with no setup gate", () => {
     await page.getByRole("button", { name: "Settings", exact: true }).first().click();
     await expect(shell).toHaveAttribute("data-view", "settings");
     await page.getByRole("button", { name: "Delete the DeepSeek credential" }).click();
-    await page.getByRole("button", { name: "Delete credential", exact: true }).click();
+    await page.getByRole("button", { name: "Confirm deletion of the DeepSeek credential" }).click();
     await expect(
       page.locator('[data-setup-host="settings"] [data-setup-row="ai"]'),
     ).not.toHaveAttribute("data-state", "ready", { timeout: 30_000 });
