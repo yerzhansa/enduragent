@@ -213,7 +213,6 @@ function openSetupOverMainIpc(keySlot: DesktopCredentialSlot = "openrouter") {
         surface = next;
       },
     },
-    onComplete: () => undefined,
     afterPaint: (callback) => {
       callback();
       return () => undefined;

@@ -1125,6 +1125,53 @@
       "status": "Tarkistetaan käyttöönottoa…",
       "subtitle": "Luetaan tälle tietokoneelle jo tallennettuja yhteyksiä. Tämä voi kestää hetken heti käynnistyksen jälkeen."
     },
+    "coach": {
+      "ai": {
+        "choose": "Valitse tekoäly",
+        "subtitle": "Valitse valmentajasi vastaukset kirjoittava tekoäly, myös ilmainen vaihtoehto.",
+        "title": "Valmentajan tekoäly"
+      },
+      "eyebrow": "Ota valmentaja käyttöön",
+      "picker": {
+        "apiKey": "Käytä sen sijaan API-avainta",
+        "chatgpt": {
+          "action": "Kirjaudu palvelulla {{chatgpt}}",
+          "hint": "{{chatgpt}} Plus- tai Pro-tilauksille."
+        },
+        "claude": {
+          "action": "Käytä työkalua {{claudeCode}}",
+          "badge": "Löytyi tietokoneelta {{computer}}",
+          "hint": "Käyttää Claude-tilaustasi tietokoneella {{computer}}, avainta ei tarvita."
+        },
+        "openrouter": {
+          "action": "Kirjaudu ilmaiseksi palvelulla {{openrouter}}",
+          "badge": "Suositeltu",
+          "hint": "Ilmainen tili, korttia ei tarvita.",
+          "infoNote": "{{openrouter}} palauttaa sinut yksityisen localhost-osoitteen kautta tietokoneella {{computer}}. Hyväksymissivu asettaa 10 $:n kulutusrajan, jota voit muuttaa.",
+          "infoStep1": "{{openrouter}} avautuu selaimeesi.",
+          "infoStep2": "Luo ilmainen tili Googlella, GitHubilla tai sähköpostilla.",
+          "infoStep3": "Hyväksy, niin palaat suoraan tänne.",
+          "infoTitle": "Näin {{openrouter}}-kirjautuminen toimii"
+        },
+        "title": "Valitse valmentajasi tekoäly"
+      },
+      "receipt": {
+        "ai": "Valmentajan tekoäly yhdistetty: {{provider}}",
+        "training": "Harjoitustiedot yhdistetty: {{source}}",
+        "trainingFiles": "Harjoitustiedot lisätty: lenkkitiedostot"
+      },
+      "rides": {
+        "dismiss": "Sulje"
+      },
+      "title": "Yhdistä tekoäly saadaksesi vastauksia valmentajalta",
+      "training": {
+        "connect": "Yhdistä {{intervalsLower}}",
+        "importFiles": "Tuo lenkkitiedostoja",
+        "optional": "Valinnainen",
+        "subtitle": "Lisää lenkkisi saadaksesi harjoitteluusi perustuvia neuvoja.",
+        "title": "Harjoitustiedot"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} ei saanut {{claudeCode}}-tarkistusta valmiiksi tietokoneella {{computer}}.",
       "configurationUnavailable": "Valmentajan valinnat eivät ole juuri nyt käytettävissä. Tarkista käyttöönotto-osio uudelleen.",

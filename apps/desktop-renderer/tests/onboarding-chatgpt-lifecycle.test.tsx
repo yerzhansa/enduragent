@@ -5,6 +5,7 @@ import {
   ONBOARDING_STATUS_COLD_START_TIMEOUT_MS,
   ONBOARDING_STATUS_RETRY_BASE_DELAY_MS,
 } from "../src/onboarding/status-read";
+import { coachSetup, setupReady } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import {
   chooseLane,
@@ -389,7 +390,8 @@ describe("ChatGPT onboarding lifecycle", () => {
     const wizard = mountWizard({ bridge });
     await wizard.open();
     expect(rowState("ai")).toBe("ready");
-    expect(useEnduragentStore.getState().onboarding.completionRequired).toBe(false);
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+    expect(coachSetup(useEnduragentStore.getState()).setupCard).toBeNull();
 
     bridge.chatGptStatus.mockResolvedValue({
       state: "configured",
@@ -404,7 +406,11 @@ describe("ChatGPT onboarding lifecycle", () => {
     expect(rowState("ai")).toBe("pending");
     expect(rowSubtitle("ai")).toBe("Powers your coach · sign-in expired, sign in again");
     expect(screen.getByRole("button", { name: "Sign in with ChatGPT" })).toBeEnabled();
-    expect(useEnduragentStore.getState().onboarding.completionRequired).toBe(false);
+    expect(setupReady(useEnduragentStore.getState())).toBe(false);
+    expect(coachSetup(useEnduragentStore.getState()).setupCard).toEqual({
+      status: "loaded",
+      trainingRow: false,
+    });
     wizard.controller.dispose();
   });
 });

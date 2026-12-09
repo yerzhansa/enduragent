@@ -32,7 +32,6 @@ import {
   type SetupLane,
 } from "../../onboarding/lanes";
 import { llmSelectionFromDraft, type LlmSelectionDraft } from "../../onboarding/selection";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@enduragent/ui";
 import {
   credentialChangesBlocked,
   repairRequiredCredential,
@@ -41,26 +40,24 @@ import {
   nonTelegramSettingsMutationActive,
   settingsMutationActive,
 } from "../../state/settings-slice";
+import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import {
-  AI_CANCEL_LABEL,
   AI_PANEL_ANNOUNCEMENTS,
   AI_ROW_TOOLTIP,
-  AI_SAVE_LABEL,
   AI_TRIGGER_LABELS,
-  API_KEY_PANEL_HINT,
   CHATGPT_CANCEL_LABEL,
   CHATGPT_CANCEL_SIGN_IN_LABEL,
   CHATGPT_PANEL_HINT,
   CHATGPT_REFUSAL_COPY,
   CLAUDE_CLI_RECHECK_LABEL,
-  ERROR_COPY,
+  COACH_SETUP_COPY,
   SETUP_LANE_LABELS,
   SETUP_LANE_MENU_HINTS,
   SETUP_MENU_LABEL,
   SETUP_ROW_CHECKING_SUBTITLE,
 } from "./copy";
-import { CredentialField } from "./CredentialField";
+import { ApiKeyPanel } from "./ApiKeyPanel";
 import { OpenRouterPanel, openRouterPanelState } from "./OpenRouterPanel";
 import {
   CredentialDeleteButton,
@@ -69,21 +66,9 @@ import {
   desktopCredentialId,
   type SetupCredentialEditDetail,
 } from "../settings/CredentialsSection";
-import {
-  SETUP_FIELD_CLASS,
-  SETUP_HINT_CLASS,
-  SETUP_LABEL_CLASS,
-  SETUP_SELECT_CLASS,
-} from "./SetupCard";
-import { SetupModelFields } from "./SetupModelFields";
-import { SetupError, SetupRow, SetupSubPanel } from "./SetupRow";
-import type { SetupPlacement } from "./OnboardingWizard";
-
-const ENDPOINT_MODE_COPY = [
-  ["automatic", msg("setup.ai.endpoint.automatic")],
-  ["default", msg("setup.ai.endpoint.default")],
-  ["custom", msg("setup.ai.endpoint.custom")],
-] as const;
+import { CoachAiPicker, claudeCliFound, coachAiOptions, type CoachAiOption } from "./CoachAiPicker";
+import { placementId, type SetupPlacement } from "./SetupCard";
+import { SetupError, setupErrorId, SetupRow, SetupSubPanel } from "./SetupRow";
 
 const MENU_ITEM_CLASS =
   "relative flex w-full cursor-pointer items-start rounded-md py-[7px] pr-[29px] pl-[9px] text-left text-ink outline-none data-highlighted:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]";
@@ -97,7 +82,8 @@ export function AiRow(props: {
   readonly placement: SetupPlacement;
 }): ReactElement {
   const { say, format } = usePhrasebook();
-  const { surface, actions } = props;
+  const { surface, actions, placement } = props;
+  const coach = placement === "coach";
   const wizard = surface.wizard;
   const configuration = surface.configuration;
   const draft = surface.draft;
@@ -131,6 +117,10 @@ export function AiRow(props: {
   const [operation, setOperation] = useState<"provider-requested" | "provider-running" | null>(
     null,
   );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const focusChooseAi = useRef(false);
+  const focusCardTitle = useRef(false);
+  const coachChooser = useEnduragentStore((state) => coachSetup(state).chooser);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const draftIsActive =
     surface.readiness.provider &&
@@ -159,6 +149,7 @@ export function AiRow(props: {
   const previousOpenRouterPhase = useRef(openRouter.signIn.phase);
   const closePanel = (): void => {
     actions?.openRouter.dismiss();
+    setPickerOpen(false);
     setPanelLane(null);
     setPicked(null);
     setRestoreDraft(null);
@@ -243,11 +234,21 @@ export function AiRow(props: {
     lane === "openrouter" &&
     (openRouter.signIn.phase !== "idle" ||
       (openRouterConnected && openRouter.credit === "never-paid"));
+  const coachSignIn =
+    !coach || panelLane !== null
+      ? null
+      : openRouter.signIn.phase !== "idle"
+        ? "openrouter"
+        : chatGptLoginPending || wizard.chatGptRuntimeState === "activating"
+          ? "chatgpt"
+          : null;
   const panel = repairRequired
     ? null
-    : (panelLane === "openai-codex" && chatGptPhase !== "ready") || autoChatGptPanel
+    : (panelLane === "openai-codex" && chatGptPhase !== "ready") ||
+        autoChatGptPanel ||
+        coachSignIn === "chatgpt"
       ? "chatgpt"
-      : panelLane === "openrouter" || autoOpenRouterPanel
+      : panelLane === "openrouter" || autoOpenRouterPanel || coachSignIn === "openrouter"
         ? "openrouter"
         : panelLane === "api-key"
           ? "api-key"
@@ -280,7 +281,7 @@ export function AiRow(props: {
   const keyProviders = apiKeyProviders(configuration);
   const keySlot = DESKTOP_CREDENTIAL_SLOTS.find((slot) => slot === draft?.provider.provider);
   const ownsError = errorSection(wizard.fixedError, surface.lastCommit) === "provider";
-  const describedBy = ownsError ? "onboarding-error" : undefined;
+  const describedBy = ownsError ? setupErrorId(placement) : undefined;
 
   const providerForLane = (next: SetupLane): string | null => {
     if (next !== "api-key") return next;
@@ -359,6 +360,30 @@ export function AiRow(props: {
     actions.startChatGptLogin();
   };
 
+  const useCoachAi = (option: CoachAiOption): void => {
+    if (actions === null || controlsDisabled) return;
+    setPickerOpen(false);
+    focusCardTitle.current = true;
+    choose(option);
+    if (option === "openrouter") actions.openRouter.start();
+    else if (option === "openai-codex" && !chatGptIsReady) actions.startChatGptLogin();
+  };
+
+  const coachOptions = coachAiOptions({
+    offered: lanes,
+    claudeFound: claudeCliFound(wizard.claudeCliState),
+  });
+  const shownPanel = panel ?? (coach && pickerOpen ? "picker" : null);
+
+  useEffect(() => {
+    if (focusChooseAi.current && shownPanel === null) triggerRef.current?.focus();
+    if (focusCardTitle.current && shownPanel !== "picker") {
+      document.getElementById(placementId("setup-panel-title", placement))?.focus();
+    }
+    focusChooseAi.current = false;
+    focusCardTitle.current = false;
+  }, [placement, shownPanel]);
+
   const chatGptPanel = chatGptPanelMessages(chatGptPhase, chatGptStored && !chatGptIsReady);
   const chatGptProblem = chatGptPhase === "activation-failed" || chatGptPhase === "sign-in-expired";
 
@@ -366,6 +391,7 @@ export function AiRow(props: {
     <>
       <SetupRow
         id="ai"
+        placement={placement}
         status={
           !statusKnown
             ? "none"
@@ -375,16 +401,45 @@ export function AiRow(props: {
                 ? "attention"
                 : "ready"
         }
-        title={typeof copy.title === "string" ? copy.title : say(copy.title)}
-        subtitle={say(copy.subtitle)}
-        announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
-        info={
-          <InfoTooltip label={say(AI_ROW_TOOLTIP.label)} title={say(AI_ROW_TOOLTIP.lead)}>
-            {say(AI_ROW_TOOLTIP.body)}
-          </InfoTooltip>
+        title={
+          coach
+            ? say(COACH_SETUP_COPY.aiTitle)
+            : typeof copy.title === "string"
+              ? copy.title
+              : say(copy.title)
         }
+        subtitle={
+          coach && statusKnown && !ready ? say(COACH_SETUP_COPY.aiSubtitle) : say(copy.subtitle)
+        }
+        announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
+        {...(coach
+          ? {}
+          : {
+              info: (
+                <InfoTooltip label={say(AI_ROW_TOOLTIP.label)} title={say(AI_ROW_TOOLTIP.lead)}>
+                  {say(AI_ROW_TOOLTIP.body)}
+                </InfoTooltip>
+              ),
+            })}
         trailing={
-          !statusKnown ? null : (
+          !statusKnown ? null : coach ? (
+            shownPanel === null && coachChooser === "setup-row" ? (
+              <Button
+                ref={triggerRef}
+                type="button"
+                variant="default"
+                size="sm"
+                data-setup-trigger="ai"
+                disabled={controlsDisabled}
+                onClick={() => {
+                  actions?.detectClaudeCli();
+                  setPickerOpen(true);
+                }}
+              >
+                {say(COACH_SETUP_COPY.chooseAi)}
+              </Button>
+            ) : null
+          ) : (
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Menu.Root>
                 <Menu.Trigger
@@ -396,8 +451,7 @@ export function AiRow(props: {
                   }
                   className={cn(
                     buttonVariants({
-                      variant:
-                        props.placement === "gate" || !hasDisplayedProvider ? "outline" : "ghost",
+                      variant: hasDisplayedProvider ? "ghost" : "outline",
                       size: "sm",
                     }),
                   )}
@@ -485,7 +539,7 @@ export function AiRow(props: {
         <CredentialDeleteConfirmation credential={primaryCredential} />
       ) : null}
       {panel === "chatgpt" ? (
-        <SetupSubPanel name="chatgpt">
+        <SetupSubPanel name="chatgpt" placement={placement}>
           <div className="flex min-w-0 flex-wrap items-center gap-x-7 gap-y-3">
             <span className="min-w-52 flex-1 text-xs leading-normal text-ink-2">
               {say(CHATGPT_PANEL_HINT)}
@@ -538,13 +592,30 @@ export function AiRow(props: {
               {say(CHATGPT_REFUSAL_COPY[wizard.chatGptRefusal])}
             </p>
           ) : null}
-          <SetupError surface={surface} section="provider" />
+          <SetupError surface={surface} section="provider" placement={placement} />
         </SetupSubPanel>
+      ) : null}
+      {shownPanel === "picker" ? (
+        <CoachAiPicker
+          options={coachOptions}
+          apiKeyOffered={lanes.includes("api-key")}
+          disabled={controlsDisabled}
+          onUse={useCoachAi}
+          onApiKey={() => {
+            focusCardTitle.current = true;
+            choose("api-key");
+          }}
+          onCancel={() => {
+            focusChooseAi.current = true;
+            setPickerOpen(false);
+          }}
+        />
       ) : null}
       {panel === "openrouter" ? (
         <OpenRouterPanel
           surface={surface}
           actions={actions}
+          placement={placement}
           state={openRouterPanelState(openRouter, {
             connected: openRouterConnected,
             picked: panelLane === "openrouter",
@@ -555,154 +626,21 @@ export function AiRow(props: {
         />
       ) : null}
       {panel === "api-key" ? (
-        <SetupSubPanel name="api-key">
-          {configuration === null || draft === null ? (
-            <p className="text-sm text-ink-2">{say(ERROR_COPY["configuration-unavailable"])}</p>
-          ) : (
-            <>
-              <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-llm-provider">
-                {say("setup.ai.provider")}
-              </label>
-              <Select
-                disabled={controlsDisabled}
-                items={keyProviders.map((entry) => ({
-                  value: entry.provider,
-                  label: providerLabel(ONBOARDING_LLM_PROVIDER_LABELS[entry.provider]),
-                }))}
-                value={draft.provider.provider}
-                onValueChange={(value) => {
-                  if (value !== null) actions?.selectProvider(value);
-                }}
-              >
-                <SelectTrigger id="onboarding-llm-provider" className={SETUP_SELECT_CLASS}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="start">
-                  {keyProviders.map((entry) => (
-                    <SelectItem key={entry.provider} value={entry.provider}>
-                      {providerLabel(ONBOARDING_LLM_PROVIDER_LABELS[entry.provider])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {keySlot === undefined ? null : (
-                <div className="mt-[11px]">
-                  <CredentialField
-                    slot={keySlot}
-                    label={say("setup.ai.credentialLabel", {
-                      provider: providerLabel(
-                        ONBOARDING_LLM_PROVIDER_LABELS[draft.provider.provider],
-                      ),
-                    })}
-                    disabled={controlsDisabled}
-                    {...(describedBy === undefined ? {} : { describedBy })}
-                    onEnter={save}
-                  />
-                </div>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={controlsDisabled}
-                  aria-label={say(AI_CANCEL_LABEL)}
-                  onClick={() => revert()}
-                >
-                  {say("common.cancel")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  disabled={controlsDisabled}
-                  aria-label={say(AI_SAVE_LABEL)}
-                  onClick={save}
-                >
-                  {say("common.save")}
-                </Button>
-              </div>
-              <span className={SETUP_HINT_CLASS}>{say(API_KEY_PANEL_HINT)}</span>
-              <details className="mt-2">
-                <summary className="cursor-pointer py-1.5 text-xs text-ink-2">
-                  {say("setup.ai.advanced")}
-                </summary>
-                <div className="grid gap-[11px] pt-1.5">
-                  <SetupModelFields
-                    draft={draft}
-                    active={configuration.active}
-                    actions={actions}
-                    disabled={controlsDisabled}
-                    describedBy={describedBy}
-                    onSwitch={(model) => {
-                      actions?.selectModel(model);
-                      save();
-                    }}
-                  />
-                  {draft.provider.defaultBaseUrl === undefined ? null : (
-                    <>
-                      <div>
-                        <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-endpoint-mode">
-                          {say("setup.ai.endpoint.title")}
-                        </label>
-                        <Select
-                          disabled={controlsDisabled}
-                          items={ENDPOINT_MODE_COPY.map(([value, label]) => ({
-                            value,
-                            label: say(label),
-                          }))}
-                          value={draft.endpointMode}
-                          onValueChange={(value) => {
-                            if (value !== null) actions?.setEndpointMode(value);
-                          }}
-                        >
-                          <SelectTrigger
-                            id="onboarding-endpoint-mode"
-                            className={SETUP_SELECT_CLASS}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent align="start">
-                            {ENDPOINT_MODE_COPY.map(([value, entry]) => (
-                              <SelectItem key={value} value={value}>
-                                {say(entry)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      {draft.endpointMode === "custom" ? (
-                        <div>
-                          <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-custom-endpoint">
-                            {say("setup.ai.endpoint.customTitle")}
-                          </label>
-                          <input
-                            id="onboarding-custom-endpoint"
-                            className={SETUP_FIELD_CLASS}
-                            type="url"
-                            autoComplete="off"
-                            maxLength={4096}
-                            disabled={controlsDisabled}
-                            value={draft.customEndpoint}
-                            aria-describedby={describedBy}
-                            onChange={(event) => {
-                              actions?.setCustomEndpoint(event.target.value);
-                            }}
-                          />
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-              </details>
-            </>
-          )}
-          <SetupError surface={surface} section="provider" />
-        </SetupSubPanel>
+        <ApiKeyPanel
+          surface={surface}
+          actions={actions}
+          placement={placement}
+          keyProviders={keyProviders}
+          keySlot={keySlot}
+          describedBy={describedBy}
+          controlsDisabled={controlsDisabled}
+          onSave={save}
+          onRevert={() => revert()}
+        />
       ) : null}
       {panel === null && ownsError ? (
-        <SetupSubPanel name="ai-error">
-          <SetupError surface={surface} section="provider" />
+        <SetupSubPanel name="ai-error" placement={placement}>
+          <SetupError surface={surface} section="provider" placement={placement} />
         </SetupSubPanel>
       ) : null}
     </>

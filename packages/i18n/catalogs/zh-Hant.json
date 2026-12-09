@@ -1120,6 +1120,53 @@
       "status": "正在檢查初始設定…",
       "subtitle": "正在讀取此電腦上已儲存的連線。剛啟動時可能需要稍候。"
     },
+    "coach": {
+      "ai": {
+        "choose": "選擇 AI",
+        "subtitle": "選擇為教練撰寫回覆的 AI，包括免費選項。",
+        "title": "教練 AI"
+      },
+      "eyebrow": "設定教練",
+      "picker": {
+        "apiKey": "改用 API 金鑰",
+        "chatgpt": {
+          "action": "使用 {{chatgpt}} 登入",
+          "hint": "適用於 {{chatgpt}} Plus 或 Pro 方案。"
+        },
+        "claude": {
+          "action": "使用 {{claudeCode}}",
+          "badge": "已在 {{computer}} 上找到",
+          "hint": "使用 {{computer}} 上的 Claude 訂閱，不需要金鑰。"
+        },
+        "openrouter": {
+          "action": "使用 {{openrouter}} 免費登入",
+          "badge": "建議",
+          "hint": "免費帳號，不需要信用卡。",
+          "infoNote": "{{openrouter}} 會透過 {{computer}} 上的私人位址（localhost）將你帶回此處。授權頁面會設定 10 美元的消費上限，你可以變更。",
+          "infoStep1": "{{openrouter}} 會在瀏覽器中開啟。",
+          "infoStep2": "使用 Google、GitHub 或電子郵件建立免費帳號。",
+          "infoStep3": "授權後會直接回到這裡。",
+          "infoTitle": "{{openrouter}} 登入方式"
+        },
+        "title": "選擇教練使用的 AI"
+      },
+      "receipt": {
+        "ai": "教練 AI 已連結：{{provider}}",
+        "training": "訓練資料已連結：{{source}}",
+        "trainingFiles": "訓練資料已新增：騎乘檔案"
+      },
+      "rides": {
+        "dismiss": "關閉"
+      },
+      "title": "連結 AI 以取得教練回覆",
+      "training": {
+        "connect": "連結 {{intervalsLower}}",
+        "importFiles": "匯入騎乘檔案",
+        "optional": "選用",
+        "subtitle": "新增騎乘資料，取得依據訓練狀況的建議。",
+        "title": "訓練資料"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} 無法完成對 {{computer}} 上 {{claudeCode}} 的檢查。",
       "configurationUnavailable": "目前無法使用教練選項。請再次檢查初始設定區。",

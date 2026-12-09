@@ -3,6 +3,7 @@ import { canonicalJson } from "@enduragent/kernel/archive";
 import { createPlanChangeRepository, type PlanChangeEnvelope } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
+import { planTotals } from "@enduragent/sport-cycling";
 import type { PlanChangeHost } from "./plan-change-operations.js";
 
 export interface WorkoutEdit {
@@ -44,14 +45,6 @@ export function draftIdOf(structureJson: string): string | null {
 export async function sha256(text: string): Promise<string> {
   const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function totals(draft: Draft) {
-  const weeks = draft.weeks.map((week) => ({
-    number: week.number,
-    minutes: week.workouts.reduce((sum, workout) => sum + workout.minutes, 0),
-  }));
-  return { plan: weeks.reduce((sum, week) => sum + week.minutes, 0), weeks };
 }
 
 function edited(
@@ -141,7 +134,7 @@ export async function applyWorkoutEdits(
           title: input.title,
           intent: input.intent,
           diff: result.diff,
-          totals: { before: totals(draft), after: totals(result.after) },
+          totals: { before: planTotals(draft), after: planTotals(result.after) },
           supersedes: null,
           premises: [],
           confidence: "Confirmed update",

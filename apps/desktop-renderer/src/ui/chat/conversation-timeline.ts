@@ -10,7 +10,10 @@ export type ConversationProjection =
   | { readonly kind: "plan-change-receipt"; readonly id: string }
   | { readonly kind: "plan-change-check"; readonly id: string }
   | { readonly kind: "coach-card"; readonly id: string }
-  | { readonly kind: "coach-progress" };
+  | { readonly kind: "coach-progress" }
+  | { readonly kind: "setup" }
+  | { readonly kind: "rides-chip" }
+  | { readonly kind: "receipt"; readonly id: string };
 
 export interface PendingNavigation {
   readonly key: `plan-creation:${string}` | `plan-change:${string}` | `coach-decision:${string}`;

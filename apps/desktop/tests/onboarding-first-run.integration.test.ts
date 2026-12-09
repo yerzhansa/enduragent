@@ -205,6 +205,15 @@ function makeScript(): DesktopFixtureScript {
       }
       if (request.method === "plan.calendar") return response(activityReviewReply(request.params));
       if (request.method === "getTimelinePage") return response(EMPTY_TIMELINE_PAGE);
+      if (request.method === "getConversationMigration") {
+        return response({ schemaVersion: 1, status: "empty" });
+      }
+      if (request.method === "getConversationHistory") {
+        return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
+      }
+      if (request.method === "listPlanningRequests") {
+        return response({ deliveries: [], planCreation: null });
+      }
       if (request.method === "getUnitsPreference") {
         return response({ value: "metric", source: "default" });
       }
@@ -257,7 +266,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
     { width: 1440, height: 900, colorScheme: "light", reducedMotion: false },
     { width: 800, height: 700, colorScheme: "dark", reducedMotion: true },
   ] as const)(
-    "finishes file-only onboarding into working Chat and Activity review pages at $width in $colorScheme",
+    "opens on Coach, connects an AI from the Setup card and keeps Chat and Activity review working at $width in $colorScheme",
     async (appearance) => {
       const fixture = await launchDesktopFixture({
         script: makeScript(),
@@ -266,54 +275,50 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
       });
       fixtures.push(fixture);
       const observed = await fixture.evaluate<{
-        readonly trainingSubtitle: string;
-        readonly trainingRowState: string | null;
-        readonly readiness: string;
-        readonly startEnabled: boolean;
-        readonly completionStored: boolean;
         readonly present: boolean;
-        readonly chatSetup: boolean;
+        readonly aiRowState: string | null;
+        readonly trainingRowAbsent: boolean;
         readonly scrimAbsent: boolean;
         readonly modalAbsent: boolean;
         readonly title: string;
-        readonly escapeStayed: boolean;
-        readonly shellReplaced: boolean;
+        readonly shellKept: boolean;
         readonly finished: boolean;
-        readonly shellRestored: boolean;
         readonly chatWorking: boolean;
+        readonly trainingSubtitle: string;
+        readonly trainingRowState: string | null;
+        readonly shellRestored: boolean;
         readonly activityReviewReady: boolean;
         readonly rideListed: boolean;
         readonly syncNeedsAttention: boolean;
       }>(`
       const deadline = Date.now() + 10000;
-      const setupSelector =
-        '[data-shell="gate"][data-onboarding="settled"] [data-setup-host="gate"]';
-      while (!document.querySelector(setupSelector) && Date.now() < deadline) {
+      const cardSelector =
+        '[data-shell="app"][data-view="chat"][data-onboarding="settled"] [data-coach-card="setup"]';
+      while (!document.querySelector(cardSelector) && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
-      const trainingSubtitle = document.querySelector('[data-setup-row="training"] [data-setup-row-subtitle]')?.textContent ?? "";
-      const trainingRowState = document.querySelector('[data-setup-row="training"]')?.getAttribute("data-state") ?? null;
-      const page = document.querySelector(setupSelector);
-      const present = page !== null;
-      const chatSetup = document.querySelector(setupSelector) !== null;
+      const card = document.querySelector(cardSelector);
+      const present = card !== null;
+      const aiRowState =
+        card?.querySelector('[data-setup-row="ai"]')?.getAttribute("data-state") ?? null;
+      const trainingRowAbsent = card?.querySelector('[data-setup-row="training"]') === null;
       const scrimAbsent = document.querySelector(".onboarding-scrim") === null;
       const modalAbsent =
-        page?.getAttribute("role") !== "dialog" && page?.hasAttribute("aria-modal") !== true;
-      const title = document.querySelector("#setup-panel-title")?.textContent ?? "";
-      page?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      const escapeStayed = document.querySelector(setupSelector) !== null;
-      const shellReplaced =
-        document.querySelector('nav[aria-label="Main navigation"]') === null &&
-        document.querySelector("textarea#message") === null;
-      const button = (label) =>
-        Array.from(document.querySelectorAll(".setup-panel button")).find(
+        card?.getAttribute("role") !== "dialog" && card?.hasAttribute("aria-modal") !== true;
+      const title = document.querySelector("#setup-panel-title-coach")?.textContent ?? "";
+      const shellKept =
+        document.querySelector('nav[aria-label="Main navigation"]') !== null &&
+        document.querySelector("textarea#message") !== null;
+      const buttonIn = (root, label) =>
+        Array.from(root?.querySelectorAll("button") ?? []).find(
           (entry) => entry.textContent?.trim() === label,
         );
       const panelButton = (name, label) =>
-        Array.from(
-          document.querySelectorAll('[data-setup-panel="' + name + '"] button'),
-        ).find((entry) => entry.textContent?.trim() === label);
+        buttonIn(document.querySelector('[data-setup-panel="' + name + '"]'), label);
+      const navButton = (label) =>
+        Array.from(document.querySelectorAll('nav[aria-label="Main navigation"] button')).find(
+          (entry) => entry.textContent?.trim() === label,
+        );
       const waitFor = async (selector) => {
         const stepDeadline = Date.now() + 10000;
         while (document.querySelector(selector) === null && Date.now() < stepDeadline) {
@@ -344,26 +349,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
         setter?.call(input, value);
         input.dispatchEvent(new Event("input", { bubbles: true }));
       };
-      document.querySelector('[data-setup-trigger="ai"]')?.click();
-      await waitFor('[data-lane="api-key"]');
-      document.querySelector('[data-lane="api-key"]')?.click();
-      await waitFor('[data-setup-panel="api-key"]');
+      buttonIn(card, "Choose AI")?.click();
+      await waitFor('[data-coach-card="setup"] [data-setup-panel="ai-picker"]');
+      buttonIn(card, "Use an API key instead")?.click();
+      await waitFor('[data-coach-card="setup"] [data-setup-panel="api-key"]');
       fill('input[data-slot="anthropic"]', "synthetic-model-key");
       panelButton("api-key", "Save")?.click();
-      await waitGone('[data-setup-panel="api-key"]');
-      document.querySelector('[data-setup-trigger="training"]')?.click();
-      const trainingPanel = await waitFor('[data-setup-panel="training"]');
-      if (panelButton("training", "Sign in with Intervals.icu") === undefined) {
-        throw new Error("missing Sign in with Intervals.icu action");
-      }
-      if (trainingPanel.querySelector('input[data-slot="intervals-icu"]') !== null) {
-        throw new Error("unexpected Intervals.icu credential input");
-      }
-      await waitFor('[data-setup-readiness="2"]');
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      const readiness = document.querySelector("[data-setup-readiness]")?.textContent ?? "";
-      const startEnabled = button("Start coaching")?.disabled === false;
-      button("Start coaching")?.click();
+      await waitGone('[data-coach-card="setup"]');
       const chatDeadline = Date.now() + 10000;
       const chatReady = () => {
         const composer = document.querySelector(
@@ -378,13 +370,28 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
       while (!chatReady() && Date.now() < chatDeadline) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
+      const finished = document.querySelector("[data-setup-host]") === null;
       const composer = document.querySelector(
         '[data-view="chat"][data-onboarding="settled"] textarea#message',
       );
-      const reviewNav = Array.from(
-        document.querySelectorAll('nav[aria-label="Main navigation"] button'),
-      ).find((entry) => entry.textContent?.trim() === "Activity review");
-      reviewNav?.click();
+      const chatWorking = composer !== null && composer.disabled === false;
+      navButton("Settings")?.click();
+      const trainingRowSelector = '[data-setup-host="settings"] [data-setup-row="training"]';
+      const trainingRow = await waitFor(trainingRowSelector);
+      const trainingSubtitle =
+        trainingRow.querySelector("[data-setup-row-subtitle]")?.textContent ?? "";
+      const trainingRowState = trainingRow.getAttribute("data-state");
+      document
+        .querySelector('[data-setup-host="settings"] [data-setup-trigger="training"]')
+        ?.click();
+      const trainingPanel = await waitFor('[data-setup-host="settings"] [data-setup-panel="training"]');
+      if (panelButton("training", "Sign in with Intervals.icu") === undefined) {
+        throw new Error("missing Sign in with Intervals.icu action");
+      }
+      if (trainingPanel.querySelector('input[data-slot="intervals-icu"]') !== null) {
+        throw new Error("unexpected Intervals.icu credential input");
+      }
+      navButton("Activity review")?.click();
       const reviewDeadline = Date.now() + 10000;
       const reviewPage = () => document.querySelector('section[aria-label="Activity review"]');
       while (
@@ -396,21 +403,18 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
       const review = reviewPage();
       const syncChip = document.querySelector(".sync-chip");
       return {
-        trainingSubtitle,
-        trainingRowState,
-        readiness,
-        startEnabled,
-        completionStored: localStorage.getItem("enduragent.desktop.onboarding") === '{"version":1,"completed":true}',
         present,
-        chatSetup,
+        aiRowState,
+        trainingRowAbsent,
         scrimAbsent,
         modalAbsent,
         title,
-        escapeStayed,
-        shellReplaced,
-        finished: document.querySelector("[data-setup-host]") === null,
+        shellKept,
+        finished,
+        chatWorking,
+        trainingSubtitle,
+        trainingRowState,
         shellRestored: document.querySelector('nav[aria-label="Main navigation"]') !== null,
-        chatWorking: composer !== null && composer.disabled === false,
         activityReviewReady:
           review !== null &&
           review.getAttribute("aria-busy") !== "true" &&
@@ -422,21 +426,18 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
       };
     `);
       expect(observed).toEqual({
-        trainingSubtitle: "Rides saved on this Mac · connect to sync new ones",
-        trainingRowState: "ready",
-        readiness: "2 of 2 required ready",
-        startEnabled: true,
-        completionStored: true,
         present: true,
-        chatSetup: true,
+        aiRowState: "pending",
+        trainingRowAbsent: true,
         scrimAbsent: true,
         modalAbsent: true,
-        title: "Get your coach running before you can chat",
-        escapeStayed: true,
-        shellReplaced: true,
+        title: "Connect an AI to get coach replies",
+        shellKept: true,
         finished: true,
-        shellRestored: true,
         chatWorking: true,
+        trainingSubtitle: "Rides saved on this Mac · connect to sync new ones",
+        trainingRowState: "ready",
+        shellRestored: true,
         activityReviewReady: true,
         rideListed: true,
         syncNeedsAttention: false,

@@ -178,7 +178,10 @@ test("Delete history › Everything removes Plan Change cards and Undo, keeps th
     .getByRole("button", { name: "Calendar", exact: true })
     .click();
   await expect(
-    page.getByText(seededPlanName, { exact: false }).first(),
+    page
+      .getByRole("region", { name: "Calendar", exact: true })
+      .getByText(seededPlanName, { exact: false })
+      .first(),
     "the Active Plan stays on the Calendar",
   ).toBeVisible({ timeout: 30_000 });
   await shot("04-calendar-after-delete");

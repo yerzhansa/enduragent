@@ -203,7 +203,7 @@ function launch(listPlanningRequests: () => Promise<PlanningRequestsRead> = read
     refreshTrainingContext: vi.fn().mockResolvedValue(undefined),
     refreshSpend: vi.fn().mockResolvedValue(undefined),
     readTimelinePage: async () => oldTranscript,
-    canChat: () => true,
+    canDrain: () => true,
   });
   return { controller, call };
 }

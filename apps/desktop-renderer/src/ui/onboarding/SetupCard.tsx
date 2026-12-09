@@ -1,5 +1,11 @@
 import type { ReactElement, ReactNode } from "react";
 
+export type SetupPlacement = "coach" | "settings";
+
+export function placementId(base: string, placement: SetupPlacement): string {
+  return `${base}-${placement}`;
+}
+
 export const SETUP_CARD_CLASS =
   "rounded-xl border border-line bg-surface shadow-elev-1 [&>*+*]:border-t [&>*+*]:border-line [&>*:first-child]:rounded-t-xl [&>*:last-child]:rounded-b-xl";
 

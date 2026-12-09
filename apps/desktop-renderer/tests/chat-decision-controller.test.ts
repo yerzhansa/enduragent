@@ -88,7 +88,7 @@ function subject(
   decisionRead?:
     | Promise<CoachDecisionReadModel | null>
     | (() => Promise<CoachDecisionReadModel | null>),
-  canChat?: () => boolean,
+  canDrain?: () => boolean,
   refreshTrainingContext: () => Promise<void> = async () => {},
 ) {
   const states: ChatState[] = [];
@@ -197,7 +197,7 @@ function subject(
     refreshTrainingContext,
     refreshSpend: async () => {},
     initialQueueSnapshot: { schemaVersion: 1, revision: 0, items: [] },
-    ...(canChat === undefined ? {} : { canChat }),
+    ...(canDrain === undefined ? {} : { canDrain }),
   });
   const submittedController = {
     ...controller,
@@ -332,6 +332,79 @@ describe("Coach decision controller", () => {
     await controller.capLifted();
 
     expect(resumes).toEqual(["resumeCoachDecision", "resumeCoachDecision"]);
+  });
+
+  it("waits to resume a saved choice until an AI is ready, then resumes it once", async () => {
+    const pending: CoachDecisionReadModel = {
+      ...unanswered(),
+      status: "answered",
+      answer: { kind: "option", optionId: "recovery" },
+      consequence: "Tomorrow becomes a recovery day.",
+      continuation: { continuationId: "continuation-1", status: "pending" },
+    };
+    const resumes: string[] = [];
+    let aiReady = false;
+    const { controller } = subject(
+      pending,
+      async (method, options) => {
+        resumes.push(method);
+        const result = {
+          decision: { ...pending, continuation: { status: "done" } },
+          resumed: true,
+        };
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 2, result });
+        return result;
+      },
+      undefined,
+      () => aiReady,
+    );
+    await controller.start();
+    expect(resumes).toEqual([]);
+
+    aiReady = true;
+    await controller.resume();
+    await controller.resume();
+
+    expect(resumes).toEqual(["resumeCoachDecision"]);
+  });
+
+  it("retries a failed launch read of the decision once when the AI becomes ready", async () => {
+    let reads = 0;
+    const { controller, call, controls } = subject(null, undefined, async () => {
+      reads += 1;
+      if (reads === 1) throw new Error("synthetic decision read failure");
+      return null;
+    });
+    await controller.start();
+    expect(controls.at(-1)?.decisionLoadError).toContain("saved Coach question");
+
+    await controller.resume();
+
+    const decisionReads = call.mock.calls.filter(([method]) => method === "getCoachDecision");
+    expect(decisionReads).toHaveLength(2);
+    expect(controls.at(-1)?.decisionLoadError).toBeNull();
+  });
+
+  it("retries once when the AI becomes ready while the failing launch read is still running", async () => {
+    let reads = 0;
+    let failFirst!: () => void;
+    const { controller, call, controls } = subject(null, undefined, () => {
+      reads += 1;
+      if (reads > 1) return Promise.resolve(null);
+      return new Promise((_resolve, reject) => {
+        failFirst = () => reject(new Error("synthetic decision read failure"));
+      });
+    });
+    const starting = controller.start();
+    await vi.waitFor(() => expect(reads).toBe(1));
+
+    const resuming = controller.resume();
+    failFirst();
+    await Promise.all([starting, resuming]);
+
+    const decisionReads = call.mock.calls.filter(([method]) => method === "getCoachDecision");
+    expect(decisionReads).toHaveLength(2);
+    expect(controls.at(-1)?.decisionLoadError).toBeNull();
   });
 
   it("skips without starting a continuation", async () => {

@@ -132,7 +132,7 @@ class DecisionContinuationBackend {
   private store: (SqlStore & MigratorStore) | undefined;
   private desktop: DesktopConversation | undefined;
   private engine: CoachEngine | undefined;
-  private failNextDecisionLoad = false;
+  private failingDecisionLoads = 0;
   private instant = Date.UTC(1998, 7, 24, 8);
   private idSequence = 0;
 
@@ -147,8 +147,8 @@ class DecisionContinuationBackend {
         const request = value as ScriptRequest;
         this.calls.push(request);
         if (request.method === "getCoachDecision") {
-          if (this.failNextDecisionLoad) {
-            this.failNextDecisionLoad = false;
+          if (this.failingDecisionLoads > 0) {
+            this.failingDecisionLoads -= 1;
             this.decisionLoadFailures += 1;
             throw new Error("synthetic decision hydration failure");
           }
@@ -318,10 +318,10 @@ class DecisionContinuationBackend {
     });
   }
 
-  async reopen(failDecisionLoad: boolean): Promise<void> {
+  async reopen(failingDecisionLoads: number): Promise<void> {
     await this.close();
     await this.open();
-    this.failNextDecisionLoad = failDecisionLoad;
+    this.failingDecisionLoads = failingDecisionLoads;
   }
 
   async close(): Promise<void> {
@@ -1053,7 +1053,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         ]);
         expect(backend.providerCalls).toBe(1);
 
-        await fixture.relaunch(() => backend.reopen(true));
+        await fixture.relaunch(() => backend.reopen(2));
         const failedLoad = await readLoadFailure(fixture);
         await checkpoint(fixture, "dec-02-reconnect-required");
         expect(failedLoad).toEqual({
@@ -1068,7 +1068,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           partialDelivery: "interrupted",
           attachmentErrorCount: 0,
         });
-        expect(backend.decisionLoadFailures).toBe(1);
+        expect(backend.decisionLoadFailures).toBe(2);
         expect(backend.providerCalls).toBe(1);
         expect(backend.calls.filter(({ method }) => method === "resumeCoachDecision")).toHaveLength(
           0,
@@ -1115,13 +1115,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         ]);
         expect(backend.providerCalls).toBe(2);
 
-        await fixture.relaunch(() => backend.reopen(false));
+        await fixture.relaunch(() => backend.reopen(0));
         const cleanRelaunch = await readCompleted(fixture);
         await checkpoint(fixture, "dec-02-clean-relaunch");
         expect(cleanRelaunch).toEqual(completedSurface);
         expect((await backend.snapshot()).decision).toEqual(completed.decision);
         expect(backend.providerCalls).toBe(2);
-        expect(backend.decisionLoadFailures).toBe(1);
+        expect(backend.decisionLoadFailures).toBe(2);
 
         const answerCalls = backend.calls.filter(({ method }) => method === "answerCoachDecision");
         const stopCalls = backend.calls.filter(({ method }) => method === "stopChat");
@@ -1143,7 +1143,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           chatId,
           decisionId,
         } satisfies ResumeCoachDecisionRpcParams);
-        expect(decisionReads).toHaveLength(4);
+        expect(decisionReads).toHaveLength(5);
         expect(decisionReads.every(({ params }) => params.chatId === chatId)).toBe(true);
 
         expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });

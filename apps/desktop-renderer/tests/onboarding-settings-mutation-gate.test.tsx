@@ -1,16 +1,28 @@
-import { act, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { onboardingCredentialMutationsBlocked } from "../src/state/onboarding-slice";
+import {
+  onboardingCredentialMutationsBlocked,
+  setupSignInBlocked,
+} from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
-import { SetupPanel } from "../src/ui/onboarding/OnboardingWizard";
-import { mountWizard, primaryButton, resetOnboardingStore, testBridge } from "./onboarding-harness";
+import { SettingsSetupPanel } from "../src/ui/onboarding/SettingsSetupPanel";
+import { mountWizard, resetOnboardingStore, testBridge } from "./onboarding-harness";
 
 function readyBridge() {
   const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
   bridge.getSetupStatus = vi.fn(async () => ({
     schemaVersion: 1 as const,
     durableTrainingData: true,
+  }));
+  return bridge;
+}
+
+function noAiBridge() {
+  const bridge = readyBridge();
+  bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
+  bridge.getSetupStatus = vi.fn(async () => ({
+    schemaVersion: 1 as const,
+    durableTrainingData: false,
   }));
   return bridge;
 }
@@ -29,32 +41,39 @@ function setupTrigger(id: "ai" | "training"): HTMLButtonElement {
 
 describe("onboarding settings mutation gate", () => {
   beforeEach(() => resetOnboardingStore());
-  afterEach(() => resetOnboardingStore());
+  afterEach(() => {
+    setSavingOwners([]);
+    resetOnboardingStore();
+  });
 
-  it("finishes setup while Telegram saves", async () => {
-    const user = userEvent.setup();
-    const bridge = readyBridge();
-    const onComplete = vi.fn();
+  it("lets setup sign in while Telegram saves", async () => {
     setSavingOwners(["telegram"]);
+    const bridge = noAiBridge();
     const wizard = mountWizard({
       bridge,
-      onComplete,
+      placement: "coach",
       credentialMutationsBlocked: () =>
         onboardingCredentialMutationsBlocked(useEnduragentStore.getState()),
     });
     await wizard.open();
 
-    await waitFor(() => expect(primaryButton()).toBeEnabled());
-    expect(screen.getByText("2 of 2 required ready")).toBeVisible();
-    await user.click(primaryButton());
+    expect(onboardingCredentialMutationsBlocked(useEnduragentStore.getState())).toBe(false);
+    expect(setupSignInBlocked(useEnduragentStore.getState())).toBe(false);
+    await act(async () => {
+      wizard.controller.connectTrainingData();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(bridge.signInWithIntervals).toHaveBeenCalledOnce());
 
-    await waitFor(() => expect(onComplete).toHaveBeenCalledOnce());
+    act(() => setSavingOwners(["session"]));
+    expect(onboardingCredentialMutationsBlocked(useEnduragentStore.getState())).toBe(true);
+    expect(setupSignInBlocked(useEnduragentStore.getState())).toBe(true);
     wizard.controller.dispose();
   });
 
-  it("keeps required Chat controls available only for the exact Telegram owner", async () => {
+  it("keeps Coach setup controls available only for the exact Telegram owner", async () => {
     setSavingOwners(["telegram"]);
-    const wizard = mountWizard({ bridge: readyBridge() });
+    const wizard = mountWizard({ bridge: noAiBridge(), placement: "coach" });
     await wizard.open();
 
     expect(setupTrigger("ai")).toBeEnabled();
@@ -65,7 +84,7 @@ describe("onboarding settings mutation gate", () => {
     expect(setupTrigger("training")).toBeDisabled();
 
     act(() => setSavingOwners(["telegram"]));
-    wizard.rendered.rerender(<SetupPanel placement="settings" />);
+    wizard.rendered.rerender(<SettingsSetupPanel />);
     expect(setupTrigger("ai")).toBeDisabled();
     expect(setupTrigger("training")).toBeDisabled();
     wizard.controller.dispose();
@@ -86,25 +105,23 @@ describe("onboarding settings mutation gate", () => {
     expect(setupTrigger("ai")).toBeDisabled();
     expect(setupTrigger("training")).toBeDisabled();
     wizard.controller.dispose();
+    useEnduragentStore.setState((state) => ({
+      settings: { ...state.settings, credentials: { status: "closed" } },
+    }));
   });
 
-  it("still blocks setup completion when another settings mutation is active", async () => {
-    const bridge = readyBridge();
-    const onComplete = vi.fn();
+  it("blocks Coach setup controls while another settings mutation is active", async () => {
     setSavingOwners(["session"]);
     const wizard = mountWizard({
-      bridge,
-      onComplete,
+      bridge: noAiBridge(),
+      placement: "coach",
       credentialMutationsBlocked: () =>
         onboardingCredentialMutationsBlocked(useEnduragentStore.getState()),
     });
     await wizard.open();
 
-    expect(primaryButton()).toBeDisabled();
-    act(() => wizard.controller.finish());
-    await act(async () => Promise.resolve());
-
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(setupTrigger("ai")).toBeDisabled();
+    expect(setupTrigger("training")).toBeDisabled();
     wizard.controller.dispose();
   });
 });

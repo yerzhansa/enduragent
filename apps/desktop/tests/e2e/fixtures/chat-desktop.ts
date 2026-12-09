@@ -480,12 +480,12 @@ export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
       await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
       const shell = page.locator("[data-shell]");
       await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
-      if (durableTrainingData) {
-        await expect(shell).toHaveAttribute("data-shell", "app");
-        await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
-        await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
-      } else {
-        await expect(shell).toHaveAttribute("data-shell", "gate");
+      await expect(shell).toHaveAttribute("data-shell", "app");
+      await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
+      await expect(page.locator('[data-coach-card="setup"]')).toHaveCount(0);
+      if (!durableTrainingData) {
+        await expect(page.locator('[data-coach-card="rides-chip"]')).toBeVisible();
       }
       await use({
         page,

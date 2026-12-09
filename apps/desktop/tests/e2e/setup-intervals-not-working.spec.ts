@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { openView, ridesChip, settingsSetup } from "../helpers/coach-setup.js";
 import { expect, test } from "./fixtures/chat-desktop.js";
 
 const NOT_WORKING_SUBTITLE = "Signed in, but not working yet";
@@ -33,50 +34,57 @@ async function signInToIntervals(
 test.describe("first-run setup when the Intervals.icu sign-in cannot be used", () => {
   test.use({ durableTrainingData: false, intervalsRuntimeApplies: false });
 
-  test("the Intervals.icu row needs attention while the badge says 1 of 2", async ({
+  test("the Intervals.icu row needs attention while Coach still asks for rides", async ({
     chatDesktop,
   }, info) => {
     const { page } = chatDesktop;
-    const gate = page.locator('[data-setup-host="gate"]');
-    const badge = gate.locator("[data-setup-readiness]");
-    const row = gate.locator('[data-setup-row="training"]');
-    await expect(badge).toHaveText("1 of 2 required ready");
+    await expect(ridesChip(page)).toBeVisible();
+    await openView(page, "Settings");
+    const setup = settingsSetup(page);
+    const row = setup.locator('[data-setup-row="training"]');
     await expect(row).toHaveAttribute("data-state", "pending");
 
-    await signInToIntervals(page, gate, chatDesktop.approveIntervalsSignIn);
+    await signInToIntervals(page, setup, chatDesktop.approveIntervalsSignIn);
 
-    await expect(gate.getByRole("button", { name: "Retry saved keys" })).toBeVisible();
-    await expect(badge).toHaveText("1 of 2 required ready");
-    await expect(gate.getByRole("button", { name: "Start coaching" })).toBeDisabled();
+    await expect(setup.getByRole("button", { name: "Retry saved keys" })).toBeVisible();
     await expect(
       row,
-      "the Intervals.icu row should not look connected while setup still says 1 of 2",
+      "the Intervals.icu row should not look connected while Coach still has no rides",
     ).toHaveAttribute("data-state", "attention");
     await expect(row.locator('[data-setup-disc="ready"]')).toHaveCount(0);
     await expect(row).toContainText(NOT_WORKING_SUBTITLE);
     await expect(row).not.toContainText("where your rides come from");
-    await expect(gate.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
-    await expectRetrySavedKeysGuidance(gate);
-    await page.screenshot({ path: info.outputPath("gate-sign-in-not-working.png") });
+    await expect(setup.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
+    await expectRetrySavedKeysGuidance(setup);
+    await page.screenshot({ path: info.outputPath("setup-sign-in-not-working.png") });
+
+    await openView(page, "Coach");
+    await expect(
+      ridesChip(page),
+      "Coach should still ask for rides while the sign-in is not working",
+    ).toBeVisible();
   });
 });
 
 test.describe("first-run setup when the Intervals.icu sign-in works", () => {
   test.use({ durableTrainingData: false, intervalsRuntimeApplies: true });
 
-  test("the Intervals.icu row reads connected and the badge says 2 of 2", async ({
+  test("the Intervals.icu row reads connected and Coach stops asking for rides", async ({
     chatDesktop,
   }) => {
     const { page } = chatDesktop;
-    const gate = page.locator('[data-setup-host="gate"]');
-    const row = gate.locator('[data-setup-row="training"]');
+    await expect(ridesChip(page)).toBeVisible();
+    await openView(page, "Settings");
+    const setup = settingsSetup(page);
+    const row = setup.locator('[data-setup-row="training"]');
 
-    await signInToIntervals(page, gate, chatDesktop.approveIntervalsSignIn);
+    await signInToIntervals(page, setup, chatDesktop.approveIntervalsSignIn);
 
-    await expect(gate.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready");
     await expect(row).toHaveAttribute("data-state", "ready");
     await expect(row).toContainText("Connected as Test Athlete · where your rides come from");
-    await expect(gate.getByRole("button", { name: "Retry saved keys" })).toHaveCount(0);
+    await expect(setup.getByRole("button", { name: "Retry saved keys" })).toHaveCount(0);
+    await openView(page, "Coach");
+    await expect(ridesChip(page)).toHaveCount(0);
   });
 });
 

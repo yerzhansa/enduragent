@@ -11,6 +11,12 @@ import { renderWithLanguage } from "./language-harness";
 
 const german = await createPhrasebook({ tag: "de", locale: "de-DE" });
 
+const NO_AI_ONBOARDING = Object.freeze({
+  ...READY_ONBOARDING,
+  open: true,
+  readiness: Object.freeze({ provider: false, trainingData: false }),
+});
+
 async function firstLaunchWithFailingSave() {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["uk"]);
   let saveFails = true;
@@ -25,7 +31,8 @@ async function firstLaunchWithFailingSave() {
     view: { render: (next) => useEnduragentStore.getState().patchSettings({ language: next }) },
   });
   useEnduragentStore.setState({
-    onboarding: { ...READY_ONBOARDING, completionRequired: true },
+    activeView: "chat",
+    onboarding: NO_AI_ONBOARDING,
     settingsPorts: { language: { set: (value: never) => void language.set(value) } } as never,
   });
   await act(async () => language.start());
@@ -81,7 +88,8 @@ describe("first-launch language save failure", () => {
     f.saveSucceeds();
     await f.user.click(screen.getByRole("button", { name: german.say("language.retry") }));
 
-    await waitFor(() => expect(shellKind()).toBe("gate"));
+    await waitFor(() => expect(shellKind()).toBe("app"));
+    expect(document.querySelector('[data-coach-card="setup"]')).not.toBeNull();
     expect(f.call.mock.calls.filter(([method]) => method === "setLanguagePreference")).toEqual([
       ["setLanguagePreference", { value: "de" }],
       ["setLanguagePreference", { value: "de" }],
@@ -116,9 +124,10 @@ describe("first-launch language save failure", () => {
     observer.disconnect();
     shells.push(shellKind());
 
-    expect(shells).not.toContain("gate");
+    expect(shells).not.toContain("app");
     expect(shellKind()).toBe("language");
-    expect(document.querySelector("#setup-panel-title")).toBeNull();
+    expect(document.querySelector('[data-coach-card="setup"]')).toBeNull();
+    expect(document.querySelector("[data-setup-host]")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     f.language.dispose();
   });

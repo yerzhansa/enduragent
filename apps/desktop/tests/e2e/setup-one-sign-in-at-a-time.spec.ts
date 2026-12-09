@@ -1,3 +1,4 @@
+import { openView, settingsSetup } from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { expect, test } from "./fixtures/chat-desktop.js";
 
@@ -12,9 +13,10 @@ test.describe("first-run setup runs one sign-in at a time", () => {
       testInfo: { retry: info.retry },
     });
     try {
-      const gate = page.locator('[data-setup-host="gate"]');
-      const connect = gate.locator('[data-setup-trigger="training"]');
-      const training = gate.locator('[data-setup-panel="training"]');
+      await openView(page, "Settings");
+      const setup = settingsSetup(page);
+      const connect = setup.locator('[data-setup-trigger="training"]');
+      const training = setup.locator('[data-setup-panel="training"]');
       const intervalsSignIn = training.getByRole("button", {
         name: "Sign in with Intervals.icu",
         exact: true,
@@ -27,9 +29,9 @@ test.describe("first-run setup runs one sign-in at a time", () => {
       await expect(intervalsSignIn).toBeEnabled();
       await expect(importFiles).toBeEnabled();
 
-      await gate.locator('[data-setup-trigger="ai"]').click();
+      await setup.locator('[data-setup-trigger="ai"]').click();
       await page.locator('[data-setup-menu="ai"] [data-lane="openrouter"]').click();
-      const openRouter = gate.locator('[data-setup-panel="openrouter"]');
+      const openRouter = setup.locator('[data-setup-panel="openrouter"]');
       await openRouter
         .getByRole("button", { name: "Sign in with OpenRouter", exact: true })
         .click();

@@ -1,6 +1,6 @@
 import type { StateCreator } from "zustand";
 import type { UsageEventsView } from "../usage-events/types";
-import { setupDisposition } from "./onboarding-slice";
+import { setupStatus } from "./onboarding-slice";
 import type { EnduragentState } from "./store";
 
 export interface UsageActions {
@@ -44,7 +44,7 @@ export function setupUsageNoticeVisible(state: Pick<EnduragentState, "usage">): 
 
 export function usageNoticeCardVisible(state: UsageReadState): boolean {
   return (
-    setupDisposition(state) === "satisfied" &&
+    setupStatus(state) === "loaded" &&
     (usageNoticePending(state) || (state.usage.undoVisible && state.usage.view?.sharing === false))
   );
 }

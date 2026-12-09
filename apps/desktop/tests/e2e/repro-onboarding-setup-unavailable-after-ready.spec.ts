@@ -244,7 +244,9 @@ test("recovers Setup on its own once the coach is back and announced ready", asy
     unavailable,
     `Setup still says "Setup status couldn’t be loaded" 8 s after the coach came back (setup checks: ${callsWhenUnavailable} before, ${coach.setupStatusCalls} after)`,
   ).toHaveCount(0, { timeout: 1_000 });
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("1 of 2 required ready", {
+  const card = page.locator('[data-coach-card="setup"]');
+  await expect(card.locator('[data-setup-row="ai"]')).toHaveAttribute("data-state", "pending", {
     timeout: 1_000,
   });
+  await expect(card.locator('[data-setup-row="training"]')).toHaveCount(0, { timeout: 1_000 });
 });

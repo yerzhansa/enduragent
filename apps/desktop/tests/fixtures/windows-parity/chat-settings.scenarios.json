@@ -119,16 +119,16 @@
     {
       "id": "settings.setup.inventory",
       "surface": "settings",
-      "expected": "Setup appears first as a full-window gate containing the shipped coach provider, Intervals.icu, and optional Telegram rows, plus the Settings credential rows in the Settings placement.",
+      "expected": "Settings Setup lists the shipped coach provider and Intervals.icu rows in order, plus the Settings credential rows; Telegram setup lives in its own Settings section.",
       "automation": "deterministic",
       "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > renders every setup row in order without an injury row"
     },
     {
       "id": "settings.setup.readiness-gate",
       "surface": "settings",
-      "expected": "First-run coaching remains blocked until a supported coach provider and durable training data are ready; Telegram never counts toward readiness.",
+      "expected": "First launch opens Coach with no gate; while no AI is saved the Coach Setup card offers one place to choose an AI and an optional Training data row, and Telegram is not part of setup.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > keeps Start coaching disabled until every requirement is met"
+      "test": "apps/desktop-renderer/tests/coach-setup-card.test.tsx > shows the Board 1 rows with one place to choose an AI"
     },
     {
       "id": "settings.providers.lanes",
@@ -208,7 +208,7 @@
       "surface": "settings",
       "expected": "A connected Intervals.icu account offers Delete rather than replacement, requires confirmation, and retains synced rides and conversation history after deleting the saved connection.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > outlines AI changes in the gate and gives connected Intervals only Delete"
+      "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > keeps the Settings AI Change trigger quiet and gives connected Intervals only Delete"
     },
     {
       "id": "settings.telegram.delete-only",

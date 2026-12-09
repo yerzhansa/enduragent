@@ -4,7 +4,6 @@ import type { DesktopCredentialId } from "../onboarding/bridge";
 import type { AthleteSettingsState } from "../settings/athlete-controller";
 import {
   closedCredentialSettings,
-  repairRequiredCredential,
   type CredentialSettingsState,
 } from "../settings/credential-controller";
 import type { LanguagePreferenceViewState } from "../settings/language-controller";
@@ -182,11 +181,7 @@ export const createSettingsSlice: StateCreator<EnduragentState, [], [], Settings
     set({ settingsPorts: ports });
   },
   patchSettings(patch) {
-    const settings = { ...get().settings, ...patch };
-    if (repairRequiredCredential(settings.credentials) !== null) {
-      get().onboardingActions?.requireCompletion();
-    }
-    set({ settings });
+    set({ settings: { ...get().settings, ...patch } });
   },
   beginSettingsMutation(owner) {
     if (settingsMutationActive(get().settings)) return null;
@@ -207,8 +202,6 @@ export const createSettingsSlice: StateCreator<EnduragentState, [], [], Settings
   closeSettingsPanes() {
     get().settingsPorts?.panes.close();
     const credentials = closedCredentialSettings(get().settings.credentials);
-    if (repairRequiredCredential(credentials) !== null)
-      get().onboardingActions?.requireCompletion();
     set({
       settings: {
         ...get().settings,

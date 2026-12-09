@@ -375,7 +375,7 @@ async function security() {
     if (
       Object.values(summary.passes).some((value) => value !== true) ||
       summary.blockedOffPort !== true ||
-      summary.rendererSurface !== "setup-gate" ||
+      summary.rendererSurface !== "setup-card" ||
       summary.tokenAbsent !== true ||
       !existsSync(environment.screenshotPath)
     ) {

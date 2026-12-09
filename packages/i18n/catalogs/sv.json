@@ -1125,6 +1125,53 @@
       "status": "Kontrollerar konfigurationen…",
       "subtitle": "Läser anslutningarna som redan är sparade på den här datorn. Det kan ta en stund direkt efter start."
     },
+    "coach": {
+      "ai": {
+        "choose": "Välj AI",
+        "subtitle": "Välj den AI som skriver din tränares svar, inklusive ett gratisalternativ.",
+        "title": "Tränar-AI"
+      },
+      "eyebrow": "Ställ in din tränare",
+      "picker": {
+        "apiKey": "Använd en API-nyckel i stället",
+        "chatgpt": {
+          "action": "Logga in med {{chatgpt}}",
+          "hint": "För abonnemangen {{chatgpt}} Plus eller Pro."
+        },
+        "claude": {
+          "action": "Använd {{claudeCode}}",
+          "badge": "Hittades på {{computer}}",
+          "hint": "Använder ditt Claude-abonnemang på {{computer}}, ingen nyckel behövs."
+        },
+        "openrouter": {
+          "action": "Logga in gratis med {{openrouter}}",
+          "badge": "Rekommenderas",
+          "hint": "Gratis konto, inget kort behövs.",
+          "infoNote": "{{openrouter}} skickar dig tillbaka via en privat adress på {{computer}} (localhost). Godkännandesidan sätter en utgiftsgräns på 10 $ som du kan ändra.",
+          "infoStep1": "{{openrouter}} öppnas i din webbläsare.",
+          "infoStep2": "Skapa ett gratis konto med Google, GitHub eller e-post.",
+          "infoStep3": "Godkänn, så kommer du direkt tillbaka hit.",
+          "infoTitle": "Så fungerar inloggning med {{openrouter}}"
+        },
+        "title": "Välj din tränares AI"
+      },
+      "receipt": {
+        "ai": "Tränar-AI ansluten: {{provider}}",
+        "training": "Träningsdata anslutna: {{source}}",
+        "trainingFiles": "Träningsdata tillagda: filer från cykelturer"
+      },
+      "rides": {
+        "dismiss": "Stäng"
+      },
+      "title": "Anslut en AI för att få svar från tränaren",
+      "training": {
+        "connect": "Anslut {{intervalsLower}}",
+        "importFiles": "Importera filer från cykelturer",
+        "optional": "Valfritt",
+        "subtitle": "Lägg till dina cykelturer för råd baserade på din träning.",
+        "title": "Träningsdata"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} kunde inte slutföra kontrollen av {{claudeCode}} på {{computer}}.",
       "configurationUnavailable": "Tränaralternativen är inte tillgängliga just nu. Kontrollera konfigurationen igen.",

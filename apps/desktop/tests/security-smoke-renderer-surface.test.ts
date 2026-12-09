@@ -5,7 +5,7 @@ const mainEntry = new URL("../src/main/index.ts", import.meta.url);
 const smokeScript = new URL("../scripts/electron-smoke.mjs", import.meta.url);
 
 describe("desktop security smoke renderer surface", () => {
-  it("recognizes only nested app and setup-gate surfaces and rejects both or neither", async () => {
+  it("recognizes the app shell, and the first-launch Setup card inside it", async () => {
     const source = await readFile(mainEntry, "utf8");
     const start = source.indexOf("const detectRendererSurface = () => {");
     const end = source.indexOf("\n      };", start);
@@ -14,13 +14,14 @@ describe("desktop security smoke renderer surface", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     expect(detector).toContain(
-      `document.querySelector('[data-shell="app"] button.sync-chip') !== null`,
+      `document.querySelector('[data-shell="app"][data-onboarding="settled"]')`,
     );
     expect(detector).toContain(
-      `document.querySelector('[data-shell="gate"] [data-setup-host="gate"]') !== null`,
+      `if (shell === null || shell.querySelector("button.sync-chip") === null) return null;`,
     );
-    expect(detector).toContain("if (appSurface === setupGateSurface) return null;");
-    expect(detector).toContain('return appSurface ? "app" : "setup-gate";');
+    expect(detector).toContain(
+      `return shell.querySelector('[data-setup-host="coach"]') === null ? "app" : "setup-card";`,
+    );
   });
 
   it("polls for a valid renderer surface after RPC with the existing deadline", async () => {
@@ -59,11 +60,11 @@ describe("desktop security smoke renderer surface", () => {
     expect(capture).toBeGreaterThan(rendererReturn);
   });
 
-  it("requires the fresh profile to show the setup gate and includes the non-secret summary in failures", async () => {
+  it("requires the fresh profile to show the Setup card and includes the non-secret summary in failures", async () => {
     const source = await readFile(smokeScript, "utf8");
 
     expect(source).toContain("rendererSurface: ready.rendererSurface");
-    expect(source).toContain('summary.rendererSurface !== "setup-gate"');
+    expect(source).toContain('summary.rendererSurface !== "setup-card"');
     expect(source).toContain("desktop security assertions failed: ${JSON.stringify(summary)}");
   });
 });

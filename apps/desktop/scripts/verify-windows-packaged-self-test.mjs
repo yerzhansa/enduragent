@@ -618,7 +618,7 @@ export function validateReadyFrame(value) {
     checked(value[field] === true, `packaged security assertion failed at ${field}`);
   }
   checked(
-    value.rendererSurface === "app" || value.rendererSurface === "setup-gate",
+    value.rendererSurface === "app" || value.rendererSurface === "setup-card",
     "packaged renderer surface was invalid",
   );
   checked(

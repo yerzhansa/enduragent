@@ -1,6 +1,5 @@
 import type { LanguageTag } from "@enduragent/coach-contract";
 import { describeLanguage, normalizeLocaleHint } from "@enduragent/i18n";
-import { setupDisposition } from "./state/onboarding-slice";
 import type { EnduragentState } from "./state/store";
 
 export function resolvedLanguageTag(state: Pick<EnduragentState, "settings">): LanguageTag {
@@ -17,11 +16,21 @@ export function rendererLocale(tag: LanguageTag): string {
   return describeLanguage(tag).defaultLocale;
 }
 
-export function languageRequired(state: Pick<EnduragentState, "onboarding" | "settings">): boolean {
+function languageUnset(state: Pick<EnduragentState, "settings">): boolean {
   return (
-    setupDisposition(state) === "required" &&
-    (state.settings.language.status === "ready" || state.settings.language.status === "saving") &&
-    state.settings.language.value === null &&
-    normalizeLocaleHint(navigator.languages) === undefined
+    state.settings.language.value === null && normalizeLocaleHint(navigator.languages) === undefined
   );
+}
+
+export function languageRequired(state: Pick<EnduragentState, "settings">): boolean {
+  const status = state.settings.language.status;
+  return (status === "ready" || status === "saving") && languageUnset(state);
+}
+
+export function languageCheckPending(state: Pick<EnduragentState, "settings">): boolean {
+  return state.settings.language.status === "loading" && languageUnset(state);
+}
+
+export function languageDone(state: Pick<EnduragentState, "settings">): boolean {
+  return !languageRequired(state) && !languageCheckPending(state);
 }

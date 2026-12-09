@@ -12,11 +12,7 @@ import {
   createOnboardingController,
   type OnboardingController,
 } from "../src/onboarding/controller";
-import type {
-  ChatGptLoginProgress,
-  ChatGptLoginResult,
-  OnboardingCompletion,
-} from "../src/onboarding/machine";
+import type { ChatGptLoginProgress, ChatGptLoginResult } from "../src/onboarding/machine";
 import type { RideImportController } from "../src/ride-import";
 import type {
   TelegramControlStatus,
@@ -25,10 +21,12 @@ import type {
 } from "../src/settings/telegram-controller";
 import { createOnboardingViewAdapter } from "../src/state/adapters/onboarding";
 import { credentialDrafts } from "../src/state/credential-drafts";
-import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
+import { CLOSED_ONBOARDING, coachSetup } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE, type TelegramSettingsPort } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
-import { OnboardingWizard, SetupPanel } from "../src/ui/onboarding/OnboardingWizard";
+import { CoachSetupCard } from "../src/ui/onboarding/CoachSetupCard";
+import { SettingsSetupPanel } from "../src/ui/onboarding/SettingsSetupPanel";
+import type { SetupPlacement } from "../src/ui/onboarding/SetupCard";
 import { openRouterTestBridge, type OpenRouterTestBridge } from "./openrouter-test-bridge";
 
 export type UserEvent = ReturnType<typeof userEvent.setup>;
@@ -38,6 +36,13 @@ export interface MountedWizard {
   readonly focusOpener: ReturnType<typeof vi.fn<() => void>>;
   readonly rendered: RenderResult;
   open(): Promise<void>;
+}
+
+let mountedPlacement: SetupPlacement = "settings";
+
+export function CoachSetupHost() {
+  const view = useEnduragentStore(coachSetup);
+  return view.setupCard === null ? null : <CoachSetupCard view={view.setupCard} />;
 }
 
 export function resetOnboardingStore(): void {
@@ -93,11 +98,10 @@ export function mountWizard(input: {
   readonly bridge: OnboardingBridge;
   readonly rideImports?: RideImportController;
   readonly onRideImportPresentationChange?: (presenting: boolean) => void;
-  readonly onComplete?: (completion: OnboardingCompletion) => void;
   readonly credentialMutationsBlocked?: () => boolean;
   readonly createOperationId?: () => string;
   readonly afterPaint?: (callback: () => void) => () => void;
-  readonly placement?: "gate" | "settings";
+  readonly placement?: SetupPlacement;
   readonly codexAgentSupported?: boolean;
   readonly onActiveSelectionChanged?: () => void;
 }): MountedWizard {
@@ -114,7 +118,6 @@ export function mountWizard(input: {
       ? {}
       : { onRideImportPresentationChange: input.onRideImportPresentationChange }),
     focusOpener,
-    onComplete: input.onComplete ?? vi.fn(),
     ...(input.credentialMutationsBlocked === undefined
       ? {}
       : { credentialMutationsBlocked: input.credentialMutationsBlocked }),
@@ -130,8 +133,9 @@ export function mountWizard(input: {
       : { onActiveSelectionChanged: input.onActiveSelectionChanged }),
   });
   useEnduragentStore.getState().bindOnboardingActions(controller);
+  mountedPlacement = input.placement ?? "settings";
   const rendered = render(
-    input.placement === "settings" ? <SetupPanel placement="settings" /> : <OnboardingWizard />,
+    mountedPlacement === "coach" ? <CoachSetupHost /> : <SettingsSetupPanel />,
   );
 
   return {
@@ -153,7 +157,8 @@ export function passwordInput(slot: string): HTMLInputElement {
 }
 
 export function control<T extends HTMLElement>(id: string): T {
-  const element = document.querySelector<T>(`#${id}`);
+  const element =
+    document.querySelector<T>(`#${id}-${mountedPlacement}`) ?? document.querySelector<T>(`#${id}`);
   if (element === null) throw new Error(`Control not found: ${id}`);
   return element;
 }
@@ -179,7 +184,7 @@ export async function selectSetupOption(user: UserEvent, id: string, value: stri
 }
 
 export function errorText(): string {
-  return document.querySelector("#onboarding-error")?.textContent ?? "";
+  return document.querySelector('[id^="onboarding-error-"]')?.textContent ?? "";
 }
 
 export function retryButtons(): readonly HTMLButtonElement[] {
@@ -269,14 +274,6 @@ export async function openTrainingPanel(user: UserEvent): Promise<void> {
 
 export function claudeCliNoteText(): string | null {
   return document.querySelector<HTMLElement>('[data-setup-note="claude-cli"]')?.textContent ?? null;
-}
-
-export function primaryButton(): HTMLButtonElement {
-  return screen.getByRole("button", { name: "Start coaching" });
-}
-
-export async function finishSetup(user: UserEvent): Promise<void> {
-  await user.click(primaryButton());
 }
 
 export function seedSecret(slot: string, secret: string): HTMLInputElement {

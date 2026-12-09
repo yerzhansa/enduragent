@@ -310,10 +310,7 @@ function expectedChange(draft: PlanCreationDraft, intent: PlanChangeIntent) {
   const totals = (value: PlanCreationDraft["weeks"]) => {
     const weeks = value.map((week) => ({
       number: week.number,
-      minutes: week.workouts.reduce(
-        (sum, workout) => sum + (workout.date === null ? 0 : workout.minutes),
-        0,
-      ),
+      minutes: week.workouts.reduce((sum, workout) => sum + workout.minutes, 0),
     }));
     return { plan: weeks.reduce((sum, week) => sum + week.minutes, 0), weeks };
   };

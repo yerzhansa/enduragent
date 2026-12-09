@@ -1125,6 +1125,53 @@
       "status": "Configuratie controleren…",
       "subtitle": "De verbindingen lezen die al op deze computer zijn opgeslagen. Dit kan vlak na het opstarten even duren."
     },
+    "coach": {
+      "ai": {
+        "choose": "AI kiezen",
+        "subtitle": "Kies de AI die de antwoorden van je coach schrijft, met ook een gratis optie.",
+        "title": "Coach-AI"
+      },
+      "eyebrow": "Stel je coach in",
+      "picker": {
+        "apiKey": "In plaats daarvan een API-sleutel gebruiken",
+        "chatgpt": {
+          "action": "Aanmelden met {{chatgpt}}",
+          "hint": "Voor {{chatgpt}} Plus- of Pro-abonnementen."
+        },
+        "claude": {
+          "action": "{{claudeCode}} gebruiken",
+          "badge": "Gevonden op {{computer}}",
+          "hint": "Gebruikt je Claude-abonnement op {{computer}}, zonder sleutel."
+        },
+        "openrouter": {
+          "action": "Gratis aanmelden met {{openrouter}}",
+          "badge": "Aanbevolen",
+          "hint": "Gratis account, geen creditcard nodig.",
+          "infoNote": "{{openrouter}} stuurt je terug via een privéadres op {{computer}} (localhost). De goedkeuringspagina stelt een bestedingslimiet van $ 10 in die je kunt wijzigen.",
+          "infoStep1": "{{openrouter}} opent in je browser.",
+          "infoStep2": "Maak een gratis account aan met Google, GitHub of e-mail.",
+          "infoStep3": "Keur goed en je komt direct hier terug.",
+          "infoTitle": "Zo werkt aanmelden met {{openrouter}}"
+        },
+        "title": "Kies de AI van je coach"
+      },
+      "receipt": {
+        "ai": "Coach-AI gekoppeld: {{provider}}",
+        "training": "Trainingsgegevens gekoppeld: {{source}}",
+        "trainingFiles": "Trainingsgegevens toegevoegd: ritbestanden"
+      },
+      "rides": {
+        "dismiss": "Sluiten"
+      },
+      "title": "Koppel een AI om antwoorden van je coach te krijgen",
+      "training": {
+        "connect": "{{intervalsLower}} koppelen",
+        "importFiles": "Ritbestanden importeren",
+        "optional": "Optioneel",
+        "subtitle": "Voeg je ritten toe voor advies op basis van je training.",
+        "title": "Trainingsgegevens"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} kon de controle van {{claudeCode}} op {{computer}} niet afronden.",
       "configurationUnavailable": "Coachopties zijn nu niet beschikbaar. Controleer het configuratiegedeelte opnieuw.",

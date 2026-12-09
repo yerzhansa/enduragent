@@ -1120,6 +1120,53 @@
       "status": "セットアップを確認中…",
       "subtitle": "このコンピュータに保存済みの接続情報を読み取っています。起動直後は少し時間がかかる場合があります。"
     },
+    "coach": {
+      "ai": {
+        "choose": "AIを選択",
+        "subtitle": "無料の選択肢も含め、コーチの返信を作成するAIを選びます。",
+        "title": "コーチのAI"
+      },
+      "eyebrow": "コーチを設定",
+      "picker": {
+        "apiKey": "代わりにAPIキーを使用",
+        "chatgpt": {
+          "action": "{{chatgpt}}でサインイン",
+          "hint": "{{chatgpt}} PlusまたはProプラン向けです。"
+        },
+        "claude": {
+          "action": "{{claudeCode}}を使用",
+          "badge": "{{computer}}で検出",
+          "hint": "{{computer}}のClaudeサブスクリプションを使うため、キーは不要です。"
+        },
+        "openrouter": {
+          "action": "{{openrouter}}で無料サインイン",
+          "badge": "おすすめ",
+          "hint": "無料アカウントで、カードは不要です。",
+          "infoNote": "{{openrouter}}からは{{computer}}上のプライベートアドレス（localhost）経由で戻ります。承認ページで10ドルの利用上限が設定されますが、変更できます。",
+          "infoStep1": "ブラウザで{{openrouter}}が開きます。",
+          "infoStep2": "Google、GitHub、またはメールで無料アカウントを作成します。",
+          "infoStep3": "承認すると、すぐにここへ戻ります。",
+          "infoTitle": "{{openrouter}}サインインのしくみ"
+        },
+        "title": "コーチのAIを選択"
+      },
+      "receipt": {
+        "ai": "コーチのAIに接続済み: {{provider}}",
+        "training": "トレーニングデータに接続済み: {{source}}",
+        "trainingFiles": "トレーニングデータを追加済み: ライドファイル"
+      },
+      "rides": {
+        "dismiss": "閉じる"
+      },
+      "title": "コーチの返信を受け取るにはAIを接続してください",
+      "training": {
+        "connect": "{{intervalsLower}}に接続",
+        "importFiles": "ライドファイルをインポート",
+        "optional": "任意",
+        "subtitle": "ライドを追加すると、トレーニングに基づいたアドバイスを受けられます。",
+        "title": "トレーニングデータ"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}}は、{{computer}}で{{claudeCode}}の確認を完了できませんでした。",
       "configurationUnavailable": "現在、コーチの選択肢を利用できません。セットアップ欄をもう一度確認してください。",

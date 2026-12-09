@@ -2048,6 +2048,122 @@
       "sourceHash": "4a3ed9762410e1ba4f133beacd68e84c811ef3de3d3c35738d013159cf267818",
       "translatedBy": "model"
     },
+    "setup.coach.ai.choose": {
+      "sourceHash": "a584c71cc75854be5141a5a2431a8544812c89a681831aafe34274438dbf8174",
+      "translatedBy": "model"
+    },
+    "setup.coach.ai.subtitle": {
+      "sourceHash": "707621f2d142e534b3f0536b377fd48f1ffa3592051c38cefefaa8cbef4e2f58",
+      "translatedBy": "model"
+    },
+    "setup.coach.ai.title": {
+      "sourceHash": "d85f0f4cb2a8c77760f6b603f2843e279e0bac85991d713fb1115240be3302e6",
+      "translatedBy": "model"
+    },
+    "setup.coach.eyebrow": {
+      "sourceHash": "97c49bd95b29897a62712c7de7c7f396254fd7bb53387f5ac4b531fdf4704d69",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.apiKey": {
+      "sourceHash": "b728ab1dd96f97a14bcdaf22867509f80d45908ce49857aabeadb2fefa81b9c2",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.chatgpt.action": {
+      "sourceHash": "902c922e0ff81420f2eaffcf30adb2d26e9c1c9ed4b61f6a7134fbaca8acbba3",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.chatgpt.hint": {
+      "sourceHash": "4dabd9c0c871887c7ccdd43e37e47bbfe52dea29d84eb75110bda107957e6cd5",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.claude.action": {
+      "sourceHash": "1316559fbd9965d983e11d50bf7b9950291104f611f4697275594f2b6b315480",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.claude.badge": {
+      "sourceHash": "383ef61e024084f9972eefcd8d9f4472b4f63700bb4256284f2fae4cbebed331",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.claude.hint": {
+      "sourceHash": "3b377edacd3d013b3891a873ed9b69032dfa01c9621245f0b33b7da373387c4e",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.openrouter.action": {
+      "sourceHash": "5721046af276127c51c7d98e2ecda81491385651d15d27c878ff7551650490e2",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.openrouter.badge": {
+      "sourceHash": "d70604e8430461372849bbd123d85771e11423870a507e8fa4650a7e9a5a50ef",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.openrouter.hint": {
+      "sourceHash": "f0a421e18653ae0486d9945b01ac6d0b4d6868cbcb4a4218367f3077fc8e29af",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.openrouter.infoNote": {
+      "sourceHash": "7f360b3c56192ac5c0a69bf5804457a175698c06b2c1d3fdb3a568d671d5d383",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.openrouter.infoStep1": {
+      "sourceHash": "ef72003ac47de56f17f353a65f90a83a9474c9b7bc5f635d2d4db759d0fa1079",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.openrouter.infoStep2": {
+      "sourceHash": "2745d0a030891da605ea3cf0a1cba0636f3a405f5c35517fdf1246b499431ae2",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.openrouter.infoStep3": {
+      "sourceHash": "377f2fe9c80092c879fa5448c83566d61a0cb59f08b443e6996adc2e2221799a",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.openrouter.infoTitle": {
+      "sourceHash": "128d1e0d4e717dadd5ea7a09c8fe606839b071649e2e58632828379b4bf262ce",
+      "translatedBy": "model"
+    },
+    "setup.coach.picker.title": {
+      "sourceHash": "6f4ce71551bd5f65cac082229d552ce66aa5258bc01cccfe8abc142053b1fab8",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.ai": {
+      "sourceHash": "ca66ec1b7fe941340628fcf19e7f480dba3e07cd582cbc9f25b487118554fbf1",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.training": {
+      "sourceHash": "51f63339681448cd22a9ad2baa63f5a23dbb2678411222704fdc01b034c6c0e3",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.trainingFiles": {
+      "sourceHash": "4a0b269b2dc3169a659f812ad759e206d4267787a3ce797df8e8c75c163adcea",
+      "translatedBy": "model"
+    },
+    "setup.coach.rides.dismiss": {
+      "sourceHash": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
+      "translatedBy": "model"
+    },
+    "setup.coach.title": {
+      "sourceHash": "80757e97bd3537900b0465ebaa57f648dd08fdf2b997463ccda6e063c30f746f",
+      "translatedBy": "model"
+    },
+    "setup.coach.training.connect": {
+      "sourceHash": "e74a40d31cd89a5bdaa8eee1e03fd06120aa7a812603fe81ddabf0c1d4bbfc6a",
+      "translatedBy": "model"
+    },
+    "setup.coach.training.importFiles": {
+      "sourceHash": "9a4e8394a294b2666440611fe07dddc1c3848bc99cdbe906bc279f1ee8a4e81c",
+      "translatedBy": "model"
+    },
+    "setup.coach.training.optional": {
+      "sourceHash": "59be71333c960fd08e7e4fe9862206d9355f0a9884121a5b50ef8b36efdfe4cf",
+      "translatedBy": "model"
+    },
+    "setup.coach.training.subtitle": {
+      "sourceHash": "db14b2ced74da7efc85b570214f4e9703b6fc86dd5e38e3d481665b7c1ed4552",
+      "translatedBy": "model"
+    },
+    "setup.coach.training.title": {
+      "sourceHash": "acef4e991a0b6417b6ef1af7dbcbebbe7eafffbdd478d5979f94a7c8059cb604",
+      "translatedBy": "model"
+    },
     "setup.error.configurationUnavailable": {
       "sourceHash": "c5da3b349e7b3fe74968bdaacb42b78994afd1ef9a8af7bbce6fb99c43d6ef83",
       "translatedBy": "model"

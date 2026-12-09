@@ -5,6 +5,12 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import {
+  coachSetupCard,
+  connectApiKeyInCoach,
+  connectApiKeyInSettings,
+  expectOpenOnCoach,
+} from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "w".repeat(43);
@@ -332,26 +338,19 @@ async function navigate(page: Page, name: "Coach" | "Settings") {
 
 async function finishSetupWithAnthropic(page: Page) {
   const shell = page.locator("[data-shell]");
-  await expect(shell).toHaveAttribute("data-shell", "gate");
-  await saveApiKey(page, "Anthropic", ANTHROPIC_KEY);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready");
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
+  await expectOpenOnCoach(page);
+  await connectApiKeyInCoach(page, { slot: "anthropic", key: ANTHROPIC_KEY });
+  await expect(coachSetupCard(page)).toHaveCount(0);
   await expect(shell).toHaveAttribute("data-shell", "app");
 }
 
 async function saveApiKey(page: Page, provider: "Anthropic" | "OpenRouter", key: string) {
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
-  if (provider === "OpenRouter") {
-    await page.locator("#onboarding-llm-provider").click();
-    await page.getByRole("option", { name: "OpenRouter", exact: true }).click();
-  }
-  const slot = provider === "Anthropic" ? "anthropic" : "openrouter";
-  await page.locator(`input[data-slot="${slot}"]`).fill(key);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
+  await connectApiKeyInSettings(
+    page,
+    provider === "OpenRouter"
+      ? { provider: "OpenRouter", slot: "openrouter", key }
+      : { slot: "anthropic", key },
+  );
 }
 
 test("after a Coach switch to Anthropic, the Setup row shows Anthropic as the connected coach", async ({

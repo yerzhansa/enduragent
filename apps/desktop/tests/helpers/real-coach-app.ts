@@ -4,6 +4,13 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import {
+  coachSetupCard,
+  connectApiKeyInCoach,
+  expectOpenOnCoach,
+  onboardWithApiKeyAndRide,
+  type ApiKeyEntry,
+} from "./coach-setup.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
 import { recordScreencast } from "./screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
@@ -150,49 +157,25 @@ export interface RealCoachAppOptions {
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
 }
 
-async function dropRideFile(page: Page, path: string): Promise<void> {
-  const session = await page.context().newCDPSession(page);
-  const data = { items: [], files: [path], dragOperationsMask: 1 };
-  try {
-    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
-      await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
-    }
-  } finally {
-    await session.detach();
-  }
-}
-
-async function connectModelAndStart(page: Page): Promise<void> {
-  const shell = page.locator("[data-shell]");
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
-  await page.locator("#onboarding-llm-provider").click();
-  await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
-  await page.locator('input[data-slot="deepseek"]').fill(DEEPSEEK_KEY);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready", {
-    timeout: 30_000,
-  });
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
-  await expect(shell).toHaveAttribute("data-shell", "app");
-  await expect(shell).toHaveAttribute("data-view", "chat");
-}
+const DEEPSEEK: ApiKeyEntry = { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY };
 
 async function onboard(page: Page, ride: string): Promise<void> {
-  await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "gate", {
-    timeout: 45_000,
-  });
-  await dropRideFile(page, ride);
-  await connectModelAndStart(page);
+  await onboardWithApiKeyAndRide(page, DEEPSEEK, ride);
 }
 
 async function reenterForgottenModelKey(page: Page): Promise<void> {
-  const readiness = page.locator("[data-setup-readiness]");
-  await expect(readiness).toHaveText("1 of 2 required ready", { timeout: 45_000 });
-  await connectModelAndStart(page);
+  await expectOpenOnCoach(page);
+  const card = coachSetupCard(page);
+  await expect(card.locator('[data-setup-row="ai"]')).toBeVisible({ timeout: 45_000 });
+  await expect(
+    card.locator('[data-setup-row="training"]'),
+    "the saved rides survive the relaunch, so only the AI is asked for",
+  ).toHaveCount(0);
+  await connectApiKeyInCoach(page, DEEPSEEK);
+  await expect(card).toHaveCount(0);
+  const shell = page.locator("[data-shell]");
+  await expect(shell).toHaveAttribute("data-shell", "app");
+  await expect(shell).toHaveAttribute("data-view", "chat");
 }
 
 export async function sendToCoach(page: Page, text: string): Promise<void> {
