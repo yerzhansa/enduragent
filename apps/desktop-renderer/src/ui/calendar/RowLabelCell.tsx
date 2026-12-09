@@ -148,7 +148,7 @@ export function RowLabelCell(props: {
   }
   return (
     <div
-      className="flex flex-col gap-px border-t border-line bg-surface-2 px-2.5 py-2 text-xs text-ink-2"
+      className="sticky left-0 z-1 flex flex-col gap-px border-t border-line bg-surface-2 px-2.5 py-2 text-xs text-ink-2"
       role="rowheader"
     >
       <span className="text-sm font-semibold text-ink">{title}</span>
