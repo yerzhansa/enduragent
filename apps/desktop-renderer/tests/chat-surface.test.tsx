@@ -2201,6 +2201,28 @@ describe("chat surface", () => {
       });
       expect(actions.removeQueued).not.toHaveBeenCalled();
     });
+
+    it("lets the athlete remove a queued message while setup is still checking or has no AI, while keeping Run command disabled", async () => {
+      const user = userEvent.setup();
+      act(() => {
+        useEnduragentStore.setState({ onboarding: CLOSED_ONBOARDING });
+      });
+      render(<Harness />);
+      setChat({
+        queued: [
+          { id: "queued-1", text: "Wait for me", command: false, restored: false },
+          { id: "queued-2", text: "/status", command: true, restored: true },
+        ],
+      });
+
+      const run = screen.getByRole("button", { name: "Run command" });
+      expect(run).toBeDisabled();
+
+      const remove = screen.getByRole("button", { name: "Remove queued message 1" });
+      expect(remove).toBeEnabled();
+      await user.click(remove);
+      expect(actions.removeQueued).toHaveBeenCalledWith("queued-1");
+    });
   });
 
   describe("transcript notice and retry", () => {
