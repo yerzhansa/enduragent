@@ -15,13 +15,16 @@ import type { OnboardingActions } from "../../onboarding/controller";
 import { retiredModel, type LlmSelectionDraft } from "../../onboarding/selection";
 import { SELECT_LIST_FIT_CLASS } from "../select-list";
 import {
+  placementId,
   SETUP_FIELD_CLASS,
   SETUP_HINT_CLASS,
   SETUP_LABEL_CLASS,
   SETUP_SELECT_CLASS,
+  type SetupPlacement,
 } from "./SetupCard";
 
 export function SetupModelFields(props: {
+  readonly placement: SetupPlacement;
   readonly draft: LlmSelectionDraft;
   readonly active: SavedModel | null;
   readonly actions: OnboardingActions | null;
@@ -30,7 +33,10 @@ export function SetupModelFields(props: {
   readonly onSwitch: (model: string) => void;
 }): ReactElement {
   const { say } = usePhrasebook();
-  const { draft, actions, disabled, describedBy } = props;
+  const { draft, actions, disabled, describedBy, placement } = props;
+  const modelId = placementId("onboarding-llm-model", placement);
+  const retiredNoticeId = placementId("onboarding-llm-model-retired", placement);
+  const customModelId = placementId("onboarding-custom-model", placement);
   const modelLabel = (value: string): string => {
     const message = modelLabelMessage(value);
     return message === null ? value : say(message);
@@ -61,7 +67,7 @@ export function SetupModelFields(props: {
   return (
     <>
       <div>
-        <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-llm-model">
+        <label className={SETUP_LABEL_CLASS} htmlFor={modelId}>
           {say("setup.ai.model")}
         </label>
         <Select
@@ -73,9 +79,9 @@ export function SetupModelFields(props: {
           }}
         >
           <SelectTrigger
-            id="onboarding-llm-model"
+            id={modelId}
             className={SETUP_SELECT_CLASS}
-            aria-describedby={noticeShown ? "onboarding-llm-model-retired" : undefined}
+            aria-describedby={noticeShown ? retiredNoticeId : undefined}
           >
             <SelectValue />
           </SelectTrigger>
@@ -89,7 +95,7 @@ export function SetupModelFields(props: {
         </Select>
         {noticeShown ? (
           <>
-            <p className={SETUP_HINT_CLASS} id="onboarding-llm-model-retired">
+            <p className={SETUP_HINT_CLASS} id={retiredNoticeId}>
               {say(
                 replacedBy === null
                   ? "setup.ai.retiredNoticeNoReplacement"
@@ -121,11 +127,11 @@ export function SetupModelFields(props: {
       </div>
       {draft.modelChoice === CUSTOM_MODEL_SELECTION ? (
         <div>
-          <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-custom-model">
+          <label className={SETUP_LABEL_CLASS} htmlFor={customModelId}>
             {say("setup.ai.customModel")}
           </label>
           <input
-            id="onboarding-custom-model"
+            id={customModelId}
             className={SETUP_FIELD_CLASS}
             type="text"
             autoComplete="off"

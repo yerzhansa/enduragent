@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactElement } from "react";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
 import { Page } from "../Page";
-import { SetupPanel } from "../onboarding/OnboardingWizard";
+import { SettingsSetupPanel } from "../onboarding/SettingsSetupPanel";
 import { ApplicationSection } from "./ApplicationSection";
 import { CalendarSection } from "./CalendarSection";
 import { CoachSection } from "./CoachSection";
@@ -44,7 +44,7 @@ export function SettingsView(): ReactElement {
       subtitle={busy ? say("settings.saving") : undefined}
       busy={busy}
     >
-      <SetupPanel placement="settings" />
+      <SettingsSetupPanel />
       <TelegramSection />
       <CoachSection />
       <TrainingRestrictionCard restrictionCard={restrictionCard} />

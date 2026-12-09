@@ -34,7 +34,6 @@ import {
   createOnboardingState,
   hasTrainingData,
   selectedProviderReady,
-  toOnboardingCompletion,
   withBusy,
   withChatGptActivationPending,
   withChatGptActivationResult,
@@ -48,7 +47,6 @@ import {
   withImportedRideFileCount,
   type ChatGptUiPhase,
   type CredentialSlotStatus,
-  type OnboardingCompletion,
   type OnboardingErrorCode,
   type OnboardingState,
 } from "./machine";
@@ -67,7 +65,6 @@ export interface OnboardingSurfaceState {
   readonly loading: boolean;
   readonly loadUnavailable: boolean;
   readonly hasSuccessfulLoad: boolean;
-  readonly completionRequired: boolean;
   readonly wizard: OnboardingState;
   readonly statuses: readonly CredentialSlotStatus[];
   readonly configuration: OnboardingLlmConfiguration | null;
@@ -103,7 +100,6 @@ export interface OnboardingActions {
   cancelIntervalsSignIn(): void;
   reopenIntervalsSignIn(): void;
   readonly openRouter: OpenRouterSignInActions;
-  finish(): void;
   dismiss(): void;
   retrySavedKeys(): void;
   startChatGptLogin(): void;
@@ -121,7 +117,6 @@ export interface OnboardingActions {
 export interface OnboardingController extends OnboardingActions {
   open(): Promise<void>;
   refresh(moveFocus?: boolean): Promise<void>;
-  requireCompletion(): void;
   refreshSignInStatus(): void;
   close(): void;
   dispose(): void;
@@ -137,8 +132,6 @@ export interface OnboardingControllerOptions {
   readonly rideImports?: RideImportController;
   readonly onRideImportPresentationChange?: (presenting: boolean) => void;
   readonly focusOpener?: () => void;
-  readonly onComplete: (completion: OnboardingCompletion) => void;
-  readonly onReady?: () => void;
   readonly onActiveSelectionChanged?: () => void;
   readonly ownsDroppedImportFiles?: () => boolean;
   readonly credentialMutationsBlocked?: () => boolean;
@@ -167,10 +160,8 @@ export function createOnboardingController(
   let initialized = false;
   let loading = false;
   let loadUnavailable = false;
-  let completionRequired = false;
   let hasSuccessfulLoad = false;
   let durableTrainingData = false;
-  let completed = false;
   let disposed = false;
   let opening = false;
   let visit = 0;
@@ -231,7 +222,6 @@ export function createOnboardingController(
       loading,
       loadUnavailable,
       hasSuccessfulLoad,
-      completionRequired,
       wizard: state,
       statuses: credentialStatuses,
       configuration: choice.configuration() ?? null,
@@ -573,35 +563,6 @@ export function createOnboardingController(
     publish();
   };
 
-  const walkGates = (): OnboardingErrorCode | null => {
-    const readiness = currentReadiness();
-    if (!readiness.provider) return "credential-required";
-    if (!readiness.trainingData) return "training-data-required";
-    return null;
-  };
-
-  const finishSetup = async (): Promise<void> => {
-    if (setupLocked() || credentialMutationsBlocked()) return;
-    const gateError = walkGates();
-    if (gateError !== null) {
-      state = withError(state, gateError);
-      focusTitle();
-      publish();
-      return;
-    }
-    actionStatus = null;
-    state = { ...state, fixedError: null };
-    if (completed) {
-      publish();
-      return;
-    }
-    completed = true;
-    completionRequired = false;
-    publish();
-    options.onComplete(toOnboardingCompletion(state));
-    options.onReady?.();
-  };
-
   const beginChatGptActivation = (
     selection: OnboardingLlmSelection,
     expectedVisit: number,
@@ -702,6 +663,19 @@ export function createOnboardingController(
     publish();
   });
 
+  const detectClaudeCli = (expectedVisit: number): void => {
+    void settleWithin(options.bridge.claudeCliStatus(), ONBOARDING_STATUS_REFRESH_TIMEOUT_MS).then(
+      (result) => {
+        if (result.status !== "fulfilled" || disposed || visit !== expectedVisit || !presenting) {
+          return;
+        }
+        if (state.busy || state.claudeCliState !== null) return;
+        state = withClaudeCliStatus(state, result.value);
+        publish();
+      },
+    );
+  };
+
   const load = async (fromOpen: boolean, moveFocus = true): Promise<void> => {
     if (disposed || opening) return;
     const readConfiguration = fromOpen || !hasSuccessfulLoad ? choice.adopt : choice.follow;
@@ -714,7 +688,6 @@ export function createOnboardingController(
     statusRefreshGeneration += 1;
     clearProgressDetailTimer();
     clearScheduledActivation();
-    completed = false;
     lastCommit = null;
     actionStatus = null;
     const finishUnavailableLoad = (): void => {
@@ -755,10 +728,6 @@ export function createOnboardingController(
       intervalsSignIn.phase !== "idle",
     );
     durableTrainingData = setupResult.value.durableTrainingData;
-    const readiness = currentReadiness();
-    if (!readiness.provider || !readiness.trainingData) {
-      completionRequired = true;
-    }
     if (chatGptUiPhase(state) === "signed-in") {
       actionStatus = "signed-in";
     }
@@ -772,6 +741,7 @@ export function createOnboardingController(
     if (moveFocus) focusTitle();
     publish();
     openRouter.refreshCredit();
+    if (!currentReadiness().provider) detectClaudeCli(openVisit);
     opening = false;
   };
 
@@ -783,11 +753,6 @@ export function createOnboardingController(
     refresh(moveFocus = true): Promise<void> {
       if (disposed || opening) return Promise.resolve();
       return load(false, moveFocus);
-    },
-    requireCompletion(): void {
-      if (disposed || completionRequired) return;
-      completionRequired = true;
-      publish();
     },
     refreshSignInStatus(): void {
       if (disposed || opening || state.busy || chatGptOperationActive(state)) return;
@@ -839,9 +804,6 @@ export function createOnboardingController(
       void options.bridge.reopenIntervalsSignIn().catch(() => false);
     },
     openRouter: openRouter.actions,
-    finish(): void {
-      void finishSetup();
-    },
     dismiss: close,
     retrySavedKeys(): void {
       if (setupLocked() || credentialMutationsBlocked()) return;

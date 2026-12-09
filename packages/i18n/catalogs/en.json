@@ -2779,6 +2779,53 @@
       "status": "Checking setup…",
       "subtitle": "Reading the connections already saved on this computer. This can take a moment right after launch."
     },
+    "coach": {
+      "ai": {
+        "choose": "Choose AI",
+        "subtitle": "Choose the AI that writes your coach’s replies, including a free option.",
+        "title": "Coach AI"
+      },
+      "eyebrow": "Set up your coach",
+      "picker": {
+        "apiKey": "Use an API key instead",
+        "chatgpt": {
+          "action": "Sign in with {{chatgpt}}",
+          "hint": "For {{chatgpt}} Plus or Pro plans."
+        },
+        "claude": {
+          "action": "Use {{claudeCode}}",
+          "badge": "Found on {{computer}}",
+          "hint": "Uses your Claude subscription on {{computer}}, with no key needed."
+        },
+        "openrouter": {
+          "action": "Sign in free with {{openrouter}}",
+          "badge": "Recommended",
+          "hint": "Free account, no card needed.",
+          "infoNote": "{{openrouter}} returns you through a private address on {{computer}} (localhost). The approve page sets a $10 spending limit you can change.",
+          "infoStep1": "{{openrouter}} opens in your browser.",
+          "infoStep2": "Create a free account with Google, GitHub or email.",
+          "infoStep3": "Approve, and you come straight back here.",
+          "infoTitle": "How {{openrouter}} sign-in works"
+        },
+        "title": "Choose your coach’s AI"
+      },
+      "receipt": {
+        "ai": "Coach AI connected: {{provider}}",
+        "training": "Training data connected: {{source}}",
+        "trainingFiles": "Training data added: ride files"
+      },
+      "rides": {
+        "dismiss": "Dismiss"
+      },
+      "title": "Connect an AI to get coach replies",
+      "training": {
+        "connect": "Connect {{intervalsLower}}",
+        "importFiles": "Import ride files",
+        "optional": "Optional",
+        "subtitle": "Add your rides for advice based on your training.",
+        "title": "Training data"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} couldn’t finish checking {{claudeCode}} on {{computer}}.",
       "configurationUnavailable": "Coach choices are unavailable right now. Check the setup area again.",

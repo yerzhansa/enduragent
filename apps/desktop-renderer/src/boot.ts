@@ -31,6 +31,7 @@ import { credentialDrafts } from "./state/credential-drafts";
 import { restoreManualSyncFocus } from "./state/manual-sync-focus";
 import { useEnduragentStore } from "./state/store";
 import {
+  canType,
   onboardingCredentialMutationsBlocked,
   setupReady,
   setupSurfaceOnScreen,
@@ -40,7 +41,9 @@ import { createOnboardingCompletionController } from "./onboarding/completion";
 import {
   createOnboardingController,
   onboardingCredentialMutationActive,
+  type OnboardingSurfaceState,
 } from "./onboarding/controller";
+import { toOnboardingCompletion } from "./onboarding/machine";
 import { rendererPlatformProjection } from "./platform-copy";
 import { createTrainingContextController } from "./training-context/controller";
 import { createManualSyncController } from "./training-context/manual-sync";
@@ -185,7 +188,8 @@ export function bootRenderer(): Disposer {
       read: () => window.enduragentAuth.getConversationMigration(),
       retry: () => window.enduragentAuth.retryConversationMigration(),
     },
-    canChat: () => setupReady(store.getState()),
+    canType: () => canType(store.getState()),
+    canDrain: () => setupReady(store.getState()),
     nativeAttachments: {
       choose: () => window.enduragentAuth.chooseChatAttachments(),
       paste: () => window.enduragentAuth.pasteChatAttachment(),
@@ -194,6 +198,7 @@ export function bootRenderer(): Disposer {
   });
   const disposeSetupReadiness = store.subscribe((state, previousState) => {
     if (!setupReady(previousState) && setupReady(state)) void chatController.resume();
+    else if (!canType(previousState) && canType(state)) void chatController.start();
   });
   const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.capLifted());
   const conversationHistory = createConversationHistoryController({
@@ -317,18 +322,20 @@ export function bootRenderer(): Disposer {
     rideImports,
     onRideImportPresentationChange: (presenting) =>
       store.getState().setRideImportSuppressed(presenting),
-    onComplete: (completion) => {
-      usageEvents.controller.setupFinished();
-      onboardingCompletion.complete(completion);
-    },
     onActiveSelectionChanged: () => settingsPanes.reloadAfterSetup(),
     ownsDroppedImportFiles: () => setupSurfaceOnScreen(store.getState()),
     credentialMutationsBlocked: () => onboardingCredentialMutationsBlocked(store.getState()),
     codexAgentSupported: platform.capabilities.codexAgent,
   });
   store.getState().bindOnboardingActions(onboarding);
+  const trainingDataKnown = (surface: OnboardingSurfaceState): boolean =>
+    surface.hasSuccessfulLoad && surface.readiness.trainingData;
+  const disposeFirstSyncStart = store.subscribe((state, previousState) => {
+    if (trainingDataKnown(previousState.onboarding) || !trainingDataKnown(state.onboarding)) return;
+    onboardingCompletion.complete(toOnboardingCompletion(state.onboarding.wizard));
+  });
   const openSetupFromSettings = (): void => {
-    const heading = document.querySelector<HTMLElement>("#setup-panel-title");
+    const heading = document.querySelector<HTMLElement>("#setup-panel-title-settings");
     heading?.scrollIntoView({ block: "start" });
     heading?.focus();
   };
@@ -484,6 +491,7 @@ export function bootRenderer(): Disposer {
     store.getState().bindOnboardingActions(null);
     usageEvents.dispose();
     disposeSetupReadiness();
+    disposeFirstSyncStart();
     disposeSpendCapResume();
     disposeHistoryRefresh();
     store.getState().bindConversationHistoryActions(null);

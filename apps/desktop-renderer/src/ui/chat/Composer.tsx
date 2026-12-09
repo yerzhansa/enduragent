@@ -20,7 +20,7 @@ import { createDraftSaveTimer } from "../../chat/draft-save-timer";
 import { Button } from "@enduragent/ui";
 import { planChangePendingCheck, planChangePendingInLibrary } from "../../state/chat-slice";
 import { useEnduragentStore } from "../../state/store";
-import { setupReady } from "../../state/onboarding-slice";
+import { canType } from "../../state/onboarding-slice";
 import { SlashPopup } from "./SlashPopup";
 
 export interface ComposerHandle {
@@ -83,7 +83,7 @@ export function Composer(props: {
   surfaceRef.current = props.surface;
   const draftSetAsidePropRef = useRef(props.draftSetAsideRef);
   draftSetAsidePropRef.current = props.draftSetAsideRef;
-  const chatReady = useEnduragentStore(setupReady);
+  const typingAllowed = useEnduragentStore(canType);
   const attachmentSurface = useEnduragentStore((state) => state.chat.attachments);
   const attachmentIds =
     attachmentSurface?.draft?.attachments.map((attachment) => attachment.attachmentId) ?? [];
@@ -93,7 +93,7 @@ export function Composer(props: {
   const inputDisabled =
     locked || (props.surface?.inputDisabled ?? (chatInputDisabled || changeCheckDocked));
   const status = props.surface?.status ?? chatStatus;
-  const canChat = props.surface === undefined ? chatReady : true;
+  const typingEnabled = props.surface === undefined ? typingAllowed : true;
   const nothingToSend = (text: string): boolean =>
     !/\S/u.test(text) && (props.surface !== undefined || attachmentIds.length === 0);
   const inputId = props.inputId ?? "message";
@@ -200,7 +200,7 @@ export function Composer(props: {
               attachmentIds.length === 0
                 ? actions.submit(value)
                 : actions.submit(value, attachmentIds);
-    if (input === null || send === null || sendDisabled || submitting || !canChat) return;
+    if (input === null || send === null || sendDisabled || submitting || !typingEnabled) return;
     const value = input.value;
     if (nothingToSend(value)) return;
     draftSaveTimer.cancel();
@@ -298,7 +298,7 @@ export function Composer(props: {
       className="composer relative"
       data-parity="composer"
       data-chat-attachment-dropzone={
-        props.surface === undefined && !inputDisabled && canChat ? "true" : undefined
+        props.surface === undefined && !inputDisabled && typingEnabled ? "true" : undefined
       }
       hidden={props.hidden}
       onSubmit={(event) => {
@@ -334,7 +334,7 @@ export function Composer(props: {
                   className="gap-inset text-ink-3 disabled:text-ink-3 disabled:opacity-100"
                   aria-label={say("chat.composer.attach")}
                   disabled={
-                    actions === null || inputDisabled || !canChat || attachmentSurface === null
+                    actions === null || inputDisabled || !typingEnabled || attachmentSurface === null
                   }
                   onClick={() => void actions?.chooseAttachments()}
                 >
@@ -356,7 +356,7 @@ export function Composer(props: {
                 mode="send"
                 aria-label={say("chat.composer.send")}
                 className="gap-inset border-0 px-1.5 py-px text-base leading-6 disabled:bg-sunk disabled:text-ink-3 disabled:opacity-100"
-                disabled={sendDisabled || submitting || !canChat || nothingToSend(draft)}
+                disabled={sendDisabled || submitting || !typingEnabled || nothingToSend(draft)}
               />
             )}
           </>
@@ -377,7 +377,7 @@ export function Composer(props: {
                 props.surface?.placeholder ??
                 (chatPlaceholderMessage === null ? chatPlaceholder : say(chatPlaceholderMessage)))
           }
-          disabled={inputDisabled || !canChat}
+          disabled={inputDisabled || !typingEnabled}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={open}

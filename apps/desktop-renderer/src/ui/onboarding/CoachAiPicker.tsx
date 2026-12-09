@@ -1,0 +1,167 @@
+import { usePhrasebook } from "@enduragent/i18n/react";
+import { Button, cn, InfoTooltip } from "@enduragent/ui";
+import { ExternalLink } from "lucide-react";
+import { useId, useState, type ReactElement } from "react";
+import type { ClaudeCliState } from "../../onboarding/constants";
+import type { SetupLane } from "../../onboarding/lanes";
+import { COACH_AI_PICKER_COPY } from "./copy";
+import { SETUP_LINK_BUTTON } from "./SetupCard";
+
+export type CoachAiOption = Extract<SetupLane, "claude-cli" | "openrouter" | "openai-codex">;
+
+const LABELS: Readonly<Record<CoachAiOption, string>> = {
+  "claude-cli": "Claude Code",
+  openrouter: "OpenRouter",
+  "openai-codex": "ChatGPT",
+};
+
+export function claudeCliFound(state: ClaudeCliState | null): boolean {
+  return state !== null && state !== "absent-binary" && state !== "disabled";
+}
+
+export function coachAiOptions(input: {
+  readonly offered: readonly SetupLane[];
+  readonly claudeFound: boolean;
+}): readonly CoachAiOption[] {
+  const order: readonly CoachAiOption[] = ["claude-cli", "openrouter", "openai-codex"];
+  return order.filter(
+    (option) =>
+      input.offered.includes(option) && (option !== "claude-cli" || input.claudeFound),
+  );
+}
+
+export function CoachAiPicker(props: {
+  readonly options: readonly CoachAiOption[];
+  readonly apiKeyOffered: boolean;
+  readonly disabled: boolean;
+  readonly onUse: (option: CoachAiOption) => void;
+  readonly onApiKey: () => void;
+  readonly onCancel: () => void;
+}): ReactElement {
+  const { say } = usePhrasebook();
+  const name = useId();
+  const titleId = useId();
+  const [chosen, setChosen] = useState<CoachAiOption | null>(null);
+  const selected = chosen !== null && props.options.includes(chosen) ? chosen : props.options[0];
+  const recommended = !props.options.includes("claude-cli");
+  const copy = COACH_AI_PICKER_COPY;
+
+  const hint = (option: CoachAiOption): string =>
+    say(
+      option === "claude-cli"
+        ? copy.claudeHint
+        : option === "openrouter"
+          ? copy.openRouterHint
+          : copy.chatGptHint,
+    );
+  const badge = (option: CoachAiOption): string | null =>
+    option === "claude-cli"
+      ? say(copy.claudeBadge)
+      : option === "openrouter" && recommended
+        ? say(copy.openRouterBadge)
+        : null;
+  const action = (option: CoachAiOption): ReactElement => (
+    <div className="ml-[26px] flex items-center gap-1">
+      <Button
+        type="button"
+        variant="default"
+        size="sm"
+        disabled={props.disabled}
+        onClick={() => props.onUse(option)}
+      >
+        {say(
+          option === "claude-cli"
+            ? copy.claudeAction
+            : option === "openrouter"
+              ? copy.openRouterAction
+              : copy.chatGptAction,
+        )}
+        {option === "openrouter" ? <ExternalLink aria-hidden="true" /> : null}
+      </Button>
+      {option === "openrouter" ? (
+        <InfoTooltip
+          label={say(copy.openRouterInfoTitle)}
+          title={say(copy.openRouterInfoTitle)}
+          side="right"
+        >
+          <ol className="m-0 mb-1.5 list-decimal pl-4">
+            {copy.openRouterInfoSteps.map((step) => (
+              <li key={step.key}>{say(step)}</li>
+            ))}
+          </ol>
+          {say(copy.openRouterInfoNote)}
+        </InfoTooltip>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <fieldset
+      className="m-0 mb-3 ml-[30px] flex min-w-0 flex-col gap-2 rounded-ctl border-0 bg-sunk p-3"
+      data-setup-panel="ai-picker"
+      aria-labelledby={titleId}
+    >
+      <legend id={titleId} className="mb-2 float-left w-full p-0 text-xs font-medium text-ink-2">
+        {say(copy.title)}
+      </legend>
+      {props.options.map((option) => {
+        const isSelected = option === selected;
+        const optionBadge = badge(option);
+        return (
+          <div
+            key={option}
+            className={cn(
+              "flex flex-col gap-2.5 rounded-ctl border bg-surface p-3",
+              isSelected ? "border-brand" : "border-line",
+            )}
+            data-coach-ai-option={option}
+            data-selected={isSelected ? "" : undefined}
+          >
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="radio"
+                name={name}
+                value={option}
+                checked={isSelected}
+                disabled={props.disabled}
+                onChange={() => setChosen(option)}
+                className="mt-0.5 size-4 flex-none accent-brand"
+              />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="flex items-center gap-2 text-sm font-medium text-ink">
+                  {LABELS[option]}
+                  {optionBadge === null ? null : (
+                    <span className="inline-flex h-5 items-center rounded-chip bg-brand-soft px-1.5 text-xs font-medium text-brand">
+                      {optionBadge}
+                    </span>
+                  )}
+                </span>
+                <span className="text-xs text-ink-2">{hint(option)}</span>
+              </span>
+            </label>
+            {isSelected ? action(option) : null}
+          </div>
+        );
+      })}
+      <div className="flex items-center justify-between gap-3 pt-0.5">
+        {props.apiKeyOffered ? (
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className={cn(SETUP_LINK_BUTTON, "mt-0")}
+            disabled={props.disabled}
+            onClick={props.onApiKey}
+          >
+            {say(copy.apiKeyInstead)}
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button type="button" variant="ghost" size="sm" onClick={props.onCancel}>
+          {say("common.cancel")}
+        </Button>
+      </div>
+    </fieldset>
+  );
+}

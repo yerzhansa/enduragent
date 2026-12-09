@@ -1,6 +1,6 @@
 import type { LlmProvider } from "@enduragent/coach-contract";
 import type { ViewId } from "../app/views";
-import { setupDisposition } from "../state/onboarding-slice";
+import { languageDone } from "../language";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createUsageEventsController, type UsageEventsController } from "./controller";
 import type { UsageEventRecorder, UsageEventsBridge } from "./types";
@@ -11,7 +11,7 @@ interface ConnectionSnapshot {
 }
 
 function shownPage(state: EnduragentState): ViewId | null {
-  return setupDisposition(state) === "satisfied" ? state.activeView : null;
+  return languageDone(state) ? state.activeView : null;
 }
 
 function openedReview(state: EnduragentState): string | null {

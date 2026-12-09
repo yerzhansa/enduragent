@@ -23,7 +23,8 @@ export interface ChatControllerInput {
   readonly openChat?: () => void;
   readonly readTimelinePage?: TimelinePageReader;
   readonly migration?: ConversationMigrationPort;
-  readonly canChat?: () => boolean;
+  readonly canType?: () => boolean;
+  readonly canDrain?: () => boolean;
   readonly initialQueueSnapshot?: ChatQueueSnapshot;
   readonly nativeAttachments?: {
     readonly choose: () => Promise<readonly AttachmentAdmissionReadModel[]>;

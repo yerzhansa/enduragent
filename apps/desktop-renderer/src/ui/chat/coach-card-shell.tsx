@@ -6,6 +6,42 @@ import { dateKeyOfLocalDay } from "../../chat/timeline-dividers";
 import { ActionRow, FactsRow, type CardAction, type FactItem } from "../kit-next/card-rows";
 import { ReceiptRow, type ReceiptTone } from "../kit-next/timeline";
 
+export function CoachCardFrame(props: {
+  readonly cardType: string;
+  readonly eyebrow: string;
+  readonly title: string;
+  readonly titleId?: string;
+  readonly headingRef?: Ref<HTMLHeadingElement>;
+  readonly pendingNavigationKey?: string;
+  readonly busy?: boolean;
+  readonly children?: ReactNode;
+}): ReactElement {
+  return (
+    <Card
+      role="region"
+      aria-label={props.title}
+      aria-busy={props.busy === true ? "true" : undefined}
+      data-coach-card={props.cardType}
+      data-pending-navigation-card={props.pendingNavigationKey}
+      className="min-w-0 gap-2.5 border-line-2 p-5"
+    >
+      <p className="m-0 text-xs font-semibold tracking-wide text-ink-2 uppercase">
+        {props.eyebrow}
+      </p>
+      <h3
+        ref={props.headingRef}
+        id={props.titleId}
+        tabIndex={props.headingRef === undefined ? undefined : -1}
+        data-pending-navigation-heading={props.pendingNavigationKey}
+        className="m-0 text-base leading-6 font-semibold break-words"
+      >
+        {props.title}
+      </h3>
+      {props.children}
+    </Card>
+  );
+}
+
 export function CoachCardShell(props: {
   readonly cardType: string;
   readonly eyebrow: string;
@@ -21,24 +57,15 @@ export function CoachCardShell(props: {
   readonly children?: ReactNode;
 }): ReactElement {
   return (
-    <Card
-      role="region"
-      aria-label={props.title}
-      data-coach-card={props.cardType}
-      data-pending-navigation-card={props.pendingNavigationKey}
-      className="min-w-0 gap-2.5 border-line-2 p-5"
+    <CoachCardFrame
+      cardType={props.cardType}
+      eyebrow={props.eyebrow}
+      title={props.title}
+      {...(props.headingRef === undefined ? {} : { headingRef: props.headingRef })}
+      {...(props.pendingNavigationKey === undefined
+        ? {}
+        : { pendingNavigationKey: props.pendingNavigationKey })}
     >
-      <p className="m-0 text-xs font-semibold tracking-wide text-ink-2 uppercase">
-        {props.eyebrow}
-      </p>
-      <h3
-        ref={props.headingRef}
-        tabIndex={props.headingRef === undefined ? undefined : -1}
-        data-pending-navigation-heading={props.pendingNavigationKey}
-        className="m-0 text-base leading-6 font-semibold break-words"
-      >
-        {props.title}
-      </h3>
       {props.facts === undefined ? null : <FactsRow facts={props.facts} />}
       {props.children}
       {props.body === undefined ? null : (
@@ -60,7 +87,7 @@ export function CoachCardShell(props: {
           {props.error}
         </p>
       ) : null}
-    </Card>
+    </CoachCardFrame>
   );
 }
 

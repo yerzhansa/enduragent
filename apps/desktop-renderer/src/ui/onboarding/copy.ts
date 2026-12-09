@@ -596,3 +596,48 @@ export function modelLabelMessage(value: string): Message | null {
   const via = /^(.*) \(via (.*)\)$/u.exec(value);
   return via === null ? null : msg("setup.ai.modelVia", { model: via[1], provider: via[2] });
 }
+
+export const COACH_SETUP_COPY = {
+  eyebrow: msg("setup.coach.eyebrow"),
+  title: msg("setup.coach.title"),
+  aiTitle: msg("setup.coach.ai.title"),
+  aiSubtitle: msg("setup.coach.ai.subtitle"),
+  chooseAi: msg("setup.coach.ai.choose"),
+  trainingTitle: msg("setup.coach.training.title"),
+  optional: msg("setup.coach.training.optional"),
+  trainingSubtitle: msg("setup.coach.training.subtitle"),
+  connectIntervals: msg("setup.coach.training.connect", { intervalsLower: "intervals.icu" }),
+  importFiles: msg("setup.coach.training.importFiles"),
+  dismissRides: msg("setup.coach.rides.dismiss"),
+} as const;
+
+export const COACH_AI_PICKER_COPY = {
+  title: msg("setup.coach.picker.title"),
+  claudeBadge: msg("setup.coach.picker.claude.badge", { computer: PLATFORM_COPY.computer }),
+  claudeHint: msg("setup.coach.picker.claude.hint", { computer: PLATFORM_COPY.computer }),
+  claudeAction: msg("setup.coach.picker.claude.action", { claudeCode: "Claude Code" }),
+  openRouterBadge: msg("setup.coach.picker.openrouter.badge"),
+  openRouterHint: msg("setup.coach.picker.openrouter.hint"),
+  openRouterAction: msg("setup.coach.picker.openrouter.action", { openrouter: "OpenRouter" }),
+  openRouterInfoTitle: msg("setup.coach.picker.openrouter.infoTitle", {
+    openrouter: "OpenRouter",
+  }),
+  openRouterInfoSteps: [
+    msg("setup.coach.picker.openrouter.infoStep1", { openrouter: "OpenRouter" }),
+    msg("setup.coach.picker.openrouter.infoStep2"),
+    msg("setup.coach.picker.openrouter.infoStep3"),
+  ],
+  openRouterInfoNote: msg("setup.coach.picker.openrouter.infoNote", {
+    openrouter: "OpenRouter",
+    computer: PLATFORM_COPY.computer,
+  }),
+  chatGptHint: msg("setup.coach.picker.chatgpt.hint", { chatgpt: "ChatGPT" }),
+  chatGptAction: msg("setup.coach.picker.chatgpt.action", { chatgpt: "ChatGPT" }),
+  apiKeyInstead: msg("setup.coach.picker.apiKey"),
+} as const;
+
+export const COACH_RECEIPT_COPY = {
+  ai: (provider: string): Message => msg("setup.coach.receipt.ai", { provider }),
+  intervals: msg("setup.coach.receipt.training", { source: "intervals.icu" }),
+  files: msg("setup.coach.receipt.trainingFiles"),
+} as const;

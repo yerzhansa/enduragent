@@ -153,7 +153,8 @@ export function createChatController(input: ChatControllerInput): ChatController
   let activeDrainTask: Promise<void> | undefined;
   const bootProbes = idleBootProbes();
   let epoch = 0;
-  const canChat = input.canChat ?? (() => true);
+  const canType = input.canType ?? (() => true);
+  const canDrain = input.canDrain ?? (() => true);
 
   const nextId = (prefix: "request" | "message"): string => `${prefix}-${++sequence}`;
   const refreshPlanLibraryBestEffort = (): Promise<void> =>
@@ -267,6 +268,7 @@ export function createChatController(input: ChatControllerInput): ChatController
   const readPage = input.readTimelinePage ?? readEmptyTimeline;
   const queueRunBlocked = (): boolean =>
     disposed ||
+    !canDrain() ||
     !queueLoaded ||
     queueMutationCount > 0 ||
     decisionBlocksWork() ||
@@ -1159,7 +1161,7 @@ export function createChatController(input: ChatControllerInput): ChatController
 
   function canDrainState(allowInterrupted = false): boolean {
     if (
-      !canChat() ||
+      !canDrain() ||
       !queueLoaded ||
       disposed ||
       decisionBlocksWork() ||
@@ -1219,7 +1221,7 @@ export function createChatController(input: ChatControllerInput): ChatController
   }
 
   const start = (): Promise<void> => {
-    if (!canChat() || disposed) return Promise.resolve();
+    if (!canType() || disposed) return Promise.resolve();
     if (probeTask !== undefined) return probeTask;
     const tasks: Promise<void>[] = [];
     if (hydration.status === "idle") {
@@ -1235,7 +1237,7 @@ export function createChatController(input: ChatControllerInput): ChatController
       const loadTask = (async () => {
         try {
           const loaded = await refreshDecision();
-          if (savedChoicePending(loaded) && decisionActionTask === undefined) {
+          if (savedChoicePending(loaded) && decisionActionTask === undefined && canDrain()) {
             await continueDecision("resumeCoachDecision", loaded, undefined);
           }
         } catch {
@@ -1582,7 +1584,7 @@ export function createChatController(input: ChatControllerInput): ChatController
       render();
       return controller.resume().finally(() => {
         const choice = stillRefusedChoice(lifted.resume, decision, decisionError);
-        return choice === null || !canChat()
+        return choice === null || !canDrain()
           ? undefined
           : continueDecision("resumeCoachDecision", choice, undefined);
       });
@@ -1677,7 +1679,7 @@ export function createChatController(input: ChatControllerInput): ChatController
           return true;
         }
         if (
-          !canChat() ||
+          !canType() ||
           !queueLoaded ||
           (!/\S/u.test(message) && attachmentIds.length === 0) ||
           (/^\s*\//u.test(message) && attachmentIds.length > 0) ||
@@ -1817,7 +1819,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     },
     async openPlanCreation() {
       await Promise.all([queueLoadTask, decisionLoadTask]);
-      if (disposed || !canChat() || !queueLoaded || decisionBlocksWork()) return false;
+      if (disposed || !canType() || !queueLoaded || decisionBlocksWork()) return false;
       if (planCreationFlow.blocksWork() || pendingChangeCheck() !== null) return false;
       if (!planCreationFlow.loaded()) await (planCreationLoadTask ?? runPlanCreationLoad());
       if (planCreationFlow.model() === null) await planCreationFlow.start();
@@ -1877,7 +1879,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     },
     retryInterrupted() {
       if (
-        !canChat() ||
+        !canDrain() ||
         !queueLoaded ||
         disposed ||
         state.status !== "interrupted" ||
@@ -1900,7 +1902,7 @@ export function createChatController(input: ChatControllerInput): ChatController
       const pending = currentTask
         .then(() => {
           if (
-            !canChat() ||
+            !canDrain() ||
             disposed ||
             state.status !== "interrupted" ||
             state.activeTurn?.requestKey !== requestKey ||
@@ -1953,7 +1955,7 @@ export function createChatController(input: ChatControllerInput): ChatController
       const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", async () => {
         await Promise.allSettled([decisionActionTask]);
         const loaded = await refreshDecision();
-        if (savedChoicePending(loaded) && decisionActionTask === undefined) {
+        if (savedChoicePending(loaded) && decisionActionTask === undefined && canDrain()) {
           void continueDecision("resumeCoachDecision", loaded, undefined);
         }
       });
@@ -1979,7 +1981,7 @@ export function createChatController(input: ChatControllerInput): ChatController
             recoveryTasks.push(runPlanCreationLoad(client));
           }
           if (recoveryTasks.length > 0) await Promise.allSettled(recoveryTasks);
-          if (savedChoicePending(loaded) && decisionActionTask === undefined) {
+          if (savedChoicePending(loaded) && decisionActionTask === undefined && canDrain()) {
             await continueDecision("resumeCoachDecision", loaded, undefined);
           }
         } catch {

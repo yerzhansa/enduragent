@@ -1,0 +1,62 @@
+export type SetupStatus = "checking" | "loaded" | "unavailable";
+
+export type CoachAiConnection = "none" | "connecting" | "connected";
+
+export type TrainingSource = "intervals" | "files";
+
+export interface CoachSetupInputs {
+  readonly languageDone: boolean;
+  readonly setupStatus: SetupStatus;
+  readonly ai: CoachAiConnection;
+  readonly aiProvider: string | null;
+  readonly training: TrainingSource | null;
+  readonly aiConnectedAtMs: number | null;
+  readonly trainingConnectedAtMs: number | null;
+  readonly ridesChipDismissed: boolean;
+}
+
+export type CoachReceipt =
+  | { readonly kind: "ai"; readonly provider: string; readonly occurredAtMs: number }
+  | { readonly kind: "training"; readonly source: TrainingSource; readonly occurredAtMs: number };
+
+export interface CoachSetupCardView {
+  readonly status: SetupStatus;
+  readonly trainingRow: boolean;
+}
+
+export interface CoachSetupView {
+  readonly setupCard: CoachSetupCardView | null;
+  readonly ridesChip: boolean;
+  readonly chooser: "setup-row" | null;
+  readonly receipts: readonly CoachReceipt[];
+}
+
+const NO_RECEIPTS: readonly CoachReceipt[] = Object.freeze([]);
+
+export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
+  if (!input.languageDone) {
+    return { setupCard: null, ridesChip: false, chooser: null, receipts: NO_RECEIPTS };
+  }
+  const loaded = input.setupStatus === "loaded";
+  const aiSaved = loaded && input.ai === "connected";
+  const setupCard: CoachSetupCardView | null = aiSaved
+    ? null
+    : { status: input.setupStatus, trainingRow: !loaded || input.training === null };
+  const receipts: CoachReceipt[] = [];
+  if (aiSaved && input.aiProvider !== null && input.aiConnectedAtMs !== null) {
+    receipts.push({ kind: "ai", provider: input.aiProvider, occurredAtMs: input.aiConnectedAtMs });
+  }
+  if (loaded && input.training !== null && input.trainingConnectedAtMs !== null) {
+    receipts.push({
+      kind: "training",
+      source: input.training,
+      occurredAtMs: input.trainingConnectedAtMs,
+    });
+  }
+  return {
+    setupCard,
+    ridesChip: aiSaved && input.training === null && !input.ridesChipDismissed,
+    chooser: setupCard !== null && loaded && input.ai === "none" ? "setup-row" : null,
+    receipts: receipts.length === 0 ? NO_RECEIPTS : receipts,
+  };
+}
