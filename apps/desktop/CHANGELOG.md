@@ -1,5 +1,134 @@
 # @enduragent/desktop
 
+## 0.11.1
+
+### Patch Changes
+
+- 89312c9: User-facing: The Calendar keeps an opened workout clear of the right edge, and week buttons pause while a panel fills the page.
+
+  Chat QA #19b. The week grid keeps the opened workout 24 px clear of the edge fade, the pinned Training Week column gets a right divider, Set FTP docks from a 900 px Calendar page, full-width sheet content stops at 560 px, and Previous week, Today and Next week are disabled while a sheet fills the page.
+
+- babd82e: User-facing: Calendar side panels now sit beside your week on wider windows; scroll sideways to see later days.
+
+  Chat QA #19. The Approve, Workout, Changed in intervals.icu, Plan details and Set FTP sheets dock beside the week grid when the Calendar page is wide enough (container query on the page), and cover the page below that width. The week grid scrolls sideways inside its region with a sticky Training Week column and an edge fade, and keeps the opened workout in view.
+
+- 4a90592: User-facing: The Coach message box now grows as you type, and Send stays off until there is something to send. Adding a 6th file now says the limit is 5 files per message and no longer blocks sending the other 5.
+
+  The composer textarea uses `field-sizing: content` within its 40–140px bounds. Send is disabled for a blank draft with no file. Terminal admission rejections no longer block Send; only `selected` and `admitting` admissions do. Desktop main reports picked or dropped files past the 5-file limit as `message_limit` rows (up to 20 selected files per pick or drop). Unsupported-file and limit rows name the file in plain copy, the formats list sits in an info tooltip and omits images when the model cannot view them, near-zero durations show "—", and file-type icons use `--ink-2` on `--sunk`.
+
+- 5dbf398: User-facing: Coach chat no longer gets stuck on "Loading earlier messages…", and scrolling up loads older messages even while the coach checks for new ones.
+
+  Fixes AH-4 and AH-5 of `verify-desktop-chat-attachments-hydration`. The timeline hydrator's `load()` frees its single-flight task before it publishes, so the `ChatView` fill effect that runs inside the ready publish starts the next page, and `loadEarlier()` waits for the background `loadNewer()` poll instead of getting the poll's task back.
+
+- 87f615c: User-facing: Coach chat now scrolls new coach cards and your sent messages into view, and stays at the newest message after you visit another page.
+
+  The timeline hydrator's background `loadNewer()` poll now publishes change `"newer"` instead of `"append"`, so the scroll anchor follows it while the athlete is at the bottom. The anchor remembers whether the athlete follows the newest message across hidden views, snaps to the bottom when the athlete sends a message, keeps the bottom in view when the composer grows, and anchors prepends to real timeline rows.
+
+- ea1a389: User-facing: Coach replies now show bullets, numbers and clearly marked links, and they stay formatted while the coach is still typing, so the reply no longer jumps when it finishes.
+
+  Coach reply lists get `disc` and `decimal` markers in `--ink-2`, and links use `--brand` with an underline. The stream buffer paints through `renderCoachMarkdown` at most once per animation frame and holds back a trailing block marker with no content yet, so the streamed DOM matches the finished reply.
+
+- 7f147ae: User-facing: In Coach chat, the "Response stopped" notice now sits right above the message box, its button says Dismiss, and Plan Change notices go away once you send your next message. The attached-file list no longer covers the conversation, "Jump to latest" no longer hides messages, and Coach shows one "Open Calendar" button.
+
+  The renderer moves the chat `Notice` from the pinned row into `.composer-wrap`, gates `PlanChangeNotice` in `ChatView` until the next sent or queued athlete message (the paused notice stays), caps `.composer-adjacent` at `min(40vh, 320px)`, centres the Jump to latest pill on the composer border, removes the Training context panel's duplicate Open Calendar button, makes the compact context drawer one full-height `surface-2` surface, and returns focus to Delete history… when its dialog closes.
+
+- 2f41c8c: User-facing: Plan cards in Coach chat now say plainly what each step does. Enter sends your Plan change answer, weeks that don't change fold into one line, and each history card says what happened.
+
+  Plan creation no longer blames intervals.icu for missing rides when it isn't connected, and the Draft footer matches the Activate dialog. The interim check button reads "See changes", and the Evidence panel closes once a change leaves Pending.
+
+- 4700374: User-facing: After you delete everything in Settings, the first message you send to the coach now shows up and gets an answer.
+
+  Fixes TQ-6 and TQ-7 of `verify-desktop-chat-turn-queue`. The `history-erased` reducer forgets `queueRevision`, so the queue revision that restarts at 0 after Delete everything is accepted. `ConversationStore.getChatQueue()` is now a plain read, so the Delete history busy check never settles a running turn's queue claim; the engine reconciles through the new `reconcileChatQueue()` port instead.
+
+- df8e98b: User-facing: After you stop a reply and press Retry, the new reply replaces the stopped one, so the answer no longer shows twice, even after a restart.
+
+  The timeline keeps every attempt of a retried turn but marks a stopped attempt `retried` once a later attempt of the same turn is saved. Chat, the coach's context and the memory flush leave marked attempts out, and a retry's prompt no longer repeats the stopped attempt.
+
+- 2d41bb7: User-facing: Until intervals.icu is connected, /sync stays in the Coach command menu but is greyed out and says to connect intervals.icu in Settings first.
+
+  `filterSlashCommands` takes an `intervalsConnected` context and marks `/sync` disabled with `chat.commands.syncNeedsConnection` as its detail. The arrow keys, pointer, Tab and Enter skip a disabled row, and the composer sets no active option when every match is disabled.
+
+- 4be2831: User-facing: Messages that start with a slash, like /status, now reach your coach when it runs on your Claude subscription, which needs Claude Code 2.1.248 or later. The chat command menu no longer lists /review; review a ride from its Activity review or Ride debrief card.
+
+  The Claude Code CLI ran a leading-slash message as its own command: /status got a canned "isn't available in this environment" reply and /review ran its code-review skill, which called Bash, Read, Glob and Grep in the coach workspace. `buildQueryOptions` now sets `verbatimPrompts` and `--disable-slash-commands`, and `CLAUDE_CLI_VERSION_FLOOR` moves from 2.1.220 to 2.1.248, the first CLI that honours `verbatimPrompts`. Telegram and the CLI keep their /review command.
+
+- e92c0b9: User-facing: On Mac and Linux, new coach chats on your Claude subscription are saved in Enduragent's own folder, not in Claude Code's shared history.
+
+  Fixes chat QA finding 30 (2026-12-08). Coach turns and the desktop readiness checks now launch the Claude Code CLI with `CLAUDE_CONFIG_DIR=<athlete home>/claude-cli`, created with mode 0700. Session transcripts, `.claude.json` and CLI caches stay inside the Enduragent home, and `--resume` keeps working there. Sign-in credentials and the OAuth refresh lock stay in the user's Claude folder by design. Transcripts written before this change stay where they were. `CLAUDE_SECURESTORAGE_CONFIG_DIR` points sign-in back at the user's Claude folder (`""` for the default `~/.claude`, or the configured `config_dir`), so the subscription login keeps working. Version 2.1.220, the supported minimum, already reads this variable. After the upgrade, a chat whose saved session lives in the old folder rebuilds once from its history. The private working folder under the OS cache stays where it is, because the athlete-data guard from #637 forbids it inside the Enduragent home. Windows keeps the user's Claude folder for now: newer CLI builds read a Windows Credential Manager switch from that folder's `.claude.json`, so a fresh folder could hide the sign-in. That needs a check on Windows first. The npm `setup` command's one-off readiness check also still uses the default Claude folder.
+
+- 43d3fe0: User-facing: Deleting older chat history no longer leaves a coach choice spinning with no Retry; the coach goes on with the choice you saved.
+
+  Fixes CD-5 of `verify-desktop-chat-coach-decisions`. `historyErased()` waits for any decision action to finish, re-reads the decision, and resumes a saved choice that is still pending, like app start and Retry do.
+
+- 007fd39: User-facing: If deleting chat history fails partway, the app now finishes it before any new coach card appears, and a ride debrief or sync problem card held back during that time shows up afterwards instead of never. After a crash during background memory upkeep, the coach no longer saves the same notes twice.
+
+  Fixes TL-1, TL-2 and TL-3 of `verify-desktop-coach-timeline` and G1, G2 and G5 of the ADR-0093 verification (2026-12-06):
+
+  - TL-1: `lockPausingWriters` checks `unfinishedErasure` inside the session lock. While an erase is unfinished it keeps card writes and compaction paused and retries `runImport` with backoff (5 s doubling to 5 min); the next lock that finds nothing unfinished releases every kept pause. `stop()` refuses held writes.
+  - TL-2: `cutBeforeSplitPairs` also moves an older-than cut-off back to the card of every `card-resolved` receipt it keeps.
+  - TL-3: `memory_write` and `ledger_append` await a `beforeWrite` that advances the flush watermark to the cut before they write (at-most-once instead of at-least-once for that window).
+  - G1: a ride verdict kept while its card was refused is posted when proactive cards start and on the next sync.
+  - G2: card reads (`has`, `openCard`) wait behind the erase hold, so a sync failure mid-erase posts its card after the erase.
+  - G5: Delete everything while the move has failed finishes the move afterwards, so cards start.
+
+- 823471e: User-facing: Deleting part of your chat history soon after updating no longer stops the coach from saving notes from your older chats, and no longer makes it save notes it already had.
+
+  Fixes TL-4 of `verify-desktop-coach-timeline` (ADR-0093 option A). `repository.erase` raises `flushed_through_seq` only to just below the first kept entry in (`flushed_through_seq`, `origin_seq`) that a flush reads, instead of always to `origin_seq - 1`. `readFlushWindow` now skips migrated history up to `readLegacyFlushedThroughSeq`, the newest migrated legacy boundary above the first live entry, instead of the newest boundary at or after `origin_seq`, which Delete history moves.
+
+- 9087c8b: User-facing: With ChatGPT sign-in, a cut-off emoji in the coach's notes is now cleaned up before it reaches ChatGPT, as it already was in your messages.
+
+  Fixes F4 from the ADR-0093 verification. `buildRequestBody` now runs `body.instructions` through `sanitizeSurrogates`, the same cleaning user, assistant and tool text already get. This covers the base system prompt and the system messages `withSystemMessagesInInstructions` folds into it.
+
+- 3113fa7: User-facing: If you stop a reply while the coach is renewing your ChatGPT sign-in, the coach now keeps the renewed sign-in, so the next reply no longer asks you to sign in again.
+
+  Fixes P3-S3 from the release #1420 verification. Both Codex token readers (`refreshWithReauthConfirmation` in core, `createAccessTokenReader` in coach) no longer pass the turn's abort signal into `refreshCodexToken`. The token endpoint spends the old single-use refresh token as soon as it receives the request, so aborting the request lost the rotated token and the next turn hit `RefreshTokenReusedError`. The request now finishes (still bounded by the 30 s token timeout) and its result is saved; a turn that is already stopped never starts a refresh, and the 2 s reauth wait still ends at once on stop.
+
+- aad7b39: User-facing: Delete history now also removes Plan Change cards and their Undo from Coach, and they stay gone after a restart. Your Plan on the Calendar does not change.
+
+  Fixes chat QA finding 27 (2026-12-08):
+
+  - `plan.list` reports `conversationErasedChangeIds`: the active Plan's Changes that were settled (applied, cancelled, superseded or stale) before the conversation erasure cut-off on disk. `readErasedBeforeMs` takes the latest cut-off across every `coach_timeline_erasure` row; Delete everything covers up to the moment it ran.
+  - Coach drops those Changes' cards and receipts. A Change still pending at the erase stays, even once it is applied later. The Plan keeps every Change, so supporting events, Undo context and the Calendar are unchanged.
+  - After a delete, the renderer clears the stale Plan Change notice, error and focus request, and rereads the Plan library alongside `historyErased()`.
+
+- 5fe9f09: User-facing: Prevents Enduragent Desktop from showing an "Uncaught Exception: Error: write EPIPE" dialog when launched with closed stdout/stderr pipes.
+
+  Installs an early broken-pipe error guard (`EPIPE`, `EIO`, `ERR_STREAM_DESTROYED`) on `process.stdout` and `process.stderr` in `apps/desktop/src/main/index.ts`, adds an opt-in parent-stdin EOF exit guard (`ENDURAGENT_EXIT_ON_PARENT_STDIN_EOF=1`) for test fixtures, and ensures `launchDesktopFixture()` cleans up spawned Electron processes and scratch directories on exit, `SIGTERM`, `SIGINT`, `SIGKILL`, or Playwright test timeouts.
+
+- 937796e: User-facing: Asking the coach to change your Plan now works from the Coach chat too, and you can make a single ride easy or shorter. Asking from a workout on the Calendar now names that ride's date.
+
+  Fixes chat QA findings 17 and 20. A new `request_plan_change` coach tool emits `plan-change-requested` with the athlete's own words, and the renderer sends them to the Plan Change check after the reply. A new `easy-ride` Plan Change intent (date, optional minutes) eases the hard ride on that date and caps its length, as a standing limit.
+
+- 42504b5: User-facing: The sync problem card now offers Sync now once intervals.icu accepts your sign-in again, and Sign in again whenever intervals.icu rejects it. Older coach replies moved from past chats no longer start with "Started a fresh session", and Telegram chats no longer use up the desktop coach's daily memory upkeep.
+
+  Fixes F1 (b, c), F3 and X1 of the ADR-0093 verification (2026-12-06):
+
+  - F1: the daemon's `getRuntimeConfig` reports `credential_checked` once intervals.icu answered the credential in use since the daemon started (a 2xx, a 401, or a 403 its probe confirmed). `syncProblemNeedsSignIn` shows Sign in again for a live rejection unless the key is missing (the vault's `re-prompt` latch no longer hides it), and trusts a live "not rejected" only when the daemon checked the sign-in, or a sign-in applied on this connection. A failed sync with no answer (offline, refused, timeout) no longer counts. A card with no last good sync keeps Sign in again, because no title fits that case yet. F1 (a), the coach's own line, is unchanged.
+  - F3: usage ledger lines carry an optional `chatId`; the desktop maintenance budget counts only `chatId: "desktop"` lines.
+  - X1: migrated turns drop the legacy fresh-session opener (`coach.history.reset` plus a blank line, in any catalog language) when the page is read. Stored rows and search text are unchanged.
+  - The e2e fake daemon now reports `credential_rejected` while a test rejects the sign-in, as the real daemon does.
+
+- Updated dependencies [4a90592]
+- Updated dependencies [2f41c8c]
+- Updated dependencies [4700374]
+- Updated dependencies [df8e98b]
+- Updated dependencies [2d41bb7]
+- Updated dependencies [4be2831]
+- Updated dependencies [e92c0b9]
+- Updated dependencies [9d79006]
+- Updated dependencies [007fd39]
+- Updated dependencies [823471e]
+- Updated dependencies [3113fa7]
+- Updated dependencies [aad7b39]
+- Updated dependencies [984e2ee]
+- Updated dependencies [937796e]
+- Updated dependencies [42504b5]
+  - @enduragent/i18n@0.5.5
+  - @enduragent/core@0.3.7
+  - @enduragent/coach@0.3.6
+  - @enduragent/coach-contract@0.4.4
+  - @enduragent/coach-client@0.1.14
+
 ## 0.11.0
 
 ### Minor Changes

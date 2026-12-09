@@ -1,5 +1,21 @@
 # cycling-coach
 
+## 2026.12.9
+
+### Patch Changes
+
+- 9d79006: User-facing: The terminal coach and the Telegram bot now start even when intervals.icu can't be reached, and pick it up again once it is back.
+
+  Fixes B1 from the release #1420 verification. `runBinary` opened workout approvals with `await openWorkoutChangeSets`, whose first step is an intervals.icu account check, so an unreachable intervals.icu made boot exit 1 with `[agent] fatal` in CLI and Telegram mode. The open now goes through `openWorkoutChangeSetsWhenReachable`: when intervals.icu answers, boot gets the same service as before; when it doesn't, boot logs `workout_approvals_unavailable_at_start` and continues with a wrapper that opens the service on the next call that needs intervals.icu (`readPending`, `prepare`, `resolve`). Until then, end-of-turn `settleTurn` and an incomplete `prepare` are no-ops, `review` and `acknowledgeDelivery` return nothing, and a `/start` discard is kept and applied once the service opens.
+
+- 9087c8b: User-facing: With ChatGPT sign-in, a cut-off emoji in the coach's notes is now cleaned up before it reaches ChatGPT, as it already was in your messages.
+
+  Fixes F4 from the ADR-0093 verification. `buildRequestBody` now runs `body.instructions` through `sanitizeSurrogates`, the same cleaning user, assistant and tool text already get. This covers the base system prompt and the system messages `withSystemMessagesInInstructions` folds into it.
+
+- 3113fa7: User-facing: If you stop a reply while the coach is renewing your ChatGPT sign-in, the coach now keeps the renewed sign-in, so the next reply no longer asks you to sign in again.
+
+  Fixes P3-S3 from the release #1420 verification. Both Codex token readers (`refreshWithReauthConfirmation` in core, `createAccessTokenReader` in coach) no longer pass the turn's abort signal into `refreshCodexToken`. The token endpoint spends the old single-use refresh token as soon as it receives the request, so aborting the request lost the rotated token and the next turn hit `RefreshTokenReusedError`. The request now finishes (still bounded by the 30 s token timeout) and its result is saved; a turn that is already stopped never starts a refresh, and the 2 s reauth wait still ends at once on stop.
+
 ## 2026.12.6
 
 ### Patch Changes
