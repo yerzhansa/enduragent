@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { QueuedMessageList, QueuedMessageRow } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
-import { setupReady } from "../../state/onboarding-slice";
+import { canType, setupReady } from "../../state/onboarding-slice";
 
 export function QueuedMessages(): ReactElement | null {
   const { say, format } = usePhrasebook();
@@ -15,7 +15,8 @@ export function QueuedMessages(): ReactElement | null {
   const queueMutationErrorMessage =
     queueMutationError === null ? null : chatFeedbackMessage(queueMutationError);
   const actions = useEnduragentStore((state) => state.chatActions);
-  const canChat = useEnduragentStore(setupReady);
+  const canDrain = useEnduragentStore(setupReady);
+  const typingAllowed = useEnduragentStore(canType);
 
   if (queued.length === 0) return null;
   const queueLabel = say("chat.queued.count", {
@@ -57,7 +58,7 @@ export function QueuedMessages(): ReactElement | null {
                 <Button
                   variant="secondary"
                   size="xs"
-                  disabled={!canChat || workBlocked || actions === null || retryRequired !== null}
+                  disabled={!canDrain || workBlocked || actions === null || retryRequired !== null}
                   onClick={() => actions?.runQueuedCommand(message.id)}
                 >
                   {say("chat.queued.run")}
@@ -68,7 +69,7 @@ export function QueuedMessages(): ReactElement | null {
                 variant="ghost"
                 size="xs"
                 aria-label={say("chat.queued.removeLabel", { number: format.number(index + 1) })}
-                disabled={!canChat || workBlocked || actions === null}
+                disabled={!typingAllowed || workBlocked || actions === null}
                 onClick={() => actions?.removeQueued(message.id)}
               >
                 {say("chat.queued.remove")}

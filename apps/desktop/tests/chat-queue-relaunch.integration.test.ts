@@ -664,6 +664,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         });
 
         await fixture.evaluate<void>(`
+        const setupDeadline = Date.now() + 10000;
+        while (
+          document.querySelector("[data-shell]")?.getAttribute("data-onboarding") !== "settled" &&
+          Date.now() < setupDeadline
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
         const retry = [...document.querySelectorAll("button")].find(
           (button) => !button.hidden &&
           (button.textContent?.trim() === "Retry message" ||

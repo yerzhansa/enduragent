@@ -8,6 +8,7 @@ import {
 } from "./fixtures/open-on-coach-desktop.js";
 
 const QUESTION = "How should I train this week?";
+const REMOVABLE_QUESTION = "Actually skip this question.";
 
 function setupCard(page: Page) {
   return page.locator('[data-coach-card="setup"]');
@@ -111,5 +112,34 @@ test.describe("Coach opens with no setup gate", () => {
     await expect(conversation.getByText(QUESTION, { exact: true })).toHaveCount(1);
     expect(repliesTo(modelRequests, QUESTION), "the waiting message sends once").toBe(1);
     await openOnCoach.shot("sent-once");
+  });
+
+  test("a queued message typed with no AI can be removed before an AI connects", async ({
+    openOnCoach,
+  }) => {
+    const { page, modelRequests } = openOnCoach;
+    await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "app");
+    const composer = page.locator("#message");
+    await composer.fill(REMOVABLE_QUESTION);
+    await composer.press("Enter");
+    const tray = page.getByRole("region", { name: /^Queued messages, /u });
+    await expect(tray, "the message waits in Queued messages").toContainText(REMOVABLE_QUESTION);
+    await openOnCoach.shot("queued-before-remove");
+
+    const remove = tray.getByRole("button", { name: "Remove queued message 1" });
+    await expect(
+      remove,
+      "Remove should be enabled on a queued message before an AI is connected",
+    ).toBeEnabled({ timeout: 2_000 });
+    await remove.click();
+    await expect(
+      tray,
+      "removing the only queued message clears the Queued messages tray",
+    ).toHaveCount(0);
+    expect(
+      repliesTo(modelRequests, REMOVABLE_QUESTION),
+      "no model call for a removed message",
+    ).toBe(0);
+    await openOnCoach.shot("after-remove");
   });
 });
