@@ -13,7 +13,7 @@ import {
   type OnboardingController,
   type OnboardingSurfaceState,
 } from "../onboarding/controller";
-import { createOnboardingState } from "../onboarding/machine";
+import { createOnboardingState, toOnboardingCompletion } from "../onboarding/machine";
 import { IDLE_OPENROUTER_SIGN_IN, openRouterSignInBusy } from "../onboarding/openrouter-sign-in";
 import {
   credentialChangesBlocked,
@@ -190,6 +190,15 @@ export function rideImportStatusSuppressed(
   return state.rideImportSuppressed && setupSurfaceOnScreen(state);
 }
 
+export function intervalsConnectedNow(
+  previous: OnboardingSurfaceState,
+  next: OnboardingSurfaceState,
+): boolean {
+  const syncReady = (surface: OnboardingSurfaceState): boolean =>
+    surface.hasSuccessfulLoad && toOnboardingCompletion(surface.wizard).requiresProviderSync;
+  return !syncReady(previous) && syncReady(next);
+}
+
 export function nextConnectedAt(
   previous: OnboardingSurfaceState,
   next: OnboardingSurfaceState,
@@ -218,6 +227,15 @@ function readRidesChipDismissed(): boolean {
   }
 }
 
+function forgetRidesChipDismissed(): boolean {
+  try {
+    globalThis.localStorage?.removeItem(RIDES_CHIP_DISMISSED_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function persistRidesChipDismissed(): boolean {
   try {
     globalThis.localStorage?.setItem(RIDES_CHIP_DISMISSED_KEY, "1");
@@ -238,6 +256,12 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
   ridesChipDismissed: readRidesChipDismissed(),
   setOnboarding(next) {
     const state = get();
+    const trainingRemoved =
+      state.onboarding.hasSuccessfulLoad &&
+      state.onboarding.readiness.trainingData &&
+      next.hasSuccessfulLoad &&
+      !next.readiness.trainingData;
+    if (trainingRemoved) forgetRidesChipDismissed();
     set({
       onboarding: next,
       coachSetupConnectedAt: nextConnectedAt(
@@ -246,6 +270,7 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
         state.coachSetupConnectedAt,
         Date.now(),
       ),
+      ...(trainingRemoved ? { ridesChipDismissed: false } : {}),
     });
   },
   bindOnboardingActions(actions) {

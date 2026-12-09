@@ -5,12 +5,16 @@ import type { OnboardingSurfaceState } from "../src/onboarding/controller";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import {
   coachSetup,
+  intervalsConnectedNow,
   READY_ONBOARDING,
   RIDES_CHIP_DISMISSED_KEY,
 } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { renderTimeline } from "./coach-cards-harness";
+import { CoachSetupCard } from "../src/ui/onboarding/CoachSetupCard";
+import { renderLocalized } from "./language-harness";
 import {
+  CoachSetupHost,
   mountWizard,
   panel,
   resetOnboardingStore,
@@ -136,6 +140,30 @@ describe("Coach Setup card", () => {
     wizard.controller.dispose();
   });
 
+  it("keeps the athlete's choice when Claude Code is found after they picked", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    let found!: () => void;
+    bridge.claudeCliStatus.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          found = () => resolve({ state: "ready" });
+        }),
+    );
+    const wizard = mountWizard({ bridge, placement: "coach" });
+    await wizard.open();
+    await user.click(chooseAiButtons()[0] as HTMLElement);
+
+    await user.click(screen.getByRole("radio", { name: /ChatGPT/u }));
+    await act(async () => found());
+
+    await waitFor(() => {
+      expect(options()).toEqual(["claude-cli", "openrouter", "openai-codex"]);
+    });
+    expect(screen.getByRole("radio", { name: /ChatGPT/u })).toBeChecked();
+    wizard.controller.dispose();
+  });
+
   it("swaps the picker for the sign-in in progress, so only one sign-in can start", async () => {
     const user = userEvent.setup();
     const bridge = noAiBridge();
@@ -155,6 +183,60 @@ describe("Coach Setup card", () => {
     expect(screen.queryByRole("button", { name: "Sign in free with OpenRouter" })).toBeNull();
     expect(coachSetup(useEnduragentStore.getState()).chooser).toBeNull();
     wizard.controller.dispose();
+  });
+
+  it("moves focus into the picker and back to Choose AI on Cancel", async () => {
+    const user = userEvent.setup();
+    const wizard = mountWizard({ bridge: noAiBridge(), placement: "coach" });
+    await wizard.open();
+
+    await user.click(chooseAiButtons()[0] as HTMLElement);
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-coach-ai-option="openrouter"] input[type="radio"]'),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(document.activeElement).toBe(chooseAiButtons()[0]);
+    wizard.controller.dispose();
+  });
+
+  it("keeps a running sign-in on screen after leaving Coach and coming back", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.openRouterSignIn.mockImplementation(() => new Promise(() => undefined));
+    const wizard = mountWizard({ bridge, placement: "coach" });
+    await wizard.open();
+    await user.click(chooseAiButtons()[0] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "Sign in free with OpenRouter" }));
+    await waitFor(() => {
+      expect(document.querySelector('[data-openrouter-state="waiting"]')).not.toBeNull();
+    });
+
+    wizard.rendered.rerender(<></>);
+    expect(document.querySelector('[data-coach-card="setup"]')).toBeNull();
+    wizard.rendered.rerender(<CoachSetupHost />);
+
+    expect(document.querySelector('[data-openrouter-state="waiting"]')).not.toBeNull();
+    expect(chooseAiButtons()).toHaveLength(0);
+    wizard.controller.dispose();
+  });
+
+  it("offers Retry in the card when a later setup refresh fails", () => {
+    useEnduragentStore.setState({
+      onboarding: {
+        ...READY_ONBOARDING,
+        open: true,
+        loadUnavailable: true,
+        readiness: { provider: false, trainingData: false },
+      },
+    });
+    const view = coachSetup(useEnduragentStore.getState()).setupCard;
+    if (view === null) throw new TypeError("Setup card missing");
+    renderLocalized(<CoachSetupCard view={view} />);
+
+    expect(within(card()).getByRole("button", { name: "Retry setup status" })).toBeInTheDocument();
+    expect(card().querySelector('[data-setup-row="ai"]')).not.toBeNull();
   });
 
   it("opens the API key panel with Coach-suffixed ids from the quiet link", async () => {
@@ -242,6 +324,24 @@ describe("Coach timeline setup surfaces", () => {
     ).toBeNull();
   });
 
+  it("brings the rides chip back when training data is disconnected", () => {
+    useEnduragentStore.setState({
+      activeView: "chat",
+      chat: EMPTY_CHAT_SURFACE,
+      onboarding: { ...READY_ONBOARDING, open: true },
+      ridesChipDismissed: true,
+    });
+    renderTimeline();
+
+    setOnboarding({
+      ...READY_ONBOARDING,
+      open: true,
+      readiness: { provider: true, trainingData: false },
+    });
+
+    expect(document.querySelector('[data-coach-card="rides-chip"]')).not.toBeNull();
+  });
+
   it("dismisses the rides chip and remembers it", async () => {
     const user = userEvent.setup();
     useEnduragentStore.setState({
@@ -260,5 +360,27 @@ describe("Coach timeline setup surfaces", () => {
 
     expect(document.querySelector('[data-coach-card="rides-chip"]')).toBeNull();
     expect(globalThis.localStorage.getItem(RIDES_CHIP_DISMISSED_KEY)).toBe("1");
+  });
+});
+
+describe("setup decisions outside the card", () => {
+  it("starts the first sync only when an intervals.icu sign-in becomes active", () => {
+    const withRides = (intervals: boolean): OnboardingSurfaceState => ({
+      ...READY_ONBOARDING,
+      wizard: {
+        ...READY_ONBOARDING.wizard,
+        credentialStatus: {
+          ...READY_ONBOARDING.wizard.credentialStatus,
+          "intervals-icu": intervals ? "configured" : "missing",
+        },
+        credentialRuntimeStatus: {
+          ...READY_ONBOARDING.wizard.credentialRuntimeStatus,
+          "intervals-icu": intervals ? "active" : null,
+        },
+      },
+    });
+    expect(intervalsConnectedNow(withRides(false), withRides(true))).toBe(true);
+    expect(intervalsConnectedNow(withRides(true), withRides(true))).toBe(false);
+    expect(intervalsConnectedNow(READY_ONBOARDING, withRides(false))).toBe(false);
   });
 });

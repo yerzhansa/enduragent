@@ -72,7 +72,10 @@ export function RidesChip(): ReactElement {
           size="icon-sm"
           className="text-ink-2"
           aria-label={say(COACH_SETUP_COPY.dismissRides)}
-          onClick={dismiss}
+          onClick={() => {
+            dismiss();
+            document.querySelector<HTMLElement>("#message")?.focus();
+          }}
         >
           <X aria-hidden="true" />
         </Button>

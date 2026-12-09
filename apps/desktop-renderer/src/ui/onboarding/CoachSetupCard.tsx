@@ -41,6 +41,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
   }, [surface.focusSeq]);
 
   const unavailable = props.view.status === "unavailable";
+  const retryShown = unavailable || surface.loadUnavailable;
   return (
     <div
       ref={container}
@@ -60,7 +61,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
         headingRef={heading}
         busy={surface.loading}
       >
-        {unavailable ? (
+        {retryShown ? (
           <div
             className="flex flex-wrap items-center justify-between gap-3 rounded-ctl bg-sunk px-3 py-2.5"
             data-setup-load-unavailable=""
@@ -80,7 +81,8 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
               {say(RETRY_SETUP_STATUS_LABEL)}
             </Button>
           </div>
-        ) : (
+        ) : null}
+        {unavailable ? null : (
           <div className="flex min-w-0 flex-col">
             <AiRow surface={surface} actions={actions} placement="coach" />
             {props.view.trainingRow ? (

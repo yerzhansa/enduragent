@@ -1,7 +1,7 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, cn, InfoTooltip } from "@enduragent/ui";
 import { ExternalLink } from "lucide-react";
-import { useId, useState, type ReactElement } from "react";
+import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { ClaudeCliState } from "../../onboarding/constants";
 import type { SetupLane } from "../../onboarding/lanes";
 import { COACH_AI_PICKER_COPY } from "./copy";
@@ -40,8 +40,18 @@ export function CoachAiPicker(props: {
   const { say } = usePhrasebook();
   const name = useId();
   const titleId = useId();
-  const [chosen, setChosen] = useState<CoachAiOption | null>(null);
-  const selected = chosen !== null && props.options.includes(chosen) ? chosen : props.options[0];
+  const [chosen, setChosen] = useState<CoachAiOption | undefined>(undefined);
+  const selected =
+    chosen !== undefined && props.options.includes(chosen) ? chosen : props.options[0];
+  const group = useRef<HTMLFieldSetElement>(null);
+  const freezeDefault = (): void => {
+    if (chosen === undefined) setChosen(selected);
+  };
+
+  useEffect(() => {
+    if (chosen !== undefined) return;
+    group.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
+  }, [chosen, selected]);
   const recommended = !props.options.includes("claude-cli");
   const copy = COACH_AI_PICKER_COPY;
 
@@ -96,9 +106,12 @@ export function CoachAiPicker(props: {
 
   return (
     <fieldset
+      ref={group}
       className="m-0 mb-3 ml-[30px] flex min-w-0 flex-col gap-2 rounded-ctl border-0 bg-sunk p-3"
       data-setup-panel="ai-picker"
       aria-labelledby={titleId}
+      onPointerDownCapture={freezeDefault}
+      onKeyDownCapture={freezeDefault}
     >
       <legend id={titleId} className="mb-2 float-left w-full p-0 text-xs font-medium text-ink-2">
         {say(copy.title)}

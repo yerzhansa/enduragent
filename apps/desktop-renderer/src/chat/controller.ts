@@ -880,6 +880,10 @@ export function createChatController(input: ChatControllerInput): ChatController
     }
   };
 
+  const resumeSavedChoice = (loaded: CoachDecisionReadModel | null): Promise<void> =>
+    savedChoicePending(loaded) && decisionActionTask === undefined && canDrain()
+      ? continueDecision("resumeCoachDecision", loaded, undefined)
+      : Promise.resolve();
   const continueDecision = (
     method: "answerCoachDecision" | "resumeCoachDecision",
     currentDecision: CoachDecisionReadModel,
@@ -1233,10 +1237,7 @@ export function createChatController(input: ChatControllerInput): ChatController
       render();
       const loadTask = (async () => {
         try {
-          const loaded = await refreshDecision();
-          if (savedChoicePending(loaded) && decisionActionTask === undefined && canDrain()) {
-            await continueDecision("resumeCoachDecision", loaded, undefined);
-          }
+          await resumeSavedChoice(await refreshDecision());
         } catch {
           bootProbes.decision = "failed";
           decisionLoaded = false;
@@ -1573,7 +1574,9 @@ export function createChatController(input: ChatControllerInput): ChatController
     },
     resume() {
       stalledDrainHeadId = null;
-      return start().then(() => drain());
+      const unrefused = (): CoachDecisionReadModel | null =>
+        decisionError === null ? decision : null;
+      return start().then(() => resumeSavedChoice(unrefused()).then(() => drain()));
     },
     capLifted() {
       const lifted = liftedSpendRefusal(decision, decisionError);
@@ -1951,10 +1954,7 @@ export function createChatController(input: ChatControllerInput): ChatController
       if (!disposed) state = reduceChatState(state, { type: "history-erased" });
       const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", async () => {
         await Promise.allSettled([decisionActionTask]);
-        const loaded = await refreshDecision();
-        if (savedChoicePending(loaded) && decisionActionTask === undefined && canDrain()) {
-          void continueDecision("resumeCoachDecision", loaded, undefined);
-        }
+        void resumeSavedChoice(await refreshDecision());
       });
       await Promise.all([hydrator.reload(), decisionActionTask === undefined ? reread : null]);
     },
@@ -1978,9 +1978,7 @@ export function createChatController(input: ChatControllerInput): ChatController
             recoveryTasks.push(runPlanCreationLoad(client));
           }
           if (recoveryTasks.length > 0) await Promise.allSettled(recoveryTasks);
-          if (savedChoicePending(loaded) && decisionActionTask === undefined && canDrain()) {
-            await continueDecision("resumeCoachDecision", loaded, undefined);
-          }
+          await resumeSavedChoice(loaded);
         } catch {
           bootProbes.decision = "failed";
           decisionLoaded = false;

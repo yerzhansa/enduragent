@@ -32,6 +32,7 @@ import { restoreManualSyncFocus } from "./state/manual-sync-focus";
 import { useEnduragentStore } from "./state/store";
 import {
   canType,
+  intervalsConnectedNow,
   onboardingCredentialMutationsBlocked,
   setupReady,
   setupSurfaceOnScreen,
@@ -41,7 +42,6 @@ import { createOnboardingCompletionController } from "./onboarding/completion";
 import {
   createOnboardingController,
   onboardingCredentialMutationActive,
-  type OnboardingSurfaceState,
 } from "./onboarding/controller";
 import { toOnboardingCompletion } from "./onboarding/machine";
 import { rendererPlatformProjection } from "./platform-copy";
@@ -240,7 +240,11 @@ export function bootRenderer(): Disposer {
   const disposeCoachCards = startCoachCards(store, chatController);
   const firstSyncController = createFirstSyncController({
     coordinator: trainingSyncCoordinator,
-    focusComposer,
+    focusComposer: () => {
+      if (document.activeElement === null || document.activeElement === document.body) {
+        focusComposer();
+      }
+    },
     render: createFirstSyncViewAdapter({
       publish: (next) => store.getState().setFirstSync(next),
     }).render,
@@ -328,10 +332,8 @@ export function bootRenderer(): Disposer {
     codexAgentSupported: platform.capabilities.codexAgent,
   });
   store.getState().bindOnboardingActions(onboarding);
-  const trainingDataKnown = (surface: OnboardingSurfaceState): boolean =>
-    surface.hasSuccessfulLoad && surface.readiness.trainingData;
   const disposeFirstSyncStart = store.subscribe((state, previousState) => {
-    if (trainingDataKnown(previousState.onboarding) || !trainingDataKnown(state.onboarding)) return;
+    if (!intervalsConnectedNow(previousState.onboarding, state.onboarding)) return;
     onboardingCompletion.complete(toOnboardingCompletion(state.onboarding.wizard));
   });
   const openSetupFromSettings = (): void => {

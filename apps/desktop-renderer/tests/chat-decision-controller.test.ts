@@ -334,6 +334,40 @@ describe("Coach decision controller", () => {
     expect(resumes).toEqual(["resumeCoachDecision", "resumeCoachDecision"]);
   });
 
+  it("waits to resume a saved choice until an AI is ready, then resumes it once", async () => {
+    const pending: CoachDecisionReadModel = {
+      ...unanswered(),
+      status: "answered",
+      answer: { kind: "option", optionId: "recovery" },
+      consequence: "Tomorrow becomes a recovery day.",
+      continuation: { continuationId: "continuation-1", status: "pending" },
+    };
+    const resumes: string[] = [];
+    let aiReady = false;
+    const { controller } = subject(
+      pending,
+      async (method, options) => {
+        resumes.push(method);
+        const result = {
+          decision: { ...pending, continuation: { status: "done" } },
+          resumed: true,
+        };
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 2, result });
+        return result;
+      },
+      undefined,
+      () => aiReady,
+    );
+    await controller.start();
+    expect(resumes).toEqual([]);
+
+    aiReady = true;
+    await controller.resume();
+    await controller.resume();
+
+    expect(resumes).toEqual(["resumeCoachDecision"]);
+  });
+
   it("skips without starting a continuation", async () => {
     const { controller, call, states, controls } = subject();
     await controller.submit("What should I do tomorrow?");

@@ -41,6 +41,7 @@ import {
   nonTelegramSettingsMutationActive,
   settingsMutationActive,
 } from "../../state/settings-slice";
+import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import {
   AI_CANCEL_LABEL,
@@ -136,6 +137,9 @@ export function AiRow(props: {
     null,
   );
   const [pickerOpen, setPickerOpen] = useState(false);
+  const focusChooseAi = useRef(false);
+  const focusCardTitle = useRef(false);
+  const coachChooser = useEnduragentStore((state) => coachSetup(state).chooser);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const draftIsActive =
     surface.readiness.provider &&
@@ -249,11 +253,21 @@ export function AiRow(props: {
     lane === "openrouter" &&
     (openRouter.signIn.phase !== "idle" ||
       (openRouterConnected && openRouter.credit === "never-paid"));
+  const coachSignIn =
+    !coach || panelLane !== null
+      ? null
+      : openRouter.signIn.phase !== "idle"
+        ? "openrouter"
+        : chatGptLoginPending || wizard.chatGptRuntimeState === "activating"
+          ? "chatgpt"
+          : null;
   const panel = repairRequired
     ? null
-    : (panelLane === "openai-codex" && chatGptPhase !== "ready") || autoChatGptPanel
+    : (panelLane === "openai-codex" && chatGptPhase !== "ready") ||
+        autoChatGptPanel ||
+        coachSignIn === "chatgpt"
       ? "chatgpt"
-      : panelLane === "openrouter" || autoOpenRouterPanel
+      : panelLane === "openrouter" || autoOpenRouterPanel || coachSignIn === "openrouter"
         ? "openrouter"
         : panelLane === "api-key"
           ? "api-key"
@@ -368,6 +382,7 @@ export function AiRow(props: {
   const useCoachAi = (option: CoachAiOption): void => {
     if (actions === null || controlsDisabled) return;
     setPickerOpen(false);
+    focusCardTitle.current = true;
     choose(option);
     if (option === "openrouter") actions.openRouter.start();
     else if (option === "openai-codex" && !chatGptIsReady) actions.startChatGptLogin();
@@ -378,6 +393,15 @@ export function AiRow(props: {
     claudeFound: claudeCliFound(wizard.claudeCliState),
   });
   const shownPanel = panel ?? (coach && pickerOpen ? "picker" : null);
+
+  useEffect(() => {
+    if (focusChooseAi.current && shownPanel === null) triggerRef.current?.focus();
+    if (focusCardTitle.current && shownPanel !== "picker") {
+      document.getElementById(placementId("setup-panel-title", placement))?.focus();
+    }
+    focusChooseAi.current = false;
+    focusCardTitle.current = false;
+  }, [placement, shownPanel]);
 
   const chatGptPanel = chatGptPanelMessages(chatGptPhase, chatGptStored && !chatGptIsReady);
   const chatGptProblem = chatGptPhase === "activation-failed" || chatGptPhase === "sign-in-expired";
@@ -418,7 +442,7 @@ export function AiRow(props: {
             })}
         trailing={
           !statusKnown ? null : coach ? (
-            shownPanel === null ? (
+            shownPanel === null && coachChooser === "setup-row" ? (
               <Button
                 ref={triggerRef}
                 type="button"
@@ -596,10 +620,13 @@ export function AiRow(props: {
           apiKeyOffered={lanes.includes("api-key")}
           disabled={controlsDisabled}
           onUse={useCoachAi}
-          onApiKey={() => choose("api-key")}
+          onApiKey={() => {
+            focusCardTitle.current = true;
+            choose("api-key");
+          }}
           onCancel={() => {
+            focusChooseAi.current = true;
             setPickerOpen(false);
-            queueMicrotask(() => triggerRef.current?.focus());
           }}
         />
       ) : null}
