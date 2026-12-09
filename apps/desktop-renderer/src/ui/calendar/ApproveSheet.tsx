@@ -19,6 +19,7 @@ import { IntervalsSignInAgainButton } from "../onboarding/IntervalsSignInAgainBu
 import { ApproveFtpBlock, ApproveFtpFailure } from "./ApproveFtpBlock";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { ComesOff, SHEET_ROW, StaysOn } from "./ReplaceBlocks";
+import { SHEET_FRAME } from "./sheet-frame";
 
 export type ApproveSheetPhase =
   | { readonly kind: "open" }
@@ -159,7 +160,7 @@ export function ApproveSheet(props: {
         : say("plan.calendar.approve.captionWeek");
   return (
     <aside
-      className="absolute top-13 right-0 bottom-0 z-10 flex w-100 max-w-full flex-col gap-3 overflow-auto border-l border-line bg-surface px-5 py-4.5 shadow-elev-3"
+      className={SHEET_FRAME}
       aria-label={heading}
       data-approve-sheet={pending.scope.kind}
       data-replace-sheet={replace === null ? undefined : replace.replacing.cleanup}

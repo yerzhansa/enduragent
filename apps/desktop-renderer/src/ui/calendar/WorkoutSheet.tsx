@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { PlanCalendarRead } from "../../calendar/grid";
 import { WorkoutArchiveExportControl } from "./TrainingExportControls";
 import { useCalendarText, type CalendarText } from "./calendar-text";
+import { SHEET_FRAME } from "./sheet-frame";
 import { WorkoutContentDetail, WorkoutContentMeta } from "./WorkoutContent";
 import { WorkoutNote } from "./WorkoutNote";
 
@@ -78,9 +79,6 @@ function CopyIcon(props: { readonly line: CopyLine }): ReactElement {
   return <TriangleAlert className={className} aria-hidden="true" />;
 }
 
-const FRAME =
-  "absolute top-13 right-0 bottom-0 z-10 flex w-100 max-w-full flex-col gap-3 overflow-auto border-l border-line bg-surface px-5 py-4.5 shadow-elev-3";
-
 export function WorkoutSheet(props: {
   readonly workout: PlanCalendarWorkout;
   readonly read: PlanCalendarRead;
@@ -109,7 +107,7 @@ export function WorkoutSheet(props: {
   const exportable = workout.copy.kind === "on-intervals" && workout.lastWrite !== "failed";
   return (
     <div
-      className={FRAME}
+      className={SHEET_FRAME}
       role="dialog"
       aria-labelledby={headingId}
       data-workout-sheet={workout.id}
