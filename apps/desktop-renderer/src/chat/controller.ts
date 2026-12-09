@@ -1574,9 +1574,10 @@ export function createChatController(input: ChatControllerInput): ChatController
     },
     resume() {
       stalledDrainHeadId = null;
-      const unrefused = (): CoachDecisionReadModel | null =>
-        decisionError === null ? decision : null;
-      return start().then(() => resumeSavedChoice(unrefused()).then(() => drain()));
+      const settled = Promise.resolve(probeTask).then(start);
+      return settled
+        .then(() => resumeSavedChoice(decisionError === null ? decision : null))
+        .then(() => drain());
     },
     capLifted() {
       const lifted = liftedSpendRefusal(decision, decisionError);

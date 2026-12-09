@@ -368,6 +368,23 @@ describe("Coach decision controller", () => {
     expect(resumes).toEqual(["resumeCoachDecision"]);
   });
 
+  it("retries a failed launch read of the decision once when the AI becomes ready", async () => {
+    let reads = 0;
+    const { controller, call, controls } = subject(null, undefined, async () => {
+      reads += 1;
+      if (reads === 1) throw new Error("synthetic decision read failure");
+      return null;
+    });
+    await controller.start();
+    expect(controls.at(-1)?.decisionLoadError).toContain("saved Coach question");
+
+    await controller.resume();
+
+    const decisionReads = call.mock.calls.filter(([method]) => method === "getCoachDecision");
+    expect(decisionReads).toHaveLength(2);
+    expect(controls.at(-1)?.decisionLoadError).toBeNull();
+  });
+
   it("skips without starting a continuation", async () => {
     const { controller, call, states, controls } = subject();
     await controller.submit("What should I do tomorrow?");
