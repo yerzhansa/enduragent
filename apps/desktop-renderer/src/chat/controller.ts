@@ -1226,6 +1226,7 @@ export function createChatController(input: ChatControllerInput): ChatController
   const start = (): Promise<void> => {
     if (!canType() || disposed) return Promise.resolve();
     if (probeTask !== undefined) return probeTask;
+    if (decisionLoadTask !== undefined) return decisionLoadTask;
     const tasks: Promise<void>[] = [];
     if (hydration.status === "idle") {
       tasks.push(hydrator.start());
@@ -1563,7 +1564,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     },
     resume() {
       stalledDrainHeadId = null;
-      const settled = Promise.resolve(probeTask).then(start);
+      const settled = Promise.resolve(probeTask ?? decisionLoadTask).then(start);
       return settled
         .then(() => resumeSavedChoice(decisionError === null ? decision : null))
         .then(() => drain());

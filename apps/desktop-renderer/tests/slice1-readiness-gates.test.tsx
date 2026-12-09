@@ -580,4 +580,56 @@ describe("ADR-0095 Slice 1 chat readiness gates", () => {
     expect(setupReady(afterFailedSave)).toBe(false);
     language.dispose();
   });
+
+  it("coalesces start() with an in-flight retryDecision() reconnect so getCoachDecision is not duplicated", async () => {
+    let failFirstDecision = true;
+    let releaseReconnect!: () => void;
+    const reconnectGate = new Promise<void>((resolve) => {
+      releaseReconnect = resolve;
+    });
+    const call = vi.fn(async (method: string) => {
+      if (method === "getCoachDecision") {
+        if (failFirstDecision) {
+          failFirstDecision = false;
+          throw new Error("synthetic initial decision failure");
+        }
+        return { decision: null };
+      }
+      if (method === "getChatQueue") return { schemaVersion: 1, revision: 0, items: [] };
+      if (method === "getChatAttachmentComposer") {
+        return { schemaVersion: 1, capabilities: null, draft: null };
+      }
+      if (method === "listPlanningRequests") return { deliveries: [], planCreation: null };
+      return {};
+    });
+    const fakeClient = { call } as unknown as CoachClient;
+    const clients: DesktopCoachClientProvider = {
+      getClient: async () => fakeClient,
+      reconnect: async () => {
+        await reconnectGate;
+        return fakeClient;
+      },
+      onConnectionOpen: () => () => undefined,
+      close: async () => {},
+    };
+    const controller = createChatController({
+      clients,
+      view: { render: () => {} },
+      refreshTrainingContext: async () => {},
+      refreshSpend: async () => {},
+      canType: () => true,
+      canDrain: () => true,
+    });
+
+    await controller.start();
+    expect(call.mock.calls.filter(([method]) => method === "getCoachDecision")).toHaveLength(1);
+
+    const retryPromise = controller.retryDecision();
+    const overlappingStart = controller.start();
+    releaseReconnect();
+    await Promise.all([retryPromise, overlappingStart]);
+
+    expect(call.mock.calls.filter(([method]) => method === "getCoachDecision")).toHaveLength(2);
+    controller.dispose();
+  });
 });
