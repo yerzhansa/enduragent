@@ -666,6 +666,7 @@ export {
   type ClaudeWorkingAreaFailureCategory,
   type ClaudeWorkingAreaStage,
 } from "./agent/claude-cli/errors.js";
+export { claudeCliStateEnv } from "./agent/claude-cli/env.js";
 export {
   createClaudeWorkingArea,
   type ClaudeLaunchPurpose,

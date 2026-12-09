@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { renderLocalized as render } from "./language-harness";
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { TimelinePageItem, TranscriptPageEntry } from "@enduragent/coach-contract";
 import {
   CHAT_DRAFT_PLACEHOLDER_COPY,
@@ -1173,6 +1173,46 @@ describe("chat view adapter", () => {
     });
   });
 
+  it("blocks Send only while an attachment admission is still in flight", () => {
+    const published: ChatSurfaceState[] = [];
+    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+    const attachments = (
+      admissions: NonNullable<ChatViewControls["attachments"]>["admissions"],
+    ): Partial<ChatViewControls> => ({
+      attachments: { value: null, admissions, busy: false, draftError: null, error: null },
+    });
+
+    adapter.view.render(
+      EMPTY_CHAT_STATE,
+      controls(
+        attachments([
+          {
+            selectionId: "over-limit",
+            displayName: "extra-6.txt",
+            status: "rejected",
+            reason: "message_limit",
+          },
+          {
+            selectionId: "broken",
+            displayName: "notes.bin",
+            status: "storage_failed",
+            failureCode: "storage_failed",
+            retryable: true,
+          },
+        ]),
+      ),
+    );
+    expect(published.at(-1)?.sendDisabled, "a finished rejection leaves Send on").toBe(false);
+
+    for (const status of ["selected", "admitting"] as const) {
+      adapter.view.render(
+        EMPTY_CHAT_STATE,
+        controls(attachments([{ selectionId: status, displayName: "ride.fit", status }])),
+      );
+      expect(published.at(-1)?.sendDisabled, `a ${status} file blocks Send`).toBe(true);
+    }
+  });
+
   it("prefers the turn error copy over generic progress", () => {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
@@ -2019,6 +2059,10 @@ describe("streaming fast path", () => {
   });
 
   it("appends deltas into the transcript without re-rendering the message list", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const adapter = createChatViewAdapter({
       publish: (next) => useEnduragentStore.getState().setChatSurface(next),
     });
@@ -2050,6 +2094,9 @@ describe("streaming fast path", () => {
       send(state, step.controls);
     }
 
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(renders.transcript).toBe(afterFirstDelta);
     expect(coachText()).toBe("Ride steady on Tuesday.");
     expect(document.querySelector(".chat-message--coach .chat-message__text")).toBe(textNode);
@@ -2061,8 +2108,12 @@ describe("streaming fast path", () => {
       event: { type: "final-text", turnId: TURN_ID, text: "Ride **steady** on Tuesday." },
     });
     send(state, controls());
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(renders.transcript).toBe(afterFirstDelta);
-    expect(coachText()).toBe("Ride **steady** on Tuesday.");
+    expect(coachText()).toBe("Ride steady on Tuesday.");
+    expect(document.querySelector(".chat-message--coach strong")?.textContent).toBe("steady");
 
     state = reduceChatState(state, { type: "complete", requestKey: 1 });
     send(state, controls());

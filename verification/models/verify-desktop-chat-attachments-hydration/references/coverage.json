@@ -1,5 +1,5 @@
 {
-  "syncCommit": "d726c25c0",
+  "syncCommit": "8d65332e9",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/controller.ts :: const refreshAttachments = async (": "3fbc47b2bc09",
     "apps/desktop-renderer/src/chat/controller.ts :: const runNativeAttachmentAction = async (": "c75535a9fda3",
@@ -7,9 +7,9 @@
     "apps/desktop-renderer/src/chat/controller.ts :: createAttachmentDraftSaver(": "43c5f1a1da5a",
     "apps/desktop-renderer/src/chat/controller.ts :: async submit(message, attachmentIds = []) {": "73aa4dc7d676",
     "apps/desktop-renderer/src/chat/failed-draft-save.ts :: export function createAttachmentDraftSaver(": "8219449dac62",
-    "apps/desktop-renderer/src/ui/chat/AttachmentPanel.tsx :: function ReadyPreview(": "e1c0a39fa420",
+    "apps/desktop-renderer/src/ui/chat/AttachmentPanel.tsx :: function ReadyPreview(": "18691357cfb4",
     "apps/desktop-renderer/src/ui/chat/AttachmentPanel.tsx :: function AttachmentCard(": "33068b333bda",
-    "apps/desktop-renderer/src/ui/chat/AttachmentPanel.tsx :: function AdmissionFailure(": "814c429134b7",
+    "apps/desktop-renderer/src/ui/chat/AttachmentPanel.tsx :: function AdmissionFailure(": "6abfdc0d3962",
     "apps/desktop-renderer/src/ui/chat/Composer.tsx :: const recordDraft = (": "3cc1d8309d13",
     "apps/desktop-renderer/src/chat/hydration.ts :: const load = (": "61c9edca3ecd",
     "apps/desktop-renderer/src/chat/hydration.ts :: const applyPage = (": "46e8640f7679",

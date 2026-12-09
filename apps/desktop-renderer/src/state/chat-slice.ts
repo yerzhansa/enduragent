@@ -272,6 +272,12 @@ export const EMPTY_PLAN_CHANGE_SURFACE: PlanChangeSurfaceState = Object.freeze({
   focusRequest: null,
 });
 
+export function planChangeAfterHistoryErased(
+  surface: PlanChangeSurfaceState,
+): PlanChangeSurfaceState {
+  return { ...surface, error: null, notice: null, focusRequest: null };
+}
+
 export function planChangePendingCheck(
   surface: PlanChangeSurfaceState,
   library: ListPlansResult | null,

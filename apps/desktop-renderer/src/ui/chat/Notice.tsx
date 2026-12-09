@@ -2,11 +2,14 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { chatFeedbackMessage, repeatsSpendBanner } from "./copy";
 import type { ReactElement } from "react";
-import { Button } from "@enduragent/ui";
+import { Button, cn } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
 import { useWireMessageText } from "./use-wire-message-text";
 
-export function Notice(props: { readonly inPlanCreation?: boolean }): ReactElement | null {
+export function Notice(props: {
+  readonly inPlanCreation?: boolean;
+  readonly className?: string;
+}): ReactElement | null {
   const { say } = usePhrasebook();
   const notice = useEnduragentStore((state) => state.chat.notice);
   const descriptor = useEnduragentStore((state) => state.chat.noticeMessage);
@@ -28,11 +31,14 @@ export function Notice(props: { readonly inPlanCreation?: boolean }): ReactEleme
   const showText = (hasNoticeText && !repeated) || !noticeRetry;
   return (
     <div
-      className={`chat-notice ${quiet ? "sr-only" : "flex items-center justify-between gap-inset rounded-ctl p-row"} ${
+      className={cn(
+        "chat-notice",
+        quiet ? "sr-only" : "flex items-center justify-between gap-inset rounded-ctl p-row",
         danger
           ? "border border-danger/40 bg-surface text-sm leading-5 text-danger"
-          : "bg-surface-2 text-xs leading-4 text-ink-2"
-      }`}
+          : "border border-line bg-surface-2 text-xs leading-4 text-ink-2",
+        props.className,
+      )}
       role={danger ? "alert" : "status"}
       data-tone={tone}
       hidden={!hasNoticeText && !noticeRetry}

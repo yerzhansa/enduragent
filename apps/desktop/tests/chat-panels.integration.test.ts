@@ -1527,7 +1527,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       readonly busyObserved: boolean;
       readonly busyCleared: boolean;
       readonly partialWhiteSpace: string | null;
-      readonly partialSourcePreserved: boolean;
+      readonly partialFormatted: boolean;
       readonly streamingInputEnabled: boolean;
       readonly streamingStopEnabled: boolean;
       readonly quickActionsAbsent: boolean;
@@ -1563,12 +1563,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       let busyObserved = false;
       let busyCleared = false;
       let partialWhiteSpace = null;
-      let partialSourcePreserved = false;
+      let partialFormatted = false;
       const capturePartial = (candidate) => {
         if (!candidate.includes("Hold   **ste") || candidate.includes("ady**")) return;
-        partialSourcePreserved =
-          candidate.startsWith("## Today’s ride") &&
-          candidate.includes(String.fromCharCode(10) + String.fromCharCode(10));
+        partialFormatted =
+          candidate.startsWith("Today’s ride") &&
+          document.querySelector(".chat-message--coach .chat-message__text h2")?.textContent ===
+            "Today’s ride";
         partialWhiteSpace = getComputedStyle(
           document.querySelector(".chat-message--coach .chat-message__text"),
         ).whiteSpace;
@@ -1652,7 +1653,10 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
       const streamingQueueCleared = document.querySelector(".chat-queue") === null;
-      textarea.value = "How should I recover?";
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        textarea,
+        "How should I recover?",
+      );
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
       textarea.focus();
       athleteRow ??= document.querySelector(".chat-message--athlete");
@@ -1691,7 +1695,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         busyObserved,
         busyCleared,
         partialWhiteSpace,
-        partialSourcePreserved,
+        partialFormatted,
         streamingInputEnabled,
         streamingStopEnabled,
         quickActionsAbsent,
@@ -1796,14 +1800,14 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "writeCredential",
       ],
       thread: true,
-      partial: "## Today’s ride\n\nHold   **ste",
+      partial: "Today’s rideHold   **ste",
       final: expect.stringContaining("<script>globalThis.hostile = true</script>"),
       athleteStable: true,
       coachStable: true,
       busyObserved: true,
       busyCleared: true,
       partialWhiteSpace: "pre-wrap",
-      partialSourcePreserved: true,
+      partialFormatted: true,
       streamingInputEnabled: true,
       streamingStopEnabled: true,
       quickActionsAbsent: true,

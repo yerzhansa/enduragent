@@ -198,26 +198,14 @@ test.describe("Chat opens the Calendar where the old Plan page used to open", ()
       await expect(header.getByRole("button", { name: "Open Active Plan" })).toHaveCount(0);
       const panel = page.locator("aside.training-context");
       await expect(panel).toContainText("General fitness");
-      await expect(panel.getByRole("button", { name: "Open Calendar", exact: true })).toBeEnabled();
+      await expect(
+        panel.getByRole("button", { name: "Open Calendar", exact: true }),
+        "the Training context panel leaves Open Calendar to the header",
+      ).toHaveCount(0);
       await snap(scenario, "1-chat-header-and-panel");
       await open.click();
       await expectCalendarOnThisWeek(scenario);
       await snap(scenario, "1-calendar-from-header");
-    } finally {
-      await close(scenario);
-    }
-  });
-
-  test("the Training context panel's Open Calendar opens the Calendar on this week", async ({
-    playwright,
-  }) => {
-    const { scenario } = await launchChat(playwright);
-    try {
-      const panel = scenario.page.locator("aside.training-context");
-      const open = panel.getByRole("button", { name: "Open Calendar", exact: true });
-      await expect(open, "the Training context panel offers Open Calendar").toBeEnabled();
-      await open.click();
-      await expectCalendarOnThisWeek(scenario);
     } finally {
       await close(scenario);
     }
@@ -430,16 +418,6 @@ const OPEN_CALENDAR = [
     open: async (scenario: Scenario) => {
       await scenario.page
         .locator(".chat-surface > header")
-        .getByRole("button", { name: "Open Calendar", exact: true })
-        .click();
-    },
-  },
-  {
-    name: "the Training context panel's",
-    shot: "7-panel-after-sheet",
-    open: async (scenario: Scenario) => {
-      await scenario.page
-        .locator("aside.training-context")
         .getByRole("button", { name: "Open Calendar", exact: true })
         .click();
     },
