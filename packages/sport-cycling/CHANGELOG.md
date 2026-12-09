@@ -1,5 +1,27 @@
 # @enduragent/sport-cycling
 
+## 0.1.7
+
+### Patch Changes
+
+- 937796e: User-facing: Asking the coach to change your Plan now works from the Coach chat too, and you can make a single ride easy or shorter. Asking from a workout on the Calendar now names that ride's date.
+
+  Fixes chat QA findings 17 and 20. A new `request_plan_change` coach tool emits `plan-change-requested` with the athlete's own words, and the renderer sends them to the Plan Change check after the reply. A new `easy-ride` Plan Change intent (date, optional minutes) eases the hard ride on that date and caps its length, as a standing limit.
+
+- Updated dependencies [4700374]
+- Updated dependencies [df8e98b]
+- Updated dependencies [4be2831]
+- Updated dependencies [e92c0b9]
+- Updated dependencies [007fd39]
+- Updated dependencies [823471e]
+- Updated dependencies [9087c8b]
+- Updated dependencies [aad7b39]
+- Updated dependencies [984e2ee]
+- Updated dependencies [937796e]
+- Updated dependencies [42504b5]
+  - @enduragent/engine@0.3.6
+  - @enduragent/kernel@0.3.4
+
 ## 0.1.6
 
 ### Patch Changes

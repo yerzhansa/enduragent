@@ -1,5 +1,67 @@
 # @enduragent/engine
 
+## 0.3.6
+
+### Patch Changes
+
+- 4700374: User-facing: After you delete everything in Settings, the first message you send to the coach now shows up and gets an answer.
+
+  Fixes TQ-6 and TQ-7 of `verify-desktop-chat-turn-queue`. The `history-erased` reducer forgets `queueRevision`, so the queue revision that restarts at 0 after Delete everything is accepted. `ConversationStore.getChatQueue()` is now a plain read, so the Delete history busy check never settles a running turn's queue claim; the engine reconciles through the new `reconcileChatQueue()` port instead.
+
+- df8e98b: User-facing: After you stop a reply and press Retry, the new reply replaces the stopped one, so the answer no longer shows twice, even after a restart.
+
+  The timeline keeps every attempt of a retried turn but marks a stopped attempt `retried` once a later attempt of the same turn is saved. Chat, the coach's context and the memory flush leave marked attempts out, and a retry's prompt no longer repeats the stopped attempt.
+
+- 4be2831: User-facing: Messages that start with a slash, like /status, now reach your coach when it runs on your Claude subscription, which needs Claude Code 2.1.248 or later. The chat command menu no longer lists /review; review a ride from its Activity review or Ride debrief card.
+
+  The Claude Code CLI ran a leading-slash message as its own command: /status got a canned "isn't available in this environment" reply and /review ran its code-review skill, which called Bash, Read, Glob and Grep in the coach workspace. `buildQueryOptions` now sets `verbatimPrompts` and `--disable-slash-commands`, and `CLAUDE_CLI_VERSION_FLOOR` moves from 2.1.220 to 2.1.248, the first CLI that honours `verbatimPrompts`. Telegram and the CLI keep their /review command.
+
+- e92c0b9: User-facing: On Mac and Linux, new coach chats on your Claude subscription are saved in Enduragent's own folder, not in Claude Code's shared history.
+
+  Fixes chat QA finding 30 (2026-12-08). Coach turns and the desktop readiness checks now launch the Claude Code CLI with `CLAUDE_CONFIG_DIR=<athlete home>/claude-cli`, created with mode 0700. Session transcripts, `.claude.json` and CLI caches stay inside the Enduragent home, and `--resume` keeps working there. Sign-in credentials and the OAuth refresh lock stay in the user's Claude folder by design. Transcripts written before this change stay where they were. `CLAUDE_SECURESTORAGE_CONFIG_DIR` points sign-in back at the user's Claude folder (`""` for the default `~/.claude`, or the configured `config_dir`), so the subscription login keeps working. Version 2.1.220, the supported minimum, already reads this variable. After the upgrade, a chat whose saved session lives in the old folder rebuilds once from its history. The private working folder under the OS cache stays where it is, because the athlete-data guard from #637 forbids it inside the Enduragent home. Windows keeps the user's Claude folder for now: newer CLI builds read a Windows Credential Manager switch from that folder's `.claude.json`, so a fresh folder could hide the sign-in. That needs a check on Windows first. The npm `setup` command's one-off readiness check also still uses the default Claude folder.
+
+- 007fd39: User-facing: If deleting chat history fails partway, the app now finishes it before any new coach card appears, and a ride debrief or sync problem card held back during that time shows up afterwards instead of never. After a crash during background memory upkeep, the coach no longer saves the same notes twice.
+
+  Fixes TL-1, TL-2 and TL-3 of `verify-desktop-coach-timeline` and G1, G2 and G5 of the ADR-0093 verification (2026-12-06):
+
+  - TL-1: `lockPausingWriters` checks `unfinishedErasure` inside the session lock. While an erase is unfinished it keeps card writes and compaction paused and retries `runImport` with backoff (5 s doubling to 5 min); the next lock that finds nothing unfinished releases every kept pause. `stop()` refuses held writes.
+  - TL-2: `cutBeforeSplitPairs` also moves an older-than cut-off back to the card of every `card-resolved` receipt it keeps.
+  - TL-3: `memory_write` and `ledger_append` await a `beforeWrite` that advances the flush watermark to the cut before they write (at-most-once instead of at-least-once for that window).
+  - G1: a ride verdict kept while its card was refused is posted when proactive cards start and on the next sync.
+  - G2: card reads (`has`, `openCard`) wait behind the erase hold, so a sync failure mid-erase posts its card after the erase.
+  - G5: Delete everything while the move has failed finishes the move afterwards, so cards start.
+
+- 9087c8b: User-facing: With ChatGPT sign-in, a cut-off emoji in the coach's notes is now cleaned up before it reaches ChatGPT, as it already was in your messages.
+
+  Fixes F4 from the ADR-0093 verification. `buildRequestBody` now runs `body.instructions` through `sanitizeSurrogates`, the same cleaning user, assistant and tool text already get. This covers the base system prompt and the system messages `withSystemMessagesInInstructions` folds into it.
+
+- 984e2ee: Adds the headless base for OpenRouter's free models, with nothing wired into model selection or the screen yet. A model id of `openrouter/free` or ending in `:free` resolves to a zero-rate catalog profile with curated free fallbacks and free compaction, stays out of the model selector, and records a zero cost in the usage ledger. `decideOpenRouterFreeRoute` offers the free route to a never-paid OpenRouter account and returns to paid once credits exist. OpenRouter's data-policy 404 becomes the `free_data_policy` failure and the `openrouter-free-data-policy` turn error kind, is not retried, and carries `OPENROUTER_PRIVACY_SETTINGS_URL` in core's classifier. `pnpm eval:coach:free` runs the issue #394 RestOrTrain messages on free models only.
+- 937796e: User-facing: Asking the coach to change your Plan now works from the Coach chat too, and you can make a single ride easy or shorter. Asking from a workout on the Calendar now names that ride's date.
+
+  Fixes chat QA findings 17 and 20. A new `request_plan_change` coach tool emits `plan-change-requested` with the athlete's own words, and the renderer sends them to the Plan Change check after the reply. A new `easy-ride` Plan Change intent (date, optional minutes) eases the hard ride on that date and caps its length, as a standing limit.
+
+- 42504b5: User-facing: The sync problem card now offers Sync now once intervals.icu accepts your sign-in again, and Sign in again whenever intervals.icu rejects it. Older coach replies moved from past chats no longer start with "Started a fresh session", and Telegram chats no longer use up the desktop coach's daily memory upkeep.
+
+  Fixes F1 (b, c), F3 and X1 of the ADR-0093 verification (2026-12-06):
+
+  - F1: the daemon's `getRuntimeConfig` reports `credential_checked` once intervals.icu answered the credential in use since the daemon started (a 2xx, a 401, or a 403 its probe confirmed). `syncProblemNeedsSignIn` shows Sign in again for a live rejection unless the key is missing (the vault's `re-prompt` latch no longer hides it), and trusts a live "not rejected" only when the daemon checked the sign-in, or a sign-in applied on this connection. A failed sync with no answer (offline, refused, timeout) no longer counts. A card with no last good sync keeps Sign in again, because no title fits that case yet. F1 (a), the coach's own line, is unchanged.
+  - F3: usage ledger lines carry an optional `chatId`; the desktop maintenance budget counts only `chatId: "desktop"` lines.
+  - X1: migrated turns drop the legacy fresh-session opener (`coach.history.reset` plus a blank line, in any catalog language) when the page is read. Stored rows and search text are unchanged.
+  - The e2e fake daemon now reports `credential_rejected` while a test rejects the sign-in, as the real daemon does.
+
+- Updated dependencies [4a90592]
+- Updated dependencies [2f41c8c]
+- Updated dependencies [df8e98b]
+- Updated dependencies [2d41bb7]
+- Updated dependencies [4be2831]
+- Updated dependencies [823471e]
+- Updated dependencies [aad7b39]
+- Updated dependencies [984e2ee]
+- Updated dependencies [937796e]
+  - @enduragent/i18n@0.5.5
+  - @enduragent/coach-contract@0.4.4
+  - @enduragent/kernel@0.3.4
+
 ## 0.3.5
 
 ### Patch Changes

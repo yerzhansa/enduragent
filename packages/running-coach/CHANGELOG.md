@@ -1,5 +1,17 @@
 # running-coach
 
+## 0.0.25
+
+### Patch Changes
+
+- Updated dependencies [4700374]
+- Updated dependencies [e92c0b9]
+- Updated dependencies [9d79006]
+- Updated dependencies [3113fa7]
+- Updated dependencies [984e2ee]
+  - @enduragent/core@0.3.7
+  - @enduragent/sport-running@0.1.19
+
 ## 0.0.24
 
 ### Patch Changes

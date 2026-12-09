@@ -1,5 +1,79 @@
 # @enduragent/coach
 
+## 0.3.6
+
+### Patch Changes
+
+- df8e98b: User-facing: After you stop a reply and press Retry, the new reply replaces the stopped one, so the answer no longer shows twice, even after a restart.
+
+  The timeline keeps every attempt of a retried turn but marks a stopped attempt `retried` once a later attempt of the same turn is saved. Chat, the coach's context and the memory flush leave marked attempts out, and a retry's prompt no longer repeats the stopped attempt.
+
+- 007fd39: User-facing: If deleting chat history fails partway, the app now finishes it before any new coach card appears, and a ride debrief or sync problem card held back during that time shows up afterwards instead of never. After a crash during background memory upkeep, the coach no longer saves the same notes twice.
+
+  Fixes TL-1, TL-2 and TL-3 of `verify-desktop-coach-timeline` and G1, G2 and G5 of the ADR-0093 verification (2026-12-06):
+
+  - TL-1: `lockPausingWriters` checks `unfinishedErasure` inside the session lock. While an erase is unfinished it keeps card writes and compaction paused and retries `runImport` with backoff (5 s doubling to 5 min); the next lock that finds nothing unfinished releases every kept pause. `stop()` refuses held writes.
+  - TL-2: `cutBeforeSplitPairs` also moves an older-than cut-off back to the card of every `card-resolved` receipt it keeps.
+  - TL-3: `memory_write` and `ledger_append` await a `beforeWrite` that advances the flush watermark to the cut before they write (at-most-once instead of at-least-once for that window).
+  - G1: a ride verdict kept while its card was refused is posted when proactive cards start and on the next sync.
+  - G2: card reads (`has`, `openCard`) wait behind the erase hold, so a sync failure mid-erase posts its card after the erase.
+  - G5: Delete everything while the move has failed finishes the move afterwards, so cards start.
+
+- 823471e: User-facing: Deleting part of your chat history soon after updating no longer stops the coach from saving notes from your older chats, and no longer makes it save notes it already had.
+
+  Fixes TL-4 of `verify-desktop-coach-timeline` (ADR-0093 option A). `repository.erase` raises `flushed_through_seq` only to just below the first kept entry in (`flushed_through_seq`, `origin_seq`) that a flush reads, instead of always to `origin_seq - 1`. `readFlushWindow` now skips migrated history up to `readLegacyFlushedThroughSeq`, the newest migrated legacy boundary above the first live entry, instead of the newest boundary at or after `origin_seq`, which Delete history moves.
+
+- 3113fa7: User-facing: If you stop a reply while the coach is renewing your ChatGPT sign-in, the coach now keeps the renewed sign-in, so the next reply no longer asks you to sign in again.
+
+  Fixes P3-S3 from the release #1420 verification. Both Codex token readers (`refreshWithReauthConfirmation` in core, `createAccessTokenReader` in coach) no longer pass the turn's abort signal into `refreshCodexToken`. The token endpoint spends the old single-use refresh token as soon as it receives the request, so aborting the request lost the rotated token and the next turn hit `RefreshTokenReusedError`. The request now finishes (still bounded by the 30 s token timeout) and its result is saved; a turn that is already stopped never starts a refresh, and the 2 s reauth wait still ends at once on stop.
+
+- aad7b39: User-facing: Delete history now also removes Plan Change cards and their Undo from Coach, and they stay gone after a restart. Your Plan on the Calendar does not change.
+
+  Fixes chat QA finding 27 (2026-12-08):
+
+  - `plan.list` reports `conversationErasedChangeIds`: the active Plan's Changes that were settled (applied, cancelled, superseded or stale) before the conversation erasure cut-off on disk. `readErasedBeforeMs` takes the latest cut-off across every `coach_timeline_erasure` row; Delete everything covers up to the moment it ran.
+  - Coach drops those Changes' cards and receipts. A Change still pending at the erase stays, even once it is applied later. The Plan keeps every Change, so supporting events, Undo context and the Calendar are unchanged.
+  - After a delete, the renderer clears the stale Plan Change notice, error and focus request, and rereads the Plan library alongside `historyErased()`.
+
+- 937796e: User-facing: Asking the coach to change your Plan now works from the Coach chat too, and you can make a single ride easy or shorter. Asking from a workout on the Calendar now names that ride's date.
+
+  Fixes chat QA findings 17 and 20. A new `request_plan_change` coach tool emits `plan-change-requested` with the athlete's own words, and the renderer sends them to the Plan Change check after the reply. A new `easy-ride` Plan Change intent (date, optional minutes) eases the hard ride on that date and caps its length, as a standing limit.
+
+- 42504b5: User-facing: The sync problem card now offers Sync now once intervals.icu accepts your sign-in again, and Sign in again whenever intervals.icu rejects it. Older coach replies moved from past chats no longer start with "Started a fresh session", and Telegram chats no longer use up the desktop coach's daily memory upkeep.
+
+  Fixes F1 (b, c), F3 and X1 of the ADR-0093 verification (2026-12-06):
+
+  - F1: the daemon's `getRuntimeConfig` reports `credential_checked` once intervals.icu answered the credential in use since the daemon started (a 2xx, a 401, or a 403 its probe confirmed). `syncProblemNeedsSignIn` shows Sign in again for a live rejection unless the key is missing (the vault's `re-prompt` latch no longer hides it), and trusts a live "not rejected" only when the daemon checked the sign-in, or a sign-in applied on this connection. A failed sync with no answer (offline, refused, timeout) no longer counts. A card with no last good sync keeps Sign in again, because no title fits that case yet. F1 (a), the coach's own line, is unchanged.
+  - F3: usage ledger lines carry an optional `chatId`; the desktop maintenance budget counts only `chatId: "desktop"` lines.
+  - X1: migrated turns drop the legacy fresh-session opener (`coach.history.reset` plus a blank line, in any catalog language) when the page is read. Stored rows and search text are unchanged.
+  - The e2e fake daemon now reports `credential_rejected` while a test rejects the sign-in, as the real daemon does.
+
+- Updated dependencies [4a90592]
+- Updated dependencies [2f41c8c]
+- Updated dependencies [4700374]
+- Updated dependencies [df8e98b]
+- Updated dependencies [2d41bb7]
+- Updated dependencies [4be2831]
+- Updated dependencies [e92c0b9]
+- Updated dependencies [9d79006]
+- Updated dependencies [007fd39]
+- Updated dependencies [823471e]
+- Updated dependencies [9087c8b]
+- Updated dependencies [3113fa7]
+- Updated dependencies [aad7b39]
+- Updated dependencies [984e2ee]
+- Updated dependencies [937796e]
+- Updated dependencies [42504b5]
+  - @enduragent/i18n@0.5.5
+  - @enduragent/core@0.3.7
+  - @enduragent/engine@0.3.6
+  - @enduragent/coach-contract@0.4.4
+  - @enduragent/kernel@0.3.4
+  - @enduragent/sport-cycling@0.1.7
+  - @enduragent/coach-cli@0.1.14
+  - @enduragent/kernel-node@0.1.11
+  - @enduragent/sync-intervals-icu@0.1.10
+
 ## 0.3.5
 
 ### Patch Changes

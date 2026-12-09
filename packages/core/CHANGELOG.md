@@ -1,5 +1,45 @@
 # @enduragent/core
 
+## 0.3.7
+
+### Patch Changes
+
+- 4700374: User-facing: After you delete everything in Settings, the first message you send to the coach now shows up and gets an answer.
+
+  Fixes TQ-6 and TQ-7 of `verify-desktop-chat-turn-queue`. The `history-erased` reducer forgets `queueRevision`, so the queue revision that restarts at 0 after Delete everything is accepted. `ConversationStore.getChatQueue()` is now a plain read, so the Delete history busy check never settles a running turn's queue claim; the engine reconciles through the new `reconcileChatQueue()` port instead.
+
+- e92c0b9: User-facing: On Mac and Linux, new coach chats on your Claude subscription are saved in Enduragent's own folder, not in Claude Code's shared history.
+
+  Fixes chat QA finding 30 (2026-12-08). Coach turns and the desktop readiness checks now launch the Claude Code CLI with `CLAUDE_CONFIG_DIR=<athlete home>/claude-cli`, created with mode 0700. Session transcripts, `.claude.json` and CLI caches stay inside the Enduragent home, and `--resume` keeps working there. Sign-in credentials and the OAuth refresh lock stay in the user's Claude folder by design. Transcripts written before this change stay where they were. `CLAUDE_SECURESTORAGE_CONFIG_DIR` points sign-in back at the user's Claude folder (`""` for the default `~/.claude`, or the configured `config_dir`), so the subscription login keeps working. Version 2.1.220, the supported minimum, already reads this variable. After the upgrade, a chat whose saved session lives in the old folder rebuilds once from its history. The private working folder under the OS cache stays where it is, because the athlete-data guard from #637 forbids it inside the Enduragent home. Windows keeps the user's Claude folder for now: newer CLI builds read a Windows Credential Manager switch from that folder's `.claude.json`, so a fresh folder could hide the sign-in. That needs a check on Windows first. The npm `setup` command's one-off readiness check also still uses the default Claude folder.
+
+- 9d79006: User-facing: The terminal coach and the Telegram bot now start even when intervals.icu can't be reached, and pick it up again once it is back.
+
+  Fixes B1 from the release #1420 verification. `runBinary` opened workout approvals with `await openWorkoutChangeSets`, whose first step is an intervals.icu account check, so an unreachable intervals.icu made boot exit 1 with `[agent] fatal` in CLI and Telegram mode. The open now goes through `openWorkoutChangeSetsWhenReachable`: when intervals.icu answers, boot gets the same service as before; when it doesn't, boot logs `workout_approvals_unavailable_at_start` and continues with a wrapper that opens the service on the next call that needs intervals.icu (`readPending`, `prepare`, `resolve`). Until then, end-of-turn `settleTurn` and an incomplete `prepare` are no-ops, `review` and `acknowledgeDelivery` return nothing, and a `/start` discard is kept and applied once the service opens.
+
+- 3113fa7: User-facing: If you stop a reply while the coach is renewing your ChatGPT sign-in, the coach now keeps the renewed sign-in, so the next reply no longer asks you to sign in again.
+
+  Fixes P3-S3 from the release #1420 verification. Both Codex token readers (`refreshWithReauthConfirmation` in core, `createAccessTokenReader` in coach) no longer pass the turn's abort signal into `refreshCodexToken`. The token endpoint spends the old single-use refresh token as soon as it receives the request, so aborting the request lost the rotated token and the next turn hit `RefreshTokenReusedError`. The request now finishes (still bounded by the 30 s token timeout) and its result is saved; a turn that is already stopped never starts a refresh, and the 2 s reauth wait still ends at once on stop.
+
+- 984e2ee: Adds the headless base for OpenRouter's free models, with nothing wired into model selection or the screen yet. A model id of `openrouter/free` or ending in `:free` resolves to a zero-rate catalog profile with curated free fallbacks and free compaction, stays out of the model selector, and records a zero cost in the usage ledger. `decideOpenRouterFreeRoute` offers the free route to a never-paid OpenRouter account and returns to paid once credits exist. OpenRouter's data-policy 404 becomes the `free_data_policy` failure and the `openrouter-free-data-policy` turn error kind, is not retried, and carries `OPENROUTER_PRIVACY_SETTINGS_URL` in core's classifier. `pnpm eval:coach:free` runs the issue #394 RestOrTrain messages on free models only.
+- Updated dependencies [4a90592]
+- Updated dependencies [2f41c8c]
+- Updated dependencies [4700374]
+- Updated dependencies [df8e98b]
+- Updated dependencies [2d41bb7]
+- Updated dependencies [4be2831]
+- Updated dependencies [e92c0b9]
+- Updated dependencies [007fd39]
+- Updated dependencies [823471e]
+- Updated dependencies [9087c8b]
+- Updated dependencies [aad7b39]
+- Updated dependencies [984e2ee]
+- Updated dependencies [937796e]
+- Updated dependencies [42504b5]
+  - @enduragent/i18n@0.5.5
+  - @enduragent/engine@0.3.6
+  - @enduragent/coach-contract@0.4.4
+  - @enduragent/kernel@0.3.4
+
 ## 0.3.6
 
 ### Patch Changes
