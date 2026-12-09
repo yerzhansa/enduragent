@@ -150,7 +150,7 @@ function deliver(options: CoachClientCallOptions<"chat"> | undefined, event: Tur
 function subject(input: {
   readonly client: CoachClient;
   readonly readTimelinePage: () => Promise<GetTimelinePageRpcResult>;
-  readonly canChat?: () => boolean;
+  readonly canType?: () => boolean;
 }) {
   const states: ChatState[] = [];
   const controls: Array<
@@ -172,20 +172,20 @@ function subject(input: {
     refreshTrainingContext: vi.fn(async () => {}),
     refreshSpend: vi.fn(async () => {}),
     readTimelinePage: input.readTimelinePage,
-    canChat: input.canChat ?? (() => true),
+    canType: input.canType ?? (() => true),
   });
   return { controller, states, controls };
 }
 
 describe("chat controller transcript hydration", () => {
-  it("defers transcript hydration until chat becomes available", async () => {
+  it("defers transcript hydration until the language is picked", async () => {
     let ready = false;
     const client = coachClient({});
     const readTimelinePage = vi.fn(async () => transcriptPage("turn-1"));
     const { controller, states } = subject({
       client,
       readTimelinePage,
-      canChat: () => ready,
+      canType: () => ready,
     });
 
     await controller.start();

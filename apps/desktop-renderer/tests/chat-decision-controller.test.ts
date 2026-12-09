@@ -88,7 +88,7 @@ function subject(
   decisionRead?:
     | Promise<CoachDecisionReadModel | null>
     | (() => Promise<CoachDecisionReadModel | null>),
-  canChat?: () => boolean,
+  canDrain?: () => boolean,
   refreshTrainingContext: () => Promise<void> = async () => {},
 ) {
   const states: ChatState[] = [];
@@ -197,7 +197,7 @@ function subject(
     refreshTrainingContext,
     refreshSpend: async () => {},
     initialQueueSnapshot: { schemaVersion: 1, revision: 0, items: [] },
-    ...(canChat === undefined ? {} : { canChat }),
+    ...(canDrain === undefined ? {} : { canDrain }),
   });
   const submittedController = {
     ...controller,

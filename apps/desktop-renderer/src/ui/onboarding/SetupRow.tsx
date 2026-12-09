@@ -68,7 +68,7 @@ export function SetupRow(props: {
     <>
       {props.title}
       {props.badge === undefined ? null : (
-        <span className="inline-flex h-5 items-center rounded-chip bg-brand-soft px-1.5 text-xs font-medium text-brand">
+        <span className="inline-flex h-5 items-center rounded-chip bg-accent px-1.5 text-xs font-medium text-accent-foreground">
           {props.badge}
         </span>
       )}

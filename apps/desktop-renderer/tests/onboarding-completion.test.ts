@@ -179,8 +179,6 @@ function onboardingHarness(
   },
 ) {
   let surface: OnboardingSurfaceState | undefined;
-  const onComplete = vi.fn<(value: OnboardingCompletion) => void>();
-  const onReady = vi.fn<() => void>();
   const controller = createOnboardingController({
     bridge,
     credentials,
@@ -190,13 +188,9 @@ function onboardingHarness(
       },
     },
     focusOpener: vi.fn(),
-    onComplete,
-    onReady,
   });
   return {
     controller,
-    onComplete,
-    onReady,
     surface: () => {
       if (surface === undefined) throw new Error("Onboarding surface was not rendered");
       return surface;
@@ -378,7 +372,6 @@ describe("onboarding runtime completion gate", () => {
       harness.controller.recheckClaudeCli();
       harness.controller.chooseImportFiles();
       harness.controller.importDroppedFiles(["/tmp/synthetic.fit"]);
-      harness.controller.finish();
       await Promise.resolve();
 
       expect(harness.controller.state()).toBe(stateBeforeMutations);
@@ -406,7 +399,7 @@ describe("onboarding runtime completion gate", () => {
     }
   });
 
-  it("activates a selected ready Claude lane and ignores Finish while activation is pending", async () => {
+  it("activates a selected ready Claude lane", async () => {
     const pending = deferred<OnboardingLlmSelectionResult>();
     const bridge = activationBridge(() => pending.promise);
     const harness = onboardingHarness(bridge);
@@ -426,8 +419,6 @@ describe("onboarding runtime completion gate", () => {
       });
     });
     expect(harness.controller.state().busy).toBe(true);
-    harness.controller.finish();
-    expect(harness.onComplete).not.toHaveBeenCalled();
 
     pending.resolve({ status: "configured", runtimeReady: true });
     await vi.waitFor(() => {
@@ -440,14 +431,6 @@ describe("onboarding runtime completion gate", () => {
       kind: "listed",
     });
 
-    harness.controller.finish();
-
-    await vi.waitFor(() => {
-      expect(harness.onComplete).toHaveBeenCalledOnce();
-    });
-    expect(bridge.applyLlmSelection.mock.invocationCallOrder[0]).toBeLessThan(
-      harness.onComplete.mock.invocationCallOrder[0]!,
-    );
     harness.controller.dispose();
   });
 

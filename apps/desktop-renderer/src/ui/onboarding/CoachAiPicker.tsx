@@ -112,7 +112,7 @@ export function CoachAiPicker(props: {
             key={option}
             className={cn(
               "flex flex-col gap-2.5 rounded-ctl border bg-surface p-3",
-              isSelected ? "border-brand" : "border-line",
+              isSelected ? "border-primary" : "border-line",
             )}
             data-coach-ai-option={option}
             data-selected={isSelected ? "" : undefined}
@@ -125,13 +125,13 @@ export function CoachAiPicker(props: {
                 checked={isSelected}
                 disabled={props.disabled}
                 onChange={() => setChosen(option)}
-                className="mt-0.5 size-4 flex-none accent-brand"
+                className="mt-0.5 size-4 flex-none accent-primary"
               />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="flex items-center gap-2 text-sm font-medium text-ink">
                   {LABELS[option]}
                   {optionBadge === null ? null : (
-                    <span className="inline-flex h-5 items-center rounded-chip bg-brand-soft px-1.5 text-xs font-medium text-brand">
+                    <span className="inline-flex h-5 items-center rounded-chip bg-accent px-1.5 text-xs font-medium text-accent-foreground">
                       {optionBadge}
                     </span>
                   )}

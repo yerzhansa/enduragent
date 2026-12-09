@@ -622,16 +622,14 @@ describe("usage events from what the athlete opens", () => {
     });
   });
 
-  it("records each page once when it opens, only after setup", () => {
+  it("records each page once when it opens, with no AI or rides set up", () => {
     stop = followUsageEvents(useEnduragentStore, { record: (event) => recorded.push(event) });
     useEnduragentStore.setState({ activeView: "settings" });
-    expect(recorded).toEqual([]);
-
-    useEnduragentStore.setState({ onboarding: READY_ONBOARDING });
     useEnduragentStore.setState({ activeView: "settings" });
     useEnduragentStore.setState({ activeView: "calendar" });
     useEnduragentStore.setState({ activeView: "calendar" });
     expect(recorded).toEqual([
+      { name: "page_opened", properties: { page: "chat" } },
       { name: "page_opened", properties: { page: "settings" } },
       { name: "page_opened", properties: { page: "calendar" } },
     ]);

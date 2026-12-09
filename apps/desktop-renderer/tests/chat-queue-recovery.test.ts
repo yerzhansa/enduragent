@@ -47,7 +47,7 @@ function deliver(
 
 function harness(
   client: CoachClient,
-  canChat: () => boolean = () => true,
+  canDrain: () => boolean = () => true,
   clientProvider?: DesktopCoachClientProvider,
 ) {
   const states: ChatState[] = [];
@@ -68,7 +68,7 @@ function harness(
     },
     refreshTrainingContext: async () => {},
     refreshSpend: async () => {},
-    canChat,
+    canDrain,
   });
   return { controller, states, controls, provider };
 }

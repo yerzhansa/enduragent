@@ -20,8 +20,6 @@ const BASELINE: readonly Usage[] = [
   { file: "ui/chat/SlashPopup.tsx", className: "tracking-[0.07em]" },
   { file: "ui/chat/TrainingContextPanel.tsx", className: "tracking-[0.06em]" },
   { file: "ui/onboarding/AiRow.tsx", className: "size-[15px]" },
-  { file: "ui/onboarding/OnboardingWizard.tsx", className: "min-h-[18px]" },
-  { file: "ui/onboarding/OnboardingWizard.tsx", className: "tracking-[-0.02em]" },
   { file: "ui/onboarding/SetupCard.tsx", className: "h-[30px]" },
   { file: "ui/onboarding/SetupRow.tsx", className: "size-[18px]" },
   { file: "ui/settings/PalettePicker.tsx", className: "text-[11.5px]" },
