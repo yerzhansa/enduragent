@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { onboardWithApiKeyAndRide } from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
@@ -274,21 +275,11 @@ test("the coach keeps answering while a long ride import reads its files", async
   const shell = page.locator("[data-shell]");
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 
-  await expect(shell).toHaveAttribute("data-shell", "gate", { timeout: 45_000 });
-  await dropRideFile(page, firstRide);
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
-  await page.locator("#onboarding-llm-provider").click();
-  await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
-  await page.locator('input[data-slot="deepseek"]').fill(DEEPSEEK_KEY);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready", {
-    timeout: 30_000,
-  });
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
+  await onboardWithApiKeyAndRide(
+    page,
+    { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY },
+    firstRide,
+  );
   await expect(shell).toHaveAttribute("data-shell", "app");
 
   await navigate(page, "Settings");

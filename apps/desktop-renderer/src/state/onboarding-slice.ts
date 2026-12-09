@@ -72,6 +72,7 @@ export interface OnboardingSlice {
   bindOnboardingActions: (actions: OnboardingController | null) => void;
   setOnboardingStartupSettled: (settled: boolean) => void;
   dismissRidesChip: () => void;
+  forgetCoachSetupReceipts: () => void;
 }
 
 export function setupStatus(state: Pick<EnduragentState, "onboarding">): SetupStatus {
@@ -278,6 +279,9 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
   },
   setOnboardingStartupSettled(settled) {
     set({ onboardingStartupSettled: settled });
+  },
+  forgetCoachSetupReceipts() {
+    set({ coachSetupConnectedAt: NOT_CONNECTED_THIS_SESSION });
   },
   dismissRidesChip() {
     persistRidesChipDismissed();

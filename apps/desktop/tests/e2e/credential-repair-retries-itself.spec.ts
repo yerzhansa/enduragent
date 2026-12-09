@@ -5,13 +5,15 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { coachSetupCard, connectApiKeyInCoach, expectOpenOnCoach } from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "e".repeat(43);
 const ANTHROPIC_KEY = `sk-ant-api03-${"1".repeat(80)}`;
 const OUTAGE_MS = 10_000;
-const RELOAD_NOTICE = "Saved credential status needs to be reloaded before setup can continue.";
 const RELOAD_BUTTON = "Reload credential status";
+const NOT_CONFIRMED =
+  "The app could not confirm which credential is saved and active. Reconnect and reload, then try again.";
 const NOT_DELETED = "The coach could not stop using this credential safely. It was not deleted.";
 const RECONNECTING = "The credential was not deleted. Reconnecting to the coach…";
 
@@ -328,16 +330,9 @@ function shellStates(): readonly string[] {
 
 async function finishSetupWithAnthropicKey(page: Page): Promise<void> {
   const shell = page.locator("[data-shell]");
-  await expect(shell).toHaveAttribute("data-shell", "gate");
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
-  await page.locator('input[data-slot="anthropic"]').fill(ANTHROPIC_KEY);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready");
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
+  await expectOpenOnCoach(page);
+  await connectApiKeyInCoach(page, { slot: "anthropic", key: ANTHROPIC_KEY });
+  await expect(coachSetupCard(page)).toHaveCount(0);
   await expect(shell).toHaveAttribute("data-shell", "app");
 }
 
@@ -374,13 +369,10 @@ test("after the coach drops a key delete, the app reconciles by itself once the 
 
   await expect.poll(() => coach.outageOver, { timeout: OUTAGE_MS + 2_000 }).toBe(true);
   await expect(
-    shell,
-    "The Setup screen is still up after the coach came back, waiting for the athlete to press Reload credential status",
-  ).toHaveAttribute("data-shell", "app", { timeout: 20_000 });
-  await expect(
     page.getByRole("button", { name: RELOAD_BUTTON }),
     "The athlete is still asked to reload credential status after the coach came back",
-  ).toHaveCount(0);
+  ).toHaveCount(0, { timeout: 20_000 });
+  await expect(shell).toHaveAttribute("data-shell", "app");
   await expect(
     page.getByText(NOT_DELETED),
     "Settings tells the athlete the key was not deleted",
@@ -394,8 +386,8 @@ test("after the coach drops a key delete, the app reconciles by itself once the 
   expect(coach.credentialConfigured, "The coach uses the stored key again").toBe(true);
   expect(
     await page.evaluate(shellStates),
-    "The app never sent the athlete to the Setup screen while it could recover by itself",
-  ).not.toContain("gate");
+    "The app never left the app shell while it could recover by itself",
+  ).toEqual(["app"]);
 });
 
 test("an athlete who leaves Settings during the outage comes back to a reconciled key", async ({
@@ -422,10 +414,12 @@ test("an athlete who leaves Settings during the outage comes back to a reconcile
     "Back in Settings, the athlete can delete the key again",
   ).toBeEnabled();
   await expect(page.getByRole("button", { name: RELOAD_BUTTON })).toHaveCount(0);
-  expect(
-    await page.evaluate(shellStates),
-    "The app never sent the athlete to the Setup screen",
-  ).not.toContain("gate");
+  await navigation.getByRole("button", { name: "Coach", exact: true }).click();
+  await expect(
+    coachSetupCard(page),
+    "Coach does not ask the athlete to set up the coach again",
+  ).toHaveCount(0);
+  expect(await page.evaluate(shellStates), "The app never left the app shell").toEqual(["app"]);
 });
 
 test("when the coach is back but still refuses the stored key, the athlete is asked to reload", async ({
@@ -438,19 +432,16 @@ test("when the coach is back but still refuses the stored key, the athlete is as
   await deleteAnthropicKeyDuringOutage(page, coach);
 
   await expect.poll(() => coach.outageOver, { timeout: OUTAGE_MS + 2_000 }).toBe(true);
-  await expect(shell, "The athlete is sent to the Setup screen").toHaveAttribute(
-    "data-shell",
-    "gate",
-    { timeout: 40_000 },
-  );
+  const setup = page.locator('[data-setup-host="settings"]');
   await expect(
-    page.getByText(RELOAD_NOTICE),
-    "Setup says saved credential status needs reloading",
-  ).toBeVisible();
+    setup.getByText(NOT_CONFIRMED),
+    "Setup in Settings says the saved credential could not be confirmed and asks to reload",
+  ).toBeVisible({ timeout: 40_000 });
   await expect(
-    page.getByRole("button", { name: RELOAD_BUTTON }),
-    "Setup offers Reload credential status",
+    setup.getByRole("button", { name: RELOAD_BUTTON }),
+    "Setup in Settings offers Reload credential status",
   ).toBeEnabled();
+  await expect(shell, "The athlete stays in the app").toHaveAttribute("data-shell", "app");
   await page.waitForTimeout(1_000);
   await page.screenshot({ path: testInfo.outputPath("still-diverged.png") });
 });

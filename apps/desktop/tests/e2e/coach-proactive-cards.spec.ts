@@ -639,7 +639,7 @@ test.describe("Coach proactive cards", () => {
       await expect(card.getByRole("button", { name: "Sync now" })).toHaveCount(0);
       await shot(scenario, "sync-problem-light", card);
       await card.getByRole("button", { name: "Sign in again", exact: true }).click();
-      const signIn = page.locator("#onboarding-training-panel");
+      const signIn = page.locator("#onboarding-training-panel-settings");
       await expect(signIn).toBeVisible();
       await expect(signIn.locator("h3")).toBeFocused();
       await shot(scenario, "sync-problem-sign-in-light");

@@ -315,11 +315,8 @@ test("after chat says the ChatGPT sign-in is no longer valid, Setup offers to si
   const { page } = desktop;
   const shell = page.locator("[data-shell]");
 
-  if ((await shell.getAttribute("data-shell")) === "gate") {
-    await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready");
-    await page.getByRole("button", { name: "Start coaching", exact: true }).click();
-  }
   await expect(shell).toHaveAttribute("data-shell", "app");
+  await expect(page.locator('[data-coach-card="setup"]')).toHaveCount(0);
 
   const box = page.getByRole("combobox", { name: "Message your coach" });
   await box.fill("How should I ride today?");

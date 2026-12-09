@@ -5,6 +5,12 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import {
+  coachSetupCard,
+  connectApiKeyInCoach,
+  connectApiKeyInSettings,
+  expectOpenOnCoach,
+} from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "e".repeat(43);
@@ -219,18 +225,12 @@ const test = base.extend<{ desktop: Desktop }>({
 });
 
 async function saveApiKey(page: Page, provider: "Anthropic" | "OpenRouter", key: string) {
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
-  if (provider === "OpenRouter") {
-    await page.locator("#onboarding-llm-provider").click();
-    await page.getByRole("option", { name: "OpenRouter", exact: true }).click();
-  }
-  const slot = provider === "Anthropic" ? "anthropic" : "openrouter";
-  await page.locator(`input[data-slot="${slot}"]`).fill(key);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
+  await connectApiKeyInSettings(
+    page,
+    provider === "OpenRouter"
+      ? { provider: "OpenRouter", slot: "openrouter", key }
+      : { slot: "anthropic", key },
+  );
 }
 
 async function navigate(page: Page, name: "Coach" | "Settings") {
@@ -246,10 +246,9 @@ test("keeps the athlete in the app when the setup check is slow after a key dele
   const { page, coach } = desktop;
   const shell = page.locator("[data-shell]");
 
-  await expect(shell).toHaveAttribute("data-shell", "gate");
-  await saveApiKey(page, "Anthropic", ANTHROPIC_KEY);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready");
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
+  await expectOpenOnCoach(page);
+  await connectApiKeyInCoach(page, { slot: "anthropic", key: ANTHROPIC_KEY });
+  await expect(coachSetupCard(page)).toHaveCount(0);
   await expect(shell).toHaveAttribute("data-shell", "app");
 
   await navigate(page, "Settings");
@@ -263,13 +262,7 @@ test("keeps the athlete in the app when the setup check is slow after a key dele
   await page.getByRole("button", { name: "Delete the Anthropic credential" }).click();
   await page.getByRole("button", { name: "Confirm deletion of the Anthropic credential" }).click();
   const settled = page.getByText(/Credential deleted locally\.|Setup status couldn’t be loaded/u);
-  await expect
-    .poll(
-      async () =>
-        (await shell.getAttribute("data-shell")) === "gate" || (await settled.first().isVisible()),
-      { timeout: 15_000 },
-    )
-    .toBe(true);
+  await expect(settled.first()).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: testInfo.outputPath("after-delete.png") });
 
@@ -279,6 +272,12 @@ test("keeps the athlete in the app when the setup check is slow after a key dele
     .isVisible();
   await expect(
     shell,
-    `After deleting an unused key while the coach is slow, the athlete is moved to the full-window Setup gate (unavailable banner shown: ${String(bannerShown)})`,
+    `After deleting an unused key while the coach is slow, the athlete is moved out of the app (unavailable banner shown: ${String(bannerShown)})`,
   ).toHaveAttribute("data-shell", "app", { timeout: 1_000 });
+  await navigate(page, "Coach");
+  await expect(shell).toHaveAttribute("data-view", "chat");
+  await expect(
+    coachSetupCard(page),
+    `After deleting an unused key while the coach is slow, Coach asks the athlete to set up the coach again (unavailable banner shown: ${String(bannerShown)})`,
+  ).toHaveCount(0, { timeout: 1_000 });
 });

@@ -213,9 +213,16 @@ test("tells the athlete when the Claude Code check does not finish", async ({
 }, testInfo) => {
   const { page } = desktop;
   const shell = page.locator("[data-shell]");
-  const trigger = page.locator('[data-setup-trigger="ai"]');
+  const setup = page.locator('[data-setup-host="settings"]');
+  const trigger = setup.locator('[data-setup-trigger="ai"]');
 
-  await expect(shell).toHaveAttribute("data-shell", "gate");
+  await expect(shell).toHaveAttribute("data-shell", "app");
+  await expect(page.locator('[data-coach-card="setup"]')).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
+  await expect(shell).toHaveAttribute("data-view", "settings");
   await trigger.click();
   await page.locator('[data-setup-menu="ai"] [data-lane="claude-cli"]').click();
   await expect(trigger, "Setup does not start checking Claude Code").toBeDisabled();
@@ -233,7 +240,7 @@ test("tells the athlete when the Claude Code check does not finish", async ({
     "Setup stopped checking Claude Code before the check's 72 s deadline",
   ).toBeGreaterThanOrEqual(65);
   await expect(
-    page.locator("#onboarding-error").getByText(TIMEOUT_MESSAGE),
+    setup.locator("#onboarding-error-settings").getByText(TIMEOUT_MESSAGE),
     `Setup unlocked after checking Claude Code for ${checkedForSeconds} s and never said the check did not finish`,
   ).toBeVisible({ timeout: 1_000 });
 });

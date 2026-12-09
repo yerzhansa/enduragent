@@ -245,8 +245,16 @@ async function authorizeLines(log: string): Promise<number> {
 }
 
 async function startIntervalsSignIn(page: Page): Promise<void> {
-  await page.locator('[data-setup-trigger="training"]').click();
-  await page.getByRole("button", { name: "Sign in with Intervals.icu", exact: true }).click();
+  const card = page.locator('[data-coach-card="setup"]');
+  await card.locator('[data-setup-trigger="training"]').click();
+  await card.getByRole("button", { name: "Sign in with Intervals.icu", exact: true }).click();
+}
+
+async function expectSetupCardInCoach(page: Page): Promise<void> {
+  const shell = page.locator("[data-shell]");
+  await expect(shell).toHaveAttribute("data-shell", "app");
+  await expect(shell).toHaveAttribute("data-view", "chat");
+  await expect(page.locator('[data-coach-card="setup"] [data-setup-row="training"]')).toBeVisible();
 }
 
 async function reopenWindow(desktop: Desktop, crashFirst: boolean): Promise<Page> {
@@ -304,13 +312,13 @@ for (const path of [
   test(`lets the reopened window sign in to Intervals.icu after ${path.name}`, async ({
     desktop,
   }, testInfo) => {
-    await expect(desktop.page.locator("[data-shell]")).toHaveAttribute("data-shell", "gate");
+    await expectSetupCardInCoach(desktop.page);
     await startIntervalsSignIn(desktop.page);
     await expect(desktop.page.getByRole("button", { name: "Waiting for browser…" })).toBeVisible();
     await expect.poll(() => authorizeLines(desktop.authorizeLog)).toBe(1);
 
     const page = await reopenWindow(desktop, path.crashFirst);
-    await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "gate");
+    await expectSetupCardInCoach(page);
     await startIntervalsSignIn(page);
     const falseError = page.getByText("couldn’t confirm the sign-in with Intervals.icu", {
       exact: false,

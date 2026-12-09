@@ -58,7 +58,7 @@
       "tests": [
         "apps/desktop-renderer/tests/setup-readiness.test.tsx > fails closed while the durable setup read is still loading",
         "apps/desktop-renderer/tests/setup-readiness.test.tsx > retries a cold start before it calls setup status unavailable, and recovers through Retry",
-        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > keeps Start coaching disabled until every requirement is met"
+        "apps/desktop-renderer/tests/shell.test.tsx > offers Retry inside the Setup card when the first setup check fails"
       ]
     },
     {

@@ -83,7 +83,7 @@ test("past chats move into one coach timeline with only the current segment in c
   };
   const weeks = regionWeeks[firstDay];
   expect(weeks, `region weeks starting on weekday ${firstDay} have expected labels`).toBeDefined();
-  expect(separators).toEqual([
+  const migratedSeparators = [
     `week: ${weeks?.[0]}No Plan`,
     "day: Mon 2 Mar 1998",
     "day: Tue 3 Mar 1998",
@@ -93,6 +93,18 @@ test("past chats move into one coach timeline with only the current segment in c
     "day: Thu 12 Mar 1998",
     "day: Fri 13 Mar 1998",
     "day: Sat 14 Mar 1998",
+  ];
+  expect(separators.slice(0, migratedSeparators.length)).toEqual(migratedSeparators);
+  await expect(
+    conversation.locator("[data-coach-card-receipt]"),
+    "setting up in Coach today leaves its receipts in the timeline",
+  ).not.toHaveCount(0);
+  expect(
+    separators.slice(migratedSeparators.length),
+    "only today's setup receipts follow the migrated days",
+  ).toEqual([
+    expect.stringMatching(/^week: .+No Plan$/u),
+    expect.stringMatching(/^day: Today · /u),
   ]);
   await shot("01-migrated-timeline");
 

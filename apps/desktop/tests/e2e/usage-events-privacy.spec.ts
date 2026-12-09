@@ -140,24 +140,25 @@ function privacySwitch(page: Page): Locator {
 
 setupTest.describe("usage notice during setup", () => {
   setupTest(
-    "shows the notice under setup, turns sharing off there and sends nothing",
+    "shows the notice in Coach before an AI is set up, turns sharing off there and sends nothing",
     async ({ firstRunDesktop, recorder }) => {
       const { page } = firstRunDesktop;
-      const notice = page.locator('[data-usage-notice="setup"]');
-      await expect(notice).toHaveAttribute("data-state", "on");
-      await expect(notice).toContainText(
-        "Enduragent sends anonymous usage data, like which pages you open, so we can see what to improve. It never sends your messages, Plan, rides or keys.",
+      await expect(page.locator('[data-coach-card="setup"]')).toBeVisible();
+      const card = noticeCard(page);
+      await expect(card).toBeVisible();
+      await expect(card).toContainText(
+        "Like which pages you open, so we can see what to improve. Never your messages, Plan, rides or keys.",
       );
-      await expect(notice).toContainText("You can change this any time in Settings › Privacy.");
-      await expectClickable(notice.getByRole("link", { name: "What we send" }));
-      const turnOff = notice.getByRole("button", { name: "Turn off" });
+      await expectClickable(card.getByRole("link", { name: "What we send" }));
+      const turnOff = card.getByRole("button", { name: "Turn off" });
       await expectClickable(turnOff);
       await turnOff.click();
-      await expect(notice).toHaveAttribute("data-state", "off");
-      await expect(notice).toContainText(
+      const undo = page.locator('[data-usage-notice="undo"]');
+      await expect(undo).toContainText(
         "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
       );
-      await expectClickable(notice.getByRole("button", { name: "Turn back on" }));
+      await expectClickable(undo.getByRole("button", { name: "Undo" }));
+      await expect(card).toHaveCount(0);
       await expectNothingSent(page, recorder);
     },
   );
@@ -179,10 +180,10 @@ test.describe("usage notice after setup", () => {
     await expectClickable(page.getByRole("combobox", { name: "Message your coach" }));
 
     await openPage(page, "Settings");
-    await expect(page.locator('[data-usage-notice="card"]')).toHaveCount(1);
-    await expectClickable(noticeCard(page).getByRole("button", { name: "OK" }));
+    await expect(page.locator('[data-usage-notice="card"]')).toHaveCount(0);
     await expect(privacySwitch(page)).toBeChecked();
     await openPage(page, "Coach");
+    await expect(card).toBeVisible();
     await expectNothingSent(page, recorder);
 
     const ok = card.getByRole("button", { name: "OK" });

@@ -342,6 +342,28 @@ describe("Coach timeline setup surfaces", () => {
     expect(document.querySelector('[data-coach-card="rides-chip"]')).not.toBeNull();
   });
 
+  it("drops the setup receipts when conversation history is deleted", () => {
+    useEnduragentStore.setState({
+      activeView: "chat",
+      chat: EMPTY_CHAT_SURFACE,
+      onboarding: noAi,
+    });
+    renderTimeline();
+    setOnboarding({
+      ...noAi,
+      configuration: { ...TEST_LLM_CONFIGURATION, active: TEST_LLM_CONFIGURATION.active },
+      readiness: { provider: true, trainingData: true },
+    });
+    expect(document.querySelector('[data-coach-card-receipt="setup-ai"]')).not.toBeNull();
+    expect(document.querySelector('[data-coach-card-receipt="setup-training"]')).not.toBeNull();
+
+    act(() => {
+      useEnduragentStore.getState().forgetCoachSetupReceipts();
+    });
+
+    expect(document.querySelector('[data-coach-card-receipt^="setup-"]')).toBeNull();
+  });
+
   it("dismisses the rides chip and remembers it", async () => {
     const user = userEvent.setup();
     useEnduragentStore.setState({

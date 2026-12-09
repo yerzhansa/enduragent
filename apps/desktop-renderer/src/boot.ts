@@ -205,6 +205,7 @@ export function bootRenderer(): Disposer {
     read: () => window.enduragentAuth.getConversationHistory(),
     erase: (scope) => window.enduragentAuth.deleteConversationHistory(scope),
     afterErase: async () => {
+      store.getState().forgetCoachSetupReceipts();
       store.getState().setPlanChange(planChangeAfterHistoryErased(store.getState().planChange));
       await Promise.all([chatController.historyErased(), planController.refresh(true)]);
     },

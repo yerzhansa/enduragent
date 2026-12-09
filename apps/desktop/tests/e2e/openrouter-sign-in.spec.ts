@@ -1,7 +1,15 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test as base, type Browser, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
+import {
+  coachSetupCard,
+  expectOpenOnCoach,
+  openCoachApiKeyPanel,
+  openView,
+  ridesChip,
+  settingsSetup,
+} from "../helpers/coach-setup.js";
 import {
   launchDesktopFixture,
   type DesktopFixtureScript,
@@ -274,8 +282,11 @@ const test = base.extend<{ openRouterDesktop: OpenRouterDesktop }>({
           expect(reply.status).toBe(200);
         },
         async connectIntervals() {
-          await page.locator('[data-setup-trigger="training"]').click();
-          await page
+          const signInPanel = page.locator('[data-setup-panel="training"]');
+          if (!(await signInPanel.isVisible())) {
+            await page.locator('[data-setup-trigger="training"]').click();
+          }
+          await signInPanel
             .getByRole("button", { name: "Sign in with Intervals.icu", exact: true })
             .click();
           await expect.poll(async () => (await authorizeLines(intervalsLog)).length).toBe(1);
@@ -313,13 +324,26 @@ const test = base.extend<{ openRouterDesktop: OpenRouterDesktop }>({
 });
 
 async function chooseOpenRouter(page: Page): Promise<void> {
-  await page.locator('[data-setup-trigger="ai"]').click();
+  const setup = settingsSetup(page);
+  await setup.locator('[data-setup-trigger="ai"]').click();
   await page.locator('[data-setup-menu="ai"] [data-lane="openrouter"]').click();
-  await expect(page.locator('[data-setup-panel="openrouter"]')).toBeVisible();
+  await expect(setup.locator('[data-setup-panel="openrouter"]')).toBeVisible();
+}
+
+async function signInWithOpenRouterFromCoach(page: Page): Promise<Locator> {
+  const card = coachSetupCard(page);
+  await card.getByRole("button", { name: "Choose AI", exact: true }).click();
+  const picker = card.locator('[data-setup-panel="ai-picker"]');
+  await expect(picker).toBeVisible();
+  await picker.locator('[data-coach-ai-option="openrouter"] input[type="radio"]').check();
+  await picker.getByRole("button", { name: "Sign in free with OpenRouter", exact: true }).click();
+  const panel = card.locator('[data-setup-panel="openrouter"]');
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
 async function expectConnected(page: Page): Promise<void> {
-  const row = page.locator('[data-setup-row="ai"]');
+  const row = settingsSetup(page).locator('[data-setup-row="ai"]');
   await expect(row.locator("[data-setup-row-title]")).toHaveText("OpenRouter");
   await expect(row.locator("[data-setup-row-subtitle]")).toHaveText(
     "Connected · powers your coach",
@@ -327,20 +351,24 @@ async function expectConnected(page: Page): Promise<void> {
   await expect(row).toHaveAttribute("data-state", "ready");
 }
 
-async function expectRequiredReady(page: Page, ready: number): Promise<void> {
-  const badge = page.locator("[data-setup-readiness]");
-  await expect(badge).toHaveAttribute("data-setup-readiness", String(ready));
-  await expect(badge).toHaveText(`${ready} of 2 required ready`);
+async function openSettings(page: Page): Promise<void> {
+  await openView(page, "Settings");
+  await expect(page.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
 }
 
-async function startCoaching(desktop: OpenRouterDesktop): Promise<void> {
+async function connectTrainingData(desktop: OpenRouterDesktop): Promise<void> {
   const { page } = desktop;
-  await expectRequiredReady(page, 1);
-  await expect(page.getByRole("button", { name: "Start coaching", exact: true })).toBeDisabled();
+  const shell = page.locator("[data-shell]");
+  await expect(shell).toHaveAttribute("data-view", "chat");
+  const chip = ridesChip(page);
+  await expect(chip, "Coach asks for rides while no training data is connected").toBeVisible();
+  await chip.getByRole("button", { name: "Connect intervals.icu", exact: true }).click();
+  await expect(shell).toHaveAttribute("data-view", "settings");
+  await expect(settingsSetup(page).locator('[data-setup-panel="training"]')).toBeVisible();
   await desktop.connectIntervals();
-  await expectRequiredReady(page, 2);
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
-  await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "app");
+  await openView(page, "Coach");
+  await expect(chip, "connecting intervals.icu gives Coach its training data").toHaveCount(0);
+  await expect(shell).toHaveAttribute("data-shell", "app");
 }
 
 async function expectNoSecretInRenderer(desktop: OpenRouterDesktop): Promise<void> {
@@ -358,54 +386,59 @@ test("connects OpenRouter by signing in through the browser, with no key pasted"
   openRouterDesktop: desktop,
 }, testInfo) => {
   const { page } = desktop;
-  await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "gate");
-  await expectRequiredReady(page, 0);
-  await chooseOpenRouter(page);
-  const panel = page.locator('[data-setup-panel="openrouter"]');
-  await expect(panel).toContainText(
-    "Opens OpenRouter in your browser; the key you approve stays on this Mac. The approval page calls this app localhost.",
+  await expectOpenOnCoach(page);
+  const card = coachSetupCard(page);
+  await expect(card.locator('[data-setup-row="ai"]')).toHaveAttribute("data-state", "pending");
+  await expect(card.locator('[data-setup-row="training"]')).toHaveAttribute(
+    "data-state",
+    "pending",
   );
-  await panel.getByRole("button", { name: "Sign in with OpenRouter", exact: true }).click();
+  const panel = await signInWithOpenRouterFromCoach(page);
   await expect(panel.getByRole("button", { name: "Waiting for browser…" })).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath("waiting-for-browser.png") });
 
   await desktop.approveSignIn();
 
-  await expectConnected(page);
-  await expect(panel).toHaveCount(0);
-  await expectRequiredReady(page, 1);
-  await expect(page.locator('[data-setup-row="training"]')).toHaveAttribute(
-    "data-state",
-    "pending",
+  await expect(card, "Coach drops the Setup card once OpenRouter is connected").toHaveCount(0);
+  await expect(page.locator('[data-coach-card-receipt="setup-ai"]')).toContainText(
+    "Coach AI connected: OpenRouter",
   );
-  await expect(page.getByRole("button", { name: "Start coaching", exact: true })).toBeDisabled();
+  await expect(
+    ridesChip(page),
+    "Coach still asks for rides while no training data is connected",
+  ).toBeVisible();
   expect(desktop.coach.llmRequests).toContainEqual(
     expect.objectContaining({ provider: "openrouter", api_key: SYNTHETIC_KEY }),
   );
   await expectNoSecretInRenderer(desktop);
   await page.screenshot({ path: testInfo.outputPath("connected.png") });
+
+  await openSettings(page);
+  await expectConnected(page);
+  await expect(settingsSetup(page).locator('[data-setup-row="training"]')).toHaveAttribute(
+    "data-state",
+    "pending",
+  );
 });
 
 test("signs in to OpenRouter again from Settings after setup", async ({
   openRouterDesktop: desktop,
 }, testInfo) => {
   const { page } = desktop;
-  await chooseOpenRouter(page);
-  await page.getByRole("button", { name: "Sign in with OpenRouter", exact: true }).click();
+  await expectOpenOnCoach(page);
+  await signInWithOpenRouterFromCoach(page);
   await desktop.approveSignIn();
-  await expectConnected(page);
-  await startCoaching(desktop);
+  await expect(coachSetupCard(page)).toHaveCount(0);
+  await connectTrainingData(desktop);
 
-  const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  await navigation.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
+  await openSettings(page);
   await expectConnected(page);
   await expect(
     page.getByRole("button", { name: "Delete the OpenRouter credential" }),
   ).toBeVisible();
 
   await chooseOpenRouter(page);
-  const panel = page.locator('[data-setup-panel="openrouter"]');
+  const panel = settingsSetup(page).locator('[data-setup-panel="openrouter"]');
   await expect(panel).toContainText(
     "Signing in again replaces the key on this Mac. The old key keeps working on OpenRouter until you delete it there.",
   );
@@ -421,21 +454,14 @@ test("signs in to OpenRouter again from Settings after setup", async ({
   await page.screenshot({ path: testInfo.outputPath("settings-signed-in-again.png") });
 });
 
-async function openSettings(page: Page): Promise<void> {
-  const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  await navigation.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
-}
-
 async function setUpWithAnthropicKey(desktop: OpenRouterDesktop): Promise<void> {
   const { page } = desktop;
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  await page.locator("#credential-anthropic").fill(ANTHROPIC_KEY);
-  await page.getByRole("button", { name: "Save API key", exact: true }).click();
-  const row = page.locator('[data-setup-row="ai"]');
-  await expect(row).toHaveAttribute("data-state", "ready");
-  await startCoaching(desktop);
+  await expectOpenOnCoach(page);
+  const panel = await openCoachApiKeyPanel(page);
+  await panel.locator("#credential-anthropic-coach").fill(ANTHROPIC_KEY);
+  await panel.getByRole("button", { name: "Save API key", exact: true }).click();
+  await expect(coachSetupCard(page)).toHaveCount(0);
+  await connectTrainingData(desktop);
 }
 
 function coachRoute(page: Page) {
@@ -454,7 +480,12 @@ test("refreshes Settings after an OpenRouter sign-in replaces a pasted Anthropic
   await expect(coachRoute(page)).toContainText("Anthropic");
 
   await chooseOpenRouter(page);
-  await page.getByRole("button", { name: "Sign in with OpenRouter", exact: true }).click();
+  const panel = settingsSetup(page).locator('[data-setup-panel="openrouter"]');
+  await expect(panel).toContainText(
+    "Opens OpenRouter in your browser; the key you approve stays on this Mac. The approval page calls this app localhost.",
+  );
+  await panel.getByRole("button", { name: "Sign in with OpenRouter", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Waiting for browser…" })).toBeDisabled();
   await desktop.approveSignIn();
 
   await expectConnected(page);

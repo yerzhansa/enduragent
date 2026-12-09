@@ -6,6 +6,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { coachSetupCard, expectOpenOnCoach, openCoachApiKeyPanel } from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "s".repeat(43);
@@ -269,14 +270,11 @@ const test = base.extend<{ desktop: Desktop }>({
 });
 
 async function saveAnthropicKey(page: Page) {
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  if (!(await panel.isVisible())) {
-    await page.locator('[data-setup-trigger="ai"]').click();
-    await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  }
+  const panel = coachSetupCard(page).locator('[data-setup-panel="api-key"]');
+  if (!(await panel.isVisible())) await openCoachApiKeyPanel(page);
   await expect(panel).toBeVisible();
-  await page.locator('input[data-slot="anthropic"]').fill(ANTHROPIC_KEY);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
+  await panel.locator('input[data-slot="anthropic"]').fill(ANTHROPIC_KEY);
+  await panel.getByRole("button", { name: "Save API key", exact: true }).click();
   return panel;
 }
 
@@ -284,7 +282,7 @@ test("Remove all credentials clears a storage warning so the next key save works
   desktop,
 }, testInfo) => {
   const { page, leftover } = desktop;
-  await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "gate");
+  await expectOpenOnCoach(page);
 
   const panel = await saveAnthropicKey(page);
   await expect(panel.getByText(STORAGE_UNCERTAIN)).toBeVisible();
@@ -310,6 +308,8 @@ test("Remove all credentials clears a storage warning so the next key save works
     panel,
     "Every key save still fails after Remove all credentials: Setup keeps the key form open",
   ).toHaveCount(0, { timeout: 5_000 });
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready");
+  await expect(coachSetupCard(page), "the saved key leaves nothing to set up in Coach").toHaveCount(
+    0,
+  );
   await expect(page.getByText(STORAGE_UNCERTAIN)).toHaveCount(0);
 });
