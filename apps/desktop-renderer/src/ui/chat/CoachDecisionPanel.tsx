@@ -20,6 +20,7 @@ import {
   type ReactElement,
 } from "react";
 import { Button } from "@enduragent/ui";
+import { setupReady } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import type { CoachDecisionAnswer, CoachDecisionReadModel } from "@enduragent/coach-contract";
 
@@ -65,7 +66,10 @@ export function CoachDecisionPanel(props: {
   const rawLoadError = props.surface?.loadError ?? chatLoadError;
   const loadErrorMessage = rawLoadError === null ? null : chatFeedbackMessage(rawLoadError);
   const loadError = loadErrorMessage === null ? rawLoadError : say(loadErrorMessage);
+  const setupCanDrain = useEnduragentStore(setupReady);
   const available = props.surface !== undefined || actions !== null;
+  const canDrain = props.surface !== undefined || setupCanDrain;
+  const canAnswer = available && canDrain;
   const answer = useCallback(
     (decisionId: string, value: CoachDecisionAnswer): void => {
       if (props.surface === undefined) actions?.answerDecision(decisionId, value);
@@ -138,6 +142,7 @@ export function CoachDecisionPanel(props: {
       ) {
         return;
       }
+      if (!canAnswer) return;
       const number = Number(event.key);
       if (!Number.isInteger(number) || number < 1 || number > displayedOptions.length) return;
       const option = displayedOptions[number - 1];
@@ -149,7 +154,16 @@ export function CoachDecisionPanel(props: {
     return () => {
       document.removeEventListener("keydown", onShortcut);
     };
-  }, [answer, decision, displayedOptions, phase, props.surface, shortcutsActive, skipDecision]);
+  }, [
+    answer,
+    canAnswer,
+    decision,
+    displayedOptions,
+    phase,
+    props.surface,
+    shortcutsActive,
+    skipDecision,
+  ]);
 
   if (decision === null && loadError !== null) {
     return (
@@ -192,7 +206,7 @@ export function CoachDecisionPanel(props: {
             <Button
               type="button"
               variant="outline"
-              disabled={!available}
+              disabled={!canAnswer}
               onClick={() => {
                 retryDecision();
               }}
@@ -218,23 +232,28 @@ export function CoachDecisionPanel(props: {
       (decision.status === "answered" && decision.continuation.status === "pending"))
   ) {
     const recovering = phase === "recovering";
+    const idle = phase === "idle";
     return (
       <RecordedAnswer
         title={
-          recovering ? say("chat.coachDecision.recovering") : say("chat.coachDecision.continuing")
+          idle
+            ? say("chat.coachDecision.saved")
+            : recovering
+              ? say("chat.coachDecision.recovering")
+              : say("chat.coachDecision.continuing")
         }
-        busy
+        busy={!idle}
         aria-live="polite"
         actions={
           error === null ? undefined : (
-            <Button type="button" variant="outline" disabled={!available} onClick={retryDecision}>
+            <Button type="button" variant="outline" disabled={!canAnswer} onClick={retryDecision}>
               {say("chat.coachDecision.retry")}
             </Button>
           )
         }
       >
         <p className="m-0 text-xs leading-4 text-ink-2">
-          {recovering
+          {recovering || idle
             ? say("chat.coachDecision.restoredAnswer", {
                 answer: answerLabel ?? say("chat.coachDecision.answer"),
                 product: "Enduragent",
@@ -267,7 +286,7 @@ export function CoachDecisionPanel(props: {
     }
     if (customOpen || event.target instanceof HTMLTextAreaElement) return;
     const number = Number(event.key);
-    if (Number.isInteger(number) && number >= 1 && number <= displayedOptions.length) {
+    if (canAnswer && Number.isInteger(number) && number >= 1 && number <= displayedOptions.length) {
       const option = displayedOptions[number - 1];
       if (option !== undefined) {
         event.preventDefault();
@@ -343,7 +362,7 @@ export function CoachDecisionPanel(props: {
               </Button>
               <Button
                 type="button"
-                disabled={!/\S/u.test(customText) || !available}
+                disabled={!/\S/u.test(customText) || !canAnswer}
                 onClick={() => {
                   answer(decision.decisionId, {
                     kind: "custom",
@@ -368,6 +387,7 @@ export function CoachDecisionPanel(props: {
               label={option.label}
               description={option.description}
               annotation={option.recommended ? say("chat.coachDecision.recommended") : undefined}
+              disabled={!canAnswer}
               onClick={() => {
                 choose(option.id);
               }}
@@ -381,6 +401,7 @@ export function CoachDecisionPanel(props: {
             marker={<Plus className="size-4" aria-hidden="true" />}
             label={say("chat.coachDecision.customLabel")}
             description={say("chat.coachDecision.customDescription")}
+            disabled={!canAnswer}
             onClick={() => {
               setCustomOpen(true);
             }}

@@ -22,9 +22,19 @@ function languageUnset(state: Pick<EnduragentState, "settings">): boolean {
   );
 }
 
+export function languageSaveFailed(state: Pick<EnduragentState, "settings">): boolean {
+  return (
+    state.settings.language.status === "unavailable" &&
+    state.settings.language.value === null &&
+    state.settings.language.saveFailed === true
+  );
+}
+
 export function languageRequired(state: Pick<EnduragentState, "settings">): boolean {
   const status = state.settings.language.status;
-  return (status === "ready" || status === "saving") && languageUnset(state);
+  return (
+    (status === "ready" || status === "saving" || languageSaveFailed(state)) && languageUnset(state)
+  );
 }
 
 export function languageCheckPending(state: Pick<EnduragentState, "settings">): boolean {

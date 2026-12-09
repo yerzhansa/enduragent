@@ -75,6 +75,7 @@ export function AnswerCheckCard(props: {
   readonly neutralDefault: string;
   readonly focusRevision?: number;
   readonly disabled?: boolean;
+  readonly retryDisabled?: boolean;
 }): ReactElement {
   const { check, onAction, onEdit } = props;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -94,7 +95,7 @@ export function AnswerCheckCard(props: {
 
   const fieldLabel = "Change";
   const title = check.state === "error" ? "I could not check that answer" : check.result.title;
-  const secondary = (): { label: string; run: () => void } => {
+  const secondary = (): { label: string; run: () => void; disabled?: boolean } => {
     if (check.state === "error") return { label: "Cancel", run: () => onAction("cancel") };
     switch (check.result.outcome) {
       case "understood":
@@ -105,8 +106,14 @@ export function AnswerCheckCard(props: {
         return { label: "Skip for now", run: () => onAction("skip") };
     }
   };
-  const primary = (): { label: string; run: () => void } => {
-    if (check.state === "error") return { label: "Retry", run: () => onAction("retry") };
+  const primary = (): { label: string; run: () => void; disabled?: boolean } => {
+    if (check.state === "error") {
+      return {
+        label: "Retry",
+        run: () => onAction("retry"),
+        disabled: props.retryDisabled === true,
+      };
+    }
     switch (check.result.outcome) {
       case "understood":
         return { label: "See changes", run: () => onAction("confirm") };
@@ -149,7 +156,7 @@ export function AnswerCheckCard(props: {
             key={action.label}
             variant={action.primary ? "default" : "outline"}
             className={action.primary ? undefined : "border-line bg-surface"}
-            disabled={props.disabled}
+            disabled={props.disabled || action.disabled === true}
             onClick={action.run}
           >
             {action.label}

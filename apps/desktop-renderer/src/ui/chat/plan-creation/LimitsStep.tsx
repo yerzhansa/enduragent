@@ -3,6 +3,7 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import type { PlanCreationLimitsEditor } from "../../../chat/plan-creation-flow";
+import { setupReady } from "../../../state/onboarding-slice";
 import { useEnduragentStore } from "../../../state/store";
 import { RemovableChip } from "../../kit/RemovableChip";
 import { draftTitle, draftTotals } from "./draft-text";
@@ -67,6 +68,7 @@ export function LimitsStep(props: {
 }): ReactElement {
   const { say, whole } = props.text;
   const actions = useEnduragentStore((state) => state.chatActions);
+  const canDrain = useEnduragentStore(setupReady);
   const editor = props.editor;
   const [draftText, setDraftText] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -80,7 +82,7 @@ export function LimitsStep(props: {
   const rules = editor?.rules ?? [];
   const busy = props.disabled || editor === null || reading;
   const read = (): void => {
-    if (/\S/u.test(draftText)) actions?.readPlanCreationLimits(draftText);
+    if (canDrain && /\S/u.test(draftText)) actions?.readPlanCreationLimits(draftText);
   };
   return (
     <>
@@ -110,7 +112,7 @@ export function LimitsStep(props: {
             size="xs"
             variant="outline"
             className="border-line-2 bg-surface text-ink-2"
-            disabled={busy || !/\S/u.test(draftText)}
+            disabled={busy || !canDrain || !/\S/u.test(draftText)}
             onClick={read}
           >
             {reading

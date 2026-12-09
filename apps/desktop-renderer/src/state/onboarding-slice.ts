@@ -88,6 +88,7 @@ export function canType(state: Pick<EnduragentState, "settings">): boolean {
 
 export function setupReady(state: Pick<EnduragentState, "onboarding" | "settings">): boolean {
   return (
+    canType(state) &&
     setupStatus(state) === "loaded" &&
     state.onboarding.readiness.provider &&
     repairRequiredCredential(state.settings.credentials) === null

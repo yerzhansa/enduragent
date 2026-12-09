@@ -3,6 +3,7 @@ import { CircleAlert, LoaderCircle } from "lucide-react";
 import { chatFeedbackMessage, repeatsSpendBanner } from "./copy";
 import type { ReactElement } from "react";
 import { Button, cn } from "@enduragent/ui";
+import { canType, setupReady } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { useWireMessageText } from "./use-wire-message-text";
 
@@ -103,6 +104,7 @@ function DiscardRetryButton(): ReactElement | null {
   const { say } = usePhrasebook();
   const retryRequired = useEnduragentStore((state) => state.chat.retryRequired);
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
+  const typingAllowed = useEnduragentStore(canType);
   const actions = useEnduragentStore((state) => state.chatActions);
   if (retryRequired === null) return null;
   return (
@@ -111,7 +113,7 @@ function DiscardRetryButton(): ReactElement | null {
       className="chat-discard text-ink-2 hover:text-ink"
       variant="ghost"
       size="xs"
-      disabled={workBlocked || actions === null}
+      disabled={!typingAllowed || workBlocked || actions === null}
       onClick={() => actions?.discardRetry()}
     >
       {say("chat.notice.discardMessage")}
@@ -123,6 +125,7 @@ export function RetryBar(): ReactElement {
   const { say } = usePhrasebook();
   const noticeRetry = useEnduragentStore((state) => state.chat.noticeRetry);
   const blocked = useEnduragentStore((state) => state.chat.workBlocked);
+  const canDrain = useEnduragentStore(setupReady);
   const actions = useEnduragentStore((state) => state.chatActions);
 
   return (
@@ -132,9 +135,9 @@ export function RetryBar(): ReactElement {
       variant="outline"
       size="xs"
       hidden={!noticeRetry}
-      disabled={blocked || actions === null}
+      disabled={!canDrain || blocked || actions === null}
       onClick={() => {
-        if (!noticeRetry || blocked) return;
+        if (!canDrain || !noticeRetry || blocked) return;
         actions?.retry();
       }}
     >
