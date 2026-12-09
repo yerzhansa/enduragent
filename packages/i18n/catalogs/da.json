@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Hvad vi sender",
-      "later": "Du kan altid ændre det under Indstillinger › Privatliv.",
-      "managed": "Brugsdata er slået fra, fordi {{variable}} er sat på denne computer.",
-      "notice": "{{product}} sender anonyme brugsdata, fx hvilke sider du åbner, så vi kan se, hvad vi skal forbedre. Den sender aldrig dine beskeder, din træningsplan, dine ture eller nøgler.",
-      "off": "Brugsdata er slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
-      "offNoCheckIn": "Brugsdata er slået fra. Det daglige signal er også slået fra ({{variable}}).",
-      "turnOff": "Slå fra",
-      "turnOn": "Slå til igen"
+      "line": "{{product}} deler anonyme brugsdata, aldrig dine beskeder, din træningsplan, dine ture eller nøgler.",
+      "turnOffInSettings": "Slå fra i Indstillinger"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Samtale med træneren",
       "request": "Anmodning til Plan"
-    },
-    "usage": {
-      "body": "Fx hvilke sider du åbner, så vi kan se, hvad vi skal forbedre. Aldrig dine beskeder, din træningsplan, dine ture eller nøgler.",
-      "details": "Hvad vi sender",
-      "later": "Ændr det når som helst under Indstillinger › Privatliv.",
-      "off": "Brugsdata er slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
-      "offNoCheckIn": "Brugsdata er slået fra. Det daglige signal er også slået fra ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} sender nu anonyme brugsdata",
-      "turnOff": "Slå fra",
-      "undo": "Fortryd"
     },
     "view": {
       "closeContext": "Luk",

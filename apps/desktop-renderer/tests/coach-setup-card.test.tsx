@@ -10,6 +10,7 @@ import {
   RIDES_CHIP_DISMISSED_KEY,
 } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
+import { USAGE_SURFACE_START } from "../src/state/usage-slice";
 import { renderTimeline } from "./coach-cards-harness";
 import { CoachSetupCard } from "../src/ui/onboarding/CoachSetupCard";
 import { renderLocalized } from "./language-harness";
@@ -62,6 +63,11 @@ function chooseAiButtons(): readonly HTMLElement[] {
 describe("Coach Setup card", () => {
   afterEach(() => {
     resetOnboardingStore();
+    useEnduragentStore.setState({
+      activeView: "chat",
+      usage: USAGE_SURFACE_START,
+      privacyFocusRequested: false,
+    });
     vi.restoreAllMocks();
   });
 
@@ -279,6 +285,58 @@ describe("Coach Setup card", () => {
     expect(apiKey?.querySelector("#onboarding-llm-provider-coach")).not.toBeNull();
     expect(document.querySelector("#onboarding-llm-provider-settings")).toBeNull();
     expect(document.querySelector("#onboarding-llm-provider")).toBeNull();
+    wizard.controller.dispose();
+  });
+
+  it("shows the footer usage line when sharing is active and opens Settings Privacy from its link", async () => {
+    const user = userEvent.setup();
+    useEnduragentStore.setState({
+      activeView: "chat",
+      usage: {
+        view: { canSend: true, sharing: true, lock: null, checkInOffBy: null },
+        busy: false,
+      },
+      privacyFocusRequested: false,
+    });
+    const wizard = mountWizard({ bridge: noAiBridge(), placement: "coach" });
+    await wizard.open();
+
+    const line = card().querySelector<HTMLElement>('[data-usage-notice="setup-line"]');
+    expect(line).not.toBeNull();
+    expect(line).toHaveTextContent(
+      "Enduragent shares anonymous usage data, never your messages, Plan, rides or keys. What we send · Turn off in Settings",
+    );
+    const details = within(line as HTMLElement).getByRole("link", { name: "What we send" });
+    expect(details).toHaveAttribute("href", "https://enduragent.icu/privacy.html");
+    expect(details).toHaveAttribute("target", "_blank");
+
+    await user.click(
+      within(line as HTMLElement).getByRole("button", { name: "Turn off in Settings" }),
+    );
+    expect(useEnduragentStore.getState().activeView).toBe("settings");
+    expect(useEnduragentStore.getState().privacyFocusRequested).toBe(true);
+    wizard.controller.dispose();
+  });
+
+  it("hides the footer usage line when sharing is off, locked, or cannot send", async () => {
+    const wizard = mountWizard({ bridge: noAiBridge(), placement: "coach" });
+    await wizard.open();
+    for (const view of [
+      null,
+      { canSend: false, sharing: true, lock: null, checkInOffBy: null },
+      { canSend: true, sharing: false, lock: null, checkInOffBy: null },
+      {
+        canSend: true,
+        sharing: true,
+        lock: { kind: "variable" as const, variable: "DO_NOT_TRACK=1" },
+        checkInOffBy: null,
+      },
+    ]) {
+      act(() => {
+        useEnduragentStore.setState({ usage: { view, busy: false } });
+      });
+      expect(card().querySelector('[data-usage-notice="setup-line"]')).toBeNull();
+    }
     wizard.controller.dispose();
   });
 });

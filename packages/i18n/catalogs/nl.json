@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Wat we versturen",
-      "later": "Je kunt dit altijd wijzigen in Instellingen › Privacy.",
-      "managed": "Gebruiksgegevens staan uit omdat {{variable}} op deze computer is ingesteld.",
-      "notice": "{{product}} verstuurt anonieme gebruiksgegevens, zoals welke pagina's je opent, zodat we zien wat we kunnen verbeteren. Het verstuurt nooit je berichten, trainingsschema, ritten of sleutels.",
-      "off": "Gebruiksgegevens staan uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
-      "offNoCheckIn": "Gebruiksgegevens staan uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
-      "turnOff": "Uitschakelen",
-      "turnOn": "Weer inschakelen"
+      "line": "{{product}} deelt anonieme gebruiksgegevens, nooit je berichten, trainingsschema, ritten of sleutels.",
+      "turnOffInSettings": "Uitschakelen in Instellingen"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Gesprek met de coach",
       "request": "Verzoek voor Plan"
-    },
-    "usage": {
-      "body": "Zoals welke pagina's je opent, zodat we zien wat we kunnen verbeteren. Nooit je berichten, trainingsschema, ritten of sleutels.",
-      "details": "Wat we versturen",
-      "later": "Wijzig dit wanneer je wilt in Instellingen › Privacy.",
-      "off": "Gebruiksgegevens staan uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
-      "offNoCheckIn": "Gebruiksgegevens staan uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} verstuurt nu anonieme gebruiksgegevens",
-      "turnOff": "Uitschakelen",
-      "undo": "Ongedaan maken"
     },
     "view": {
       "closeContext": "Sluiten",

@@ -8,7 +8,6 @@ export const DESKTOP_USAGE_EVENTS_STATE_FILE = "usage-events.json";
 
 export interface DesktopUsageEventsState {
   readonly sharing: boolean;
-  readonly noticeAcknowledged: boolean;
 }
 
 export type DesktopUsageEventsStateRead =
@@ -18,12 +17,10 @@ export type DesktopUsageEventsStateRead =
 
 export const NEW_INSTALL_USAGE_EVENTS_STATE: DesktopUsageEventsState = Object.freeze({
   sharing: true,
-  noticeAcknowledged: false,
 });
 
 export const UNREADABLE_USAGE_EVENTS_STATE: DesktopUsageEventsState = Object.freeze({
   sharing: false,
-  noticeAcknowledged: true,
 });
 
 function parseState(contents: string): DesktopUsageEventsState | undefined {
@@ -35,16 +32,17 @@ function parseState(contents: string): DesktopUsageEventsState | undefined {
   }
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
   const record = parsed as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  const keys = Object.keys(record).sort().join(",");
+  const hasLegacyNoticeKey = keys === "noticeAcknowledged,schemaVersion,sharing";
   if (
-    keys.join(",") !== "noticeAcknowledged,schemaVersion,sharing" ||
+    (!hasLegacyNoticeKey && keys !== "schemaVersion,sharing") ||
     record.schemaVersion !== 1 ||
     typeof record.sharing !== "boolean" ||
-    typeof record.noticeAcknowledged !== "boolean"
+    (hasLegacyNoticeKey && typeof record.noticeAcknowledged !== "boolean")
   ) {
     return undefined;
   }
-  return { sharing: record.sharing, noticeAcknowledged: record.noticeAcknowledged };
+  return { sharing: record.sharing };
 }
 
 export function readDesktopUsageEventsState(homeRoot: string): DesktopUsageEventsStateRead {
@@ -72,7 +70,7 @@ export function writeDesktopUsageEventsState(
     `${JSON.stringify({
       schemaVersion: 1,
       sharing: state.sharing,
-      noticeAcknowledged: state.noticeAcknowledged,
+      noticeAcknowledged: true,
     })}\n`,
   );
 }
@@ -81,6 +79,5 @@ export function desktopUsageConsent(
   gate: UsageEventsGate,
   state: DesktopUsageEventsState,
 ): UsageConsent {
-  if (gate.kind === "off" || !state.sharing) return "denied";
-  return state.noticeAcknowledged ? "granted" : "pending";
+  return gate.kind === "off" || !state.sharing ? "denied" : "granted";
 }

@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Was wir senden",
-      "later": "Du kannst das jederzeit unter Einstellungen › Datenschutz ändern.",
-      "managed": "Nutzungsdaten sind aus, weil auf diesem Computer {{variable}} gesetzt ist.",
-      "notice": "{{product}} sendet anonyme Nutzungsdaten, zum Beispiel welche Seiten du öffnest, damit wir sehen, was wir verbessern können. Es sendet nie deine Nachrichten, deinen Plan, deine Fahrten oder deine Schlüssel.",
-      "off": "Nutzungsdaten sind aus. Nur eine tägliche Statusmeldung wird noch gesendet: die App-Version, dein OS und eine zufällige ID.",
-      "offNoCheckIn": "Nutzungsdaten sind aus. Die tägliche Statusmeldung ist ebenfalls aus ({{variable}}).",
-      "turnOff": "Ausschalten",
-      "turnOn": "Wieder einschalten"
+      "line": "{{product}} teilt anonyme Nutzungsdaten, nie deine Nachrichten, deinen Plan, deine Fahrten oder deine Schlüssel.",
+      "turnOffInSettings": "In den Einstellungen ausschalten"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Gespräch mit dem Coach",
       "request": "Plananfrage"
-    },
-    "usage": {
-      "body": "Zum Beispiel, welche Seiten du öffnest, damit wir sehen, was wir verbessern können. Nie deine Nachrichten, deinen Plan, deine Fahrten oder deine Schlüssel.",
-      "details": "Was wir senden",
-      "later": "Ändere das jederzeit unter Einstellungen › Datenschutz.",
-      "off": "Nutzungsdaten sind aus. Nur eine tägliche Statusmeldung wird noch gesendet: die App-Version, dein OS und eine zufällige ID.",
-      "offNoCheckIn": "Nutzungsdaten sind aus. Die tägliche Statusmeldung ist ebenfalls aus ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} sendet jetzt anonyme Nutzungsdaten",
-      "turnOff": "Ausschalten",
-      "undo": "Rückgängig machen"
     },
     "view": {
       "closeContext": "Schließen",

@@ -4,12 +4,11 @@ import { READY_ONBOARDING, CLOSED_ONBOARDING } from "../src/state/onboarding-sli
 import { useEnduragentStore } from "../src/state/store";
 import {
   USAGE_SURFACE_START,
-  usageNoticeCardVisible,
-  usageNoticeHoldsComposerSlot,
+  usageSharingActive,
   type UsageSurfaceState,
 } from "../src/state/usage-slice";
 import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
-import { createUsageEventsController, USAGE_UNDO_MS } from "../src/usage-events/controller";
+import { createUsageEventsController } from "../src/usage-events/controller";
 import { tapUsageEvents } from "../src/usage-events/rpc-tap";
 import type {
   RendererUsageEvent,
@@ -19,26 +18,18 @@ import type {
 } from "../src/usage-events/types";
 import { followUsageEvents } from "../src/usage-events/wiring";
 
-const PENDING: UsageEventsView = {
+const SHARING_ON: UsageEventsView = {
   canSend: true,
   sharing: true,
-  noticePending: true,
-  noticeAcknowledged: false,
   lock: null,
   checkInOffBy: null,
 };
 
 function viewAfter(view: UsageEventsView, change: UsageEventsChange): UsageEventsView {
-  if (change.kind === "notice-shown") return view;
-  const sharing = change.kind === "sharing" ? change.sharing : view.sharing;
-  const acknowledged =
-    change.kind === "acknowledge" || (change.kind === "sharing" && change.acknowledge)
-      ? true
-      : view.noticeAcknowledged;
-  return { ...view, sharing, noticeAcknowledged: acknowledged, noticePending: !acknowledged };
+  return { ...view, sharing: change.sharing };
 }
 
-function controllerHarness(start: UsageEventsView = PENDING) {
+function controllerHarness(start: UsageEventsView = SHARING_ON) {
   let view = start;
   const changes: UsageEventsChange[] = [];
   const bridge: UsageEventsBridge = {
@@ -51,155 +42,57 @@ function controllerHarness(start: UsageEventsView = PENDING) {
     recordUsageEvent: vi.fn(async () => undefined),
   };
   const published: UsageSurfaceState[] = [];
-  const timers: Array<{ run: () => void; ms: number; cancelled: boolean }> = [];
   const controller = createUsageEventsController({
     bridge,
     publish: (state) => published.push(state),
-    later: (run, ms) => {
-      const timer = { run, ms, cancelled: false };
-      timers.push(timer);
-      return () => {
-        timer.cancelled = true;
-      };
-    },
   });
   const latest = (): UsageSurfaceState => published.at(-1) ?? USAGE_SURFACE_START;
   const flush = async (): Promise<void> => {
     for (let index = 0; index < 10; index += 1) await Promise.resolve();
   };
-  return { controller, bridge, changes, published, timers, latest, flush };
+  return { controller, bridge, changes, published, latest, flush };
 }
 
 describe("usage events controller", () => {
-  it("reads the notice state, then OK saves the answer", async () => {
+  it("reads the sharing state and updates it through setSharing", async () => {
     const test = controllerHarness();
     await test.controller.start();
-    expect(test.latest().view).toEqual(PENDING);
+    expect(test.latest().view).toEqual(SHARING_ON);
 
-    test.controller.actions.noticeShown();
-    test.controller.actions.acknowledge();
+    test.controller.actions.setSharing(false);
     await test.flush();
-    expect(test.changes).toEqual([{ kind: "notice-shown" }, { kind: "acknowledge" }]);
-    expect(test.latest()).toMatchObject({
-      view: { noticePending: false, noticeAcknowledged: true, sharing: true },
+    expect(test.changes).toEqual([{ kind: "sharing", sharing: false }]);
+    expect(test.latest()).toEqual({
+      view: { ...SHARING_ON, sharing: false },
       busy: false,
-      undoVisible: false,
     });
-  });
 
-  it("shows Undo for 8 seconds after Turn off, and Undo turns sharing back on", async () => {
-    const test = controllerHarness();
-    await test.controller.start();
-    test.controller.actions.turnOffFromNotice();
-    await test.flush();
-    expect(test.changes).toEqual([{ kind: "sharing", sharing: false, acknowledge: true }]);
-    expect(test.latest()).toMatchObject({ undoVisible: true, view: { sharing: false } });
-    expect(test.timers.map((timer) => timer.ms)).toEqual([USAGE_UNDO_MS]);
-    expect(USAGE_UNDO_MS).toBe(8_000);
-
-    test.controller.actions.undoTurnOff();
-    await test.flush();
-    expect(test.timers[0]?.cancelled).toBe(true);
-    expect(test.changes.at(-1)).toEqual({ kind: "sharing", sharing: true, acknowledge: true });
-    expect(test.latest()).toMatchObject({ undoVisible: false, view: { sharing: true } });
-  });
-
-  it("hides Undo when its 8 seconds run out", async () => {
-    const test = controllerHarness();
-    await test.controller.start();
-    test.controller.actions.turnOffFromNotice();
-    await test.flush();
-    test.timers[0]?.run();
-    expect(test.latest()).toMatchObject({ undoVisible: false, view: { sharing: false } });
-  });
-
-  it("answers the notice when setup finishes, and only when it can send", async () => {
-    const test = controllerHarness();
-    await test.controller.start();
-    test.controller.setupFinished();
-    expect(test.latest().view).toMatchObject({ noticePending: false, noticeAcknowledged: true });
-    await test.flush();
-    expect(test.changes).toEqual([{ kind: "acknowledge" }]);
-
-    const silent = controllerHarness({ ...PENDING, canSend: false, noticePending: false });
-    await silent.controller.start();
-    silent.controller.setupFinished();
-    await silent.flush();
-    expect(silent.changes).toEqual([]);
-  });
-
-  it("keeps the setup switch from answering the notice", async () => {
-    const test = controllerHarness();
-    await test.controller.start();
-    test.controller.actions.setSetupSharing(false);
     test.controller.actions.setSharing(true);
     await test.flush();
     expect(test.changes).toEqual([
-      { kind: "sharing", sharing: false, acknowledge: false },
-      { kind: "sharing", sharing: true, acknowledge: true },
+      { kind: "sharing", sharing: false },
+      { kind: "sharing", sharing: true },
     ]);
-  });
-
-  it("ends Undo for good once sharing is back on, so turning it off in Settings shows no Undo", async () => {
-    const test = controllerHarness();
-    await test.controller.start();
-    test.controller.actions.turnOffFromNotice();
-    await test.flush();
-    expect(test.latest()).toMatchObject({ undoVisible: true, view: { sharing: false } });
-    test.controller.actions.setSharing(true);
-    await test.flush();
-    expect(test.latest()).toMatchObject({ undoVisible: false, view: { sharing: true } });
-    expect(test.timers[0]?.cancelled).toBe(true);
-    test.controller.actions.setSharing(false);
-    await test.flush();
-    expect(test.latest()).toMatchObject({ undoVisible: false, view: { sharing: false } });
-  });
-
-  it("ends Undo the same way when a change fails but main reports sharing on", async () => {
-    const test = controllerHarness();
-    await test.controller.start();
-    test.controller.actions.turnOffFromNotice();
-    await test.flush();
-    vi.mocked(test.bridge.changeUsageEvents).mockRejectedValueOnce(new Error("synthetic"));
-    vi.mocked(test.bridge.readUsageEvents).mockResolvedValueOnce({
-      ...PENDING,
-      noticePending: false,
-      noticeAcknowledged: true,
-    });
-    test.controller.actions.setSharing(true);
-    await test.flush();
-    expect(test.latest()).toMatchObject({
-      undoVisible: false,
+    expect(test.latest()).toEqual({
+      view: SHARING_ON,
       busy: false,
-      view: { sharing: true },
     });
-    expect(test.timers[0]?.cancelled).toBe(true);
   });
 
-  it("shows the notice again when acknowledging after setup fails", async () => {
-    const test = controllerHarness();
-    vi.mocked(test.bridge.changeUsageEvents).mockRejectedValueOnce(new Error("synthetic"));
-    await test.controller.start();
-    test.controller.setupFinished();
-    expect(test.latest().view).toMatchObject({ noticePending: false, noticeAcknowledged: true });
-    await test.flush();
-    expect(test.latest()).toMatchObject({ busy: false, view: PENDING });
-  });
-
-  it("stays usable when the bridge fails, and stops after dispose", async () => {
+  it("stays usable when the bridge fails, rereads the latest view, and stops after dispose", async () => {
     const test = controllerHarness();
     vi.mocked(test.bridge.changeUsageEvents).mockRejectedValueOnce(new Error("synthetic"));
     vi.mocked(test.bridge.recordUsageEvent).mockRejectedValueOnce(new Error("synthetic"));
     await test.controller.start();
-    test.controller.actions.acknowledge();
+    test.controller.actions.setSharing(false);
     test.controller.record({ name: "message_sent" });
     await test.flush();
-    expect(test.latest()).toMatchObject({ busy: false, view: PENDING });
+    expect(test.latest()).toEqual({ busy: false, view: SHARING_ON });
 
     test.controller.dispose();
     const count = test.published.length;
     test.controller.record({ name: "message_sent" });
-    test.controller.actions.acknowledge();
+    test.controller.actions.setSharing(false);
     await test.flush();
     expect(test.bridge.recordUsageEvent).toHaveBeenCalledOnce();
     expect(test.published).toHaveLength(count);
@@ -676,41 +569,55 @@ describe("usage events from what the athlete opens", () => {
   });
 });
 
-describe("usage notice placement", () => {
-  it("holds the composer slot only on Chat while the notice or Undo shows", () => {
-    const base = {
-      onboarding: READY_ONBOARDING,
-      settings: useEnduragentStore.getState().settings,
-      usage: { ...USAGE_SURFACE_START, view: PENDING },
-    };
-    expect(usageNoticeHoldsComposerSlot({ ...base, activeView: "chat" })).toBe(true);
-    expect(usageNoticeHoldsComposerSlot({ ...base, activeView: "calendar" })).toBe(false);
-    expect(usageNoticeCardVisible({ ...base, onboarding: CLOSED_ONBOARDING })).toBe(false);
-    const answered = { ...PENDING, noticePending: false, noticeAcknowledged: true };
-    expect(
-      usageNoticeHoldsComposerSlot({
-        ...base,
-        activeView: "chat",
-        usage: { ...USAGE_SURFACE_START, view: answered },
-      }),
-    ).toBe(false);
-    expect(
-      usageNoticeHoldsComposerSlot({
-        ...base,
-        activeView: "chat",
-        usage: { ...USAGE_SURFACE_START, view: { ...answered, sharing: false }, undoVisible: true },
-      }),
-    ).toBe(true);
+describe("usage sharing selector and privacy navigation", () => {
+  afterEach(() => {
+    useEnduragentStore.setState({
+      activeView: "chat",
+      usage: USAGE_SURFACE_START,
+      privacyFocusRequested: false,
+    });
   });
 
-  it("drops the Undo line as soon as sharing is back on from anywhere", () => {
-    const answered = { ...PENDING, noticePending: false, noticeAcknowledged: true };
+  it("reports usageSharingActive only when canSend is true, unlocked, and sharing is on", () => {
+    expect(usageSharingActive({ usage: USAGE_SURFACE_START })).toBe(false);
+    expect(usageSharingActive({ usage: { view: SHARING_ON, busy: false } })).toBe(true);
     expect(
-      usageNoticeCardVisible({
-        onboarding: READY_ONBOARDING,
-        settings: useEnduragentStore.getState().settings,
-        usage: { ...USAGE_SURFACE_START, view: { ...answered, sharing: true }, undoVisible: true },
+      usageSharingActive({ usage: { view: { ...SHARING_ON, canSend: false }, busy: false } }),
+    ).toBe(false);
+    expect(
+      usageSharingActive({ usage: { view: { ...SHARING_ON, sharing: false }, busy: false } }),
+    ).toBe(false);
+    expect(
+      usageSharingActive({
+        usage: {
+          view: { ...SHARING_ON, lock: { kind: "variable", variable: "DO_NOT_TRACK=1" } },
+          busy: false,
+        },
       }),
     ).toBe(false);
+  });
+
+  it("opens Settings and requests focus on the Privacy section", () => {
+    useEnduragentStore.setState({ activeView: "chat", privacyFocusRequested: false });
+    useEnduragentStore.getState().openPrivacySettings();
+    expect(useEnduragentStore.getState().activeView).toBe("settings");
+    expect(useEnduragentStore.getState().privacyFocusRequested).toBe(true);
+
+    useEnduragentStore.getState().consumePrivacyFocusRequest();
+    expect(useEnduragentStore.getState().privacyFocusRequested).toBe(false);
+  });
+
+  it("clears a pending Privacy focus request when navigating away from Settings", () => {
+    useEnduragentStore.setState({ activeView: "chat", privacyFocusRequested: false });
+    useEnduragentStore.getState().openPrivacySettings();
+    expect(useEnduragentStore.getState().activeView).toBe("settings");
+    expect(useEnduragentStore.getState().privacyFocusRequested).toBe(true);
+
+    useEnduragentStore.getState().setActiveView("settings");
+    expect(useEnduragentStore.getState().privacyFocusRequested).toBe(true);
+
+    useEnduragentStore.getState().setActiveView("chat");
+    expect(useEnduragentStore.getState().activeView).toBe("chat");
+    expect(useEnduragentStore.getState().privacyFocusRequested).toBe(false);
   });
 });

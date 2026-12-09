@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Qué enviamos",
-      "later": "Puedes cambiarlo cuando quieras en Ajustes › Privacidad.",
-      "managed": "Los datos de uso están desactivados porque {{variable}} está definida en este ordenador.",
-      "notice": "{{product}} envía datos de uso anónimos, como qué páginas abres, para que podamos ver qué mejorar. Nunca envía tus mensajes, tu plan, tus salidas ni tus claves.",
-      "off": "Los datos de uso están desactivados. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
-      "offNoCheckIn": "Los datos de uso están desactivados. La señal diaria también está desactivada ({{variable}}).",
-      "turnOff": "Desactivar",
-      "turnOn": "Volver a activar"
+      "line": "{{product}} comparte datos de uso anónimos, nunca tus mensajes, tu plan, tus salidas ni tus claves.",
+      "turnOffInSettings": "Desactivar en Ajustes"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Conversación con el entrenador",
       "request": "Solicitud de plan"
-    },
-    "usage": {
-      "body": "Como qué páginas abres, para que podamos ver qué mejorar. Nunca tus mensajes, tu plan, tus salidas ni tus claves.",
-      "details": "Qué enviamos",
-      "later": "Cámbialo cuando quieras en Ajustes › Privacidad.",
-      "off": "Los datos de uso están desactivados. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
-      "offNoCheckIn": "Los datos de uso están desactivados. La señal diaria también está desactivada ({{variable}}).",
-      "ok": "Aceptar",
-      "title": "{{product}} ahora envía datos de uso anónimos",
-      "turnOff": "Desactivar",
-      "undo": "Deshacer"
     },
     "view": {
       "closeContext": "Cerrar",

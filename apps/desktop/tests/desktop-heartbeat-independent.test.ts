@@ -89,7 +89,6 @@ describe("desktop heartbeat stays independent of usage data", () => {
         return { status: 202 };
       },
     });
-    events.acknowledgeNotice();
     events.record({ name: "app_opened" });
     await events.settled();
     expect(sent).toHaveLength(1);

@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "O que enviamos",
-      "later": "Você pode mudar isso a qualquer momento em Configurações › Privacidade.",
-      "managed": "Os dados de uso estão desativados porque {{variable}} está definida neste computador.",
-      "notice": "O {{product}} envia dados de uso anônimos, como as páginas que você abre, para sabermos o que melhorar. Ele nunca envia suas mensagens, seu plano, suas pedaladas ou suas chaves.",
-      "off": "Os dados de uso estão desativados. Só um sinal diário continua sendo enviado: a versão do aplicativo, seu OS e um ID aleatório.",
-      "offNoCheckIn": "Os dados de uso estão desativados. O sinal diário também está desativado ({{variable}}).",
-      "turnOff": "Desativar",
-      "turnOn": "Reativar"
+      "line": "O {{product}} compartilha dados de uso anônimos, nunca suas mensagens, seu plano, suas pedaladas ou suas chaves.",
+      "turnOffInSettings": "Desativar em Configurações"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Conversa com o treinador",
       "request": "Solicitação ao Plano"
-    },
-    "usage": {
-      "body": "Como as páginas que você abre, para sabermos o que melhorar. Nunca suas mensagens, seu plano, suas pedaladas ou suas chaves.",
-      "details": "O que enviamos",
-      "later": "Mude isso a qualquer momento em Configurações › Privacidade.",
-      "off": "Os dados de uso estão desativados. Só um sinal diário continua sendo enviado: a versão do aplicativo, seu OS e um ID aleatório.",
-      "offNoCheckIn": "Os dados de uso estão desativados. O sinal diário também está desativado ({{variable}}).",
-      "ok": "OK",
-      "title": "O {{product}} agora envia dados de uso anônimos",
-      "turnOff": "Desativar",
-      "undo": "Desfazer"
     },
     "view": {
       "closeContext": "Fechar",

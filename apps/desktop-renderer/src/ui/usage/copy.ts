@@ -5,39 +5,16 @@ const PRODUCT = "Enduragent";
 export const USAGE_PRIVACY_HREF = "https://enduragent.icu/privacy.html";
 
 export const USAGE_LINK_CLASS =
-  "cursor-pointer border-0 bg-transparent p-0 text-brand underline underline-offset-2 hover:text-ink disabled:cursor-default disabled:opacity-64";
+  "cursor-pointer border-0 bg-transparent p-0 text-brand underline underline-offset-2 hover:text-ink";
+
+export const SETUP_USAGE_LINK_CLASS =
+  "cursor-pointer border-0 bg-transparent p-0 font-normal text-ink-2 underline underline-offset-2 whitespace-nowrap hover:text-ink";
 
 export const SETUP_USAGE_COPY = {
-  notice: msg("setup.usage.notice", { product: PRODUCT }),
+  line: msg("setup.usage.line", { product: PRODUCT }),
   details: msg("setup.usage.details"),
-  turnOff: msg("setup.usage.turnOff"),
-  later: msg("setup.usage.later"),
-  off: msg("setup.usage.off"),
-  turnOn: msg("setup.usage.turnOn"),
+  turnOffInSettings: msg("setup.usage.turnOffInSettings"),
 } as const;
-
-export function setupUsageManaged(variable: string): Message {
-  return msg("setup.usage.managed", { variable });
-}
-
-export function setupUsageOffNoCheckIn(variable: string): Message {
-  return msg("setup.usage.offNoCheckIn", { variable });
-}
-
-export const CHAT_USAGE_COPY = {
-  title: msg("chat.usage.title", { product: PRODUCT }),
-  body: msg("chat.usage.body"),
-  later: msg("chat.usage.later"),
-  details: msg("chat.usage.details"),
-  turnOff: msg("chat.usage.turnOff"),
-  ok: msg("chat.usage.ok"),
-  off: msg("chat.usage.off"),
-  undo: msg("chat.usage.undo"),
-} as const;
-
-export function chatUsageOffNoCheckIn(variable: string): Message {
-  return msg("chat.usage.offNoCheckIn", { variable });
-}
 
 export const PRIVACY_COPY = {
   title: msg("settings.privacy.title"),

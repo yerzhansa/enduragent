@@ -7,16 +7,11 @@ export type UsageEventsLock =
 export interface UsageEventsView {
   readonly canSend: boolean;
   readonly sharing: boolean;
-  readonly noticePending: boolean;
-  readonly noticeAcknowledged: boolean;
   readonly lock: UsageEventsLock | null;
   readonly checkInOffBy: string | null;
 }
 
-export type UsageEventsChange =
-  | { readonly kind: "sharing"; readonly sharing: boolean; readonly acknowledge: boolean }
-  | { readonly kind: "acknowledge" }
-  | { readonly kind: "notice-shown" };
+export type UsageEventsChange = { readonly kind: "sharing"; readonly sharing: boolean };
 
 export type RendererUsageEvent = Extract<
   UsageEvent,

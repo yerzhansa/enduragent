@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Vad vi skickar",
-      "later": "Du kan ändra det när som helst under Inställningar › Integritet.",
-      "managed": "Användningsdata är av eftersom {{variable}} är satt på den här datorn.",
-      "notice": "{{product}} skickar anonyma användningsdata, till exempel vilka sidor du öppnar, så att vi ser vad vi kan förbättra. Den skickar aldrig dina meddelanden, din plan, dina cykelturer eller nycklar.",
-      "off": "Användningsdata är av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
-      "offNoCheckIn": "Användningsdata är av. Den dagliga signalen är också av ({{variable}}).",
-      "turnOff": "Stäng av",
-      "turnOn": "Slå på igen"
+      "line": "{{product}} delar anonyma användningsdata, aldrig dina meddelanden, din plan, dina cykelturer eller nycklar.",
+      "turnOffInSettings": "Stäng av i Inställningar"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Tränarsamtal",
       "request": "Planförfrågan"
-    },
-    "usage": {
-      "body": "Till exempel vilka sidor du öppnar, så att vi ser vad vi kan förbättra. Aldrig dina meddelanden, din plan, dina cykelturer eller nycklar.",
-      "details": "Vad vi skickar",
-      "later": "Ändra det när som helst under Inställningar › Integritet.",
-      "off": "Användningsdata är av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
-      "offNoCheckIn": "Användningsdata är av. Den dagliga signalen är också av ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} skickar nu anonyma användningsdata",
-      "turnOff": "Stäng av",
-      "undo": "Ångra"
     },
     "view": {
       "closeContext": "Stäng",

@@ -6,6 +6,7 @@ import { repairRequiredCredential } from "../../settings/credential-controller";
 import { useEnduragentStore } from "../../state/store";
 import { CoachCardFrame } from "../chat/coach-card-shell";
 import { CredentialSettingsFeedback } from "../settings/CredentialsSection";
+import { SETUP_USAGE_COPY, SETUP_USAGE_LINK_CLASS, USAGE_PRIVACY_HREF } from "../usage/copy";
 import { AiRow } from "./AiRow";
 import {
   COACH_SETUP_COPY,
@@ -23,6 +24,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
   const { say } = usePhrasebook();
   const surface = useEnduragentStore((state) => state.onboarding);
   const actions = useEnduragentStore((state) => state.onboardingActions);
+  const openPrivacySettings = useEnduragentStore((state) => state.openPrivacySettings);
   const repairShown = useEnduragentStore(
     (state) => repairRequiredCredential(state.settings.credentials) !== null,
   );
@@ -92,10 +94,31 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
           </div>
         )}
         <div
-          className="flex flex-col gap-1 border-t border-line pt-2.5 text-xs text-ink-2"
+          className="flex flex-col gap-1 border-t border-line pt-2.5 text-xs leading-4 text-ink-2"
           data-setup-footer=""
         >
           <p className="m-0">{say(FOOTER_NOTE)}</p>
+          {props.view.usageLine ? (
+            <p className="m-0" data-usage-notice="setup-line">
+              {say(SETUP_USAGE_COPY.line)}{" "}
+              <a
+                className={SETUP_USAGE_LINK_CLASS}
+                href={USAGE_PRIVACY_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {say(SETUP_USAGE_COPY.details)}
+              </a>
+              {" · "}
+              <button
+                type="button"
+                className={SETUP_USAGE_LINK_CLASS}
+                onClick={openPrivacySettings}
+              >
+                {say(SETUP_USAGE_COPY.turnOffInSettings)}
+              </button>
+            </p>
+          ) : null}
         </div>
         <SetupImportStatus surface={surface} />
         <SetupErrorAnnouncer surface={surface} />

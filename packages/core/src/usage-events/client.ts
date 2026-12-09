@@ -5,7 +5,7 @@ import {
   type UsageEventSurface,
 } from "@enduragent/coach-contract";
 
-export type UsageConsent = "pending" | "granted" | "denied";
+export type UsageConsent = "granted" | "denied";
 
 export interface UsageEventResponse {
   readonly status: number;
@@ -29,7 +29,6 @@ export interface UsageEventClientInput {
   readonly request?: UsageEventRequest;
   readonly now?: () => number;
   readonly timeoutMs?: number;
-  readonly maxBuffered?: number;
   readonly maxQueued?: number;
   readonly setTimeout?: (callback: () => void, ms: number) => UsageEventTimer;
   readonly clearTimeout?: (timer: UsageEventTimer) => void;
@@ -46,7 +45,6 @@ export type UsageEventSendOutcome =
   | "dropped-full";
 
 export interface UsageEventClientStats {
-  readonly buffered: number;
   readonly queued: number;
   readonly outcomes: Readonly<Partial<Record<UsageEventSendOutcome, number>>>;
 }
@@ -57,14 +55,12 @@ export interface UsageEventRecorder {
 
 export interface UsageEventClient extends UsageEventRecorder {
   refresh(): void;
-  dropBuffered(): void;
   settled(): Promise<void>;
   stats(): UsageEventClientStats;
   close(): void;
 }
 
 export const USAGE_EVENT_TIMEOUT_MS = 5_000;
-export const USAGE_EVENT_MAX_BUFFERED = 100;
 export const USAGE_EVENT_MAX_QUEUED = 50;
 export const USAGE_EVENT_DEFAULT_RETRY_AFTER_MS = 60_000;
 export const USAGE_EVENT_MAX_RETRY_AFTER_MS = 60 * 60_000;
@@ -88,9 +84,8 @@ function disabledUsageEventClient(): UsageEventClient {
   return {
     record: (_event) => undefined,
     refresh: () => undefined,
-    dropBuffered: () => undefined,
     settled: () => Promise.resolve(),
-    stats: () => ({ buffered: 0, queued: 0, outcomes: {} }),
+    stats: () => ({ queued: 0, outcomes: {} }),
     close: () => undefined,
   };
 }
@@ -101,14 +96,12 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
   const request = input.request ?? defaultRequest;
   const now = input.now ?? Date.now;
   const timeoutMs = input.timeoutMs ?? USAGE_EVENT_TIMEOUT_MS;
-  const maxBuffered = input.maxBuffered ?? USAGE_EVENT_MAX_BUFFERED;
   const maxQueued = input.maxQueued ?? USAGE_EVENT_MAX_QUEUED;
   const schedule =
     input.setTimeout ?? ((callback, ms) => globalThis.setTimeout(callback, ms) as UsageEventTimer);
   const unschedule =
     input.clearTimeout ??
     ((timer) => globalThis.clearTimeout(timer as ReturnType<typeof globalThis.setTimeout>));
-  const buffered: UsageEvent[] = [];
   const outcomes: Partial<Record<UsageEventSendOutcome, number>> = {};
   const inFlight = new Set<AbortController>();
   let installId: string | undefined;
@@ -198,20 +191,13 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
   };
 
   const dropUnsent = (): void => {
-    buffered.length = 0;
     epoch += 1;
     for (const controller of inFlight) controller.abort();
-  };
-
-  const flushBuffered = (): void => {
-    const pending = buffered.splice(0, buffered.length);
-    for (const event of pending) enqueue(event);
   };
 
   const evaluate = (): UsageConsent => {
     const consent = input.consent();
     if (consent === "denied") dropUnsent();
-    if (consent === "granted") flushBuffered();
     return consent;
   };
 
@@ -219,12 +205,7 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
     record(event) {
       if (closed) return;
       try {
-        const consent = evaluate();
-        if (consent === "granted") enqueue(event);
-        else if (consent === "pending") {
-          if (buffered.length < maxBuffered) buffered.push(event);
-          else count("dropped-full");
-        }
+        if (evaluate() === "granted") enqueue(event);
       } catch {
         count("failed");
       }
@@ -237,14 +218,11 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
         count("failed");
       }
     },
-    dropBuffered() {
-      dropUnsent();
-    },
     settled() {
       return tail;
     },
     stats() {
-      return { buffered: buffered.length, queued, outcomes: { ...outcomes } };
+      return { queued, outcomes: { ...outcomes } };
     },
     close() {
       closed = true;

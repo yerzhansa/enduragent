@@ -2,7 +2,6 @@ export {
   createUsageEventClient,
   NO_USAGE_EVENTS,
   USAGE_EVENT_DEFAULT_RETRY_AFTER_MS,
-  USAGE_EVENT_MAX_BUFFERED,
   USAGE_EVENT_MAX_QUEUED,
   USAGE_EVENT_TIMEOUT_MS,
 } from "./client.js";

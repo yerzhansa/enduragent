@@ -13,6 +13,7 @@ export interface CoachSetupInputs {
   readonly aiConnectedAtMs: number | null;
   readonly trainingConnectedAtMs: number | null;
   readonly ridesChipDismissed: boolean;
+  readonly usageLine: boolean;
 }
 
 export type CoachReceipt =
@@ -22,6 +23,7 @@ export type CoachReceipt =
 export interface CoachSetupCardView {
   readonly status: Exclude<SetupStatus, "checking">;
   readonly trainingRow: boolean;
+  readonly usageLine: boolean;
 }
 
 export interface CoachSetupView {
@@ -42,7 +44,11 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   const setupCard: CoachSetupCardView | null =
     input.setupStatus === "checking" || aiSaved
       ? null
-      : { status: input.setupStatus, trainingRow: !loaded || input.training === null };
+      : {
+          status: input.setupStatus,
+          trainingRow: !loaded || input.training === null,
+          usageLine: input.usageLine,
+        };
   const receipts: CoachReceipt[] = [];
   if (aiSaved && input.aiProvider !== null && input.aiConnectedAtMs !== null) {
     receipts.push({ kind: "ai", provider: input.aiProvider, occurredAtMs: input.aiConnectedAtMs });

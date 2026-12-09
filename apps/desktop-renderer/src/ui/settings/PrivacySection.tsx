@@ -2,7 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import type { Message } from "@enduragent/i18n";
 import { cn } from "@enduragent/ui";
 import { Ban, Send, type LucideIcon } from "lucide-react";
-import type { ReactElement } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import { useEnduragentStore } from "../../state/store";
 import { SettingSwitch } from "../calendar/SettingSwitch";
 import {
@@ -49,6 +49,18 @@ export function PrivacySection(): ReactElement {
   const view = useEnduragentStore((state) => state.usage.view);
   const busy = useEnduragentStore((state) => state.usage.busy);
   const actions = useEnduragentStore((state) => state.usageActions);
+  const privacyFocusRequested = useEnduragentStore((state) => state.privacyFocusRequested);
+  const consumePrivacyFocusRequest = useEnduragentStore(
+    (state) => state.consumePrivacyFocusRequest,
+  );
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!privacyFocusRequested) return;
+    consumePrivacyFocusRequest();
+    heading.current?.scrollIntoView({ block: "start" });
+    heading.current?.focus();
+  }, [consumePrivacyFocusRequest, privacyFocusRequested]);
   const lock = view?.lock ?? null;
   const checkInOffBy = view?.checkInOffBy ?? null;
   const sharing = view !== null && lock === null && view.sharing;
@@ -76,7 +88,9 @@ export function PrivacySection(): ReactElement {
     );
   return (
     <>
-      <h2 className={styles.heading}>{say(PRIVACY_COPY.title)}</h2>
+      <h2 id="settings-privacy" tabIndex={-1} ref={heading} className={styles.heading}>
+        {say(PRIVACY_COPY.title)}
+      </h2>
       <section
         className={styles.group}
         aria-label={say(PRIVACY_COPY.title)}

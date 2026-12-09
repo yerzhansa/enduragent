@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Cosa inviamo",
-      "later": "Puoi cambiarlo in qualsiasi momento in Impostazioni › Privacy.",
-      "managed": "I dati di utilizzo sono disattivati perché su questo computer è impostata {{variable}}.",
-      "notice": "{{product}} invia dati di utilizzo anonimi, ad esempio quali pagine apri, così possiamo capire cosa migliorare. Non invia mai i tuoi messaggi, il tuo piano, le tue uscite o le tue chiavi.",
-      "off": "I dati di utilizzo sono disattivati. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
-      "offNoCheckIn": "I dati di utilizzo sono disattivati. Anche il segnale giornaliero è disattivato ({{variable}}).",
-      "turnOff": "Disattiva",
-      "turnOn": "Riattiva"
+      "line": "{{product}} condivide dati di utilizzo anonimi, mai i tuoi messaggi, il tuo piano, le tue uscite o le tue chiavi.",
+      "turnOffInSettings": "Disattiva in Impostazioni"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Conversazione con il coach",
       "request": "Richiesta per il piano"
-    },
-    "usage": {
-      "body": "Ad esempio quali pagine apri, così possiamo capire cosa migliorare. Mai i tuoi messaggi, il tuo piano, le tue uscite o le tue chiavi.",
-      "details": "Cosa inviamo",
-      "later": "Cambialo in qualsiasi momento in Impostazioni › Privacy.",
-      "off": "I dati di utilizzo sono disattivati. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
-      "offNoCheckIn": "I dati di utilizzo sono disattivati. Anche il segnale giornaliero è disattivato ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} ora invia dati di utilizzo anonimi",
-      "turnOff": "Disattiva",
-      "undo": "Annulla"
     },
     "view": {
       "closeContext": "Chiudi",

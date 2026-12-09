@@ -111,7 +111,10 @@ export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   setActiveView(view) {
     const current = get();
     if (current.activeView === "settings" && settingsMutationActive(current.settings)) return;
-    set({ activeView: view });
+    set({
+      activeView: view,
+      ...(view === "settings" ? {} : { privacyFocusRequested: false }),
+    });
   },
   setPaletteId(paletteId) {
     writeStoredPaletteId(paletteId);
