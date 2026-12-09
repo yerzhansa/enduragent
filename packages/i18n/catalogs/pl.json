@@ -2697,7 +2697,7 @@
       },
       "workout": {
         "ask": "Poproś trenera o zmianę planu",
-        "askDraft": "Zmień, proszę, moje treningi (dzień: {{weekday}}):",
+        "askDraft": "Zmień, proszę, mój trening (dzień: {{date}}):",
         "byFeel": "Wartości docelowe według odczuć, dopóki FTP nie jest ustawione.",
         "close": "Zamknij",
         "export": "Eksportuj treningi z tego dnia",

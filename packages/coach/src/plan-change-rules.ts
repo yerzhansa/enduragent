@@ -1,5 +1,11 @@
 import type { PlanCreationDraft, StoredPlanChangeIntent } from "@enduragent/coach-contract";
-import type { CreationLimitRule, CreationLimits, LimitIntent } from "@enduragent/sport-cycling";
+import {
+  applyScheduleIntent,
+  type CreationLimitRule,
+  type CreationLimits,
+  type LimitIntent,
+  type ScheduleIntent,
+} from "@enduragent/sport-cycling";
 import { draftLimitsOf } from "./draft-limits.js";
 
 export function supportingEventRules(draft: PlanCreationDraft): CreationLimits {
@@ -60,6 +66,7 @@ export function planChangeRules(
           case "hard-weekday":
           case "weekly-duration":
           case "longest-workout":
+          case "easy-ride":
             return [intent];
           default:
             return [];
@@ -72,4 +79,17 @@ export function planChangeRules(
       })),
     ],
   };
+}
+
+export function applyPlanChangeRule(input: {
+  readonly draft: PlanCreationDraft;
+  readonly todayDateKey: number;
+  readonly completedWorkoutIds: ReadonlySet<string>;
+  readonly intent: ScheduleIntent;
+  readonly rules: ReturnType<typeof planChangeRules>;
+}) {
+  const changed = applyScheduleIntent(input);
+  return input.intent.kind === "easy-ride" && changed.diff.length === 0
+    ? { explanation: "That day has no ride I can make easier or shorter." }
+    : changed;
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AnswerCheckTextSchema } from "./answer-check.js";
 import { CoachDecisionReadModelSchema } from "./coach-decision.js";
 import { PlanReferenceSelectionSchema } from "./plan-chat-card.js";
 
@@ -149,6 +150,14 @@ export const PlanCreationOpenedEventSchema = z
   })
   .strict();
 
+export const PlanChangeRequestedEventSchema = z
+  .object({
+    type: z.literal("plan-change-requested"),
+    turnId: z.string().min(1),
+    text: AnswerCheckTextSchema,
+  })
+  .strict();
+
 export const TurnEventSchema = z.discriminatedUnion("type", [
   TurnStartEventSchema,
   ToolStartEventSchema,
@@ -161,6 +170,7 @@ export const TurnEventSchema = z.discriminatedUnion("type", [
   DecisionRequestedEventSchema,
   PlanReferenceSelectedEventSchema,
   PlanCreationOpenedEventSchema,
+  PlanChangeRequestedEventSchema,
 ]);
 export type TurnEvent = z.infer<typeof TurnEventSchema>;
 

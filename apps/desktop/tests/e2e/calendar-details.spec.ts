@@ -113,10 +113,13 @@ test.describe("Plan details", () => {
       await expect(ask).toBeVisible();
       await expect(ask).toBeEnabled();
       await ask.click();
-      const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(
-        new Date(`${isoDay(later.dateKey)}T12:00:00Z`),
+      const day = new Date(`${isoDay(later.dateKey)}T12:00:00Z`);
+      const [weekday, month] = (["weekday", "month"] as const).map((part) =>
+        day.toLocaleDateString("en-US", { [part]: "long", timeZone: "UTC" }),
       );
-      await expect(page.locator("#message")).toHaveValue(`Please change my ${weekday} rides:`);
+      await expect(page.locator("#message")).toHaveValue(
+        `Please change my ride on ${weekday}, ${day.getUTCDate()} ${month}:`,
+      );
       expect(scenario.backend.chatSubmissions, "asking the coach sent a message").toBe(0);
     } finally {
       await close(scenario);

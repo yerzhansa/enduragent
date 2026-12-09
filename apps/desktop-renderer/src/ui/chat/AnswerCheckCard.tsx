@@ -45,6 +45,10 @@ function ruleText(rule: PlanChangeIntent): string {
       return `At most ${rule.hours} hours each week`;
     case "longest-workout":
       return `Longest Workout · at most ${rule.minutes} min`;
+    case "easy-ride":
+      return rule.minutes === undefined
+        ? `${formatCivilDate(rule.date)} · easy ride`
+        : `${formatCivilDate(rule.date)} · easy ride, at most ${rule.minutes} min`;
     case "ftp":
       return `Functional threshold power · ${rule.watts} W`;
     case "choose-workout":

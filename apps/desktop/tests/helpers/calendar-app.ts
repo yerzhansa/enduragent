@@ -193,7 +193,7 @@ export async function askCoachToChange(page: Page) {
     .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
   await expect(page.locator("#message")).toHaveValue(
-    /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+    /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
   );
 }
 

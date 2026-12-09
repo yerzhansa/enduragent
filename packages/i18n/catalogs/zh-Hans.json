@@ -2475,7 +2475,7 @@
       },
       "workout": {
         "ask": "请教练修改你的计划",
-        "askDraft": "请修改我{{weekday}}的训练课程：",
+        "askDraft": "请修改我{{date}}的训练课程：",
         "byFeel": "设置 FTP 之前按体感设定目标。",
         "close": "关闭",
         "export": "导出这一天的训练课程",

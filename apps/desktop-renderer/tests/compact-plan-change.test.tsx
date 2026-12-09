@@ -267,6 +267,15 @@ describe("compact workout change rules", () => {
       change({ diff: [{ workoutId: longRide.id, before: longRide, after: moved }] }),
       change({ diff: [{ workoutId: longRide.id, before: null, after: longRide }] }),
       change({ diff: [{ workoutId: longRide.id, before: longRide, after: null }] }),
+      change({
+        diff: [
+          {
+            workoutId: longRide.id,
+            before: longRide,
+            after: { ...longRide, kind: "easy", name: "Easy ride" },
+          },
+        ],
+      }),
       change({ intent: { kind: "ftp", watts: 250 } }),
       change({ intent: { kind: "inverse", changeId: "01H00000000000000000000001" } }),
       change({

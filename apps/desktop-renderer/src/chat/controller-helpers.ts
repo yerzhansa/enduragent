@@ -26,6 +26,7 @@ export type ActivePlanKnowledge =
 
 export const DROPPED_ATTACHMENT_ADMISSION_TIMEOUT_MS = 30_000;
 export const PLAN_CHANGE_TEXT_LENGTH_COPY = "Keep your change request to 2000 characters or fewer.";
+export const PLAN_CHANGE_ONE_AT_A_TIME_COPY = "Finish the open Plan change first, then ask again.";
 
 export const CHAT_CONNECTION_INTERRUPTED_COPY =
   "Connection interrupted. Your partial response is preserved.";

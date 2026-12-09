@@ -2475,7 +2475,7 @@
       },
       "workout": {
         "ask": "請教練修改你的計畫",
-        "askDraft": "請修改我{{weekday}}的訓練課表：",
+        "askDraft": "請修改我{{date}}的訓練課表：",
         "byFeel": "設定 FTP 之前依體感設定目標。",
         "close": "關閉",
         "export": "匯出這一天的訓練課表",

@@ -2549,7 +2549,7 @@
       },
       "workout": {
         "ask": "Pyydä valmentajaa muuttamaan suunnitelmaasi",
-        "askDraft": "Muuta harjoituksiani ({{weekday}}):",
+        "askDraft": "Muuta harjoitustani ({{date}}):",
         "byFeel": "Tavoitteet tuntuman mukaan, kunnes FTP on asetettu.",
         "close": "Sulje",
         "export": "Vie tämän päivän harjoitukset",

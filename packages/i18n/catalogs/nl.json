@@ -2549,7 +2549,7 @@
       },
       "workout": {
         "ask": "De coach vragen je trainingsschema te wijzigen",
-        "askDraft": "Wijzig mijn trainingen op {{weekday}}:",
+        "askDraft": "Wijzig mijn training op {{date}}:",
         "byFeel": "Streefwaarden op gevoel tot er een FTP is ingesteld.",
         "close": "Sluiten",
         "export": "Trainingen van deze dag exporteren",

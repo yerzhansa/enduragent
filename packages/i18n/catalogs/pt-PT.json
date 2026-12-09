@@ -2549,7 +2549,7 @@
       },
       "workout": {
         "ask": "Pedir ao treinador para alterar o teu plano",
-        "askDraft": "Por favor, altera os meus treinos de {{weekday}}:",
+        "askDraft": "Por favor, altera o meu treino de {{date}}:",
         "byFeel": "Metas por sensação até haver um FTP definido.",
         "close": "Fechar",
         "export": "Exportar os treinos deste dia",

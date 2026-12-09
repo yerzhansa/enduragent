@@ -361,6 +361,7 @@ function premiseValue(
         minutes: format.number(intent.minutes, { useGrouping: false }),
       });
     case "choose-workout":
+    case "easy-ride":
     case "inverse":
     case "supporting-event":
       return null;
