@@ -1,5 +1,23 @@
 # @enduragent/desktop-renderer
 
+## 0.9.0
+
+### Minor Changes
+
+- 68b8693: User-facing: Enduragent now opens straight on Coach. You can type, browse Calendar and Activity review, and set up your AI and rides from a card in the conversation.
+
+  ADR-0095 Slice 1. Deletes the full-screen setup gate; the language screen is the only gate. Setup status is checking, loaded or unavailable and never blocks the shell. The chat controller's single readiness check splits into "can type" (language picked) and "can drain" (setup loaded and an AI ready), so a message typed with no AI waits in the queue and sends once an AI connects. One selector (`coachSetupView`) decides the Setup card, the rides chip and the connection receipts. The Setup card's Coach AI row opens a picker (Claude Code when found, OpenRouter, ChatGPT, or an API key); Settings keeps its own setup panel, with placement-suffixed ids and drafts. First sync now starts when training data first connects.
+
+### Patch Changes
+
+- c14b8df: User-facing: You can now remove queued messages in Coach before connecting an AI.
+
+  `QueuedMessages` gated the Remove button on `setupReady` instead of `canType`, leaving queued messages unremovable before AI setup completed and racing initial setup settlement in `chat-queue-relaunch.integration.test.ts`.
+
+- 14305b9: User-facing: Coach retry, decision, and AI-backed plan controls now stay disabled until an AI is connected instead of failing or doing nothing on click, while local queue removal, discard, and skip keep working without an AI.
+
+  Fixes the remaining ADR-0095 Slice 1 readiness gate mismatches across Coach UI and controller: disables `Retry message` (`Notice`, `Transcript`), Coach Decision answers and saved-choice retry (`CoachDecisionPanel`, `controller`), and AI-backed Plan Change / Plan Creation limit translation (`PlanChangeCards`, `AnswerCheckCard`, `LimitsStep`, `controller`) when `setupReady` is false; clears the idle recovering spinner for pending saved choices waiting for AI; enforces `setupReady => canType` and keeps failed first-launch language saves in store state; and retries failed chat launch probes on daemon recovery when no AI is configured.
+
 ## 0.8.1
 
 ### Patch Changes
