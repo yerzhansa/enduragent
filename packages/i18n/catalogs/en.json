@@ -530,6 +530,7 @@
       "plan": "Start a Plan in Chat",
       "status": "Check current fitness, fatigue, and form",
       "sync": "Force-refresh training data from {{intervals}}",
+      "syncNeedsConnection": "Connect {{intervals}} in Settings to use this.",
       "update": "Check for and install updates",
       "version": "Show current version",
       "whatsnew": "See what changed in the latest version",

@@ -451,6 +451,7 @@ export type CatalogKey =
   | "chat.commands.plan"
   | "chat.commands.status"
   | "chat.commands.sync"
+  | "chat.commands.syncNeedsConnection"
   | "chat.commands.update"
   | "chat.commands.version"
   | "chat.commands.whatsnew"

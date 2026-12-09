@@ -1428,6 +1428,7 @@
       "plan": "在聊天中开始制定计划",
       "status": "查看当前体能、疲劳和状态",
       "sync": "强制刷新来自 {{intervals}} 的训练数据",
+      "syncNeedsConnection": "请在设置中连接 {{intervals}} 后使用此功能。",
       "update": "检查并安装更新",
       "version": "显示当前版本",
       "whatsnew": "查看最新版本的变化",

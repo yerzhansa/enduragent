@@ -1438,6 +1438,7 @@
       "plan": "Iniciar um plano no Chat",
       "status": "Ver o condicionamento, a fadiga e a forma atuais",
       "sync": "Forçar a atualização dos dados de treinamento de {{intervals}}",
+      "syncNeedsConnection": "Conecte o {{intervals}} em Configurações para usar isso.",
       "update": "Procurar e instalar atualizações",
       "version": "Mostrar a versão atual",
       "whatsnew": "Ver o que mudou na versão mais recente",

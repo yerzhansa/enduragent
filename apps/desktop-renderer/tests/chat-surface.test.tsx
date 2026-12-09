@@ -86,6 +86,19 @@ function Harness(): ReactElement {
   return <ChatView />;
 }
 
+function connectIntervals(): void {
+  const onboarding = useEnduragentStore.getState().onboarding;
+  useEnduragentStore.setState({
+    onboarding: {
+      ...onboarding,
+      wizard: {
+        ...onboarding.wizard,
+        credentialStatus: { ...onboarding.wizard.credentialStatus, "intervals-icu": "configured" },
+      },
+    },
+  });
+}
+
 function composer(): HTMLTextAreaElement {
   const element = document.querySelector("textarea#message");
   if (!(element instanceof HTMLTextAreaElement)) throw new TypeError("composer missing");
@@ -790,6 +803,7 @@ describe("chat surface", () => {
 
     it("exposes the command list as the composer's active suggestion list", async () => {
       const user = userEvent.setup();
+      connectIntervals();
       render(<Harness />);
       const input = composer();
 
@@ -825,6 +839,7 @@ describe("chat surface", () => {
 
     it("moves the selection with the arrow keys and accepts with Enter", async () => {
       const user = userEvent.setup();
+      connectIntervals();
       render(<Harness />);
 
       await user.click(composer());
@@ -842,6 +857,71 @@ describe("chat surface", () => {
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(actions.submit).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(composer());
+    });
+
+    it("keeps /sync visible but greyed with a reason until intervals.icu is connected", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+
+      await user.click(composer());
+      await user.keyboard("/s");
+      const sync = screen.getByRole("option", { name: /^\/sync/u });
+      expect(sync).toHaveAttribute("aria-disabled", "true");
+      expect(sync).toHaveTextContent("/syncConnect intervals.icu in Settings to use this.");
+      expect(screen.getByRole("option", { name: /^\/status/u })).not.toHaveAttribute(
+        "aria-disabled",
+      );
+
+      act(() => {
+        connectIntervals();
+      });
+      expect(sync).not.toHaveAttribute("aria-disabled");
+      expect(sync).toHaveTextContent("/syncForce-refresh training data from intervals.icu");
+    });
+
+    it("skips /sync with the arrow keys and the pointer while intervals.icu is not connected", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      const input = composer();
+
+      await user.click(input);
+      await user.keyboard("/s");
+      const status = screen.getByRole("option", { name: /^\/status/u });
+      const sync = screen.getByRole("option", { name: /^\/sync/u });
+      expect(input).toHaveAttribute("aria-activedescendant", status.id);
+
+      await user.keyboard("{ArrowDown}");
+      expect(input).toHaveAttribute("aria-activedescendant", status.id);
+      await user.keyboard("{ArrowUp}");
+      expect(input).toHaveAttribute("aria-activedescendant", status.id);
+
+      await user.hover(sync);
+      expect(sync).toHaveAttribute("aria-selected", "false");
+      await user.click(sync);
+      expect(input).toHaveValue("/s");
+      expect(document.activeElement).toBe(input);
+
+      await user.keyboard("{Enter}");
+      expect(input).toHaveValue("/status ");
+    });
+
+    it("neither sends nor inserts /sync when it is the only match and intervals.icu is not connected", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      const input = composer();
+
+      await user.click(input);
+      await user.keyboard("/sync");
+      expect(screen.getByRole("option", { name: /^\/sync/u })).toHaveAttribute(
+        "aria-selected",
+        "false",
+      );
+      expect(input).not.toHaveAttribute("aria-activedescendant");
+
+      await user.keyboard("{Tab}{Enter}");
+      expect(input).toHaveValue("/sync");
+      expect(actions.submit).not.toHaveBeenCalled();
+      expect(screen.getByRole("listbox", { name: "Commands" })).toBeInTheDocument();
     });
 
     it("accepts a command on click without sending it", async () => {

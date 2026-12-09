@@ -1438,6 +1438,7 @@
       "plan": "Start en plan i chatten",
       "status": "Sjekk nåværende kondisjon, tretthet og form",
       "sync": "Tving oppdatering av treningsdata fra {{intervals}}",
+      "syncNeedsConnection": "Koble til {{intervals}} i Innstillinger for å bruke dette.",
       "update": "Se etter og installer oppdateringer",
       "version": "Vis nåværende versjon",
       "whatsnew": "Se hva som er endret i den nyeste versjonen",

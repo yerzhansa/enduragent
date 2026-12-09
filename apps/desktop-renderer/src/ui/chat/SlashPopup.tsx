@@ -1,6 +1,6 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement, RefObject } from "react";
-import type { SlashCommand } from "../../chat/commands";
+import type { SlashMatch } from "../../chat/commands";
 import { Popover, PopoverContent } from "@enduragent/ui";
 import { cn } from "@enduragent/ui";
 
@@ -8,8 +8,8 @@ export function SlashPopup(props: {
   readonly open: boolean;
   readonly anchor: RefObject<Element | null>;
   readonly listboxId: string;
-  readonly matches: readonly SlashCommand[];
-  readonly selected: number;
+  readonly matches: readonly SlashMatch[];
+  readonly selected: number | null;
   readonly onHighlight: (index: number) => void;
   readonly onAccept: (index: number) => void;
   readonly onDismiss: () => void;
@@ -31,6 +31,7 @@ export function SlashPopup(props: {
         sideOffset={8}
         align="start"
         className="block w-(--anchor-width) overflow-hidden p-0"
+        data-parity="slash-popup"
         id={props.listboxId}
         role="listbox"
         aria-label={say("chat.slashPopup.title")}
@@ -47,22 +48,28 @@ export function SlashPopup(props: {
               id={`${props.listboxId}-option-${index}`}
               role="option"
               aria-selected={index === props.selected}
+              aria-disabled={match.disabled ? true : undefined}
               className={cn(
                 "flex cursor-default items-baseline gap-2 rounded-ctl px-row py-1.5 text-ink-2",
                 index === props.selected && "bg-sunk text-ink",
               )}
               onMouseEnter={() => {
-                props.onHighlight(index);
+                if (!match.disabled) props.onHighlight(index);
               }}
               onMouseDown={(event) => {
                 event.preventDefault();
-                props.onAccept(index);
+                if (!match.disabled) props.onAccept(index);
               }}
             >
-              <span className="min-w-[86px] flex-none text-sm font-semibold text-ink">
+              <span
+                className={cn(
+                  "min-w-[86px] flex-none text-sm font-semibold",
+                  match.disabled ? "text-ink-2" : "text-ink",
+                )}
+              >
                 {match.command}
               </span>
-              <span className="truncate text-sm text-ink-2">{say(match.description)}</span>
+              <span className="truncate text-sm text-ink-2">{say(match.detail)}</span>
             </li>
           ))}
         </ul>

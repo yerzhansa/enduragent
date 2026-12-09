@@ -46,7 +46,7 @@ function SlashExample() {
         open
         anchor={anchor}
         listboxId="catalog-commands"
-        matches={filterSlashCommands("/sta")}
+        matches={filterSlashCommands("/sta", { intervalsConnected: true })}
         selected={0}
         onHighlight={() => undefined}
         onAccept={() => undefined}

@@ -1438,6 +1438,7 @@
       "plan": "Inizia un piano in chat",
       "status": "Controlla fitness, fatica e forma attuali",
       "sync": "Forza l’aggiornamento dei dati di allenamento da {{intervals}}",
+      "syncNeedsConnection": "Collega {{intervals}} nelle Impostazioni per usare questa funzione.",
       "update": "Cerca e installa aggiornamenti",
       "version": "Mostra la versione attuale",
       "whatsnew": "Scopri le novità dell’ultima versione",
