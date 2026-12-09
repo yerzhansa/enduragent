@@ -54,7 +54,7 @@ test("sends the ride question to Chat, not into a Plan change left pending befor
     await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
     await scenario.page
       .getByRole("region", { name: "Did I read this right?", exact: true })
-      .getByRole("button", { name: "Confirm", exact: true })
+      .getByRole("button", { name: "See changes", exact: true })
       .click();
     await expect
       .poll(async () =>

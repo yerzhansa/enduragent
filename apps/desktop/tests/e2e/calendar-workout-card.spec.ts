@@ -354,7 +354,7 @@ test.describe("The workout card", () => {
       const composer = page.locator("#message");
       await expect(composer).toBeVisible();
       await expect(composer).toHaveValue(
-        /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+        /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
       );
       await snap(scenario, "workout-card-ask-light");
       expect(scenario.backend.chatSubmissions, "asking the coach sent a message").toBe(0);
@@ -495,7 +495,7 @@ test.describe("The workout card", () => {
         .click();
 
       const expectedPrefix =
-        /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u;
+        /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u;
       await expect(composer).toBeVisible();
       await expect(
         composer,

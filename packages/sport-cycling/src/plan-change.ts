@@ -25,6 +25,7 @@ export type ScheduleIntent =
   | { kind: "hard-weekday"; day: number }
   | { kind: "weekly-duration"; hours: number }
   | { kind: "longest-workout"; minutes: number }
+  | { kind: "easy-ride"; date: string; minutes?: number }
   | { kind: "no-hard-training"; start: string; end: string }
   | { kind: "ftp"; watts: number }
   | { kind: "choose-workout"; workoutId: string };
@@ -312,6 +313,11 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
           case "longest-workout":
             workout.minutes = Math.min(workout.minutes, intent.minutes);
             break;
+          case "easy-ride":
+            if (workout.date !== intent.date) break;
+            easeHard(workout);
+            workout.minutes = Math.min(workout.minutes, intent.minutes ?? workout.minutes);
+            break;
           default: {
             const exhaustive: never = intent;
             throw new Error(`Unsupported Schedule intent: ${exhaustive}`);
@@ -347,6 +353,17 @@ function scheduleLimits(intent: LimitIntent): ChangeLimits {
       return everyDayLimit({}, Math.floor(intent.hours * 60));
     case "longest-workout":
       return everyDayLimit({ minutes: intent.minutes });
+    case "easy-ride": {
+      const key = dateKeyFromText(intent.date);
+      return {
+        day: (day) => ({
+          unavailable: false,
+          noHard: day === key,
+          minutes: day === key ? (intent.minutes ?? Infinity) : Infinity,
+        }),
+        weekMinutes: Infinity,
+      };
+    }
     case "no-hard-training": {
       const start = dateKeyFromText(intent.start);
       const end = dateKeyFromText(intent.end);

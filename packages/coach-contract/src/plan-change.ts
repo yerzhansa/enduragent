@@ -213,6 +213,20 @@ export const PlanChangeIntentSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
+      kind: z
+        .literal("easy-ride")
+        .describe("Make the planned ride on one date an easy ride, and optionally shorter"),
+      date: TrainingExportCivilDateSchema.describe("Date of that one ride, YYYY-MM-DD"),
+      minutes: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .describe("Maximum length of that one ride, in minutes; leave out to keep its length"),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal("longest-workout").describe("Limit the length of any single workout"),
       minutes: z
         .number()

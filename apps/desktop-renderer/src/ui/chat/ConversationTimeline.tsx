@@ -144,7 +144,9 @@ export function ConversationTimeline(props: {
           library.active.todayChoice === null ? null : library.active.todayChoice.dayStartMs,
       });
     }
+    const erased = new Set(library.conversationErasedChangeIds);
     for (const change of library.changes) {
+      if (erased.has(change.changeId)) continue;
       const receipts = calendarChangeRows(change);
       if (receipts !== null) {
         projections.push(...receipts);

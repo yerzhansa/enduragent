@@ -1,7 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
   AttachmentAdmissionReadModelSchema,
-  CHAT_ATTACHMENT_LIMITS,
   GetPlanningReadModelRpcResultSchema,
   PlatformAbsolutePathSchema,
   type AttachmentAdmissionReadModel,
@@ -15,6 +14,7 @@ import {
   DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL,
   DESKTOP_CHAT_ATTACHMENT_PASTE_CHANNEL,
   DESKTOP_CHAT_ATTACHMENT_PICK_CHANNEL,
+  DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT,
   DESKTOP_DOCUMENT_REGISTRATION_CHANNEL,
   DESKTOP_INITIAL_SETUP_STATUS_SETTLED_CHANNEL,
   DESKTOP_LIFECYCLE_CHANNEL,
@@ -763,7 +763,7 @@ function parsePaths(value: unknown): readonly string[] {
 }
 
 function parseAttachmentAdmissions(value: unknown): readonly AttachmentAdmissionReadModel[] {
-  if (!Array.isArray(value) || value.length > CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage) {
+  if (!Array.isArray(value) || value.length > DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT) {
     throw new TypeError();
   }
   return value.map((item) => AttachmentAdmissionReadModelSchema.parse(item));
@@ -1387,7 +1387,7 @@ contextBridge.exposeInMainWorld(
         const paths = Array.from(event.dataTransfer?.files ?? [])
           .map((file) => webUtils.getPathForFile(file))
           .filter((path) => PlatformAbsolutePathSchema.safeParse(path).success)
-          .slice(0, CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage);
+          .slice(0, DESKTOP_CHAT_ATTACHMENT_SELECTION_LIMIT);
         if (paths.length === 0) return;
         const operationId = `drop-${++chatAttachmentDropSequence}`;
         if (callListener(() => listener({ phase: "started", operationId })) !== true) return;

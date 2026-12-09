@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { homedir } from "node:os";
+import { mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 
 import {
   CHILD_ENV_ALLOWLIST,
+  CLAUDE_CLI_STATE_DIR_KEY,
   FORBIDDEN_ENV_KEYS,
   ForbiddenChildEnvKeyError,
   WINDOWS_CHILD_ENV_ALLOWLIST,
   assertNoForbiddenChildEnv,
   buildChildEnv,
+  claudeCliStateEnv,
   type ClaudeCliRuntime,
 } from "../../src/agent/claude-cli/env.js";
 
@@ -239,6 +242,87 @@ describe("assertNoForbiddenChildEnv", () => {
     expect(() =>
       assertNoForbiddenChildEnv({ anthropic_auth_token: SENTINEL }, [], "win32"),
     ).toThrow(ForbiddenChildEnvKeyError);
+  });
+});
+
+describe("Enduragent-owned Claude state folder", () => {
+  const STATE = "/athlete-home/claude-cli";
+  const withState = (extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv =>
+    pollutedBase({ ...extra, [CLAUDE_CLI_STATE_DIR_KEY]: STATE });
+
+  it("points the CLI at the state folder and keeps sign-in on the default Claude folder", () => {
+    const env = buildChildEnv(withState(), SUBSCRIPTION);
+    expect(env.CLAUDE_CONFIG_DIR).toBe(STATE);
+    expect(env.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBe("");
+    expect(CLAUDE_CLI_STATE_DIR_KEY in env).toBe(false);
+  });
+
+  it("keeps sign-in on the configured Claude folder", () => {
+    const env = buildChildEnv(withState({ CLAUDE_CONFIG_DIR: "/parent/claude" }), {
+      ...SUBSCRIPTION,
+      configDir: "~/claude-alt",
+    });
+    expect(env.CLAUDE_CONFIG_DIR).toBe(STATE);
+    expect(env.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBe(join(homedir(), "claude-alt"));
+  });
+
+  it("keeps sign-in on the parent's Claude folder", () => {
+    const env = buildChildEnv(withState({ CLAUDE_CONFIG_DIR: "/parent/claude" }), SUBSCRIPTION);
+    expect(env.CLAUDE_CONFIG_DIR).toBe(STATE);
+    expect(env.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBe("/parent/claude");
+  });
+
+  it("keeps the parent's sign-in folder override", () => {
+    const env = buildChildEnv(
+      withState({
+        CLAUDE_CONFIG_DIR: "/parent/claude",
+        CLAUDE_SECURESTORAGE_CONFIG_DIR: "/parent/secure",
+      }),
+      SUBSCRIPTION,
+    );
+    expect(env.CLAUDE_CONFIG_DIR).toBe(STATE);
+    expect(env.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBe("/parent/secure");
+  });
+
+  it("keeps sign-in on the configured Claude folder over an inherited one", () => {
+    const env = buildChildEnv(withState({ CLAUDE_SECURESTORAGE_CONFIG_DIR: "/parent/secure" }), {
+      ...SUBSCRIPTION,
+      configDir: "/yaml/claude",
+    });
+    expect(env.CLAUDE_CONFIG_DIR).toBe(STATE);
+    expect(env.CLAUDE_SECURESTORAGE_CONFIG_DIR).toBe("/yaml/claude");
+  });
+
+  it("leaves Windows on the user's Claude folder", () => {
+    const env = buildChildEnv(withState(), SUBSCRIPTION, { platform: "win32" });
+    expect("CLAUDE_CONFIG_DIR" in env).toBe(false);
+    expect("CLAUDE_SECURESTORAGE_CONFIG_DIR" in env).toBe(false);
+    expect(CLAUDE_CLI_STATE_DIR_KEY in env).toBe(false);
+  });
+
+  it("reports an unusable state folder as an unavailable working area", () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "enduragent-claude-state-")));
+    try {
+      writeFileSync(join(home, "claude-cli"), "");
+      expect(() => claudeCliStateEnv({}, home)).toThrow(
+        expect.objectContaining({ kind: "working-area-unavailable" }),
+      );
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("creates a private state folder inside the athlete home", () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "enduragent-claude-state-")));
+    try {
+      const env = claudeCliStateEnv({ PATH: "/usr/bin" }, home);
+      expect(env[CLAUDE_CLI_STATE_DIR_KEY]).toBe(join(home, "claude-cli"));
+      if (process.platform !== "win32") {
+        expect(statSync(join(home, "claude-cli")).mode & 0o777).toBe(0o700);
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 

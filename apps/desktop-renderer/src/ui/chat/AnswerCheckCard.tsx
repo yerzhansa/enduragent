@@ -45,6 +45,10 @@ function ruleText(rule: PlanChangeIntent): string {
       return `At most ${rule.hours} hours each week`;
     case "longest-workout":
       return `Longest Workout · at most ${rule.minutes} min`;
+    case "easy-ride":
+      return rule.minutes === undefined
+        ? `${formatCivilDate(rule.date)} · easy ride`
+        : `${formatCivilDate(rule.date)} · easy ride, at most ${rule.minutes} min`;
     case "ftp":
       return `Functional threshold power · ${rule.watts} W`;
     case "choose-workout":
@@ -105,7 +109,7 @@ export function AnswerCheckCard(props: {
     if (check.state === "error") return { label: "Retry", run: () => onAction("retry") };
     switch (check.result.outcome) {
       case "understood":
-        return { label: "Confirm", run: () => onAction("confirm") };
+        return { label: "See changes", run: () => onAction("confirm") };
       case "skip":
         return { label: `Yes, ${props.neutralDefault}`, run: () => onAction("skip") };
       case "ask":

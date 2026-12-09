@@ -159,6 +159,32 @@ describe("Schedule Plan Changes", () => {
     expect(result.totals.after).toEqual(result.totals.before);
   });
 
+  it("makes only the hard ride on one date an easy ride no longer than the asked minutes", () => {
+    const result = run({ kind: "easy-ride", date: "1998-08-31", minutes: 30 });
+    expect(result.diff.map((row) => row.workoutId)).toEqual(["w3-hard"]);
+    expect(result.diff[0]?.after).toEqual({
+      ...result.diff[0]?.before,
+      kind: "easy",
+      name: "Easy ride",
+      minutes: 30,
+      content: workoutContent("easy", 30),
+    });
+    expect(result.totals.after.plan).toBe(result.totals.before.plan - 15);
+  });
+
+  it("keeps the length of a one-date easy ride when no minutes are asked", () => {
+    const result = run({ kind: "easy-ride", date: "1998-08-31" });
+    expect(result.diff.map((row) => row.workoutId)).toEqual(["w3-hard"]);
+    expect(result.diff[0]?.after).toMatchObject({ kind: "easy", name: "Easy ride", minutes: 45 });
+    expect(result.totals.after).toEqual(result.totals.before);
+  });
+
+  it("never lengthens a ride and changes nothing on a date without a mutable ride", () => {
+    expect(run({ kind: "easy-ride", date: "1998-09-02", minutes: 90 }).diff).toEqual([]);
+    expect(run({ kind: "easy-ride", date: "1998-09-01", minutes: 30 }).diff).toEqual([]);
+    expect(run({ kind: "easy-ride", date: "1998-08-17", minutes: 30 }).diff).toEqual([]);
+  });
+
   it("trims weeks from the last mutable Workout backwards and stops at 15 minutes", () => {
     const result = run({ kind: "weekly-duration", hours: 3 });
     expect(

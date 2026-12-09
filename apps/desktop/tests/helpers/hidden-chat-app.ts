@@ -132,6 +132,7 @@ export async function openHiddenChatApp(input: {
   readonly testInfo: TestInfo;
   readonly script: DesktopFixtureScript;
   readonly token: string;
+  readonly launch?: Partial<Parameters<typeof launchDesktopFixture>[0]>;
 }): Promise<HiddenChatApp> {
   const fixture = await launchDesktopFixture({
     script: input.script,
@@ -143,6 +144,7 @@ export async function openHiddenChatApp(input: {
     hidden: true,
     routeChatAttachmentComposer: true,
     extraEnv: { ENDURAGENT_ACCEPTANCE_HIDDEN: "1", LANG: "en_US.UTF-8", TZ: "UTC" },
+    ...input.launch,
   });
   let browser: Browser | undefined;
   try {

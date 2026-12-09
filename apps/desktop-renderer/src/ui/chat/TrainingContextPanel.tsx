@@ -1,5 +1,4 @@
 import type { ReactElement } from "react";
-import { Button } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
 import { msg, type Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
@@ -36,7 +35,6 @@ export function TrainingContextPanel(props: {
   const { say, format } = usePhrasebook();
   const training = useEnduragentStore((state) => state.training);
   const planning = useEnduragentStore((state) => state.planSurface);
-  const calendar = useEnduragentStore((state) => state.calendarActions);
   const context = training.trainingContext;
   const currentPlan = planning.value?.status === "ready" ? planning.value.plan : null;
   const todayWorkout = currentPlan?.todayWorkout ?? null;
@@ -175,17 +173,6 @@ export function TrainingContextPanel(props: {
           {say("chat.trainingContext.refreshUnavailable")}
         </p>
       ) : null}
-      {currentPlan === null ? null : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="mt-inset -ml-inset text-ink-2"
-          onClick={() => calendar?.openThisWeek()}
-        >
-          {say("chat.trainingContext.openPlan")}
-        </Button>
-      )}
     </aside>
   );
 }

@@ -64,6 +64,7 @@ export async function launch(
     readonly wrapScript?: (script: DesktopFixtureScript) => DesktopFixtureScript;
     readonly turnStartDelayMs?: number;
     readonly proactiveCards?: boolean;
+    readonly calendarConnected?: boolean;
   } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
@@ -71,7 +72,7 @@ export async function launch(
   const databasePath = join(scratch, "store.db");
   const backend = new PlanCreationBackend(databasePath, false, {
     calendar,
-    calendarConnected: true,
+    calendarConnected: options.calendarConnected ?? true,
     waitForApprove: options.waitForApprove ?? false,
     keepsDraftText: options.keepsDraftText ?? false,
     syncKicksCalendar: options.syncKicksCalendar ?? false,
@@ -192,7 +193,7 @@ export async function askCoachToChange(page: Page) {
     .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
   await expect(page.locator("#message")).toHaveValue(
-    /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+    /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
   );
 }
 
@@ -207,7 +208,7 @@ export async function askForChange(
   await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
   await scenario.page
     .getByRole("region", { name: "Did I read this right?", exact: true })
-    .getByRole("button", { name: "Confirm", exact: true })
+    .getByRole("button", { name: "See changes", exact: true })
     .click();
 }
 

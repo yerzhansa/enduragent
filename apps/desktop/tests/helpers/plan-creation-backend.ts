@@ -146,6 +146,7 @@ interface CoachReply {
   readonly text: string;
   readonly planReference?: PlanReferenceSelection;
   readonly opensPlanCreation?: true;
+  readonly requestsPlanChange?: true;
 }
 
 const ordinaryCoachReply = "Keep the effort conversational and finish feeling fresh.";
@@ -1691,6 +1692,9 @@ fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter
         ? []
         : [JSON.stringify({ type: "plan-reference", turnId, selection: reference })]),
       ...(opened ? [JSON.stringify({ type: "plan-creation-opened", turnId })] : []),
+      ...(reply.requestsPlanChange === true
+        ? [JSON.stringify({ type: "plan-change-requested", turnId, text: queued.text })]
+        : []),
       JSON.stringify({ type: "final-text", turnId, text: reply.text }),
       JSON.stringify({ snapshot: this.queueSnapshot(), response: { text: reply.text } }),
     ];

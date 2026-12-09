@@ -50,6 +50,29 @@
     }
   }
 
+  .chat-message--coach .chat-message__text ul {
+    list-style-type: disc;
+  }
+
+  .chat-message--coach .chat-message__text ol {
+    list-style-type: decimal;
+  }
+
+  .chat-message--coach .chat-message__text li::marker {
+    color: var(--ink-2);
+  }
+
+  .chat-message--coach .chat-message__text a {
+    color: var(--brand);
+    font-weight: 400;
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+  }
+
+  .chat-message--coach .chat-message__text a:hover {
+    color: var(--ink);
+  }
+
   .composer-shell:not(:has(.composer-adjacent > *, .composer)) {
     display: none;
   }

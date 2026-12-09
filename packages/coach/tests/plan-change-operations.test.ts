@@ -366,6 +366,35 @@ describe("Plan Change operations", () => {
     expect(await test.preview()).toEqual(first);
   });
 
+  it("previews one dated ride made easy and refuses a date with no ride to change", async () => {
+    const test = await activatedPlan();
+    const hard = test.draft.weeks
+      .flatMap((week) => week.workouts)
+      .find(
+        (workout) =>
+          workout.kind === "hard" && workout.date !== null && workout.date > "1998-09-02",
+      );
+    if (hard?.date == null) throw new Error("Expected a future hard Workout");
+    const preview = await test.preview({ kind: "easy-ride", date: hard.date, minutes: 30 });
+    expect(preview.change.diff).toHaveLength(1);
+    expect(preview.change.diff[0]).toMatchObject({
+      before: { date: hard.date, kind: "hard" },
+      after: { date: hard.date, kind: "easy", minutes: Math.min(30, hard.minutes) },
+    });
+    await expect(
+      test.changes["plan_change.preview"]({
+        commandId: "easy-ride-empty-day",
+        planId: test.planId,
+        expectedVersion: 1,
+        intent: { kind: "easy-ride", date: "1998-09-07" },
+      }),
+    ).resolves.toEqual({
+      status: "rejected",
+      reason: "invalid-intent",
+      explanation: "That day has no ride I can make easier or shorter.",
+    });
+  });
+
   it("rejects invalid intents and stale versions without writing a Change", async () => {
     const test = await activatedPlan();
     await expect(

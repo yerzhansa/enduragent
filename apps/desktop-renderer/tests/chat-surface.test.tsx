@@ -767,6 +767,15 @@ describe("chat surface", () => {
       expect(screen.queryByRole("listbox")).toBeNull();
     });
 
+    it("does not offer /review, which the ride cards replace", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+
+      await user.click(composer());
+      await user.keyboard("/rev");
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+
     it("closes once the draft carries whitespace", async () => {
       const user = userEvent.setup();
       render(<Harness />);
@@ -840,11 +849,11 @@ describe("chat surface", () => {
       render(<Harness />);
 
       await user.click(composer());
-      await user.keyboard("/rev");
+      await user.keyboard("/wor");
       setChat({ status: "streaming", sendDisabled: true });
-      await user.click(screen.getByRole("option", { name: /\/review/u }));
+      await user.click(screen.getByRole("option", { name: /\/workout/u }));
 
-      expect(composer()).toHaveValue("/review ");
+      expect(composer()).toHaveValue("/workout ");
       expect(actions.submit).not.toHaveBeenCalled();
     });
 
@@ -854,16 +863,18 @@ describe("chat surface", () => {
       render(<Harness />);
 
       await user.click(composer());
-      await user.keyboard("/rev");
-      await user.click(screen.getByRole("option", { name: /\/review/u }));
-      expect(composer()).toHaveValue("/review ");
+      await user.keyboard("/wor");
+      await user.click(screen.getByRole("option", { name: /\/workout/u }));
+      expect(composer()).toHaveValue("/workout ");
 
       await user.click(screen.getByRole("button", { name: /Something else/u }));
-      expect(composer()).toHaveValue("/review ");
-      await waitFor(() => expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/review "));
+      expect(composer()).toHaveValue("/workout ");
+      await waitFor(() =>
+        expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/workout "),
+      );
 
       await user.click(screen.getByRole("button", { name: "Back" }));
-      expect(composer()).toHaveValue("/review ");
+      expect(composer()).toHaveValue("/workout ");
     });
 
     it("flushes a pending debounced draft when Composer unmounts before the timer fires", () => {
@@ -1170,6 +1181,175 @@ describe("chat surface", () => {
   });
 
   describe("attachments", () => {
+    it("keeps Send off until the draft has text or a file", async () => {
+      const user = userEvent.setup();
+      setChat({ sendDisabled: false, attachments: null });
+      render(<Harness />);
+      const send = screen.getByRole("button", { name: "Send message" });
+      expect(send, "an empty draft cannot be sent").toBeDisabled();
+      await user.type(composer(), "   ");
+      expect(send, "a blank draft cannot be sent").toBeDisabled();
+      await user.type(composer(), "Easy spin?");
+      expect(send).toBeEnabled();
+      await user.clear(composer());
+      expect(send).toBeDisabled();
+
+      setChat({
+        attachments: attachmentSurface(
+          {
+            schemaVersion: 1,
+            attachmentId: "attachment-notes",
+            displayName: "notes.txt",
+            kind: "document",
+            extension: "txt",
+            byteSize: 900,
+            status: "ready",
+            preview: { kind: "document", extractedTextChars: 40, visualPageCount: 0 },
+          },
+          "",
+        ),
+      });
+      expect(send, "a file alone can be sent").toBeEnabled();
+    });
+
+    it("lets the composer grow with the draft and scroll past its max height", () => {
+      render(<Harness />);
+      expect(composer().className).toMatch(/(^|\s)field-sizing-content(\s|$)/u);
+      expect(composer().className).toMatch(/(^|\s)overflow-y-auto(\s|$)/u);
+    });
+
+    it("names the 5-file limit and offers only Dismiss", async () => {
+      const user = userEvent.setup();
+      setChat({
+        attachmentAdmissions: [
+          {
+            selectionId: "over-limit",
+            displayName: "extra-6.txt",
+            status: "rejected",
+            reason: "message_limit",
+          },
+        ],
+      });
+      render(<Harness />);
+      const row = screen.getByRole("alert");
+      expect(row).toHaveTextContent("Up to 5 files per message");
+      expect(row).toHaveTextContent("Send these first, then add extra-6.txt.");
+      expect(row).not.toHaveTextContent("Could not add file");
+      expect(
+        within(row)
+          .getAllByRole("button")
+          .map((button) => button.textContent),
+      ).toEqual(["Dismiss"]);
+      await user.click(within(row).getByRole("button", { name: "Dismiss" }));
+      expect(actions.receiveAttachmentAdmissions).toHaveBeenCalledWith([]);
+    });
+
+    it.each([
+      [false, "Supported: FIT, TCX, GPX, ZWO, ERG, MRC, PDF, TXT, CSV and DOCX."],
+      [true, "Supported: FIT, TCX, GPX, ZWO, ERG, MRC, PDF, TXT, CSV, DOCX, PNG, JPG and WEBP."],
+    ])("lists the formats this model takes when images=%s", async (images, formats) => {
+      const user = userEvent.setup();
+      setChat({
+        attachments: {
+          schemaVersion: 1,
+          capabilities: images
+            ? ATTACHMENT_CAPABILITIES
+            : {
+                ...ATTACHMENT_CAPABILITIES,
+                images: {
+                  enabled: false,
+                  mediaTypes: [],
+                  reason: "model_incompatible",
+                  source: "maintained_catalogue",
+                  checkedAt: "1998-08-26T00:00:00.000Z",
+                },
+              },
+          draft: null,
+        },
+        attachmentAdmissions: [
+          {
+            selectionId: "unsupported",
+            displayName: "archive.zip",
+            status: "rejected",
+            reason: "format_unsupported",
+          },
+        ],
+      });
+      render(<Harness />);
+      const row = screen.getByRole("alert");
+      expect(row).toHaveTextContent("This file type isn’t supported");
+      expect(row).toHaveTextContent(
+        "archive.zip can’t be added; use a ride, workout or document file.",
+      );
+      expect(within(row).getByRole("button", { name: "Choose another file" })).toBeVisible();
+      await user.hover(within(row).getByRole("button", { name: "Supported files" }));
+      expect(await screen.findByText(formats)).toBeVisible();
+    });
+
+    it("uses plain document copy, — for a near-zero duration, and visible file icons", () => {
+      setChat({
+        attachments: {
+          schemaVersion: 1,
+          capabilities: ATTACHMENT_CAPABILITIES,
+          draft: {
+            schemaVersion: 1,
+            chatId: "desktop",
+            text: "",
+            state: "active",
+            updatedAt: "1998-08-26T00:00:00.000Z",
+            attachments: [
+              {
+                schemaVersion: 1,
+                attachmentId: "attachment-notes",
+                displayName: "race-notes.txt",
+                kind: "document",
+                extension: "txt",
+                byteSize: 900,
+                status: "ready",
+                preview: { kind: "document", extractedTextChars: 40, visualPageCount: 0 },
+              },
+              {
+                schemaVersion: 1,
+                attachmentId: "attachment-gpx",
+                displayName: "fallback-cycling.gpx",
+                kind: "activity",
+                extension: "gpx",
+                byteSize: 1_100,
+                status: "ready",
+                preview: {
+                  kind: "activity",
+                  sourceFormat: "gpx",
+                  sessions: [
+                    {
+                      sport: "cycling",
+                      startUtc: 899_553_600,
+                      durationSeconds: 2,
+                      distanceMeters: null,
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      });
+      render(<Harness />);
+      const notes = screen.getByLabelText("race-notes.txt attachment");
+      expect(notes).toHaveTextContent("Your coach can read this file.");
+      const ride = screen.getByLabelText("fallback-cycling.gpx attachment");
+      const value = (name: string) =>
+        within(
+          within(ride).getByRole("rowheader", { name }).closest("[role=row]") as HTMLElement,
+        ).getByRole("cell").textContent;
+      expect(value("Distance")).toBe("—");
+      expect(value("Duration")).toBe("—");
+      for (const card of [notes, ride]) {
+        const icon = card.querySelector("span:has(> svg)");
+        expect(icon?.className).toMatch(/(^|\s)bg-sunk(\s|$)/u);
+        expect(icon?.className).toMatch(/(^|\s)text-ink-2(\s|$)/u);
+      }
+    });
+
     it("restores document text and sends the stable attachment without requiring message text", async () => {
       const user = userEvent.setup();
       setChat({
@@ -1532,7 +1712,7 @@ describe("chat surface", () => {
             chatId: "desktop",
             text: "Keep my question",
             state: "restored",
-            updatedAt: "2026-08-26T00:00:00.000Z",
+            updatedAt: "1998-08-26T00:00:00.000Z",
             attachments: [],
           },
         },
@@ -1758,11 +1938,11 @@ describe("chat surface", () => {
       expect(actions.retry).toHaveBeenCalledTimes(1);
     });
 
-    it("offers Discard before Retry message only while a message waits for retry", async () => {
+    it("offers Dismiss before Retry message only while a message waits for retry", async () => {
       const user = userEvent.setup();
       render(<Harness />);
       setChat({ notice: "Connection interrupted.", noticeRetry: true, retryRequired: null });
-      expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
 
       setChat({
         notice: "Response stopped. Your partial response is preserved.",
@@ -1773,11 +1953,11 @@ describe("chat surface", () => {
           status: "retry-required",
         },
       });
-      const discard = screen.getByRole("button", { name: "Discard" });
+      const discard = screen.getByRole("button", { name: "Dismiss" });
       const pinned = discard.closest(".chat-notice");
       if (!(pinned instanceof HTMLElement)) throw new TypeError("notice missing");
       const buttons = Array.from(pinned.querySelectorAll("button")).filter((b) => !b.hidden);
-      expect(buttons.map((button) => button.textContent)).toEqual(["Discard", "Retry message"]);
+      expect(buttons.map((button) => button.textContent)).toEqual(["Dismiss", "Retry message"]);
       await user.click(discard);
       expect(actions.discardRetry).toHaveBeenCalledTimes(1);
       expect(actions.retry).not.toHaveBeenCalled();
@@ -2032,11 +2212,12 @@ describe("chat surface", () => {
       });
       render(<Harness />);
 
-      const pinned = document.querySelector(".chat-pinned-row");
+      const feedback = document.querySelector(".composer-feedback");
       const queue = screen.getByRole("region", { name: "Queued messages, 2 queued messages" });
-      if (!(pinned instanceof HTMLElement)) throw new TypeError("pinned row missing");
+      if (!(feedback instanceof HTMLElement)) throw new TypeError("composer feedback missing");
 
-      expect(pinned).toContainElement(notice());
+      expect(feedback).toContainElement(notice());
+      expect(document.querySelector(".chat-pinned-row")).not.toContainElement(notice());
       expect(notice()).toContainElement(retry());
       expect(queue).not.toContainElement(retry());
       expect(
@@ -2044,7 +2225,7 @@ describe("chat surface", () => {
       ).toBeTruthy();
     });
 
-    it("pins a turn error in the danger tone with the retry action beside it", () => {
+    it("shows a turn error above the composer in the danger tone with the retry action beside it", () => {
       setChat({
         notice: "Rate limited — please try again shortly.",
         noticeTone: "danger",
@@ -2058,8 +2239,8 @@ describe("chat surface", () => {
       expect(notice().querySelector("svg")).not.toBeNull();
       expect(notice()).toContainElement(retry());
       expect(retry().hidden).toBe(false);
-      expect(document.querySelector(".chat-pinned-row")).toContainElement(notice());
-      expect(document.querySelector(".composer-feedback")).not.toContainElement(retry());
+      expect(document.querySelector(".composer-feedback")).toContainElement(notice());
+      expect(document.querySelector(".chat-pinned-row")).not.toContainElement(retry());
 
       setChat({ notice: "Coach is working…", noticeTone: "neutral", noticeRetry: false });
       expect(notice()).toHaveAttribute("role", "status");

@@ -23,7 +23,7 @@ import {
   type PlanChangesPaused,
 } from "@enduragent/coach-contract";
 import { readAppliedIntent, readStandingIntents } from "./plan-change-applied-intent.js";
-import { planChangeRules } from "./plan-change-rules.js";
+import { applyPlanChangeRule, planChangeRules } from "./plan-change-rules.js";
 import { materializePlanChange } from "./plan-change-materialize.js";
 import { metadataChanged, readCompletedWorkoutIds } from "./plan-change-undo.js";
 import {
@@ -429,7 +429,7 @@ export function createPlanChangeOperations(input: {
                 })
               : intent.kind === "end-no-hard-training"
                 ? keepEasyEnded({ draft, intent, standing, completedWorkoutIds })
-                : applyScheduleIntent({ ...transformation, intent, rules });
+                : applyPlanChangeRule({ ...transformation, intent, rules });
         if (!("after" in transformed))
           return {
             status: "rejected",

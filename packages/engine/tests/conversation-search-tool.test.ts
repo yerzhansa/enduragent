@@ -81,14 +81,12 @@ describe("conversation_search tool", () => {
     const without = assembleCoachToolSets({
       sportTools: {},
       decisionTool: undefined,
-      planReferenceTool: undefined,
       readTool,
     });
     expect(CONVERSATION_SEARCH_TOOL_NAME in without.chat).toBe(false);
     const sets = assembleCoachToolSets({
       sportTools: {},
       decisionTool: undefined,
-      planReferenceTool: undefined,
       conversationSearch: searchPort([]),
       readTool,
     });

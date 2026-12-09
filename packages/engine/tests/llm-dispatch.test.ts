@@ -1,4 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { CODEX_AGENT_DISABLED_MESSAGE } from "@enduragent/coach-contract";
 
 import type { EngineConfig } from "../src/host-ports.js";
@@ -58,6 +61,15 @@ function anthropicConfig(): EngineConfig {
   };
 }
 
+const claudeDataDir = realpathSync(mkdtempSync(join(tmpdir(), "llm-dispatch-claude-")));
+const claudeState = expect.objectContaining({
+  ENDURAGENT_CLAUDE_CLI_STATE_DIR: join(claudeDataDir, "claude-cli"),
+});
+
+afterAll(() => {
+  rmSync(claudeDataDir, { recursive: true, force: true });
+});
+
 function claudeCliConfig(enabled = true): EngineConfig {
   return {
     dataSource: "platform",
@@ -70,7 +82,7 @@ function claudeCliConfig(enabled = true): EngineConfig {
         binaryPath: "/configured/claude",
         configDir: "/claude-config",
         billing: "subscription",
-        cursorStorePath: "/data/claude-cli-sessions.json",
+        cursorStorePath: join(claudeDataDir, "claude-cli-sessions.json"),
       },
     },
     session: {
@@ -367,11 +379,13 @@ describe("LLM dispatch — claude-cli readiness gate", () => {
         configDir: "/claude-config",
         billing: "subscription",
         model: "sonnet",
+        baseEnv: claudeState,
       });
       expect(harness.claudeCliGenerateText).toHaveBeenCalledOnce();
-      expect(harness.claudeCliGenerateText.mock.calls[0]?.[1].runtime.binaryPath).toBe(
-        "/checked/claude",
-      );
+      expect(harness.claudeCliGenerateText.mock.calls[0]?.[1]).toMatchObject({
+        runtime: { binaryPath: "/checked/claude" },
+        baseEnv: claudeState,
+      });
     },
   );
 });

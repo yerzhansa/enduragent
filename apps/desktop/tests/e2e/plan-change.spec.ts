@@ -630,7 +630,7 @@ for (const change of otherChanges) {
           result: { status: "cancelled" },
         });
         const history = changeCard(scenario, pending.title, "Cancelled");
-        await history.getByRole("button", { name: "Read this difference", exact: true }).click();
+        await history.getByRole("button", { name: "See what changed", exact: true }).click();
         const source = changes(scenario).getByRole("region", {
           name: "Source details",
           exact: true,

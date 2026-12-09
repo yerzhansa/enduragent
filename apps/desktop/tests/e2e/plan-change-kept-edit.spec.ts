@@ -96,13 +96,13 @@ async function askCoach(scenario: Scenario, kept: Kept, text: string, intent: Pl
     .click();
   const composer = scenario.page.locator("#message");
   await expect(composer).toHaveValue(
-    /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+    /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
   );
   await composer.fill(text);
   await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
   await scenario.page
     .getByRole("region", { name: "Did I read this right?", exact: true })
-    .getByRole("button", { name: "Confirm", exact: true })
+    .getByRole("button", { name: "See changes", exact: true })
     .click();
 }
 

@@ -619,8 +619,16 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop spend me
       const submit = textarea.closest("form").querySelector('button[type="submit"]');
       const warning = document.querySelector("#spend-cap-warning").textContent;
       const composerInputDisabled = textarea.disabled;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(
+        textarea,
+        "Can I keep chatting?",
+      );
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      const enabledDeadline = Date.now() + 5000;
+      while (submit.disabled && Date.now() < enabledDeadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
       const submitDisabled = submit.disabled;
-      textarea.value = "Can I keep chatting?";
       textarea.closest("form").requestSubmit();
       const deadline = Date.now() + 5000;
       let final = "";
