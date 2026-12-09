@@ -31,6 +31,8 @@ import { credentialDrafts } from "./state/credential-drafts";
 import { restoreManualSyncFocus } from "./state/manual-sync-focus";
 import { useEnduragentStore } from "./state/store";
 import {
+  canType,
+  intervalsConnectedNow,
   onboardingCredentialMutationsBlocked,
   setupReady,
   setupSurfaceOnScreen,
@@ -41,6 +43,7 @@ import {
   createOnboardingController,
   onboardingCredentialMutationActive,
 } from "./onboarding/controller";
+import { toOnboardingCompletion } from "./onboarding/machine";
 import { rendererPlatformProjection } from "./platform-copy";
 import { createTrainingContextController } from "./training-context/controller";
 import { createManualSyncController } from "./training-context/manual-sync";
@@ -185,7 +188,8 @@ export function bootRenderer(): Disposer {
       read: () => window.enduragentAuth.getConversationMigration(),
       retry: () => window.enduragentAuth.retryConversationMigration(),
     },
-    canChat: () => setupReady(store.getState()),
+    canType: () => canType(store.getState()),
+    canDrain: () => setupReady(store.getState()),
     nativeAttachments: {
       choose: () => window.enduragentAuth.chooseChatAttachments(),
       paste: () => window.enduragentAuth.pasteChatAttachment(),
@@ -194,12 +198,18 @@ export function bootRenderer(): Disposer {
   });
   const disposeSetupReadiness = store.subscribe((state, previousState) => {
     if (!setupReady(previousState) && setupReady(state)) void chatController.resume();
+    else if (!canType(previousState) && canType(state)) void chatController.start();
   });
   const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.capLifted());
+  let erasesEverything = false;
   const conversationHistory = createConversationHistoryController({
     read: () => window.enduragentAuth.getConversationHistory(),
-    erase: (scope) => window.enduragentAuth.deleteConversationHistory(scope),
+    erase: (scope) => {
+      erasesEverything = scope === "everything";
+      return window.enduragentAuth.deleteConversationHistory(scope);
+    },
     afterErase: async () => {
+      if (erasesEverything) store.getState().forgetCoachSetupReceipts();
       store.getState().setPlanChange(planChangeAfterHistoryErased(store.getState().planChange));
       await Promise.all([chatController.historyErased(), planController.refresh(true)]);
     },
@@ -235,7 +245,11 @@ export function bootRenderer(): Disposer {
   const disposeCoachCards = startCoachCards(store, chatController);
   const firstSyncController = createFirstSyncController({
     coordinator: trainingSyncCoordinator,
-    focusComposer,
+    focusComposer: () => {
+      if (document.activeElement === null || document.activeElement === document.body) {
+        focusComposer();
+      }
+    },
     render: createFirstSyncViewAdapter({
       publish: (next) => store.getState().setFirstSync(next),
     }).render,
@@ -317,18 +331,18 @@ export function bootRenderer(): Disposer {
     rideImports,
     onRideImportPresentationChange: (presenting) =>
       store.getState().setRideImportSuppressed(presenting),
-    onComplete: (completion) => {
-      usageEvents.controller.setupFinished();
-      onboardingCompletion.complete(completion);
-    },
     onActiveSelectionChanged: () => settingsPanes.reloadAfterSetup(),
     ownsDroppedImportFiles: () => setupSurfaceOnScreen(store.getState()),
     credentialMutationsBlocked: () => onboardingCredentialMutationsBlocked(store.getState()),
     codexAgentSupported: platform.capabilities.codexAgent,
   });
   store.getState().bindOnboardingActions(onboarding);
+  const disposeFirstSyncStart = store.subscribe((state, previousState) => {
+    if (!intervalsConnectedNow(previousState.onboarding, state.onboarding)) return;
+    onboardingCompletion.complete(toOnboardingCompletion(state.onboarding.wizard));
+  });
   const openSetupFromSettings = (): void => {
-    const heading = document.querySelector<HTMLElement>("#setup-panel-title");
+    const heading = document.querySelector<HTMLElement>("#setup-panel-title-settings");
     heading?.scrollIntoView({ block: "start" });
     heading?.focus();
   };
@@ -484,6 +498,7 @@ export function bootRenderer(): Disposer {
     store.getState().bindOnboardingActions(null);
     usageEvents.dispose();
     disposeSetupReadiness();
+    disposeFirstSyncStart();
     disposeSpendCapResume();
     disposeHistoryRefresh();
     store.getState().bindConversationHistoryActions(null);

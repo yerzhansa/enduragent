@@ -1,0 +1,115 @@
+import type { Page } from "@playwright/test";
+import {
+  expect,
+  STUB_KEY,
+  STUB_REPLY,
+  test,
+  type ModelRequest,
+} from "./fixtures/open-on-coach-desktop.js";
+
+const QUESTION = "How should I train this week?";
+
+function setupCard(page: Page) {
+  return page.locator('[data-coach-card="setup"]');
+}
+
+async function connectStubKey(page: Page): Promise<void> {
+  const card = setupCard(page);
+  await card.getByRole("button", { name: "Choose AI", exact: true }).click();
+  await expect(card.locator('[data-setup-panel="ai-picker"]')).toBeVisible();
+  await card.getByRole("button", { name: "Use an API key instead", exact: true }).click();
+  const panel = card.locator('[data-setup-panel="api-key"]');
+  await expect(panel).toBeVisible();
+  await panel.locator("#onboarding-llm-provider-coach").click();
+  await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
+  await panel.locator("#credential-deepseek-coach").fill(STUB_KEY);
+  await panel.locator("button", { hasText: /^Save$/u }).click();
+  await expect(card.locator('[data-setup-row="ai"]')).toHaveCount(0, { timeout: 30_000 });
+}
+
+function repliesTo(requests: readonly ModelRequest[], text: string): number {
+  return requests.filter((request) => request.stream && request.body.includes(text)).length;
+}
+
+test.describe("Coach opens with no setup gate", () => {
+  test("first launch lands in Coach with no gate", async ({ openOnCoach }) => {
+    const { page } = openOnCoach;
+    const shell = page.locator("[data-shell]");
+    await expect(shell, "first launch opens the app, not a setup screen").toHaveAttribute(
+      "data-shell",
+      "app",
+    );
+    await expect(shell).toHaveAttribute("data-view", "chat");
+    await expect(page.locator('[data-setup-host="gate"]')).toHaveCount(0);
+    const card = setupCard(page);
+    await expect(card, "the Setup card sits in the Coach timeline").toBeVisible();
+    await expect(card.getByText("Connect an AI to get coach replies")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Choose AI", exact: true })).toBeEnabled();
+    await expect(card.locator('[data-setup-row="training"]')).toBeVisible();
+    await expect(page.locator("#message"), "the message box works with no AI").toBeEnabled();
+    for (const name of ["Calendar", "Activity review", "Settings"]) {
+      await expect(page.getByRole("button", { name, exact: true }).first()).toBeEnabled();
+    }
+    await openOnCoach.shot("first-launch");
+  });
+
+  test("disconnecting in Settings brings back only the missing row", async ({ openOnCoach }) => {
+    const { page } = openOnCoach;
+    const shell = page.locator("[data-shell]");
+    await expect(shell).toHaveAttribute("data-shell", "app");
+    await connectStubKey(page);
+    await expect(page.locator('[data-coach-card="rides-chip"]')).toBeVisible();
+    await openOnCoach.dropRide();
+    await expect(setupCard(page)).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('[data-coach-card="rides-chip"]')).toHaveCount(0);
+    await openOnCoach.shot("both-connected");
+
+    await page.getByRole("button", { name: "Settings", exact: true }).first().click();
+    await expect(shell).toHaveAttribute("data-view", "settings");
+    await page.getByRole("button", { name: "Delete the DeepSeek credential" }).click();
+    await page.getByRole("button", { name: "Confirm deletion of the DeepSeek credential" }).click();
+    await expect(
+      page.locator('[data-setup-host="settings"] [data-setup-row="ai"]'),
+    ).not.toHaveAttribute("data-state", "ready", { timeout: 30_000 });
+    await expect(shell, "disconnecting never brings back a gate").toHaveAttribute(
+      "data-shell",
+      "app",
+    );
+
+    await page.getByRole("button", { name: "Coach", exact: true }).first().click();
+    await expect(shell).toHaveAttribute("data-view", "chat");
+    const card = setupCard(page);
+    await expect(card, "the Setup card comes back").toBeVisible();
+    await expect(card.locator('[data-setup-row="ai"]')).toBeVisible();
+    await expect(
+      card.locator('[data-setup-row="training"]'),
+      "only the missing row comes back",
+    ).toHaveCount(0);
+    await expect(page.locator("#message")).toBeEnabled();
+    await openOnCoach.shot("ai-disconnected");
+  });
+
+  test("a message typed with no AI waits in the tray and sends once an AI connects", async ({
+    openOnCoach,
+  }) => {
+    const { page, modelRequests } = openOnCoach;
+    await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "app");
+    const composer = page.locator("#message");
+    await composer.fill(QUESTION);
+    await composer.press("Enter");
+    const tray = page.getByRole("region", { name: /^Queued messages, /u });
+    await expect(tray, "the message waits in Queued messages").toContainText(QUESTION);
+    expect(repliesTo(modelRequests, QUESTION), "no model call without an AI").toBe(0);
+    await openOnCoach.shot("waiting-in-tray");
+
+    await connectStubKey(page);
+    const conversation = page.getByRole("log", { name: "Coach conversation" });
+    await expect(conversation.getByText(STUB_REPLY, { exact: true })).toHaveCount(1, {
+      timeout: 30_000,
+    });
+    await expect(tray).toHaveCount(0);
+    await expect(conversation.getByText(QUESTION, { exact: true })).toHaveCount(1);
+    expect(repliesTo(modelRequests, QUESTION), "the waiting message sends once").toBe(1);
+    await openOnCoach.shot("sent-once");
+  });
+});

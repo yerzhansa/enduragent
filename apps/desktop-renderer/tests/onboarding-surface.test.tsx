@@ -7,7 +7,9 @@ import type {
   IntervalsCredentialMutationResult,
   OnboardingBridge,
 } from "../src/onboarding/bridge";
+import { toOnboardingCompletion } from "../src/onboarding/machine";
 import { createRideImportController } from "../src/ride-import";
+import { coachSetup, setupReady } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import {
   chooseLane,
@@ -20,7 +22,6 @@ import {
   panel,
   panelButton,
   passwordInput,
-  primaryButton,
   resetOnboardingStore,
   retryButtons,
   rowState,
@@ -46,6 +47,18 @@ function deferred<T>(): {
 
 const SAVED_SIGN_IN_NOT_WORKING =
   "Your Intervals.icu sign-in is saved, but the coach couldn’t start using it. Choose Retry saved keys to try again.";
+
+function noAiBridge() {
+  const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
+  bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
+  return bridge;
+}
+
+function coachSetupHost(): HTMLElement {
+  const host = document.querySelector('[data-setup-host="coach"]');
+  if (!(host instanceof HTMLElement)) throw new TypeError("Coach setup host missing");
+  return host;
+}
 
 function button(name: string): HTMLButtonElement {
   return screen.getByRole("button", { name });
@@ -118,36 +131,31 @@ describe("mounted onboarding", () => {
     resetOnboardingStore();
   });
 
-  it("presents the full-window setup gate without a bypass action", async () => {
-    const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
-    const wizard = mountWizard({ bridge });
+  it("presents the Coach Setup card in the timeline without a bypass action", async () => {
+    const wizard = mountWizard({ bridge: noAiBridge(), placement: "coach" });
     await wizard.open();
 
-    const page = document.querySelector('[data-setup-host="gate"]');
-    expect(page).not.toBeNull();
-    expect(control("setup-panel-title")).toHaveTextContent(
-      "Get your coach running before you can chat",
-    );
+    const card = coachSetupHost().querySelector('[data-coach-card="setup"]');
+    expect(card).not.toBeNull();
+    expect(control("setup-panel-title")).toHaveTextContent("Connect an AI to get coach replies");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.querySelector(".onboarding-scrim")).toBeNull();
-    expect(document.activeElement).toBe(control("setup-panel-title"));
+    expect(document.activeElement).not.toBe(control("setup-panel-title"));
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
     expect(
       screen.queryByText(
         "Not medical advice, and not a substitute for a doctor or a certified coach.",
       ),
     ).toBeNull();
-    expect(document.querySelectorAll('[data-setup-row="telegram"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-setup-row="telegram"]')).toHaveLength(0);
     wizard.controller.dispose();
   });
 
-  it("does not close the setup page on Escape", async () => {
-    const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
-    const wizard = mountWizard({ bridge });
+  it("does not close the Coach Setup card on Escape", async () => {
+    const wizard = mountWizard({ bridge: noAiBridge(), placement: "coach" });
     await wizard.open();
 
-    const page = document.querySelector('[data-setup-host="gate"]');
-    if (!(page instanceof HTMLElement)) throw new TypeError("setup host missing");
+    const page = coachSetupHost();
     expect(fireEvent.keyDown(page, { key: "Escape" })).toBe(true);
 
     expect(page).toBeInTheDocument();
@@ -155,15 +163,13 @@ describe("mounted onboarding", () => {
     wizard.controller.dispose();
   });
 
-  it("does not trap Tab inside the setup page", async () => {
-    const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
-    const wizard = mountWizard({ bridge });
+  it("does not trap Tab inside the Coach Setup card", async () => {
+    const wizard = mountWizard({ bridge: noAiBridge(), placement: "coach" });
     await wizard.open();
 
-    const page = document.querySelector('[data-setup-host="gate"]');
-    if (!(page instanceof HTMLElement)) throw new TypeError("setup host missing");
-    const first = button("Change what powers your coach");
-    expect(primaryButton()).toBeDisabled();
+    const page = coachSetupHost();
+    const first = button("Choose AI");
+    expect(first).toBeEnabled();
 
     first.focus();
     expect(fireEvent.keyDown(page, { key: "Tab" })).toBe(true);
@@ -226,8 +232,7 @@ describe("mounted onboarding", () => {
         credentialWriteCount += 1;
         return { slot, status: "refused", reason };
       });
-      const onComplete = vi.fn();
-      const wizard = mountWizard({ bridge, onComplete });
+      const wizard = mountWizard({ bridge });
       await wizard.open();
       await openApiKeyPanel(user);
       const secret = seedSecret("anthropic", randomUUID());
@@ -238,12 +243,13 @@ describe("mounted onboarding", () => {
         expect(wizard.controller.state().fixedError).toBe(fixedError);
       });
       expect(errorText()).toBe(copy);
-      expect(panel("api-key")?.contains(document.querySelector("#onboarding-error"))).toBe(true);
+      expect(panel("api-key")?.contains(document.querySelector("#onboarding-error-settings"))).toBe(
+        true,
+      );
       expect(rowState("ai")).toBe("pending");
       expect(secret.value).toBe("");
       expect(credentialWriteCount).toBe(1);
       expect(bridge.credentialStatuses).toHaveBeenCalledTimes(2);
-      expect(onComplete).not.toHaveBeenCalled();
       wizard.controller.dispose();
     },
   );
@@ -259,8 +265,7 @@ describe("mounted onboarding", () => {
     bridge.credentialStatuses
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ slot: "anthropic", state: "re-prompt", runtimeState: null }]);
-    const onComplete = vi.fn();
-    const wizard = mountWizard({ bridge, onComplete });
+    const wizard = mountWizard({ bridge });
     await wizard.open();
     await openApiKeyPanel(user);
     const secret = seedSecret("anthropic", randomUUID());
@@ -273,10 +278,11 @@ describe("mounted onboarding", () => {
     expect(errorText()).toBe(
       "The app could not prove which saved key will survive a restart. Re-enter the key before continuing.",
     );
-    expect(panel("api-key")?.contains(document.querySelector("#onboarding-error"))).toBe(true);
+    expect(panel("api-key")?.contains(document.querySelector("#onboarding-error-settings"))).toBe(
+      true,
+    );
     expect(rowState("ai")).toBe("pending");
     expect(secret.value).toBe("");
-    expect(onComplete).not.toHaveBeenCalled();
     wizard.controller.dispose();
   });
 
@@ -303,7 +309,9 @@ describe("mounted onboarding", () => {
     expect(errorText()).toBe(
       "That intervals.icu account belongs to a different athlete than the training history already on this Mac. Switching accounts isn’t supported yet.",
     );
-    expect(panel("training")?.contains(document.querySelector("#onboarding-error"))).toBe(true);
+    expect(panel("training")?.contains(document.querySelector("#onboarding-error-settings"))).toBe(
+      true,
+    );
     expect(bridge.signInWithIntervals.mock.calls[0]).toEqual([]);
     expect(bridge.writeCredential).not.toHaveBeenCalled();
     expect(document.querySelector('input[data-slot="intervals-icu"]')).toBeNull();
@@ -323,8 +331,7 @@ describe("mounted onboarding", () => {
       credentialWriteCount += 1;
       return { slot, status: "refused", reason: "runtime-unavailable" };
     });
-    const onComplete = vi.fn();
-    const wizard = mountWizard({ bridge, onComplete });
+    const wizard = mountWizard({ bridge });
     await wizard.open();
     await openApiKeyPanel(user);
     const secret = seedSecret("anthropic", randomUUID());
@@ -355,7 +362,6 @@ describe("mounted onboarding", () => {
     expect(bridge.credentialStatuses).toHaveBeenCalledTimes(3);
     expect(credentialWriteCount).toBe(1);
     expect(bridge.retryFailedCredentials).not.toHaveBeenCalled();
-    expect(onComplete).not.toHaveBeenCalled();
     wizard.controller.dispose();
   });
 
@@ -1062,7 +1068,7 @@ describe("mounted onboarding", () => {
     }));
     const wizard = mountWizard({ bridge });
     await wizard.open();
-    expect(primaryButton()).toBeEnabled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
     await openApiKeyPanel(user);
     const secret = seedSecret("anthropic", randomUUID());
 
@@ -1076,7 +1082,8 @@ describe("mounted onboarding", () => {
     );
     expect(document.body.textContent).not.toContain(exceptionDetail);
     expect(rowState("ai")).toBe("pending");
-    expect(primaryButton()).toBeEnabled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+    expect(coachSetup(useEnduragentStore.getState()).setupCard).toBeNull();
     expect(secret.value).toBe("");
     expect(bridge.credentialStatuses).toHaveBeenCalledTimes(2);
     wizard.controller.dispose();
@@ -1107,7 +1114,7 @@ describe("mounted onboarding", () => {
     );
     expect(panel("training")).not.toBeNull();
     expect(rowState("training")).toBe("pending");
-    expect(primaryButton()).toBeDisabled();
+    expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(false);
     expect(bridge.signInWithIntervals.mock.calls[0]).toEqual([]);
     expect(bridge.credentialStatuses).toHaveBeenCalledOnce();
     expect(bridge.writeCredential).not.toHaveBeenCalled();
@@ -1158,8 +1165,7 @@ describe("mounted onboarding", () => {
       credentialWriteCount += 1;
       return { slot, status: "configured", runtimeReady: true };
     });
-    const onComplete = vi.fn();
-    const wizard = mountWizard({ bridge, onComplete });
+    const wizard = mountWizard({ bridge });
     await wizard.open();
     await openApiKeyPanel(user);
     const secret = seedSecret("anthropic", randomUUID());
@@ -1172,7 +1178,7 @@ describe("mounted onboarding", () => {
     expect(secret.value).toBe("");
     expect(credentialWriteCount).toBe(1);
     expect(bridge.credentialStatuses).toHaveBeenCalledTimes(2);
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
     wizard.controller.dispose();
   });
 
@@ -1342,12 +1348,10 @@ describe("mounted onboarding", () => {
   ] as const)(
     "hands off the transient sync requirement for $source setup",
     async ({ statuses, importRide, requiresProviderSync }) => {
-      const user = userEvent.setup();
       const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
       bridge.credentialStatuses.mockResolvedValue(statuses);
       bridge.importFiles.mockResolvedValue(importResult({ total: 1, imported: 1, quarantined: 0 }));
-      const onComplete = vi.fn();
-      const wizard = mountWizard({ bridge, onComplete });
+      const wizard = mountWizard({ bridge });
 
       await wizard.open();
       if (importRide) {
@@ -1359,15 +1363,11 @@ describe("mounted onboarding", () => {
         });
       }
       await waitFor(() => {
-        expect(primaryButton()).toBeEnabled();
+        expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
       });
 
-      await user.click(primaryButton());
-
-      await waitFor(() => {
-        expect(onComplete).toHaveBeenCalledOnce();
-      });
-      expect(onComplete).toHaveBeenCalledWith({
+      expect(setupReady(useEnduragentStore.getState())).toBe(true);
+      expect(toOnboardingCompletion(useEnduragentStore.getState().onboarding.wizard)).toEqual({
         providerConfigured: true,
         trainingDataConfigured: true,
         requiresProviderSync,
@@ -1376,62 +1376,55 @@ describe("mounted onboarding", () => {
     },
   );
 
-  it("refuses to finish while the provider gate is unmet", async () => {
-    const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
-    bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
+  it("asks only for the AI in the Coach Setup card while the AI is missing", async () => {
+    const bridge = noAiBridge();
     bridge.credentialStatuses.mockResolvedValue([
       { slot: "intervals-icu", state: "configured", runtimeState: "active" },
     ]);
-    const onComplete = vi.fn();
-    const wizard = mountWizard({ bridge, onComplete });
+    const wizard = mountWizard({ bridge, placement: "coach" });
     await wizard.open();
-    act(() => {
-      wizard.controller.finish();
-    });
 
-    await waitFor(() => {
-      expect(wizard.controller.state().fixedError).toBe("credential-required");
-    });
-    expect(errorText()).toBe("Sign in with ChatGPT or add at least one model key to continue.");
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(false);
+    expect(rowState("ai")).toBe("pending");
+    expect(button("Choose AI")).toBeEnabled();
+    expect(document.querySelector('[data-setup-row="training"]')).toBeNull();
+    expect(wizard.controller.state().fixedError).toBeNull();
+    expect(errorText()).toBe("");
     wizard.controller.dispose();
   });
 
-  it("refuses to finish while the training gate is unmet", async () => {
+  it("does not hold Coach back while training data is missing", async () => {
     const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
     bridge.credentialStatuses.mockResolvedValue([]);
-    const onComplete = vi.fn();
-    const wizard = mountWizard({ bridge, onComplete });
+    const wizard = mountWizard({ bridge, placement: "coach" });
     await wizard.open();
-    act(() => {
-      wizard.controller.finish();
-    });
 
-    await waitFor(() => {
-      expect(wizard.controller.state().fixedError).toBe("training-data-required");
+    expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(false);
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+    expect(coachSetup(useEnduragentStore.getState())).toMatchObject({
+      setupCard: null,
+      ridesChip: true,
     });
-    expect(errorText()).toBe("Connect intervals.icu or import at least one ride file.");
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-setup-host="coach"]')).toBeNull();
+    expect(wizard.controller.state().fixedError).toBeNull();
     wizard.controller.dispose();
   });
 
-  it("finishes once the provider and training data are ready without any injury question", async () => {
+  it("is ready once the provider and training data are ready without any injury question", async () => {
     const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
     bridge.credentialStatuses.mockResolvedValue([
       { slot: "intervals-icu", state: "configured", runtimeState: "active" },
     ]);
-    const onComplete = vi.fn();
-    const wizard = mountWizard({ bridge, onComplete });
+    const wizard = mountWizard({ bridge });
     await wizard.open();
 
     expect(document.querySelector('[data-setup-row="injury-status"]')).toBeNull();
-    expect(primaryButton()).toBeEnabled();
-    act(() => {
-      wizard.controller.finish();
-    });
-
-    await waitFor(() => {
-      expect(onComplete).toHaveBeenCalledOnce();
+    expect(rowState("ai")).toBe("ready");
+    expect(rowState("training")).toBe("ready");
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+    expect(coachSetup(useEnduragentStore.getState())).toMatchObject({
+      setupCard: null,
+      ridesChip: false,
     });
     expect(wizard.controller.state().fixedError).toBeNull();
     wizard.controller.dispose();

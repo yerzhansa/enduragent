@@ -6,14 +6,15 @@ import {
   ONBOARDING_STATUS_LOAD_ATTEMPTS,
   ONBOARDING_STATUS_RETRY_BASE_DELAY_MS,
 } from "../src/onboarding/status-read";
-import { setupReady } from "../src/state/onboarding-slice";
+import { coachSetup, setupReady, setupStatus } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
-import { SetupPanel } from "../src/ui/onboarding/OnboardingWizard";
+import { SettingsSetupPanel } from "../src/ui/onboarding/SettingsSetupPanel";
 import {
   control,
   mountWizard,
   readyTelegramSettings,
   resetOnboardingStore,
+  rowState,
   setTelegramSettings,
   testBridge,
 } from "./onboarding-harness";
@@ -24,16 +25,8 @@ const COLD_START_WINDOW_MS =
     onboardingStatusRetryDelayMs(attempt),
   ).reduce((total, delay) => total + delay, 0);
 
-function readinessBadge(): HTMLElement {
-  const badge = document.querySelector<HTMLElement>("[data-setup-readiness]");
-  if (badge === null) throw new TypeError("setup readiness badge missing");
-  return badge;
-}
-
-function readinessDot(): HTMLElement {
-  const dot = readinessBadge().querySelector<HTMLElement>("[data-setup-readiness-dot]");
-  if (dot === null) throw new TypeError("setup readiness dot missing");
-  return dot;
+function coachSetupCard(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-coach-card="setup"]');
 }
 
 describe("authoritative setup readiness", () => {
@@ -55,45 +48,23 @@ describe("authoritative setup readiness", () => {
       trainingData: true,
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
-    expect(readinessBadge()).toHaveTextContent("2 of 2 required ready");
-    expect(readinessBadge()).toHaveAttribute("data-state", "ready");
-    expect(readinessBadge()).toHaveAttribute("role", "status");
-    expect(readinessBadge()).toHaveAttribute("aria-live", "polite");
-    expect(readinessBadge()).toHaveAttribute("aria-atomic", "true");
-    expect(readinessBadge()).toHaveClass("border-ok/35", "bg-ok/10", "text-ok");
-    expect(readinessDot()).toHaveAttribute("data-setup-readiness-dot", "ready");
-    expect(readinessDot()).toHaveClass("bg-ok", "ring-ok/10");
+    expect(rowState("ai")).toBe("ready");
+    expect(rowState("training")).toBe("ready");
+    expect(coachSetup(useEnduragentStore.getState())).toMatchObject({
+      setupCard: null,
+      ridesChip: false,
+    });
     wizard.controller.dispose();
   });
 
   it.each([
-    {
-      providerReady: true,
-      durableTrainingData: true,
-      expectedCount: 2,
-      expectedReady: true,
-    },
-    {
-      providerReady: true,
-      durableTrainingData: false,
-      expectedCount: 1,
-      expectedReady: false,
-    },
-    {
-      providerReady: false,
-      durableTrainingData: true,
-      expectedCount: 1,
-      expectedReady: false,
-    },
-    {
-      providerReady: false,
-      durableTrainingData: false,
-      expectedCount: 0,
-      expectedReady: false,
-    },
+    { providerReady: true, durableTrainingData: true },
+    { providerReady: true, durableTrainingData: false },
+    { providerReady: false, durableTrainingData: true },
+    { providerReady: false, durableTrainingData: false },
   ])(
     "re-evaluates retained training data after an Intervals deletion refresh when provider ready is $providerReady and durable data is $durableTrainingData",
-    async ({ providerReady, durableTrainingData, expectedCount, expectedReady }) => {
+    async ({ providerReady, durableTrainingData }) => {
       const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
       bridge.chatGptStatus.mockResolvedValue({
         state: providerReady ? "configured" : "absent",
@@ -118,9 +89,8 @@ describe("authoritative setup readiness", () => {
       await wizard.open();
 
       expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
-      expect(readinessBadge()).toHaveTextContent(
-        `${Number(providerReady) + 1} of 2 required ready`,
-      );
+      expect(rowState("ai")).toBe(providerReady ? "ready" : "pending");
+      expect(rowState("training")).toBe("ready");
 
       await act(async () => wizard.controller.refresh());
 
@@ -132,22 +102,13 @@ describe("authoritative setup readiness", () => {
       expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(
         durableTrainingData,
       );
-      expect(setupReady(useEnduragentStore.getState())).toBe(expectedReady);
-      expect(readinessBadge()).toHaveTextContent(`${expectedCount} of 2 required ready`);
-      expect(readinessBadge()).toHaveAttribute("data-state", expectedReady ? "ready" : "pending");
-      expect(readinessBadge()).toHaveClass(
-        expectedReady ? "border-ok/35" : "border-line-2",
-        expectedReady ? "bg-ok/10" : "bg-surface",
-        expectedReady ? "text-ok" : "text-ink-2",
-      );
-      expect(readinessDot()).toHaveAttribute(
-        "data-setup-readiness-dot",
-        expectedReady ? "ready" : "pending",
-      );
-      expect(readinessDot()).toHaveClass(
-        expectedReady ? "bg-ok" : "bg-warn",
-        expectedReady ? "ring-ok/10" : "ring-warn/10",
-      );
+      expect(setupReady(useEnduragentStore.getState())).toBe(providerReady);
+      expect(rowState("ai")).toBe(providerReady ? "ready" : "pending");
+      expect(rowState("training")).toBe(durableTrainingData ? "ready" : "pending");
+      expect(coachSetup(useEnduragentStore.getState())).toMatchObject({
+        setupCard: providerReady ? null : { status: "loaded", trainingRow: !durableTrainingData },
+        ridesChip: providerReady && !durableTrainingData,
+      });
       wizard.controller.dispose();
     },
   );
@@ -177,7 +138,7 @@ describe("authoritative setup readiness", () => {
     wizard.controller.dispose();
   });
 
-  it("keeps Chat readiness and required controls unchanged while Telegram is deleted", async () => {
+  it("keeps Chat readiness and the Coach view unchanged while Telegram is deleted", async () => {
     const configuredTelegram = {
       channel: { desiredState: "disabled" as const, state: "disabled" as const },
       bot: { state: "ready" as const, username: "synthetic_coach_bot" },
@@ -198,7 +159,7 @@ describe("authoritative setup readiness", () => {
       schemaVersion: 1 as const,
       durableTrainingData: true,
     }));
-    const wizard = mountWizard({ bridge });
+    const wizard = mountWizard({ bridge, placement: "coach" });
     await wizard.open();
 
     act(() => {
@@ -216,12 +177,8 @@ describe("authoritative setup readiness", () => {
       trainingData: true,
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
-    expect(screen.getByRole("button", { name: "Start coaching" })).toBeEnabled();
-    expect(document.querySelector('[data-setup-trigger="ai"]')).toBeEnabled();
-    expect(document.querySelector('[data-setup-trigger="training"]')).toBeEnabled();
-    expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-      "2 of 2 required ready",
-    );
+    expect(coachSetup(useEnduragentStore.getState()).setupCard).toBeNull();
+    expect(coachSetupCard()).toBeNull();
 
     act(() => {
       useEnduragentStore.setState({
@@ -238,27 +195,19 @@ describe("authoritative setup readiness", () => {
       trainingData: true,
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
-    expect(screen.getByRole("button", { name: "Start coaching" })).toBeEnabled();
-    expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-      "2 of 2 required ready",
-    );
-
-    act(() => {
-      useEnduragentStore.setState({
-        settings: { ...useEnduragentStore.getState().settings, savingOwners: ["credential"] },
-      });
-    });
-    expect(screen.getByRole("button", { name: "Start coaching" })).toBeDisabled();
+    expect(coachSetupCard()).toBeNull();
 
     act(() => {
       useEnduragentStore.setState({
         settings: { ...useEnduragentStore.getState().settings, savingOwners: ["telegram"] },
       });
     });
-    wizard.rendered.rerender(<SetupPanel placement="settings" />);
-    expect(screen.queryByRole("button", { name: "Start coaching" })).toBeNull();
+    wizard.rendered.rerender(<SettingsSetupPanel />);
+    expect(document.querySelector('[data-setup-host="settings"]')).not.toBeNull();
+    expect(document.querySelector('[data-setup-row="telegram"]')).toBeNull();
     expect(screen.queryByText("Your training data stays on this Mac.")).toBeNull();
-    expect(document.querySelector("[data-setup-readiness]")).toBeNull();
+    expect(document.querySelector('[data-setup-trigger="ai"]')).toBeDisabled();
+    expect(document.querySelector('[data-setup-trigger="training"]')).toBeDisabled();
     wizard.controller.dispose();
   });
 
@@ -288,8 +237,8 @@ describe("authoritative setup readiness", () => {
     });
 
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
-    expect(readinessBadge()).toHaveTextContent("2 of 2 required ready");
-    expect(readinessBadge()).toHaveAttribute("data-state", "ready");
+    expect(rowState("ai")).toBe("ready");
+    expect(rowState("training")).toBe("ready");
     expect(control<HTMLButtonElement>("setup-panel-title").closest("section")).toHaveAttribute(
       "aria-busy",
       "true",
@@ -331,7 +280,7 @@ describe("authoritative setup readiness", () => {
         if (setupReadFails) throw new TypeError("synthetic setup read failure");
         return { schemaVersion: 1 as const, durableTrainingData: true };
       });
-      const wizard = mountWizard({ bridge });
+      const wizard = mountWizard({ bridge, placement: "coach" });
 
       await act(async () => {
         const opening = wizard.controller.open();
@@ -342,25 +291,24 @@ describe("authoritative setup readiness", () => {
       expect(bridge.getSetupStatus).toHaveBeenCalledTimes(ONBOARDING_STATUS_LOAD_ATTEMPTS);
       expect(useEnduragentStore.getState().onboarding.loadUnavailable).toBe(true);
       expect(setupReady(useEnduragentStore.getState())).toBe(false);
-      expect(
-        screen.getByText(
-          "Setup status couldn’t be loaded. Check that Enduragent is running, then try again.",
-        ),
-      ).toBeInTheDocument();
-      expect(document.querySelector("[data-setup-readiness]")).toBeNull();
+      expect(setupStatus(useEnduragentStore.getState())).toBe("unavailable");
+      const card = coachSetupCard();
+      expect(card).not.toBeNull();
+      expect(card).toHaveTextContent(
+        "Setup status couldn’t be loaded. Check that Enduragent is running, then try again.",
+      );
+      expect(screen.getByRole("button", { name: "Retry setup status" })).toBeEnabled();
       expect(document.querySelector("[data-setup-card]")).toBeNull();
       expect(document.querySelector("[data-setup-row]")).toBeNull();
       expect(document.querySelector('[data-setup-trigger="ai"]')).toBeNull();
       expect(document.querySelector('[data-setup-trigger="training"]')).toBeNull();
-      expect(screen.queryByRole("button", { name: "Start coaching" })).toBeNull();
       expect(screen.queryByText("Loading saved credentials…")).toBeNull();
 
-      wizard.rendered.rerender(<SetupPanel placement="settings" />);
+      wizard.rendered.rerender(<SettingsSetupPanel />);
 
       expect(document.querySelector("[data-setup-card]")).not.toBeNull();
       expect(document.querySelector('[data-setup-trigger="ai"]')).toBeNull();
       expect(document.querySelector('[data-setup-trigger="training"]')).toBeNull();
-      expect(screen.queryByRole("button", { name: "Start coaching" })).toBeNull();
 
       setupReadFails = false;
       await act(async () => {
@@ -392,7 +340,7 @@ describe("authoritative setup readiness", () => {
         return { schemaVersion: 1 as const, durableTrainingData: true };
       });
       bridge.getSetupStatus = getSetupStatus;
-      const wizard = mountWizard({ bridge });
+      const wizard = mountWizard({ bridge, placement: "coach" });
 
       const opening = act(async () => {
         await wizard.controller.open();
@@ -402,15 +350,9 @@ describe("authoritative setup readiness", () => {
       });
 
       expect(useEnduragentStore.getState().onboarding.loadUnavailable).toBe(false);
-      expect(document.querySelector('[data-setup-row="ai"]')).toHaveAttribute("data-state", "none");
-      expect(document.querySelector('[data-setup-row="training"]')).toHaveAttribute(
-        "data-state",
-        "none",
-      );
-      expect(document.body.textContent).not.toContain("Connect or import ride files.");
-      expect(document.body.textContent).not.toContain("Required — Enduragent doesn't include one");
-      expect(readinessBadge()).toHaveTextContent("Checking setup…");
-      expect(readinessBadge()).not.toHaveTextContent("0 of 2 required ready");
+      expect(setupStatus(useEnduragentStore.getState())).toBe("checking");
+      expect(coachSetupCard(), "a saved AI never flashes a Setup card while checking").toBeNull();
+      expect(document.querySelector('[data-setup-trigger="ai"]')).toBeNull();
 
       daemonStarting = false;
       await act(async () => {
@@ -420,7 +362,8 @@ describe("authoritative setup readiness", () => {
 
       expect(useEnduragentStore.getState().onboarding.loadUnavailable).toBe(false);
       expect(setupReady(useEnduragentStore.getState())).toBe(true);
-      expect(readinessBadge()).toHaveTextContent("2 of 2 required ready");
+      expect(setupStatus(useEnduragentStore.getState())).toBe("loaded");
+      expect(coachSetupCard()).toBeNull();
       expect(screen.queryByRole("button", { name: "Retry setup status" })).toBeNull();
       expect(getSetupStatus.mock.calls.length).toBeGreaterThan(1);
       wizard.controller.dispose();
@@ -477,7 +420,6 @@ describe("authoritative setup readiness", () => {
     wizard.controller.retryChatGptActivation();
     wizard.controller.chooseImportFiles();
     wizard.controller.importDroppedFiles(["/tmp/synthetic.fit"]);
-    wizard.controller.finish();
 
     await act(async () => Promise.resolve());
     expect(bridge.writeCredential).not.toHaveBeenCalled();
@@ -492,29 +434,44 @@ describe("authoritative setup readiness", () => {
     wizard.controller.dispose();
   });
 
-  it.each([
-    [false, true, "provider"],
-    [true, false, "trainingData"],
-  ] as const)("stays locked when provider=%s training=%s", async (provider, training, missing) => {
+  it("keeps Chat locked with the Coach Setup card while no AI is ready", async () => {
     const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
-    bridge.chatGptStatus.mockResolvedValue({
-      state: provider ? "configured" : "absent",
-      runtimeReady: provider,
-    });
+    bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
     bridge.getSetupStatus = vi.fn(async () => ({
       schemaVersion: 1 as const,
-      durableTrainingData: training,
+      durableTrainingData: true,
     }));
-    const wizard = mountWizard({ bridge });
+    const wizard = mountWizard({ bridge, placement: "coach" });
     await wizard.open();
 
-    expect(useEnduragentStore.getState().onboarding.readiness[missing]).toBe(false);
+    expect(useEnduragentStore.getState().onboarding.readiness.provider).toBe(false);
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
-    expect(readinessBadge()).toHaveTextContent("1 of 2 required ready");
-    expect(readinessBadge()).toHaveAttribute("data-state", "pending");
-    expect(readinessBadge()).toHaveClass("border-line-2", "bg-surface", "text-ink-2");
-    expect(readinessDot()).toHaveAttribute("data-setup-readiness-dot", "pending");
-    expect(readinessDot()).toHaveClass("bg-warn", "ring-warn/10");
+    expect(coachSetup(useEnduragentStore.getState()).setupCard).toEqual({
+      status: "loaded",
+      trainingRow: false,
+    });
+    expect(rowState("ai")).toBe("pending");
+    expect(screen.getByRole("button", { name: "Choose AI" })).toBeEnabled();
+    expect(document.querySelector('[data-setup-row="training"]')).toBeNull();
+    wizard.controller.dispose();
+  });
+
+  it("unlocks Chat without training data once an AI is ready", async () => {
+    const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
+    bridge.getSetupStatus = vi.fn(async () => ({
+      schemaVersion: 1 as const,
+      durableTrainingData: false,
+    }));
+    const wizard = mountWizard({ bridge, placement: "coach" });
+    await wizard.open();
+
+    expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(false);
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+    expect(coachSetup(useEnduragentStore.getState())).toMatchObject({
+      setupCard: null,
+      ridesChip: true,
+    });
+    expect(coachSetupCard()).toBeNull();
     wizard.controller.dispose();
   });
 });

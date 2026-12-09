@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { onboardWithApiKeyAndRide } from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
@@ -316,18 +317,6 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function dropRideFile(page: Page, path: string): Promise<void> {
-  const session = await page.context().newCDPSession(page);
-  const data = { items: [], files: [path], dragOperationsMask: 1 };
-  try {
-    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
-      await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
-    }
-  } finally {
-    await session.detach();
-  }
-}
-
 async function send(page: Page, text: string): Promise<void> {
   const box = page.getByRole("combobox", { name: "Message your coach" });
   await box.click();
@@ -344,21 +333,11 @@ test("the coach recalls turn 3 of a 120-turn conversation from an episode and se
   const conversation = page.getByRole("log", { name: "Coach conversation" });
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 
-  await expect(shell).toHaveAttribute("data-shell", "gate", { timeout: 45_000 });
-  await dropRideFile(page, ride);
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
-  await page.locator("#onboarding-llm-provider").click();
-  await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
-  await page.locator('input[data-slot="deepseek"]').fill(DEEPSEEK_KEY);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready", {
-    timeout: 30_000,
-  });
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
+  await onboardWithApiKeyAndRide(
+    page,
+    { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY },
+    ride,
+  );
   await expect(shell).toHaveAttribute("data-shell", "app");
   await expect(shell).toHaveAttribute("data-view", "chat");
   await expect(conversation.getByText(coachText(TURNS - 1).slice(0, 40))).toBeVisible({

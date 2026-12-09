@@ -154,7 +154,7 @@ export interface PackagedReadyFrame {
   readonly noNodeGlobals: true;
   readonly rpcConnected: true;
   readonly blockedOffPort: true;
-  readonly rendererSurface: "app" | "setup-gate";
+  readonly rendererSurface: "app" | "setup-card";
   readonly credentialStatusesMetadataOnly: true;
   readonly tokenAbsentInRendererSurfaces: true;
 }

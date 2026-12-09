@@ -7,6 +7,20 @@ import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { renderWithLanguage } from "./language-harness";
 
+const NO_AI_ONBOARDING = Object.freeze({
+  ...READY_ONBOARDING,
+  open: true,
+  readiness: Object.freeze({ provider: false, trainingData: false }),
+});
+
+function shellKind(): string | null | undefined {
+  return document.querySelector("[data-shell]")?.getAttribute("data-shell");
+}
+
+function setupShown(): boolean {
+  return document.querySelector('[data-coach-card="setup"]') !== null;
+}
+
 describe("repro onboarding G6a: Setup before the language screen", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -32,7 +46,8 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
       view: { render: (next) => useEnduragentStore.getState().patchSettings({ language: next }) },
     });
     useEnduragentStore.setState({
-      onboarding: { ...READY_ONBOARDING, completionRequired: true },
+      activeView: "chat",
+      onboarding: NO_AI_ONBOARDING,
       settingsPorts: { language: { set: vi.fn() } } as never,
     });
     void language.start();
@@ -41,19 +56,19 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
 
     const whileLoading = {
       language: useEnduragentStore.getState().settings.language.status,
-      shell: document.querySelector("[data-shell]")?.getAttribute("data-shell"),
-      setupShown: document.querySelector("#setup-panel-title") !== null,
+      shell: shellKind(),
+      setupShown: setupShown(),
     };
     await act(async () => answer({ value: null }));
-    const afterRead = document.querySelector("[data-shell]")?.getAttribute("data-shell");
+    const afterRead = { shell: shellKind(), setupShown: setupShown() };
 
     expect({ whileLoading, afterRead }).toEqual({
       whileLoading: {
         language: "loading",
-        shell: expect.not.stringMatching(/^gate$/u),
+        shell: "unknown",
         setupShown: false,
       },
-      afterRead: "language",
+      afterRead: { shell: "language", setupShown: false },
     });
     language.dispose();
   });
@@ -61,20 +76,23 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
   it("shows Setup once the language read resolves to a saved preference or becomes unavailable", async () => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["uk"]);
     useEnduragentStore.setState({
-      onboarding: { ...READY_ONBOARDING, completionRequired: true },
+      activeView: "chat",
+      onboarding: NO_AI_ONBOARDING,
       settings: { ...EMPTY_SETTINGS_SURFACE, language: { status: "loading", value: null } },
       settingsPorts: { language: { set: vi.fn() } } as never,
     });
     await renderWithLanguage(<Shell onReady={() => {}} />);
 
-    expect(document.querySelector("[data-shell]")?.getAttribute("data-shell")).toBe("unknown");
+    expect(shellKind()).toBe("unknown");
+    expect(setupShown()).toBe(false);
 
     await act(async () => {
       useEnduragentStore
         .getState()
         .patchSettings({ language: { status: "unavailable", value: null } });
     });
-    expect(document.querySelector("[data-shell]")?.getAttribute("data-shell")).toBe("gate");
+    expect(shellKind()).toBe("app");
+    expect(setupShown()).toBe(true);
   });
 
   it("keeps Setup shown when a saved language is already known during a refresh", async () => {
@@ -93,7 +111,8 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
       view: { render: (next) => useEnduragentStore.getState().patchSettings({ language: next }) },
     });
     useEnduragentStore.setState({
-      onboarding: { ...READY_ONBOARDING, completionRequired: true },
+      activeView: "chat",
+      onboarding: NO_AI_ONBOARDING,
       settingsPorts: { language: { set: vi.fn() } } as never,
     });
     await language.start();
@@ -106,25 +125,29 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
       status: "ready",
       value: "de",
     });
-    expect(document.querySelector("[data-shell]")?.getAttribute("data-shell")).toBe("gate");
+    expect(shellKind()).toBe("app");
+    expect(setupShown()).toBe(true);
 
     await act(async () => {
       answerRefresh({ value: "de" });
       await refreshPromise;
     });
-    expect(document.querySelector("[data-shell]")?.getAttribute("data-shell")).toBe("gate");
+    expect(shellKind()).toBe("app");
+    expect(setupShown()).toBe(true);
     language.dispose();
   });
 
   it("shows Setup immediately when the OS language is already supported", async () => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
     useEnduragentStore.setState({
-      onboarding: { ...READY_ONBOARDING, completionRequired: true },
+      activeView: "chat",
+      onboarding: NO_AI_ONBOARDING,
       settings: { ...EMPTY_SETTINGS_SURFACE, language: { status: "loading", value: null } },
       settingsPorts: { language: { set: vi.fn() } } as never,
     });
     await renderWithLanguage(<Shell onReady={() => {}} />);
 
-    expect(document.querySelector("[data-shell]")?.getAttribute("data-shell")).toBe("gate");
+    expect(shellKind()).toBe("app");
+    expect(setupShown()).toBe(true);
   });
 });

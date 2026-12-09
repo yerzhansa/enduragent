@@ -44,6 +44,7 @@ import {
   credentialChangesBlocked,
   createCredentialSettingsController,
 } from "../src/settings/credential-controller";
+import type { LanguagePreferenceViewState } from "../src/settings/language-controller";
 import { createSettingsPanes } from "../src/settings/panes";
 import { createProviderModelSettingsController } from "../src/settings/provider-model-controller";
 import { createSessionSettingsController } from "../src/settings/session-controller";
@@ -608,7 +609,6 @@ beforeEach(() => {
       },
     },
     onboardingActions: {
-      requireCompletion() {},
       selectProvider(selected: string) {
         useEnduragentStore.setState((state) => {
           const selectedProvider = state.onboarding.configuration?.providers.find(
@@ -752,7 +752,6 @@ describe("settings setup inventory", () => {
       credentials: credentialDrafts,
       view: onboardingView.view,
       focusOpener: vi.fn(),
-      onComplete: vi.fn(),
     });
     useEnduragentStore.getState().bindOnboardingActions(onboarding);
 
@@ -1359,7 +1358,7 @@ describe("conversation settings", () => {
 });
 
 describe("settings lifecycle", () => {
-  it("unlocks fresh credential setup after a successful reset unmounts Settings", async () => {
+  it("keeps setup reachable from Coach and Settings after a successful reset", async () => {
     const user = userEvent.setup();
     const resetContinuation = deferred<void>();
     const refreshedStatuses = deferred<readonly CredentialSlotStatus[]>();
@@ -1392,7 +1391,6 @@ describe("settings lifecycle", () => {
       credentials: credentialDrafts,
       view: onboardingView.view,
       focusOpener: vi.fn(),
-      onComplete: vi.fn(),
       credentialMutationsBlocked: () =>
         credentialChangesBlocked(useEnduragentStore.getState().settings.credentials, false),
     });
@@ -1438,19 +1436,21 @@ describe("settings lifecycle", () => {
         within(confirmation).getByRole("button", { name: "Remove all credentials" }),
       );
 
+      const settingsAiSetup = (): HTMLButtonElement | null =>
+        document.querySelector<HTMLButtonElement>(
+          '[data-setup-host="settings"] [data-setup-trigger="ai"]',
+        );
       await waitFor(() => {
-        expect(document.querySelector('[data-setup-host="gate"]')).not.toBeNull();
-        expect(useEnduragentStore.getState().onboarding.completionRequired).toBe(true);
-        expect(harness?.credentialController.state()).toEqual({
-          status: "closed",
-          resetUncertain: true,
-        });
+        expect(useEnduragentStore.getState().onboarding.readiness.provider).toBe(false);
+        expect(
+          credentialChangesBlocked(useEnduragentStore.getState().settings.credentials, false),
+        ).toBe(true);
       });
-      expect(
-        credentialChangesBlocked(useEnduragentStore.getState().settings.credentials, false),
-      ).toBe(true);
-      const aiSetup = document.querySelector<HTMLButtonElement>('[data-setup-trigger="ai"]');
-      expect(aiSetup).toBeDisabled();
+      expect(settingsAiSetup()).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Coach" })).toBeDisabled();
+      act(() => useEnduragentStore.getState().setActiveView("chat"));
+      expect(useEnduragentStore.getState().activeView).toBe("settings");
+      expect(screen.getByRole("region", { name: "Settings" })).toBeInTheDocument();
 
       act(() => resetContinuation.resolve(undefined));
 
@@ -1458,21 +1458,29 @@ describe("settings lifecycle", () => {
         expect(
           credentialChangesBlocked(useEnduragentStore.getState().settings.credentials, false),
         ).toBe(false);
+        expect(settingsAiSetup()).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Coach" })).toBeEnabled();
+      });
+      await user.click(screen.getByRole("button", { name: "Coach" }));
+
+      await waitFor(() => {
+        expect(document.querySelector('[data-coach-card="setup"]')).not.toBeNull();
+        expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
         expect(harness?.credentialController.state()).toEqual({ status: "closed" });
         expect(useEnduragentStore.getState().settings.credentials).toEqual({ status: "closed" });
-        expect(aiSetup).toBeEnabled();
       });
-      expect(document.querySelector('[data-setup-host="gate"]')).not.toBeNull();
+      const aiSetup = document.querySelector<HTMLButtonElement>(
+        '[data-coach-card="setup"] [data-setup-trigger="ai"]',
+      );
+      expect(aiSetup).toBeEnabled();
       await user.click(aiSetup!);
-      await waitFor(() => expect(document.querySelector('[data-setup-menu="ai"]')).not.toBeNull());
+      await waitFor(() =>
+        expect(document.querySelector('[data-setup-panel="ai-picker"]')).not.toBeNull(),
+      );
 
       const loadsBeforeSettingsReopens = loadCredentialStatuses.mock.calls.length;
-      act(() => {
-        setupCompleted = true;
-        useEnduragentStore.setState((state) => ({
-          onboarding: { ...state.onboarding, completionRequired: false },
-        }));
-      });
+      setupCompleted = true;
+      await user.click(screen.getByRole("button", { name: "Settings" }));
 
       await waitFor(() => {
         expect(loadCredentialStatuses).toHaveBeenCalledTimes(loadsBeforeSettingsReopens + 1);
@@ -2796,7 +2804,6 @@ describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
       credentials: credentialDrafts,
       view: onboardingView.view,
       focusOpener: vi.fn(),
-      onComplete: vi.fn(),
     });
     useEnduragentStore.getState().bindOnboardingActions(onboarding);
 
@@ -3616,30 +3623,51 @@ describe("catalog preferences", () => {
 });
 
 describe("first launch language", () => {
+  const NO_AI_ONBOARDING = {
+    ...READY_ONBOARDING,
+    open: true,
+    readiness: { provider: false, trainingData: false },
+  };
+  const ready = (value: LanguageTag | null): LanguagePreferenceViewState => ({
+    status: "ready",
+    value,
+  });
+
   it.each([
-    { disposition: "required", value: null, languages: ["uk"], shell: "language" },
-    { disposition: "required", value: null, languages: ["it"], shell: "gate" },
-    { disposition: "required", value: null, languages: ["it-IT"], shell: "gate" },
-    { disposition: "required", value: "ja", languages: ["uk"], shell: "gate" },
-    { disposition: "satisfied", value: null, languages: ["uk"], shell: "app" },
-    { disposition: "unknown", value: null, languages: ["uk"], shell: "unknown" },
+    { setup: "missing", language: ready(null), languages: ["uk"], shell: "language", card: false },
+    { setup: "missing", language: ready(null), languages: ["it"], shell: "app", card: true },
+    { setup: "missing", language: ready(null), languages: ["it-IT"], shell: "app", card: true },
+    { setup: "missing", language: ready("ja"), languages: ["uk"], shell: "app", card: true },
+    { setup: "ready", language: ready(null), languages: ["uk"], shell: "language", card: false },
+    { setup: "ready", language: ready("ja"), languages: ["uk"], shell: "app", card: false },
+    { setup: "checking", language: ready(null), languages: ["uk"], shell: "language", card: false },
+    {
+      setup: "checking",
+      language: { status: "loading", value: null },
+      languages: ["uk"],
+      shell: "unknown",
+      card: false,
+    },
   ] satisfies {
-    disposition: "required" | "satisfied" | "unknown";
-    value: LanguageTag | null;
+    setup: "missing" | "ready" | "checking";
+    language: LanguagePreferenceViewState;
     languages: string[];
     shell: string;
+    card: boolean;
   }[])(
-    "shows $shell for $disposition, $value, $languages",
-    async ({ disposition, value, languages, shell }) => {
+    "shows $shell with setup $setup, language $language.status $language.value, OS $languages",
+    async ({ setup, language, languages, shell, card }) => {
       vi.spyOn(navigator, "languages", "get").mockReturnValue(languages);
       useEnduragentStore.setState({
         activeView: "chat",
         onboarding:
-          disposition === "unknown"
+          setup === "checking"
             ? CLOSED_ONBOARDING
-            : { ...READY_ONBOARDING, completionRequired: disposition === "required" },
+            : setup === "missing"
+              ? NO_AI_ONBOARDING
+              : READY_ONBOARDING,
       });
-      useEnduragentStore.getState().patchSettings({ language: { status: "ready", value } });
+      useEnduragentStore.getState().patchSettings({ language });
       harness = createHarness();
       await render(<Shell onReady={() => {}} />);
       expect(document.querySelector("[data-shell]")).toHaveAttribute("data-shell", shell);
@@ -3651,8 +3679,9 @@ describe("first launch language", () => {
       } else {
         expect(screen.queryByRole("heading", { name: "Choose your language" })).toBeNull();
       }
+      expect(document.querySelector('[data-coach-card="setup"]') !== null).toBe(card);
       expect(useEnduragentStore.getState().settingsPorts?.language.set).not.toHaveBeenCalled();
-      expect(useEnduragentStore.getState().settings.language.value).toBe(value);
+      expect(useEnduragentStore.getState().settings.language.value).toBe(language.value);
     },
   );
 
@@ -3660,9 +3689,7 @@ describe("first launch language", () => {
     "previews and saves %s before showing setup",
     async (tag) => {
       vi.spyOn(navigator, "languages", "get").mockReturnValue(["uk"]);
-      useEnduragentStore.setState({
-        onboarding: { ...READY_ONBOARDING, completionRequired: true },
-      });
+      useEnduragentStore.setState({ activeView: "chat", onboarding: NO_AI_ONBOARDING });
       useEnduragentStore.getState().patchSettings({ language: { status: "ready", value: null } });
       harness = createHarness();
       const port = useEnduragentStore.getState().settingsPorts?.language;
@@ -3696,9 +3723,9 @@ describe("first launch language", () => {
       expect(document.querySelector("[data-shell]")).toHaveAttribute("data-shell", "language");
       await act(async () => saved.resolve());
       await waitFor(() =>
-        expect(document.querySelector("[data-shell]")).toHaveAttribute("data-shell", "gate"),
+        expect(document.querySelector("[data-shell]")).toHaveAttribute("data-shell", "app"),
       );
-      expect(document.querySelector('[data-setup-host="gate"]')).toBeVisible();
+      expect(document.querySelector('[data-coach-card="setup"]')).toBeVisible();
       expect(useEnduragentStore.getState().settings.language.value).toBe(tag);
       expect(document.documentElement.lang).toBe(tag);
     },

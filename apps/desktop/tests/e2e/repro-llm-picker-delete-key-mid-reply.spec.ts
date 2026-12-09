@@ -5,6 +5,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { coachSetupCard, connectApiKeyInCoach, expectOpenOnCoach } from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "d".repeat(43);
@@ -337,16 +338,9 @@ test("deleting the active AI key while the coach replies keeps the key and never
   const { page, coach } = desktop;
   const shell = page.locator("[data-shell]");
 
-  await expect(shell).toHaveAttribute("data-shell", "gate");
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
-  await page.locator('input[data-slot="anthropic"]').fill(ANTHROPIC_KEY);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready");
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
+  await expectOpenOnCoach(page);
+  await connectApiKeyInCoach(page, { slot: "anthropic", key: ANTHROPIC_KEY });
+  await expect(coachSetupCard(page)).toHaveCount(0);
   await expect(shell).toHaveAttribute("data-shell", "app");
 
   const box = page.getByRole("combobox", { name: "Message your coach" });
@@ -364,13 +358,13 @@ test("deleting the active AI key while the coach replies keeps the key and never
   await expect
     .poll(() => coach.llmRequests.some((request) => request.clear_credential === true))
     .toBe(true);
-  await expect(page.getByText(NOT_DELETED).or(page.locator('[data-shell="gate"]'))).toBeVisible();
+  await expect(page.getByText(NOT_DELETED).or(page.getByText(RELOAD_NOTICE)).first()).toBeVisible();
   await page.waitForTimeout(1_500);
   await page.screenshot({ path: testInfo.outputPath("after-delete-mid-reply.png") });
 
   await expect(
     shell,
-    "Deleting the key in use while the coach replies sends the athlete to the Setup screen",
+    "Deleting the key in use while the coach replies sends the athlete out of the app",
   ).toHaveAttribute("data-shell", "app", { timeout: 1_000 });
   await expect(
     page.getByText(RELOAD_NOTICE),

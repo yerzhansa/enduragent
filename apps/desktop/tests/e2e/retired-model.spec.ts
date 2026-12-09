@@ -1,3 +1,4 @@
+import { openCoachApiKeyPanel } from "../helpers/coach-setup.js";
 import { expect, test } from "./fixtures/desktop-app.js";
 
 const RETIRED_MODELS = [
@@ -51,20 +52,19 @@ for (const retired of RETIRED_MODELS) {
       const shell = page.locator("[data-shell]");
       await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
 
-      await page.getByRole("button", { name: "Choose" }).click();
-      await page.getByText("API key", { exact: true }).click();
-      const form = page.locator("[data-setup-panel]").or(page.locator("main"));
+      await expect(shell).toHaveAttribute("data-shell", "app");
+      const form = await openCoachApiKeyPanel(page);
       await expect(
         form.getByText("Provider", { exact: true }),
         "the API key form should open",
       ).toBeVisible();
       await expect(
-        page.getByRole("combobox").first(),
+        form.getByRole("combobox").first(),
         `Setup should keep the athlete's saved provider, ${retired.providerLabel}`,
       ).toHaveText(pickerShows(retired.providerLabel));
 
-      await page.getByText("Advanced", { exact: true }).click();
-      const modelPicker = page.getByRole("combobox").nth(1);
+      await form.getByText("Advanced", { exact: true }).click();
+      const modelPicker = form.getByRole("combobox").nth(1);
       await expect(modelPicker).toBeVisible();
       await expect(
         modelPicker,

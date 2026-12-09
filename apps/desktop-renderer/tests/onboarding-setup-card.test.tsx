@@ -26,14 +26,11 @@ import {
   openTrainingPanel,
   panel,
   passwordInput,
-  primaryButton,
-  readyTelegramSettings,
   resetOnboardingStore,
   rowState,
   rowSubtitle,
   seedSecret,
   selectSetupOption,
-  setTelegramSettings,
   setupCard,
   setupRow,
   testBridge,
@@ -150,8 +147,8 @@ describe("setup card", () => {
     wizard.controller.dispose();
   });
 
-  it("hides inactive credential loading feedback on the gate but keeps it in Settings", async () => {
-    const gate = mountWizard({ bridge: coldBridge() });
+  it("hides inactive credential loading feedback in the Coach card but keeps it in Settings", async () => {
+    const gate = mountWizard({ bridge: coldBridge(), placement: "coach" });
     await gate.open();
 
     expect(screen.queryByText("Loading saved credentials…")).toBeNull();
@@ -258,9 +255,7 @@ describe("setup card", () => {
       expect(rowState("ai")).toBe("ready");
     });
     const change = screen.getByRole("button", { name: "Change what powers your coach" });
-    expect(change.className).toBe(
-      screen.getByRole("button", { name: "Connect Intervals.icu" }).className,
-    );
+    expect(change.className).toBe(cn(buttonVariants({ variant: "ghost", size: "sm" })));
     warm.controller.dispose();
   });
 
@@ -314,14 +309,13 @@ describe("setup card", () => {
     wizard.controller.dispose();
   });
 
-  it("keeps the completion footer on the gate and omits it from Settings", async () => {
-    const chat = mountWizard({ bridge: readyEverythingBridge() });
+  it("keeps the privacy footer in the Coach card and omits it from Settings", async () => {
+    const chat = mountWizard({ bridge: coldBridge(), placement: "coach" });
     await chat.open();
 
-    const primary = screen.getByRole("button", { name: "Start coaching" });
-    expect(primary).toBeInTheDocument();
-    expect(setupCard().contains(primary)).toBe(false);
-    expect(screen.getByText("Your training data stays on this Mac.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start coaching" })).toBeNull();
+    const footer = screen.getByText("Your training data stays on this Mac.");
+    expect(footer.closest('[data-coach-card="setup"]')).not.toBeNull();
     expect(
       screen.queryByText(
         "Not medical advice, and not a substitute for a doctor or a certified coach.",
@@ -340,7 +334,7 @@ describe("setup card", () => {
     settings.controller.dispose();
   });
 
-  it("outlines AI changes in the gate and gives connected Intervals only Delete", async () => {
+  it("keeps the Settings AI Change trigger quiet and gives connected Intervals only Delete", async () => {
     bindCredentialPort();
     const wizard = mountWizard({ bridge: readyEverythingBridge() });
     await wizard.open();
@@ -349,7 +343,7 @@ describe("setup card", () => {
       expect(rowState("training")).toBe("ready");
     });
 
-    expect(trigger("ai").className).toContain("border-input");
+    expect(trigger("ai").className).toBe(cn(buttonVariants({ variant: "ghost", size: "sm" })));
     expect(document.querySelector('[data-setup-trigger="training"]')).toBeNull();
     const remove = screen.getByRole("button", { name: "Disconnect Intervals.icu" });
     expect(remove).toHaveTextContent("Disconnect");
@@ -397,7 +391,6 @@ describe("setup card", () => {
 
     expect(rowState("ai")).toBe("pending");
     expect(rowSubtitle("ai")).toBe("Powers your coach · sign in to finish");
-    expect(primaryButton()).toBeDisabled();
     expect(setupRow("ai").nextElementSibling).toBe(panel("chatgpt"));
     wizard.controller.dispose();
   });
@@ -654,14 +647,9 @@ describe("setup card", () => {
       const wizard = mountWizard({ bridge });
       await wizard.open();
 
-      expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-        "1 of 2 required ready",
+      expect(rowState("training"), "a sign-in that is not working should not look done").toBe(
+        "attention",
       );
-      expect(primaryButton()).toBeDisabled();
-      expect(
-        rowState("training"),
-        "training row should not look done while the badge says 1 of 2",
-      ).toBe("attention");
       expect(setupRow("training").querySelector('[data-setup-disc="ready"]')).toBeNull();
       expect(rowSubtitle("training")).toBe(NOT_WORKING_SUBTITLE);
       expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
@@ -758,48 +746,25 @@ describe("setup card", () => {
     wizard.controller.dispose();
   });
 
-  it("keeps Start coaching disabled until every requirement is met", async () => {
-    const user = userEvent.setup();
-    const cold = mountWizard({ bridge: coldBridge() });
-    await cold.open();
-    expect(primaryButton()).toBeDisabled();
-    expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-      "0 of 2 required ready",
+  it("uses status color for completion and a quiet brand tint for the optional badge", async () => {
+    const coach = mountWizard({ bridge: coldBridge(), placement: "coach" });
+    await coach.open();
+    const optional = within(setupRow("training")).getByText("Optional");
+    expect(optional.className).toContain("bg-accent");
+    expect(optional.className).toContain("text-accent-foreground");
+    expect(within(setupRow("ai")).getByRole("button", { name: "Choose AI" }).className).toContain(
+      "bg-primary text-primary-foreground",
     );
-    cold.controller.dispose();
-    cold.rendered.unmount();
+    coach.controller.dispose();
+    coach.rendered.unmount();
     resetOnboardingStore();
 
-    const bridge = readyEverythingBridge();
-    const onComplete = vi.fn();
-    const wizard = mountWizard({ bridge, onComplete });
-    await wizard.open();
-    await waitFor(() => {
-      expect(rowState("ai")).toBe("ready");
-    });
-    expect(rowState("training")).toBe("ready");
-    await waitFor(() => {
-      expect(primaryButton()).toBeEnabled();
-      expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-        "2 of 2 required ready",
-      );
-    });
-    await user.click(primaryButton());
-
-    await waitFor(() => {
-      expect(onComplete).toHaveBeenCalledOnce();
-    });
-    wizard.controller.dispose();
-  });
-
-  it("uses status color for completion and a quiet brand tint for the optional badge", async () => {
     const wizard = mountWizard({ bridge: readyEverythingBridge() });
     await wizard.open();
     await waitFor(() => {
       expect(rowState("ai")).toBe("ready");
     });
 
-    expect(primaryButton().className).toContain("bg-primary text-primary-foreground");
     const tick = setupRow("ai").querySelector<HTMLElement>('[data-setup-disc="ready"]');
     expect(tick?.className).toContain("text-ok");
     wizard.controller.dispose();
@@ -809,39 +774,21 @@ describe("setup card", () => {
     const wizard = mountWizard({ bridge: coldBridge() });
     await wizard.open();
 
-    expect(rowIds()).toEqual(["ai", "training", "telegram"]);
+    expect(rowIds()).toEqual(["ai", "training"]);
+    expect(document.querySelector('[data-setup-row="telegram"]')).toBeNull();
     expect(document.querySelector('[data-setup-row="clinician-cleared"]')).toBeNull();
     wizard.controller.dispose();
   });
 
-  it("includes the optional Telegram connection in the gate", async () => {
-    setTelegramSettings(
-      readyTelegramSettings({
-        channel: { desiredState: "enabled", state: "online" },
-        bot: { state: "ready", username: "desktop_coach_bot" },
-        pairing: { state: "unpaired" },
-        credentialConfigured: true,
-        gapWarning: { state: "clear" },
-      }),
-    );
-    const wizard = mountWizard({ bridge: coldBridge() });
-    await wizard.open();
-
-    expect(rowIds()).toEqual(["ai", "training", "telegram"]);
-    expect(setupRow("telegram")).toHaveTextContent("Telegram");
-    expect(setupRow("telegram")).toHaveTextContent("Optional");
-    expect(screen.getByRole("button", { name: "Delete the Telegram connection" })).toBeVisible();
-    wizard.controller.dispose();
-  });
-
-  it("gives the gate a single level-one heading", async () => {
-    const gate = mountWizard({ bridge: coldBridge() });
+  it("gives the Coach card one card heading and Settings one level-two heading", async () => {
+    const gate = mountWizard({ bridge: coldBridge(), placement: "coach" });
     await gate.open();
 
-    const headings = screen.getAllByRole("heading", { level: 1 });
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
+    const headings = screen.getAllByRole("heading", { level: 3 });
     expect(headings).toHaveLength(1);
-    expect(headings[0]).toHaveAttribute("id", "setup-panel-title");
-    expect(headings[0]).toHaveClass("outline-none");
+    expect(headings[0]).toHaveAttribute("id", "setup-panel-title-coach");
+    expect(headings[0]).toHaveTextContent("Connect an AI to get coach replies");
 
     gate.controller.dispose();
     gate.rendered.unmount();
@@ -853,7 +800,7 @@ describe("setup card", () => {
     expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
     expect(screen.getByRole("heading", { level: 2, name: "Setup" })).toHaveAttribute(
       "id",
-      "setup-panel-title",
+      "setup-panel-title-settings",
     );
     settings.controller.dispose();
   });
@@ -890,7 +837,6 @@ describe("setup card", () => {
     expect(setupRow("ai").textContent).toContain("AI that powers your coach");
     expect(rowSubtitle("ai")).toBe("Required — Enduragent doesn't include one");
     expect(trigger("ai").textContent).toBe("Choose");
-    expect(primaryButton()).toBeDisabled();
     wizard.controller.dispose();
   });
 
@@ -1318,12 +1264,11 @@ describe("setup card", () => {
     wizard.controller.dispose();
   });
 
-  it("keeps the footer privacy note visible while Start coaching is blocked", async () => {
-    const wizard = mountWizard({ bridge: coldBridge() });
+  it("keeps the footer privacy note visible in the Coach card while no AI is saved", async () => {
+    const wizard = mountWizard({ bridge: coldBridge(), placement: "coach" });
     await wizard.open();
 
-    expect(primaryButton()).toBeDisabled();
-    expect(screen.getByText(FOOTER_NOTE).className).toContain("ml-auto");
+    expect(screen.getByText(FOOTER_NOTE).closest("[data-setup-footer]")).not.toBeNull();
     expect(document.querySelector("[data-setup-outstanding]")).toBeNull();
     wizard.controller.dispose();
   });
@@ -1336,10 +1281,7 @@ describe("setup card", () => {
     }));
     const missing = mountWizard({ bridge: missingBridge });
     await missing.open();
-    expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-      "2 of 2 required ready",
-    );
-    expect(rowState("training"), "training row should agree with the 2 of 2 badge").toBe("ready");
+    expect(rowState("training"), "saved rides count as training data").toBe("ready");
     expect(setupRow("training").querySelector('[data-setup-disc="ready"]')).not.toBeNull();
     expect(rowSubtitle("training")).toBe(LOCAL_RIDES_SUBTITLE);
     expect(trigger("training").textContent).toBe("Connect");
@@ -1501,7 +1443,9 @@ describe("setup card accessibility", () => {
     });
     expect(errorAnnouncer()).toBe(announcer);
     expect(announcer?.textContent).toBe("Intervals.icu didn’t accept the sign-in. Sign in again.");
-    expect(document.querySelector("#onboarding-error")?.hasAttribute("aria-live")).toBe(false);
+    expect(document.querySelector("#onboarding-error-settings")?.hasAttribute("aria-live")).toBe(
+      false,
+    );
     wizard.controller.dispose();
   });
 
@@ -1527,7 +1471,9 @@ describe("setup card accessibility", () => {
     await waitFor(() => {
       expect(wizard.controller.state().fixedError).toBe("invalid-input");
     });
-    expect(passwordInput("anthropic").getAttribute("aria-describedby")).toBe("onboarding-error");
+    expect(passwordInput("anthropic").getAttribute("aria-describedby")).toBe(
+      "onboarding-error-settings",
+    );
     wizard.controller.dispose();
   });
 
@@ -1634,7 +1580,6 @@ describe("setup card accessibility", () => {
 
     const compactCopy = [
       setupRow("ai").querySelector("[data-setup-row-title]")?.nextElementSibling,
-      screen.getByText(FOOTER_NOTE),
       document.querySelector('[data-slot="info-tooltip-trigger"]'),
     ];
     for (const element of compactCopy) {
@@ -1645,6 +1590,7 @@ describe("setup card accessibility", () => {
       expect(element.className).toContain("border-input");
       expect(element.className).not.toContain("border-line-2");
     }
+    expect(FOOTER_NOTE).toBe("Your training data stays on this Mac.");
 
     await openLaneMenu(user);
     expect(within(laneMenu() as HTMLElement).getByText(SETUP_MENU_LABEL).className).toContain(

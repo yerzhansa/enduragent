@@ -7,7 +7,10 @@ import {
   planChangePendingCheck,
   type ChatTranscriptItemView,
 } from "../../state/chat-slice";
+import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
+import { CoachSetupCard } from "../onboarding/CoachSetupCard";
+import { CoachSetupReceipt, RidesChip } from "../onboarding/CoachSetupTimeline";
 import { CoachDecisionPanel } from "./CoachDecisionPanel";
 import { localTodayDateKey } from "../../calendar/dates";
 import {
@@ -111,6 +114,8 @@ export function ConversationTimeline(props: {
   const planning = useEnduragentStore((state) => state.planSurface.value);
   const library = useEnduragentStore((state) => state.planLibrary.value);
   const planChange = useEnduragentStore((state) => state.planChange);
+  const setup = useEnduragentStore(coachSetup);
+  const coachShown = useEnduragentStore((state) => state.activeView === "chat");
   const pendingPlanChangeCheck = planChangePendingCheck(planChange, library);
   const items =
     timeline.length > 0
@@ -159,6 +164,26 @@ export function ConversationTimeline(props: {
         ...(change.status === "pending" ? { pinned: true as const } : {}),
       });
     }
+  }
+  for (const receipt of setup.receipts) {
+    projections.push({
+      projection: { kind: "receipt", id: receipt.kind },
+      value: <CoachSetupReceipt receipt={receipt} />,
+      occurredAtMs: receipt.occurredAtMs,
+    });
+  }
+  if (setup.setupCard !== null && coachShown) {
+    projections.push({
+      projection: { kind: "setup" },
+      value: <CoachSetupCard view={setup.setupCard} />,
+      occurredAtMs: null,
+    });
+  } else if (setup.ridesChip) {
+    projections.push({
+      projection: { kind: "rides-chip" },
+      value: <RidesChip />,
+      occurredAtMs: null,
+    });
   }
   if (coachProgress !== null) {
     projections.push({
@@ -213,7 +238,9 @@ export function ConversationTimeline(props: {
         firstDateKey={
           firstDivider?.kind === "divider" && firstDivider.divider.kind === "day"
             ? firstDivider.divider.dateKey
-            : null
+            : rows.length > 0 && setup.setupCard !== null
+              ? todayDateKey
+              : null
         }
       />
       <div className="chat-messages grid gap-7">

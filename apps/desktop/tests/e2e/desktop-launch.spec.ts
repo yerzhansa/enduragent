@@ -7,14 +7,13 @@ test("launches a deterministic isolated desktop shell", async ({ desktop }) => {
   const shell = desktop.page.locator("[data-shell]");
   await expect(shell).toBeVisible();
   await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
-  await expect(shell).toHaveAttribute("data-shell", /^(app|gate)$/);
+  await expect(shell).toHaveAttribute("data-shell", "app");
   await expect(desktop.page.locator("body")).not.toContainText(desktop.paths.athleteHome);
   await expect
     .poll(() => desktop.application.evaluate(({ app }) => app.getPath("userData")))
     .toBe(desktop.paths.userData);
 });
 
-// Playwright collects fixtures from object destructuring; `{}` is required when none are used.
 // oxlint-disable-next-line no-empty-pattern
 test("traces hidden desktop startup through its first navigation", async ({}, testInfo) => {
   const fixture = await launchDesktopFixture({

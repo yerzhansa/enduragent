@@ -6,6 +6,7 @@ import {
   type RunningDesktopFixture,
 } from "../../helpers/desktop-fixture.js";
 import { desktopFixtureWindowHidden } from "../../helpers/desktop-fixture-launch-args.js";
+import { expectOpenOnCoach } from "../../helpers/coach-setup.js";
 
 const token = "f".repeat(43);
 
@@ -88,6 +89,8 @@ function createFirstRunScript(): DesktopFixtureScript {
           return response({ decision: null });
         case "getChatQueue":
           return response({ schemaVersion: 1, revision: 0, items: [] });
+        case "listPlanningRequests":
+          return response({ deliveries: [], planCreation: null });
         default:
           throw new Error(`Unexpected Coach request: ${request.method}`);
       }
@@ -127,7 +130,7 @@ export const test = base.extend<FirstRunDesktopFixtures & FirstRunDesktopOptions
       await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
       const shell = page.locator("[data-shell]");
       await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
-      await expect(shell).toHaveAttribute("data-shell", "gate");
+      await expectOpenOnCoach(page);
       await use({ page });
     } finally {
       const failed = testInfo.status !== testInfo.expectedStatus;

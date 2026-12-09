@@ -7,6 +7,12 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import {
+  coachSetupCard,
+  expectOpenOnCoach,
+  openCoachApiKeyPanel,
+  openView,
+} from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "q".repeat(43);
@@ -271,12 +277,12 @@ test("Setup saves an API key once the athlete unlocks the Keychain the app start
 }, testInfo) => {
   const { page, fixture } = desktop;
   const shell = page.locator("[data-shell]");
-  const badge = page.locator("[data-setup-readiness]");
-  const aiRow = page.locator('[data-setup-row="ai"]');
-  const panel = page.locator('[data-setup-panel="api-key"]');
+  const card = coachSetupCard(page);
+  const coachAiRow = card.locator('[data-setup-row="ai"]');
 
-  await expect(shell).toHaveAttribute("data-shell", "gate");
-  await expect(badge).toHaveText("1 of 2 required ready");
+  await expectOpenOnCoach(page);
+  await expect(coachAiRow).toHaveAttribute("data-state", "pending");
+  await expect(card.locator('[data-setup-row="training"]')).toHaveCount(0);
   await expect
     .poll(() => fixture.readCapturedSurface("stderr"), {
       message: "precondition: the app should have started with the Keychain locked",
@@ -286,20 +292,16 @@ test("Setup saves an API key once the athlete unlocks the Keychain the app start
   await page.waitForTimeout(STEP_HOLD_MS);
 
   await desktop.unlockKeychain();
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  await expect(panel).toBeVisible();
-  await page.locator('input[data-slot="anthropic"]').fill(ANTHROPIC_KEY);
+  const panel = await openCoachApiKeyPanel(page);
+  await panel.locator('input[data-slot="anthropic"]').fill(ANTHROPIC_KEY);
   await page.screenshot({ path: testInfo.outputPath("setup-key-pasted.png") });
   await page.waitForTimeout(STEP_HOLD_MS);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
+  await panel.getByRole("button", { name: "Save API key", exact: true }).click();
 
   const outcome = async (): Promise<string> => {
     const refusal = page.getByText(ENCRYPTION_UNAVAILABLE);
     if ((await refusal.count()) > 0) return `refused: ${ENCRYPTION_UNAVAILABLE}`;
-    const saved =
-      (await panel.count()) === 0 && (await aiRow.getAttribute("data-state")) === "ready";
-    return saved ? "saved" : "pending";
+    return (await card.count()) === 0 ? "saved" : "pending";
   };
   await expect
     .poll(outcome, {
@@ -309,13 +311,16 @@ test("Setup saves an API key once the athlete unlocks the Keychain the app start
     })
     .toBe("saved");
   await page.screenshot({ path: testInfo.outputPath("setup-key-saved.png") });
+  await expect(shell).toHaveAttribute("data-shell", "app");
+  await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
 
+  await openView(page, "Settings");
+  const aiRow = page.locator('[data-setup-host="settings"] [data-setup-row="ai"]');
+  await expect(aiRow).toHaveAttribute("data-state", "ready");
   await expect(aiRow.locator("[data-setup-row-title]")).toHaveText("API key");
   await expect(aiRow.locator("[data-setup-row-subtitle]")).toHaveText(
     "Connected · powers your coach",
   );
-  await expect(badge).toHaveText("2 of 2 required ready");
-  await expect(page.getByRole("button", { name: "Start coaching", exact: true })).toBeEnabled();
   expect(desktop.coach.llmRequests).toContainEqual(
     expect.objectContaining({ provider: "anthropic", api_key: ANTHROPIC_KEY }),
   );

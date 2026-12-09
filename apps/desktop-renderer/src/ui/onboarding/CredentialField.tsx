@@ -1,10 +1,16 @@
 import { useEffect, useRef, type ReactElement } from "react";
 import type { DesktopCredentialSlot } from "../../onboarding/constants";
 import { registerCredentialDraft, releaseCredentialDraft } from "../../state/credential-drafts";
-import { SETUP_FIELD_CLASS, SETUP_LABEL_CLASS } from "./SetupCard";
+import {
+  placementId,
+  SETUP_FIELD_CLASS,
+  SETUP_LABEL_CLASS,
+  type SetupPlacement,
+} from "./SetupCard";
 
 export function CredentialField(props: {
   readonly slot: DesktopCredentialSlot;
+  readonly placement: SetupPlacement;
   readonly label: string;
   readonly disabled: boolean;
   readonly describedBy?: string;
@@ -12,16 +18,17 @@ export function CredentialField(props: {
 }): ReactElement {
   const input = useRef<HTMLInputElement>(null);
   const slot = props.slot;
-  const id = `credential-${slot}`;
+  const placement = props.placement;
+  const id = placementId(`credential-${slot}`, placement);
   const onEnter = props.onEnter;
 
   useEffect(() => {
     const element = input.current;
-    registerCredentialDraft(slot, element);
+    registerCredentialDraft(slot, placement, element);
     return () => {
-      releaseCredentialDraft(slot, element);
+      releaseCredentialDraft(slot, placement, element);
     };
-  }, [slot]);
+  }, [placement, slot]);
 
   return (
     <div>

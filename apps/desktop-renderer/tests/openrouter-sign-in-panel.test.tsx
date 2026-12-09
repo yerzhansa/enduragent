@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OpenRouterSignInResult } from "../src/onboarding/bridge";
 import { deleteDetailMessage } from "../src/settings/credential-delete-copy";
 import { useEnduragentStore } from "../src/state/store";
-import { SetupPanel } from "../src/ui/onboarding/OnboardingWizard";
+import { SettingsSetupPanel } from "../src/ui/onboarding/SettingsSetupPanel";
 import { renderLocalized } from "./language-harness";
 import {
   TEST_LLM_CONFIGURATION,
@@ -261,10 +261,10 @@ describe("OpenRouter sign-in panel", () => {
 
   it("reads the credit status again when the Settings setup panel opens", async () => {
     const bridge = bridgeWith({ active: "openrouter", statuses: [ACTIVE] });
-    const wizard = mountWizard({ bridge });
+    const wizard = mountWizard({ bridge, placement: "coach" });
     await wizard.open();
     await waitFor(() => expect(bridge.openRouterCreditStatus).toHaveBeenCalledOnce());
-    const settings = renderLocalized(<SetupPanel placement="settings" />);
+    const settings = renderLocalized(<SettingsSetupPanel />);
     await waitFor(() => expect(bridge.openRouterCreditStatus).toHaveBeenCalledTimes(2));
     settings.unmount();
     wizard.controller.dispose();

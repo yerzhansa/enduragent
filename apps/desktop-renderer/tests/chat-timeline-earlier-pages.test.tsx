@@ -100,7 +100,7 @@ function bootChat(
     refreshTrainingContext: vi.fn(async () => {}),
     refreshSpend: vi.fn(async () => {}),
     readTimelinePage,
-    canChat: () => true,
+    canDrain: () => true,
   });
   const actions = stubActions();
   Object.assign(actions, {

@@ -4,6 +4,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { coachSetupCard, connectApiKeyInCoach, expectOpenOnCoach } from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "r".repeat(43);
@@ -169,15 +170,9 @@ class ScriptedCoach {
 async function finishSetupWithSavedKey(page: Page): Promise<void> {
   const shell = page.locator("[data-shell]");
   await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
-  await page.locator('input[data-slot="anthropic"]').fill(ANTHROPIC_KEY);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready");
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
+  await expectOpenOnCoach(page);
+  await connectApiKeyInCoach(page, { slot: "anthropic", key: ANTHROPIC_KEY });
+  await expect(coachSetupCard(page)).toHaveCount(0);
   await expect(shell).toHaveAttribute("data-shell", "app");
 }
 

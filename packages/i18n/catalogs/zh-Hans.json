@@ -1120,6 +1120,53 @@
       "status": "正在检查初始设置…",
       "subtitle": "正在读取此电脑上已保存的连接。刚启动时可能需要稍等。"
     },
+    "coach": {
+      "ai": {
+        "choose": "选择 AI",
+        "subtitle": "选择为教练撰写回复的 AI，包括免费选项。",
+        "title": "教练 AI"
+      },
+      "eyebrow": "设置教练",
+      "picker": {
+        "apiKey": "改用 API 密钥",
+        "chatgpt": {
+          "action": "使用 {{chatgpt}} 登录",
+          "hint": "适用于 {{chatgpt}} Plus 或 Pro 方案。"
+        },
+        "claude": {
+          "action": "使用 {{claudeCode}}",
+          "badge": "已在 {{computer}} 上找到",
+          "hint": "使用 {{computer}} 上的 Claude 订阅，无需密钥。"
+        },
+        "openrouter": {
+          "action": "使用 {{openrouter}} 免费登录",
+          "badge": "推荐",
+          "hint": "免费账号，无需银行卡。",
+          "infoNote": "{{openrouter}} 会通过 {{computer}} 上的私有地址（localhost）将你带回此处。授权页面会设置 10 美元的消费上限，你可以更改。",
+          "infoStep1": "{{openrouter}} 会在浏览器中打开。",
+          "infoStep2": "使用 Google、GitHub 或邮箱创建免费账号。",
+          "infoStep3": "授权后会直接返回此处。",
+          "infoTitle": "{{openrouter}} 登录方式"
+        },
+        "title": "选择教练使用的 AI"
+      },
+      "receipt": {
+        "ai": "教练 AI 已连接：{{provider}}",
+        "training": "训练数据已连接：{{source}}",
+        "trainingFiles": "训练数据已添加：骑行文件"
+      },
+      "rides": {
+        "dismiss": "关闭"
+      },
+      "title": "连接 AI 以获取教练回复",
+      "training": {
+        "connect": "连接 {{intervalsLower}}",
+        "importFiles": "导入骑行文件",
+        "optional": "可选",
+        "subtitle": "添加骑行记录，获取基于训练情况的建议。",
+        "title": "训练数据"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} 无法完成对 {{computer}} 上 {{claudeCode}} 的检查。",
       "configurationUnavailable": "教练选项暂时不可用。请重新查看初始设置区域。",

@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
 import type { OpenRouterSignInView } from "../../onboarding/openrouter-sign-in";
 import { OPENROUTER_COPY } from "./copy";
-import { SETUP_LINK_BUTTON } from "./SetupCard";
+import { SETUP_LINK_BUTTON, type SetupPlacement } from "./SetupCard";
 import { SetupError, SetupSubPanel } from "./SetupRow";
 
 export type OpenRouterPanelState =
@@ -137,6 +137,7 @@ export function openRouterPanelState(
 export function OpenRouterPanel(props: {
   readonly surface: OnboardingSurfaceState;
   readonly actions: OnboardingActions | null;
+  readonly placement: SetupPlacement;
   readonly state: OpenRouterPanelState;
   readonly controlsDisabled: boolean;
   readonly onRevert: () => void;
@@ -156,7 +157,7 @@ export function OpenRouterPanel(props: {
     readingCode ||
     (action.run === "cancel" ? false : props.controlsDisabled || activating);
   return (
-    <SetupSubPanel name="openrouter">
+    <SetupSubPanel name="openrouter" placement={props.placement}>
       <div
         className="flex min-w-0 flex-wrap items-center gap-x-7 gap-y-3"
         data-openrouter-state={props.state}
@@ -224,7 +225,7 @@ export function OpenRouterPanel(props: {
           {say(action.label)}
         </Button>
       ))}
-      <SetupError surface={props.surface} section="provider" />
+      <SetupError surface={props.surface} section="provider" placement={props.placement} />
     </SetupSubPanel>
   );
 }

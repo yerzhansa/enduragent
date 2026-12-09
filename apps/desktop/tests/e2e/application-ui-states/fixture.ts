@@ -51,23 +51,6 @@ async function evaluateWhen<T>(
   `);
 }
 
-async function clickSelector(
-  fixture: RunningDesktopFixture,
-  selector: string,
-  description: string,
-): Promise<void> {
-  await evaluateWhen<boolean>(
-    fixture,
-    `(() => {
-      const element = document.querySelector(${JSON.stringify(selector)});
-      if (!(element instanceof HTMLButtonElement) || element.disabled) return false;
-      element.click();
-      return true;
-    })()`,
-    description,
-  );
-}
-
 async function clickExactText(
   fixture: RunningDesktopFixture,
   selector: string,
@@ -331,20 +314,25 @@ export async function launchApplicationUiHarness(input: {
       `(() => {
         const shell = document.querySelector("[data-shell]");
         return shell?.getAttribute("data-onboarding") === "settled" &&
-          shell.getAttribute("data-shell") === "gate" &&
+          shell.getAttribute("data-shell") === "app" &&
+          document.querySelector('[data-coach-card="rides-chip"]') !== null &&
           document.documentElement.getAttribute("data-theme") === ${JSON.stringify(input.colorScheme)};
       })()`,
-      "the setup gate",
+      "Coach asking for rides",
     );
-    await clickSelector(fixture, '[data-setup-trigger="training"]', "the training setup action");
-    await clickExactText(fixture, "button", "Sign in with Intervals.icu");
+    await clickExactText(fixture, '[data-coach-card="rides-chip"] button', "Connect intervals.icu");
+    await clickExactText(
+      fixture,
+      '[data-setup-host="settings"] [data-setup-panel="training"] button',
+      "Sign in with Intervals.icu",
+    );
     await approveIntervalsSignIn(authorizeLog);
     await evaluateWhen<boolean>(
       fixture,
-      `document.querySelector('[data-setup-row="training"] [data-setup-disc="ready"]') !== null`,
+      `document.querySelector('[data-setup-host="settings"] [data-setup-row="training"] [data-setup-disc="ready"]') !== null`,
       "the connected training account",
     );
-    await clickExactText(fixture, "button", "Start coaching");
+    await clickExactText(fixture, 'nav[aria-label="Main navigation"] button', "Coach");
     await evaluateWhen<boolean>(
       fixture,
       `(() => {
@@ -360,7 +348,7 @@ export async function launchApplicationUiHarness(input: {
     const diagnostic = await fixture
       .evaluate(`
         return {
-          readiness: document.querySelector("[data-setup-readiness]")?.textContent?.trim(),
+          view: document.querySelector("[data-shell]")?.getAttribute("data-view"),
           training: document.querySelector('[data-setup-row="training"]')?.textContent?.replace(/\\s+/gu, " ").trim(),
           errors: Array.from(document.querySelectorAll("[role=status]"))
             .map((element) => element.textContent?.replace(/\\s+/gu, " ").trim())

@@ -20,6 +20,7 @@ import {
 import { useEnduragentStore } from "../../state/store";
 import { intervalsPastedKeyRetired } from "../../state/sync-slice";
 import {
+  COACH_SETUP_COPY,
   IMPORT_FILES_LABEL,
   INTERVALS_PANEL_HINT,
   RETRY_SAVED_KEYS_LABEL,
@@ -46,9 +47,8 @@ import {
   CredentialDeleteButton,
   CredentialDeleteConfirmation,
 } from "../settings/CredentialsSection";
-import { SETUP_LINK_BUTTON } from "./SetupCard";
+import { placementId, SETUP_LINK_BUTTON, type SetupPlacement } from "./SetupCard";
 import { SetupError, SetupRow, SetupSubPanel, type SetupRowStatus } from "./SetupRow";
-import type { SetupPlacement } from "./OnboardingWizard";
 
 type TrainingRowState =
   | "checking"
@@ -129,7 +129,8 @@ export function TrainingRow(props: {
   readonly placement: SetupPlacement;
 }): ReactElement {
   const { say } = usePhrasebook();
-  const { surface, actions } = props;
+  const { surface, actions, placement } = props;
+  const coach = placement === "coach";
   const wizard = surface.wizard;
   const busy = wizard.busy;
   const credentialSettings = useEnduragentStore((state) => state.settings.credentials);
@@ -163,7 +164,7 @@ export function TrainingRow(props: {
   const retryRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusHeadingAfterOpen = useRef<"delete" | "trigger" | null>(null);
-  const panelId = "onboarding-training-panel";
+  const panelId = placementId("onboarding-training-panel", placement);
   const signInPanelOpen =
     (!connected || rejected || pastedKey || signInAgainRequested) && open && !repairRequired;
   const credentialFocus = "focus" in credentialSettings ? credentialSettings.focus : null;
@@ -249,9 +250,11 @@ export function TrainingRow(props: {
     ];
   const row = TRAINING_ROW_STATES[rowState];
   const subtitle = say(
-    rowState === "connected" && athleteName !== null
-      ? trainingConnectedAsSubtitle(athleteName)
-      : row.subtitle,
+    coach && rowState === "missing"
+      ? COACH_SETUP_COPY.trainingSubtitle
+      : rowState === "connected" && athleteName !== null
+        ? trainingConnectedAsSubtitle(athleteName)
+        : row.subtitle,
   );
 
   const connect = (): void => {
@@ -302,11 +305,11 @@ export function TrainingRow(props: {
             size="sm"
             disabled={controlsDisabled}
             aria-expanded={open}
-            aria-label={say(TRAINING_TRIGGER_LABELS.disconnected)}
+            {...(coach ? {} : { "aria-label": say(TRAINING_TRIGGER_LABELS.disconnected) })}
             {...(open ? { "aria-controls": panelId } : {})}
             onClick={togglePanel}
           >
-            {say("setup.training.connect")}
+            {coach ? say(COACH_SETUP_COPY.connectIntervals) : say("setup.training.connect")}
           </Button>
         );
     }
@@ -314,21 +317,48 @@ export function TrainingRow(props: {
   const rowActions = row.actions.map((action) => (
     <Fragment key={action}>{actionButton(action)}</Fragment>
   ));
+  if (coach && rowState === "missing") {
+    rowActions.push(
+      <Button
+        key="import"
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={controlsDisabled}
+        onClick={() => actions?.chooseImportFiles()}
+      >
+        {say(COACH_SETUP_COPY.importFiles)}
+      </Button>,
+    );
+  }
 
   return (
     <>
       <SetupRow
         id="training"
+        placement={placement}
         status={row.disc}
-        title={TRAINING_ROW_TITLE}
+        title={coach ? say(COACH_SETUP_COPY.trainingTitle) : TRAINING_ROW_TITLE}
+        {...(coach ? { badge: say(COACH_SETUP_COPY.optional) } : {})}
         subtitle={subtitle}
-        info={
-          <InfoTooltip label={say(TRAINING_ROW_TOOLTIP.label)} title={TRAINING_ROW_TOOLTIP.lead}>
-            {say(TRAINING_ROW_TOOLTIP.body)}
-          </InfoTooltip>
-        }
+        {...(coach
+          ? {}
+          : {
+              info: (
+                <InfoTooltip
+                  label={say(TRAINING_ROW_TOOLTIP.label)}
+                  title={TRAINING_ROW_TOOLTIP.lead}
+                >
+                  {say(TRAINING_ROW_TOOLTIP.body)}
+                </InfoTooltip>
+              ),
+            })}
         trailing={
-          rowActions.length > 1 ? (
+          coach ? (
+            rowActions.length === 0 ? null : (
+              rowActions
+            )
+          ) : rowActions.length > 1 ? (
             <div className="flex flex-wrap items-center justify-end gap-2">{rowActions}</div>
           ) : (
             rowActions
@@ -337,7 +367,7 @@ export function TrainingRow(props: {
       />
       <CredentialDeleteConfirmation credential="intervals-icu" />
       {signInPanelOpen ? (
-        <SetupSubPanel name="training" id={panelId}>
+        <SetupSubPanel name="training" id={panelId} placement={placement}>
           <h3
             ref={headingRef}
             tabIndex={-1}
@@ -388,7 +418,7 @@ export function TrainingRow(props: {
               </Button>
             </div>
           </div>
-          {signInPhase === "idle" ? (
+          {signInPhase === "idle" && !coach ? (
             <Button
               type="button"
               variant="link"
@@ -414,11 +444,11 @@ export function TrainingRow(props: {
               {say(TRAINING_REOPEN_SIGN_IN_LABEL)}
             </Button>
           ) : null}
-          <SetupError surface={surface} section="training" />
+          <SetupError surface={surface} section="training" placement={placement} />
         </SetupSubPanel>
       ) : null}
       {connected && !signInPanelOpen && (retryable || ownsError) ? (
-        <SetupSubPanel name="training-recovery">
+        <SetupSubPanel name="training-recovery" placement={placement}>
           {retryable ? (
             <Button
               ref={retryRef}
@@ -436,12 +466,12 @@ export function TrainingRow(props: {
               {say(RETRY_SAVED_KEYS_LABEL)}
             </Button>
           ) : null}
-          <SetupError surface={surface} section="training" />
+          <SetupError surface={surface} section="training" placement={placement} />
         </SetupSubPanel>
       ) : null}
       {!connected && !open && ownsError ? (
-        <SetupSubPanel name="training-error">
-          <SetupError surface={surface} section="training" />
+        <SetupSubPanel name="training-error" placement={placement}>
+          <SetupError surface={surface} section="training" placement={placement} />
         </SetupSubPanel>
       ) : null}
     </>

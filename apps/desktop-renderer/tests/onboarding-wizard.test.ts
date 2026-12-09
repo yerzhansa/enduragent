@@ -21,12 +21,14 @@ import {
 } from "../src/onboarding/bridge";
 
 const SETUP_SOURCES = [
-  "OnboardingWizard.tsx",
+  "SettingsSetupPanel.tsx",
+  "CoachSetupCard.tsx",
+  "CoachAiPicker.tsx",
+  "CoachSetupTimeline.tsx",
   "SetupCard.tsx",
   "SetupRow.tsx",
   "AiRow.tsx",
   "TrainingRow.tsx",
-  "../../app/SetupGate.tsx",
   "CredentialField.tsx",
   "IntervalsDisclosure.tsx",
 ] as const;
@@ -246,13 +248,17 @@ describe("desktop onboarding wizard", () => {
   });
 
   it("ships the reusable setup block and responsive accessibility hooks", async () => {
-    const [wizard, aiRow, card] = await Promise.all([
-      readFile(new URL("../src/ui/onboarding/OnboardingWizard.tsx", import.meta.url), "utf8"),
+    const [settingsPanel, coachCard, aiRow, card] = await Promise.all([
+      readFile(new URL("../src/ui/onboarding/SettingsSetupPanel.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../src/ui/onboarding/CoachSetupCard.tsx", import.meta.url), "utf8"),
       readFile(new URL("../src/ui/onboarding/AiRow.tsx", import.meta.url), "utf8"),
       readFile(new URL("../src/ui/onboarding/SetupCard.tsx", import.meta.url), "utf8"),
     ]);
-    expect(wizard).toContain("export function SetupPanel");
-    expect(wizard).toContain("data-setup-host={props.placement}");
+    const wizard = `${settingsPanel}\n${coachCard}`;
+    expect(settingsPanel).toContain("export function SettingsSetupPanel");
+    expect(settingsPanel).toContain('data-setup-host="settings"');
+    expect(coachCard).toContain("export function CoachSetupCard");
+    expect(coachCard).toContain('data-setup-host="coach"');
     expect(wizard).not.toContain('title="Setup"');
     expect(wizard).not.toContain("onboarding-dismiss");
     expect(wizard).not.toContain("Dismiss");
@@ -261,7 +267,7 @@ describe("desktop onboarding wizard", () => {
     expect(wizard).not.toContain('event.key === "Escape"');
     expect(wizard).not.toContain('event.key !== "Tab"');
     expect(wizard).not.toContain('placement === "chat"');
-    expect(wizard).toContain("TelegramRow");
+    expect(wizard).not.toContain("TelegramRow");
     expect(wizard).not.toContain("focus-visible:outline");
     expect(wizard).not.toContain("SETUP_DISCLAIMER");
     expect(wizard).toContain('aria-live="polite"');
@@ -277,16 +283,19 @@ describe("desktop onboarding wizard", () => {
 
   it("keeps setup control heights on the shared height tokens", async () => {
     const button = `${buttonVariants({ size: "sm" })} ${buttonVariants({ size: "lg" })}`;
-    const [wizard, telegram] = await Promise.all([
-      readFile(new URL("../src/ui/onboarding/OnboardingWizard.tsx", import.meta.url), "utf8"),
-      readFile(new URL("../src/ui/onboarding/TelegramRow.tsx", import.meta.url), "utf8"),
+    const [settingsPanel, coachCard, picker] = await Promise.all([
+      readFile(new URL("../src/ui/onboarding/SettingsSetupPanel.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../src/ui/onboarding/CoachSetupCard.tsx", import.meta.url), "utf8"),
+      readFile(new URL("../src/ui/onboarding/CoachAiPicker.tsx", import.meta.url), "utf8"),
     ]);
     expect(button).toContain("h-ctl-sm");
     expect(button).toContain("h-ctl-lg");
-    expect(telegram).toContain('size="sm"');
-    expect(wizard).toContain('size="lg"');
-    expect(`${button}\n${wizard}\n${telegram}`).not.toContain("h-[28px]");
-    expect(`${button}\n${wizard}\n${telegram}`).not.toContain("h-[36px]");
+    expect(coachCard).toContain('size="sm"');
+    expect(picker).toContain('size="sm"');
+    expect(settingsPanel).toContain('size="lg"');
+    const sources = `${button}\n${settingsPanel}\n${coachCard}\n${picker}`;
+    expect(sources).not.toContain("h-[28px]");
+    expect(sources).not.toContain("h-[36px]");
   });
 
   it("keeps one field class shared by every setup input", async () => {

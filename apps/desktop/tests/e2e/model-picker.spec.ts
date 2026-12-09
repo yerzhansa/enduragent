@@ -1,4 +1,5 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
+import { openCoachApiKeyPanel } from "../helpers/coach-setup.js";
 import { test as readyTest } from "./fixtures/chat-desktop.js";
 import { expect, test as firstRunTest } from "./fixtures/first-run-desktop.js";
 
@@ -167,11 +168,9 @@ for (const width of WIDTHS) {
     async ({ firstRunDesktop }, info) => {
       const { page } = firstRunDesktop;
       await page.setViewportSize({ width, height: WINDOW_HEIGHT });
-      await page.locator('[data-setup-trigger="ai"]').click();
-      await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-      const panel = page.locator('[data-setup-panel="api-key"]');
-      const providerTrigger = page.locator("#onboarding-llm-provider");
-      const modelTrigger = page.locator("#onboarding-llm-model");
+      const panel = await openCoachApiKeyPanel(page);
+      const providerTrigger = panel.locator("#onboarding-llm-provider-coach");
+      const modelTrigger = panel.locator("#onboarding-llm-model-coach");
       for (const provider of PROVIDERS) {
         await chooseProvider(page, providerTrigger, provider);
         const advanced = panel.locator("details");

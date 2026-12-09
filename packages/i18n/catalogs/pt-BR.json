@@ -1125,6 +1125,53 @@
       "status": "Verificando configuração…",
       "subtitle": "Lendo as conexões já salvas neste computador. Isso pode levar um momento logo após a abertura."
     },
+    "coach": {
+      "ai": {
+        "choose": "Escolher IA",
+        "subtitle": "Escolha a IA que escreve as respostas do seu treinador, incluindo uma opção gratuita.",
+        "title": "IA do treinador"
+      },
+      "eyebrow": "Configure seu treinador",
+      "picker": {
+        "apiKey": "Usar uma chave de API em vez disso",
+        "chatgpt": {
+          "action": "Entrar com {{chatgpt}}",
+          "hint": "Para os planos {{chatgpt}} Plus ou Pro."
+        },
+        "claude": {
+          "action": "Usar {{claudeCode}}",
+          "badge": "Encontrado em {{computer}}",
+          "hint": "Usa sua assinatura do Claude em {{computer}}, sem precisar de chave."
+        },
+        "openrouter": {
+          "action": "Entrar grátis com {{openrouter}}",
+          "badge": "Recomendado",
+          "hint": "Conta gratuita, sem cartão.",
+          "infoNote": "O {{openrouter}} traz você de volta por um endereço privado em {{computer}} (localhost). A página de aprovação define um limite de gastos de US$ 10 que você pode alterar.",
+          "infoStep1": "O {{openrouter}} abre no seu navegador.",
+          "infoStep2": "Crie uma conta gratuita com Google, GitHub ou e-mail.",
+          "infoStep3": "Aprove e você volta direto para cá.",
+          "infoTitle": "Como funciona a entrada com {{openrouter}}"
+        },
+        "title": "Escolha a IA do seu treinador"
+      },
+      "receipt": {
+        "ai": "IA do treinador conectada: {{provider}}",
+        "training": "Dados de treino conectados: {{source}}",
+        "trainingFiles": "Dados de treino adicionados: arquivos de pedalada"
+      },
+      "rides": {
+        "dismiss": "Fechar"
+      },
+      "title": "Conecte uma IA para receber respostas do treinador",
+      "training": {
+        "connect": "Conectar {{intervalsLower}}",
+        "importFiles": "Importar arquivos de pedalada",
+        "optional": "Opcional",
+        "subtitle": "Adicione suas pedaladas para receber conselhos com base no seu treino.",
+        "title": "Dados de treino"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} não conseguiu concluir a verificação do {{claudeCode}} em {{computer}}.",
       "configurationUnavailable": "As opções do treinador não estão disponíveis agora. Verifique a área de configuração novamente.",

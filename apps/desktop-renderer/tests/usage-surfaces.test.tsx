@@ -154,14 +154,28 @@ describe("usage notice card", () => {
     expect(bound.undoTurnOff).toHaveBeenCalledOnce();
   });
 
-  it("waits for setup to finish and disappears once answered", async () => {
-    useEnduragentStore.setState({ onboarding: { ...READY_ONBOARDING, completionRequired: true } });
+  it("waits for the setup status to load and disappears once answered", async () => {
+    useEnduragentStore.setState({ onboarding: CLOSED_ONBOARDING });
     const bound = show(PENDING);
     await renderIn(<UsageNoticeCard placement="composer" />);
     expect(screen.queryByRole("region")).toBeNull();
     expect(bound.noticeShown).not.toHaveBeenCalled();
     act(() => {
-      useEnduragentStore.setState({ onboarding: READY_ONBOARDING });
+      useEnduragentStore.setState({
+        onboarding: {
+          ...CLOSED_ONBOARDING,
+          initialized: true,
+          loading: false,
+          loadUnavailable: true,
+        },
+      });
+    });
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(bound.noticeShown).not.toHaveBeenCalled();
+    act(() => {
+      useEnduragentStore.setState({
+        onboarding: { ...READY_ONBOARDING, readiness: { provider: false, trainingData: false } },
+      });
     });
     expect(screen.getByRole("region")).toBeInTheDocument();
     act(() => {

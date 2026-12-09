@@ -611,7 +611,7 @@ function subject(
   reconnected: CoachClient = first,
   refreshImplementation: () => Promise<void> = async () => {},
   spendRefreshImplementation: () => Promise<void> = async () => {},
-  canChat: () => boolean = () => true,
+  canDrain: () => boolean = () => true,
   settleSubmissions = true,
   initialQueueSnapshot: ChatQueueSnapshot = { schemaVersion: 1, revision: 0, items: [] },
   submitAthleteFeedback?: (
@@ -679,7 +679,7 @@ function subject(
     publishPlanChange: (next) => readPlanChange.mockReturnValue(next),
     openChat,
     refreshSpend,
-    canChat,
+    canDrain,
     initialQueueSnapshot,
     submitAthleteFeedback,
     ...(readTimelinePage === undefined ? {} : { readTimelinePage }),
@@ -725,13 +725,9 @@ async function settleTimers(): Promise<void> {
 }
 
 describe("chat controller", () => {
-  it("keeps submit and queued drain inert while setup is not ready", async () => {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+  it("keeps a message typed with no AI waiting, with no model call, until the AI is ready", async () => {
     let ready = false;
-    const fake = client(replies(() => gate));
+    const fake = client(replies());
     const { controller, states } = subject(
       fake,
       fake,
@@ -741,20 +737,35 @@ describe("chat controller", () => {
       false,
     );
 
-    await controller.submit("Blocked");
+    expect(await controller.submit("Waiting for an AI")).toBe(true);
     expect(chatMessages(fake)).toEqual([]);
+    expect(states.at(-1)?.queued.map((item) => item.text)).toEqual(["Waiting for an AI"]);
 
     ready = true;
-    const first = controller.submit("Allowed");
-    await Promise.resolve();
-    await controller.submit("Queued");
-    ready = false;
-    release();
-    await first;
+    await Promise.all([controller.resume(), controller.resume()]);
 
-    expect(chatMessages(fake)).toEqual(["Allowed\n\nQueued"]);
+    expect(chatMessages(fake)).toEqual(["Waiting for an AI"]);
     await vi.waitFor(() => expect(states.at(-1)?.queued).toEqual([]));
-    expect(states.at(-1)?.queued).toEqual([]);
+    await controller.resume();
+    expect(chatMessages(fake)).toEqual(["Waiting for an AI"]);
+  });
+
+  it("starts Coach before any AI is ready without calling the model", async () => {
+    const fake = client(replies());
+    const { controller } = subject(
+      fake,
+      fake,
+      async () => {},
+      async () => {},
+      () => false,
+    );
+
+    await controller.start();
+
+    const methods = vi.mocked(fake.call).mock.calls.map(([method]) => method);
+    expect(methods).toContain("getCoachDecision");
+    expect(methods).not.toContain("resumeChatQueue");
+    expect(chatMessages(fake)).toEqual([]);
   });
 
   it("resumes a readiness-blocked queue exactly once", async () => {

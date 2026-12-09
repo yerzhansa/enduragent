@@ -156,7 +156,7 @@ describe("Coach page follows the newest message", () => {
       refreshTrainingContext: vi.fn(async () => {}),
       refreshSpend: vi.fn(async () => {}),
       readTimelinePage,
-      canChat: () => true,
+      canDrain: () => true,
     });
     act(() => {
       useEnduragentStore.getState().bindChatActions(stubActions());

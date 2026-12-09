@@ -4,6 +4,14 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import {
+  coachSetupCard,
+  dropRideFile,
+  expectOpenOnCoach,
+  fillApiKeyPanel,
+  openCoachApiKeyPanel,
+  ridesChip,
+} from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
@@ -228,18 +236,6 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function dropRideFile(page: Page, path: string): Promise<void> {
-  const session = await page.context().newCDPSession(page);
-  const data = { items: [], files: [path], dragOperationsMask: 1 };
-  try {
-    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
-      await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
-    }
-  } finally {
-    await session.detach();
-  }
-}
-
 async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
@@ -255,23 +251,19 @@ test("Stop ends the reply at once after a Coach model change made while it strea
   const shell = page.locator("[data-shell]");
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 
-  await expect(shell).toHaveAttribute("data-shell", "gate", { timeout: 45_000 });
-  await dropRideFile(page, rideFile);
-  await page.locator('[data-setup-trigger="ai"]').click();
-  await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
-  const panel = page.locator('[data-setup-panel="api-key"]');
-  await expect(panel).toBeVisible();
+  await expectOpenOnCoach(page);
+  const panel = await openCoachApiKeyPanel(page);
   await shot("01-key-panel");
-  await page.locator("#onboarding-llm-provider").click();
-  await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
-  await page.locator('input[data-slot="deepseek"]').fill(DEEPSEEK_KEY);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.locator("[data-setup-readiness]")).toHaveText("2 of 2 required ready", {
-    timeout: 30_000,
+  await fillApiKeyPanel(page, panel, "coach", {
+    provider: "DeepSeek",
+    slot: "deepseek",
+    key: DEEPSEEK_KEY,
   });
+  await expect(coachSetupCard(page)).toHaveCount(0, { timeout: 30_000 });
+  await expect(ridesChip(page)).toBeVisible();
+  await dropRideFile(page, rideFile);
+  await expect(ridesChip(page)).toHaveCount(0, { timeout: 30_000 });
   await shot("02-ready");
-  await page.getByRole("button", { name: "Start coaching", exact: true }).click();
   await expect(shell).toHaveAttribute("data-shell", "app");
 
   const box = page.getByRole("combobox", { name: "Message your coach" });
