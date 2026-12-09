@@ -326,7 +326,7 @@ test.describe("Ask the coach after another button made the Chat draft", () => {
           .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
           .click();
         await expect(composer).toHaveValue(
-          /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+          /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
         );
         await expect(changeBar).toContainText("Your earlier draft comes back after this change.");
         await expectQuestionInView(page, await composer.inputValue());

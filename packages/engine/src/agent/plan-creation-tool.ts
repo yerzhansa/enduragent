@@ -7,6 +7,7 @@ import {
 } from "@enduragent/coach-contract";
 import { z } from "zod";
 import type { PlanCreationPort } from "../host-ports.js";
+import { planChangeRequestEvents } from "./plan-change-request-tool.js";
 import { getTurnContext, type TurnContext } from "./turn-context.js";
 
 export const PLAN_CREATION_TOOL_NAME = "start_plan_creation";
@@ -94,5 +95,6 @@ export function turnEndEvents(context: TurnContext, turnId: string): TurnEvent[]
   return [
     ...(selection === null ? [] : [{ type: "plan-reference" as const, turnId, selection }]),
     ...(openedIn.has(context) ? [{ type: "plan-creation-opened" as const, turnId }] : []),
+    ...planChangeRequestEvents(context, turnId),
   ];
 }

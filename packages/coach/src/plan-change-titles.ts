@@ -6,6 +6,7 @@ export const titles = {
   "hard-weekday": "No hard training on a weekday",
   "weekly-duration": "Limit weekly duration",
   "longest-workout": "Limit the longest Workout",
+  "easy-ride": "Make one ride easy",
   inverse: "Undo the latest Change",
   ftp: "Correct FTP",
   "choose-workout": "Choose a Workout for today",

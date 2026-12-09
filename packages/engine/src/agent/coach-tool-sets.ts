@@ -4,7 +4,7 @@ import {
   CONVERSATION_SEARCH_TOOL_NAME,
   createConversationSearchTool,
 } from "./conversation-search-tool.js";
-import type { ConversationSearchPort, PlanCreationPort } from "../host-ports.js";
+import type { ConversationSearchPort, PlanCreationPort, PlanningReadPort } from "../host-ports.js";
 import {
   PLAN_CREATION_CHANGE_TOOL_NAME,
   PLAN_CREATION_TOOL_NAME,
@@ -12,7 +12,11 @@ import {
   createPlanCreationTool,
 } from "./plan-creation-tool.js";
 import { PLAN_INTAKE_TOOL_NAME, createPlanIntakeTool } from "./plan-intake-tool.js";
-import { PLAN_REFERENCE_TOOL_NAME } from "./plan-reference-tool.js";
+import { PLAN_REFERENCE_TOOL_NAME, createPlanReferenceTool } from "./plan-reference-tool.js";
+import {
+  PLAN_CHANGE_REQUEST_TOOL_NAME,
+  createPlanChangeRequestTool,
+} from "./plan-change-request-tool.js";
 import { traceToolSet } from "./turn-trace.js";
 
 export interface CoachToolSets {
@@ -23,7 +27,7 @@ export interface CoachToolSets {
 export function assembleCoachToolSets(input: {
   readonly sportTools: ToolSet;
   readonly decisionTool: Tool | undefined;
-  readonly planReferenceTool: Tool | undefined;
+  readonly planningRead?: PlanningReadPort;
   readonly conversationSearch?: ConversationSearchPort;
   readonly readTool: (name: string, tool: Tool) => Tool;
   readonly planCreation?: PlanCreationPort;
@@ -33,9 +37,17 @@ export function assembleCoachToolSets(input: {
   const chat: ToolSet = {
     ...input.sportTools,
     ...decision,
-    ...(input.planReferenceTool === undefined
+    ...(input.planningRead === undefined
       ? {}
-      : { [PLAN_REFERENCE_TOOL_NAME]: input.planReferenceTool }),
+      : {
+          [PLAN_REFERENCE_TOOL_NAME]: input.readTool(
+            PLAN_REFERENCE_TOOL_NAME,
+            createPlanReferenceTool({ planning: input.planningRead }),
+          ),
+          [PLAN_CHANGE_REQUEST_TOOL_NAME]: createPlanChangeRequestTool({
+            planning: input.planningRead,
+          }),
+        }),
     ...(input.conversationSearch === undefined
       ? {}
       : {

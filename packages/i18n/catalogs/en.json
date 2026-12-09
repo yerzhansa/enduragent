@@ -1958,7 +1958,7 @@
       },
       "workout": {
         "ask": "Ask the coach to change your Plan",
-        "askDraft": "Please change my {{weekday}} rides:",
+        "askDraft": "Please change my ride on {{date}}:",
         "byFeel": "Targets by feel until an FTP is set.",
         "close": "Close",
         "export": "Export this day’s workouts",

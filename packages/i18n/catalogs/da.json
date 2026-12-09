@@ -2548,7 +2548,7 @@
       },
       "workout": {
         "ask": "Bed træneren om at ændre din træningsplan",
-        "askDraft": "Ændr venligst mine træninger om {{weekday}}en:",
+        "askDraft": "Ændr venligst min træning {{date}}:",
         "byFeel": "Målværdier efter fornemmelse, indtil en FTP er sat.",
         "close": "Luk",
         "export": "Eksportér dagens træninger",

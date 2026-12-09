@@ -62,7 +62,9 @@ async function sendChange(scenario: Scenario, text: string): Promise<void> {
     .getByRole("dialog")
     .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
-  await expect(scenario.page.locator("#message")).toHaveValue(/^Please change my \w+ rides:$/u);
+  await expect(scenario.page.locator("#message")).toHaveValue(
+    /^Please change my ride on \w+, \d{1,2} \w+:$/u,
+  );
   await scenario.page.locator("#message").fill(text);
   await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
 }

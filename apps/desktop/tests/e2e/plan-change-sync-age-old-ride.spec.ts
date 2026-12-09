@@ -115,7 +115,7 @@ test.describe("Sync age counts from the last sync, not the newest ride", () => {
         .click();
       const composer = page.locator("#message");
       await expect(composer).toHaveValue(
-        /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+        /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
       );
       await snap(scenario, "chat-ask-coach");
       await expect(page.getByText(pausedNotice)).toHaveCount(0);

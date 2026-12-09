@@ -17,7 +17,8 @@ const FULL_CARD_INTENTS: ReadonlySet<PlanChangeModel["intent"]["kind"]> = new Se
 
 function sameWorkoutDay(before: PlanChangeWorkout, after: PlanChangeWorkout): number | null {
   if (before.date === null || before.date !== after.date) return null;
-  if (before.kind === "event" || after.kind === "event") return null;
+  if (before.kind === "event" || before.kind !== after.kind || before.name !== after.name)
+    return null;
   return dateKeyOfLocalDay(before.date);
 }
 

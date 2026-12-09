@@ -9,6 +9,7 @@ export interface CalendarText {
   weekRange(startDateKey: number, endDateKey: number): string;
   weekday(isoDay: number): string;
   weekdayLong(dateKey: number): string;
+  weekdayDateLong(dateKey: number): string;
   weekdayDay(dateKey: number): string;
   isoWeekdayOf(dateKey: number): FirstDayOfWeek;
   list(values: readonly string[]): string;
@@ -68,6 +69,8 @@ export function useCalendarText(): CalendarText {
         weekday: "short",
       }),
     weekdayLong: (dateKey) => planDate(isoText(dateKey), { weekday: "long" }),
+    weekdayDateLong: (dateKey) =>
+      planDate(isoText(dateKey), { weekday: "long", day: "numeric", month: "long" }),
     weekdayDay: (dateKey) => planDate(isoText(dateKey), { weekday: "short", day: "numeric" }),
     isoWeekdayOf: isoWeekday,
     list: (values) => format.list(values, { type: "conjunction" }),

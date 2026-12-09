@@ -277,6 +277,70 @@ describe("CoachAgent transcript recording", () => {
     ]);
   });
 
+  const planChangeHarness = (lifecycle: "active" | "draft" | null, answers: unknown[]) =>
+    harness({
+      planningRead: {
+        getPlanningReadModel: async () =>
+          (lifecycle === null
+            ? { schemaVersion: 1, status: "no-plan", asOfDateKey: 20260722, plan: null }
+            : {
+                schemaVersion: 1,
+                status: "ready",
+                asOfDateKey: 20260722,
+                plan: { lifecycle },
+              }) as never,
+      },
+      generate: async (request) => {
+        const change = request.options.tools?.request_plan_change;
+        if (change?.execute === undefined) throw new TypeError("Plan Change tool missing");
+        answers.push(
+          await (change.execute as (input: unknown, options: unknown) => Promise<unknown>)(
+            {},
+            { toolCallId: "tool-1", experimental_context: request.options.context },
+          ),
+        );
+        return result("I sent that to Plan Change below.");
+      },
+    });
+
+  it("hands a typed change to the active Plan to Plan Change with the athlete's own words", async () => {
+    const answers: unknown[] = [];
+    const setup = planChangeHarness("active", answers);
+    const events: TurnEvent[] = [];
+    const athleteText =
+      "Please make next week's Tuesday controlled effort an easy endurance ride instead.";
+
+    await setup.agent.chat("desktop", athleteText, undefined, (event) => events.push(event));
+
+    expect(answers).toEqual([{ status: "requested" }]);
+    expect(events.slice(-2)).toEqual([
+      { type: "plan-change-requested", turnId: "turn-transcript-1", text: athleteText },
+      {
+        type: "final-text",
+        turnId: "turn-transcript-1",
+        text: "I sent that to Plan Change below.",
+      },
+    ]);
+  });
+
+  it.each([
+    { chatId: "desktop", lifecycle: null, status: "no-plan" },
+    { chatId: "desktop", lifecycle: "draft", status: "no-plan" },
+    { chatId: "telegram:42", lifecycle: "active", status: "unavailable" },
+  ] as const)(
+    "requests no Plan Change in $chatId when the Plan is $lifecycle",
+    async ({ chatId, lifecycle, status }) => {
+      const answers: unknown[] = [];
+      const setup = planChangeHarness(lifecycle, answers);
+      const events: TurnEvent[] = [];
+
+      await setup.agent.chat(chatId, "Make Tuesday easy", undefined, (event) => events.push(event));
+
+      expect(answers).toEqual([{ status }]);
+      expect(events.map((event) => event.type)).not.toContain("plan-change-requested");
+    },
+  );
+
   it("keeps Plan creation on the desktop Coach page: a Telegram Plan request opens nothing", async () => {
     const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const }));
     const answers: unknown[] = [];

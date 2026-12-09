@@ -207,6 +207,7 @@ describe("model-only Plan Change checks", () => {
       { kind: "weekly-duration", hours: 6 },
       { kind: "longest-workout", minutes: 90 },
       { kind: "choose-workout", workoutId: "candidate-2" },
+      { kind: "easy-ride", date: "1998-09-15", minutes: 45 },
       {
         kind: "supporting-event",
         operation: "add",
@@ -230,6 +231,22 @@ describe("model-only Plan Change checks", () => {
     const schema = changeTranslationSchema(context);
     for (const intent of intents) expect(schema.safeParse(understood(intent)).success).toBe(true);
     expect(new Set(intents.map((intent) => intent.kind))).toEqual(new Set(supportedChangeKinds));
+  });
+
+  it.each([
+    {
+      text: "Please change my ride on Tuesday 15 December: make it an easy 45 minute endurance ride",
+      intent: { kind: "easy-ride", date: "1998-09-15", minutes: 45 },
+    },
+    {
+      text: "Please make next week's Tuesday controlled effort an easy endurance ride instead.",
+      intent: { kind: "easy-ride", date: "1998-09-15" },
+    },
+  ])("checks one dated ride made easy: $text", async ({ text, intent }) => {
+    const translator = modelReturning(understood(intent));
+    await expect(translateChangeRequest(text, { ...context, translator })).resolves.toEqual(
+      understood(intent),
+    );
   });
 
   it("never offers an FTP Plan Change, and tells the model where the FTP lives", async () => {

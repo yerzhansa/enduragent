@@ -2578,7 +2578,7 @@
       },
       "workout": {
         "ask": "Be tränaren att ändra din plan",
-        "askDraft": "Ändra mina träningspass på {{weekday}}ar:",
+        "askDraft": "Ändra mitt träningspass {{date}}:",
         "byFeel": "Målvärden efter känsla tills en FTP är inställd.",
         "close": "Stäng",
         "export": "Exportera dagens träningspass",

@@ -89,6 +89,7 @@ describe("Plan Change contract", () => {
     );
     expect(descriptions.get("minutes")).toEqual([
       "Maximum session length for that weekday, in minutes",
+      "Maximum length of that one ride, in minutes; leave out to keep its length",
       "Maximum length of any single workout, in minutes",
     ]);
     expect(descriptions.get("hours")).toEqual(["Maximum total training hours per week"]);

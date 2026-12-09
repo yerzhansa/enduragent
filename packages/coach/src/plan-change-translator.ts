@@ -17,6 +17,7 @@ export const supportedChangeKinds = [
   "hard-weekday",
   "weekly-duration",
   "longest-workout",
+  "easy-ride",
   "supporting-event",
   "choose-workout",
 ] satisfies Exclude<PlanChangeIntent["kind"], "inverse">[];
