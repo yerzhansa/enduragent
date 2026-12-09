@@ -32,7 +32,6 @@ import {
   type SetupLane,
 } from "../../onboarding/lanes";
 import { llmSelectionFromDraft, type LlmSelectionDraft } from "../../onboarding/selection";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@enduragent/ui";
 import {
   credentialChangesBlocked,
   repairRequiredCredential,
@@ -44,25 +43,21 @@ import {
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import {
-  AI_CANCEL_LABEL,
   AI_PANEL_ANNOUNCEMENTS,
   AI_ROW_TOOLTIP,
-  AI_SAVE_LABEL,
   AI_TRIGGER_LABELS,
-  API_KEY_PANEL_HINT,
   CHATGPT_CANCEL_LABEL,
   CHATGPT_CANCEL_SIGN_IN_LABEL,
   CHATGPT_PANEL_HINT,
   CHATGPT_REFUSAL_COPY,
   CLAUDE_CLI_RECHECK_LABEL,
   COACH_SETUP_COPY,
-  ERROR_COPY,
   SETUP_LANE_LABELS,
   SETUP_LANE_MENU_HINTS,
   SETUP_MENU_LABEL,
   SETUP_ROW_CHECKING_SUBTITLE,
 } from "./copy";
-import { CredentialField } from "./CredentialField";
+import { ApiKeyPanel } from "./ApiKeyPanel";
 import { OpenRouterPanel, openRouterPanelState } from "./OpenRouterPanel";
 import {
   CredentialDeleteButton,
@@ -72,22 +67,8 @@ import {
   type SetupCredentialEditDetail,
 } from "../settings/CredentialsSection";
 import { CoachAiPicker, claudeCliFound, coachAiOptions, type CoachAiOption } from "./CoachAiPicker";
-import {
-  placementId,
-  SETUP_FIELD_CLASS,
-  SETUP_HINT_CLASS,
-  SETUP_LABEL_CLASS,
-  SETUP_SELECT_CLASS,
-  type SetupPlacement,
-} from "./SetupCard";
-import { SetupModelFields } from "./SetupModelFields";
+import { placementId, type SetupPlacement } from "./SetupCard";
 import { SetupError, setupErrorId, SetupRow, SetupSubPanel } from "./SetupRow";
-
-const ENDPOINT_MODE_COPY = [
-  ["automatic", msg("setup.ai.endpoint.automatic")],
-  ["default", msg("setup.ai.endpoint.default")],
-  ["custom", msg("setup.ai.endpoint.custom")],
-] as const;
 
 const MENU_ITEM_CLASS =
   "relative flex w-full cursor-pointer items-start rounded-md py-[7px] pr-[29px] pl-[9px] text-left text-ink outline-none data-highlighted:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]";
@@ -645,164 +626,17 @@ export function AiRow(props: {
         />
       ) : null}
       {panel === "api-key" ? (
-        <SetupSubPanel name="api-key" placement={placement}>
-          {configuration === null || draft === null ? (
-            <p className="text-sm text-ink-2">{say(ERROR_COPY["configuration-unavailable"])}</p>
-          ) : (
-            <>
-              <label
-                className={SETUP_LABEL_CLASS}
-                htmlFor={placementId("onboarding-llm-provider", placement)}
-              >
-                {say("setup.ai.provider")}
-              </label>
-              <Select
-                disabled={controlsDisabled}
-                items={keyProviders.map((entry) => ({
-                  value: entry.provider,
-                  label: providerLabel(ONBOARDING_LLM_PROVIDER_LABELS[entry.provider]),
-                }))}
-                value={draft.provider.provider}
-                onValueChange={(value) => {
-                  if (value !== null) actions?.selectProvider(value);
-                }}
-              >
-                <SelectTrigger
-                  id={placementId("onboarding-llm-provider", placement)}
-                  className={SETUP_SELECT_CLASS}
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="start">
-                  {keyProviders.map((entry) => (
-                    <SelectItem key={entry.provider} value={entry.provider}>
-                      {providerLabel(ONBOARDING_LLM_PROVIDER_LABELS[entry.provider])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {keySlot === undefined ? null : (
-                <div className="mt-[11px]">
-                  <CredentialField
-                    slot={keySlot}
-                    placement={placement}
-                    label={say("setup.ai.credentialLabel", {
-                      provider: providerLabel(
-                        ONBOARDING_LLM_PROVIDER_LABELS[draft.provider.provider],
-                      ),
-                    })}
-                    disabled={controlsDisabled}
-                    {...(describedBy === undefined ? {} : { describedBy })}
-                    onEnter={save}
-                  />
-                </div>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={controlsDisabled}
-                  aria-label={say(AI_CANCEL_LABEL)}
-                  onClick={() => revert()}
-                >
-                  {say("common.cancel")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  disabled={controlsDisabled}
-                  aria-label={say(AI_SAVE_LABEL)}
-                  onClick={save}
-                >
-                  {say("common.save")}
-                </Button>
-              </div>
-              <span className={SETUP_HINT_CLASS}>{say(API_KEY_PANEL_HINT)}</span>
-              <details className="mt-2">
-                <summary className="cursor-pointer py-1.5 text-xs text-ink-2">
-                  {say("setup.ai.advanced")}
-                </summary>
-                <div className="grid gap-[11px] pt-1.5">
-                  <SetupModelFields
-                    placement={placement}
-                    draft={draft}
-                    active={configuration.active}
-                    actions={actions}
-                    disabled={controlsDisabled}
-                    describedBy={describedBy}
-                    onSwitch={(model) => {
-                      actions?.selectModel(model);
-                      save();
-                    }}
-                  />
-                  {draft.provider.defaultBaseUrl === undefined ? null : (
-                    <>
-                      <div>
-                        <label
-                          className={SETUP_LABEL_CLASS}
-                          htmlFor={placementId("onboarding-endpoint-mode", placement)}
-                        >
-                          {say("setup.ai.endpoint.title")}
-                        </label>
-                        <Select
-                          disabled={controlsDisabled}
-                          items={ENDPOINT_MODE_COPY.map(([value, label]) => ({
-                            value,
-                            label: say(label),
-                          }))}
-                          value={draft.endpointMode}
-                          onValueChange={(value) => {
-                            if (value !== null) actions?.setEndpointMode(value);
-                          }}
-                        >
-                          <SelectTrigger
-                            id={placementId("onboarding-endpoint-mode", placement)}
-                            className={SETUP_SELECT_CLASS}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent align="start">
-                            {ENDPOINT_MODE_COPY.map(([value, entry]) => (
-                              <SelectItem key={value} value={value}>
-                                {say(entry)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      {draft.endpointMode === "custom" ? (
-                        <div>
-                          <label
-                            className={SETUP_LABEL_CLASS}
-                            htmlFor={placementId("onboarding-custom-endpoint", placement)}
-                          >
-                            {say("setup.ai.endpoint.customTitle")}
-                          </label>
-                          <input
-                            id={placementId("onboarding-custom-endpoint", placement)}
-                            className={SETUP_FIELD_CLASS}
-                            type="url"
-                            autoComplete="off"
-                            maxLength={4096}
-                            disabled={controlsDisabled}
-                            value={draft.customEndpoint}
-                            aria-describedby={describedBy}
-                            onChange={(event) => {
-                              actions?.setCustomEndpoint(event.target.value);
-                            }}
-                          />
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-                </div>
-              </details>
-            </>
-          )}
-          <SetupError surface={surface} section="provider" placement={placement} />
-        </SetupSubPanel>
+        <ApiKeyPanel
+          surface={surface}
+          actions={actions}
+          placement={placement}
+          keyProviders={keyProviders}
+          keySlot={keySlot}
+          describedBy={describedBy}
+          controlsDisabled={controlsDisabled}
+          onSave={save}
+          onRevert={() => revert()}
+        />
       ) : null}
       {panel === null && ownsError ? (
         <SetupSubPanel name="ai-error" placement={placement}>
