@@ -164,6 +164,33 @@ describe("Coach Setup card", () => {
     wizard.controller.dispose();
   });
 
+  it("leaves focus where the athlete put it when Claude Code is found later", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    let found!: () => void;
+    bridge.claudeCliStatus.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          found = () => resolve({ state: "ready" });
+        }),
+    );
+    const wizard = mountWizard({ bridge, placement: "coach" });
+    await wizard.open();
+    await user.click(chooseAiButtons()[0] as HTMLElement);
+    const elsewhere = document.createElement("textarea");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    await act(async () => found());
+
+    await waitFor(() => {
+      expect(options()[0]).toBe("claude-cli");
+    });
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+    wizard.controller.dispose();
+  });
+
   it("swaps the picker for the sign-in in progress, so only one sign-in can start", async () => {
     const user = userEvent.setup();
     const bridge = noAiBridge();

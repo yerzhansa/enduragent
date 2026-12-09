@@ -49,7 +49,9 @@ export function CoachAiPicker(props: {
   };
 
   useEffect(() => {
-    if (chosen !== undefined) return;
+    const active = document.activeElement;
+    const focusFree = active === null || active === document.body;
+    if (chosen !== undefined || !(focusFree || group.current?.contains(active) === true)) return;
     group.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
   }, [chosen, selected]);
   const recommended = !props.options.includes("claude-cli");

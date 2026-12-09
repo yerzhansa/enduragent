@@ -385,6 +385,28 @@ describe("Coach decision controller", () => {
     expect(controls.at(-1)?.decisionLoadError).toBeNull();
   });
 
+  it("retries once when the AI becomes ready while the failing launch read is still running", async () => {
+    let reads = 0;
+    let failFirst!: () => void;
+    const { controller, call, controls } = subject(null, undefined, () => {
+      reads += 1;
+      if (reads > 1) return Promise.resolve(null);
+      return new Promise((_resolve, reject) => {
+        failFirst = () => reject(new Error("synthetic decision read failure"));
+      });
+    });
+    const starting = controller.start();
+    await vi.waitFor(() => expect(reads).toBe(1));
+
+    const resuming = controller.resume();
+    failFirst();
+    await Promise.all([starting, resuming]);
+
+    const decisionReads = call.mock.calls.filter(([method]) => method === "getCoachDecision");
+    expect(decisionReads).toHaveLength(2);
+    expect(controls.at(-1)?.decisionLoadError).toBeNull();
+  });
+
   it("skips without starting a continuation", async () => {
     const { controller, call, states, controls } = subject();
     await controller.submit("What should I do tomorrow?");

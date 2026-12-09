@@ -201,11 +201,15 @@ export function bootRenderer(): Disposer {
     else if (!canType(previousState) && canType(state)) void chatController.start();
   });
   const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.capLifted());
+  let erasesEverything = false;
   const conversationHistory = createConversationHistoryController({
     read: () => window.enduragentAuth.getConversationHistory(),
-    erase: (scope) => window.enduragentAuth.deleteConversationHistory(scope),
+    erase: (scope) => {
+      erasesEverything = scope === "everything";
+      return window.enduragentAuth.deleteConversationHistory(scope);
+    },
     afterErase: async () => {
-      store.getState().forgetCoachSetupReceipts();
+      if (erasesEverything) store.getState().forgetCoachSetupReceipts();
       store.getState().setPlanChange(planChangeAfterHistoryErased(store.getState().planChange));
       await Promise.all([chatController.historyErased(), planController.refresh(true)]);
     },
