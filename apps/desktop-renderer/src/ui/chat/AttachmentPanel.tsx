@@ -1,6 +1,12 @@
 import { chatFeedbackMessage } from "./copy";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { AttachmentList, AttachmentPreview, EvidenceList, NoticeRow } from "@enduragent/ui";
+import {
+  AttachmentList,
+  AttachmentPreview,
+  EvidenceList,
+  InfoTooltip,
+  NoticeRow,
+} from "@enduragent/ui";
 import type {
   AttachmentAdmissionReadModel,
   ChatAttachmentComposerItem,
@@ -35,6 +41,7 @@ function useAttachmentFormatting() {
           }),
     duration(seconds: number) {
       const minutes = Math.round(seconds / 60);
+      if (minutes === 0) return "—";
       if (minutes < 60) return say("chat.attachment.minutes", { number: number(minutes) });
       const hours = Math.floor(minutes / 60);
       const remainder = minutes % 60;
@@ -61,7 +68,7 @@ function AttachmentIcon(props: { readonly kind: ChatAttachmentComposerItem["kind
           ? ImageIcon
           : FileText;
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-bg-2 text-accent">
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-sunk text-ink-2">
       <Icon className="size-5" aria-hidden="true" />
     </span>
   );
@@ -129,7 +136,7 @@ function ReadyPreview(props: { readonly attachment: ChatAttachmentComposerItem }
               <button
                 key={workout.workoutId}
                 type="button"
-                className={`grid min-h-12 w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-3 rounded-md border px-3 py-2 text-left ${workoutSelected ? "border-accent bg-accent/10" : "border-transparent hover:bg-bg-2"}`}
+                className={`grid min-h-12 w-full grid-cols-[24px_minmax(0,1fr)] items-center gap-3 rounded-md border px-3 py-2 text-left ${workoutSelected ? "border-accent bg-accent/10" : "border-transparent hover:bg-sunk"}`}
                 aria-pressed={workoutSelected}
                 onClick={() => {
                   actions?.selectAttachmentWorkout(attachment.attachmentId, workout.workoutId);
@@ -258,62 +265,109 @@ function AttachmentCard(props: { readonly attachment: ChatAttachmentComposerItem
   );
 }
 
+const ADMISSION_FAILURE_CARD =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-card border border-danger/40 bg-surface p-4 shadow-elev-2 max-[760px]:grid-cols-1";
+
+function AdmissionFailureIcon(): ReactElement {
+  return (
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-sunk text-danger">
+      <AlertTriangle className="size-5" aria-hidden="true" />
+    </span>
+  );
+}
+
 function AdmissionFailure(props: {
   readonly admission: AttachmentAdmissionReadModel;
 }): ReactElement | null {
   const { say } = usePhrasebook();
   const actions = useEnduragentStore((state) => state.chatActions);
+  const imagesEnabled = useEnduragentStore(
+    (state) => state.chat.attachments?.capabilities.images.enabled === true,
+  );
   const admission = props.admission;
   if (admission.status !== "rejected" && admission.status !== "storage_failed") return null;
-  const unsupported = admission.status === "rejected" && admission.reason === "format_unsupported";
-  return (
-    <section
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-card border border-danger/40 bg-surface p-4 shadow-elev-2 max-[760px]:grid-cols-1"
-      role="alert"
+  const reason = admission.status === "rejected" ? admission.reason : null;
+  const dismiss = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={() => actions?.receiveAttachmentAdmissions([])}
     >
+      {say("chat.attachment.dismiss")}
+    </Button>
+  );
+  const chooseFile = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => void actions?.chooseAttachments()}
+    >
+      {say("chat.attachment.chooseFile")}
+    </Button>
+  );
+  if (reason === "message_limit" || reason === "format_unsupported") {
+    const unsupported = reason === "format_unsupported";
+    return (
+      <section className={ADMISSION_FAILURE_CARD} role="alert">
+        <div className="flex min-w-0 items-center gap-3">
+          <AdmissionFailureIcon />
+          <div className="min-w-0 flex-1">
+            <strong className="block text-sm text-ink">
+              {unsupported
+                ? say("chat.attachment.unsupportedTitle")
+                : say("chat.attachment.messageLimit")}
+            </strong>
+            <p className="mt-1 mb-0 text-xs leading-5 text-ink-2">
+              {unsupported
+                ? say("chat.attachment.unsupportedDetail", { name: admission.displayName })
+                : say("chat.attachment.messageLimitDetail", { name: admission.displayName })}
+              {unsupported ? (
+                <span className="ms-1 inline-flex align-middle">
+                  <InfoTooltip label={say("desktop.filePicker.supportedFiles")}>
+                    {imagesEnabled
+                      ? say("chat.attachment.formats", {
+                          formats: "FIT, TCX, GPX, ZWO, ERG, MRC, PDF, TXT, CSV, DOCX, PNG, JPG",
+                          finalFormat: "WEBP",
+                        })
+                      : say("chat.attachment.formats", {
+                          formats: "FIT, TCX, GPX, ZWO, ERG, MRC, PDF, TXT, CSV",
+                          finalFormat: "DOCX",
+                        })}
+                  </InfoTooltip>
+                </span>
+              ) : null}
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2 max-[760px]:justify-start">
+          {unsupported ? chooseFile : null}
+          {dismiss}
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section className={ADMISSION_FAILURE_CARD} role="alert">
       <div className="col-span-full flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-md bg-bg-2 text-danger">
-          <AlertTriangle className="size-5" aria-hidden="true" />
-        </span>
+        <AdmissionFailureIcon />
         <div className="min-w-0 flex-1">
           <strong className="block truncate text-sm">{admission.displayName}</strong>
           <small className="mt-1 block text-xs text-ink-2">
-            {unsupported
-              ? say("chat.attachment.unknownFormat")
-              : say("chat.attachment.admissionFailed")}
+            {say("chat.attachment.admissionFailed")}
           </small>
         </div>
       </div>
       <div>
-        <strong className="block text-sm text-ink">
-          {unsupported ? say("chat.attachment.unsupportedTitle") : say("chat.attachment.safeDraft")}
-        </strong>
+        <strong className="block text-sm text-ink">{say("chat.attachment.safeDraft")}</strong>
         <p className="mt-1 mb-0 text-xs leading-5 text-ink-2">
-          {unsupported
-            ? say("chat.attachment.formats", {
-                formats: "FIT, TCX, GPX, ZWO, ERG, MRC, PDF, TXT, CSV, DOCX, PNG, JPG",
-                finalFormat: "WEBP",
-              })
-            : say("chat.attachment.chooseAgain")}
+          {say("chat.attachment.chooseAgain")}
         </p>
       </div>
       <div className="flex gap-2 max-[760px]:justify-start">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void actions?.chooseAttachments()}
-        >
-          {say("chat.attachment.chooseFile")}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => actions?.receiveAttachmentAdmissions([])}
-        >
-          {say("chat.attachment.dismiss")}
-        </Button>
+        {chooseFile}
+        {dismiss}
       </div>
     </section>
   );

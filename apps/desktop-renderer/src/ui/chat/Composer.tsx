@@ -94,6 +94,8 @@ export function Composer(props: {
     locked || (props.surface?.inputDisabled ?? (chatInputDisabled || changeCheckDocked));
   const status = props.surface?.status ?? chatStatus;
   const canChat = props.surface === undefined ? chatReady : true;
+  const nothingToSend = (text: string): boolean =>
+    !/\S/u.test(text) && (props.surface !== undefined || attachmentIds.length === 0);
   const inputId = props.inputId ?? "message";
   useEffect(() => {
     if (focusRequest?.target !== "composer" || props.surface !== undefined) return;
@@ -194,7 +196,7 @@ export function Composer(props: {
                 : actions.submit(value, attachmentIds);
     if (input === null || send === null || sendDisabled || submitting || !canChat) return;
     const value = input.value;
-    if (!/\S/u.test(value) && (surface !== undefined || attachmentIds.length === 0)) return;
+    if (nothingToSend(value)) return;
     draftSaveTimer.cancel();
     const draftSetAside = props.draftSetAsideRef?.current === true;
     const submittedPlanChangeRevision = props.planChangeDraftRevision ?? null;
@@ -350,7 +352,7 @@ export function Composer(props: {
                 mode="send"
                 aria-label={say("chat.composer.send")}
                 className="gap-inset border-0 px-1.5 py-px text-base leading-6 disabled:bg-sunk disabled:text-ink-3 disabled:opacity-100"
-                disabled={sendDisabled || submitting || !canChat}
+                disabled={sendDisabled || submitting || !canChat || nothingToSend(draft)}
               />
             )}
           </>
@@ -363,7 +365,7 @@ export function Composer(props: {
           defaultValue={props.draftMemory?.current ?? ""}
           rows={1}
           maxLength={props.surface === undefined && typedPlanChange ? 2000 : undefined}
-          className="pb-1.5"
+          className="field-sizing-content overflow-y-auto pb-1.5"
           placeholder={
             status === "streaming"
               ? say("chat.composer.responding")

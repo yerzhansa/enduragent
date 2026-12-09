@@ -2701,7 +2701,7 @@
       "translatedBy": "model"
     },
     "chat.attachment.documentDetail": {
-      "sourceHash": "f7aa808410c6e869194336c34a99f79b2ffeee4d96669eca3bfa650d2713a8da",
+      "sourceHash": "42b5d4577a1cb55c6fee9cbd8f3f84d5cafe78f9587af62362d1f2341ea7cfa3",
       "translatedBy": "model"
     },
     "chat.attachment.duration": {
@@ -2725,7 +2725,7 @@
       "translatedBy": "model"
     },
     "chat.attachment.formats": {
-      "sourceHash": "dc05a8c1d63811b5eed65f975e38b8387ea5b989b4d9763f012c668ffe43c78d",
+      "sourceHash": "95425136d2050f53b7c814cc9008a21dc501dc994ac5a2722964b3b05abcd01d",
       "translatedBy": "model"
     },
     "chat.attachment.hours": {
@@ -2774,6 +2774,14 @@
     },
     "chat.attachment.megabytes": {
       "sourceHash": "9957ddf81da0354fbdefdb866f6c518a9cdaba1717b659cdaad5e49fc1ec5fa8",
+      "translatedBy": "model"
+    },
+    "chat.attachment.messageLimit": {
+      "sourceHash": "cabae940cd0338134c7d17fc066954b2a52dae6e5f0c07b873218697279209e6",
+      "translatedBy": "model"
+    },
+    "chat.attachment.messageLimitDetail": {
+      "sourceHash": "c5216234c482667c6b6df8add54f275a92de6047dfb1f52a8e45f3063b9704a6",
       "translatedBy": "model"
     },
     "chat.attachment.minutes": {
@@ -2828,8 +2836,8 @@
       "sourceHash": "2f28ce2a502c6fe74fd689c5d32bc2c87eb20b60d8c76f2065f810a66d0b0a81",
       "translatedBy": "model"
     },
-    "chat.attachment.unknownFormat": {
-      "sourceHash": "b85b1021c6fa2543f3b6db02c415697678f620ee607838ad0e33866b4c9897be",
+    "chat.attachment.unsupportedDetail": {
+      "sourceHash": "47f4d04a0aff73f6ac0a51f0659384f4d8ef15f29920aca4e5aafebaed445e3c",
       "translatedBy": "model"
     },
     "chat.attachment.unsupportedTitle": {

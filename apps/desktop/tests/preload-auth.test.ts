@@ -523,6 +523,47 @@ describe("desktop preload ChatGPT auth", () => {
     disposeBlocked();
   });
 
+  it("passes every dropped file to main and returns the rows for files past the limit", async () => {
+    const events: { readonly phase: string; readonly results?: readonly unknown[] | null }[] = [];
+    const dispose = bridge.onDroppedChatAttachments((event) => {
+      events.push(event);
+      return event.phase === "started";
+    });
+    const drop = mocks.dropListener;
+    if (drop === undefined) throw new TypeError("drop listener missing");
+    const paths = Array.from({ length: 7 }, (_, index) => `/tmp/synthetic-note-${index + 1}.txt`);
+    let index = 0;
+    mocks.getPathForFile.mockImplementation(() => paths[index++]!);
+    const results = paths.map((path, position) =>
+      position < 5
+        ? {
+            selectionId: `selection-${position}`,
+            displayName: path.slice(5),
+            status: "accepted",
+            attachmentId: `attachment-${position}`,
+          }
+        : {
+            selectionId: `selection-${position}`,
+            displayName: path.slice(5),
+            status: "rejected",
+            reason: "message_limit",
+          },
+    );
+    mocks.invoke.mockResolvedValueOnce(results);
+
+    drop({
+      target: new mocks.FakeElement(),
+      preventDefault: vi.fn(),
+      dataTransfer: { files: paths.map(() => ({})) },
+    });
+
+    expect(mocks.invoke).toHaveBeenCalledWith("desktop:chat-attachment:drop", paths);
+    await vi.waitFor(() => expect(events).toHaveLength(2));
+    expect(events[1]?.results).toEqual(results);
+    dispose();
+    mocks.getPathForFile.mockReset();
+  });
+
   it("sends only the three supported appearances to the main process", () => {
     bridge.setAppearance("system");
     bridge.setAppearance("light");
