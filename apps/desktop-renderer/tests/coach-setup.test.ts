@@ -70,11 +70,14 @@ describe("coachSetupView mirrors the ADR-0095 TLC rules over every input", () =>
     }
   });
 
-  it("shows the Setup card iff no AI is saved, once the language is picked", () => {
+  it("shows the Setup card iff no AI is saved, once the language and the setup check are done", () => {
     for (const input of inputs) {
       const view = coachSetupView(input);
       const aiSaved = input.setupStatus === "loaded" && input.ai === "connected";
-      expect(view.setupCard !== null, JSON.stringify(input)).toBe(input.languageDone && !aiSaved);
+      const checked = input.setupStatus !== "checking";
+      expect(view.setupCard !== null, JSON.stringify(input)).toBe(
+        input.languageDone && checked && !aiSaved,
+      );
     }
   });
 });
@@ -91,10 +94,10 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: { setupCard: null, ridesChip: false, chooser: null, receipts: [] },
     },
     {
-      name: "setup still checking: card with both rows checking, no chooser yet",
+      name: "setup still checking: no card yet, so a saved AI never flashes a Setup card",
       input: { setupStatus: "checking" },
       expected: {
-        setupCard: { status: "checking", trainingRow: true },
+        setupCard: null,
         ridesChip: false,
         chooser: null,
         receipts: [],

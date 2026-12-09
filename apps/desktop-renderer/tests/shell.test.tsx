@@ -342,7 +342,7 @@ describe("shell", () => {
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
-  it("opens Coach with a checking Setup card while the setup status loads", async () => {
+  it("opens Coach with no Setup card while the setup status loads", async () => {
     useEnduragentStore.setState({ onboarding: CLOSED_ONBOARDING });
     await renderWithLanguage(<Shell onReady={() => {}} />);
 
@@ -350,10 +350,7 @@ describe("shell", () => {
     expect(document.querySelector('[data-shell="app"]')).not.toBeNull();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
     expect(screen.getByLabelText("Message your coach")).toBeEnabled();
-    const card = document.querySelector('[data-coach-card="setup"]');
-    expect(card).not.toBeNull();
-    expect(card).toHaveTextContent("Checking what is already connected…");
-    expect(card?.querySelector('[data-setup-trigger="ai"]')).toBeNull();
+    expect(document.querySelector('[data-coach-card="setup"]')).toBeNull();
   });
 
   it("keeps the known app shell mounted while setup status refreshes", async () => {

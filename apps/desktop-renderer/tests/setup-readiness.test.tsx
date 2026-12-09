@@ -350,15 +350,8 @@ describe("authoritative setup readiness", () => {
       });
 
       expect(useEnduragentStore.getState().onboarding.loadUnavailable).toBe(false);
-      expect(document.querySelector('[data-setup-row="ai"]')).toHaveAttribute("data-state", "none");
-      expect(document.querySelector('[data-setup-row="training"]')).toHaveAttribute(
-        "data-state",
-        "none",
-      );
-      expect(document.body.textContent).not.toContain("Connect or import ride files.");
-      expect(document.body.textContent).not.toContain("Required — Enduragent doesn't include one");
       expect(setupStatus(useEnduragentStore.getState())).toBe("checking");
-      expect(coachSetupCard()).toHaveTextContent("Checking what is already connected…");
+      expect(coachSetupCard(), "a saved AI never flashes a Setup card while checking").toBeNull();
       expect(document.querySelector('[data-setup-trigger="ai"]')).toBeNull();
 
       daemonStarting = false;
