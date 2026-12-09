@@ -227,6 +227,19 @@ for (const appearance of appearances) {
         before: { id: selected.workoutId, date: null },
         after: { id: selected.workoutId, date: choice.date },
       });
+      if (!preview) throw new TypeError("Pending Change is unavailable");
+      await expect(
+        pending
+          .getByRole("table", { name: "Before and after totals", exact: true })
+          .getByRole("cell"),
+      ).toHaveText(
+        [
+          preview.totals.before.plan,
+          ...preview.totals.before.weeks.map((week) => week.minutes),
+        ].map((minutes) => `${minutes} min → ${minutes} min`),
+      );
+      expect(preview.totals.before.weeks.every((week) => week.minutes > 0)).toBe(true);
+      expect(preview.totals.after).toEqual(preview.totals.before);
       expect((await scenario.backend.inspectActivation()).workouts).toEqual(initial.workouts);
       await pending.scrollIntoViewIfNeeded();
       await capture(scenario, "pending-choice");

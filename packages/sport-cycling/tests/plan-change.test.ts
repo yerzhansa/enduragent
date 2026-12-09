@@ -128,8 +128,8 @@ describe("Schedule Plan Changes", () => {
     expect(
       result.diff.every((row) => row.before?.minutes === 45 && row.after?.minutes === 30),
     ).toBe(true);
-    expect(result.totals.before.plan).toBe(1290);
-    expect(result.totals.after.plan).toBe(1215);
+    expect(result.totals.before.plan).toBe(1365);
+    expect(result.totals.after.plan).toBe(1290);
   });
 
   it("removes the selected weekday with null after sides", () => {
@@ -142,7 +142,7 @@ describe("Schedule Plan Changes", () => {
       "w6-endurance",
     ]);
     expect(result.diff.every((row) => row.after === null)).toBe(true);
-    expect(result.totals.after.plan).toBe(990);
+    expect(result.totals.after.plan).toBe(1065);
   });
 
   it("replaces hard training with an easy ride of the same duration", () => {
@@ -191,9 +191,9 @@ describe("Schedule Plan Changes", () => {
       result.after.weeks.map((week) => week.workouts.find((w) => w.kind === "long")?.minutes),
     ).toEqual([100, 75, 75, 75, 75, 15]);
     expect(result.totals.after.weeks).toEqual(
-      [205, 180, 180, 180, 180, 180].map((minutes, index) => ({ number: index + 1, minutes })),
+      [205, 255, 180, 180, 180, 180].map((minutes, index) => ({ number: index + 1, minutes })),
     );
-    expect(result.totals.after.plan).toBe(1105);
+    expect(result.totals.after.plan).toBe(1180);
   });
 
   it.each([
@@ -203,7 +203,8 @@ describe("Schedule Plan Changes", () => {
     const result = run({ kind: "weekly-duration", hours });
     expect(result.totals.after.weeks.map((week) => week.minutes)).toEqual([
       205,
-      ...Array<number>(5).fill(minutes),
+      minutes + 75,
+      ...Array<number>(4).fill(minutes),
     ]);
     expect(
       result.diff.every((row) => row.after === null || Number.isInteger(row.after.minutes)),
@@ -218,7 +219,7 @@ describe("Schedule Plan Changes", () => {
       "w2-endurance",
       "undated",
     ]);
-    expect(result.totals.after.weeks[1].minutes).toBe(105);
+    expect(result.totals.after.weeks[1].minutes).toBe(180);
     expect(result.after.weeks[5].workouts.map((w) => [w.id, w.minutes])).toEqual([
       ["w6-hard", 45],
       ["event", 60],
@@ -235,7 +236,7 @@ describe("Schedule Plan Changes", () => {
     const result = run({ kind: "longest-workout", minutes: 30 });
     expect(result.diff).toHaveLength(15);
     expect(result.diff.every((row) => row.after?.minutes === 30)).toBe(true);
-    expect(result.totals.after.plan).toBe(715);
+    expect(result.totals.after.plan).toBe(790);
   });
 
   it("maps Sunday to weekday seven while preserving a pinned Sunday event", () => {
@@ -328,7 +329,7 @@ describe("Schedule Plan Changes", () => {
     expect(result.after).toEqual(fixture());
     expect(result.totals.after).toEqual(result.totals.before);
     expect(result.totals.before.weeks.map((week) => week.minutes)).toEqual([
-      205, 205, 205, 205, 205, 265,
+      205, 280, 205, 205, 205, 265,
     ]);
   });
 });
@@ -1308,6 +1309,9 @@ it("restores undated Workout minutes and kinds after an Important event inverse"
     minutes: 30,
     kind: "endurance",
   });
+  expect(result.totals.before.weeks[2].minutes).toBe(205);
+  expect(result.totals.after.weeks[2].minutes).toBe(135);
+  expect(result.totals.before.plan - result.totals.after.plan).toBe(70);
   const inverse = applyScheduleIntent({
     draft: result.after,
     previousDraft: draft,
@@ -1496,7 +1500,9 @@ describe("flexible daily choice", () => {
       },
     ]);
     expect(draft).toEqual(before);
-    expect(result.totals.after.plan - result.totals.before.plan).toBe(45);
+    expect(result.totals.before.plan).toBe(1365);
+    expect(result.totals.after).toEqual(result.totals.before);
+    expect(result.totals.after.weeks.every((week) => week.minutes > 0)).toBe(true);
     const inverse = applyScheduleIntent({
       draft: result.after,
       previousDraft: before,
