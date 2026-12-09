@@ -34,7 +34,6 @@ import {
   safeStorage,
   session,
   shell,
-  utilityProcess,
 } from "electron";
 import {
   CHATGPT_PROFILE_NAME,
@@ -159,13 +158,15 @@ import {
   rendererOutputRoot,
   resolveDesktopRendererSource,
 } from "./security.js";
-import { DesktopDaemonSupervisor, isUtilityTerminalFrame } from "./supervisor.js";
+import { DesktopDaemonSupervisor } from "./supervisor.js";
 import { logDesktopStartupFailure } from "./startup-failure.js";
 import { traceDesktopStartupStage } from "./startup-trace.js";
 import {
   createDesktopQuitCoordinator,
   installDesktopTerminationSignalHandler,
 } from "./quit-coordinator.js";
+import { installDesktopProcessGuards } from "./process-guards.js";
+import { runDesktopRuntimeSmoke } from "./runtime-smoke.js";
 import { createDesktopUpdateController } from "./update-controller.js";
 import { isDesktopUpdateReleaseEligible, isOfficialDesktopRelease } from "./update-eligibility.js";
 import { installDesktopAthleteFeedbackIpc } from "./athlete-feedback-ipc.js";
@@ -205,6 +206,7 @@ import {
   type DesktopPlanningReader,
 } from "./planning-read-ipc.js";
 
+installDesktopProcessGuards({ exit: (code) => app.exit(code) });
 traceDesktopStartupStage("main-start");
 await initializeDesktopLanguage(readPreferredSystemLanguages(app));
 bindDesktopAppUserModelId(app);
@@ -224,24 +226,6 @@ const INITIAL_REFRESH_SETTLE_WATCHDOG_MS = 30_000;
 const mainDirectory = dirname(fileURLToPath(import.meta.url));
 const utilityEntry = resolve(mainDirectory, "daemon-utility.js");
 const preloadEntry = resolve(mainDirectory, "../preload/index.cjs");
-
-async function runRuntimeSmoke(): Promise<void> {
-  await app.whenReady();
-  if (desktopAcceptanceHidden) app.dock?.hide();
-  const child = utilityProcess.fork(utilityEntry, ["--desktop-runtime-smoke"], {
-    serviceName: "enduragent desktop runtime",
-    stdio: "pipe",
-  });
-  child.stdout?.pipe(process.stdout);
-  child.stderr?.resume();
-  child.on("message", (message) => {
-    if (isUtilityTerminalFrame(message)) child.postMessage({ type: "terminal-ack" });
-  });
-  const exitCode = await new Promise<number>((resolveExit) => {
-    child.once("exit", (code) => resolveExit(Number.isInteger(code) ? code : 1));
-  });
-  app.exit(exitCode);
-}
 
 async function runKeychainBindingProbe(): Promise<void> {
   await app.whenReady();
@@ -1574,7 +1558,7 @@ if (process.argv.includes("--desktop-keychain-binding-probe")) {
   } else {
     disableChromiumMediaSessionIntegration(app);
     const runPrimaryDesktop = process.argv.includes("--desktop-runtime-smoke")
-      ? runRuntimeSmoke
+      ? () => runDesktopRuntimeSmoke({ utilityEntry, hidden: desktopAcceptanceHidden })
       : runDesktop;
     void runPrimaryDesktop().catch((error: unknown) => {
       logDesktopStartupFailure(error);
