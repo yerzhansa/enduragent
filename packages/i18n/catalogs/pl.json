@@ -1458,6 +1458,7 @@
       "plan": "Zacznij tworzyć plan na czacie",
       "status": "Sprawdź bieżące wytrenowanie, zmęczenie i formę",
       "sync": "Wymuś odświeżenie danych treningowych z {{intervals}}",
+      "syncNeedsConnection": "Połącz {{intervals}} w Ustawieniach, aby tego użyć.",
       "update": "Sprawdź i zainstaluj aktualizacje",
       "version": "Pokaż bieżącą wersję",
       "whatsnew": "Zobacz zmiany w najnowszej wersji",

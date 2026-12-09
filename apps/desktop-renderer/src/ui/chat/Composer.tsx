@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from "react";
 import { Paperclip } from "lucide-react";
-import { filterSlashCommands } from "../../chat/commands";
+import { filterSlashCommands, selectableSlashMatch } from "../../chat/commands";
 import { createDraftSaveTimer } from "../../chat/draft-save-timer";
 import { Button } from "@enduragent/ui";
 import { planChangePendingCheck, planChangePendingInLibrary } from "../../state/chat-slice";
@@ -104,12 +104,18 @@ export function Composer(props: {
     });
   }, [focusRequest?.revision, focusRequest?.target, props.surface]);
 
+  const intervalsConnected = useEnduragentStore(
+    (state) => state.onboarding.wizard.credentialStatus["intervals-icu"] === "configured",
+  );
   const matches = useMemo(
-    () => (props.surface?.allowSlashCommands === false ? [] : filterSlashCommands(draft)),
-    [draft, props.surface?.allowSlashCommands],
+    () =>
+      props.surface?.allowSlashCommands === false
+        ? []
+        : filterSlashCommands(draft, { intervalsConnected }),
+    [draft, intervalsConnected, props.surface?.allowSlashCommands],
   );
   const open = matches.length > 0 && !dismissed;
-  const active = selected < matches.length ? selected : 0;
+  const active = selectableSlashMatch(matches, selected < matches.length ? selected : 0, 1);
 
   useEffect(() => {
     if (props.surface !== undefined || props.draftSetAside === true) return;
@@ -235,8 +241,8 @@ export function Composer(props: {
     }
   };
 
-  const accept = (index: number): void => {
-    const match = matches[index];
+  const accept = (index: number | null): void => {
+    const match = index === null ? undefined : matches[index];
     const input = textarea.current;
     if (match === undefined || input === null) return;
     const inserted = `${match.command} `;
@@ -248,14 +254,11 @@ export function Composer(props: {
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.nativeEvent.isComposing) return;
     if (open) {
-      if (event.key === "ArrowDown") {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        setSelected((active + 1) % matches.length);
-        return;
-      }
-      if (event.key === "ArrowUp") {
-        event.preventDefault();
-        setSelected((active + matches.length - 1) % matches.length);
+        if (active === null) return;
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setSelected(selectableSlashMatch(matches, active + step, step) ?? active);
         return;
       }
       if (event.key === "Enter" || event.key === "Tab") {
@@ -263,6 +266,7 @@ export function Composer(props: {
         if (
           event.key === "Enter" &&
           !event.shiftKey &&
+          active !== null &&
           matches[active]?.command === event.currentTarget.value.trim().toLowerCase()
         ) {
           void submit();
@@ -378,7 +382,9 @@ export function Composer(props: {
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls={open ? listboxId : undefined}
-          aria-activedescendant={open ? `${listboxId}-option-${active}` : undefined}
+          aria-activedescendant={
+            open && active !== null ? `${listboxId}-option-${active}` : undefined
+          }
           onChange={(event) => {
             recordDraft(event.currentTarget.value);
           }}

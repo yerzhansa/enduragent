@@ -1438,6 +1438,7 @@
       "plan": "Börja skapa en plan i Chatten",
       "status": "Kontrollera aktuell kondition, trötthet och form",
       "sync": "Hämta nya träningsdata från {{intervals}}",
+      "syncNeedsConnection": "Anslut {{intervals}} i Inställningar för att använda det här.",
       "update": "Sök efter och installera uppdateringar",
       "version": "Visa aktuell version",
       "whatsnew": "Se vad som har ändrats i den senaste versionen",
