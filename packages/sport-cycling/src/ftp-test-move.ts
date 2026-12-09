@@ -59,7 +59,7 @@ function allows(limit: ChangeDayLimit): boolean {
   return !limit.unavailable && !limit.noHard && limit.minutes >= FTP_TEST_MINUTES;
 }
 
-function datedMinutes(workouts: readonly Workout[]): number {
+export function datedMinutes(workouts: readonly Workout[]): number {
   return workouts.reduce((sum, workout) => sum + (workout.date === null ? 0 : workout.minutes), 0);
 }
 

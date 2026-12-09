@@ -86,6 +86,7 @@ export {
   applySupportingEventIntent,
   supportingEventWorkoutLimitExplanation,
   planChangeRaceWindow,
+  planTotals,
 } from "./plan-change.js";
 export { PLAN_CHANGE_RACE_WINDOW_DAYS } from "./race-window.js";
 export type {

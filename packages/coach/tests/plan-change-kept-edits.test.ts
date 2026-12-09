@@ -228,11 +228,20 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
     );
     const other = sent.others.find((entry) => entry.dateKey <= addCivilDays(test.today(), 13));
     if (other === undefined) throw new Error("Expected another workout on the same weekday");
-    await preview(test, sent.planId, { kind: "weekday-duration", day: sent.day, minutes: 60 });
+    const proposed = await preview(test, sent.planId, {
+      kind: "weekday-duration",
+      day: sent.day,
+      minutes: 60,
+    });
     expect(await approve(test, sent.planId, "keep-edits")).toEqual({
       status: "change-approved",
       intervals: "waiting",
     });
+    const approved = (await test.creation["plan.list"]({})).changes.find(
+      (change) => change.title === proposed.title && change.changeId !== proposed.changeId,
+    );
+    expect(approved?.totals.before).toEqual(proposed.totals.before);
+    expect(approved?.totals.after.plan).toBe(proposed.totals.after.plan + 10);
     await test.drain.kick();
     expect(await planMinutes(test, sent.planId, sent.planWorkoutId)).toBe(70);
     expect(await copyOf(test, sent.planWorkoutId)).toEqual({
