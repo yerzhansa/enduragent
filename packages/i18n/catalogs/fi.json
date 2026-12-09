@@ -1438,6 +1438,7 @@
       "plan": "Aloita suunnitelma keskustelussa",
       "status": "Tarkista nykyinen kunto, väsymys ja tuoreus",
       "sync": "Pakota harjoitustietojen päivitys palvelusta {{intervals}}",
+      "syncNeedsConnection": "Yhdistä {{intervals}} Asetuksissa, jotta voit käyttää tätä.",
       "update": "Tarkista ja asenna päivitykset",
       "version": "Näytä nykyinen versio",
       "whatsnew": "Katso uusimman version muutokset",

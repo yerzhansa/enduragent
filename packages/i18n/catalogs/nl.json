@@ -1438,6 +1438,7 @@
       "plan": "Een trainingsschema starten in Chat",
       "status": "Je huidige conditie, vermoeidheid en vorm bekijken",
       "sync": "Trainingsgegevens uit {{intervals}} geforceerd vernieuwen",
+      "syncNeedsConnection": "Koppel {{intervals}} in Instellingen om dit te gebruiken.",
       "update": "Controleren op updates en deze installeren",
       "version": "Huidige versie tonen",
       "whatsnew": "Bekijk wat er in de nieuwste versie is veranderd",
