@@ -426,7 +426,6 @@ export function AiRow(props: {
                 size="sm"
                 data-setup-trigger="ai"
                 disabled={controlsDisabled}
-                aria-expanded={false}
                 onClick={() => {
                   actions?.detectClaudeCli();
                   setPickerOpen(true);
