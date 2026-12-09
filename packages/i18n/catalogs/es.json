@@ -1125,6 +1125,53 @@
       "status": "Comprobando configuración…",
       "subtitle": "Leyendo las conexiones ya guardadas en este ordenador. Puede tardar un momento justo después del inicio."
     },
+    "coach": {
+      "ai": {
+        "choose": "Elegir IA",
+        "subtitle": "Elige la IA que escribe las respuestas de tu entrenador, con una opción gratuita.",
+        "title": "IA del entrenador"
+      },
+      "eyebrow": "Configura tu entrenador",
+      "picker": {
+        "apiKey": "Usar una clave de API en su lugar",
+        "chatgpt": {
+          "action": "Iniciar sesión con {{chatgpt}}",
+          "hint": "Para los planes {{chatgpt}} Plus o Pro."
+        },
+        "claude": {
+          "action": "Usar {{claudeCode}}",
+          "badge": "Encontrado en {{computer}}",
+          "hint": "Usa tu suscripción de Claude en {{computer}}, sin necesidad de clave."
+        },
+        "openrouter": {
+          "action": "Iniciar sesión gratis con {{openrouter}}",
+          "badge": "Recomendado",
+          "hint": "Cuenta gratuita, sin tarjeta.",
+          "infoNote": "{{openrouter}} te devuelve aquí a través de una dirección privada en {{computer}} (localhost). La página de aprobación fija un límite de gasto de 10 $ que puedes cambiar.",
+          "infoStep1": "{{openrouter}} se abre en tu navegador.",
+          "infoStep2": "Crea una cuenta gratuita con Google, GitHub o correo electrónico.",
+          "infoStep3": "Aprueba el acceso y volverás directamente aquí.",
+          "infoTitle": "Cómo funciona el inicio de sesión con {{openrouter}}"
+        },
+        "title": "Elige la IA de tu entrenador"
+      },
+      "receipt": {
+        "ai": "IA del entrenador conectada: {{provider}}",
+        "training": "Datos de entrenamiento conectados: {{source}}",
+        "trainingFiles": "Datos de entrenamiento añadidos: archivos de salidas"
+      },
+      "rides": {
+        "dismiss": "Cerrar"
+      },
+      "title": "Conecta una IA para recibir respuestas del entrenador",
+      "training": {
+        "connect": "Conectar {{intervalsLower}}",
+        "importFiles": "Importar archivos de salidas",
+        "optional": "Opcional",
+        "subtitle": "Añade tus salidas para recibir consejos basados en tu entrenamiento.",
+        "title": "Datos de entrenamiento"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} no ha podido terminar de comprobar {{claudeCode}} en {{computer}}.",
       "configurationUnavailable": "Las opciones del entrenador no están disponibles ahora. Comprueba de nuevo el área de configuración.",

@@ -1125,6 +1125,53 @@
       "status": "Einrichtung wird geprüft…",
       "subtitle": "Die auf diesem Computer bereits gespeicherten Verbindungen werden gelesen. Direkt nach dem Start kann das einen Moment dauern."
     },
+    "coach": {
+      "ai": {
+        "choose": "KI auswählen",
+        "subtitle": "Wähle die KI, die die Antworten deines Coachs schreibt, auch kostenlos möglich.",
+        "title": "Coach-KI"
+      },
+      "eyebrow": "Richte deinen Coach ein",
+      "picker": {
+        "apiKey": "Stattdessen einen API-Schlüssel nutzen",
+        "chatgpt": {
+          "action": "Mit {{chatgpt}} anmelden",
+          "hint": "Für die Abos {{chatgpt}} Plus oder Pro."
+        },
+        "claude": {
+          "action": "{{claudeCode}} nutzen",
+          "badge": "Auf {{computer}} gefunden",
+          "hint": "Nutzt dein Claude-Abo auf {{computer}}, kein Schlüssel nötig."
+        },
+        "openrouter": {
+          "action": "Kostenlos mit {{openrouter}} anmelden",
+          "badge": "Empfohlen",
+          "hint": "Kostenloses Konto, keine Karte nötig.",
+          "infoNote": "{{openrouter}} leitet dich über eine private Adresse auf {{computer}} (localhost) zurück. Die Genehmigungsseite setzt ein Ausgabenlimit von 10 $, das du ändern kannst.",
+          "infoStep1": "{{openrouter}} öffnet sich in deinem Browser.",
+          "infoStep2": "Erstelle ein kostenloses Konto mit Google, GitHub oder E-Mail.",
+          "infoStep3": "Genehmige den Zugriff, dann kommst du direkt hierher zurück.",
+          "infoTitle": "So funktioniert die Anmeldung mit {{openrouter}}"
+        },
+        "title": "Wähle die KI deines Coachs"
+      },
+      "receipt": {
+        "ai": "Coach-KI verbunden: {{provider}}",
+        "training": "Trainingsdaten verbunden: {{source}}",
+        "trainingFiles": "Trainingsdaten hinzugefügt: Fahrtdateien"
+      },
+      "rides": {
+        "dismiss": "Schließen"
+      },
+      "title": "Verbinde eine KI, um Antworten vom Coach zu erhalten",
+      "training": {
+        "connect": "{{intervalsLower}} verbinden",
+        "importFiles": "Fahrtdateien importieren",
+        "optional": "Optional",
+        "subtitle": "Füge deine Fahrten hinzu, um Ratschläge passend zu deinem Training zu bekommen.",
+        "title": "Trainingsdaten"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} konnte die Prüfung von {{claudeCode}} auf {{computer}} nicht abschließen.",
       "configurationUnavailable": "Die Coach-Auswahl ist gerade nicht verfügbar. Prüfe den Einrichtungsbereich erneut.",

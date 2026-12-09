@@ -1125,6 +1125,53 @@
       "status": "A verificar configuração…",
       "subtitle": "A ler as ligações já guardadas neste computador. Pode demorar um pouco logo após o arranque."
     },
+    "coach": {
+      "ai": {
+        "choose": "Escolher IA",
+        "subtitle": "Escolhe a IA que escreve as respostas do teu treinador, incluindo uma opção gratuita.",
+        "title": "IA do treinador"
+      },
+      "eyebrow": "Configura o teu treinador",
+      "picker": {
+        "apiKey": "Usar antes uma chave de API",
+        "chatgpt": {
+          "action": "Iniciar sessão com {{chatgpt}}",
+          "hint": "Para os planos {{chatgpt}} Plus ou Pro."
+        },
+        "claude": {
+          "action": "Usar {{claudeCode}}",
+          "badge": "Encontrado em {{computer}}",
+          "hint": "Usa a tua subscrição Claude em {{computer}}, sem precisar de chave."
+        },
+        "openrouter": {
+          "action": "Iniciar sessão grátis com {{openrouter}}",
+          "badge": "Recomendado",
+          "hint": "Conta gratuita, sem cartão.",
+          "infoNote": "O {{openrouter}} traz-te de volta através de um endereço privado em {{computer}} (localhost). A página de aprovação define um limite de gastos de 10 $ que podes alterar.",
+          "infoStep1": "O {{openrouter}} abre no teu navegador.",
+          "infoStep2": "Cria uma conta gratuita com Google, GitHub ou e-mail.",
+          "infoStep3": "Aprova e voltas diretamente para aqui.",
+          "infoTitle": "Como funciona o início de sessão com {{openrouter}}"
+        },
+        "title": "Escolhe a IA do teu treinador"
+      },
+      "receipt": {
+        "ai": "IA do treinador ligada: {{provider}}",
+        "training": "Dados de treino ligados: {{source}}",
+        "trainingFiles": "Dados de treino adicionados: ficheiros de voltas"
+      },
+      "rides": {
+        "dismiss": "Fechar"
+      },
+      "title": "Liga uma IA para receberes respostas do treinador",
+      "training": {
+        "connect": "Ligar {{intervalsLower}}",
+        "importFiles": "Importar ficheiros de voltas",
+        "optional": "Opcional",
+        "subtitle": "Adiciona as tuas voltas para receberes conselhos baseados no teu treino.",
+        "title": "Dados de treino"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} não conseguiu concluir a verificação do {{claudeCode}} em {{computer}}.",
       "configurationUnavailable": "As opções do treinador não estão disponíveis agora. Verifica novamente a área de configuração.",

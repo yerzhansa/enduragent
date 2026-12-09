@@ -1125,6 +1125,53 @@
       "status": "Sjekker oppsett…",
       "subtitle": "Leser tilkoblingene som allerede er lagret på denne datamaskinen. Dette kan ta litt tid rett etter oppstart."
     },
+    "coach": {
+      "ai": {
+        "choose": "Velg KI",
+        "subtitle": "Velg KI-en som skriver svarene fra treneren din, inkludert et gratisalternativ.",
+        "title": "Trener-KI"
+      },
+      "eyebrow": "Sett opp treneren din",
+      "picker": {
+        "apiKey": "Bruk en API-nøkkel i stedet",
+        "chatgpt": {
+          "action": "Logg på med {{chatgpt}}",
+          "hint": "For {{chatgpt}} Plus- eller Pro-abonnementer."
+        },
+        "claude": {
+          "action": "Bruk {{claudeCode}}",
+          "badge": "Funnet på {{computer}}",
+          "hint": "Bruker Claude-abonnementet ditt på {{computer}}, uten nøkkel."
+        },
+        "openrouter": {
+          "action": "Logg på gratis med {{openrouter}}",
+          "badge": "Anbefalt",
+          "hint": "Gratis konto, uten betalingskort.",
+          "infoNote": "{{openrouter}} sender deg tilbake via en privat adresse på {{computer}} (localhost). Godkjenningssiden setter en utgiftsgrense på 10 $ som du kan endre.",
+          "infoStep1": "{{openrouter}} åpnes i nettleseren din.",
+          "infoStep2": "Opprett en gratis konto med Google, GitHub eller e-post.",
+          "infoStep3": "Godkjenn, så kommer du rett tilbake hit.",
+          "infoTitle": "Slik fungerer pålogging med {{openrouter}}"
+        },
+        "title": "Velg KI-en til treneren din"
+      },
+      "receipt": {
+        "ai": "Trener-KI tilkoblet: {{provider}}",
+        "training": "Treningsdata tilkoblet: {{source}}",
+        "trainingFiles": "Treningsdata lagt til: turfiler"
+      },
+      "rides": {
+        "dismiss": "Lukk"
+      },
+      "title": "Koble til en KI for å få svar fra treneren",
+      "training": {
+        "connect": "Koble til {{intervalsLower}}",
+        "importFiles": "Importer turfiler",
+        "optional": "Valgfritt",
+        "subtitle": "Legg til turene dine for råd basert på treningen din.",
+        "title": "Treningsdata"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} kunne ikke fullføre sjekken av {{claudeCode}} på {{computer}}.",
       "configurationUnavailable": "Trenervalg er utilgjengelige akkurat nå. Sjekk oppsettområdet igjen.",

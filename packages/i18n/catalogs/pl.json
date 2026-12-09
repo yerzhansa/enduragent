@@ -1135,6 +1135,53 @@
       "status": "Sprawdzanie konfiguracji…",
       "subtitle": "Odczytywanie połączeń zapisanych już na tym komputerze. Tuż po uruchomieniu może to chwilę potrwać."
     },
+    "coach": {
+      "ai": {
+        "choose": "Wybierz AI",
+        "subtitle": "Wybierz AI, które pisze odpowiedzi twojego trenera – dostępna jest też darmowa opcja.",
+        "title": "AI trenera"
+      },
+      "eyebrow": "Skonfiguruj trenera",
+      "picker": {
+        "apiKey": "Użyj zamiast tego klucza API",
+        "chatgpt": {
+          "action": "Zaloguj się przez {{chatgpt}}",
+          "hint": "Dla planów {{chatgpt}} Plus lub Pro."
+        },
+        "claude": {
+          "action": "Użyj {{claudeCode}}",
+          "badge": "Znaleziono na komputerze ({{computer}})",
+          "hint": "Korzysta z twojej subskrypcji Claude na komputerze ({{computer}}), bez klucza."
+        },
+        "openrouter": {
+          "action": "Zaloguj się za darmo przez {{openrouter}}",
+          "badge": "Zalecane",
+          "hint": "Darmowe konto, karta niepotrzebna.",
+          "infoNote": "{{openrouter}} przekierowuje cię z powrotem przez prywatny adres localhost na komputerze ({{computer}}). Strona zatwierdzenia ustawia limit wydatków 10 $, który możesz zmienić.",
+          "infoStep1": "{{openrouter}} otworzy się w przeglądarce.",
+          "infoStep2": "Utwórz darmowe konto przez Google, GitHub lub e-mail.",
+          "infoStep3": "Zatwierdź, a od razu wrócisz tutaj.",
+          "infoTitle": "Jak działa logowanie przez {{openrouter}}"
+        },
+        "title": "Wybierz AI dla trenera"
+      },
+      "receipt": {
+        "ai": "AI trenera połączone: {{provider}}",
+        "training": "Dane treningowe połączone: {{source}}",
+        "trainingFiles": "Dane treningowe dodane: pliki przejazdów"
+      },
+      "rides": {
+        "dismiss": "Zamknij"
+      },
+      "title": "Połącz AI, aby otrzymywać odpowiedzi trenera",
+      "training": {
+        "connect": "Połącz {{intervalsLower}}",
+        "importFiles": "Importuj pliki przejazdów",
+        "optional": "Opcjonalnie",
+        "subtitle": "Dodaj swoje przejazdy, aby dostawać porady oparte na twoim treningu.",
+        "title": "Dane treningowe"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} nie mógł dokończyć sprawdzania {{claudeCode}} na {{computer}}.",
       "configurationUnavailable": "Opcje trenera są teraz niedostępne. Sprawdź ponownie sekcję konfiguracji.",

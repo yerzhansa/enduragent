@@ -1125,6 +1125,53 @@
       "status": "Vérification de la configuration…",
       "subtitle": "Lecture des connexions déjà enregistrées sur cet ordinateur. Cela peut prendre un moment juste après le démarrage."
     },
+    "coach": {
+      "ai": {
+        "choose": "Choisir l’IA",
+        "subtitle": "Choisis l’IA qui rédige les réponses de ton coach, dont une option gratuite.",
+        "title": "IA du coach"
+      },
+      "eyebrow": "Configure ton coach",
+      "picker": {
+        "apiKey": "Utiliser plutôt une clé API",
+        "chatgpt": {
+          "action": "Se connecter avec {{chatgpt}}",
+          "hint": "Pour les abonnements {{chatgpt}} Plus ou Pro."
+        },
+        "claude": {
+          "action": "Utiliser {{claudeCode}}",
+          "badge": "Trouvé sur {{computer}}",
+          "hint": "Utilise ton abonnement Claude sur {{computer}}, sans clé."
+        },
+        "openrouter": {
+          "action": "Se connecter gratuitement avec {{openrouter}}",
+          "badge": "Recommandé",
+          "hint": "Compte gratuit, sans carte bancaire.",
+          "infoNote": "{{openrouter}} te ramène ici via une adresse privée sur {{computer}} (localhost). La page d’autorisation fixe une limite de dépenses de 10 $ que tu peux modifier.",
+          "infoStep1": "{{openrouter}} s’ouvre dans ton navigateur.",
+          "infoStep2": "Crée un compte gratuit avec Google, GitHub ou une adresse e-mail.",
+          "infoStep3": "Autorise l’accès, et tu reviens directement ici.",
+          "infoTitle": "Comment fonctionne la connexion avec {{openrouter}}"
+        },
+        "title": "Choisis l’IA de ton coach"
+      },
+      "receipt": {
+        "ai": "IA du coach connectée : {{provider}}",
+        "training": "Données d’entraînement connectées : {{source}}",
+        "trainingFiles": "Données d’entraînement ajoutées : fichiers de sortie"
+      },
+      "rides": {
+        "dismiss": "Fermer"
+      },
+      "title": "Connecte une IA pour recevoir les réponses du coach",
+      "training": {
+        "connect": "Connecter {{intervalsLower}}",
+        "importFiles": "Importer des fichiers de sortie",
+        "optional": "Facultatif",
+        "subtitle": "Ajoute tes sorties pour des conseils basés sur ton entraînement.",
+        "title": "Données d’entraînement"
+      }
+    },
     "error": {
       "claudeCliCheckFailed": "{{product}} n’a pas pu terminer la vérification de {{claudeCode}} sur {{computer}}.",
       "configurationUnavailable": "Les choix du coach sont indisponibles pour le moment. Vérifie à nouveau la zone de configuration.",
