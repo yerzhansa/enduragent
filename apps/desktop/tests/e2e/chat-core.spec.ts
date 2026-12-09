@@ -40,6 +40,8 @@ test("streams a coach response through the visible Chat surface", async ({ chatD
   await expect(coachArticle).not.toHaveAttribute("aria-busy", "true");
   await expect(conversation).toHaveAttribute("data-chat-status", "idle");
   await expect(transcript.getByRole("article")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
+  await composer.fill("And the cooldown?");
   await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
 });
 
@@ -89,6 +91,8 @@ test("preserves a draft and an in-flight response across navigation", async ({ c
   await expect(transcript.getByText(finalText, { exact: true })).toHaveCount(1);
   await expect(transcript.getByRole("article")).toHaveCount(2);
   await expect(composer).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
+  await composer.fill("And the cooldown?");
   await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
 });
 
