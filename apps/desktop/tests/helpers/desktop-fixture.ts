@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -96,6 +96,65 @@ interface ScriptRequest {
 
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS = 45_000;
+const DESKTOP_FIXTURE_CDP_CLOSE_TIMEOUT_MS = 2_000;
+
+interface ActiveFixtureCleanup {
+  readonly getChild: () => ChildProcess | undefined;
+  readonly scratch: string;
+}
+
+const activeFixtures = new Set<ActiveFixtureCleanup>();
+let exitCleanupInstalled = false;
+
+const TRANSIENT_KILL_ERROR_CODES = new Set(["ESRCH", "EPERM"]);
+const TRANSIENT_CLEANUP_ERROR_CODES = new Set(["ENOENT", "EBUSY", "EPERM", "ENOTEMPTY"]);
+
+function hasErrnoCode(error: unknown, codes: ReadonlySet<string>): boolean {
+  const code = (error as NodeJS.ErrnoException | null | undefined)?.code;
+  return typeof code === "string" && codes.has(code);
+}
+
+function cleanupActiveFixturesSync(): void {
+  const entries = [...activeFixtures];
+  activeFixtures.clear();
+  for (const entry of entries) {
+    const activeChild = entry.getChild();
+    if (
+      activeChild !== undefined &&
+      activeChild.exitCode === null &&
+      activeChild.signalCode === null
+    ) {
+      try {
+        activeChild.kill("SIGKILL");
+      } catch (error) {
+        if (!hasErrnoCode(error, TRANSIENT_KILL_ERROR_CODES)) throw error;
+      }
+    }
+  }
+  for (const entry of entries) {
+    try {
+      rmSync(entry.scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch (error) {
+      if (!hasErrnoCode(error, TRANSIENT_CLEANUP_ERROR_CODES)) throw error;
+    }
+  }
+}
+
+function installFixtureProcessCleanup(): void {
+  if (exitCleanupInstalled) return;
+  exitCleanupInstalled = true;
+  process.on("exit", cleanupActiveFixturesSync);
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    const onSignal = (): void => {
+      cleanupActiveFixturesSync();
+      if (process.listenerCount(signal) === 1) {
+        process.off(signal, onSignal);
+        process.kill(process.pid, signal);
+      }
+    };
+    process.on(signal, onSignal);
+  }
+}
 const disabledTelegramSnapshot: TelegramControlSnapshot = {
   channel: { desiredState: "disabled", state: "disabled" },
   bot: { state: "unconfigured" },
@@ -266,6 +325,13 @@ export async function launchDesktopFixture(input: {
     input.scratchRoot ?? (process.platform === "darwin" ? "/tmp" : tmpdir()),
   );
   const scratch = await mkdtemp(join(base, "eap-"));
+  let child: ChildProcess | undefined;
+  installFixtureProcessCleanup();
+  const activeCleanup: ActiveFixtureCleanup = {
+    getChild: () => child,
+    scratch,
+  };
+  activeFixtures.add(activeCleanup);
   const athleteHome = join(scratch, "h");
   const configDir = join(athleteHome, "config");
   const userData = join(scratch, "u");
@@ -710,7 +776,6 @@ export async function launchDesktopFixture(input: {
       : ["-n", "-W", input.applicationBundle, "--args"];
   let stdout = "";
   let stderr = "";
-  let child: ChildProcess | undefined;
   let cdp: Awaited<ReturnType<typeof connectCdp>> | undefined;
   let mainCdp: Awaited<ReturnType<typeof connectCdp>> | undefined;
   let remoteDebuggingUrl: string | undefined;
@@ -748,17 +813,32 @@ export async function launchDesktopFixture(input: {
     const activeCdp = cdp;
     cdp = undefined;
     if (activeCdp !== undefined && activeCdp.socket.readyState === WebSocket.OPEN) {
-      await activeCdp.call("Browser.close").catch(() => {});
+      let closeTimer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          activeCdp.call("Browser.close").catch(() => {}),
+          new Promise<void>((resolveDelay) => {
+            closeTimer = setTimeout(resolveDelay, DESKTOP_FIXTURE_CDP_CLOSE_TIMEOUT_MS);
+            closeTimer.unref();
+          }),
+        ]);
+      } finally {
+        if (closeTimer !== undefined) clearTimeout(closeTimer);
+      }
       activeCdp.socket.close();
     }
     const activeChild = child;
     child = undefined;
-    if (activeChild !== undefined) await stopProcess(activeChild).catch(() => {});
+    if (activeChild !== undefined) {
+      await stopProcess(activeChild).catch(() => {});
+      activeChild.stdin?.destroy();
+    }
   };
   const launchApplication = async (): Promise<void> => {
     const debuggerPort = await reservePort();
     remoteDebuggingUrl = `http://127.0.0.1:${debuggerPort}`;
     const mainDebuggerPort = input.inspectMain === true ? await reservePort() : undefined;
+    const exitOnParentStdinEof = input.applicationBundle === undefined;
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       ...input.extraEnv,
@@ -767,6 +847,7 @@ export async function launchDesktopFixture(input: {
       ENDURAGENT_STARTUP_TRACE: "1",
       ENDURAGENT_ACCEPTANCE_CREDENTIAL_BACKEND: "memory",
       ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1",
+      ...(exitOnParentStdinEof ? { ENDURAGENT_EXIT_ON_PARENT_STDIN_EOF: "1" } : {}),
     };
     delete env.ELECTRON_RUN_AS_NODE;
     delete env.FORCE_COLOR;
@@ -783,15 +864,16 @@ export async function launchDesktopFixture(input: {
       ],
       {
         env,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: [exitOnParentStdinEof ? "pipe" : "ignore", "pipe", "pipe"],
       },
     );
+    nextChild.stdin?.on("error", () => {});
     child = nextChild;
     if (nextChild.pid !== undefined) processIds.add(nextChild.pid);
-    nextChild.stdout.on("data", (chunk) => {
+    nextChild.stdout?.on("data", (chunk) => {
       stdout += String(chunk);
     });
-    nextChild.stderr.on("data", (chunk) => {
+    nextChild.stderr?.on("data", (chunk) => {
       stderr += String(chunk);
     });
     const debuggerUrl = await waitForPage(debuggerPort, {
@@ -881,11 +963,15 @@ export async function launchDesktopFixture(input: {
     await refreshSurfaces();
   };
   const cleanupFixture = async (): Promise<void> => {
-    await stopApplication();
-    await binding.close().catch(() => {});
-    await rpc.close().catch(() => {});
-    await lock.release().catch(() => {});
-    await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    try {
+      await stopApplication();
+      await binding.close().catch(() => {});
+      await rpc.close().catch(() => {});
+      await lock.release().catch(() => {});
+      await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } finally {
+      activeFixtures.delete(activeCleanup);
+    }
   };
   let closed = false;
   try {

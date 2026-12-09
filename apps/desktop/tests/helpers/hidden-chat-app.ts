@@ -165,9 +165,12 @@ export async function openHiddenChatApp(input: {
       page,
       fixture,
       async close() {
-        await stopRecording(input.testInfo.outputPath("video.webm")).catch(() => undefined);
-        await opened.close().catch(() => undefined);
-        await fixture.close().catch(() => undefined);
+        try {
+          await stopRecording(input.testInfo.outputPath("video.webm")).catch(() => undefined);
+          await opened.close().catch(() => undefined);
+        } finally {
+          await fixture.close().catch(() => undefined);
+        }
       },
     };
   } catch (error) {
