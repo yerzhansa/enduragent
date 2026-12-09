@@ -253,7 +253,7 @@ describe("Coach with no AI credential saved", () => {
         hasSession: false,
       });
       await expect(
-        operations.getTimelinePage?.({ chatId: "desktop", anchor: { kind: "latest" }, limit: 20 }),
+        operations.getTimelinePage?.({ anchor: { kind: "latest" }, limit: 20 }),
       ).resolves.toMatchObject({ status: "page" });
       await expect(operations.getConversationMigration?.({})).resolves.toBeDefined();
       await expect(operations.listPlanningRequests?.({ chatId: "desktop" })).resolves.toBeDefined();
