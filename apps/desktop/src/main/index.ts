@@ -1432,9 +1432,9 @@ async function runDesktop(): Promise<void> {
         setTimeout(finish, 1000);
       });
       const detectRendererSurface = () => {
-        if (document.querySelector('[data-shell="app"] button.sync-chip') === null) return null;
-        const setupCard = document.querySelector('[data-shell="app"] [data-setup-host="coach"]');
-        return setupCard === null ? "app" : "setup-card";
+        const shell = document.querySelector('[data-shell="app"][data-onboarding="settled"]');
+        if (shell === null || shell.querySelector("button.sync-chip") === null) return null;
+        return shell.querySelector('[data-setup-host="coach"]') === null ? "app" : "setup-card";
       };
       const poll = () => new Promise((resolve) => setTimeout(resolve, 20));
       const deadline = Date.now() + 5000;

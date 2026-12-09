@@ -14,12 +14,14 @@ describe("desktop security smoke renderer surface", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     expect(detector).toContain(
-      `if (document.querySelector('[data-shell="app"] button.sync-chip') === null) return null;`,
+      `document.querySelector('[data-shell="app"][data-onboarding="settled"]')`,
     );
     expect(detector).toContain(
-      `document.querySelector('[data-shell="app"] [data-setup-host="coach"]')`,
+      `if (shell === null || shell.querySelector("button.sync-chip") === null) return null;`,
     );
-    expect(detector).toContain('return setupCard === null ? "app" : "setup-card";');
+    expect(detector).toContain(
+      `return shell.querySelector('[data-setup-host="coach"]') === null ? "app" : "setup-card";`,
+    );
   });
 
   it("polls for a valid renderer surface after RPC with the existing deadline", async () => {
