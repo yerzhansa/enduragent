@@ -343,7 +343,7 @@ export function CredentialSettingsFeedback(): ReactElement | null {
         : '[data-setup-trigger="ai"]';
     const action = document.querySelector<HTMLButtonElement>(selector);
     if (action !== null && !action.disabled) action.focus();
-    else document.querySelector<HTMLElement>("#setup-panel-title")?.focus();
+    else document.querySelector<HTMLElement>("#setup-panel-title-settings")?.focus();
   }, [target]);
 
   if (announcement.length === 0 && !loadError && repairRequired === null && !resetConfirmation) {

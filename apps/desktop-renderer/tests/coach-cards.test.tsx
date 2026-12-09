@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
+import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import {
   cardItem,
@@ -59,12 +60,14 @@ beforeEach(() => {
     activeView: "chat",
     chat: EMPTY_CHAT_SURFACE,
     coachCardActions: actions,
+    onboarding: READY_ONBOARDING,
     planLibrary: { status: "unavailable", value: null },
   });
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  useEnduragentStore.setState({ onboarding: CLOSED_ONBOARDING });
 });
 
 describe("coach cards in the Coach timeline", () => {

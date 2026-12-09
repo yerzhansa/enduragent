@@ -1,9 +1,14 @@
 import type { LanguageTag } from "@enduragent/coach-contract";
 import { describeLanguage } from "@enduragent/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { languageRequired, rendererLocale, resolvedLanguageTag } from "../src/language";
+import {
+  languageCheckPending,
+  languageDone,
+  languageRequired,
+  rendererLocale,
+  resolvedLanguageTag,
+} from "../src/language";
 import type { LanguagePreferenceViewState } from "../src/settings/language-controller";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -60,12 +65,42 @@ describe("renderer language", () => {
     "requires the language screen only for a ready null preference and an unsupported OS ($language.status, $language.value, $languages)",
     ({ language, languages, expected }) => {
       vi.stubGlobal("navigator", { languages });
-      expect(
-        languageRequired({
-          onboarding: { ...READY_ONBOARDING, completionRequired: true },
-          settings: { ...EMPTY_SETTINGS_SURFACE, language },
-        }),
-      ).toBe(expected);
+      expect(languageRequired({ settings: { ...EMPTY_SETTINGS_SURFACE, language } })).toBe(
+        expected,
+      );
+    },
+  );
+
+  it.each([
+    { language: { status: "loading", value: null }, languages: ["uk"], pending: true, done: false },
+    {
+      language: { status: "loading", value: null },
+      languages: ["it-IT"],
+      pending: false,
+      done: true,
+    },
+    { language: { status: "ready", value: null }, languages: ["uk"], pending: false, done: false },
+    {
+      language: { status: "unavailable", value: null },
+      languages: ["uk"],
+      pending: false,
+      done: true,
+    },
+    { language: { status: "ready", value: "it" }, languages: ["uk"], pending: false, done: true },
+  ] satisfies {
+    language: LanguagePreferenceViewState;
+    languages: string[];
+    pending: boolean;
+    done: boolean;
+  }[])(
+    "waits on the language read only without a usable OS hint ($language.status, $language.value, $languages)",
+    ({ language, languages, pending, done }) => {
+      vi.stubGlobal("navigator", { languages });
+      const state = { settings: { ...EMPTY_SETTINGS_SURFACE, language } };
+      expect({ pending: languageCheckPending(state), done: languageDone(state) }).toEqual({
+        pending,
+        done,
+      });
     },
   );
 

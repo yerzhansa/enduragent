@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OnboardingLlmConfiguration } from "../src/onboarding/bridge";
-import { setupDisposition } from "../src/state/onboarding-slice";
+import { coachSetup, setupReady } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import {
   mountWizard,
@@ -17,7 +17,7 @@ function configuration(active: OnboardingLlmConfiguration["active"]): Onboarding
 describe("repro onboarding A: Coach switch then key delete", () => {
   afterEach(() => resetOnboardingStore());
 
-  it("keeps a working coach out of the Setup gate after the old key is deleted", async () => {
+  it("keeps a working coach out of the Coach Setup card after the old key is deleted", async () => {
     const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
     bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
     bridge.getSetupStatus = vi.fn(async () => ({
@@ -37,7 +37,8 @@ describe("repro onboarding A: Coach switch then key delete", () => {
       provider: true,
       trainingData: true,
     });
-    expect(setupDisposition(useEnduragentStore.getState())).toBe("satisfied");
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+    expect(coachSetup(useEnduragentStore.getState()).setupCard).toBeNull();
 
     bridge.llmConfiguration.mockResolvedValue(
       configuration({
@@ -57,11 +58,13 @@ describe("repro onboarding A: Coach switch then key delete", () => {
     expect({
       active: state.onboarding.configuration?.active ?? null,
       readiness: state.onboarding.readiness,
-      disposition: setupDisposition(state),
+      ready: setupReady(state),
+      setupCard: coachSetup(state).setupCard,
     }).toEqual({
       active: { provider: "openrouter", model: "deepseek/deepseek-v4-flash", kind: "listed" },
       readiness: { provider: true, trainingData: true },
-      disposition: "satisfied",
+      ready: true,
+      setupCard: null,
     });
     wizard.controller.dispose();
   });

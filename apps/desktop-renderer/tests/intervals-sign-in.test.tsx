@@ -12,6 +12,7 @@ import {
   resetOnboardingStore,
   rowState,
   rowSubtitle,
+  setupRow,
   testBridge,
   type MountedWizard,
   type TestBridge,
@@ -97,7 +98,7 @@ describe("Intervals.icu sign-in panel", () => {
     resetOnboardingStore();
   });
 
-  it.each(["gate", "settings"] as const)(
+  it.each(["coach", "settings"] as const)(
     "offers sign-in, Cancel and ride import while idle (%s)",
     async (placement) => {
       const user = userEvent.setup();
@@ -108,17 +109,24 @@ describe("Intervals.icu sign-in panel", () => {
       await openTrainingPanel(user);
 
       expect(signInPhase()).toBe("idle");
-      expect(buttonNames()).toEqual(["Cancel", SIGN_IN, "Import ride files instead"]);
       expect(panelButton("training", "Cancel Intervals.icu setup")).toBeEnabled();
       expect(panelButton("training", SIGN_IN)).toBeEnabled();
-      expect(panelButton("training", "Import ride files instead")).toBeEnabled();
+      if (placement === "coach") {
+        expect(buttonNames()).toEqual(["Cancel", SIGN_IN]);
+        expect(
+          within(setupRow("training")).getByRole("button", { name: "Import ride files" }),
+        ).toBeEnabled();
+      } else {
+        expect(buttonNames()).toEqual(["Cancel", SIGN_IN, "Import ride files instead"]);
+        expect(panelButton("training", "Import ride files instead")).toBeEnabled();
+      }
       expect(trainingPanel()).toHaveTextContent(IDLE_HINT);
       expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
       wizard.controller.dispose();
     },
   );
 
-  it.each(["gate", "settings"] as const)(
+  it.each(["coach", "settings"] as const)(
     "waits for the browser with Cancel sign-in and reopen controls (%s)",
     async (placement) => {
       const user = userEvent.setup();
@@ -306,7 +314,9 @@ describe("Intervals.icu sign-in panel", () => {
     expect(errorText()).toBe(
       "Access wasn’t allowed on Intervals.icu. Sign in again when you’re ready.",
     );
-    expect(trainingPanel().contains(document.querySelector("#onboarding-error"))).toBe(true);
+    expect(trainingPanel().contains(document.querySelector("#onboarding-error-settings"))).toBe(
+      true,
+    );
     expect(signInPhase()).toBe("idle");
     expect(buttonNames()).toEqual(["Cancel", SIGN_IN, "Import ride files instead"]);
     expect(panelButton("training", SIGN_IN)).toBeEnabled();
@@ -314,35 +324,55 @@ describe("Intervals.icu sign-in panel", () => {
     wizard.controller.dispose();
   });
 
-  it.each(["gate", "settings"] as const)(
-    "names the connected athlete after sign-in (%s)",
-    async (placement) => {
-      const user = userEvent.setup();
-      const { bridge, signIn } = signInBridge();
-      const wizard = mountWizard({ bridge, placement });
-      await wizard.open();
-      await startSignIn(user, bridge);
+  it("names the connected athlete after sign-in in Settings", async () => {
+    const user = userEvent.setup();
+    const { bridge, signIn } = signInBridge();
+    const wizard = mountWizard({ bridge, placement: "settings" });
+    await wizard.open();
+    await startSignIn(user, bridge);
 
-      await settle(wizard, signIn, {
-        outcome: "applied",
-        current: ACTIVE,
-        athleteName: "Test Athlete",
-      });
+    await settle(wizard, signIn, {
+      outcome: "applied",
+      current: ACTIVE,
+      athleteName: "Test Athlete",
+    });
 
-      await waitFor(() => {
-        expect(rowState("training")).toBe("ready");
-      });
-      expect(rowSubtitle("training")).toBe(
-        "Connected as Test Athlete · where your rides come from",
-      );
-      expect(panel("training")).toBeNull();
-      expect(useEnduragentStore.getState().onboarding.intervalsSignIn).toEqual({
-        phase: "idle",
-        athleteName: "Test Athlete",
-      });
-      wizard.controller.dispose();
-    },
-  );
+    await waitFor(() => {
+      expect(rowState("training")).toBe("ready");
+    });
+    expect(rowSubtitle("training")).toBe("Connected as Test Athlete · where your rides come from");
+    expect(panel("training")).toBeNull();
+    expect(useEnduragentStore.getState().onboarding.intervalsSignIn).toEqual({
+      phase: "idle",
+      athleteName: "Test Athlete",
+    });
+    wizard.controller.dispose();
+  });
+
+  it("drops the training row from the Coach Setup card once sign-in connects", async () => {
+    const user = userEvent.setup();
+    const { bridge, signIn } = signInBridge();
+    const wizard = mountWizard({ bridge, placement: "coach" });
+    await wizard.open();
+    await startSignIn(user, bridge);
+
+    await settle(wizard, signIn, {
+      outcome: "applied",
+      current: ACTIVE,
+      athleteName: "Test Athlete",
+    });
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-setup-row="training"]')).toBeNull();
+    });
+    expect(rowState("ai")).toBe("pending");
+    expect(panel("training")).toBeNull();
+    expect(useEnduragentStore.getState().onboarding.intervalsSignIn).toEqual({
+      phase: "idle",
+      athleteName: "Test Athlete",
+    });
+    wizard.controller.dispose();
+  });
 
   it("keeps the plain connected subtitle when the athlete name is unknown", async () => {
     const user = userEvent.setup();
@@ -510,29 +540,26 @@ describe("Intervals.icu sign-in panel", () => {
         .map((entry) => entry.getAttribute("aria-label") ?? entry.textContent ?? "");
     }
 
-    it.each(["gate", "settings"] as const)(
-      "shows the warning with Disconnect beside Sign in again (%s)",
-      async (placement) => {
-        const { bridge } = rejectedBridge();
-        const wizard = mountWizard({ bridge, placement });
-        await wizard.open();
-        expect(rowState("training")).toBe("ready");
-        expect(trainingRowActions()).toEqual(["Disconnect Intervals.icu"]);
+    it("shows the warning with Disconnect beside Sign in again in Settings", async () => {
+      const { bridge } = rejectedBridge();
+      const wizard = mountWizard({ bridge, placement: "settings" });
+      await wizard.open();
+      expect(rowState("training")).toBe("ready");
+      expect(trainingRowActions()).toEqual(["Disconnect Intervals.icu"]);
 
-        act(() => {
-          useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
-        });
+      act(() => {
+        useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
+      });
 
-        expect(rowState("training")).toBe("attention");
-        expect(
-          document.querySelector('[data-setup-row="training"] [data-setup-disc="attention"]'),
-        ).toHaveTextContent("!");
-        expect(rowSubtitle("training")).toBe(REJECTED_SUBTITLE);
-        expect(trainingRowActions()).toEqual(["Disconnect Intervals.icu", SIGN_IN_AGAIN]);
-        expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
-        wizard.controller.dispose();
-      },
-    );
+      expect(rowState("training")).toBe("attention");
+      expect(
+        document.querySelector('[data-setup-row="training"] [data-setup-disc="attention"]'),
+      ).toHaveTextContent("!");
+      expect(rowSubtitle("training")).toBe(REJECTED_SUBTITLE);
+      expect(trainingRowActions()).toEqual(["Disconnect Intervals.icu", SIGN_IN_AGAIN]);
+      expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
+      wizard.controller.dispose();
+    });
 
     it.each([
       ["was already rejected", true],
@@ -648,48 +675,45 @@ describe("Intervals.icu sign-in panel", () => {
       expect(rowSubtitle("training")).toBe(REJECTED_SUBTITLE);
       expect(errorText()).not.toBe("");
       expect(screen.getByRole("button", { name: SIGN_IN_AGAIN })).toBeEnabled();
-      expect(document.querySelectorAll("#onboarding-error")).toHaveLength(1);
+      expect(document.querySelectorAll('[id^="onboarding-error-"]')).toHaveLength(1);
       wizard.controller.dispose();
     });
 
-    it.each(["gate", "settings"] as const)(
-      "shows the amber row instead of Retry when the saved sign-in failed to apply (%s)",
-      async (placement) => {
-        const user = userEvent.setup();
-        const { bridge, signIn } = signInBridge();
-        const FAILED = { ...ACTIVE, runtimeState: "failed" } as const;
-        bridge.credentialStatuses.mockResolvedValue([FAILED]);
-        const wizard = mountWizard({ bridge, placement });
-        await wizard.open();
-        expect(screen.getByRole("button", { name: "Retry saved keys" })).toBeInTheDocument();
+    it("shows the amber row instead of Retry when the saved sign-in failed to apply in Settings", async () => {
+      const user = userEvent.setup();
+      const { bridge, signIn } = signInBridge();
+      const FAILED = { ...ACTIVE, runtimeState: "failed" } as const;
+      bridge.credentialStatuses.mockResolvedValue([FAILED]);
+      const wizard = mountWizard({ bridge, placement: "settings" });
+      await wizard.open();
+      expect(screen.getByRole("button", { name: "Retry saved keys" })).toBeInTheDocument();
 
-        act(() => {
-          useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
-        });
+      act(() => {
+        useEnduragentStore.getState().setIntervalsSignInRejected(true, true);
+      });
 
-        expect(rowState("training")).toBe("attention");
-        expect(rowSubtitle("training")).toBe(REJECTED_SUBTITLE);
-        expect(screen.queryByRole("button", { name: "Retry saved keys" })).toBeNull();
-        expect(panel("training-recovery")).toBeNull();
+      expect(rowState("training")).toBe("attention");
+      expect(rowSubtitle("training")).toBe(REJECTED_SUBTITLE);
+      expect(screen.queryByRole("button", { name: "Retry saved keys" })).toBeNull();
+      expect(panel("training-recovery")).toBeNull();
 
-        await signInAgain(user);
-        await waitFor(() => {
-          expect(bridge.signInWithIntervals).toHaveBeenCalledOnce();
-        });
-        expect(signInPhase()).toBe("waiting-for-browser");
-        expect(bridge.retryFailedCredentials).not.toHaveBeenCalled();
+      await signInAgain(user);
+      await waitFor(() => {
+        expect(bridge.signInWithIntervals).toHaveBeenCalledOnce();
+      });
+      expect(signInPhase()).toBe("waiting-for-browser");
+      expect(bridge.retryFailedCredentials).not.toHaveBeenCalled();
 
-        signIn.resolve({ outcome: "applied", current: ACTIVE });
-        act(() => {
-          useEnduragentStore.getState().setIntervalsSignInRejected(false, true);
-        });
-        await waitFor(() => {
-          expect(rowState("training")).toBe("ready");
-        });
-        expect(screen.queryByRole("button", { name: "Retry saved keys" })).toBeNull();
-        wizard.controller.dispose();
-      },
-    );
+      signIn.resolve({ outcome: "applied", current: ACTIVE });
+      act(() => {
+        useEnduragentStore.getState().setIntervalsSignInRejected(false, true);
+      });
+      await waitFor(() => {
+        expect(rowState("training")).toBe("ready");
+      });
+      expect(screen.queryByRole("button", { name: "Retry saved keys" })).toBeNull();
+      wizard.controller.dispose();
+    });
 
     it("ignores a rejected flag when nothing is connected", async () => {
       const { bridge } = signInBridge();
@@ -706,7 +730,7 @@ describe("Intervals.icu sign-in panel", () => {
   });
 
   describe("before the athlete agrees to sign in", () => {
-    it.each(["gate", "settings"] as const)(
+    it.each(["coach", "settings"] as const)(
       "says what Enduragent reads, writes and shares above Sign in (%s)",
       async (placement) => {
         const user = userEvent.setup();
@@ -858,37 +882,32 @@ describe("Intervals.icu sign-in panel", () => {
     const PASTED_SUBTITLE =
       "Sign in with Intervals.icu to keep syncing. Your rides stay on this Mac.";
 
-    it.each(["gate", "settings"] as const)(
-      "asks for sign-in calmly and offers Disconnect beside Sign in (%s)",
-      async (placement) => {
-        const user = userEvent.setup();
-        const { bridge } = signInBridge();
-        bridge.credentialStatuses.mockResolvedValue([RETIRED]);
-        const wizard = mountWizard({ bridge, placement });
-        await wizard.open();
+    it("asks for sign-in calmly and offers Disconnect beside Sign in in Settings", async () => {
+      const user = userEvent.setup();
+      const { bridge } = signInBridge();
+      bridge.credentialStatuses.mockResolvedValue([RETIRED]);
+      const wizard = mountWizard({ bridge, placement: "settings" });
+      await wizard.open();
 
-        expect(rowState("training")).toBe("attention");
-        expect(rowSubtitle("training")).toBe(PASTED_SUBTITLE);
-        expect(screen.queryByRole("button", { name: "Retry saved keys" })).toBeNull();
-        const trigger = screen.getByRole("button", { name: "Sign in" });
-        expect(trigger).toHaveAttribute("aria-expanded", "false");
-        expect(
-          screen.getByRole("button", { name: "Disconnect Intervals.icu" }),
-        ).toBeInTheDocument();
+      expect(rowState("training")).toBe("attention");
+      expect(rowSubtitle("training")).toBe(PASTED_SUBTITLE);
+      expect(screen.queryByRole("button", { name: "Retry saved keys" })).toBeNull();
+      const trigger = screen.getByRole("button", { name: "Sign in" });
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeInTheDocument();
 
-        await user.click(trigger);
+      await user.click(trigger);
 
-        expect(trigger).toHaveAttribute("aria-expanded", "true");
-        expect(screen.getByRole("heading", { name: "Sign in to keep syncing" })).toHaveFocus();
-        expect(trainingPanel()).toHaveTextContent(
-          "Enduragent no longer syncs with a pasted API key. Sign in with Intervals.icu; your rides, Plans, reviews and notes stay.",
-        );
-        expect(trainingPanel().querySelector("[data-intervals-disclosure]")).not.toBeNull();
-        expect(buttonNames()).toEqual(["Cancel", SIGN_IN, "Import ride files instead"]);
-        expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
-        wizard.controller.dispose();
-      },
-    );
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByRole("heading", { name: "Sign in to keep syncing" })).toHaveFocus();
+      expect(trainingPanel()).toHaveTextContent(
+        "Enduragent no longer syncs with a pasted API key. Sign in with Intervals.icu; your rides, Plans, reviews and notes stay.",
+      );
+      expect(trainingPanel().querySelector("[data-intervals-disclosure]")).not.toBeNull();
+      expect(buttonNames()).toEqual(["Cancel", SIGN_IN, "Import ride files instead"]);
+      expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
+      wizard.controller.dispose();
+    });
 
     it("returns to a connected row once sign-in replaces the pasted key", async () => {
       const user = userEvent.setup();

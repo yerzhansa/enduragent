@@ -30,7 +30,7 @@ describe("repro onboarding G6b: first-launch language save fails", () => {
       view: { render: (next) => useEnduragentStore.getState().patchSettings({ language: next }) },
     });
     useEnduragentStore.setState({
-      onboarding: { ...READY_ONBOARDING, completionRequired: true },
+      onboarding: { ...READY_ONBOARDING, readiness: { provider: false, trainingData: false } },
       settingsPorts: { language: { set: (value: never) => void language.set(value) } } as never,
     });
     await act(async () => language.start());
@@ -46,7 +46,7 @@ describe("repro onboarding G6b: first-launch language save fails", () => {
     expect(call).toHaveBeenCalledWith("setLanguagePreference", { value: "de" });
     expect({
       shell: document.querySelector("[data-shell]")?.getAttribute("data-shell"),
-      setupTitle: document.querySelector("#setup-panel-title")?.textContent ?? null,
+      setupTitle: document.querySelector('[id^="setup-panel-title-"]')?.textContent ?? null,
     }).toEqual({ shell: "language", setupTitle: null });
     language.dispose();
   });
