@@ -12,7 +12,13 @@ export type RendererFlag =
   | "ManualQueueAndDecisionCheckActiveTask"
   | "DiscardRetryChecksDecisionAndCreationLocks"
   | "AutoDrainSkipsRestoredSlashCommand"
-  | "QueueSnapshotRejectsStaleRevision";
+  | "QueueSnapshotRejectsStaleRevision"
+  | "StartRunsOnCanType"
+  | "SubmitAndRemoveUseCanType"
+  | "DrainAndManualRunRequireCanDrain"
+  | "RetryButtonsDisableWithoutCanDrain"
+  | "SetupReadyRequiresCanType"
+  | "BootSubscribesReadinessAndRecoversOnReady";
 
 export type DaemonFlag =
   | "GetChatQueueAcquiresQueueAuthority"
@@ -33,7 +39,7 @@ export interface Source {
   read(file: string): string;
   block(file: string, needle: string, nth?: number): string;
   call(file: string, needle: string): string;
-  statement(file: string, needle: string): string;
+  statement(file: string, needle: string, nth?: number): string;
   code(text: string): string;
 }
 
@@ -77,6 +83,11 @@ export interface ModelSpec {
 }
 
 const CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
+const BOOT = "apps/desktop-renderer/src/boot.ts";
+const ONBOARDING_SLICE = "apps/desktop-renderer/src/state/onboarding-slice.ts";
+const QUEUED_MESSAGES = "apps/desktop-renderer/src/ui/chat/QueuedMessages.tsx";
+const NOTICE = "apps/desktop-renderer/src/ui/chat/Notice.tsx";
+const TRANSCRIPT = "apps/desktop-renderer/src/ui/chat/Transcript.tsx";
 const TURN_STATE = "apps/desktop-renderer/src/turn-state.ts";
 const ENGINE = "packages/engine/src/index.ts";
 const RPC_SERVER = "packages/coach/src/daemon/rpc-server.ts";
@@ -95,10 +106,24 @@ export const COVERED: readonly Covered[] = [
   { file: CONTROLLER, kind: "statement", needle: "const queueRunBlocked = (): boolean =>", models: "renderer-turn-queue" },
   { file: CONTROLLER, kind: "block", needle: "const continueDecision = (", models: "renderer-turn-queue" },
   { file: CONTROLLER, kind: "block", needle: "function canDrainState(", models: "renderer-turn-queue" },
+  { file: CONTROLLER, kind: "block", needle: "const start = (): Promise<void> => {", models: "renderer-turn-queue" },
+  { file: CONTROLLER, kind: "block", needle: "resume() {", models: "renderer-turn-queue" },
+  { file: CONTROLLER, kind: "block", needle: "async submit(message, attachmentIds = []) {", models: "renderer-turn-queue" },
+  { file: CONTROLLER, kind: "block", needle: "removeQueued(id) {", models: "renderer-turn-queue" },
   { file: CONTROLLER, kind: "block", needle: "runQueuedCommand(id) {", models: "renderer-turn-queue" },
   { file: CONTROLLER, kind: "block", needle: "retryQueuedTurn(claimId) {", models: "renderer-turn-queue" },
   { file: CONTROLLER, kind: "block", needle: "retryInterrupted() {", models: "renderer-turn-queue" },
   { file: CONTROLLER, kind: "block", needle: "async discardRetry() {", models: "renderer-turn-queue" },
+  { file: BOOT, kind: "block", needle: 'const onLifecycle = (event: WindowEventMap["enduragent-lifecycle"]): void => {', models: "renderer-turn-queue" },
+  { file: BOOT, kind: "call", needle: "createChatController(", models: "renderer-turn-queue" },
+  { file: BOOT, kind: "statement", needle: "const disposeSetupReadiness = store.subscribe(", models: "renderer-turn-queue" },
+  { file: BOOT, kind: "statement", needle: "void chatController.start();", nth: 2, models: "renderer-turn-queue" },
+  { file: ONBOARDING_SLICE, kind: "block", needle: "export function canType(", models: "renderer-turn-queue" },
+  { file: ONBOARDING_SLICE, kind: "block", needle: "export function setupReady(", models: "renderer-turn-queue" },
+  { file: QUEUED_MESSAGES, kind: "block", needle: "export function QueuedMessages(): ReactElement | null {", models: "renderer-turn-queue" },
+  { file: NOTICE, kind: "block", needle: "function DiscardRetryButton(): ReactElement | null {", models: "renderer-turn-queue" },
+  { file: NOTICE, kind: "block", needle: "export function RetryBar(): ReactElement {", models: "renderer-turn-queue" },
+  { file: TRANSCRIPT, kind: "block", needle: "function FailedAthleteLine(", models: "renderer-turn-queue" },
   { file: TURN_STATE, kind: "block", needle: 'case "queue-snapshot": {', models: "renderer-turn-queue, queue-revision-reset" },
   { file: ENGINE, kind: "block", needle: "const snapshot = async (chatId: string)", models: "daemon-queue-authority" },
   { file: ENGINE, kind: "block", needle: "const runQueue = (", models: "daemon-queue-authority" },
@@ -188,6 +213,172 @@ export const MODELS: readonly ModelSpec[] = [
           );
         },
       },
+      {
+        name: "StartRunsOnCanType",
+        says: "controller.ts start() gates boot probes on canType() (not canDrain()), coalesces with in-flight probeTask/decisionLoadTask, probes the queue while bootProbes.queue !== 'succeeded', and resume() chains Promise.resolve(probeTask ?? decisionLoadTask).then(start) before drain()",
+        read: (s) => {
+          const startFn = s.code(s.block(CONTROLLER, "const start = (): Promise<void> => {"));
+          const resumeFn = s.code(s.block(CONTROLLER, "resume() {"));
+          return (
+            /if\s*\([^)]*!canType\s*\(\s*\)/.test(startFn) &&
+            !/!canDrain\s*\(\s*\)|!canChat\s*\(\s*\)/.test(startFn) &&
+            /if\s*\(\s*decisionLoadTask\s*!==\s*undefined\s*\)\s*return\s+decisionLoadTask/.test(
+              startFn,
+            ) &&
+            /bootProbes\.queue\s*!==\s*"succeeded"/.test(startFn) &&
+            /refreshQueue\s*\(\s*\)/.test(startFn) &&
+            /Promise\.resolve\s*\(\s*probeTask\s*\?\?\s*decisionLoadTask\s*\)\s*\.then\s*\(\s*start\s*\)/.test(
+              resumeFn,
+            ) &&
+            /\.then\s*\(\s*\(\s*\)\s*=>\s*drain\s*\(\s*\)\s*\)/.test(resumeFn)
+          );
+        },
+      },
+      {
+        name: "SubmitAndRemoveUseCanType",
+        says: "QueuedMessages.tsx gates Remove on canType (not setupReady), controller.ts submit() gates enqueue on canType() without canDrain(), and removeQueued() does not require canDrain()",
+        read: (s) => {
+          const submitFn = s.code(s.block(CONTROLLER, "async submit(message, attachmentIds = []) {"));
+          const removeFn = s.code(s.block(CONTROLLER, "removeQueued(id) {"));
+          const qm = s.code(s.block(QUEUED_MESSAGES, "export function QueuedMessages(): ReactElement | null {"));
+          const submitOk =
+            /!canType\s*\(\s*\)/.test(submitFn) &&
+            /!queueLoaded\b/.test(submitFn) &&
+            !/!canDrain\s*\(\s*\)|!canChat\s*\(\s*\)/.test(submitFn);
+          const removeOk =
+            /removeQueuedChatMessage/.test(removeFn) &&
+            !/canDrain|canChat|queueRunBlocked/.test(removeFn);
+          const typingVar = qm.match(/const\s+(\w+)\s*=\s*useEnduragentStore\s*\(\s*canType\s*\)/)?.[1];
+          const removeIdx = qm.indexOf("chat-queue__remove");
+          const removeBtn =
+            removeIdx === -1 ? "" : qm.slice(removeIdx, qm.indexOf("</Button>", removeIdx));
+          const removeUiOk =
+            typingVar !== undefined &&
+            new RegExp(`disabled=\\{[^}]*!${typingVar}\\b`).test(removeBtn) &&
+            !/!canDrain\b|!canChat\b|!setupReady\b/.test(removeBtn) &&
+            /actions\?\.removeQueued\s*\(/.test(removeBtn);
+          return submitOk && removeOk && removeUiOk;
+        },
+      },
+      {
+        name: "DrainAndManualRunRequireCanDrain",
+        says: "controller.ts canDrainState(), queueRunBlocked(), and retryInterrupted() (both immediate and deferred) require canDrain(), and QueuedMessages.tsx Run button requires setupReady",
+        read: (s) => {
+          const canDrainFn = s.code(s.block(CONTROLLER, "function canDrainState("));
+          const blocked = s.code(s.statement(CONTROLLER, "const queueRunBlocked = (): boolean =>"));
+          const runCmd = s.code(s.block(CONTROLLER, "runQueuedCommand(id) {"));
+          const retryTurn = s.code(s.block(CONTROLLER, "retryQueuedTurn(claimId) {"));
+          const retryInt = s.code(s.block(CONTROLLER, "retryInterrupted() {"));
+          const qm = s.code(s.block(QUEUED_MESSAGES, "export function QueuedMessages(): ReactElement | null {"));
+          const deferredIdx = retryInt.indexOf("currentTask");
+          const immediatePart = deferredIdx === -1 ? retryInt : retryInt.slice(0, deferredIdx);
+          const deferredPart = deferredIdx === -1 ? "" : retryInt.slice(deferredIdx);
+          const drainVar = qm.match(/const\s+(\w+)\s*=\s*useEnduragentStore\s*\(\s*setupReady\s*\)/)?.[1];
+          const runIdx = qm.indexOf("runQueuedCommand");
+          const runBtnStart = runIdx === -1 ? -1 : qm.lastIndexOf("<Button", runIdx);
+          const runBtn =
+            runBtnStart === -1 ? "" : qm.slice(runBtnStart, qm.indexOf("</Button>", runIdx));
+          return (
+            /!canDrain\s*\(\s*\)/.test(canDrainFn) &&
+            /!canDrain\s*\(\s*\)/.test(blocked) &&
+            (/queueRunBlocked\s*\(\s*\)/.test(runCmd) || /!canDrain\s*\(\s*\)/.test(runCmd)) &&
+            (/queueRunBlocked\s*\(\s*\)/.test(retryTurn) || /!canDrain\s*\(\s*\)/.test(retryTurn)) &&
+            /!canDrain\s*\(\s*\)/.test(immediatePart) &&
+            /!canDrain\s*\(\s*\)/.test(deferredPart) &&
+            drainVar !== undefined &&
+            new RegExp(`disabled=\\{[^}]*!${drainVar}\\b`).test(runBtn)
+          );
+        },
+      },
+      {
+        name: "RetryButtonsDisableWithoutCanDrain",
+        says: "Notice.tsx RetryBar and Transcript.tsx FailedAthleteLine disable Retry on !canDrain (setupReady) and guard onClick, while Discard disables on !typingAllowed (canType)",
+        read: (s) => {
+          const retryBar = s.code(s.block(NOTICE, "export function RetryBar(): ReactElement {"));
+          const discardBtn = s.code(s.block(NOTICE, "function DiscardRetryButton(): ReactElement | null {"));
+          const failedLine = s.code(s.block(TRANSCRIPT, "function FailedAthleteLine("));
+          const barDrainVar = retryBar.match(/const\s+(\w+)\s*=\s*useEnduragentStore\s*\(\s*setupReady\s*\)/)?.[1];
+          const barOk =
+            barDrainVar !== undefined &&
+            new RegExp(`disabled=\\{[^}]*!${barDrainVar}\\b`).test(retryBar) &&
+            new RegExp(`if\\s*\\([^)]*!${barDrainVar}\\b[^)]*\\)\\s*return\\b[\\s\\S]*actions\\?\\.retry\\s*\\(`).test(
+              retryBar,
+            );
+          const discardTypeVar = discardBtn.match(/const\s+(\w+)\s*=\s*useEnduragentStore\s*\(\s*canType\s*\)/)?.[1];
+          const discardNoticeOk =
+            discardTypeVar !== undefined &&
+            new RegExp(`disabled=\\{[^}]*!${discardTypeVar}\\b`).test(discardBtn) &&
+            !/setupReady|!canDrain\b/.test(discardBtn);
+          const lineDrainVar = failedLine.match(/const\s+(\w+)\s*=\s*useEnduragentStore\s*\(\s*setupReady\s*\)/)?.[1];
+          const lineTypeVar = failedLine.match(/const\s+(\w+)\s*=\s*useEnduragentStore\s*\(\s*canType\s*\)/)?.[1];
+          const lineDiscardIdx = failedLine.indexOf("chat-message-discard");
+          const lineDiscardBtn =
+            lineDiscardIdx === -1
+              ? ""
+              : failedLine.slice(lineDiscardIdx, failedLine.indexOf("</Button>", lineDiscardIdx));
+          const lineRetryIdx = failedLine.indexOf("chat-message-retry");
+          const lineRetryBtn =
+            lineRetryIdx === -1
+              ? ""
+              : failedLine.slice(lineRetryIdx, failedLine.indexOf("</Button>", lineRetryIdx));
+          const lineOk =
+            lineDrainVar !== undefined &&
+            lineTypeVar !== undefined &&
+            new RegExp(`disabled=\\{[^}]*!${lineTypeVar}\\b`).test(lineDiscardBtn) &&
+            !new RegExp(`!${lineDrainVar}\\b`).test(lineDiscardBtn) &&
+            new RegExp(`disabled=\\{[^}]*!${lineDrainVar}\\b`).test(lineRetryBtn) &&
+            new RegExp(`if\\s*\\([^)]*!${lineDrainVar}\\b[^)]*\\)\\s*return\\b[\\s\\S]*actions\\?\\.retry\\s*\\(`).test(
+              lineRetryBtn,
+            );
+          return barOk && discardNoticeOk && lineOk;
+        },
+      },
+      {
+        name: "SetupReadyRequiresCanType",
+        says: "onboarding-slice.ts canType() delegates to languageDone(state) and setupReady(state) requires canType(state) before setupStatus and provider readiness",
+        read: (s) => {
+          const canTypeFn = s.code(s.block(ONBOARDING_SLICE, "export function canType("));
+          const setupReadyFn = s.code(s.block(ONBOARDING_SLICE, "export function setupReady("));
+          return (
+            /return\s+languageDone\s*\(\s*state\s*\)/.test(canTypeFn) &&
+            /canType\s*\(\s*state\s*\)\s*&&/.test(setupReadyFn) &&
+            /setupStatus\s*\(\s*state\s*\)\s*===\s*"loaded"/.test(setupReadyFn) &&
+            /state\.onboarding\.readiness\.provider/.test(setupReadyFn)
+          );
+        },
+      },
+      {
+        name: "BootSubscribesReadinessAndRecoversOnReady",
+        says: 'boot.ts wires canType/canDrain, calls chatController.start() at boot, subscribes setupReady -> resume() and canType -> start(), and calls chatController.start() on enduragent-lifecycle "ready"',
+        read: (s) => {
+          const onLifecycle = s.code(
+            s.block(BOOT, 'const onLifecycle = (event: WindowEventMap["enduragent-lifecycle"]): void => {'),
+          );
+          const chatWiring = s.code(s.call(BOOT, "createChatController("));
+          const readinessSub = s.code(
+            s.statement(BOOT, "const disposeSetupReadiness = store.subscribe("),
+          );
+          const bootFn = s.code(s.block(BOOT, "export function bootRenderer(): Disposer {"));
+          const bootTopLevel = bootFn.replace(onLifecycle, "").replace(readinessSub, "");
+          const settleIdx = bootTopLevel.indexOf("settleInitialSetupStatus");
+          const beforeSettle = settleIdx === -1 ? bootTopLevel : bootTopLevel.slice(0, settleIdx);
+          const wiringOk =
+            /canType\s*:\s*\(\s*\)\s*=>\s*canType\s*\(\s*store\.getState\s*\(\s*\)\s*\)/.test(chatWiring) &&
+            /canDrain\s*:\s*\(\s*\)\s*=>\s*setupReady\s*\(\s*store\.getState\s*\(\s*\)\s*\)/.test(chatWiring);
+          const bootStartOk = /^\s*(?:void\s+)?chatController\.start\s*\(\s*\)\s*;/m.test(beforeSettle);
+          const subOk =
+            /if\s*\(\s*!setupReady\s*\(\s*previousState\s*\)\s*&&\s*setupReady\s*\(\s*state\s*\)\s*\)\s*(?:void\s+)?chatController\.resume\s*\(\s*\)/.test(
+              readinessSub,
+            ) &&
+            /else\s+if\s*\(\s*!canType\s*\(\s*previousState\s*\)\s*&&\s*canType\s*\(\s*state\s*\)\s*\)\s*(?:void\s+)?chatController\.start\s*\(\s*\)/.test(
+              readinessSub,
+            );
+          const lifecycleOk =
+            /if\s*\(\s*event\.detail\.status\s*!==\s*"ready"\s*\)\s*return\s*;/.test(onLifecycle) &&
+            /chatController\.start\s*\(\s*\)/.test(onLifecycle);
+          return wiringOk && bootStartOk && subOk && lifecycleOk;
+        },
+      },
     ],
     rules: [
       {
@@ -217,6 +408,76 @@ export const MODELS: readonly ModelSpec[] = [
         ],
         breakWith: [{ QueueSnapshotRejectsStaleRevision: false }],
         witness: "WitnessStaleQueueWindow",
+      },
+      {
+        name: "NeverDrainsOrCallsModelWithoutCanDrain",
+        says: "Auto-drain, manual queued command/retry runs, and interrupted-turn retries never start a model turn while canDrain (setupReady) is false.",
+        harm: "A queued message, restored command, or retry fires an AI call before a provider is configured or after credentials are removed.",
+        breaksWhen: [
+          {
+            when: (f) => !f.DrainAndManualRunRequireCanDrain,
+            fixedWith: { DrainAndManualRunRequireCanDrain: true },
+            because: "canDrainState(), queueRunBlocked(), retryInterrupted(), or QueuedMessages.tsx Run button no longer requires canDrain / setupReady.",
+          },
+        ],
+        breakWith: [{ DrainAndManualRunRequireCanDrain: false }],
+        witness: "WitnessQueuedWithoutCanDrain",
+      },
+      {
+        name: "QueuedMessagesRemovableWithoutAi",
+        says: "Once language setup completes (canType), boot/lifecycle loads the queue and the athlete can submit and remove queued messages without an AI provider (canDrain = FALSE).",
+        harm: "Athletes opening Coach before connecting AI cannot load the queue or remove messages they queued while waiting for AI setup.",
+        breaksWhen: [
+          {
+            when: (f) => !f.StartRunsOnCanType,
+            fixedWith: { StartRunsOnCanType: true },
+            because: "controller.ts start() requires canDrain() instead of canType(), leaving the queue unloaded until AI is configured.",
+          },
+          {
+            when: (f) => !f.SubmitAndRemoveUseCanType,
+            fixedWith: { SubmitAndRemoveUseCanType: true },
+            because: "QueuedMessages.tsx Remove or controller.ts submit()/removeQueued() requires canDrain/setupReady instead of canType.",
+          },
+          {
+            when: (f) => !f.BootSubscribesReadinessAndRecoversOnReady,
+            fixedWith: { BootSubscribesReadinessAndRecoversOnReady: true },
+            because: 'boot.ts no longer starts chat probes at boot, subscribes canType -> start() / setupReady -> resume(), or retries start() on enduragent-lifecycle "ready".',
+          },
+        ],
+        breakWith: [
+          { StartRunsOnCanType: false },
+          { SubmitAndRemoveUseCanType: false },
+          { BootSubscribesReadinessAndRecoversOnReady: false },
+        ],
+        witness: "WitnessRemoveQueuedWithoutAi",
+      },
+      {
+        name: "EnabledRetryMessageButtonNeverSilentlyDrops",
+        says: "Retry message buttons in Notice.tsx and Transcript.tsx disable when canDrain (setupReady) is false, so an enabled Retry click is never silently dropped by the controller.",
+        harm: "While AI setup is incomplete or disconnected, Retry appears clickable on a failed/interrupted message but silently does nothing on click.",
+        breaksWhen: [
+          {
+            when: (f) => !f.RetryButtonsDisableWithoutCanDrain,
+            fixedWith: { RetryButtonsDisableWithoutCanDrain: true },
+            because: "Notice.tsx RetryBar or Transcript.tsx FailedAthleteLine no longer disables Retry on !canDrain (setupReady).",
+          },
+        ],
+        breakWith: [{ RetryButtonsDisableWithoutCanDrain: false }],
+        witness: "WitnessRetryVisibleWithoutCanDrain",
+      },
+      {
+        name: "SetupReadyImpliesCanType",
+        says: "setupReady(state) never becomes true while canType(state) (languageDone) is false.",
+        harm: "Onboarding readiness could fire chatController.resume() while LanguageGate still blocks canType(), leaving chat probes skipped until another transition.",
+        breaksWhen: [
+          {
+            when: (f) => !f.SetupReadyRequiresCanType,
+            fixedWith: { SetupReadyRequiresCanType: true },
+            because: "onboarding-slice.ts setupReady() no longer requires canType(state).",
+          },
+        ],
+        breakWith: [{ SetupReadyRequiresCanType: false }],
+        witness: "WitnessSetupReadyWithCanType",
       },
       {
         name: "RetryInterruptedRespectsLocksAndRecoveryClaim",
@@ -268,9 +529,17 @@ export const MODELS: readonly ModelSpec[] = [
       },
     ],
     steps: {
-      Initial: "Initial idle chat state",
-      EnqueueOrdinaryMessage: "Ordinary message is enqueued (revision advances to 1)",
+      Initial: "Initial boot state (canType=FALSE, canDrain=FALSE, queueProbe=idle)",
+      LanguageGateCompletes: "Language gate completes (canType becomes TRUE)",
+      StartChatProbes: "boot.ts starts chat probes (chatController.start())",
+      QueueProbeSucceeds: "Queue probe succeeds (queueLoaded = TRUE)",
+      QueueProbeFails: "Queue probe fails (daemon unavailable during boot)",
+      OnboardingBecomesReady: "Onboarding setupReady becomes TRUE (canDrain = TRUE, boot calls resume())",
+      OnboardingLosesProvider: "AI provider removed or needs repair (canDrain becomes FALSE)",
+      DaemonLifecycleReady: 'Daemon emits enduragent-lifecycle "ready" (onLifecycle retries chatController.start())',
+      EnqueueOrdinaryMessage: "Ordinary message is enqueued via submit() (revision advances to 1)",
       RestoreSlashCommandInQueue: "Restored slash command appears at queue head",
+      RemoveQueuedMessage: "Athlete clicks Remove on queued message",
       ToggleDecisionBlocked: "Coach Decision lock activates or clears",
       TogglePlanCreationBlocked: "Plan Creation modal lock activates or clears",
       ToggleQueueMutation: "Background queue mutation starts or finishes",
@@ -285,6 +554,7 @@ export const MODELS: readonly ModelSpec[] = [
       ScheduleDeferredRetryInterrupted: "Athlete clicks Retry while activeTask is still in finally",
       DeferredRetryInterruptedFires: "Deferred retryInterrupted callback runs after currentTask settles",
       DiscardRetry: "Athlete clicks Discard on recovery claim",
+      ClickRetryMessageButton: "Athlete clicks an enabled Retry message button while canDrain is FALSE",
     },
   },
   {

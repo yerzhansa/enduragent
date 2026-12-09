@@ -4,6 +4,7 @@ type Vars = Record<string, unknown>;
 export const title = "Plan Creation command queue and Limits editor concurrency";
 
 export const state = (v: Vars) => {
+  if (v.readFiredWithoutAi === true) return "read_limits fired without AI readiness";
   if (v.staleReadApplied === true) return "Stale readLimits corrupted fresh Limits editor";
   if (v.cmdSucceededAfterReject === true) return "Queued command ran after rejection (stale error leaked)";
   if (v.unsafeEditOrDiscard === true) return "Switched step while read/write was in flight";
@@ -31,7 +32,10 @@ export const colors = {
 };
 
 const STEP: Record<string, string> = {
+  OnboardingBecomesReady: "AI provider setup completes (canDrain becomes true)",
+  OnboardingLosesProvider: "AI provider disconnects or requires repair (canDrain becomes false)",
   StartReadLimits: "athlete submits typed limit text to read_limits",
+  TryReadLimitsWithoutAi: "athlete attempts read_limits while AI setup is not ready (~canDrain)",
   SwitchToGoalStep: "athlete clicks Change Goal while read/write runs",
   ReturnToLimitsStep: "athlete returns to Limits step (fresh editor)",
   ReadLimitsResolves: "read_limits RPC resolves",

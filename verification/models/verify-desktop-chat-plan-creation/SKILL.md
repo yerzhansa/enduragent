@@ -1,28 +1,28 @@
 ---
 name: verify-desktop-chat-plan-creation
-description: Formally verify Desktop Chat Plan Creation lifecycle, start command replay, activate/discard dialogs, /plan locks, command queue draining, and Limits editor concurrency with TLC TLA+ models. Use before or after changing apps/desktop-renderer/src/chat/plan-creation-flow.ts, packages/coach/src/plan-creation-operations.ts, or apps/desktop-renderer/src/chat/controller.ts (openPlanCreation, /plan submit).
+description: Formally verify Desktop Chat Plan Creation lifecycle, start command replay, activate/discard dialogs, /plan locks, split boot readiness (canType vs canDrain), command queue draining, and Limits editor concurrency with TLC TLA+ models. Use before or after changing apps/desktop-renderer/src/chat/plan-creation-flow.ts, packages/coach/src/plan-creation-operations.ts, apps/desktop-renderer/src/chat/controller.ts (openPlanCreation, /plan submit, readPlanCreationLimits), or apps/desktop-renderer/src/ui/chat/plan-creation/LimitsStep.tsx.
 ---
 
 # Verify Desktop Chat Plan Creation (Formal Verification)
 
-This skill exhaustively model-checks Desktop Chat's Plan Creation flow (`plan-creation-flow.ts`), server start/activate replay semantics (`plan-creation-operations.ts`), `/plan` command lock checks, command queue draining, and the Limits step's async `read_limits`/`preview` concurrency using **TLC (`tla2tools@1.7.4`)**.
+This skill exhaustively model-checks Desktop Chat's Plan Creation flow (`plan-creation-flow.ts`), server start/activate replay semantics (`plan-creation-operations.ts`), `/plan` command lock checks, split boot readiness (`canType` for starting Plan Creation vs `canDrain`/`setupReady` for AI-backed `read_limits`), command queue draining, and the Limits step's async `read_limits`/`preview` concurrency using **TLC (`tla2tools@1.7.4`)**.
 
 Always inspect TLC results and traces with the pstack `/statechart` skill. When an invariant breaks, `/statechart` shows the shortest counterexample in plain athlete-facing words; when a check passes, `/statechart` draws how the system moves between states.
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 6330ca8ee..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 14305b9d5..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `6330ca8ee`
+**Last confirmed sync commit:** `14305b9d5`
 
-Re-synced on 2026-12-06 after ADR-0093. The previous sync commit `e159824a2` was a branch commit that landed on `main` in `f3f5d9109` (#1445). No covered function changed from there to `6330ca8ee`.
+Re-synced on 2026-12-09 after ADR-0095 Slice 1 (`68b8693a9`), PR #1489 (`c14b8dfe5`), and Slice 1 AI readiness gating (`14305b9d5`). The previous sync commit was `6330ca8ee`. In `68b8693a9`, `openPlanCreation()` and `submit()` switched from `!canChat()` to `!canType()` so athletes can start and complete deterministic Plan Creation before AI setup finishes. In `14305b9d5`, `controller.ts` `readPlanCreationLimits` gated `planCreationFlow.readLimits()` on `canDrain()` and `LimitsStep.tsx` read `setupReady` to guard `read()` and disable `Add` while keeping deterministic `Skip`, `Continue`, and `Remove` available without AI.
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
-| `model/creation-lifecycle/PlanCreationLifecycle.tla` | `openActivate` vs `receive(null)` ghost modal, `startCommandId` replay after discard (`projectAt` status coercion), `/plan` lock guards, empty-draft activation guard, `outputFingerprint` drift check | `apps/desktop-renderer/src/chat/plan-creation-flow.ts` (`install`, `start`, `confirmDiscard`, `openActivate`, `confirmActivate`); `packages/coach/src/plan-creation-operations.ts` (`projectAt`, `plan_creation.start`, `plan_creation.activate`); `apps/desktop-renderer/src/chat/controller.ts` (`openPlanCreation`, `submit`) |
-| `model/command-limits/PlanCreationCommandLimits.tla` | `readLimits` cancellation token across step switches and background card installs that replace the Limits editor, `drainCommands` queue clear on server rejection, `edit`/`openDiscard` guards while busy or reading, `previewLimits` token guard | `apps/desktop-renderer/src/chat/plan-creation-flow.ts` (`previewLimits`, `drainCommands`, `enqueue`, `busy`, `edit`, `readLimits`, `openDiscard`) |
+| `model/creation-lifecycle/PlanCreationLifecycle.tla` | `openActivate` vs `receive(null)` ghost modal, `startCommandId` replay after discard (`projectAt` status coercion), `/plan` lock guards, empty-draft activation guard, `outputFingerprint` drift check, starting Plan Creation under `canType` before AI setup (`~canDrain`) | `apps/desktop-renderer/src/chat/plan-creation-flow.ts` (`install`, `start`, `confirmDiscard`, `openActivate`, `confirmActivate`); `packages/coach/src/plan-creation-operations.ts` (`projectAt`, `plan_creation.start`, `plan_creation.activate`); `apps/desktop-renderer/src/chat/controller.ts` (`openPlanCreation`, `submit`) |
+| `model/command-limits/PlanCreationCommandLimits.tla` | `readLimits` cancellation token across step switches and background card installs that replace the Limits editor, `drainCommands` queue clear on server rejection, `edit`/`openDiscard` guards while busy or reading, `previewLimits` token guard, AI readiness gating (`canDrain`/`setupReady`) for `read_limits` vs deterministic Skip/Continue/Remove | `apps/desktop-renderer/src/chat/plan-creation-flow.ts` (`previewLimits`, `drainCommands`, `enqueue`, `busy`, `edit`, `readLimits`, `openDiscard`); `apps/desktop-renderer/src/chat/controller.ts` (`readPlanCreationLimits`); `apps/desktop-renderer/src/ui/chat/plan-creation/LimitsStep.tsx` (`LimitsStep`) |
 
 ## One-command run
 
@@ -39,13 +39,13 @@ node verification/models/verify-desktop-chat-plan-creation/scripts/check.ts --tr
 node verification/models/verify-desktop-chat-plan-creation/scripts/check.ts --confirm
 ```
 
-Exit codes: `0` OK, `1` regression or drift, `2` Java/TLC missing, `3` covered code changed since `6330ca8ee`.
+Exit codes: `0` OK, `1` regression or drift, `2` Java/TLC missing, `3` covered code changed since `14305b9d5`.
 
 ## Rules checked (plain English)
 
-### Open findings at `6330ca8ee`
+### Open findings at `14305b9d5`
 
-None. All six findings are fixed.
+None. All six prior findings remain fixed, and both new Slice 1 readiness guards hold.
 
 ### Fixed findings
 
@@ -65,7 +65,9 @@ All six fixes landed on `main` in `f3f5d9109` (#1445), each after a red test tha
 - The six fixed findings above now hold, and each has a broken variant that still fails.
 - `EmptyDraftNeverActivates`: `openActivate()` refuses drafts with zero workouts.
 - `DriftedDraftRequiresFreshReview`: `plan_creation.activate` returns `draft-changed` if `outputFingerprint` drifted.
+- `PlanCreationStartsWithoutAiSetup`: `openPlanCreation()` and `submit()` gate on `canType()` rather than `canDrain()`, so Plan Creation starts before AI setup completes.
 - `StalePreviewNeverOverwritesLimitsSummary`: `previewLimits()` discards responses whose token does not match `previewToken`.
+- `ReadLimitsRequiresAiReadiness`: `controller.ts` `readPlanCreationLimits()` checks `canDrain()` and `LimitsStep.tsx` disables `Add` and guards `read()` on `setupReady`, while deterministic `Skip`, `Continue`, `Remove`, and `Change Goal` remain usable without AI.
 
 ## Telling a real bug from a modeling error
 
@@ -78,5 +80,5 @@ Use `/maintain-formal-verification-skill` after changes to covered files: re-rea
 
 ## Scope, bounds, and exclusions
 
-- **Bounds checked:** 1 unfinished Plan Creation with up to 1 discard-and-restart cycle, fingerprint versions `1..2`, 2 Limits editor generations (`1..2`), and up to 2 queued `set`/`quick-change` commands.
+- **Bounds checked:** 1 unfinished Plan Creation with up to 1 discard-and-restart cycle, fingerprint versions `1..2`, 2 Limits editor generations (`1..2`), up to 2 queued `set`/`quick-change` commands, and `canDrain \in BOOLEAN` toggling across `OnboardingBecomesReady` and `OnboardingLosesProvider`.
 - **Not covered:** Cycling draft periodization math (`creation-draft-builder.ts`), usual-week inference (`usual-week.ts`), and `PlanCreationActivateDialog`'s separate `planLibraryActions.refresh()` connection indicator (`chrome.tsx`).

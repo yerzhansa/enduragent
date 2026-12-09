@@ -7,9 +7,11 @@ CONSTANTS
   PreviewFailureResetsHiddenTextRouting,
   PreviewAttemptChecksExpectedVersion,
   SubmitGuardsPausedAndLengthBeforeAppend,
-  ApplyRequiresPendingOrMatchingRetry
+  ApplyRequiresPendingOrMatchingRetry,
+  TextPlanChangeRequiresCanDrain
 
 VARIABLES
+  canDrain,
   planVersion,
   libraryVersion,
   changesPaused,
@@ -30,17 +32,22 @@ VARIABLES
   applyTried,
   orphanAppend,
   illegalApply,
-  staleRetrySent
+  staleRetrySent,
+  textChangeWithoutAiTried,
+  textChangeFiredWithoutAi,
+  deterministicPreviewWithoutAi
 
 vars == <<
-  planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
+  canDrain, planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
   surfaceBusy, inFlight, inFlightEpoch, epoch, pendingChange, attemptVersion,
   previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
   previewRejected, previewRetried, pausedSubmitTried, applyTried,
-  orphanAppend, illegalApply, staleRetrySent
+  orphanAppend, illegalApply, staleRetrySent,
+  textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
 >>
 
 TypeOK ==
+  /\ canDrain \in BOOLEAN
   /\ planVersion \in {1, 2}
   /\ libraryVersion \in {1, 2}
   /\ changesPaused \in BOOLEAN
@@ -62,8 +69,12 @@ TypeOK ==
   /\ orphanAppend \in BOOLEAN
   /\ illegalApply \in BOOLEAN
   /\ staleRetrySent \in BOOLEAN
+  /\ textChangeWithoutAiTried \in BOOLEAN
+  /\ textChangeFiredWithoutAi \in BOOLEAN
+  /\ deterministicPreviewWithoutAi \in BOOLEAN
 
 Init ==
+  /\ canDrain = FALSE
   /\ planVersion = 1
   /\ libraryVersion = 1
   /\ changesPaused = FALSE
@@ -85,17 +96,45 @@ Init ==
   /\ orphanAppend = FALSE
   /\ illegalApply = FALSE
   /\ staleRetrySent = FALSE
+  /\ textChangeWithoutAiTried = FALSE
+  /\ textChangeFiredWithoutAi = FALSE
+  /\ deterministicPreviewWithoutAi = FALSE
+
+OnboardingBecomesReady ==
+  /\ ~canDrain
+  /\ canDrain' = TRUE
+  /\ UNCHANGED <<
+      planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
+      surfaceBusy, inFlight, inFlightEpoch, epoch, pendingChange, attemptVersion,
+      previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
+      previewRejected, previewRetried, pausedSubmitTried, applyTried,
+      orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
+     >>
+
+OnboardingLosesProvider ==
+  /\ canDrain
+  /\ canDrain' = FALSE
+  /\ UNCHANGED <<
+      planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
+      surfaceBusy, inFlight, inFlightEpoch, epoch, pendingChange, attemptVersion,
+      previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
+      previewRejected, previewRetried, pausedSubmitTried, applyTried,
+      orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
+     >>
 
 SyncBecomesStale ==
   /\ ~changesPaused
   /\ inFlight = "none"
   /\ changesPaused' = TRUE
   /\ UNCHANGED <<
-      planVersion, libraryVersion, surfaceOpen, textRouting, surfaceBusy,
+      canDrain, planVersion, libraryVersion, surfaceOpen, textRouting, surfaceBusy,
       inFlight, inFlightEpoch, epoch, pendingChange, attemptVersion,
       previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
       previewRejected, previewRetried, pausedSubmitTried, applyTried,
-      orphanAppend, illegalApply, staleRetrySent
+      orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 OpenPlanChangeFromCalendar ==
@@ -105,11 +144,12 @@ OpenPlanChangeFromCalendar ==
   /\ surfaceOpen' = TRUE
   /\ textRouting' = TRUE
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, surfaceBusy,
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceBusy,
       inFlight, inFlightEpoch, epoch, pendingChange, attemptVersion,
       previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
       previewRejected, previewRetried, pausedSubmitTried, applyTried,
-      orphanAppend, illegalApply, staleRetrySent
+      orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 ClosePlanChange ==
@@ -119,14 +159,16 @@ ClosePlanChange ==
   /\ surfaceOpen' = FALSE
   /\ textRouting' = FALSE
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, surfaceBusy,
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceBusy,
       inFlight, inFlightEpoch, epoch, pendingChange, attemptVersion,
       previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
       previewRejected, previewRetried, pausedSubmitTried, applyTried,
-      orphanAppend, illegalApply, staleRetrySent
+      orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 SubmitTextWhilePaused ==
+  /\ canDrain
   /\ textRouting
   /\ ~surfaceBusy
   /\ changesPaused
@@ -134,10 +176,30 @@ SubmitTextWhilePaused ==
   /\ pausedSubmitTried' = TRUE
   /\ orphanAppend' = IF SubmitGuardsPausedAndLengthBeforeAppend THEN orphanAppend ELSE TRUE
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
       surfaceBusy, inFlight, inFlightEpoch, epoch, pendingChange, attemptVersion,
       previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
-      previewRejected, previewRetried, applyTried, illegalApply, staleRetrySent
+      previewRejected, previewRetried, applyTried, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
+     >>
+
+TryTextPlanChangeWithoutAi ==
+  /\ ~canDrain
+  /\ ~surfaceBusy
+  /\ ~changesPaused
+  /\ inFlight = "none"
+  /\ ~textChangeWithoutAiTried
+  /\ (textRouting \/ pendingChange = "pending")
+  /\ textChangeWithoutAiTried' = TRUE
+  /\ IF TextPlanChangeRequiresCanDrain
+     THEN UNCHANGED textChangeFiredWithoutAi
+     ELSE textChangeFiredWithoutAi' = TRUE
+  /\ UNCHANGED <<
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
+      surfaceBusy, inFlight, inFlightEpoch, epoch, pendingChange, attemptVersion,
+      previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
+      previewRejected, previewRetried, pausedSubmitTried, applyTried,
+      orphanAppend, illegalApply, staleRetrySent, deterministicPreviewWithoutAi
      >>
 
 StartChoicePreview ==
@@ -150,11 +212,13 @@ StartChoicePreview ==
   /\ inFlight' = "preview-choice"
   /\ inFlightEpoch' = epoch
   /\ attemptVersion' = libraryVersion
+  /\ deterministicPreviewWithoutAi' = (deterministicPreviewWithoutAi \/ ~canDrain)
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, surfaceOpen, epoch,
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceOpen, epoch,
       pendingChange, previewBeforeMin, previewAfterMin,
       epochChangedDuringFlight, previewRejected, previewRetried,
-      pausedSubmitTried, applyTried, orphanAppend, illegalApply, staleRetrySent
+      pausedSubmitTried, applyTried, orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi
      >>
 
 RetryChoicePreview ==
@@ -176,22 +240,25 @@ RetryChoicePreview ==
        /\ previewRetried' = TRUE
        /\ staleRetrySent' = (sentVersion < libraryVersion)
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, surfaceOpen, epoch,
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceOpen, epoch,
       pendingChange, previewBeforeMin, previewAfterMin,
       epochChangedDuringFlight, previewRejected, pausedSubmitTried,
-      applyTried, orphanAppend, illegalApply
+      applyTried, orphanAppend, illegalApply,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 ChatTurnStartsDuringFlight ==
+  /\ canDrain
   /\ inFlight /= "none"
   /\ epoch = 0
   /\ epoch' = 1
   /\ epochChangedDuringFlight' = TRUE
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
       surfaceBusy, inFlight, inFlightEpoch, pendingChange, attemptVersion,
       previewBeforeMin, previewAfterMin, previewRejected, previewRetried,
-      pausedSubmitTried, applyTried, orphanAppend, illegalApply, staleRetrySent
+      pausedSubmitTried, applyTried, orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 FinishChoicePreviewSuccess ==
@@ -209,9 +276,10 @@ FinishChoicePreviewSuccess ==
        /\ surfaceBusy' = IF PlanChangeClearsBusyOnEpochChange THEN FALSE ELSE surfaceBusy
        /\ UNCHANGED << surfaceOpen, pendingChange, attemptVersion, previewBeforeMin, previewAfterMin >>
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, textRouting, inFlightEpoch,
+      canDrain, planVersion, libraryVersion, changesPaused, textRouting, inFlightEpoch,
       epoch, epochChangedDuringFlight, previewRejected, previewRetried,
-      pausedSubmitTried, applyTried, orphanAppend, illegalApply, staleRetrySent
+      pausedSubmitTried, applyTried, orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 FinishChoicePreviewRejected ==
@@ -230,10 +298,11 @@ FinishChoicePreviewRejected ==
        /\ surfaceBusy' = IF PlanChangeClearsBusyOnEpochChange THEN FALSE ELSE surfaceBusy
        /\ UNCHANGED << attemptVersion, textRouting >>
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, surfaceOpen, inFlightEpoch,
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceOpen, inFlightEpoch,
       epoch, pendingChange, previewBeforeMin, previewAfterMin,
       epochChangedDuringFlight, previewRetried, pausedSubmitTried,
-      applyTried, orphanAppend, illegalApply, staleRetrySent
+      applyTried, orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 FinishChoicePreviewTransportError ==
@@ -252,10 +321,11 @@ FinishChoicePreviewTransportError ==
        /\ surfaceBusy' = IF PlanChangeClearsBusyOnEpochChange THEN FALSE ELSE surfaceBusy
        /\ UNCHANGED textRouting
   /\ UNCHANGED <<
-      changesPaused, surfaceOpen, inFlightEpoch, epoch, pendingChange,
+      canDrain, changesPaused, surfaceOpen, inFlightEpoch, epoch, pendingChange,
       attemptVersion, previewBeforeMin, previewAfterMin,
       epochChangedDuringFlight, previewRejected, previewRetried,
-      pausedSubmitTried, applyTried, orphanAppend, illegalApply, staleRetrySent
+      pausedSubmitTried, applyTried, orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 ApplyPendingChange ==
@@ -274,10 +344,11 @@ ApplyPendingChange ==
           ELSE /\ illegalApply' = TRUE
                /\ UNCHANGED << surfaceBusy, inFlight, inFlightEpoch >>
   /\ UNCHANGED <<
-      planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
+      canDrain, planVersion, libraryVersion, changesPaused, surfaceOpen, textRouting,
       epoch, pendingChange, attemptVersion, previewBeforeMin, previewAfterMin,
       epochChangedDuringFlight, previewRejected, previewRetried,
-      pausedSubmitTried, orphanAppend, staleRetrySent
+      pausedSubmitTried, orphanAppend, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 FinishApplySuccess ==
@@ -294,10 +365,11 @@ FinishApplySuccess ==
        /\ surfaceBusy' = IF PlanChangeClearsBusyOnEpochChange THEN FALSE ELSE surfaceBusy
        /\ UNCHANGED << textRouting, pendingChange, planVersion, libraryVersion >>
   /\ UNCHANGED <<
-      changesPaused, surfaceOpen, inFlightEpoch, epoch, attemptVersion,
+      canDrain, changesPaused, surfaceOpen, inFlightEpoch, epoch, attemptVersion,
       previewBeforeMin, previewAfterMin, epochChangedDuringFlight,
       previewRejected, previewRetried, pausedSubmitTried, applyTried,
-      orphanAppend, illegalApply, staleRetrySent
+      orphanAppend, illegalApply, staleRetrySent,
+      textChangeWithoutAiTried, textChangeFiredWithoutAi, deterministicPreviewWithoutAi
      >>
 
 Done ==
@@ -306,10 +378,13 @@ Done ==
   /\ UNCHANGED vars
 
 Next ==
+  \/ OnboardingBecomesReady
+  \/ OnboardingLosesProvider
   \/ SyncBecomesStale
   \/ OpenPlanChangeFromCalendar
   \/ ClosePlanChange
   \/ SubmitTextWhilePaused
+  \/ TryTextPlanChangeWithoutAi
   \/ StartChoicePreview
   \/ RetryChoicePreview
   \/ ChatTurnStartsDuringFlight
@@ -342,6 +417,9 @@ PausedOrInvalidTextNeverAppendsOrphanMessage ==
 ApplyNeverFiresWithoutPendingOrRetry ==
   ~illegalApply
 
+TextPlanChangeRequiresAiReadiness ==
+  ~textChangeFiredWithoutAi
+
 \* --- Reachability witnesses (each must fail) ---
 
 WitnessChoicePreviewed == pendingChange /= "pending"
@@ -350,4 +428,5 @@ WitnessPreviewRejected == ~previewRejected
 WitnessPreviewRetried == ~previewRetried
 WitnessPausedSubmitTried == ~pausedSubmitTried
 WitnessApplyTried == ~applyTried
+WitnessTextChangeWithoutAiTried == ~(textChangeWithoutAiTried /\ deterministicPreviewWithoutAi)
 ===============================================================================

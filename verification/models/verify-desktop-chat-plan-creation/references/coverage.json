@@ -1,5 +1,5 @@
 {
-  "syncCommit": "6330ca8ee",
+  "syncCommit": "14305b9d5",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/plan-creation-flow.ts :: const previewLimits = async (): Promise<void> => {": "a88c642dbf92",
     "apps/desktop-renderer/src/chat/plan-creation-flow.ts :: const install = (": "d9746000cffa",
@@ -16,7 +16,9 @@
     "packages/coach/src/plan-creation-operations.ts :: const projectAt = async (snapshot: PlanCreationSnapshot, version: number) =>": "5b64cc332177",
     "packages/coach/src/plan-creation-operations.ts :: async \"plan_creation.start\"(request) {": "a9f119ee5467",
     "packages/coach/src/plan-creation-operations.ts :: async \"plan_creation.activate\"(request) {": "dc3bdb9407fb",
-    "apps/desktop-renderer/src/chat/controller.ts :: async openPlanCreation() {": "b36cd968319d",
-    "apps/desktop-renderer/src/chat/controller.ts :: async submit(message, attachmentIds = []) {": "73aa4dc7d676"
+    "apps/desktop-renderer/src/chat/controller.ts :: async openPlanCreation() {": "c867da61ba4f",
+    "apps/desktop-renderer/src/chat/controller.ts :: async submit(message, attachmentIds = []) {": "95dc4385c92a",
+    "apps/desktop-renderer/src/chat/controller.ts :: readPlanCreationLimits:": "c23a1160abf6",
+    "apps/desktop-renderer/src/ui/chat/plan-creation/LimitsStep.tsx :: export function LimitsStep(": "06a0690055e5"
   }
 }

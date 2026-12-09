@@ -1,28 +1,28 @@
 ---
 name: verify-desktop-chat-plan-changes
-description: Formally verify Desktop Chat Plan Changes, flexible-plan daily workout choice totals, preview/apply busy and epoch guards, composer text routing, and Answer Check DB-vs-UI synchronization with TLC TLA+ models. Use before or after changing packages/sport-cycling/src/plan-change.ts, packages/coach/src/plan-change-operations.ts, packages/coach/src/plan-change-kept-edits.ts, packages/coach/src/plan-calendar-edit.ts, packages/kernel/src/planning/pending-check-repository.ts, apps/desktop-renderer/src/chat/controller.ts (plan change methods), apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx, or apps/desktop-renderer/src/ui/chat/ChatView.tsx (planChangeRouting).
+description: Formally verify Desktop Chat Plan Changes, flexible-plan daily workout choice totals, preview/apply busy and epoch guards, composer text routing, AI readiness gating (canType vs canDrain), and Answer Check DB-vs-UI synchronization with TLC TLA+ models. Use before or after changing packages/sport-cycling/src/plan-change.ts, packages/coach/src/plan-change-operations.ts, packages/coach/src/plan-change-kept-edits.ts, packages/coach/src/plan-calendar-edit.ts, packages/kernel/src/planning/pending-check-repository.ts, apps/desktop-renderer/src/chat/controller.ts (plan change methods), apps/desktop-renderer/src/chat/controller-helpers.ts (planChangeNeedsAi, planChangePreviewBlocked, shouldRouteTextToPlanChange), apps/desktop-renderer/src/ui/chat/PlanChangeCheckDock.tsx, apps/desktop-renderer/src/ui/chat/AnswerCheckCard.tsx, or apps/desktop-renderer/src/ui/chat/ChatView.tsx (planChangeRouting).
 ---
 
 # Verify Desktop Chat Plan Changes (Formal Verification)
 
-This skill exhaustively model-checks Desktop Chat's Plan Change preview/apply lifecycle, flexible-plan daily workout choice totals, composer text routing, and Answer Check state machine using **TLC (`tla2tools@1.7.4`)**. Code facts are extracted directly from the live TypeScript source in `scripts/facts.ts` (comments stripped), verified against committed `.cfg` constants, reachability witnesses, broken-variant mutants, and fixed-variant proofs.
+This skill exhaustively model-checks Desktop Chat's Plan Change preview/apply lifecycle, flexible-plan daily workout choice totals, composer text routing, AI readiness gating (`canType` vs `canDrain`/`setupReady`), and Answer Check state machine using **TLC (`tla2tools@1.7.4`)**. Code facts are extracted directly from the live TypeScript source in `scripts/facts.ts` (comments stripped), verified against committed `.cfg` constants, reachability witnesses, broken-variant mutants, and fixed-variant proofs.
 
 Always inspect TLC results and traces with the pstack `/statechart` skill. When an invariant breaks, `/statechart` shows the shortest counterexample in plain athlete-facing words; when a check passes, `/statechart` draws how the system moves between states.
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log e1a449d0e..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 14305b9d5..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `e1a449d0e`
+**Last confirmed sync commit:** `14305b9d5`
 
-Re-synced on 2026-12-08 when `PC-1` was fixed. `e1a449d0e` is the last product commit on branch `fix/flexible-plan-totals-pc1`, so it lands on `main` under the squash commit's hash. The previous sync `6330ca8ee` held on `main` until then. The fix made `totalMinutes()` sum every workout and exported `planTotals()`. Coach kept-edit approval (formerly `minutesByWeek`) and calendar edits (formerly a local `totals()`) now build both totals with `planTotals()`, so those three anchors joined the coverage.
+Re-synced on 2026-12-09 after ADR-0095 Slice 1 (`68b8693a9`), PR #1478 (`937796e7a`, coach handoff + single-ride `easy-ride` intent), PR #1489 (`c14b8dfe5`), and Slice 1 AI readiness gating (`14305b9d5`). The previous sync `e1a449d0e` (landed in `a88d2c3f7`, #1481) covered flexible-plan totals before `canChat` split into `canType` vs `canDrain`. In `14305b9d5`, `PlanChangeCheckDock` and `PlanChangeCheckEditor` moved from `PlanChangeCards.tsx` to `PlanChangeCheckDock.tsx`, and AI-backed Plan Change entry points (`routesTextToPlanChange`, `handOffPlanChange`, `previewPlanChange` `"text"` & `"check-action"` `"retry"`, `PlanChangeCheckEditor` `Continue`, and `AnswerCheckCard` `Retry`) were gated on `canDrain`/`setupReady` while deterministic intents (`choose-workout`, `apply`, `Confirm`, `Cancel`, `Skip`) continue to work without AI.
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
-| `model/plan-change-flow/PlanChangeFlow.tla` | Flexible-plan `choose-workout` totals, `previewPlanChange`/`applyPlanChange` `busy` vs `epoch` lock, hidden `textRouting` on failed button preview, `previewAttempt` version reuse, paused/invalid submit guard, apply pending guard | `packages/sport-cycling/src/plan-change.ts` (`totalMinutes`, `planTotals`, `applyScheduleIntent`); `packages/coach/src/plan-change-kept-edits.ts` (`keepingEdits` totals); `packages/coach/src/plan-calendar-edit.ts` (calendar edit totals); `packages/coach/src/plan-change-operations.ts` (`plan_change.preview`, `plan_change.apply`); `apps/desktop-renderer/src/chat/controller.ts` (`routesTextToPlanChange`, `closePlanChange`, `previewPlanChange`, `applyPlanChange`, `submit`); `apps/desktop-renderer/src/ui/chat/ChatView.tsx` (`planChangeRouting`) |
-| `model/answer-check/PlanChangeAnswerCheck.tla` | Answer Check `busy`/`ready`/`error` DB vs UI dock sync, Confirm rejection transaction rollback vs Retry loop, stale Plan version revalidation, daemon startup crash recovery | `packages/coach/src/plan-change-operations.ts` (`ready`, `runCheck`, `plan_change.preview`); `packages/kernel/src/planning/pending-check-repository.ts` (`admit`, `settle`, `resolve`); `apps/desktop-renderer/src/chat/controller.ts` (`previewPlanChange`); `apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx` (`PlanChangeCheckDock`) |
+| `model/plan-change-flow/PlanChangeFlow.tla` | Flexible-plan `choose-workout` totals, `previewPlanChange`/`applyPlanChange` `busy` vs `epoch` lock, hidden `textRouting` on failed button preview, `previewAttempt` version reuse, paused/invalid submit guard, apply pending guard, AI readiness gating (`canDrain`) for text Plan Changes vs deterministic intents | `packages/sport-cycling/src/plan-change.ts` (`totalMinutes`, `planTotals`, `applyScheduleIntent`); `packages/coach/src/plan-change-kept-edits.ts` (`keepingEdits` totals); `packages/coach/src/plan-calendar-edit.ts` (calendar edit totals); `packages/coach/src/plan-change-operations.ts` (`plan_change.preview`, `plan_change.apply`); `apps/desktop-renderer/src/chat/controller-helpers.ts` (`planChangeNeedsAi`, `planChangePreviewBlocked`, `shouldRouteTextToPlanChange`); `apps/desktop-renderer/src/chat/controller.ts` (`routesTextToPlanChange`, `handOffPlanChange`, `closePlanChange`, `previewPlanChange`, `applyPlanChange`, `submit`); `apps/desktop-renderer/src/ui/chat/PlanChangeCheckDock.tsx` (`PlanChangeCheckEditor`, `PlanChangeCheckDock`); `apps/desktop-renderer/src/ui/chat/AnswerCheckCard.tsx` (`AnswerCheckCard`); `apps/desktop-renderer/src/ui/chat/ChatView.tsx` (`planChangeRouting`) |
+| `model/answer-check/PlanChangeAnswerCheck.tla` | Answer Check `busy`/`ready`/`error` DB vs UI dock sync, Confirm rejection transaction rollback vs Retry loop, stale Plan version revalidation, daemon startup crash recovery, AI readiness gating (`canDrain`) for text submit / edit Continue / Retry vs deterministic Confirm / Cancel | `packages/coach/src/plan-change-operations.ts` (`ready`, `runCheck`, `plan_change.preview`); `packages/kernel/src/planning/pending-check-repository.ts` (`admit`, `settle`, `resolve`); `apps/desktop-renderer/src/chat/controller-helpers.ts` (`planChangeNeedsAi`, `planChangePreviewBlocked`); `apps/desktop-renderer/src/chat/controller.ts` (`previewPlanChange`); `apps/desktop-renderer/src/ui/chat/PlanChangeCheckDock.tsx` (`PlanChangeCheckEditor`, `PlanChangeCheckDock`); `apps/desktop-renderer/src/ui/chat/AnswerCheckCard.tsx` (`AnswerCheckCard`) |
 
 ## One-command run
 
@@ -40,14 +40,14 @@ node verification/models/verify-desktop-chat-plan-changes/scripts/check.ts --con
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, all holding guards pass, all open findings reproduce their counterexamples and hold in the fixed variant, all witnesses and broken mutants fail as expected, and fingerprints match `e1a449d0e`.
+- `0`: live code facts match committed `.cfg` files, all holding guards pass, all open findings reproduce their counterexamples and hold in the fixed variant, all witnesses and broken mutants fail as expected, and fingerprints match `14305b9d5`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/`).
-- `3`: a covered function changed since `e1a449d0e` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `14305b9d5` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 
-### Open findings at `e1a449d0e`
+### Open findings at `14305b9d5`
 
 | Finding | Rule | Plain-English Property | Harm |
 | --- | --- | --- | --- |
@@ -62,8 +62,10 @@ Exit codes:
 - `FlexibleChoicePreservesPlanTotals` (fixed `PC-1`): dating an undated flexible-plan workout keeps plan totals equal. `totalMinutes()` never reads `workout.date`, `planTotals()` sums it, and coach kept-edit approval and calendar edits build both totals with `planTotals()`.
 - `PausedOrInvalidTextNeverAppendsOrphanMessage`: paused/invalid text is rejected before `append-athlete-message`.
 - `ApplyNeverFiresWithoutPendingOrRetry`: `applyPlanChange` requires a pending change or matching retry attempt.
+- `TextPlanChangeRequiresAiReadiness`: AI-backed text Plan Change routing and preview (`"text"` and check `"retry"`) never fire while `~canDrain`, while deterministic intents (`choose-workout`, `apply`) still work without AI.
 - `StalePlanVersionNeverConfirmsCheck`: `pending-check-repository.ts` `resolve()` revalidates `current(owner)`.
 - `InterruptedCheckRecoversToRetryableError`: daemon startup `ready()` settles interrupted `busy` checks to `error`.
+- `AnswerCheckAiActionsRequireReadiness`: AI-backed Answer Check actions (text submit, `PlanChangeCheckEditor` `Continue`, `AnswerCheckCard` `Retry`) never fire while `~canDrain`, while deterministic `Confirm` and `Cancel` still work without AI.
 
 ## Telling a real bug from a modeling error
 
@@ -81,5 +83,5 @@ Use `/maintain-formal-verification-skill` when bringing this skill back in line 
 
 ## Scope, bounds, and exclusions
 
-- **Bounds checked:** 1 active flexible Plan with 100 min of undated volume, plan versions `{1, 2}`, 1 epoch increment (`0..1`), 1 in-flight preview/apply RPC, and 1 Answer Check with 1 daemon crash/restart cycle.
-- **Not covered:** intervals.icu HTTP mirror synchronization, supporting-event source revision hashing, race-window date arithmetic, and kept-edit calendar approval (`coach-change-controller.ts` UI rendering).
+- **Bounds checked:** 1 active flexible Plan with 100 min of undated volume, plan versions `{1, 2}`, 1 epoch increment (`0..1`), 1 in-flight preview/apply RPC, 1 Answer Check with 1 daemon crash/restart cycle, and `canDrain \in BOOLEAN` toggling across `OnboardingBecomesReady` and `OnboardingLosesProvider`.
+- **Not covered:** intervals.icu HTTP mirror synchronization, supporting-event source revision hashing, race-window date arithmetic, single-ride `easy-ride` rule matching (`plan-change-rules.ts`), and kept-edit calendar approval (`coach-change-controller.ts` UI rendering).

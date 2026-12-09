@@ -4,6 +4,7 @@ type Vars = Record<string, unknown>;
 export const title = "Desktop Chat plan change preview, flexible totals, and text routing";
 
 export const state = (v: Vars) => {
+  if (v.textChangeFiredWithoutAi === true) return "AI text Plan Change fired without AI readiness";
   if (v.staleRetrySent === true) return "Retry sent stale Plan version";
   if (v.inFlight === "preview-choice") {
     return v.epoch !== v.inFlightEpoch
@@ -44,10 +45,13 @@ export const colors = {
 };
 
 const STEP: Record<string, string> = {
+  OnboardingBecomesReady: "AI provider setup completes (canDrain becomes true)",
+  OnboardingLosesProvider: "AI provider disconnects or requires repair (canDrain becomes false)",
   SyncBecomesStale: "synchronized training becomes older than 24 h",
   OpenPlanChangeFromCalendar: "athlete opens Change in Chat from Calendar",
   ClosePlanChange: "athlete clicks Cancel on the Plan Change bar",
   SubmitTextWhilePaused: "athlete submits text while Plan Changes are paused",
+  TryTextPlanChangeWithoutAi: "athlete attempts AI text Plan Change while AI setup is not ready",
   StartChoicePreview: "athlete clicks Review Endurance ride",
   RetryChoicePreview: "athlete retries preview after refresh",
   ChatTurnStartsDuringFlight: "a queued chat turn starts while RPC is in flight",

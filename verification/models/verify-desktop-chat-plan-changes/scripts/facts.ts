@@ -12,13 +12,15 @@ export type PlanChangeFlowFlag =
   | "PreviewFailureResetsHiddenTextRouting"
   | "PreviewAttemptChecksExpectedVersion"
   | "SubmitGuardsPausedAndLengthBeforeAppend"
-  | "ApplyRequiresPendingOrMatchingRetry";
+  | "ApplyRequiresPendingOrMatchingRetry"
+  | "TextPlanChangeRequiresCanDrain";
 
 export type AnswerCheckFlag =
   | "CheckDockMatchesServerErrorState"
   | "CheckConfirmRejectionUnlocksOrUpdatesCheck"
   | "CheckConfirmRevalidatesPlanVersion"
-  | "StartupRecoverySettlesInterruptedChecks";
+  | "StartupRecoverySettlesInterruptedChecks"
+  | "TextPlanChangeRequiresCanDrain";
 
 export type FlagName = PlanChangeFlowFlag | AnswerCheckFlag;
 
@@ -77,8 +79,64 @@ export const KEPT_EDITS = "packages/coach/src/plan-change-kept-edits.ts";
 export const CALENDAR_EDIT = "packages/coach/src/plan-calendar-edit.ts";
 export const PENDING_CHECK_REPO = "packages/kernel/src/planning/pending-check-repository.ts";
 export const CHAT_CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
-export const PLAN_CHANGE_CARDS = "apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx";
+export const CONTROLLER_HELPERS = "apps/desktop-renderer/src/chat/controller-helpers.ts";
+export const PLAN_CHANGE_CHECK_DOCK = "apps/desktop-renderer/src/ui/chat/PlanChangeCheckDock.tsx";
+export const ANSWER_CHECK_CARD = "apps/desktop-renderer/src/ui/chat/AnswerCheckCard.tsx";
 export const CHAT_VIEW = "apps/desktop-renderer/src/ui/chat/ChatView.tsx";
+
+const TEXT_PLAN_CHANGE_REQUIRES_CAN_DRAIN: FlagFact = {
+  name: "TextPlanChangeRequiresCanDrain",
+  says: "composer text routing, previewPlanChange 'text' & 'check-action' 'retry', handOffPlanChange, PlanChangeCheckEditor Continue, and AnswerCheckCard Retry all require canDrain/setupReady, while deterministic intents and check actions work without AI",
+  read: (s) => {
+    const needsAi = s.code(s.block(CONTROLLER_HELPERS, "export function planChangeNeedsAi("));
+    const blocked = s.code(s.block(CONTROLLER_HELPERS, "export function planChangePreviewBlocked("));
+    const routesText = s.code(s.statement(CHAT_CONTROLLER, "const routesTextToPlanChange = (): boolean =>"));
+    const handOff = s.code(s.block(CHAT_CONTROLLER, "const handOffPlanChange = async (text: string): Promise<void> => {"));
+    const preview = s.code(s.block(CHAT_CONTROLLER, "async previewPlanChange(intent) {"));
+    const apply = s.code(s.block(CHAT_CONTROLLER, "async applyPlanChange(decision) {"));
+    const submit = s.code(s.block(CHAT_CONTROLLER, "async submit(message, attachmentIds = []) {"));
+    const editor = s.code(s.block(PLAN_CHANGE_CHECK_DOCK, "function PlanChangeCheckEditor("));
+    const dock = s.code(s.block(PLAN_CHANGE_CHECK_DOCK, "export function PlanChangeCheckDock("));
+    const card = s.code(s.block(ANSWER_CHECK_CARD, "export function AnswerCheckCard("));
+
+    const helperIdentifiesAi =
+      /intent\.kind\s*===\s*"text"/.test(needsAi) &&
+      /intent\.kind\s*===\s*"check-action"\s*&&\s*intent\.action\s*===\s*"retry"/.test(needsAi) &&
+      !/choose-workout|inverse|confirm|cancel|skip/.test(needsAi);
+    const helperBlocksWhenNoAi = /!canDrain\s*&&\s*planChangeNeedsAi\(\s*intent\s*\)/.test(blocked);
+    const routesRequiresCanDrain = /canDrain\(\)\s*&&\s*shouldRouteTextToPlanChange\(/.test(routesText);
+    const handOffUsesPreviewText = /controller\.previewPlanChange\(\s*\{\s*kind:\s*"text",\s*text\s*\}\s*\)/.test(handOff);
+    const previewCallsBlocked = /planChangePreviewBlocked\(\s*intent,\s*canDrain\(\),/.test(preview);
+    const applyIsDeterministic = !/canDrain\(\)/.test(apply);
+    const submitUsesCanTypeAndRoutes =
+      /!canType\(\)/.test(submit) && !/!canDrain\(\)/.test(submit) && /routesTextToPlanChange\(\)/.test(submit);
+    const editorGuardsOnSetupReady =
+      /useEnduragentStore\(\s*setupReady\s*\)/.test(editor) &&
+      /if\s*\(\s*!canDrain\b[^\n;]*return;/.test(editor) &&
+      /type="submit"[\s\S]*?\bdisabled=\{[^}]*!canDrain\b/.test(editor);
+    const dockDisablesOnlyRetry =
+      /useEnduragentStore\(\s*setupReady\s*\)/.test(dock) &&
+      /retryDisabled=\{\s*!canDrain\s*\}/.test(dock) &&
+      !/\bdisabled=\{[^}]*!canDrain\b/.test(dock);
+    const cardWiresRetryDisabled =
+      /label:\s*"Retry",\s*run:\s*\(\)\s*=>\s*onAction\(\s*"retry"\s*\),\s*disabled:\s*props\.retryDisabled\s*===\s*true/.test(
+        card,
+      ) && /\bdisabled=\{\s*props\.disabled\s*\|\|\s*action\.disabled\s*===\s*true\s*\}/.test(card);
+
+    return (
+      helperIdentifiesAi &&
+      helperBlocksWhenNoAi &&
+      routesRequiresCanDrain &&
+      handOffUsesPreviewText &&
+      previewCallsBlocked &&
+      applyIsDeterministic &&
+      submitUsesCanTypeAndRoutes &&
+      editorGuardsOnSetupReady &&
+      dockDisablesOnlyRetry &&
+      cardWiresRetryDisabled
+    );
+  },
+};
 
 export const MODELS: readonly ModelSpec[] = [
   {
@@ -151,6 +209,7 @@ export const MODELS: readonly ModelSpec[] = [
           return /if\s*\(\s*!pending\s*&&\s*retry\s*===\s*null\s*\)/.test(apply);
         },
       },
+      TEXT_PLAN_CHANGE_REQUIRES_CAN_DRAIN,
     ],
     rules: [
       {
@@ -240,12 +299,29 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ ApplyRequiresPendingOrMatchingRetry: false }],
         witness: "WitnessApplyTried",
       },
+      {
+        name: "TextPlanChangeRequiresAiReadiness",
+        says: "AI-backed text Plan Change routing and preview ('text' and check 'retry') never fire while AI setup is not ready (~canDrain), while deterministic intents (choose-workout, apply) still work without AI.",
+        harm: "Typing or clicking an AI-backed Plan Change control before AI setup completes (or after a provider disconnects) fails against an unconfigured provider instead of waiting for setupReady.",
+        breaksWhen: [
+          {
+            when: (f) => !f.TextPlanChangeRequiresCanDrain,
+            fixedWith: { TextPlanChangeRequiresCanDrain: true },
+            because: "one or more AI-backed Plan Change entry points stopped gating on canDrain()/setupReady, or deterministic actions became gated on AI readiness.",
+          },
+        ],
+        breakWith: [{ TextPlanChangeRequiresCanDrain: false }],
+        witness: "WitnessTextChangeWithoutAiTried",
+      },
     ],
     steps: {
+      OnboardingBecomesReady: "AI provider setup completes (canDrain becomes true)",
+      OnboardingLosesProvider: "AI provider disconnects or requires repair (canDrain becomes false)",
       SyncBecomesStale: "Intervals.icu sync ages past 24 h and pauses Plan Changes",
       OpenPlanChangeFromCalendar: "Athlete clicks Change in Chat from Calendar",
       ClosePlanChange: "Athlete clicks Cancel on the Plan Change composer bar",
       SubmitTextWhilePaused: "Athlete submits a typed change request while Plan Changes are paused",
+      TryTextPlanChangeWithoutAi: "Athlete attempts an AI-backed text Plan Change while AI setup is not ready",
       StartChoicePreview: "Athlete clicks Review Endurance ride on an undated flexible workout",
       RetryChoicePreview: "Athlete retries the failed preview after planLibrary refreshes to v2",
       ChatTurnStartsDuringFlight: "A queued chat turn starts (run() increments epoch)",
@@ -266,7 +342,7 @@ export const MODELS: readonly ModelSpec[] = [
         name: "CheckDockMatchesServerErrorState",
         says: "PlanChangeCheckDock does not override a server-ready check to state: 'error' (showing Retry) when plan-change-operations.ts only accepts retry on DB state === 'error'",
         read: (s) => {
-          const dock = s.code(s.block(PLAN_CHANGE_CARDS, "export function PlanChangeCheckDock("));
+          const dock = s.code(s.block(PLAN_CHANGE_CHECK_DOCK, "export function PlanChangeCheckDock("));
           const runCheck = s.code(s.block(PLAN_CHANGE_OPS, "const runCheck = async ("));
           const fakesError = /state:\s*"error",\s*message:\s*state\.error/.test(dock);
           const serverRequiresError = /existing\.state\s*!==\s*"error"/.test(runCheck);
@@ -300,6 +376,7 @@ export const MODELS: readonly ModelSpec[] = [
           return /listPendingCommands\(\)/.test(ready) && /state:\s*"error"/.test(ready) && /checks\.settle\(/.test(ready);
         },
       },
+      TEXT_PLAN_CHANGE_REQUIRES_CAN_DRAIN,
     ],
     rules: [
       {
@@ -360,9 +437,26 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ StartupRecoverySettlesInterruptedChecks: false }],
         witness: "WitnessCrashRecovered",
       },
+      {
+        name: "AnswerCheckAiActionsRequireReadiness",
+        says: "AI-backed Answer Check actions (text submit, PlanChangeCheckEditor Continue, AnswerCheckCard Retry) never fire while ~canDrain, while deterministic Confirm and Cancel still work without AI.",
+        harm: "Submitting or retrying an Answer Check without a ready AI provider fails against an unconfigured provider instead of waiting for setupReady, whereas Confirm/Cancel should stay usable.",
+        breaksWhen: [
+          {
+            when: (f) => !f.TextPlanChangeRequiresCanDrain,
+            fixedWith: { TextPlanChangeRequiresCanDrain: true },
+            because: "PlanChangeCheckDock, PlanChangeCheckEditor, AnswerCheckCard, or previewPlanChange stopped gating AI-backed check actions on canDrain()/setupReady.",
+          },
+        ],
+        breakWith: [{ TextPlanChangeRequiresCanDrain: false }],
+        witness: "WitnessAiCheckWithoutAiTried",
+      },
     ],
     steps: {
+      OnboardingBecomesReady: "AI provider setup completes (canDrain becomes true)",
+      OnboardingLosesProvider: "AI provider disconnects or requires repair (canDrain becomes false)",
       SubmitTextCheck: "Athlete submits a typed Plan Change request",
+      TryAiCheckActionWithoutAi: "Athlete attempts an AI-backed Answer Check submit, edit Continue, or Retry while ~canDrain",
       TranslatorReady: "Translator returns an understood intent (DB check -> ready)",
       TranslatorFails: "Translator fails (DB check -> error)",
       DaemonCrashesDuringCheck: "Daemon crashes while check is busy",
@@ -391,11 +485,17 @@ export const COVERED: readonly Covered[] = [
   { file: PENDING_CHECK_REPO, kind: "block", needle: "async admit(input) {", models: "answer-check" },
   { file: PENDING_CHECK_REPO, kind: "block", needle: "async settle(input) {", models: "answer-check" },
   { file: PENDING_CHECK_REPO, kind: "block", needle: "async resolve(input) {", models: "answer-check" },
-  { file: CHAT_CONTROLLER, kind: "block", needle: "const routesTextToPlanChange = (): boolean => {", models: "plan-change-flow" },
+  { file: CONTROLLER_HELPERS, kind: "block", needle: "export function planChangeNeedsAi(", models: "plan-change-flow, answer-check" },
+  { file: CONTROLLER_HELPERS, kind: "block", needle: "export function planChangePreviewBlocked(", models: "plan-change-flow, answer-check" },
+  { file: CONTROLLER_HELPERS, kind: "block", needle: "export function shouldRouteTextToPlanChange(", models: "plan-change-flow" },
+  { file: CHAT_CONTROLLER, kind: "statement", needle: "const routesTextToPlanChange = (): boolean =>", models: "plan-change-flow" },
+  { file: CHAT_CONTROLLER, kind: "block", needle: "const handOffPlanChange = async (text: string): Promise<void> => {", models: "plan-change-flow" },
   { file: CHAT_CONTROLLER, kind: "block", needle: "closePlanChange() {", models: "plan-change-flow" },
   { file: CHAT_CONTROLLER, kind: "block", needle: "async previewPlanChange(intent) {", models: "plan-change-flow, answer-check" },
   { file: CHAT_CONTROLLER, kind: "block", needle: "async applyPlanChange(decision) {", models: "plan-change-flow" },
   { file: CHAT_CONTROLLER, kind: "block", needle: "async submit(message, attachmentIds = []) {", models: "plan-change-flow" },
-  { file: PLAN_CHANGE_CARDS, kind: "block", needle: "export function PlanChangeCheckDock(", models: "answer-check" },
+  { file: PLAN_CHANGE_CHECK_DOCK, kind: "block", needle: "function PlanChangeCheckEditor(", models: "plan-change-flow, answer-check" },
+  { file: PLAN_CHANGE_CHECK_DOCK, kind: "block", needle: "export function PlanChangeCheckDock(", models: "plan-change-flow, answer-check" },
+  { file: ANSWER_CHECK_CARD, kind: "block", needle: "export function AnswerCheckCard(", models: "plan-change-flow, answer-check" },
   { file: CHAT_VIEW, kind: "statement", needle: "const planChangeRouting =", models: "plan-change-flow" },
 ];

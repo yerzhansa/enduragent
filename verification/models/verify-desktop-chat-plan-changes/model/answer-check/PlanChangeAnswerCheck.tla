@@ -5,9 +5,11 @@ CONSTANTS
   CheckDockMatchesServerErrorState,
   CheckConfirmRejectionUnlocksOrUpdatesCheck,
   CheckConfirmRevalidatesPlanVersion,
-  StartupRecoverySettlesInterruptedChecks
+  StartupRecoverySettlesInterruptedChecks,
+  TextPlanChangeRequiresCanDrain
 
 VARIABLES
+  canDrain,
   dbCheck,
   dbPlanVersion,
   checkSourceVersion,
@@ -19,12 +21,16 @@ VARIABLES
   recoveredAfterCrash,
   trappedComposer,
   confirmTried,
-  staleCheckTried
+  staleCheckTried,
+  aiCheckWithoutAiTried,
+  aiCheckFiredWithoutAi,
+  deterministicActionWithoutAi
 
 vars == <<
-  dbCheck, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
+  canDrain, dbCheck, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
   retryStaleLoop, staleConfirmed, crashedInBusy, recoveredAfterCrash,
-  trappedComposer, confirmTried, staleCheckTried
+  trappedComposer, confirmTried, staleCheckTried,
+  aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
 >>
 
 UiCheckView ==
@@ -33,6 +39,7 @@ UiCheckView ==
   ELSE dbCheck
 
 TypeOK ==
+  /\ canDrain \in BOOLEAN
   /\ dbCheck \in {"none", "busy", "ready", "error", "previewed"}
   /\ dbPlanVersion \in {1, 2}
   /\ checkSourceVersion \in 0..2
@@ -45,8 +52,12 @@ TypeOK ==
   /\ trappedComposer \in BOOLEAN
   /\ confirmTried \in BOOLEAN
   /\ staleCheckTried \in BOOLEAN
+  /\ aiCheckWithoutAiTried \in BOOLEAN
+  /\ aiCheckFiredWithoutAi \in BOOLEAN
+  /\ deterministicActionWithoutAi \in BOOLEAN
 
 Init ==
+  /\ canDrain = FALSE
   /\ dbCheck = "none"
   /\ dbPlanVersion = 1
   /\ checkSourceVersion = 0
@@ -59,8 +70,32 @@ Init ==
   /\ trappedComposer = FALSE
   /\ confirmTried = FALSE
   /\ staleCheckTried = FALSE
+  /\ aiCheckWithoutAiTried = FALSE
+  /\ aiCheckFiredWithoutAi = FALSE
+  /\ deterministicActionWithoutAi = FALSE
+
+OnboardingBecomesReady ==
+  /\ ~canDrain
+  /\ canDrain' = TRUE
+  /\ UNCHANGED <<
+      dbCheck, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
+      retryStaleLoop, staleConfirmed, crashedInBusy, recoveredAfterCrash,
+      trappedComposer, confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
+     >>
+
+OnboardingLosesProvider ==
+  /\ canDrain
+  /\ canDrain' = FALSE
+  /\ UNCHANGED <<
+      dbCheck, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
+      retryStaleLoop, staleConfirmed, crashedInBusy, recoveredAfterCrash,
+      trappedComposer, confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
+     >>
 
 SubmitTextCheck ==
+  /\ canDrain
   /\ dbCheck = "none"
   /\ dbCheck' = "busy"
   /\ checkSourceVersion' = dbPlanVersion
@@ -70,8 +105,24 @@ SubmitTextCheck ==
   /\ crashedInBusy' = FALSE
   /\ recoveredAfterCrash' = FALSE
   /\ UNCHANGED <<
-      dbPlanVersion, retryStaleLoop, staleConfirmed,
-      confirmTried, staleCheckTried
+      canDrain, dbPlanVersion, retryStaleLoop, staleConfirmed,
+      confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
+     >>
+
+TryAiCheckActionWithoutAi ==
+  /\ ~canDrain
+  /\ (dbCheck = "none" \/ dbCheck = "ready" \/ UiCheckView = "error")
+  /\ ~aiCheckWithoutAiTried
+  /\ aiCheckWithoutAiTried' = TRUE
+  /\ IF TextPlanChangeRequiresCanDrain
+     THEN UNCHANGED aiCheckFiredWithoutAi
+     ELSE aiCheckFiredWithoutAi' = TRUE
+  /\ UNCHANGED <<
+      canDrain, dbCheck, dbPlanVersion, checkSourceVersion, uiError,
+      confirmRejected, retryStaleLoop, staleConfirmed, crashedInBusy,
+      recoveredAfterCrash, trappedComposer, confirmTried, staleCheckTried,
+      deterministicActionWithoutAi
      >>
 
 TranslatorReady ==
@@ -79,9 +130,10 @@ TranslatorReady ==
   /\ ~crashedInBusy
   /\ dbCheck' = "ready"
   /\ UNCHANGED <<
-      dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
+      canDrain, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
       retryStaleLoop, staleConfirmed, crashedInBusy, recoveredAfterCrash,
-      trappedComposer, confirmTried, staleCheckTried
+      trappedComposer, confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 TranslatorFails ==
@@ -89,9 +141,10 @@ TranslatorFails ==
   /\ ~crashedInBusy
   /\ dbCheck' = "error"
   /\ UNCHANGED <<
-      dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
+      canDrain, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
       retryStaleLoop, staleConfirmed, crashedInBusy, recoveredAfterCrash,
-      trappedComposer, confirmTried, staleCheckTried
+      trappedComposer, confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 DaemonCrashesDuringCheck ==
@@ -99,9 +152,10 @@ DaemonCrashesDuringCheck ==
   /\ ~crashedInBusy
   /\ crashedInBusy' = TRUE
   /\ UNCHANGED <<
-      dbCheck, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
+      canDrain, dbCheck, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
       retryStaleLoop, staleConfirmed, recoveredAfterCrash, trappedComposer,
-      confirmTried, staleCheckTried
+      confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 DaemonRecoversOnStartup ==
@@ -110,9 +164,10 @@ DaemonRecoversOnStartup ==
   /\ recoveredAfterCrash' = TRUE
   /\ dbCheck' = IF StartupRecoverySettlesInterruptedChecks THEN "error" ELSE dbCheck
   /\ UNCHANGED <<
-      dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
+      canDrain, dbPlanVersion, checkSourceVersion, uiError, confirmRejected,
       retryStaleLoop, staleConfirmed, crashedInBusy, trappedComposer,
-      confirmTried, staleCheckTried
+      confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 PlanChangesExternally ==
@@ -120,15 +175,17 @@ PlanChangesExternally ==
   /\ dbPlanVersion = 1
   /\ dbPlanVersion' = 2
   /\ UNCHANGED <<
-      dbCheck, checkSourceVersion, uiError, confirmRejected,
+      canDrain, dbCheck, checkSourceVersion, uiError, confirmRejected,
       retryStaleLoop, staleConfirmed, crashedInBusy, recoveredAfterCrash,
-      trappedComposer, confirmTried, staleCheckTried
+      trappedComposer, confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 ConfirmCheckSucceeds ==
   /\ dbCheck = "ready"
   /\ UiCheckView = "ready"
   /\ confirmTried' = TRUE
+  /\ deterministicActionWithoutAi' = (deterministicActionWithoutAi \/ ~canDrain)
   /\ IF dbPlanVersion = checkSourceVersion
      THEN
        /\ dbCheck' = "previewed"
@@ -148,8 +205,9 @@ ConfirmCheckSucceeds ==
             /\ staleConfirmed' = TRUE
             /\ UNCHANGED << uiError, trappedComposer >>
   /\ UNCHANGED <<
-      dbPlanVersion, checkSourceVersion, confirmRejected, retryStaleLoop,
-      crashedInBusy, recoveredAfterCrash
+      canDrain, dbPlanVersion, checkSourceVersion, confirmRejected, retryStaleLoop,
+      crashedInBusy, recoveredAfterCrash,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi
      >>
 
 ConfirmCheckRejectedByPreviewIntent ==
@@ -169,8 +227,9 @@ ConfirmCheckRejectedByPreviewIntent ==
        /\ uiError' = TRUE
        /\ trappedComposer' = TRUE
   /\ UNCHANGED <<
-      dbPlanVersion, checkSourceVersion, retryStaleLoop, staleConfirmed,
-      crashedInBusy, recoveredAfterCrash, staleCheckTried
+      canDrain, dbPlanVersion, checkSourceVersion, retryStaleLoop, staleConfirmed,
+      crashedInBusy, recoveredAfterCrash, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 ConfirmCheckTransportError ==
@@ -179,12 +238,14 @@ ConfirmCheckTransportError ==
   /\ ~uiError
   /\ uiError' = TRUE
   /\ UNCHANGED <<
-      dbCheck, dbPlanVersion, checkSourceVersion, confirmRejected,
+      canDrain, dbCheck, dbPlanVersion, checkSourceVersion, confirmRejected,
       retryStaleLoop, staleConfirmed, crashedInBusy, recoveredAfterCrash,
-      trappedComposer, confirmTried, staleCheckTried
+      trappedComposer, confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 ClickRetryOnUiError ==
+  /\ canDrain
   /\ UiCheckView = "error"
   /\ IF dbCheck = "error"
      THEN
@@ -197,8 +258,9 @@ ClickRetryOnUiError ==
        /\ retryStaleLoop' = TRUE
        /\ UNCHANGED << dbCheck, uiError, crashedInBusy, recoveredAfterCrash >>
   /\ UNCHANGED <<
-      dbPlanVersion, checkSourceVersion, confirmRejected, staleConfirmed,
-      trappedComposer, confirmTried, staleCheckTried
+      canDrain, dbPlanVersion, checkSourceVersion, confirmRejected, staleConfirmed,
+      trappedComposer, confirmTried, staleCheckTried,
+      aiCheckWithoutAiTried, aiCheckFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 CancelCheck ==
@@ -206,10 +268,11 @@ CancelCheck ==
   /\ dbCheck' = "none"
   /\ uiError' = FALSE
   /\ trappedComposer' = FALSE
+  /\ deterministicActionWithoutAi' = (deterministicActionWithoutAi \/ ~canDrain)
   /\ UNCHANGED <<
-      dbPlanVersion, checkSourceVersion, confirmRejected, retryStaleLoop,
+      canDrain, dbPlanVersion, checkSourceVersion, confirmRejected, retryStaleLoop,
       staleConfirmed, crashedInBusy, recoveredAfterCrash, confirmTried,
-      staleCheckTried
+      staleCheckTried, aiCheckWithoutAiTried, aiCheckFiredWithoutAi
      >>
 
 Done ==
@@ -217,7 +280,10 @@ Done ==
   /\ UNCHANGED vars
 
 Next ==
+  \/ OnboardingBecomesReady
+  \/ OnboardingLosesProvider
   \/ SubmitTextCheck
+  \/ TryAiCheckActionWithoutAi
   \/ TranslatorReady
   \/ TranslatorFails
   \/ DaemonCrashesDuringCheck
@@ -243,10 +309,13 @@ StalePlanVersionNeverConfirmsCheck == ~staleConfirmed
 InterruptedCheckRecoversToRetryableError ==
   ~(crashedInBusy /\ recoveredAfterCrash /\ dbCheck = "busy")
 
+AnswerCheckAiActionsRequireReadiness == ~aiCheckFiredWithoutAi
+
 \* --- Reachability witnesses (each must fail) ---
 
 WitnessConfirmTried == ~confirmTried
 WitnessConfirmRejected == ~confirmRejected
 WitnessStaleCheckTried == ~staleCheckTried
 WitnessCrashRecovered == ~recoveredAfterCrash
+WitnessAiCheckWithoutAiTried == ~(aiCheckWithoutAiTried /\ deterministicActionWithoutAi)
 ===============================================================================
