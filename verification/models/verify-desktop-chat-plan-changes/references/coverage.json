@@ -1,5 +1,5 @@
 {
-  "syncCommit": "e1a449d0e",
+  "syncCommit": "14305b9d5",
   "fingerprints": {
     "packages/sport-cycling/src/plan-change.ts :: function totalMinutes(workouts: Workout[]): number {": "5d71a4d9c073",
     "packages/sport-cycling/src/plan-change.ts :: export function planTotals(draft: CreationDraft)": "75c76ee3f17a",
@@ -13,12 +13,18 @@
     "packages/kernel/src/planning/pending-check-repository.ts :: async admit(input) {": "712bb94a3719",
     "packages/kernel/src/planning/pending-check-repository.ts :: async settle(input) {": "0d6f853b6c08",
     "packages/kernel/src/planning/pending-check-repository.ts :: async resolve(input) {": "f6e0beb0f9a8",
-    "apps/desktop-renderer/src/chat/controller.ts :: const routesTextToPlanChange = (): boolean => {": "18ee3fbcc110",
+    "apps/desktop-renderer/src/chat/controller-helpers.ts :: export function planChangeNeedsAi(": "8f28e8de6b13",
+    "apps/desktop-renderer/src/chat/controller-helpers.ts :: export function planChangePreviewBlocked(": "65b448a76cbc",
+    "apps/desktop-renderer/src/chat/controller-helpers.ts :: export function shouldRouteTextToPlanChange(": "018924432591",
+    "apps/desktop-renderer/src/chat/controller.ts :: const routesTextToPlanChange = (): boolean =>": "c8febd32f7de",
+    "apps/desktop-renderer/src/chat/controller.ts :: const handOffPlanChange = async (text: string): Promise<void> => {": "c3c310f077ac",
     "apps/desktop-renderer/src/chat/controller.ts :: closePlanChange() {": "67f90fceb687",
-    "apps/desktop-renderer/src/chat/controller.ts :: async previewPlanChange(intent) {": "aa397e81f6e1",
+    "apps/desktop-renderer/src/chat/controller.ts :: async previewPlanChange(intent) {": "70d3c97105b7",
     "apps/desktop-renderer/src/chat/controller.ts :: async applyPlanChange(decision) {": "bba7241a6698",
-    "apps/desktop-renderer/src/chat/controller.ts :: async submit(message, attachmentIds = []) {": "73aa4dc7d676",
-    "apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx :: export function PlanChangeCheckDock(": "bd0eb23d9384",
+    "apps/desktop-renderer/src/chat/controller.ts :: async submit(message, attachmentIds = []) {": "95dc4385c92a",
+    "apps/desktop-renderer/src/ui/chat/PlanChangeCheckDock.tsx :: function PlanChangeCheckEditor(": "c12aa3671406",
+    "apps/desktop-renderer/src/ui/chat/PlanChangeCheckDock.tsx :: export function PlanChangeCheckDock(": "bf18e597486d",
+    "apps/desktop-renderer/src/ui/chat/AnswerCheckCard.tsx :: export function AnswerCheckCard(": "f9e7718ec57c",
     "apps/desktop-renderer/src/ui/chat/ChatView.tsx :: const planChangeRouting =": "e2ba418853f8"
   }
 }

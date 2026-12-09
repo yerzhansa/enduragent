@@ -183,9 +183,9 @@ const source: Source = {
     if (close === -1) throw new AnchorLost(file, needle);
     return text.slice(at, close + 1);
   },
-  statement(file, needle) {
+  statement(file, needle, nth = 1) {
     const text = source.read(file);
-    const at = text.indexOf(needle);
+    const at = nthIndex(text, needle, nth);
     if (at === -1) throw new AnchorLost(file, needle);
     let depth = 0;
     const end = scanCode(text, at, (ch) => {
@@ -204,7 +204,9 @@ const source: Source = {
 function extract(entry: Covered): string {
   return entry.kind === "block"
     ? source.block(entry.file, entry.needle, entry.nth)
-    : source[entry.kind](entry.file, entry.needle);
+    : entry.kind === "statement"
+      ? source.statement(entry.file, entry.needle, entry.nth)
+      : source.call(entry.file, entry.needle);
 }
 
 function fingerprint(text: string): string {

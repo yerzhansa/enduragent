@@ -4,6 +4,7 @@ type Vars = Record<string, unknown>;
 export const title = "Desktop Chat Plan Creation lifecycle (start, discard, activate, /plan)";
 
 export const state = (v: Vars) => {
+  if (v.startBlockedWithoutAi === true) return "Plan Creation start blocked before AI setup";
   if (v.zombieResurrected === true) return "Zombie discarded Plan Creation resurrected";
   if (v.ghostActivateOpened === true) return "Ghost Activate dialog opened with no draft";
   if (v.slashPlanBypassedLock === true) return "/plan bypassed modal or Answer Check lock";
@@ -48,6 +49,8 @@ export const colors = {
 };
 
 const STEP: Record<string, string> = {
+  OnboardingBecomesReady: "AI provider setup completes (canDrain becomes true)",
+  OnboardingLosesProvider: "AI provider disconnects or requires repair (canDrain becomes false)",
   StartPlanCreationClean: "athlete starts Plan Creation",
   StartPlanCreationTransportDrop: "start succeeds on server but WebSocket drops",
   ReceiveServerCreation: "background refresh loads unfinished creation",

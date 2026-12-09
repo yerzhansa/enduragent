@@ -11,13 +11,15 @@ export type LifecycleFlag =
   | "StartClearsCommandIdOnReceiveOrDiscard"
   | "SlashPlanChecksCreationBlocksWorkAndCheck"
   | "OpenActivateRequiresNonEmptyDraft"
-  | "ConfirmActivateChecksOutputFingerprint";
+  | "ConfirmActivateChecksOutputFingerprint"
+  | "PlanCreationStartsOnCanType";
 
 export type CommandLimitsFlag =
   | "ReadLimitsUsesCancellationToken"
   | "DrainClearsQueueOnRejectedResult"
   | "EditGuardedWhileBusyOrReading"
-  | "PreviewLimitsUsesTokenGuard";
+  | "PreviewLimitsUsesTokenGuard"
+  | "ReadLimitsRequiresCanDrain";
 
 export type FlagName = LifecycleFlag | CommandLimitsFlag;
 
@@ -73,6 +75,7 @@ export interface ModelSpec {
 export const FLOW = "apps/desktop-renderer/src/chat/plan-creation-flow.ts";
 export const CHAT_CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
 export const CREATION_OPS = "packages/coach/src/plan-creation-operations.ts";
+export const LIMITS_STEP = "apps/desktop-renderer/src/ui/chat/plan-creation/LimitsStep.tsx";
 
 export const MODELS: readonly ModelSpec[] = [
   {
@@ -135,6 +138,20 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const activate = s.code(s.block(CREATION_OPS, 'async "plan_creation.activate"(request) {'));
           return /card\.draft\.outputFingerprint\s*!==\s*parsed\.outputFingerprint/.test(activate) && /status:\s*"draft-changed"/.test(activate);
+        },
+      },
+      {
+        name: "PlanCreationStartsOnCanType",
+        says: "chat/controller.ts openPlanCreation() and submit() gate on canType(), not canDrain(), so Plan Creation can start before AI setup completes",
+        read: (s) => {
+          const open = s.code(s.block(CHAT_CONTROLLER, "async openPlanCreation() {"));
+          const submit = s.code(s.block(CHAT_CONTROLLER, "async submit(message, attachmentIds = []) {"));
+          return (
+            /!canType\(\)/.test(open) &&
+            !/canDrain\(\)/.test(open) &&
+            /!canType\(\)/.test(submit) &&
+            !/canDrain\(\)/.test(submit)
+          );
         },
       },
     ],
@@ -212,8 +229,24 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ ConfirmActivateChecksOutputFingerprint: false }],
         witness: "WitnessDriftActivateTried",
       },
+      {
+        name: "PlanCreationStartsWithoutAiSetup",
+        says: "Plan Creation can start and progress deterministically as soon as canType() holds, even before AI setup completes (~canDrain).",
+        harm: "Gating openPlanCreation() or submit() on canDrain() would block athletes from starting Plan Creation before connecting an AI provider.",
+        breaksWhen: [
+          {
+            when: (f) => !f.PlanCreationStartsOnCanType,
+            fixedWith: { PlanCreationStartsOnCanType: true },
+            because: "chat/controller.ts openPlanCreation() or submit() stopped gating on canType() or began requiring canDrain().",
+          },
+        ],
+        breakWith: [{ PlanCreationStartsOnCanType: false }],
+        witness: "WitnessStartedWithoutAi",
+      },
     ],
     steps: {
+      OnboardingBecomesReady: "AI provider setup completes (canDrain becomes true)",
+      OnboardingLosesProvider: "AI provider disconnects or requires repair (canDrain becomes false)",
       StartPlanCreationClean: "Athlete starts Plan Creation cleanly",
       StartPlanCreationTransportDrop: "plan_creation.start commits on server, then WebSocket drops (startCommandId stays cached)",
       ReceiveServerCreation: "Background refresh delivers the unfinished creation via receive()",
@@ -272,6 +305,37 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const preview = s.code(s.block(FLOW, "const previewLimits = async (): Promise<void> => {"));
           return /const\s+token\s*=\s*\+\+previewToken/.test(preview) && /token\s*!==\s*previewToken/.test(preview);
+        },
+      },
+      {
+        name: "ReadLimitsRequiresCanDrain",
+        says: "chat/controller.ts readPlanCreationLimits() gates planCreationFlow.readLimits() on canDrain(), and LimitsStep.tsx reads setupReady to guard read() and disable Add while keeping Skip/Continue/Remove available",
+        read: (s) => {
+          const ctrlRead = s.code(s.statement(CHAT_CONTROLLER, "readPlanCreationLimits:"));
+          const limitsStep = s.code(s.block(LIMITS_STEP, "export function LimitsStep("));
+          const ctrlGuarded = /canDrain\(\)\s*\?\s*planCreationFlow\.readLimits\(/.test(ctrlRead);
+          const stepReadsSetup =
+            /const\s+canDrain\s*=\s*useEnduragentStore\(\s*setupReady\s*\)/.test(limitsStep);
+          const readGuarded =
+            /const\s+read\s*=\s*\(\)\s*:\s*void\s*=>\s*\{\s*if\s*\(\s*canDrain\b/.test(limitsStep);
+          const addDisabled =
+            /\bdisabled=\{[^}]*!canDrain\b[^}]*\}\s*onClick=\{read\}/.test(limitsStep);
+          const confirmNotBlockedOnAi =
+            /\bdisabled=\{busy\}\s*onClick=\{\(\)\s*=>\s*actions\?\.confirmPlanCreationLimits\(\)\}/.test(
+              limitsStep,
+            );
+          const removeNotBlockedOnAi =
+            /\bdisabled=\{busy\}\s*onRemove=\{\(\)\s*=>\s*actions\?\.removePlanCreationLimit\(/.test(
+              limitsStep,
+            );
+          return (
+            ctrlGuarded &&
+            stepReadsSetup &&
+            readGuarded &&
+            addDisabled &&
+            confirmNotBlockedOnAi &&
+            removeNotBlockedOnAi
+          );
         },
       },
     ],
@@ -335,15 +399,32 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ PreviewLimitsUsesTokenGuard: false }],
         witness: "WitnessStalePreviewReturned",
       },
+      {
+        name: "ReadLimitsRequiresAiReadiness",
+        says: "AI-backed plan_creation.read_limits never fires while ~canDrain, while deterministic Limits steps (Skip, Continue, Remove, Change Goal) still work without AI.",
+        harm: "Submitting typed limits without a ready AI provider fails against an unconfigured provider instead of disabling Add while allowing Skip/Continue/Remove.",
+        breaksWhen: [
+          {
+            when: (f) => !f.ReadLimitsRequiresCanDrain,
+            fixedWith: { ReadLimitsRequiresCanDrain: true },
+            because: "chat/controller.ts readPlanCreationLimits() or LimitsStep.tsx stopped gating read_limits on canDrain()/setupReady, or gated Skip/Continue/Remove on AI readiness.",
+          },
+        ],
+        breakWith: [{ ReadLimitsRequiresCanDrain: false }],
+        witness: "WitnessReadLimitsWithoutAiTried",
+      },
     ],
     steps: {
+      OnboardingBecomesReady: "AI provider setup completes (canDrain becomes true)",
+      OnboardingLosesProvider: "AI provider disconnects or requires repair (canDrain becomes false)",
       StartReadLimits: "Athlete submits typed limit text to plan_creation.read_limits",
+      TryReadLimitsWithoutAi: "Athlete attempts plan_creation.read_limits while AI setup is not ready (~canDrain)",
       SwitchToGoalStep: "Athlete clicks Change Goal while read_limits or command drain is active",
       ReturnToLimitsStep: "Athlete returns to the Limits step (fresh editor generation 2)",
       BackgroundRefreshReplacesEditor: "Background refresh installs a card that replaces the Limits editor (a new creation, or the card leaves and comes back)",
       ReadLimitsResolves: "In-flight read_limits RPC resolves",
       PreviewLimitsResolves: "In-flight plan_creation.preview RPC resolves",
-      EnqueueTwoCommands: "Athlete queues two Plan Creation mutations",
+      EnqueueTwoCommands: "Athlete queues two Plan Creation mutations (such as Skip/Continue or Goal/Week updates)",
       DrainFirstCommandRejected: "Server rejects the first queued command (stale-version / invalid-input)",
       DrainSecondCommandSucceeds: "Second queued command runs and succeeds while stale error remains",
       Done: "Command queue and Limits editor stay idle",
@@ -369,4 +450,6 @@ export const COVERED: readonly Covered[] = [
   { file: CREATION_OPS, kind: "block", needle: 'async "plan_creation.activate"(request) {', models: "creation-lifecycle" },
   { file: CHAT_CONTROLLER, kind: "block", needle: "async openPlanCreation() {", models: "creation-lifecycle" },
   { file: CHAT_CONTROLLER, kind: "block", needle: "async submit(message, attachmentIds = []) {", models: "creation-lifecycle" },
+  { file: CHAT_CONTROLLER, kind: "statement", needle: "readPlanCreationLimits:", models: "command-limits" },
+  { file: LIMITS_STEP, kind: "block", needle: "export function LimitsStep(", models: "command-limits" },
 ];

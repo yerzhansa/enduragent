@@ -6,9 +6,11 @@ CONSTANTS
   StartClearsCommandIdOnReceiveOrDiscard,
   SlashPlanChecksCreationBlocksWorkAndCheck,
   OpenActivateRequiresNonEmptyDraft,
-  ConfirmActivateChecksOutputFingerprint
+  ConfirmActivateChecksOutputFingerprint,
+  PlanCreationStartsOnCanType
 
 VARIABLES
+  canDrain,
   serverStatus,
   serverDraft,
   serverFingerprint,
@@ -28,18 +30,21 @@ VARIABLES
   emptyActivateTried,
   driftActivateTried,
   slashPlanTried,
-  discardedOnce
+  discardedOnce,
+  startedWithoutAi,
+  startBlockedWithoutAi
 
 vars == <<
-  serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
+  canDrain, serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
   uiFingerprint, confirmation, openActivateInFlight, startCmdCached,
   startCmdReplayed, changeCheckPending, zombieResurrected,
   ghostActivateOpened, slashPlanBypassedLock, emptyDraftActivated,
   driftedDraftActivated, emptyActivateTried, driftActivateTried,
-  slashPlanTried, discardedOnce
+  slashPlanTried, discardedOnce, startedWithoutAi, startBlockedWithoutAi
 >>
 
 TypeOK ==
+  /\ canDrain \in BOOLEAN
   /\ serverStatus \in {"none", "in-progress", "draft", "discarded", "activated"}
   /\ serverDraft \in {"none", "empty", "valid"}
   /\ serverFingerprint \in 0..2
@@ -60,8 +65,11 @@ TypeOK ==
   /\ driftActivateTried \in BOOLEAN
   /\ slashPlanTried \in BOOLEAN
   /\ discardedOnce \in BOOLEAN
+  /\ startedWithoutAi \in BOOLEAN
+  /\ startBlockedWithoutAi \in BOOLEAN
 
 Init ==
+  /\ canDrain = FALSE
   /\ serverStatus = "none"
   /\ serverDraft = "none"
   /\ serverFingerprint = 0
@@ -82,15 +90,48 @@ Init ==
   /\ driftActivateTried = FALSE
   /\ slashPlanTried = FALSE
   /\ discardedOnce = FALSE
+  /\ startedWithoutAi = FALSE
+  /\ startBlockedWithoutAi = FALSE
+
+OnboardingBecomesReady ==
+  /\ ~canDrain
+  /\ canDrain' = TRUE
+  /\ UNCHANGED <<
+      serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
+      uiFingerprint, confirmation, openActivateInFlight, startCmdCached,
+      startCmdReplayed, changeCheckPending, zombieResurrected,
+      ghostActivateOpened, slashPlanBypassedLock, emptyDraftActivated,
+      driftedDraftActivated, emptyActivateTried, driftActivateTried,
+      slashPlanTried, discardedOnce, startedWithoutAi, startBlockedWithoutAi
+     >>
+
+OnboardingLosesProvider ==
+  /\ canDrain
+  /\ canDrain' = FALSE
+  /\ UNCHANGED <<
+      serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
+      uiFingerprint, confirmation, openActivateInFlight, startCmdCached,
+      startCmdReplayed, changeCheckPending, zombieResurrected,
+      ghostActivateOpened, slashPlanBypassedLock, emptyDraftActivated,
+      driftedDraftActivated, emptyActivateTried, driftActivateTried,
+      slashPlanTried, discardedOnce, startedWithoutAi, startBlockedWithoutAi
+     >>
 
 StartPlanCreationClean ==
   /\ serverStatus = "none"
   /\ uiModel = "none"
   /\ ~startCmdCached
-  /\ serverStatus' = "in-progress"
-  /\ uiModel' = "in-progress"
+  /\ IF canDrain \/ PlanCreationStartsOnCanType
+     THEN
+       /\ serverStatus' = "in-progress"
+       /\ uiModel' = "in-progress"
+       /\ startedWithoutAi' = (startedWithoutAi \/ ~canDrain)
+       /\ UNCHANGED startBlockedWithoutAi
+     ELSE
+       /\ startBlockedWithoutAi' = TRUE
+       /\ UNCHANGED << serverStatus, uiModel, startedWithoutAi >>
   /\ UNCHANGED <<
-      serverDraft, serverFingerprint, uiDraft, uiFingerprint, confirmation,
+      canDrain, serverDraft, serverFingerprint, uiDraft, uiFingerprint, confirmation,
       openActivateInFlight, startCmdCached, startCmdReplayed,
       changeCheckPending, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
@@ -101,14 +142,16 @@ StartPlanCreationTransportDrop ==
   /\ serverStatus = "none"
   /\ uiModel = "none"
   /\ ~startCmdCached
+  /\ (canDrain \/ PlanCreationStartsOnCanType)
   /\ serverStatus' = "in-progress"
   /\ startCmdCached' = TRUE
   /\ UNCHANGED <<
-      serverDraft, serverFingerprint, uiModel, uiDraft, uiFingerprint,
+      canDrain, serverDraft, serverFingerprint, uiModel, uiDraft, uiFingerprint,
       confirmation, openActivateInFlight, startCmdReplayed,
       changeCheckPending, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce
+      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 ReceiveServerCreation ==
@@ -120,11 +163,12 @@ ReceiveServerCreation ==
   /\ startCmdCached' =
        IF StartClearsCommandIdOnReceiveOrDiscard THEN FALSE ELSE startCmdCached
   /\ UNCHANGED <<
-      serverStatus, serverDraft, serverFingerprint, confirmation,
+      canDrain, serverStatus, serverDraft, serverFingerprint, confirmation,
       openActivateInFlight, startCmdReplayed, changeCheckPending,
       zombieResurrected, ghostActivateOpened, slashPlanBypassedLock,
       emptyDraftActivated, driftedDraftActivated, emptyActivateTried,
-      driftActivateTried, slashPlanTried, discardedOnce
+      driftActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 CompleteInputsToEmptyDraft ==
@@ -137,10 +181,11 @@ CompleteInputsToEmptyDraft ==
   /\ uiDraft' = "empty"
   /\ uiFingerprint' = 1
   /\ UNCHANGED <<
-      confirmation, openActivateInFlight, startCmdCached, startCmdReplayed,
+      canDrain, confirmation, openActivateInFlight, startCmdCached, startCmdReplayed,
       changeCheckPending, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce
+      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 CompleteInputsToValidDraft ==
@@ -153,10 +198,11 @@ CompleteInputsToValidDraft ==
   /\ uiDraft' = "valid"
   /\ uiFingerprint' = 1
   /\ UNCHANGED <<
-      confirmation, openActivateInFlight, startCmdCached, startCmdReplayed,
+      canDrain, confirmation, openActivateInFlight, startCmdCached, startCmdReplayed,
       changeCheckPending, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce
+      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 TryActivateEmptyDraft ==
@@ -170,11 +216,11 @@ TryActivateEmptyDraft ==
      ELSE /\ emptyDraftActivated' = TRUE
           /\ confirmation' = "activate"
   /\ UNCHANGED <<
-      serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
+      canDrain, serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
       uiFingerprint, openActivateInFlight, startCmdCached, startCmdReplayed,
       changeCheckPending, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, driftedDraftActivated, driftActivateTried,
-      slashPlanTried, discardedOnce
+      slashPlanTried, discardedOnce, startedWithoutAi, startBlockedWithoutAi
      >>
 
 BeginOpenActivate ==
@@ -184,11 +230,12 @@ BeginOpenActivate ==
   /\ ~openActivateInFlight
   /\ openActivateInFlight' = TRUE
   /\ UNCHANGED <<
-      serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
+      canDrain, serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
       uiFingerprint, confirmation, startCmdCached, startCmdReplayed,
       changeCheckPending, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce
+      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 BackgroundSyncReceivesNull ==
@@ -203,10 +250,10 @@ BackgroundSyncReceivesNull ==
   /\ startCmdCached' =
        IF StartClearsCommandIdOnReceiveOrDiscard THEN FALSE ELSE startCmdCached
   /\ UNCHANGED <<
-      serverFingerprint, openActivateInFlight, startCmdReplayed, changeCheckPending,
+      canDrain, serverFingerprint, openActivateInFlight, startCmdReplayed, changeCheckPending,
       zombieResurrected, ghostActivateOpened, slashPlanBypassedLock,
       emptyDraftActivated, driftedDraftActivated, emptyActivateTried,
-      driftActivateTried, slashPlanTried
+      driftActivateTried, slashPlanTried, startedWithoutAi, startBlockedWithoutAi
      >>
 
 FinishOpenActivate ==
@@ -217,11 +264,11 @@ FinishOpenActivate ==
      ELSE /\ confirmation' = "activate"
           /\ ghostActivateOpened' = (uiModel = "none" \/ uiDraft /= "valid")
   /\ UNCHANGED <<
-      serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
+      canDrain, serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
       uiFingerprint, startCmdCached, startCmdReplayed, changeCheckPending,
       zombieResurrected, slashPlanBypassedLock, emptyDraftActivated,
       driftedDraftActivated, emptyActivateTried, driftActivateTried,
-      slashPlanTried, discardedOnce
+      slashPlanTried, discardedOnce, startedWithoutAi, startBlockedWithoutAi
      >>
 
 ServerDraftDriftsBeforeConfirm ==
@@ -230,11 +277,12 @@ ServerDraftDriftsBeforeConfirm ==
   /\ serverFingerprint = 1
   /\ serverFingerprint' = 2
   /\ UNCHANGED <<
-      serverStatus, serverDraft, uiModel, uiDraft, uiFingerprint,
+      canDrain, serverStatus, serverDraft, uiModel, uiDraft, uiFingerprint,
       confirmation, openActivateInFlight, startCmdCached, startCmdReplayed,
       changeCheckPending, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce
+      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 ConfirmActivate ==
@@ -264,10 +312,11 @@ ConfirmActivate ==
             /\ driftedDraftActivated' = TRUE
             /\ UNCHANGED uiFingerprint
   /\ UNCHANGED <<
-      serverDraft, serverFingerprint, openActivateInFlight, startCmdCached,
+      canDrain, serverDraft, serverFingerprint, openActivateInFlight, startCmdCached,
       startCmdReplayed, changeCheckPending, zombieResurrected,
       ghostActivateOpened, slashPlanBypassedLock, emptyDraftActivated,
-      emptyActivateTried, slashPlanTried, discardedOnce
+      emptyActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 OpenAndConfirmDiscard ==
@@ -283,10 +332,11 @@ OpenAndConfirmDiscard ==
   /\ startCmdCached' =
        IF StartClearsCommandIdOnReceiveOrDiscard THEN FALSE ELSE startCmdCached
   /\ UNCHANGED <<
-      serverFingerprint, confirmation, openActivateInFlight, startCmdReplayed,
+      canDrain, serverFingerprint, confirmation, openActivateInFlight, startCmdReplayed,
       changeCheckPending, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, slashPlanTried
+      emptyActivateTried, driftActivateTried, slashPlanTried,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 StartPlanCreationAgainAfterDiscard ==
@@ -295,6 +345,7 @@ StartPlanCreationAgainAfterDiscard ==
   /\ confirmation = "none"
   /\ ~openActivateInFlight
   /\ ~startCmdReplayed
+  /\ (canDrain \/ PlanCreationStartsOnCanType)
   /\ startCmdReplayed' = TRUE
   /\ IF startCmdCached /\ ~StartClearsCommandIdOnReceiveOrDiscard
      THEN
@@ -308,10 +359,11 @@ StartPlanCreationAgainAfterDiscard ==
        /\ startCmdCached' = FALSE
        /\ UNCHANGED zombieResurrected
   /\ UNCHANGED <<
-      serverDraft, serverFingerprint, uiDraft, uiFingerprint, confirmation,
+      canDrain, serverDraft, serverFingerprint, uiDraft, uiFingerprint, confirmation,
       openActivateInFlight, changeCheckPending, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce
+      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 OpenPlanChangeCheck ==
@@ -320,11 +372,12 @@ OpenPlanChangeCheck ==
   /\ confirmation = "none"
   /\ changeCheckPending' = TRUE
   /\ UNCHANGED <<
-      serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
+      canDrain, serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
       uiFingerprint, confirmation, openActivateInFlight, startCmdCached,
       startCmdReplayed, zombieResurrected, ghostActivateOpened,
       slashPlanBypassedLock, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce
+      emptyActivateTried, driftActivateTried, slashPlanTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 SubmitSlashPlan ==
@@ -335,11 +388,12 @@ SubmitSlashPlan ==
      THEN UNCHANGED slashPlanBypassedLock
      ELSE slashPlanBypassedLock' = TRUE
   /\ UNCHANGED <<
-      serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
+      canDrain, serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
       uiFingerprint, confirmation, openActivateInFlight, startCmdCached,
       startCmdReplayed, changeCheckPending, zombieResurrected,
       ghostActivateOpened, emptyDraftActivated, driftedDraftActivated,
-      emptyActivateTried, driftActivateTried, discardedOnce
+      emptyActivateTried, driftActivateTried, discardedOnce,
+      startedWithoutAi, startBlockedWithoutAi
      >>
 
 Done ==
@@ -349,6 +403,8 @@ Done ==
   /\ UNCHANGED vars
 
 Next ==
+  \/ OnboardingBecomesReady
+  \/ OnboardingLosesProvider
   \/ StartPlanCreationClean
   \/ StartPlanCreationTransportDrop
   \/ ReceiveServerCreation
@@ -385,6 +441,9 @@ EmptyDraftNeverActivates ==
 DriftedDraftRequiresFreshReview ==
   ~driftedDraftActivated
 
+PlanCreationStartsWithoutAiSetup ==
+  ~startBlockedWithoutAi
+
 \* --- Reachability witnesses (each must fail) ---
 
 WitnessBackgroundNullDuringOpenActivate == ~(openActivateInFlight /\ serverStatus = "discarded")
@@ -392,4 +451,5 @@ WitnessStartReplayedAfterDiscard == ~startCmdReplayed
 WitnessSlashPlanTriedUnderLock == ~slashPlanTried
 WitnessEmptyActivateTried == ~emptyActivateTried
 WitnessDriftActivateTried == ~driftActivateTried
+WitnessStartedWithoutAi == ~startedWithoutAi
 ===============================================================================

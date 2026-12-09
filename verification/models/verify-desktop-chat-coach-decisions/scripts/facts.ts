@@ -14,7 +14,10 @@ export type FlagName =
   | "CapLiftedCoordinatesWithActionTask"
   | "HistoryErasedRelaunchesSavedChoice"
   | "ClientGuardsAnswerAndSkipWhileBusy"
-  | "DaemonRejectsMutatingSavedAnswer";
+  | "DaemonRejectsMutatingSavedAnswer"
+  | "AnswerDecisionRequiresCanDrain"
+  | "IdleSavedChoiceDoesNotSpinWithoutCanDrain"
+  | "ResumeRelaunchesPendingSavedChoiceOnSetupReady";
 
 export type FlagMap = Record<string, boolean>;
 
@@ -74,8 +77,11 @@ const CONTINUOUS_CONVERSATION = "packages/engine/src/agent/continuous-conversati
 
 export const COVERED: readonly Covered[] = [
   { file: CONTROLLER, kind: "block", needle: "if (requestedDecision !== undefined) {", nth: 2, models: "coach-decision" },
+  { file: CONTROLLER, kind: "statement", needle: "const resumeSavedChoice =", models: "coach-decision" },
   { file: CONTROLLER, kind: "block", needle: "const continueDecision = (", models: "coach-decision" },
   { file: CONTROLLER, kind: "block", needle: "if (interruptedText !== undefined) {", nth: 2, models: "coach-decision" },
+  { file: CONTROLLER, kind: "block", needle: "const start = (): Promise<void> => {", models: "coach-decision" },
+  { file: CONTROLLER, kind: "block", needle: "resume() {", models: "coach-decision" },
   { file: CONTROLLER, kind: "block", needle: "capLifted() {", models: "coach-decision" },
   { file: CONTROLLER, kind: "block", needle: "async retryDecision() {", models: "coach-decision" },
   { file: CONTROLLER, kind: "block", needle: "answerDecision(decisionId, answer) {", models: "coach-decision" },
@@ -136,22 +142,44 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "HistoryErasedRelaunchesSavedChoice",
-        says: "controller.ts historyErased() waits for decisionActionTask to settle (await Promise.allSettled([decisionActionTask])), then re-reads with refreshDecision(), then relaunches a pending saved choice with continueDecision('resumeCoachDecision', loaded, ...) when savedChoicePending(loaded) && decisionActionTask === undefined; or never clears decisionError",
+        says: "controller.ts historyErased() waits for decisionActionTask to settle (await Promise.allSettled([decisionActionTask])), then re-reads with refreshDecision(), then relaunches a pending saved choice via resumeSavedChoice(await refreshDecision()) (or inline continueDecision('resumeCoachDecision', loaded, ...) when savedChoicePending(loaded) && decisionActionTask === undefined); or never clears decisionError",
         read: (s) => {
           const erased = s.code(s.block(CONTROLLER, "async historyErased() {"));
           const refresh = s.code(s.block(CONTROLLER, "const refreshDecision = async ("));
+          const resumeHelper = s.code(s.statement(CONTROLLER, "const resumeSavedChoice ="));
           const refreshes = /\brefreshDecision\b/.test(erased);
           const clearsError = /decisionError\s*=\s*null/.test(refresh);
           if (!refreshes || !clearsError) return true;
           const waitAt = erased.search(/await\s+Promise\.allSettled\s*\(\s*\[\s*decisionActionTask\s*\]\s*\)/);
+          if (waitAt === -1) return false;
+          const helperMatch = resumeHelper.match(
+            /const\s+resumeSavedChoice\s*=\s*\(\s*(\w+)\b[^)]*\)[^{;=]*=>[\s\S]*savedChoicePending\s*\(\s*(\w+)\s*\)[\s\S]*decisionActionTask\s*===\s*undefined[\s\S]*continueDecision\s*\(\s*"resumeCoachDecision"\s*,\s*(\w+)\b/,
+          );
+          const helperValid =
+            helperMatch !== null &&
+            helperMatch[1] === helperMatch[2] &&
+            helperMatch[1] === helperMatch[3];
+          const directCall = erased.match(
+            /(?:await\s+|void\s+)?resumeSavedChoice\s*\(\s*await\s+refreshDecision\s*\(\s*\)\s*\)/,
+          );
+          if (helperValid && directCall !== null && waitAt < erased.indexOf(directCall[0])) {
+            return true;
+          }
           const reread = erased.match(/(?:const|let)\s+(\w+)\s*=\s*await\s+refreshDecision\s*\(\s*\)/);
+          if (reread === null) return false;
+          const rereadAt = erased.indexOf(reread[0]);
+          if (waitAt >= rereadAt) return false;
+          const helperVarCall = erased.match(
+            new RegExp(`(?:await\\s+|void\\s+)?resumeSavedChoice\\s*\\(\\s*${reread[1]}\\s*\\)`),
+          );
+          if (helperValid && helperVarCall !== null && rereadAt < erased.indexOf(helperVarCall[0])) {
+            return true;
+          }
           const relaunch = erased.match(
             /if\s*\(\s*savedChoicePending\s*\(\s*(\w+)\s*\)\s*&&\s*decisionActionTask\s*===\s*undefined\s*\)\s*\{?\s*(?:await\s+|void\s+)?continueDecision\s*\(\s*"resumeCoachDecision"\s*,\s*(\w+)\b/,
           );
-          if (waitAt === -1 || reread === null || relaunch === null) return false;
-          const rereadAt = erased.indexOf(reread[0]);
           return (
-            waitAt < rereadAt &&
+            relaunch !== null &&
             rereadAt < erased.indexOf(relaunch[0]) &&
             relaunch[1] === reread[1] &&
             relaunch[2] === reread[1]
@@ -189,6 +217,87 @@ export const MODELS: readonly ModelSpec[] = [
             /JSON\.stringify\s*\(\s*current\.answer\s*\)\s*!==\s*JSON\.stringify\s*\(\s*request\.answer\s*\)\s*\)\s*\{\s*throw\b/.test(
               fn,
             )
+          );
+        },
+      },
+      {
+        name: "AnswerDecisionRequiresCanDrain",
+        says: "controller.ts answerDecision(), continueDecision(), resumeSavedChoice(), and capLifted() gate AI decision continuations on canDrain(), and CoachDecisionPanel.tsx gates options, Continue, keyboard shortcuts, and Retry buttons on canAnswer = available && canDrain (setupReady)",
+        read: (s) => {
+          const ans = s.code(s.block(CONTROLLER, "answerDecision(decisionId, answer) {"));
+          const cont = s.code(s.block(CONTROLLER, "const continueDecision = ("));
+          const resumeHelper = s.code(s.statement(CONTROLLER, "const resumeSavedChoice ="));
+          const cap = s.code(s.block(CONTROLLER, "capLifted() {"));
+          const panel = s.code(s.block(DECISION_PANEL, "export function CoachDecisionPanel("));
+          const controllerOk =
+            /!canDrain\s*\(\s*\)/.test(ans) &&
+            /!canDrain\s*\(\s*\)/.test(cont) &&
+            /\bcanDrain\s*\(\s*\)/.test(resumeHelper) &&
+            /!canDrain\s*\(\s*\)/.test(cap);
+          const setupVar = panel.match(/const\s+(\w+)\s*=\s*useEnduragentStore\s*\(\s*setupReady\s*\)/)?.[1];
+          const drainVar =
+            setupVar === undefined
+              ? undefined
+              : panel.match(new RegExp(`const\\s+(\\w+)\\s*=[^;]*\\b${setupVar}\\b`))?.[1];
+          const answerVar =
+            drainVar === undefined
+              ? undefined
+              : panel.match(new RegExp(`const\\s+(\\w+)\\s*=\\s*available\\s*&&\\s*${drainVar}\\b`))?.[1];
+          if (!controllerOk || answerVar === undefined) return false;
+          const retryDisabledCount = (
+            panel.match(
+              new RegExp(
+                `disabled=\\{!${answerVar}\\}(?:(?!<Button\\b)[\\s\\S])*?chat\\.coachDecision\\.retry`,
+                "g",
+              ),
+            ) ?? []
+          ).length;
+          const customContinueOk = new RegExp(
+            `disabled=\\{[^}]*!${answerVar}\\b[^}]*\\}(?:(?!<Button\\b)[\\s\\S])*?common\\.continue`,
+          ).test(panel);
+          const shortcutOk =
+            new RegExp(`if\\s*\\(\\s*!${answerVar}\\s*\\)\\s*return\\s*;`).test(panel) &&
+            new RegExp(`if\\s*\\(\\s*${answerVar}\\s*&&\\s*Number\\.isInteger`).test(panel);
+          const optionMatches =
+            panel.match(
+              new RegExp(`<QuestionOption\\b(?:(?!<QuestionOption\\b)[\\s\\S])*?disabled=\\{!${answerVar}\\}`, "g"),
+            ) ?? [];
+          return retryDisabledCount >= 2 && customContinueOk && shortcutOk && optionMatches.length >= 2;
+        },
+      },
+      {
+        name: "IdleSavedChoiceDoesNotSpinWithoutCanDrain",
+        says: 'controller.ts refreshDecision() sets decisionPhase = "recovering" only when savedChoicePending(decision) && canDrain() (otherwise "idle"), and CoachDecisionPanel.tsx renders RecordedAnswer with busy={!idle} when phase === "idle"',
+        read: (s) => {
+          const refresh = s.code(s.block(CONTROLLER, "const refreshDecision = async ("));
+          const panel = s.code(s.block(DECISION_PANEL, "export function CoachDecisionPanel("));
+          const refreshOk =
+            /decisionPhase\s*=\s*savedChoicePending\s*\(\s*decision\s*\)\s*&&\s*canDrain\s*\(\s*\)\s*\?\s*"recovering"\s*:\s*"idle"/.test(
+              refresh,
+            );
+          const panelOk =
+            /const\s+idle\s*=\s*phase\s*===\s*"idle"/.test(panel) &&
+            /<RecordedAnswer[\s\S]*?busy=\{\s*!idle\s*\}/.test(panel) &&
+            !/<RecordedAnswer\b[^>]*\sbusy(?:\s|>|\/)/.test(panel);
+          return refreshOk && panelOk;
+        },
+      },
+      {
+        name: "ResumeRelaunchesPendingSavedChoiceOnSetupReady",
+        says: "controller.ts resume() calls resumeSavedChoice(decisionError === null ? decision : null) after start() settles, and start() calls resumeSavedChoice(await refreshDecision())",
+        read: (s) => {
+          const resumeFn = s.code(s.block(CONTROLLER, "resume() {"));
+          const startFn = s.code(s.block(CONTROLLER, "const start = (): Promise<void> => {"));
+          const resumeHelper = s.code(s.statement(CONTROLLER, "const resumeSavedChoice ="));
+          return (
+            /savedChoicePending\s*\(\s*\w+\s*\)\s*&&\s*decisionActionTask\s*===\s*undefined\s*&&\s*canDrain\s*\(\s*\)/.test(
+              resumeHelper,
+            ) &&
+            /continueDecision\s*\(\s*"resumeCoachDecision"/.test(resumeHelper) &&
+            /resumeSavedChoice\s*\(\s*decisionError\s*===\s*null\s*\?\s*decision\s*:\s*null\s*\)/.test(
+              resumeFn,
+            ) &&
+            /resumeSavedChoice\s*\(\s*await\s+refreshDecision\s*\(\s*\)\s*\)/.test(startFn)
           );
         },
       },
@@ -288,22 +397,77 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "HistoryEraseNeverStrandsSavedChoice",
-        says: "Erasing conversation history while a saved Coach Decision choice is pending never clears its error without relaunching the choice.",
-        harm: "After a time-scoped erase the decision card turns into a busy spinner with no Retry and Chat stays locked until the app restarts.",
+        says: "Erasing conversation history while a saved Coach Decision choice is pending never clears its error into a deadlocked or unresumed state, under both canDrain = TRUE (relaunch immediately) and canDrain = FALSE (stay idle without spinning, then relaunch when setupReady becomes TRUE).",
+        harm: "After a time-scoped erase the decision card turns into a busy spinner with no Retry, or stays permanently unresumed after AI becomes ready, locking Chat until restart.",
         breaksWhen: [
           {
             when: (f) => !f.HistoryErasedRelaunchesSavedChoice,
             fixedWith: { HistoryErasedRelaunchesSavedChoice: true },
             because:
-              "controller.ts historyErased() calls refreshDecision(), which clears decisionError and sets decisionPhase = \"recovering\", but no longer waits for decisionActionTask and relaunches the saved choice with continueDecision('resumeCoachDecision', ...) (fixed CD-5).",
+              "controller.ts historyErased() calls refreshDecision(), which clears decisionError and sets decisionPhase = \"recovering\", but no longer waits for decisionActionTask and relaunches the saved choice via resumeSavedChoice(await refreshDecision()) (fixed CD-5).",
+          },
+          {
+            when: (f) => !f.IdleSavedChoiceDoesNotSpinWithoutCanDrain,
+            fixedWith: { IdleSavedChoiceDoesNotSpinWithoutCanDrain: true },
+            because:
+              "refreshDecision() sets decisionPhase = \"recovering\" even while canDrain() is false, so historyErased() without AI spins with no Retry.",
+          },
+          {
+            when: (f) => !f.ResumeRelaunchesPendingSavedChoiceOnSetupReady,
+            fixedWith: { ResumeRelaunchesPendingSavedChoiceOnSetupReady: true },
+            because:
+              "controller.ts resume() no longer calls resumeSavedChoice(...) when setupReady flips true, leaving a saved choice erased while not ready permanently stranded.",
           },
         ],
-        breakWith: [{ HistoryErasedRelaunchesSavedChoice: false }],
+        breakWith: [
+          { HistoryErasedRelaunchesSavedChoice: false },
+          { IdleSavedChoiceDoesNotSpinWithoutCanDrain: false },
+          { ResumeRelaunchesPendingSavedChoiceOnSetupReady: false },
+        ],
         witness: "WitnessEraseWithSavedChoice",
+      },
+      {
+        name: "NeverAnswersDecisionWithoutCanDrain",
+        says: "Answering, retrying, or resuming a Coach Decision continuation never runs while canDrain (setupReady) is false, and CoachDecisionPanel disables answer/Continue/shortcut/Retry controls on !canAnswer.",
+        harm: "Athlete can click an answer option, shortcut, Continue, or Retry before AI setup completes or after removing credentials, triggering a doomed AI call or silent no-op.",
+        breaksWhen: [
+          {
+            when: (f) => !f.AnswerDecisionRequiresCanDrain,
+            fixedWith: { AnswerDecisionRequiresCanDrain: true },
+            because: "controller.ts answerDecision()/continueDecision()/resumeSavedChoice()/capLifted() or CoachDecisionPanel.tsx no longer gates on canDrain / setupReady.",
+          },
+        ],
+        breakWith: [{ AnswerDecisionRequiresCanDrain: false }],
+        witness: "WitnessUnansweredDecisionWithoutCanDrain",
+      },
+      {
+        name: "PendingSavedChoiceNeverSpinsIdleWithoutCanDrain",
+        says: "Loading or refreshing a pending saved Coach Decision choice while canDrain is false leaves decisionPhase = 'idle' with busy={!idle} (never spinning in 'recovering' with no action in flight), and resume() relaunches it once setupReady becomes true.",
+        harm: "Opening Coach or erasing older history while AI is disconnected renders an infinite spinner with no Retry button on the saved-choice card.",
+        breaksWhen: [
+          {
+            when: (f) => !f.IdleSavedChoiceDoesNotSpinWithoutCanDrain,
+            fixedWith: { IdleSavedChoiceDoesNotSpinWithoutCanDrain: true },
+            because: "refreshDecision() sets decisionPhase = 'recovering' without checking canDrain(), or CoachDecisionPanel.tsx passes unconditional busy instead of busy={!idle}.",
+          },
+          {
+            when: (f) => !f.ResumeRelaunchesPendingSavedChoiceOnSetupReady,
+            fixedWith: { ResumeRelaunchesPendingSavedChoiceOnSetupReady: true },
+            because: "controller.ts resume() no longer calls resumeSavedChoice(...) when setupReady becomes true, leaving the idle saved choice stuck unresumed.",
+          },
+        ],
+        breakWith: [
+          { IdleSavedChoiceDoesNotSpinWithoutCanDrain: false },
+          { ResumeRelaunchesPendingSavedChoiceOnSetupReady: false },
+        ],
+        witness: "WitnessBootAndResumeIdleSavedChoice",
       },
     ],
     steps: {
-      Initial: "Initial chat state with no active Coach Decision",
+      Initial: "Initial chat state with no active Coach Decision (canDrain = FALSE)",
+      OnboardingBecomesReady: "Onboarding setupReady becomes TRUE (canDrain = TRUE; boot calls chatController.resume())",
+      OnboardingLosesProvider: "AI provider removed or needs repair (canDrain becomes FALSE)",
+      BootLoadsSavedChoiceWhileNotReady: "Boot start() -> refreshDecision() loads a persisted pending saved choice while canDrain = FALSE",
       CoachRequestsDecisionClean: "Coach requests a Decision cleanly",
       CoachRequestsDecisionProtocolFault: "Coach persists decision-requested, then protocol fault occurs",
       AnswerDecisionOptA: "Athlete picks Option A (answerCoachDecision starts)",
@@ -317,7 +481,7 @@ export const MODELS: readonly ModelSpec[] = [
       ActionTaskFinallyFinishes: "decisionActionTask finally block completes and clears",
       RetryDecisionClicked: "Athlete clicks Retry Decision",
       CapLiftedTriggered: "Spend cap lifted (capLifted() runs)",
-      HistoryErasedRefresh: "Athlete erases older conversation history in Settings; historyErased() re-reads the decision once no decision action runs, and relaunches a saved choice",
+      HistoryErasedRefresh: "Athlete erases older conversation history in Settings; historyErased() waits for decisionActionTask, re-reads via refreshDecision(), and resumes via resumeSavedChoice()",
     },
   },
 ];

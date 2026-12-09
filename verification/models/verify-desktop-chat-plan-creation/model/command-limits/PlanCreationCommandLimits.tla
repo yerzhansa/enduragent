@@ -5,9 +5,11 @@ CONSTANTS
   ReadLimitsUsesCancellationToken,
   DrainClearsQueueOnRejectedResult,
   EditGuardedWhileBusyOrReading,
-  PreviewLimitsUsesTokenGuard
+  PreviewLimitsUsesTokenGuard,
+  ReadLimitsRequiresCanDrain
 
 VARIABLES
+  canDrain,
   step,
   editorGen,
   reading,
@@ -23,16 +25,21 @@ VARIABLES
   unsafeEditOrDiscard,
   rejectHappened,
   stalePreviewReturned,
-  staleReadReturned
+  staleReadReturned,
+  readWithoutAiTried,
+  readFiredWithoutAi,
+  deterministicActionWithoutAi
 
 vars == <<
-  step, editorGen, reading, readGen, previewToken, previewReqToken,
+  canDrain, step, editorGen, reading, readGen, previewToken, previewReqToken,
   queuedLen, draining, cmdError, cmdSucceededAfterReject,
   staleReadApplied, stalePreviewApplied, unsafeEditOrDiscard,
-  rejectHappened, stalePreviewReturned, staleReadReturned
+  rejectHappened, stalePreviewReturned, staleReadReturned,
+  readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
 >>
 
 TypeOK ==
+  /\ canDrain \in BOOLEAN
   /\ step \in {"limits", "goal", "draft"}
   /\ editorGen \in 1..2
   /\ reading \in BOOLEAN
@@ -49,8 +56,12 @@ TypeOK ==
   /\ rejectHappened \in BOOLEAN
   /\ stalePreviewReturned \in BOOLEAN
   /\ staleReadReturned \in BOOLEAN
+  /\ readWithoutAiTried \in BOOLEAN
+  /\ readFiredWithoutAi \in BOOLEAN
+  /\ deterministicActionWithoutAi \in BOOLEAN
 
 Init ==
+  /\ canDrain = FALSE
   /\ step = "limits"
   /\ editorGen = 1
   /\ reading = FALSE
@@ -67,32 +78,79 @@ Init ==
   /\ rejectHappened = FALSE
   /\ stalePreviewReturned = FALSE
   /\ staleReadReturned = FALSE
+  /\ readWithoutAiTried = FALSE
+  /\ readFiredWithoutAi = FALSE
+  /\ deterministicActionWithoutAi = FALSE
+
+OnboardingBecomesReady ==
+  /\ ~canDrain
+  /\ canDrain' = TRUE
+  /\ UNCHANGED <<
+      step, editorGen, reading, readGen, previewToken, previewReqToken,
+      queuedLen, draining, cmdError, cmdSucceededAfterReject,
+      staleReadApplied, stalePreviewApplied, unsafeEditOrDiscard,
+      rejectHappened, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
+     >>
+
+OnboardingLosesProvider ==
+  /\ canDrain
+  /\ canDrain' = FALSE
+  /\ UNCHANGED <<
+      step, editorGen, reading, readGen, previewToken, previewReqToken,
+      queuedLen, draining, cmdError, cmdSucceededAfterReject,
+      staleReadApplied, stalePreviewApplied, unsafeEditOrDiscard,
+      rejectHappened, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
+     >>
 
 StartReadLimits ==
+  /\ canDrain
   /\ step = "limits"
   /\ ~reading
   /\ readGen = 0
   /\ reading' = TRUE
   /\ readGen' = editorGen
   /\ UNCHANGED <<
-      step, editorGen, previewToken, previewReqToken, queuedLen, draining,
+      canDrain, step, editorGen, previewToken, previewReqToken, queuedLen, draining,
       cmdError, cmdSucceededAfterReject, staleReadApplied, stalePreviewApplied,
-      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned
+      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
+     >>
+
+TryReadLimitsWithoutAi ==
+  /\ ~canDrain
+  /\ step = "limits"
+  /\ ~reading
+  /\ readGen = 0
+  /\ ~readWithoutAiTried
+  /\ readWithoutAiTried' = TRUE
+  /\ IF ReadLimitsRequiresCanDrain
+     THEN UNCHANGED readFiredWithoutAi
+     ELSE readFiredWithoutAi' = TRUE
+  /\ UNCHANGED <<
+      canDrain, step, editorGen, reading, readGen, previewToken, previewReqToken,
+      queuedLen, draining, cmdError, cmdSucceededAfterReject,
+      staleReadApplied, stalePreviewApplied, unsafeEditOrDiscard,
+      rejectHappened, stalePreviewReturned, staleReadReturned,
+      deterministicActionWithoutAi
      >>
 
 SwitchToGoalStep ==
   /\ step = "limits"
   /\ IF (reading \/ draining) /\ EditGuardedWhileBusyOrReading
-     THEN UNCHANGED << step, reading, previewToken, unsafeEditOrDiscard >>
+     THEN UNCHANGED << step, reading, previewToken, unsafeEditOrDiscard, deterministicActionWithoutAi >>
      ELSE
        /\ step' = "goal"
        /\ reading' = FALSE
        /\ previewToken' = IF previewToken < 2 THEN previewToken + 1 ELSE previewToken
        /\ unsafeEditOrDiscard' = (unsafeEditOrDiscard \/ reading \/ draining)
+       /\ deterministicActionWithoutAi' = (deterministicActionWithoutAi \/ ~canDrain)
   /\ UNCHANGED <<
-      editorGen, readGen, previewReqToken, queuedLen, draining, cmdError,
+      canDrain, editorGen, readGen, previewReqToken, queuedLen, draining, cmdError,
       cmdSucceededAfterReject, staleReadApplied, stalePreviewApplied,
-      rejectHappened, stalePreviewReturned, staleReadReturned
+      rejectHappened, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi
      >>
 
 ReturnToLimitsStep ==
@@ -101,9 +159,10 @@ ReturnToLimitsStep ==
   /\ step' = "limits"
   /\ editorGen' = 2
   /\ UNCHANGED <<
-      reading, readGen, previewToken, previewReqToken, queuedLen, draining,
+      canDrain, reading, readGen, previewToken, previewReqToken, queuedLen, draining,
       cmdError, cmdSucceededAfterReject, staleReadApplied, stalePreviewApplied,
-      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned
+      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 BackgroundRefreshReplacesEditor ==
@@ -113,9 +172,10 @@ BackgroundRefreshReplacesEditor ==
   /\ reading' = FALSE
   /\ previewToken' = IF previewToken < 2 THEN previewToken + 1 ELSE previewToken
   /\ UNCHANGED <<
-      step, readGen, previewReqToken, queuedLen, draining, cmdError,
+      canDrain, step, readGen, previewReqToken, queuedLen, draining, cmdError,
       cmdSucceededAfterReject, staleReadApplied, stalePreviewApplied,
-      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned
+      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 ReadLimitsResolves ==
@@ -128,9 +188,10 @@ ReadLimitsResolves ==
        /\ staleReadApplied' = IF ReadLimitsUsesCancellationToken THEN staleReadApplied ELSE TRUE
      ELSE UNCHANGED << staleReadReturned, staleReadApplied >>
   /\ UNCHANGED <<
-      step, editorGen, previewToken, previewReqToken, queuedLen, draining,
+      canDrain, step, editorGen, previewToken, previewReqToken, queuedLen, draining,
       cmdError, cmdSucceededAfterReject, stalePreviewApplied,
-      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned
+      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 PreviewLimitsResolves ==
@@ -142,9 +203,10 @@ PreviewLimitsResolves ==
        /\ stalePreviewApplied' = IF PreviewLimitsUsesTokenGuard THEN stalePreviewApplied ELSE TRUE
      ELSE UNCHANGED << stalePreviewReturned, stalePreviewApplied >>
   /\ UNCHANGED <<
-      step, editorGen, reading, readGen, previewToken, queuedLen, draining,
+      canDrain, step, editorGen, reading, readGen, previewToken, queuedLen, draining,
       cmdError, cmdSucceededAfterReject, staleReadApplied,
-      unsafeEditOrDiscard, rejectHappened, staleReadReturned
+      unsafeEditOrDiscard, rejectHappened, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 EnqueueTwoCommands ==
@@ -154,10 +216,12 @@ EnqueueTwoCommands ==
   /\ queuedLen' = 2
   /\ draining' = TRUE
   /\ cmdError' = FALSE
+  /\ deterministicActionWithoutAi' = (deterministicActionWithoutAi \/ ~canDrain)
   /\ UNCHANGED <<
-      step, editorGen, reading, readGen, previewToken, previewReqToken,
+      canDrain, step, editorGen, reading, readGen, previewToken, previewReqToken,
       cmdSucceededAfterReject, staleReadApplied, stalePreviewApplied,
-      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned
+      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi
      >>
 
 DrainFirstCommandRejected ==
@@ -173,9 +237,10 @@ DrainFirstCommandRejected ==
        /\ queuedLen' = 1
        /\ draining' = TRUE
   /\ UNCHANGED <<
-      step, editorGen, reading, readGen, previewToken, previewReqToken,
+      canDrain, step, editorGen, reading, readGen, previewToken, previewReqToken,
       cmdSucceededAfterReject, staleReadApplied, stalePreviewApplied,
-      unsafeEditOrDiscard, stalePreviewReturned, staleReadReturned
+      unsafeEditOrDiscard, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 DrainSecondCommandSucceeds ==
@@ -185,9 +250,10 @@ DrainSecondCommandSucceeds ==
   /\ draining' = FALSE
   /\ cmdSucceededAfterReject' = (cmdSucceededAfterReject \/ cmdError)
   /\ UNCHANGED <<
-      step, editorGen, reading, readGen, previewToken, previewReqToken,
+      canDrain, step, editorGen, reading, readGen, previewToken, previewReqToken,
       cmdError, staleReadApplied, stalePreviewApplied, unsafeEditOrDiscard,
-      rejectHappened, stalePreviewReturned, staleReadReturned
+      rejectHappened, stalePreviewReturned, staleReadReturned,
+      readWithoutAiTried, readFiredWithoutAi, deterministicActionWithoutAi
      >>
 
 Done ==
@@ -197,7 +263,10 @@ Done ==
   /\ UNCHANGED vars
 
 Next ==
+  \/ OnboardingBecomesReady
+  \/ OnboardingLosesProvider
   \/ StartReadLimits
+  \/ TryReadLimitsWithoutAi
   \/ SwitchToGoalStep
   \/ ReturnToLimitsStep
   \/ BackgroundRefreshReplacesEditor
@@ -224,9 +293,13 @@ NoStepSwitchOrDiscardDuringActiveReadOrWrite ==
 StalePreviewNeverOverwritesLimitsSummary ==
   ~stalePreviewApplied
 
+ReadLimitsRequiresAiReadiness ==
+  ~readFiredWithoutAi
+
 \* --- Reachability witnesses (each must fail) ---
 
 WitnessStaleReadReturned == ~staleReadReturned
 WitnessRejectHappened == ~rejectHappened
 WitnessStalePreviewReturned == ~stalePreviewReturned
+WitnessReadLimitsWithoutAiTried == ~(readWithoutAiTried /\ deterministicActionWithoutAi)
 ===============================================================================
