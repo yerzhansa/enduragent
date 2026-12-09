@@ -18,7 +18,6 @@ import {
   ONBOARDING_STATUS_LOAD_ATTEMPTS,
 } from "../src/onboarding/status-read";
 import type { CredentialDraftPort } from "../src/onboarding/credentials";
-import type { OnboardingCompletion } from "../src/onboarding/machine";
 import { openRouterTestBridge } from "./openrouter-test-bridge";
 
 const COLD_START_WINDOW_MS =
