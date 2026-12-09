@@ -19,6 +19,7 @@ import type {
 } from "../../state/chat-slice";
 import { cn } from "@enduragent/ui";
 import { Button } from "@enduragent/ui";
+import { canType, setupReady } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { AthleteMessage } from "./AthleteMessage";
 import { CoachMessage } from "./CoachMessage";
@@ -48,6 +49,8 @@ function FailedAthleteLine(props: { readonly message: ChatMessageView }): ReactE
   const { say } = usePhrasebook();
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
   const retryRequired = useEnduragentStore((state) => state.chat.retryRequired);
+  const canDrain = useEnduragentStore(setupReady);
+  const typingAllowed = useEnduragentStore(canType);
   const actions = useEnduragentStore((state) => state.chatActions);
   const error = props.message.error;
   const text = useWireMessageText(error ?? "", props.message.errorMessage);
@@ -71,7 +74,7 @@ function FailedAthleteLine(props: { readonly message: ChatMessageView }): ReactE
           variant="ghost"
           size="icon-sm"
           aria-label={say("chat.notice.discardMessageLabel")}
-          disabled={workBlocked || actions === null}
+          disabled={!typingAllowed || workBlocked || actions === null}
           onClick={() => actions?.discardRetry()}
         >
           <X aria-hidden="true" />
@@ -83,9 +86,9 @@ function FailedAthleteLine(props: { readonly message: ChatMessageView }): ReactE
         variant="ghost"
         size="icon-sm"
         aria-label={say("chat.notice.retryMessage")}
-        disabled={workBlocked || actions === null}
+        disabled={!canDrain || workBlocked || actions === null}
         onClick={() => {
-          if (workBlocked) return;
+          if (!canDrain || workBlocked) return;
           actions?.retry();
         }}
       >

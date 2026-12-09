@@ -3,7 +3,12 @@ import type { CoachClient } from "@enduragent/coach-client";
 
 export type LanguagePreferenceViewState =
   | { readonly status: "loading"; readonly value: null }
-  | { readonly status: "ready" | "saving" | "unavailable"; readonly value: LanguageTag | null };
+  | { readonly status: "ready" | "saving"; readonly value: LanguageTag | null }
+  | {
+      readonly status: "unavailable";
+      readonly value: LanguageTag | null;
+      readonly saveFailed?: true;
+    };
 
 export function createLanguageSettingsController(input: {
   readonly clients: { getClient(): Promise<Pick<CoachClient, "call">> };
@@ -58,7 +63,11 @@ export function createLanguageSettingsController(input: {
           const result = await client.call("setLanguagePreference", { value });
           publish({ status: "ready", value: result.value });
         } catch {
-          publish({ status: "unavailable", value: previous });
+          publish({
+            status: "unavailable",
+            value: previous,
+            ...(previous === null ? { saveFailed: true } : {}),
+          });
         }
       });
     },

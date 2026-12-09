@@ -320,6 +320,46 @@ export function sendStopRequest(
   })();
 }
 
+export function planChangeNeedsAi(intent: PlanChangeIntent | PlanChangeRequest): boolean {
+  return intent.kind === "text" || (intent.kind === "check-action" && intent.action === "retry");
+}
+
+export function planChangePreviewBlocked(
+  intent: PlanChangeIntent | PlanChangeRequest,
+  canDrain: boolean,
+  hasPendingCheck: boolean,
+  surface: { readonly busy: boolean; readonly checkEditing?: boolean },
+): boolean {
+  if (surface.busy || (!canDrain && planChangeNeedsAi(intent))) return true;
+  return (
+    hasPendingCheck &&
+    intent.kind !== "check-action" &&
+    !(intent.kind === "text" && surface.checkEditing === true)
+  );
+}
+
+export function shouldRouteTextToPlanChange(
+  library:
+    | {
+        readonly active?: { readonly planId: string } | null;
+        readonly changes: readonly { readonly status: string; readonly planId: string }[];
+      }
+    | null
+    | undefined,
+  surface: { readonly textRouting: boolean; readonly planId: string | null },
+  implicitRouting: boolean,
+): boolean {
+  if (library == null || library.active == null) return false;
+  const active = library.active;
+  return (
+    (surface.textRouting && surface.planId === active.planId) ||
+    (implicitRouting &&
+      library.changes.some(
+        (change) => change.status === "pending" && change.planId === active.planId,
+      ))
+  );
+}
+
 export function planChangeParameterCopy(
   intent: PlanChangeIntent | Extract<PlanChangeRequest, { kind: "text" | "check-action" }>,
 ): string {

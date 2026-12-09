@@ -86,6 +86,7 @@ export function bootRenderer(): Disposer {
     if (event.detail.status !== "ready") return;
     void languageSettingsController.refresh();
     if (store.getState().onboarding.loadUnavailable) void onboarding.refresh();
+    void chatController.start();
   };
   window.addEventListener("enduragent-lifecycle", onLifecycle);
   const onVisibility = (): void =>

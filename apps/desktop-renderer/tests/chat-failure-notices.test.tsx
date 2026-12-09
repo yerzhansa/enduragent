@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reduceChatState, type ChatState } from "../src/chat/message-state";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { EMPTY_CHAT_STATE } from "../src/turn-state";
 import { Notice } from "../src/ui/chat/Notice";
@@ -35,6 +36,7 @@ const CASES = [
 
 beforeEach(() => {
   useEnduragentStore.setState({
+    onboarding: READY_ONBOARDING,
     chat: EMPTY_CHAT_SURFACE,
     chatActions: { openOpenRouterCredits: vi.fn(), retry: vi.fn() } as unknown as ChatActions,
   });

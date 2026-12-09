@@ -48,8 +48,10 @@ import {
   PLAN_CHANGE_ONE_AT_A_TIME_COPY,
   planChangeAppliedCopy,
   planChangeApplyRejectionCopy,
+  planChangePreviewBlocked,
   planChangeRejectionRefreshesLibrary,
   planChangeParameterCopy,
+  shouldRouteTextToPlanChange,
   reportBestEffortAsync,
   reportBestEffortSync,
   sendStopRequest,
@@ -712,7 +714,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     const result = await activeClient.call("getCoachDecision", { chatId: DESKTOP_CHAT_ID });
     if (disposed) return null;
     decision = result.decision;
-    decisionPhase = savedChoicePending(decision) ? "recovering" : "idle";
+    decisionPhase = savedChoicePending(decision) && canDrain() ? "recovering" : "idle";
     if (decision?.status !== "answered") decisionAnswerLabel = null;
     decisionError = null;
     decisionLoaded = true;
@@ -890,7 +892,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     answer: CoachDecisionAnswer | undefined,
   ): Promise<void> => {
     if (decisionActionTask !== undefined) return decisionActionTask;
-    if (disposed || state.status === "streaming") return Promise.resolve();
+    if (!canDrain() || disposed || state.status === "streaming") return Promise.resolve();
     const requestKey = Number(nextId("request").slice("request-".length));
     const userMessageId = nextId("message");
     const assistantMessageId = nextId("message");
@@ -1224,6 +1226,7 @@ export function createChatController(input: ChatControllerInput): ChatController
   const start = (): Promise<void> => {
     if (!canType() || disposed) return Promise.resolve();
     if (probeTask !== undefined) return probeTask;
+    if (decisionLoadTask !== undefined) return decisionLoadTask;
     const tasks: Promise<void>[] = [];
     if (hydration.status === "idle") {
       tasks.push(hydrator.start());
@@ -1289,18 +1292,9 @@ export function createChatController(input: ChatControllerInput): ChatController
   const publishChange = (patch: Partial<PlanChangeSurfaceState>): void => {
     if (!disposed) input.publishPlanChange?.({ ...readChange(), ...patch });
   };
-  const routesTextToPlanChange = (): boolean => {
-    const library = input.readPlanLibrary?.();
-    const surface = readChange();
-    return Boolean(
-      library?.active &&
-      ((surface.textRouting && surface.planId === library.active.planId) ||
-        (implicitPlanChangeRouting &&
-          library.changes.some(
-            (change) => change.status === "pending" && change.planId === library.active?.planId,
-          ))),
-    );
-  };
+  const routesTextToPlanChange = (): boolean =>
+    canDrain() &&
+    shouldRouteTextToPlanChange(input.readPlanLibrary?.(), readChange(), implicitPlanChangeRouting);
   const pendingChangeCheck = () =>
     planChangePendingCheck(readChange(), input.readPlanLibrary?.() ?? null);
   const changesPaused = () => input.readPlanLibrary?.()?.changesPaused != null;
@@ -1354,12 +1348,8 @@ export function createChatController(input: ChatControllerInput): ChatController
     async previewPlanChange(intent) {
       const library = input.readPlanLibrary?.();
       const active = library?.active;
-      if (disposed || readChange().busy || !active || changesPaused()) return;
-      if (
-        pendingChangeCheck() != null &&
-        intent.kind !== "check-action" &&
-        !(intent.kind === "text" && readChange().checkEditing === true)
-      )
+      if (disposed || !active || changesPaused()) return;
+      if (planChangePreviewBlocked(intent, canDrain(), pendingChangeCheck() != null, readChange()))
         return;
       const parameterCopy = planChangeParameterCopy(intent);
       const parsedIntent =
@@ -1574,7 +1564,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     },
     resume() {
       stalledDrainHeadId = null;
-      const settled = Promise.resolve(probeTask).then(start);
+      const settled = Promise.resolve(probeTask ?? decisionLoadTask).then(start);
       return settled
         .then(() => resumeSavedChoice(decisionError === null ? decision : null))
         .then(() => drain());
@@ -1832,7 +1822,8 @@ export function createChatController(input: ChatControllerInput): ChatController
     setPlanCreation: (setInput) => planCreationFlow.set(setInput),
     quickChangePlanCreation: (change) => planCreationFlow.quickChange(change),
     editPlanCreationStep: (step) => planCreationFlow.edit(step),
-    readPlanCreationLimits: (text) => planCreationFlow.readLimits(text),
+    readPlanCreationLimits: (text) =>
+      canDrain() ? planCreationFlow.readLimits(text) : Promise.resolve(),
     removePlanCreationLimit: (index) => planCreationFlow.removeLimit(index),
     confirmPlanCreationLimits: () => planCreationFlow.confirmLimits(),
     openPlanCreationDiscard: () => planCreationFlow.openDiscard(),
@@ -2001,6 +1992,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     },
     answerDecision(decisionId, answer) {
       if (
+        !canDrain() ||
         disposed ||
         state.status === "streaming" ||
         decisionActionTask !== undefined ||

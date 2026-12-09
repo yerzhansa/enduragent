@@ -22,7 +22,8 @@ import {
 import { rendererPlatformProjection } from "../../platform-copy";
 import { CoachProgress } from "./Notice";
 import { TimelineDividerRow, TimelineTop } from "./TimelineParts";
-import { CurrentPlanChangeCards, PlanChangeCard, PlanChangeCheckDock } from "./PlanChangeCards";
+import { CurrentPlanChangeCards, PlanChangeCard } from "./PlanChangeCards";
+import { PlanChangeCheckDock } from "./PlanChangeCheckDock";
 import { calendarChangeRows } from "./PlanChangeReceipts";
 import { TranscriptItem, transcriptItemKey } from "./Transcript";
 import {

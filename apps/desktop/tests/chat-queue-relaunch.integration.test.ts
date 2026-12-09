@@ -130,6 +130,8 @@ class QueueRecoveryBackend {
   private failRemovalRead = false;
   private removalAttempts = 0;
   private instant = Date.UTC(1998, 7, 24, 8);
+  private setupStatusGate: Promise<void> | undefined;
+  private releaseSetupStatusGate: (() => void) | undefined;
 
   constructor(
     private readonly databasePath: string,
@@ -140,6 +142,10 @@ class QueueRecoveryBackend {
       onRequest: async (value) => {
         const request = value as ScriptRequest;
         this.calls.push(request);
+        if (request.method === "getSetupStatus") {
+          if (this.setupStatusGate !== undefined) await this.setupStatusGate;
+          return base.onRequest(value);
+        }
         if (request.method === "getChatQueue") {
           return response(this.requireConversation().getChatQueue(chatId));
         }
@@ -320,6 +326,19 @@ class QueueRecoveryBackend {
     return this.removalAttempts;
   }
 
+  holdSetupStatus(): () => void {
+    this.setupStatusGate = new Promise<void>((resolve) => {
+      this.releaseSetupStatusGate = () => {
+        this.setupStatusGate = undefined;
+        this.releaseSetupStatusGate = undefined;
+        resolve();
+      };
+    });
+    return () => {
+      this.releaseSetupStatusGate?.();
+    };
+  }
+
   private requireConversation(): ConversationStorePort {
     return this.requireDesktop().store;
   }
@@ -356,7 +375,7 @@ async function readQueueSurface(fixture: RunningDesktopFixture) {
       );
       const transcript = [...document.querySelectorAll(".chat-message")];
       const retryReady = [...document.querySelectorAll("button")].some(
-        (button) => !button.hidden &&
+        (button) => !button.hidden && !button.disabled &&
           (button.textContent?.trim() === "Retry message" ||
             (button.getAttribute("aria-label") ?? "").includes("Retry message")),
       );
@@ -664,13 +683,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         });
 
         await fixture.evaluate<void>(`
-        const setupDeadline = Date.now() + 10000;
-        while (
-          document.querySelector("[data-shell]")?.getAttribute("data-onboarding") !== "settled" &&
-          Date.now() < setupDeadline
-        ) {
-          await new Promise((resolve) => setTimeout(resolve, 20));
-        }
         const retry = [...document.querySelectorAll("button")].find(
           (button) => !button.hidden &&
           (button.textContent?.trim() === "Retry message" ||
@@ -922,5 +934,205 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
       },
       process.env.QUE_03_VISIBLE === "1" ? visibleQaTimeoutMs : 120_000,
     );
+
+    it("keeps Remove working while Retry and Run stay disabled until onboarding.open() settles after relaunch", async () => {
+      const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-queue-race-"));
+      scratchPaths.push(scratch);
+      const backend = new QueueRecoveryBackend(
+        join(scratch, "queue.sqlite"),
+        join(scratch, "conversation"),
+      );
+      backends.push(backend);
+      await backend.open();
+
+      const fixture = await launchDesktopFixture({
+        script: backend.script,
+        token,
+        width: 1180,
+        height: 820,
+        colorScheme: "light",
+        reducedMotion: true,
+        routeChatAttachmentComposer: true,
+        hidden: true,
+      });
+      fixtures.push(fixture);
+
+      let releaseSetup!: () => void;
+      await fixture.relaunch(async () => {
+        await backend.establishRecovery();
+        await backend.reopen();
+        releaseSetup = backend.holdSetupStatus();
+      });
+
+      try {
+        const whilePending = await fixture.evaluate<{
+          readonly onboarding: string | null;
+          readonly queueTexts: readonly string[];
+          readonly removeEnabled: readonly boolean[];
+          readonly retryEnabled: boolean;
+          readonly runEnabled: boolean;
+        }>(`
+            const expected = ${JSON.stringify([removableText, ordinaryText, commandText])};
+            const deadline = Date.now() + 5000;
+            while (Date.now() < deadline) {
+              const texts = [...document.querySelectorAll(".chat-queue__text")].map(
+                (node) => node.textContent?.trim() ?? "",
+              );
+              const retry = [...document.querySelectorAll("button")].find(
+                (button) => !button.hidden &&
+                  (button.textContent?.trim() === "Retry message" ||
+                    (button.getAttribute("aria-label") ?? "").includes("Retry message")),
+              );
+              if (JSON.stringify(texts) === JSON.stringify(expected) && retry !== undefined) break;
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            const queue = document.querySelector("section.chat-queue");
+            const retry = [...document.querySelectorAll("button")].find(
+              (button) => !button.hidden &&
+                (button.textContent?.trim() === "Retry message" ||
+                  (button.getAttribute("aria-label") ?? "").includes("Retry message")),
+            );
+            const run = [...document.querySelectorAll("button")].find(
+              (button) => button.textContent?.trim() === "Run command",
+            );
+            return {
+              onboarding: document.querySelector("[data-shell]")?.getAttribute("data-onboarding") ?? null,
+              queueTexts: [...(queue?.querySelectorAll(".chat-queue__text") ?? [])].map(
+                (node) => node.textContent?.trim() ?? "",
+              ),
+              removeEnabled: [...(queue?.querySelectorAll(".chat-queue__remove") ?? [])].map(
+                (button) => button instanceof HTMLButtonElement && !button.disabled,
+              ),
+              retryEnabled: retry instanceof HTMLButtonElement && !retry.disabled,
+              runEnabled: run instanceof HTMLButtonElement && !run.disabled,
+            };
+          `);
+
+        expect(whilePending).toEqual({
+          onboarding: "pending",
+          queueTexts: [removableText, ordinaryText, commandText],
+          removeEnabled: [true, true, true],
+          retryEnabled: false,
+          runEnabled: false,
+        });
+        expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([]);
+
+        const removedWhilePending = await fixture.evaluate<{
+          readonly onboarding: string | null;
+          readonly texts: readonly string[];
+          readonly retryEnabled: boolean;
+        }>(`
+            const clickRemove = () => {
+              const remove = document.querySelector('button[aria-label="Remove queued message 1"]');
+              if (!(remove instanceof HTMLButtonElement) || remove.disabled) {
+                throw new Error("Remove button should be enabled while onboarding is pending");
+              }
+              remove.click();
+            };
+            clickRemove();
+            const failDeadline = Date.now() + 5000;
+            while (
+              (document.querySelector("section.chat-queue .text-danger")?.textContent?.trim() ?? "") !==
+                ${JSON.stringify(removeFailureCopy)} &&
+              Date.now() < failDeadline
+            ) {
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            clickRemove();
+            const removeDeadline = Date.now() + 5000;
+            while (
+              [...document.querySelectorAll(".chat-queue__text")].some(
+                (node) => node.textContent?.trim() === ${JSON.stringify(removableText)},
+              ) &&
+              Date.now() < removeDeadline
+            ) {
+              await new Promise((resolve) => setTimeout(resolve, 20));
+            }
+            const retry = [...document.querySelectorAll("button")].find(
+              (button) => !button.hidden &&
+                (button.textContent?.trim() === "Retry message" ||
+                  (button.getAttribute("aria-label") ?? "").includes("Retry message")),
+            );
+            return {
+              onboarding: document.querySelector("[data-shell]")?.getAttribute("data-onboarding") ?? null,
+              texts: [...document.querySelectorAll(".chat-queue__text")].map(
+                (node) => node.textContent?.trim() ?? "",
+              ),
+              retryEnabled: retry instanceof HTMLButtonElement && !retry.disabled,
+            };
+          `);
+
+        expect(removedWhilePending).toEqual({
+          onboarding: "pending",
+          texts: [ordinaryText, commandText],
+          retryEnabled: false,
+        });
+      } finally {
+        releaseSetup();
+      }
+
+      const afterSettled = await fixture.evaluate<{
+        readonly onboarding: string | null;
+        readonly retryEnabled: boolean;
+        readonly queueTexts: readonly string[];
+        readonly ordinaryCoachVisible: boolean;
+      }>(`
+          const settleDeadline = Date.now() + 10000;
+          while (Date.now() < settleDeadline) {
+            const retry = [...document.querySelectorAll("button")].find(
+              (button) => !button.hidden &&
+                (button.textContent?.trim() === "Retry message" ||
+                  (button.getAttribute("aria-label") ?? "").includes("Retry message")),
+            );
+            if (
+              document.querySelector("[data-shell]")?.getAttribute("data-onboarding") === "settled" &&
+              retry instanceof HTMLButtonElement &&
+              !retry.disabled
+            ) {
+              retry.click();
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          const drainDeadline = Date.now() + 10000;
+          while (
+            !(
+              document.querySelectorAll(".chat-queue__text").length === 1 &&
+              document.querySelector(".chat-queue__text")?.textContent?.trim() ===
+                ${JSON.stringify(commandText)} &&
+              [...document.querySelectorAll(".chat-message")].some((message) =>
+                message.textContent?.includes(${JSON.stringify(ordinaryReply)}),
+              )
+            ) &&
+            Date.now() < drainDeadline
+          ) {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          const retry = [...document.querySelectorAll("button")].find(
+            (button) => !button.hidden &&
+              (button.textContent?.trim() === "Retry message" ||
+                (button.getAttribute("aria-label") ?? "").includes("Retry message")),
+          );
+          return {
+            onboarding: document.querySelector("[data-shell]")?.getAttribute("data-onboarding") ?? null,
+            retryEnabled: retry instanceof HTMLButtonElement && !retry.disabled,
+            queueTexts: [...document.querySelectorAll(".chat-queue__text")].map(
+              (node) => node.textContent?.trim() ?? "",
+            ),
+            ordinaryCoachVisible: [...document.querySelectorAll(".chat-message")].some((message) =>
+              message.textContent?.includes(${JSON.stringify(ordinaryReply)}),
+            ),
+          };
+        `);
+
+      expect(afterSettled).toEqual({
+        onboarding: "settled",
+        retryEnabled: false,
+        queueTexts: [commandText],
+        ordinaryCoachVisible: true,
+      });
+      expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
+      fixtures.splice(fixtures.indexOf(fixture), 1);
+    }, 60_000);
   },
 );

@@ -8,6 +8,7 @@ import { INITIAL_SPEND_METER_STATE } from "../src/spend-meter/controller";
 import { createSpendSettingsAdapter } from "../src/state/adapters/spend";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { EMPTY_CHAT_STATE } from "../src/turn-state";
 import { CoachDecisionPanel } from "../src/ui/chat/CoachDecisionPanel";
@@ -102,6 +103,7 @@ function screenReaderOnly(text: string): boolean {
 
 beforeEach(() => {
   useEnduragentStore.setState({
+    onboarding: READY_ONBOARDING,
     chat: EMPTY_CHAT_SURFACE,
     chatActions: { retryDecision: vi.fn() } as unknown as ChatActions,
     activeView: "chat",

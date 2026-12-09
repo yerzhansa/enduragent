@@ -16,20 +16,12 @@ import { SetupCard } from "./SetupCard";
 
 const ITEMS = LANGUAGE_OPTIONS.map(({ tag, endonym }) => ({ value: tag, label: endonym }));
 
-export function LanguageGate(props: {
-  readonly saveFailed: boolean;
-  readonly onSave: () => void;
-}): ReactElement {
+export function LanguageGate(props: { readonly saveFailed: boolean }): ReactElement {
   const [tag, setTag] = useState<LanguageTag>("en");
 
   return (
     <LanguageProvider tag={tag} locale={rendererLocale(tag)}>
-      <LanguageChoice
-        tag={tag}
-        saveFailed={props.saveFailed}
-        onChange={setTag}
-        onSave={props.onSave}
-      />
+      <LanguageChoice tag={tag} saveFailed={props.saveFailed} onChange={setTag} />
     </LanguageProvider>
   );
 }
@@ -38,7 +30,6 @@ function LanguageChoice(props: {
   readonly tag: LanguageTag;
   readonly saveFailed: boolean;
   readonly onChange: (tag: LanguageTag) => void;
-  readonly onSave: () => void;
 }): ReactElement {
   const { say, tag } = usePhrasebook();
   const ready = useLanguageReady();
@@ -96,7 +87,6 @@ function LanguageChoice(props: {
               type="button"
               disabled={disabled || !ready}
               onClick={() => {
-                props.onSave();
                 port?.set(props.tag);
               }}
             >

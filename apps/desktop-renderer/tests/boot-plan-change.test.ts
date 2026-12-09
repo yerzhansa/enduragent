@@ -243,4 +243,24 @@ describe("Plan Change boot wiring", () => {
     store.getState().planLibraryActions?.changeInChat();
     expect(store.getState().planChange).toEqual({ ...previous, open: true, textRouting: true });
   });
+
+  it("retries chatController.start() on enduragent-lifecycle ready when initial chat probes failed with no AI", () => {
+    const controller = vi.mocked(createChatController).mock.results.at(-1)?.value as {
+      readonly start: ReturnType<typeof vi.fn>;
+    };
+    const startMock = controller.start;
+    startMock.mockClear();
+    store.setState({
+      chat: { ...store.getState().chat, workBlocked: true },
+    });
+    const lifecycleCall = vi
+      .mocked(window.addEventListener)
+      .mock.calls.find(([type]) => type === "enduragent-lifecycle");
+    expect(lifecycleCall).toBeDefined();
+    const listener = lifecycleCall?.[1] as
+      | ((event: CustomEvent<{ status: string }>) => void)
+      | undefined;
+    listener?.({ detail: { status: "ready" } } as CustomEvent<{ status: string }>);
+    expect(startMock).toHaveBeenCalledOnce();
+  });
 });

@@ -1,24 +1,18 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Suspense, useEffect, useState, type ReactElement } from "react";
+import { Suspense, useEffect, type ReactElement } from "react";
 import { useEnduragentStore } from "../state/store";
 import { ChatView } from "../ui/chat/ChatView";
 import { clearTrainingRestrictionFocusRequest } from "../ui/settings/restriction-focus";
 import { Sidebar } from "../ui/sidebar/Sidebar";
 import { REACT_CHAT_REGION, VIEWS } from "./views";
-import { languageCheckPending, languageRequired } from "../language";
+import { languageCheckPending, languageRequired, languageSaveFailed } from "../language";
 import { LanguageGate } from "../ui/onboarding/LanguageGate";
 
 export function Shell(props: { readonly onReady: () => void }): ReactElement {
   const { say, tag } = usePhrasebook();
   const activeView = useEnduragentStore((state) => state.activeView);
-  const [languageSaveRequested, setLanguageSaveRequested] = useState(false);
-  const languageSaveFailed = useEnduragentStore(
-    (state) =>
-      languageSaveRequested &&
-      state.settings.language.status === "unavailable" &&
-      state.settings.language.value === null,
-  );
-  const needsLanguage = useEnduragentStore(languageRequired) || languageSaveFailed;
+  const saveFailed = useEnduragentStore(languageSaveFailed);
+  const needsLanguage = useEnduragentStore(languageRequired);
   const languagePending = useEnduragentStore(languageCheckPending);
   const onboardingStartupSettled = useEnduragentStore((state) => state.onboardingStartupSettled);
   const onReady = props.onReady;
@@ -55,10 +49,7 @@ export function Shell(props: { readonly onReady: () => void }): ReactElement {
           {say("shell.checkingSetup")}
         </div>
       ) : shell === "language" ? (
-        <LanguageGate
-          saveFailed={languageSaveFailed}
-          onSave={() => setLanguageSaveRequested(true)}
-        />
+        <LanguageGate saveFailed={saveFailed} />
       ) : (
         <>
           <Sidebar />
