@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -14,11 +14,15 @@ function job(workflow: string, name: string): string {
 describe("CI cost contract", () => {
   let ci = "";
   let image = "";
+  let e2eConfig = "";
+  let uiStatesConfig = "";
 
   beforeAll(async () => {
-    [ci, image] = await Promise.all([
+    [ci, image, e2eConfig, uiStatesConfig] = await Promise.all([
       readFile(join(repositoryRoot, ".github/workflows/ci.yml"), "utf8"),
       readFile(join(repositoryRoot, ".github/workflows/publish-image.yml"), "utf8"),
+      readFile(join(repositoryRoot, "apps/desktop/playwright.e2e.config.ts"), "utf8"),
+      readFile(join(repositoryRoot, "apps/desktop/playwright.ui-states.config.ts"), "utf8"),
     ]);
   });
 
@@ -38,9 +42,10 @@ describe("CI cost contract", () => {
     expect(ci).not.toContain("test_shards:");
   });
 
-  it("runs scoped macOS packaging and sharded E2E jobs in parallel and preserves required status names", () => {
+  it("splits Desktop E2E onto sharded Linux runners while keeping macOS native checks on two runners", async () => {
     const native = job(ci, "desktop-packaged-native");
-    const e2e = job(ci, "desktop-e2e-macos");
+    const e2eMacos = job(ci, "desktop-e2e-macos");
+    const e2eLinux = job(ci, "desktop-e2e-linux");
     const packagedStatus = job(ci, "desktop-packaged-self-test");
     const secretsStatus = job(ci, "secrets-macos");
     expect(ci.match(/runs-on: macos-[^\r\n]+/gu)).toEqual([
@@ -50,24 +55,12 @@ describe("CI cost contract", () => {
     expect(native).toContain("runs-on: macos-26");
     expect(native).toContain("needs: desktop-scope");
     expect(native).toContain("if: needs.desktop-scope.outputs.native == 'true'");
-    expect(native).toContain("Verify native application UI states");
-    expect(native).toContain("run: pnpm check:ui-states");
-    expect(job(ci, "check")).not.toContain("pnpm check:ui-states");
     expect(native).toContain("package:dir");
     expect(native).toContain("--prepared-package");
     expect(native).not.toContain("-- --prepared-package");
-    expect(native).toContain("Test Desktop integrations on macOS");
-    expect(native).toContain("tests/onboarding-first-run.integration.test.ts");
-    expect(native).toContain("tests/spend-meter.integration.test.ts");
-    expect(native).toContain("tests/chat-panels.integration.test.ts");
-    expect(native).toContain("tests/chat-attachment-lifecycle.integration.test.ts");
-    expect(native).toContain("tests/chat-queue-relaunch.integration.test.ts");
-    expect(native).toContain("tests/chat-recovery-relaunch.integration.test.ts");
-    expect(native).toContain("tests/chat-decision-continuation.integration.test.ts");
-    expect(native).toContain("tests/chat-plan-request-relaunch.integration.test.ts");
     expect(native).not.toContain("test:e2e");
-    expect(native).toContain("desktop-ui-states-macos-artifacts");
-    expect(native).toContain("if: failure() || cancelled()");
+    expect(native).not.toContain("pnpm check:ui-states");
+    expect(job(ci, "check")).not.toContain("pnpm check:ui-states");
     expect(native).toContain(
       "run: pnpm --filter @enduragent/desktop package:telegram-acceptance:prepared",
     );
@@ -75,26 +68,76 @@ describe("CI cost contract", () => {
     expect(native).toContain("node_version=\"$(node -p 'process.version')\"");
     expect(native).toContain("node ../../node_modules/vitest/vitest.mjs run tests/secrets");
     expect(native).not.toContain("@enduragent/core exec node");
-    expect(e2e).toContain("runs-on: macos-26");
-    expect(e2e).toContain("needs: desktop-scope");
-    expect(e2e).toContain("if: needs.desktop-scope.outputs.native == 'true'");
-    expect(e2e).toContain("fail-fast: false");
-    expect(e2e).toContain("shard: [1, 2]");
-    expect(e2e).toContain("run: pnpm --filter @enduragent/desktop build");
-    expect(e2e).not.toContain("package:dir");
-    expect(e2e).toContain(
-      "run: pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/2",
+
+    expect(e2eMacos).toContain("runs-on: macos-26");
+    expect(e2eMacos).toContain("needs: desktop-scope");
+    expect(e2eMacos).toContain("if: needs.desktop-scope.outputs.native == 'true'");
+    expect(e2eMacos).not.toContain("matrix:");
+    expect(e2eMacos).not.toContain("package:dir");
+    expect(e2eMacos).toContain("run: pnpm --filter @enduragent/desktop build");
+    expect(e2eMacos).toContain("Test Desktop integrations on macOS");
+    expect(e2eMacos).toContain("--maxWorkers=3");
+    expect(e2eMacos).toContain("tests/onboarding-first-run.integration.test.ts");
+    expect(e2eMacos).toContain("tests/spend-meter.integration.test.ts");
+    expect(e2eMacos).toContain("tests/chat-panels.integration.test.ts");
+    expect(e2eMacos).toContain("tests/chat-attachment-lifecycle.integration.test.ts");
+    expect(e2eMacos).toContain("tests/chat-queue-relaunch.integration.test.ts");
+    expect(e2eMacos).toContain("tests/chat-recovery-relaunch.integration.test.ts");
+    expect(e2eMacos).toContain("tests/chat-decision-continuation.integration.test.ts");
+    expect(e2eMacos).toContain("tests/chat-plan-request-relaunch.integration.test.ts");
+    expect(e2eMacos).toContain("Verify native application UI states");
+    expect(e2eMacos).toContain("run: pnpm check:ui-states");
+    expect(e2eMacos).toContain("desktop-ui-states-macos-artifacts");
+    expect(e2eMacos).toContain("ENDURAGENT_E2E_SCOPE: macos-only");
+    expect(e2eMacos).toContain("run: pnpm --filter @enduragent/desktop test:e2e");
+    expect(e2eMacos).toContain("desktop-e2e-macos-artifacts");
+    expect(e2eMacos).toContain("if: failure() || cancelled()");
+
+    expect(e2eLinux).toContain("runs-on: ubuntu-latest");
+    expect(e2eLinux).toContain("needs: desktop-scope");
+    expect(e2eLinux).toContain("if: needs.desktop-scope.outputs.native == 'true'");
+    expect(e2eLinux).toContain("fail-fast: false");
+    expect(e2eLinux).toContain("shard: [1, 2, 3, 4, 5, 6]");
+    expect(e2eLinux).toContain("ENDURAGENT_E2E_SCOPE: linux");
+    expect(e2eLinux).toContain("run: pnpm --filter @enduragent/desktop build");
+    expect(e2eLinux).not.toContain("package:dir");
+    expect(e2eLinux).toContain(
+      "run: pnpm --filter @enduragent/desktop exec playwright install-deps chromium",
     );
-    expect(e2e).not.toContain("test:e2e -- ");
-    expect(e2e).toContain("desktop-e2e-macos-artifacts-shard-${{ matrix.shard }}");
-    expect(e2e).toContain("if: failure() || cancelled()");
+    expect(e2eLinux).toContain(
+      'run: xvfb-run -a -s "-screen 0 1440x960x24" pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/6',
+    );
+    expect(e2eLinux).not.toContain("test:e2e -- ");
+    expect(e2eLinux).toContain("desktop-e2e-linux-artifacts-shard-${{ matrix.shard }}");
+    expect(e2eLinux).toContain("if: failure() || cancelled()");
+
+    expect(e2eConfig).toContain("fullyParallel: true");
+    expect(e2eConfig).toContain("workers: process.env.CI ? 3 : 1");
+    expect(uiStatesConfig).toContain("fullyParallel: true");
+    expect(uiStatesConfig).toContain("workers: 3");
+
+    const macosOnlySpecs = [...e2eConfig.matchAll(/"\*\*\/([^"]+\.spec\.ts)"/gu)]
+      .map((match) => match[1])
+      .filter(
+        (name): name is string => name !== undefined && name !== "application-ui-states.spec.ts",
+      );
+    expect(macosOnlySpecs.length).toBeGreaterThanOrEqual(4);
+    for (const spec of macosOnlySpecs) {
+      await expect(
+        access(join(repositoryRoot, "apps/desktop/tests/e2e", spec)),
+      ).resolves.toBeUndefined();
+    }
+
     expect(packagedStatus).toContain("runs-on: ubuntu-latest");
     expect(packagedStatus).toContain(
-      "needs: [desktop-scope, desktop-packaged-native, desktop-e2e-macos]",
+      "needs: [desktop-scope, desktop-packaged-native, desktop-e2e-macos, desktop-e2e-linux]",
     );
-    expect(packagedStatus).toContain("E2E_RESULT: ${{ needs.desktop-e2e-macos.result }}");
-    expect(packagedStatus).toContain('test "$E2E_RESULT" = success');
-    expect(packagedStatus).toContain('test "$E2E_RESULT" = skipped');
+    expect(packagedStatus).toContain("E2E_MACOS_RESULT: ${{ needs.desktop-e2e-macos.result }}");
+    expect(packagedStatus).toContain("E2E_LINUX_RESULT: ${{ needs.desktop-e2e-linux.result }}");
+    expect(packagedStatus).toContain('test "$E2E_MACOS_RESULT" = success');
+    expect(packagedStatus).toContain('test "$E2E_LINUX_RESULT" = success');
+    expect(packagedStatus).toContain('test "$E2E_MACOS_RESULT" = skipped');
+    expect(packagedStatus).toContain('test "$E2E_LINUX_RESULT" = skipped');
     expect(secretsStatus).toContain("runs-on: ubuntu-latest");
     expect(secretsStatus).toContain("needs: [desktop-scope, desktop-packaged-native]");
     expect(ci).not.toContain("desktop-integration-macos:");

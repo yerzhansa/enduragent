@@ -38,7 +38,9 @@ const nativePackageTestFiles = new Set(["packages/coach/tests/language-fixture.t
 
 const nonNativeRootFiles = new Set([
   ".gitignore",
+  ".github/PULL_REQUEST_TEMPLATE.md",
   ".github/dependabot.yml",
+  ".github/pull_request_template.md",
   ".github/workflows/merge-train.yml",
   ".github/workflows/publish-image.yml",
   ".github/workflows/version-pr.yml",
@@ -53,6 +55,7 @@ const nonNativeRootFiles = new Set([
 const nonNativeDirectories = [
   ".agents/",
   ".githooks/",
+  ".github/ISSUE_TEMPLATE/",
   "docs/",
   "guides/",
   "probes/",
