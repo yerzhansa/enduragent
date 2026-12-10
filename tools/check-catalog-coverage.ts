@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { LanguageTagSchema, type LanguageTag } from "../packages/coach-contract/src/language.js";
@@ -18,11 +18,34 @@ export interface CatalogCoverage {
   errors: string[];
 }
 
+const DEFAULT_CATALOG_DIRECTORY = "packages/i18n/catalogs";
+const DEFAULT_UNSHIPPED_FLAGS_PATH = "packages/i18n/src/unshipped-flags.json";
 const objectSchema = z.record(z.string(), z.unknown());
 const metadataEntrySchema = z.object({
   sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
   translatedBy: z.enum(["model", "human"]),
 });
+const prefixSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (value) =>
+      value.split(".").every((segment) => segment.length > 0 && segment === segment.trim()),
+    "Prefix must use non-empty trimmed dot-separated segments",
+  );
+const unshippedFlagEntrySchema = z
+  .object({
+    prefixes: z.array(prefixSchema).min(1),
+    epic: z.string().min(1).optional(),
+    enabled: z.literal(false),
+  })
+  .strict();
+export const UnshippedFlagsSchema = z
+  .object({
+    flags: z.record(z.string().min(1), unshippedFlagEntrySchema),
+  })
+  .strict();
+export type UnshippedFlags = z.infer<typeof UnshippedFlagsSchema>;
 const translatedTags = LanguageTagSchema.options.filter((tag) => tag !== "en");
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/u;
 
@@ -118,14 +141,65 @@ function allowedPluralKey(
   );
 }
 
+function resolveUnshippedFlagsPath(
+  catalogDirectory: string,
+  unshippedFlagsPath: string | undefined,
+): { readonly path: string; readonly required: boolean } {
+  if (unshippedFlagsPath !== undefined) {
+    return { path: unshippedFlagsPath, required: true };
+  }
+  if (catalogDirectory === DEFAULT_CATALOG_DIRECTORY) {
+    return { path: DEFAULT_UNSHIPPED_FLAGS_PATH, required: false };
+  }
+  return { path: join(catalogDirectory, "unshipped-flags.json"), required: false };
+}
+
+function readUnshippedFlagPrefixes(
+  catalogDirectory: string,
+  unshippedFlagsPath: string | undefined,
+  errors: string[],
+): readonly string[] {
+  const resolved = resolveUnshippedFlagsPath(catalogDirectory, unshippedFlagsPath);
+  if (!resolved.required && !existsSync(resolved.path)) {
+    return [];
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(resolved.path, "utf8"));
+  } catch (error) {
+    errors.push(`${resolved.path}: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+  const parsed = UnshippedFlagsSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const location = issue.path.length > 0 ? issue.path.join(".") : "<root>";
+      errors.push(`${resolved.path}: ${location}: ${issue.message}`);
+    }
+    return [];
+  }
+  return Object.values(parsed.data.flags).flatMap((flag) => flag.prefixes);
+}
+
+function isExemptKey(key: string, exemptPrefixes: readonly string[]): boolean {
+  if (exemptPrefixes.length === 0) return false;
+  const base = pluralBase(key);
+  return exemptPrefixes.some(
+    (prefix) => key === prefix || key.startsWith(`${prefix}.`) || base === prefix,
+  );
+}
+
 export function checkCatalogCoverage({
-  catalogDirectory = "packages/i18n/catalogs",
+  catalogDirectory = DEFAULT_CATALOG_DIRECTORY,
   tags = translatedTags,
+  unshippedFlagsPath,
 }: {
   catalogDirectory?: string;
   tags?: readonly Exclude<LanguageTag, "en">[];
+  unshippedFlagsPath?: string;
 } = {}): CatalogCoverage {
   const errors: string[] = [];
+  const exemptPrefixes = readUnshippedFlagPrefixes(catalogDirectory, unshippedFlagsPath, errors);
   const english = readCatalog(join(catalogDirectory, "en.json"), errors);
   if (english.size === 0) errors.push(`${catalogDirectory}/en.json: English catalog has no keys`);
   const report: Record<string, CatalogFindings> = {};
@@ -149,16 +223,19 @@ export function checkCatalogCoverage({
       left.localeCompare(right),
     )) {
       const translation = catalog.get(key);
-      if (translation === undefined || translation === null || translation.trim().length === 0) {
-        findings.missing.push(key);
-      }
-      const entry = metadataEntrySchema.safeParse(
-        metadataKeys.success ? metadataKeys.data[key] : undefined,
-      );
-      if (!entry.success || source === null || entry.data.sourceHash !== sourceHash(source)) {
-        findings.behind.push(key);
-        if (!entry.success)
-          errors.push(`${metadataPath}: ${key} needs a valid sourceHash and translatedBy`);
+      const exempt = isExemptKey(key, exemptPrefixes);
+      if (!exempt) {
+        if (translation === undefined || translation === null || translation.trim().length === 0) {
+          findings.missing.push(key);
+        }
+        const entry = metadataEntrySchema.safeParse(
+          metadataKeys.success ? metadataKeys.data[key] : undefined,
+        );
+        if (!entry.success || source === null || entry.data.sourceHash !== sourceHash(source)) {
+          findings.behind.push(key);
+          if (!entry.success)
+            errors.push(`${metadataPath}: ${key} needs a valid sourceHash and translatedBy`);
+        }
       }
       if (
         typeof source === "string" &&
