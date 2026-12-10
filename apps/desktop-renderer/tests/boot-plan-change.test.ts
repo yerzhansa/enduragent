@@ -170,8 +170,6 @@ let dispose: (() => void) | undefined;
 const SILENT_USAGE_VIEW = {
   canSend: false,
   sharing: true,
-  noticePending: false,
-  noticeAcknowledged: false,
   lock: null,
   checkInOffBy: null,
 };

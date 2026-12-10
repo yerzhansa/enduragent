@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Ce que nous envoyons",
-      "later": "Tu peux modifier ce choix à tout moment dans Paramètres › Confidentialité.",
-      "managed": "Les données d’utilisation sont désactivées, car {{variable}} est définie sur cet ordinateur.",
-      "notice": "{{product}} envoie des données d’utilisation anonymes, comme les pages que tu ouvres, pour que nous puissions voir ce qu’il faut améliorer. Il n’envoie jamais tes messages, ton plan, tes sorties ni tes clés.",
-      "off": "Les données d’utilisation sont désactivées. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
-      "offNoCheckIn": "Les données d’utilisation sont désactivées. Le signal quotidien est aussi désactivé ({{variable}}).",
-      "turnOff": "Désactiver",
-      "turnOn": "Réactiver"
+      "line": "{{product}} partage des données d’utilisation anonymes, jamais tes messages, ton plan, tes sorties ni tes clés.",
+      "turnOffInSettings": "Désactiver dans Paramètres"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Conversation avec le coach",
       "request": "Demande de plan"
-    },
-    "usage": {
-      "body": "Comme les pages que tu ouvres, pour que nous puissions voir ce qu’il faut améliorer. Jamais tes messages, ton plan, tes sorties ni tes clés.",
-      "details": "Ce que nous envoyons",
-      "later": "Modifie ce choix à tout moment dans Paramètres › Confidentialité.",
-      "off": "Les données d’utilisation sont désactivées. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
-      "offNoCheckIn": "Les données d’utilisation sont désactivées. Le signal quotidien est aussi désactivé ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} envoie désormais des données d’utilisation anonymes",
-      "turnOff": "Désactiver",
-      "undo": "Annuler"
     },
     "view": {
       "closeContext": "Fermer",

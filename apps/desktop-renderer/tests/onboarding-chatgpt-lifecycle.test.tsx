@@ -410,6 +410,7 @@ describe("ChatGPT onboarding lifecycle", () => {
     expect(coachSetup(useEnduragentStore.getState()).setupCard).toEqual({
       status: "loaded",
       trainingRow: false,
+      usageLine: false,
     });
     wizard.controller.dispose();
   });

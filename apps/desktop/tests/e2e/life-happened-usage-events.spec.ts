@@ -17,7 +17,6 @@ import {
   runningPlan,
 } from "../helpers/life-happened.js";
 import {
-  shareUsageData,
   startWorker,
   usageEventsEnv,
   type WorkerRecorder,
@@ -83,7 +82,6 @@ test.describe("Life happened usage events", () => {
     const worker = await startWorker();
     const scenario = await launchWithWorker(playwright, worker, async () => undefined);
     try {
-      await shareUsageData(scenario.page);
       await openCalendar(scenario);
       const dialog = await openLifeHappened(scenario, WEDNESDAY);
       const counted: string[] = [];
@@ -163,7 +161,6 @@ test.describe("Life happened usage events", () => {
       await backend.calendarRun();
     });
     try {
-      await shareUsageData(scenario.page);
       await openCalendar(scenario);
       const dialog = await openLifeHappened(scenario, WEDNESDAY);
       const confirm = dialog.locator('[data-parity="edited-confirm"]');

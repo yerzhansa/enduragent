@@ -137,7 +137,7 @@ describe("telegram command usage", () => {
   it("counts the Desktop bot's commands only while Settings › Privacy shares usage data", async () => {
     const homeRoot = tempDir();
     const sharing = capture();
-    writeDesktopUsageEventsState(homeRoot, { sharing: true, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(homeRoot, { sharing: true });
     const on = createDesktopHostedBotUsage({
       homeRoot,
       appVersion: "0.6.0",
@@ -156,7 +156,7 @@ describe("telegram command usage", () => {
     expect(sharing.bodies.join("\n")).not.toContain("tomorrow");
 
     const off = capture();
-    writeDesktopUsageEventsState(homeRoot, { sharing: false, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(homeRoot, { sharing: false });
     const offUsage = createDesktopHostedBotUsage({
       homeRoot,
       appVersion: "0.6.0",

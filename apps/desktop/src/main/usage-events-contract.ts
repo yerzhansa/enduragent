@@ -15,16 +15,11 @@ export type UsageEventsLock =
 export interface UsageEventsView {
   readonly canSend: boolean;
   readonly sharing: boolean;
-  readonly noticePending: boolean;
-  readonly noticeAcknowledged: boolean;
   readonly lock: UsageEventsLock | null;
   readonly checkInOffBy: string | null;
 }
 
-export type UsageEventsChange =
-  | { readonly kind: "sharing"; readonly sharing: boolean; readonly acknowledge: boolean }
-  | { readonly kind: "acknowledge" }
-  | { readonly kind: "notice-shown" };
+export type UsageEventsChange = { readonly kind: "sharing"; readonly sharing: boolean };
 
 export const RENDERER_USAGE_EVENTS: readonly UsageEventName[] = Object.freeze([
   "page_opened",
@@ -72,24 +67,15 @@ export function parseUsageEventsView(value: unknown): UsageEventsView | undefine
   const record = plainRecord(value);
   if (
     record === undefined ||
-    !hasExactKeys(record, [
-      "canSend",
-      "sharing",
-      "noticePending",
-      "noticeAcknowledged",
-      "lock",
-      "checkInOffBy",
-    ])
+    !hasExactKeys(record, ["canSend", "sharing", "lock", "checkInOffBy"])
   ) {
     return undefined;
   }
-  const { canSend, sharing, noticePending, noticeAcknowledged, checkInOffBy } = record;
+  const { canSend, sharing, checkInOffBy } = record;
   const lock = parseLock(record.lock);
   if (
     typeof canSend !== "boolean" ||
     typeof sharing !== "boolean" ||
-    typeof noticePending !== "boolean" ||
-    typeof noticeAcknowledged !== "boolean" ||
     lock === undefined ||
     !(
       checkInOffBy === null ||
@@ -98,22 +84,17 @@ export function parseUsageEventsView(value: unknown): UsageEventsView | undefine
   ) {
     return undefined;
   }
-  return { canSend, sharing, noticePending, noticeAcknowledged, lock, checkInOffBy };
+  return { canSend, sharing, lock, checkInOffBy };
 }
 
 export function parseUsageEventsChange(value: unknown): UsageEventsChange | undefined {
   const record = plainRecord(value);
   if (record === undefined) return undefined;
-  const { kind, sharing, acknowledge } = record;
+  const { kind, sharing } = record;
   if (kind === "sharing") {
-    return hasExactKeys(record, ["kind", "sharing", "acknowledge"]) &&
-      typeof sharing === "boolean" &&
-      typeof acknowledge === "boolean"
-      ? { kind, sharing, acknowledge }
+    return hasExactKeys(record, ["kind", "sharing"]) && typeof sharing === "boolean"
+      ? { kind, sharing }
       : undefined;
-  }
-  if (kind === "acknowledge" || kind === "notice-shown") {
-    return hasExactKeys(record, ["kind"]) ? { kind } : undefined;
   }
   return undefined;
 }

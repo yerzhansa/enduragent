@@ -1163,17 +1163,6 @@
       "label": "Coach conversation",
       "request": "Plan request"
     },
-    "usage": {
-      "body": "Like which pages you open, so we can see what to improve. Never your messages, Plan, rides or keys.",
-      "details": "What we send",
-      "later": "Change it any time in Settings › Privacy.",
-      "off": "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
-      "offNoCheckIn": "Usage data is off. The daily check-in is off too ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} now sends anonymous usage data",
-      "turnOff": "Turn off",
-      "undo": "Undo"
-    },
     "view": {
       "closeContext": "Close",
       "confirmation": "Training changes need your confirmation.",
@@ -2977,13 +2966,8 @@
     },
     "usage": {
       "details": "What we send",
-      "later": "You can change this any time in Settings › Privacy.",
-      "managed": "Usage data is off because {{variable}} is set on this computer.",
-      "notice": "{{product}} sends anonymous usage data, like which pages you open, so we can see what to improve. It never sends your messages, Plan, rides or keys.",
-      "off": "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
-      "offNoCheckIn": "Usage data is off. The daily check-in is off too ({{variable}}).",
-      "turnOff": "Turn off",
-      "turnOn": "Turn back on"
+      "line": "{{product}} shares anonymous usage data, never your messages, Plan, rides or keys.",
+      "turnOffInSettings": "Turn off in Settings"
     }
   },
   "shell": {

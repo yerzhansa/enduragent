@@ -22,6 +22,7 @@ import {
 import { IDLE_RIDE_IMPORT } from "./ride-import-slice";
 import { nonTelegramSettingsMutationActive } from "./settings-slice";
 import type { EnduragentState } from "./store";
+import { usageSharingActive } from "./usage-slice";
 
 export const CLOSED_ONBOARDING: OnboardingSurfaceState = Object.freeze({
   open: false,
@@ -114,7 +115,7 @@ function trainingSource(surface: OnboardingSurfaceState): TrainingSource | null 
 function coachSetupInputs(
   state: Pick<
     EnduragentState,
-    "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed"
+    "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage"
   >,
 ): CoachSetupInputs {
   const surface = state.onboarding;
@@ -127,6 +128,7 @@ function coachSetupInputs(
     aiConnectedAtMs: state.coachSetupConnectedAt.ai,
     trainingConnectedAtMs: state.coachSetupConnectedAt.training,
     ridesChipDismissed: state.ridesChipDismissed,
+    usageLine: usageSharingActive(state),
   };
 }
 
@@ -140,7 +142,7 @@ function sameInputs(left: CoachSetupInputs, right: CoachSetupInputs): boolean {
 export function coachSetup(
   state: Pick<
     EnduragentState,
-    "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed"
+    "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage"
   >,
 ): CoachSetupView {
   const inputs = coachSetupInputs(state);
@@ -171,7 +173,12 @@ export function setupSignInBlocked(
 export function setupSurfaceOnScreen(
   state: Pick<
     EnduragentState,
-    "activeView" | "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed"
+    | "activeView"
+    | "onboarding"
+    | "settings"
+    | "coachSetupConnectedAt"
+    | "ridesChipDismissed"
+    | "usage"
   >,
 ): boolean {
   if (state.activeView === "settings") return true;
@@ -187,6 +194,7 @@ export function rideImportStatusSuppressed(
     | "settings"
     | "coachSetupConnectedAt"
     | "ridesChipDismissed"
+    | "usage"
   >,
 ): boolean {
   return state.rideImportSuppressed && setupSurfaceOnScreen(state);

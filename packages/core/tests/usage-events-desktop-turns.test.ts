@@ -5,11 +5,8 @@ import type { ResolvedModelProfile, UsageEvent } from "@enduragent/coach-contrac
 import type { UsageLedgerLine, UsagePort } from "@enduragent/engine";
 import { afterEach, describe, expect, it } from "vitest";
 import type { UsageEventRequest } from "../src/usage-events/client.js";
-import { createDesktopDaemonUsage, createDesktopUsageEvents } from "../src/usage-events/desktop.js";
-import {
-  readDesktopUsageEventsState,
-  writeDesktopUsageEventsState,
-} from "../src/usage-events/desktop-state.js";
+import { createDesktopDaemonUsage } from "../src/usage-events/desktop.js";
+import { writeDesktopUsageEventsState } from "../src/usage-events/desktop-state.js";
 import { continuousIntegrationVariable } from "../src/usage-events/gate.js";
 import {
   usagePortWithTurnRecorder,
@@ -69,39 +66,8 @@ function ledger(): { readonly lines: UsageLedgerLine[]; readonly port: UsagePort
   return { lines, port: { append: (line) => void lines.push(line) } };
 }
 
-describe("desktop usage notice seen without an answer", () => {
-  it("drops the held events and saves the notice as seen", async () => {
-    const root = home();
-    const { sent, request } = wire();
-    const events = createDesktopUsageEvents({
-      homeRoot: root,
-      appVersion: "0.6.0",
-      platform: "darwin",
-      env: {},
-      endpoint: LOOPBACK,
-      request,
-    });
-    events.record({ name: "app_opened" });
-    events.record({ name: "page_opened", properties: { page: "chat" } });
-    expect(events.stats().buffered).toBe(2);
-
-    expect(events.markNoticeSeen()).toMatchObject({ consent: "granted", noticeAcknowledged: true });
-    await events.settled();
-    expect(sent).toEqual([]);
-    expect(readDesktopUsageEventsState(root).state).toEqual({
-      sharing: true,
-      noticeAcknowledged: true,
-    });
-
-    events.record({ name: "page_opened", properties: { page: "settings" } });
-    await events.settled();
-    expect(sent.map((body) => body.event)).toEqual(["page_opened"]);
-    events.close();
-  });
-});
-
 describe("desktop daemon usage", () => {
-  it("drops events while the notice is unanswered and never sends them later", async () => {
+  it("sends events from first launch and stops when sharing is turned off", async () => {
     const root = home();
     const { sent, request } = wire();
     const daemon = createDesktopDaemonUsage({
@@ -112,14 +78,12 @@ describe("desktop daemon usage", () => {
       request,
     });
     daemon.record({ name: "message_sent" });
-    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
-    daemon.record({ name: "plan_created" });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(sent.map((body) => body.event)).toEqual(["plan_created"]);
+    expect(sent.map((body) => body.event)).toEqual(["message_sent"]);
     expect(sent[0]).toMatchObject({ surface: "desktop", os: "macos", app_version: "0.6.0" });
 
-    writeDesktopUsageEventsState(root, { sharing: false, noticeAcknowledged: true });
-    daemon.record({ name: "message_sent" });
+    writeDesktopUsageEventsState(root, { sharing: false });
+    daemon.record({ name: "plan_created" });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(sent).toHaveLength(1);
     daemon.close();
@@ -127,7 +91,7 @@ describe("desktop daemon usage", () => {
 
   it("stays silent without a loopback or official endpoint and when a variable turns it off", async () => {
     const root = home();
-    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(root, { sharing: true });
     for (const env of [
       {},
       { ENDURAGENT_USAGE_EVENTS_ENDPOINT: "https://example.invalid/v1/events" },

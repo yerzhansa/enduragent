@@ -10552,38 +10552,6 @@
       "sourceHash": "9d249ad422e4932a99fae0a25f520f7bb88f14b69534b885ba3d77eadb44d756",
       "translatedBy": "model"
     },
-    "chat.usage.title": {
-      "sourceHash": "3f4b31fa77aed80aef3af0674e99f0c9e0ffb3b70fd6ab23602eac7104f251d3",
-      "translatedBy": "model"
-    },
-    "chat.usage.body": {
-      "sourceHash": "58960f0400aa44fc2e6a2fc072cf7c6a45d789770c5845c3343fdd048d3285fb",
-      "translatedBy": "model"
-    },
-    "chat.usage.later": {
-      "sourceHash": "78a5aea372db177ea06d8a48c48a54d3a3970de0787b7a29ce96e88e75e2c79d",
-      "translatedBy": "model"
-    },
-    "chat.usage.details": {
-      "sourceHash": "33157ed0c5364d07595556366b25eb3fd863a8c9fdc037b0e244cf42e3e888af",
-      "translatedBy": "model"
-    },
-    "chat.usage.turnOff": {
-      "sourceHash": "06f0e210b27d4d6215fba1ac31899dd4e95c6281888e2f107cfd19ed1dfda23f",
-      "translatedBy": "model"
-    },
-    "chat.usage.ok": {
-      "sourceHash": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
-      "translatedBy": "model"
-    },
-    "chat.usage.off": {
-      "sourceHash": "44e2438ee3d3fde2e66b3763420ef40a33ac27175d30a9b057021fdeebd33148",
-      "translatedBy": "model"
-    },
-    "chat.usage.undo": {
-      "sourceHash": "a8283ade31856f71220db0e6f60a257c6889dc4dad0f275f66ad44b9ed9bf8d5",
-      "translatedBy": "model"
-    },
     "settings.privacy.title": {
       "sourceHash": "54a57c3147c49f33de5898b87084ad2b14c4ab308f762454bf92aca907478ad5",
       "translatedBy": "model"
@@ -10680,40 +10648,8 @@
       "sourceHash": "36163db1a5f819caf2d536b588cea468558e1f0864826afbdda4e2b191c15112",
       "translatedBy": "model"
     },
-    "setup.usage.notice": {
-      "sourceHash": "ed1d8a9bea3fd44da7c1fbd119730f8237c151ec990fb5c8076e190470d1bee8",
-      "translatedBy": "model"
-    },
     "setup.usage.details": {
       "sourceHash": "33157ed0c5364d07595556366b25eb3fd863a8c9fdc037b0e244cf42e3e888af",
-      "translatedBy": "model"
-    },
-    "setup.usage.turnOff": {
-      "sourceHash": "06f0e210b27d4d6215fba1ac31899dd4e95c6281888e2f107cfd19ed1dfda23f",
-      "translatedBy": "model"
-    },
-    "setup.usage.later": {
-      "sourceHash": "60310ff476d8fc5d611d2a656cc5e52a09395ceab2f1956c7d42dff975aac5c6",
-      "translatedBy": "model"
-    },
-    "setup.usage.off": {
-      "sourceHash": "44e2438ee3d3fde2e66b3763420ef40a33ac27175d30a9b057021fdeebd33148",
-      "translatedBy": "model"
-    },
-    "setup.usage.turnOn": {
-      "sourceHash": "b8bc6769e17de84e30ee5f66912dd268eb0c4e928681418d0fa549707bbefddd",
-      "translatedBy": "model"
-    },
-    "setup.usage.managed": {
-      "sourceHash": "601c7d0c1c4d9854bf74baa4610dcc1e25a3492fa1ea9d6eb72c3ebf3fe1eca1",
-      "translatedBy": "model"
-    },
-    "setup.usage.offNoCheckIn": {
-      "sourceHash": "3530e5075f5ae6cbde1111ead159e7ee8a757e94f5342fcf1ef8b213263674ef",
-      "translatedBy": "model"
-    },
-    "chat.usage.offNoCheckIn": {
-      "sourceHash": "3530e5075f5ae6cbde1111ead159e7ee8a757e94f5342fcf1ef8b213263674ef",
       "translatedBy": "model"
     },
     "settings.privacy.usage.offNoCheckIn": {
@@ -11562,6 +11498,14 @@
     },
     "chat.planChange.historyLine.superseded": {
       "sourceHash": "6436ecb9c76525a77a0e8a3671b65a5fd463de9c7bcc2e38328fddd078834b8b",
+      "translatedBy": "model"
+    },
+    "setup.usage.line": {
+      "sourceHash": "c9a05ea563c7dfb66b8cd4e1ce2f7dbfd4f48c86d043b30d142884cc3a52991e",
+      "translatedBy": "model"
+    },
+    "setup.usage.turnOffInSettings": {
+      "sourceHash": "dfb172b2c298300982debad142d43bf2455c2991b38a4dad0192501922303e50",
       "translatedBy": "model"
     }
   }

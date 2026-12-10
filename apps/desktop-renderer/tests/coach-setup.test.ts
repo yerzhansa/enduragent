@@ -16,6 +16,7 @@ const BASE: CoachSetupInputs = {
   aiConnectedAtMs: null,
   trainingConnectedAtMs: null,
   ridesChipDismissed: false,
+  usageLine: false,
 };
 
 function everyInput(): readonly CoachSetupInputs[] {
@@ -38,16 +39,18 @@ function everyInput(): readonly CoachSetupInputs[] {
         ] as const satisfies readonly (TrainingSource | null)[])
           for (const ridesChipDismissed of [false, true])
             for (const stamped of [false, true])
-              inputs.push({
-                languageDone,
-                setupStatus,
-                ai,
-                aiProvider: ai === "connected" ? "openrouter" : null,
-                training,
-                aiConnectedAtMs: stamped ? 1_000 : null,
-                trainingConnectedAtMs: stamped ? 2_000 : null,
-                ridesChipDismissed,
-              });
+              for (const usageLine of [false, true])
+                inputs.push({
+                  languageDone,
+                  setupStatus,
+                  ai,
+                  aiProvider: ai === "connected" ? "openrouter" : null,
+                  training,
+                  aiConnectedAtMs: stamped ? 1_000 : null,
+                  trainingConnectedAtMs: stamped ? 2_000 : null,
+                  ridesChipDismissed,
+                  usageLine,
+                });
   return inputs;
 }
 
@@ -107,17 +110,27 @@ describe("coachSetupView rows, chip and receipts", () => {
       name: "setup check failed: card offers Retry, no chooser",
       input: { setupStatus: "unavailable" },
       expected: {
-        setupCard: { status: "unavailable", trainingRow: true },
+        setupCard: { status: "unavailable", trainingRow: true, usageLine: false },
         ridesChip: false,
         chooser: null,
         receipts: [],
       },
     },
     {
-      name: "first launch (Board 1): both rows, the AI row is the chooser",
-      input: {},
+      name: "first launch (Board 1): both rows, usage line when active, the AI row is the chooser",
+      input: { usageLine: true },
       expected: {
-        setupCard: { status: "loaded", trainingRow: true },
+        setupCard: { status: "loaded", trainingRow: true, usageLine: true },
+        ridesChip: false,
+        chooser: "setup-row",
+        receipts: [],
+      },
+    },
+    {
+      name: "first launch with usage off or locked: hides usage line",
+      input: { usageLine: false },
+      expected: {
+        setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
         chooser: "setup-row",
         receipts: [],
@@ -127,7 +140,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       name: "a sign-in is running: the row shows it, no second chooser",
       input: { ai: "connecting" },
       expected: {
-        setupCard: { status: "loaded", trainingRow: true },
+        setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
         chooser: null,
         receipts: [],
@@ -137,7 +150,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       name: "AI disconnected in Settings with rides kept: only the missing row comes back",
       input: { training: "intervals" },
       expected: {
-        setupCard: { status: "loaded", trainingRow: false },
+        setupCard: { status: "loaded", trainingRow: false, usageLine: false },
         ridesChip: false,
         chooser: "setup-row",
         receipts: [],

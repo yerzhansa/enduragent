@@ -1335,13 +1335,8 @@
     },
     "usage": {
       "details": "Co wysyłamy",
-      "later": "Możesz to zmienić w dowolnej chwili w Ustawienia › Prywatność.",
-      "managed": "Dane o użytkowaniu są wyłączone, ponieważ na tym komputerze ustawiono {{variable}}.",
-      "notice": "{{product}} wysyła anonimowe dane o użytkowaniu, np. które strony otwierasz, abyśmy wiedzieli, co poprawić. Nigdy nie wysyła twoich wiadomości, planu, jazd ani kluczy.",
-      "off": "Dane o użytkowaniu są wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
-      "offNoCheckIn": "Dane o użytkowaniu są wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
-      "turnOff": "Wyłącz",
-      "turnOn": "Włącz ponownie"
+      "line": "{{product}} udostępnia anonimowe dane o użytkowaniu, nigdy twoich wiadomości, planu, jazd ani kluczy.",
+      "turnOffInSettings": "Wyłącz w Ustawieniach"
     }
   },
   "shell": {
@@ -2182,17 +2177,6 @@
       },
       "label": "Rozmowa z trenerem",
       "request": "Prośba dotycząca planu"
-    },
-    "usage": {
-      "body": "Np. które strony otwierasz, abyśmy wiedzieli, co poprawić. Nigdy twoich wiadomości, planu, jazd ani kluczy.",
-      "details": "Co wysyłamy",
-      "later": "Zmień to w dowolnej chwili w Ustawienia › Prywatność.",
-      "off": "Dane o użytkowaniu są wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
-      "offNoCheckIn": "Dane o użytkowaniu są wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} wysyła teraz anonimowe dane o użytkowaniu",
-      "turnOff": "Wyłącz",
-      "undo": "Cofnij"
     },
     "view": {
       "closeContext": "Zamknij",

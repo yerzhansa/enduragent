@@ -49,7 +49,6 @@ import {
   sourceActionIsAbove,
   type PendingNavigation,
 } from "./conversation-timeline";
-import { UsageNoticeCard } from "../usage/UsageNoticeCard";
 import { FloatingPillButton } from "../kit-next/timeline";
 import { TimelineSearchMarksContext } from "./search-marks";
 import {
@@ -685,7 +684,6 @@ export function ChatView(): ReactElement {
                 </div>
               ) : null}
               <div className="composer-adjacent max-h-[min(40vh,320px)] min-h-0 overflow-y-auto border-b border-line [scrollbar-width:none] overscroll-contain empty:hidden">
-                <UsageNoticeCard placement="composer" />
                 <AttachmentPanel />
                 <QueuedMessages />
               </div>

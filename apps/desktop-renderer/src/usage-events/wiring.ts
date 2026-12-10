@@ -80,10 +80,6 @@ export function startUsageEvents(
   const controller = createUsageEventsController({
     bridge,
     publish: (next) => store.getState().setUsage(next),
-    later: (run, ms) => {
-      const timer = setTimeout(run, ms);
-      return () => clearTimeout(timer);
-    },
   });
   store.getState().bindUsageActions(controller.actions);
   void controller.start();

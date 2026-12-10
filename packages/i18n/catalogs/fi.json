@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Mitä lähetämme",
-      "later": "Voit muuttaa tätä milloin tahansa kohdassa Asetukset › Tietosuoja.",
-      "managed": "Käyttötiedot ovat pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella.",
-      "notice": "{{product}} lähettää nimettömiä käyttötietoja, kuten mitä sivuja avaat, jotta näemme, mitä parantaa. Se ei koskaan lähetä viestejäsi, suunnitelmaasi, ajojasi tai avaimiasi.",
-      "off": "Käyttötiedot ovat pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
-      "offNoCheckIn": "Käyttötiedot ovat pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
-      "turnOff": "Poista käytöstä",
-      "turnOn": "Ota uudelleen käyttöön"
+      "line": "{{product}} jakaa nimettömiä käyttötietoja, ei koskaan viestejäsi, suunnitelmaasi, ajojasi tai avaimiasi.",
+      "turnOffInSettings": "Poista käytöstä Asetuksissa"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Keskustelu valmentajan kanssa",
       "request": "Suunnitelmapyyntö"
-    },
-    "usage": {
-      "body": "Kuten mitä sivuja avaat, jotta näemme, mitä parantaa. Ei koskaan viestejäsi, suunnitelmaasi, ajojasi tai avaimiasi.",
-      "details": "Mitä lähetämme",
-      "later": "Muuta tätä milloin tahansa kohdassa Asetukset › Tietosuoja.",
-      "off": "Käyttötiedot ovat pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
-      "offNoCheckIn": "Käyttötiedot ovat pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} lähettää nyt nimettömiä käyttötietoja",
-      "turnOff": "Poista käytöstä",
-      "undo": "Kumoa"
     },
     "view": {
       "closeContext": "Sulje",

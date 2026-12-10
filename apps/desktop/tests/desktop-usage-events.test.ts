@@ -77,16 +77,10 @@ function harness(
     },
     () => null,
   );
-  let destroyed: (() => void) | undefined;
-  const sender = {
-    once: vi.fn((_name: string, listener: () => void) => {
-      destroyed = listener;
-    }),
-  };
   const call = (channel: string, ...args: unknown[]): unknown => {
     const handler = handlers.get(channel);
     if (handler === undefined) throw new Error("no handler");
-    return handler({ sender } as unknown as IpcMainInvokeEvent, ...args);
+    return handler({} as unknown as IpcMainInvokeEvent, ...args);
   };
   return {
     homeRoot,
@@ -95,8 +89,6 @@ function harness(
     handlers,
     processEnvironment,
     call,
-    sender,
-    destroyWindow: () => destroyed?.(),
     settled: async () => {
       await events?.settled();
     },
@@ -115,18 +107,16 @@ describe("desktop usage events endpoint", () => {
     expect(harness().processEnvironment).toEqual({ [USAGE_EVENTS_ENDPOINT_VARIABLE]: LOOPBACK });
     const unofficial = harness({ environment: {} });
     expect(unofficial.processEnvironment).toEqual({});
-    expect(unofficial.usage.view()).toMatchObject({ canSend: false, noticePending: false });
+    expect(unofficial.usage.view()).toMatchObject({ canSend: false, sharing: true });
   });
 });
 
-describe("desktop usage events notice", () => {
-  it("holds app_opened until OK, records it once, and sends it after OK", async () => {
+describe("desktop usage events first launch and switch", () => {
+  it("records app_opened once on read and sends events immediately without any notice acknowledgement", async () => {
     const test = harness();
     expect(test.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL)).toEqual({
       canSend: true,
       sharing: true,
-      noticePending: true,
-      noticeAcknowledged: false,
       lock: null,
       checkInOffBy: null,
     });
@@ -136,15 +126,6 @@ describe("desktop usage events notice", () => {
       properties: { page: "chat" },
     });
     test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, { name: "message_sent" });
-    await test.settled();
-    expect(test.sent).toEqual([]);
-    expect(test.stats()?.buffered).toBe(3);
-
-    expect(test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "acknowledge" })).toMatchObject({
-      noticePending: false,
-      noticeAcknowledged: true,
-      sharing: true,
-    });
     await test.settled();
     expect(test.sent.map((body) => body.event)).toEqual([
       "app_opened",
@@ -156,73 +137,33 @@ describe("desktop usage events notice", () => {
       expect(body.install_id).toMatch(/^[0-9a-f]{64}$/u);
     }
     test.usage.close();
+    expect(test.handlers.size).toBe(0);
   });
 
-  it("drops everything held when the notice is turned off and sends nothing after", async () => {
+  it("stops sending and persists sharing: false when turned off", async () => {
     const test = harness();
     test.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
-    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, { name: "message_sent" });
+    await test.settled();
+    const sentBeforeOff = test.sent.length;
     expect(
       test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, {
         kind: "sharing",
         sharing: false,
-        acknowledge: true,
       }),
-    ).toMatchObject({ sharing: false, noticePending: false, noticeAcknowledged: true });
+    ).toMatchObject({ sharing: false, canSend: true, lock: null });
     test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, { name: "plan_created" });
     await test.settled();
-    expect(test.sent).toEqual([]);
-    expect(test.stats()?.buffered).toBe(0);
-    expect(readDesktopUsageEventsState(test.homeRoot).state).toEqual({
-      sharing: false,
-      noticeAcknowledged: true,
+    expect(test.sent).toHaveLength(sentBeforeOff);
+    expect(readDesktopUsageEventsState(test.homeRoot)).toEqual({
+      kind: "stored",
+      state: { sharing: false },
     });
     test.usage.close();
-  });
-
-  it("treats a shown notice left unanswered as seen when its window closes", async () => {
-    const test = harness();
-    test.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
-    test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "notice-shown" });
-    test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "notice-shown" });
-    expect(test.sender.once).toHaveBeenCalledOnce();
-    expect(test.usage.view().noticePending).toBe(true);
-
-    test.destroyWindow();
-    await test.settled();
-    expect(test.sent).toEqual([]);
-    expect(test.usage.view()).toMatchObject({ noticePending: false, noticeAcknowledged: true });
-
-    test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, {
-      name: "page_opened",
-      properties: { page: "settings" },
-    });
-    await test.settled();
-    expect(test.sent.map((body) => body.event)).toEqual(["page_opened"]);
-    test.usage.close();
-  });
-
-  it("marks a shown notice as seen on quit, but leaves a notice never shown pending", () => {
-    const shown = harness();
-    shown.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "notice-shown" });
-    shown.usage.close();
-    expect(readDesktopUsageEventsState(shown.homeRoot).state).toEqual({
-      sharing: true,
-      noticeAcknowledged: true,
-    });
-    expect(shown.handlers.size).toBe(0);
-
-    const unseen = harness();
-    unseen.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
-    unseen.usage.close();
-    expect(readDesktopUsageEventsState(unseen.homeRoot).state).toMatchObject({
-      noticeAcknowledged: false,
-    });
   });
 });
 
 describe("desktop usage events locked off", () => {
-  it("names the variable or CI service and never saves the notice as answered", async () => {
+  it("names the variable or CI service, refuses state writes, and sends nothing", async () => {
     for (const [environment, lock] of [
       [{ DO_NOT_TRACK: "1" }, { kind: "variable", variable: "DO_NOT_TRACK=1" }],
       [{ ENDURAGENT_TELEMETRY: "0" }, { kind: "variable", variable: "ENDURAGENT_TELEMETRY=0" }],
@@ -237,14 +178,18 @@ describe("desktop usage events locked off", () => {
       expect(test.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL)).toEqual({
         canSend: true,
         sharing: true,
-        noticePending: false,
-        noticeAcknowledged: false,
         lock,
         checkInOffBy: null,
       });
-      expect(test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "acknowledge" })).toMatchObject(
-        { noticeAcknowledged: false },
-      );
+      expect(
+        test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "sharing", sharing: false }),
+      ).toEqual({
+        canSend: true,
+        sharing: true,
+        lock,
+        checkInOffBy: null,
+      });
+      expect(readDesktopUsageEventsState(test.homeRoot).kind).toBe("missing");
       test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, { name: "message_sent" });
       await test.settled();
       expect(test.sent).toEqual([]);
@@ -298,7 +243,7 @@ describe("desktop usage events bridge requests", () => {
     ]) {
       expect(() => test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, event)).toThrow(TypeError);
     }
-    expect(test.stats()?.buffered).toBe(0);
+    expect(test.stats()?.queued).toBe(0);
     test.usage.close();
   });
 });
@@ -332,8 +277,6 @@ describe("desktop usage events contract", () => {
     const view = {
       canSend: true,
       sharing: false,
-      noticePending: false,
-      noticeAcknowledged: true,
       lock: { kind: "variable", variable: "DO_NOT_TRACK=1" },
       checkInOffBy: "ENDURAGENT_NO_USAGE_PING=1",
     };
@@ -347,12 +290,25 @@ describe("desktop usage events contract", () => {
     expect(parseUsageEventsView(withoutCheckIn)).toBeUndefined();
     expect(parseUsageEventsView({ ...view, extra: 1 })).toBeUndefined();
     expect(
+      parseUsageEventsView({ ...view, noticePending: false, noticeAcknowledged: true }),
+    ).toBeUndefined();
+    expect(
       parseUsageEventsView({ ...view, lock: { kind: "variable", variable: "do not track" } }),
     ).toBeUndefined();
 
-    expect(parseUsageEventsChange({ kind: "notice-shown" })).toEqual({ kind: "notice-shown" });
-    expect(parseUsageEventsChange({ kind: "acknowledge", sharing: true })).toBeUndefined();
-    expect(parseUsageEventsChange({ kind: "sharing", sharing: true })).toBeUndefined();
+    expect(parseUsageEventsChange({ kind: "sharing", sharing: true })).toEqual({
+      kind: "sharing",
+      sharing: true,
+    });
+    expect(parseUsageEventsChange({ kind: "sharing", sharing: false })).toEqual({
+      kind: "sharing",
+      sharing: false,
+    });
+    expect(
+      parseUsageEventsChange({ kind: "sharing", sharing: true, acknowledge: true }),
+    ).toBeUndefined();
+    expect(parseUsageEventsChange({ kind: "acknowledge" })).toBeUndefined();
+    expect(parseUsageEventsChange({ kind: "notice-shown" })).toBeUndefined();
 
     expect(parseRendererUsageEvent({ name: "intervals_connected" })).toEqual({
       name: "intervals_connected",
@@ -377,8 +333,6 @@ describe("desktop usage events preload bridge", () => {
     const view = {
       canSend: true,
       sharing: true,
-      noticePending: true,
-      noticeAcknowledged: false,
       lock: null,
       checkInOffBy: null,
     };
@@ -387,11 +341,13 @@ describe("desktop usage events preload bridge", () => {
     );
     const bridge = createUsageEventsBridge({ invoke });
     await expect(bridge.readUsageEvents()).resolves.toEqual(view);
-    await expect(bridge.changeUsageEvents({ kind: "acknowledge" })).resolves.toEqual(view);
+    await expect(bridge.changeUsageEvents({ kind: "sharing", sharing: false })).resolves.toEqual(
+      view,
+    );
     await expect(bridge.recordUsageEvent({ name: "message_sent" })).resolves.toBeUndefined();
     expect(invoke.mock.calls).toEqual([
       [DESKTOP_USAGE_EVENTS_READ_CHANNEL],
-      [DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "acknowledge" }],
+      [DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "sharing", sharing: false }],
       [DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, { name: "message_sent", properties: {} }],
     ]);
 

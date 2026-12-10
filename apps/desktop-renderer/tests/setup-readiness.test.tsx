@@ -449,6 +449,7 @@ describe("authoritative setup readiness", () => {
     expect(coachSetup(useEnduragentStore.getState()).setupCard).toEqual({
       status: "loaded",
       trainingRow: false,
+      usageLine: false,
     });
     expect(rowState("ai")).toBe("pending");
     expect(screen.getByRole("button", { name: "Choose AI" })).toBeEnabled();

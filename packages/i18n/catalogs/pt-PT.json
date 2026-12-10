@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "O que enviamos",
-      "later": "Podes alterar isto a qualquer momento em Definições › Privacidade.",
-      "managed": "Os dados de utilização estão desligados porque {{variable}} está definida neste computador.",
-      "notice": "O {{product}} envia dados de utilização anónimos, como as páginas que abres, para percebermos o que melhorar. Nunca envia as tuas mensagens, o teu plano, as tuas voltas nem as tuas chaves.",
-      "off": "Os dados de utilização estão desligados. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
-      "offNoCheckIn": "Os dados de utilização estão desligados. O sinal diário também está desligado ({{variable}}).",
-      "turnOff": "Desligar",
-      "turnOn": "Voltar a ligar"
+      "line": "O {{product}} partilha dados de utilização anónimos, nunca as tuas mensagens, o teu plano, as tuas voltas nem as tuas chaves.",
+      "turnOffInSettings": "Desligar nas Definições"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Conversa com o treinador",
       "request": "Pedido ao Plano"
-    },
-    "usage": {
-      "body": "Como as páginas que abres, para percebermos o que melhorar. Nunca as tuas mensagens, o teu plano, as tuas voltas nem as tuas chaves.",
-      "details": "O que enviamos",
-      "later": "Altera isto a qualquer momento em Definições › Privacidade.",
-      "off": "Os dados de utilização estão desligados. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
-      "offNoCheckIn": "Os dados de utilização estão desligados. O sinal diário também está desligado ({{variable}}).",
-      "ok": "OK",
-      "title": "O {{product}} agora envia dados de utilização anónimos",
-      "turnOff": "Desligar",
-      "undo": "Anular"
     },
     "view": {
       "closeContext": "Fechar",

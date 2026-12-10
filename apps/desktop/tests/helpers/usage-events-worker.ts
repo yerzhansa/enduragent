@@ -1,6 +1,5 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, type Page } from "@playwright/test";
 import { handleRequest } from "../../../../packages/core/tests/fixtures/usage-events-worker/worker.mjs";
 
 const CI_VARIABLES = [
@@ -84,14 +83,4 @@ export function usageEventsEnv(worker: WorkerRecorder): Readonly<Record<string, 
     ENDURAGENT_TELEMETRY: "",
     ENDURAGENT_USAGE_EVENTS_ENDPOINT: worker.endpoint,
   };
-}
-
-export async function shareUsageData(page: Page): Promise<void> {
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Coach", exact: true })
-    .click();
-  const notice = page.getByRole("region", { name: "Enduragent now sends anonymous usage data" });
-  await notice.getByRole("button", { name: "OK", exact: true }).click();
-  await expect(notice).toHaveCount(0);
 }

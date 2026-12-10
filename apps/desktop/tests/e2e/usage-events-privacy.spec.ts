@@ -1,11 +1,17 @@
+import { writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Locator, Page } from "@playwright/test";
+import { join } from "node:path";
+import type { Locator, Page, TestInfo } from "@playwright/test";
+import { recordScreencast } from "../helpers/screencast.js";
 import { expect, test as chatTest } from "./fixtures/chat-desktop.js";
 import { test as firstRunTest } from "./fixtures/first-run-desktop.js";
 
 const QUIET_MS = 1_500;
-const UNDO_MS = 8_000;
+const EXPECTED_OS = process.platform === "win32" ? "windows" : "macos";
+const SETUP_USAGE_LINE_TEXT =
+  "Enduragent shares anonymous usage data, never your messages, Plan, rides or keys. What we send · Turn off in Settings";
+const PRIVACY_HREF = "https://enduragent.icu/privacy.html";
 const CI_VARIABLES = [
   "CI",
   "CONTINUOUS_INTEGRATION",
@@ -68,6 +74,19 @@ interface UsageFixtures {
   readonly usageEnv: Readonly<Record<string, string>>;
 }
 
+async function recordPageVideo(
+  page: Page,
+  testInfo: TestInfo,
+  run: () => Promise<void>,
+): Promise<void> {
+  const stopVideo = await recordScreencast(page.context(), page, { testInfo });
+  try {
+    await run();
+  } finally {
+    await stopVideo(testInfo.outputPath("video.webm")).catch(() => {});
+  }
+}
+
 const test = chatTest.extend<UsageFixtures>({
   usageEnv: [{}, { option: true }],
   recorder: async ({ playwright: _playwright }, use) => {
@@ -81,6 +100,9 @@ const test = chatTest.extend<UsageFixtures>({
       ENDURAGENT_USAGE_EVENTS_ENDPOINT: recorder.endpoint,
       ...usageEnv,
     });
+  },
+  chatDesktop: async ({ chatDesktop }, use, testInfo) => {
+    await recordPageVideo(chatDesktop.page, testInfo, () => use(chatDesktop));
   },
 });
 
@@ -97,6 +119,9 @@ const setupTest = firstRunTest.extend<UsageFixtures>({
       ENDURAGENT_USAGE_EVENTS_ENDPOINT: recorder.endpoint,
       ...usageEnv,
     });
+  },
+  firstRunDesktop: async ({ firstRunDesktop }, use, testInfo) => {
+    await recordPageVideo(firstRunDesktop.page, testInfo, () => use(firstRunDesktop));
   },
 });
 
@@ -119,6 +144,17 @@ async function expectNothingSent(page: Page, recorder: EventRecorder): Promise<v
   expect(recorder.requests).toEqual([]);
 }
 
+function expectValidEnvelopes(recorder: EventRecorder): void {
+  for (const [index, body] of recorder.bodies.entries()) {
+    expect(Object.keys(body).sort()).toEqual(BODY_KEYS);
+    expect(body).toMatchObject({ surface: "desktop", os: EXPECTED_OS });
+    expect(typeof body.app_version).toBe("string");
+    expect(body.install_id).toMatch(/^[0-9a-f]{64}$/u);
+    expect(body.install_id).toBe(recorder.bodies[0]?.install_id);
+    expect(recorder.requests[index]).toEqual({ method: "POST", path: "/v1/events" });
+  }
+}
+
 function navigation(page: Page): Locator {
   return page.getByRole("navigation", { name: "Main navigation" });
 }
@@ -128,77 +164,212 @@ async function openPage(page: Page, name: "Coach" | "Calendar" | "Settings"): Pr
   await expect(page.getByRole("heading", { name, exact: true }).first()).toBeVisible();
 }
 
-function noticeCard(page: Page): Locator {
-  return page.getByRole("region", { name: "Enduragent now sends anonymous usage data" });
-}
-
 function privacySwitch(page: Page): Locator {
   return page
     .getByRole("region", { name: "Privacy" })
     .getByRole("switch", { name: "Share usage data" });
 }
 
-setupTest.describe("usage notice during setup", () => {
+function writeUsageState(contents: string): (athleteHome: string) => Promise<void> {
+  return async (athleteHome) => {
+    await writeFile(join(athleteHome, "usage-events.json"), contents, { mode: 0o600 });
+  };
+}
+
+async function waitForPageOpened(
+  recorder: EventRecorder,
+  pageName: "chat" | "calendar" | "activity-review" | "settings",
+): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        recorder.bodies.some(
+          (body) =>
+            body.event === "page_opened" &&
+            (body.properties as Record<string, unknown> | undefined)?.page === pageName,
+        ),
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+}
+
+setupTest.describe("usage events from first launch", () => {
   setupTest(
-    "shows the notice in Coach before an AI is set up, turns sharing off there and sends nothing",
+    "first launch sends usage events immediately with the Setup card footer line, and Turn off in Settings stops further events",
     async ({ firstRunDesktop, recorder }) => {
       const { page } = firstRunDesktop;
       await expect(page.locator('[data-coach-card="setup"]')).toBeVisible();
-      const card = noticeCard(page);
-      await expect(card).toBeVisible();
-      await expect(card).toContainText(
-        "Like which pages you open, so we can see what to improve. Never your messages, Plan, rides or keys.",
+      await expect(
+        page.locator('[data-usage-notice="card"]'),
+        "ADR-0095 Slice 2: first launch must not show the legacy usage notice card",
+      ).toHaveCount(0);
+      await expect(
+        page.locator('[data-usage-notice="undo"]'),
+        "ADR-0095 Slice 2: first launch must not show the legacy usage undo bar",
+      ).toHaveCount(0);
+
+      const setupLine = page.locator('[data-coach-card="setup"] [data-usage-notice="setup-line"]');
+      await expect(
+        setupLine,
+        "ADR-0095 Slice 2: Setup card must render the usage footer line",
+      ).toBeVisible();
+      await expect(
+        setupLine,
+        "ADR-0095 Slice 2: Setup card usage footer line copy must match",
+      ).toHaveText(SETUP_USAGE_LINE_TEXT);
+
+      const whatWeSend = setupLine.getByRole("link", { name: "What we send" });
+      await expectClickable(whatWeSend);
+      await expect(
+        whatWeSend,
+        "ADR-0095 Slice 2: What we send link must point to the privacy page",
+      ).toHaveAttribute("href", PRIVACY_HREF);
+
+      const turnOffInSettings = setupLine.getByRole("button", { name: "Turn off in Settings" });
+      await expectClickable(turnOffInSettings);
+
+      await expect
+        .poll(() => recorder.bodies.map((body) => body.event), {
+          timeout: 10_000,
+          message:
+            "ADR-0095 Slice 2: first launch must send app_opened and page_opened immediately without clicking OK",
+        })
+        .toEqual(["app_opened", "page_opened"]);
+      expect(recorder.bodies.map((body) => body.properties)).toEqual([{}, { page: "chat" }]);
+      expectValidEnvelopes(recorder);
+
+      await turnOffInSettings.click();
+      await expect(
+        page.locator("[data-shell]"),
+        "ADR-0095 Slice 2: Turn off in Settings must open Settings",
+      ).toHaveAttribute("data-view", "settings");
+      const section = page.locator("[data-settings-privacy]");
+      await expect(section).toBeVisible();
+      await expect(section).toHaveAttribute("data-state", "on");
+      await expect(
+        page.locator("#settings-privacy"),
+        "ADR-0095 Slice 2: Turn off in Settings must focus the Privacy section",
+      ).toBeFocused();
+      const toggle = privacySwitch(page);
+      await expect(toggle).toBeChecked();
+      await waitForPageOpened(recorder, "settings");
+
+      await toggle.click();
+      await expect(section).toHaveAttribute("data-state", "off");
+      await expect(toggle).not.toBeChecked();
+
+      await openPage(page, "Coach");
+      await expect(
+        page.locator("[data-usage-notice]"),
+        "ADR-0095 Slice 2: turning usage sharing off must hide the Setup card usage line",
+      ).toHaveCount(0);
+
+      const countAfterOff = recorder.requests.length;
+      await openPage(page, "Settings");
+      await openPage(page, "Coach");
+      await page.waitForTimeout(QUIET_MS);
+      expect(
+        recorder.requests.length,
+        "ADR-0095 Slice 2: no usage events may be sent after turning sharing off in Settings",
+      ).toBe(countAfterOff);
+    },
+  );
+});
+
+setupTest.describe(
+  "existing usage-events.json with sharing on and noticeAcknowledged false",
+  () => {
+    setupTest.use({
+      desktopPrepareHome: async ({ playwright: _playwright }, use) => {
+        await use(
+          writeUsageState('{"schemaVersion":1,"sharing":true,"noticeAcknowledged":false}\n'),
+        );
+      },
+    });
+
+    setupTest(
+      "existing usage-events.json with noticeAcknowledged: false keeps sharing on and sends immediately",
+      async ({ firstRunDesktop, recorder }) => {
+        const { page } = firstRunDesktop;
+        await expect(page.locator('[data-coach-card="setup"]')).toBeVisible();
+        await expect(
+          page.locator('[data-usage-notice="card"]'),
+          "ADR-0095 Slice 2: unacknowledged existing state must not show the legacy usage notice card",
+        ).toHaveCount(0);
+        await expect(
+          page.locator('[data-usage-notice="setup-line"]'),
+          "ADR-0095 Slice 2: unacknowledged existing state with sharing true must show the Setup usage line",
+        ).toBeVisible();
+
+        await expect
+          .poll(() => recorder.bodies.map((body) => body.event), {
+            timeout: 10_000,
+            message:
+              "ADR-0095 Slice 2: existing sharing: true state with noticeAcknowledged: false must send immediately",
+          })
+          .toEqual(["app_opened", "page_opened"]);
+
+        await openPage(page, "Settings");
+        await expect(page.locator("[data-settings-privacy]")).toHaveAttribute("data-state", "on");
+        await expect(privacySwitch(page)).toBeChecked();
+      },
+    );
+  },
+);
+
+setupTest.describe("existing usage-events.json with sharing false", () => {
+  setupTest.use({
+    desktopPrepareHome: async ({ playwright: _playwright }, use) => {
+      await use(
+        writeUsageState('{"schemaVersion":1,"sharing":false,"noticeAcknowledged":false}\n'),
       );
-      await expectClickable(card.getByRole("link", { name: "What we send" }));
-      const turnOff = card.getByRole("button", { name: "Turn off" });
-      await expectClickable(turnOff);
-      await turnOff.click();
-      const undo = page.locator('[data-usage-notice="undo"]');
-      await expect(undo).toContainText(
-        "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
-      );
-      await expectClickable(undo.getByRole("button", { name: "Undo" }));
-      await expect(card).toHaveCount(0);
+    },
+  });
+
+  setupTest(
+    "existing usage-events.json with sharing: false stays off and hides the usage line",
+    async ({ firstRunDesktop, recorder }) => {
+      const { page } = firstRunDesktop;
+      await expect(page.locator('[data-coach-card="setup"]')).toBeVisible();
+      await expect(
+        page.locator("[data-usage-notice]"),
+        "ADR-0095 Slice 2: existing sharing: false state must hide the Setup usage line",
+      ).toHaveCount(0);
+
+      await openPage(page, "Settings");
+      await expect(page.locator("[data-settings-privacy]")).toHaveAttribute("data-state", "off");
+      await expect(privacySwitch(page)).not.toBeChecked();
+
+      await openPage(page, "Coach");
+      await expect(page.locator('[data-coach-card="setup"]')).toBeVisible();
+      await expect(
+        page.locator("[data-usage-notice]"),
+        "ADR-0095 Slice 2: existing sharing: false state must keep the Setup usage line hidden after usage state loads",
+      ).toHaveCount(0);
       await expectNothingSent(page, recorder);
     },
   );
 });
 
-test.describe("usage notice after setup", () => {
-  test("sends nothing until OK, then sends the held and new events", async ({
+test.describe("usage events on configured desktop", () => {
+  test("configured desktop sends events from launch without a notice card, sends message_sent with no conversation_started, and stops when turned off in Settings", async ({
     chatDesktop,
     recorder,
   }) => {
     const { page, coach } = chatDesktop;
-    const card = noticeCard(page);
-    await expect(card).toBeVisible();
-    await expect(card).toContainText(
-      "Like which pages you open, so we can see what to improve. Never your messages, Plan, rides or keys.",
-    );
-    await expectClickable(card.getByRole("link", { name: "What we send" }));
-    await expectClickable(card.getByRole("button", { name: "Turn off" }));
-    await expectClickable(page.getByRole("combobox", { name: "Message your coach" }));
+    await expect(
+      page.locator("[data-usage-notice]"),
+      "ADR-0095 Slice 2: configured desktop must not show a usage notice card or footer line",
+    ).toHaveCount(0);
 
-    await openPage(page, "Settings");
-    await expect(page.locator('[data-usage-notice="card"]')).toHaveCount(0);
-    await expect(privacySwitch(page)).toBeChecked();
-    await openPage(page, "Coach");
-    await expect(card).toBeVisible();
-    await expectNothingSent(page, recorder);
-
-    const ok = card.getByRole("button", { name: "OK" });
-    await expectClickable(ok);
-    await ok.click();
-    await expect(card).toHaveCount(0);
     await expect
-      .poll(() => recorder.bodies.map((body) => body.event), { timeout: 10_000 })
-      .toEqual(["app_opened", "page_opened", "page_opened", "page_opened"]);
-    expect(recorder.bodies.map((body) => body.properties)).toEqual([
-      {},
-      { page: "chat" },
-      { page: "settings" },
-      { page: "chat" },
-    ]);
+      .poll(() => recorder.bodies.map((body) => body.event), {
+        timeout: 10_000,
+        message:
+          "ADR-0095 Slice 2: configured desktop must send app_opened and page_opened from launch without clicking OK",
+      })
+      .toEqual(["app_opened", "page_opened"]);
+    expect(recorder.bodies.map((body) => body.properties)).toEqual([{}, { page: "chat" }]);
 
     const prompt = "Synthetic usage check message.";
     await page.getByRole("combobox", { name: "Message your coach" }).fill(prompt);
@@ -207,106 +378,74 @@ test.describe("usage notice after setup", () => {
     coach.emitText("Synthetic reply.");
     coach.finish("Synthetic reply.");
     await expect
-      .poll(() => recorder.bodies.map((body) => body.event).slice(4), { timeout: 10_000 })
+      .poll(() => recorder.bodies.map((body) => body.event).slice(2), {
+        timeout: 10_000,
+        message: "ADR-0095 Slice 2: sending a message must emit message_sent",
+      })
       .toEqual(["message_sent"]);
 
-    for (const [index, body] of recorder.bodies.entries()) {
-      expect(Object.keys(body).sort()).toEqual(BODY_KEYS);
-      expect(body).toMatchObject({ surface: "desktop", os: "macos" });
-      expect(typeof body.app_version).toBe("string");
-      expect(body.install_id).toMatch(/^[0-9a-f]{64}$/u);
-      expect(body.install_id).toBe(recorder.bodies[0]?.install_id);
-      expect(recorder.requests[index]).toEqual({ method: "POST", path: "/v1/events" });
-    }
+    expect(recorder.bodies.map((body) => body.event)).not.toContain("conversation_started");
     expect(JSON.stringify(recorder.bodies)).not.toContain(prompt);
     expect(JSON.stringify(recorder.bodies)).not.toContain("Synthetic reply.");
-  });
-
-  test("ADR-0093: a first message sends message_sent and no conversation_started", async ({
-    chatDesktop,
-    recorder,
-  }) => {
-    const { page, coach } = chatDesktop;
-    const ok = noticeCard(page).getByRole("button", { name: "OK" });
-    await expectClickable(ok);
-    await ok.click();
-    await expect
-      .poll(() => recorder.bodies.map((body) => body.event), { timeout: 10_000 })
-      .toEqual(["app_opened", "page_opened"]);
-
-    const prompt = "First message to the coach.";
-    await page.getByRole("combobox", { name: "Message your coach" }).fill(prompt);
-    await page.getByRole("button", { name: "Send message" }).click();
-    await coach.waitForPrompt(prompt);
-    coach.emitText("First reply.");
-    coach.finish("First reply.");
-    await expect
-      .poll(() => recorder.bodies.map((body) => body.event).slice(2), { timeout: 10_000 })
-      .toEqual(["message_sent"]);
-    expect(recorder.bodies.map((body) => body.event)).not.toContain("conversation_started");
-  });
-
-  test("drops everything held when the athlete turns it off, with Undo for 8 seconds", async ({
-    chatDesktop,
-    recorder,
-  }) => {
-    const { page } = chatDesktop;
-    const card = noticeCard(page);
-    await openPage(page, "Calendar");
-    await openPage(page, "Coach");
-    const turnOff = card.getByRole("button", { name: "Turn off" });
-    await expectClickable(turnOff);
-    await turnOff.click();
-
-    const undo = page.locator('[data-usage-notice="undo"]');
-    await expect(undo).toContainText(
-      "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
-    );
-    await expectClickable(undo.getByRole("button", { name: "Undo" }));
-    await expect(card).toHaveCount(0);
-    await page.waitForTimeout(UNDO_MS + 500);
-    await expect(undo).toHaveCount(0);
+    expectValidEnvelopes(recorder);
 
     await openPage(page, "Settings");
-    await expect(privacySwitch(page)).not.toBeChecked();
-    await expect(page.locator("[data-settings-privacy]")).toContainText(
+    const section = page.locator("[data-settings-privacy]");
+    const toggle = privacySwitch(page);
+    await expect(toggle).toBeChecked();
+    await waitForPageOpened(recorder, "settings");
+    await toggle.click();
+    await expect(section).toHaveAttribute("data-state", "off");
+    await expect(section).toContainText(
       "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
     );
+    await expect(toggle).not.toBeChecked();
+
+    const countAfterOff = recorder.requests.length;
     await openPage(page, "Calendar");
     await openPage(page, "Coach");
-    await expectNothingSent(page, recorder);
+    await page.waitForTimeout(QUIET_MS);
+    expect(
+      recorder.requests.length,
+      "ADR-0095 Slice 2: no usage events may be sent after turning sharing off in Settings",
+    ).toBe(countAfterOff);
   });
 });
 
 test.describe("usage events with ENDURAGENT_NO_USAGE_PING=1", () => {
   test.use({ usageEnv: { ENDURAGENT_NO_USAGE_PING: "1" } });
 
-  test("never claims a daily check-in once usage data is off", async ({
+  test("ENDURAGENT_NO_USAGE_PING=1 never claims a daily check-in once usage data is turned off in Settings", async ({
     chatDesktop,
     recorder,
   }) => {
     const { page } = chatDesktop;
-    const card = noticeCard(page);
-    const turnOff = card.getByRole("button", { name: "Turn off" });
-    await expectClickable(turnOff);
-    await turnOff.click();
-
-    const undo = page.locator('[data-usage-notice="undo"]');
-    await expect(undo).toHaveText(
-      /^Usage data is off\. The daily check-in is off too \(ENDURAGENT_NO_USAGE_PING=1\)\.\s*Undo$/u,
-    );
-    await expectClickable(undo.getByRole("button", { name: "Undo" }));
+    await expect(
+      page.locator("[data-usage-notice]"),
+      "ADR-0095 Slice 2: configured desktop with ENDURAGENT_NO_USAGE_PING=1 must not show a usage notice",
+    ).toHaveCount(0);
 
     await openPage(page, "Settings");
     const section = page.locator("[data-settings-privacy]");
+    const toggle = privacySwitch(page);
+    await waitForPageOpened(recorder, "settings");
+    await toggle.click();
     await expect(section).toHaveAttribute("data-state", "off");
     await expect(section).toContainText(
       "Off. The daily check-in is off too (ENDURAGENT_NO_USAGE_PING=1).",
     );
     await expect(section).not.toContainText("still sent");
     await expect(section).not.toContainText("a check-in with the app version");
-    await expect(privacySwitch(page)).not.toBeChecked();
-    await expectNothingSent(page, recorder);
+    await expect(toggle).not.toBeChecked();
+
+    const countAfterOff = recorder.requests.length;
+    await openPage(page, "Calendar");
+    await openPage(page, "Coach");
+    await page.waitForTimeout(QUIET_MS);
+    expect(
+      recorder.requests.length,
+      "ADR-0095 Slice 2: no usage events may be sent after turning sharing off with ENDURAGENT_NO_USAGE_PING=1",
+    ).toBe(countAfterOff);
   });
 });
 
@@ -314,32 +453,35 @@ for (const [variable, value] of [
   ["DO_NOT_TRACK", "1"],
   ["ENDURAGENT_TELEMETRY", "0"],
 ] as const) {
-  test.describe(`usage events with ${variable}=${value}`, () => {
-    test.use({ usageEnv: { [variable]: value } });
+  setupTest.describe(`usage events with ${variable}=${value}`, () => {
+    setupTest.use({ usageEnv: { [variable]: value } });
 
-    test("shows no notice, locks the switch off and sends nothing", async ({
-      chatDesktop,
-      recorder,
-    }) => {
-      const { page } = chatDesktop;
-      await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeVisible();
-      await expect(page.locator("[data-usage-notice]")).toHaveCount(0);
+    setupTest(
+      "hides the Setup card usage line, locks the Settings switch off and sends nothing",
+      async ({ firstRunDesktop, recorder }) => {
+        const { page } = firstRunDesktop;
+        await expect(page.locator('[data-coach-card="setup"]')).toBeVisible();
+        await expect(
+          page.locator("[data-usage-notice]"),
+          `ADR-0095 Slice 2: ${variable}=${value} must hide the Setup card usage line`,
+        ).toHaveCount(0);
 
-      await openPage(page, "Settings");
-      const section = page.locator("[data-settings-privacy]");
-      await expect(section).toHaveAttribute("data-state", "managed");
-      await expect(section).toContainText(
-        `Off because ${variable}=${value} is set on this computer. Only a daily check-in is still sent. Change it outside Enduragent.`,
-      );
-      const toggle = privacySwitch(page);
-      await expect(toggle).toBeVisible();
-      await expect(toggle).toBeDisabled();
-      await expect(toggle).not.toBeChecked();
-      await expect(page.locator("[data-usage-notice]")).toHaveCount(0);
+        await openPage(page, "Settings");
+        const section = page.locator("[data-settings-privacy]");
+        await expect(section).toHaveAttribute("data-state", "managed");
+        await expect(section).toContainText(
+          `Off because ${variable}=${value} is set on this computer. Only a daily check-in is still sent. Change it outside Enduragent.`,
+        );
+        const toggle = privacySwitch(page);
+        await expect(toggle).toBeVisible();
+        await expect(toggle).toBeDisabled();
+        await expect(toggle).not.toBeChecked();
+        await expect(page.locator("[data-usage-notice]")).toHaveCount(0);
 
-      await openPage(page, "Calendar");
-      await openPage(page, "Coach");
-      await expectNothingSent(page, recorder);
-    });
+        await openPage(page, "Coach");
+        await expect(page.locator("[data-usage-notice]")).toHaveCount(0);
+        await expectNothingSent(page, recorder);
+      },
+    );
   });
 }

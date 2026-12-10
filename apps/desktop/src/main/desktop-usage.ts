@@ -5,7 +5,6 @@ import {
   DESKTOP_USAGE_PING_OFF_VARIABLE,
   resolveUsageEventsEndpoint,
   USAGE_EVENTS_ENDPOINT_VARIABLE,
-  type DesktopUsageEvents,
   type DesktopUsageEventsStatus,
   type UsageEventsEnvironment,
 } from "@enduragent/core";
@@ -27,13 +26,9 @@ type TrustCheck = (
   window: BrowserWindow | undefined,
 ) => boolean;
 
-interface NoticeSender {
-  once(event: "destroyed", listener: () => void): unknown;
-}
-
 export interface DesktopUsage {
   view(): UsageEventsView;
-  change(change: UsageEventsChange, sender?: NoticeSender): UsageEventsView;
+  change(change: UsageEventsChange): UsageEventsView;
   installIpc(
     ipcMain: Pick<IpcMain, "handle" | "removeHandler">,
     currentWindow: () => BrowserWindow | null,
@@ -74,23 +69,9 @@ export function usageEventsView(
   return {
     canSend,
     sharing: status.sharing,
-    noticePending: canSend && status.consent === "pending",
-    noticeAcknowledged: status.noticeAcknowledged,
     lock: usageEventsLock(status, env),
     checkInOffBy: usageCheckInOffBy(env),
   };
-}
-
-function applyChange(events: DesktopUsageEvents, change: UsageEventsChange): void {
-  const acknowledge = (): void => {
-    if (events.status().gate.kind === "on") events.acknowledgeNotice();
-  };
-  if (change.kind === "sharing") {
-    events.setSharing(change.sharing);
-    if (change.acknowledge) acknowledge();
-  } else if (change.kind === "acknowledge") {
-    acknowledge();
-  }
 }
 
 export function createDesktopUsage(
@@ -115,27 +96,14 @@ export function createDesktopUsage(
     endpoint,
     request: release.request,
   });
-  const watchedSenders = new WeakSet<NoticeSender>();
   const isTrusted = input.isTrusted ?? isTrustedConnectionRequest;
   let disposeIpc: (() => void) | undefined;
-  let noticeShown = false;
   let opened = false;
   let closed = false;
   const view = (): UsageEventsView =>
     usageEventsView(events.status(), endpoint, release.environment);
-  const seenIfUnanswered = (): void => {
-    if (noticeShown && events.status().consent === "pending") events.markNoticeSeen();
-  };
-  const change = (next: UsageEventsChange, sender?: NoticeSender): UsageEventsView => {
-    if (closed) return view();
-    if (next.kind === "notice-shown" && view().noticePending) {
-      noticeShown = true;
-      if (sender !== undefined && !watchedSenders.has(sender)) {
-        watchedSenders.add(sender);
-        sender.once("destroyed", seenIfUnanswered);
-      }
-    }
-    applyChange(events, next);
+  const change = (next: UsageEventsChange): UsageEventsView => {
+    if (!closed && events.status().gate.kind === "on") events.setSharing(next.sharing);
     return view();
   };
   const recordOpened = (): void => {
@@ -163,7 +131,7 @@ export function createDesktopUsage(
         trusted(event, args, 1);
         const parsed = parseUsageEventsChange(args[0]);
         if (parsed === undefined) throw new TypeError("invalid desktop usage events request");
-        return change(parsed, event.sender);
+        return change(parsed);
       });
       ipcMain.handle(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, (event, ...args: unknown[]) => {
         trusted(event, args, 1);
@@ -180,7 +148,6 @@ export function createDesktopUsage(
     },
     close() {
       if (closed) return;
-      seenIfUnanswered();
       closed = true;
       disposeIpc?.();
       events.close();

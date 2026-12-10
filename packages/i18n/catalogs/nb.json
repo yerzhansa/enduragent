@@ -1323,13 +1323,8 @@
     },
     "usage": {
       "details": "Hva vi sender",
-      "later": "Du kan endre dette når som helst under Innstillinger › Personvern.",
-      "managed": "Bruksdata er av fordi {{variable}} er satt på denne datamaskinen.",
-      "notice": "{{product}} sender anonyme bruksdata, for eksempel hvilke sider du åpner, slik at vi ser hva vi kan forbedre. Den sender aldri meldingene dine, planen din, turene dine eller nøkler.",
-      "off": "Bruksdata er av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
-      "offNoCheckIn": "Bruksdata er av. Det daglige signalet er også av ({{variable}}).",
-      "turnOff": "Slå av",
-      "turnOn": "Slå på igjen"
+      "line": "{{product}} deler anonyme bruksdata, aldri meldingene dine, planen din, turene dine eller nøkler.",
+      "turnOffInSettings": "Slå av i Innstillinger"
     }
   },
   "shell": {
@@ -2118,17 +2113,6 @@
       },
       "label": "Samtale med treneren",
       "request": "Planforespørsel"
-    },
-    "usage": {
-      "body": "For eksempel hvilke sider du åpner, slik at vi ser hva vi kan forbedre. Aldri meldingene dine, planen din, turene dine eller nøkler.",
-      "details": "Hva vi sender",
-      "later": "Endre det når som helst under Innstillinger › Personvern.",
-      "off": "Bruksdata er av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
-      "offNoCheckIn": "Bruksdata er av. Det daglige signalet er også av ({{variable}}).",
-      "ok": "OK",
-      "title": "{{product}} sender nå anonyme bruksdata",
-      "turnOff": "Slå av",
-      "undo": "Angre"
     },
     "view": {
       "closeContext": "Lukk",

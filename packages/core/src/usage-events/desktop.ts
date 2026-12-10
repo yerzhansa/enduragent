@@ -28,15 +28,12 @@ export const DESKTOP_SHARING_SWITCH_LABEL = "Settings › Privacy";
 export interface DesktopUsageEventsStatus {
   readonly gate: UsageEventsGate;
   readonly sharing: boolean;
-  readonly noticeAcknowledged: boolean;
   readonly consent: UsageConsent;
   readonly persisted: boolean;
 }
 
 export interface DesktopUsageEvents extends UsageEventRecorder {
   status(): DesktopUsageEventsStatus;
-  acknowledgeNotice(): DesktopUsageEventsStatus;
-  markNoticeSeen(): DesktopUsageEventsStatus;
   setSharing(sharing: boolean): DesktopUsageEventsStatus;
   settled(): Promise<void>;
   stats(): UsageEventClientStats;
@@ -70,31 +67,24 @@ export function createDesktopUsageEvents(input: CreateDesktopUsageEventsInput): 
   const status = (): DesktopUsageEventsStatus => ({
     gate,
     sharing: state.sharing,
-    noticeAcknowledged: state.noticeAcknowledged,
     consent: desktopUsageConsent(gate, state),
     persisted,
   });
   const update = (next: DesktopUsageEventsState): DesktopUsageEventsStatus => {
     state = next;
-    if (!next.sharing) client.dropBuffered();
+    client.refresh();
     try {
       writeState(input.homeRoot, next);
       persisted = true;
     } catch {
       persisted = false;
     }
-    client.refresh();
     return status();
   };
   return {
     record: (event: UsageEvent) => client.record(event),
     status,
-    acknowledgeNotice: () => update({ ...state, noticeAcknowledged: true }),
-    markNoticeSeen: () => {
-      client.dropBuffered();
-      return update({ ...state, noticeAcknowledged: true });
-    },
-    setSharing: (sharing) => update({ ...state, sharing }),
+    setSharing: (sharing) => update({ sharing }),
     settled: () => client.settled(),
     stats: () => client.stats(),
     close: () => client.close(),
@@ -115,10 +105,7 @@ export function createDesktopDaemonUsage(input: {
     os: usageEventOsForPlatform(input.platform),
     endpoint: resolveUsageEventsEndpoint({ official: false, env: input.env }),
     installId: () => readOrCreateUsageInstallId(input.homeRoot),
-    consent: () => {
-      const consent = desktopUsageConsent(gate, readDesktopUsageEventsState(input.homeRoot).state);
-      return consent === "granted" ? "granted" : "denied";
-    },
+    consent: () => desktopUsageConsent(gate, readDesktopUsageEventsState(input.homeRoot).state),
     request: input.request,
   });
   return { record: (event) => client.record(event), close: () => client.close() };
@@ -147,12 +134,12 @@ export function createDesktopHostedBotUsage(input: {
     appVersion: input.appVersion,
     endpoint,
     installId: () => readOrCreateUsageInstallId(input.homeRoot),
-    consent: () => (consent() === "granted" ? "granted" : "denied"),
+    consent,
     request: input.request,
   });
   return {
     recorder: client,
-    sharing: () => endpoint !== undefined && consent() !== "denied",
+    sharing: () => endpoint !== undefined && consent() === "granted",
     usageLine: () =>
       endpoint === undefined
         ? undefined

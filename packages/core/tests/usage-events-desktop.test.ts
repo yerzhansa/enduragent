@@ -63,48 +63,106 @@ function desktop(homeRoot: string, env: Record<string, string> = {}) {
 }
 
 describe("desktop usage events", () => {
-  it("holds events in memory until the notice is shown, then sends them in order", async () => {
+  it("sends events from first launch without any notice acknowledgement", async () => {
     const root = home();
     const { events, sent } = desktop(root);
+    expect(events.status()).toMatchObject({ consent: "granted", sharing: true, persisted: true });
     events.record({ name: "app_opened" });
     events.record({ name: "page_opened", properties: { page: "calendar" } });
-    await events.settled();
-    expect(sent).toEqual([]);
-    expect(events.stats().buffered).toBe(2);
-    expect(events.status()).toMatchObject({ consent: "pending", sharing: true });
-    expect(() => readFileSync(join(root, USAGE_INSTALL_ID_FILE))).toThrow();
-
-    expect(events.acknowledgeNotice()).toMatchObject({ consent: "granted", persisted: true });
     await events.settled();
     expect(sent.map((body) => body.event)).toEqual(["app_opened", "page_opened"]);
     expect(sent[0]).toMatchObject({ surface: "desktop", os: "windows", app_version: "0.6.0" });
     expect(readDesktopUsageEventsState(root)).toEqual({
-      kind: "stored",
-      state: { sharing: true, noticeAcknowledged: true },
+      kind: "missing",
+      state: { sharing: true },
     });
   });
 
-  it("drops everything held when the athlete turns sharing off from the notice", async () => {
+  it("reads existing v1 usage-events.json with noticeAcknowledged: false and sharing: true and sends immediately", async () => {
+    const root = home();
+    writeFileSync(
+      join(root, DESKTOP_USAGE_EVENTS_STATE_FILE),
+      '{"schemaVersion":1,"sharing":true,"noticeAcknowledged":false}\n',
+    );
+    expect(readDesktopUsageEventsState(root)).toEqual({
+      kind: "stored",
+      state: { sharing: true },
+    });
+    const { events, sent } = desktop(root);
+    expect(events.status()).toMatchObject({ sharing: true, consent: "granted" });
+    events.record({ name: "app_opened" });
+    await events.settled();
+    expect(sent.map((body) => body.event)).toEqual(["app_opened"]);
+  });
+
+  it("reads existing v1 usage-events.json with noticeAcknowledged: false and sharing: false and sends nothing", async () => {
+    const root = home();
+    writeFileSync(
+      join(root, DESKTOP_USAGE_EVENTS_STATE_FILE),
+      '{"schemaVersion":1,"sharing":false,"noticeAcknowledged":false}\n',
+    );
+    expect(readDesktopUsageEventsState(root)).toEqual({
+      kind: "stored",
+      state: { sharing: false },
+    });
+    const { events, sent } = desktop(root);
+    expect(events.status()).toMatchObject({ sharing: false, consent: "denied" });
+    events.record({ name: "app_opened" });
+    await events.settled();
+    expect(sent).toEqual([]);
+  });
+
+  it("reads v1 usage-events.json without noticeAcknowledged and writes noticeAcknowledged: true for older readers", () => {
+    const root = home();
+    writeFileSync(
+      join(root, DESKTOP_USAGE_EVENTS_STATE_FILE),
+      '{"schemaVersion":1,"sharing":true}\n',
+    );
+    expect(readDesktopUsageEventsState(root)).toEqual({
+      kind: "stored",
+      state: { sharing: true },
+    });
+
+    writeDesktopUsageEventsState(root, { sharing: false });
+    expect(readFileSync(join(root, DESKTOP_USAGE_EVENTS_STATE_FILE), "utf8")).toBe(
+      '{"schemaVersion":1,"sharing":false,"noticeAcknowledged":true}\n',
+    );
+    writeDesktopUsageEventsState(root, { sharing: true });
+    expect(readFileSync(join(root, DESKTOP_USAGE_EVENTS_STATE_FILE), "utf8")).toBe(
+      '{"schemaVersion":1,"sharing":true,"noticeAcknowledged":true}\n',
+    );
+  });
+
+  it("persists turning sharing off and resumes when turned back on", async () => {
     const root = home();
     const { events, sent } = desktop(root);
-    events.record({ name: "app_opened" });
-    events.setSharing(false);
-    events.acknowledgeNotice();
+    expect(events.setSharing(false)).toMatchObject({
+      sharing: false,
+      consent: "denied",
+      persisted: true,
+    });
     events.record({ name: "message_sent" });
     await events.settled();
     expect(sent).toEqual([]);
-    expect(events.stats().buffered).toBe(0);
 
     const reopened = desktop(root);
     reopened.events.record({ name: "app_opened" });
     await reopened.events.settled();
     expect(reopened.sent).toEqual([]);
     expect(reopened.events.status()).toMatchObject({ sharing: false, consent: "denied" });
+
+    expect(reopened.events.setSharing(true)).toMatchObject({
+      sharing: true,
+      consent: "granted",
+      persisted: true,
+    });
+    reopened.events.record({ name: "plan_created" });
+    await reopened.events.settled();
+    expect(reopened.sent.map((body) => body.event)).toEqual(["plan_created"]);
   });
 
   it("drops every unsent event the moment sharing is turned off and resumes when turned back on", async () => {
     const { events, sent } = desktop(home());
-    events.acknowledgeNotice();
     events.record({ name: "conversation_started" });
     events.setSharing(false);
     events.record({ name: "message_sent" });
@@ -114,25 +172,31 @@ describe("desktop usage events", () => {
     expect(sent.map((body) => body.event)).toEqual(["plan_created"]);
   });
 
-  it("never sends held events when sharing is turned off right after the notice", async () => {
+  it("drops queued events immediately when sharing is turned off", async () => {
     const { events, sent } = desktop(home());
     for (let index = 0; index < 5; index += 1) events.record({ name: "message_sent" });
-    events.acknowledgeNotice();
     expect(events.setSharing(false).consent).toBe("denied");
     await events.settled();
     expect(sent).toEqual([]);
     expect(events.stats().outcomes).toEqual({ "dropped-denied": 5 });
   });
 
-  it("caps the in-memory buffer", async () => {
-    const { events } = desktop(home());
-    for (let index = 0; index < 105; index += 1) events.record({ name: "message_sent" });
-    expect(events.stats()).toMatchObject({ buffered: 100, outcomes: { "dropped-full": 5 } });
-  });
-
-  it("fails closed on an unreadable state file", async () => {
+  it.each([
+    "{not json",
+    "null",
+    "[]",
+    '{"schemaVersion":2,"sharing":true}',
+    '{"schemaVersion":1,"sharing":"yes"}',
+    '{"schemaVersion":1,"sharing":true,"noticeAcknowledged":"no"}',
+    '{"schemaVersion":1,"sharing":true,"extra":1}',
+    '{"schemaVersion":1,"sharing":true,"noticeAcknowledged":true,"extra":1}',
+  ])("fails closed on malformed or invalid state file %s", async (contents) => {
     const root = home();
-    writeFileSync(join(root, DESKTOP_USAGE_EVENTS_STATE_FILE), "{not json");
+    writeFileSync(join(root, DESKTOP_USAGE_EVENTS_STATE_FILE), contents);
+    expect(readDesktopUsageEventsState(root)).toEqual({
+      kind: "unreadable",
+      state: { sharing: false },
+    });
     const { events, sent } = desktop(root);
     events.record({ name: "app_opened" });
     await events.settled();
@@ -141,11 +205,9 @@ describe("desktop usage events", () => {
   });
 
   it.each([[{ CI: "true" }], [{ ENDURAGENT_TELEMETRY: "0" }], [{ DO_NOT_TRACK: "1" }]])(
-    "sends nothing when %o even after the notice",
+    "sends nothing when %o",
     async (env) => {
       const { events, sent } = desktop(home(), env);
-      events.record({ name: "app_opened" });
-      events.acknowledgeNotice();
       events.record({ name: "app_opened" });
       await events.settled();
       expect(sent).toEqual([]);
@@ -167,7 +229,6 @@ describe("desktop usage events", () => {
       },
     });
     expect(events.setSharing(false)).toMatchObject({ sharing: false, persisted: false });
-    events.acknowledgeNotice();
     events.record({ name: "app_opened" });
     await events.settled();
     expect(wire.sent).toEqual([]);
@@ -181,10 +242,9 @@ describe("desktop usage events", () => {
       env: {},
       endpoint: undefined,
     });
-    events.acknowledgeNotice();
     events.record({ name: "app_opened" });
     await events.settled();
-    expect(events.stats()).toEqual({ buffered: 0, queued: 0, outcomes: {} });
+    expect(events.stats()).toEqual({ queued: 0, outcomes: {} });
   });
 });
 
@@ -200,51 +260,37 @@ describe("desktop-hosted bot usage", () => {
     return { usage, sent: wire.sent };
   }
 
-  it("follows the Desktop switch from the shared state file", async () => {
+  it("sends immediately on first launch and follows the Desktop switch from the shared state file", async () => {
     const root = home();
     const { usage, sent } = bot(root);
-    usage.recorder.record({ name: "message_sent" });
     expect(usage.sharing()).toBe(true);
-    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
     usage.recorder.record({ name: "conversation_started" });
     await usage.settled();
     expect(sent.map((body) => body.event)).toEqual(["conversation_started"]);
     expect(sent[0]).toMatchObject({ surface: "telegram-desktop" });
     expect(sent[0]).not.toHaveProperty("os");
 
-    writeDesktopUsageEventsState(root, { sharing: false, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(root, { sharing: false });
     usage.recorder.record({ name: "message_sent" });
     await usage.settled();
     expect(sent).toHaveLength(1);
     expect(usage.sharing()).toBe(false);
-  });
-
-  it("never holds events while the notice is unanswered, so Turn off and back on sends none of them", async () => {
-    const root = home();
-    const { usage, sent } = bot(root);
-    usage.recorder.record({ name: "app_opened" });
-    usage.recorder.record({ name: "message_sent" });
-    writeDesktopUsageEventsState(root, { sharing: false, noticeAcknowledged: true });
-    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
-    usage.recorder.record({ name: "conversation_started" });
-    await usage.settled();
-    expect(sent.map((body) => body.event)).toEqual(["conversation_started"]);
     usage.close();
   });
 
   it("drops an event already queued when the Desktop switch turns off before it is sent", async () => {
     const root = home();
-    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(root, { sharing: true });
     const { usage, sent } = bot(root);
     usage.recorder.record({ name: "message_sent" });
-    writeDesktopUsageEventsState(root, { sharing: false, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(root, { sharing: false });
     await usage.settled();
     expect(sent).toEqual([]);
+    usage.close();
   });
 
   it("shares the desktop install id", async () => {
     const root = home();
-    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
     const hosted = bot(root);
     const app = desktop(root);
     hosted.usage.recorder.record({ name: "message_sent" });
@@ -255,7 +301,7 @@ describe("desktop-hosted bot usage", () => {
 
   it("sends nothing unless the loopback or official endpoint is set", async () => {
     const root = home();
-    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(root, { sharing: true });
     const usage = createDesktopHostedBotUsage({ homeRoot: root, appVersion: "0.6.0", env: {} });
     usage.recorder.record({ name: "message_sent" });
     await usage.settled();
@@ -267,7 +313,7 @@ describe("desktop-hosted bot usage", () => {
   it("writes the same usage line the self-hosted bot prints", async () => {
     const root = home();
     expect(bot(root).usage.usageLine()).toMatchObject({ key: "telegram.usage.on" });
-    writeDesktopUsageEventsState(root, { sharing: false, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(root, { sharing: false });
     expect(bot(root).usage.usageLine()).toMatchObject({
       key: "telegram.usage.off",
       vars: { variable: "Settings › Privacy" },
@@ -440,7 +486,6 @@ describe("turning sharing off mid-send", () => {
         return { status: 202 };
       },
     });
-    events.acknowledgeNotice();
     events.record({ name: "message_sent" });
     await new Promise((resolve) => setImmediate(resolve));
     events.setSharing(false);
