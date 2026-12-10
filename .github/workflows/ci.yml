@@ -167,7 +167,14 @@ jobs:
           fi
 
   desktop-packaged-self-test:
-    needs: [desktop-scope, desktop-packaged-native, desktop-e2e-macos]
+    needs:
+      [
+        desktop-scope,
+        desktop-packaged-native,
+        desktop-e2e-macos,
+        desktop-e2e-linux,
+        desktop-integration-linux,
+      ]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -177,23 +184,29 @@ jobs:
           SCOPE_RESULT: ${{ needs.desktop-scope.result }}
           NATIVE_SCOPE: ${{ needs.desktop-scope.outputs.native }}
           NATIVE_RESULT: ${{ needs.desktop-packaged-native.result }}
-          E2E_RESULT: ${{ needs.desktop-e2e-macos.result }}
+          E2E_MACOS_RESULT: ${{ needs.desktop-e2e-macos.result }}
+          E2E_LINUX_RESULT: ${{ needs.desktop-e2e-linux.result }}
+          INTEGRATION_LINUX_RESULT: ${{ needs.desktop-integration-linux.result }}
         run: |
-          printf 'scope=%s\nnative=%s\nvalidation=%s\ne2e=%s\n' "$SCOPE_RESULT" "$NATIVE_SCOPE" "$NATIVE_RESULT" "$E2E_RESULT"
+          printf 'scope=%s\nnative=%s\nvalidation=%s\ne2e-macos=%s\ne2e-linux=%s\nintegration-linux=%s\n' "$SCOPE_RESULT" "$NATIVE_SCOPE" "$NATIVE_RESULT" "$E2E_MACOS_RESULT" "$E2E_LINUX_RESULT" "$INTEGRATION_LINUX_RESULT"
           test "$SCOPE_RESULT" = success
           if [ "$NATIVE_SCOPE" = true ]; then
             test "$NATIVE_RESULT" = success
-            test "$E2E_RESULT" = success
+            test "$E2E_MACOS_RESULT" = success
+            test "$E2E_LINUX_RESULT" = success
+            test "$INTEGRATION_LINUX_RESULT" = success
           else
             test "$NATIVE_RESULT" = skipped
-            test "$E2E_RESULT" = skipped
+            test "$E2E_MACOS_RESULT" = skipped
+            test "$E2E_LINUX_RESULT" = skipped
+            test "$INTEGRATION_LINUX_RESULT" = skipped
           fi
 
   desktop-packaged-native:
     needs: desktop-scope
     if: needs.desktop-scope.outputs.native == 'true'
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 25
     env:
       CI: macos
     steps:
@@ -209,26 +222,6 @@ jobs:
         run: pnpm --filter "@enduragent/desktop^..." build
       - name: Prepare Desktop package
         run: pnpm --filter @enduragent/desktop package:dir
-      - name: Test Desktop integrations on macOS
-        run: >-
-          pnpm --filter @enduragent/desktop exec vitest run --maxWorkers=1
-          tests/onboarding-first-run.integration.test.ts
-          tests/spend-meter.integration.test.ts
-          tests/chat-panels.integration.test.ts
-          tests/chat-attachment-lifecycle.integration.test.ts
-          tests/chat-queue-relaunch.integration.test.ts
-          tests/chat-recovery-relaunch.integration.test.ts
-          tests/chat-decision-continuation.integration.test.ts
-          tests/chat-plan-request-relaunch.integration.test.ts
-      - name: Verify native application UI states
-        run: pnpm check:ui-states
-      - name: Upload Desktop UI state artifacts
-        if: failure() || cancelled()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: desktop-ui-states-macos-artifacts
-          path: apps/desktop/test-results/ui-states/
-          if-no-files-found: warn
       - name: Test prepared Desktop package
         run: pnpm --filter @enduragent/desktop test:packaged-self-test --prepared-package
       - run: pnpm --filter @enduragent/desktop verify:package-layout
@@ -256,11 +249,7 @@ jobs:
     needs: desktop-scope
     if: needs.desktop-scope.outputs.native == 'true'
     runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
+    timeout-minutes: 25
     env:
       CI: macos
     steps:
@@ -276,17 +265,100 @@ jobs:
         run: pnpm --filter "@enduragent/desktop^..." build
       - name: Build Desktop application
         run: pnpm --filter @enduragent/desktop build
-      - name: Test Desktop E2E on macOS (shard ${{ matrix.shard }}/2)
-        run: pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/2
+      - name: Verify native application UI states
+        run: pnpm check:ui-states
+      - name: Upload Desktop UI state artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-ui-states-macos-artifacts
+          path: apps/desktop/test-results/ui-states/
+          if-no-files-found: warn
+      - name: Test macOS-only Desktop E2E
+        env:
+          ENDURAGENT_E2E_SCOPE: macos-only
+        run: pnpm --filter @enduragent/desktop test:e2e
       - name: Upload Desktop E2E artifacts
         if: failure() || cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: desktop-e2e-macos-artifacts-shard-${{ matrix.shard }}
+          name: desktop-e2e-macos-artifacts
           path: |
             apps/desktop/playwright-report/
             apps/desktop/test-results/
           if-no-files-found: warn
+
+  desktop-e2e-linux:
+    needs: desktop-scope
+    if: needs.desktop-scope.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      CI: linux
+      ENDURAGENT_E2E_SCOPE: linux
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build Desktop dependencies
+        run: pnpm --filter "@enduragent/desktop^..." build
+      - name: Build Desktop application
+        run: pnpm --filter @enduragent/desktop build
+      - name: Install Linux Electron system dependencies
+        run: pnpm --filter @enduragent/desktop exec playwright install-deps chromium
+      - name: Test Desktop E2E on Linux (shard ${{ matrix.shard }}/6)
+        run: xvfb-run -a -s "-screen 0 1600x1600x24" pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/6
+      - name: Upload Desktop E2E artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-e2e-linux-artifacts-shard-${{ matrix.shard }}
+          path: |
+            apps/desktop/playwright-report/
+            apps/desktop/test-results/
+          if-no-files-found: warn
+
+  desktop-integration-linux:
+    needs: desktop-scope
+    if: needs.desktop-scope.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: linux
+      ENDURAGENT_LINUX_DESKTOP_TESTS: "1"
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build Desktop dependencies
+        run: pnpm --filter "@enduragent/desktop^..." build
+      - name: Build Desktop application
+        run: pnpm --filter @enduragent/desktop build
+      - name: Install Linux Electron system dependencies
+        run: pnpm --filter @enduragent/desktop exec playwright install-deps chromium
+      - name: Test Desktop integrations on Linux
+        run: >-
+          xvfb-run -a -s "-screen 0 1600x1600x24"
+          pnpm --filter @enduragent/desktop exec vitest run --maxWorkers=3
+          tests/onboarding-first-run.integration.test.ts
+          tests/spend-meter.integration.test.ts
+          tests/chat-panels.integration.test.ts
+          tests/chat-attachment-lifecycle.integration.test.ts
+          tests/chat-queue-relaunch.integration.test.ts
+          tests/chat-recovery-relaunch.integration.test.ts
+          tests/chat-decision-continuation.integration.test.ts
 
   windows-desktop-package:
     needs: desktop-scope

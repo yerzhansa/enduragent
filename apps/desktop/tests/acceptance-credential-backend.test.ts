@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   acceptanceCredentialBackendForApp,
   createAcceptanceKeychainTransport,
+  createAcceptanceSafeStorage,
   resolveAcceptanceCredentialBackend,
   seedAcceptanceCredentials,
 } from "../src/main/acceptance-credential-backend.js";
@@ -285,5 +286,37 @@ describe("file-backed acceptance key transport", () => {
     if (!rotated.ok || rotated.op !== "create-key") throw new Error("key was not rotated");
     expect(rotated.key.equals(original)).toBe(false);
     original.fill(0);
+  });
+});
+
+describe("in-memory acceptance safeStorage", () => {
+  it("encrypts and decrypts with the in-memory key and refuses mismatched keys", () => {
+    const first = resolveAcceptanceCredentialBackend({
+      isPackaged: false,
+      hidden: true,
+      backend: "memory",
+      appName: "Enduragent",
+      appPath: "/tmp/enduragent",
+      userDataPath,
+      disposableContext: true,
+    });
+    const second = resolveAcceptanceCredentialBackend({
+      isPackaged: false,
+      hidden: true,
+      backend: "memory",
+      appName: "Enduragent",
+      appPath: "/tmp/enduragent",
+      userDataPath,
+      disposableContext: true,
+    });
+    if (first === undefined || second === undefined) throw new Error("expected memory backends");
+    const storageA = createAcceptanceSafeStorage(first);
+    const storageB = createAcceptanceSafeStorage(second);
+    expect(storageA.isEncryptionAvailable()).toBe(true);
+    expect(storageA.getSelectedStorageBackend?.()).toBe("acceptance_memory");
+    const sealed = storageA.encryptString("sk-test-secret");
+    expect(sealed.includes(Buffer.from("sk-test-secret"))).toBe(false);
+    expect(storageA.decryptString(sealed)).toBe("sk-test-secret");
+    expect(() => storageB.decryptString(sealed)).toThrow();
   });
 });

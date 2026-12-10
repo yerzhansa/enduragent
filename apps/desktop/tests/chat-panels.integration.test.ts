@@ -733,7 +733,10 @@ afterEach(async () => {
   );
 });
 
-describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat panels", () => {
+describe.skipIf(
+  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
+    !hasLoopback,
+)("desktop chat panels", () => {
   it("keeps a draft visible and clears its truthful save warning after recovery", async () => {
     const evidencePath = process.env.PR1048_DRAFT_EVIDENCE_PATH;
     const { fixture, calls } = await launch({

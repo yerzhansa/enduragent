@@ -1130,139 +1130,139 @@ afterEach(async () => {
   if (failures.length > 0) throw new AggregateError(failures, "desktop fixture cleanup failed");
 });
 
-describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
-  "Chat attachment production lifecycle",
-  () => {
-    it("preserves one canonical import, retry summaries and incompatible drafts", async () => {
-      if (qaEvidenceDir !== undefined) {
-        await mkdir(qaEvidenceDir, { recursive: true, mode: 0o700 });
-        if ((await readdir(qaEvidenceDir)).length > 0) {
-          throw new Error("visible QA evidence directory must be empty");
-        }
+describe.skipIf(
+  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
+    !hasLoopback,
+)("Chat attachment production lifecycle", () => {
+  it("preserves one canonical import, retry summaries and incompatible drafts", async () => {
+    if (qaEvidenceDir !== undefined) {
+      await mkdir(qaEvidenceDir, { recursive: true, mode: 0o700 });
+      if ((await readdir(qaEvidenceDir)).length > 0) {
+        throw new Error("visible QA evidence directory must be empty");
       }
-      const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-attachment-lifecycle-"));
-      scratchPaths.push(scratch);
-      const backend = new AttachmentLifecycleBackend(
-        join(scratch, "training.sqlite"),
-        join(scratch, "conversation"),
-        join(scratch, "attachments"),
-      );
-      backends.push(backend);
-      await backend.open();
-      await backend.seedActivityDraft();
+    }
+    const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-attachment-lifecycle-"));
+    scratchPaths.push(scratch);
+    const backend = new AttachmentLifecycleBackend(
+      join(scratch, "training.sqlite"),
+      join(scratch, "conversation"),
+      join(scratch, "attachments"),
+    );
+    backends.push(backend);
+    await backend.open();
+    await backend.seedActivityDraft();
 
-      expect(await backend.snapshot()).toMatchObject({
-        training: { count: 0, sport: null, localDateKey: 0 },
-        activityStatus: "ready",
-        draft: { text: "", attachments: [{ name: activityName, status: "ready" }] },
-        queue: { count: 0, retryRequired: false },
-        coachCalls: 0,
-      });
+    expect(await backend.snapshot()).toMatchObject({
+      training: { count: 0, sport: null, localDateKey: 0 },
+      activityStatus: "ready",
+      draft: { text: "", attachments: [{ name: activityName, status: "ready" }] },
+      queue: { count: 0, retryRequired: false },
+      coachCalls: 0,
+    });
 
-      const fixture = await launchDesktopFixture({
-        script: backend.script,
-        token,
-        width: 1180,
-        height: 820,
-        colorScheme: "light",
-        reducedMotion: true,
-        hidden: qaEvidenceDir === undefined,
-        routeChatAttachmentComposer: true,
-      });
-      fixtures.push(fixture);
+    const fixture = await launchDesktopFixture({
+      script: backend.script,
+      token,
+      width: 1180,
+      height: 820,
+      colorScheme: "light",
+      reducedMotion: true,
+      hidden: qaEvidenceDir === undefined,
+      routeChatAttachmentComposer: true,
+    });
+    fixtures.push(fixture);
 
-      expect(await waitForActivityDraft(fixture)).toEqual({
-        draft: "",
-        attachmentCount: 1,
-        sendDisabled: false,
-      });
-      expect((await backend.snapshot()).training.count).toBe(0);
-      await captureQaEvidence(fixture, "01-pre-send-activity-draft");
+    expect(await waitForActivityDraft(fixture)).toEqual({
+      draft: "",
+      attachmentCount: 1,
+      sendDisabled: false,
+    });
+    expect((await backend.snapshot()).training.count).toBe(0);
+    await captureQaEvidence(fixture, "01-pre-send-activity-draft");
 
-      expect(await sendAndWaitForInterruption(fixture)).toEqual({
-        retryCount: 1,
-        athleteAttachmentCount: 1,
-        partialCount: 1,
-      });
-      expect(await backend.snapshot()).toMatchObject({
-        training: { count: 1, sport: "cycling", localDateKey: 19980704 },
-        activityStatus: "imported",
-        draft: null,
-        transcript: [
-          { coachText: partialText, delivery: "interrupted", attachments: [activityName] },
-        ],
-        queue: { count: 1, retryRequired: true },
-        coachCalls: 1,
-      });
+    expect(await sendAndWaitForInterruption(fixture)).toEqual({
+      retryCount: 1,
+      athleteAttachmentCount: 1,
+      partialCount: 1,
+    });
+    expect(await backend.snapshot()).toMatchObject({
+      training: { count: 1, sport: "cycling", localDateKey: 19980704 },
+      activityStatus: "imported",
+      draft: null,
+      transcript: [
+        { coachText: partialText, delivery: "interrupted", attachments: [activityName] },
+      ],
+      queue: { count: 1, retryRequired: true },
+      coachCalls: 1,
+    });
 
-      await fixture.relaunch(() => backend.reopen());
-      expect(await readRetrySurface(fixture)).toEqual({
-        retryCount: 1,
-        athleteAttachmentCount: 1,
-        partialCount: 1,
-      });
-      await captureQaEvidence(fixture, "02-restored-retry-required");
-      expect(await retryAndReadCompleted(fixture)).toEqual({
-        retryCount: 0,
-        athleteAttachmentCount: 1,
-        completedCount: 1,
-      });
-      expect(await backend.snapshot()).toMatchObject({
-        training: { count: 1, sport: "cycling", localDateKey: 19980704 },
-        activityStatus: "sent",
-        queue: { count: 0, retryRequired: false },
-        coachCalls: 2,
-      });
-      await captureQaEvidence(fixture, "03-completed-live");
+    await fixture.relaunch(() => backend.reopen());
+    expect(await readRetrySurface(fixture)).toEqual({
+      retryCount: 1,
+      athleteAttachmentCount: 1,
+      partialCount: 1,
+    });
+    await captureQaEvidence(fixture, "02-restored-retry-required");
+    expect(await retryAndReadCompleted(fixture)).toEqual({
+      retryCount: 0,
+      athleteAttachmentCount: 1,
+      completedCount: 1,
+    });
+    expect(await backend.snapshot()).toMatchObject({
+      training: { count: 1, sport: "cycling", localDateKey: 19980704 },
+      activityStatus: "sent",
+      queue: { count: 0, retryRequired: false },
+      coachCalls: 2,
+    });
+    await captureQaEvidence(fixture, "03-completed-live");
 
-      await fixture.relaunch(() => backend.reopen());
-      expect(await readCompletedSurface(fixture)).toEqual({
-        athleteAttachmentCount: 1,
-        partialCount: 0,
-        completedCount: 1,
-      });
-      expect((await backend.snapshot()).coachCalls).toBe(2);
-      await captureQaEvidence(fixture, "04-completed-clean-relaunch");
+    await fixture.relaunch(() => backend.reopen());
+    expect(await readCompletedSurface(fixture)).toEqual({
+      athleteAttachmentCount: 1,
+      partialCount: 0,
+      completedCount: 1,
+    });
+    expect((await backend.snapshot()).coachCalls).toBe(2);
+    await captureQaEvidence(fixture, "04-completed-clean-relaunch");
 
-      await backend.seedImageDraft();
-      expect(await backend.snapshot()).toMatchObject({
-        draft: {
-          text: imageDraftText,
-          attachments: [{ name: imageName, status: "ready" }],
-        },
-      });
-      await fixture.relaunch(() => backend.reopen());
-      expect(await readImageDraft(fixture)).toEqual({
-        draft: imageDraftText,
-        imageCount: 1,
-        ready: true,
-        activityTranscriptCount: 1,
-      });
-      await captureQaEvidence(fixture, "05-restored-image-draft");
+    await backend.seedImageDraft();
+    expect(await backend.snapshot()).toMatchObject({
+      draft: {
+        text: imageDraftText,
+        attachments: [{ name: imageName, status: "ready" }],
+      },
+    });
+    await fixture.relaunch(() => backend.reopen());
+    expect(await readImageDraft(fixture)).toEqual({
+      draft: imageDraftText,
+      imageCount: 1,
+      ready: true,
+      activityTranscriptCount: 1,
+    });
+    await captureQaEvidence(fixture, "05-restored-image-draft");
 
-      backend.exposeProviderSettings();
-      expect(await storeSyntheticOpenAiKey(fixture)).toEqual({
-        slot: "openai",
-        status: "configured",
-        runtimeReady: true,
-      });
-      expect(await switchModelAndReadBlockedDraft(fixture)).toEqual({
-        blocked: true,
-        settingsActionCount: 1,
-        draft: imageDraftText,
-      });
-      expect(await backend.snapshot()).toMatchObject({
-        activeModel: incompatibleModel,
-        draft: {
-          text: imageDraftText,
-          attachments: [{ name: imageName, status: "blocked" }],
-        },
-        training: { count: 1, sport: "cycling", localDateKey: 19980704 },
-      });
-      await captureQaEvidence(fixture, "06-incompatible-model-blocked");
+    backend.exposeProviderSettings();
+    expect(await storeSyntheticOpenAiKey(fixture)).toEqual({
+      slot: "openai",
+      status: "configured",
+      runtimeReady: true,
+    });
+    expect(await switchModelAndReadBlockedDraft(fixture)).toEqual({
+      blocked: true,
+      settingsActionCount: 1,
+      draft: imageDraftText,
+    });
+    expect(await backend.snapshot()).toMatchObject({
+      activeModel: incompatibleModel,
+      draft: {
+        text: imageDraftText,
+        attachments: [{ name: imageName, status: "blocked" }],
+      },
+      training: { count: 1, sport: "cycling", localDateKey: 19980704 },
+    });
+    await captureQaEvidence(fixture, "06-incompatible-model-blocked");
 
-      expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-      fixtures.splice(fixtures.indexOf(fixture), 1);
-    }, 120_000);
-  },
-);
+    expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
+    fixtures.splice(fixtures.indexOf(fixture), 1);
+  }, 120_000);
+});

@@ -532,7 +532,10 @@ afterEach(async () => {
   await Promise.all(scratch.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
-describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop spend meter", () => {
+describe.skipIf(
+  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
+    !hasLoopback,
+)("desktop spend meter", () => {
   it("counts the coach's failed provider calls in today's spend with their known usage", async () => {
     const root = await mkdtemp(join(await realpath(tmpdir()), "spend-live-"));
     scratch.push(root);

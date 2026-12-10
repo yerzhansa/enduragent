@@ -18,6 +18,7 @@ describe("Desktop fixture launch arguments", () => {
   it.each(["true", "1", "false"])("uses sandbox-free basic storage on Linux with CI=%s", (ci) => {
     expect(desktopFixtureLaunchArgs("linux", ci)).toEqual([
       "--no-sandbox",
+      "--disable-dev-shm-usage",
       "--password-store=basic",
     ]);
   });
