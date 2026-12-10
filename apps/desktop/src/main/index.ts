@@ -4,8 +4,8 @@ import { readPreferredSystemLanguages } from "./system-languages.js";
 import { bindDevelopmentUserData } from "./development-user-data.js";
 import { bindWindowsUserData } from "./windows-user-data.js";
 import {
-  createAcceptanceKeychainTransport,
   acceptanceCredentialBackendForApp,
+  acceptanceCredentialEncryptionPorts,
   seedAcceptanceCredentials,
 } from "./acceptance-credential-backend.js";
 import { realpath, writeFile } from "node:fs/promises";
@@ -537,13 +537,12 @@ async function runDesktop(): Promise<void> {
         resourcesPath: process.resourcesPath,
         applicationPath: app.getAppPath(),
       },
-      safeStorage,
+      ...acceptanceCredentialEncryptionPorts(
+        acceptanceCredentialBackend,
+        process.platform,
+        safeStorage,
+      ),
       serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
-      ...(acceptanceCredentialBackend !== undefined
-        ? {
-            createTransport: () => createAcceptanceKeychainTransport(acceptanceCredentialBackend),
-          }
-        : {}),
     });
     const prepareCredentialEnvelopeWrite = (proof: CredentialEnvelopeLockProof): Promise<void> =>
       credentialEncryption.prepareEnvelopeWrite(proof);
@@ -1254,7 +1253,7 @@ async function runDesktop(): Promise<void> {
             if (created.isMinimized()) created.restore();
             created.show();
             created.focus();
-          }
+          } else if (process.platform === "linux" && !app.isPackaged) created.showInactive();
           return created;
         })()
           .catch((error: unknown) => {
