@@ -805,7 +805,11 @@ describe.skipIf(
         }
         run.click();
         const deadline = Date.now() + 5000;
-        while (document.querySelector("section.chat-queue") !== null && Date.now() < deadline) {
+        while (
+          (document.querySelector("section.chat-queue") !== null ||
+            document.querySelector(".conversation")?.getAttribute("data-chat-status") !== "idle") &&
+          Date.now() < deadline
+        ) {
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
       `);
