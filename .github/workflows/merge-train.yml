@@ -24,7 +24,8 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       github.event.action != 'labeled' ||
-      github.event.label.name == 'merge-train'
+      github.event.label.name == 'merge-train' ||
+      github.event.label.name == 'fix-main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -32,16 +33,41 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN || secrets.GITHUB_TOKEN }}
           HAS_CUSTOM_TOKEN: ${{ secrets.MERGE_TRAIN_TOKEN != '' }}
+          MERGE_TRAIN_PAUSED: ${{ vars.MERGE_TRAIN_PAUSED }}
           REPO: ${{ github.repository }}
           REPO_OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
 
+          if [ "${MERGE_TRAIN_PAUSED:-}" = "true" ]; then
+            echo "::notice::Merge train paused via MERGE_TRAIN_PAUSED=true. Skipping queue."
+            exit 0
+          fi
+
+          MAIN_CI_JSON=$(gh run list -R "$REPO" --workflow ci.yml --branch main --status completed --limit 1 --json conclusion,headSha)
+          MAIN_CI_COUNT=$(printf '%s' "$MAIN_CI_JSON" | jq -r 'length')
+          MAIN_CI_CONCLUSION=$(printf '%s' "$MAIN_CI_JSON" | jq -r '.[0].conclusion // "" | ascii_downcase')
+          MAIN_CI_SHA=$(printf '%s' "$MAIN_CI_JSON" | jq -r '.[0].headSha // "unknown"')
+
+          MAIN_IS_RED="false"
+          if [ "$MAIN_CI_COUNT" -gt 0 ]; then
+            case "$MAIN_CI_CONCLUSION" in
+              success|neutral|skipped)
+                ;;
+              failure|timed_out|cancelled|startup_failure|action_required|*)
+                MAIN_IS_RED="true"
+                echo "::warning::Latest completed CI run on main ($MAIN_CI_SHA) concluded with '${MAIN_CI_CONCLUSION:-unknown}'. Restricting merge-train to PRs labeled 'fix-main'."
+                ;;
+            esac
+          fi
+
           # Collect FIFO queue of open non-draft owner PRs labeled "merge-train" (never Version Packages)
           QUEUE_JSON=$(gh pr list -R "$REPO" --state open --label merge-train --limit 30 \
-            --json number,title,isDraft,headRefName,baseRefName,createdAt,author)
+            --json number,title,isDraft,headRefName,baseRefName,createdAt,author,labels)
 
-          PR_NUMBERS=$(printf '%s' "$QUEUE_JSON" | jq -r --arg owner "$REPO_OWNER" '
+          PR_NUMBERS=$(printf '%s' "$QUEUE_JSON" | jq -r \
+            --arg owner "$REPO_OWNER" \
+            --arg main_is_red "$MAIN_IS_RED" '
             map(select(
               .isDraft == false
               and .baseRefName == "main"
@@ -49,13 +75,18 @@ jobs:
               and (.title | startswith("Version Packages") | not)
               and (.author.login == $owner)
               and ((.author.is_bot // false) | not)
+              and ($main_is_red != "true" or ((.labels // []) | any(.name == "fix-main")))
             ))
             | sort_by(.createdAt)
             | .[].number
           ')
 
           if [ -z "$PR_NUMBERS" ]; then
-            echo "Merge train queue is empty."
+            if [ "$MAIN_IS_RED" = "true" ]; then
+              echo "Merge train halted while main is red (${MAIN_CI_CONCLUSION:-unknown}); no eligible fix-main PRs in queue."
+            else
+              echo "Merge train queue is empty."
+            fi
             exit 0
           fi
 
@@ -96,9 +127,19 @@ jobs:
             if [ "$STATE" = "CLEAN" ] && [ "$REQ_COUNT" -ge 4 ] && [ "$REQ_PENDING" -eq 0 ]; then
               echo "PR #$NUM is CLEAN and all required checks passed — squash-merging!"
               gh pr merge "$NUM" -R "$REPO" --squash --delete-branch
-              # When using default GITHUB_TOKEN, push:main will not auto-trigger the next train run; dispatch next pass explicitly.
+              # When using default GITHUB_TOKEN, push:main will not auto-trigger downstream workflows; dispatch them explicitly.
               if [ "$HAS_CUSTOM_TOKEN" != "true" ]; then
-                gh workflow run merge-train.yml -R "$REPO" --ref main || true
+                DISPATCH_FAILED=0
+                for WF in ci.yml version-pr.yml merge-train.yml; do
+                  if ! gh workflow run "$WF" -R "$REPO" --ref main; then
+                    echo "::warning::Failed to dispatch $WF on main after merging PR #$NUM."
+                    DISPATCH_FAILED=1
+                  fi
+                done
+                if [ "$DISPATCH_FAILED" -ne 0 ]; then
+                  echo "::error::One or more post-merge workflow dispatches failed after merging PR #$NUM."
+                  exit 1
+                fi
               fi
               exit 0
             fi
