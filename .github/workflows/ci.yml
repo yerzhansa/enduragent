@@ -56,6 +56,9 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Verify release PR has no unconsumed changesets
+        if: github.event_name == 'pull_request' && github.head_ref == 'changeset-release/main'
+        run: node tools/check-release-changesets.ts
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
         env:

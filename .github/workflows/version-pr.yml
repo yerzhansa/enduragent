@@ -55,6 +55,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      - name: Verify no unconsumed changesets remain
+        run: |
+          set -euo pipefail
+          node tools/check-release-changesets.ts
       - name: Tag changed npm packages and dispatch protected-main preparation
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -133,6 +137,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      - name: Verify no unconsumed changesets remain
+        run: |
+          set -euo pipefail
+          node tools/check-release-changesets.ts
       - name: Dispatch desktop release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

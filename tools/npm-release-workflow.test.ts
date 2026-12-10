@@ -68,6 +68,7 @@ function runCoordinator(options: {
   tagDepth?: number;
   tagLookupFails?: boolean;
   dispatchFails?: boolean;
+  unconsumedChangesets?: readonly string[];
 }) {
   const directory = mkdtempSync(join(tmpdir(), "npm-coordinator-"));
   directories.push(directory);
@@ -123,6 +124,17 @@ console.log(field.slice(1).split(".").reduce((value, key) => value[key], JSON.pa
     const target = join(directory, "packages", name);
     mkdirSync(target, { recursive: true });
     writeFileSync(join(target, "package.json"), JSON.stringify(contents));
+  }
+  mkdirSync(join(directory, "tools"), { recursive: true });
+  symlinkSync(
+    join(repositoryRoot, "tools/check-release-changesets.ts"),
+    join(directory, "tools/check-release-changesets.ts"),
+  );
+  if (options.unconsumedChangesets !== undefined && options.unconsumedChangesets.length > 0) {
+    mkdirSync(join(directory, ".changeset"), { recursive: true });
+    for (const filename of options.unconsumedChangesets) {
+      writeFileSync(join(directory, ".changeset", filename), "---\n---\n\nUnconsumed.\n");
+    }
   }
   const result = spawnSync("/bin/bash", ["-c", script(job(coordinator, "package-coordinator"))], {
     cwd: directory,
@@ -249,6 +261,19 @@ describe("npm package coordinator dispatch", { timeout: 30_000 }, () => {
     expect(result.status).not.toBe(0);
     expect(result.stdout).toContain("after bounded retries");
     expect(calls.filter((call) => call[0] === "gh" && call[1] === "workflow")).toHaveLength(6);
+  });
+
+  it("refuses to tag or dispatch when unconsumed changesets remain", () => {
+    const { result, calls } = runCoordinator({
+      unconsumedChangesets: [
+        "open-on-coach-no-setup-gate.md",
+        "flexible-plan-change-totals.md",
+      ],
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(".changeset/open-on-coach-no-setup-gate.md");
+    expect(result.stderr).toContain(".changeset/flexible-plan-change-totals.md");
+    expect(calls).toEqual([]);
   });
 });
 
