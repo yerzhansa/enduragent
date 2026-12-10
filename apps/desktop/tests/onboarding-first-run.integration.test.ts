@@ -261,7 +261,10 @@ afterEach(async () => {
   await Promise.all(fixtures.splice(0).map((fixture) => fixture.close()));
 });
 
-describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live", () => {
+describe.skipIf(
+  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
+    !hasLoopback,
+)("onboarding live", () => {
   it.each([
     { width: 1440, height: 900, colorScheme: "light", reducedMotion: false },
     { width: 800, height: 700, colorScheme: "dark", reducedMotion: true },

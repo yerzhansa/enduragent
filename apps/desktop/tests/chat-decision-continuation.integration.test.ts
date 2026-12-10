@@ -957,272 +957,270 @@ afterEach(async () => {
   );
 });
 
-describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
-  "Chat decision continuation relaunch",
-  () => {
-    it(
-      "stops, restores, reconnects, and completes one durable decision continuation",
-      async () => {
-        const scratch = await mkdtemp(
-          join(await realpath(tmpdir()), "chat-decision-continuation-"),
-        );
-        scratchPaths.push(scratch);
-        const backend = new DecisionContinuationBackend(
-          join(scratch, "decision.sqlite"),
-          join(scratch, "conversation"),
-        );
-        backends.push(backend);
-        await backend.open();
-        expect(await backend.seedDecision()).toMatchObject({
-          status: "unanswered",
-          decisionId,
-          messageId: decisionMessageId,
-        });
+describe.skipIf(
+  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
+    !hasLoopback,
+)("Chat decision continuation relaunch", () => {
+  it(
+    "stops, restores, reconnects, and completes one durable decision continuation",
+    async () => {
+      const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-decision-continuation-"));
+      scratchPaths.push(scratch);
+      const backend = new DecisionContinuationBackend(
+        join(scratch, "decision.sqlite"),
+        join(scratch, "conversation"),
+      );
+      backends.push(backend);
+      await backend.open();
+      expect(await backend.seedDecision()).toMatchObject({
+        status: "unanswered",
+        decisionId,
+        messageId: decisionMessageId,
+      });
 
-        const fixture = await launchDesktopFixture({
-          script: backend.script,
-          token,
-          width: 1180,
-          height: 820,
-          colorScheme: "light",
-          reducedMotion: true,
-          hidden: process.env.DEC_02_VISIBLE === "1" ? false : true,
-          routeChatAttachmentComposer: true,
-        });
-        fixtures.push(fixture);
+      const fixture = await launchDesktopFixture({
+        script: backend.script,
+        token,
+        width: 1180,
+        height: 820,
+        colorScheme: "light",
+        reducedMotion: true,
+        hidden: process.env.DEC_02_VISIBLE === "1" ? false : true,
+        routeChatAttachmentComposer: true,
+      });
+      fixtures.push(fixture);
 
-        expect(await readDecisionPrompt(fixture)).toEqual({
-          questionCount: 1,
-          recommendedCount: 1,
-          sendDisabled: true,
-          inputDisabled: false,
-        });
-        expect(await chooseAndReadPartial(fixture)).toEqual({
-          partialCount: 1,
-          stopCount: 1,
-          status: "streaming",
-          choiceCount: 0,
-        });
-        expect((await backend.snapshot()).decision).toMatchObject({
-          status: "answered",
+      expect(await readDecisionPrompt(fixture)).toEqual({
+        questionCount: 1,
+        recommendedCount: 1,
+        sendDisabled: true,
+        inputDisabled: false,
+      });
+      expect(await chooseAndReadPartial(fixture)).toEqual({
+        partialCount: 1,
+        stopCount: 1,
+        status: "streaming",
+        choiceCount: 0,
+      });
+      expect((await backend.snapshot()).decision).toMatchObject({
+        status: "answered",
+        decisionId,
+        answer: { kind: "option", optionId: "recovery" },
+        consequence: choiceConsequence,
+        continuation: { status: "pending", continuationId },
+      });
+
+      expect(await stopAndReadInterrupted(fixture)).toEqual({
+        stoppedCopyCount: 1,
+        status: "interrupted",
+        partialDelivery: "interrupted",
+        athleteCount: 1,
+        blankAthleteCount: 0,
+        choiceCount: 0,
+        genericRetryCount: 0,
+        decisionRetryCount: 1,
+        prematureReopenCopyCount: 0,
+        busyRecoveryCount: 0,
+        attachmentErrorCount: 0,
+      });
+      await checkpoint(fixture, "dec-02-stopped-continuation");
+      const interrupted = await backend.snapshot();
+      expect(interrupted.decision).toMatchObject({
+        status: "answered",
+        decisionId,
+        continuation: { status: "pending", continuationId },
+      });
+      expect(interrupted.entries).toMatchObject([
+        {
+          kind: "decision-requested",
+          athleteText,
+          decision: { decisionId, messageId: decisionMessageId },
+        },
+        {
+          kind: "decision-answered",
           decisionId,
+          continuationId,
           answer: { kind: "option", optionId: "recovery" },
-          consequence: choiceConsequence,
-          continuation: { status: "pending", continuationId },
-        });
-
-        expect(await stopAndReadInterrupted(fixture)).toEqual({
-          stoppedCopyCount: 1,
-          status: "interrupted",
-          partialDelivery: "interrupted",
-          athleteCount: 1,
-          blankAthleteCount: 0,
-          choiceCount: 0,
-          genericRetryCount: 0,
-          decisionRetryCount: 1,
-          prematureReopenCopyCount: 0,
-          busyRecoveryCount: 0,
-          attachmentErrorCount: 0,
-        });
-        await checkpoint(fixture, "dec-02-stopped-continuation");
-        const interrupted = await backend.snapshot();
-        expect(interrupted.decision).toMatchObject({
-          status: "answered",
-          decisionId,
-          continuation: { status: "pending", continuationId },
-        });
-        expect(interrupted.entries).toMatchObject([
-          {
-            kind: "decision-requested",
-            athleteText,
-            decision: { decisionId, messageId: decisionMessageId },
-          },
-          {
-            kind: "decision-answered",
-            decisionId,
-            continuationId,
-            answer: { kind: "option", optionId: "recovery" },
-          },
-          {
-            kind: "turn",
-            turnId: interruptedTurnId,
-            athleteText: "",
-            coachText: partialText,
-            delivery: "interrupted",
-          },
-        ]);
-        expect(backend.providerCalls).toBe(1);
-
-        await fixture.relaunch(() => backend.reopen(2));
-        const failedLoad = await readLoadFailure(fixture);
-        await checkpoint(fixture, "dec-02-reconnect-required");
-        expect(failedLoad).toEqual({
-          reconnectCount: 1,
-          loadFailureCount: 1,
-          sendDisabled: true,
-          inputDisabled: false,
-          choiceCount: 0,
-          athleteCount: 1,
-          blankAthleteCount: 0,
-          partialCount: 1,
-          partialDelivery: "interrupted",
-          attachmentErrorCount: 0,
-        });
-        expect(backend.decisionLoadFailures).toBe(2);
-        expect(backend.providerCalls).toBe(1);
-        expect(backend.calls.filter(({ method }) => method === "resumeCoachDecision")).toHaveLength(
-          0,
-        );
-
-        const completedSurface = await reconnectAndReadCompleted(fixture);
-        await checkpoint(fixture, "dec-02-resumed-continuation");
-        expect(completedSurface).toEqual({
-          partialCount: 1,
-          completedCount: 1,
-          partialDelivery: "interrupted",
-          completedDelivery: "complete",
-          athleteCount: 1,
-          blankAthleteCount: 0,
-          choiceCount: 1,
-          consequenceCount: 1,
-          sendDisabled: false,
-          reconnectCount: 0,
-          timelineOrder: ["athlete", "partial", "choice", "completed"],
-          attachmentErrorCount: 0,
-        });
-        const completed = await backend.snapshot();
-        expect(completed.decision).toMatchObject({
-          status: "answered",
-          decisionId,
-          continuation: {
-            status: "completed",
-            continuationId,
-            turnId: resumedTurnId,
-            coachText: completedText,
-          },
-        });
-        expect(completed.entries).toMatchObject([
-          { kind: "decision-requested", decision: { decisionId } },
-          { kind: "decision-answered", decisionId, continuationId },
-          { kind: "turn", turnId: interruptedTurnId, delivery: "interrupted" },
-          {
-            kind: "decision-continuation-completed",
-            decisionId,
-            continuationId,
-            turnId: resumedTurnId,
-            coachText: completedText,
-          },
-        ]);
-        expect(backend.providerCalls).toBe(2);
-
-        await fixture.relaunch(() => backend.reopen(0));
-        const cleanRelaunch = await readCompleted(fixture);
-        await checkpoint(fixture, "dec-02-clean-relaunch");
-        expect(cleanRelaunch).toEqual(completedSurface);
-        expect((await backend.snapshot()).decision).toEqual(completed.decision);
-        expect(backend.providerCalls).toBe(2);
-        expect(backend.decisionLoadFailures).toBe(2);
-
-        const answerCalls = backend.calls.filter(({ method }) => method === "answerCoachDecision");
-        const stopCalls = backend.calls.filter(({ method }) => method === "stopChat");
-        const resumeCalls = backend.calls.filter(({ method }) => method === "resumeCoachDecision");
-        const decisionReads = backend.calls.filter(({ method }) => method === "getCoachDecision");
-        expect(answerCalls).toHaveLength(1);
-        expect(answerCalls[0]?.params).toEqual({
-          chatId,
-          decisionId,
-          answer: { kind: "option", optionId: "recovery" },
-        } satisfies AnswerCoachDecisionRpcParams);
-        expect(stopCalls).toHaveLength(1);
-        expect(stopCalls[0]?.params).toEqual({
-          chatId,
+        },
+        {
+          kind: "turn",
           turnId: interruptedTurnId,
-        } satisfies StopChatRequest);
-        expect(resumeCalls).toHaveLength(1);
-        expect(resumeCalls[0]?.params).toEqual({
-          chatId,
+          athleteText: "",
+          coachText: partialText,
+          delivery: "interrupted",
+        },
+      ]);
+      expect(backend.providerCalls).toBe(1);
+
+      await fixture.relaunch(() => backend.reopen(2));
+      const failedLoad = await readLoadFailure(fixture);
+      await checkpoint(fixture, "dec-02-reconnect-required");
+      expect(failedLoad).toEqual({
+        reconnectCount: 1,
+        loadFailureCount: 1,
+        sendDisabled: true,
+        inputDisabled: false,
+        choiceCount: 0,
+        athleteCount: 1,
+        blankAthleteCount: 0,
+        partialCount: 1,
+        partialDelivery: "interrupted",
+        attachmentErrorCount: 0,
+      });
+      expect(backend.decisionLoadFailures).toBe(2);
+      expect(backend.providerCalls).toBe(1);
+      expect(backend.calls.filter(({ method }) => method === "resumeCoachDecision")).toHaveLength(
+        0,
+      );
+
+      const completedSurface = await reconnectAndReadCompleted(fixture);
+      await checkpoint(fixture, "dec-02-resumed-continuation");
+      expect(completedSurface).toEqual({
+        partialCount: 1,
+        completedCount: 1,
+        partialDelivery: "interrupted",
+        completedDelivery: "complete",
+        athleteCount: 1,
+        blankAthleteCount: 0,
+        choiceCount: 1,
+        consequenceCount: 1,
+        sendDisabled: false,
+        reconnectCount: 0,
+        timelineOrder: ["athlete", "partial", "choice", "completed"],
+        attachmentErrorCount: 0,
+      });
+      const completed = await backend.snapshot();
+      expect(completed.decision).toMatchObject({
+        status: "answered",
+        decisionId,
+        continuation: {
+          status: "completed",
+          continuationId,
+          turnId: resumedTurnId,
+          coachText: completedText,
+        },
+      });
+      expect(completed.entries).toMatchObject([
+        { kind: "decision-requested", decision: { decisionId } },
+        { kind: "decision-answered", decisionId, continuationId },
+        { kind: "turn", turnId: interruptedTurnId, delivery: "interrupted" },
+        {
+          kind: "decision-continuation-completed",
           decisionId,
-        } satisfies ResumeCoachDecisionRpcParams);
-        expect(decisionReads).toHaveLength(5);
-        expect(decisionReads.every(({ params }) => params.chatId === chatId)).toBe(true);
+          continuationId,
+          turnId: resumedTurnId,
+          coachText: completedText,
+        },
+      ]);
+      expect(backend.providerCalls).toBe(2);
 
-        expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-        fixtures.splice(fixtures.indexOf(fixture), 1);
-      },
-      process.env.DEC_02_VISIBLE === "1" ? 600_000 : 150_000,
-    );
-    it(
-      "continues a failed saved choice after Delete history keeps the decision",
-      async () => {
-        const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-decision-erase-"));
-        scratchPaths.push(scratch);
-        const backend = new DecisionContinuationBackend(
-          join(scratch, "decision.sqlite"),
-          join(scratch, "conversation"),
-          true,
-        );
-        backends.push(backend);
-        await backend.open();
-        await backend.seedDecision();
+      await fixture.relaunch(() => backend.reopen(0));
+      const cleanRelaunch = await readCompleted(fixture);
+      await checkpoint(fixture, "dec-02-clean-relaunch");
+      expect(cleanRelaunch).toEqual(completedSurface);
+      expect((await backend.snapshot()).decision).toEqual(completed.decision);
+      expect(backend.providerCalls).toBe(2);
+      expect(backend.decisionLoadFailures).toBe(2);
 
-        const fixture = await launchDesktopFixture({
-          script: backend.script,
-          token,
-          width: 1180,
-          height: 820,
-          colorScheme: "light",
-          reducedMotion: true,
-          hidden: process.env.DEC_02_VISIBLE === "1" ? false : true,
-          routeChatAttachmentComposer: true,
-        });
-        fixtures.push(fixture);
+      const answerCalls = backend.calls.filter(({ method }) => method === "answerCoachDecision");
+      const stopCalls = backend.calls.filter(({ method }) => method === "stopChat");
+      const resumeCalls = backend.calls.filter(({ method }) => method === "resumeCoachDecision");
+      const decisionReads = backend.calls.filter(({ method }) => method === "getCoachDecision");
+      expect(answerCalls).toHaveLength(1);
+      expect(answerCalls[0]?.params).toEqual({
+        chatId,
+        decisionId,
+        answer: { kind: "option", optionId: "recovery" },
+      } satisfies AnswerCoachDecisionRpcParams);
+      expect(stopCalls).toHaveLength(1);
+      expect(stopCalls[0]?.params).toEqual({
+        chatId,
+        turnId: interruptedTurnId,
+      } satisfies StopChatRequest);
+      expect(resumeCalls).toHaveLength(1);
+      expect(resumeCalls[0]?.params).toEqual({
+        chatId,
+        decisionId,
+      } satisfies ResumeCoachDecisionRpcParams);
+      expect(decisionReads).toHaveLength(5);
+      expect(decisionReads.every(({ params }) => params.chatId === chatId)).toBe(true);
 
-        expect((await readDecisionPrompt(fixture)).questionCount).toBe(1);
-        expect(await chooseAndReadFailure(fixture)).toEqual({
-          status: "idle",
-          decisionRetryCount: 1,
-          choiceCount: 0,
-        });
-        await checkpoint(fixture, "cd-05-failed-continuation");
-        expect((await backend.snapshot()).decision).toMatchObject({
-          status: "answered",
-          decisionId,
-          continuation: { status: "pending", continuationId },
-        });
-        expect(backend.providerCalls).toBe(1);
+      expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
+      fixtures.splice(fixtures.indexOf(fixture), 1);
+    },
+    process.env.DEC_02_VISIBLE === "1" ? 600_000 : 150_000,
+  );
+  it(
+    "continues a failed saved choice after Delete history keeps the decision",
+    async () => {
+      const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-decision-erase-"));
+      scratchPaths.push(scratch);
+      const backend = new DecisionContinuationBackend(
+        join(scratch, "decision.sqlite"),
+        join(scratch, "conversation"),
+        true,
+      );
+      backends.push(backend);
+      await backend.open();
+      await backend.seedDecision();
 
-        expect(await deleteOlderHistory(fixture)).toEqual({
-          result: "History deleted.",
-          dialogOpen: false,
-        });
-        await checkpoint(fixture, "cd-05-history-deleted");
+      const fixture = await launchDesktopFixture({
+        script: backend.script,
+        token,
+        width: 1180,
+        height: 820,
+        colorScheme: "light",
+        reducedMotion: true,
+        hidden: process.env.DEC_02_VISIBLE === "1" ? false : true,
+        routeChatAttachmentComposer: true,
+      });
+      fixtures.push(fixture);
 
-        const resumed = await readResumedAfterErase(fixture);
-        await checkpoint(fixture, "cd-05-resumed-after-erase");
-        expect(resumed, "the coach goes on with the saved choice after the erase").toEqual({
-          completedCount: 1,
-          choiceCount: 1,
-          decisionRetryCount: 0,
-          busyRecoveryCount: 0,
-          sendDisabled: false,
-        });
-        expect((await backend.snapshot()).decision).toMatchObject({
-          status: "answered",
-          decisionId,
-          continuation: { status: "completed", continuationId, coachText: completedText },
-        });
-        expect(backend.providerCalls).toBe(2);
-        expect(
-          backend.calls.filter(({ method }) => method === "deleteConversationHistory"),
-        ).toHaveLength(1);
-        expect(backend.calls.filter(({ method }) => method === "resumeCoachDecision")).toHaveLength(
-          1,
-        );
+      expect((await readDecisionPrompt(fixture)).questionCount).toBe(1);
+      expect(await chooseAndReadFailure(fixture)).toEqual({
+        status: "idle",
+        decisionRetryCount: 1,
+        choiceCount: 0,
+      });
+      await checkpoint(fixture, "cd-05-failed-continuation");
+      expect((await backend.snapshot()).decision).toMatchObject({
+        status: "answered",
+        decisionId,
+        continuation: { status: "pending", continuationId },
+      });
+      expect(backend.providerCalls).toBe(1);
 
-        expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-        fixtures.splice(fixtures.indexOf(fixture), 1);
-      },
-      process.env.DEC_02_VISIBLE === "1" ? 600_000 : 150_000,
-    );
-  },
-);
+      expect(await deleteOlderHistory(fixture)).toEqual({
+        result: "History deleted.",
+        dialogOpen: false,
+      });
+      await checkpoint(fixture, "cd-05-history-deleted");
+
+      const resumed = await readResumedAfterErase(fixture);
+      await checkpoint(fixture, "cd-05-resumed-after-erase");
+      expect(resumed, "the coach goes on with the saved choice after the erase").toEqual({
+        completedCount: 1,
+        choiceCount: 1,
+        decisionRetryCount: 0,
+        busyRecoveryCount: 0,
+        sendDisabled: false,
+      });
+      expect((await backend.snapshot()).decision).toMatchObject({
+        status: "answered",
+        decisionId,
+        continuation: { status: "completed", continuationId, coachText: completedText },
+      });
+      expect(backend.providerCalls).toBe(2);
+      expect(
+        backend.calls.filter(({ method }) => method === "deleteConversationHistory"),
+      ).toHaveLength(1);
+      expect(backend.calls.filter(({ method }) => method === "resumeCoachDecision")).toHaveLength(
+        1,
+      );
+
+      expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
+      fixtures.splice(fixtures.indexOf(fixture), 1);
+    },
+    process.env.DEC_02_VISIBLE === "1" ? 600_000 : 150_000,
+  );
+});

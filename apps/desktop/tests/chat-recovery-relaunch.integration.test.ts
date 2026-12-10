@@ -561,34 +561,35 @@ afterEach(async () => {
   );
 });
 
-describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
-  "Chat durable recovery relaunch",
-  () => {
-    it("restores queue, decision and attachment draft once in blocking order, with no old Plan request card", async () => {
-      const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-recovery-"));
-      scratchPaths.push(scratch);
-      const backend = new RecoveryBackend(
-        join(scratch, "recovery.sqlite"),
-        join(scratch, "conversation"),
-        join(scratch, "attachments"),
-      );
-      backends.push(backend);
-      await backend.open();
+describe.skipIf(
+  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
+    !hasLoopback,
+)("Chat durable recovery relaunch", () => {
+  it("restores queue, decision and attachment draft once in blocking order, with no old Plan request card", async () => {
+    const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-recovery-"));
+    scratchPaths.push(scratch);
+    const backend = new RecoveryBackend(
+      join(scratch, "recovery.sqlite"),
+      join(scratch, "conversation"),
+      join(scratch, "attachments"),
+    );
+    backends.push(backend);
+    await backend.open();
 
-      const fixture = await launchDesktopFixture({
-        script: backend.script,
-        token,
-        width: 1180,
-        height: 820,
-        colorScheme: "light",
-        reducedMotion: true,
-        hidden: process.env.REC_01_VISIBLE === "1" ? false : true,
-        routeChatAttachmentComposer: true,
-      });
-      fixtures.push(fixture);
+    const fixture = await launchDesktopFixture({
+      script: backend.script,
+      token,
+      width: 1180,
+      height: 820,
+      colorScheme: "light",
+      reducedMotion: true,
+      hidden: process.env.REC_01_VISIBLE === "1" ? false : true,
+      routeChatAttachmentComposer: true,
+    });
+    fixtures.push(fixture);
 
-      expect(
-        await fixture.evaluate(`
+    expect(
+      await fixture.evaluate(`
           const deadline = Date.now() + 5000;
           while (document.querySelector(".chat-surface") === null && Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, 20));
@@ -601,109 +602,108 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
             draft: document.querySelector("#message")?.value ?? null,
           };
         `),
-      ).toEqual({ projections: 0, planningRequests: 0, draft: "" });
+    ).toEqual({ projections: 0, planningRequests: 0, draft: "" });
 
-      await backend.establishDurableState();
-      const persisted = await backend.snapshot();
-      expect(persisted).toMatchObject({
-        queue: {
-          items: [
-            {
-              queuedMessageId,
-              messageId: "message-queue-recovery",
-              restored: false,
-            },
-          ],
-        },
-        decision: { decisionId, status: "unanswered" },
-        attachment: {
-          draft: {
-            chatId,
-            text: attachmentDraftText,
-            attachments: [
-              {
-                attachmentId: persisted.attachmentId,
-                preview: { selectedWorkoutId: persisted.workoutId },
-              },
-            ],
+    await backend.establishDurableState();
+    const persisted = await backend.snapshot();
+    expect(persisted).toMatchObject({
+      queue: {
+        items: [
+          {
+            queuedMessageId,
+            messageId: "message-queue-recovery",
+            restored: false,
           },
-        },
-        planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
-        outbox: { state: "delivered", attemptCount: 1 },
-      });
-
-      await fixture.relaunch(() => backend.reopen());
-      const firstSurface = await readRecoverySurface(fixture);
-      expect(firstSurface).toEqual({
-        questionCount: 1,
-        attachmentCount: 1,
-        selectedWorkoutCount: 1,
-        queueCount: 1,
-        planRequestCount: 0,
-        draft: attachmentDraftText,
-        sendDisabled: true,
-        inputDisabled: false,
-        surfacePlacement: {
-          decisionInConversation: true,
-          attachmentInComposer: true,
-          queueInComposer: true,
-        },
-        recoveryTranscript: [
-          { role: "athlete", text: recoveredAthleteText, delivery: "complete" },
-          { role: "coach", text: recoveredCoachText, delivery: "complete" },
-          { role: "athlete", text: laterAthleteText, delivery: "complete" },
-          { role: "coach", text: laterCoachText, delivery: "complete" },
         ],
-      });
-      const firstRecovery = await backend.snapshot();
-      expect(firstRecovery).toMatchObject({
-        queue: {
-          items: [
+      },
+      decision: { decisionId, status: "unanswered" },
+      attachment: {
+        draft: {
+          chatId,
+          text: attachmentDraftText,
+          attachments: [
             {
-              queuedMessageId,
-              messageId: "message-queue-recovery",
-              restored: true,
+              attachmentId: persisted.attachmentId,
+              preview: { selectedWorkoutId: persisted.workoutId },
             },
           ],
         },
-        decision: { decisionId, status: "unanswered" },
-        attachment: {
-          draft: {
-            text: attachmentDraftText,
-            attachments: [
-              {
-                attachmentId: persisted.attachmentId,
-                preview: { selectedWorkoutId: persisted.workoutId },
-              },
-            ],
-          },
-        },
-        planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
-        outbox: { state: "delivered", attemptCount: 1 },
-      });
+      },
+      planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
+      outbox: { state: "delivered", attemptCount: 1 },
+    });
 
-      await fixture.relaunch(() => backend.reopen());
-      expect(await readRecoverySurface(fixture)).toEqual(firstSurface);
-      expect(await backend.snapshot()).toMatchObject({
-        queue: { items: [{ queuedMessageId, restored: true }] },
-        decision: { decisionId, status: "unanswered" },
-        attachment: {
-          draft: {
-            text: attachmentDraftText,
-            attachments: [
-              {
-                attachmentId: persisted.attachmentId,
-                preview: { selectedWorkoutId: persisted.workoutId },
-              },
-            ],
+    await fixture.relaunch(() => backend.reopen());
+    const firstSurface = await readRecoverySurface(fixture);
+    expect(firstSurface).toEqual({
+      questionCount: 1,
+      attachmentCount: 1,
+      selectedWorkoutCount: 1,
+      queueCount: 1,
+      planRequestCount: 0,
+      draft: attachmentDraftText,
+      sendDisabled: true,
+      inputDisabled: false,
+      surfacePlacement: {
+        decisionInConversation: true,
+        attachmentInComposer: true,
+        queueInComposer: true,
+      },
+      recoveryTranscript: [
+        { role: "athlete", text: recoveredAthleteText, delivery: "complete" },
+        { role: "coach", text: recoveredCoachText, delivery: "complete" },
+        { role: "athlete", text: laterAthleteText, delivery: "complete" },
+        { role: "coach", text: laterCoachText, delivery: "complete" },
+      ],
+    });
+    const firstRecovery = await backend.snapshot();
+    expect(firstRecovery).toMatchObject({
+      queue: {
+        items: [
+          {
+            queuedMessageId,
+            messageId: "message-queue-recovery",
+            restored: true,
           },
+        ],
+      },
+      decision: { decisionId, status: "unanswered" },
+      attachment: {
+        draft: {
+          text: attachmentDraftText,
+          attachments: [
+            {
+              attachmentId: persisted.attachmentId,
+              preview: { selectedWorkoutId: persisted.workoutId },
+            },
+          ],
         },
-        planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
-        outbox: { state: "delivered", attemptCount: 1 },
-      });
+      },
+      planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
+      outbox: { state: "delivered", attemptCount: 1 },
+    });
 
-      expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-      fixtures.splice(fixtures.indexOf(fixture), 1);
-    }, 120_000);
-  },
-);
+    await fixture.relaunch(() => backend.reopen());
+    expect(await readRecoverySurface(fixture)).toEqual(firstSurface);
+    expect(await backend.snapshot()).toMatchObject({
+      queue: { items: [{ queuedMessageId, restored: true }] },
+      decision: { decisionId, status: "unanswered" },
+      attachment: {
+        draft: {
+          text: attachmentDraftText,
+          attachments: [
+            {
+              attachmentId: persisted.attachmentId,
+              preview: { selectedWorkoutId: persisted.workoutId },
+            },
+          ],
+        },
+      },
+      planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
+      outbox: { state: "delivered", attemptCount: 1 },
+    });
+
+    expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
+    fixtures.splice(fixtures.indexOf(fixture), 1);
+  }, 120_000);
+});

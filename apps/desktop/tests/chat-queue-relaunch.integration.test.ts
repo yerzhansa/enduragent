@@ -429,35 +429,36 @@ afterEach(async () => {
   );
 });
 
-describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
-  "Chat durable queue relaunch",
-  () => {
-    it(
-      "restores actionable queue recovery and drains only through explicit barriers",
-      async () => {
-        const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-queue-relaunch-"));
-        scratchPaths.push(scratch);
-        const backend = new QueueRecoveryBackend(
-          join(scratch, "queue.sqlite"),
-          join(scratch, "conversation"),
-        );
-        backends.push(backend);
-        await backend.open();
+describe.skipIf(
+  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
+    !hasLoopback,
+)("Chat durable queue relaunch", () => {
+  it(
+    "restores actionable queue recovery and drains only through explicit barriers",
+    async () => {
+      const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-queue-relaunch-"));
+      scratchPaths.push(scratch);
+      const backend = new QueueRecoveryBackend(
+        join(scratch, "queue.sqlite"),
+        join(scratch, "conversation"),
+      );
+      backends.push(backend);
+      await backend.open();
 
-        const fixture = await launchDesktopFixture({
-          script: backend.script,
-          token,
-          width: 1180,
-          height: 820,
-          colorScheme: "light",
-          reducedMotion: true,
-          routeChatAttachmentComposer: true,
-          hidden: process.env.QUE_03_VISIBLE === "1" ? false : true,
-        });
-        fixtures.push(fixture);
+      const fixture = await launchDesktopFixture({
+        script: backend.script,
+        token,
+        width: 1180,
+        height: 820,
+        colorScheme: "light",
+        reducedMotion: true,
+        routeChatAttachmentComposer: true,
+        hidden: process.env.QUE_03_VISIBLE === "1" ? false : true,
+      });
+      fixtures.push(fixture);
 
-        expect(
-          await fixture.evaluate(`
+      expect(
+        await fixture.evaluate(`
           const deadline = Date.now() + 5000;
           while (document.querySelector(".chat-surface") === null && Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, 20));
@@ -467,102 +468,102 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
             messages: document.querySelectorAll(".chat-message").length,
           };
         `),
-        ).toEqual({ queue: false, messages: 0 });
-        expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([]);
+      ).toEqual({ queue: false, messages: 0 });
+      expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([]);
 
-        let seeded!: ChatQueueSnapshot;
-        await fixture.relaunch(async () => {
-          seeded = await backend.establishRecovery();
-          await backend.reopen();
-        });
-        expect(seeded).toMatchObject({
-          revision: 6,
-          items: [
-            {
-              queuedMessageId: retryQueuedMessageId,
-              messageId: retryMessageId,
-              submissionId: retrySubmissionId,
-              restored: false,
-            },
-            {
-              queuedMessageId: removableQueuedMessageId,
-              messageId: removableMessageId,
-              submissionId: removableSubmissionId,
-              restored: false,
-            },
-            {
-              queuedMessageId: ordinaryQueuedMessageId,
-              messageId: ordinaryMessageId,
-              submissionId: ordinarySubmissionId,
-              restored: false,
-            },
-            {
-              queuedMessageId: commandQueuedMessageId,
-              messageId: commandMessageId,
-              submissionId: commandSubmissionId,
-              restored: false,
-            },
-          ],
-          retryRequired: {
-            claimId: recoveryClaimId,
-            queuedMessageIds: [retryQueuedMessageId],
-            turnId: interruptedTurnId,
-            status: "retry-required",
+      let seeded!: ChatQueueSnapshot;
+      await fixture.relaunch(async () => {
+        seeded = await backend.establishRecovery();
+        await backend.reopen();
+      });
+      expect(seeded).toMatchObject({
+        revision: 6,
+        items: [
+          {
+            queuedMessageId: retryQueuedMessageId,
+            messageId: retryMessageId,
+            submissionId: retrySubmissionId,
+            restored: false,
           },
-        });
+          {
+            queuedMessageId: removableQueuedMessageId,
+            messageId: removableMessageId,
+            submissionId: removableSubmissionId,
+            restored: false,
+          },
+          {
+            queuedMessageId: ordinaryQueuedMessageId,
+            messageId: ordinaryMessageId,
+            submissionId: ordinarySubmissionId,
+            restored: false,
+          },
+          {
+            queuedMessageId: commandQueuedMessageId,
+            messageId: commandMessageId,
+            submissionId: commandSubmissionId,
+            restored: false,
+          },
+        ],
+        retryRequired: {
+          claimId: recoveryClaimId,
+          queuedMessageIds: [retryQueuedMessageId],
+          turnId: interruptedTurnId,
+          status: "retry-required",
+        },
+      });
 
-        const restored = await readQueueSurface(fixture);
-        expect(restored).toEqual({
-          queueTexts: [removableText, ordinaryText, commandText],
-          retryVisible: true,
-          retryEnabled: true,
-          runVisible: true,
-          runEnabled: false,
-          removeEnabled: [true, true, true],
-          error: "",
-          retryAthleteCount: 1,
-          retryCoachCount: 1,
-          ordinaryAthleteCount: 0,
-          ordinaryCoachCount: 0,
-          commandAthleteCount: 0,
-          commandCoachCount: 0,
-        });
-        const beforeRemovalFailure = backend.snapshot();
-        expect(beforeRemovalFailure).toMatchObject({
-          revision: 6,
-          items: [
-            {
-              queuedMessageId: retryQueuedMessageId,
-              messageId: retryMessageId,
-              submissionId: retrySubmissionId,
-              restored: true,
-            },
-            {
-              queuedMessageId: removableQueuedMessageId,
-              messageId: removableMessageId,
-              submissionId: removableSubmissionId,
-              restored: true,
-            },
-            {
-              queuedMessageId: ordinaryQueuedMessageId,
-              messageId: ordinaryMessageId,
-              submissionId: ordinarySubmissionId,
-              restored: true,
-            },
-            {
-              queuedMessageId: commandQueuedMessageId,
-              messageId: commandMessageId,
-              submissionId: commandSubmissionId,
-              restored: true,
-            },
-          ],
-          retryRequired: { claimId: recoveryClaimId, queuedMessageIds: [retryQueuedMessageId] },
-        });
-        expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([]);
-        await captureEvidence(fixture, "que-03-restored-recovery");
-        await visibleQaCheckpoint("que-03-restored-recovery");
+      const restored = await readQueueSurface(fixture);
+      expect(restored).toEqual({
+        queueTexts: [removableText, ordinaryText, commandText],
+        retryVisible: true,
+        retryEnabled: true,
+        runVisible: true,
+        runEnabled: false,
+        removeEnabled: [true, true, true],
+        error: "",
+        retryAthleteCount: 1,
+        retryCoachCount: 1,
+        ordinaryAthleteCount: 0,
+        ordinaryCoachCount: 0,
+        commandAthleteCount: 0,
+        commandCoachCount: 0,
+      });
+      const beforeRemovalFailure = backend.snapshot();
+      expect(beforeRemovalFailure).toMatchObject({
+        revision: 6,
+        items: [
+          {
+            queuedMessageId: retryQueuedMessageId,
+            messageId: retryMessageId,
+            submissionId: retrySubmissionId,
+            restored: true,
+          },
+          {
+            queuedMessageId: removableQueuedMessageId,
+            messageId: removableMessageId,
+            submissionId: removableSubmissionId,
+            restored: true,
+          },
+          {
+            queuedMessageId: ordinaryQueuedMessageId,
+            messageId: ordinaryMessageId,
+            submissionId: ordinarySubmissionId,
+            restored: true,
+          },
+          {
+            queuedMessageId: commandQueuedMessageId,
+            messageId: commandMessageId,
+            submissionId: commandSubmissionId,
+            restored: true,
+          },
+        ],
+        retryRequired: { claimId: recoveryClaimId, queuedMessageIds: [retryQueuedMessageId] },
+      });
+      expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([]);
+      await captureEvidence(fixture, "que-03-restored-recovery");
+      await visibleQaCheckpoint("que-03-restored-recovery");
 
-        await fixture.evaluate<void>(`
+      await fixture.evaluate<void>(`
         const remove = document.querySelector('button[aria-label="Remove queued message 1"]');
         if (!(remove instanceof HTMLButtonElement) || remove.disabled) {
           throw new Error("Removable queued message is unavailable");
@@ -570,15 +571,15 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         remove.focus();
         remove.click();
       `);
-        const failedRemoval = await fixture.evaluate<{
-          readonly texts: readonly string[];
-          readonly copy: string;
-          readonly rawFailureMissing: boolean;
-          readonly removeEnabled: boolean;
-          readonly removeFocused: boolean;
-          readonly retryEnabled: boolean;
-          readonly runEnabled: boolean;
-        }>(`
+      const failedRemoval = await fixture.evaluate<{
+        readonly texts: readonly string[];
+        readonly copy: string;
+        readonly rawFailureMissing: boolean;
+        readonly removeEnabled: boolean;
+        readonly removeFocused: boolean;
+        readonly retryEnabled: boolean;
+        readonly runEnabled: boolean;
+      }>(`
         const expectedCopy = ${JSON.stringify(removeFailureCopy)};
         const deadline = Date.now() + 5000;
         let copy = "";
@@ -610,26 +611,26 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           runEnabled: run instanceof HTMLButtonElement && !run.disabled,
         };
       `);
-        expect(failedRemoval).toEqual({
-          texts: [removableText, ordinaryText, commandText],
-          copy: removeFailureCopy,
-          rawFailureMissing: true,
-          removeEnabled: true,
-          removeFocused: true,
-          retryEnabled: true,
-          runEnabled: false,
-        });
-        expect(backend.removalAttemptCount()).toBe(1);
-        expect(backend.snapshot()).toEqual(beforeRemovalFailure);
-        await captureEvidence(fixture, "que-03-removal-failed");
-        await visibleQaCheckpoint("que-03-removal-failed");
+      expect(failedRemoval).toEqual({
+        texts: [removableText, ordinaryText, commandText],
+        copy: removeFailureCopy,
+        rawFailureMissing: true,
+        removeEnabled: true,
+        removeFocused: true,
+        retryEnabled: true,
+        runEnabled: false,
+      });
+      expect(backend.removalAttemptCount()).toBe(1);
+      expect(backend.snapshot()).toEqual(beforeRemovalFailure);
+      await captureEvidence(fixture, "que-03-removal-failed");
+      await visibleQaCheckpoint("que-03-removal-failed");
 
-        const removed = await fixture.evaluate<{
-          readonly texts: readonly string[];
-          readonly error: string;
-          readonly retryEnabled: boolean;
-          readonly runEnabled: boolean;
-        }>(`
+      const removed = await fixture.evaluate<{
+        readonly texts: readonly string[];
+        readonly error: string;
+        readonly retryEnabled: boolean;
+        readonly runEnabled: boolean;
+      }>(`
         const remove = document.querySelector('button[aria-label="Remove queued message 1"]');
         if (!(remove instanceof HTMLButtonElement) || remove.disabled) {
           throw new Error("Removal retry is unavailable");
@@ -661,28 +662,28 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           runEnabled: run instanceof HTMLButtonElement && !run.disabled,
         };
       `);
-        expect(removed).toEqual({
-          texts: [ordinaryText, commandText],
-          error: "",
-          retryEnabled: true,
-          runEnabled: false,
-        });
-        expect(backend.removalAttemptCount()).toBe(2);
-        expect(backend.snapshot()).toMatchObject({
-          revision: 7,
-          items: [
-            { queuedMessageId: retryQueuedMessageId, messageId: retryMessageId },
-            { queuedMessageId: ordinaryQueuedMessageId, messageId: ordinaryMessageId },
-            { queuedMessageId: commandQueuedMessageId, messageId: commandMessageId },
-          ],
-          retryRequired: {
-            claimId: recoveryClaimId,
-            queuedMessageIds: [retryQueuedMessageId],
-            turnId: interruptedTurnId,
-          },
-        });
+      expect(removed).toEqual({
+        texts: [ordinaryText, commandText],
+        error: "",
+        retryEnabled: true,
+        runEnabled: false,
+      });
+      expect(backend.removalAttemptCount()).toBe(2);
+      expect(backend.snapshot()).toMatchObject({
+        revision: 7,
+        items: [
+          { queuedMessageId: retryQueuedMessageId, messageId: retryMessageId },
+          { queuedMessageId: ordinaryQueuedMessageId, messageId: ordinaryMessageId },
+          { queuedMessageId: commandQueuedMessageId, messageId: commandMessageId },
+        ],
+        retryRequired: {
+          claimId: recoveryClaimId,
+          queuedMessageIds: [retryQueuedMessageId],
+          turnId: interruptedTurnId,
+        },
+      });
 
-        await fixture.evaluate<void>(`
+      await fixture.evaluate<void>(`
         const retry = [...document.querySelectorAll("button")].find(
           (button) => !button.hidden &&
           (button.textContent?.trim() === "Retry message" ||
@@ -711,18 +712,18 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
       `);
-        const commandWaiting = await fixture.evaluate<{
-          readonly queueTexts: readonly string[];
-          readonly runEnabled: boolean;
-          readonly retryCount: number;
-          readonly retryAthleteCount: number;
-          readonly retryCoachCount: number;
-          readonly removableAthleteCount: number;
-          readonly ordinaryAthleteCount: number;
-          readonly ordinaryCoachCount: number;
-          readonly commandAthleteCount: number;
-          readonly commandCoachCount: number;
-        }>(`
+      const commandWaiting = await fixture.evaluate<{
+        readonly queueTexts: readonly string[];
+        readonly runEnabled: boolean;
+        readonly retryCount: number;
+        readonly retryAthleteCount: number;
+        readonly retryCoachCount: number;
+        readonly removableAthleteCount: number;
+        readonly ordinaryAthleteCount: number;
+        readonly ordinaryCoachCount: number;
+        readonly commandAthleteCount: number;
+        readonly commandCoachCount: number;
+      }>(`
         const messages = [...document.querySelectorAll(".chat-message")];
         const count = (text) => messages.filter((message) => message.textContent?.includes(text)).length;
         const run = [...document.querySelectorAll("button")].find(
@@ -747,51 +748,51 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           commandCoachCount: count(${JSON.stringify(commandReply)}),
         };
       `);
-        expect(commandWaiting).toEqual({
-          queueTexts: [commandText],
-          runEnabled: true,
-          retryCount: 0,
-          retryAthleteCount: 1,
-          retryCoachCount: 1,
-          removableAthleteCount: 0,
-          ordinaryAthleteCount: 1,
-          ordinaryCoachCount: 1,
-          commandAthleteCount: 0,
-          commandCoachCount: 0,
-        });
-        expect(backend.snapshot()).toMatchObject({
-          revision: 11,
-          items: [
-            {
-              queuedMessageId: commandQueuedMessageId,
-              messageId: commandMessageId,
-              restored: true,
-            },
-          ],
-        });
-        expect(backend.snapshot().retryRequired).toBeUndefined();
-        expect(backend.calls.filter((call) => call.method === "retryQueuedTurn")).toEqual([
+      expect(commandWaiting).toEqual({
+        queueTexts: [commandText],
+        runEnabled: true,
+        retryCount: 0,
+        retryAthleteCount: 1,
+        retryCoachCount: 1,
+        removableAthleteCount: 0,
+        ordinaryAthleteCount: 1,
+        ordinaryCoachCount: 1,
+        commandAthleteCount: 0,
+        commandCoachCount: 0,
+      });
+      expect(backend.snapshot()).toMatchObject({
+        revision: 11,
+        items: [
           {
-            jsonrpc: "2.0",
-            method: "retryQueuedTurn",
-            params: { chatId, claimId: recoveryClaimId },
+            queuedMessageId: commandQueuedMessageId,
+            messageId: commandMessageId,
+            restored: true,
           },
-        ]);
-        expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([
-          { jsonrpc: "2.0", method: "resumeChatQueue", params: { chatId } },
-        ]);
-        expect(backend.calls.filter((call) => call.method === "runQueuedCommand")).toEqual([]);
-        expect(
-          backend.calls
-            .filter((call) =>
-              ["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"].includes(call.method),
-            )
-            .map((call) => call.method),
-        ).toEqual(["retryQueuedTurn", "resumeChatQueue"]);
-        await captureEvidence(fixture, "que-03-command-waiting");
-        await visibleQaCheckpoint("que-03-command-waiting");
+        ],
+      });
+      expect(backend.snapshot().retryRequired).toBeUndefined();
+      expect(backend.calls.filter((call) => call.method === "retryQueuedTurn")).toEqual([
+        {
+          jsonrpc: "2.0",
+          method: "retryQueuedTurn",
+          params: { chatId, claimId: recoveryClaimId },
+        },
+      ]);
+      expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([
+        { jsonrpc: "2.0", method: "resumeChatQueue", params: { chatId } },
+      ]);
+      expect(backend.calls.filter((call) => call.method === "runQueuedCommand")).toEqual([]);
+      expect(
+        backend.calls
+          .filter((call) =>
+            ["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"].includes(call.method),
+          )
+          .map((call) => call.method),
+      ).toEqual(["retryQueuedTurn", "resumeChatQueue"]);
+      await captureEvidence(fixture, "que-03-command-waiting");
+      await visibleQaCheckpoint("que-03-command-waiting");
 
-        await fixture.evaluate<void>(`
+      await fixture.evaluate<void>(`
         const run = [...document.querySelectorAll("button")].find(
           (button) => button.textContent?.trim() === "Run command",
         );
@@ -808,28 +809,28 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
       `);
-        expect(backend.snapshot()).toEqual({ schemaVersion: 1, revision: 13, items: [] });
-        expect(backend.calls.filter((call) => call.method === "runQueuedCommand")).toEqual([
-          {
-            jsonrpc: "2.0",
-            method: "runQueuedCommand",
-            params: { chatId, queuedMessageId: commandQueuedMessageId },
-          },
-        ]);
-        expect(backend.calls.filter((call) => call.method === "removeQueuedChatMessage")).toEqual([
-          {
-            jsonrpc: "2.0",
-            method: "removeQueuedChatMessage",
-            params: { chatId, queuedMessageId: removableQueuedMessageId },
-          },
-          {
-            jsonrpc: "2.0",
-            method: "removeQueuedChatMessage",
-            params: { chatId, queuedMessageId: removableQueuedMessageId },
-          },
-        ]);
-        expect(
-          await fixture.evaluate(`
+      expect(backend.snapshot()).toEqual({ schemaVersion: 1, revision: 13, items: [] });
+      expect(backend.calls.filter((call) => call.method === "runQueuedCommand")).toEqual([
+        {
+          jsonrpc: "2.0",
+          method: "runQueuedCommand",
+          params: { chatId, queuedMessageId: commandQueuedMessageId },
+        },
+      ]);
+      expect(backend.calls.filter((call) => call.method === "removeQueuedChatMessage")).toEqual([
+        {
+          jsonrpc: "2.0",
+          method: "removeQueuedChatMessage",
+          params: { chatId, queuedMessageId: removableQueuedMessageId },
+        },
+        {
+          jsonrpc: "2.0",
+          method: "removeQueuedChatMessage",
+          params: { chatId, queuedMessageId: removableQueuedMessageId },
+        },
+      ]);
+      expect(
+        await fixture.evaluate(`
           const messages = [...document.querySelectorAll(".chat-message")];
           const count = (text) => messages.filter((message) => message.textContent?.includes(text)).length;
           return {
@@ -844,43 +845,43 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
             commandCoachCount: count(${JSON.stringify(commandReply)}),
           };
         `),
-        ).toEqual({
-          queueMissing: true,
-          idle: true,
-          retryAthleteCount: 1,
-          retryCoachCount: 1,
-          removableAthleteCount: 0,
-          ordinaryAthleteCount: 1,
-          ordinaryCoachCount: 1,
-          commandAthleteCount: 1,
-          commandCoachCount: 1,
-        });
-        expect(
-          backend.calls
-            .filter((call) =>
-              ["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"].includes(call.method),
-            )
-            .map((call) => call.method),
-        ).toEqual(["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"]);
-        await captureEvidence(fixture, "que-03-complete");
-        await visibleQaCheckpoint("que-03-complete");
+      ).toEqual({
+        queueMissing: true,
+        idle: true,
+        retryAthleteCount: 1,
+        retryCoachCount: 1,
+        removableAthleteCount: 0,
+        ordinaryAthleteCount: 1,
+        ordinaryCoachCount: 1,
+        commandAthleteCount: 1,
+        commandCoachCount: 1,
+      });
+      expect(
+        backend.calls
+          .filter((call) =>
+            ["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"].includes(call.method),
+          )
+          .map((call) => call.method),
+      ).toEqual(["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"]);
+      await captureEvidence(fixture, "que-03-complete");
+      await visibleQaCheckpoint("que-03-complete");
 
-        const completedSnapshot = backend.snapshot();
-        const completedExecutionCalls = backend.calls.filter((call) =>
-          ["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"].includes(call.method),
-        );
-        await fixture.relaunch(() => backend.reopen());
-        const terminalRelaunch = await fixture.evaluate<{
-          readonly queueMissing: boolean;
-          readonly idle: boolean;
-          readonly athleteTexts: readonly string[];
-          readonly retryAthleteCount: number;
-          readonly retryCoachCount: number;
-          readonly ordinaryAthleteCount: number;
-          readonly ordinaryCoachCount: number;
-          readonly commandAthleteCount: number;
-          readonly commandCoachCount: number;
-        }>(`
+      const completedSnapshot = backend.snapshot();
+      const completedExecutionCalls = backend.calls.filter((call) =>
+        ["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"].includes(call.method),
+      );
+      await fixture.relaunch(() => backend.reopen());
+      const terminalRelaunch = await fixture.evaluate<{
+        readonly queueMissing: boolean;
+        readonly idle: boolean;
+        readonly athleteTexts: readonly string[];
+        readonly retryAthleteCount: number;
+        readonly retryCoachCount: number;
+        readonly ordinaryAthleteCount: number;
+        readonly ordinaryCoachCount: number;
+        readonly commandAthleteCount: number;
+        readonly commandCoachCount: number;
+      }>(`
         const deadline = Date.now() + 10000;
         while (
           !(
@@ -909,69 +910,69 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           commandCoachCount: count(${JSON.stringify(commandReply)}),
         };
       `);
-        expect(terminalRelaunch).toEqual({
-          queueMissing: true,
-          idle: true,
-          athleteTexts: [retryText, ordinaryText, commandText],
-          retryAthleteCount: 1,
-          retryCoachCount: 1,
-          ordinaryAthleteCount: 1,
-          ordinaryCoachCount: 1,
-          commandAthleteCount: 1,
-          commandCoachCount: 1,
-        });
-        expect(backend.snapshot()).toEqual(completedSnapshot);
-        expect(
-          backend.calls.filter((call) =>
-            ["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"].includes(call.method),
-          ),
-        ).toEqual(completedExecutionCalls);
-        await captureEvidence(fixture, "que-03-terminal-relaunch");
-        await visibleQaCheckpoint("que-03-terminal-relaunch");
+      expect(terminalRelaunch).toEqual({
+        queueMissing: true,
+        idle: true,
+        athleteTexts: [retryText, ordinaryText, commandText],
+        retryAthleteCount: 1,
+        retryCoachCount: 1,
+        ordinaryAthleteCount: 1,
+        ordinaryCoachCount: 1,
+        commandAthleteCount: 1,
+        commandCoachCount: 1,
+      });
+      expect(backend.snapshot()).toEqual(completedSnapshot);
+      expect(
+        backend.calls.filter((call) =>
+          ["retryQueuedTurn", "resumeChatQueue", "runQueuedCommand"].includes(call.method),
+        ),
+      ).toEqual(completedExecutionCalls);
+      await captureEvidence(fixture, "que-03-terminal-relaunch");
+      await visibleQaCheckpoint("que-03-terminal-relaunch");
 
-        expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-        fixtures.splice(fixtures.indexOf(fixture), 1);
-      },
-      process.env.QUE_03_VISIBLE === "1" ? visibleQaTimeoutMs : 120_000,
+      expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
+      fixtures.splice(fixtures.indexOf(fixture), 1);
+    },
+    process.env.QUE_03_VISIBLE === "1" ? visibleQaTimeoutMs : 120_000,
+  );
+
+  it("keeps Remove working while Retry and Run stay disabled until onboarding.open() settles after relaunch", async () => {
+    const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-queue-race-"));
+    scratchPaths.push(scratch);
+    const backend = new QueueRecoveryBackend(
+      join(scratch, "queue.sqlite"),
+      join(scratch, "conversation"),
     );
+    backends.push(backend);
+    await backend.open();
 
-    it("keeps Remove working while Retry and Run stay disabled until onboarding.open() settles after relaunch", async () => {
-      const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-queue-race-"));
-      scratchPaths.push(scratch);
-      const backend = new QueueRecoveryBackend(
-        join(scratch, "queue.sqlite"),
-        join(scratch, "conversation"),
-      );
-      backends.push(backend);
-      await backend.open();
+    const fixture = await launchDesktopFixture({
+      script: backend.script,
+      token,
+      width: 1180,
+      height: 820,
+      colorScheme: "light",
+      reducedMotion: true,
+      routeChatAttachmentComposer: true,
+      hidden: true,
+    });
+    fixtures.push(fixture);
 
-      const fixture = await launchDesktopFixture({
-        script: backend.script,
-        token,
-        width: 1180,
-        height: 820,
-        colorScheme: "light",
-        reducedMotion: true,
-        routeChatAttachmentComposer: true,
-        hidden: true,
-      });
-      fixtures.push(fixture);
+    let releaseSetup!: () => void;
+    await fixture.relaunch(async () => {
+      await backend.establishRecovery();
+      await backend.reopen();
+      releaseSetup = backend.holdSetupStatus();
+    });
 
-      let releaseSetup!: () => void;
-      await fixture.relaunch(async () => {
-        await backend.establishRecovery();
-        await backend.reopen();
-        releaseSetup = backend.holdSetupStatus();
-      });
-
-      try {
-        const whilePending = await fixture.evaluate<{
-          readonly onboarding: string | null;
-          readonly queueTexts: readonly string[];
-          readonly removeEnabled: readonly boolean[];
-          readonly retryEnabled: boolean;
-          readonly runEnabled: boolean;
-        }>(`
+    try {
+      const whilePending = await fixture.evaluate<{
+        readonly onboarding: string | null;
+        readonly queueTexts: readonly string[];
+        readonly removeEnabled: readonly boolean[];
+        readonly retryEnabled: boolean;
+        readonly runEnabled: boolean;
+      }>(`
             const expected = ${JSON.stringify([removableText, ordinaryText, commandText])};
             const deadline = Date.now() + 5000;
             while (Date.now() < deadline) {
@@ -1008,20 +1009,20 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
             };
           `);
 
-        expect(whilePending).toEqual({
-          onboarding: "pending",
-          queueTexts: [removableText, ordinaryText, commandText],
-          removeEnabled: [true, true, true],
-          retryEnabled: false,
-          runEnabled: false,
-        });
-        expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([]);
+      expect(whilePending).toEqual({
+        onboarding: "pending",
+        queueTexts: [removableText, ordinaryText, commandText],
+        removeEnabled: [true, true, true],
+        retryEnabled: false,
+        runEnabled: false,
+      });
+      expect(backend.calls.filter((call) => call.method === "resumeChatQueue")).toEqual([]);
 
-        const removedWhilePending = await fixture.evaluate<{
-          readonly onboarding: string | null;
-          readonly texts: readonly string[];
-          readonly retryEnabled: boolean;
-        }>(`
+      const removedWhilePending = await fixture.evaluate<{
+        readonly onboarding: string | null;
+        readonly texts: readonly string[];
+        readonly retryEnabled: boolean;
+      }>(`
             const clickRemove = () => {
               const remove = document.querySelector('button[aria-label="Remove queued message 1"]');
               if (!(remove instanceof HTMLButtonElement) || remove.disabled) {
@@ -1062,21 +1063,21 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
             };
           `);
 
-        expect(removedWhilePending).toEqual({
-          onboarding: "pending",
-          texts: [ordinaryText, commandText],
-          retryEnabled: false,
-        });
-      } finally {
-        releaseSetup();
-      }
+      expect(removedWhilePending).toEqual({
+        onboarding: "pending",
+        texts: [ordinaryText, commandText],
+        retryEnabled: false,
+      });
+    } finally {
+      releaseSetup();
+    }
 
-      const afterSettled = await fixture.evaluate<{
-        readonly onboarding: string | null;
-        readonly retryEnabled: boolean;
-        readonly queueTexts: readonly string[];
-        readonly ordinaryCoachVisible: boolean;
-      }>(`
+    const afterSettled = await fixture.evaluate<{
+      readonly onboarding: string | null;
+      readonly retryEnabled: boolean;
+      readonly queueTexts: readonly string[];
+      readonly ordinaryCoachVisible: boolean;
+    }>(`
           const settleDeadline = Date.now() + 10000;
           while (Date.now() < settleDeadline) {
             const retry = [...document.querySelectorAll("button")].find(
@@ -1125,14 +1126,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           };
         `);
 
-      expect(afterSettled).toEqual({
-        onboarding: "settled",
-        retryEnabled: false,
-        queueTexts: [commandText],
-        ordinaryCoachVisible: true,
-      });
-      expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-      fixtures.splice(fixtures.indexOf(fixture), 1);
-    }, 60_000);
-  },
-);
+    expect(afterSettled).toEqual({
+      onboarding: "settled",
+      retryEnabled: false,
+      queueTexts: [commandText],
+      ordinaryCoachVisible: true,
+    });
+    expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
+    fixtures.splice(fixtures.indexOf(fixture), 1);
+  }, 60_000);
+});

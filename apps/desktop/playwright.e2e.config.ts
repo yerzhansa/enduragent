@@ -2,10 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 const MACOS_ONLY_E2E_SPECS = [
   "**/activity-review-planned-done-layout.spec.ts",
-  "**/coach-search.spec.ts",
   "**/crashed-window-reopen.spec.ts",
   "**/credential-repair-retries-itself.spec.ts",
-  "**/desktop-launch.spec.ts",
   "**/desktop-stdio-epipe-and-fixture-cleanup.spec.ts",
   "**/repro-llm-picker-keychain-unlock-setup-save.spec.ts",
   "**/repro-llm-picker-reset-uncertain-storage.spec.ts",
