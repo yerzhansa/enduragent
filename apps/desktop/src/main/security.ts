@@ -209,22 +209,3 @@ export function isTrustedConnectionRequest(
 export function rendererOutputRoot(): string {
   return resolve(dirname(fileURLToPath(import.meta.url)), "../renderer");
 }
-
-export function revealDesktopWindow(
-  window: Pick<BrowserWindow, "isMinimized" | "restore" | "show" | "focus" | "showInactive">,
-  options: {
-    readonly hidden: boolean;
-    readonly platform: NodeJS.Platform;
-    readonly isPackaged: boolean;
-  },
-): void {
-  if (!options.hidden) {
-    if (window.isMinimized()) window.restore();
-    window.show();
-    window.focus();
-    return;
-  }
-  if (options.platform === "linux" && !options.isPackaged) {
-    window.showInactive();
-  }
-}

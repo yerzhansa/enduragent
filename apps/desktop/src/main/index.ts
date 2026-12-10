@@ -157,7 +157,6 @@ import {
   registerDesktopScheme,
   rendererOutputRoot,
   resolveDesktopRendererSource,
-  revealDesktopWindow,
 } from "./security.js";
 import { DesktopDaemonSupervisor } from "./supervisor.js";
 import { logDesktopStartupFailure } from "./startup-failure.js";
@@ -1250,11 +1249,11 @@ async function runDesktop(): Promise<void> {
           const initialNavigation = startRendererNavigation(created, navigationUrl);
           await rendererNavigationTracker.waitForCurrent(initialNavigation);
           traceDesktopStartupStage("main-window-navigated");
-          revealDesktopWindow(created, {
-            hidden: desktopAcceptanceHidden,
-            platform: process.platform,
-            isPackaged: app.isPackaged,
-          });
+          if (!desktopAcceptanceHidden) {
+            if (created.isMinimized()) created.restore();
+            created.show();
+            created.focus();
+          } else if (process.platform === "linux" && !app.isPackaged) created.showInactive();
           return created;
         })()
           .catch((error: unknown) => {
