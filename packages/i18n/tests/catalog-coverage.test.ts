@@ -183,3 +183,218 @@ describe("plural categories", () => {
     });
   });
 });
+
+describe("unshipped feature flags", () => {
+  function writeFlags(directory: string, value: unknown): string {
+    const flagsPath = join(directory, "unshipped-flags.json");
+    writeJson(directory, "unshipped-flags.json", value);
+    return flagsPath;
+  }
+
+  it("allows English-only keys matching an off-flag prefix or nested under it without translation", () => {
+    const directory = fixture();
+    writeJson(directory, "en.json", {
+      ...english,
+      quickAsk: { title: "Quick ask", tray: { cta: "Send {{count}}" } },
+      betaBanner: "Preview mode",
+    });
+    const unshippedFlagsPath = writeFlags(directory, {
+      flags: {
+        quickAskTray: { prefixes: ["quickAsk", "betaBanner"], epic: "EP-0004", enabled: false },
+      },
+    });
+
+    expect(
+      checkCatalogCoverage({ catalogDirectory: directory, tags: ["it"], unshippedFlagsPath }),
+    ).toEqual({
+      report: { it: { missing: [], extra: [], behind: [], placeholderMismatch: [] } },
+      errors: [],
+    });
+  });
+
+  it("still fails when a non-exempt key or sibling-prefix key is missing in translations", () => {
+    const directory = fixture();
+    writeJson(directory, "en.json", {
+      ...english,
+      quickAsk: { title: "Quick ask" },
+      quickAskOther: { title: "Shipped feature" },
+      shipped: { heading: "Heading" },
+    });
+    const unshippedFlagsPath = writeFlags(directory, {
+      flags: {
+        quickAskTray: { prefixes: ["quickAsk"], enabled: false },
+      },
+    });
+
+    const result = checkCatalogCoverage({
+      catalogDirectory: directory,
+      tags: ["it"],
+      unshippedFlagsPath,
+    });
+    expect(result.report.it.missing).toEqual(["quickAskOther.title", "shipped.heading"]);
+    expect(result.report.it.behind).toEqual(["quickAskOther.title", "shipped.heading"]);
+    expect(result.errors.some((error) => error.includes("shipped.heading"))).toBe(true);
+  });
+
+  it("fails with a schema error and enforces missing keys when a flag is flipped to enabled: true", () => {
+    const directory = fixture();
+    writeJson(directory, "en.json", {
+      ...english,
+      quickAsk: { title: "Quick ask" },
+    });
+    const unshippedFlagsPath = writeFlags(directory, {
+      flags: {
+        quickAskTray: { prefixes: ["quickAsk"], epic: "EP-0004", enabled: true },
+      },
+    });
+
+    const result = checkCatalogCoverage({
+      catalogDirectory: directory,
+      tags: ["it"],
+      unshippedFlagsPath,
+    });
+    expect(
+      result.errors.some(
+        (error) =>
+          error.includes("unshipped-flags.json") && error.includes("flags.quickAskTray.enabled"),
+      ),
+    ).toBe(true);
+    expect(result.report.it.missing).toEqual(["quickAsk.title"]);
+  });
+
+  it("enforces full translation coverage immediately when the flag entry is removed", () => {
+    const directory = fixture();
+    writeJson(directory, "en.json", {
+      ...english,
+      quickAsk: { title: "Quick ask" },
+    });
+    const unshippedFlagsPath = writeFlags(directory, {
+      flags: {
+        quickAskTray: { prefixes: ["quickAsk"], enabled: false },
+      },
+    });
+
+    expect(
+      checkCatalogCoverage({ catalogDirectory: directory, tags: ["it"], unshippedFlagsPath }),
+    ).toEqual({
+      report: { it: { missing: [], extra: [], behind: [], placeholderMismatch: [] } },
+      errors: [],
+    });
+
+    writeFlags(directory, { flags: {} });
+    const afterRemoval = checkCatalogCoverage({
+      catalogDirectory: directory,
+      tags: ["it"],
+      unshippedFlagsPath,
+    });
+    expect(afterRemoval.report.it.missing).toEqual(["quickAsk.title"]);
+    expect(afterRemoval.report.it.behind).toEqual(["quickAsk.title"]);
+    expect(afterRemoval.errors.some((error) => error.includes("quickAsk.title"))).toBe(true);
+  });
+
+  it("still checks placeholderMismatch when an off-flag key is partially translated", () => {
+    const directory = fixture();
+    writeJson(directory, "en.json", {
+      ...english,
+      quickAsk: { prompt: "Ask about {{workout}}", label: "Ask {{coach}}" },
+    });
+    writeJson(directory, "it.json", {
+      common: { cancel: "Annulla", detail: "Usa {{operatingSystem}}" },
+      quickAsk: { prompt: "Chiedi di {{session}}", label: "Chiedi a {{coach}}" },
+    });
+    const unshippedFlagsPath = writeFlags(directory, {
+      flags: {
+        quickAskTray: { prefixes: ["quickAsk"], enabled: false },
+      },
+    });
+
+    const result = checkCatalogCoverage({
+      catalogDirectory: directory,
+      tags: ["it"],
+      unshippedFlagsPath,
+    });
+    expect(result.report.it).toEqual({
+      missing: [],
+      extra: [],
+      behind: [],
+      placeholderMismatch: ["quickAsk.prompt"],
+    });
+    expect(result.errors).toEqual([]);
+  });
+
+  it("still enforces non-empty English strings for off-flag keys", () => {
+    const directory = fixture();
+    writeJson(directory, "en.json", {
+      ...english,
+      quickAsk: { title: "   " },
+    });
+    const unshippedFlagsPath = writeFlags(directory, {
+      flags: {
+        quickAskTray: { prefixes: ["quickAsk"], enabled: false },
+      },
+    });
+
+    const result = checkCatalogCoverage({
+      catalogDirectory: directory,
+      tags: ["it"],
+      unshippedFlagsPath,
+    });
+    expect(result.errors.some((error) => error.includes("quickAsk.title is empty"))).toBe(true);
+  });
+
+  it.each([
+    ["empty prefixes array", { flags: { quickAsk: { prefixes: [], enabled: false } } }],
+    ["empty prefix string", { flags: { quickAsk: { prefixes: [""], enabled: false } } }],
+    ["trailing-dot prefix", { flags: { quickAsk: { prefixes: ["quickAsk."], enabled: false } } }],
+    ["missing enabled field", { flags: { quickAsk: { prefixes: ["quickAsk"] } } }],
+    ["unknown root field", { flags: {}, extra: true }],
+  ])("rejects malformed unshipped-flags schema (%s)", (_label, invalidFlags) => {
+    const directory = fixture();
+    const unshippedFlagsPath = writeFlags(directory, invalidFlags);
+
+    const result = checkCatalogCoverage({
+      catalogDirectory: directory,
+      tags: ["it"],
+      unshippedFlagsPath,
+    });
+    expect(result.errors.some((error) => error.includes("unshipped-flags.json"))).toBe(true);
+  });
+
+  it("rejects a missing explicit unshippedFlagsPath", () => {
+    const directory = fixture();
+    const result = checkCatalogCoverage({
+      catalogDirectory: directory,
+      tags: ["it"],
+      unshippedFlagsPath: join(directory, "missing-flags.json"),
+    });
+    expect(result.errors.some((error) => error.includes("missing-flags.json"))).toBe(true);
+  });
+
+  it("exempts plural forms generated under an off-flag prefix", () => {
+    const directory = mkdtempSync(join(tmpdir(), "i18n-catalog-flag-plurals-"));
+    directories.push(directory);
+    writeJson(directory, "en.json", {
+      common: { cancel: "Cancel" },
+      quickAsk: { items_one: "{{count}} item", items_other: "{{count}} items" },
+    });
+    writeJson(directory, "pl.json", { common: { cancel: "Anuluj" } });
+    writeJson(directory, "pl.meta.json", {
+      keys: {
+        "common.cancel": {
+          sourceHash: createHash("sha256").update("Cancel").digest("hex"),
+          translatedBy: "model",
+        },
+      },
+    });
+    const unshippedFlagsPath = writeFlags(directory, {
+      flags: { quickAskTray: { prefixes: ["quickAsk.items"], enabled: false } },
+    });
+
+    expect(
+      checkCatalogCoverage({ catalogDirectory: directory, tags: ["pl"], unshippedFlagsPath }),
+    ).toEqual({
+      report: { pl: { missing: [], extra: [], behind: [], placeholderMismatch: [] } },
+      errors: [],
+    });
+  });
+});
