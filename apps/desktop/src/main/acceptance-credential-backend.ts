@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { access, readFile, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { intervalsCredentialKind } from "@enduragent/core";
-import type { CredentialVault } from "./credential-vault.js";
+import type { CredentialEncryptionPort, CredentialVault } from "./credential-vault.js";
+import {
+  openCredentialEnvelope,
+  sealCredentialEnvelope,
+} from "./keychain-credential-encryption.js";
 import {
   KEYCHAIN_KEY_BYTES,
   KEYCHAIN_TEAM_IDENTIFIER,
@@ -259,4 +263,34 @@ export function createAcceptanceKeychainTransport(
   return backend.lockMarkerPath === undefined
     ? transport
     : lockedWhileMarkerExists(transport, backend.lockMarkerPath);
+}
+
+export function createAcceptanceSafeStorage(
+  backend: AcceptanceCredentialBackend,
+): CredentialEncryptionPort {
+  if (backend.kind !== "memory") {
+    throw new TypeError("acceptance safeStorage requires an in-memory backend");
+  }
+  const key = Buffer.from(backend.key);
+  return {
+    isEncryptionAvailable: () => true,
+    encryptString: (value) => sealCredentialEnvelope(key, value),
+    decryptString: (buffer) => openCredentialEnvelope(key, buffer),
+    getSelectedStorageBackend: () => "acceptance_memory",
+  };
+}
+
+export function acceptanceCredentialEncryptionPorts(
+  backend: AcceptanceCredentialBackend | undefined,
+  platform: NodeJS.Platform,
+  fallbackSafeStorage: CredentialEncryptionPort,
+): {
+  readonly safeStorage: CredentialEncryptionPort;
+  readonly createTransport?: () => KeychainBindingTransport;
+} {
+  if (backend === undefined) return { safeStorage: fallbackSafeStorage };
+  return {
+    safeStorage: platform === "linux" ? createAcceptanceSafeStorage(backend) : fallbackSafeStorage,
+    createTransport: () => createAcceptanceKeychainTransport(backend),
+  };
 }

@@ -105,7 +105,7 @@ describe("CI cost contract", () => {
       "run: pnpm --filter @enduragent/desktop exec playwright install-deps chromium",
     );
     expect(e2eLinux).toContain(
-      'run: xvfb-run -a -s "-screen 0 1440x960x24" pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/6',
+      'run: xvfb-run -a -s "-screen 0 1600x1600x24" pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/6',
     );
     expect(e2eLinux).not.toContain("test:e2e -- ");
     expect(e2eLinux).toContain("desktop-e2e-linux-artifacts-shard-${{ matrix.shard }}");
