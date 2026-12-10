@@ -37,7 +37,7 @@ describe("CI cost contract", () => {
     expect(check).not.toContain("xvfb-run");
     expect(testLinux).toContain("shard: [1, 2, 3, 4]");
     expect(testLinux).toContain("pnpm exec vitest run --shard=${{ matrix.shard }}/4");
-    expect(testGate).toContain("needs: [check, test-linux]");
+    expect(testGate).toContain("needs: [check, test-linux, policy-gate]");
     expect(ci).not.toMatch(/s8a/iu);
     expect(ci).not.toContain("test_shards:");
   });
