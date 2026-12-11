@@ -441,6 +441,29 @@ describe("a message waiting for an AI in the Coach timeline", () => {
     wizard.controller.dispose();
   });
 
+  it("reuses a saved OpenRouter key instead of signing in again", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.credentialStatuses.mockResolvedValue([
+      { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+    ]);
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+    bridge.credentialStatuses.mockResolvedValue([
+      { slot: "openrouter", state: "configured", runtimeState: "active" },
+    ]);
+
+    await user.click(within(reply()).getByRole("button", { name: "Sign in free with OpenRouter" }));
+
+    await waitFor(() =>
+      expect(bridge.applyLlmSelection).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: "openrouter" }),
+      ),
+    );
+    expect(bridge.openRouterSignIn).not.toHaveBeenCalled();
+    wizard.controller.dispose();
+  });
+
   it("OnePlaceToChooseAI: More options opens the Board 2 picker inside the reply, not in the Setup card", async () => {
     const user = userEvent.setup();
     waitingChat([FIRST]);

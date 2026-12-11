@@ -185,6 +185,13 @@ function replyView(surface: OnboardingSurfaceState): ReplyView {
     : { kind: "choices" };
 }
 
+function reactivatesOpenRouter(surface: OnboardingSurfaceState): boolean {
+  return (
+    surface.wizard.credentialStatus.openrouter === "configured" &&
+    surface.configuration?.active?.provider !== "openrouter"
+  );
+}
+
 function replyStatus(view: ReplyView): { readonly copy: Message; readonly danger: boolean } | null {
   if (view.kind === "signing-in") return { copy: SIGN_IN_PHASE_COPY[view.phase], danger: false };
   return view.kind === "chatgpt-failed" ? { copy: view.status, danger: true } : null;
@@ -226,7 +233,12 @@ function AiNeededCard(): ReactElement {
     if (actions === null || blocked) return;
     setPanel(null);
     actions.selectProvider("openrouter");
-    actions.openRouter.start();
+    if (!reactivatesOpenRouter(surface)) {
+      actions.openRouter.start();
+      return;
+    }
+    leaveOpenRouter();
+    actions.saveModelKey();
   };
   const signInChatGpt = (): void => {
     if (actions === null || blocked) return;
