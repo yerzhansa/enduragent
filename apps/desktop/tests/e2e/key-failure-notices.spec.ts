@@ -88,6 +88,7 @@ async function expectHeld(
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry message", exact: true })).toHaveCount(0);
   await expect(page.locator('[data-coach-card="rides-chip"]')).toHaveCount(0);
+  await expect(page.locator("[data-starter-prompts]"), "no Slice 6 starters").toHaveCount(0);
 }
 
 async function expectSentOnce(
@@ -138,6 +139,10 @@ test.describe("Key failure notices (ADR-0095 Slice 4)", () => {
   }) => {
     const { modelRequests, usageEvents } = openOnCoach;
     await connectKey(openOnCoach.page, "deepseek", STUB_KEY);
+    await expect(
+      openOnCoach.page.locator("[data-starter-prompts]"),
+      "Slice 6 starters before the first message",
+    ).toBeVisible();
     openOnCoach.failRequests(({ key }) => (key === STUB_KEY ? STUB_FAILURES.rejectedKey : null));
     const fixes = ["Sign in free with OpenRouter", "Edit key"];
 
@@ -239,7 +244,9 @@ test.describe("Key failure notices (ADR-0095 Slice 4)", () => {
 
     await openCoach(page);
     await expectSentOnce(page, modelRequests, usageEvents, 1);
-    expect(modelRequests.filter((request) => !request.rejected).at(-1)?.model).not.toBe(unavailable);
+    expect(modelRequests.filter((request) => !request.rejected).at(-1)?.model).not.toBe(
+      unavailable,
+    );
     await openOnCoach.shot("B5b-model-sent-after-pick");
   });
 });
