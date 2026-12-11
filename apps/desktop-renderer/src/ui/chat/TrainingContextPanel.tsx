@@ -34,6 +34,9 @@ export function TrainingContextPanel(props: {
 }): ReactElement {
   const { say, format } = usePhrasebook();
   const training = useEnduragentStore((state) => state.training);
+  const syncingRides = useEnduragentStore((state) => state.firstSync.status === "syncing");
+  const notYet = (reason: string): string =>
+    say(syncingRides ? msg("chat.trainingContext.syncingRides") : unavailableCopy(reason));
   const planning = useEnduragentStore((state) => state.planSurface);
   const context = training.trainingContext;
   const currentPlan = planning.value?.status === "ready" ? planning.value.plan : null;
@@ -123,7 +126,7 @@ export function TrainingContextPanel(props: {
                     maximumFractionDigits: 0,
                     useGrouping: false,
                   })
-                : say(unavailableCopy(context.cyclingLoad.reason))
+                : notYet(context.cyclingLoad.reason)
             }
             detail={
               context.cyclingLoad.kind === "computed"
@@ -148,7 +151,7 @@ export function TrainingContextPanel(props: {
                       useGrouping: false,
                     }),
                   })
-                : say(unavailableCopy(context.anchorZones.reason))
+                : notYet(context.anchorZones.reason)
             }
             detail={
               context.anchorZones.kind === "computed"
