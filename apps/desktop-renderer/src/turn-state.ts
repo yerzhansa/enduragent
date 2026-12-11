@@ -1,5 +1,6 @@
 import type {
   ChatAttachmentComposerItem,
+  ChatQueueHold,
   ChatQueueRecoveryClaim,
   ChatQueueSnapshot,
   PlanReferenceSelection,
@@ -31,6 +32,7 @@ export interface ActiveTurn {
   readonly userMessageId: string | null;
   readonly assistantMessageId: string;
   readonly queuedMessageIds?: readonly string[];
+  readonly waited?: true;
   readonly draft: string;
   readonly finalText: string | null;
   readonly error: ChatErrorView | null;
@@ -79,6 +81,7 @@ export interface ChatState {
   readonly queueRevision?: number;
   readonly activeQueueClaimIds?: readonly string[];
   readonly retryRequired?: ChatQueueRecoveryClaim | null;
+  readonly hold?: ChatQueueHold | null;
   readonly session: ChatSessionState;
 }
 
@@ -238,6 +241,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         queued: state.queued,
         ...(state.queueRevision === undefined ? {} : { queueRevision: state.queueRevision }),
         ...(state.retryRequired === undefined ? {} : { retryRequired: state.retryRequired }),
+        ...(state.hold === undefined ? {} : { hold: state.hold }),
         session: { ...state.session, announcement: null },
         activeTurn: {
           requestKey: action.requestKey,
@@ -247,7 +251,10 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
           assistantMessageId: action.assistantMessageId,
           ...(action.queuedMessageIds === undefined || action.queuedMessageIds.length === 0
             ? {}
-            : { queuedMessageIds: action.queuedMessageIds }),
+            : {
+                queuedMessageIds: action.queuedMessageIds,
+                ...(action.includeUser && state.hold?.kind === "no-ai" ? { waited: true } : {}),
+              }),
           draft: "",
           finalText: null,
           error: null,
@@ -506,6 +513,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             attachmentIds: item.attachmentIds,
           })),
         retryRequired,
+        hold: action.snapshot.hold ?? null,
         progress,
       };
     }
