@@ -17,7 +17,7 @@ export function QueuedMessages(): ReactElement | null {
   const actions = useEnduragentStore((state) => state.chatActions);
   const canDrain = useEnduragentStore(setupReady);
   const typingAllowed = useEnduragentStore(canType);
-  const headShownAbove = useEnduragentStore((state) => coachSetup(state).aiNeededCard !== null);
+  const headShownAbove = useEnduragentStore((state) => coachSetup(state).waitingMessage !== null);
   const offset = headShownAbove ? 1 : 0;
   const listed = queued.slice(offset);
 

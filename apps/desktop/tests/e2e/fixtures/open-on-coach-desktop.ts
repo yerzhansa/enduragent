@@ -18,10 +18,12 @@ const repoRoot = resolve(desktopRoot, "../..");
 const RIDE = join(repoRoot, "packages/kernel-node/tests/fixtures/ingest/fallback-cycling.gpx");
 export const STUB_KEY = `sk-${"0".repeat(32)}`;
 export const STUB_REPLY = "Noted.";
+export const SECOND_STUB_KEY = `sk-${"1".repeat(32)}`;
 
 export interface ModelRequest {
   readonly stream: boolean;
   readonly body: string;
+  readonly rejected: boolean;
 }
 
 export interface OpenOnCoachDesktop {
@@ -33,11 +35,22 @@ export interface OpenOnCoachDesktop {
   shot(name: string): Promise<void>;
   relaunch(): Promise<Page>;
   holdReplies(): () => void;
+  rejectKey(key: string): void;
+  restartCoachAndWindow(): Promise<Page>;
 }
 
 interface ReplyGate {
   current: Promise<void> | null;
+  readonly rejectedKeys: Set<string>;
 }
+
+const REJECTED_KEY_BODY = JSON.stringify({
+  error: {
+    message: "Authentication Fails, Your api key is invalid",
+    type: "authentication_error",
+    code: "invalid_request_error",
+  },
+});
 
 function modelReply(model: string, stream: boolean): string {
   const base = { id: "chatcmpl-synthetic", created: 902_000_000, model };
@@ -76,7 +89,14 @@ function startModelProvider(
         readonly stream?: boolean;
       };
       const stream = parsed.stream === true;
-      requests.push({ stream, body });
+      const key = request.headers.authorization?.replace(/^Bearer /u, "") ?? "";
+      const rejected = gate.rejectedKeys.has(key);
+      requests.push({ stream, body, rejected });
+      if (rejected) {
+        response.writeHead(401, { "content-type": "application/json" });
+        response.end(REJECTED_KEY_BODY);
+        return;
+      }
       void (stream ? (gate.current ?? Promise.resolve()) : Promise.resolve()).then(() => {
         response.writeHead(200, {
           "content-type": stream ? "text/event-stream" : "application/json",
@@ -155,7 +175,7 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
     const ride = join(scratch, "first-ride.gpx");
     await copyFile(RIDE, ride);
     const modelRequests: ModelRequest[] = [];
-    const gate: ReplyGate = { current: null };
+    const gate: ReplyGate = { current: null, rejectedKeys: new Set() };
     const provider = await startModelProvider(modelRequests, gate);
     await writeFile(
       join(athleteHome, "config", "config.yaml"),
@@ -250,6 +270,46 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
             gate.current = null;
             release();
           };
+        },
+        rejectKey: (key) => {
+          gate.rejectedKeys.add(key);
+        },
+        restartCoachAndWindow: async () => {
+          if (application === undefined || page === undefined) {
+            throw new Error("The desktop app is not running.");
+          }
+          const coach = await application.evaluate(
+            ({ app }) =>
+              app
+                .getAppMetrics()
+                .find((metric) => metric.type === "Utility" && metric.name === "enduragent serve")
+                ?.pid,
+          );
+          if (coach === undefined) throw new Error("The coach process is not running.");
+          process.kill(coach, "SIGKILL");
+          await expect
+            .poll(
+              () =>
+                application?.evaluate(
+                  ({ app }, previous) =>
+                    app
+                      .getAppMetrics()
+                      .some(
+                        (metric) =>
+                          metric.type === "Utility" &&
+                          metric.name === "enduragent serve" &&
+                          metric.pid !== previous,
+                      ),
+                  coach,
+                ),
+              { timeout: 30_000 },
+            )
+            .toBe(true);
+          await page.reload();
+          await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+            timeout: 45_000,
+          });
+          return page;
         },
         relaunch: async () => {
           await close();

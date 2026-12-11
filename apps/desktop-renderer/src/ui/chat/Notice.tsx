@@ -229,9 +229,6 @@ function keyNoticeView(hold: AiFailedHold, name: string): KeyNoticeView {
 
 function openCoachAiSettings(): void {
   useEnduragentStore.getState().setActiveView("settings");
-  requestAnimationFrame(() => {
-    document.querySelector<HTMLElement>('[data-setup-trigger="ai"]')?.focus();
-  });
 }
 
 function recheckOnReturn(recheck: () => void): void {

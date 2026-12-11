@@ -8,6 +8,7 @@ import type { EngineHostPorts } from "./host-ports.js";
 import { heldTurnFailureKind } from "./turn-failure-kind.js";
 
 const NO_AI_HOLD: ChatQueueHold = { kind: "no-ai" };
+const STORAGE_UNAVAILABLE = "Durable chat queue storage is unavailable.";
 
 export interface ChatQueueHolds {
   reconcile(chatId: string, current: ChatQueueSnapshot): ChatQueueSnapshot;
@@ -30,8 +31,7 @@ export function createChatQueueHolds(
   const configured = (): boolean => ports.aiAccess?.configured() ?? true;
   const identity = () => ports.aiAccess?.identity?.() ?? null;
   const setHold = (chatId: string, hold: ChatQueueHold | null): ChatQueueSnapshot => {
-    if (store.setChatQueueHold === undefined)
-      throw new Error("Durable chat queue storage is unavailable.");
+    if (store.setChatQueueHold === undefined) throw new Error(STORAGE_UNAVAILABLE);
     return store.setChatQueueHold(chatId, hold);
   };
   const reconcile = (chatId: string, current: ChatQueueSnapshot): ChatQueueSnapshot => {
@@ -60,7 +60,8 @@ export function createChatQueueHolds(
       const errorKind =
         failure === undefined || failure.accepted ? null : heldTurnFailureKind(failure.kind);
       const route = identity();
-      if (errorKind !== null && route !== null && store.releaseChatQueueClaim !== undefined) {
+      if (errorKind !== null && route !== null) {
+        if (store.releaseChatQueueClaim === undefined) throw new Error(STORAGE_UNAVAILABLE);
         return store.releaseChatQueueClaim(chatId, claimId, {
           kind: "ai-failed",
           errorKind,
@@ -68,9 +69,7 @@ export function createChatQueueHolds(
           access: route.access,
         });
       }
-      if (store.requireChatQueueRetry === undefined) {
-        throw new Error("Durable chat queue storage is unavailable.");
-      }
+      if (store.requireChatQueueRetry === undefined) throw new Error(STORAGE_UNAVAILABLE);
       return store.requireChatQueueRetry(chatId, claimId);
     },
   };
