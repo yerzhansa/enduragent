@@ -173,8 +173,9 @@ export function decisionFailureCopy(refusal: TurnRefusal | undefined): string {
 export function unfinishedDecision(result: {
   readonly decision: CoachDecisionReadModel | null;
   readonly refusal?: TurnRefusal;
-}): { readonly phase: "idle" | "recovering"; readonly error: string } {
+}): { readonly phase: "idle" | "recovering"; readonly error: string | null } {
   const { decision, refusal } = result;
+  if (refusal?.kind === "no-ai") return { phase: "idle", error: null };
   const saved = decision?.status === "answered" && decision.continuation.status === "pending";
   return {
     phase: refusal === undefined || saved ? "recovering" : "idle",

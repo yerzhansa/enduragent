@@ -9,6 +9,7 @@ import type {
   TurnEvent,
 } from "@enduragent/coach-contract";
 import { createChatController } from "../src/chat/controller";
+import { unfinishedDecision } from "../src/chat/controller-helpers";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
 import type { ChatSurfaceState } from "../src/state/chat-slice";
@@ -75,8 +76,10 @@ function daemon(input: {
   readonly queue: () => ChatQueueSnapshot;
   readonly enqueue?: () => ChatQueueSnapshot;
   readonly resume: (options: CoachClientCallOptions<"chat">) => Promise<ChatQueueRunResult>;
+  readonly retry?: () => Promise<ChatQueueRunResult>;
 }) {
   let resumeCalls = 0;
+  let retryCalls = 0;
   const client: CoachClient = {
     handshake: {} as CoachClient["handshake"],
     call: vi.fn((method, _request, options) => {
@@ -93,6 +96,10 @@ function daemon(input: {
         resumeCalls += 1;
         return input.resume(options as CoachClientCallOptions<"chat">) as never;
       }
+      if (method === "retryQueuedTurn" && input.retry !== undefined) {
+        retryCalls += 1;
+        return input.retry() as never;
+      }
       throw new TypeError(String(method));
     }),
     close: vi.fn(async () => undefined),
@@ -103,7 +110,7 @@ function daemon(input: {
     onConnectionOpen: () => () => undefined,
     close: vi.fn(async () => undefined),
   };
-  return { clients, resumeCalls: () => resumeCalls };
+  return { clients, resumeCalls: () => resumeCalls, retryCalls: () => retryCalls };
 }
 
 function coachSurface(clients: DesktopCoachClientProvider, aiReady: () => boolean) {
@@ -234,5 +241,64 @@ describe("messages sent with no AI wait under the daemon's no-ai hold", () => {
     expect(latest().status).toBe("streaming");
     expect(athlete()).toEqual([{ text: WAITING.text, caption: undefined }]);
     controller.dispose();
+  });
+
+  it("NoMessageLost: Retry with no AI keeps the Retry offer and adds no hold", async () => {
+    const claimed: ChatQueueSnapshot = {
+      schemaVersion: 1,
+      revision: 4,
+      items: [WAITING],
+      retryRequired: {
+        claimId: "claim-1",
+        queuedMessageIds: [WAITING.queuedMessageId],
+        turnId: "turn-1",
+        status: "retry-required",
+      },
+    };
+    const fake = daemon({
+      queue: () => claimed,
+      resume: () => Promise.reject(new Error("a claimed head never resumes")),
+      retry: async () => ({ snapshot: claimed, refusal: { kind: "no-ai" } }),
+    });
+    const { controller, latest } = coachSurface(fake.clients, () => true);
+    await controller.start();
+    await vi.waitFor(() => expect(latest().noticeRetry).toBe(true));
+
+    await controller.retry();
+    await settle();
+
+    expect(fake.retryCalls()).toBe(1);
+    expect(latest().status).toBe("idle");
+    expect(latest().retryRequired?.claimId).toBe("claim-1");
+    expect(latest().noticeRetry, "the Retry offer vanished after a no-ai refusal").toBe(true);
+    expect(latest().queueHold).toBeNull();
+    controller.dispose();
+  });
+
+  it("keeps a saved Coach choice quietly saved when its continuation is refused for no AI", () => {
+    expect(
+      unfinishedDecision({
+        decision: {
+          decisionId: "decision-1",
+          chatId: "desktop",
+          messageId: "message-1",
+          question: "Choose tomorrow's priority.",
+          status: "answered",
+          options: [
+            {
+              id: "recovery",
+              label: "Prioritize recovery",
+              description: "Choose an easy day.",
+              recommended: true,
+              consequence: "Tomorrow becomes a recovery day.",
+            },
+          ],
+          answer: { kind: "option", optionId: "recovery" },
+          consequence: "Tomorrow becomes a recovery day.",
+          continuation: { continuationId: "continuation-1", status: "pending" },
+        },
+        refusal: { kind: "no-ai" },
+      }),
+    ).toEqual({ phase: "idle", error: null });
   });
 });
