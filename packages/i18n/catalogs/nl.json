@@ -164,7 +164,6 @@
         "failed": "De coach kon zijn oordeel deze keer niet schrijven, dus er is niets bewaard.",
         "failedKeepsEarlier": "De coach kon deze keer geen nieuw oordeel schrijven, dus het vorige blijft staan.",
         "noFile": "Deze rit heeft geen bestand met vermogen of hartslag, dus de coach schrijft geen oordeel.",
-        "noModel": "De coach schrijft zijn oordeel via je eigen model en er is er nog geen ingesteld. Kies er een in Instellingen en open deze rit daarna opnieuw.",
         "reason": {
           "fileArrived": "Geschreven voordat het bestand van deze rit binnenkwam.",
           "lapsArrived": "Geschreven voordat de rondes van deze rit binnenkwamen.",

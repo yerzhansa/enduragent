@@ -70,11 +70,14 @@ export interface OnboardingSlice {
   readonly onboardingStartupSettled: boolean;
   readonly coachSetupConnectedAt: CoachSetupConnectedAt;
   readonly ridesChipDismissed: boolean;
+  readonly coachAiPickerRequested: boolean;
   setOnboarding: (next: OnboardingSurfaceState) => void;
   bindOnboardingActions: (actions: OnboardingController | null) => void;
   setOnboardingStartupSettled: (settled: boolean) => void;
   dismissRidesChip: () => void;
   forgetCoachSetupReceipts: () => void;
+  requestCoachAiChooser: () => void;
+  consumeCoachAiPickerRequest: () => void;
 }
 
 export function setupStatus(state: Pick<EnduragentState, "onboarding">): SetupStatus {
@@ -291,6 +294,7 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
   onboardingStartupSettled: false,
   coachSetupConnectedAt: NOT_CONNECTED_THIS_SESSION,
   ridesChipDismissed: readRidesChipDismissed(),
+  coachAiPickerRequested: false,
   setOnboarding(next) {
     const state = get();
     const trainingRemoved =
@@ -322,5 +326,15 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
   dismissRidesChip() {
     persistRidesChipDismissed();
     set({ ridesChipDismissed: true });
+  },
+  requestCoachAiChooser() {
+    get().setActiveView("chat");
+    const state = get();
+    if (state.activeView === "chat" && coachSetup(state).chooser === "setup-row") {
+      set({ coachAiPickerRequested: true });
+    }
+  },
+  consumeCoachAiPickerRequest() {
+    if (get().coachAiPickerRequested) set({ coachAiPickerRequested: false });
   },
 });

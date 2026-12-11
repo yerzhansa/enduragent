@@ -164,7 +164,6 @@
         "failed": "Valmentaja ei pystynyt kirjoittamaan arviotaan tällä kertaa, joten mitään ei tallennettu.",
         "failedKeepsEarlier": "Valmentaja ei pystynyt kirjoittamaan uutta arviota tällä kertaa, joten aiempi arvio jää voimaan.",
         "noFile": "Tällä lenkillä ei ole tiedostoa, jossa olisi tehoa tai sykettä, joten valmentaja ei kirjoita arviota.",
-        "noModel": "Valmentaja kirjoittaa arvionsa omalla mallillasi, eikä sellaista ole vielä määritetty. Valitse malli asetuksista ja avaa sitten tämä lenkki uudelleen.",
         "reason": {
           "fileArrived": "Kirjoitettu ennen kuin tämän lenkin tiedosto saapui.",
           "lapsArrived": "Kirjoitettu ennen kuin tämän lenkin kierrokset saapuivat.",

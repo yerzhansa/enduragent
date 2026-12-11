@@ -8316,10 +8316,6 @@
       "sourceHash": "03ef03510f92ff00a7a7955f69a12278b531227bd9daf79195ca78e8fc5a6eca",
       "translatedBy": "model"
     },
-    "activity.review.verdict.noModel": {
-      "sourceHash": "b6dea8c3011c6fc7d2f16564f0c0a7d0788591a83302ce7ee1030f5b087460c8",
-      "translatedBy": "model"
-    },
     "activity.review.verdict.title": {
       "sourceHash": "f36371ca35a90920bce0cbc470de912a5afc7d9f3678cc6c1b24498051a7051c",
       "translatedBy": "model"

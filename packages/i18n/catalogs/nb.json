@@ -164,7 +164,6 @@
         "failed": "Treneren klarte ikke å skrive vurderingen sin denne gangen, så ingenting ble lagret.",
         "failedKeepsEarlier": "Treneren klarte ikke å skrive en ny vurdering denne gangen, så den forrige blir stående.",
         "noFile": "Denne turen har ingen fil med watt eller puls, så treneren skriver ingen vurdering.",
-        "noModel": "Treneren skriver vurderingen sin via din egen modell, og ingen er satt opp ennå. Velg en i Innstillinger, og åpne deretter denne turen igjen.",
         "reason": {
           "fileArrived": "Skrevet før filen til denne turen kom inn.",
           "lapsArrived": "Skrevet før rundene til denne turen kom inn.",

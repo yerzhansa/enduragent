@@ -273,7 +273,6 @@ export type CatalogKey =
   | "activity.review.verdict.failed"
   | "activity.review.verdict.failedKeepsEarlier"
   | "activity.review.verdict.noFile"
-  | "activity.review.verdict.noModel"
   | "activity.review.verdict.reason.fileArrived"
   | "activity.review.verdict.reason.lapsArrived"
   | "activity.review.verdict.reason.matchChanged"

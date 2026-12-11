@@ -164,7 +164,6 @@
         "failed": "Questa volta il coach non è riuscito a scrivere il suo giudizio, quindi non è stato conservato nulla.",
         "failedKeepsEarlier": "Questa volta il coach non è riuscito a scrivere un nuovo giudizio, quindi resta quello precedente.",
         "noFile": "Questa uscita non ha un file con potenza o frequenza cardiaca, quindi il coach non scrive alcun giudizio.",
-        "noModel": "Il coach scrive il suo giudizio con il tuo modello, ma non ne hai ancora configurato uno. Scegline uno nelle impostazioni, poi riapri questa uscita.",
         "reason": {
           "fileArrived": "Scritto prima che arrivasse il file di questa uscita.",
           "lapsArrived": "Scritto prima che arrivassero i giri di questa uscita.",

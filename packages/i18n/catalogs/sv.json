@@ -164,7 +164,6 @@
         "failed": "Tränaren kunde inte skriva sin bedömning den här gången, så inget sparades.",
         "failedKeepsEarlier": "Tränaren kunde inte skriva en ny bedömning den här gången, så den tidigare ligger kvar.",
         "noFile": "Den här cykelturen har ingen fil med effekt eller puls, så tränaren skriver ingen bedömning.",
-        "noModel": "Tränaren skriver sin bedömning via din egen modell, och ingen är konfigurerad än. Välj en i Inställningar och öppna sedan den här cykelturen igen.",
         "reason": {
           "fileArrived": "Skriven innan filen för den här cykelturen kom in.",
           "lapsArrived": "Skriven innan varven för den här cykelturen kom in.",

@@ -164,7 +164,6 @@
         "failed": "El entrenador no pudo escribir su valoración esta vez, así que no se guardó nada.",
         "failedKeepsEarlier": "El entrenador no pudo escribir una nueva valoración esta vez, así que se mantiene la anterior.",
         "noFile": "Esta salida no tiene un archivo con potencia o frecuencia cardiaca, así que el entrenador no escribe ninguna valoración.",
-        "noModel": "El entrenador escribe su valoración con tu propio modelo y aún no hay ninguno configurado. Elige uno en Ajustes y vuelve a abrir esta salida.",
         "reason": {
           "fileArrived": "Escrita antes de que llegara el archivo de esta salida.",
           "lapsArrived": "Escrita antes de que llegaran las vueltas de esta salida.",

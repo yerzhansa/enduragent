@@ -164,7 +164,6 @@
         "failed": "Der Coach konnte sein Fazit diesmal nicht schreiben, daher wurde nichts gespeichert.",
         "failedKeepsEarlier": "Der Coach konnte diesmal kein neues Fazit schreiben, daher bleibt das bisherige.",
         "noFile": "Diese Fahrt hat keine Datei mit Leistung oder Herzfrequenz, daher schreibt der Coach kein Fazit.",
-        "noModel": "Der Coach schreibt sein Fazit über dein eigenes Modell, und es ist noch keins eingerichtet. Wähle eins in den Einstellungen und öffne diese Fahrt dann erneut.",
         "reason": {
           "fileArrived": "Geschrieben, bevor die Datei dieser Fahrt ankam.",
           "lapsArrived": "Geschrieben, bevor die Runden dieser Fahrt ankamen.",

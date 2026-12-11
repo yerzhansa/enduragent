@@ -164,7 +164,6 @@
         "failed": "Le coach n’a pas pu écrire son verdict cette fois, donc rien n’a été conservé.",
         "failedKeepsEarlier": "Le coach n’a pas pu écrire un nouveau verdict cette fois, donc le précédent reste.",
         "noFile": "Cette sortie n’a pas de fichier avec puissance ou fréquence cardiaque, donc le coach n’écrit pas de verdict.",
-        "noModel": "Le coach écrit son verdict sur ton propre modèle, et aucun n’est encore configuré. Choisis-en un dans les Paramètres, puis rouvre cette sortie.",
         "reason": {
           "fileArrived": "Écrit avant l’arrivée du fichier de cette sortie.",
           "lapsArrived": "Écrit avant l’arrivée des tours de cette sortie.",

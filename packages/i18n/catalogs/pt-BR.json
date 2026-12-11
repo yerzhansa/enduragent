@@ -164,7 +164,6 @@
         "failed": "O treinador não conseguiu escrever a avaliação desta vez, então nada foi salvo.",
         "failedKeepsEarlier": "O treinador não conseguiu escrever uma nova avaliação desta vez, então a anterior continua.",
         "noFile": "Esta pedalada não tem arquivo com potência ou frequência cardíaca, então o treinador não escreve uma avaliação.",
-        "noModel": "O treinador escreve a avaliação com o seu próprio modelo, e nenhum foi configurado ainda. Escolha um nas Configurações e abra esta pedalada novamente.",
         "reason": {
           "fileArrived": "Escrita antes de o arquivo desta pedalada chegar.",
           "lapsArrived": "Escrita antes de as voltas desta pedalada chegarem.",

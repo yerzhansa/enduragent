@@ -6,6 +6,7 @@ import { FTP_PANEL_START } from "../src/activity-review/ftp-controller";
 import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
 import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { refreshOpenCalendarPage, startCalendarPages } from "../src/page-wiring";
+import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 import { TODAY, ride, rideId, rides } from "./activity-review-fixture";
 import { calendarRead } from "./calendar-fixture";
@@ -564,6 +565,42 @@ describe("the Activity review wiring", () => {
     );
     expect(store.getState().ftpPanel).toMatchObject({ notice: "none" });
     await vi.waitFor(() => expect(test.count("rides")).toBe(3));
+    test.dispose();
+  });
+
+  it("reads the shown ride's verdict again when an AI connects, so nobody has to open the ride again", async () => {
+    let blocked: "no-model" | "none" = "no-model";
+    const test = started(null, (params) =>
+      params.action === "read-review"
+        ? {
+            status: "review",
+            review: {
+              activityId: params.activityId,
+              verdict: { state: "not-written" },
+              replies: 0,
+              blocked,
+              fileCheckedAtMs: null,
+              note: null,
+            },
+          }
+        : undefined,
+    );
+    const shownBlocked = () => {
+      const review = store.getState().rideReview;
+      return review.kind === "ready" ? review.review.blocked : null;
+    };
+    store.setState({
+      onboarding: { ...READY_ONBOARDING, readiness: { provider: false, trainingData: true } },
+    });
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(shownBlocked()).toBe("no-model"));
+    store.setState({ ridesChipDismissed: true });
+    expect(test.count("read-review"), "nothing reads again while no AI is saved").toBe(1);
+
+    blocked = "none";
+    store.setState({ onboarding: READY_ONBOARDING });
+    await vi.waitFor(() => expect(shownBlocked()).toBe("none"));
+    store.setState({ onboarding: CLOSED_ONBOARDING, ridesChipDismissed: false });
     test.dispose();
   });
 });

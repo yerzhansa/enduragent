@@ -164,7 +164,6 @@
         "failed": "Træneren kunne ikke skrive sin vurdering denne gang, så intet blev gemt.",
         "failedKeepsEarlier": "Træneren kunne ikke skrive en ny vurdering denne gang, så den tidligere bliver stående.",
         "noFile": "Denne tur har ingen fil med effekt eller puls, så træneren skriver ingen vurdering.",
-        "noModel": "Træneren skriver sin vurdering med din egen model, og der er ikke sat nogen op endnu. Vælg en i Indstillinger, og åbn så denne tur igen.",
         "reason": {
           "fileArrived": "Skrevet, før denne turs fil ankom.",
           "lapsArrived": "Skrevet, før denne turs omgange ankom.",

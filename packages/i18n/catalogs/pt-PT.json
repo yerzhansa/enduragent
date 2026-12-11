@@ -164,7 +164,6 @@
         "failed": "O treinador não conseguiu escrever a avaliação desta vez, por isso nada foi guardado.",
         "failedKeepsEarlier": "O treinador não conseguiu escrever uma nova avaliação desta vez, por isso a anterior mantém-se.",
         "noFile": "Esta volta não tem um ficheiro com potência ou frequência cardíaca, por isso o treinador não escreve uma avaliação.",
-        "noModel": "O treinador escreve a avaliação com o teu próprio modelo e ainda não configuraste nenhum. Escolhe um nas Definições e abre novamente esta volta.",
         "reason": {
           "fileArrived": "Escrita antes de o ficheiro desta volta chegar.",
           "lapsArrived": "Escrita antes de chegarem as voltas desta atividade.",

@@ -164,7 +164,6 @@
         "failed": "Tym razem trener nie zdołał napisać oceny, więc nic nie zostało zapisane.",
         "failedKeepsEarlier": "Tym razem trener nie zdołał napisać nowej oceny, więc zostaje poprzednia.",
         "noFile": "Ten przejazd nie ma pliku z mocą ani tętnem, więc trener nie pisze oceny.",
-        "noModel": "Trener pisze ocenę z użyciem twojego własnego modelu, a żaden nie jest jeszcze skonfigurowany. Wybierz model w ustawieniach, a potem otwórz ten przejazd ponownie.",
         "reason": {
           "fileArrived": "Napisana, zanim dotarł plik tego przejazdu.",
           "lapsArrived": "Napisana, zanim dotarły okrążenia tego przejazdu.",

@@ -319,7 +319,6 @@
         "failed": "The coach could not write its verdict this time, so nothing was kept.",
         "failedKeepsEarlier": "The coach could not write a new verdict this time, so the earlier one stays.",
         "noFile": "This ride has no file with power or heart rate, so the coach writes no verdict.",
-        "noModel": "The coach writes its verdict on your own model, and none is set up yet. Choose one in Settings, then open this ride again.",
         "reason": {
           "fileArrived": "Written before this ride’s file arrived.",
           "lapsArrived": "Written before this ride’s laps arrived.",
