@@ -192,7 +192,8 @@
         "unavailable": "Tränarens bedömning kunde inte läsas. Försök igen.",
         "writeAgain": "Skriv igen (använder din modell en gång)",
         "writing": "Skriver tränarens bedömning…",
-        "writtenOn": "Skriven {{date}} kl. {{time}}, {{from}}"
+        "writtenOn": "Skriven {{date}} kl. {{time}}, {{from}}",
+        "chooseAi": "Välj en AI för att få tränarens bedömning av den här cykelturen."
       },
       "zones": {
         "label": "Zon 1 {{zone1}} procent, zon 2 {{zone2}} procent, zon 3 {{zone3}} procent, zon 4 och uppåt {{zone4Up}} procent",
@@ -1369,7 +1370,9 @@
         "syncing": "Synkroniserar",
         "unavailable": "Träningsdata är inte tillgängliga",
         "signInRejected": "{{intervals}} behöver att du loggar in igen",
-        "legacyKey": "Logga in på {{intervals}} för att fortsätta synkronisera"
+        "legacyKey": "Logga in på {{intervals}} för att fortsätta synkronisera",
+        "syncingRides": "Synkroniserar cykelturer…",
+        "noTrainingData": "Inga träningsdata än"
       },
       "message": {
         "external": "{{message}}",
@@ -1913,7 +1916,8 @@
         "summaryLabel": "Utkast till plan, uppdaterat",
         "title": "Något som planen ska ta hänsyn till?",
         "updated_one": "Uppdaterad för {{limits}} gräns",
-        "updated_other": "Uppdaterad för {{limits}} gränser"
+        "updated_other": "Uppdaterad för {{limits}} gränser",
+        "needsAi": "Välj en AI för att göra skrivna gränser till etiketter, eller hoppa över det här steget."
       },
       "newPlan": "Ny plan",
       "noActivePlan": " Ingen plan är aktiv.",
@@ -2113,7 +2117,8 @@
       "waiting": "Väntar på träningsdata",
       "week": "Vecka {{week}} av {{total}}",
       "weekPhase": "Vecka {{week}} av {{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "Synkroniserar cykelturer…"
     },
     "transcript": {
       "athleteLabel": "Ditt meddelande",
@@ -2235,6 +2240,14 @@
         "syncNow": "Synkronisera nu",
         "receipt": "intervals.icu synkar igen · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Prova att fråga",
+      "reviewLatestRide": "Gå igenom min senaste cykeltur",
+      "buildPlan": "Gör en träningsplan",
+      "formThisWeek": "Hur är min form den här veckan?",
+      "rideToday": "Vad ska jag cykla i dag?",
+      "findFtp": "Hur tar jag reda på min FTP?"
     }
   },
   "training": {

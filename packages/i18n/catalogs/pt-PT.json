@@ -192,7 +192,8 @@
         "unavailable": "Não foi possível ler a avaliação do treinador. Tenta novamente.",
         "writeAgain": "Escrever de novo (usa o teu modelo uma vez)",
         "writing": "A escrever a avaliação do treinador…",
-        "writtenOn": "Escrita a {{date}}, às {{time}}, {{from}}"
+        "writtenOn": "Escrita a {{date}}, às {{time}}, {{from}}",
+        "chooseAi": "Escolhe uma IA para receberes a avaliação do treinador sobre esta volta."
       },
       "zones": {
         "label": "Zona 1 {{zone1}} por cento, zona 2 {{zone2}} por cento, zona 3 {{zone3}} por cento, zona 4 e acima {{zone4Up}} por cento",
@@ -1369,7 +1370,9 @@
         "syncing": "A sincronizar",
         "unavailable": "Dados de treino indisponíveis",
         "signInRejected": "O {{intervals}} precisa que inicies sessão novamente",
-        "legacyKey": "Inicia sessão no {{intervals}} para continuar a sincronizar"
+        "legacyKey": "Inicia sessão no {{intervals}} para continuar a sincronizar",
+        "syncingRides": "A sincronizar voltas…",
+        "noTrainingData": "Ainda sem dados de treino"
       },
       "message": {
         "external": "{{message}}",
@@ -1913,7 +1916,8 @@
         "summaryLabel": "Rascunho do plano, atualizado",
         "title": "Há algo a ter em conta?",
         "updated_one": "Atualizado com {{limits}} limite",
-        "updated_other": "Atualizado com {{limits}} limites"
+        "updated_other": "Atualizado com {{limits}} limites",
+        "needsAi": "Escolhe uma IA para transformar os limites escritos em etiquetas ou salta este passo."
       },
       "newPlan": "Novo plano",
       "noActivePlan": " Não há nenhum plano ativo.",
@@ -2113,7 +2117,8 @@
       "waiting": "À espera dos dados de treino",
       "week": "Semana {{week}} de {{total}}",
       "weekPhase": "Semana {{week}} de {{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "A sincronizar voltas…"
     },
     "transcript": {
       "athleteLabel": "A tua mensagem",
@@ -2235,6 +2240,14 @@
         "syncNow": "Sincronizar agora",
         "receipt": "O intervals.icu voltou a sincronizar · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Experimenta perguntar",
+      "reviewLatestRide": "Analisa a minha última volta",
+      "buildPlan": "Cria um plano de treino",
+      "formThisWeek": "Como está a minha forma esta semana?",
+      "rideToday": "O que devo pedalar hoje?",
+      "findFtp": "Como descubro o meu FTP?"
     }
   },
   "plan": {

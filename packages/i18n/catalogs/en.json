@@ -315,6 +315,7 @@
       "untitled": "Ride",
       "verdict": {
         "afterAnswer": "The coach writes its verdict after you answer: one reply on your own model.",
+        "chooseAi": "Choose an AI to get the coach’s verdict on this ride.",
         "failed": "The coach could not write its verdict this time, so nothing was kept.",
         "failedKeepsEarlier": "The coach could not write a new verdict this time, so the earlier one stays.",
         "noFile": "This ride has no file with power or heart rate, so the coach writes no verdict.",
@@ -942,6 +943,7 @@
         "field": "Limits to plan around",
         "kept": "Only these limits are kept, never the words you typed.",
         "list": "Limits in this Plan",
+        "needsAi": "Choose an AI to turn typed limits into chips, or skip this step.",
         "notUsed": "Not used: {{text}}",
         "optional": "Optional",
         "placeholder": "Sore knee until 20 Dec, away 24 to 27 Dec, group ride Saturdays",
@@ -1127,6 +1129,14 @@
       "capReached": "You’ve reached today’s {{amount}} spend cap. You can keep chatting; this is a warning, not a block.",
       "capReachedStop": "You’ve reached today’s {{amount}} spend cap. New messages wait until tomorrow, or raise the cap or switch to Warn in Settings › Spending."
     },
+    "starters": {
+      "buildPlan": "Build a training plan",
+      "findFtp": "How do I find my FTP?",
+      "formThisWeek": "How’s my form this week?",
+      "label": "Try asking",
+      "reviewLatestRide": "Review my latest ride",
+      "rideToday": "What should I ride today?"
+    },
     "supportingEvent": {
       "role": {
         "important": "Important",
@@ -1154,6 +1164,7 @@
       "power": "{{watts}} W",
       "recentLoad": "Recent load",
       "refreshUnavailable": "Showing saved context; refresh is unavailable.",
+      "syncingRides": "Syncing rides…",
       "title": "Training context",
       "today": "Today",
       "unavailable": "Training context is temporarily unavailable.",
@@ -3018,9 +3029,11 @@
         "legacyKey": "Sign in to {{intervals}} to keep syncing",
         "loading": "Loading training data",
         "never": "Not synced yet",
+        "noTrainingData": "No training data yet",
         "signInRejected": "{{intervals}} needs you to sign in again",
         "synced": "Training data synced",
         "syncing": "Syncing",
+        "syncingRides": "Syncing rides…",
         "unavailable": "Training data unavailable"
       },
       "message": {

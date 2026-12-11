@@ -192,7 +192,8 @@
         "unavailable": "Das Fazit des Coachs konnte nicht gelesen werden. Versuche es erneut.",
         "writeAgain": "Neu schreiben (nutzt dein Modell einmal)",
         "writing": "Das Fazit des Coachs wird geschrieben…",
-        "writtenOn": "Geschrieben am {{date}} um {{time}}, {{from}}"
+        "writtenOn": "Geschrieben am {{date}} um {{time}}, {{from}}",
+        "chooseAi": "Wähle eine KI, um das Fazit des Coachs zu dieser Fahrt zu bekommen."
       },
       "zones": {
         "label": "Zone 1 {{zone1}} Prozent, Zone 2 {{zone2}} Prozent, Zone 3 {{zone3}} Prozent, Zone 4 und höher {{zone4Up}} Prozent",
@@ -1369,7 +1370,9 @@
         "syncing": "Wird synchronisiert",
         "unavailable": "Trainingsdaten nicht verfügbar",
         "signInRejected": "{{intervals}} braucht eine erneute Anmeldung",
-        "legacyKey": "Bei {{intervals}} anmelden, um weiter zu synchronisieren"
+        "legacyKey": "Bei {{intervals}} anmelden, um weiter zu synchronisieren",
+        "syncingRides": "Fahrten werden synchronisiert…",
+        "noTrainingData": "Noch keine Trainingsdaten"
       },
       "message": {
         "external": "{{message}}",
@@ -1913,7 +1916,8 @@
         "summaryLabel": "Planentwurf, aktualisiert",
         "title": "Worauf soll der Plan Rücksicht nehmen?",
         "updated_one": "Aktualisiert für {{limits}} Limit",
-        "updated_other": "Aktualisiert für {{limits}} Limits"
+        "updated_other": "Aktualisiert für {{limits}} Limits",
+        "needsAi": "Wähle eine KI, um eingegebene Limits in Einträge umzuwandeln, oder überspringe diesen Schritt."
       },
       "newPlan": "Neuer Plan",
       "noActivePlan": " Kein Plan ist aktiv.",
@@ -2113,7 +2117,8 @@
       "waiting": "Warten auf Trainingsdaten",
       "week": "Woche {{week}} von {{total}}",
       "weekPhase": "Woche {{week}} von {{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "Fahrten werden synchronisiert…"
     },
     "transcript": {
       "athleteLabel": "Deine Nachricht",
@@ -2235,6 +2240,14 @@
         "syncNow": "Jetzt synchronisieren",
         "receipt": "intervals.icu synchronisiert wieder · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Frag zum Beispiel",
+      "reviewLatestRide": "Besprich meine letzte Fahrt",
+      "buildPlan": "Erstelle einen Trainingsplan",
+      "formThisWeek": "Wie ist meine Form diese Woche?",
+      "rideToday": "Was soll ich heute fahren?",
+      "findFtp": "Wie finde ich meine FTP heraus?"
     }
   },
   "plan": {

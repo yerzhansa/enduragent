@@ -192,7 +192,8 @@
         "unavailable": "Valmentajan arviota ei voitu lukea. Yritä uudelleen.",
         "writeAgain": "Kirjoita uudelleen (käyttää malliasi kerran)",
         "writing": "Kirjoitetaan valmentajan arviota…",
-        "writtenOn": "Kirjoitettu {{date}} klo {{time}}, {{from}}"
+        "writtenOn": "Kirjoitettu {{date}} klo {{time}}, {{from}}",
+        "chooseAi": "Valitse tekoäly, niin saat valmentajan arvion tästä lenkistä."
       },
       "zones": {
         "label": "Alue 1 {{zone1}} prosenttia, alue 2 {{zone2}} prosenttia, alue 3 {{zone3}} prosenttia, alue 4 ja ylemmät {{zone4Up}} prosenttia",
@@ -1369,7 +1370,9 @@
         "syncing": "Synkronoidaan",
         "unavailable": "Harjoitustiedot eivät ole käytettävissä",
         "signInRejected": "{{intervals}} pyytää kirjautumaan uudelleen",
-        "legacyKey": "Kirjaudu palveluun {{intervals}}, jotta synkronointi jatkuu"
+        "legacyKey": "Kirjaudu palveluun {{intervals}}, jotta synkronointi jatkuu",
+        "syncingRides": "Synkronoidaan lenkkejä…",
+        "noTrainingData": "Ei vielä harjoitustietoja"
       },
       "message": {
         "external": "{{message}}",
@@ -1913,7 +1916,8 @@
         "summaryLabel": "Suunnitelmaluonnos, päivitetty",
         "title": "Onko jotain huomioitavaa?",
         "updated_one": "Päivitetty {{limits}} rajan mukaan",
-        "updated_other": "Päivitetty {{limits}} rajasi mukaan"
+        "updated_other": "Päivitetty {{limits}} rajasi mukaan",
+        "needsAi": "Valitse tekoäly, jotta kirjoittamistasi rajoista tulee tunnisteita, tai ohita tämä vaihe."
       },
       "newPlan": "Uusi suunnitelma",
       "noActivePlan": " Aktiivista suunnitelmaa ei ole.",
@@ -2113,7 +2117,8 @@
       "waiting": "Odotetaan harjoitustietoja",
       "week": "Viikko {{week}}/{{total}}",
       "weekPhase": "Viikko {{week}}/{{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "Synkronoidaan lenkkejä…"
     },
     "transcript": {
       "athleteLabel": "Viestisi",
@@ -2235,6 +2240,14 @@
         "syncNow": "Synkronoi nyt",
         "receipt": "intervals.icu synkronoi taas · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Kokeile kysyä",
+      "reviewLatestRide": "Arvioi viimeisin lenkkini",
+      "buildPlan": "Laadi harjoitussuunnitelma",
+      "formThisWeek": "Millainen tuoreuteni on tällä viikolla?",
+      "rideToday": "Mitä ajaisin tänään?",
+      "findFtp": "Miten selvitän FTP:ni?"
     }
   },
   "plan": {

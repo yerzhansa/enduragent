@@ -192,7 +192,8 @@
         "unavailable": "코치의 평가를 읽을 수 없습니다. 다시 시도하세요.",
         "writeAgain": "다시 작성 (내 모델 1회 사용)",
         "writing": "코치의 평가를 작성하는 중…",
-        "writtenOn": "{{date}} {{time}}에 {{from}} 작성됨"
+        "writtenOn": "{{date}} {{time}}에 {{from}} 작성됨",
+        "chooseAi": "이 라이딩에 대한 코치의 평가를 받으려면 AI를 선택하세요."
       },
       "zones": {
         "label": "존 1은 {{zone1}}퍼센트, 존 2는 {{zone2}}퍼센트, 존 3은 {{zone3}}퍼센트, 존 4 이상은 {{zone4Up}}퍼센트",
@@ -1363,7 +1364,9 @@
         "syncing": "동기화 중",
         "unavailable": "훈련 데이터 사용 불가",
         "signInRejected": "{{intervals}}에 다시 로그인해야 합니다",
-        "legacyKey": "계속 동기화하려면 {{intervals}}에 로그인하세요"
+        "legacyKey": "계속 동기화하려면 {{intervals}}에 로그인하세요",
+        "syncingRides": "라이딩 동기화 중…",
+        "noTrainingData": "아직 훈련 데이터가 없습니다"
       },
       "message": {
         "external": "{{message}}",
@@ -1888,7 +1891,8 @@
         "skip": "건너뛰기",
         "summaryLabel": "계획 초안, 업데이트됨",
         "title": "계획에 반영할 일정이나 제한이 있나요?",
-        "updated_other": "제한 {{limits}}개를 반영해 업데이트됨"
+        "updated_other": "제한 {{limits}}개를 반영해 업데이트됨",
+        "needsAi": "입력한 제한을 항목으로 바꾸려면 AI를 선택하거나 이 단계를 건너뛰세요."
       },
       "newPlan": "새 계획",
       "noActivePlan": " 활성 계획이 없습니다.",
@@ -2081,7 +2085,8 @@
       "waiting": "훈련 데이터 대기 중",
       "week": "{{total}}주 중 {{week}}주차",
       "weekPhase": "{{total}}주 중 {{week}}주차 · {{phase}}",
-      "workoutDetail": "{{minutes}}분 · {{sport}}"
+      "workoutDetail": "{{minutes}}분 · {{sport}}",
+      "syncingRides": "라이딩 동기화 중…"
     },
     "transcript": {
       "athleteLabel": "내 메시지",
@@ -2203,6 +2208,14 @@
         "syncNow": "지금 동기화",
         "receipt": "intervals.icu가 다시 동기화됩니다 · {{time}}"
       }
+    },
+    "starters": {
+      "label": "이렇게 물어보세요",
+      "reviewLatestRide": "최근 라이딩을 검토해 주세요",
+      "buildPlan": "훈련 계획을 만들어 주세요",
+      "formThisWeek": "이번 주 밸런스는 어떤가요?",
+      "rideToday": "오늘은 어떤 라이딩을 하면 좋을까요?",
+      "findFtp": "내 FTP는 어떻게 알 수 있나요?"
     }
   },
   "plan": {

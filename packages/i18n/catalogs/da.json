@@ -192,7 +192,8 @@
         "unavailable": "Trænerens vurdering kunne ikke læses. Prøv igen.",
         "writeAgain": "Skriv igen (bruger din model én gang)",
         "writing": "Skriver trænerens vurdering…",
-        "writtenOn": "Skrevet {{date}} kl. {{time}}, {{from}}"
+        "writtenOn": "Skrevet {{date}} kl. {{time}}, {{from}}",
+        "chooseAi": "Vælg en AI for at få trænerens vurdering af denne tur."
       },
       "zones": {
         "label": "Zone 1 {{zone1}} procent, zone 2 {{zone2}} procent, zone 3 {{zone3}} procent, zone 4 og derover {{zone4Up}} procent",
@@ -1369,7 +1370,9 @@
         "syncing": "Synkroniserer",
         "unavailable": "Træningsdata er utilgængelige",
         "signInRejected": "{{intervals}} kræver, at du logger ind igen",
-        "legacyKey": "Log ind på {{intervals}} for at blive ved med at synkronisere"
+        "legacyKey": "Log ind på {{intervals}} for at blive ved med at synkronisere",
+        "syncingRides": "Synkroniserer ture…",
+        "noTrainingData": "Ingen træningsdata endnu"
       },
       "message": {
         "external": "{{message}}",
@@ -1913,7 +1916,8 @@
         "summaryLabel": "Kladde til træningsplan, opdateret",
         "title": "Noget, træningsplanen skal tage hensyn til?",
         "updated_one": "Opdateret efter {{limits}} grænse",
-        "updated_other": "Opdateret efter {{limits}} grænser"
+        "updated_other": "Opdateret efter {{limits}} grænser",
+        "needsAi": "Vælg en AI for at gøre skrevne grænser til mærker, eller spring dette trin over."
       },
       "newPlan": "Ny træningsplan",
       "noActivePlan": " Ingen træningsplan er aktiv.",
@@ -2113,7 +2117,8 @@
       "waiting": "Venter på træningsdata",
       "week": "Uge {{week}} af {{total}}",
       "weekPhase": "Uge {{week}} af {{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "Synkroniserer ture…"
     },
     "transcript": {
       "athleteLabel": "Din besked",
@@ -2235,6 +2240,14 @@
         "syncNow": "Synkroniser nu",
         "receipt": "intervals.icu synkroniserer igen · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Prøv at spørge",
+      "reviewLatestRide": "Gennemgå min seneste tur",
+      "buildPlan": "Lav en træningsplan",
+      "formThisWeek": "Hvordan er min form i denne uge?",
+      "rideToday": "Hvad skal jeg køre i dag?",
+      "findFtp": "Hvordan finder jeg min FTP?"
     }
   },
   "plan": {
