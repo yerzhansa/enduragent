@@ -1089,6 +1089,7 @@ export async function createLocalCoachComposition(
         },
         logger,
         usage: turnRecordingUsageLedgerPort(input.home.root, projectedConfig.models.chat),
+        aiAccess: { configured: () => runtimeCredentialConfigured(input.home.configDir, config) },
         stateReader,
         readReferenceState: () => readReferenceState(input.home.root),
         getAccessToken,
