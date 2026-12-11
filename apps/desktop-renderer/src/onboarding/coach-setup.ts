@@ -1,8 +1,12 @@
+import type { ChatQueueHold } from "@enduragent/coach-contract";
+
 export type SetupStatus = "checking" | "loaded" | "unavailable";
 
 export type CoachAiConnection = "none" | "connecting" | "connected";
 
 export type TrainingSource = "intervals" | "files";
+
+export type CoachSignInProvider = "openrouter" | "chatgpt";
 
 export interface CoachSetupInputs {
   readonly languageDone: boolean;
@@ -14,6 +18,8 @@ export interface CoachSetupInputs {
   readonly trainingConnectedAtMs: number | null;
   readonly ridesChipDismissed: boolean;
   readonly usageLine: boolean;
+  readonly hold: ChatQueueHold | null;
+  readonly signIn: CoachSignInProvider | null;
 }
 
 export type CoachReceipt =
@@ -29,7 +35,8 @@ export interface CoachSetupCardView {
 export interface CoachSetupView {
   readonly setupCard: CoachSetupCardView | null;
   readonly ridesChip: boolean;
-  readonly chooser: "setup-row" | null;
+  readonly aiNeededCard: "choose" | "connecting" | null;
+  readonly chooser: "setup-row" | "ai-needed-card" | null;
   readonly receipts: readonly CoachReceipt[];
 }
 
@@ -37,10 +44,22 @@ const NO_RECEIPTS: readonly CoachReceipt[] = Object.freeze([]);
 
 export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   if (!input.languageDone) {
-    return { setupCard: null, ridesChip: false, chooser: null, receipts: NO_RECEIPTS };
+    return {
+      setupCard: null,
+      ridesChip: false,
+      aiNeededCard: null,
+      chooser: null,
+      receipts: NO_RECEIPTS,
+    };
   }
   const loaded = input.setupStatus === "loaded";
   const aiSaved = loaded && input.ai === "connected";
+  const aiNeededCard =
+    loaded && !aiSaved && input.hold?.kind === "no-ai"
+      ? input.signIn === null
+        ? "choose"
+        : "connecting"
+      : null;
   const setupCard: CoachSetupCardView | null =
     input.setupStatus === "checking" || aiSaved
       ? null
@@ -63,7 +82,13 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   return {
     setupCard,
     ridesChip: aiSaved && input.training === null && !input.ridesChipDismissed,
-    chooser: setupCard !== null && loaded && input.ai === "none" ? "setup-row" : null,
+    aiNeededCard,
+    chooser:
+      aiNeededCard !== null
+        ? "ai-needed-card"
+        : setupCard !== null && loaded && input.ai === "none"
+          ? "setup-row"
+          : null,
     receipts: receipts.length === 0 ? NO_RECEIPTS : receipts,
   };
 }
