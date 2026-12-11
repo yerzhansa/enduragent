@@ -50,7 +50,7 @@ export function AiNeededReply(): ReactElement | null {
   const mode = useEnduragentStore((state) => coachSetup(state).aiNeededCard);
   if (mode === null) return null;
   return (
-    <div className="grid gap-7">
+    <div className="grid gap-4">
       <WaitingMessage />
       <AiNeededCard mode={mode} />
     </div>
