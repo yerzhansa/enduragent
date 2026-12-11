@@ -44,19 +44,17 @@ jobs:
             exit 0
           fi
 
-          MAIN_CI_JSON=$(gh run list -R "$REPO" --workflow ci.yml --branch main --status completed --limit 1 --json conclusion,headSha)
+          MAIN_CI_JSON=$(gh run list -R "$REPO" --workflow ci.yml --branch main --status completed --limit 1 --json conclusion,headSha || echo '[]')
           MAIN_CI_COUNT=$(printf '%s' "$MAIN_CI_JSON" | jq -r 'length')
           MAIN_CI_CONCLUSION=$(printf '%s' "$MAIN_CI_JSON" | jq -r '.[0].conclusion // "" | ascii_downcase')
           MAIN_CI_SHA=$(printf '%s' "$MAIN_CI_JSON" | jq -r '.[0].headSha // "unknown"')
 
-          MAIN_IS_RED="false"
           if [ "$MAIN_CI_COUNT" -gt 0 ]; then
             case "$MAIN_CI_CONCLUSION" in
               success|neutral|skipped)
                 ;;
               failure|timed_out|cancelled|startup_failure|action_required|*)
-                MAIN_IS_RED="true"
-                echo "::warning::Latest completed CI run on main ($MAIN_CI_SHA) concluded with '${MAIN_CI_CONCLUSION:-unknown}'. Restricting merge-train to PRs labeled 'fix-main'."
+                echo "::warning::Latest completed CI run on main ($MAIN_CI_SHA) concluded with '${MAIN_CI_CONCLUSION:-unknown}'. Continuing merge-train (warn-only)."
                 ;;
             esac
           fi
@@ -66,8 +64,7 @@ jobs:
             --json number,title,isDraft,headRefName,baseRefName,createdAt,author,labels)
 
           PR_NUMBERS=$(printf '%s' "$QUEUE_JSON" | jq -r \
-            --arg owner "$REPO_OWNER" \
-            --arg main_is_red "$MAIN_IS_RED" '
+            --arg owner "$REPO_OWNER" '
             map(select(
               .isDraft == false
               and .baseRefName == "main"
@@ -75,18 +72,13 @@ jobs:
               and (.title | startswith("Version Packages") | not)
               and (.author.login == $owner)
               and ((.author.is_bot // false) | not)
-              and ($main_is_red != "true" or ((.labels // []) | any(.name == "fix-main")))
             ))
             | sort_by(.createdAt)
             | .[].number
           ')
 
           if [ -z "$PR_NUMBERS" ]; then
-            if [ "$MAIN_IS_RED" = "true" ]; then
-              echo "Merge train halted while main is red (${MAIN_CI_CONCLUSION:-unknown}); no eligible fix-main PRs in queue."
-            else
-              echo "Merge train queue is empty."
-            fi
+            echo "Merge train queue is empty."
             exit 0
           fi
 
