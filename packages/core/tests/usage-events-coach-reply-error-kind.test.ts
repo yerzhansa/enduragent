@@ -1,9 +1,13 @@
-import { buildUsageEventBody } from "@enduragent/coach-contract";
+import { buildUsageEventBody, type ResolvedModelProfile } from "@enduragent/coach-contract";
 import type { UsageLedgerLine } from "@enduragent/engine";
 import { describe, expect, it } from "vitest";
 import { coachReplyFinishedEvent } from "../src/usage-events/coach-reply.js";
 
-const CHAT = { kind: "catalog", provider: "openai", model: "gpt-5.4" } as const;
+const CHAT = {
+  kind: "catalog",
+  provider: "openai",
+  model: "gpt-5.4",
+} as const as unknown as ResolvedModelProfile;
 
 function line(outcome: UsageLedgerLine["outcome"], errorClass?: UsageLedgerLine["errorClass"]) {
   return {
