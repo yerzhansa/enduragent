@@ -191,7 +191,13 @@ function parseStoredQueue(value: unknown): StoredQueue {
   const current = StoredQueueSchema.safeParse(value);
   if (current.success) return current.data;
   const previous = StoredQueueV2Schema.safeParse(value);
-  if (previous.success) return StoredQueueSchema.parse({ ...previous.data, schemaVersion: 3 });
+  if (previous.success) {
+    return StoredQueueSchema.parse({
+      ...previous.data,
+      schemaVersion: 3,
+      items: previous.data.items.map((item) => ({ ...item, sentRecorded: true })),
+    });
+  }
   const legacy = LegacyStoredQueueSchema.parse(value);
   return StoredQueueSchema.parse({
     schemaVersion: 3,
@@ -200,6 +206,7 @@ function parseStoredQueue(value: unknown): StoredQueue {
       ...item,
       messageId: item.queuedMessageId,
       attachmentIds: [],
+      sentRecorded: true,
     })),
     ...(legacy.claim === undefined ? {} : { claim: legacy.claim }),
   });

@@ -552,6 +552,32 @@ describe("ChatQueueStore waiting messages", () => {
     });
   });
 
+  it("OneMessageSentEvent: a message saved before the update is not counted again", () => {
+    const { root, path } = store();
+    writeFileSync(
+      path,
+      `${JSON.stringify({
+        schemaVersion: 2,
+        revision: 1,
+        items: [
+          {
+            queuedMessageId: "queued-1",
+            submissionId: "submission-1",
+            messageId: "message-1",
+            text: "Counted when it was saved",
+            kind: "ordinary",
+            attachmentIds: [],
+          },
+        ],
+      })}\n`,
+      { mode: 0o600 },
+    );
+
+    const migrated = new ChatQueueStore(root);
+    claimHead(migrated);
+    expect(migrated.markSent("desktop", "claim-1")).toBe(0);
+  });
+
   it("NoMessageLost: keeps the hold and the sent mark across a restart", () => {
     const { root, path, value } = store();
     value.enqueue("desktop", "submission-1", "First", "queued-1");
