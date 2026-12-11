@@ -12,7 +12,7 @@ export type {
   JsonValue,
 } from "./workout-change-sets.js";
 import type {
-  ChatQueueHold,
+  AgentErrorKind,
   ChatQueueRunResult,
   ChatQueueSnapshot,
   CoachEngine,
@@ -24,6 +24,7 @@ import { CoachAgent, type DeferredPlanTurn } from "./agent/coach-agent.js";
 import { describeLanguage } from "@enduragent/i18n";
 import { extractAccountId } from "./agent/codex/jwt.js";
 import type { ChatAttachmentActivitySummary, EngineHostPorts } from "./host-ports.js";
+import { createChatQueueHolds } from "./chat-queue-hold.js";
 import type { Sport } from "./sport.js";
 import type { ResolvedCs } from "@enduragent/kernel/reference/cs-resolution";
 import type { SourceProvenance } from "./provenance.js";
@@ -48,6 +49,7 @@ export {
   type ResolveOpenRouterModelMetadataInput,
 } from "./openrouter-model-metadata.js";
 export type {
+  AiAccessIdentity,
   AiAccessPort,
   AthleteDataReaderPort,
   AthleteReadResult,
@@ -127,8 +129,6 @@ interface QueueRetryRun extends QueueRun {
   readonly claimId: string;
 }
 
-const NO_AI_HOLD: ChatQueueHold = { kind: "no-ai" };
-
 export function createCoachEngine(
   input: CreateCoachEngineInput,
 ): CoachEngine & IntentTranslationPort {
@@ -165,15 +165,7 @@ export function createCoachEngine(
       throw new Error("Durable chat queue storage is unavailable.");
     return operation as NonNullable<EngineHostPorts["chatStore"][K]>;
   };
-  const aiConfigured = (): boolean => input.ports.aiAccess?.configured() ?? true;
-  const holdWithoutAi = (chatId: string, current: ChatQueueSnapshot): ChatQueueSnapshot =>
-    current.hold === undefined && !aiConfigured()
-      ? queuePort("setChatQueueHold").call(input.ports.chatStore, chatId, NO_AI_HOLD)
-      : current;
-  const releaseNoAiHold = (chatId: string, current: ChatQueueSnapshot): ChatQueueSnapshot =>
-    current.hold?.kind === "no-ai"
-      ? queuePort("setChatQueueHold").call(input.ports.chatStore, chatId, null)
-      : current;
+  const holds = createChatQueueHolds(input.ports);
   const recordSent = (chatId: string, claimId: string): void => {
     try {
       const count = input.ports.chatStore.markChatQueueSent?.(chatId, claimId) ?? 0;
@@ -190,7 +182,7 @@ export function createCoachEngine(
         messageIds: completedClaim.messageIds,
       });
     }
-    return holdWithoutAi(
+    return holds.reconcile(
       chatId,
       queuePort("reconcileChatQueue").call(input.ports.chatStore, chatId),
     );
@@ -237,6 +229,7 @@ export function createCoachEngine(
     exactId: string | undefined,
     onEvent: ((event: TurnEvent) => void) | undefined,
     retryRunOverride?: QueueRetryRun,
+    recheckBilling = false,
   ): Promise<ChatQueueRunResult> => {
     const active = queueRuns.get(chatId);
     if (active !== undefined) {
@@ -279,11 +272,9 @@ export function createCoachEngine(
     }
     const channel: QueueEventChannel = { events, subscribers };
     const task = withQueueAuthority(chatId, async (): Promise<ChatQueueRunResult> => {
-      const current = await snapshot(chatId);
-      if (!aiConfigured()) {
-        return { snapshot: holdWithoutAi(chatId, current), refusal: { kind: "no-ai" } };
-      }
-      const before = releaseNoAiHold(chatId, current);
+      const admission = holds.beforeClaim(chatId, await snapshot(chatId), recheckBilling);
+      if (admission.refusal !== undefined) return admission;
+      const before = admission.snapshot;
       const pendingDecision = await input.ports.coachDecisions?.getDecision(chatId);
       if (
         pendingDecision?.status === "unanswered" ||
@@ -331,6 +322,7 @@ export function createCoachEngine(
       }
       let interrupted = false;
       let sent = false;
+      let failedKind: AgentErrorKind | undefined;
       try {
         const capabilities = selected.some((item) => item.attachmentIds.length > 0)
           ? await input.ports.attachmentCapabilities?.resolve()
@@ -376,6 +368,7 @@ export function createCoachEngine(
           },
           (event) => {
             if (event.type === "interrupted") interrupted = true;
+            if (event.type === "error") failedKind = event.kind;
             publishQueueRun(channel, event);
             if (
               !sent &&
@@ -435,7 +428,11 @@ export function createCoachEngine(
                 },
         };
       } catch (error) {
-        queuePort("requireChatQueueRetry").call(input.ports.chatStore, chatId, claimId);
+        holds.fail(
+          chatId,
+          claimId,
+          failedKind === undefined ? undefined : { kind: failedKind, accepted: sent },
+        );
         throw error;
       }
     });
@@ -514,7 +511,7 @@ export function createCoachEngine(
         (candidate) => candidate.submissionId === request.submissionId,
       );
       if (item === undefined || item.attachmentIds.length === 0)
-        return holdWithoutAi(request.chatId, queued);
+        return holds.reconcile(request.chatId, queued);
       try {
         await input.ports.chatAttachments?.acceptQueuedMessage?.({
           chatId: request.chatId,
@@ -529,7 +526,7 @@ export function createCoachEngine(
         );
         throw error;
       }
-      return holdWithoutAi(request.chatId, queued);
+      return holds.reconcile(request.chatId, queued);
     },
     getChatQueue: async (request) => snapshot(request.chatId),
     removeQueuedChatMessage: async (request) =>
@@ -538,14 +535,22 @@ export function createCoachEngine(
         request.chatId,
         request.queuedMessageId,
       ),
-    resumeChatQueue: (request, onEvent) => runQueue(request.chatId, "resume", undefined, onEvent),
+    resumeChatQueue: (request, onEvent) =>
+      runQueue(
+        request.chatId,
+        "resume",
+        undefined,
+        onEvent,
+        undefined,
+        request.recheckHeldAi === true,
+      ),
     runQueuedCommand: (request, onEvent) =>
       runQueue(request.chatId, "command", request.queuedMessageId, onEvent),
     retryQueuedTurn: (request, onEvent) =>
       runQueue(request.chatId, "retry", request.claimId, onEvent),
     discardQueuedTurn: (request) =>
       withQueueAuthority(request.chatId, async () =>
-        holdWithoutAi(
+        holds.reconcile(
           request.chatId,
           queuePort("discardChatQueueClaim").call(
             input.ports.chatStore,
@@ -684,6 +689,7 @@ export {
   unionProvenance,
   type SourceProvenance,
 } from "./provenance.js";
+export { turnFailureKind } from "./turn-failure-kind.js";
 export {
   isProviderAuthFailure,
   markProviderAuthFailure,

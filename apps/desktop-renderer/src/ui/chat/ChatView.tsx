@@ -31,7 +31,7 @@ import {
 import { Composer, type ComposerHandle } from "./Composer";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { ConversationTimeline } from "./ConversationTimeline";
-import { Notice } from "./Notice";
+import { KeyNotice, Notice } from "./Notice";
 import { QueuedMessages } from "./QueuedMessages";
 import { SpendNotice } from "./SpendNotice";
 import { TrainingContextPanel } from "./TrainingContextPanel";
@@ -632,6 +632,7 @@ export function ChatView(): ReactElement {
           <div className="composer-wrap relative z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
             <div className="composer-feedback empty:hidden">
               {planCreation === null ? <Notice className="mb-4" /> : null}
+              {planCreation === null ? <KeyNotice className="mb-4" /> : null}
               <div className="chat-notice-host empty:hidden">
                 <p
                   className={cn(

@@ -7,6 +7,7 @@ import type {
   PlanningReadModel,
   PlanReferenceSelection,
   PlanWorkoutReadModel,
+  AiFailedHold,
   ChatQueueHold,
   ChatQueueSnapshot,
   CoachDecisionAnswer,
@@ -197,6 +198,7 @@ export interface ChatStorePort {
   discardChatQueueClaim?(chatId: string, claimId: string): ChatQueueSnapshot;
   clearChatQueue?(chatId: string): ChatQueueSnapshot;
   setChatQueueHold?(chatId: string, hold: ChatQueueHold | null): ChatQueueSnapshot;
+  releaseChatQueueClaim?(chatId: string, claimId: string, hold: AiFailedHold): ChatQueueSnapshot;
   markChatQueueSent?(chatId: string, claimId: string): number;
   getCompletedChatQueueClaim?(chatId: string): {
     readonly turnId: string;
@@ -486,8 +488,14 @@ export interface UsagePort {
   messagesSent?(count: number): void;
 }
 
+export interface AiAccessIdentity {
+  readonly provider: EngineLlmProvider;
+  readonly access: string;
+}
+
 export interface AiAccessPort {
   configured(): boolean;
+  identity?(): AiAccessIdentity | null;
 }
 
 export type FailureReason =

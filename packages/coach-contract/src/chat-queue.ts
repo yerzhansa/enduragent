@@ -2,6 +2,8 @@ import { z } from "zod";
 import { ChatResponseSchema } from "./engine.js";
 import { TurnRefusalSchema } from "./spend.js";
 import { CHAT_ATTACHMENT_LIMITS } from "./chat-attachment.js";
+import { LlmProviderSchema } from "./llm-provider.js";
+import { HeldTurnFailureKindSchema } from "./turn-event.js";
 
 const AttachmentIdsSchema = z
   .array(z.string().min(1))
@@ -48,8 +50,19 @@ export const ChatQueueRecoveryClaimSchema = z
   .strict();
 export type ChatQueueRecoveryClaim = z.infer<typeof ChatQueueRecoveryClaimSchema>;
 
+export const AiFailedHoldSchema = z
+  .object({
+    kind: z.literal("ai-failed"),
+    errorKind: HeldTurnFailureKindSchema,
+    provider: LlmProviderSchema,
+    access: z.string().min(1),
+  })
+  .strict();
+export type AiFailedHold = z.infer<typeof AiFailedHoldSchema>;
+
 export const ChatQueueHoldSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("no-ai") }).strict(),
+  AiFailedHoldSchema,
 ]);
 export type ChatQueueHold = z.infer<typeof ChatQueueHoldSchema>;
 
@@ -161,7 +174,9 @@ export const RemoveQueuedChatMessageRequestSchema = z
   .strict();
 export type RemoveQueuedChatMessageRequest = z.infer<typeof RemoveQueuedChatMessageRequestSchema>;
 
-export const ResumeChatQueueRequestSchema = GetChatQueueRequestSchema;
+export const ResumeChatQueueRequestSchema = GetChatQueueRequestSchema.extend({
+  recheckHeldAi: z.literal(true).optional(),
+}).strict();
 export type ResumeChatQueueRequest = z.infer<typeof ResumeChatQueueRequestSchema>;
 
 export const RunQueuedCommandRequestSchema = z

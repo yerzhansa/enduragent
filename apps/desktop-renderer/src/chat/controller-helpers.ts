@@ -1,4 +1,9 @@
-import type { CoachClientCallOptions } from "@enduragent/coach-client";
+import {
+  CoachClientCallAbortedError,
+  CoachClientCallTimeoutError,
+  CoachClientDisconnectedError,
+  type CoachClientCallOptions,
+} from "@enduragent/coach-client";
 import {
   type AttachmentAdmissionReadModel,
   type ChatAttachmentComposerReadModel,
@@ -85,7 +90,23 @@ export type ChatQueueCall =
       readonly claimId: string;
       readonly queuedMessageIds: readonly string[];
     }
-  | { readonly method: "resumeChatQueue"; readonly queuedMessageIds: readonly string[] };
+  | {
+      readonly method: "resumeChatQueue";
+      readonly queuedMessageIds: readonly string[];
+      readonly recheckHeldAi?: true;
+    };
+
+export function connectionLost(error: unknown): boolean {
+  return (
+    error instanceof CoachClientDisconnectedError ||
+    error instanceof CoachClientCallTimeoutError ||
+    error instanceof CoachClientCallAbortedError
+  );
+}
+
+export function waitsForAi(refusal: TurnRefusal | undefined): boolean {
+  return refusal?.kind === "no-ai" || refusal?.kind === "ai-failed";
+}
 
 type ChatQueueCallOptions = CoachClientCallOptions<"resumeChatQueue"> &
   CoachClientCallOptions<"runQueuedCommand"> &
@@ -98,7 +119,13 @@ export function callChatQueue(
 ): Promise<ChatQueueRunResult> | undefined {
   switch (call?.method) {
     case "resumeChatQueue":
-      return client.call("resumeChatQueue", { chatId: DESKTOP_CHAT_ID }, options);
+      return client.call(
+        "resumeChatQueue",
+        call.recheckHeldAi === true
+          ? { chatId: DESKTOP_CHAT_ID, recheckHeldAi: true }
+          : { chatId: DESKTOP_CHAT_ID },
+        options,
+      );
     case "runQueuedCommand":
       return client.call(
         "runQueuedCommand",
@@ -268,6 +295,7 @@ export interface ChatController {
   applyPlanChange(decision: "apply" | "cancel"): Promise<void>;
   start(): Promise<void>;
   resume(): Promise<void>;
+  recheckHeldAi(): Promise<void>;
   capLifted(): Promise<void>;
   refreshAttachments(): Promise<void>;
   beginDroppedAttachmentAdmission(operationId: string): boolean;

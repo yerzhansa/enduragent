@@ -292,6 +292,7 @@ export function bootRenderer(): Disposer {
     discardRetry: () => void chatController.discardRetry(),
     openOpenRouterCredits: () =>
       void window.enduragentAuth.openOpenRouterPage("credits").catch(() => false),
+    recheckHeldAi: () => void chatController.recheckHeldAi(),
     loadEarlier: () => void chatController.loadEarlier(),
     loadLater: () => void chatController.timeline.loadLater(),
     loadTimelineWindow: (anchor) =>

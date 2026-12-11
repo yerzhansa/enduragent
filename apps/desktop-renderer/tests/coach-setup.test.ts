@@ -24,6 +24,12 @@ const BASE: CoachSetupInputs = {
 };
 
 const WAITING: ChatQueueHold = { kind: "no-ai" };
+const KEY_FAILED = {
+  kind: "ai-failed",
+  errorKind: "auth",
+  provider: "openai",
+  access: "access-1",
+} as const satisfies ChatQueueHold;
 
 const SIGN_INS = [
   null,
@@ -52,8 +58,8 @@ function everyInput(): readonly CoachSetupInputs[] {
           for (const ridesChipDismissed of [false, true])
             for (const stamped of [false, true])
               for (const usageLine of [false, true])
-                for (const hold of [null, WAITING])
-                  for (const signIn of ai === "connecting" ? SIGN_INS : [null])
+                for (const hold of [null, WAITING, KEY_FAILED])
+                  for (const signIn of ai === "none" ? [null] : SIGN_INS)
                     inputs.push({
                       languageDone,
                       setupStatus,
@@ -83,14 +89,26 @@ describe("coachSetupView mirrors the ADR-0095 TLC rules over every input", () =>
   it("OnePlaceToChooseAI: one place to choose while no AI is saved, the reply below once a message waits", () => {
     for (const input of inputs) {
       const view = coachSetupView(input);
-      const noAiSaved =
-        input.languageDone && input.setupStatus === "loaded" && input.ai !== "connected";
+      const loaded = input.languageDone && input.setupStatus === "loaded";
+      const noAiSaved = loaded && input.ai !== "connected";
       const waiting = noAiSaved && input.hold?.kind === "no-ai";
+      const keyFailed = loaded && input.ai === "connected" && input.hold?.kind === "ai-failed";
+      const signingIn = input.signIn !== null;
       expect(view.chooser, JSON.stringify(input)).toBe(
-        waiting ? "ai-needed-card" : noAiSaved && input.ai === "none" ? "setup-row" : null,
+        waiting || (keyFailed && signingIn)
+          ? "ai-needed-card"
+          : keyFailed
+            ? "key-notice"
+            : noAiSaved && input.ai === "none"
+              ? "setup-row"
+              : null,
       );
-      expect(view.aiNeededCard !== null, JSON.stringify(input)).toBe(waiting);
-      if (view.chooser !== null) expect(view.setupCard, JSON.stringify(input)).not.toBeNull();
+      expect(view.aiNeededCard !== null, JSON.stringify(input)).toBe(
+        waiting || (keyFailed && signingIn),
+      );
+      if (noAiSaved && view.chooser !== null) {
+        expect(view.setupCard, JSON.stringify(input)).not.toBeNull();
+      }
     }
   });
 
@@ -103,6 +121,33 @@ describe("coachSetupView mirrors the ADR-0095 TLC rules over every input", () =>
       }
       if (view.aiNeededCard === "connecting") {
         expect(input.signIn, JSON.stringify(input)).not.toBeNull();
+      }
+    }
+  });
+
+  it("KeyProblemStaysVisible: a rejected key shows its notice, a warn receipt and the held message, never the rides chip", () => {
+    for (const input of inputs) {
+      const view = coachSetupView(input);
+      const keyFailed =
+        input.languageDone &&
+        input.setupStatus === "loaded" &&
+        input.ai === "connected" &&
+        input.hold?.kind === "ai-failed";
+      expect(view.waitingMessage === "ai-failed", JSON.stringify(input)).toBe(keyFailed);
+      expect(view.keyNotice !== null, JSON.stringify(input)).toBe(
+        keyFailed && input.signIn === null,
+      );
+      if (keyFailed) {
+        expect(view.ridesChip, JSON.stringify(input)).toBe(false);
+        expect(view.setupCard, JSON.stringify(input)).toBeNull();
+        expect(view.receipts.filter((receipt) => receipt.kind === "ai")).toEqual([
+          { kind: "ai", provider: "openai", occurredAtMs: input.aiConnectedAtMs, keyFailed: true },
+        ]);
+      } else {
+        expect(
+          view.receipts.some((receipt) => receipt.kind === "ai" && receipt.keyFailed),
+          JSON.stringify(input),
+        ).toBe(false);
       }
     }
   });
@@ -132,6 +177,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: null,
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [],
       },
@@ -143,6 +190,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: null,
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [],
       },
@@ -154,6 +203,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "unavailable", trainingRow: true, usageLine: false },
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [],
       },
@@ -165,6 +216,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "loaded", trainingRow: true, usageLine: true },
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: "setup-row",
         receipts: [],
       },
@@ -176,6 +229,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: "setup-row",
         receipts: [],
       },
@@ -187,6 +242,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [],
       },
@@ -198,6 +255,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "loaded", trainingRow: false, usageLine: false },
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: "setup-row",
         receipts: [],
       },
@@ -209,8 +268,10 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: null,
         ridesChip: true,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
-        receipts: [{ kind: "ai", provider: "openai-codex", occurredAtMs: 5 }],
+        receipts: [{ kind: "ai", provider: "openai-codex", occurredAtMs: 5, keyFailed: false }],
       },
     },
     {
@@ -220,6 +281,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: null,
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [],
       },
@@ -231,6 +294,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: null,
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [],
       },
@@ -248,9 +313,11 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: null,
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [
-          { kind: "ai", provider: "openrouter", occurredAtMs: 7 },
+          { kind: "ai", provider: "openrouter", occurredAtMs: 7, keyFailed: false },
           { kind: "training", source: "intervals", occurredAtMs: 9 },
         ],
       },
@@ -262,6 +329,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
         aiNeededCard: "choose",
+        keyNotice: null,
+        waitingMessage: "no-ai",
         chooser: "ai-needed-card",
         receipts: [],
       },
@@ -273,6 +342,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
         aiNeededCard: "choose",
+        keyNotice: null,
+        waitingMessage: "no-ai",
         chooser: "ai-needed-card",
         receipts: [],
       },
@@ -284,6 +355,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
         aiNeededCard: "connecting",
+        keyNotice: null,
+        waitingMessage: "no-ai",
         chooser: "ai-needed-card",
         receipts: [],
       },
@@ -295,6 +368,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [],
       },
@@ -306,8 +381,10 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: null,
         ridesChip: true,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
-        receipts: [{ kind: "ai", provider: "openrouter", occurredAtMs: 5 }],
+        receipts: [{ kind: "ai", provider: "openrouter", occurredAtMs: 5, keyFailed: false }],
       },
     },
     {
@@ -317,6 +394,8 @@ describe("coachSetupView rows, chip and receipts", () => {
         setupCard: null,
         ridesChip: false,
         aiNeededCard: null,
+        keyNotice: null,
+        waitingMessage: null,
         chooser: null,
         receipts: [],
       },

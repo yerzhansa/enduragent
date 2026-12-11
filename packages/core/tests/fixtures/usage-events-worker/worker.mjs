@@ -32,6 +32,8 @@ const PROVIDERS = new Set([
   "openrouter",
 ]);
 const REPLY_OUTCOMES = new Set(["completed", "stopped", "failed"]);
+// Failed reply kinds from the desktop's ADR-0095.
+const REPLY_ERROR_KINDS = new Set(["auth", "billing", "model", "rate", "network", "data_policy", "other"]);
 const CHANGE_SET_DECISIONS = new Set(["approved", "rejected"]);
 // Plan creation and Life happened values from the desktop's ADR-0094.
 const PLAN_CREATION_STEPS = new Set(["goal", "week", "limits", "draft"]);
@@ -51,7 +53,8 @@ const countUpTo = (max) => (value) => Number.isSafeInteger(value) && value >= 0 
 const catalogModel = (value) =>
   typeof value === "string" && MODEL_PATTERN.test(value) && !SECRET_SHAPED_MODEL_PATTERN.test(value);
 
-// Every property an event may carry, all required. Anything else is refused.
+// Every property an event may carry. `properties` are required, `optional` may be left out,
+// and `check` tests the parsed properties together. Anything else is refused.
 const EVENTS = new Map([
   ["app_opened", { properties: {} }],
   ["page_opened", { surfaces: DESKTOP_ONLY, properties: { page: oneOf(DESKTOP_PAGES) } }],
@@ -70,6 +73,9 @@ const EVENTS = new Map([
         duration_ms: countUpTo(86_400_000),
         outcome: oneOf(REPLY_OUTCOMES),
       },
+      // Older clients send no error_kind, even when the reply failed.
+      optional: { error_kind: oneOf(REPLY_ERROR_KINDS) },
+      check: (properties) => !Object.hasOwn(properties, "error_kind") || properties.outcome === "failed",
     },
   ],
   ["plan_created", { properties: {} }],
@@ -143,20 +149,24 @@ async function readBoundedBody(request) {
 const isPlainObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-function parseProperties(value, schema) {
+function parseProperties(value, { properties: required, optional = {}, check }) {
   const properties = value === undefined ? {} : value;
   if (!isPlainObject(properties)) return null;
 
-  const allowed = Object.keys(schema);
-  const keys = Object.keys(properties);
-  if (keys.length !== allowed.length) return null;
+  const known = (key) => Object.hasOwn(required, key) || Object.hasOwn(optional, key);
+  if (!Object.keys(properties).every(known)) return null;
 
   const parsed = {};
-  for (const key of allowed) {
-    if (!Object.hasOwn(properties, key) || !schema[key](properties[key])) return null;
+  for (const [key, valid] of Object.entries(required)) {
+    if (!Object.hasOwn(properties, key) || !valid(properties[key])) return null;
     parsed[key] = properties[key];
   }
-  return parsed;
+  for (const [key, valid] of Object.entries(optional)) {
+    if (!Object.hasOwn(properties, key)) continue;
+    if (!valid(properties[key])) return null;
+    parsed[key] = properties[key];
+  }
+  return check === undefined || check(parsed) ? parsed : null;
 }
 
 function parseUsageEvent(value) {
@@ -183,7 +193,7 @@ function parseUsageEvent(value) {
     return null;
   }
 
-  const properties = parseProperties(value.properties, definition.properties);
+  const properties = parseProperties(value.properties, definition);
   if (properties === null) return null;
 
   return { event, install_id, surface, app_version, os: hasOs ? value.os : undefined, properties };

@@ -21,6 +21,7 @@ const ALLOWED_PROPERTY_KEYS = [
   "command",
   "decision",
   "duration_ms",
+  "error_kind",
   "input_tokens",
   "model",
   "option",

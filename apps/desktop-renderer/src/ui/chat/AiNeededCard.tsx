@@ -62,17 +62,18 @@ const REOPEN_LINK_CLASS =
   "cursor-pointer border-0 bg-transparent p-0 text-xs leading-4 font-medium text-ink-2 underline underline-offset-[3px] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
 
 export function AiNeededReply(): ReactElement | null {
-  const shown = useEnduragentStore((state) => coachSetup(state).aiNeededCard !== null);
-  if (!shown) return null;
+  const waiting = useEnduragentStore((state) => coachSetup(state).waitingMessage);
+  const card = useEnduragentStore((state) => coachSetup(state).aiNeededCard !== null);
+  if (waiting === null) return null;
   return (
     <div className="grid gap-4">
-      <WaitingMessage />
-      <AiNeededCard />
+      <WaitingMessage caption={waiting === "no-ai" ? "waiting" : "held"} />
+      {card ? <AiNeededCard /> : null}
     </div>
   );
 }
 
-function WaitingMessage(): ReactElement | null {
+function WaitingMessage(props: { readonly caption: "waiting" | "held" }): ReactElement | null {
   const { say, format } = usePhrasebook();
   const head = useEnduragentStore((state) => state.chat.queued[0]);
   const onlyWaiting = useEnduragentStore((state) => state.chat.queued.length === 1);
@@ -84,7 +85,7 @@ function WaitingMessage(): ReactElement | null {
   const removeErrorMessage = removeError === null ? null : chatFeedbackMessage(removeError);
   const waiting = (
     <CaptionedAthleteMessage
-      caption="waiting"
+      caption={props.caption}
       action={
         <Button
           className="text-ink-2 hover:text-ink"
@@ -201,6 +202,26 @@ function reactivatesOpenRouter(surface: OnboardingSurfaceState): boolean {
   );
 }
 
+export function startCoachSignIn(
+  provider: CoachSignInProvider,
+  actions: OnboardingActions,
+  surface: OnboardingSurfaceState,
+): void {
+  if (provider === "chatgpt") {
+    actions.openRouter.dismiss();
+    actions.selectProvider("openai-codex");
+    if (!chatGptReady(surface.wizard)) actions.startChatGptLogin();
+    return;
+  }
+  actions.selectProvider("openrouter");
+  if (!reactivatesOpenRouter(surface)) {
+    actions.openRouter.start();
+    return;
+  }
+  actions.openRouter.dismiss();
+  actions.saveModelKey();
+}
+
 function replyStatus(view: ReplyView): { readonly copy: Message; readonly danger: boolean } | null {
   if (view.kind === "signing-in") return { copy: SIGN_IN_PHASE_COPY[view.phase], danger: false };
   return view.kind === "chatgpt-failed" ? { copy: view.status, danger: true } : null;
@@ -257,20 +278,12 @@ function AiNeededCard(): ReactElement {
   const signInOpenRouter = (): void => {
     if (actions === null || blocked) return;
     setPanel(null);
-    actions.selectProvider("openrouter");
-    if (!reactivatesOpenRouter(surface)) {
-      actions.openRouter.start();
-      return;
-    }
-    leaveOpenRouter();
-    actions.saveModelKey();
+    startCoachSignIn("openrouter", actions, surface);
   };
   const signInChatGpt = (): void => {
     if (actions === null || blocked) return;
-    leaveOpenRouter();
     setPanel(null);
-    actions.selectProvider("openai-codex");
-    if (!chatGptReady(surface.wizard)) actions.startChatGptLogin();
+    startCoachSignIn("chatgpt", actions, surface);
   };
   const use = (option: CoachAiOption): void => {
     if (option === "openrouter") signInOpenRouter();

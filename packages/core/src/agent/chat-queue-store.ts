@@ -19,6 +19,7 @@ import {
   CHAT_ATTACHMENT_LIMITS,
   ChatQueueHoldSchema,
   ChatQueueSnapshotSchema,
+  type AiFailedHold,
   type ChatQueueHold,
   type ChatQueueSnapshot,
   type QueuedChatMessage,
@@ -349,6 +350,14 @@ export class ChatQueueStore {
       revision: state.revision + 1,
       ...(hold === null ? {} : { hold }),
     });
+  }
+
+  releaseWithHold(chatId: string, claimId: string, hold: AiFailedHold): ChatQueueSnapshot {
+    const state = this.read(chatId);
+    if (state.claim?.claimId !== claimId)
+      throw new Error("The queue claim changed before it was released.");
+    const { claim: _claim, ...rest } = state;
+    return this.commit(chatId, { ...rest, revision: state.revision + 1, hold });
   }
 
   markSent(chatId: string, claimId: string): number {

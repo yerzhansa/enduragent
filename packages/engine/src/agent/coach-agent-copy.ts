@@ -76,7 +76,12 @@ export function presentTurnFailure(
   const provider = PROVIDER_NAMES[route.provider];
   switch (failure) {
     case "rate_limit":
-      return { kind: "rate_limit", message: msg("coach.error.rateLimit") };
+      return {
+        kind: "rate_limit",
+        message: signsInWithSubscription(route)
+          ? msg("coach.error.rateLimit")
+          : msg("coach.error.keyRateLimited"),
+      };
     case "reauth":
       return signedOut(PROVIDER_NAMES["openai-codex"]);
     case "auth":

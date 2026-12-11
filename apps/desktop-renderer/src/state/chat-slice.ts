@@ -179,6 +179,7 @@ export interface ChatActions {
   retry(): void;
   discardRetry(): void;
   openOpenRouterCredits(): void;
+  recheckHeldAi(): void;
   loadEarlier(): void;
   loadLater(): void;
   loadTimelineWindow(anchor: TimelineWindowAnchor | { readonly kind: "latest" }): void;

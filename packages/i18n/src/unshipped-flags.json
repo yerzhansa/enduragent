@@ -1,3 +1,14 @@
 {
-  "flags": {}
+  "flags": {
+    "onboardingV2": {
+      "prefixes": [
+        "chat.keyNotice",
+        "chat.aiNeeded.held",
+        "setup.coach.receipt.aiKeyFailed",
+        "coach.error.keyRateLimited"
+      ],
+      "epic": "EP-0001",
+      "enabled": false
+    }
+  }
 }

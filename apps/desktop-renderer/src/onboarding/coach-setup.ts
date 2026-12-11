@@ -1,4 +1,4 @@
-import type { ChatQueueHold } from "@enduragent/coach-contract";
+import type { AiFailedHold, ChatQueueHold } from "@enduragent/coach-contract";
 
 export type SetupStatus = "checking" | "loaded" | "unavailable";
 
@@ -23,7 +23,12 @@ export interface CoachSetupInputs {
 }
 
 export type CoachReceipt =
-  | { readonly kind: "ai"; readonly provider: string; readonly occurredAtMs: number }
+  | {
+      readonly kind: "ai";
+      readonly provider: string;
+      readonly occurredAtMs: number | null;
+      readonly keyFailed: boolean;
+    }
   | { readonly kind: "training"; readonly source: TrainingSource; readonly occurredAtMs: number };
 
 export interface CoachSetupCardView {
@@ -36,7 +41,9 @@ export interface CoachSetupView {
   readonly setupCard: CoachSetupCardView | null;
   readonly ridesChip: boolean;
   readonly aiNeededCard: "choose" | "connecting" | null;
-  readonly chooser: "setup-row" | "ai-needed-card" | null;
+  readonly keyNotice: AiFailedHold | null;
+  readonly waitingMessage: "no-ai" | "ai-failed" | null;
+  readonly chooser: "setup-row" | "ai-needed-card" | "key-notice" | null;
   readonly receipts: readonly CoachReceipt[];
 }
 
@@ -48,18 +55,21 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       setupCard: null,
       ridesChip: false,
       aiNeededCard: null,
+      keyNotice: null,
+      waitingMessage: null,
       chooser: null,
       receipts: NO_RECEIPTS,
     };
   }
   const loaded = input.setupStatus === "loaded";
   const aiSaved = loaded && input.ai === "connected";
+  const waitsForAi = loaded && !aiSaved && input.hold?.kind === "no-ai";
+  const failed = aiSaved && input.hold?.kind === "ai-failed" ? input.hold : null;
+  const signingIn = input.signIn !== null;
+  const waitingMessage = waitsForAi ? "no-ai" : failed !== null ? "ai-failed" : null;
   const aiNeededCard =
-    loaded && !aiSaved && input.hold?.kind === "no-ai"
-      ? input.signIn === null
-        ? "choose"
-        : "connecting"
-      : null;
+    waitingMessage === null ? null : signingIn ? "connecting" : waitsForAi ? "choose" : null;
+  const keyNotice = failed !== null && !signingIn ? failed : null;
   const setupCard: CoachSetupCardView | null =
     input.setupStatus === "checking" || aiSaved
       ? null
@@ -69,8 +79,20 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
           usageLine: input.usageLine,
         };
   const receipts: CoachReceipt[] = [];
-  if (aiSaved && input.aiProvider !== null && input.aiConnectedAtMs !== null) {
-    receipts.push({ kind: "ai", provider: input.aiProvider, occurredAtMs: input.aiConnectedAtMs });
+  if (failed !== null) {
+    receipts.push({
+      kind: "ai",
+      provider: failed.provider,
+      occurredAtMs: input.aiConnectedAtMs,
+      keyFailed: true,
+    });
+  } else if (aiSaved && input.aiProvider !== null && input.aiConnectedAtMs !== null) {
+    receipts.push({
+      kind: "ai",
+      provider: input.aiProvider,
+      occurredAtMs: input.aiConnectedAtMs,
+      keyFailed: false,
+    });
   }
   if (loaded && input.training !== null && input.trainingConnectedAtMs !== null) {
     receipts.push({
@@ -81,14 +103,18 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   }
   return {
     setupCard,
-    ridesChip: aiSaved && input.training === null && !input.ridesChipDismissed,
+    ridesChip: aiSaved && failed === null && input.training === null && !input.ridesChipDismissed,
     aiNeededCard,
+    keyNotice,
+    waitingMessage,
     chooser:
       aiNeededCard !== null
         ? "ai-needed-card"
-        : setupCard !== null && loaded && input.ai === "none"
-          ? "setup-row"
-          : null,
+        : keyNotice !== null
+          ? "key-notice"
+          : setupCard !== null && loaded && input.ai === "none"
+            ? "setup-row"
+            : null,
     receipts: receipts.length === 0 ? NO_RECEIPTS : receipts,
   };
 }

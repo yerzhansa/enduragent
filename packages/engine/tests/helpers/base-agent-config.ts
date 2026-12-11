@@ -17,15 +17,18 @@ export function llmTestPorts(): Pick<
   };
 }
 
-export function baseAgentConfig(dataDir: string): EngineHostPorts & Config {
+export function baseAgentConfig(
+  dataDir: string,
+  llm: Config["llm"] = {
+    provider: "openai-codex",
+    model: "gpt-5.4",
+    apiKey: "",
+    authProfile: "openai-codex",
+  },
+): EngineHostPorts & Config {
   const config: Config = {
     dataSource: "platform",
-    llm: {
-      provider: "openai-codex",
-      model: "gpt-5.4",
-      apiKey: "",
-      authProfile: "openai-codex",
-    },
+    llm,
     intervals: { apiKey: "", athleteId: "0" },
     telegram: { botToken: "" },
     session: {

@@ -103,7 +103,7 @@ export function chatResumeDue(
 ): boolean {
   if (!setupReady(state)) return false;
   if (!setupReady(previous)) return true;
-  return state.onboarding !== previous.onboarding && state.chat.queueHold?.kind === "no-ai";
+  return state.onboarding !== previous.onboarding && state.chat.queueHold !== null;
 }
 
 function aiConnection(surface: OnboardingSurfaceState): CoachAiConnection {

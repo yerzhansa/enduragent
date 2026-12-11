@@ -484,7 +484,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         );
       if (staleRevision) return state;
       const activeQueueClaimIds =
-        action.snapshot.retryRequired === undefined
+        action.snapshot.retryRequired === undefined && action.snapshot.hold === undefined
           ? (state.activeQueueClaimIds ?? []).filter((id) =>
               action.snapshot.items.some((item) => item.queuedMessageId === id),
             )
