@@ -11,6 +11,7 @@ import type { CapturedUsageEvent } from "../helpers/usage-events-worker.js";
 
 const QUESTION = "How should I train this week?";
 const FOLLOW_UP = "And what about the weekend?";
+const RECONNECTED = "Should I rest tomorrow?";
 const PAID_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 const OPENROUTER_KEY = `sk-or-v1-${"0".repeat(64)}`;
 const CHOICE_CAPTION = "Not sent yet · waits for your choice below";
@@ -159,6 +160,22 @@ test.describe("OpenRouter free route: never-paid account (ADR-0095 Slice 5)", ()
     });
     expect(accepted(modelRequests, FOLLOW_UP)).toEqual(["openrouter/free"]);
     await expect(offerCard(restarted)).toHaveCount(0);
+
+    await restarted.getByRole("button", { name: "Settings", exact: true }).first().click();
+    await restarted.getByRole("button", { name: "Delete the OpenRouter credential" }).click();
+    await restarted
+      .getByRole("button", { name: "Confirm deletion of the OpenRouter credential" })
+      .click();
+    await restarted.getByRole("button", { name: "Coach", exact: true }).first().click();
+    await expect(freeNotice(restarted, "in-use"), "a disconnect ends the free model").toHaveCount(
+      0,
+    );
+    await connectOpenRouterKey(restarted);
+    await send(restarted, RECONNECTED);
+    await expect(offerCard(restarted), "the same key signed in again is asked again").toBeVisible({
+      timeout: 30_000,
+    });
+    expect(accepted(modelRequests, RECONNECTED)).toEqual([]);
   });
 
   test("names OpenRouter's privacy setting when it blocks the free model, then Retry message sends", async ({

@@ -94,10 +94,7 @@ export async function withOpenRouterFreeRoute(
 ): Promise<ConfigureRuntimeRpcParams> {
   const llm = request.llm;
   if (llm === undefined) return request;
-  if (llm.clear_credential === true) {
-    if (llm.provider === "openrouter") await store.forget();
-    return request;
-  }
+  if (llm.clear_credential === true) return request;
   const consent = await store.load();
   if (consent === null) return request;
   if (
@@ -109,6 +106,16 @@ export async function withOpenRouterFreeRoute(
     return request;
   }
   return { ...request, llm: { ...llm, free_route: true } };
+}
+
+export function forgettingOpenRouterConsent<Credential extends string, Result>(
+  store: OpenRouterFreeConsentStore,
+  clear: (credential: Credential) => Promise<Result>,
+): (credential: Credential) => Promise<Result> {
+  return async (credential) => {
+    if (credential === "openrouter") await store.forget();
+    return clear(credential);
+  };
 }
 
 export interface OpenRouterFreeRouteDependencies {
@@ -205,6 +212,9 @@ export interface OpenRouterFreeRouteWiring extends Pick<
   "store" | "applyRoute"
 > {
   routing(configure: ConfigureRuntime): ConfigureRuntime;
+  clearing<Credential extends string, Result>(
+    clear: (credential: Credential) => Promise<Result>,
+  ): (credential: Credential) => Promise<Result>;
 }
 
 export function openRouterFreeRouteWiring(
@@ -220,5 +230,6 @@ export function openRouterFreeRouteWiring(
       })) ?? false,
     routing: (configure) => async (request, signal) =>
       configure(await withOpenRouterFreeRoute(store, request), signal),
+    clearing: (clear) => forgettingOpenRouterConsent(store, clear),
   };
 }

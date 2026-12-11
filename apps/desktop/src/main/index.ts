@@ -794,7 +794,7 @@ async function runDesktop(): Promise<void> {
         chatAttachments: createConnectionChatAttachmentClient(boundConnection),
         credentials: createCredentialRuntimeApplication({
           configureRuntime: openRouterFreeRoute.routing(authority.configureRuntime),
-          clearRuntimeCredential: authority.clearCredential,
+          clearRuntimeCredential: openRouterFreeRoute.clearing(authority.clearCredential),
           selectedLlmProvider: async (storedCredentialSlots) =>
             readSelectedLlmProvider(await authority.getRuntimeConfig(), {
               chatGptProfilePresent: await hasChatGptProfile(configDir),

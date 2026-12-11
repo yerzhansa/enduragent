@@ -9,6 +9,7 @@ import {
   createOpenRouterFreeConsentStore,
   createOpenRouterFreeRoute,
   openRouterKeyFingerprint,
+  forgettingOpenRouterConsent,
   withOpenRouterFreeRoute,
 } from "../src/main/openrouter-free-route.js";
 
@@ -151,6 +152,15 @@ describe("OpenRouter free route", () => {
       llm: { provider: "openrouter", clear_credential: true },
     } as const satisfies ConfigureRuntimeRpcParams;
     await expect(withOpenRouterFreeRoute(subject.store, disconnect)).resolves.toEqual(disconnect);
+    const cleared: string[] = [];
+    const clear = forgettingOpenRouterConsent(subject.store, async (credential: string) => {
+      cleared.push(credential);
+      return "cleared" as const;
+    });
+    await expect(clear("openai")).resolves.toBe("cleared");
+    await expect(subject.routesFree()).resolves.toBe(true);
+    await expect(clear("openrouter")).resolves.toBe("cleared");
+    expect(cleared).toEqual(["openai", "openrouter"]);
     await expect(subject.routesFree()).resolves.toBe(false);
   });
 
