@@ -106,7 +106,7 @@ describe("ChatQueueStore", () => {
     });
     value.enqueue("desktop", "submission-2", "New", "queued-2", "message-2", []);
     expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: 3,
       items: [
         { messageId: "legacy-queued-1", attachmentIds: [] },
         { messageId: "message-2", attachmentIds: [] },
@@ -483,5 +483,180 @@ describe("ChatQueueStore", () => {
       revision: claimed.revision + 1,
       items: [],
     });
+  });
+});
+
+describe("ChatQueueStore waiting messages", () => {
+  const roots: string[] = [];
+  const noAi = { kind: "no-ai" } as const;
+
+  afterEach(() => {
+    roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
+  });
+
+  function store(): { root: string; path: string; value: ChatQueueStore } {
+    const root = mkdtempSync(join(tmpdir(), "chat-queue-hold-"));
+    roots.push(root);
+    const path = join(
+      root,
+      "chat-queues",
+      `${createHash("sha256").update("desktop").digest("hex")}.json`,
+    );
+    return { root, path, value: new ChatQueueStore(root) };
+  }
+
+  function claimHead(value: ChatQueueStore, claimId = "claim-1"): void {
+    const head = value.get("desktop").items[0];
+    if (head === undefined) throw new Error("Expected a queued message");
+    value.claim("desktop", {
+      claimId,
+      turnId: `${claimId}-turn`,
+      queuedMessageIds: [head.queuedMessageId],
+    });
+  }
+
+  it("NoMessageLost: reads a v2 queue file with waiting items as v3 with no hold", () => {
+    const { root, path, value } = store();
+    writeFileSync(
+      path,
+      `${JSON.stringify({
+        schemaVersion: 2,
+        revision: 4,
+        items: [
+          {
+            queuedMessageId: "queued-1",
+            submissionId: "submission-1",
+            messageId: "message-1",
+            text: "Saved before the update",
+            kind: "ordinary",
+            attachmentIds: [],
+          },
+        ],
+      })}\n`,
+      { mode: 0o600 },
+    );
+
+    const migrated = new ChatQueueStore(root).get("desktop");
+    expect(migrated).toMatchObject({
+      revision: 4,
+      items: [{ queuedMessageId: "queued-1", text: "Saved before the update" }],
+    });
+    expect(migrated.hold).toBeUndefined();
+
+    value.setHold("desktop", noAi);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({
+      schemaVersion: 3,
+      revision: 5,
+      hold: noAi,
+      items: [{ queuedMessageId: "queued-1" }],
+    });
+  });
+
+  it("NoMessageLost: keeps the hold and the sent mark across a restart", () => {
+    const { root, path, value } = store();
+    value.enqueue("desktop", "submission-1", "First", "queued-1");
+    value.enqueue("desktop", "submission-2", "Second", "queued-2");
+    const held = value.setHold("desktop", noAi);
+    expect(held.hold).toEqual(noAi);
+    expect(new ChatQueueStore(root).get("desktop")).toEqual({
+      ...held,
+      items: held.items.map((item) => ({ ...item, restored: true })),
+    });
+
+    value.setHold("desktop", null);
+    claimHead(value);
+    expect(value.markSent("desktop", "claim-1")).toBe(1);
+    expect(JSON.parse(readFileSync(path, "utf8")).items).toMatchObject([
+      { queuedMessageId: "queued-1", sentRecorded: true },
+      { queuedMessageId: "queued-2" },
+    ]);
+    const restarted = new ChatQueueStore(root).get("desktop");
+    expect(restarted.items.map((item) => Object.keys(item).includes("sentRecorded"))).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it("NoModelCallWithoutAI: refuses a claim while a hold is set", () => {
+    const { value } = store();
+    value.enqueue("desktop", "submission-1", "First", "queued-1");
+    value.setHold("desktop", noAi);
+
+    expect(() =>
+      value.claim("desktop", {
+        claimId: "claim-1",
+        turnId: "turn-1",
+        queuedMessageIds: ["queued-1"],
+      }),
+    ).toThrow(/on hold/u);
+    expect(value.get("desktop").hold).toEqual(noAi);
+  });
+
+  it("NoMessageLost: drops the hold only when the last waiting message leaves", () => {
+    const removed = store();
+    removed.value.enqueue("desktop", "submission-1", "First", "queued-1");
+    removed.value.enqueue("desktop", "submission-2", "Second", "queued-2");
+    removed.value.setHold("desktop", noAi);
+    expect(removed.value.remove("desktop", "queued-1").hold).toEqual(noAi);
+    const empty = removed.value.remove("desktop", "queued-2");
+    expect(empty).toMatchObject({ items: [] });
+    expect(empty.hold).toBeUndefined();
+    expect(JSON.parse(readFileSync(removed.path, "utf8"))).not.toHaveProperty("hold");
+
+    const cleared = store();
+    cleared.value.enqueue("desktop", "submission-1", "First", "queued-1");
+    cleared.value.setHold("desktop", noAi);
+    expect(cleared.value.clear("desktop").hold).toBeUndefined();
+
+    const completed = store();
+    completed.value.enqueue("desktop", "submission-1", "First", "queued-1");
+    completed.value.setHold("desktop", noAi);
+    completed.value.setHold("desktop", null);
+    claimHead(completed.value);
+    expect(completed.value.complete("desktop", "claim-1").hold).toBeUndefined();
+  });
+
+  it("writes a hold only when it changes and never onto an empty or claimed queue", () => {
+    const { value } = store();
+    const empty = value.setHold("desktop", noAi);
+    expect(empty).toMatchObject({ revision: 0, items: [] });
+    expect(empty.hold).toBeUndefined();
+
+    const queued = value.enqueue("desktop", "submission-1", "First", "queued-1");
+    const held = value.setHold("desktop", noAi);
+    expect(held.revision).toBe(queued.revision + 1);
+    expect(value.setHold("desktop", noAi).revision).toBe(held.revision);
+    const released = value.setHold("desktop", null);
+    expect(released.revision).toBe(held.revision + 1);
+    expect(value.setHold("desktop", null).revision).toBe(released.revision);
+
+    claimHead(value);
+    const claimed = value.get("desktop");
+    expect(value.setHold("desktop", noAi)).toEqual(claimed);
+    expect(value.requireRetry("desktop", "claim-1").hold).toBeUndefined();
+  });
+
+  it("OneMessageSentEvent: marks each claimed message sent once, through Retry and restart", () => {
+    const { root, value } = store();
+    value.enqueue("desktop", "submission-1", "First", "queued-1");
+    value.enqueue("desktop", "submission-2", "Second", "queued-2");
+    value.enqueue("desktop", "submission-3", "Third", "queued-3");
+    value.claim("desktop", {
+      claimId: "claim-1",
+      turnId: "turn-1",
+      queuedMessageIds: ["queued-1", "queued-2"],
+    });
+
+    expect(value.markSent("desktop", "claim-1")).toBe(2);
+    expect(value.markSent("desktop", "claim-1")).toBe(0);
+    value.requireRetry("desktop", "claim-1");
+    value.retry("desktop", "claim-1", "turn-2");
+    expect(value.markSent("desktop", "claim-1")).toBe(0);
+    expect(new ChatQueueStore(root).markSent("desktop", "claim-1")).toBe(0);
+    expect(() => value.markSent("desktop", "claim-2")).toThrow(/claim changed/u);
+
+    value.complete("desktop", "claim-1");
+    claimHead(value, "claim-3");
+    expect(value.markSent("desktop", "claim-3")).toBe(1);
   });
 });
