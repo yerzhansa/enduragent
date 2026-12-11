@@ -50,6 +50,10 @@ export function withOpenRouterFreeRoute<Llm extends RoutedLlm>(llm: Llm): Llm {
 
 export type FreeModelOfferReason = "never-paid" | "payment-required";
 
+export interface OpenRouterFreeConsent {
+  readonly acceptedWhile: OpenRouterCreditStatus;
+}
+
 export type OpenRouterFreeRouteDecision =
   | { readonly kind: "use-paid" }
   | {
@@ -61,17 +65,32 @@ export type OpenRouterFreeRouteDecision =
 
 const USE_PAID: OpenRouterFreeRouteDecision = Object.freeze({ kind: "use-paid" });
 
+function creditsArrivedSince(
+  consent: OpenRouterFreeConsent,
+  creditStatus: OpenRouterCreditStatus,
+): boolean {
+  return consent.acceptedWhile === "never-paid" && creditStatus === "paid";
+}
+
 export function decideOpenRouterFreeRoute(input: {
   readonly creditStatus: OpenRouterCreditStatus;
-  readonly freeAccepted: boolean;
+  readonly consent: OpenRouterFreeConsent | null;
   readonly failure?: FailureReason;
 }): OpenRouterFreeRouteDecision {
-  if (input.creditStatus === "paid") return USE_PAID;
-  if (input.freeAccepted) return { kind: "use-free", route: OPENROUTER_FREE_ROUTE };
-  if (input.creditStatus === "unknown") return USE_PAID;
-  return {
-    kind: "offer-free",
-    reason: input.failure === "payment_required" ? "payment-required" : "never-paid",
-    route: OPENROUTER_FREE_ROUTE,
-  };
+  const { creditStatus, consent } = input;
+  if (consent !== null && !creditsArrivedSince(consent, creditStatus)) {
+    return { kind: "use-free", route: OPENROUTER_FREE_ROUTE };
+  }
+  if (creditStatus === "never-paid") {
+    return { kind: "offer-free", reason: "never-paid", route: OPENROUTER_FREE_ROUTE };
+  }
+  if (creditStatus === "paid" && input.failure === "payment_required") {
+    return { kind: "offer-free", reason: "payment-required", route: OPENROUTER_FREE_ROUTE };
+  }
+  return USE_PAID;
+}
+
+export function withAcceptedOpenRouterFreeRoute<Llm extends RoutedLlm>(llm: Llm): Llm {
+  if (llm.provider !== "openrouter") return llm;
+  return withOpenRouterFreeRoute({ ...llm, model: OPENROUTER_FREE_ROUTE.model });
 }

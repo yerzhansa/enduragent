@@ -563,6 +563,7 @@ const RuntimeLlmSchema = z
     claude_cli: RuntimeClaudeCliSchema.optional(),
     codex_agent: RuntimeCodexAgentSchema.optional(),
     catalog_snapshot: ModelCatalogSnapshotSchema.optional(),
+    free_route: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, context) => {

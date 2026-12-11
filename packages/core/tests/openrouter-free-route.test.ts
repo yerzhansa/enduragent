@@ -13,6 +13,7 @@ import {
   isOpenRouterFreeModelId,
   modelCatalogSelectorConfiguration,
   persistResolvedModelProfiles,
+  withAcceptedOpenRouterFreeRoute,
   type FreeModelOfferReason,
   type OpenRouterCreditStatus,
   type OpenRouterFreeRouteDecision,
@@ -112,44 +113,60 @@ describe("OpenRouter free route registry", () => {
   });
 });
 
-describe("never-paid free route policy", () => {
+describe("OpenRouter free route policy", () => {
   interface PolicyCase {
     readonly creditStatus: OpenRouterCreditStatus;
-    readonly freeAccepted: boolean;
+    readonly acceptedWhile: OpenRouterCreditStatus | null;
     readonly failure?: "payment_required";
     readonly kind: OpenRouterFreeRouteDecision["kind"];
     readonly reason?: FreeModelOfferReason;
   }
 
   const cases: readonly PolicyCase[] = [
-    { creditStatus: "never-paid", freeAccepted: false, kind: "offer-free", reason: "never-paid" },
+    { creditStatus: "never-paid", acceptedWhile: null, kind: "offer-free", reason: "never-paid" },
     {
       creditStatus: "never-paid",
-      freeAccepted: false,
+      acceptedWhile: null,
+      failure: "payment_required",
+      kind: "offer-free",
+      reason: "never-paid",
+    },
+    { creditStatus: "never-paid", acceptedWhile: "never-paid", kind: "use-free" },
+    {
+      creditStatus: "never-paid",
+      acceptedWhile: "never-paid",
+      failure: "payment_required",
+      kind: "use-free",
+    },
+    { creditStatus: "paid", acceptedWhile: null, kind: "use-paid" },
+    {
+      creditStatus: "paid",
+      acceptedWhile: null,
       failure: "payment_required",
       kind: "offer-free",
       reason: "payment-required",
     },
-    { creditStatus: "never-paid", freeAccepted: true, kind: "use-free" },
+    { creditStatus: "paid", acceptedWhile: "paid", kind: "use-free" },
+    { creditStatus: "paid", acceptedWhile: "unknown", kind: "use-free" },
+    { creditStatus: "paid", acceptedWhile: "never-paid", kind: "use-paid" },
     {
-      creditStatus: "never-paid",
-      freeAccepted: true,
+      creditStatus: "paid",
+      acceptedWhile: "never-paid",
       failure: "payment_required",
-      kind: "use-free",
+      kind: "offer-free",
+      reason: "payment-required",
     },
-    { creditStatus: "paid", freeAccepted: true, kind: "use-paid" },
-    { creditStatus: "paid", freeAccepted: false, kind: "use-paid" },
-    { creditStatus: "paid", freeAccepted: false, failure: "payment_required", kind: "use-paid" },
-    { creditStatus: "unknown", freeAccepted: true, kind: "use-free" },
-    { creditStatus: "unknown", freeAccepted: false, failure: "payment_required", kind: "use-paid" },
+    { creditStatus: "unknown", acceptedWhile: "never-paid", kind: "use-free" },
+    { creditStatus: "unknown", acceptedWhile: null, kind: "use-paid" },
+    { creditStatus: "unknown", acceptedWhile: null, failure: "payment_required", kind: "use-paid" },
   ];
 
   it.each(cases)(
-    "credit status $creditStatus, accepted $freeAccepted, failure $failure gives $kind",
-    ({ creditStatus, freeAccepted, failure, kind, reason }) => {
+    "credit status $creditStatus, accepted while $acceptedWhile, failure $failure gives $kind",
+    ({ creditStatus, acceptedWhile, failure, kind, reason }) => {
       const decision = decideOpenRouterFreeRoute({
         creditStatus,
-        freeAccepted,
+        consent: acceptedWhile === null ? null : { acceptedWhile },
         ...(failure === undefined ? {} : { failure }),
       });
       expect(decision.kind).toBe(kind);
@@ -158,10 +175,41 @@ describe("never-paid free route policy", () => {
     },
   );
 
-  it("switches an athlete who accepted the free model back to paid once credits are added", () => {
-    const before = decideOpenRouterFreeRoute({ creditStatus: "never-paid", freeAccepted: true });
-    const after = decideOpenRouterFreeRoute({ creditStatus: "paid", freeAccepted: true });
+  it("keeps a paid account that ran out on the free model until it signs in again", () => {
+    const consent = { acceptedWhile: "paid" } as const;
+    const steps = [
+      decideOpenRouterFreeRoute({
+        creditStatus: "paid",
+        consent: null,
+        failure: "payment_required",
+      }),
+      decideOpenRouterFreeRoute({ creditStatus: "paid", consent }),
+      decideOpenRouterFreeRoute({ creditStatus: "paid", consent: null }),
+    ];
+    expect(steps.map((step) => step.kind)).toEqual(["offer-free", "use-free", "use-paid"]);
+  });
+
+  it("moves a never-paid account back to paid replies once it buys credits", () => {
+    const consent = { acceptedWhile: "never-paid" } as const;
+    const before = decideOpenRouterFreeRoute({ creditStatus: "never-paid", consent });
+    const after = decideOpenRouterFreeRoute({ creditStatus: "paid", consent });
     expect([before.kind, after.kind]).toEqual(["use-free", "use-paid"]);
+  });
+
+  it("routes an accepted OpenRouter account through the free router and leaves others alone", () => {
+    const routed = withAcceptedOpenRouterFreeRoute({
+      provider: "openrouter",
+      model: "deepseek/deepseek-v4.1-flash-1017",
+      compactModel: "deepseek/deepseek-v4.1-flash-1017",
+    });
+    expect(routed).toMatchObject({
+      model: OPENROUTER_FREE_ROUTER_ID,
+      compactModel: OPENROUTER_FREE_ROUTER_ID,
+      flushModel: OPENROUTER_FREE_ROUTER_ID,
+      fallbackModels: OPENROUTER_FREE_ROUTE.fallbackModels,
+    });
+    const openai = { provider: "openai", model: "gpt-6.2-sol" };
+    expect(withAcceptedOpenRouterFreeRoute(openai)).toBe(openai);
   });
 });
 
