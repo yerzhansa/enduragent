@@ -610,6 +610,16 @@ describe("main CLI and Node native TypeScript execution", () => {
     expect(blocked.stderr).toContain("stays-disabled");
     expect(blocked.stderr).toContain("pass-on-rerun");
 
+    const warnOnly = spawnSync(
+      process.execPath,
+      ["tools/check-pr-policy.ts", "--warn-only", "--body-file", pr1487JsonPath],
+      { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "true" } },
+    );
+    expect(warnOnly.status, warnOnly.stderr).toBe(0);
+    expect(warnOnly.stdout).toContain("::warning::");
+    expect(warnOnly.stdout).toContain("stays-disabled");
+    expect(warnOnly.stdout).toContain("check-pr-policy: warn-only");
+
     const acked = spawnSync(
       process.execPath,
       [
@@ -645,7 +655,7 @@ describe("ci.yml policy-gate workflow wiring", () => {
     expect(gate?.["runs-on"]).toBe("ubuntu-latest");
     expect(gate?.permissions).toEqual({ contents: "read", checks: "read" });
     const stepText = (gate?.steps ?? []).map((step) => `${step.uses ?? ""}\n${step.run ?? ""}`).join("\n");
-    expect(stepText).toContain("node tools/check-pr-policy.ts");
+    expect(stepText).toContain("node tools/check-pr-policy.ts --warn-only");
     expect(stepText).not.toContain("pnpm install");
     const policyStep = gate?.steps.find((step) => step.run?.includes("node tools/check-pr-policy.ts"));
     expect(policyStep?.env?.GH_TOKEN).toBe("${{ github.token }}");

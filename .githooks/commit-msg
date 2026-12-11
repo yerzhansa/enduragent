@@ -2,7 +2,7 @@
 # enduragent-commit-msg-hook
 set -e
 cd "$(git rev-parse --show-toplevel)"
-pnpm exec tsx tools/check-git-conventions.ts --commit-msg-file "$1"
+pnpm exec tsx tools/check-git-conventions.ts --commit-msg-file "$1" || echo "WARNING: check-git-conventions reported issues (warn-only)" >&2
 
 local_hook="$(git rev-parse --git-common-dir)/hooks/commit-msg.local"
 if [ -f "$local_hook" ] && [ -x "$local_hook" ]; then

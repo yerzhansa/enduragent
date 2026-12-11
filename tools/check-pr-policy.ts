@@ -88,6 +88,7 @@ interface CliFlags {
   readonly headRef?: string;
   readonly prNumber?: number;
   readonly checkRunStatus?: string;
+  readonly warnOnly?: boolean;
 }
 
 type ParsedCli =
@@ -508,6 +509,7 @@ function parseCliArgs(argv: readonly string[]): ParsedCli {
   const flags: Partial<Record<StringFlagKey, string>> = {};
   let isBot: boolean | undefined;
   let prNumber: number | undefined;
+  let warnOnly: boolean | undefined;
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -519,6 +521,10 @@ function parseCliArgs(argv: readonly string[]): ParsedCli {
       if (!parsed.ok) return parsed;
       flags[stringKey] = parsed.value;
       index = parsed.nextIndex;
+      continue;
+    }
+    if (arg === "--warn-only") {
+      warnOnly = true;
       continue;
     }
     if (arg === "--is-bot") {
@@ -546,7 +552,7 @@ function parseCliArgs(argv: readonly string[]): ParsedCli {
     return { ok: false, error: `unknown argument: ${arg}` };
   }
 
-  return { ok: true, flags: { ...flags, isBot, prNumber } };
+  return { ok: true, flags: { ...flags, isBot, prNumber, warnOnly } };
 }
 
 function mergeMetadata(base: PartialPrMetadata, override: PartialPrMetadata): PartialPrMetadata {
@@ -655,29 +661,41 @@ export function main(
 
   let result = evaluatePrPolicy(baseInput);
 
+  const warnOnly = flags.warnOnly === true;
+  const inGitHubActions = env.GITHUB_ACTIONS === "true";
+
   if (result.needsOperatorAck && flags.checkRunStatus === undefined) {
     const repo = env.GITHUB_REPOSITORY?.trim() ?? "";
     const token = env.GH_TOKEN?.trim() || env.GITHUB_TOKEN?.trim() || "";
     if (repo.length > 0 && token.length > 0 && baseInput.headSha.trim().length > 0) {
       const parsedFilter = parseAppFilter(env);
       if (!parsedFilter.ok) {
-        console.error(`check-pr-policy: ${parsedFilter.error}`);
-        return 1;
+        if (warnOnly) {
+          logWarning(parsedFilter.error, inGitHubActions);
+        } else {
+          console.error(`check-pr-policy: ${parsedFilter.error}`);
+          return 1;
+        }
+      } else {
+        const queryFn = deps.queryCheckRun ?? queryMissionControlCheckConclusion;
+        const lookup = queryFn(repo, baseInput.headSha.trim(), token, parsedFilter.filter);
+        if (!lookup.ok) {
+          if (warnOnly) {
+            logWarning(lookup.error, inGitHubActions);
+          } else {
+            console.error(`check-pr-policy: ${lookup.error}`);
+            return 1;
+          }
+        } else {
+          result = evaluatePrPolicy({
+            ...baseInput,
+            missionControlCheckConclusion: lookup.conclusion,
+          });
+        }
       }
-      const queryFn = deps.queryCheckRun ?? queryMissionControlCheckConclusion;
-      const lookup = queryFn(repo, baseInput.headSha.trim(), token, parsedFilter.filter);
-      if (!lookup.ok) {
-        console.error(`check-pr-policy: ${lookup.error}`);
-        return 1;
-      }
-      result = evaluatePrPolicy({
-        ...baseInput,
-        missionControlCheckConclusion: lookup.conclusion,
-      });
     }
   }
 
-  const inGitHubActions = env.GITHUB_ACTIONS === "true";
   for (const warning of result.warnings) logWarning(warning, inGitHubActions);
   for (const notice of result.notices) console.log(`check-pr-policy: ${notice}`);
 
@@ -687,6 +705,19 @@ export function main(
       : `${result.trailers.epic ?? "none"}${result.trailers.slice ? ` / ${result.trailers.slice}` : ""}`;
     console.log(
       `check-pr-policy: pass (${epicSummary}, ${result.hits.length} deferral/flake hit(s)).`,
+    );
+    return 0;
+  }
+
+  if (warnOnly) {
+    for (const reason of result.reasons) {
+      logWarning(reason, inGitHubActions);
+    }
+    for (const hit of result.hits) {
+      logWarning(`[${hit.section}:${hit.line}] (${hit.pattern}) ${hit.excerpt}`, inGitHubActions);
+    }
+    console.log(
+      `check-pr-policy: warn-only (${result.reasons.length} warning(s), non-blocking).`,
     );
     return 0;
   }

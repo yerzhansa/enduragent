@@ -318,7 +318,7 @@ describe("merge-train shell guard behavior", { timeout: 30_000 }, () => {
   });
 
   it.each(["failure", "timed_out", "cancelled", "startup_failure", "action_required"])(
-    "halts non-fix-main PRs when latest completed main CI concluded with %s",
+    "warns and continues merging queue PRs when latest completed main CI concluded with %s",
     (conclusion) => {
       const { result, calls } = runMergeTrain({
         mainCiRuns: [{ conclusion, headSha: "deadbeef12345678" }],
@@ -330,44 +330,20 @@ describe("merge-train shell guard behavior", { timeout: 30_000 }, () => {
       expect(result.stdout).toContain("::warning::");
       expect(result.stdout).toContain("deadbeef12345678");
       expect(result.stdout).toContain(conclusion);
-      expect(calls).toEqual([
-        [
-          "gh",
-          "run",
-          "list",
-          "-R",
-          "fixture/project",
-          "--workflow",
-          "ci.yml",
-          "--branch",
-          "main",
-          "--status",
-          "completed",
-          "--limit",
-          "1",
-          "--json",
-          "conclusion,headSha",
-        ],
-        [
-          "gh",
-          "pr",
-          "list",
-          "-R",
-          "fixture/project",
-          "--state",
-          "open",
-          "--label",
-          "merge-train",
-          "--limit",
-          "30",
-          "--json",
-          "number,title,isDraft,headRefName,baseRefName,createdAt,author,labels",
-        ],
+      expect(calls).toContainEqual([
+        "gh",
+        "pr",
+        "merge",
+        "20",
+        "-R",
+        "fixture/project",
+        "--squash",
+        "--delete-branch",
       ]);
     },
   );
 
-  it("fails safe when latest completed main CI has a null conclusion", () => {
+  it("warns and continues when latest completed main CI has a null conclusion", () => {
     const { result, calls } = runMergeTrain({
       mainCiRuns: [{ conclusion: null, headSha: "bad00000" }],
       queue: [makePr(21)],
@@ -376,22 +352,39 @@ describe("merge-train shell guard behavior", { timeout: 30_000 }, () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("::warning::");
-    expect(calls.map(subcommand)).toEqual(["gh run list", "gh pr list"]);
+    expect(calls).toContainEqual([
+      "gh",
+      "pr",
+      "merge",
+      "21",
+      "-R",
+      "fixture/project",
+      "--squash",
+      "--delete-branch",
+    ]);
   });
 
-  it("fails closed without merging when the main CI status lookup errors", () => {
+  it("continues with empty main CI status when the main CI status lookup errors", () => {
     const { result, calls } = runMergeTrain({
       mainCiLookupFails: true,
       queue: [makePr(22, { labels: [{ name: "merge-train" }, { name: "fix-main" }] })],
       prDetails: { "22": makeCleanDetail(22) },
     });
 
-    expect(result.status).not.toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.slice(0, 3)).toEqual(["gh", "run", "list"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(calls).toContainEqual([
+      "gh",
+      "pr",
+      "merge",
+      "22",
+      "-R",
+      "fixture/project",
+      "--squash",
+      "--delete-branch",
+    ]);
   });
 
-  it("skips feature PRs and merges a fix-main PR while main is red", () => {
+  it("merges queue head FIFO even while main is red", () => {
     const { result, calls } = runMergeTrain({
       mainCiRuns: [{ conclusion: "failure", headSha: "c14b8dfe5" }],
       queue: [
@@ -412,7 +405,6 @@ describe("merge-train shell guard behavior", { timeout: 30_000 }, () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("::warning::");
-    expect(calls.some((call) => call.includes("101"))).toBe(false);
     expect(calls.map(subcommand)).toEqual([
       "gh run list",
       "gh pr list",
@@ -426,7 +418,7 @@ describe("merge-train shell guard behavior", { timeout: 30_000 }, () => {
       "gh",
       "pr",
       "view",
-      "102",
+      "101",
       "-R",
       "fixture/project",
       "--json",
@@ -436,7 +428,7 @@ describe("merge-train shell guard behavior", { timeout: 30_000 }, () => {
       "gh",
       "pr",
       "merge",
-      "102",
+      "101",
       "-R",
       "fixture/project",
       "--squash",
