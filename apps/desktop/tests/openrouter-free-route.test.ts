@@ -124,6 +124,41 @@ describe("OpenRouter free route", () => {
     expect(subject.applyRoute).toHaveBeenCalledOnce();
   });
 
+  it("keeps a free-model choice made while a focus re-read after Add credits is still reading", async () => {
+    const subject = await harness("paid");
+    const reads: Array<(credit: OpenRouterCreditStatus) => void> = [];
+    subject.readCreditStatus.mockImplementation(
+      () => new Promise<OpenRouterCreditStatus>((resolve) => reads.push(resolve)),
+    );
+    subject.freeRoute.creditsPageOpened();
+    const focusRead = subject.freeRoute.view();
+    const choice = subject.freeRoute.accept();
+    const settle = async (credit: OpenRouterCreditStatus): Promise<void> => {
+      await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+      reads.pop()?.(credit);
+    };
+    await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const firstAnswered = reads.length;
+    await settle("paid");
+    await (firstAnswered === 2 ? choice : focusRead);
+    await settle("paid");
+    await Promise.all([focusRead, choice]);
+
+    await expect(choice).resolves.toMatchObject({ inUse: true });
+    await expect(subject.store.load()).resolves.toMatchObject({ acceptedWhile: "paid" });
+    await expect(subject.routesFree()).resolves.toBe(true);
+    subject.readCreditStatus.mockResolvedValue("paid");
+    await expect(subject.freeRoute.view()).resolves.toMatchObject({ inUse: true });
+
+    subject.freeRoute.creditsPageOpened();
+    await subject.freeRoute.accept();
+    await expect(
+      subject.freeRoute.view(),
+      "a choice made after Add credits stands",
+    ).resolves.toMatchObject({ inUse: true });
+  });
+
   it("forgets consent when another OpenRouter key is stored or OpenRouter is disconnected", async () => {
     const subject = await harness("never-paid");
     await subject.freeRoute.accept();

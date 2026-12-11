@@ -150,6 +150,13 @@ export function createOpenRouterFreeRoute(
   const { store } = dependencies;
   let creditsOpened = false;
   let applyPending = false;
+  let pending: Promise<unknown> = Promise.resolve();
+
+  const oneAtATime = <T>(operation: () => Promise<T>): Promise<T> => {
+    const result = pending.then(operation);
+    pending = Promise.allSettled([result]);
+    return result;
+  };
 
   const storedKey = (): Promise<StoredKey> =>
     dependencies.readStoredKey().then(
@@ -165,40 +172,46 @@ export function createOpenRouterFreeRoute(
   };
 
   return {
-    async view() {
-      const returnedFromCredits = creditsOpened;
-      creditsOpened = false;
-      const stored = await storedKey();
-      if (stored.kind === "none") return OPENROUTER_FREE_ROUTE_SIGNED_OUT;
-      const { key } = stored;
-      const credit = await creditOf(key);
-      const consent = await store.load();
-      const keep =
-        consent !== null &&
-        consent.key === openRouterKeyFingerprint(key) &&
-        !(returnedFromCredits && consent.acceptedWhile !== "never-paid") &&
-        decideOpenRouterFreeRoute({ creditStatus: credit, consent }).kind === "use-free";
-      if (consent !== null && !keep) {
-        await store.forget();
-        await apply();
-      } else if (applyPending) {
-        await apply();
-      }
-      return { credit, inUse: keep, offer: keep ? null : offerReason(credit) };
-    },
-    async accept() {
-      const stored = await storedKey();
-      if (stored.kind === "none") return null;
-      const { key } = stored;
-      const credit = await creditOf(key);
-      const saved = await store.save({ key: openRouterKeyFingerprint(key), acceptedWhile: credit });
-      if (!saved) return null;
-      if (!(await apply())) {
-        await store.forget();
-        return null;
-      }
-      return { credit, inUse: true, offer: null };
-    },
+    view: () =>
+      oneAtATime(async () => {
+        const returnedFromCredits = creditsOpened;
+        creditsOpened = false;
+        const stored = await storedKey();
+        if (stored.kind === "none") return OPENROUTER_FREE_ROUTE_SIGNED_OUT;
+        const { key } = stored;
+        const credit = await creditOf(key);
+        const consent = await store.load();
+        const keep =
+          consent !== null &&
+          consent.key === openRouterKeyFingerprint(key) &&
+          !(returnedFromCredits && consent.acceptedWhile !== "never-paid") &&
+          decideOpenRouterFreeRoute({ creditStatus: credit, consent }).kind === "use-free";
+        if (consent !== null && !keep) {
+          await store.forget();
+          await apply();
+        } else if (applyPending) {
+          await apply();
+        }
+        return { credit, inUse: keep, offer: keep ? null : offerReason(credit) };
+      }),
+    accept: () =>
+      oneAtATime(async () => {
+        creditsOpened = false;
+        const stored = await storedKey();
+        if (stored.kind === "none") return null;
+        const { key } = stored;
+        const credit = await creditOf(key);
+        const saved = await store.save({
+          key: openRouterKeyFingerprint(key),
+          acceptedWhile: credit,
+        });
+        if (!saved) return null;
+        if (!(await apply())) {
+          await store.forget();
+          return null;
+        }
+        return { credit, inUse: true, offer: null };
+      }),
     creditsPageOpened() {
       creditsOpened = true;
     },
