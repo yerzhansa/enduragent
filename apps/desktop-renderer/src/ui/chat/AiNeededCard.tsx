@@ -303,7 +303,7 @@ function AiNeededCard(): ReactElement {
       : view.kind === "openrouter-code"
         ? SIGN_IN_PROVIDER_NAMES.openrouter
         : null;
-  const status = replyStatus(view);
+  const status = shownPanel === null ? replyStatus(view) : null;
   const openRouterPanel =
     (view.kind === "openrouter-code" || view.kind === "openrouter-failed") &&
     shownPanel === null ? (

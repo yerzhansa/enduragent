@@ -430,6 +430,9 @@ describe("a message waiting for an AI in the Coach timeline", () => {
     );
     expect(aiChoicesOnScreen()).toEqual(AI_CHOICES);
     expect(screen.getByRole("region", { name: "Choose an AI to get a reply" })).toBe(reply());
+
+    await user.click(within(reply()).getByRole("button", { name: "More options" }));
+    expect(within(reply()).getByRole("status")).toHaveTextContent("");
     wizard.controller.dispose();
   });
 
