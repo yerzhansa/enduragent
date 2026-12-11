@@ -3,7 +3,7 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import type { PlanCreationLimitsEditor } from "../../../chat/plan-creation-flow";
-import { coachSetup, setupReady } from "../../../state/onboarding-slice";
+import { coachAiChoicesShown, setupReady } from "../../../state/onboarding-slice";
 import { useEnduragentStore } from "../../../state/store";
 import { RemovableChip } from "../../kit/RemovableChip";
 import { draftTitle, draftTotals } from "./draft-text";
@@ -69,7 +69,7 @@ export function LimitsStep(props: {
   const { say, whole } = props.text;
   const actions = useEnduragentStore((state) => state.chatActions);
   const canDrain = useEnduragentStore(setupReady);
-  const chooserBelow = useEnduragentStore((state) => coachSetup(state).chooser !== null);
+  const chooserBelow = useEnduragentStore(coachAiChoicesShown);
   const editor = props.editor;
   const [draftText, setDraftText] = useState("");
   const field = useRef<HTMLInputElement>(null);

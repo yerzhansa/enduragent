@@ -199,6 +199,11 @@ export function coachSetup(state: CoachSetupState): CoachSetupView {
   return lastView;
 }
 
+export function coachAiChoicesShown(state: CoachSetupState): boolean {
+  const view = coachSetup(state);
+  return view.chooser === "setup-row" || view.aiNeededCard === "choose";
+}
+
 export function onboardingCredentialMutationsBlocked(
   state: Pick<EnduragentState, "settings">,
 ): boolean {
@@ -330,7 +335,7 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
   requestCoachAiChooser() {
     get().setActiveView("chat");
     const state = get();
-    if (state.activeView === "chat" && coachSetup(state).chooser !== null) {
+    if (state.activeView === "chat" && coachAiChoicesShown(state)) {
       set({ coachAiChooserRequested: true });
     }
   },
