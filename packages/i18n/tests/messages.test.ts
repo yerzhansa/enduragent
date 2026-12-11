@@ -99,6 +99,14 @@ describe("phrasebooks", () => {
   });
 });
 
+const UNSHIPPED_PREFIXES: readonly string[] = Object.values(
+  (
+    JSON.parse(readFileSync(new URL("../src/unshipped-flags.json", import.meta.url), "utf8")) as {
+      readonly flags: Record<string, { readonly prefixes: readonly string[] }>;
+    }
+  ).flags,
+).flatMap((flag) => flag.prefixes);
+
 it.each(LANGUAGE_OPTIONS)("loads the complete $tag catalog", async ({ tag }) => {
   const catalog = await loadCatalog(tag);
   function keys(value: unknown, prefix = ""): string[] {
@@ -112,8 +120,10 @@ it.each(LANGUAGE_OPTIONS)("loads the complete $tag catalog", async ({ tag }) => 
     );
   }
   const base = (key: string) => key.replace(/_(zero|one|two|few|many|other)$/u, "");
-  const translated = new Set(keys(catalog).map(base));
-  const expected = new Set(keys(english).map(base));
+  const shipped = (key: string) =>
+    !UNSHIPPED_PREFIXES.some((prefix) => key === prefix || key.startsWith(`${prefix}.`));
+  const translated = new Set(keys(catalog).map(base).filter(shipped));
+  const expected = new Set(keys(english).map(base).filter(shipped));
   expect(translated).toEqual(expected);
 });
 
