@@ -84,7 +84,10 @@ export function SyncChip(): ReactElement {
   const signInNeeded = pastedKey || signInRejected;
   const firstSyncRunning = useEnduragentStore((store) => store.firstSync.status === "syncing");
   const noTrainingData = useEnduragentStore(
-    (store) => setupStatus(store) === "loaded" && !store.onboarding.readiness.trainingData,
+    (store) =>
+      setupStatus(store) === "loaded" &&
+      !store.onboarding.readiness.trainingData &&
+      store.onboarding.wizard.credentialStatus["intervals-icu"] !== "configured",
   );
   const chip = useRef<HTMLButtonElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);

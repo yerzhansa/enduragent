@@ -720,6 +720,25 @@ describe("sidebar sync chip", () => {
       expect(chip(), "nothing to sync yet").toBeDisabled();
     }
 
+    update({
+      onboarding: {
+        ...READY_ONBOARDING,
+        readiness: { provider: true, trainingData: false },
+        wizard: {
+          ...READY_ONBOARDING.wizard,
+          credentialStatus: {
+            ...READY_ONBOARDING.wizard.credentialStatus,
+            "intervals-icu": "configured",
+          },
+        },
+      },
+    });
+    expect(
+      chip(),
+      "an intervals.icu account that is not working keeps its sync states",
+    ).toHaveAttribute("data-status", "never");
+    expect(chip()).toBeEnabled();
+
     update({ onboarding: READY_ONBOARDING });
     expect(chip()).toHaveAttribute("data-status", "never");
     expect(chip()).toBeEnabled();
