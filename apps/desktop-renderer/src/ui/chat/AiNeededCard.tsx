@@ -1,0 +1,297 @@
+import { msg, type Message } from "@enduragent/i18n";
+import { usePhrasebook } from "@enduragent/i18n/react";
+import { Button, ChatTurn } from "@enduragent/ui";
+import { ExternalLink, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import { DESKTOP_CREDENTIAL_SLOTS } from "../../onboarding/constants";
+import type { OnboardingActions } from "../../onboarding/controller";
+import { apiKeyProviders, errorSection, offeredLanes } from "../../onboarding/lanes";
+import { chatGptReady } from "../../onboarding/machine";
+import type { LlmSelectionDraft } from "../../onboarding/selection";
+import {
+  canType,
+  coachSetup,
+  coachSignIn,
+  setupSignInBlocked,
+  type CoachSignIn,
+} from "../../state/onboarding-slice";
+import { useEnduragentStore } from "../../state/store";
+import { ApiKeyPanel } from "../onboarding/ApiKeyPanel";
+import {
+  CoachAiPicker,
+  claudeCliFound,
+  coachAiOptions,
+  type CoachAiOption,
+} from "../onboarding/CoachAiPicker";
+import { COACH_AI_PICKER_COPY, OPENROUTER_COPY, SIGN_IN_PROVIDER_NAMES } from "../onboarding/copy";
+import { SetupError, setupErrorId } from "../onboarding/SetupRow";
+import { AthleteMessage, CaptionedAthleteMessage } from "./AthleteMessage";
+import { CoachCardFrame } from "./coach-card-shell";
+
+const AI_NEEDED_COPY = {
+  eyebrow: msg("chat.view.title"),
+  label: msg("chat.aiNeeded.label"),
+  body: msg("chat.aiNeeded.body"),
+  moreOptions: msg("chat.aiNeeded.moreOptions"),
+  signingIn: (provider: string): Message => msg("chat.aiNeeded.signingIn", { provider }),
+  signingInBody: (provider: string): Message => msg("chat.aiNeeded.signingInBody", { provider }),
+} as const;
+
+const SIGN_IN_PHASE_COPY: Readonly<Record<CoachSignIn["phase"], Message>> = {
+  "waiting-for-browser": OPENROUTER_COPY.waiting,
+  "completing-sign-in": OPENROUTER_COPY.completing,
+};
+
+const REOPEN_LINK_CLASS =
+  "cursor-pointer border-0 bg-transparent p-0 text-xs leading-4 font-medium text-ink-2 underline underline-offset-[3px] transition-colors hover:text-ink disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
+
+export function AiNeededReply(): ReactElement | null {
+  const mode = useEnduragentStore((state) => coachSetup(state).aiNeededCard);
+  if (mode === null) return null;
+  return (
+    <div className="grid gap-7">
+      <WaitingMessage />
+      <AiNeededCard mode={mode} />
+    </div>
+  );
+}
+
+function WaitingMessage(): ReactElement | null {
+  const { say, format } = usePhrasebook();
+  const head = useEnduragentStore((state) => state.chat.queued[0]);
+  const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
+  const typingAllowed = useEnduragentStore(canType);
+  const actions = useEnduragentStore((state) => state.chatActions);
+  if (head === undefined) return null;
+  return (
+    <CaptionedAthleteMessage
+      caption="waiting"
+      action={
+        <Button
+          className="text-ink-2 hover:text-ink"
+          variant="ghost"
+          size="xs"
+          aria-label={say("chat.queued.removeLabel", { number: format.number(1) })}
+          disabled={!typingAllowed || workBlocked || actions === null}
+          onClick={() => actions?.removeQueued(head.id)}
+        >
+          {say("chat.queued.remove")}
+        </Button>
+      }
+    >
+      <ChatTurn
+        speaker="athlete"
+        label={say("chat.transcript.athleteLabel")}
+        data-waiting-message={head.id}
+      >
+        <AthleteMessage text={head.text} />
+      </ChatTurn>
+    </CaptionedAthleteMessage>
+  );
+}
+
+function apiKeyTarget(
+  keyProviders: ReturnType<typeof apiKeyProviders>,
+  current: string | null,
+): string | null {
+  if (keyProviders.some((entry) => entry.provider === current)) return current;
+  const anthropic = keyProviders.find((entry) => entry.provider === "anthropic");
+  return (anthropic ?? keyProviders[0])?.provider ?? null;
+}
+
+function restoreDraft(actions: OnboardingActions, draft: LlmSelectionDraft): void {
+  actions.selectProvider(draft.provider.provider);
+  actions.selectModel(draft.modelChoice);
+  actions.setCustomModel(draft.customModel);
+  actions.setEndpointMode(draft.endpointMode);
+  actions.setCustomEndpoint(draft.customEndpoint);
+}
+
+function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactElement {
+  const { say } = usePhrasebook();
+  const surface = useEnduragentStore((state) => state.onboarding);
+  const actions = useEnduragentStore((state) => state.onboardingActions);
+  const blocked = useEnduragentStore(setupSignInBlocked);
+  const [panel, setPanel] = useState<"picker" | "api-key" | null>(null);
+  const [savedDraft, setSavedDraft] = useState<LlmSelectionDraft | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const signIn = props.mode === "connecting" ? coachSignIn(surface) : null;
+  const shown = signIn?.phase ?? panel ?? "choices";
+  const lastShown = useRef(shown);
+
+  useEffect(() => {
+    if (lastShown.current === shown) return;
+    lastShown.current = shown;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    container.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+  }, [shown]);
+
+  const signInOpenRouter = (): void => {
+    if (actions === null || blocked) return;
+    setPanel(null);
+    actions.selectProvider("openrouter");
+    actions.openRouter.start();
+  };
+  const signInChatGpt = (): void => {
+    if (actions === null || blocked) return;
+    setPanel(null);
+    actions.selectProvider("openai-codex");
+    if (!chatGptReady(surface.wizard)) actions.startChatGptLogin();
+  };
+  const use = (option: CoachAiOption): void => {
+    if (option === "openrouter") signInOpenRouter();
+    else if (option === "openai-codex") signInChatGpt();
+    else if (actions !== null && !blocked) {
+      setPanel(null);
+      actions.selectProvider(option);
+    }
+  };
+  const keyProviders = apiKeyProviders(surface.configuration);
+  const openApiKey = (): void => {
+    if (actions === null) return;
+    const current = surface.draft?.provider.provider ?? null;
+    setSavedDraft(surface.draft === null ? null : { ...surface.draft });
+    const target = apiKeyTarget(keyProviders, current);
+    if (target !== null && target !== current) actions.selectProvider(target);
+    setPanel("api-key");
+  };
+  const closeApiKey = (): void => {
+    if (actions !== null && savedDraft !== null) restoreDraft(actions, savedDraft);
+    setSavedDraft(null);
+    setPanel(null);
+  };
+
+  const provider = signIn === null ? null : SIGN_IN_PROVIDER_NAMES[signIn.provider];
+  return (
+    <div ref={container}>
+      <CoachCardFrame
+        cardType="ai-needed"
+        eyebrow={say(AI_NEEDED_COPY.eyebrow)}
+        label={
+          provider === null ? say(AI_NEEDED_COPY.label) : say(AI_NEEDED_COPY.signingIn(provider))
+        }
+      >
+        <p className="m-0 text-sm leading-5 text-ink">
+          {provider === null
+            ? say(AI_NEEDED_COPY.body)
+            : say(AI_NEEDED_COPY.signingInBody(provider))}
+        </p>
+        {signIn !== null ? (
+          <>
+            <p
+              className="m-0 flex items-center gap-2 text-sm leading-5 text-ink-2"
+              role="status"
+              aria-live="polite"
+              data-sign-in-phase={signIn.phase}
+            >
+              <LoaderCircle
+                className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              <span>{say(SIGN_IN_PHASE_COPY[signIn.phase])}</span>
+            </p>
+            {signIn.phase === "completing-sign-in" ? null : (
+              <div className="flex min-w-0 flex-wrap items-center gap-2 pt-0.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={surface.loading || actions === null}
+                  onClick={() => {
+                    if (signIn.provider === "openrouter") actions?.openRouter.cancel();
+                    else actions?.cancelChatGptLogin();
+                  }}
+                >
+                  {say(OPENROUTER_COPY.cancelSignIn)}
+                </Button>
+                {signIn.provider === "openrouter" ? (
+                  <span className="inline-flex items-center">
+                    <button
+                      type="button"
+                      className={REOPEN_LINK_CLASS}
+                      disabled={actions === null}
+                      onClick={() => actions?.openRouter.reopen()}
+                    >
+                      {say(OPENROUTER_COPY.reopen)}
+                    </button>
+                  </span>
+                ) : null}
+              </div>
+            )}
+          </>
+        ) : panel === "picker" ? (
+          <CoachAiPicker
+            className="mb-0 ml-0"
+            options={coachAiOptions({
+              offered: offeredLanes(surface.configuration, surface.wizard),
+              claudeFound: claudeCliFound(surface.wizard.claudeCliState),
+            })}
+            apiKeyOffered={keyProviders.length > 0}
+            disabled={blocked}
+            onUse={use}
+            onApiKey={openApiKey}
+            onCancel={() => setPanel(null)}
+          />
+        ) : panel === "api-key" ? (
+          <ApiKeyPanel
+            surface={surface}
+            actions={actions}
+            placement="reply"
+            keyProviders={keyProviders}
+            keySlot={DESKTOP_CREDENTIAL_SLOTS.find(
+              (slot) => slot === surface.draft?.provider.provider,
+            )}
+            describedBy={
+              errorSection(surface.wizard.fixedError, surface.lastCommit) === "provider"
+                ? setupErrorId("reply")
+                : undefined
+            }
+            controlsDisabled={blocked}
+            onSave={() => {
+              if (!blocked) actions?.saveModelKey();
+            }}
+            onRevert={closeApiKey}
+          />
+        ) : (
+          <div className="flex min-w-0 flex-wrap gap-2 pt-0.5">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              disabled={blocked}
+              onClick={signInOpenRouter}
+            >
+              {say(COACH_AI_PICKER_COPY.openRouterAction)}
+              <ExternalLink aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={blocked}
+              onClick={signInChatGpt}
+            >
+              {say(COACH_AI_PICKER_COPY.chatGptAction)}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={blocked}
+              onClick={() => {
+                actions?.detectClaudeCli();
+                setPanel("picker");
+              }}
+            >
+              {say(AI_NEEDED_COPY.moreOptions)}
+            </Button>
+          </div>
+        )}
+        {signIn === null && panel !== "api-key" ? (
+          <SetupError surface={surface} section="provider" placement="reply" />
+        ) : null}
+      </CoachCardFrame>
+    </div>
+  );
+}

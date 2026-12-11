@@ -366,6 +366,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Choose an AI to get my reply.",
+      "label": "Choose an AI to get a reply",
+      "moreOptions": "More options",
+      "sent": "Sent",
+      "signingIn": "Signing in to {{provider}}",
+      "signingInBody": "Finish signing in with {{provider}} in your browser to get my reply.",
+      "waiting": "Not sent yet · sends when you connect an AI"
+    },
     "attachment": {
       "activity": "Recorded activity",
       "adding": "Adding files…",
@@ -2770,7 +2779,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Choose one in the reply below.",
         "choose": "Choose AI",
+        "signingInBelow": "Signing in to {{provider}} in the reply below.",
         "subtitle": "Choose the AI that writes your coach’s replies, including a free option.",
         "title": "Coach AI"
       },

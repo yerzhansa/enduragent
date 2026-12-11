@@ -21,7 +21,7 @@ import { cn } from "@enduragent/ui";
 import { Button } from "@enduragent/ui";
 import { canType, setupReady } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
-import { AthleteMessage } from "./AthleteMessage";
+import { AthleteMessage, CaptionedAthleteMessage } from "./AthleteMessage";
 import { CoachMessage } from "./CoachMessage";
 import { PlanReferenceCard } from "./PlanReferenceCard";
 import { StreamingMessage } from "./StreamingMessage";
@@ -197,6 +197,9 @@ function MessageRow(props: {
       )}
     </ChatTurn>
   );
+  if (message.caption !== undefined) {
+    return <CaptionedAthleteMessage caption={message.caption}>{turn}</CaptionedAthleteMessage>;
+  }
   const failed = message.role === "athlete" && message.retry === true;
   if (!failed || message.errorNotice === undefined) return turn;
   return (

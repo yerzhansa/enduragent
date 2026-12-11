@@ -9,7 +9,8 @@ import { ReceiptRow, type ReceiptTone } from "../kit-next/timeline";
 export function CoachCardFrame(props: {
   readonly cardType: string;
   readonly eyebrow: string;
-  readonly title: string;
+  readonly title?: string;
+  readonly label?: string;
   readonly titleId?: string;
   readonly headingRef?: Ref<HTMLHeadingElement>;
   readonly pendingNavigationKey?: string;
@@ -19,7 +20,7 @@ export function CoachCardFrame(props: {
   return (
     <Card
       role="region"
-      aria-label={props.title}
+      aria-label={props.label ?? props.title}
       aria-busy={props.busy === true ? "true" : undefined}
       data-coach-card={props.cardType}
       data-pending-navigation-card={props.pendingNavigationKey}
@@ -28,15 +29,17 @@ export function CoachCardFrame(props: {
       <p className="m-0 text-xs font-semibold tracking-wide text-ink-2 uppercase">
         {props.eyebrow}
       </p>
-      <h3
-        ref={props.headingRef}
-        id={props.titleId}
-        tabIndex={props.headingRef === undefined ? undefined : -1}
-        data-pending-navigation-heading={props.pendingNavigationKey}
-        className="m-0 text-base leading-6 font-semibold break-words"
-      >
-        {props.title}
-      </h3>
+      {props.title === undefined ? null : (
+        <h3
+          ref={props.headingRef}
+          id={props.titleId}
+          tabIndex={props.headingRef === undefined ? undefined : -1}
+          data-pending-navigation-heading={props.pendingNavigationKey}
+          className="m-0 text-base leading-6 font-semibold break-words"
+        >
+          {props.title}
+        </h3>
+      )}
       {props.children}
     </Card>
   );
