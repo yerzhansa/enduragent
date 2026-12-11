@@ -116,9 +116,10 @@ test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
       .click();
     await nav(page, "Calendar").click();
     await expect(shell).toHaveAttribute("data-view", "calendar");
-    await expect(page.locator('[data-calendar-state="ready"]')).toContainText("Raise FTP", {
+    await expect(page.getByText(/^Raise FTP · starts /u), "the Plan is active").toBeVisible({
       timeout: 30_000,
     });
+    await expect(page.locator('[data-calendar-state="ready"]')).toContainText("Week 1");
     await openOnCoach.shot("calendar-plan-without-ai");
     expect(modelRequests, "no model call without an AI").toHaveLength(0);
   });
