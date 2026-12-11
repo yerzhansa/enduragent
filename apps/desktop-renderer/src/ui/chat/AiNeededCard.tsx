@@ -185,6 +185,15 @@ function replyView(surface: OnboardingSurfaceState): ReplyView {
     : { kind: "choices" };
 }
 
+function focusLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body;
+}
+
+function composer(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("#message");
+}
+
 function reactivatesOpenRouter(surface: OnboardingSurfaceState): boolean {
   return (
     surface.wizard.credentialStatus.openrouter === "configured" &&
@@ -221,10 +230,16 @@ function AiNeededCard(): ReactElement {
   useEffect(() => {
     if (lastShown.current === shown) return;
     lastShown.current = shown;
-    const active = document.activeElement;
-    if (active !== null && active !== document.body) return;
-    container.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    if (!focusLost()) return;
+    (container.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? composer())?.focus();
   }, [shown]);
+
+  useEffect(
+    () => () => {
+      if (focusLost()) composer()?.focus();
+    },
+    [],
+  );
 
   const leaveOpenRouter = (): void => {
     actions?.openRouter.dismiss();

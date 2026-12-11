@@ -67,6 +67,8 @@ async function mountCoach(bridge: TestBridge) {
       <CoachSetupHost />
       <AiNeededReply />
       <QueuedMessages />
+      <textarea id="message" aria-label="Message" />
+      <button type="button">Elsewhere</button>
     </>,
   );
   await wizard.open();
@@ -251,6 +253,40 @@ describe("a message waiting for an AI in the Coach timeline", () => {
 
     expect(status).toHaveTextContent("Completing sign-in…");
     expect(within(reply()).getByRole("status")).toBe(status);
+    wizard.controller.dispose();
+  });
+
+  it("moves focus to the message box when Completing sign-in… removes Cancel", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.openRouterSignIn.mockImplementation(() => new Promise(() => undefined));
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+    await user.click(within(reply()).getByRole("button", { name: "Sign in free with OpenRouter" }));
+    const cancel = await within(reply()).findByRole("button", { name: "Cancel sign-in" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+
+    act(() => bridge.emitOpenRouterProgress({ operationId: "op-1", phase: "completing-sign-in" }));
+
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+    wizard.controller.dispose();
+  });
+
+  it("moves focus to the message box when the reply goes away from under it, and only then", async () => {
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(noAiBridge());
+    within(reply()).getByRole("button", { name: "More options" }).focus();
+
+    act(() => waitingChat([FIRST], null));
+
+    expect(document.querySelector('[data-coach-card="ai-needed"]')).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+
+    act(() => waitingChat([FIRST]));
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    act(() => waitingChat([FIRST], null));
+    expect(elsewhere).toHaveFocus();
     wizard.controller.dispose();
   });
 
