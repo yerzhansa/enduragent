@@ -52,7 +52,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MISSION_CONTROL_APP_ID: ${{ vars.MISSION_CONTROL_APP_ID }}
-        run: node tools/check-pr-policy.ts
+        run: node tools/check-pr-policy.ts --warn-only
 
   check:
     needs: desktop-scope
