@@ -32,7 +32,7 @@ export function CaptionedAthleteMessage(props: {
   return (
     <div className="grid justify-items-end gap-1" data-athlete-caption={props.caption}>
       {props.children}
-      <div className="flex min-h-4 items-center gap-2">
+      <div className="flex min-h-4 max-w-full flex-wrap items-center justify-end gap-x-2 gap-y-1">
         <p
           className="m-0 flex items-center gap-1 text-xs leading-4 text-ink-2"
           {...(waiting ? { role: "status" } : {})}
