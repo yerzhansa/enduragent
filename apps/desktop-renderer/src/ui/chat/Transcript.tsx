@@ -28,7 +28,7 @@ import { StreamingMessage } from "./StreamingMessage";
 import { PlanCreationDiscardConsequence } from "./plan-creation/chrome";
 import { PlanCreationConversation } from "./plan-creation/FlowCard";
 import { CoachCard } from "./CoachCards";
-import { AddOpenRouterCreditsButton } from "./Notice";
+import { AddOpenRouterCreditsButton, FreeModelBlockedNotice } from "./Notice";
 import { useWireMessageText } from "./use-wire-message-text";
 import { useRowHighlight } from "./search-marks";
 
@@ -99,6 +99,11 @@ function FailedAthleteLine(props: { readonly message: ChatMessageView }): ReactE
 }
 
 function FailureNotice(props: { readonly message: ChatMessageView }): ReactElement {
+  if (props.message.errorNotice === "free-model-blocked") return <FreeModelBlockedNotice />;
+  return <ProviderFailureNotice message={props.message} />;
+}
+
+function ProviderFailureNotice(props: { readonly message: ChatMessageView }): ReactElement {
   const text = useWireMessageText(props.message.error ?? "", props.message.errorMessage);
   return (
     <div className="chat-error-notice flex flex-wrap items-center justify-between gap-inset rounded-ctl border border-danger/40 bg-surface p-row text-sm leading-5 text-danger">
@@ -125,6 +130,7 @@ function MessageRow(props: {
   const streaming = message.role === "coach" && message.delivery === "streaming";
   const silent = message.historical || message.role === "athlete";
   const highlight = useRowHighlight(message.id);
+  const inlineRetry = message.retry === true && message.errorNotice !== "free-model-blocked";
 
   const turn = (
     <ChatTurn
@@ -135,9 +141,7 @@ function MessageRow(props: {
           : say("chat.transcript.coachLabel")
       }
       className={
-        message.role === "athlete" && message.retry === true
-          ? "py-inset ps-ctl-px pe-inset"
-          : undefined
+        message.role === "athlete" && inlineRetry ? "py-inset ps-ctl-px pe-inset" : undefined
       }
       data-message-id={message.id}
       data-timeline-seq={message.seq}
@@ -176,7 +180,7 @@ function MessageRow(props: {
               </div>
             );
           })}
-          {message.retry === true ? (
+          {inlineRetry ? (
             <FailedAthleteLine message={message} />
           ) : message.text.length === 0 ? null : (
             <AthleteMessage text={message.text} highlight={highlight} />

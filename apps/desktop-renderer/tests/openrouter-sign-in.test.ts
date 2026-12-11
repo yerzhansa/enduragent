@@ -3,6 +3,7 @@ import type {
   OnboardingBridge,
   OnboardingLlmConfiguration,
   OnboardingLlmSelection,
+  OpenRouterFreeRouteView,
   OpenRouterSignInResult,
 } from "../src/onboarding/bridge";
 import {
@@ -12,7 +13,7 @@ import {
 } from "../src/onboarding/openrouter-sign-in";
 import { CUSTOM_MODEL_SELECTION } from "../src/onboarding/constants";
 import { draftForProvider, type LlmSelectionDraft } from "../src/onboarding/selection";
-import { openRouterTestBridge } from "./openrouter-test-bridge";
+import { freeRouteView, openRouterTestBridge } from "./openrouter-test-bridge";
 
 const CONFIGURATION: OnboardingLlmConfiguration = {
   schemaVersion: 1,
@@ -117,14 +118,25 @@ describe("OpenRouter sign-in surface", () => {
     });
     subject.bridge.emitOpenRouterProgress({ operationId: "op-1", phase: "completing-sign-in" });
     expect(subject.view().signIn).toEqual({ phase: "completing-sign-in", operationId: "op-1" });
+    const reread = deferred<OpenRouterFreeRouteView>();
+    subject.bridge.openRouterFreeRoute.mockReturnValueOnce(reread.promise);
     pending.resolve({ status: "connected", operationId: "op-1", credit: "never-paid" });
     await settle();
     expect(subject.sync).toHaveBeenCalledWith(SELECTION);
     expect(subject.view()).toEqual({
       signIn: { phase: "idle" },
       credit: "never-paid",
+      freeRoute: { credit: "never-paid", inUse: false, offer: null },
+      acceptingFree: false,
       activating: false,
       readingCode: false,
+    });
+    expect(subject.bridge.openRouterFreeRoute).toHaveBeenCalledOnce();
+    reread.resolve(freeRouteView("never-paid"));
+    await settle();
+    expect(subject.view()).toMatchObject({
+      credit: "never-paid",
+      freeRoute: { credit: "never-paid", inUse: false, offer: "never-paid" },
     });
   });
 
@@ -430,7 +442,7 @@ describe("OpenRouter sign-in surface", () => {
     });
     subject.signIn.actions.start();
     await settle();
-    subject.bridge.openRouterCreditStatus.mockResolvedValueOnce("never-paid");
+    subject.bridge.openRouterFreeRoute.mockResolvedValueOnce(freeRouteView("never-paid"));
     subject.signIn.actions.retryActivation();
     expect(subject.view().activating).toBe(true);
     expect(subject.bridge.openRouterSignIn).toHaveBeenCalledOnce();
@@ -440,6 +452,8 @@ describe("OpenRouter sign-in surface", () => {
     expect(subject.view()).toEqual({
       signIn: { phase: "idle" },
       credit: "never-paid",
+      freeRoute: { credit: "never-paid", inUse: false, offer: "never-paid" },
+      acceptingFree: false,
       activating: false,
       readingCode: false,
     });
@@ -488,48 +502,57 @@ describe("OpenRouter sign-in surface", () => {
     });
   });
 
-  it("reads credits only while OpenRouter is active and re-reads a never-paid account on focus", async () => {
+  it("reads the free route only while OpenRouter is active and re-reads it on every focus", async () => {
     const subject = harness();
     subject.signIn.refreshCredit();
-    expect(subject.bridge.openRouterCreditStatus).not.toHaveBeenCalled();
+    subject.focus();
+    expect(subject.bridge.openRouterFreeRoute).not.toHaveBeenCalled();
     subject.setActive(true);
-    subject.bridge.openRouterCreditStatus.mockResolvedValueOnce("never-paid");
+    subject.bridge.openRouterFreeRoute.mockResolvedValueOnce(freeRouteView("never-paid"));
     subject.signIn.refreshCredit();
     await settle();
     expect(subject.view().credit).toBe("never-paid");
-    subject.bridge.openRouterCreditStatus.mockResolvedValueOnce("paid");
+    subject.bridge.openRouterFreeRoute.mockResolvedValueOnce(freeRouteView("paid", true));
     subject.focus();
     await settle();
-    expect(subject.bridge.openRouterCreditStatus).toHaveBeenCalledTimes(2);
-    expect(subject.view().credit).toBe("paid");
+    expect(subject.bridge.openRouterFreeRoute).toHaveBeenCalledTimes(2);
+    expect(subject.view().freeRoute).toEqual({ credit: "paid", inUse: true, offer: null });
+    subject.bridge.openRouterFreeRoute.mockResolvedValueOnce(freeRouteView("paid"));
     subject.focus();
     await settle();
-    expect(subject.bridge.openRouterCreditStatus).toHaveBeenCalledTimes(2);
+    expect(subject.bridge.openRouterFreeRoute).toHaveBeenCalledTimes(3);
+    expect(subject.view().freeRoute).toEqual({
+      credit: "paid",
+      inUse: false,
+      offer: "payment-required",
+    });
     subject.setActive(false);
-    expect(subject.view().credit).toBeNull();
+    subject.focus();
+    expect(subject.bridge.openRouterFreeRoute).toHaveBeenCalledTimes(3);
+    expect(subject.view()).toMatchObject({ credit: null, freeRoute: null });
   });
 
   it("forgets the credit of the previous key before reading the new one", async () => {
     const subject = harness();
     subject.setActive(true);
-    subject.bridge.openRouterCreditStatus.mockResolvedValueOnce("never-paid");
+    subject.bridge.openRouterFreeRoute.mockResolvedValueOnce(freeRouteView("never-paid"));
     subject.signIn.refreshCredit();
     await settle();
     expect(subject.view().credit).toBe("never-paid");
 
-    const recheck = deferred<"never-paid" | "paid" | "unknown">();
-    subject.bridge.openRouterCreditStatus.mockReturnValueOnce(recheck.promise);
+    const recheck = deferred<OpenRouterFreeRouteView>();
+    subject.bridge.openRouterFreeRoute.mockReturnValueOnce(recheck.promise);
     subject.signIn.actions.checkCredits();
     expect(subject.view().credit).toBe("never-paid");
-    recheck.resolve("never-paid");
+    recheck.resolve(freeRouteView("never-paid"));
     await settle();
 
-    const fresh = deferred<"never-paid" | "paid" | "unknown">();
-    subject.bridge.openRouterCreditStatus.mockReturnValueOnce(fresh.promise);
+    const fresh = deferred<OpenRouterFreeRouteView>();
+    subject.bridge.openRouterFreeRoute.mockReturnValueOnce(fresh.promise);
     subject.signIn.refreshCredit();
     expect(subject.view().credit).toBeNull();
     expect(subject.views.at(-1)?.credit).toBeNull();
-    fresh.resolve("paid");
+    fresh.resolve(freeRouteView("paid"));
     await settle();
     expect(subject.view().credit).toBe("paid");
   });
@@ -539,7 +562,7 @@ describe("OpenRouter sign-in surface", () => {
     subject.signIn.actions.enterCode();
     await settle();
     subject.setActive(true);
-    subject.bridge.openRouterCreditStatus.mockResolvedValueOnce("never-paid");
+    subject.bridge.openRouterFreeRoute.mockResolvedValueOnce(freeRouteView("never-paid"));
     subject.signIn.connectedByKey();
     expect(subject.bridge.cancelOpenRouterSignIn).toHaveBeenCalledWith("op-1");
     expect(subject.view().signIn).toEqual({ phase: "idle" });
@@ -561,7 +584,12 @@ describe("OpenRouter sign-in surface", () => {
     const subject = harness();
     subject.signIn.actions.addCredits();
     subject.signIn.actions.openKeys();
-    expect(subject.bridge.openOpenRouterPage.mock.calls).toEqual([["credits"], ["keys"]]);
+    subject.signIn.actions.openPrivacySettings();
+    expect(subject.bridge.openOpenRouterPage.mock.calls).toEqual([
+      ["credits"],
+      ["keys"],
+      ["privacy"],
+    ]);
   });
 
   it("does nothing while setup mutations are blocked and cancels on dispose", async () => {

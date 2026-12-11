@@ -31,7 +31,9 @@ export type RendererUsageEvent = Extract<
       | "activity_review_opened"
       | "telegram_bot_connected"
       | "telegram_paired"
-      | "telegram_disconnected";
+      | "telegram_disconnected"
+      | "free_model_offered"
+      | "free_model_used";
   }
 >;
 

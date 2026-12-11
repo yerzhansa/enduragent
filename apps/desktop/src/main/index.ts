@@ -75,6 +75,7 @@ import {
   installDesktopIntervalsIpc,
 } from "./intervals-ipc.js";
 import { intervalsRevokePort, intervalsSignInPorts } from "./intervals-sign-in-ports.js";
+import { openRouterFreeRouteWiring } from "./openrouter-free-route.js";
 import { openRouterAuthDependencies } from "./openrouter-sign-in-ports.js";
 import { disableChromiumMediaSessionIntegration } from "./chromium-features.js";
 import {
@@ -656,6 +657,10 @@ async function runDesktop(): Promise<void> {
       readonly chatAttachments: DesktopChatAttachmentClient;
     };
     let activeRuntimeBinding: RuntimeBinding | undefined;
+    const openRouterFreeRoute = openRouterFreeRouteWiring(
+      app.getPath("userData"),
+      () => activeRuntimeBinding?.credentials,
+    );
     const preparedRuntimeBindings = new Map<
       number,
       {
@@ -788,8 +793,8 @@ async function runDesktop(): Promise<void> {
         trainingExporter: createConnectionTrainingExporter(boundConnection),
         chatAttachments: createConnectionChatAttachmentClient(boundConnection),
         credentials: createCredentialRuntimeApplication({
-          configureRuntime: authority.configureRuntime,
-          clearRuntimeCredential: authority.clearCredential,
+          configureRuntime: openRouterFreeRoute.routing(authority.configureRuntime),
+          clearRuntimeCredential: openRouterFreeRoute.clearing(authority.clearCredential),
           selectedLlmProvider: async (storedCredentialSlots) =>
             readSelectedLlmProvider(await authority.getRuntimeConfig(), {
               chatGptProfilePresent: await hasChatGptProfile(configDir),
@@ -1208,6 +1213,7 @@ async function runDesktop(): Promise<void> {
               encryption: credentialEncryption.encryption,
               serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
             }),
+            openRouterFreeRoute,
           });
           created.once("closed", () => {
             if (window === created) {

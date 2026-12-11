@@ -5,7 +5,12 @@
         "chat.keyNotice",
         "chat.aiNeeded.held",
         "setup.coach.receipt.aiKeyFailed",
-        "coach.error.keyRateLimited"
+        "coach.error.keyRateLimited",
+        "chat.freeModel",
+        "chat.aiNeeded.choice",
+        "setup.coach.receipt.aiNoCredits",
+        "setup.coach.receipt.aiCreditsRanOut",
+        "setup.coach.receipt.aiFreeBlocked"
       ],
       "epic": "EP-0001",
       "enabled": false

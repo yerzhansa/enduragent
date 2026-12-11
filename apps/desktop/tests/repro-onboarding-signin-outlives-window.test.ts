@@ -119,6 +119,10 @@ function openWindow(chatGptAuth: ReturnType<typeof createChatGptAuth>) {
       clipboard: { readText: vi.fn(async () => ""), clear: vi.fn() },
       readStoredKey: vi.fn(async () => undefined),
     },
+    openRouterFreeRoute: {
+      store: { load: async () => null, save: async () => false, forget: async () => true },
+      applyRoute: async () => false,
+    },
   });
   const invoke = (channel: string, ...args: unknown[]) => {
     const handler = handlers.get(channel);

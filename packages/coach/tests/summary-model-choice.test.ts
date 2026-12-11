@@ -336,6 +336,46 @@ describe("summary and memory model choice across coach model changes", () => {
     }
   }, 120_000);
 
+  it("runs an OpenRouter account on the free router only while the athlete's free-model choice is sent", async () => {
+    const home = await freshHome();
+    const { seen, decorator } = recordingProvider(() => LONG_REPLY);
+    const lifecycle = await compose(
+      home,
+      baseConfig(home, { provider: "anthropic", model: "claude-sonnet-5-5", apiKey: "" }),
+      { modelTransportDecorator: decorator },
+    );
+    try {
+      const catalogSnapshot = bundledAcceptedCatalog().snapshot;
+      await expect(
+        lifecycle.operations.configureRuntime({
+          llm: {
+            provider: "openrouter",
+            model: OPENROUTER_DEFAULT,
+            api_key: "synthetic-openrouter-key",
+            catalog_snapshot: catalogSnapshot,
+            free_route: true,
+          },
+        }),
+      ).resolves.toMatchObject({ status: "applied" });
+
+      await chatUntilCompaction(lifecycle, seen);
+      expect(modelsFor(seen, "chat")).toEqual(["openrouter/free"]);
+      expect(modelsFor(seen, "compact")).toEqual(["openrouter/free"]);
+      expect(loadConfig(home.configDir).llm.model).toBe(OPENROUTER_DEFAULT);
+
+      await expect(
+        lifecycle.operations.configureRuntime({ llm: { free_route: false } }),
+      ).resolves.toMatchObject({
+        status: "applied",
+      });
+      const before = seen.length;
+      await lifecycle.engine.chat({ chatId: "cli", message: "Back on my own model?" });
+      expect(modelsFor(seen.slice(before), "chat")).toEqual([OPENROUTER_DEFAULT]);
+    } finally {
+      await lifecycle.close();
+    }
+  }, 120_000);
+
   it("keeps Anthropic compaction on Haiku after using Haiku as chat model and switching to Sonnet", async () => {
     const home = await freshHome();
     const { seen, decorator } = recordingProvider(() => LONG_REPLY);

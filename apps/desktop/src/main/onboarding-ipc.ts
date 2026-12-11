@@ -45,6 +45,10 @@ import {
 } from "./llm-selection.js";
 import type { ClaudeCliStatus, ClaudeCliStatusController } from "./claude-cli-status.js";
 import { createOpenRouterAuth, type OpenRouterAuthDependencies } from "./openrouter-auth.js";
+import {
+  createOpenRouterFreeRoute,
+  type OpenRouterFreeRouteDependencies,
+} from "./openrouter-free-route.js";
 import { installDesktopOpenRouterIpc, openRouterStoreOutcome } from "./openrouter-ipc.js";
 
 export const DESKTOP_CREDENTIAL_STATUS_CHANNEL = "enduragent:onboarding:credential-status" as const;
@@ -102,6 +106,7 @@ interface RegisterOnboardingIpcOptions {
   readonly resetAllCredentials: () => Promise<DesktopCredentialResetResult>;
   readonly revokeIntervalsAccess: (credential: string) => Promise<IntervalsRevokeResult>;
   readonly openRouter: OpenRouterAuthDependencies;
+  readonly openRouterFreeRoute: Pick<OpenRouterFreeRouteDependencies, "store" | "applyRoute">;
 }
 
 export type DesktopCredentialRecoveryStatus =
@@ -398,6 +403,11 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
     ipcMain: options.ipcMain,
     isTrusted: options.isTrusted,
     auth: createOpenRouterAuth(options.openRouter),
+    freeRoute: createOpenRouterFreeRoute({
+      ...options.openRouterFreeRoute,
+      readStoredKey: options.openRouter.readStoredKey,
+      readCreditStatus: (key) => options.openRouter.ports.readCreditStatus(key),
+    }),
     prepareStore: (selection) => {
       const catalogSnapshot = catalogFor(selection);
       if (typeof catalogSnapshot === "string") return null;

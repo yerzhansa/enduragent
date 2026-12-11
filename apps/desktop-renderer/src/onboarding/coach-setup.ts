@@ -1,4 +1,5 @@
 import type { AiFailedHold, ChatQueueHold } from "@enduragent/coach-contract";
+import type { FreeModelOfferReason, OpenRouterFreeRouteView } from "./bridge";
 
 export type SetupStatus = "checking" | "loaded" | "unavailable";
 
@@ -21,14 +22,23 @@ export interface CoachSetupInputs {
   readonly hold: ChatQueueHold | null;
   readonly signIn: CoachSignInProvider | null;
   readonly conversationEmpty: boolean;
+  readonly openRouter: OpenRouterFreeRouteView | null;
+  readonly freeModelBlocked: boolean;
 }
+
+export type CoachAiReceiptState =
+  | "connected"
+  | "key-failed"
+  | "no-credits-yet"
+  | "credits-ran-out"
+  | "free-blocked";
 
 export type CoachReceipt =
   | {
       readonly kind: "ai";
       readonly provider: string;
       readonly occurredAtMs: number | null;
-      readonly keyFailed: boolean;
+      readonly state: CoachAiReceiptState;
     }
   | { readonly kind: "training"; readonly source: TrainingSource; readonly occurredAtMs: number };
 
@@ -45,8 +55,11 @@ export interface CoachSetupView {
   readonly ridesChip: boolean;
   readonly aiNeededCard: "choose" | "connecting" | null;
   readonly keyNotice: AiFailedHold | null;
-  readonly waitingMessage: "no-ai" | "ai-failed" | null;
-  readonly chooser: "setup-row" | "ai-needed-card" | "key-notice" | null;
+  readonly freeOffer: FreeModelOfferReason | null;
+  readonly freeModelInUse: boolean;
+  readonly freeModelBlocked: boolean;
+  readonly waitingMessage: "no-ai" | "ai-failed" | "free-offer" | null;
+  readonly chooser: "setup-row" | "ai-needed-card" | "key-notice" | "free-model-card" | null;
   readonly receipts: readonly CoachReceipt[];
   readonly starters: CoachStarters | null;
 }
@@ -60,6 +73,9 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       ridesChip: false,
       aiNeededCard: null,
       keyNotice: null,
+      freeOffer: null,
+      freeModelInUse: false,
+      freeModelBlocked: false,
       waitingMessage: null,
       chooser: null,
       receipts: NO_RECEIPTS,
@@ -71,10 +87,29 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   const waitsForAi = loaded && !aiSaved && input.hold?.kind === "no-ai";
   const failed = aiSaved && input.hold?.kind === "ai-failed" ? input.hold : null;
   const signingIn = input.signIn !== null;
-  const waitingMessage = waitsForAi ? "no-ai" : failed !== null ? "ai-failed" : null;
+  const freeRoute = aiSaved && input.aiProvider === "openrouter" ? input.openRouter : null;
+  const freeOffer =
+    failed !== null &&
+    failed.provider === "openrouter" &&
+    failed.errorKind === "billing" &&
+    freeRoute !== null &&
+    !freeRoute.inUse &&
+    !signingIn
+      ? freeRoute.offer
+      : null;
+  const freeModelBlocked = aiSaved && failed === null && input.freeModelBlocked;
+  const freeModelInUse =
+    freeRoute !== null && freeRoute.inUse && input.hold === null && !freeModelBlocked;
+  const waitingMessage = waitsForAi
+    ? "no-ai"
+    : freeOffer !== null
+      ? "free-offer"
+      : failed !== null
+        ? "ai-failed"
+        : null;
   const aiNeededCard =
     waitingMessage === null ? null : signingIn ? "connecting" : waitsForAi ? "choose" : null;
-  const keyNotice = failed !== null && !signingIn ? failed : null;
+  const keyNotice = failed !== null && !signingIn && freeOffer === null ? failed : null;
   const setupCard: CoachSetupCardView | null =
     input.setupStatus === "checking" || aiSaved
       ? null
@@ -89,14 +124,19 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       kind: "ai",
       provider: failed.provider,
       occurredAtMs: input.aiConnectedAtMs,
-      keyFailed: true,
+      state:
+        freeOffer === "never-paid"
+          ? "no-credits-yet"
+          : freeOffer === "payment-required"
+            ? "credits-ran-out"
+            : "key-failed",
     });
   } else if (aiSaved && input.aiProvider !== null && input.aiConnectedAtMs !== null) {
     receipts.push({
       kind: "ai",
       provider: input.aiProvider,
       occurredAtMs: input.aiConnectedAtMs,
-      keyFailed: false,
+      state: freeModelBlocked ? "free-blocked" : "connected",
     });
   }
   if (loaded && input.training !== null && input.trainingConnectedAtMs !== null) {
@@ -108,18 +148,28 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   }
   return {
     setupCard,
-    ridesChip: aiSaved && failed === null && input.training === null && !input.ridesChipDismissed,
+    ridesChip:
+      aiSaved &&
+      failed === null &&
+      !freeModelBlocked &&
+      input.training === null &&
+      !input.ridesChipDismissed,
     aiNeededCard,
     keyNotice,
+    freeOffer,
+    freeModelInUse,
+    freeModelBlocked,
     waitingMessage,
     chooser:
       aiNeededCard !== null
         ? "ai-needed-card"
         : keyNotice !== null
           ? "key-notice"
-          : setupCard !== null && loaded && input.ai === "none"
-            ? "setup-row"
-            : null,
+          : freeOffer !== null
+            ? "free-model-card"
+            : setupCard !== null && loaded && input.ai === "none"
+              ? "setup-row"
+              : null,
     receipts: receipts.length === 0 ? NO_RECEIPTS : receipts,
     starters:
       aiSaved && input.hold === null && input.conversationEmpty

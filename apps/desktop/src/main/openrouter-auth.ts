@@ -1,6 +1,7 @@
 import {
   OPENROUTER_CREDITS_PAGE_URL,
   OPENROUTER_KEYS_PAGE_URL,
+  OPENROUTER_PRIVACY_SETTINGS_URL,
   OpenRouterSignInError,
   parseOpenRouterCode,
   type OpenRouterCodeSignIn,
@@ -41,7 +42,7 @@ export type OpenRouterStoreOutcome = "connected" | "saved-not-active" | "not-sav
 
 export type OpenRouterKeyStore = (key: string) => Promise<OpenRouterStoreOutcome>;
 
-export type OpenRouterPage = "credits" | "keys";
+export type OpenRouterPage = "credits" | "keys" | "privacy";
 
 export interface OpenRouterSignInPorts {
   readonly openExternal: (url: string) => Promise<void>;
@@ -69,7 +70,6 @@ export interface OpenRouterAuthController {
   ): Promise<OpenRouterSignInResult>;
   cancel(operationId: string): boolean;
   reopen(operationId: string): Promise<boolean>;
-  readCreditStatus(): Promise<OpenRouterCreditStatus>;
   openPage(page: OpenRouterPage): Promise<boolean>;
   dispose(): void;
 }
@@ -98,6 +98,7 @@ const NO_ATTEMPT: OpenRouterAttempt = { kind: "none" };
 const PAGE_URLS: Readonly<Record<OpenRouterPage, string>> = {
   credits: OPENROUTER_CREDITS_PAGE_URL,
   keys: OPENROUTER_KEYS_PAGE_URL,
+  privacy: OPENROUTER_PRIVACY_SETTINGS_URL,
 };
 
 const BROWSER_FAILURES = {
@@ -334,18 +335,6 @@ export function createOpenRouterAuth(
         () => true,
         () => false,
       );
-    },
-    async readCreditStatus() {
-      let key: string | undefined;
-      try {
-        key = await dependencies.readStoredKey();
-      } catch {
-        return "unknown";
-      }
-      if (key === undefined || lifetime.signal.aborted) return "unknown";
-      return dependencies.ports
-        .readCreditStatus(key, lifetime.signal)
-        .catch((): OpenRouterCreditStatus => "unknown");
     },
     openPage(page) {
       return dependencies.ports.openExternal(PAGE_URLS[page]).then(

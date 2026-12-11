@@ -38,6 +38,7 @@ import {
   resolveRuntimeConfig,
   resolveSecretRef,
   sessionConfigEnvironmentOwnership,
+  withAcceptedOpenRouterFreeRoute,
   type ClaudeCliRuntimeConfigPatch,
   type CodexAgentRuntimeConfigPatch,
   type Config,
@@ -247,6 +248,12 @@ function copyConfig(config: Config): Config {
     telegram: { ...config.telegram },
     session: { ...config.session },
   };
+}
+
+function routedRuntimeConfig(config: Config, openRouterFreeRoute: boolean): Config {
+  return openRouterFreeRoute
+    ? { ...config, llm: withAcceptedOpenRouterFreeRoute(config.llm) }
+    : config;
 }
 
 function approvedRuntimeConfig(config: Config, intervalsOwnerReady: boolean): Config {
@@ -560,6 +567,7 @@ export async function createLocalCoachComposition(
     return approval ?? undefined;
   };
   let unapprovedConfig = copyConfig(input.config);
+  let openRouterFreeRoute = false;
   if (
     unapprovedConfig.intervals.apiKey.length > 0 &&
     unapprovedConfig.intervals.athleteId.length === 0
@@ -1174,6 +1182,8 @@ export async function createLocalCoachComposition(
         }
       }
       let effectiveRequest = request;
+      const nextFreeRoute =
+        request.llm === undefined ? openRouterFreeRoute : request.llm.free_route === true;
       const pinnedCatalog =
         request.llm?.catalog_snapshot === undefined
           ? undefined
@@ -1287,6 +1297,7 @@ export async function createLocalCoachComposition(
         pinnedCatalog === undefined &&
         pendingOwnerClaim === undefined &&
         !chatGptProfileClear &&
+        nextFreeRoute === openRouterFreeRoute &&
         runtimeConfigUnchanged(unapprovedConfig, candidate);
       signal.throwIfAborted();
       const replacement = await reconfigurable.replace(
@@ -1315,7 +1326,10 @@ export async function createLocalCoachComposition(
             latestIntervalsChanged,
             replacementOwnerReady,
             replacement: await buildBundle(
-              approvedRuntimeConfig(latestCandidate, replacementOwnerReady),
+              routedRuntimeConfig(
+                approvedRuntimeConfig(latestCandidate, replacementOwnerReady),
+                nextFreeRoute,
+              ),
             ),
           };
         },
@@ -1350,6 +1364,7 @@ export async function createLocalCoachComposition(
             throw error;
           }
           unapprovedConfig = latestCandidate;
+          openRouterFreeRoute = nextFreeRoute;
           if (latestIntervalsChanged) intervalsConfigRevision += 1;
           intervalsOwnerReady = replacementOwnerReady;
           activeTimezone = replacement.timezone;
@@ -1433,7 +1448,12 @@ export async function createLocalCoachComposition(
             await reconfigurable.replace(
               () => {
                 initializationSignal.throwIfAborted();
-                return buildBundle(approvedRuntimeConfig(unapprovedConfig, true));
+                return buildBundle(
+                  routedRuntimeConfig(
+                    approvedRuntimeConfig(unapprovedConfig, true),
+                    openRouterFreeRoute,
+                  ),
+                );
               },
               (replacement) => {
                 initializationSignal.throwIfAborted();

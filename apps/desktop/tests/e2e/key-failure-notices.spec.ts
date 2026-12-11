@@ -311,8 +311,11 @@ test.describe("Key failure notices: Anthropic billing", () => {
   });
 });
 
-test.describe("Key failure notices: OpenRouter billing", () => {
-  test.use({ coachLlm: { provider: "openrouter", model: PROVIDERS.openrouter.model } });
+test.describe("Key failure notices: OpenRouter billing with an unreadable credit status", () => {
+  test.use({
+    coachLlm: { provider: "openrouter", model: PROVIDERS.openrouter.model },
+    openRouterCredit: "unknown",
+  });
 
   test("Add credits opens OpenRouter credits, and coming back after a top-up sends once", async ({
     openOnCoach,

@@ -108,7 +108,8 @@ interface AuthBridge {
   useCopiedOpenRouterCode(operationId: unknown): Promise<unknown>;
   cancelOpenRouterSignIn(operationId: unknown): Promise<unknown>;
   reopenOpenRouterSignIn(operationId: unknown): Promise<unknown>;
-  openRouterCreditStatus(...args: unknown[]): Promise<unknown>;
+  openRouterFreeRoute(...args: unknown[]): Promise<unknown>;
+  useOpenRouterFreeModel(...args: unknown[]): Promise<unknown>;
   openOpenRouterPage(page: unknown): Promise<unknown>;
   onOpenRouterSignInProgress(listener: (progress: unknown) => void): () => void;
   pasteTelegramTokenFromClipboard(): Promise<unknown>;
@@ -413,7 +414,7 @@ describe("desktop preload ChatGPT auth", () => {
         "onOpenSettings",
         "onUpdateState",
         "openOpenRouterPage",
-        "openRouterCreditStatus",
+        "openRouterFreeRoute",
         "openRouterSignIn",
         "pasteChatAttachment",
         "pasteTelegramTokenFromClipboard",
@@ -440,6 +441,7 @@ describe("desktop preload ChatGPT auth", () => {
         "submitAthleteFeedback",
         "telegramStatus",
         "useCopiedOpenRouterCode",
+        "useOpenRouterFreeModel",
         "writeCredential",
       ].sort(),
     );
@@ -1028,7 +1030,10 @@ describe("desktop preload ChatGPT auth", () => {
       })
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce("paid")
+      .mockResolvedValueOnce({ credit: "paid", inUse: false, offer: "payment-required" })
+      .mockResolvedValueOnce({ credit: "paid", inUse: true, offer: null })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(true);
 
     await expect(bridge.openRouterSignIn({ operationId: "or-1", selection })).resolves.toEqual({
@@ -1046,8 +1051,19 @@ describe("desktop preload ChatGPT auth", () => {
     });
     await expect(bridge.cancelOpenRouterSignIn("or-2")).resolves.toBe(true);
     await expect(bridge.reopenOpenRouterSignIn("or-2")).resolves.toBe(false);
-    await expect(bridge.openRouterCreditStatus()).resolves.toBe("paid");
+    await expect(bridge.openRouterFreeRoute()).resolves.toEqual({
+      credit: "paid",
+      inUse: false,
+      offer: "payment-required",
+    });
+    await expect(bridge.useOpenRouterFreeModel()).resolves.toEqual({
+      credit: "paid",
+      inUse: true,
+      offer: null,
+    });
+    await expect(bridge.useOpenRouterFreeModel()).resolves.toBeNull();
     await expect(bridge.openOpenRouterPage("credits")).resolves.toBe(true);
+    await expect(bridge.openOpenRouterPage("privacy")).resolves.toBe(true);
     expect(mocks.invoke.mock.calls).toEqual([
       ["desktop:openrouter:sign-in", { operationId: "or-1", selection }],
       ["desktop:openrouter:code-sign-in", { operationId: "or-2", selection }],
@@ -1055,7 +1071,10 @@ describe("desktop preload ChatGPT auth", () => {
       ["desktop:openrouter:sign-in-cancel", { operationId: "or-2" }],
       ["desktop:openrouter:sign-in-reopen", { operationId: "or-2" }],
       ["desktop:openrouter:credit-status"],
+      ["desktop:openrouter:use-free-model"],
+      ["desktop:openrouter:use-free-model"],
       ["desktop:openrouter:open-page", { page: "credits" }],
+      ["desktop:openrouter:open-page", { page: "privacy" }],
     ]);
   });
 
@@ -1085,7 +1104,8 @@ describe("desktop preload ChatGPT auth", () => {
     await expect(
       bridge.openOpenRouterPage("https://openrouter.ai/settings/keys"),
     ).rejects.toBeInstanceOf(TypeError);
-    await expect(bridge.openRouterCreditStatus({})).rejects.toBeInstanceOf(TypeError);
+    await expect(bridge.openRouterFreeRoute({})).rejects.toBeInstanceOf(TypeError);
+    await expect(bridge.useOpenRouterFreeModel({})).rejects.toBeInstanceOf(TypeError);
     expect(mocks.invoke).not.toHaveBeenCalled();
 
     for (const reply of [
@@ -1103,8 +1123,29 @@ describe("desktop preload ChatGPT auth", () => {
       expect(rejection).toBeInstanceOf(TypeError);
       expect(String((rejection as Error).message)).not.toContain(key);
     }
-    mocks.invoke.mockResolvedValueOnce(key);
-    await expect(bridge.openRouterCreditStatus()).rejects.toBeInstanceOf(TypeError);
+    for (const reply of [
+      key,
+      { credit: "paid", inUse: false, offer: null, key },
+      { credit: key, inUse: false, offer: null },
+      { credit: "paid", inUse: "true", offer: null },
+      { credit: "paid", inUse: false, offer: key },
+      { credit: "paid", inUse: false },
+    ]) {
+      for (const read of [
+        () => bridge.openRouterFreeRoute(),
+        () => bridge.useOpenRouterFreeModel(),
+      ]) {
+        mocks.invoke.mockResolvedValueOnce(reply);
+        const rejection = await read().then(
+          () => null,
+          (error: unknown) => error,
+        );
+        expect(rejection).toBeInstanceOf(TypeError);
+        expect(String((rejection as Error).message)).not.toContain(key);
+      }
+    }
+    mocks.invoke.mockResolvedValueOnce(null);
+    await expect(bridge.openRouterFreeRoute()).rejects.toBeInstanceOf(TypeError);
   });
 
   it("forwards only closed OpenRouter sign-in progress", async () => {

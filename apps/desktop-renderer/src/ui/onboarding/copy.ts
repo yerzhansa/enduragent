@@ -646,8 +646,14 @@ export const COACH_AI_PICKER_COPY = {
 } as const;
 
 export const COACH_RECEIPT_COPY = {
-  ai: (provider: string): Message => msg("setup.coach.receipt.ai", { provider }),
-  aiKeyFailed: (provider: string): Message => msg("setup.coach.receipt.aiKeyFailed", { provider }),
+  connected: (provider: string): Message => msg("setup.coach.receipt.ai", { provider }),
+  "key-failed": (provider: string): Message => msg("setup.coach.receipt.aiKeyFailed", { provider }),
+  "no-credits-yet": (provider: string): Message =>
+    msg("setup.coach.receipt.aiNoCredits", { provider }),
+  "credits-ran-out": (provider: string): Message =>
+    msg("setup.coach.receipt.aiCreditsRanOut", { provider }),
+  "free-blocked": (provider: string): Message =>
+    msg("setup.coach.receipt.aiFreeBlocked", { provider }),
   intervals: msg("setup.coach.receipt.training", { source: "intervals.icu" }),
   files: msg("setup.coach.receipt.trainingFiles"),
 } as const;

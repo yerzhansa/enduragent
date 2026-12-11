@@ -7,7 +7,7 @@ import { DESKTOP_CREDENTIAL_SLOTS } from "../../onboarding/constants";
 import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
 import { apiKeyProviders, errorSection, offeredLanes } from "../../onboarding/lanes";
 import { chatGptReady, chatGptUiPhase } from "../../onboarding/machine";
-import type { CoachSignInProvider } from "../../onboarding/coach-setup";
+import type { CoachSetupView, CoachSignInProvider } from "../../onboarding/coach-setup";
 import { setupOperationRunning } from "../../onboarding/setup-operation";
 import type { LlmSelectionDraft } from "../../onboarding/selection";
 import {
@@ -42,6 +42,7 @@ import { SetupError, setupErrorId } from "../onboarding/SetupRow";
 import { AthleteMessage, CaptionedAthleteMessage } from "./AthleteMessage";
 import { CoachCardFrame } from "./coach-card-shell";
 import { chatFeedbackMessage } from "./copy";
+import { FreeModelCard } from "./FreeModelCard";
 
 const AI_NEEDED_COPY = {
   eyebrow: msg("chat.view.title"),
@@ -61,19 +62,28 @@ const SIGN_IN_PHASE_COPY: Readonly<Record<"waiting-for-browser" | "completing-si
 const REOPEN_LINK_CLASS =
   "cursor-pointer border-0 bg-transparent p-0 text-xs leading-4 font-medium text-ink-2 underline underline-offset-[3px] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
 
+const WAITING_CAPTIONS = {
+  "no-ai": "waiting",
+  "ai-failed": "held",
+  "free-offer": "choice",
+} as const satisfies Record<NonNullable<CoachSetupView["waitingMessage"]>, string>;
+
 export function AiNeededReply(): ReactElement | null {
   const waiting = useEnduragentStore((state) => coachSetup(state).waitingMessage);
   const card = useEnduragentStore((state) => coachSetup(state).aiNeededCard !== null);
   if (waiting === null) return null;
   return (
     <div className="grid gap-4">
-      <WaitingMessage caption={waiting === "no-ai" ? "waiting" : "held"} />
+      <WaitingMessage caption={WAITING_CAPTIONS[waiting]} />
       {card ? <AiNeededCard /> : null}
+      {waiting === "free-offer" ? <FreeModelCard /> : null}
     </div>
   );
 }
 
-function WaitingMessage(props: { readonly caption: "waiting" | "held" }): ReactElement | null {
+function WaitingMessage(props: {
+  readonly caption: "waiting" | "held" | "choice";
+}): ReactElement | null {
   const { say, format } = usePhrasebook();
   const head = useEnduragentStore((state) => state.chat.queued[0]);
   const onlyWaiting = useEnduragentStore((state) => state.chat.queued.length === 1);

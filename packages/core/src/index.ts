@@ -283,9 +283,11 @@ export {
   OPENROUTER_FREE_ROUTER_ID,
   decideOpenRouterFreeRoute,
   isOpenRouterFreeModelId,
+  withAcceptedOpenRouterFreeRoute,
 } from "./openrouter-free-route.js";
 export type {
   FreeModelOfferReason,
+  OpenRouterFreeConsent,
   OpenRouterFreeRoute,
   OpenRouterFreeRouteDecision,
 } from "./openrouter-free-route.js";

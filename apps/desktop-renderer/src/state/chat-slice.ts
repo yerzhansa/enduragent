@@ -58,7 +58,7 @@ export interface ChatMessageView {
   readonly caption?: "sent";
 }
 
-export type FailedMessageNotice = "message" | "add-credits";
+export type FailedMessageNotice = "message" | "add-credits" | "free-model-blocked";
 
 export interface ChatQueuedView {
   readonly id: string;
