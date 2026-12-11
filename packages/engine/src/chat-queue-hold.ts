@@ -15,7 +15,7 @@ export interface ChatQueueHolds {
   beforeClaim(
     chatId: string,
     current: ChatQueueSnapshot,
-    recheckBilling: boolean,
+    recheck: boolean,
   ): { readonly snapshot: ChatQueueSnapshot; readonly refusal?: TurnRefusal };
   fail(
     chatId: string,
@@ -44,12 +44,12 @@ export function createChatQueueHolds(
   };
   return {
     reconcile,
-    beforeClaim(chatId, current, recheckBilling) {
+    beforeClaim(chatId, current, recheck) {
       if (!configured())
         return { snapshot: reconcile(chatId, current), refusal: { kind: "no-ai" } };
       const reconciled = reconcile(chatId, current);
       const hold = reconciled.hold;
-      if (hold?.kind === "no-ai" || (recheckBilling && hold?.errorKind === "billing")) {
+      if (hold?.kind === "no-ai" || (recheck && hold !== undefined)) {
         return { snapshot: setHold(chatId, null) };
       }
       if (hold?.kind === "ai-failed")

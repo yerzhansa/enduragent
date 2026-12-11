@@ -1544,7 +1544,7 @@ export function createChatController(input: ChatControllerInput): ChatController
         .then(() => resumeSavedChoice(decisionError === null ? decision : null))
         .then(async () => {
           noAiRefused = false;
-          if (state.hold?.kind === "ai-failed" && !recheckHeldAi)
+          if (state.hold?.kind === "ai-failed" && !recheckHeldAi && activeTask === undefined)
             await reportBestEffortAsync("desktop-chat-refresh-queue-failed", () => refreshQueue());
           return drain();
         });

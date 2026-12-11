@@ -172,17 +172,47 @@ describe("a rejected AI key holds the message (ADR-0095 Slice 4)", () => {
     expect(read.items).toHaveLength(1);
   });
 
-  it("a billing recheck after adding credit sends once; it leaves a rejected key held", async () => {
+  it("a recheck after adding credit or saving the key again sends once", async () => {
     const billing = await failFirstTurn(providerError(402));
     billing.accept();
     const sent = await billing.engine.resumeChatQueue!({ chatId: "desktop", recheckHeldAi: true });
     expect(sent.response?.text).toBe("Ride easy.");
     expect(billing.sent).toEqual([1]);
+  });
 
-    const auth = await failFirstTurn(providerError(401));
+  it("a recheck that is rejected again puts the hold back", async () => {
+    const { engine, generate } = await failFirstTurn(providerError(401));
     await expect(
-      auth.engine.resumeChatQueue!({ chatId: "desktop", recheckHeldAi: true }),
-    ).resolves.toMatchObject({ refusal: { kind: "ai-failed" } });
+      engine.resumeChatQueue!({ chatId: "desktop", recheckHeldAi: true }),
+    ).rejects.toThrow();
+    expect(generate).toHaveBeenCalledTimes(2);
+    const read = await engine.getChatQueue!({ chatId: "desktop" });
+    expect(read.hold).toMatchObject({ kind: "ai-failed", errorKind: "auth" });
+    await expect(engine.resumeChatQueue!({ chatId: "desktop" })).resolves.toMatchObject({
+      refusal: { kind: "ai-failed" },
+    });
+  });
+
+  it("a Retry that hits a rejected key keeps today's Retry claim", async () => {
+    let failure: unknown = Object.assign(new Error("synthetic socket reset"), {
+      code: "ECONNRESET",
+    });
+    const harness = setup(async () => {
+      throw failure;
+    });
+    await send(harness.engine);
+    await expect(harness.engine.resumeChatQueue!({ chatId: "desktop" })).rejects.toThrow();
+    const claimId = (await harness.engine.getChatQueue!({ chatId: "desktop" })).retryRequired
+      ?.claimId;
+    if (claimId === undefined) throw new Error("Expected a retry claim");
+
+    failure = providerError(401);
+    await expect(harness.engine.retryQueuedTurn!({ chatId: "desktop", claimId })).rejects.toBe(
+      failure,
+    );
+    const read = await harness.engine.getChatQueue!({ chatId: "desktop" });
+    expect(read.hold).toBeUndefined();
+    expect(read.retryRequired?.claimId).toBe(claimId);
   });
 
   it("a network failure keeps today's Retry claim and sets no hold", async () => {

@@ -33,6 +33,7 @@ import { useEnduragentStore } from "./state/store";
 import {
   canType,
   chatResumeDue,
+  heldAiRecheckDue,
   intervalsConnectedNow,
   onboardingCredentialMutationsBlocked,
   setupReady,
@@ -199,7 +200,8 @@ export function bootRenderer(): Disposer {
     submitAthleteFeedback: (text) => window.enduragentAuth.submitAthleteFeedback({ text }),
   });
   const disposeSetupReadiness = store.subscribe((state, previousState) => {
-    if (chatResumeDue(state, previousState)) void chatController.resume();
+    if (heldAiRecheckDue(state, previousState)) void chatController.recheckHeldAi();
+    else if (chatResumeDue(state, previousState)) void chatController.resume();
     else if (!canType(previousState) && canType(state)) void chatController.start();
   });
   const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.capLifted());

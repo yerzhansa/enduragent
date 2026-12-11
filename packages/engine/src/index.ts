@@ -229,7 +229,7 @@ export function createCoachEngine(
     exactId: string | undefined,
     onEvent: ((event: TurnEvent) => void) | undefined,
     retryRunOverride?: QueueRetryRun,
-    recheckBilling = false,
+    recheckHeldAi = false,
   ): Promise<ChatQueueRunResult> => {
     const active = queueRuns.get(chatId);
     if (active !== undefined) {
@@ -272,7 +272,7 @@ export function createCoachEngine(
     }
     const channel: QueueEventChannel = { events, subscribers };
     const task = withQueueAuthority(chatId, async (): Promise<ChatQueueRunResult> => {
-      const admission = holds.beforeClaim(chatId, await snapshot(chatId), recheckBilling);
+      const admission = holds.beforeClaim(chatId, await snapshot(chatId), recheckHeldAi);
       if (admission.refusal !== undefined) return admission;
       const before = admission.snapshot;
       const pendingDecision = await input.ports.coachDecisions?.getDecision(chatId);
@@ -431,7 +431,9 @@ export function createCoachEngine(
         holds.fail(
           chatId,
           claimId,
-          failedKind === undefined ? undefined : { kind: failedKind, accepted: sent },
+          failedKind === undefined || mode === "retry"
+            ? undefined
+            : { kind: failedKind, accepted: sent },
         );
         throw error;
       }

@@ -6,7 +6,7 @@ import type {
   ChatQueueSnapshot,
 } from "@enduragent/coach-contract";
 import type { ChatSurfaceState } from "../src/state/chat-slice";
-import { chatResumeDue, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { chatResumeDue, heldAiRecheckDue, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { coachSurface, daemon, deferred, deliver, settle, WAITING } from "./chat-queue-harness";
 
@@ -157,6 +157,55 @@ describe("a rejected AI key holds the message (ADR-0095 Slice 4)", () => {
     await controller.resume();
     await settle();
     expect(requests, "a plain resume rechecked again").toHaveLength(1);
+    controller.dispose();
+  });
+
+  it("rechecks a held message once a key or model save finishes without an error", () => {
+    const base = { ...useEnduragentStore.getState(), onboarding: READY_ONBOARDING };
+    const chat = { ...base.chat, queueHold: KEY_REJECTED };
+    const saving = {
+      ...base,
+      chat,
+      onboarding: {
+        ...READY_ONBOARDING,
+        lastCommit: "provider" as const,
+        wizard: { ...READY_ONBOARDING.wizard, busy: true },
+      },
+    };
+    const saved = {
+      ...saving,
+      onboarding: { ...saving.onboarding, wizard: { ...READY_ONBOARDING.wizard, busy: false } },
+    };
+    const failed = {
+      ...saved,
+      onboarding: {
+        ...saved.onboarding,
+        wizard: { ...saved.onboarding.wizard, fixedError: "invalid-input" as const },
+      },
+    };
+    expect(heldAiRecheckDue(saved, saving)).toBe(true);
+    expect(heldAiRecheckDue(failed, saving), "a failed save rechecks").toBe(false);
+    expect(heldAiRecheckDue(saved, saved), "no save finished").toBe(false);
+    expect(
+      heldAiRecheckDue({ ...saved, chat: { ...chat, queueHold: null } }, saving),
+      "nothing is held",
+    ).toBe(false);
+  });
+
+  it("drops the mirrored hold as soon as a recheck claims the message", async () => {
+    const run = deferred<ChatQueueRunResult>();
+    const fake = daemon({
+      queue: () => held({ ...KEY_REJECTED, errorKind: "billing" }),
+      resume: () => run.promise,
+    });
+    const { controller, latest } = coachSurface(fake.clients, () => true);
+    await controller.start();
+    await settle();
+
+    void controller.recheckHeldAi();
+    await expect.poll(() => fake.resumeCalls()).toBe(1);
+    expect(latest().queueHold, "the key notice stayed up while the reply runs").toBeNull();
+    run.resolve({ snapshot: { schemaVersion: 1, revision: 5, items: [] } });
     controller.dispose();
   });
 

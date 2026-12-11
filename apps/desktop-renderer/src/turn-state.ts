@@ -523,6 +523,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         ...state,
         activeQueueClaimIds: action.ids,
         queued: state.queued.filter((message) => !claimed.has(message.id)),
+        hold: null,
       };
     }
     case "enqueue": {

@@ -97,6 +97,21 @@ export function setupReady(state: Pick<EnduragentState, "onboarding" | "settings
   );
 }
 
+export function heldAiRecheckDue(
+  state: Pick<EnduragentState, "onboarding" | "chat">,
+  previous: Pick<EnduragentState, "onboarding" | "chat">,
+): boolean {
+  const surface = state.onboarding;
+  return (
+    state.chat.queueHold?.kind === "ai-failed" &&
+    previous.onboarding.wizard.busy &&
+    !surface.wizard.busy &&
+    surface.lastCommit === "provider" &&
+    surface.wizard.fixedError === null &&
+    surface.readiness.provider
+  );
+}
+
 export function chatResumeDue(
   state: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
   previous: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
