@@ -8,7 +8,9 @@ import {
 } from "./fixtures/open-on-coach-desktop.js";
 
 const VERDICT_CTA = "Choose an AI to get the coach’s verdict on this ride.";
-const LIMITS_NEED_AI = "Choose an AI to turn typed limits into chips, or skip this step.";
+const LIMITS_NEED_AI = "Choose an AI below to turn typed limits into chips, or skip this step.";
+const WAITING_TEXT = "How should I train this week?";
+const SIGN_IN_OPENROUTER = "Sign in free with OpenRouter";
 const STARTERS_WITHOUT_RIDES = [
   "Build a training plan",
   "What should I ride today?",
@@ -30,8 +32,56 @@ function nav(page: Page, name: string): Locator {
     .getByRole("button", { name, exact: true });
 }
 
+function aiNeededCard(page: Page): Locator {
+  return page.locator('[data-coach-card="ai-needed"]');
+}
+
 function step(page: Page, name: "goal" | "week" | "limits"): Locator {
   return page.locator(`[data-parity="step.${name}"]`);
+}
+
+async function top(locator: Locator): Promise<number> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error("element has no box");
+  return box.y;
+}
+
+async function sendWaiting(page: Page): Promise<void> {
+  const composer = page.locator("#message");
+  await composer.fill(WAITING_TEXT);
+  await composer.press("Enter");
+  await expect(page.locator("[data-waiting-message]"), "the message waits").toContainText(
+    WAITING_TEXT,
+  );
+  await expect(aiNeededCard(page)).toBeVisible();
+}
+
+async function startPlanToLimits(page: Page): Promise<Locator> {
+  const shell = page.locator("[data-shell]");
+  await nav(page, "Calendar").click();
+  await expect(shell).toHaveAttribute("data-view", "calendar");
+  await page.getByRole("button", { name: "Start a Plan in Chat", exact: true }).click();
+  await expect(shell, "Start a Plan in Chat lands in Coach").toHaveAttribute("data-view", "chat");
+  await step(page, "goal")
+    .locator('[data-parity="goal.focus-tile"]', { hasText: "Raise FTP" })
+    .click();
+  const week = step(page, "week");
+  await week.locator('[data-parity="week.preset"]').nth(1).click();
+  await week.getByText("Most weeks", { exact: true }).click();
+  await week.getByRole("button", { name: "Continue", exact: true }).click();
+  return step(page, "limits");
+}
+
+async function expectLimitsPointBelow(limits: Locator, chooser: Locator): Promise<void> {
+  await limits.locator('[data-parity="limits.field"]').fill("No rides on Friday");
+  const line = limits.getByText(LIMITS_NEED_AI, { exact: true });
+  await expect(line, "a typed limit that needs an AI says so").toBeVisible();
+  await expect(
+    limits.getByRole("button", { name: "Choose AI" }),
+    "one place to choose",
+  ).toHaveCount(0);
+  await expect(chooser).toBeVisible();
+  expect(await top(chooser), "the AI chooser sits below the line").toBeGreaterThan(await top(line));
 }
 
 function starters(page: Page): Locator {
@@ -83,29 +133,9 @@ test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
     });
     await openOnCoach.shot("b7a-calendar-no-ai");
 
-    await page.getByRole("button", { name: "Start a Plan in Chat", exact: true }).click();
-    await expect(shell, "Start a Plan in Chat lands in Coach").toHaveAttribute("data-view", "chat");
-    await step(page, "goal")
-      .locator('[data-parity="goal.focus-tile"]', { hasText: "Raise FTP" })
-      .click();
-    const week = step(page, "week");
-    await week.locator('[data-parity="week.preset"]').nth(1).click();
-    await week.getByText("Most weeks", { exact: true }).click();
-    await week.getByRole("button", { name: "Continue", exact: true }).click();
-
-    const limits = step(page, "limits");
-    await limits.locator('[data-parity="limits.field"]').fill("No rides on Friday");
-    await expect(
-      limits.getByText(LIMITS_NEED_AI, { exact: true }),
-      "a typed limit that needs an AI says so instead of a silent disabled Add",
-    ).toBeVisible();
+    const limits = await startPlanToLimits(page);
+    await expectLimitsPointBelow(limits, setupCard(page).locator('[data-setup-trigger="ai"]'));
     await openOnCoach.shot("plan-limits-no-ai");
-    await limits.getByRole("button", { name: "Choose AI", exact: true }).click();
-    await expect(
-      setupCard(page).locator('[data-setup-panel="ai-picker"]'),
-      "Choose AI opens the Coach AI picker",
-    ).toBeVisible();
-    await setupCard(page).getByRole("button", { name: "Cancel", exact: true }).click();
 
     await limits.getByRole("button", { name: "Skip", exact: true }).click();
     const draft = page.locator('[data-parity="draft.card"]');
@@ -145,6 +175,45 @@ test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
       "the Board 2 picker is open",
     ).toBeVisible();
     await openOnCoach.shot("verdict-choose-ai-picker");
+    expect(modelRequests, "no model call without an AI").toHaveLength(0);
+  });
+
+  test("with a message waiting, Choose AI in the verdict focuses the sign-in in the reply", async ({
+    openOnCoach,
+  }) => {
+    const { page, modelRequests } = openOnCoach;
+    const shell = page.locator("[data-shell]");
+    await addRecentRide(page, openOnCoach);
+    await sendWaiting(page);
+
+    await nav(page, "Activity review").click();
+    await expect(shell).toHaveAttribute("data-view", "activity-review");
+    const verdict = page.locator("[data-coach-verdict]");
+    await expect(verdict).toContainText(VERDICT_CTA, { timeout: 30_000 });
+    await verdict.getByRole("button", { name: "Choose AI", exact: true }).click();
+    await expect(shell, "Choose AI lands in Coach").toHaveAttribute("data-view", "chat");
+    const signIn = aiNeededCard(page).getByRole("button", {
+      name: SIGN_IN_OPENROUTER,
+      exact: true,
+    });
+    await expect(signIn, "the reply's first choice takes focus").toBeFocused();
+    await expect(signIn, "the reply is on screen").toBeInViewport();
+    await expect(setupCard(page).locator('[data-setup-panel="ai-picker"]')).toHaveCount(0);
+    await openOnCoach.shot("verdict-choose-ai-waiting");
+    expect(modelRequests, "no model call without an AI").toHaveLength(0);
+  });
+
+  test("with a message waiting, the Plan limits line points to the reply below", async ({
+    openOnCoach,
+  }) => {
+    test.setTimeout(150_000);
+    const { page, modelRequests } = openOnCoach;
+    await addRecentRide(page, openOnCoach);
+    await sendWaiting(page);
+
+    const limits = await startPlanToLimits(page);
+    await expectLimitsPointBelow(limits, aiNeededCard(page));
+    await openOnCoach.shot("plan-limits-waiting");
     expect(modelRequests, "no model call without an AI").toHaveLength(0);
   });
 

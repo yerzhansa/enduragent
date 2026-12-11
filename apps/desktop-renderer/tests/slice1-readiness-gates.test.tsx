@@ -544,14 +544,12 @@ describe("ADR-0095 Slice 1 chat readiness gates", () => {
     const limits = field.closest<HTMLElement>('[data-parity="step.limits"]');
     if (limits === null) throw new TypeError("limits step missing");
     expect(
-      within(limits).getByText("Choose an AI to turn typed limits into chips, or skip this step."),
-      "a disabled Add says why and offers the way out",
+      within(limits).getByText(
+        "Choose an AI below to turn typed limits into chips, or skip this step.",
+      ),
+      "a disabled Add says why and points to the one place to choose",
     ).toBeInTheDocument();
-    await userEvent.click(within(limits).getByRole("button", { name: "Choose AI" }));
-    expect(
-      document.querySelector('[data-coach-card="setup"] [data-setup-panel="ai-picker"]'),
-      "Choose AI opens the Setup card's picker",
-    ).not.toBeNull();
+    expect(within(limits).queryByRole("button", { name: "Choose AI" })).toBeNull();
     limitsView.unmount();
   });
 

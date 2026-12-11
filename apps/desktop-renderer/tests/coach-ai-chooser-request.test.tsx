@@ -1,7 +1,9 @@
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
+import { coachSetup, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
+import { AiNeededReply } from "../src/ui/chat/AiNeededCard";
 import { renderLocalized as render } from "./language-harness";
 import {
   CoachSetupHost,
@@ -85,7 +87,7 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
     wizard.controller.dispose();
   });
 
-  it("OnePlaceToChooseAI: with a message waiting, lands in Coach and leaves the choice to the reply below", async () => {
+  it("OnePlaceToChooseAI: with a message waiting, lands in Coach and brings the reply's first AI choice into view with focus", async () => {
     useEnduragentStore.setState({
       chat: {
         ...EMPTY_CHAT_SURFACE,
@@ -95,16 +97,58 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
     });
     const wizard = await loadNoAiSetup();
     wizard.rendered.unmount();
+    const scrolled: Element[] = [];
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value(this: Element) {
+        scrolled.push(this);
+      },
+    });
+    try {
+      chooseAiFromActivityReview();
+      expect(useEnduragentStore.getState().activeView).toBe("chat");
+      render(
+        <>
+          <CoachSetupHost />
+          <AiNeededReply />
+        </>,
+      );
+
+      const reply = document.querySelector<HTMLElement>('[data-coach-card="ai-needed"]');
+      if (reply === null) throw new Error("ai-needed card not found");
+      expect(document.activeElement).toBe(
+        within(reply).getByRole("button", { name: "Sign in free with OpenRouter" }),
+      );
+      expect(scrolled.some((element) => element.contains(reply))).toBe(true);
+      expect(panel("ai-picker")).toBeNull();
+      expect(rowSubtitle("ai")).toBe("Choose one in the reply below.");
+      expect(within(coachSetupCard()).queryByRole("button", { name: "Choose AI" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Use an API key instead" })).toBeNull();
+      expect(useEnduragentStore.getState().coachAiPickerRequested).toBe(false);
+    } finally {
+      if (original === undefined) Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      else Object.defineProperty(Element.prototype, "scrollIntoView", original);
+    }
+    wizard.controller.dispose();
+  });
+
+  it("stores no request when nothing can take it, and still lands in Coach", () => {
+    useEnduragentStore.setState({
+      onboarding: {
+        ...READY_ONBOARDING,
+        readiness: { provider: false, trainingData: false },
+        openRouter: {
+          ...READY_ONBOARDING.openRouter,
+          signIn: { phase: "waiting-for-browser", operationId: "op-1" },
+        },
+      },
+    });
+    expect(coachSetup(useEnduragentStore.getState()).chooser).toBeNull();
 
     chooseAiFromActivityReview();
     expect(useEnduragentStore.getState().activeView).toBe("chat");
     expect(useEnduragentStore.getState().coachAiPickerRequested).toBe(false);
-    render(<CoachSetupHost />);
-
-    expect(panel("ai-picker")).toBeNull();
-    expect(rowSubtitle("ai")).toBe("Choose one in the reply below.");
-    expect(within(coachSetupCard()).queryByRole("button", { name: "Choose AI" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Use an API key instead" })).toBeNull();
-    wizard.controller.dispose();
   });
 });
