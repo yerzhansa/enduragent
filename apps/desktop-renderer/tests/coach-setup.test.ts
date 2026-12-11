@@ -21,6 +21,7 @@ const BASE: CoachSetupInputs = {
   usageLine: false,
   hold: null,
   signIn: null,
+  conversationEmpty: true,
 };
 
 const WAITING: ChatQueueHold = { kind: "no-ai" };
@@ -54,19 +55,21 @@ function everyInput(): readonly CoachSetupInputs[] {
               for (const usageLine of [false, true])
                 for (const hold of [null, WAITING])
                   for (const signIn of ai === "connecting" ? SIGN_INS : [null])
-                    inputs.push({
-                      languageDone,
-                      setupStatus,
-                      ai,
-                      aiProvider: ai === "connected" ? "openrouter" : null,
-                      training,
-                      aiConnectedAtMs: stamped ? 1_000 : null,
-                      trainingConnectedAtMs: stamped ? 2_000 : null,
-                      ridesChipDismissed,
-                      usageLine,
-                      hold,
-                      signIn,
-                    });
+                    for (const conversationEmpty of [false, true])
+                      inputs.push({
+                        languageDone,
+                        setupStatus,
+                        ai,
+                        aiProvider: ai === "connected" ? "openrouter" : null,
+                        training,
+                        aiConnectedAtMs: stamped ? 1_000 : null,
+                        trainingConnectedAtMs: stamped ? 2_000 : null,
+                        ridesChipDismissed,
+                        usageLine,
+                        hold,
+                        signIn,
+                        conversationEmpty,
+                      });
   return inputs;
 }
 
@@ -107,6 +110,19 @@ describe("coachSetupView mirrors the ADR-0095 TLC rules over every input", () =>
     }
   });
 
+  it("offers starters only to an empty conversation with a saved AI and nothing waiting", () => {
+    for (const input of inputs) {
+      const view = coachSetupView(input);
+      const aiSaved =
+        input.languageDone && input.setupStatus === "loaded" && input.ai === "connected";
+      const ready = aiSaved && input.hold === null && input.conversationEmpty;
+      expect(view.starters, JSON.stringify(input)).toBe(
+        !ready ? null : input.training === null ? "without-rides" : "with-rides",
+      );
+      if (view.starters !== null) expect(view.setupCard, JSON.stringify(input)).toBeNull();
+    }
+  });
+
   it("shows the Setup card iff no AI is saved, once the language and the setup check are done", () => {
     for (const input of inputs) {
       const view = coachSetupView(input);
@@ -134,6 +150,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -145,6 +162,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -156,6 +174,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -167,6 +186,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: "setup-row",
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -178,6 +198,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: "setup-row",
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -189,6 +210,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -200,6 +222,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: "setup-row",
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -211,6 +234,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [{ kind: "ai", provider: "openai-codex", occurredAtMs: 5 }],
+        starters: "without-rides",
       },
     },
     {
@@ -222,6 +246,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [],
+        starters: "without-rides",
       },
     },
     {
@@ -233,6 +258,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [],
+        starters: "with-rides",
       },
     },
     {
@@ -253,6 +279,7 @@ describe("coachSetupView rows, chip and receipts", () => {
           { kind: "ai", provider: "openrouter", occurredAtMs: 7 },
           { kind: "training", source: "intervals", occurredAtMs: 9 },
         ],
+        starters: "with-rides",
       },
     },
     {
@@ -264,6 +291,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: "choose",
         chooser: "ai-needed-card",
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -275,6 +303,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: "choose",
         chooser: "ai-needed-card",
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -286,6 +315,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: "connecting",
         chooser: "ai-needed-card",
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -297,6 +327,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [],
+        starters: null,
       },
     },
     {
@@ -308,6 +339,7 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [{ kind: "ai", provider: "openrouter", occurredAtMs: 5 }],
+        starters: null,
       },
     },
     {
@@ -319,6 +351,36 @@ describe("coachSetupView rows, chip and receipts", () => {
         aiNeededCard: null,
         chooser: null,
         receipts: [],
+        starters: null,
+      },
+    },
+    {
+      name: "Ready (Board 6a): intervals.icu connected, so the starters assume rides even while they sync",
+      input: { ai: "connected", aiProvider: "openrouter", training: "intervals" },
+      expected: {
+        setupCard: null,
+        ridesChip: false,
+        aiNeededCard: null,
+        chooser: null,
+        receipts: [],
+        starters: "with-rides",
+      },
+    },
+    {
+      name: "the conversation has started: no starters",
+      input: {
+        ai: "connected",
+        aiProvider: "openrouter",
+        training: "intervals",
+        conversationEmpty: false,
+      },
+      expected: {
+        setupCard: null,
+        ridesChip: false,
+        aiNeededCard: null,
+        chooser: null,
+        receipts: [],
+        starters: null,
       },
     },
   ];

@@ -153,6 +153,16 @@ type CoachSetupState = Pick<
   "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage" | "chat"
 >;
 
+function conversationEmpty(chat: EnduragentState["chat"]): boolean {
+  return (
+    chat.hydrationStatus === "ready" &&
+    !chat.hydrationHasEarlier &&
+    chat.timeline.length === 0 &&
+    chat.messages.length === 0 &&
+    chat.queued.length === 0
+  );
+}
+
 function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
   const surface = state.onboarding;
   return {
@@ -167,6 +177,7 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     usageLine: usageSharingActive(state),
     hold: state.chat.queueHold,
     signIn: coachSignIn(surface)?.provider ?? null,
+    conversationEmpty: conversationEmpty(state.chat),
   };
 }
 
