@@ -124,22 +124,10 @@ function tapHarness() {
 }
 
 describe("usage events from coach calls", () => {
-  it("counts messages without reading what they say, and never a conversation start", async () => {
+  it("MessageSentOnlyWhenSent: leaves message_sent to the daemon, so saving a message records nothing", async () => {
     const test = tapHarness();
     await test.call("enqueueChatMessage", { text: "synthetic secret words" }, { accepted: true });
-    await test.call("enqueueChatMessage", { text: "synthetic secret words" }, { accepted: true });
-    expect(test.recorded).toEqual([{ name: "message_sent" }, { name: "message_sent" }]);
-    expect(JSON.stringify(test.recorded)).not.toContain("synthetic secret words");
-  });
-
-  it("does not count a message the coach refused", async () => {
-    const test = tapHarness();
-    vi.mocked(test.client.call).mockRejectedValueOnce(new Error("synthetic"));
-    const wrapped = await test.tapped.getClient();
-    await expect(
-      (wrapped.call as (m: string, r: unknown) => Promise<unknown>)("enqueueChatMessage", {}),
-    ).rejects.toThrow("synthetic");
-    await Promise.resolve();
+    await test.call("resumeChatQueue", { chatId: "desktop" }, { snapshot: {} });
     expect(test.recorded).toEqual([]);
   });
 
