@@ -164,7 +164,6 @@
         "failed": "教练这次未能写出点评，因此未保存任何内容。",
         "failedKeepsEarlier": "教练这次未能写出新的点评，因此保留之前的点评。",
         "noFile": "此骑行没有包含功率或心率的文件，因此教练不会撰写点评。",
-        "noModel": "教练使用你自己的模型撰写点评，但尚未设置模型。请在设置中选择一个，然后重新打开此骑行。",
         "reason": {
           "fileArrived": "撰写于此骑行的文件送达之前。",
           "lapsArrived": "撰写于此骑行的计圈送达之前。",
@@ -192,7 +191,8 @@
         "unavailable": "无法读取教练点评。请重试。",
         "writeAgain": "重新撰写（使用你的模型一次）",
         "writing": "正在撰写教练点评…",
-        "writtenOn": "撰写于 {{date}} {{time}}，{{from}}"
+        "writtenOn": "撰写于 {{date}} {{time}}，{{from}}",
+        "chooseAi": "选择一个 AI，即可获得教练对此骑行的点评。"
       },
       "zones": {
         "label": "区间 1 占百分之 {{zone1}}，区间 2 占百分之 {{zone2}}，区间 3 占百分之 {{zone3}}，区间 4 及以上占百分之 {{zone4Up}}",
@@ -1363,7 +1363,9 @@
         "syncing": "正在同步",
         "unavailable": "训练数据不可用",
         "signInRejected": "{{intervals}} 需要重新登录",
-        "legacyKey": "登录 {{intervals}} 以继续同步"
+        "legacyKey": "登录 {{intervals}} 以继续同步",
+        "syncingRides": "正在同步骑行…",
+        "noTrainingData": "尚无训练数据"
       },
       "message": {
         "external": "{{message}}",
@@ -1888,7 +1890,8 @@
         "skip": "跳过",
         "summaryLabel": "计划草稿，已更新",
         "title": "有需要考虑的安排或限制吗？",
-        "updated_other": "已按 {{limits}} 项限制更新"
+        "updated_other": "已按 {{limits}} 项限制更新",
+        "needsAi": "在下方选择一个 AI 将输入的限制转为标签，或跳过此步骤。"
       },
       "newPlan": "新计划",
       "noActivePlan": " 当前没有启用的计划。",
@@ -2081,7 +2084,8 @@
       "waiting": "正在等待训练数据",
       "week": "第 {{week}} 周，共 {{total}} 周",
       "weekPhase": "第 {{week}} 周，共 {{total}} 周 · {{phase}}",
-      "workoutDetail": "{{minutes}} 分钟 · {{sport}}"
+      "workoutDetail": "{{minutes}} 分钟 · {{sport}}",
+      "syncingRides": "正在同步骑行…"
     },
     "transcript": {
       "athleteLabel": "你的消息",
@@ -2203,6 +2207,14 @@
         "syncNow": "立即同步",
         "receipt": "intervals.icu 已恢复同步 · {{time}}"
       }
+    },
+    "starters": {
+      "label": "试着问问",
+      "reviewLatestRide": "点评我最近一次骑行",
+      "buildPlan": "制定训练计划",
+      "formThisWeek": "我这周的状态怎么样？",
+      "rideToday": "我今天该骑什么？",
+      "findFtp": "如何测出我的 FTP？"
     }
   },
   "plan": {

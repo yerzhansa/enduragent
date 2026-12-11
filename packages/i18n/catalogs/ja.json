@@ -164,7 +164,6 @@
         "failed": "今回はコーチが評価を書けなかったため、何も保存されていません。",
         "failedKeepsEarlier": "今回はコーチが新しい評価を書けなかったため、前の評価がそのまま残ります。",
         "noFile": "このライドにはパワーや心拍数を含むファイルがないため、コーチは評価を書きません。",
-        "noModel": "コーチはご自身のモデルで評価を書きますが、まだ設定されていません。設定でモデルを選んでから、このライドをもう一度開いてください。",
         "reason": {
           "fileArrived": "このライドのファイルが届く前に作成されました。",
           "lapsArrived": "このライドのラップが届く前に作成されました。",
@@ -192,7 +191,8 @@
         "unavailable": "コーチの評価を読み込めませんでした。もう一度お試しください。",
         "writeAgain": "書き直す（モデルを1回使用）",
         "writing": "コーチの評価を作成中…",
-        "writtenOn": "{{date}} {{time}}、{{from}}作成"
+        "writtenOn": "{{date}} {{time}}、{{from}}作成",
+        "chooseAi": "このライドのコーチの評価を受け取るには、AIを選択してください。"
       },
       "zones": {
         "label": "ゾーン1は{{zone1}}パーセント、ゾーン2は{{zone2}}パーセント、ゾーン3は{{zone3}}パーセント、ゾーン4以上は{{zone4Up}}パーセント",
@@ -1363,7 +1363,9 @@
         "syncing": "同期中",
         "unavailable": "トレーニングデータを利用できません",
         "signInRejected": "{{intervals}}への再サインインが必要です",
-        "legacyKey": "同期を続けるには{{intervals}}にサインインしてください"
+        "legacyKey": "同期を続けるには{{intervals}}にサインインしてください",
+        "syncingRides": "ライドを同期中…",
+        "noTrainingData": "トレーニングデータはまだありません"
       },
       "message": {
         "external": "{{message}}",
@@ -1888,7 +1890,8 @@
         "skip": "スキップ",
         "summaryLabel": "プランの下書き（更新済み）",
         "title": "考慮すべき予定や制限はありますか？",
-        "updated_other": "{{limits}}件の制限を反映して更新"
+        "updated_other": "{{limits}}件の制限を反映して更新",
+        "needsAi": "入力した制限を項目にするには下でAIを選択するか、この手順をスキップしてください。"
       },
       "newPlan": "新しいプラン",
       "noActivePlan": " 有効なプランはありません。",
@@ -2081,7 +2084,8 @@
       "waiting": "トレーニングデータを待っています",
       "week": "全{{total}}週中{{week}}週目",
       "weekPhase": "全{{total}}週中{{week}}週目 · {{phase}}",
-      "workoutDetail": "{{minutes}}分 · {{sport}}"
+      "workoutDetail": "{{minutes}}分 · {{sport}}",
+      "syncingRides": "ライドを同期中…"
     },
     "transcript": {
       "athleteLabel": "あなたのメッセージ",
@@ -2203,6 +2207,14 @@
         "syncNow": "今すぐ同期",
         "receipt": "intervals.icuが再び同期しています · {{time}}"
       }
+    },
+    "starters": {
+      "label": "質問の例",
+      "reviewLatestRide": "最新のライドを振り返ってください",
+      "buildPlan": "トレーニングプランを作成してください",
+      "formThisWeek": "今週のフォームはどうですか？",
+      "rideToday": "今日はどんなライドをすればいいですか？",
+      "findFtp": "FTPはどうやって調べればいいですか？"
     }
   },
   "plan": {

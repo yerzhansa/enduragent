@@ -8,7 +8,7 @@ import {
   setManualSyncFocusFallback,
   setManualSyncFocusTarget,
 } from "../../state/manual-sync-focus";
-import { setupSignInBlocked } from "../../state/onboarding-slice";
+import { setupSignInBlocked, setupStatus } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { intervalsPastedKeyRetired, intervalsSignInNeedsRenewal } from "../../state/sync-slice";
 import type { TrainingContextViewState } from "../../training-context/controller";
@@ -26,7 +26,15 @@ import {
 
 import { manualSyncActionMessage, manualSyncStatusMessage } from "./copy";
 
-type SyncChipStatus = "loading" | "syncing" | "attention" | "synced" | "never" | "unavailable";
+type SyncChipStatus =
+  | "loading"
+  | "syncing"
+  | "syncing-rides"
+  | "attention"
+  | "synced"
+  | "never"
+  | "no-data"
+  | "unavailable";
 
 function syncChipStatus(
   training: TrainingContextViewState,
@@ -45,9 +53,11 @@ function syncChipStatus(
 const HEADLINE: Readonly<Record<SyncChipStatus, Message>> = {
   loading: msg("sidebar.sync.headline.loading"),
   syncing: msg("sidebar.sync.headline.syncing"),
+  "syncing-rides": msg("sidebar.sync.headline.syncingRides"),
   attention: msg("sidebar.sync.headline.attention"),
   synced: msg("sidebar.sync.headline.synced"),
   never: msg("sidebar.sync.headline.never"),
+  "no-data": msg("sidebar.sync.headline.noTrainingData"),
   unavailable: msg("sidebar.sync.headline.unavailable"),
 };
 
@@ -72,25 +82,42 @@ export function SyncChip(): ReactElement {
   const pastedKey = keyRetired && !sync.busy;
   const signInRejected = !keyRetired && renewalNeeded && !sync.busy;
   const signInNeeded = pastedKey || signInRejected;
+  const firstSyncRunning = useEnduragentStore((store) => store.firstSync.status === "syncing");
+  const noTrainingData = useEnduragentStore(
+    (store) =>
+      setupStatus(store) === "loaded" &&
+      !store.onboarding.readiness.trainingData &&
+      store.onboarding.wizard.credentialStatus["intervals-icu"] !== "configured",
+  );
   const chip = useRef<HTMLButtonElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
-  const status = signInNeeded ? "attention" : syncChipStatus(training, sync);
+  const status: SyncChipStatus = signInNeeded
+    ? "attention"
+    : firstSyncRunning
+      ? "syncing-rides"
+      : noTrainingData
+        ? "no-data"
+        : syncChipStatus(training, sync);
+  const quiet = status === "syncing-rides" || status === "no-data";
   const restriction = sourceRestrictionSummary(sync.droppedActivities, "STRAVA");
   const formattedCount = format.number(restriction?.count ?? 0, { useGrouping: false });
   const message = manualSyncStatusMessage(sync, formattedCount);
   const detail =
-    signInNeeded || message === null || sync.message === SYNC_RUNNING_COPY ? null : say(message);
-  const action = sync.busy
-    ? null
-    : say(
-        status === "synced"
-          ? msg("sidebar.sync.action.again")
-          : manualSyncActionMessage(sync.label),
-      );
+    signInNeeded || quiet || message === null || sync.message === SYNC_RUNNING_COPY
+      ? null
+      : say(message);
+  const action =
+    sync.busy || quiet
+      ? null
+      : say(
+          status === "synced"
+            ? msg("sidebar.sync.action.again")
+            : manualSyncActionMessage(sync.label),
+        );
   const headline = say(
     pastedKey ? PASTED_KEY_HEADLINE : signInRejected ? SIGN_IN_REJECTED_HEADLINE : HEADLINE[status],
   );
-  const statusAnnouncement = detail ?? (sync.busy || signInNeeded ? headline : null);
+  const statusAnnouncement = detail ?? (sync.busy || signInNeeded || quiet ? headline : null);
   const restrictionVars = { count: restriction?.count ?? 0, formattedCount, source: "Strava" };
   const restrictionLabel =
     restriction === null
@@ -117,7 +144,7 @@ export function SyncChip(): ReactElement {
         size="default"
         className="sync-chip absolute inset-0 z-0 h-auto w-full p-0"
         data-status={status}
-        disabled={sync.disabled || actions === null}
+        disabled={sync.disabled || actions === null || status === "no-data"}
         aria-label={
           action === null
             ? headline
@@ -134,8 +161,9 @@ export function SyncChip(): ReactElement {
       <span
         className={cn(
           "pointer-events-none relative z-[1] mt-[5px] size-[7px] rounded-full bg-ink-3",
-          status === "synced" && "bg-ok",
+          (status === "synced" || status === "syncing-rides") && "bg-ok",
           status === "syncing" && "bg-ink-2",
+          status === "no-data" && "bg-line-2",
           (status === "attention" || status === "unavailable") && "bg-warn",
         )}
         data-status={status}

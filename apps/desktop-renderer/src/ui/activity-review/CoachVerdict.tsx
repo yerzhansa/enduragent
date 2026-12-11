@@ -4,6 +4,7 @@ import { Button } from "@enduragent/ui";
 import type { ReactElement, ReactNode } from "react";
 import type { RideReviewState } from "../../activity-review/review-controller";
 import type { ActivityReviewActions } from "../../state/activity-review-slice";
+import { useEnduragentStore } from "../../state/store";
 import {
   useVerdictMeta,
   useVerdictReasonText,
@@ -12,18 +13,39 @@ import {
   type VerdictNote,
 } from "./verdict-meta";
 
+const FRAME = "flex gap-3 rounded-card border border-brand bg-surface px-6 py-5";
+const EYEBROW = "text-xs font-semibold text-ink-2 uppercase";
+
 function Frame(props: { readonly children: ReactNode }): ReactElement {
   const { say } = usePhrasebook();
   return (
     <section
-      className="flex flex-col gap-3 rounded-card border border-brand bg-surface px-6 py-5"
+      className={`${FRAME} flex-col`}
       aria-label={say("activity.review.verdict.title")}
       data-coach-verdict=""
     >
-      <span className="text-xs font-semibold text-ink-2 uppercase">
-        {say("activity.review.verdict.title")}
-      </span>
+      <span className={EYEBROW}>{say("activity.review.verdict.title")}</span>
       {props.children}
+    </section>
+  );
+}
+
+function ChooseAi(): ReactElement {
+  const { say } = usePhrasebook();
+  const chooseAi = useEnduragentStore((state) => state.requestCoachAiChooser);
+  return (
+    <section
+      className={`${FRAME} flex-wrap items-center justify-between`}
+      aria-label={say("activity.review.verdict.title")}
+      data-coach-verdict=""
+    >
+      <div className="min-w-0 flex-[1_1_360px]">
+        <span className={`block ${EYEBROW}`}>{say("activity.review.verdict.title")}</span>
+        <p className="mt-2 mb-0 text-sm text-ink-2">{say("activity.review.verdict.chooseAi")}</p>
+      </div>
+      <Button type="button" variant="outline" onClick={chooseAi}>
+        {say("setup.coach.ai.choose")}
+      </Button>
     </section>
   );
 }
@@ -187,11 +209,7 @@ export function CoachVerdict(props: {
     case "waiting-for-match":
       return <p className="m-0 text-xs text-ink-2">{say("activity.review.verdict.afterAnswer")}</p>;
     case "no-model":
-      return (
-        <Frame>
-          <p className="m-0 text-sm text-ink-2">{say("activity.review.verdict.noModel")}</p>
-        </Frame>
-      );
+      return <ChooseAi />;
     case "no-file":
       return (
         <Frame>

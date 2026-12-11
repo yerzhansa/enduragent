@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiFailedHold } from "@enduragent/coach-contract";
 import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
-import { READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { coachAiChoicesShown, coachSetup, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { AiNeededReply } from "../src/ui/chat/AiNeededCard";
 import { KeyNotice } from "../src/ui/chat/Notice";
@@ -136,6 +136,16 @@ describe("the key failure notice (Boards 5, 5b)", () => {
     window.dispatchEvent(new Event("focus"));
 
     expect(recheckHeldAi, "two clicks, one return, one recheck").toHaveBeenCalledOnce();
+  });
+
+  it("keeps Slice 6 starters and the AI choices away while a key problem holds a message", () => {
+    failing({ errorKind: "billing", provider: "anthropic" });
+    const state = useEnduragentStore.getState();
+    expect(coachSetup(state).chooser).toBe("key-notice");
+    expect(coachSetup(state).starters).toBeNull();
+    expect(coachAiChoicesShown(state), "the notice is the fix, not a Choose AI surface").toBe(
+      false,
+    );
   });
 
   it("shows no notice while the AI works", () => {

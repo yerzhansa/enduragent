@@ -3,6 +3,7 @@ import type { DesktopCoachClientProvider } from "../coach-client";
 import { localTodayDateKey } from "../calendar/dates";
 import { planChangePendingCheck, planChangePendingInLibrary } from "../state/chat-slice";
 import { setManualSyncFocusTarget } from "../state/manual-sync-focus";
+import { setupReady } from "../state/onboarding-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createActivityReviewController } from "./controller";
 import { createFtpController, ftpHistorySignature } from "./ftp-controller";
@@ -182,7 +183,10 @@ export function startActivityReview(
       void ftp.load();
     }
     const next = shownRideId(store.getState());
-    if (next === shown) return;
+    if (next === shown) {
+      if (shown !== null && setupReady(state) && !setupReady(previous)) void review.refresh();
+      return;
+    }
     shown = next;
     void review.show(next);
     void detail.show(next);

@@ -97,6 +97,7 @@ export interface OpenOnCoachDesktop {
   readonly usageEvents: readonly CapturedUsageEvent[];
   readonly authorizeLog: string;
   dropRide(): Promise<void>;
+  dropRecentRide(): Promise<void>;
   shot(name: string): Promise<void>;
   relaunch(): Promise<Page>;
   holdReplies(): () => void;
@@ -261,6 +262,27 @@ function isolatedEnvironment(
   };
 }
 
+function recentRideTcx(nowMs: number): string {
+  const start = new Date(nowMs - 2 * 86_400_000);
+  start.setUTCHours(8, 0, 0, 0);
+  const at = (second: number): string => new Date(start.getTime() + second * 1_000).toISOString();
+  const points: string[] = [];
+  for (let second = 0; second <= 3_600; second += 10) {
+    points.push(
+      `<Trackpoint><Time>${at(second)}</Time><DistanceMeters>${(second * 7.78).toFixed(1)}</DistanceMeters><HeartRateBpm><Value>${130 + (second % 7)}</Value></HeartRateBpm></Trackpoint>`,
+    );
+  }
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">',
+    `<Activities><Activity Sport="Biking"><Id>${at(0)}</Id><Lap StartTime="${at(0)}">`,
+    "<TotalTimeSeconds>3600</TotalTimeSeconds><DistanceMeters>28000</DistanceMeters>",
+    "<Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod>",
+    `<Track>${points.join("")}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`,
+    "",
+  ].join("\n");
+}
+
 async function dropRideFile(page: Page, path: string): Promise<void> {
   const session = await page.context().newCDPSession(page);
   const data = { items: [], files: [path], dragOperationsMask: 1 };
@@ -284,6 +306,8 @@ export const test = base.extend<{ coachLlm: CoachLlm; openOnCoach: OpenOnCoachDe
     await mkdir(userData, { recursive: true, mode: 0o700 });
     const ride = join(scratch, "first-ride.gpx");
     await copyFile(RIDE, ride);
+    const recentRide = join(scratch, "recent-ride.tcx");
+    await writeFile(recentRide, recentRideTcx(Date.now()));
     const modelRequests: ModelRequest[] = [];
     const gate: ReplyGate = { current: null, failure: null };
     const provider = await startModelProvider(modelRequests, gate);
@@ -377,6 +401,7 @@ export const test = base.extend<{ coachLlm: CoachLlm; openOnCoach: OpenOnCoachDe
         usageEvents: worker.captured,
         authorizeLog,
         dropRide: () => dropRideFile(page!, ride),
+        dropRecentRide: () => dropRideFile(page!, recentRide),
         shot: async (name) => {
           await page?.screenshot({ path: testInfo.outputPath(`${name}.png`) });
         },

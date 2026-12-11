@@ -8048,10 +8048,6 @@
       "sourceHash": "03ef03510f92ff00a7a7955f69a12278b531227bd9daf79195ca78e8fc5a6eca",
       "translatedBy": "model"
     },
-    "activity.review.verdict.noModel": {
-      "sourceHash": "b6dea8c3011c6fc7d2f16564f0c0a7d0788591a83302ce7ee1030f5b087460c8",
-      "translatedBy": "model"
-    },
     "activity.review.verdict.title": {
       "sourceHash": "f36371ca35a90920bce0cbc470de912a5afc7d9f3678cc6c1b24498051a7051c",
       "translatedBy": "model"
@@ -10510,6 +10506,50 @@
     },
     "setup.coach.ai.signingInBelow": {
       "sourceHash": "8cbeb59961bf49ebf762a3b3a54a74ae69477b46a84ff0cdeef74560fa32a6aa",
+      "translatedBy": "model"
+    },
+    "chat.starters.label": {
+      "sourceHash": "695b5a73b62752bf3528d1b307cb2e2fff41e1fc598775cc057e41fbdac3654e",
+      "translatedBy": "model"
+    },
+    "chat.starters.reviewLatestRide": {
+      "sourceHash": "9f820f5bab1c111702e2f0d685905f387c600643c5fb30638ec95faa864d9f08",
+      "translatedBy": "model"
+    },
+    "chat.starters.buildPlan": {
+      "sourceHash": "3dbf3d7077ffb4daaf1d75f5629a38a2e758859271a1e0eafe927d331c642dd8",
+      "translatedBy": "model"
+    },
+    "chat.starters.formThisWeek": {
+      "sourceHash": "439a5bb9660fd68c8d090e7a5f35ca003f45df4cb9b13e5b50ff794b37746bb3",
+      "translatedBy": "model"
+    },
+    "chat.starters.rideToday": {
+      "sourceHash": "3f5283d09b363301640803454299aa2fb7c0fbda024cb9c0b1164d68adfa0a3d",
+      "translatedBy": "model"
+    },
+    "chat.starters.findFtp": {
+      "sourceHash": "380318cf2351a70dd4a470a94db84883c9ca881de2deacbab661330ba0098655",
+      "translatedBy": "model"
+    },
+    "chat.trainingContext.syncingRides": {
+      "sourceHash": "0c80131bdf6b493e24c3d3b6e9a229300e61a0d365fac5df2d3e9f96bcb43b4f",
+      "translatedBy": "model"
+    },
+    "sidebar.sync.headline.syncingRides": {
+      "sourceHash": "0c80131bdf6b493e24c3d3b6e9a229300e61a0d365fac5df2d3e9f96bcb43b4f",
+      "translatedBy": "model"
+    },
+    "sidebar.sync.headline.noTrainingData": {
+      "sourceHash": "0a9d08e98ed78b1ce1ea3c99fa1d16e02fdb1e57a67896ce310a852f25501a51",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.chooseAi": {
+      "sourceHash": "445a97c00b25bcfe3046712c080effd03fe29af6d7f3a9fa495058e9330c1aff",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.needsAi": {
+      "sourceHash": "79c341b8490a00b105dbfd950ee0f62103eb76c47f7e1c2d97f488a657bfffcb",
       "translatedBy": "model"
     }
   }
