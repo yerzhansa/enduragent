@@ -385,6 +385,7 @@ export function AiRow(props: {
     if (!pickerRequested || !statusKnown) return;
     consumePickerRequest();
     if (coachChooser !== "setup-row" || controlsDisabled) return;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     actions?.detectClaudeCli();
     setPickerOpen(true);
   }, [pickerRequested, statusKnown]);

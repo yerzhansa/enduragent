@@ -70,11 +70,17 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
     wizard.controller.dispose();
   });
 
-  it("opens the picker in a Setup card that is already on screen", async () => {
+  it("opens the picker in a Setup card that is already on screen and moves focus into it", async () => {
     const wizard = await loadNoAiSetup();
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
     act(() => useEnduragentStore.getState().requestCoachAiChooser());
 
-    expect(panel("ai-picker")).not.toBeNull();
+    const picker = panel("ai-picker");
+    expect(picker).not.toBeNull();
+    expect(picker?.contains(document.activeElement)).toBe(true);
+    elsewhere.remove();
     expect(useEnduragentStore.getState().coachAiPickerRequested).toBe(false);
     wizard.controller.dispose();
   });
