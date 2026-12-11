@@ -105,6 +105,13 @@ export function heldAiRecheckDue(
   previous: Pick<EnduragentState, "onboarding" | "chat">,
 ): boolean {
   const surface = state.onboarding;
+  if (
+    state.chat.queueHold?.kind === "ai-failed" &&
+    surface.openRouter.freeRoute?.inUse === true &&
+    previous.onboarding.openRouter.freeRoute?.inUse !== true
+  ) {
+    return true;
+  }
   return (
     state.chat.queueHold?.kind === "ai-failed" &&
     previous.onboarding.wizard.busy &&
@@ -181,6 +188,13 @@ function conversationEmpty(chat: EnduragentState["chat"]): boolean {
   );
 }
 
+function freeModelBlocked(chat: EnduragentState["chat"]): boolean {
+  return (
+    chat.retryRequired !== null &&
+    chat.messages.some((message) => message.errorNotice === "free-model-blocked")
+  );
+}
+
 function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
   const surface = state.onboarding;
   return {
@@ -196,6 +210,8 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     hold: state.chat.queueHold,
     signIn: coachSignIn(surface)?.provider ?? null,
     conversationEmpty: conversationEmpty(state.chat),
+    openRouter: surface.openRouter.freeRoute,
+    freeModelBlocked: freeModelBlocked(state.chat),
   };
 }
 

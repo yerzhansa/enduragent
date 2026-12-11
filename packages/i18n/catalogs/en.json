@@ -374,7 +374,8 @@
       "signingIn": "Signing in to {{provider}}",
       "signingInBody": "Finish signing in with {{provider}} in your browser to get my reply.",
       "waiting": "Not sent yet · sends when you connect an AI",
-      "held": "Not sent · waits until your AI works"
+      "held": "Not sent · waits until your AI works",
+      "choice": "Not sent yet · waits for your choice below"
     },
     "attachment": {
       "activity": "Recorded activity",
@@ -1211,6 +1212,20 @@
       "editKey": "Edit key",
       "addApiCredit": "Add API credit",
       "pickModel": "Pick another model"
+    },
+    "freeModel": {
+      "eyebrow": "Coach AI · {{provider}}",
+      "titleNeverPaid": "Your {{provider}} account has no credits yet",
+      "titleRanOut": "Your {{provider}} credits ran out",
+      "body": "Start with {{provider}}’s free model now, or add credits for stronger replies.",
+      "use": "Use the free model",
+      "infoTitle": "About {{provider}}’s free model",
+      "info": "{{provider}} allows a limited number of free requests a day, and one reply can use several.",
+      "inUse": "Using {{provider}}’s free model, which has a limited number of free requests a day.",
+      "blocked": "{{provider}}’s privacy settings block its free models.",
+      "blockedInfoTitle": "Allow free models in {{provider}}",
+      "blockedInfo": "In {{provider}}’s privacy settings, allow free providers that may log prompts, then choose Retry message.",
+      "openPrivacy": "Open privacy settings"
     }
   },
   "cli": {
@@ -2839,7 +2854,10 @@
         "ai": "Coach AI connected: {{provider}}",
         "training": "Training data connected: {{source}}",
         "trainingFiles": "Training data added: ride files",
-        "aiKeyFailed": "Coach AI: {{provider}} key not working"
+        "aiKeyFailed": "Coach AI: {{provider}} key not working",
+        "aiNoCredits": "Coach AI: {{provider}}, no credits yet",
+        "aiCreditsRanOut": "Coach AI: {{provider}}, credits ran out",
+        "aiFreeBlocked": "Coach AI: {{provider}} free model blocked"
       },
       "rides": {
         "dismiss": "Dismiss"

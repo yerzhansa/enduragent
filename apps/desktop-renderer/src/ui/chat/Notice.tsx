@@ -10,6 +10,7 @@ import { useEnduragentStore } from "../../state/store";
 import { COACH_AI_PICKER_COPY } from "../onboarding/copy";
 import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
 import { startCoachSignIn } from "./AiNeededCard";
+import { FREE_MODEL_COPY } from "./FreeModelCard";
 import { useWireMessageText } from "./use-wire-message-text";
 
 export function Notice(props: {
@@ -233,7 +234,7 @@ function openCoachAiSettings(): void {
 
 let recheckArmed = false;
 
-function recheckOnReturn(recheck: () => void): void {
+export function recheckOnReturn(recheck: () => void): void {
   if (recheckArmed) return;
   recheckArmed = true;
   window.addEventListener(
@@ -323,6 +324,95 @@ export function KeyNotice(props: { readonly className?: string }): ReactElement 
         )}
       </span>
       <span className="flex flex-wrap items-center gap-2">{view.actions.map(button)}</span>
+    </div>
+  );
+}
+
+function OpenRouterPageButton(props: {
+  readonly page: "credits" | "privacy";
+  readonly variant: "default" | "outline";
+}): ReactElement {
+  const { say } = usePhrasebook();
+  const actions = useEnduragentStore((state) => state.onboardingActions);
+  return (
+    <Button
+      type="button"
+      variant={props.variant}
+      size="xs"
+      disabled={actions === null}
+      onClick={() =>
+        props.page === "credits"
+          ? actions?.openRouter.addCredits()
+          : actions?.openRouter.openPrivacySettings()
+      }
+    >
+      {say(props.page === "credits" ? FREE_MODEL_COPY.addCredits : FREE_MODEL_COPY.openPrivacy)}
+      <ExternalLink aria-hidden="true" />
+    </Button>
+  );
+}
+
+export function FreeModelNotice(props: { readonly className?: string }): ReactElement | null {
+  const { say } = usePhrasebook();
+  const shown = useEnduragentStore((state) => coachSetup(state).freeModelInUse);
+  if (!shown) return null;
+  return (
+    <div
+      className={cn(
+        "chat-free-model-notice flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-ctl border border-line bg-surface-2 p-row text-xs leading-4 text-ink-2",
+        props.className,
+      )}
+      role="status"
+      data-free-model-notice="in-use"
+    >
+      <span className="flex min-w-0 flex-[1_1_280px] items-center gap-inset">
+        <span>{say(FREE_MODEL_COPY.inUse)}</span>
+        <InfoTooltip label={say(FREE_MODEL_COPY.infoTitle)} title={say(FREE_MODEL_COPY.infoTitle)}>
+          {say(FREE_MODEL_COPY.info)}
+        </InfoTooltip>
+      </span>
+      <OpenRouterPageButton page="credits" variant="outline" />
+    </div>
+  );
+}
+
+export function FreeModelBlockedNotice(): ReactElement {
+  const { say } = usePhrasebook();
+  const blocked = useEnduragentStore((state) => state.chat.workBlocked);
+  const canDrain = useEnduragentStore(setupReady);
+  const actions = useEnduragentStore((state) => state.chatActions);
+  return (
+    <div
+      className="chat-error-notice flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-ctl border border-danger/40 bg-surface p-row text-sm leading-5 text-danger"
+      data-free-model-notice="blocked"
+    >
+      <span className="flex min-w-0 flex-[1_1_240px] items-center gap-inset">
+        <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+        <span role="alert">{say(FREE_MODEL_COPY.blocked)}</span>
+        <InfoTooltip
+          label={say(FREE_MODEL_COPY.blockedInfoTitle)}
+          title={say(FREE_MODEL_COPY.blockedInfoTitle)}
+        >
+          {say(FREE_MODEL_COPY.blockedInfo)}
+        </InfoTooltip>
+      </span>
+      <span className="flex flex-wrap items-center gap-2">
+        <OpenRouterPageButton page="privacy" variant="default" />
+        <OpenRouterPageButton page="credits" variant="outline" />
+        <Button
+          type="button"
+          className="chat-retry"
+          variant="outline"
+          size="xs"
+          disabled={!canDrain || blocked || actions === null}
+          onClick={() => {
+            if (!canDrain || blocked) return;
+            actions?.retry();
+          }}
+        >
+          {say("chat.notice.retryMessage")}
+        </Button>
+      </span>
     </div>
   );
 }

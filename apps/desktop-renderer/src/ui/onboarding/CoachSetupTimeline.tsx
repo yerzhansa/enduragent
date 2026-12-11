@@ -3,9 +3,9 @@ import { Button } from "@enduragent/ui";
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
 import { ONBOARDING_LLM_PROVIDER_LABELS } from "../../onboarding/constants";
-import type { CoachReceipt } from "../../onboarding/coach-setup";
+import type { CoachAiReceiptState, CoachReceipt } from "../../onboarding/coach-setup";
 import { useEnduragentStore } from "../../state/store";
-import { ReceiptRow } from "../kit-next/timeline";
+import { ReceiptRow, type ReceiptTone } from "../kit-next/timeline";
 import { providerLabelMessage } from "../settings/copy";
 import { COACH_RECEIPT_COPY, COACH_SETUP_COPY } from "./copy";
 
@@ -26,6 +26,14 @@ export function useCoachProviderName(): (provider: string) => string {
   };
 }
 
+const AI_RECEIPT_TONES = {
+  connected: "success",
+  "key-failed": "warning",
+  "no-credits-yet": "warning",
+  "credits-ran-out": "warning",
+  "free-blocked": "danger",
+} as const satisfies Record<CoachAiReceiptState, ReceiptTone>;
+
 export function CoachSetupReceipt(props: { readonly receipt: CoachReceipt }): ReactElement {
   const { say } = usePhrasebook();
   const providerName = useCoachProviderName();
@@ -36,15 +44,13 @@ export function CoachSetupReceipt(props: { readonly receipt: CoachReceipt }): Re
       receipt.source === "intervals" ? COACH_RECEIPT_COPY.intervals : COACH_RECEIPT_COPY.files,
     );
   } else {
-    const name = providerName(receipt.provider);
-    text = say(
-      receipt.keyFailed ? COACH_RECEIPT_COPY.aiKeyFailed(name) : COACH_RECEIPT_COPY.ai(name),
-    );
+    text = say(COACH_RECEIPT_COPY[receipt.state](providerName(receipt.provider)));
   }
   return (
     <ReceiptRow
       data-coach-card-receipt={`setup-${receipt.kind}`}
-      tone={receipt.kind === "ai" && receipt.keyFailed ? "warning" : "success"}
+      data-receipt-state={receipt.kind === "ai" ? receipt.state : undefined}
+      tone={receipt.kind === "ai" ? AI_RECEIPT_TONES[receipt.state] : "success"}
       role="status"
     >
       {text}

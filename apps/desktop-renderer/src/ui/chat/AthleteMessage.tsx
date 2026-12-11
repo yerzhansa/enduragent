@@ -9,6 +9,7 @@ import { highlightText, type SearchHighlight } from "./search-marks";
 export const ATHLETE_CAPTION_COPY = {
   waiting: msg("chat.aiNeeded.waiting"),
   held: msg("chat.aiNeeded.held"),
+  choice: msg("chat.aiNeeded.choice"),
   sent: msg("chat.aiNeeded.sent"),
 } as const;
 

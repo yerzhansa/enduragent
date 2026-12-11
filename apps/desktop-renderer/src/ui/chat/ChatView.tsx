@@ -31,7 +31,7 @@ import {
 import { Composer, type ComposerHandle } from "./Composer";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { ConversationTimeline } from "./ConversationTimeline";
-import { KeyNotice, Notice } from "./Notice";
+import { FreeModelNotice, KeyNotice, Notice } from "./Notice";
 import { QueuedMessages } from "./QueuedMessages";
 import { SpendNotice } from "./SpendNotice";
 import { TrainingContextPanel } from "./TrainingContextPanel";
@@ -633,6 +633,7 @@ export function ChatView(): ReactElement {
             <div className="composer-feedback empty:hidden">
               {planCreation === null ? <Notice className="mb-4" /> : null}
               {planCreation === null ? <KeyNotice className="mb-4" /> : null}
+              {planCreation === null ? <FreeModelNotice className="mb-4" /> : null}
               <div className="chat-notice-host empty:hidden">
                 <p
                   className={cn(

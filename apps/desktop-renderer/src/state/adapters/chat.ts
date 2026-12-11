@@ -138,7 +138,7 @@ const FAILED_MESSAGE_NOTICES = {
   "subscription-signed-out": "message",
   "provider-credits": "message",
   "model-unavailable": "message",
-  "openrouter-free-data-policy": null,
+  "openrouter-free-data-policy": "free-model-blocked",
 } as const satisfies Record<ChatErrorView["kind"], FailedMessageNotice | null>;
 
 type TurnRecovery = {

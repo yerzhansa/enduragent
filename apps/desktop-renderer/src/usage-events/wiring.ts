@@ -1,6 +1,7 @@
 import type { LlmProvider } from "@enduragent/coach-contract";
 import type { ViewId } from "../app/views";
 import { languageDone } from "../language";
+import { coachSetup } from "../state/onboarding-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createUsageEventsController, type UsageEventsController } from "./controller";
 import type { UsageEventRecorder, UsageEventsBridge } from "./types";
@@ -44,6 +45,8 @@ export function followUsageEvents(
   let page: ViewId | null = null;
   let review: string | null = null;
   let known: ConnectionSnapshot | undefined;
+  let freeOffered = false;
+  let freeInUse: boolean | null = null;
 
   const observe = (state: EnduragentState): void => {
     const nextPage = shownPage(state);
@@ -57,6 +60,13 @@ export function followUsageEvents(
       recorder.record({ name: "activity_review_opened" });
     }
     if (nextReview !== null || state.activeView !== "activity-review") review = nextReview;
+
+    const offered = coachSetup(state).freeOffer !== null;
+    if (offered && !freeOffered) recorder.record({ name: "free_model_offered" });
+    freeOffered = offered;
+    const inUse = state.onboarding.openRouter.freeRoute?.inUse ?? null;
+    if (inUse === true && freeInUse === false) recorder.record({ name: "free_model_used" });
+    if (inUse !== null) freeInUse = inUse;
 
     const next = connections(state);
     if (next === undefined) return;

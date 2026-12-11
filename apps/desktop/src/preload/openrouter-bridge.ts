@@ -8,6 +8,7 @@ import {
   DESKTOP_OPENROUTER_SIGN_IN_PROGRESS_CHANNEL,
   DESKTOP_OPENROUTER_SIGN_IN_REOPEN_CHANNEL,
   DESKTOP_OPENROUTER_USE_COPIED_CODE_CHANNEL,
+  DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL,
 } from "../main/constants.js";
 import { exactKeys, record } from "./shape.js";
 
@@ -20,7 +21,8 @@ interface OpenRouterSignInProgress {
 
 const OPERATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const CREDIT_STATUSES: ReadonlySet<unknown> = new Set(["paid", "never-paid", "unknown"]);
-const PAGES: ReadonlySet<unknown> = new Set(["credits", "keys"]);
+const PAGES: ReadonlySet<unknown> = new Set(["credits", "keys", "privacy"]);
+const OFFER_REASONS: ReadonlySet<unknown> = new Set(["never-paid", "payment-required"]);
 const REFUSALS: ReadonlySet<unknown> = new Set([
   "already-in-progress",
   "cancelled",
@@ -42,6 +44,13 @@ function operationIdOf(value: unknown): string {
 function parseCredit(value: unknown): string {
   if (typeof value !== "string" || !CREDIT_STATUSES.has(value)) throw new TypeError();
   return value;
+}
+
+export function parseOpenRouterFreeRoute(value: unknown): unknown {
+  if (!record(value) || !exactKeys(value, ["credit", "inUse", "offer"])) throw new TypeError();
+  if (typeof value.inUse !== "boolean") throw new TypeError();
+  if (value.offer !== null && !OFFER_REASONS.has(value.offer)) throw new TypeError();
+  return { credit: parseCredit(value.credit), inUse: value.inUse, offer: value.offer };
 }
 
 export function parseOpenRouterSignInResult(value: unknown, operationId: string): unknown {
@@ -132,9 +141,20 @@ export function createOpenRouterSignInBridge(
       withOperation(DESKTOP_OPENROUTER_SIGN_IN_CANCEL_CHANNEL, input, parseBoolean),
     reopenOpenRouterSignIn: async (input: unknown) =>
       withOperation(DESKTOP_OPENROUTER_SIGN_IN_REOPEN_CHANNEL, input, parseBoolean),
-    openRouterCreditStatus: async (...args: unknown[]) => {
+    openRouterFreeRoute: async (...args: unknown[]) => {
       if (args.length !== 0) throw new TypeError();
-      return invokeParsed(ipc, DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, [], parseCredit);
+      return invokeParsed(
+        ipc,
+        DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL,
+        [],
+        parseOpenRouterFreeRoute,
+      );
+    },
+    useOpenRouterFreeModel: async (...args: unknown[]) => {
+      if (args.length !== 0) throw new TypeError();
+      return invokeParsed(ipc, DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL, [], (value) =>
+        value === null ? null : parseOpenRouterFreeRoute(value),
+      );
     },
     openOpenRouterPage: async (page: unknown) => {
       if (!PAGES.has(page)) throw new TypeError();

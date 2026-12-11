@@ -201,6 +201,14 @@ export interface ChatGptLoginInput {
 
 export type OpenRouterCreditStatus = "paid" | "never-paid" | "unknown";
 
+export type FreeModelOfferReason = "never-paid" | "payment-required";
+
+export interface OpenRouterFreeRouteView {
+  readonly credit: OpenRouterCreditStatus;
+  readonly inUse: boolean;
+  readonly offer: FreeModelOfferReason | null;
+}
+
 export type OpenRouterSignInPhase = "waiting-for-browser" | "completing-sign-in";
 
 export type OpenRouterSignInRefusal =
@@ -244,8 +252,9 @@ export interface OpenRouterSignInBridge {
   useCopiedOpenRouterCode(operationId: string): Promise<OpenRouterSignInResult>;
   cancelOpenRouterSignIn(operationId: string): Promise<boolean>;
   reopenOpenRouterSignIn(operationId: string): Promise<boolean>;
-  openRouterCreditStatus(): Promise<OpenRouterCreditStatus>;
-  openOpenRouterPage(page: "credits" | "keys"): Promise<boolean>;
+  openRouterFreeRoute(): Promise<OpenRouterFreeRouteView>;
+  useOpenRouterFreeModel(): Promise<OpenRouterFreeRouteView | null>;
+  openOpenRouterPage(page: "credits" | "keys" | "privacy"): Promise<boolean>;
   onOpenRouterSignInProgress(listener: (progress: OpenRouterSignInProgress) => void): () => void;
 }
 

@@ -3,6 +3,7 @@ import type {
   OnboardingLlmConfiguration,
   OnboardingLlmSelection,
   OpenRouterCreditStatus,
+  OpenRouterFreeRouteView,
   OpenRouterSignInBridge,
   OpenRouterSignInResult,
 } from "./bridge";
@@ -37,6 +38,8 @@ export type OpenRouterSignInSurface =
 export interface OpenRouterSignInView {
   readonly signIn: OpenRouterSignInSurface;
   readonly credit: OpenRouterCreditStatus | null;
+  readonly freeRoute: OpenRouterFreeRouteView | null;
+  readonly acceptingFree: boolean;
   readonly activating: boolean;
   readonly readingCode: boolean;
 }
@@ -51,6 +54,8 @@ export interface OpenRouterSignInActions {
   retryActivation(): void;
   checkCredits(): void;
   addCredits(): void;
+  useFreeModel(): void;
+  openPrivacySettings(): void;
   openKeys(): void;
 }
 
@@ -78,9 +83,17 @@ export interface OpenRouterSignIn {
 
 const IDLE: OpenRouterSignInSurface = Object.freeze({ phase: "idle" });
 
+const UNKNOWN_FREE_ROUTE: OpenRouterFreeRouteView = Object.freeze({
+  credit: "unknown",
+  inUse: false,
+  offer: null,
+});
+
 export const IDLE_OPENROUTER_SIGN_IN: OpenRouterSignInView = Object.freeze({
   signIn: IDLE,
   credit: null,
+  freeRoute: null,
+  acceptingFree: false,
   activating: false,
   readingCode: false,
 });
@@ -101,7 +114,8 @@ export function openRouterSignInBridge(auth: OpenRouterSignInBridge): OpenRouter
     useCopiedOpenRouterCode: (operationId) => auth.useCopiedOpenRouterCode(operationId),
     cancelOpenRouterSignIn: (operationId) => auth.cancelOpenRouterSignIn(operationId),
     reopenOpenRouterSignIn: (operationId) => auth.reopenOpenRouterSignIn(operationId),
-    openRouterCreditStatus: () => auth.openRouterCreditStatus(),
+    openRouterFreeRoute: () => auth.openRouterFreeRoute(),
+    useOpenRouterFreeModel: () => auth.useOpenRouterFreeModel(),
     openOpenRouterPage: (page) => auth.openOpenRouterPage(page),
     onOpenRouterSignInProgress: (listener) => auth.onOpenRouterSignInProgress(listener),
   };
@@ -120,7 +134,8 @@ function operationOf(surface: OpenRouterSignInSurface): string | null {
 export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSignIn {
   let signIn = IDLE;
   let chosen: OnboardingLlmSelection | null = null;
-  let credit: OpenRouterCreditStatus | null = null;
+  let freeRoute: OpenRouterFreeRouteView | null = null;
+  let acceptingFree = false;
   let activating = false;
   let readingOperationId: string | null = null;
   let creditGeneration = 0;
@@ -153,19 +168,19 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
     const generation = ++creditGeneration;
     if (disposed) return;
     if (!host.active()) {
-      credit = null;
+      freeRoute = null;
       return;
     }
-    if (clearShown && credit !== null) {
-      credit = null;
+    if (clearShown && freeRoute !== null) {
+      freeRoute = null;
       host.publish();
     }
     void host.bridge
-      .openRouterCreditStatus()
-      .catch((): OpenRouterCreditStatus => "unknown")
-      .then((status) => {
+      .openRouterFreeRoute()
+      .catch((): OpenRouterFreeRouteView => UNKNOWN_FREE_ROUTE)
+      .then((view) => {
         if (disposed || generation !== creditGeneration) return;
-        credit = status;
+        freeRoute = view;
         host.publish();
       });
   };
@@ -185,9 +200,9 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
       show({ phase: "completing-sign-in", operationId });
       await host.sync(chosen);
       if (!current(operationId)) return;
-      creditGeneration += 1;
-      credit = result.credit;
+      freeRoute = { credit: result.credit, inUse: false, offer: null };
       show(IDLE);
+      readCredit(false);
       return;
     }
     switch (result.reason) {
@@ -257,7 +272,7 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
   });
 
   const removeFocus = (host.onWindowFocus ?? windowFocus)(() => {
-    if (!disposed && credit === "never-paid" && host.active()) readCredit(false);
+    if (!disposed && host.active()) readCredit(false);
   });
 
   const dismiss = (): void => {
@@ -342,6 +357,24 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
     addCredits() {
       void host.bridge.openOpenRouterPage("credits").catch(() => false);
     },
+    useFreeModel() {
+      if (disposed || acceptingFree || !host.active()) return;
+      acceptingFree = true;
+      creditGeneration += 1;
+      host.publish();
+      void host.bridge
+        .useOpenRouterFreeModel()
+        .catch(() => null)
+        .then((view) => {
+          acceptingFree = false;
+          if (disposed) return;
+          if (view !== null) freeRoute = view;
+          host.publish();
+        });
+    },
+    openPrivacySettings() {
+      void host.bridge.openOpenRouterPage("privacy").catch(() => false);
+    },
     openKeys() {
       void host.bridge.openOpenRouterPage("keys").catch(() => false);
     },
@@ -351,7 +384,9 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
     actions,
     view: () => ({
       signIn,
-      credit: host.active() ? credit : null,
+      credit: host.active() ? (freeRoute?.credit ?? null) : null,
+      freeRoute: host.active() ? freeRoute : null,
+      acceptingFree,
       activating,
       readingCode: reading(),
     }),

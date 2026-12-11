@@ -50,8 +50,9 @@ interface EnduragentAuth {
   useCopiedOpenRouterCode(operationId: string): Promise<OpenRouterSignInResult>;
   cancelOpenRouterSignIn(operationId: string): Promise<boolean>;
   reopenOpenRouterSignIn(operationId: string): Promise<boolean>;
-  openRouterCreditStatus(): Promise<OpenRouterCreditStatus>;
-  openOpenRouterPage(page: "credits" | "keys"): Promise<boolean>;
+  openRouterFreeRoute(): Promise<OpenRouterFreeRouteView>;
+  useOpenRouterFreeModel(): Promise<OpenRouterFreeRouteView | null>;
+  openOpenRouterPage(page: "credits" | "keys" | "privacy"): Promise<boolean>;
   onOpenRouterSignInProgress(listener: (progress: OpenRouterSignInProgress) => void): () => void;
   deleteCredential(input: {
     readonly credential: DesktopCredentialId;
@@ -128,7 +129,7 @@ type DesktopPlanningReadModel = import("@enduragent/coach-contract").PlanningRea
 type CredentialRecoveryStatus = import("./onboarding/bridge").CredentialRecoveryStatus;
 type OpenRouterSignInInput = import("./onboarding/bridge").OpenRouterSignInInput;
 type OpenRouterSignInResult = import("./onboarding/bridge").OpenRouterSignInResult;
-type OpenRouterCreditStatus = import("./onboarding/bridge").OpenRouterCreditStatus;
+type OpenRouterFreeRouteView = import("./onboarding/bridge").OpenRouterFreeRouteView;
 type OpenRouterSignInProgress = import("./onboarding/bridge").OpenRouterSignInProgress;
 type CredentialResetResult = import("./onboarding/bridge").CredentialResetResult;
 
