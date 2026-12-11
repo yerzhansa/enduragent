@@ -20,6 +20,7 @@ export interface CoachSetupInputs {
   readonly usageLine: boolean;
   readonly hold: ChatQueueHold | null;
   readonly signIn: CoachSignInProvider | null;
+  readonly conversationEmpty: boolean;
 }
 
 export type CoachReceipt =
@@ -32,12 +33,15 @@ export interface CoachSetupCardView {
   readonly usageLine: boolean;
 }
 
+export type CoachStarters = "with-rides" | "without-rides";
+
 export interface CoachSetupView {
   readonly setupCard: CoachSetupCardView | null;
   readonly ridesChip: boolean;
   readonly aiNeededCard: "choose" | "connecting" | null;
   readonly chooser: "setup-row" | "ai-needed-card" | null;
   readonly receipts: readonly CoachReceipt[];
+  readonly starters: CoachStarters | null;
 }
 
 const NO_RECEIPTS: readonly CoachReceipt[] = Object.freeze([]);
@@ -50,6 +54,7 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       aiNeededCard: null,
       chooser: null,
       receipts: NO_RECEIPTS,
+      starters: null,
     };
   }
   const loaded = input.setupStatus === "loaded";
@@ -90,5 +95,11 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
           ? "setup-row"
           : null,
     receipts: receipts.length === 0 ? NO_RECEIPTS : receipts,
+    starters:
+      aiSaved && input.hold === null && input.conversationEmpty
+        ? input.training === null
+          ? "without-rides"
+          : "with-rides"
+        : null,
   };
 }

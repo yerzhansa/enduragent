@@ -164,7 +164,6 @@
         "failed": "Tym razem trener nie zdołał napisać oceny, więc nic nie zostało zapisane.",
         "failedKeepsEarlier": "Tym razem trener nie zdołał napisać nowej oceny, więc zostaje poprzednia.",
         "noFile": "Ten przejazd nie ma pliku z mocą ani tętnem, więc trener nie pisze oceny.",
-        "noModel": "Trener pisze ocenę z użyciem twojego własnego modelu, a żaden nie jest jeszcze skonfigurowany. Wybierz model w ustawieniach, a potem otwórz ten przejazd ponownie.",
         "reason": {
           "fileArrived": "Napisana, zanim dotarł plik tego przejazdu.",
           "lapsArrived": "Napisana, zanim dotarły okrążenia tego przejazdu.",
@@ -192,7 +191,8 @@
         "unavailable": "Nie udało się odczytać oceny trenera. Spróbuj ponownie.",
         "writeAgain": "Napisz ponownie (używa twojego modelu raz)",
         "writing": "Trener pisze ocenę…",
-        "writtenOn": "Napisana {{date}} o {{time}}, {{from}}"
+        "writtenOn": "Napisana {{date}} o {{time}}, {{from}}",
+        "chooseAi": "Wybierz AI, aby otrzymać ocenę trenera tego przejazdu."
       },
       "zones": {
         "label": "Strefa 1 {{zone1}} procent, strefa 2 {{zone2}} procent, strefa 3 {{zone3}} procent, strefa 4 i wyżej {{zone4Up}} procent",
@@ -1381,7 +1381,9 @@
         "syncing": "Synchronizowanie",
         "unavailable": "Dane treningowe niedostępne",
         "signInRejected": "{{intervals}} wymaga ponownego zalogowania",
-        "legacyKey": "Zaloguj się do {{intervals}}, aby dalej synchronizować"
+        "legacyKey": "Zaloguj się do {{intervals}}, aby dalej synchronizować",
+        "syncingRides": "Synchronizowanie przejazdów…",
+        "noTrainingData": "Brak jeszcze danych treningowych"
       },
       "message": {
         "external": "{{message}}",
@@ -1963,7 +1965,8 @@
         "updated_few": "Uwzględniono {{limits}} limity",
         "updated_many": "Uwzględniono {{limits}} limitów",
         "updated_one": "Uwzględniono {{limits}} limit",
-        "updated_other": "Uwzględniono {{limits}} limitu"
+        "updated_other": "Uwzględniono {{limits}} limitu",
+        "needsAi": "Wybierz AI poniżej, aby zamienić wpisane limity w etykiety, albo pomiń ten krok."
       },
       "newPlan": "Nowy plan",
       "noActivePlan": " Żaden plan nie jest aktywny.",
@@ -2177,7 +2180,8 @@
       "waiting": "Oczekiwanie na dane treningowe",
       "week": "Tydzień {{week}} z {{total}}",
       "weekPhase": "Tydzień {{week}} z {{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "Synchronizowanie przejazdów…"
     },
     "transcript": {
       "athleteLabel": "Twoja wiadomość",
@@ -2299,6 +2303,14 @@
         "syncNow": "Synchronizuj teraz",
         "receipt": "intervals.icu znów się synchronizuje · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Zapytaj na przykład",
+      "reviewLatestRide": "Oceń mój ostatni przejazd",
+      "buildPlan": "Ułóż plan treningowy",
+      "formThisWeek": "Jaka jest moja forma w tym tygodniu?",
+      "rideToday": "Co mam dziś pojechać?",
+      "findFtp": "Jak ustalić moje FTP?"
     }
   },
   "plan": {

@@ -493,6 +493,87 @@ describe("plan creation limits step", () => {
     await user.click(screen.getByRole("button", { name: "Change goal" }));
     expect(vi.mocked(actions.editPlanCreationStep).mock.calls).toEqual([["week"], ["goal"]]);
   });
+
+  const NO_AI = { ...READY_ONBOARDING, readiness: { provider: false, trainingData: false } };
+  const WAITING: Partial<ChatSurfaceState> = {
+    queued: [{ id: "queued-1", text: "Hi", command: false, restored: false }],
+    queueHold: { kind: "no-ai" },
+  };
+  it.each([
+    { state: "no AI, nothing waiting (Setup row chooses)", onboarding: NO_AI, shown: true },
+    {
+      state: "no AI, a message waiting (the reply chooses)",
+      onboarding: NO_AI,
+      chat: WAITING,
+      shown: true,
+    },
+    {
+      state: "an OpenRouter sign-in in flight",
+      onboarding: {
+        ...NO_AI,
+        openRouter: {
+          ...NO_AI.openRouter,
+          signIn: { phase: "waiting-for-browser" as const, operationId: "op-1" },
+        },
+      },
+      shown: false,
+    },
+    {
+      state: "a message waiting while an OpenRouter sign-in runs (the reply shows the sign-in, not choices)",
+      onboarding: {
+        ...NO_AI,
+        openRouter: {
+          ...NO_AI.openRouter,
+          signIn: { phase: "waiting-for-browser" as const, operationId: "op-1" },
+        },
+      },
+      chat: WAITING,
+      shown: false,
+    },
+    {
+      state: "setup status unavailable",
+      onboarding: {
+        ...CLOSED_ONBOARDING,
+        initialized: true,
+        loading: false,
+        loadUnavailable: true,
+      },
+      shown: false,
+    },
+    {
+      state: "an AI saved whose key needs repair",
+      onboarding: READY_ONBOARDING,
+      repair: true,
+      shown: false,
+    },
+  ])("says to choose an AI below only when there is one to choose: $state", (row) => {
+    const settings = useEnduragentStore.getState().settings;
+    useEnduragentStore.setState({
+      onboarding: row.onboarding,
+      ...(row.repair === true
+        ? {
+            settings: {
+              ...settings,
+              credentials: { status: "closed" as const, repairCredential: "openrouter" as const },
+            },
+          }
+        : {}),
+    });
+    try {
+      show(planCreationCard("limits"), { planCreationLimits: editor(), ...row.chat });
+      const limits = card().querySelector<HTMLElement>('[data-parity="step.limits"]');
+      if (limits === null) throw new TypeError("limits step missing");
+      const line = within(limits).queryByText(
+        "Choose an AI below to turn typed limits into chips, or skip this step.",
+      );
+      expect(line !== null, "the line shows").toBe(row.shown);
+      expect(limits.querySelector('[data-parity="limits.needs-ai"]') !== null).toBe(row.shown);
+      expect(within(limits).queryByRole("button", { name: "Choose AI" })).toBeNull();
+      expect(within(limits).getByRole("button", { name: "Skip" })).toBeEnabled();
+    } finally {
+      useEnduragentStore.setState({ settings });
+    }
+  });
 });
 
 describe("plan creation Draft", () => {

@@ -378,6 +378,19 @@ export function AiRow(props: {
     claudeFound: claudeCliFound(wizard.claudeCliState),
   });
   const shownPanel = panel ?? (coach && pickerOpen && !replyChooses ? "picker" : null);
+  const pickerRequested = useEnduragentStore(
+    (state) => coach && state.coachAiChooserRequested && coachSetup(state).chooser === "setup-row",
+  );
+  const consumePickerRequest = useEnduragentStore((state) => state.consumeCoachAiChooserRequest);
+
+  useEffect(() => {
+    if (!pickerRequested || !statusKnown) return;
+    consumePickerRequest();
+    if (controlsDisabled) return;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    actions?.detectClaudeCli();
+    setPickerOpen(true);
+  }, [pickerRequested, statusKnown]);
 
   useEffect(() => {
     if (focusChooseAi.current && shownPanel === null) triggerRef.current?.focus();

@@ -3,7 +3,7 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import type { PlanCreationLimitsEditor } from "../../../chat/plan-creation-flow";
-import { setupReady } from "../../../state/onboarding-slice";
+import { coachAiChoicesShown, setupReady } from "../../../state/onboarding-slice";
 import { useEnduragentStore } from "../../../state/store";
 import { RemovableChip } from "../../kit/RemovableChip";
 import { draftTitle, draftTotals } from "./draft-text";
@@ -69,6 +69,7 @@ export function LimitsStep(props: {
   const { say, whole } = props.text;
   const actions = useEnduragentStore((state) => state.chatActions);
   const canDrain = useEnduragentStore(setupReady);
+  const chooserBelow = useEnduragentStore(coachAiChoicesShown);
   const editor = props.editor;
   const [draftText, setDraftText] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -121,6 +122,11 @@ export function LimitsStep(props: {
           </Button>
         </div>
       </div>
+      {chooserBelow ? (
+        <p className="mx-4 mt-2 mb-0 text-xs leading-4 text-ink-2" data-parity="limits.needs-ai">
+          {say("chat.planCreation.limits.needsAi")}
+        </p>
+      ) : null}
       {editor?.readFailed === true ? (
         <p role="alert" className="mx-4 mt-2 mb-0 text-xs leading-4 text-danger">
           {say("chat.planCreation.limits.readFailed")}

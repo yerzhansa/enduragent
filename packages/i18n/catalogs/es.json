@@ -164,7 +164,6 @@
         "failed": "El entrenador no pudo escribir su valoración esta vez, así que no se guardó nada.",
         "failedKeepsEarlier": "El entrenador no pudo escribir una nueva valoración esta vez, así que se mantiene la anterior.",
         "noFile": "Esta salida no tiene un archivo con potencia o frecuencia cardiaca, así que el entrenador no escribe ninguna valoración.",
-        "noModel": "El entrenador escribe su valoración con tu propio modelo y aún no hay ninguno configurado. Elige uno en Ajustes y vuelve a abrir esta salida.",
         "reason": {
           "fileArrived": "Escrita antes de que llegara el archivo de esta salida.",
           "lapsArrived": "Escrita antes de que llegaran las vueltas de esta salida.",
@@ -192,7 +191,8 @@
         "unavailable": "No se pudo leer la valoración del entrenador. Inténtalo de nuevo.",
         "writeAgain": "Volver a escribir (usa tu modelo una vez)",
         "writing": "Escribiendo la valoración del entrenador…",
-        "writtenOn": "Escrita el {{date}} a las {{time}}, {{from}}"
+        "writtenOn": "Escrita el {{date}} a las {{time}}, {{from}}",
+        "chooseAi": "Elige una IA para obtener la valoración del entrenador sobre esta salida."
       },
       "zones": {
         "label": "Zona 1 {{zone1}} por ciento, zona 2 {{zone2}} por ciento, zona 3 {{zone3}} por ciento, zona 4 y superiores {{zone4Up}} por ciento",
@@ -1369,7 +1369,9 @@
         "syncing": "Sincronizando",
         "unavailable": "Datos de entrenamiento no disponibles",
         "signInRejected": "{{intervals}} necesita que vuelvas a iniciar sesión",
-        "legacyKey": "Inicia sesión en {{intervals}} para seguir sincronizando"
+        "legacyKey": "Inicia sesión en {{intervals}} para seguir sincronizando",
+        "syncingRides": "Sincronizando salidas…",
+        "noTrainingData": "Aún no hay datos de entrenamiento"
       },
       "message": {
         "external": "{{message}}",
@@ -1913,7 +1915,8 @@
         "summaryLabel": "Borrador del plan, actualizado",
         "title": "¿Algo que tener en cuenta?",
         "updated_one": "Actualizado con {{limits}} límite",
-        "updated_other": "Actualizado con {{limits}} límites"
+        "updated_other": "Actualizado con {{limits}} límites",
+        "needsAi": "Elige una IA abajo para convertir los límites que escribes en etiquetas, o omite este paso."
       },
       "newPlan": "Nuevo plan",
       "noActivePlan": " No hay ningún plan activo.",
@@ -2113,7 +2116,8 @@
       "waiting": "Esperando datos de entrenamiento",
       "week": "Semana {{week}} de {{total}}",
       "weekPhase": "Semana {{week}} de {{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "Sincronizando salidas…"
     },
     "transcript": {
       "athleteLabel": "Tu mensaje",
@@ -2235,6 +2239,14 @@
         "syncNow": "Sincronizar ahora",
         "receipt": "intervals.icu vuelve a sincronizar · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Prueba a preguntar",
+      "reviewLatestRide": "Revisa mi última salida",
+      "buildPlan": "Crea un plan de entrenamiento",
+      "formThisWeek": "¿Cómo está mi forma esta semana?",
+      "rideToday": "¿Qué debería rodar hoy?",
+      "findFtp": "¿Cómo averiguo mi FTP?"
     }
   },
   "plan": {

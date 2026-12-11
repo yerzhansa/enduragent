@@ -164,7 +164,6 @@
         "failed": "De coach kon zijn oordeel deze keer niet schrijven, dus er is niets bewaard.",
         "failedKeepsEarlier": "De coach kon deze keer geen nieuw oordeel schrijven, dus het vorige blijft staan.",
         "noFile": "Deze rit heeft geen bestand met vermogen of hartslag, dus de coach schrijft geen oordeel.",
-        "noModel": "De coach schrijft zijn oordeel via je eigen model en er is er nog geen ingesteld. Kies er een in Instellingen en open deze rit daarna opnieuw.",
         "reason": {
           "fileArrived": "Geschreven voordat het bestand van deze rit binnenkwam.",
           "lapsArrived": "Geschreven voordat de rondes van deze rit binnenkwamen.",
@@ -192,7 +191,8 @@
         "unavailable": "Het oordeel van de coach kon niet worden gelezen. Probeer het opnieuw.",
         "writeAgain": "Opnieuw schrijven (gebruikt je model één keer)",
         "writing": "Het oordeel van de coach wordt geschreven…",
-        "writtenOn": "Geschreven op {{date}} om {{time}}, {{from}}"
+        "writtenOn": "Geschreven op {{date}} om {{time}}, {{from}}",
+        "chooseAi": "Kies een AI om het oordeel van de coach over deze rit te krijgen."
       },
       "zones": {
         "label": "Zone 1 {{zone1}} procent, zone 2 {{zone2}} procent, zone 3 {{zone3}} procent, zone 4 en hoger {{zone4Up}} procent",
@@ -1369,7 +1369,9 @@
         "syncing": "Synchroniseren",
         "unavailable": "Trainingsgegevens niet beschikbaar",
         "signInRejected": "{{intervals}} vraagt je opnieuw aan te melden",
-        "legacyKey": "Meld je aan bij {{intervals}} om te blijven synchroniseren"
+        "legacyKey": "Meld je aan bij {{intervals}} om te blijven synchroniseren",
+        "syncingRides": "Ritten synchroniseren…",
+        "noTrainingData": "Nog geen trainingsgegevens"
       },
       "message": {
         "external": "{{message}}",
@@ -1913,7 +1915,8 @@
         "summaryLabel": "Concept-trainingsschema, bijgewerkt",
         "title": "Waar moet het trainingsschema rekening mee houden?",
         "updated_one": "Bijgewerkt voor {{limits}} limiet",
-        "updated_other": "Bijgewerkt voor {{limits}} limieten"
+        "updated_other": "Bijgewerkt voor {{limits}} limieten",
+        "needsAi": "Kies hieronder een AI om getypte limieten in labels om te zetten, of sla deze stap over."
       },
       "newPlan": "Nieuw trainingsschema",
       "noActivePlan": " Er is geen trainingsschema actief.",
@@ -2113,7 +2116,8 @@
       "waiting": "Wachten op trainingsgegevens",
       "week": "Week {{week}} van {{total}}",
       "weekPhase": "Week {{week}} van {{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "Ritten synchroniseren…"
     },
     "transcript": {
       "athleteLabel": "Je bericht",
@@ -2235,6 +2239,14 @@
         "syncNow": "Nu synchroniseren",
         "receipt": "intervals.icu synchroniseert weer · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Probeer te vragen",
+      "reviewLatestRide": "Bespreek mijn laatste rit",
+      "buildPlan": "Stel een trainingsschema op",
+      "formThisWeek": "Hoe is mijn vorm deze week?",
+      "rideToday": "Wat moet ik vandaag fietsen?",
+      "findFtp": "Hoe bepaal ik mijn FTP?"
     }
   },
   "plan": {

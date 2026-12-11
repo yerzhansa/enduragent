@@ -304,7 +304,7 @@ async function verifyChatSyncing(harness: ApplicationUiHarness, info: TestInfo):
   expect(
     await harness.fixture.evaluate(`
       const heading = document.querySelector('h1');
-      const sync = document.querySelector('[data-sync-chip][data-status="syncing"]');
+      const sync = document.querySelector('[data-sync-chip][data-status="syncing-rides"]');
       return {
         heading: heading?.textContent?.trim(),
         sync: sync?.textContent?.replace(/\\s+/gu, " ").trim(),
@@ -312,7 +312,7 @@ async function verifyChatSyncing(harness: ApplicationUiHarness, info: TestInfo):
     `),
   ).toMatchObject({
     heading: "Coach",
-    sync: expect.stringContaining("Syncing"),
+    sync: expect.stringContaining("Syncing rides…"),
   });
   expect(harness.backend.calls.map((call) => call.method)).toEqual(
     expect.arrayContaining(["verify_intervals_credential", "configureRuntime", "sync"]),

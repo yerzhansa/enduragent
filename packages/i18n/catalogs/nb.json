@@ -164,7 +164,6 @@
         "failed": "Treneren klarte ikke å skrive vurderingen sin denne gangen, så ingenting ble lagret.",
         "failedKeepsEarlier": "Treneren klarte ikke å skrive en ny vurdering denne gangen, så den forrige blir stående.",
         "noFile": "Denne turen har ingen fil med watt eller puls, så treneren skriver ingen vurdering.",
-        "noModel": "Treneren skriver vurderingen sin via din egen modell, og ingen er satt opp ennå. Velg en i Innstillinger, og åpne deretter denne turen igjen.",
         "reason": {
           "fileArrived": "Skrevet før filen til denne turen kom inn.",
           "lapsArrived": "Skrevet før rundene til denne turen kom inn.",
@@ -192,7 +191,8 @@
         "unavailable": "Trenerens vurdering kunne ikke leses. Prøv igjen.",
         "writeAgain": "Skriv på nytt (bruker modellen din én gang)",
         "writing": "Skriver trenerens vurdering…",
-        "writtenOn": "Skrevet {{date}} kl. {{time}}, {{from}}"
+        "writtenOn": "Skrevet {{date}} kl. {{time}}, {{from}}",
+        "chooseAi": "Velg en KI for å få trenerens vurdering av denne turen."
       },
       "zones": {
         "label": "Sone 1 {{zone1}} prosent, sone 2 {{zone2}} prosent, sone 3 {{zone3}} prosent, sone 4 og oppover {{zone4Up}} prosent",
@@ -1369,7 +1369,9 @@
         "syncing": "Synkroniserer",
         "unavailable": "Treningsdata er utilgjengelige",
         "signInRejected": "{{intervals}} trenger at du logger på igjen",
-        "legacyKey": "Logg på {{intervals}} for å fortsette synkroniseringen"
+        "legacyKey": "Logg på {{intervals}} for å fortsette synkroniseringen",
+        "syncingRides": "Synkroniserer turer…",
+        "noTrainingData": "Ingen treningsdata ennå"
       },
       "message": {
         "external": "{{message}}",
@@ -1913,7 +1915,8 @@
         "summaryLabel": "Utkast til plan, oppdatert",
         "title": "Noe planen må ta hensyn til?",
         "updated_one": "Oppdatert for {{limits}} grense",
-        "updated_other": "Oppdatert for de {{limits}} grensene dine"
+        "updated_other": "Oppdatert for de {{limits}} grensene dine",
+        "needsAi": "Velg en KI nedenfor for å gjøre skrevne grenser om til brikker, eller hopp over dette trinnet."
       },
       "newPlan": "Ny plan",
       "noActivePlan": " Ingen plan er aktiv.",
@@ -2113,7 +2116,8 @@
       "waiting": "Venter på treningsdata",
       "week": "Uke {{week}} av {{total}}",
       "weekPhase": "Uke {{week}} av {{total}} · {{phase}}",
-      "workoutDetail": "{{minutes}} min · {{sport}}"
+      "workoutDetail": "{{minutes}} min · {{sport}}",
+      "syncingRides": "Synkroniserer turer…"
     },
     "transcript": {
       "athleteLabel": "Meldingen din",
@@ -2235,6 +2239,14 @@
         "syncNow": "Synkroniser nå",
         "receipt": "intervals.icu synkroniserer igjen · {{time}}"
       }
+    },
+    "starters": {
+      "label": "Prøv å spørre",
+      "reviewLatestRide": "Gå gjennom den siste turen min",
+      "buildPlan": "Lag en treningsplan",
+      "formThisWeek": "Hvordan er formen min denne uken?",
+      "rideToday": "Hva bør jeg sykle i dag?",
+      "findFtp": "Hvordan finner jeg FTP-en min?"
     }
   },
   "plan": {

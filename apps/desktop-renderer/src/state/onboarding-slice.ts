@@ -70,11 +70,14 @@ export interface OnboardingSlice {
   readonly onboardingStartupSettled: boolean;
   readonly coachSetupConnectedAt: CoachSetupConnectedAt;
   readonly ridesChipDismissed: boolean;
+  readonly coachAiChooserRequested: boolean;
   setOnboarding: (next: OnboardingSurfaceState) => void;
   bindOnboardingActions: (actions: OnboardingController | null) => void;
   setOnboardingStartupSettled: (settled: boolean) => void;
   dismissRidesChip: () => void;
   forgetCoachSetupReceipts: () => void;
+  requestCoachAiChooser: () => void;
+  consumeCoachAiChooserRequest: () => void;
 }
 
 export function setupStatus(state: Pick<EnduragentState, "onboarding">): SetupStatus {
@@ -153,6 +156,16 @@ type CoachSetupState = Pick<
   "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage" | "chat"
 >;
 
+function conversationEmpty(chat: EnduragentState["chat"]): boolean {
+  return (
+    chat.hydrationStatus === "ready" &&
+    !chat.hydrationHasEarlier &&
+    chat.timeline.length === 0 &&
+    chat.messages.length === 0 &&
+    chat.queued.length === 0
+  );
+}
+
 function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
   const surface = state.onboarding;
   return {
@@ -167,6 +180,7 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     usageLine: usageSharingActive(state),
     hold: state.chat.queueHold,
     signIn: coachSignIn(surface)?.provider ?? null,
+    conversationEmpty: conversationEmpty(state.chat),
   };
 }
 
@@ -183,6 +197,11 @@ export function coachSetup(state: CoachSetupState): CoachSetupView {
   lastInputs = inputs;
   lastView = coachSetupView(inputs);
   return lastView;
+}
+
+export function coachAiChoicesShown(state: CoachSetupState): boolean {
+  const view = coachSetup(state);
+  return view.chooser === "setup-row" || view.aiNeededCard === "choose";
 }
 
 export function onboardingCredentialMutationsBlocked(
@@ -280,6 +299,7 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
   onboardingStartupSettled: false,
   coachSetupConnectedAt: NOT_CONNECTED_THIS_SESSION,
   ridesChipDismissed: readRidesChipDismissed(),
+  coachAiChooserRequested: false,
   setOnboarding(next) {
     const state = get();
     const trainingRemoved =
@@ -311,5 +331,15 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
   dismissRidesChip() {
     persistRidesChipDismissed();
     set({ ridesChipDismissed: true });
+  },
+  requestCoachAiChooser() {
+    get().setActiveView("chat");
+    const state = get();
+    if (state.activeView === "chat" && coachAiChoicesShown(state)) {
+      set({ coachAiChooserRequested: true });
+    }
+  },
+  consumeCoachAiChooserRequest() {
+    if (get().coachAiChooserRequested) set({ coachAiChooserRequested: false });
   },
 });

@@ -22,6 +22,7 @@ import {
 } from "../../chat/timeline-dividers";
 import { rendererPlatformProjection } from "../../platform-copy";
 import { CoachProgress } from "./Notice";
+import { StarterPrompts } from "./StarterPrompts";
 import { TimelineDividerRow, TimelineTop } from "./TimelineParts";
 import { CurrentPlanChangeCards, PlanChangeCard } from "./PlanChangeCards";
 import { PlanChangeCheckDock } from "./PlanChangeCheckDock";
@@ -276,6 +277,7 @@ export function ConversationTimeline(props: {
           );
         })}
       </div>
+      <StarterPrompts />
     </section>
   );
 }

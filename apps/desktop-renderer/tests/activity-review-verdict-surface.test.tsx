@@ -111,6 +111,7 @@ function typeScale(element: Element | null): readonly string[] {
 afterEach(() => {
   act(() => {
     useEnduragentStore.setState({
+      activeView: "chat",
       activityReview: ACTIVITY_REVIEW_START,
       activityReviewActions: null,
       rideReview: RIDE_REVIEW_NONE,
@@ -450,14 +451,22 @@ describe("the coach's verdict on Activity review", () => {
     expect(within(verdict()).getAllByRole("button")).toHaveLength(1);
   });
 
-  it("says why there is no verdict when no model is set up or the ride has no file", () => {
+  it("with no AI, asks the athlete to choose one and takes them to Coach (Board 7b)", async () => {
+    const user = userEvent.setup();
+    useEnduragentStore.setState({ activeView: "activity-review" });
     show(reviewed({ verdict: { state: "not-written" }, replies: 0, blocked: "no-model" }));
-    const view = render(<ActivityReviewView />);
+    render(<ActivityReviewView />);
     expect(verdict()).toHaveTextContent(
-      "The coach writes its verdict on your own model, and none is set up yet. Choose one in Settings, then open this ride again.",
+      "Coach’s verdictChoose an AI to get the coach’s verdict on this ride.",
     );
+    expect(verdict()).not.toHaveTextContent("Settings");
+    await user.click(within(verdict()).getByRole("button", { name: "Choose AI" }));
+    expect(useEnduragentStore.getState().activeView).toBe("chat");
+  });
+
+  it("says why there is no verdict when the ride has no file", () => {
     show(reviewed({ verdict: { state: "not-written" }, replies: 0, blocked: "no-file" }));
-    view.rerender(<ActivityReviewView />);
+    render(<ActivityReviewView />);
     expect(verdict()).toHaveTextContent(
       "This ride has no file with power or heart rate, so the coach writes no verdict.",
     );

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
+import { EMPTY_CHAT_SURFACE, IDLE_FIRST_SYNC, type ChatActions } from "../src/state/chat-slice";
 import { restoreManualSyncFocus, setManualSyncFocusTarget } from "../src/state/manual-sync-focus";
 import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
@@ -79,6 +79,12 @@ function chip(): HTMLElement {
   return element;
 }
 
+function headline(): HTMLElement {
+  const element = document.querySelector<HTMLElement>("[data-sync-headline]");
+  if (element === null) throw new TypeError("sync headline missing");
+  return element;
+}
+
 function chipSurface(): HTMLElement {
   const element = document.querySelector<HTMLElement>("[data-sync-chip]");
   if (element === null) throw new TypeError("sync chip surface missing");
@@ -128,6 +134,7 @@ afterEach(() => {
   setManualSyncFocusTarget(null);
   clearTrainingRestrictionFocusRequest();
   useEnduragentStore.setState({
+    firstSync: IDLE_FIRST_SYNC,
     chat: EMPTY_CHAT_SURFACE,
     chatActions: null,
     training: EMPTY_TRAINING_SURFACE,
@@ -676,6 +683,65 @@ describe("sidebar sync chip", () => {
     render(<Sidebar />);
 
     expect(chip()).toBeDisabled();
+  });
+
+  it("Board 6a: says Syncing rides… while the first sync runs, with no action", () => {
+    useEnduragentStore.setState({ syncActions: { request: vi.fn(), refreshQuietly: vi.fn() } });
+    render(<Sidebar />);
+    update({
+      firstSync: { status: "syncing" },
+      training: { ...EMPTY_TRAINING_SURFACE, status: "ready" },
+      sync: toManualSyncViewState({ status: "running", operation: 1 }),
+    });
+
+    expect(chip()).toHaveAttribute("data-status", "syncing-rides");
+    expect(headline()).toHaveTextContent(/^Syncing rides…$/u);
+    expect(chipSurface().querySelector("[data-sync-detail]")).toHaveClass("sr-only");
+    expect(chipSurface().querySelector("[data-sync-action]")).toBeNull();
+    expect(chip()).toHaveAccessibleName("Syncing rides…");
+
+    update({ firstSync: { status: "ready" }, sync: IDLE_MANUAL_SYNC });
+    expect(chip()).toHaveAttribute("data-status", "never");
+    expect(chipSurface()).toHaveTextContent("Not synced yet");
+  });
+
+  it("Boards 1 and 6b: says No training data yet with nothing to sync, with or without an AI", () => {
+    useEnduragentStore.setState({ syncActions: { request: vi.fn(), refreshQuietly: vi.fn() } });
+    render(<Sidebar />);
+    for (const provider of [false, true]) {
+      update({
+        onboarding: { ...READY_ONBOARDING, readiness: { provider, trainingData: false } },
+        training: { ...EMPTY_TRAINING_SURFACE, status: "ready" },
+      });
+      expect(chip()).toHaveAttribute("data-status", "no-data");
+      expect(headline()).toHaveTextContent(/^No training data yet$/u);
+      expect(chipSurface().querySelector("[data-sync-detail]")).toHaveClass("sr-only");
+      expect(chipSurface().querySelector("[data-sync-action]")).toBeNull();
+      expect(chip(), "nothing to sync yet").toBeDisabled();
+    }
+
+    update({
+      onboarding: {
+        ...READY_ONBOARDING,
+        readiness: { provider: true, trainingData: false },
+        wizard: {
+          ...READY_ONBOARDING.wizard,
+          credentialStatus: {
+            ...READY_ONBOARDING.wizard.credentialStatus,
+            "intervals-icu": "configured",
+          },
+        },
+      },
+    });
+    expect(
+      chip(),
+      "an intervals.icu account that is not working keeps its sync states",
+    ).toHaveAttribute("data-status", "never");
+    expect(chip()).toBeEnabled();
+
+    update({ onboarding: READY_ONBOARDING });
+    expect(chip()).toHaveAttribute("data-status", "never");
+    expect(chip()).toBeEnabled();
   });
 });
 
