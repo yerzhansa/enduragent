@@ -1170,7 +1170,11 @@
       "receipt": {
         "ai": "AI trenera połączone: {{provider}}",
         "training": "Dane treningowe połączone: {{source}}",
-        "trainingFiles": "Dane treningowe dodane: pliki przejazdów"
+        "trainingFiles": "Dane treningowe dodane: pliki przejazdów",
+        "aiCreditsRanOut": "AI trenera: {{provider}}, środki się skończyły",
+        "aiFreeBlocked": "AI trenera: darmowy model {{provider}} zablokowany",
+        "aiKeyFailed": "AI trenera: klucz {{provider}} nie działa",
+        "aiNoCredits": "AI trenera: {{provider}}, jeszcze brak środków"
       },
       "rides": {
         "dismiss": "Zamknij"
@@ -1444,7 +1448,9 @@
       "sent": "Wysłano",
       "signingIn": "Logowanie do {{provider}}",
       "signingInBody": "Dokończ logowanie do {{provider}} w przeglądarce, aby dostać moją odpowiedź.",
-      "waiting": "Jeszcze nie wysłano · wyślemy po połączeniu AI"
+      "waiting": "Jeszcze nie wysłano · wyślemy po połączeniu AI",
+      "choice": "Jeszcze nie wysłano · czeka na twój wybór poniżej",
+      "held": "Nie wysłano · czeka, aż twoje AI zacznie działać"
     },
     "attachment": {
       "activity": "Zarejestrowana aktywność",
@@ -2311,6 +2317,34 @@
       "formThisWeek": "Jaka jest moja forma w tym tygodniu?",
       "rideToday": "Co mam dziś pojechać?",
       "findFtp": "Jak ustalić moje FTP?"
+    },
+    "freeModel": {
+      "blocked": "Ustawienia prywatności {{provider}} blokują darmowe modele.",
+      "blockedInfo": "W ustawieniach prywatności {{provider}} zezwól na darmowych dostawców, którzy mogą zapisywać twoje wiadomości, a potem wybierz Ponów wiadomość.",
+      "blockedInfoTitle": "Jak zezwolić na darmowe modele",
+      "body": "Zacznij teraz od darmowego modelu {{provider}} albo dodaj środki, aby dostawać lepsze odpowiedzi.",
+      "eyebrow": "AI trenera · {{provider}}",
+      "info": "{{provider}} pozwala na ograniczoną liczbę darmowych zapytań dziennie, a jedna odpowiedź może zużyć kilka.",
+      "infoTitle": "O darmowym modelu {{provider}}",
+      "inUse": "Używasz darmowego modelu {{provider}}, który ma ograniczoną liczbę darmowych zapytań dziennie.",
+      "openPrivacy": "Otwórz ustawienia prywatności",
+      "titleNeverPaid": "Twoje konto {{provider}} nie ma jeszcze środków",
+      "titleRanOut": "Środki na koncie {{provider}} się skończyły",
+      "use": "Użyj darmowego modelu"
+    },
+    "keyNotice": {
+      "addApiCredit": "Dodaj środki na API",
+      "auth": "{{provider}} nie zaakceptował tego klucza.",
+      "billing": "Ten klucz {{provider}} nie ma środków na API.",
+      "billingOpenRouter": "Ten klucz {{provider}} nie ma środków.",
+      "chatGptAuthInfo": "ChatGPT Plus i Pro używają logowania przez ChatGPT, a nie kluczy API.",
+      "chatGptBillingInfo": "ChatGPT Plus i Pro nie obejmują korzystania z API.",
+      "chatGptPlansTitle": "Plany ChatGPT i klucze API",
+      "claudeAuthInfo": "Subskrypcja Claude działa przez Claude Code, a nie z kluczami API.",
+      "claudePlansTitle": "Plany Claude i klucze API",
+      "editKey": "Edytuj klucz",
+      "model": "Ten klucz nie może używać wybranego modelu.",
+      "pickModel": "Wybierz inny model"
     }
   },
   "plan": {
@@ -3144,7 +3178,8 @@
       "unknown": "Przepraszam, coś poszło nie tak. Spróbuj ponownie.",
       "openRouterCredits": "Na Twoim koncie {{openrouter}} jest za mało środków. Dodaj środki w {{openrouter}}, a potem wyślij wiadomość ponownie.",
       "providerCredits": "Na Twoim koncie {{provider}} jest za mało środków. Dodaj środki w {{provider}}, a potem wyślij wiadomość ponownie.",
-      "modelUnavailable": "{{provider}} nie udostępnia już tego modelu. Wybierz inny model w sekcji Ustawienia, Trener, a potem wyślij wiadomość ponownie."
+      "modelUnavailable": "{{provider}} nie udostępnia już tego modelu. Wybierz inny model w sekcji Ustawienia, Trener, a potem wyślij wiadomość ponownie.",
+      "keyRateLimited": "Ten klucz jest teraz ograniczany."
     },
     "fallback": {
       "stepLimit": "Podczas zbierania danych zabrakło mi kroków — poproś mnie o kontynuację, a wrócę do miejsca, w którym przerwałem.",

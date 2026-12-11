@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "Tränar-AI ansluten: {{provider}}",
         "training": "Träningsdata anslutna: {{source}}",
-        "trainingFiles": "Träningsdata tillagda: filer från cykelturer"
+        "trainingFiles": "Träningsdata tillagda: filer från cykelturer",
+        "aiCreditsRanOut": "Tränar-AI: {{provider}}, krediterna har tagit slut",
+        "aiFreeBlocked": "Tränar-AI: gratis modell från {{provider}} blockerad",
+        "aiKeyFailed": "Tränar-AI: {{provider}}-nyckeln fungerar inte",
+        "aiNoCredits": "Tränar-AI: {{provider}}, inga krediter än"
       },
       "rides": {
         "dismiss": "Stäng"
@@ -1424,7 +1428,9 @@
       "sent": "Skickat",
       "signingIn": "Loggar in hos {{provider}}",
       "signingInBody": "Slutför inloggningen hos {{provider}} i webbläsaren för att få mitt svar.",
-      "waiting": "Inte skickat än · skickas när du ansluter en AI"
+      "waiting": "Inte skickat än · skickas när du ansluter en AI",
+      "choice": "Inte skickat än · väntar på ditt val nedan",
+      "held": "Inte skickat · väntar tills din AI fungerar"
     },
     "attachment": {
       "activity": "Registrerad aktivitet",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "Hur är min form den här veckan?",
       "rideToday": "Vad ska jag cykla i dag?",
       "findFtp": "Hur tar jag reda på min FTP?"
+    },
+    "freeModel": {
+      "blocked": "Integritetsinställningarna hos {{provider}} blockerar de gratis modellerna.",
+      "blockedInfo": "Tillåt gratis leverantörer som får logga dina meddelanden i integritetsinställningarna hos {{provider}} och välj sedan Försök skicka meddelandet igen.",
+      "blockedInfoTitle": "Så tillåter du gratis modeller",
+      "body": "Börja med den gratis modellen från {{provider}} nu, eller lägg till krediter för starkare svar.",
+      "eyebrow": "Tränar-AI · {{provider}}",
+      "info": "{{provider}} tillåter ett begränsat antal gratis förfrågningar per dag, och ett svar kan använda flera.",
+      "infoTitle": "Om den gratis modellen från {{provider}}",
+      "inUse": "Använder den gratis modellen från {{provider}}, som har ett begränsat antal gratis förfrågningar per dag.",
+      "openPrivacy": "Öppna integritetsinställningar",
+      "titleNeverPaid": "Ditt {{provider}}-konto har inga krediter än",
+      "titleRanOut": "Dina {{provider}}-krediter har tagit slut",
+      "use": "Använd den gratis modellen"
+    },
+    "keyNotice": {
+      "addApiCredit": "Lägg till API-kredit",
+      "auth": "{{provider}} godkände inte den här nyckeln.",
+      "billing": "Den här {{provider}}-nyckeln har ingen API-kredit.",
+      "billingOpenRouter": "Den här {{provider}}-nyckeln har inga krediter.",
+      "chatGptAuthInfo": "ChatGPT Plus och Pro använder inloggning med ChatGPT, inte API-nycklar.",
+      "chatGptBillingInfo": "ChatGPT Plus och Pro täcker inte API-användning.",
+      "chatGptPlansTitle": "ChatGPT-abonnemang och API-nycklar",
+      "claudeAuthInfo": "Ett Claude-abonnemang fungerar via Claude Code, inte med API-nycklar.",
+      "claudePlansTitle": "Claude-abonnemang och API-nycklar",
+      "editKey": "Redigera nyckel",
+      "model": "Den här nyckeln kan inte använda den valda modellen.",
+      "pickModel": "Välj en annan modell"
     }
   },
   "training": {
@@ -2980,7 +3014,8 @@
       "rateLimitSeconds_other": "Gränsen för antal förfrågningar är nådd. Försök igen om ungefär {{seconds}} sekunder.",
       "reauth": "Din inloggning hos {{provider}} är inte längre giltig. Logga in igen för att fortsätta.",
       "reauthSetup": "Din inloggning hos {{provider}} är inte längre giltig. Öppna Konfiguration och logga in igen.",
-      "unknown": "Något gick tyvärr fel. Försök igen."
+      "unknown": "Något gick tyvärr fel. Försök igen.",
+      "keyRateLimited": "Den här nyckeln begränsas just nu."
     },
     "fallback": {
       "stepLimit": "Jag nådde gränsen för antal steg när jag samlade in data. Be mig fortsätta så tar jag vid där jag slutade.",

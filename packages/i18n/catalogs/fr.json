@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "IA du coach connectée : {{provider}}",
         "training": "Données d’entraînement connectées : {{source}}",
-        "trainingFiles": "Données d’entraînement ajoutées : fichiers de sortie"
+        "trainingFiles": "Données d’entraînement ajoutées : fichiers de sortie",
+        "aiCreditsRanOut": "IA du coach : {{provider}}, crédits épuisés",
+        "aiFreeBlocked": "IA du coach : modèle gratuit de {{provider}} bloqué",
+        "aiKeyFailed": "IA du coach : la clé {{provider}} ne fonctionne pas",
+        "aiNoCredits": "IA du coach : {{provider}}, pas encore de crédits"
       },
       "rides": {
         "dismiss": "Fermer"
@@ -1424,7 +1428,9 @@
       "sent": "Envoyé",
       "signingIn": "Connexion à {{provider}}",
       "signingInBody": "Termine la connexion à {{provider}} dans ton navigateur pour recevoir ma réponse.",
-      "waiting": "Pas encore envoyé · part dès que tu connectes une IA"
+      "waiting": "Pas encore envoyé · part dès que tu connectes une IA",
+      "choice": "Pas encore envoyé · attend ton choix ci-dessous",
+      "held": "Non envoyé · attend que ton IA fonctionne"
     },
     "attachment": {
       "activity": "Activité enregistrée",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "Comment est ma forme cette semaine ?",
       "rideToday": "Quelle sortie faire aujourd’hui ?",
       "findFtp": "Comment trouver ma FTP ?"
+    },
+    "freeModel": {
+      "blocked": "Les paramètres de confidentialité de {{provider}} bloquent ses modèles gratuits.",
+      "blockedInfo": "Dans les paramètres de confidentialité de {{provider}}, autorise les fournisseurs gratuits qui peuvent enregistrer tes messages, puis choisis Réessayer le message.",
+      "blockedInfoTitle": "Comment autoriser les modèles gratuits",
+      "body": "Commence dès maintenant avec le modèle gratuit de {{provider}}, ou ajoute des crédits pour de meilleures réponses.",
+      "eyebrow": "IA du coach · {{provider}}",
+      "info": "{{provider}} autorise un nombre limité de requêtes gratuites par jour, et une réponse peut en utiliser plusieurs.",
+      "infoTitle": "À propos du modèle gratuit de {{provider}}",
+      "inUse": "Tu utilises le modèle gratuit de {{provider}}, limité à un certain nombre de requêtes gratuites par jour.",
+      "openPrivacy": "Ouvrir les paramètres de confidentialité",
+      "titleNeverPaid": "Ton compte {{provider}} n’a pas encore de crédits",
+      "titleRanOut": "Tes crédits {{provider}} sont épuisés",
+      "use": "Utiliser le modèle gratuit"
+    },
+    "keyNotice": {
+      "addApiCredit": "Ajouter du crédit API",
+      "auth": "{{provider}} n’a pas accepté cette clé.",
+      "billing": "Cette clé {{provider}} n’a pas de crédit API.",
+      "billingOpenRouter": "Cette clé {{provider}} n’a pas de crédits.",
+      "chatGptAuthInfo": "ChatGPT Plus et Pro utilisent la connexion ChatGPT, pas des clés API.",
+      "chatGptBillingInfo": "ChatGPT Plus et Pro ne couvrent pas l’utilisation de l’API.",
+      "chatGptPlansTitle": "Forfaits ChatGPT et clés API",
+      "claudeAuthInfo": "Un abonnement Claude fonctionne via Claude Code, pas avec des clés API.",
+      "claudePlansTitle": "Forfaits Claude et clés API",
+      "editKey": "Modifier la clé",
+      "model": "Cette clé ne peut pas utiliser le modèle choisi.",
+      "pickModel": "Choisir un autre modèle"
     }
   },
   "plan": {
@@ -3145,7 +3179,8 @@
       "rateLimitSeconds_other": "Trop de demandes — réessaie dans environ {{seconds}} secondes.",
       "reauth": "Ta connexion à {{provider}} n’est plus valide. Reconnecte-toi pour continuer.",
       "reauthSetup": "Ta connexion à {{provider}} n’est plus valide. Ouvre Configuration et reconnecte-toi.",
-      "unknown": "Désolé, une erreur s’est produite. Réessaie."
+      "unknown": "Désolé, une erreur s’est produite. Réessaie.",
+      "keyRateLimited": "Cette clé est limitée en ce moment."
     },
     "fallback": {
       "stepLimit": "J’ai atteint ma limite d’étapes en recueillant les données — demande-moi de continuer et je reprendrai là où je me suis arrêté.",

@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "Trener-KI tilkoblet: {{provider}}",
         "training": "Treningsdata tilkoblet: {{source}}",
-        "trainingFiles": "Treningsdata lagt til: turfiler"
+        "trainingFiles": "Treningsdata lagt til: turfiler",
+        "aiCreditsRanOut": "Trener-KI: {{provider}}, kredittene er brukt opp",
+        "aiFreeBlocked": "Trener-KI: gratis modell fra {{provider}} blokkert",
+        "aiKeyFailed": "Trener-KI: {{provider}}-nøkkelen fungerer ikke",
+        "aiNoCredits": "Trener-KI: {{provider}}, ingen kreditter ennå"
       },
       "rides": {
         "dismiss": "Lukk"
@@ -1424,7 +1428,9 @@
       "sent": "Sendt",
       "signingIn": "Logger på {{provider}}",
       "signingInBody": "Fullfør påloggingen hos {{provider}} i nettleseren for å få svaret mitt.",
-      "waiting": "Ikke sendt ennå · sendes når du kobler til en KI"
+      "waiting": "Ikke sendt ennå · sendes når du kobler til en KI",
+      "choice": "Ikke sendt ennå · venter på valget ditt nedenfor",
+      "held": "Ikke sendt · venter til KI-en din fungerer"
     },
     "attachment": {
       "activity": "Registrert aktivitet",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "Hvordan er formen min denne uken?",
       "rideToday": "Hva bør jeg sykle i dag?",
       "findFtp": "Hvordan finner jeg FTP-en min?"
+    },
+    "freeModel": {
+      "blocked": "Personverninnstillingene hos {{provider}} blokkerer de gratis modellene.",
+      "blockedInfo": "Tillat gratis leverandører som kan logge meldingene dine, i personverninnstillingene hos {{provider}}, og velg deretter Prøv meldingen igjen.",
+      "blockedInfoTitle": "Slik tillater du gratis modeller",
+      "body": "Start med den gratis modellen fra {{provider}} nå, eller legg til kreditter for sterkere svar.",
+      "eyebrow": "Trener-KI · {{provider}}",
+      "info": "{{provider}} tillater et begrenset antall gratis forespørsler per dag, og ett svar kan bruke flere.",
+      "infoTitle": "Om den gratis modellen fra {{provider}}",
+      "inUse": "Bruker den gratis modellen fra {{provider}}, som har et begrenset antall gratis forespørsler per dag.",
+      "openPrivacy": "Åpne personverninnstillinger",
+      "titleNeverPaid": "{{provider}}-kontoen din har ingen kreditter ennå",
+      "titleRanOut": "{{provider}}-kredittene dine er brukt opp",
+      "use": "Bruk den gratis modellen"
+    },
+    "keyNotice": {
+      "addApiCredit": "Legg til API-kreditt",
+      "auth": "{{provider}} godtok ikke denne nøkkelen.",
+      "billing": "Denne {{provider}}-nøkkelen har ingen API-kreditt.",
+      "billingOpenRouter": "Denne {{provider}}-nøkkelen har ingen kreditter.",
+      "chatGptAuthInfo": "ChatGPT Plus og Pro bruker innlogging med ChatGPT, ikke API-nøkler.",
+      "chatGptBillingInfo": "ChatGPT Plus og Pro dekker ikke API-bruk.",
+      "chatGptPlansTitle": "ChatGPT-abonnementer og API-nøkler",
+      "claudeAuthInfo": "Et Claude-abonnement fungerer via Claude Code, ikke med API-nøkler.",
+      "claudePlansTitle": "Claude-abonnementer og API-nøkler",
+      "editKey": "Rediger nøkkel",
+      "model": "Denne nøkkelen kan ikke bruke den valgte modellen.",
+      "pickModel": "Velg en annen modell"
     }
   },
   "plan": {
@@ -2985,7 +3019,8 @@
       "rateLimitSeconds_other": "Grensen for forespørsler er nådd — prøv igjen om ca. {{seconds}} sekunder.",
       "reauth": "Innloggingen din hos {{provider}} er ikke lenger gyldig. Logg inn igjen for å fortsette.",
       "reauthSetup": "Innloggingen din hos {{provider}} er ikke lenger gyldig. Åpne Oppsett og logg inn igjen.",
-      "unknown": "Beklager, noe gikk galt. Prøv igjen."
+      "unknown": "Beklager, noe gikk galt. Prøv igjen.",
+      "keyRateLimited": "Denne nøkkelen blir begrenset akkurat nå."
     },
     "fallback": {
       "stepLimit": "Jeg nådde grensen for antall steg mens jeg samlet data — be meg fortsette, så tar jeg opp tråden der jeg slapp.",

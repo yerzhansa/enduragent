@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "IA del entrenador conectada: {{provider}}",
         "training": "Datos de entrenamiento conectados: {{source}}",
-        "trainingFiles": "Datos de entrenamiento añadidos: archivos de salidas"
+        "trainingFiles": "Datos de entrenamiento añadidos: archivos de salidas",
+        "aiCreditsRanOut": "IA del entrenador: {{provider}}, créditos agotados",
+        "aiFreeBlocked": "IA del entrenador: modelo gratuito de {{provider}} bloqueado",
+        "aiKeyFailed": "IA del entrenador: la clave de {{provider}} no funciona",
+        "aiNoCredits": "IA del entrenador: {{provider}}, aún sin créditos"
       },
       "rides": {
         "dismiss": "Cerrar"
@@ -1424,7 +1428,9 @@
       "sent": "Enviado",
       "signingIn": "Iniciando sesión en {{provider}}",
       "signingInBody": "Termina de iniciar sesión con {{provider}} en tu navegador para recibir mi respuesta.",
-      "waiting": "Aún no enviado · se envía cuando conectes una IA"
+      "waiting": "Aún no enviado · se envía cuando conectes una IA",
+      "choice": "Aún no enviado · espera tu elección abajo",
+      "held": "No enviado · espera a que tu IA funcione"
     },
     "attachment": {
       "activity": "Actividad registrada",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "¿Cómo está mi forma esta semana?",
       "rideToday": "¿Qué debería rodar hoy?",
       "findFtp": "¿Cómo averiguo mi FTP?"
+    },
+    "freeModel": {
+      "blocked": "Los ajustes de privacidad de {{provider}} bloquean sus modelos gratuitos.",
+      "blockedInfo": "En los ajustes de privacidad de {{provider}}, permite los proveedores gratuitos que pueden registrar tus mensajes y luego elige Reintentar mensaje.",
+      "blockedInfoTitle": "Cómo permitir los modelos gratuitos",
+      "body": "Empieza ya con el modelo gratuito de {{provider}} o añade créditos para obtener mejores respuestas.",
+      "eyebrow": "IA del entrenador · {{provider}}",
+      "info": "{{provider}} permite un número limitado de solicitudes gratuitas al día, y una respuesta puede usar varias.",
+      "infoTitle": "Sobre el modelo gratuito de {{provider}}",
+      "inUse": "Usando el modelo gratuito de {{provider}}, que tiene un número limitado de solicitudes gratuitas al día.",
+      "openPrivacy": "Abrir ajustes de privacidad",
+      "titleNeverPaid": "Tu cuenta de {{provider}} aún no tiene créditos",
+      "titleRanOut": "Se acabaron tus créditos de {{provider}}",
+      "use": "Usar el modelo gratuito"
+    },
+    "keyNotice": {
+      "addApiCredit": "Añadir crédito de API",
+      "auth": "{{provider}} no aceptó esta clave.",
+      "billing": "Esta clave de {{provider}} no tiene crédito de API.",
+      "billingOpenRouter": "Esta clave de {{provider}} no tiene créditos.",
+      "chatGptAuthInfo": "ChatGPT Plus y Pro usan el inicio de sesión de ChatGPT, no claves de API.",
+      "chatGptBillingInfo": "ChatGPT Plus y Pro no cubren el uso de la API.",
+      "chatGptPlansTitle": "Planes de ChatGPT y claves de API",
+      "claudeAuthInfo": "Una suscripción a Claude funciona a través de Claude Code, no con claves de API.",
+      "claudePlansTitle": "Planes de Claude y claves de API",
+      "editKey": "Editar clave",
+      "model": "Esta clave no puede usar el modelo elegido.",
+      "pickModel": "Elegir otro modelo"
     }
   },
   "plan": {
@@ -2980,7 +3014,8 @@
       "rateLimitSeconds_other": "Se ha alcanzado el límite de solicitudes. Inténtalo de nuevo en aproximadamente {{seconds}} segundos.",
       "reauth": "Tu sesión de {{provider}} ya no es válida. Vuelve a iniciar sesión para continuar.",
       "reauthSetup": "Tu sesión de {{provider}} ya no es válida. Abre Configuración y vuelve a iniciar sesión.",
-      "unknown": "Lo siento, algo ha fallado. Inténtalo de nuevo."
+      "unknown": "Lo siento, algo ha fallado. Inténtalo de nuevo.",
+      "keyRateLimited": "Esta clave está limitada en este momento."
     },
     "fallback": {
       "stepLimit": "He alcanzado el límite de pasos al recopilar datos. Pídeme que continúe y retomaré donde lo dejé.",

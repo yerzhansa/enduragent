@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "Coach-AI gekoppeld: {{provider}}",
         "training": "Trainingsgegevens gekoppeld: {{source}}",
-        "trainingFiles": "Trainingsgegevens toegevoegd: ritbestanden"
+        "trainingFiles": "Trainingsgegevens toegevoegd: ritbestanden",
+        "aiCreditsRanOut": "Coach-AI: {{provider}}, tegoed op",
+        "aiFreeBlocked": "Coach-AI: gratis model van {{provider}} geblokkeerd",
+        "aiKeyFailed": "Coach-AI: {{provider}}-sleutel werkt niet",
+        "aiNoCredits": "Coach-AI: {{provider}}, nog geen tegoed"
       },
       "rides": {
         "dismiss": "Sluiten"
@@ -1424,7 +1428,9 @@
       "sent": "Verzonden",
       "signingIn": "Aanmelden bij {{provider}}",
       "signingInBody": "Rond het aanmelden bij {{provider}} af in je browser om mijn antwoord te krijgen.",
-      "waiting": "Nog niet verzonden · gaat zodra je een AI koppelt"
+      "waiting": "Nog niet verzonden · gaat zodra je een AI koppelt",
+      "choice": "Nog niet verzonden · wacht op je keuze hieronder",
+      "held": "Niet verzonden · wacht tot je AI werkt"
     },
     "attachment": {
       "activity": "Opgenomen activiteit",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "Hoe is mijn vorm deze week?",
       "rideToday": "Wat moet ik vandaag fietsen?",
       "findFtp": "Hoe bepaal ik mijn FTP?"
+    },
+    "freeModel": {
+      "blocked": "De privacyinstellingen van {{provider}} blokkeren de gratis modellen.",
+      "blockedInfo": "Sta in de privacyinstellingen van {{provider}} gratis aanbieders toe die je berichten mogen vastleggen en kies daarna Bericht opnieuw proberen.",
+      "blockedInfoTitle": "Zo sta je gratis modellen toe",
+      "body": "Begin nu met het gratis model van {{provider}} of voeg tegoed toe voor sterkere antwoorden.",
+      "eyebrow": "Coach-AI · {{provider}}",
+      "info": "{{provider}} staat per dag een beperkt aantal gratis aanvragen toe, en één antwoord kan er meerdere gebruiken.",
+      "infoTitle": "Over het gratis model van {{provider}}",
+      "inUse": "Je gebruikt het gratis model van {{provider}}, met een beperkt aantal gratis aanvragen per dag.",
+      "openPrivacy": "Privacyinstellingen openen",
+      "titleNeverPaid": "Je {{provider}}-account heeft nog geen tegoed",
+      "titleRanOut": "Je {{provider}}-tegoed is op",
+      "use": "Gratis model gebruiken"
+    },
+    "keyNotice": {
+      "addApiCredit": "API-tegoed toevoegen",
+      "auth": "{{provider}} heeft deze sleutel niet geaccepteerd.",
+      "billing": "Deze {{provider}}-sleutel heeft geen API-tegoed.",
+      "billingOpenRouter": "Deze {{provider}}-sleutel heeft geen tegoed.",
+      "chatGptAuthInfo": "ChatGPT Plus en Pro werken met inloggen bij ChatGPT, niet met API-sleutels.",
+      "chatGptBillingInfo": "ChatGPT Plus en Pro dekken geen API-gebruik.",
+      "chatGptPlansTitle": "ChatGPT-abonnementen en API-sleutels",
+      "claudeAuthInfo": "Een Claude-abonnement werkt via Claude Code, niet met API-sleutels.",
+      "claudePlansTitle": "Claude-abonnementen en API-sleutels",
+      "editKey": "Sleutel bewerken",
+      "model": "Deze sleutel kan het gekozen model niet gebruiken.",
+      "pickModel": "Kies een ander model"
     }
   },
   "plan": {
@@ -3145,7 +3179,8 @@
       "rateLimitSeconds_other": "De aanvraaglimiet is bereikt. Probeer het over ongeveer {{seconds}} seconden opnieuw.",
       "reauth": "Je aanmelding bij {{provider}} is niet meer geldig. Log opnieuw in om door te gaan.",
       "reauthSetup": "Je aanmelding bij {{provider}} is niet meer geldig. Open Configuratie en log opnieuw in.",
-      "unknown": "Sorry, er is iets misgegaan. Probeer het opnieuw."
+      "unknown": "Sorry, er is iets misgegaan. Probeer het opnieuw.",
+      "keyRateLimited": "Deze sleutel wordt nu beperkt."
     },
     "fallback": {
       "stepLimit": "Ik heb het maximale aantal stappen bereikt bij het verzamelen van gegevens. Vraag me om door te gaan, dan pak ik het op waar ik gebleven was.",

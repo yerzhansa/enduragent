@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "IA do treinador ligada: {{provider}}",
         "training": "Dados de treino ligados: {{source}}",
-        "trainingFiles": "Dados de treino adicionados: ficheiros de voltas"
+        "trainingFiles": "Dados de treino adicionados: ficheiros de voltas",
+        "aiCreditsRanOut": "IA do treinador: {{provider}}, créditos esgotados",
+        "aiFreeBlocked": "IA do treinador: modelo gratuito de {{provider}} bloqueado",
+        "aiKeyFailed": "IA do treinador: a chave de {{provider}} não funciona",
+        "aiNoCredits": "IA do treinador: {{provider}}, ainda sem créditos"
       },
       "rides": {
         "dismiss": "Fechar"
@@ -1424,7 +1428,9 @@
       "sent": "Enviada",
       "signingIn": "A iniciar sessão no {{provider}}",
       "signingInBody": "Conclui o início de sessão no {{provider}} no teu navegador para receberes a minha resposta.",
-      "waiting": "Ainda não enviada · segue quando ligares uma IA"
+      "waiting": "Ainda não enviada · segue quando ligares uma IA",
+      "choice": "Ainda não enviada · aguarda a tua escolha abaixo",
+      "held": "Não enviada · aguarda até a tua IA funcionar"
     },
     "attachment": {
       "activity": "Atividade registada",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "Como está a minha forma esta semana?",
       "rideToday": "O que devo pedalar hoje?",
       "findFtp": "Como descubro o meu FTP?"
+    },
+    "freeModel": {
+      "blocked": "As definições de privacidade de {{provider}} bloqueiam os modelos gratuitos.",
+      "blockedInfo": "Nas definições de privacidade de {{provider}}, permite fornecedores gratuitos que podem registar as tuas mensagens e depois escolhe Tentar enviar a mensagem novamente.",
+      "blockedInfoTitle": "Como permitir modelos gratuitos",
+      "body": "Começa já com o modelo gratuito de {{provider}} ou adiciona créditos para respostas melhores.",
+      "eyebrow": "IA do treinador · {{provider}}",
+      "info": "{{provider}} permite um número limitado de pedidos gratuitos por dia, e uma resposta pode usar vários.",
+      "infoTitle": "Sobre o modelo gratuito de {{provider}}",
+      "inUse": "A usar o modelo gratuito de {{provider}}, que tem um número limitado de pedidos gratuitos por dia.",
+      "openPrivacy": "Abrir definições de privacidade",
+      "titleNeverPaid": "A tua conta de {{provider}} ainda não tem créditos",
+      "titleRanOut": "Os teus créditos de {{provider}} acabaram",
+      "use": "Usar o modelo gratuito"
+    },
+    "keyNotice": {
+      "addApiCredit": "Adicionar crédito de API",
+      "auth": "{{provider}} não aceitou esta chave.",
+      "billing": "Esta chave de {{provider}} não tem crédito de API.",
+      "billingOpenRouter": "Esta chave de {{provider}} não tem créditos.",
+      "chatGptAuthInfo": "O ChatGPT Plus e o Pro usam o início de sessão do ChatGPT, não chaves de API.",
+      "chatGptBillingInfo": "O ChatGPT Plus e o Pro não cobrem a utilização da API.",
+      "chatGptPlansTitle": "Planos do ChatGPT e chaves de API",
+      "claudeAuthInfo": "Uma subscrição do Claude funciona através do Claude Code, não com chaves de API.",
+      "claudePlansTitle": "Planos do Claude e chaves de API",
+      "editKey": "Editar chave",
+      "model": "Esta chave não pode usar o modelo escolhido.",
+      "pickModel": "Escolher outro modelo"
     }
   },
   "plan": {
@@ -2980,7 +3014,8 @@
       "rateLimitSeconds_other": "Limite de pedidos atingido. Tenta novamente dentro de cerca de {{seconds}} segundos.",
       "reauth": "A tua sessão de {{provider}} já não é válida. Inicia sessão novamente para continuar.",
       "reauthSetup": "A tua sessão de {{provider}} já não é válida. Abre a Configuração e inicia sessão novamente.",
-      "unknown": "Desculpa, algo correu mal. Tenta novamente."
+      "unknown": "Desculpa, algo correu mal. Tenta novamente.",
+      "keyRateLimited": "Esta chave está a ser limitada neste momento."
     },
     "fallback": {
       "stepLimit": "Atingi o limite de passos ao reunir os dados. Pede-me para continuar e retomo de onde fiquei.",
