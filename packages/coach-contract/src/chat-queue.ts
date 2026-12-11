@@ -63,7 +63,10 @@ export const ChatQueueSnapshotSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    if (value.hold !== undefined && (value.items.length === 0 || value.retryRequired !== undefined)) {
+    if (
+      value.hold !== undefined &&
+      (value.items.length === 0 || value.retryRequired !== undefined)
+    ) {
       context.addIssue({
         code: "custom",
         path: ["hold"],
