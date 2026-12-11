@@ -1,6 +1,8 @@
+import type { CoachClientCallOptions } from "@enduragent/coach-client";
 import {
   type AttachmentAdmissionReadModel,
   type ChatAttachmentComposerReadModel,
+  type ChatQueueRunResult,
   type CoachDecisionAnswer,
   type CoachDecisionReadModel,
   type PlanChangeIntent,
@@ -84,6 +86,35 @@ export type ChatQueueCall =
       readonly queuedMessageIds: readonly string[];
     }
   | { readonly method: "resumeChatQueue"; readonly queuedMessageIds: readonly string[] };
+
+type ChatQueueCallOptions = CoachClientCallOptions<"resumeChatQueue"> &
+  CoachClientCallOptions<"runQueuedCommand"> &
+  CoachClientCallOptions<"retryQueuedTurn">;
+
+export function callChatQueue(
+  client: DesktopCoachClient,
+  call: ChatQueueCall | undefined,
+  options: ChatQueueCallOptions,
+): Promise<ChatQueueRunResult> | undefined {
+  switch (call?.method) {
+    case "resumeChatQueue":
+      return client.call("resumeChatQueue", { chatId: DESKTOP_CHAT_ID }, options);
+    case "runQueuedCommand":
+      return client.call(
+        "runQueuedCommand",
+        { chatId: DESKTOP_CHAT_ID, queuedMessageId: call.queuedMessageId },
+        options,
+      );
+    case "retryQueuedTurn":
+      return client.call(
+        "retryQueuedTurn",
+        { chatId: DESKTOP_CHAT_ID, claimId: call.claimId },
+        options,
+      );
+    case undefined:
+      return undefined;
+  }
+}
 
 export interface InterruptedQueueOrigin {
   readonly requestKey: number;

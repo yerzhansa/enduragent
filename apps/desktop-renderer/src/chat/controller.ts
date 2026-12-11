@@ -23,6 +23,7 @@ import {
 } from "@enduragent/coach-contract";
 import {
   answerLabel,
+  callChatQueue,
   CHAT_ATTACHMENT_FAILURE_COPY,
   CHAT_CONNECTION_INTERRUPTED_COPY,
   CHAT_DECISION_FAILURE_COPY,
@@ -521,25 +522,7 @@ export function createChatController(input: ChatControllerInput): ChatController
             terminalHadFinal = finalText !== undefined;
           },
         } satisfies CoachClientCallOptions<"chat">;
-        const queuedResult =
-          activeQueueCall?.method === "resumeChatQueue"
-            ? await client.call("resumeChatQueue", { chatId: DESKTOP_CHAT_ID }, callOptions)
-            : activeQueueCall?.method === "runQueuedCommand"
-              ? await client.call(
-                  "runQueuedCommand",
-                  {
-                    chatId: DESKTOP_CHAT_ID,
-                    queuedMessageId: activeQueueCall.queuedMessageId,
-                  },
-                  callOptions,
-                )
-              : activeQueueCall?.method === "retryQueuedTurn"
-                ? await client.call(
-                    "retryQueuedTurn",
-                    { chatId: DESKTOP_CHAT_ID, claimId: activeQueueCall.claimId },
-                    callOptions,
-                  )
-                : undefined;
+        const queuedResult = await callChatQueue(client, activeQueueCall, callOptions);
         const result =
           queuedResult === undefined
             ? await client.call(
