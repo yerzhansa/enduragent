@@ -1122,7 +1122,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "請在下方回覆中選擇。",
         "choose": "選擇 AI",
+        "signingInBelow": "正在下方回覆中登入 {{provider}}。",
         "subtitle": "選擇為教練撰寫回覆的 AI，包括免費選項。",
         "title": "教練 AI"
       },
@@ -1403,6 +1405,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "選擇一個 AI，即可收到我的回覆。",
+      "label": "選擇 AI 以取得回覆",
+      "moreOptions": "更多選項",
+      "sent": "已傳送",
+      "signingIn": "正在登入 {{provider}}",
+      "signingInBody": "請在瀏覽器中完成 {{provider}} 登入，即可收到我的回覆。",
+      "waiting": "尚未傳送 · 連結 AI 後傳送"
+    },
     "attachment": {
       "activity": "已記錄的活動",
       "adding": "正在新增檔案…",
@@ -1565,7 +1576,7 @@
       "responseStopped": "已停止回覆。已產生的部分回覆已保留。",
       "retryMessage": "重試傳送訊息",
       "savedChoice": "已儲存的選擇",
-      "working": "教練正在處理…",
+      "working": "教練正在回覆…",
       "feedbackFailed": "未能傳送該備註。內容仍在輸入框中，請再試一次。",
       "feedbackSent": "謝謝，我們已收到你的備註。",
       "feedbackTooLong": "請將備註控制在 4000 個字元以內。未傳送任何內容。",

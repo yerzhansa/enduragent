@@ -1127,7 +1127,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Valitse se alla olevassa vastauksessa.",
         "choose": "Valitse tekoäly",
+        "signingInBelow": "Kirjaudutaan palveluun {{provider}} alla olevassa vastauksessa.",
         "subtitle": "Valitse valmentajasi vastaukset kirjoittava tekoäly, myös ilmainen vaihtoehto.",
         "title": "Valmentajan tekoäly"
       },
@@ -1413,6 +1415,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Valitse tekoäly, niin saat vastaukseni.",
+      "label": "Valitse tekoäly saadaksesi vastauksen",
+      "moreOptions": "Lisää vaihtoehtoja",
+      "sent": "Lähetetty",
+      "signingIn": "Kirjaudutaan palveluun {{provider}}",
+      "signingInBody": "Viimeistele kirjautuminen palveluun {{provider}} selaimessasi, niin saat vastaukseni.",
+      "waiting": "Ei vielä lähetetty · lähtee, kun yhdistät tekoälyn"
+    },
     "attachment": {
       "activity": "Tallennettu suoritus",
       "adding": "Lisätään tiedostoja…",
@@ -1575,7 +1586,7 @@
       "responseStopped": "Vastaus pysäytetty. Osittainen vastaus säilyy.",
       "retryMessage": "Yritä viestiä uudelleen",
       "savedChoice": "Tallennettu valinta",
-      "working": "Valmentaja työskentelee…",
+      "working": "Valmentaja vastaa…",
       "feedbackFailed": "Viestiä ei voitu lähettää. Se on yhä kentässä — yritä uudelleen.",
       "feedbackSent": "Kiitos — vastaanotimme viestisi.",
       "feedbackTooLong": "Pidä viesti enintään 4000 merkin pituisena. Mitään ei lähetetty.",

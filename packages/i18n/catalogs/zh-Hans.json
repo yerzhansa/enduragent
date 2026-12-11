@@ -1122,7 +1122,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "请在下方回复中选择。",
         "choose": "选择 AI",
+        "signingInBelow": "正在下方回复中登录 {{provider}}。",
         "subtitle": "选择为教练撰写回复的 AI，包括免费选项。",
         "title": "教练 AI"
       },
@@ -1403,6 +1405,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "选择一个 AI，即可收到我的回复。",
+      "label": "选择 AI 以获取回复",
+      "moreOptions": "更多选项",
+      "sent": "已发送",
+      "signingIn": "正在登录 {{provider}}",
+      "signingInBody": "请在浏览器中完成 {{provider}} 登录，即可收到我的回复。",
+      "waiting": "尚未发送 · 连接 AI 后发送"
+    },
     "attachment": {
       "activity": "已记录的活动",
       "adding": "正在添加文件…",
@@ -1565,7 +1576,7 @@
       "responseStopped": "已停止回复。已生成的部分回复已保留。",
       "retryMessage": "重试发送消息",
       "savedChoice": "已保存的选择",
-      "working": "教练正在处理…",
+      "working": "教练正在回复…",
       "feedbackFailed": "未能发送该备注。内容仍在输入框中，请再试一次。",
       "feedbackSent": "谢谢，我们已收到你的备注。",
       "feedbackTooLong": "请将备注控制在 4000 个字符以内。未发送任何内容。",
