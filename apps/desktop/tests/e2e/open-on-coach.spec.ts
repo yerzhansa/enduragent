@@ -133,7 +133,9 @@ test.describe("Coach opens with no setup gate", () => {
     await expect(waiting, "the message waits in Coach").toContainText(REMOVABLE_QUESTION);
     await openOnCoach.shot("waiting-before-remove");
 
-    const remove = waiting.getByRole("button", { name: "Remove queued message 1" });
+    const remove = page
+      .getByRole("log", { name: "Coach conversation" })
+      .getByRole("button", { name: "Remove queued message 1" });
     await expect(
       remove,
       "Remove should be enabled on a waiting message before an AI is connected",
