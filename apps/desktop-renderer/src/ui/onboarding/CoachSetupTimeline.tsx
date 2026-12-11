@@ -15,8 +15,20 @@ const RECEIPT_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   openrouter: "OpenRouter",
 };
 
+export function useCoachProviderName(): (provider: string) => string {
+  const { say } = usePhrasebook();
+  return (provider) => {
+    const fixed = RECEIPT_PROVIDER_NAMES[provider];
+    const label =
+      ONBOARDING_LLM_PROVIDER_LABELS[provider as keyof typeof ONBOARDING_LLM_PROVIDER_LABELS];
+    const message = label === undefined ? null : providerLabelMessage(label);
+    return fixed ?? (message === null ? (label ?? provider) : say(message));
+  };
+}
+
 export function CoachSetupReceipt(props: { readonly receipt: CoachReceipt }): ReactElement {
   const { say } = usePhrasebook();
+  const providerName = useCoachProviderName();
   const { receipt } = props;
   let text: string;
   if (receipt.kind === "training") {
@@ -24,17 +36,17 @@ export function CoachSetupReceipt(props: { readonly receipt: CoachReceipt }): Re
       receipt.source === "intervals" ? COACH_RECEIPT_COPY.intervals : COACH_RECEIPT_COPY.files,
     );
   } else {
-    const fixed = RECEIPT_PROVIDER_NAMES[receipt.provider];
-    const label =
-      ONBOARDING_LLM_PROVIDER_LABELS[
-        receipt.provider as keyof typeof ONBOARDING_LLM_PROVIDER_LABELS
-      ];
-    const message = label === undefined ? null : providerLabelMessage(label);
-    const name = fixed ?? (message === null ? (label ?? receipt.provider) : say(message));
-    text = say(COACH_RECEIPT_COPY.ai(name));
+    const name = providerName(receipt.provider);
+    text = say(
+      receipt.keyFailed ? COACH_RECEIPT_COPY.aiKeyFailed(name) : COACH_RECEIPT_COPY.ai(name),
+    );
   }
   return (
-    <ReceiptRow data-coach-card-receipt={`setup-${receipt.kind}`} role="status">
+    <ReceiptRow
+      data-coach-card-receipt={`setup-${receipt.kind}`}
+      tone={receipt.kind === "ai" && receipt.keyFailed ? "warning" : "success"}
+      role="status"
+    >
       {text}
     </ReceiptRow>
   );

@@ -84,6 +84,7 @@ function stubActions(): ChatActions {
     answerDecision: vi.fn(),
     skipDecision: vi.fn(),
     openOpenRouterCredits: vi.fn(),
+    recheckHeldAi: vi.fn(),
   };
 }
 

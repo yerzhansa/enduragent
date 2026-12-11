@@ -1,4 +1,4 @@
-import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -18,10 +18,77 @@ const repoRoot = resolve(desktopRoot, "../..");
 const RIDE = join(repoRoot, "packages/kernel-node/tests/fixtures/ingest/fallback-cycling.gpx");
 export const STUB_KEY = `sk-${"0".repeat(32)}`;
 export const STUB_REPLY = "Noted.";
+export const SECOND_STUB_KEY = `sk-${"1".repeat(32)}`;
 
 export interface ModelRequest {
   readonly stream: boolean;
   readonly body: string;
+  readonly model: string;
+  readonly rejected: boolean;
+}
+
+export interface StubFailure {
+  readonly status: number;
+  readonly body: object;
+}
+
+export type StubFailureRule = (request: {
+  readonly key: string;
+  readonly model: string;
+}) => StubFailure | null;
+
+export const STUB_FAILURES = {
+  rejectedKey: {
+    status: 401,
+    body: {
+      error: {
+        message: "Authentication Fails, Your api key is invalid",
+        type: "authentication_error",
+        code: "invalid_request_error",
+      },
+    },
+  },
+  openAiNoQuota: {
+    status: 429,
+    body: {
+      error: {
+        message: "You exceeded your current quota, please check your plan and billing details.",
+        type: "insufficient_quota",
+        param: null,
+        code: "insufficient_quota",
+      },
+    },
+  },
+  anthropicNoCredit: {
+    status: 400,
+    body: {
+      type: "error",
+      error: {
+        type: "invalid_request_error",
+        message:
+          "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
+      },
+    },
+  },
+  openRouterNoCredits: {
+    status: 402,
+    body: { error: { message: "Insufficient credits. Add more credits.", code: 402 } },
+  },
+  modelNotFound: {
+    status: 404,
+    body: {
+      error: {
+        message: "The model does not exist or you do not have access to it.",
+        type: "invalid_request_error",
+        code: "model_not_found",
+      },
+    },
+  },
+} as const satisfies Record<string, StubFailure>;
+
+export interface CoachLlm {
+  readonly provider: string;
+  readonly model: string;
 }
 
 export interface OpenOnCoachDesktop {
@@ -34,10 +101,54 @@ export interface OpenOnCoachDesktop {
   shot(name: string): Promise<void>;
   relaunch(): Promise<Page>;
   holdReplies(): () => void;
+  failRequests(rule: StubFailureRule | null): void;
+  openedExternalUrls(): Promise<readonly string[]>;
+  restartCoachAndWindow(): Promise<Page>;
 }
 
 interface ReplyGate {
   current: Promise<void> | null;
+  failure: StubFailureRule | null;
+}
+
+function anthropicReply(model: string, stream: boolean): string {
+  const usage = { input_tokens: 10, output_tokens: 1 };
+  if (!stream) {
+    return JSON.stringify({
+      id: "msg_synthetic",
+      type: "message",
+      role: "assistant",
+      model,
+      content: [{ type: "text", text: "null" }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage,
+    });
+  }
+  const event = (type: string, data: object) =>
+    `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  return [
+    event("message_start", {
+      message: {
+        id: "msg_synthetic",
+        type: "message",
+        role: "assistant",
+        model,
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        usage,
+      },
+    }),
+    event("content_block_start", { index: 0, content_block: { type: "text", text: "" } }),
+    event("content_block_delta", { index: 0, delta: { type: "text_delta", text: STUB_REPLY } }),
+    event("content_block_stop", { index: 0 }),
+    event("message_delta", {
+      delta: { stop_reason: "end_turn", stop_sequence: null },
+      usage: { output_tokens: 1 },
+    }),
+    event("message_stop", {}),
+  ].join("");
 }
 
 function modelReply(model: string, stream: boolean): string {
@@ -77,12 +188,25 @@ function startModelProvider(
         readonly stream?: boolean;
       };
       const stream = parsed.stream === true;
-      requests.push({ stream, body });
+      const model = parsed.model ?? "";
+      const apiKey = request.headers["x-api-key"];
+      const key =
+        typeof apiKey === "string"
+          ? apiKey
+          : (request.headers.authorization?.replace(/^Bearer /u, "") ?? "");
+      const failure = gate.failure?.({ key, model }) ?? null;
+      requests.push({ stream, body, model, rejected: failure !== null });
+      if (failure !== null) {
+        response.writeHead(failure.status, { "content-type": "application/json" });
+        response.end(JSON.stringify(failure.body));
+        return;
+      }
+      const anthropic = request.url?.endsWith("/messages") === true;
       void (stream ? (gate.current ?? Promise.resolve()) : Promise.resolve()).then(() => {
         response.writeHead(200, {
           "content-type": stream ? "text/event-stream" : "application/json",
         });
-        response.end(modelReply(parsed.model ?? "", stream));
+        response.end(anthropic ? anthropicReply(model, stream) : modelReply(model, stream));
       });
     });
   });
@@ -116,6 +240,11 @@ function isolatedEnvironment(
     "LLM_PROVIDER",
     "LLM_MODEL",
     "LLM_BASE_URL",
+    "OPENAI_API_KEY",
+    "OPENAI_BASE_URL",
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_BASE_URL",
+    "OPENROUTER_API_KEY",
   ]) {
     delete environment[key];
   }
@@ -166,8 +295,9 @@ async function dropRideFile(page: Page, path: string): Promise<void> {
   }
 }
 
-export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
-  openOnCoach: async ({ playwright }, use, testInfo) => {
+export const test = base.extend<{ coachLlm: CoachLlm; openOnCoach: OpenOnCoachDesktop }>({
+  coachLlm: [{ provider: "deepseek", model: "deepseek-v4-flash" }, { option: true }],
+  openOnCoach: async ({ playwright, coachLlm }, use, testInfo) => {
     const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
     const scratch = await mkdtemp(join(temporaryRoot, "enduragent-open-on-coach-"));
     const athleteHome = join(scratch, "h");
@@ -179,7 +309,7 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
     const recentRide = join(scratch, "recent-ride.tcx");
     await writeFile(recentRide, recentRideTcx(Date.now()));
     const modelRequests: ModelRequest[] = [];
-    const gate: ReplyGate = { current: null };
+    const gate: ReplyGate = { current: null, failure: null };
     const provider = await startModelProvider(modelRequests, gate);
     await writeFile(
       join(athleteHome, "config", "config.yaml"),
@@ -187,8 +317,8 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
         "data_source: store",
         `data_dir: ${JSON.stringify(athleteHome)}`,
         "llm:",
-        "  provider: deepseek",
-        "  model: deepseek-v4-flash",
+        `  provider: ${coachLlm.provider}`,
+        `  model: ${JSON.stringify(coachLlm.model)}`,
         "  api_key: ''",
         `  base_url: ${JSON.stringify(provider.url)}`,
         "intervals:",
@@ -205,6 +335,8 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
     const environment = isolatedEnvironment(athleteHome, userData, {
       ...usageEventsEnv(worker),
       ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: authorizeLog,
+      OPENAI_BASE_URL: `${provider.url}/v1`,
+      ANTHROPIC_BASE_URL: `${provider.url}/v1`,
     });
     const messages: string[] = [];
     let application: ElectronApplication | undefined;
@@ -225,6 +357,13 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
         timeout: 45_000,
       });
       applicationProcess = application.process();
+      await application.evaluate(({ shell }) => {
+        const opened: string[] = [];
+        Object.assign(globalThis, { openedExternalUrls: opened });
+        shell.openExternal = async (url) => {
+          opened.push(url);
+        };
+      });
       applicationProcess.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
       const opened = await application.firstWindow({ timeout: 45_000 });
       opened.on("console", (message) =>
@@ -275,6 +414,54 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
             gate.current = null;
             release();
           };
+        },
+        failRequests: (rule) => {
+          gate.failure = rule;
+        },
+        openedExternalUrls: async () => [
+          ...((await application?.evaluate(
+            () => (globalThis as { openedExternalUrls?: string[] }).openedExternalUrls,
+          )) ?? []),
+          ...(await readFile(authorizeLog, "utf8").catch(() => ""))
+            .split("\n")
+            .filter((line) => line.length > 0),
+        ],
+        restartCoachAndWindow: async () => {
+          if (application === undefined || page === undefined) {
+            throw new Error("The desktop app is not running.");
+          }
+          const coach = await application.evaluate(
+            ({ app }) =>
+              app
+                .getAppMetrics()
+                .find((metric) => metric.type === "Utility" && metric.name === "enduragent serve")
+                ?.pid,
+          );
+          if (coach === undefined) throw new Error("The coach process is not running.");
+          process.kill(coach, "SIGKILL");
+          await expect
+            .poll(
+              () =>
+                application?.evaluate(
+                  ({ app }, previous) =>
+                    app
+                      .getAppMetrics()
+                      .some(
+                        (metric) =>
+                          metric.type === "Utility" &&
+                          metric.name === "enduragent serve" &&
+                          metric.pid !== previous,
+                      ),
+                  coach,
+                ),
+              { timeout: 30_000 },
+            )
+            .toBe(true);
+          await page.reload();
+          await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+            timeout: 45_000,
+          });
+          return page;
         },
         relaunch: async () => {
           await close();

@@ -246,6 +246,18 @@ describe("model unavailable", () => {
     ).toBe("unknown");
   });
 
+  it("classifies a provider's 404 error body as model_unavailable", () => {
+    expect(
+      classifyFailure(
+        providerError({
+          statusCode: 404,
+          body: { error: { code: 404, message: "No endpoints found for acme/retired." } },
+        }),
+        "openrouter",
+      ),
+    ).toBe("model_unavailable");
+  });
+
   it.each([400, 404])(
     "classifies a %i with the model_not_found code or type, parsed or raw, as model_unavailable",
     (statusCode) => {
@@ -263,8 +275,12 @@ describe("model unavailable", () => {
     const body = { type: "error", error: { type: "not_found_error", message: "model: retired" } };
     const error = providerError({ statusCode: 404, body });
     expect(classifyFailure(error, "anthropic")).toBe("model_unavailable");
-    expect(classifyFailure(error, "openrouter")).toBe("unknown");
-    expect(classifyFailure(error)).toBe("unknown");
+    expect(classifyFailure(providerError({ statusCode: 400, body }), "anthropic")).toBe(
+      "model_unavailable",
+    );
+    expect(classifyFailure(providerError({ statusCode: 400, body }), "openrouter")).toBe(
+      "invalid_request",
+    );
   });
 
   it("keeps other 400s as an invalid request or an overflow", () => {
@@ -321,9 +337,14 @@ describe("OpenAI billing limits on a 429", () => {
     expect(classifyFailure(apiError(429), "openai")).toBe("rate_limit");
   });
 
+  it("classifies the no-quota 429 as payment_required when the route is unknown", () => {
+    const error = providerError({ statusCode: 429, body: quota });
+    expect(classifyFailure(error)).toBe("payment_required");
+    expect(classifyAgentError(error).kind).toBe("unknown");
+  });
+
   it("keeps the same 429 a rate limit on every other route", () => {
     const error = providerError({ statusCode: 429, body: quota });
-    expect(classifyFailure(error)).toBe("rate_limit");
     expect(classifyFailure(error, "deepseek")).toBe("rate_limit");
     expect(classifyFailure(error, "openrouter")).toBe("rate_limit");
   });
@@ -397,5 +418,75 @@ describe("OpenRouter free data policy", () => {
       athleteMessage: "Sorry, something went wrong. Please try again.",
       recoveryUrl: OPENROUTER_PRIVACY_SETTINGS_URL,
     });
+  });
+});
+
+describe("Board 5b key failure rows", () => {
+  const anthropicCredit = {
+    type: "error",
+    error: {
+      type: "invalid_request_error",
+      message:
+        "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
+    },
+  };
+  const rows: readonly {
+    readonly row: string;
+    readonly provider: Parameters<typeof classifyFailure>[1];
+    readonly error: unknown;
+    readonly failure: ReturnType<typeof classifyFailure>;
+  }[] = [
+    { row: "OpenAI auth 401", provider: "openai", error: apiError(401), failure: "auth" },
+    { row: "OpenAI auth 403", provider: "openai", error: apiError(403), failure: "auth" },
+    {
+      row: "OpenAI billing 402",
+      provider: "openai",
+      error: apiError(402),
+      failure: "payment_required",
+    },
+    {
+      row: "OpenAI billing 429 insufficient_quota",
+      provider: "openai",
+      error: providerError({
+        statusCode: 429,
+        body: { error: { type: "insufficient_quota", code: "insufficient_quota" } },
+      }),
+      failure: "payment_required",
+    },
+    { row: "Anthropic auth 401", provider: "anthropic", error: apiError(401), failure: "auth" },
+    {
+      row: "Anthropic billing, credit balance too low",
+      provider: "anthropic",
+      error: providerError({ statusCode: 400, body: anthropicCredit }),
+      failure: "payment_required",
+    },
+    {
+      row: "OpenRouter key billing 402",
+      provider: "openrouter",
+      error: apiError(402),
+      failure: "payment_required",
+    },
+    {
+      row: "any key, model 404",
+      provider: "deepseek",
+      error: providerError({
+        statusCode: 404,
+        body: { error: { message: "Model Not Exist", type: "invalid_request_error" } },
+      }),
+      failure: "model_unavailable",
+    },
+    { row: "any key, rate 429", provider: "deepseek", error: apiError(429), failure: "rate_limit" },
+  ];
+
+  it.each(rows)("classifies $row as $failure", ({ provider, error, failure }) => {
+    expect(classifyFailure(error, provider)).toBe(failure);
+  });
+
+  it("does not call a quota failure a rate limit outside the desktop Coach", () => {
+    const quota = providerError({
+      statusCode: 429,
+      body: { error: { type: "insufficient_quota", code: "insufficient_quota" } },
+    });
+    expect(classifyAgentError(quota).kind).not.toBe("rate_limit");
   });
 });

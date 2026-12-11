@@ -127,6 +127,7 @@ describe("engine scaffold", () => {
       "splitHistoryByBudget",
       "transportForProvider",
       "truncateUtf16Safe",
+      "turnFailureKind",
       "unionProvenance",
       "unwrapBoundToolResult",
       "validateListRange",

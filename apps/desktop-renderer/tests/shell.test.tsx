@@ -84,6 +84,7 @@ function stubActions(): ChatActions {
     retryMigration: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
+    recheckHeldAi: vi.fn(),
     answerDecision: vi.fn(),
     skipDecision: vi.fn(),
     retryDecision: vi.fn(),

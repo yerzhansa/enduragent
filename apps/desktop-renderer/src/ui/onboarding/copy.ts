@@ -647,6 +647,7 @@ export const COACH_AI_PICKER_COPY = {
 
 export const COACH_RECEIPT_COPY = {
   ai: (provider: string): Message => msg("setup.coach.receipt.ai", { provider }),
+  aiKeyFailed: (provider: string): Message => msg("setup.coach.receipt.aiKeyFailed", { provider }),
   intervals: msg("setup.coach.receipt.training", { source: "intervals.icu" }),
   files: msg("setup.coach.receipt.trainingFiles"),
 } as const;

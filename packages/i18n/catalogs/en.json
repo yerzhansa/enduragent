@@ -373,7 +373,8 @@
       "sent": "Sent",
       "signingIn": "Signing in to {{provider}}",
       "signingInBody": "Finish signing in with {{provider}} in your browser to get my reply.",
-      "waiting": "Not sent yet · sends when you connect an AI"
+      "waiting": "Not sent yet · sends when you connect an AI",
+      "held": "Not sent · waits until your AI works"
     },
     "attachment": {
       "activity": "Recorded activity",
@@ -1196,6 +1197,20 @@
       "reviewDraft": "Review Draft",
       "showContext": "Show training context",
       "title": "Coach"
+    },
+    "keyNotice": {
+      "auth": "{{provider}} didn’t accept this key.",
+      "billing": "This {{provider}} key has no API credit.",
+      "billingOpenRouter": "This {{provider}} key has no credits.",
+      "model": "This key can’t use the chosen model.",
+      "chatGptPlansTitle": "ChatGPT plans and API keys",
+      "chatGptAuthInfo": "ChatGPT Plus and Pro use ChatGPT sign-in, not API keys.",
+      "chatGptBillingInfo": "ChatGPT Plus and Pro don’t cover API use.",
+      "claudePlansTitle": "Claude plans and API keys",
+      "claudeAuthInfo": "A Claude subscription works through Claude Code, not API keys.",
+      "editKey": "Edit key",
+      "addApiCredit": "Add API credit",
+      "pickModel": "Pick another model"
     }
   },
   "cli": {
@@ -1381,7 +1396,8 @@
       "rateLimitSeconds_other": "Rate limited — please try again in ~{{seconds}} seconds.",
       "reauth": "Your {{provider}} sign-in is no longer valid. Sign in again to continue.",
       "reauthSetup": "Your {{provider}} sign-in is no longer valid. Open Setup and sign in again.",
-      "unknown": "Sorry, something went wrong. Please try again."
+      "unknown": "Sorry, something went wrong. Please try again.",
+      "keyRateLimited": "This key is being limited right now."
     },
     "fallback": {
       "stepLimit": "I ran out of steps gathering data — ask me to continue and I'll pick up where I left off.",
@@ -2822,7 +2838,8 @@
       "receipt": {
         "ai": "Coach AI connected: {{provider}}",
         "training": "Training data connected: {{source}}",
-        "trainingFiles": "Training data added: ride files"
+        "trainingFiles": "Training data added: ride files",
+        "aiKeyFailed": "Coach AI: {{provider}} key not working"
       },
       "rides": {
         "dismiss": "Dismiss"

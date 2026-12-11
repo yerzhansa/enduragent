@@ -50,7 +50,7 @@ only the fields listed here:
 | `app_opened` | Terminal app, bot |
 | `conversation_started` | Bot: a new chat, or `/start` |
 | `message_sent` (a count, never the text) | Terminal app, bot |
-| `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed) | Terminal app, bot |
+| `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed, and for a failed reply what kind of failure: auth, billing, model, rate, network, data policy or other) | Terminal app, bot |
 | `change_set_decided` (approved or rejected, number of workouts) | Terminal app, bot |
 | `telegram_paired` | Bot: when `setup`, the bot's first start or `add-sender` adds a Telegram user to the allowlist |
 | `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`) | Bot: an allowed user sends a command |
@@ -74,7 +74,7 @@ fields listed here:
 | Where | Events |
 | --- | --- |
 | Whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
-| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `plan_creation_step_reached` (the step of making a new Plan you reached: goal, week, limits, or draft); `plan_creation_week_accepted` (you accepted your usual week, and where it came from: history, preference, preset, or athlete); `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
+| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed, and for a failed reply what kind of failure: auth, billing, model, rate, network, data policy or other); `plan_created`; `plan_creation_step_reached` (the step of making a new Plan you reached: goal, week, limits, or draft); `plan_creation_week_accepted` (you accepted your usual week, and where it came from: history, preference, preset, or athlete); `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
 | Calendar | `page_opened`; `plan_created`; `change_set_decided`; `life_happened_applied` (the "Life happened" option you used on today's workout: `only-45-min`, `cant-ride` or `tired-or-sick`; never the workout or its duration); `life_happened_undone` (you undid it); `keep_it_easy_decided` (you started or ended-early "Keep it easy until I feel better") |
 | Activity review | `page_opened`; `activity_review_opened` |
 | Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |

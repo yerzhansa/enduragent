@@ -5,6 +5,7 @@ import {
   LlmProviderSchema,
   parseUsageEventBody,
   TELEGRAM_COMMANDS,
+  TurnFailureKindSchema,
   USAGE_EVENT_NAMES,
   USAGE_EVENT_PAGES,
   USAGE_EVENT_SURFACES,
@@ -19,7 +20,7 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "44eb31f34bf719f17949746a4c6088187fbed580c63dc68c0ed957a3e5a6b34b";
+const LOCKED_WORKER_SHA256 = "d479ae03a61095a1545ad4ef8e591a50b96ab0b5b9760c06f833b9e582109a18";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -97,6 +98,20 @@ function sampleEvents(): UsageEvent[] {
         outcome: "stopped",
       },
     },
+    ...TurnFailureKindSchema.extract(["auth", "data_policy"]).options.map(
+      (error_kind): UsageEvent => ({
+        name: "coach_reply_finished",
+        properties: {
+          provider: "openai",
+          model: "custom",
+          input_tokens: 0,
+          output_tokens: 0,
+          duration_ms: 900,
+          outcome: "failed",
+          error_kind,
+        },
+      }),
+    ),
     { name: "plan_created" },
     ...(["goal", "week", "limits", "draft"] as const).map((step): UsageEvent => ({
       name: "plan_creation_step_reached",

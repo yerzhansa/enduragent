@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LifeHappenedOptionSchema } from "./life-happened.js";
 import { LlmProviderSchema } from "./llm-provider.js";
+import { TurnFailureKindSchema } from "./turn-event.js";
 
 export const USAGE_EVENTS_ENDPOINT = "https://events.enduragent.icu/v1/events" as const;
 export const USAGE_EVENT_MAX_BODY_BYTES = 1024;
@@ -65,14 +66,20 @@ export const UsageEventPropertySchemas = {
   intervals_connected: NoProperties,
   conversation_started: NoProperties,
   message_sent: NoProperties,
-  coach_reply_finished: z.strictObject({
-    provider: LlmProviderSchema,
-    model: UsageEventModelSchema,
-    input_tokens: boundedCount(100_000_000),
-    output_tokens: boundedCount(100_000_000),
-    duration_ms: boundedCount(86_400_000),
-    outcome: z.enum(["completed", "stopped", "failed"]),
-  }),
+  coach_reply_finished: z
+    .strictObject({
+      provider: LlmProviderSchema,
+      model: UsageEventModelSchema,
+      input_tokens: boundedCount(100_000_000),
+      output_tokens: boundedCount(100_000_000),
+      duration_ms: boundedCount(86_400_000),
+      outcome: z.enum(["completed", "stopped", "failed"]),
+      error_kind: TurnFailureKindSchema.optional(),
+    })
+    .refine((value) => value.error_kind === undefined || value.outcome === "failed", {
+      path: ["error_kind"],
+      message: "error_kind belongs only to a failed reply",
+    }),
   plan_created: NoProperties,
   plan_creation_step_reached: z.strictObject({
     step: z.enum(["goal", "week", "limits", "draft"]),

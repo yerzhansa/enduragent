@@ -552,6 +552,33 @@ describe("ChatQueueStore waiting messages", () => {
     });
   });
 
+  it("NoMessageLost: a hold kind this build does not know is dropped, so a rollback can still read the queue", () => {
+    const { root, path } = store();
+    writeFileSync(
+      path,
+      `${JSON.stringify({
+        schemaVersion: 3,
+        revision: 2,
+        items: [
+          {
+            queuedMessageId: "queued-1",
+            submissionId: "submission-1",
+            messageId: "message-1",
+            text: "Held by a newer build",
+            kind: "ordinary",
+            attachmentIds: [],
+          },
+        ],
+        hold: { kind: "held-by-a-newer-build", reason: "unknown" },
+      })}\n`,
+      { mode: 0o600 },
+    );
+
+    const read = new ChatQueueStore(root).get("desktop");
+    expect(read.items.map((item) => item.text)).toEqual(["Held by a newer build"]);
+    expect(read.hold).toBeUndefined();
+  });
+
   it("OneMessageSentEvent: a message saved before the update is not counted again", () => {
     const { root, path } = store();
     writeFileSync(

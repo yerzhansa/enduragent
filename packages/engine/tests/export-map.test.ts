@@ -112,6 +112,7 @@ describe("engine public export surface", () => {
       "splitHistoryByBudget",
       "transportForProvider",
       "truncateUtf16Safe",
+      "turnFailureKind",
       "unionProvenance",
       "unwrapBoundToolResult",
       "validateListRange",

@@ -100,13 +100,28 @@ export function setupReady(state: Pick<EnduragentState, "onboarding" | "settings
   );
 }
 
+export function heldAiRecheckDue(
+  state: Pick<EnduragentState, "onboarding" | "chat">,
+  previous: Pick<EnduragentState, "onboarding" | "chat">,
+): boolean {
+  const surface = state.onboarding;
+  return (
+    state.chat.queueHold?.kind === "ai-failed" &&
+    previous.onboarding.wizard.busy &&
+    !surface.wizard.busy &&
+    surface.lastCommit === "provider" &&
+    surface.wizard.fixedError === null &&
+    surface.readiness.provider
+  );
+}
+
 export function chatResumeDue(
   state: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
   previous: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
 ): boolean {
   if (!setupReady(state)) return false;
   if (!setupReady(previous)) return true;
-  return state.onboarding !== previous.onboarding && state.chat.queueHold?.kind === "no-ai";
+  return state.onboarding !== previous.onboarding && state.chat.queueHold !== null;
 }
 
 function aiConnection(surface: OnboardingSurfaceState): CoachAiConnection {

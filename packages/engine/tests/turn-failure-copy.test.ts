@@ -84,11 +84,18 @@ describe("turn failure copy", () => {
     });
   });
 
-  it("keeps the existing copy for the other failures", () => {
+  it("says an API key is being limited (Board 5b) and keeps today's copy for sign-ins", () => {
     expect(shown("rate_limit", "openai")).toEqual({
+      kind: "rate_limit",
+      text: "This key is being limited right now.",
+    });
+    expect(shown("rate_limit", "openai-codex")).toEqual({
       kind: "rate_limit",
       text: "Rate limited — please try again shortly.",
     });
+  });
+
+  it("keeps the existing copy for the other failures", () => {
     expect(shown("network", "deepseek").kind).toBe("provider-down");
     for (const failure of ["budget", "overflow", "invalid_request", "unknown"] as const) {
       expect(shown(failure, "anthropic")).toEqual(GENERIC);

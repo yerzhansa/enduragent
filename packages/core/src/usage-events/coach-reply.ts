@@ -4,7 +4,7 @@ import {
   type ResolvedModelProfile,
   type UsageEvent,
 } from "@enduragent/coach-contract";
-import type { UsageLedgerLine, UsagePort } from "@enduragent/engine";
+import { turnFailureKind, type UsageLedgerLine, type UsagePort } from "@enduragent/engine";
 
 const MAX_TOKENS = 100_000_000;
 const MAX_DURATION_MS = 86_400_000;
@@ -23,6 +23,10 @@ export function coachReplyFinishedEvent(
   if (!provider.success) return undefined;
   const inCatalog =
     chat.kind === "catalog" && chat.provider === provider.data && chat.model === line.model;
+  const outcome =
+    line.outcome === "ok" ? "completed" : line.errorClass === "aborted" ? "stopped" : "failed";
+  const errorKind =
+    outcome === "failed" ? (turnFailureKind(line.errorClass ?? "unknown") ?? "other") : null;
   return {
     name: "coach_reply_finished",
     properties: {
@@ -31,8 +35,8 @@ export function coachReplyFinishedEvent(
       input_tokens: bounded(line.inputTokens, MAX_TOKENS),
       output_tokens: bounded(line.outputTokens, MAX_TOKENS),
       duration_ms: bounded(line.durationMs, MAX_DURATION_MS),
-      outcome:
-        line.outcome === "ok" ? "completed" : line.errorClass === "aborted" ? "stopped" : "failed",
+      outcome,
+      ...(errorKind === null ? {} : { error_kind: errorKind }),
     },
   };
 }

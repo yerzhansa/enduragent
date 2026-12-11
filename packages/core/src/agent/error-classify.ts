@@ -108,7 +108,8 @@ export function classifyAgentError(
       return assertNever(refreshFailureReason);
   }
 
-  if (isRateLimitError(err)) {
+  const failure = classifyFailure(err);
+  if (isRateLimitError(err) && failure !== "payment_required") {
     return rateLimited(err, format);
   }
 
@@ -128,7 +129,6 @@ export function classifyAgentError(
     };
   }
 
-  const failure = classifyFailure(err);
   switch (failure) {
     case "reauth":
       return {

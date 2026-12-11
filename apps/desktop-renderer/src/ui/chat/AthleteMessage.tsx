@@ -8,6 +8,7 @@ import { highlightText, type SearchHighlight } from "./search-marks";
 
 export const ATHLETE_CAPTION_COPY = {
   waiting: msg("chat.aiNeeded.waiting"),
+  held: msg("chat.aiNeeded.held"),
   sent: msg("chat.aiNeeded.sent"),
 } as const;
 
@@ -23,12 +24,12 @@ export function AthleteMessage(props: {
 }
 
 export function CaptionedAthleteMessage(props: {
-  readonly caption: "waiting" | "sent";
+  readonly caption: keyof typeof ATHLETE_CAPTION_COPY;
   readonly action?: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
   const { say } = usePhrasebook();
-  const waiting = props.caption === "waiting";
+  const waiting = props.caption !== "sent";
   return (
     <div className="grid justify-items-end gap-1" data-athlete-caption={props.caption}>
       {props.children}

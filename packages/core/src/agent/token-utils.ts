@@ -136,6 +136,10 @@ function streamErrorPart(err: unknown): { code?: unknown; message?: unknown } | 
   return typeof err === "object" && err !== null && !(err instanceof Error) ? err : undefined;
 }
 
+function mentionsAnyDataPolicy(text: unknown): boolean {
+  return typeof text === "string" && text.toLowerCase().includes("data policy");
+}
+
 function mentionsDataPolicy(text: unknown): boolean {
   if (typeof text !== "string") return false;
   const lower = text.toLowerCase();
@@ -158,9 +162,19 @@ function isOpenAiBillingLimit(err: APICallError): boolean {
   return body?.type === "insufficient_quota" || OPENAI_BILLING_LIMIT_CODES.has(body?.code);
 }
 
+function isAnthropicCreditBalanceError(err: APICallError): boolean {
+  if (err.statusCode !== 400) return false;
+  const message = providerErrorBody(err)?.message;
+  return typeof message === "string" && message.toLowerCase().includes("credit balance is too low");
+}
+
 export function isPaymentRequiredError(err: unknown, provider?: LlmProvider): boolean {
   if (APICallError.isInstance(err)) {
-    return err.statusCode === 402 || (provider === "openai" && isOpenAiBillingLimit(err));
+    return (
+      err.statusCode === 402 ||
+      ((provider === undefined || provider === "openai") && isOpenAiBillingLimit(err)) ||
+      isAnthropicCreditBalanceError(err)
+    );
   }
   return PAYMENT_REQUIRED_STREAM_CODES.has(streamErrorPart(err)?.code);
 }
@@ -181,7 +195,18 @@ export function isModelUnavailableError(err: unknown, provider?: LlmProvider): b
   if (!APICallError.isInstance(err)) return false;
   const body = providerErrorBody(err);
   if (body?.code === "model_not_found" || body?.type === "model_not_found") return true;
-  return provider === "anthropic" && body?.type === "not_found_error";
+  if (provider === "anthropic" && body?.type === "not_found_error") return true;
+  return (
+    err.statusCode === 404 &&
+    namesMissingModel(body?.message) &&
+    ![body?.message, err.responseBody, err.message].some(mentionsAnyDataPolicy)
+  );
+}
+
+function namesMissingModel(text: unknown): boolean {
+  if (typeof text !== "string") return false;
+  const lower = text.toLowerCase();
+  return lower.includes("model") || lower.includes("no endpoints found");
 }
 
 export function isInvalidRequestError(err: unknown): boolean {

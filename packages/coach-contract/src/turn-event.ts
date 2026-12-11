@@ -19,6 +19,24 @@ export const TurnErrorClassSchema = z.enum([
 ]);
 export type TurnErrorClass = z.infer<typeof TurnErrorClassSchema>;
 
+export const TurnFailureKindSchema = z.enum([
+  "auth",
+  "billing",
+  "model",
+  "rate",
+  "network",
+  "data_policy",
+  "other",
+]);
+export type TurnFailureKind = z.infer<typeof TurnFailureKindSchema>;
+
+export const HeldTurnFailureKindSchema = TurnFailureKindSchema.extract([
+  "auth",
+  "billing",
+  "model",
+]);
+export type HeldTurnFailureKind = z.infer<typeof HeldTurnFailureKindSchema>;
+
 export const AgentErrorKindSchema = z.enum([
   "rate_limit",
   "provider-auth",

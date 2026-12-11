@@ -19,6 +19,7 @@ import {
   CHAT_ATTACHMENT_LIMITS,
   ChatQueueHoldSchema,
   ChatQueueSnapshotSchema,
+  type AiFailedHold,
   type ChatQueueHold,
   type ChatQueueSnapshot,
   type QueuedChatMessage,
@@ -187,7 +188,19 @@ function emptyQueue(): StoredQueue {
   return { schemaVersion: 3, revision: 0, items: [] };
 }
 
-function parseStoredQueue(value: unknown): StoredQueue {
+const KNOWN_HOLD_KINDS: ReadonlySet<string> = new Set(
+  ChatQueueHoldSchema.options.map((option) => option.shape.kind.value),
+);
+
+function withoutUnknownHold(value: unknown): unknown {
+  if (typeof value !== "object" || value === null || !("hold" in value)) return value;
+  const { hold, ...rest } = value;
+  const kind = typeof hold === "object" && hold !== null && "kind" in hold ? hold.kind : null;
+  return typeof kind === "string" && !KNOWN_HOLD_KINDS.has(kind) ? rest : value;
+}
+
+function parseStoredQueue(stored: unknown): StoredQueue {
+  const value = withoutUnknownHold(stored);
   const current = StoredQueueSchema.safeParse(value);
   if (current.success) return current.data;
   const previous = StoredQueueV2Schema.safeParse(value);
@@ -349,6 +362,14 @@ export class ChatQueueStore {
       revision: state.revision + 1,
       ...(hold === null ? {} : { hold }),
     });
+  }
+
+  releaseWithHold(chatId: string, claimId: string, hold: AiFailedHold): ChatQueueSnapshot {
+    const state = this.read(chatId);
+    if (state.claim?.claimId !== claimId)
+      throw new Error("The queue claim changed before it was released.");
+    const { claim: _claim, ...rest } = state;
+    return this.commit(chatId, { ...rest, revision: state.revision + 1, hold });
   }
 
   markSent(chatId: string, claimId: string): number {

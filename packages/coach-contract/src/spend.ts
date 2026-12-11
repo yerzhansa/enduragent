@@ -23,9 +23,13 @@ export type SpendCapRefusal = z.infer<typeof SpendCapRefusalSchema>;
 export const NoAiRefusalSchema = z.object({ kind: z.literal("no-ai") }).strict();
 export type NoAiRefusal = z.infer<typeof NoAiRefusalSchema>;
 
+export const AiFailedRefusalSchema = z.object({ kind: z.literal("ai-failed") }).strict();
+export type AiFailedRefusal = z.infer<typeof AiFailedRefusalSchema>;
+
 export const TurnRefusalSchema = z.discriminatedUnion("kind", [
   SpendCapRefusalSchema,
   NoAiRefusalSchema,
+  AiFailedRefusalSchema,
 ]);
 export type TurnRefusal = z.infer<typeof TurnRefusalSchema>;
 

@@ -1,11 +1,5 @@
 import type { CoachClientCallOptions, CoachClientTerminalEnvelope } from "@enduragent/coach-client";
-import {
-  CoachClientCallAbortedError,
-  CoachClientCallTimeoutError,
-  CoachClientDisconnectedError,
-  CoachClientProtocolError,
-  CoachRpcRemoteError,
-} from "@enduragent/coach-client";
+import { CoachClientProtocolError, CoachRpcRemoteError } from "@enduragent/coach-client";
 import {
   PlanChangeIntentSchema,
   parseFeedbackCommand,
@@ -36,6 +30,7 @@ import {
   CHAT_QUEUE_LOAD_FAILURE_COPY,
   CHAT_QUEUE_REMOVE_FAILURE_COPY,
   CHAT_RESPONSE_STOPPED_COPY,
+  connectionLost,
   DROPPED_ATTACHMENT_ADMISSION_TIMEOUT_MS,
   FEEDBACK_FAILED_COPY,
   FEEDBACK_SENT_COPY,
@@ -65,6 +60,7 @@ import {
   type QueuedRetry,
   unansweredDrainAction,
   unfinishedDecision,
+  waitsForAi,
 } from "./controller-helpers";
 import { previewPlanChange, applyPlanChange } from "./plan-change-rpc";
 import { createPlanCreationFlow } from "./plan-creation-flow";
@@ -154,6 +150,7 @@ export function createChatController(input: ChatControllerInput): ChatController
   let initialized = false;
   let stalledDrainHeadId: string | null = null;
   let noAiRefused = false;
+  let recheckHeldAi = false;
   let activeDrainTask: Promise<void> | undefined;
   const bootProbes = idleBootProbes();
   let epoch = 0;
@@ -353,6 +350,12 @@ export function createChatController(input: ChatControllerInput): ChatController
             ? undefined
             : { requestKey, call: immutableQueueOrigin };
       };
+      const interruptRun = (copy: string): void => {
+        retryClient = client;
+        retryReconnect = true;
+        preserveInterruptedQueueOrigin();
+        reduce({ type: "interrupt", requestKey, copy });
+      };
       const failProtocol = (): void => {
         if (protocolFault) return;
         protocolFault = true;
@@ -540,7 +543,7 @@ export function createChatController(input: ChatControllerInput): ChatController
         ) {
           interruptedQueueOrigin = undefined;
           const headId = state.queued[0]?.id;
-          if (queuedResult.refusal?.kind === "no-ai") {
+          if (waitsForAi(queuedResult.refusal)) {
             noAiRefused = true;
           } else if (
             headId !== undefined &&
@@ -559,10 +562,7 @@ export function createChatController(input: ChatControllerInput): ChatController
             finalText !== undefined ||
             result.text !== interruptedText
           ) {
-            retryClient = client;
-            retryReconnect = true;
-            preserveInterruptedQueueOrigin();
-            reduce({ type: "interrupt", requestKey, copy: CHAT_PROTOCOL_FAILURE_COPY });
+            interruptRun(CHAT_PROTOCOL_FAILURE_COPY);
             return;
           }
           retryClient = undefined;
@@ -578,11 +578,8 @@ export function createChatController(input: ChatControllerInput): ChatController
             !("result" in terminal) ||
             finalText !== undefined
           ) {
-            retryClient = client;
-            retryReconnect = true;
             decision = null;
-            preserveInterruptedQueueOrigin();
-            reduce({ type: "interrupt", requestKey, copy: CHAT_PROTOCOL_FAILURE_COPY });
+            interruptRun(CHAT_PROTOCOL_FAILURE_COPY);
             return;
           }
           interruptedQueueOrigin = undefined;
@@ -598,17 +595,11 @@ export function createChatController(input: ChatControllerInput): ChatController
           !("text" in result) ||
           result.text !== finalText
         ) {
-          retryClient = client;
-          retryReconnect = true;
-          preserveInterruptedQueueOrigin();
-          reduce({ type: "interrupt", requestKey, copy: CHAT_PROTOCOL_FAILURE_COPY });
+          interruptRun(CHAT_PROTOCOL_FAILURE_COPY);
           return;
         }
         if (!/\S/u.test(finalText)) {
-          retryClient = client;
-          retryReconnect = true;
-          preserveInterruptedQueueOrigin();
-          reduce({ type: "interrupt", requestKey, copy: CHAT_EMPTY_RESPONSE_COPY });
+          interruptRun(CHAT_EMPTY_RESPONSE_COPY);
           return;
         }
         interruptedQueueOrigin = undefined;
@@ -627,20 +618,13 @@ export function createChatController(input: ChatControllerInput): ChatController
             applyQueueSnapshot(await queueClient.call("getChatQueue", { chatId: DESKTOP_CHAT_ID }));
           });
         }
-        if (protocolFault || error instanceof CoachClientProtocolError) {
-          retryClient = client;
-          retryReconnect = true;
-          preserveInterruptedQueueOrigin();
-          reduce({ type: "interrupt", requestKey, copy: CHAT_PROTOCOL_FAILURE_COPY });
-        } else if (
-          error instanceof CoachClientDisconnectedError ||
-          error instanceof CoachClientCallTimeoutError ||
-          error instanceof CoachClientCallAbortedError
-        ) {
-          retryClient = client;
-          retryReconnect = true;
-          preserveInterruptedQueueOrigin();
-          reduce({ type: "interrupt", requestKey, copy: CHAT_CONNECTION_INTERRUPTED_COPY });
+        if (state.hold?.kind === "ai-failed") {
+          interruptedQueueOrigin = undefined;
+          reduce({ type: "discard-submission", requestKey });
+        } else if (protocolFault || error instanceof CoachClientProtocolError) {
+          interruptRun(CHAT_PROTOCOL_FAILURE_COPY);
+        } else if (connectionLost(error)) {
+          interruptRun(CHAT_CONNECTION_INTERRUPTED_COPY);
         } else {
           interruptedQueueOrigin = undefined;
           const headId = state.queued[0]?.id;
@@ -1174,7 +1158,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     if (head === undefined) return false;
     if (head.command && head.restored === true) return false;
     if (head.id === stalledDrainHeadId) return false;
-    return !noAiRefused;
+    return !noAiRefused && (state.hold?.kind !== "ai-failed" || recheckHeldAi);
   }
 
   const drain = (allowInterrupted = false): Promise<void> => {
@@ -1189,11 +1173,13 @@ export function createChatController(input: ChatControllerInput): ChatController
           const group = nextDrainGroup(state);
           if (group === null) return;
           const queuedIds = state.queued.slice(0, group.size).map((item) => item.id);
+          const recheck = recheckHeldAi ? ({ recheckHeldAi: true } as const) : {};
+          recheckHeldAi = false;
           const chatRun = run(
             group.text,
             true,
             false,
-            { method: "resumeChatQueue", queuedMessageIds: queuedIds },
+            { method: "resumeChatQueue", queuedMessageIds: queuedIds, ...recheck },
             queuedAttachments(queuedIds),
           );
           await chatRun.task;
@@ -1556,10 +1542,16 @@ export function createChatController(input: ChatControllerInput): ChatController
       const settled = Promise.resolve(probeTask ?? decisionLoadTask).then(start);
       return settled
         .then(() => resumeSavedChoice(decisionError === null ? decision : null))
-        .then(() => {
+        .then(async () => {
           noAiRefused = false;
+          if (state.hold?.kind === "ai-failed" && !recheckHeldAi && activeTask === undefined)
+            await reportBestEffortAsync("desktop-chat-refresh-queue-failed", () => refreshQueue());
           return drain();
         });
+    },
+    recheckHeldAi() {
+      recheckHeldAi = true;
+      return controller.resume();
     },
     capLifted() {
       const lifted = liftedSpendRefusal(decision, decisionError);
