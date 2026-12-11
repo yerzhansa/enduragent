@@ -541,7 +541,7 @@
       "finishAnswer": "Finish your answer above",
       "label": "Message your coach",
       "messagePlaceholder": "Message your coach",
-      "responding": "Coach is responding…",
+      "responding": "Coach is replying…",
       "send": "Send message",
       "sendConnecting": "Chat is still connecting, so Send isn’t ready yet.",
       "stop": "Stop responding"
@@ -631,7 +631,7 @@
       "retryMessage": "Retry message",
       "savedChoice": "Saved choice",
       "savedUnverified": "I saved your information, but couldn't verify my response. Please try again.",
-      "working": "Coach is working…"
+      "working": "Coach is replying…"
     },
     "planChange": {
       "affectedWorkouts": "Affected individual Workouts",

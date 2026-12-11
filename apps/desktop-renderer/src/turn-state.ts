@@ -10,7 +10,7 @@ import type {
 import { isSlashCommandText } from "./chat/commands";
 
 export const DESKTOP_CHAT_ID = "desktop" as const;
-export const CHAT_WORKING_COPY = "Coach is working…";
+export const CHAT_WORKING_COPY = "Coach is replying…";
 export const CHAT_RESPONSE_STOPPED_COPY = "Response stopped. Your partial response is preserved.";
 export const QUEUED_MESSAGE_SEPARATOR = "\n\n";
 
