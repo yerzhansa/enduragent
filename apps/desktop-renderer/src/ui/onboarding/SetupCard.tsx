@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 
-export type SetupPlacement = "coach" | "settings";
+export type SetupPlacement = "coach" | "settings" | "reply";
 
 export function placementId(base: string, placement: SetupPlacement): string {
   return `${base}-${placement}`;

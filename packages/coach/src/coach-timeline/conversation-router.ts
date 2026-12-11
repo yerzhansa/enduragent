@@ -88,6 +88,8 @@ export function routeConversationStore(jsonl: Port, timeline: SqliteConversation
       jsonl.retryChatQueueClaim(chatId, claimId, turnId),
     discardChatQueueClaim: (chatId, claimId) => jsonl.discardChatQueueClaim(chatId, claimId),
     clearChatQueue: (chatId) => jsonl.clearChatQueue(chatId),
+    setChatQueueHold: (chatId, hold) => jsonl.setChatQueueHold(chatId, hold),
+    markChatQueueSent: (chatId, claimId) => jsonl.markChatQueueSent(chatId, claimId),
     getCompletedChatQueueClaim: (chatId) => jsonl.getCompletedChatQueueClaim(chatId),
     reconcileChatQueue: (chatId) => jsonl.reconcileChatQueue(chatId),
   };

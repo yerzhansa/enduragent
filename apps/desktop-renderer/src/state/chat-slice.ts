@@ -2,6 +2,7 @@ import { mainChatPendingChange } from "../calendar/life-happened";
 import type {
   AttachmentAdmissionReadModel,
   ChatAttachmentComposerReadModel,
+  ChatQueueHold,
   ChatQueueRecoveryClaim,
   CoachDecisionAnswer,
   CoachDecisionReadModel,
@@ -54,6 +55,7 @@ export interface ChatMessageView {
   readonly error?: string;
   readonly errorMessage?: WireMessage;
   readonly errorNotice?: FailedMessageNotice;
+  readonly caption?: "sent";
 }
 
 export type FailedMessageNotice = "message" | "add-credits";
@@ -88,6 +90,7 @@ export type ChatDecisionPhase = "idle" | "continuing" | "recovering";
 export interface ChatSurfaceState {
   readonly messages: readonly ChatMessageView[];
   readonly queued: readonly ChatQueuedView[];
+  readonly queueHold: ChatQueueHold | null;
   readonly retryRequired: ChatQueueRecoveryClaim | null;
   readonly decision: CoachDecisionReadModel | null;
   readonly decisionPhase: ChatDecisionPhase;
@@ -192,6 +195,7 @@ export interface ChatActions {
 export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   messages: Object.freeze([]),
   queued: Object.freeze([]),
+  queueHold: null,
   retryRequired: null,
   decision: null,
   decisionPhase: "idle",
@@ -366,6 +370,7 @@ export function sameChatMessages(
       message.error === other.error &&
       JSON.stringify(message.errorMessage) === JSON.stringify(other.errorMessage) &&
       message.errorNotice === other.errorNotice &&
+      message.caption === other.caption &&
       sameAttachments(message.attachments, other.attachments)
     );
   });
@@ -455,6 +460,7 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.coachProgress === right.coachProgress &&
     left.interrupted === right.interrupted &&
     left.retryRequired === right.retryRequired &&
+    left.queueHold?.kind === right.queueHold?.kind &&
     left.decision === right.decision &&
     left.decisionPhase === right.decisionPhase &&
     left.decisionAnswerLabel === right.decisionAnswerLabel &&

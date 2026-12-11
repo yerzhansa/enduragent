@@ -22,7 +22,7 @@ beforeEach(() => {
 describe("Chat status catalog rendering", () => {
   it("renders the notice from the supplied Italian catalog", async () => {
     useEnduragentStore.setState({
-      chat: { ...EMPTY_CHAT_SURFACE, notice: "Coach is working…" },
+      chat: { ...EMPTY_CHAT_SURFACE, notice: "Coach is replying…" },
     });
     await renderWithCatalog(<Notice />, {
       chat: { notice: { working: "Il coach sta lavorando…" } },

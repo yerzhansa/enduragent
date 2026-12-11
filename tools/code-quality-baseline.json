@@ -367,7 +367,7 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 2059,
+    "apps/desktop-renderer/src/chat/controller.ts": 2052,
     "apps/desktop-renderer/src/onboarding/controller.ts": 1017,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1742,
@@ -378,7 +378,7 @@
     "apps/desktop/src/preload/index.ts": 1422,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 1939,
-    "packages/coach/src/composition.ts": 1697,
+    "packages/coach/src/composition.ts": 1681,
     "packages/coach/src/daemon/handshake.ts": 867,
     "packages/coach/src/daemon/rpc-server.ts": 2038,
     "packages/coach/src/desktop-telegram-controller.ts": 1060,
@@ -433,7 +433,6 @@
     "packages/coach/src/daemon/handshake.ts": 1,
     "packages/coach/src/enduragent.ts": 2,
     "packages/coach/tests/first-run-serve.integration.test.ts": 1,
-    "packages/core/src/agent/chat-queue-store.ts": 1,
     "packages/core/src/auth/profile-store.ts": 2,
     "packages/core/src/channels/telegram-update-offsets.ts": 1,
     "packages/core/src/io/interprocess-file-lock-sync.ts": 3,
@@ -558,7 +557,6 @@
     "packages/coach/src/soak-record.ts": 2,
     "packages/coach/src/store-gate-command.ts": 23,
     "packages/coach/src/training-export.ts": 3,
-    "packages/core/src/agent/chat-queue-store.ts": 9,
     "packages/core/src/channels/telegram-update-offsets.ts": 1,
     "packages/core/src/memory/provenance-metadata.ts": 11,
     "packages/core/src/memory/store.ts": 2,

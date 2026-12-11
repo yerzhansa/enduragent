@@ -1137,7 +1137,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Wybierz je w odpowiedzi poniżej.",
         "choose": "Wybierz AI",
+        "signingInBelow": "Logowanie do {{provider}} w odpowiedzi poniżej.",
         "subtitle": "Wybierz AI, które pisze odpowiedzi twojego trenera – dostępna jest też darmowa opcja.",
         "title": "AI trenera"
       },
@@ -1433,6 +1435,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Wybierz AI, aby dostać moją odpowiedź.",
+      "label": "Wybierz AI, aby dostać odpowiedź",
+      "moreOptions": "Więcej opcji",
+      "sent": "Wysłano",
+      "signingIn": "Logowanie do {{provider}}",
+      "signingInBody": "Dokończ logowanie do {{provider}} w przeglądarce, aby dostać moją odpowiedź.",
+      "waiting": "Jeszcze nie wysłano · wyślemy po połączeniu AI"
+    },
     "attachment": {
       "activity": "Zarejestrowana aktywność",
       "adding": "Dodawanie plików…",
@@ -1595,7 +1606,7 @@
       "responseStopped": "Odpowiedź zatrzymana. Częściowa odpowiedź została zachowana.",
       "retryMessage": "Ponów wiadomość",
       "savedChoice": "Zapisany wybór",
-      "working": "Trener pracuje…",
+      "working": "Trener odpowiada…",
       "feedbackFailed": "Nie udało się wysłać tej notatki. Zostaje w polu — spróbuj ponownie.",
       "feedbackSent": "Dzięki — otrzymaliśmy twoją notatkę.",
       "feedbackTooLong": "Zmniejsz notatkę do 4000 znaków lub mniej. Nic nie zostało wysłane.",

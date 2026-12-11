@@ -3,6 +3,7 @@ import { languageDone } from "../language";
 import {
   coachSetupView,
   type CoachAiConnection,
+  type CoachSignInProvider,
   type CoachSetupInputs,
   type CoachSetupView,
   type SetupStatus,
@@ -96,6 +97,15 @@ export function setupReady(state: Pick<EnduragentState, "onboarding" | "settings
   );
 }
 
+export function chatResumeDue(
+  state: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
+  previous: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
+): boolean {
+  if (!setupReady(state)) return false;
+  if (!setupReady(previous)) return true;
+  return state.onboarding !== previous.onboarding && state.chat.queueHold?.kind === "no-ai";
+}
+
 function aiConnection(surface: OnboardingSurfaceState): CoachAiConnection {
   if (surface.readiness.provider) return "connected";
   const wizard = surface.wizard;
@@ -107,17 +117,43 @@ function aiConnection(surface: OnboardingSurfaceState): CoachAiConnection {
   return connecting ? "connecting" : "none";
 }
 
+export type CoachSignIn =
+  | {
+      readonly provider: CoachSignInProvider;
+      readonly phase: "waiting-for-browser" | "completing-sign-in";
+    }
+  | { readonly provider: "openrouter"; readonly phase: "awaiting-code" };
+
+export function coachSignIn(surface: OnboardingSurfaceState): CoachSignIn | null {
+  const openRouter = surface.openRouter.signIn.phase;
+  if (
+    openRouter === "waiting-for-browser" ||
+    openRouter === "completing-sign-in" ||
+    openRouter === "awaiting-code"
+  ) {
+    return { provider: "openrouter", phase: openRouter };
+  }
+  const wizard = surface.wizard;
+  if (wizard.chatGptLoginPhase === "waiting-for-browser") {
+    return { provider: "chatgpt", phase: "waiting-for-browser" };
+  }
+  return wizard.chatGptLoginPhase === "completing-sign-in" ||
+    wizard.chatGptRuntimeState === "activating"
+    ? { provider: "chatgpt", phase: "completing-sign-in" }
+    : null;
+}
+
 function trainingSource(surface: OnboardingSurfaceState): TrainingSource | null {
   if (!surface.readiness.trainingData) return null;
   return surface.wizard.credentialStatus["intervals-icu"] === "configured" ? "intervals" : "files";
 }
 
-function coachSetupInputs(
-  state: Pick<
-    EnduragentState,
-    "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage"
-  >,
-): CoachSetupInputs {
+type CoachSetupState = Pick<
+  EnduragentState,
+  "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage" | "chat"
+>;
+
+function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
   const surface = state.onboarding;
   return {
     languageDone: languageDone(state),
@@ -129,6 +165,8 @@ function coachSetupInputs(
     trainingConnectedAtMs: state.coachSetupConnectedAt.training,
     ridesChipDismissed: state.ridesChipDismissed,
     usageLine: usageSharingActive(state),
+    hold: state.chat.queueHold,
+    signIn: coachSignIn(surface)?.provider ?? null,
   };
 }
 
@@ -139,12 +177,7 @@ function sameInputs(left: CoachSetupInputs, right: CoachSetupInputs): boolean {
   return (Object.keys(left) as (keyof CoachSetupInputs)[]).every((key) => left[key] === right[key]);
 }
 
-export function coachSetup(
-  state: Pick<
-    EnduragentState,
-    "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage"
-  >,
-): CoachSetupView {
+export function coachSetup(state: CoachSetupState): CoachSetupView {
   const inputs = coachSetupInputs(state);
   if (lastInputs !== null && lastView !== null && sameInputs(lastInputs, inputs)) return lastView;
   lastInputs = inputs;
@@ -171,31 +204,14 @@ export function setupSignInBlocked(
 }
 
 export function setupSurfaceOnScreen(
-  state: Pick<
-    EnduragentState,
-    | "activeView"
-    | "onboarding"
-    | "settings"
-    | "coachSetupConnectedAt"
-    | "ridesChipDismissed"
-    | "usage"
-  >,
+  state: CoachSetupState & Pick<EnduragentState, "activeView">,
 ): boolean {
   if (state.activeView === "settings") return true;
   return state.activeView === "chat" && coachSetup(state).setupCard !== null;
 }
 
 export function rideImportStatusSuppressed(
-  state: Pick<
-    EnduragentState,
-    | "activeView"
-    | "onboarding"
-    | "rideImportSuppressed"
-    | "settings"
-    | "coachSetupConnectedAt"
-    | "ridesChipDismissed"
-    | "usage"
-  >,
+  state: CoachSetupState & Pick<EnduragentState, "activeView" | "rideImportSuppressed">,
 ): boolean {
   return state.rideImportSuppressed && setupSurfaceOnScreen(state);
 }

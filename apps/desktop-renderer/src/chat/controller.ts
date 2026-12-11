@@ -23,6 +23,7 @@ import {
 } from "@enduragent/coach-contract";
 import {
   answerLabel,
+  callChatQueue,
   CHAT_ATTACHMENT_FAILURE_COPY,
   CHAT_CONNECTION_INTERRUPTED_COPY,
   CHAT_DECISION_FAILURE_COPY,
@@ -152,6 +153,7 @@ export function createChatController(input: ChatControllerInput): ChatController
   let decisionActionTask: Promise<void> | undefined;
   let initialized = false;
   let stalledDrainHeadId: string | null = null;
+  let noAiRefused = false;
   let activeDrainTask: Promise<void> | undefined;
   const bootProbes = idleBootProbes();
   let epoch = 0;
@@ -520,25 +522,7 @@ export function createChatController(input: ChatControllerInput): ChatController
             terminalHadFinal = finalText !== undefined;
           },
         } satisfies CoachClientCallOptions<"chat">;
-        const queuedResult =
-          activeQueueCall?.method === "resumeChatQueue"
-            ? await client.call("resumeChatQueue", { chatId: DESKTOP_CHAT_ID }, callOptions)
-            : activeQueueCall?.method === "runQueuedCommand"
-              ? await client.call(
-                  "runQueuedCommand",
-                  {
-                    chatId: DESKTOP_CHAT_ID,
-                    queuedMessageId: activeQueueCall.queuedMessageId,
-                  },
-                  callOptions,
-                )
-              : activeQueueCall?.method === "retryQueuedTurn"
-                ? await client.call(
-                    "retryQueuedTurn",
-                    { chatId: DESKTOP_CHAT_ID, claimId: activeQueueCall.claimId },
-                    callOptions,
-                  )
-                : undefined;
+        const queuedResult = await callChatQueue(client, activeQueueCall, callOptions);
         const result =
           queuedResult === undefined
             ? await client.call(
@@ -556,7 +540,12 @@ export function createChatController(input: ChatControllerInput): ChatController
         ) {
           interruptedQueueOrigin = undefined;
           const headId = state.queued[0]?.id;
-          if (headId !== undefined && activeQueueCall?.queuedMessageIds.includes(headId) === true) {
+          if (queuedResult.refusal?.kind === "no-ai") {
+            noAiRefused = true;
+          } else if (
+            headId !== undefined &&
+            activeQueueCall?.queuedMessageIds.includes(headId) === true
+          ) {
             stalledDrainHeadId = headId;
           }
           reduce(unansweredDrainAction(requestKey, queuedResult.refusal));
@@ -1185,7 +1174,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     if (head === undefined) return false;
     if (head.command && head.restored === true) return false;
     if (head.id === stalledDrainHeadId) return false;
-    return true;
+    return !noAiRefused;
   }
 
   const drain = (allowInterrupted = false): Promise<void> => {
@@ -1567,7 +1556,10 @@ export function createChatController(input: ChatControllerInput): ChatController
       const settled = Promise.resolve(probeTask ?? decisionLoadTask).then(start);
       return settled
         .then(() => resumeSavedChoice(decisionError === null ? decision : null))
-        .then(() => drain());
+        .then(() => {
+          noAiRefused = false;
+          return drain();
+        });
     },
     capLifted() {
       const lifted = liftedSpendRefusal(decision, decisionError);
@@ -1745,6 +1737,7 @@ export function createChatController(input: ChatControllerInput): ChatController
               }
               draftSaver.clearThrough(submittedTextRevision);
               stalledDrainHeadId = null;
+              noAiRefused = false;
               applyQueueSnapshot(acknowledged);
               void refreshAttachments(client, ownership.generation, false);
               return true;

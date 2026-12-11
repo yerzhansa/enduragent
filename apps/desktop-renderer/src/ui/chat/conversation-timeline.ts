@@ -13,6 +13,7 @@ export type ConversationProjection =
   | { readonly kind: "coach-progress" }
   | { readonly kind: "setup" }
   | { readonly kind: "rides-chip" }
+  | { readonly kind: "ai-needed" }
   | { readonly kind: "receipt"; readonly id: string };
 
 export interface PendingNavigation {

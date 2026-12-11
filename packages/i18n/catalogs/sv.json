@@ -1127,7 +1127,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Välj en i svaret nedan.",
         "choose": "Välj AI",
+        "signingInBelow": "Loggar in hos {{provider}} i svaret nedan.",
         "subtitle": "Välj den AI som skriver din tränares svar, inklusive ett gratisalternativ.",
         "title": "Tränar-AI"
       },
@@ -1413,6 +1415,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Välj en AI för att få mitt svar.",
+      "label": "Välj en AI för att få ett svar",
+      "moreOptions": "Fler alternativ",
+      "sent": "Skickat",
+      "signingIn": "Loggar in hos {{provider}}",
+      "signingInBody": "Slutför inloggningen hos {{provider}} i webbläsaren för att få mitt svar.",
+      "waiting": "Inte skickat än · skickas när du ansluter en AI"
+    },
     "attachment": {
       "activity": "Registrerad aktivitet",
       "adding": "Lägger till filer…",
@@ -1575,7 +1586,7 @@
       "responseStopped": "Svaret stoppades. Den del av svaret som kom fram finns kvar.",
       "retryMessage": "Försök skicka meddelandet igen",
       "savedChoice": "Sparat val",
-      "working": "Tränaren arbetar…",
+      "working": "Tränaren svarar…",
       "feedbackFailed": "Anteckningen kunde inte skickas. Den ligger kvar i fältet — försök igen.",
       "feedbackSent": "Tack — vi har tagit emot din anteckning.",
       "feedbackTooLong": "Håll anteckningen till 4000 tecken eller färre. Inget skickades.",

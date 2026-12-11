@@ -1,12 +1,15 @@
+import type { CoachClientCallOptions } from "@enduragent/coach-client";
 import {
   type AttachmentAdmissionReadModel,
   type ChatAttachmentComposerReadModel,
+  type ChatQueueRunResult,
   type CoachDecisionAnswer,
   type CoachDecisionReadModel,
   type PlanChangeIntent,
   type PlanChangeIntervals,
   type PlanChangeRequest,
   type PlanCreationQuickChange,
+  type SpendCapRefusal,
   type TurnRefusal,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient } from "../coach-client";
@@ -84,6 +87,35 @@ export type ChatQueueCall =
     }
   | { readonly method: "resumeChatQueue"; readonly queuedMessageIds: readonly string[] };
 
+type ChatQueueCallOptions = CoachClientCallOptions<"resumeChatQueue"> &
+  CoachClientCallOptions<"runQueuedCommand"> &
+  CoachClientCallOptions<"retryQueuedTurn">;
+
+export function callChatQueue(
+  client: DesktopCoachClient,
+  call: ChatQueueCall | undefined,
+  options: ChatQueueCallOptions,
+): Promise<ChatQueueRunResult> | undefined {
+  switch (call?.method) {
+    case "resumeChatQueue":
+      return client.call("resumeChatQueue", { chatId: DESKTOP_CHAT_ID }, options);
+    case "runQueuedCommand":
+      return client.call(
+        "runQueuedCommand",
+        { chatId: DESKTOP_CHAT_ID, queuedMessageId: call.queuedMessageId },
+        options,
+      );
+    case "retryQueuedTurn":
+      return client.call(
+        "retryQueuedTurn",
+        { chatId: DESKTOP_CHAT_ID, claimId: call.claimId },
+        options,
+      );
+    case undefined:
+      return undefined;
+  }
+}
+
 export interface InterruptedQueueOrigin {
   readonly requestKey: number;
   readonly call: ChatQueueCall;
@@ -103,7 +135,7 @@ export interface ActiveStopRequest {
 
 const SPEND_CAP_REFUSAL_PREFIX = "Today’s model spend has reached your ";
 
-export function spendCapRefusalCopy(refusal: TurnRefusal): string {
+export function spendCapRefusalCopy(refusal: SpendCapRefusal): string {
   const cap = refusal.dailyCapUsd.toFixed(2);
   return `${SPEND_CAP_REFUSAL_PREFIX}$${cap} daily cap, so the coach didn’t answer. To keep going today, raise the cap or switch it to Warn in Settings › Spending.`;
 }
@@ -158,20 +190,23 @@ export function unansweredDrainAction(
   requestKey: number,
   refusal: TurnRefusal | undefined,
 ): ChatAction {
-  return refusal === undefined
-    ? { type: "discard-submission", requestKey }
-    : { type: "discard-submission", requestKey, copy: spendCapRefusalCopy(refusal) };
+  return refusal?.kind === "spend-cap-reached"
+    ? { type: "discard-submission", requestKey, copy: spendCapRefusalCopy(refusal) }
+    : { type: "discard-submission", requestKey };
 }
 
 export function decisionFailureCopy(refusal: TurnRefusal | undefined): string {
-  return refusal === undefined ? CHAT_DECISION_FAILURE_COPY : spendCapRefusalCopy(refusal);
+  return refusal?.kind === "spend-cap-reached"
+    ? spendCapRefusalCopy(refusal)
+    : CHAT_DECISION_FAILURE_COPY;
 }
 
 export function unfinishedDecision(result: {
   readonly decision: CoachDecisionReadModel | null;
   readonly refusal?: TurnRefusal;
-}): { readonly phase: "idle" | "recovering"; readonly error: string } {
+}): { readonly phase: "idle" | "recovering"; readonly error: string | null } {
   const { decision, refusal } = result;
+  if (refusal?.kind === "no-ai") return { phase: "idle", error: null };
   const saved = decision?.status === "answered" && decision.continuation.status === "pending";
   return {
     phase: refusal === undefined || saved ? "recovering" : "idle",

@@ -1122,7 +1122,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "下の返信で選んでください。",
         "choose": "AIを選択",
+        "signingInBelow": "下の返信で{{provider}}にサインイン中です。",
         "subtitle": "無料の選択肢も含め、コーチの返信を作成するAIを選びます。",
         "title": "コーチのAI"
       },
@@ -1403,6 +1405,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "私の返信を受け取るには、AIを選んでください。",
+      "label": "返信を受け取るにはAIを選択",
+      "moreOptions": "その他のオプション",
+      "sent": "送信済み",
+      "signingIn": "{{provider}}にサインイン中",
+      "signingInBody": "私の返信を受け取るには、ブラウザで{{provider}}へのサインインを完了してください。",
+      "waiting": "未送信 · AIを接続すると送信されます"
+    },
     "attachment": {
       "activity": "記録済みのアクティビティ",
       "adding": "ファイルを追加中…",
@@ -1482,7 +1493,7 @@
       "finishAnswer": "上の回答を完了してください",
       "label": "コーチにメッセージを送る",
       "messagePlaceholder": "コーチにメッセージを送る",
-      "responding": "コーチが回答中…",
+      "responding": "コーチが返信中…",
       "send": "メッセージを送信",
       "sendConnecting": "Chatはまだ接続中のため、送信の準備ができていません。",
       "stop": "回答を停止"
@@ -1565,7 +1576,7 @@
       "responseStopped": "回答を停止しました。途中までの回答は残っています。",
       "retryMessage": "メッセージを再試行",
       "savedChoice": "保存済みの選択",
-      "working": "コーチが処理中…",
+      "working": "コーチが返信中…",
       "feedbackFailed": "メモを送れませんでした。入力欄に残っています。もう一度お試しください。",
       "feedbackSent": "ありがとうございます。メモを受け取りました。",
       "feedbackTooLong": "メモは4000文字以内にしてください。送信されていません。",

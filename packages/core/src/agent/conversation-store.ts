@@ -21,7 +21,7 @@ import {
   type TranscriptDecisionSkippedInput,
 } from "./transcript-store.js";
 import type { CoachDecisionReadModel, PlanIntakePatch } from "@enduragent/coach-contract";
-import type { ChatQueueSnapshot } from "@enduragent/coach-contract";
+import type { ChatQueueHold, ChatQueueSnapshot } from "@enduragent/coach-contract";
 import { WindowsPrivatePathPolicyError } from "../io/windows-private-path-policy.js";
 import { ChatQueueStore, type ChatQueueStoreHooks } from "./chat-queue-store.js";
 
@@ -47,6 +47,8 @@ export interface ConversationStorePort extends ChatStorePort, TranscriptWriterPo
   retryChatQueueClaim(chatId: string, claimId: string, turnId: string): ChatQueueSnapshot;
   discardChatQueueClaim(chatId: string, claimId: string): ChatQueueSnapshot;
   clearChatQueue(chatId: string): ChatQueueSnapshot;
+  setChatQueueHold(chatId: string, hold: ChatQueueHold | null): ChatQueueSnapshot;
+  markChatQueueSent(chatId: string, claimId: string): number;
   getCompletedChatQueueClaim(chatId: string): {
     readonly turnId: string;
     readonly messageIds: readonly string[];
@@ -282,6 +284,16 @@ export class ConversationStore implements ConversationStorePort {
   clearChatQueue(chatId: string): ChatQueueSnapshot {
     this.recoverBeforeAccess(chatId);
     return this.queueStore().clear(chatId);
+  }
+
+  setChatQueueHold(chatId: string, hold: ChatQueueHold | null): ChatQueueSnapshot {
+    this.recoverBeforeAccess(chatId);
+    return this.queueStore().setHold(chatId, hold);
+  }
+
+  markChatQueueSent(chatId: string, claimId: string): number {
+    this.recoverBeforeAccess(chatId);
+    return this.queueStore().markSent(chatId, claimId);
   }
 
   reconcileChatQueue(chatId: string): ChatQueueSnapshot {

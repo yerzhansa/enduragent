@@ -538,6 +538,10 @@ export function createChatViewAdapter(input: {
       const seq = turnId === undefined ? undefined : turnSeqs.get(turnId);
       return seq === undefined ? {} : { seq };
     };
+    const sentId =
+      state.status === "streaming" && state.activeTurn?.waited
+        ? state.activeTurn.userMessageId
+        : null;
     const messages: readonly ChatMessageView[] = visible.map((message) =>
       stampRecoveredMessage(
         {
@@ -559,6 +563,7 @@ export function createChatViewAdapter(input: {
           ...(message.attachments === undefined ? {} : { attachments: message.attachments }),
           ...(message.planReference === undefined ? {} : { planReference: message.planReference }),
           ...(message.planHandoff === undefined ? {} : { planHandoff: message.planHandoff }),
+          ...(message.id === sentId ? { caption: "sent" as const } : {}),
         },
         recovery,
       ),
@@ -658,6 +663,7 @@ export function createChatViewAdapter(input: {
     return {
       messages: sameChatMessages(published.messages, messages) ? published.messages : messages,
       queued: sameChatQueued(published.queued, queued) ? published.queued : queued,
+      queueHold: state.status === "streaming" || queued.length === 0 ? null : (state.hold ?? null),
       retryRequired: state.retryRequired ?? null,
       decision: decision?.value ?? null,
       decisionPhase: decision?.phase ?? "idle",

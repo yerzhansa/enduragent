@@ -352,7 +352,7 @@ setupTest.describe("existing usage-events.json with sharing false", () => {
 });
 
 test.describe("usage events on configured desktop", () => {
-  test("configured desktop sends events from launch without a notice card, sends message_sent with no conversation_started, and stops when turned off in Settings", async ({
+  test("configured desktop sends events from launch without a notice card, sends no message_sent from the window and no conversation_started, and stops when turned off in Settings", async ({
     chatDesktop,
     recorder,
   }) => {
@@ -377,12 +377,11 @@ test.describe("usage events on configured desktop", () => {
     await coach.waitForPrompt(prompt);
     coach.emitText("Synthetic reply.");
     coach.finish("Synthetic reply.");
-    await expect
-      .poll(() => recorder.bodies.map((body) => body.event).slice(2), {
-        timeout: 10_000,
-        message: "ADR-0095 Slice 2: sending a message must emit message_sent",
-      })
-      .toEqual(["message_sent"]);
+    await expect(page.getByText("Synthetic reply.", { exact: true })).toBeVisible();
+    expect(
+      recorder.bodies.map((body) => body.event).slice(2),
+      "ADR-0095 Slice 3: the app window no longer sends message_sent; the coach process does once the AI accepts the message (waiting-messages.spec.ts)",
+    ).toEqual([]);
 
     expect(recorder.bodies.map((body) => body.event)).not.toContain("conversation_started");
     expect(JSON.stringify(recorder.bodies)).not.toContain(prompt);

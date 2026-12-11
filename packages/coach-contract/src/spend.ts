@@ -11,13 +11,22 @@ export type SpendCapStatus = z.infer<typeof SpendCapStatusSchema>;
 export const SpendCapModeSchema = z.enum(["warn", "enforce"]);
 export type SpendCapMode = z.infer<typeof SpendCapModeSchema>;
 
-export const TurnRefusalSchema = z
+export const SpendCapRefusalSchema = z
   .object({
     kind: z.literal("spend-cap-reached"),
     dailyCapUsd: z.number().finite().positive(),
     knownSpendUsd: z.number().finite().nonnegative(),
   })
   .strict();
+export type SpendCapRefusal = z.infer<typeof SpendCapRefusalSchema>;
+
+export const NoAiRefusalSchema = z.object({ kind: z.literal("no-ai") }).strict();
+export type NoAiRefusal = z.infer<typeof NoAiRefusalSchema>;
+
+export const TurnRefusalSchema = z.discriminatedUnion("kind", [
+  SpendCapRefusalSchema,
+  NoAiRefusalSchema,
+]);
 export type TurnRefusal = z.infer<typeof TurnRefusalSchema>;
 
 export const SpendRouteSummarySchema = z

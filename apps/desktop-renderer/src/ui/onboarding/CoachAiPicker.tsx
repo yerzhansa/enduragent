@@ -36,6 +36,7 @@ export function CoachAiPicker(props: {
   readonly onUse: (option: CoachAiOption) => void;
   readonly onApiKey: () => void;
   readonly onCancel: () => void;
+  readonly className?: string;
 }): ReactElement {
   const { say } = usePhrasebook();
   const name = useId();
@@ -109,7 +110,10 @@ export function CoachAiPicker(props: {
   return (
     <fieldset
       ref={group}
-      className="m-0 mb-3 ml-[30px] flex min-w-0 flex-col gap-2 rounded-ctl border-0 bg-sunk p-3"
+      className={cn(
+        "m-0 mb-3 ml-[30px] flex min-w-0 flex-col gap-2 rounded-ctl border-0 bg-sunk p-3",
+        props.className,
+      )}
       data-setup-panel="ai-picker"
       aria-labelledby={titleId}
       onPointerDownCapture={freezeDefault}

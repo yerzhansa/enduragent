@@ -1127,7 +1127,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Escolhe uma na resposta abaixo.",
         "choose": "Escolher IA",
+        "signingInBelow": "A iniciar sessão no {{provider}} na resposta abaixo.",
         "subtitle": "Escolhe a IA que escreve as respostas do teu treinador, incluindo uma opção gratuita.",
         "title": "IA do treinador"
       },
@@ -1413,6 +1415,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Escolhe uma IA para receberes a minha resposta.",
+      "label": "Escolhe uma IA para receberes uma resposta",
+      "moreOptions": "Mais opções",
+      "sent": "Enviada",
+      "signingIn": "A iniciar sessão no {{provider}}",
+      "signingInBody": "Conclui o início de sessão no {{provider}} no teu navegador para receberes a minha resposta.",
+      "waiting": "Ainda não enviada · segue quando ligares uma IA"
+    },
     "attachment": {
       "activity": "Atividade registada",
       "adding": "A adicionar ficheiros…",
@@ -1575,7 +1586,7 @@
       "responseStopped": "Resposta interrompida. A resposta parcial mantém-se.",
       "retryMessage": "Tentar enviar a mensagem novamente",
       "savedChoice": "Escolha guardada",
-      "working": "O treinador está a trabalhar…",
+      "working": "O treinador está a responder…",
       "feedbackFailed": "Não foi possível enviar essa nota. Continua na caixa — tenta novamente.",
       "feedbackSent": "Obrigado — recebemos a tua nota.",
       "feedbackTooLong": "Mantém a nota em 4000 caracteres ou menos. Nada foi enviado.",

@@ -356,7 +356,7 @@ describe("chat surface", () => {
       await user.click(screen.getByRole("button", { name: /Something else/u }));
       const custom = screen.getByLabelText("What would work better?");
       expect(composer()).toBeDisabled();
-      expect(composer()).toHaveAttribute("placeholder", "Coach is responding…");
+      expect(composer()).toHaveAttribute("placeholder", "Coach is replying…");
       const stop = screen.getByRole("button", { name: "Stop responding" });
       expect(stop).toBeEnabled();
 
@@ -2243,9 +2243,9 @@ describe("chat surface", () => {
       expect(notice().hidden).toBe(true);
       expect(notice().querySelector("span")?.textContent).toBe("");
 
-      setChat({ notice: "Coach is working…" });
+      setChat({ notice: "Coach is replying…" });
       expect(notice().hidden).toBe(false);
-      expect(notice()).toHaveTextContent("Coach is working…");
+      expect(notice()).toHaveTextContent("Coach is replying…");
 
       setChat({ notice: "The coach is unreachable right now." });
       expect(notice()).toHaveTextContent("The coach is unreachable right now.");
@@ -2265,12 +2265,12 @@ describe("chat surface", () => {
     });
 
     it("renders Coach progress after the transcript instead of above the composer", () => {
-      setChat({ status: "streaming", coachProgress: "Coach is working…" });
+      setChat({ status: "streaming", coachProgress: "Coach is replying…" });
       render(<Harness />);
 
       const progress = document.querySelector(".coach-progress");
       if (!(progress instanceof HTMLElement)) throw new TypeError("progress missing");
-      expect(progress).toHaveTextContent("Coach is working…");
+      expect(progress).toHaveTextContent("Coach is replying…");
       expect(progress).toHaveAttribute("aria-busy", "true");
       expect(progress.querySelector(".animate-spin")).not.toBeNull();
       expect(progress.className).not.toMatch(/rounded-card|border|bg-surface|p-ctl-px/);
@@ -2344,7 +2344,7 @@ describe("chat surface", () => {
       expect(document.querySelector(".composer-feedback")).toContainElement(notice());
       expect(document.querySelector(".chat-pinned-row")).not.toContainElement(retry());
 
-      setChat({ notice: "Coach is working…", noticeTone: "neutral", noticeRetry: false });
+      setChat({ notice: "Coach is replying…", noticeTone: "neutral", noticeRetry: false });
       expect(notice()).toHaveAttribute("role", "status");
       expect(notice()).not.toHaveClass("text-danger");
       expect(notice().querySelector("svg")).toBeNull();

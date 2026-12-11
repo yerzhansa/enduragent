@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { ChatQueueHold } from "@enduragent/coach-contract";
 import {
   coachSetupView,
   type CoachAiConnection,
+  type CoachSignInProvider,
   type CoachSetupInputs,
   type SetupStatus,
   type TrainingSource,
@@ -17,7 +19,17 @@ const BASE: CoachSetupInputs = {
   trainingConnectedAtMs: null,
   ridesChipDismissed: false,
   usageLine: false,
+  hold: null,
+  signIn: null,
 };
+
+const WAITING: ChatQueueHold = { kind: "no-ai" };
+
+const SIGN_INS = [
+  null,
+  "openrouter",
+  "chatgpt",
+] as const satisfies readonly (CoachSignInProvider | null)[];
 
 function everyInput(): readonly CoachSetupInputs[] {
   const inputs: CoachSetupInputs[] = [];
@@ -40,17 +52,21 @@ function everyInput(): readonly CoachSetupInputs[] {
           for (const ridesChipDismissed of [false, true])
             for (const stamped of [false, true])
               for (const usageLine of [false, true])
-                inputs.push({
-                  languageDone,
-                  setupStatus,
-                  ai,
-                  aiProvider: ai === "connected" ? "openrouter" : null,
-                  training,
-                  aiConnectedAtMs: stamped ? 1_000 : null,
-                  trainingConnectedAtMs: stamped ? 2_000 : null,
-                  ridesChipDismissed,
-                  usageLine,
-                });
+                for (const hold of [null, WAITING])
+                  for (const signIn of ai === "connecting" ? SIGN_INS : [null])
+                    inputs.push({
+                      languageDone,
+                      setupStatus,
+                      ai,
+                      aiProvider: ai === "connected" ? "openrouter" : null,
+                      training,
+                      aiConnectedAtMs: stamped ? 1_000 : null,
+                      trainingConnectedAtMs: stamped ? 2_000 : null,
+                      ridesChipDismissed,
+                      usageLine,
+                      hold,
+                      signIn,
+                    });
   return inputs;
 }
 
@@ -64,12 +80,30 @@ describe("coachSetupView mirrors the ADR-0095 TLC rules over every input", () =>
     }
   });
 
-  it("OnePlaceToChooseAI: exactly one chooser while no AI is saved, none otherwise", () => {
+  it("OnePlaceToChooseAI: one place to choose while no AI is saved, the reply below once a message waits", () => {
     for (const input of inputs) {
       const view = coachSetupView(input);
-      const noAiKnown = input.languageDone && input.setupStatus === "loaded" && input.ai === "none";
-      expect(view.chooser, JSON.stringify(input)).toBe(noAiKnown ? "setup-row" : null);
+      const noAiSaved =
+        input.languageDone && input.setupStatus === "loaded" && input.ai !== "connected";
+      const waiting = noAiSaved && input.hold?.kind === "no-ai";
+      expect(view.chooser, JSON.stringify(input)).toBe(
+        waiting ? "ai-needed-card" : noAiSaved && input.ai === "none" ? "setup-row" : null,
+      );
+      expect(view.aiNeededCard !== null, JSON.stringify(input)).toBe(waiting);
       if (view.chooser !== null) expect(view.setupCard, JSON.stringify(input)).not.toBeNull();
+    }
+  });
+
+  it("OneSignInAtATime: while a sign-in runs no surface offers AI choices", () => {
+    for (const input of inputs) {
+      const view = coachSetupView(input);
+      if (input.signIn !== null) {
+        expect(view.aiNeededCard, JSON.stringify(input)).not.toBe("choose");
+        expect(view.chooser, JSON.stringify(input)).not.toBe("setup-row");
+      }
+      if (view.aiNeededCard === "connecting") {
+        expect(input.signIn, JSON.stringify(input)).not.toBeNull();
+      }
     }
   });
 
@@ -94,7 +128,13 @@ describe("coachSetupView rows, chip and receipts", () => {
     {
       name: "LanguageGate is still open: nothing in Coach",
       input: { languageDone: false },
-      expected: { setupCard: null, ridesChip: false, chooser: null, receipts: [] },
+      expected: {
+        setupCard: null,
+        ridesChip: false,
+        aiNeededCard: null,
+        chooser: null,
+        receipts: [],
+      },
     },
     {
       name: "setup still checking: no card yet, so a saved AI never flashes a Setup card",
@@ -102,6 +142,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: {
         setupCard: null,
         ridesChip: false,
+        aiNeededCard: null,
         chooser: null,
         receipts: [],
       },
@@ -112,6 +153,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: {
         setupCard: { status: "unavailable", trainingRow: true, usageLine: false },
         ridesChip: false,
+        aiNeededCard: null,
         chooser: null,
         receipts: [],
       },
@@ -122,6 +164,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: {
         setupCard: { status: "loaded", trainingRow: true, usageLine: true },
         ridesChip: false,
+        aiNeededCard: null,
         chooser: "setup-row",
         receipts: [],
       },
@@ -132,6 +175,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: {
         setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
+        aiNeededCard: null,
         chooser: "setup-row",
         receipts: [],
       },
@@ -142,6 +186,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: {
         setupCard: { status: "loaded", trainingRow: true, usageLine: false },
         ridesChip: false,
+        aiNeededCard: null,
         chooser: null,
         receipts: [],
       },
@@ -152,6 +197,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: {
         setupCard: { status: "loaded", trainingRow: false, usageLine: false },
         ridesChip: false,
+        aiNeededCard: null,
         chooser: "setup-row",
         receipts: [],
       },
@@ -162,6 +208,7 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: {
         setupCard: null,
         ridesChip: true,
+        aiNeededCard: null,
         chooser: null,
         receipts: [{ kind: "ai", provider: "openai-codex", occurredAtMs: 5 }],
       },
@@ -169,12 +216,24 @@ describe("coachSetupView rows, chip and receipts", () => {
     {
       name: "rides chip dismissed: stays hidden",
       input: { ai: "connected", aiProvider: "openrouter", ridesChipDismissed: true },
-      expected: { setupCard: null, ridesChip: false, chooser: null, receipts: [] },
+      expected: {
+        setupCard: null,
+        ridesChip: false,
+        aiNeededCard: null,
+        chooser: null,
+        receipts: [],
+      },
     },
     {
       name: "returning athlete with both saved: nothing to set up and no receipts",
       input: { ai: "connected", aiProvider: "openrouter", training: "files" },
-      expected: { setupCard: null, ridesChip: false, chooser: null, receipts: [] },
+      expected: {
+        setupCard: null,
+        ridesChip: false,
+        aiNeededCard: null,
+        chooser: null,
+        receipts: [],
+      },
     },
     {
       name: "both connected this session: two receipts in the order they happened",
@@ -188,11 +247,78 @@ describe("coachSetupView rows, chip and receipts", () => {
       expected: {
         setupCard: null,
         ridesChip: false,
+        aiNeededCard: null,
         chooser: null,
         receipts: [
           { kind: "ai", provider: "openrouter", occurredAtMs: 7 },
           { kind: "training", source: "intervals", occurredAtMs: 9 },
         ],
+      },
+    },
+    {
+      name: "OnePlaceToChooseAI: a message waits with no AI (Board 3), so the reply below is the chooser",
+      input: { hold: WAITING },
+      expected: {
+        setupCard: { status: "loaded", trainingRow: true, usageLine: false },
+        ridesChip: false,
+        aiNeededCard: "choose",
+        chooser: "ai-needed-card",
+        receipts: [],
+      },
+    },
+    {
+      name: "OnePlaceToChooseAI: a key is saving while a message waits, so the reply keeps its choices",
+      input: { hold: WAITING, ai: "connecting" },
+      expected: {
+        setupCard: { status: "loaded", trainingRow: true, usageLine: false },
+        ridesChip: false,
+        aiNeededCard: "choose",
+        chooser: "ai-needed-card",
+        receipts: [],
+      },
+    },
+    {
+      name: "OneSignInAtATime: a sign-in runs while a message waits (Board 3c), so the reply shows it instead of choices",
+      input: { hold: WAITING, ai: "connecting", signIn: "openrouter" },
+      expected: {
+        setupCard: { status: "loaded", trainingRow: true, usageLine: false },
+        ridesChip: false,
+        aiNeededCard: "connecting",
+        chooser: "ai-needed-card",
+        receipts: [],
+      },
+    },
+    {
+      name: "OneSignInAtATime: a sign-in runs with nothing waiting, so the Setup row shows it and nothing else chooses",
+      input: { ai: "connecting", signIn: "chatgpt" },
+      expected: {
+        setupCard: { status: "loaded", trainingRow: true, usageLine: false },
+        ridesChip: false,
+        aiNeededCard: null,
+        chooser: null,
+        receipts: [],
+      },
+    },
+    {
+      name: "WaitingMessageNeverStuck: the AI connects while the hold is still mirrored (Board 3b), so the card goes",
+      input: { hold: WAITING, ai: "connected", aiProvider: "openrouter", aiConnectedAtMs: 5 },
+      expected: {
+        setupCard: null,
+        ridesChip: true,
+        aiNeededCard: null,
+        chooser: null,
+        receipts: [{ kind: "ai", provider: "openrouter", occurredAtMs: 5 }],
+      },
+    },
+    {
+      name: "a restart with a waiting message while setup is checking shows no card yet",
+      input: { hold: WAITING, setupStatus: "checking" },
+      expected: {
+        setupCard: null,
+        ridesChip: false,
+        aiNeededCard: null,
+        chooser: null,
+        receipts: [],
       },
     },
   ];

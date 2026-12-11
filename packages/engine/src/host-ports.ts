@@ -7,6 +7,7 @@ import type {
   PlanningReadModel,
   PlanReferenceSelection,
   PlanWorkoutReadModel,
+  ChatQueueHold,
   ChatQueueSnapshot,
   CoachDecisionAnswer,
   CoachDecisionContinuationLineage,
@@ -195,6 +196,8 @@ export interface ChatStorePort {
   retryChatQueueClaim?(chatId: string, claimId: string, turnId: string): ChatQueueSnapshot;
   discardChatQueueClaim?(chatId: string, claimId: string): ChatQueueSnapshot;
   clearChatQueue?(chatId: string): ChatQueueSnapshot;
+  setChatQueueHold?(chatId: string, hold: ChatQueueHold | null): ChatQueueSnapshot;
+  markChatQueueSent?(chatId: string, claimId: string): number;
   getCompletedChatQueueClaim?(chatId: string): {
     readonly turnId: string;
     readonly messageIds: readonly string[];
@@ -480,6 +483,11 @@ export interface UsageLedgerLine {
 export interface UsagePort {
   append(line: UsageLedgerLine): void;
   callsForTurn?(turnId: string): readonly UsageLedgerLine[];
+  messagesSent?(count: number): void;
+}
+
+export interface AiAccessPort {
+  configured(): boolean;
 }
 
 export type FailureReason =
@@ -600,6 +608,7 @@ export interface EngineHostPorts {
   readonly platform: PlatformClientPort;
   readonly logger: LoggerPort;
   readonly usage: UsagePort;
+  readonly aiAccess?: AiAccessPort;
   readonly stateReader: AthleteStateReaderPort;
   readonly readReferenceState: () => ReferenceStateSnapshot;
   readonly getAccessToken: (

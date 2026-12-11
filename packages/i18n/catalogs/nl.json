@@ -1127,7 +1127,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Kies er een in het antwoord hieronder.",
         "choose": "AI kiezen",
+        "signingInBelow": "Aanmelden bij {{provider}} in het antwoord hieronder.",
         "subtitle": "Kies de AI die de antwoorden van je coach schrijft, met ook een gratis optie.",
         "title": "Coach-AI"
       },
@@ -1413,6 +1415,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Kies een AI om mijn antwoord te krijgen.",
+      "label": "Kies een AI om een antwoord te krijgen",
+      "moreOptions": "Meer opties",
+      "sent": "Verzonden",
+      "signingIn": "Aanmelden bij {{provider}}",
+      "signingInBody": "Rond het aanmelden bij {{provider}} af in je browser om mijn antwoord te krijgen.",
+      "waiting": "Nog niet verzonden · gaat zodra je een AI koppelt"
+    },
     "attachment": {
       "activity": "Opgenomen activiteit",
       "adding": "Bestanden toevoegen…",
@@ -1575,7 +1586,7 @@
       "responseStopped": "Antwoord gestopt. Het gedeeltelijke antwoord blijft bewaard.",
       "retryMessage": "Bericht opnieuw proberen",
       "savedChoice": "Opgeslagen keuze",
-      "working": "De coach is bezig…",
+      "working": "De coach antwoordt…",
       "feedbackFailed": "Dat bericht kon niet worden verzonden. Het blijft in het vak — probeer het opnieuw.",
       "feedbackSent": "Dank je — we hebben je bericht ontvangen.",
       "feedbackTooLong": "Houd je bericht op 4000 tekens of minder. Er is niets verzonden.",

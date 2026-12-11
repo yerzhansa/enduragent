@@ -90,7 +90,7 @@ test.describe("Coach opens with no setup gate", () => {
     await openOnCoach.shot("ai-disconnected");
   });
 
-  test("a message typed with no AI waits in the tray and sends once an AI connects", async ({
+  test("a message typed with no AI waits in Coach and sends once an AI connects", async ({
     openOnCoach,
   }) => {
     const { page, modelRequests } = openOnCoach;
@@ -98,23 +98,30 @@ test.describe("Coach opens with no setup gate", () => {
     const composer = page.locator("#message");
     await composer.fill(QUESTION);
     await composer.press("Enter");
-    const tray = page.getByRole("region", { name: /^Queued messages, /u });
-    await expect(tray, "the message waits in Queued messages").toContainText(QUESTION);
+    const waiting = page.locator("[data-waiting-message]");
+    await expect(waiting, "the message waits in Coach").toContainText(QUESTION);
     expect(repliesTo(modelRequests, QUESTION), "no model call without an AI").toBe(0);
-    await openOnCoach.shot("waiting-in-tray");
+    await openOnCoach.shot("waiting-in-coach");
 
-    await connectStubKey(page);
+    const reply = page.locator('[data-coach-card="ai-needed"]');
+    await reply.getByRole("button", { name: "More options", exact: true }).click();
+    await reply.getByRole("button", { name: "Use an API key instead", exact: true }).click();
+    const panel = reply.locator('[data-setup-panel="api-key"]');
+    await panel.locator("#onboarding-llm-provider-reply").click();
+    await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
+    await panel.locator("#credential-deepseek-reply").fill(STUB_KEY);
+    await panel.locator("button", { hasText: /^Save$/u }).click();
     const conversation = page.getByRole("log", { name: "Coach conversation" });
     await expect(conversation.getByText(STUB_REPLY, { exact: true })).toHaveCount(1, {
       timeout: 30_000,
     });
-    await expect(tray).toHaveCount(0);
+    await expect(waiting).toHaveCount(0);
     await expect(conversation.getByText(QUESTION, { exact: true })).toHaveCount(1);
     expect(repliesTo(modelRequests, QUESTION), "the waiting message sends once").toBe(1);
     await openOnCoach.shot("sent-once");
   });
 
-  test("a queued message typed with no AI can be removed before an AI connects", async ({
+  test("a message typed with no AI can be removed before an AI connects", async ({
     openOnCoach,
   }) => {
     const { page, modelRequests } = openOnCoach;
@@ -122,20 +129,24 @@ test.describe("Coach opens with no setup gate", () => {
     const composer = page.locator("#message");
     await composer.fill(REMOVABLE_QUESTION);
     await composer.press("Enter");
-    const tray = page.getByRole("region", { name: /^Queued messages, /u });
-    await expect(tray, "the message waits in Queued messages").toContainText(REMOVABLE_QUESTION);
-    await openOnCoach.shot("queued-before-remove");
+    const waiting = page.locator("[data-waiting-message]");
+    await expect(waiting, "the message waits in Coach").toContainText(REMOVABLE_QUESTION);
+    await openOnCoach.shot("waiting-before-remove");
 
-    const remove = tray.getByRole("button", { name: "Remove queued message 1" });
+    const remove = page
+      .getByRole("log", { name: "Coach conversation" })
+      .getByRole("button", { name: "Remove queued message 1" });
     await expect(
       remove,
-      "Remove should be enabled on a queued message before an AI is connected",
+      "Remove should be enabled on a waiting message before an AI is connected",
     ).toBeEnabled({ timeout: 2_000 });
     await remove.click();
+    await expect(waiting, "removing the only waiting message clears it").toHaveCount(0);
+    await expect(page.locator('[data-coach-card="ai-needed"]')).toHaveCount(0);
     await expect(
-      tray,
-      "removing the only queued message clears the Queued messages tray",
-    ).toHaveCount(0);
+      setupCard(page).getByRole("button", { name: "Choose AI", exact: true }),
+      "the Setup row offers Choose AI again",
+    ).toBeVisible();
     expect(
       repliesTo(modelRequests, REMOVABLE_QUESTION),
       "no model call for a removed message",

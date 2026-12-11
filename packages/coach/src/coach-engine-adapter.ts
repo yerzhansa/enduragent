@@ -32,6 +32,7 @@ import {
   type ChatQueueRunResult,
   type ChatQueueSnapshot,
   type CoachEngine,
+  type SpendCapRefusal,
   type SpendSummary,
   type TurnEvent,
   type TurnRefusal,
@@ -85,7 +86,7 @@ async function readSpendCap(reader: SpendCapReader): Promise<SpendCapReading> {
   }
 }
 
-export function spendCapRefusal(reading: SpendCapReading): TurnRefusal | undefined {
+export function spendCapRefusal(reading: SpendCapReading): SpendCapRefusal | undefined {
   if (reading.kind !== "read") return undefined;
   const { capMode, capStatus, dailyCapUsd, knownSpendUsd } = reading.summary;
   if (capMode !== "enforce" || capStatus !== "reached") return undefined;
@@ -93,16 +94,16 @@ export function spendCapRefusal(reading: SpendCapReading): TurnRefusal | undefin
 }
 
 export class SpendCapReachedError extends Error {
-  readonly refusal: TurnRefusal;
+  readonly refusal: SpendCapRefusal;
 
-  constructor(refusal: TurnRefusal) {
+  constructor(refusal: SpendCapRefusal) {
     super("The daily spend cap is reached, so the coach refused this turn.");
     this.name = "SpendCapReachedError";
     this.refusal = refusal;
   }
 }
 
-export function spendCapRefusalMessage(refusal: TurnRefusal): Message {
+export function spendCapRefusalMessage(refusal: SpendCapRefusal): Message {
   return msg("coach.refusal.spendCapReached", { cap: `$${refusal.dailyCapUsd.toFixed(2)}` });
 }
 
@@ -137,7 +138,7 @@ function validatedEvents(onEvent: ((event: TurnEvent) => void) | undefined): {
 
 export function createCoachEngineAdapter(input: CoachEngineAdapterInput): CoachEngine {
   let english: Promise<Phrasebook> | undefined;
-  const refusal = async (chatId: string): Promise<TurnRefusal | undefined> => {
+  const refusal = async (chatId: string): Promise<SpendCapRefusal | undefined> => {
     if (input.spendCap === undefined) return undefined;
     const reading = await readSpendCap(input.spendCap.reader);
     if (reading.kind === "unreadable")

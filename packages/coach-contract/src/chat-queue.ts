@@ -48,15 +48,31 @@ export const ChatQueueRecoveryClaimSchema = z
   .strict();
 export type ChatQueueRecoveryClaim = z.infer<typeof ChatQueueRecoveryClaimSchema>;
 
+export const ChatQueueHoldSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("no-ai") }).strict(),
+]);
+export type ChatQueueHold = z.infer<typeof ChatQueueHoldSchema>;
+
 export const ChatQueueSnapshotSchema = z
   .object({
     schemaVersion: z.literal(1),
     revision: z.number().int().nonnegative(),
     items: z.array(QueuedChatMessageSchema),
     retryRequired: ChatQueueRecoveryClaimSchema.optional(),
+    hold: ChatQueueHoldSchema.optional(),
   })
   .strict()
   .superRefine((value, context) => {
+    if (
+      value.hold !== undefined &&
+      (value.items.length === 0 || value.retryRequired !== undefined)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["hold"],
+        message: "a hold needs waiting items and no retry claim",
+      });
+    }
     const ids = new Set<string>();
     const messageIds = new Set<string>();
     const submissions = new Set<string>();
