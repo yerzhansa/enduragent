@@ -43,7 +43,8 @@ export const DESKTOP_OPENROUTER_CODE_SIGN_IN_CHANNEL = "desktop:openrouter:code-
 export const DESKTOP_OPENROUTER_USE_COPIED_CODE_CHANNEL =
   "desktop:openrouter:use-copied-code" as const;
 export const DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL = "desktop:openrouter:credit-status" as const;
-export const DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL = "desktop:openrouter:use-free-model" as const;
+export const DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL =
+  "desktop:openrouter:use-free-model" as const;
 export const DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL = "desktop:openrouter:open-page" as const;
 export const DESKTOP_OPENROUTER_SIGN_IN_PROGRESS_CHANNEL =
   "desktop:openrouter:sign-in-progress" as const;

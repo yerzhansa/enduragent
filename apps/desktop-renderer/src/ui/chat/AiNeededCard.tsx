@@ -81,7 +81,9 @@ export function AiNeededReply(): ReactElement | null {
   );
 }
 
-function WaitingMessage(props: { readonly caption: "waiting" | "held" | "choice" }): ReactElement | null {
+function WaitingMessage(props: {
+  readonly caption: "waiting" | "held" | "choice";
+}): ReactElement | null {
   const { say, format } = usePhrasebook();
   const head = useEnduragentStore((state) => state.chat.queued[0]);
   const onlyWaiting = useEnduragentStore((state) => state.chat.queued.length === 1);

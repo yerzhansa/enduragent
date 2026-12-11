@@ -737,7 +737,7 @@ describe.skipIf(
       "onOpenSettings",
       "onUpdateState",
       "openOpenRouterPage",
-      "openRouterCreditStatus",
+      "openRouterFreeRoute",
       "openRouterSignIn",
       "pasteChatAttachment",
       "pasteTelegramTokenFromClipboard",
@@ -764,6 +764,7 @@ describe.skipIf(
       "submitAthleteFeedback",
       "telegramStatus",
       "useCopiedOpenRouterCode",
+      "useOpenRouterFreeModel",
       "writeCredential",
     ]);
     expect(state.syncChip).toBe(true);

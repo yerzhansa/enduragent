@@ -141,9 +141,7 @@ function MessageRow(props: {
           : say("chat.transcript.coachLabel")
       }
       className={
-        message.role === "athlete" && inlineRetry
-          ? "py-inset ps-ctl-px pe-inset"
-          : undefined
+        message.role === "athlete" && inlineRetry ? "py-inset ps-ctl-px pe-inset" : undefined
       }
       data-message-id={message.id}
       data-timeline-seq={message.seq}

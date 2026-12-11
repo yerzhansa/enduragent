@@ -364,7 +364,7 @@ export function createOpenRouterSignIn(host: OpenRouterSignInHost): OpenRouterSi
       host.publish();
       void host.bridge
         .useOpenRouterFreeModel()
-        .catch(() => null)
+        .catch((): OpenRouterFreeRouteView | null => freeRoute)
         .then((view) => {
           acceptingFree = false;
           if (disposed) return;

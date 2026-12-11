@@ -109,7 +109,7 @@ describe("the key failure notice (Boards 5, 5b)", () => {
     renderLocalized(
       <>
         <CoachSetupReceipt
-          receipt={{ kind: "ai", provider: "openai", occurredAtMs: null, keyFailed: true }}
+          receipt={{ kind: "ai", provider: "openai", occurredAtMs: null, state: "key-failed" }}
         />
         <AiNeededReply />
       </>,

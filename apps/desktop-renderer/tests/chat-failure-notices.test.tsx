@@ -1,10 +1,12 @@
 import type { TurnEvent } from "@enduragent/coach-contract";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { msg, type Message } from "@enduragent/i18n";
 import { createPhrasebook } from "@enduragent/i18n/messages";
 import { LanguageProvider } from "@enduragent/i18n/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reduceChatState, type ChatState } from "../src/chat/message-state";
+import type { OnboardingController } from "../src/onboarding/controller";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
@@ -39,6 +41,7 @@ beforeEach(() => {
     onboarding: READY_ONBOARDING,
     chat: EMPTY_CHAT_SURFACE,
     chatActions: { openOpenRouterCredits: vi.fn(), retry: vi.fn() } as unknown as ChatActions,
+    onboardingActions: null,
   });
 });
 
@@ -116,19 +119,45 @@ describe("Chat failure notices", () => {
     expect(useEnduragentStore.getState().chat.noticeAddCredits).toBe(false);
   });
 
-  it("shows OpenRouter's data-policy refusal exactly like an unknown failure", async () => {
-    const message = msg("coach.error.unknown");
-    const unknown = showFailure("unknown", message);
-    await act(async () => {});
-    const unknownMarkup = unknown.container.innerHTML;
-    const unknownSurface = useEnduragentStore.getState().chat;
-    unknown.unmount();
-
-    const dataPolicy = showFailure("openrouter-free-data-policy", message);
+  it("shows OpenRouter's privacy block with its fixes instead of the inline retry line", async () => {
+    const user = userEvent.setup();
+    const openRouter = { addCredits: vi.fn(), openPrivacySettings: vi.fn() };
+    useEnduragentStore.setState({
+      onboardingActions: { openRouter } as unknown as OnboardingController,
+    });
+    const view = showFailure("openrouter-free-data-policy", msg("coach.error.unknown"));
     await act(async () => {});
 
-    expect(dataPolicy.container.innerHTML).toBe(unknownMarkup);
-    expect(useEnduragentStore.getState().chat).toEqual(unknownSurface);
+    expect(useEnduragentStore.getState().chat.messages[0]).toMatchObject({
+      role: "athlete",
+      retry: true,
+      errorNotice: "free-model-blocked",
+    });
+    const notice = view.container.querySelector<HTMLElement>('[data-free-model-notice="blocked"]');
+    expect(notice).not.toBeNull();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(within(notice!).getByRole("alert")).toHaveTextContent(
+      "OpenRouter’s privacy settings block its free models.",
+    );
+    expect(
+      within(notice!).getByRole("button", { name: "How to allow free models" }),
+    ).toBeInTheDocument();
+    expect(
+      within(notice!)
+        .getAllByRole("button")
+        .map((button) => button.textContent)
+        .filter((text) => text !== ""),
+    ).toEqual(["Open privacy settings", "Add credits", "Retry message"]);
+    expect(screen.getByText(prompt)).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Retry message" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Discard message" })).toBeNull();
+
+    await user.click(within(notice!).getByRole("button", { name: "Open privacy settings" }));
+    await user.click(within(notice!).getByRole("button", { name: "Add credits" }));
+    await user.click(within(notice!).getByRole("button", { name: "Retry message" }));
+    expect(openRouter.openPrivacySettings).toHaveBeenCalledOnce();
+    expect(openRouter.addCredits).toHaveBeenCalledOnce();
+    expect(useEnduragentStore.getState().chatActions?.retry).toHaveBeenCalledOnce();
   });
 
   it("says what went wrong in the rider's language", async () => {

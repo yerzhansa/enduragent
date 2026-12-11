@@ -2,11 +2,12 @@ import { createPhrasebook } from "@enduragent/i18n/messages";
 import { act, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { OpenRouterSignInResult } from "../src/onboarding/bridge";
+import type { OpenRouterFreeRouteView, OpenRouterSignInResult } from "../src/onboarding/bridge";
 import { deleteDetailMessage } from "../src/settings/credential-delete-copy";
 import { useEnduragentStore } from "../src/state/store";
 import { SettingsSetupPanel } from "../src/ui/onboarding/SettingsSetupPanel";
 import { renderLocalized } from "./language-harness";
+import { freeRouteView } from "./openrouter-test-bridge";
 import {
   TEST_LLM_CONFIGURATION,
   chooseLane,
@@ -207,6 +208,7 @@ describe("OpenRouter sign-in panel", () => {
     const bridge = bridgeWith();
     const wizard = await openIdlePanel(user, bridge);
     bridge.credentialStatuses.mockResolvedValue([ACTIVE]);
+    bridge.openRouterFreeRoute.mockResolvedValue(freeRouteView("never-paid"));
     bridge.openRouterSignIn.mockImplementationOnce(async ({ operationId }) => ({
       status: "connected",
       operationId,
@@ -227,7 +229,7 @@ describe("OpenRouter sign-in panel", () => {
     await click(user, "Add credits");
     expect(bridge.openOpenRouterPage).toHaveBeenCalledWith("credits");
 
-    bridge.openRouterCreditStatus.mockResolvedValueOnce("paid");
+    bridge.openRouterFreeRoute.mockResolvedValueOnce(freeRouteView("paid"));
     await click(user, "Check again");
     await waitFor(() => expect(rowState("ai")).toBe("ready"));
     expect(panel("openrouter")).toBeNull();
@@ -237,25 +239,26 @@ describe("OpenRouter sign-in panel", () => {
 
   it("shows a pasted OpenRouter key as the OpenRouter lane and reads its credits on open and focus", async () => {
     const bridge = bridgeWith({ active: "openrouter", statuses: [ACTIVE] });
-    bridge.openRouterCreditStatus.mockResolvedValue("never-paid");
+    bridge.openRouterFreeRoute.mockResolvedValue(freeRouteView("never-paid"));
     const wizard = mountWizard({ bridge });
     await wizard.open();
 
     await waitFor(() => expect(rowState("ai")).toBe("attention"));
     expect(rowTitle()).toBe("OpenRouter");
-    expect(bridge.openRouterCreditStatus).toHaveBeenCalledOnce();
+    expect(bridge.openRouterFreeRoute).toHaveBeenCalledOnce();
     expect(panelState()).toBe("no-credits");
 
-    bridge.openRouterCreditStatus.mockResolvedValue("paid");
+    bridge.openRouterFreeRoute.mockResolvedValue(freeRouteView("paid"));
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
     await waitFor(() => expect(rowState("ai")).toBe("ready"));
-    expect(bridge.openRouterCreditStatus).toHaveBeenCalledTimes(2);
+    expect(bridge.openRouterFreeRoute).toHaveBeenCalledTimes(2);
     act(() => {
       window.dispatchEvent(new Event("focus"));
     });
-    expect(bridge.openRouterCreditStatus).toHaveBeenCalledTimes(2);
+    expect(bridge.openRouterFreeRoute).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(rowState("ai")).toBe("ready"));
     wizard.controller.dispose();
   });
 
@@ -263,9 +266,9 @@ describe("OpenRouter sign-in panel", () => {
     const bridge = bridgeWith({ active: "openrouter", statuses: [ACTIVE] });
     const wizard = mountWizard({ bridge, placement: "coach" });
     await wizard.open();
-    await waitFor(() => expect(bridge.openRouterCreditStatus).toHaveBeenCalledOnce());
+    await waitFor(() => expect(bridge.openRouterFreeRoute).toHaveBeenCalledOnce());
     const settings = renderLocalized(<SettingsSetupPanel />);
-    await waitFor(() => expect(bridge.openRouterCreditStatus).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(bridge.openRouterFreeRoute).toHaveBeenCalledTimes(2));
     settings.unmount();
     wizard.controller.dispose();
   });
@@ -685,37 +688,39 @@ describe("OpenRouter sign-in panel", () => {
     const bridge = bridgeWith();
     const wizard = await openIdlePanel(user, bridge);
     bridge.credentialStatuses.mockResolvedValue([ACTIVE]);
+    bridge.openRouterFreeRoute.mockResolvedValue(freeRouteView("never-paid"));
     bridge.openRouterSignIn.mockImplementationOnce(async ({ operationId }) => ({
       status: "connected",
       operationId,
       credit: "never-paid",
     }));
     await click(user, SIGN_IN);
+    await waitFor(() => expect(bridge.openRouterFreeRoute).toHaveBeenCalledOnce());
     await waitFor(() => expect(rowState("ai")).toBe("attention"));
 
-    let answerRecheck!: (status: "never-paid") => void;
-    bridge.openRouterCreditStatus.mockReturnValueOnce(
+    let answerRecheck!: (view: OpenRouterFreeRouteView) => void;
+    bridge.openRouterFreeRoute.mockReturnValueOnce(
       new Promise((resolve) => {
         answerRecheck = resolve;
       }),
     );
     await click(user, "Check again");
-    expect(bridge.openRouterCreditStatus).toHaveBeenCalledOnce();
+    expect(bridge.openRouterFreeRoute).toHaveBeenCalledTimes(2);
     expect(panelState()).toBe("no-credits");
     expect(rowState("ai")).toBe("attention");
-    act(() => answerRecheck("never-paid"));
+    act(() => answerRecheck(freeRouteView("never-paid")));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(panelState()).toBe("no-credits");
 
-    bridge.openRouterCreditStatus.mockResolvedValue("paid");
+    bridge.openRouterFreeRoute.mockResolvedValue(freeRouteView("paid"));
     await chooseLane(user, "api-key");
     seedSecret("openrouter", PASTED_KEY);
     await saveModelKey(user);
-    await waitFor(() => expect(bridge.openRouterCreditStatus).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(bridge.openRouterFreeRoute).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(rowState("ai")).toBe("ready"));
     expect(panel("openrouter")).toBeNull();
 
-    bridge.openRouterCreditStatus.mockResolvedValue("never-paid");
+    bridge.openRouterFreeRoute.mockResolvedValue(freeRouteView("never-paid"));
     await chooseLane(user, "api-key");
     seedSecret("openrouter", PASTED_KEY);
     await saveModelKey(user);

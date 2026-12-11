@@ -16,8 +16,9 @@ export const OPENROUTER_ACCEPTANCE_KEY = `sk-or-v1-${"0".repeat(64)}`;
 function acceptanceFetch(environment: Readonly<Record<string, string | undefined>>) {
   return async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
     if (String(input) === OPENROUTER_KEY_STATUS_URL) {
-      const neverPaid = environment.ENDURAGENT_ACCEPTANCE_OPENROUTER_CREDIT === "never-paid";
-      return Response.json({ data: { is_free_tier: neverPaid } });
+      const credit = environment.ENDURAGENT_ACCEPTANCE_OPENROUTER_CREDIT;
+      if (credit === "unknown") return new Response(null, { status: 503 });
+      return Response.json({ data: { is_free_tier: credit === "never-paid" } });
     }
     const body: unknown = JSON.parse(typeof init?.body === "string" ? init.body : "{}");
     const code = typeof body === "object" && body !== null && "code" in body ? body.code : null;

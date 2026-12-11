@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ConfigureRuntimeRpcParams } from "@enduragent/coach-contract";
+import type { CredentialRuntimeApplication } from "./credential-runtime.js";
 import {
   decideOpenRouterFreeRoute,
   type FreeModelOfferReason,
@@ -34,7 +35,7 @@ interface StoredConsent extends OpenRouterFreeConsent {
 export interface OpenRouterFreeConsentStore {
   load(): Promise<StoredConsent | null>;
   save(consent: StoredConsent): Promise<boolean>;
-  forget(): Promise<void>;
+  forget(): Promise<boolean>;
 }
 
 export function openRouterKeyFingerprint(key: string): string {
@@ -79,7 +80,11 @@ export function createOpenRouterFreeConsentStore(root: string): OpenRouterFreeCo
       }).catch(() => ({ state: "not-committed" as const }));
       return outcome.state === "durably-committed";
     },
-    forget: () => rm(path, { force: true }).catch(() => undefined),
+    forget: () =>
+      rm(path, { force: true }).then(
+        () => true,
+        () => false,
+      ),
   };
 }
 
@@ -119,6 +124,10 @@ export interface OpenRouterFreeRouteController {
   creditsPageOpened(): void;
 }
 
+type StoredKey = { readonly kind: "key"; readonly key: string } | { readonly kind: "none" };
+
+const NO_KEY: StoredKey = Object.freeze({ kind: "none" });
+
 function offerReason(credit: OpenRouterCreditStatus): FreeModelOfferReason | null {
   const decision = decideOpenRouterFreeRoute({
     creditStatus: credit,
@@ -135,8 +144,11 @@ export function createOpenRouterFreeRoute(
   let creditsOpened = false;
   let applyPending = false;
 
-  const storedKey = (): Promise<string | undefined> =>
-    dependencies.readStoredKey().catch(() => undefined);
+  const storedKey = (): Promise<StoredKey> =>
+    dependencies.readStoredKey().then(
+      (key): StoredKey => (key === undefined ? NO_KEY : { kind: "key", key }),
+      (): StoredKey => NO_KEY,
+    );
   const creditOf = (key: string): Promise<OpenRouterCreditStatus> =>
     dependencies.readCreditStatus(key).catch((): OpenRouterCreditStatus => "unknown");
   const apply = async (): Promise<boolean> => {
@@ -149,8 +161,9 @@ export function createOpenRouterFreeRoute(
     async view() {
       const returnedFromCredits = creditsOpened;
       creditsOpened = false;
-      const key = await storedKey();
-      if (key === undefined) return OPENROUTER_FREE_ROUTE_SIGNED_OUT;
+      const stored = await storedKey();
+      if (stored.kind === "none") return OPENROUTER_FREE_ROUTE_SIGNED_OUT;
+      const { key } = stored;
       const credit = await creditOf(key);
       const consent = await store.load();
       const keep =
@@ -167,8 +180,9 @@ export function createOpenRouterFreeRoute(
       return { credit, inUse: keep, offer: keep ? null : offerReason(credit) };
     },
     async accept() {
-      const key = await storedKey();
-      if (key === undefined) return null;
+      const stored = await storedKey();
+      if (stored.kind === "none") return null;
+      const { key } = stored;
       const credit = await creditOf(key);
       const saved = await store.save({ key: openRouterKeyFingerprint(key), acceptedWhile: credit });
       if (!saved) return null;
@@ -181,5 +195,30 @@ export function createOpenRouterFreeRoute(
     creditsPageOpened() {
       creditsOpened = true;
     },
+  };
+}
+
+type ConfigureRuntime = (request: ConfigureRuntimeRpcParams, signal?: AbortSignal) => Promise<void>;
+
+export interface OpenRouterFreeRouteWiring extends Pick<
+  OpenRouterFreeRouteDependencies,
+  "store" | "applyRoute"
+> {
+  routing(configure: ConfigureRuntime): ConfigureRuntime;
+}
+
+export function openRouterFreeRouteWiring(
+  root: string,
+  readyCredentials: () => CredentialRuntimeApplication | undefined,
+): OpenRouterFreeRouteWiring {
+  const store = createOpenRouterFreeConsentStore(root);
+  return {
+    store,
+    applyRoute: async () =>
+      (await readyCredentials()?.applyExistingLlmSelection("openrouter", {
+        llm: { free_route: false },
+      })) ?? false,
+    routing: (configure) => async (request, signal) =>
+      configure(await withOpenRouterFreeRoute(store, request), signal),
   };
 }

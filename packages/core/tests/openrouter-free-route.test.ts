@@ -147,7 +147,7 @@ describe("OpenRouter free route policy", () => {
       reason: "payment-required",
     },
     { creditStatus: "paid", acceptedWhile: "paid", kind: "use-free" },
-    { creditStatus: "paid", acceptedWhile: "unknown", kind: "use-free" },
+    { creditStatus: "paid", acceptedWhile: "unknown", kind: "use-paid" },
     { creditStatus: "paid", acceptedWhile: "never-paid", kind: "use-paid" },
     {
       creditStatus: "paid",

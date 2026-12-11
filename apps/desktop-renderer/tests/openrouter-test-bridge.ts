@@ -1,5 +1,10 @@
 import { vi } from "vitest";
-import type { OpenRouterSignInBridge, OpenRouterSignInProgress } from "../src/onboarding/bridge";
+import type {
+  OpenRouterCreditStatus,
+  OpenRouterFreeRouteView,
+  OpenRouterSignInBridge,
+  OpenRouterSignInProgress,
+} from "../src/onboarding/bridge";
 
 type Mocked<Bridge> = {
   readonly [Method in keyof Bridge]: Bridge[Method] extends (...args: never[]) => unknown
@@ -10,6 +15,19 @@ type Mocked<Bridge> = {
 export type OpenRouterTestBridge = Mocked<OpenRouterSignInBridge> & {
   emitOpenRouterProgress(progress: OpenRouterSignInProgress): void;
 };
+
+const OFFERS = {
+  paid: "payment-required",
+  "never-paid": "never-paid",
+  unknown: null,
+} as const satisfies Record<OpenRouterCreditStatus, OpenRouterFreeRouteView["offer"]>;
+
+export function freeRouteView(
+  credit: OpenRouterCreditStatus,
+  inUse = false,
+): OpenRouterFreeRouteView {
+  return { credit, inUse, offer: inUse ? null : OFFERS[credit] };
+}
 
 export function openRouterTestBridge(): OpenRouterTestBridge {
   const listeners = new Set<(progress: OpenRouterSignInProgress) => void>();
@@ -33,8 +51,11 @@ export function openRouterTestBridge(): OpenRouterTestBridge {
     reopenOpenRouterSignIn: vi.fn<OpenRouterSignInBridge["reopenOpenRouterSignIn"]>(
       async () => true,
     ),
-    openRouterCreditStatus: vi.fn<OpenRouterSignInBridge["openRouterCreditStatus"]>(
-      async () => "paid",
+    openRouterFreeRoute: vi.fn<OpenRouterSignInBridge["openRouterFreeRoute"]>(async () =>
+      freeRouteView("paid"),
+    ),
+    useOpenRouterFreeModel: vi.fn<OpenRouterSignInBridge["useOpenRouterFreeModel"]>(async () =>
+      freeRouteView("never-paid", true),
     ),
     openOpenRouterPage: vi.fn<OpenRouterSignInBridge["openOpenRouterPage"]>(async () => true),
     onOpenRouterSignInProgress: vi.fn<OpenRouterSignInBridge["onOpenRouterSignInProgress"]>(

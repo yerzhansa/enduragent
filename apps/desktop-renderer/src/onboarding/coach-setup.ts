@@ -167,9 +167,9 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
           ? "key-notice"
           : freeOffer !== null
             ? "free-model-card"
-          : setupCard !== null && loaded && input.ai === "none"
-            ? "setup-row"
-            : null,
+            : setupCard !== null && loaded && input.ai === "none"
+              ? "setup-row"
+              : null,
     receipts: receipts.length === 0 ? NO_RECEIPTS : receipts,
     starters:
       aiSaved && input.hold === null && input.conversationEmpty

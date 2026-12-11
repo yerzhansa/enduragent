@@ -40,7 +40,9 @@ import type {
   StoredCredentialRead,
 } from "../src/main/credential-vault.js";
 import {
+  OPENROUTER_CREDITS_PAGE_URL,
   OPENROUTER_KEYS_PAGE_URL,
+  OPENROUTER_PRIVACY_SETTINGS_URL,
   revokeIntervalsAccess,
   type IntervalsRevokeResult,
   type OpenRouterSignInOptions,
@@ -54,7 +56,9 @@ import {
   DESKTOP_OPENROUTER_SIGN_IN_PROGRESS_CHANNEL,
   DESKTOP_OPENROUTER_SIGN_IN_REOPEN_CHANNEL,
   DESKTOP_OPENROUTER_USE_COPIED_CODE_CHANNEL,
+  DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL,
 } from "../src/main/constants.js";
+import type { OpenRouterFreeConsentStore } from "../src/main/openrouter-free-route.js";
 
 const OPENROUTER_KEY = `sk-or-v1-${"5".repeat(64)}`;
 const OPENROUTER_CODE = "synthetic-code-0001";
@@ -246,10 +250,28 @@ function harness(
         authorizeUrl: OPENROUTER_HEADLESS_URL,
         exchange: vi.fn(async (_text: string, _signal?: AbortSignal) => OPENROUTER_KEY),
       })),
-      readCreditStatus: vi.fn(async (_key: string, _signal?: AbortSignal) => "never-paid" as const),
+      readCreditStatus: vi.fn(
+        async (_key: string, _signal?: AbortSignal): Promise<"paid" | "never-paid" | "unknown"> =>
+          "never-paid",
+      ),
     },
     clipboard: { readText: vi.fn(async () => OPENROUTER_CODE), clear: vi.fn() },
     readStoredKey: vi.fn(async (): Promise<string | undefined> => OPENROUTER_KEY),
+  };
+  let freeConsent: Awaited<ReturnType<OpenRouterFreeConsentStore["load"]>> = null;
+  const openRouterFreeRoute = {
+    store: {
+      load: async () => freeConsent,
+      save: async (consent: NonNullable<typeof freeConsent>) => {
+        freeConsent = consent;
+        return true;
+      },
+      forget: async () => {
+        freeConsent = null;
+        return true;
+      },
+    } satisfies OpenRouterFreeConsentStore,
+    applyRoute: vi.fn(async () => true),
   };
   const progressSend = vi.fn();
   const trustedEvent = {
@@ -277,6 +299,7 @@ function harness(
     resetAllCredentials,
     revokeIntervalsAccess: (credential) => revokeIntervals(credential),
     openRouter,
+    openRouterFreeRoute,
   });
   const invoke = (channel: string, event: IpcMainInvokeEvent, ...args: unknown[]) =>
     handlers.get(channel)!(event, ...args);
@@ -300,6 +323,7 @@ function harness(
     trace,
     trustedEvent,
     openRouter,
+    openRouterFreeRoute,
     dispose,
     invoke,
   };
@@ -504,6 +528,7 @@ describe("desktop onboarding IPC", () => {
         DESKTOP_OPENROUTER_CODE_SIGN_IN_CHANNEL,
         DESKTOP_OPENROUTER_USE_COPIED_CODE_CHANNEL,
         DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL,
+        DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL,
         DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL,
       ].sort(),
     );
@@ -1871,11 +1896,11 @@ describe("desktop onboarding IPC", () => {
     ).resolves.toEqual([]);
   });
 
-  it("disposes only its twenty-two handlers", () => {
+  it("disposes only its twenty-three handlers", () => {
     const subject = harness();
     subject.dispose();
     expect(subject.handlers.size).toBe(0);
-    expect(subject.ipcMain.removeHandler).toHaveBeenCalledTimes(22);
+    expect(subject.ipcMain.removeHandler).toHaveBeenCalledTimes(23);
   });
 });
 
@@ -2018,21 +2043,53 @@ describe("desktop OpenRouter sign-in IPC", () => {
     expect(sent).not.toContain(OPENROUTER_CODE);
   });
 
-  it("returns only the credit status of the stored key and opens fixed pages", async () => {
+  it("returns only the free-route view of the stored key and opens fixed pages", async () => {
     const subject = harness();
     await expect(
       subject.invoke(DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, subject.trustedEvent),
-    ).resolves.toBe("never-paid");
-    expect(subject.openRouter.ports.readCreditStatus).toHaveBeenCalledWith(
-      OPENROUTER_KEY,
-      expect.any(AbortSignal),
-    );
+    ).resolves.toEqual({ credit: "never-paid", inUse: false, offer: "never-paid" });
+    expect(subject.openRouter.ports.readCreditStatus).toHaveBeenCalledWith(OPENROUTER_KEY);
+    for (const [page, url] of [
+      ["keys", OPENROUTER_KEYS_PAGE_URL],
+      ["credits", OPENROUTER_CREDITS_PAGE_URL],
+      ["privacy", OPENROUTER_PRIVACY_SETTINGS_URL],
+    ] as const) {
+      await expect(
+        subject.invoke(DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL, subject.trustedEvent, { page }),
+      ).resolves.toBe(true);
+      expect(subject.openRouter.ports.openExternal).toHaveBeenLastCalledWith(url);
+    }
+  });
+
+  it("uses the free model on request and stops once the athlete comes back from adding credits", async () => {
+    const subject = harness();
+    subject.openRouter.ports.readCreditStatus.mockResolvedValue("paid");
     await expect(
-      subject.invoke(DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL, subject.trustedEvent, { page: "keys" }),
-    ).resolves.toBe(true);
-    expect(subject.openRouter.ports.openExternal).toHaveBeenLastCalledWith(
-      OPENROUTER_KEYS_PAGE_URL,
-    );
+      subject.invoke(DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL, subject.trustedEvent),
+    ).resolves.toEqual({ credit: "paid", inUse: true, offer: null });
+    expect(subject.openRouterFreeRoute.applyRoute).toHaveBeenCalledOnce();
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, subject.trustedEvent),
+    ).resolves.toEqual({ credit: "paid", inUse: true, offer: null });
+
+    await subject.invoke(DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL, subject.trustedEvent, {
+      page: "credits",
+    });
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, subject.trustedEvent),
+    ).resolves.toEqual({ credit: "paid", inUse: false, offer: "payment-required" });
+    expect(subject.openRouterFreeRoute.applyRoute).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers null when the free model cannot be applied", async () => {
+    const subject = harness();
+    subject.openRouterFreeRoute.applyRoute.mockResolvedValue(false);
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL, subject.trustedEvent),
+    ).resolves.toBeNull();
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, subject.trustedEvent),
+    ).resolves.toEqual({ credit: "never-paid", inUse: false, offer: "never-paid" });
   });
 
   it("rejects untrusted senders and widened payloads before dispatch", async () => {
@@ -2069,6 +2126,8 @@ describe("desktop OpenRouter sign-in IPC", () => {
       ],
       [DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, subject.trustedEvent, {}],
       [DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, untrusted],
+      [DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL, subject.trustedEvent, {}],
+      [DESKTOP_OPENROUTER_USE_FREE_MODEL_CHANNEL, untrusted],
       [
         DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL,
         subject.trustedEvent,
@@ -2084,6 +2143,8 @@ describe("desktop OpenRouter sign-in IPC", () => {
     expect(subject.openRouter.ports.signIn).not.toHaveBeenCalled();
     expect(subject.openRouter.ports.openExternal).not.toHaveBeenCalled();
     expect(subject.openRouter.clipboard.readText).not.toHaveBeenCalled();
+    expect(subject.openRouter.ports.readCreditStatus).not.toHaveBeenCalled();
+    expect(subject.openRouterFreeRoute.applyRoute).not.toHaveBeenCalled();
   });
 
   it("aborts a waiting sign-in when the window's handlers are disposed", async () => {

@@ -295,9 +295,16 @@ async function dropRideFile(page: Page, path: string): Promise<void> {
   }
 }
 
-export const test = base.extend<{ coachLlm: CoachLlm; openOnCoach: OpenOnCoachDesktop }>({
+export type OpenRouterAcceptanceCredit = "paid" | "never-paid" | "unknown";
+
+export const test = base.extend<{
+  coachLlm: CoachLlm;
+  openRouterCredit: OpenRouterAcceptanceCredit;
+  openOnCoach: OpenOnCoachDesktop;
+}>({
   coachLlm: [{ provider: "deepseek", model: "deepseek-v4-flash" }, { option: true }],
-  openOnCoach: async ({ playwright, coachLlm }, use, testInfo) => {
+  openRouterCredit: ["paid", { option: true }],
+  openOnCoach: async ({ playwright, coachLlm, openRouterCredit }, use, testInfo) => {
     const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
     const scratch = await mkdtemp(join(temporaryRoot, "enduragent-open-on-coach-"));
     const athleteHome = join(scratch, "h");
@@ -335,6 +342,7 @@ export const test = base.extend<{ coachLlm: CoachLlm; openOnCoach: OpenOnCoachDe
     const environment = isolatedEnvironment(athleteHome, userData, {
       ...usageEventsEnv(worker),
       ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: authorizeLog,
+      ENDURAGENT_ACCEPTANCE_OPENROUTER_CREDIT: openRouterCredit,
       OPENAI_BASE_URL: `${provider.url}/v1`,
       ANTHROPIC_BASE_URL: `${provider.url}/v1`,
     });

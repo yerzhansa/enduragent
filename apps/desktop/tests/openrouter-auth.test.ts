@@ -1,6 +1,7 @@
 import {
   OPENROUTER_CREDITS_PAGE_URL,
   OPENROUTER_KEYS_PAGE_URL,
+  OPENROUTER_PRIVACY_SETTINGS_URL,
   OpenRouterSignInError,
   type OpenRouterSignInOptions,
   type OpenRouterSignInPhase,
@@ -354,8 +355,6 @@ describe("OpenRouter sign-in controller", () => {
     stored.resolve("connected");
     await expect(pending).resolves.toMatchObject({ reason: "cancelled" });
     expect(subject.ports.readCreditStatus).not.toHaveBeenCalled();
-    await expect(subject.auth.readCreditStatus()).resolves.toBe("unknown");
-    expect(subject.ports.readCreditStatus).not.toHaveBeenCalled();
   });
 
   it("reports a rejected code as expired and drops the attempt", async () => {
@@ -416,23 +415,15 @@ describe("OpenRouter sign-in controller", () => {
     });
   });
 
-  it("reads the credit status of the stored key and answers unknown without one", async () => {
-    const subject = harness();
-    await expect(subject.auth.readCreditStatus()).resolves.toBe("paid");
-    expect(subject.ports.readCreditStatus).toHaveBeenCalledWith(KEY, expect.any(AbortSignal));
-    subject.readStoredKey.mockResolvedValueOnce(undefined);
-    await expect(subject.auth.readCreditStatus()).resolves.toBe("unknown");
-    subject.readStoredKey.mockRejectedValueOnce(new Error("vault locked"));
-    await expect(subject.auth.readCreditStatus()).resolves.toBe("unknown");
-  });
-
   it("opens only the fixed OpenRouter pages", async () => {
     const subject = harness();
     await expect(subject.auth.openPage("credits")).resolves.toBe(true);
     await expect(subject.auth.openPage("keys")).resolves.toBe(true);
+    await expect(subject.auth.openPage("privacy")).resolves.toBe(true);
     expect(subject.ports.openExternal.mock.calls).toEqual([
       [OPENROUTER_CREDITS_PAGE_URL],
       [OPENROUTER_KEYS_PAGE_URL],
+      [OPENROUTER_PRIVACY_SETTINGS_URL],
     ]);
   });
 });

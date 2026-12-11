@@ -368,14 +368,14 @@
   "chat": {
     "aiNeeded": {
       "body": "Choose an AI to get my reply.",
+      "choice": "Not sent yet · waits for your choice below",
+      "held": "Not sent · waits until your AI works",
       "label": "Choose an AI to get a reply",
       "moreOptions": "More options",
       "sent": "Sent",
       "signingIn": "Signing in to {{provider}}",
       "signingInBody": "Finish signing in with {{provider}} in your browser to get my reply.",
-      "waiting": "Not sent yet · sends when you connect an AI",
-      "held": "Not sent · waits until your AI works",
-      "choice": "Not sent yet · waits for your choice below"
+      "waiting": "Not sent yet · sends when you connect an AI"
     },
     "attachment": {
       "activity": "Recorded activity",
@@ -586,6 +586,20 @@
       "syncingDetail": "You can keep {{product}} open while rides, wellness, and calendar data are added.",
       "syncingTitle": "Syncing your training history…"
     },
+    "freeModel": {
+      "blocked": "{{provider}}’s privacy settings block its free models.",
+      "blockedInfo": "In {{provider}}’s privacy settings, allow free providers that may log prompts, then choose Retry message.",
+      "blockedInfoTitle": "How to allow free models",
+      "body": "Start with {{provider}}’s free model now, or add credits for stronger replies.",
+      "eyebrow": "Coach AI · {{provider}}",
+      "info": "{{provider}} allows a limited number of free requests a day, and one reply can use several.",
+      "infoTitle": "About {{provider}}’s free model",
+      "inUse": "Using {{provider}}’s free model, which has a limited number of free requests a day.",
+      "openPrivacy": "Open privacy settings",
+      "titleNeverPaid": "Your {{provider}} account has no credits yet",
+      "titleRanOut": "Your {{provider}} credits ran out",
+      "use": "Use the free model"
+    },
     "history": {
       "beforePlan": "Before the Plan",
       "failure": "Couldn’t load earlier messages.",
@@ -610,6 +624,20 @@
       "today": "{{date}}, today",
       "withMessages": "{{date}}, has messages",
       "withMessagesToday": "{{date}}, has messages, today"
+    },
+    "keyNotice": {
+      "addApiCredit": "Add API credit",
+      "auth": "{{provider}} didn’t accept this key.",
+      "billing": "This {{provider}} key has no API credit.",
+      "billingOpenRouter": "This {{provider}} key has no credits.",
+      "chatGptAuthInfo": "ChatGPT Plus and Pro use ChatGPT sign-in, not API keys.",
+      "chatGptBillingInfo": "ChatGPT Plus and Pro don’t cover API use.",
+      "chatGptPlansTitle": "ChatGPT plans and API keys",
+      "claudeAuthInfo": "A Claude subscription works through Claude Code, not API keys.",
+      "claudePlansTitle": "Claude plans and API keys",
+      "editKey": "Edit key",
+      "model": "This key can’t use the chosen model.",
+      "pickModel": "Pick another model"
     },
     "notice": {
       "addCredits": "Add credits",
@@ -1198,34 +1226,6 @@
       "reviewDraft": "Review Draft",
       "showContext": "Show training context",
       "title": "Coach"
-    },
-    "keyNotice": {
-      "auth": "{{provider}} didn’t accept this key.",
-      "billing": "This {{provider}} key has no API credit.",
-      "billingOpenRouter": "This {{provider}} key has no credits.",
-      "model": "This key can’t use the chosen model.",
-      "chatGptPlansTitle": "ChatGPT plans and API keys",
-      "chatGptAuthInfo": "ChatGPT Plus and Pro use ChatGPT sign-in, not API keys.",
-      "chatGptBillingInfo": "ChatGPT Plus and Pro don’t cover API use.",
-      "claudePlansTitle": "Claude plans and API keys",
-      "claudeAuthInfo": "A Claude subscription works through Claude Code, not API keys.",
-      "editKey": "Edit key",
-      "addApiCredit": "Add API credit",
-      "pickModel": "Pick another model"
-    },
-    "freeModel": {
-      "eyebrow": "Coach AI · {{provider}}",
-      "titleNeverPaid": "Your {{provider}} account has no credits yet",
-      "titleRanOut": "Your {{provider}} credits ran out",
-      "body": "Start with {{provider}}’s free model now, or add credits for stronger replies.",
-      "use": "Use the free model",
-      "infoTitle": "About {{provider}}’s free model",
-      "info": "{{provider}} allows a limited number of free requests a day, and one reply can use several.",
-      "inUse": "Using {{provider}}’s free model, which has a limited number of free requests a day.",
-      "blocked": "{{provider}}’s privacy settings block its free models.",
-      "blockedInfoTitle": "Allow free models in {{provider}}",
-      "blockedInfo": "In {{provider}}’s privacy settings, allow free providers that may log prompts, then choose Retry message.",
-      "openPrivacy": "Open privacy settings"
     }
   },
   "cli": {
@@ -1398,6 +1398,7 @@
     "error": {
       "intervalsCredentials": "{{service}} rejected the request — check your {{service}} connection or API key.",
       "intervalsTransient": "Couldn't reach {{service}} right now — try again shortly.",
+      "keyRateLimited": "This key is being limited right now.",
       "modelUnavailable": "{{provider}} no longer serves this model. Pick another model in Settings, Coach, then send your message again.",
       "openRouterCredits": "Your {{openrouter}} account doesn't have enough credits. Add credits on {{openrouter}}, then send your message again.",
       "providerCredentials": "The model provider rejected the API key — check your provider credentials.",
@@ -1411,8 +1412,7 @@
       "rateLimitSeconds_other": "Rate limited — please try again in ~{{seconds}} seconds.",
       "reauth": "Your {{provider}} sign-in is no longer valid. Sign in again to continue.",
       "reauthSetup": "Your {{provider}} sign-in is no longer valid. Open Setup and sign in again.",
-      "unknown": "Sorry, something went wrong. Please try again.",
-      "keyRateLimited": "This key is being limited right now."
+      "unknown": "Sorry, something went wrong. Please try again."
     },
     "fallback": {
       "stepLimit": "I ran out of steps gathering data — ask me to continue and I'll pick up where I left off.",
@@ -2852,12 +2852,12 @@
       },
       "receipt": {
         "ai": "Coach AI connected: {{provider}}",
-        "training": "Training data connected: {{source}}",
-        "trainingFiles": "Training data added: ride files",
+        "aiCreditsRanOut": "Coach AI: {{provider}}, credits ran out",
+        "aiFreeBlocked": "Coach AI: {{provider}} free model blocked",
         "aiKeyFailed": "Coach AI: {{provider}} key not working",
         "aiNoCredits": "Coach AI: {{provider}}, no credits yet",
-        "aiCreditsRanOut": "Coach AI: {{provider}}, credits ran out",
-        "aiFreeBlocked": "Coach AI: {{provider}} free model blocked"
+        "training": "Training data connected: {{source}}",
+        "trainingFiles": "Training data added: ride files"
       },
       "rides": {
         "dismiss": "Dismiss"

@@ -647,8 +647,7 @@ export const COACH_AI_PICKER_COPY = {
 
 export const COACH_RECEIPT_COPY = {
   connected: (provider: string): Message => msg("setup.coach.receipt.ai", { provider }),
-  "key-failed": (provider: string): Message =>
-    msg("setup.coach.receipt.aiKeyFailed", { provider }),
+  "key-failed": (provider: string): Message => msg("setup.coach.receipt.aiKeyFailed", { provider }),
   "no-credits-yet": (provider: string): Message =>
     msg("setup.coach.receipt.aiNoCredits", { provider }),
   "credits-ran-out": (provider: string): Message =>

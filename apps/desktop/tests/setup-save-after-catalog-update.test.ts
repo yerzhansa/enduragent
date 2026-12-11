@@ -170,6 +170,7 @@ function openSetupOverMainIpc(keySlot: DesktopCredentialSlot = "openrouter") {
     resetAllCredentials: unused,
     revokeIntervalsAccess: unused,
     openRouter: {} as never,
+    openRouterFreeRoute: {} as never,
   });
   const invoke = <Result>(channel: string, ...args: unknown[]): Promise<Result> =>
     Promise.resolve(handlers.get(channel)!(trustedEvent, ...args) as Result);
@@ -199,7 +200,8 @@ function openSetupOverMainIpc(keySlot: DesktopCredentialSlot = "openrouter") {
     useCopiedOpenRouterCode: unused,
     cancelOpenRouterSignIn: async () => false,
     reopenOpenRouterSignIn: async () => false,
-    openRouterCreditStatus: async () => "unknown",
+    openRouterFreeRoute: async () => ({ credit: "unknown", inUse: false, offer: null }),
+    useOpenRouterFreeModel: async () => null,
     openOpenRouterPage: async () => false,
     onOpenRouterSignInProgress: () => () => undefined,
   };

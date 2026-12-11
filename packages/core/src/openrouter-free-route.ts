@@ -69,7 +69,7 @@ function creditsArrivedSince(
   consent: OpenRouterFreeConsent,
   creditStatus: OpenRouterCreditStatus,
 ): boolean {
-  return consent.acceptedWhile === "never-paid" && creditStatus === "paid";
+  return consent.acceptedWhile !== "paid" && creditStatus === "paid";
 }
 
 export function decideOpenRouterFreeRoute(input: {

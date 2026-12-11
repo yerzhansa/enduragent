@@ -23,7 +23,7 @@ export const FREE_MODEL_COPY = {
   info: msg("chat.freeModel.info", PROVIDER),
   inUse: msg("chat.freeModel.inUse", PROVIDER),
   blocked: msg("chat.freeModel.blocked", PROVIDER),
-  blockedInfoTitle: msg("chat.freeModel.blockedInfoTitle", PROVIDER),
+  blockedInfoTitle: msg("chat.freeModel.blockedInfoTitle"),
   blockedInfo: msg("chat.freeModel.blockedInfo", PROVIDER),
   openPrivacy: msg("chat.freeModel.openPrivacy"),
   addCredits: msg("chat.notice.addCredits"),
@@ -40,19 +40,19 @@ export function FreeModelCard(): ReactElement | null {
   const title = say(FREE_MODEL_COPY.titles[reason]);
   return (
     <CoachCardFrame
-      cardType="free-model"
+      cardType="free-model-offer"
       eyebrow={say(FREE_MODEL_COPY.eyebrow)}
       label={title}
       busy={accepting}
     >
-      <div className="flex min-w-0 items-center gap-2" data-free-model-offer={reason}>
+      <div className="flex min-w-0 items-center gap-1" data-free-model-offer={reason}>
         <h3 className="m-0 text-base leading-6 font-semibold break-words">{title}</h3>
         <InfoTooltip label={say(FREE_MODEL_COPY.infoTitle)} title={say(FREE_MODEL_COPY.infoTitle)}>
           {say(FREE_MODEL_COPY.info)}
         </InfoTooltip>
       </div>
       <p className="m-0 text-sm leading-5 text-ink">{say(FREE_MODEL_COPY.body)}</p>
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 pt-0.5">
         <Button
           type="button"
           size="sm"

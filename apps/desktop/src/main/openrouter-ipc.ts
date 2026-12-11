@@ -20,7 +20,10 @@ import type {
   OpenRouterSignInResult,
   OpenRouterStoreOutcome,
 } from "./openrouter-auth.js";
-import type { OpenRouterFreeRouteController, OpenRouterFreeRouteView } from "./openrouter-free-route.js";
+import type {
+  OpenRouterFreeRouteController,
+  OpenRouterFreeRouteView,
+} from "./openrouter-free-route.js";
 import { isDesktopRendererUrl } from "./renderer-navigation.js";
 
 const OPERATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;

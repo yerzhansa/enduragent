@@ -75,10 +75,7 @@ import {
   installDesktopIntervalsIpc,
 } from "./intervals-ipc.js";
 import { intervalsRevokePort, intervalsSignInPorts } from "./intervals-sign-in-ports.js";
-import {
-  createOpenRouterFreeConsentStore,
-  withOpenRouterFreeRoute,
-} from "./openrouter-free-route.js";
+import { openRouterFreeRouteWiring } from "./openrouter-free-route.js";
 import { openRouterAuthDependencies } from "./openrouter-sign-in-ports.js";
 import { disableChromiumMediaSessionIntegration } from "./chromium-features.js";
 import {
@@ -520,7 +517,6 @@ async function runDesktop(): Promise<void> {
     const intervalsStorePath = join(selectedAthleteHome, "store", "store.db");
     requireDesktopDaemonHome(selectedAthleteHome, resolution.athleteHome);
     const credentialRoot = join(app.getPath("userData"), CREDENTIAL_DIRECTORY_NAME);
-    const openRouterFreeConsent = createOpenRouterFreeConsentStore(app.getPath("userData"));
     const telegramCredentialRoot = join(
       app.getPath("userData"),
       TELEGRAM_CREDENTIAL_DIRECTORY_NAME,
@@ -661,6 +657,10 @@ async function runDesktop(): Promise<void> {
       readonly chatAttachments: DesktopChatAttachmentClient;
     };
     let activeRuntimeBinding: RuntimeBinding | undefined;
+    const openRouterFreeRoute = openRouterFreeRouteWiring(
+      app.getPath("userData"),
+      () => activeRuntimeBinding?.credentials,
+    );
     const preparedRuntimeBindings = new Map<
       number,
       {
@@ -793,11 +793,7 @@ async function runDesktop(): Promise<void> {
         trainingExporter: createConnectionTrainingExporter(boundConnection),
         chatAttachments: createConnectionChatAttachmentClient(boundConnection),
         credentials: createCredentialRuntimeApplication({
-          configureRuntime: async (request, signal) =>
-            authority.configureRuntime(
-              await withOpenRouterFreeRoute(openRouterFreeConsent, request),
-              signal,
-            ),
+          configureRuntime: openRouterFreeRoute.routing(authority.configureRuntime),
           clearRuntimeCredential: authority.clearCredential,
           selectedLlmProvider: async (storedCredentialSlots) =>
             readSelectedLlmProvider(await authority.getRuntimeConfig(), {
@@ -1217,18 +1213,7 @@ async function runDesktop(): Promise<void> {
               encryption: credentialEncryption.encryption,
               serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
             }),
-            openRouterFreeRoute: {
-              store: openRouterFreeConsent,
-              applyRoute: async () => {
-                const binding = activeRuntimeBinding;
-                if (binding === undefined || daemonLifecycle?.snapshot()?.status !== "ready") {
-                  return false;
-                }
-                return binding.credentials.applyExistingLlmSelection("openrouter", {
-                  llm: { free_route: false },
-                });
-              },
-            },
+            openRouterFreeRoute,
           });
           created.once("closed", () => {
             if (window === created) {

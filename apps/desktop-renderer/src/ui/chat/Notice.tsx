@@ -386,7 +386,7 @@ export function FreeModelBlockedNotice(): ReactElement {
       className="chat-error-notice flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-ctl border border-danger/40 bg-surface p-row text-sm leading-5 text-danger"
       data-free-model-notice="blocked"
     >
-      <span className="flex min-w-0 flex-[1_1_240px] items-center gap-inset">
+      <span className="flex min-w-0 flex-[1_1_280px] items-center gap-inset">
         <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
         <span role="alert">{say(FREE_MODEL_COPY.blocked)}</span>
         <InfoTooltip

@@ -222,6 +222,10 @@ async function pollCredentialStatuses(vault: CredentialVault): Promise<void> {
       clipboard: { readText: async () => "", clear: () => {} },
       readStoredKey: async () => undefined,
     },
+    openRouterFreeRoute: {
+      store: { load: async () => null, save: async () => false, forget: async () => true },
+      applyRoute: async () => false,
+    },
   });
   try {
     await handlers.get(DESKTOP_CREDENTIAL_STATUS_CHANNEL)!({});
