@@ -3,6 +3,7 @@ import { chatGptSignedIn, claudeCliReady, type OnboardingState } from "../../onb
 import type { OnboardingLlmConfiguration } from "../../onboarding/bridge";
 import { msg, type Message } from "@enduragent/i18n";
 import type { ChatGptLoginRefusalReason } from "../../onboarding/constants";
+import type { CoachSignInProvider } from "../../onboarding/coach-setup";
 import type { SetupLane } from "../../onboarding/lanes";
 import type { ChatGptUiPhase, OnboardingErrorCode } from "../../onboarding/machine";
 import { PLATFORM_COPY, platformCredentialEncryptionUnavailable } from "../../platform-copy";
@@ -597,11 +598,19 @@ export function modelLabelMessage(value: string): Message | null {
   return via === null ? null : msg("setup.ai.modelVia", { model: via[1], provider: via[2] });
 }
 
+export const SIGN_IN_PROVIDER_NAMES = {
+  openrouter: "OpenRouter",
+  chatgpt: "ChatGPT",
+} as const satisfies Readonly<Record<CoachSignInProvider, string>>;
+
 export const COACH_SETUP_COPY = {
   eyebrow: msg("setup.coach.eyebrow"),
   title: msg("setup.coach.title"),
   aiTitle: msg("setup.coach.ai.title"),
   aiSubtitle: msg("setup.coach.ai.subtitle"),
+  aiChoiceBelow: msg("setup.coach.ai.choiceBelow"),
+  aiSigningInBelow: (provider: string): Message =>
+    msg("setup.coach.ai.signingInBelow", { provider }),
   chooseAi: msg("setup.coach.ai.choose"),
   trainingTitle: msg("setup.coach.training.title"),
   optional: msg("setup.coach.training.optional"),

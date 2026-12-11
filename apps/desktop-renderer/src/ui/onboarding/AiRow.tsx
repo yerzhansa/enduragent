@@ -40,7 +40,7 @@ import {
   nonTelegramSettingsMutationActive,
   settingsMutationActive,
 } from "../../state/settings-slice";
-import { coachSetup } from "../../state/onboarding-slice";
+import { coachSetup, coachSignIn as signInInFlight } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import {
   AI_PANEL_ANNOUNCEMENTS,
@@ -53,6 +53,7 @@ import {
   CLAUDE_CLI_RECHECK_LABEL,
   COACH_SETUP_COPY,
   SETUP_LANE_LABELS,
+  SIGN_IN_PROVIDER_NAMES,
   SETUP_LANE_MENU_HINTS,
   SETUP_MENU_LABEL,
   SETUP_ROW_CHECKING_SUBTITLE,
@@ -121,6 +122,8 @@ export function AiRow(props: {
   const focusChooseAi = useRef(false);
   const focusCardTitle = useRef(false);
   const coachChooser = useEnduragentStore((state) => coachSetup(state).chooser);
+  const replyChooses = coach && coachChooser === "ai-needed-card";
+  const replySignIn = replyChooses ? signInInFlight(surface) : null;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const draftIsActive =
     surface.readiness.provider &&
@@ -242,17 +245,18 @@ export function AiRow(props: {
         : chatGptLoginPending || wizard.chatGptRuntimeState === "activating"
           ? "chatgpt"
           : null;
-  const panel = repairRequired
-    ? null
-    : (panelLane === "openai-codex" && chatGptPhase !== "ready") ||
-        autoChatGptPanel ||
-        coachSignIn === "chatgpt"
-      ? "chatgpt"
-      : panelLane === "openrouter" || autoOpenRouterPanel || coachSignIn === "openrouter"
-        ? "openrouter"
-        : panelLane === "api-key"
-          ? "api-key"
-          : null;
+  const panel =
+    repairRequired || replyChooses
+      ? null
+      : (panelLane === "openai-codex" && chatGptPhase !== "ready") ||
+          autoChatGptPanel ||
+          coachSignIn === "chatgpt"
+        ? "chatgpt"
+        : panelLane === "openrouter" || autoOpenRouterPanel || coachSignIn === "openrouter"
+          ? "openrouter"
+          : panelLane === "api-key"
+            ? "api-key"
+            : null;
   const lanes = offeredLanes(configuration, wizard, lane);
   const note = claudeCliNoteMessage(configuration, wizard, lane);
   const statusKnown = setupStatusKnown(surface);
@@ -373,7 +377,7 @@ export function AiRow(props: {
     offered: lanes,
     claudeFound: claudeCliFound(wizard.claudeCliState),
   });
-  const shownPanel = panel ?? (coach && pickerOpen ? "picker" : null);
+  const shownPanel = panel ?? (coach && pickerOpen && !replyChooses ? "picker" : null);
 
   useEffect(() => {
     if (focusChooseAi.current && shownPanel === null) triggerRef.current?.focus();
@@ -409,7 +413,15 @@ export function AiRow(props: {
               : say(copy.title)
         }
         subtitle={
-          coach && statusKnown && !ready ? say(COACH_SETUP_COPY.aiSubtitle) : say(copy.subtitle)
+          replyChooses
+            ? say(
+                replySignIn === null
+                  ? COACH_SETUP_COPY.aiChoiceBelow
+                  : COACH_SETUP_COPY.aiSigningInBelow(SIGN_IN_PROVIDER_NAMES[replySignIn.provider]),
+              )
+            : coach && statusKnown && !ready
+              ? say(COACH_SETUP_COPY.aiSubtitle)
+              : say(copy.subtitle)
         }
         announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
         {...(coach
@@ -638,7 +650,7 @@ export function AiRow(props: {
           onRevert={() => revert()}
         />
       ) : null}
-      {panel === null && ownsError ? (
+      {panel === null && ownsError && !replyChooses ? (
         <SetupSubPanel name="ai-error" placement={placement}>
           <SetupError surface={surface} section="provider" placement={placement} />
         </SetupSubPanel>

@@ -1122,7 +1122,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "아래 답변에서 선택하세요.",
         "choose": "AI 선택",
+        "signingInBelow": "아래 답변에서 {{provider}}에 로그인 중입니다.",
         "subtitle": "무료 옵션을 포함해 코치의 답변을 작성할 AI를 선택하세요.",
         "title": "코치 AI"
       },
@@ -1403,6 +1405,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "제 답변을 받으려면 AI를 선택하세요.",
+      "label": "답변을 받으려면 AI 선택",
+      "moreOptions": "옵션 더 보기",
+      "sent": "전송됨",
+      "signingIn": "{{provider}}에 로그인 중",
+      "signingInBody": "제 답변을 받으려면 브라우저에서 {{provider}} 로그인을 완료하세요.",
+      "waiting": "아직 보내지 않음 · AI를 연결하면 보내집니다"
+    },
     "attachment": {
       "activity": "기록된 활동",
       "adding": "파일 추가 중…",
@@ -1565,7 +1576,7 @@
       "responseStopped": "답변이 중지되었습니다. 지금까지의 답변은 유지됩니다.",
       "retryMessage": "메시지 재시도",
       "savedChoice": "저장된 선택",
-      "working": "코치가 작업 중…",
+      "working": "코치가 답변 중…",
       "feedbackFailed": "메모를 보내지 못했습니다. 입력란에 그대로 있습니다. 다시 시도하세요.",
       "feedbackSent": "감사합니다. 메모를 받았습니다.",
       "feedbackTooLong": "메모는 4000자 이하로 적어 주세요. 아무것도 전송되지 않았습니다.",

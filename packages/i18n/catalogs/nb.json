@@ -1127,7 +1127,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Velg en i svaret nedenfor.",
         "choose": "Velg KI",
+        "signingInBelow": "Logger på {{provider}} i svaret nedenfor.",
         "subtitle": "Velg KI-en som skriver svarene fra treneren din, inkludert et gratisalternativ.",
         "title": "Trener-KI"
       },
@@ -1413,6 +1415,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Velg en KI for å få svaret mitt.",
+      "label": "Velg en KI for å få et svar",
+      "moreOptions": "Flere alternativer",
+      "sent": "Sendt",
+      "signingIn": "Logger på {{provider}}",
+      "signingInBody": "Fullfør påloggingen hos {{provider}} i nettleseren for å få svaret mitt.",
+      "waiting": "Ikke sendt ennå · sendes når du kobler til en KI"
+    },
     "attachment": {
       "activity": "Registrert aktivitet",
       "adding": "Legger til filer…",
@@ -1575,7 +1586,7 @@
       "responseStopped": "Svaret er stoppet. Den ferdige delen av svaret er bevart.",
       "retryMessage": "Prøv meldingen igjen",
       "savedChoice": "Lagret valg",
-      "working": "Treneren jobber…",
+      "working": "Treneren svarer…",
       "feedbackFailed": "Notatet kunne ikke sendes. Det ligger fortsatt i feltet — prøv igjen.",
       "feedbackSent": "Takk — vi har mottatt notatet ditt.",
       "feedbackTooLong": "Hold notatet på 4000 tegn eller færre. Ingenting ble sendt.",

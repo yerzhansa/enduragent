@@ -142,10 +142,14 @@ export function SetupSubPanel(props: {
   readonly id?: string;
   readonly children: ReactNode;
 }): ReactElement {
-  if (props.placement === "coach") {
+  if (props.placement === "coach" || props.placement === "reply") {
     return (
       <div
-        className="mb-3 ml-[30px] flex flex-col gap-2 rounded-ctl bg-sunk p-3"
+        className={
+          props.placement === "coach"
+            ? "mb-3 ml-[30px] flex flex-col gap-2 rounded-ctl bg-sunk p-3"
+            : "flex flex-col gap-2 rounded-ctl bg-sunk p-3"
+        }
         data-setup-panel={props.name}
         {...(props.id === undefined ? {} : { id: props.id })}
       >

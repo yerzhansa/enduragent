@@ -57,7 +57,7 @@ export function chatFeedbackMessage(value: string): Message | null {
       return msg("chat.notice.creationDiscardConflict");
     case "There is no unfinished Plan Creation to discard.":
       return msg("chat.notice.creationDiscardMissing");
-    case "Coach is working…":
+    case "Coach is replying…":
       return msg("chat.notice.working");
     case "Checking your training data…":
       return msg("chat.notice.checkingTraining");

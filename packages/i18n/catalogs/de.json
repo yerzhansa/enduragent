@@ -1127,7 +1127,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Wähle eine in der Antwort unten.",
         "choose": "KI auswählen",
+        "signingInBelow": "Anmeldung bei {{provider}} in der Antwort unten.",
         "subtitle": "Wähle die KI, die die Antworten deines Coachs schreibt, auch kostenlos möglich.",
         "title": "Coach-KI"
       },
@@ -1413,6 +1415,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Wähle eine KI, um meine Antwort zu erhalten.",
+      "label": "Wähle eine KI, um eine Antwort zu erhalten",
+      "moreOptions": "Weitere Optionen",
+      "sent": "Gesendet",
+      "signingIn": "Anmeldung bei {{provider}}",
+      "signingInBody": "Schließe die Anmeldung bei {{provider}} in deinem Browser ab, um meine Antwort zu erhalten.",
+      "waiting": "Noch nicht gesendet · wird gesendet, sobald du eine KI verbindest"
+    },
     "attachment": {
       "activity": "Aufgezeichnete Aktivität",
       "adding": "Dateien werden hinzugefügt…",
@@ -1575,7 +1586,7 @@
       "responseStopped": "Antwort gestoppt. Die bisherige Antwort bleibt erhalten.",
       "retryMessage": "Nachricht erneut senden",
       "savedChoice": "Gespeicherte Auswahl",
-      "working": "Der Coach arbeitet…",
+      "working": "Der Coach antwortet…",
       "feedbackFailed": "Die Notiz konnte nicht gesendet werden. Sie bleibt im Feld — versuch es noch einmal.",
       "feedbackSent": "Danke — wir haben deine Notiz erhalten.",
       "feedbackTooLong": "Halte deine Notiz auf 4000 Zeichen oder weniger. Es wurde nichts gesendet.",

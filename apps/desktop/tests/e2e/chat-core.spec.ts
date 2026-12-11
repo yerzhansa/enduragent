@@ -16,7 +16,7 @@ test("streams a coach response through the visible Chat surface", async ({ chatD
 
   const athleteArticle = transcript.getByText("Your message", { exact: true }).locator("..");
   await expect(athleteArticle.getByText(prompt, { exact: true })).toBeVisible();
-  await expect(page.getByText("Coach is working…", { exact: true })).toBeVisible();
+  await expect(page.getByText("Coach is replying…", { exact: true })).toBeVisible();
   const working = page.locator(".coach-progress");
   await expect(working).toBeVisible();
   await expect(working.locator("svg.animate-spin")).toBeVisible();

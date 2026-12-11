@@ -1127,7 +1127,9 @@
     },
     "coach": {
       "ai": {
+        "choiceBelow": "Vælg en i svaret nedenfor.",
         "choose": "Vælg AI",
+        "signingInBelow": "Logger ind hos {{provider}} i svaret nedenfor.",
         "subtitle": "Vælg den AI, der skriver din træners svar, inklusive en gratis mulighed.",
         "title": "Træner-AI"
       },
@@ -1413,6 +1415,15 @@
     }
   },
   "chat": {
+    "aiNeeded": {
+      "body": "Vælg en AI for at få mit svar.",
+      "label": "Vælg en AI for at få et svar",
+      "moreOptions": "Flere muligheder",
+      "sent": "Sendt",
+      "signingIn": "Logger ind hos {{provider}}",
+      "signingInBody": "Gør login hos {{provider}} færdigt i din browser for at få mit svar.",
+      "waiting": "Ikke sendt endnu · sendes, når du forbinder en AI"
+    },
     "attachment": {
       "activity": "Registreret aktivitet",
       "adding": "Tilføjer filer…",
@@ -1575,7 +1586,7 @@
       "responseStopped": "Svaret er stoppet. Det delvise svar bliver bevaret.",
       "retryMessage": "Prøv beskeden igen",
       "savedChoice": "Gemt valg",
-      "working": "Træneren arbejder…",
+      "working": "Træneren svarer…",
       "feedbackFailed": "Noten kunne ikke sendes. Den bliver i feltet — prøv igen.",
       "feedbackSent": "Tak — vi har modtaget din note.",
       "feedbackTooLong": "Hold din note på 4000 tegn eller færre. Der blev ikke sendt noget.",

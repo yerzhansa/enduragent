@@ -126,6 +126,7 @@ describe("chat view adapter", () => {
         },
       ],
       queued: [],
+      queueHold: null,
       retryRequired: null,
       decision: null,
       decisionPhase: "idle",

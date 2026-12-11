@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { QueuedMessageList, QueuedMessageRow } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
-import { canType, setupReady } from "../../state/onboarding-slice";
+import { canType, coachSetup, setupReady } from "../../state/onboarding-slice";
 
 export function QueuedMessages(): ReactElement | null {
   const { say, format } = usePhrasebook();
@@ -17,18 +17,21 @@ export function QueuedMessages(): ReactElement | null {
   const actions = useEnduragentStore((state) => state.chatActions);
   const canDrain = useEnduragentStore(setupReady);
   const typingAllowed = useEnduragentStore(canType);
+  const headShownAbove = useEnduragentStore((state) => coachSetup(state).aiNeededCard !== null);
+  const offset = headShownAbove ? 1 : 0;
+  const listed = queued.slice(offset);
 
-  if (queued.length === 0) return null;
+  if (listed.length === 0) return null;
   const queueLabel = say("chat.queued.count", {
-    count: queued.length,
-    number: format.number(queued.length),
+    count: listed.length,
+    number: format.number(listed.length),
   });
 
   return (
     <QueuedMessageList
       className="mb-row"
       title={say("chat.queued.title")}
-      count={format.number(queued.length, { useGrouping: false })}
+      count={format.number(listed.length, { useGrouping: false })}
       announcement={queueLabel}
       aria-label={say("chat.queued.label", { queueLabel })}
       notice={
@@ -48,7 +51,7 @@ export function QueuedMessages(): ReactElement | null {
         ) : null
       }
     >
-      {queued.map((message, index) => (
+      {listed.map((message, index) => (
         <QueuedMessageRow
           key={message.id}
           command={message.command}
@@ -68,7 +71,9 @@ export function QueuedMessages(): ReactElement | null {
                 className="chat-queue__remove text-ink-2 hover:text-ink"
                 variant="ghost"
                 size="xs"
-                aria-label={say("chat.queued.removeLabel", { number: format.number(index + 1) })}
+                aria-label={say("chat.queued.removeLabel", {
+                  number: format.number(index + 1 + offset),
+                })}
                 disabled={!typingAllowed || workBlocked || actions === null}
                 onClick={() => actions?.removeQueued(message.id)}
               >

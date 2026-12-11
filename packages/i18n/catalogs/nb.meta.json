@@ -3101,7 +3101,7 @@
       "translatedBy": "model"
     },
     "chat.composer.responding": {
-      "sourceHash": "dcac9f5d89a911fbf1da0f8d0fa32ed7767d8e1c5a8451a87731d476b7057b03",
+      "sourceHash": "bfe2ae1acd315ff36397d192d23b6f79b436dc6d6eed0de334fe32b186618682",
       "translatedBy": "model"
     },
     "chat.composer.send": {
@@ -3305,7 +3305,7 @@
       "translatedBy": "model"
     },
     "chat.notice.working": {
-      "sourceHash": "09638943defcb9fe0866dd760a88670d228eff876559fcf6b6714709357a37f9",
+      "sourceHash": "bfe2ae1acd315ff36397d192d23b6f79b436dc6d6eed0de334fe32b186618682",
       "translatedBy": "model"
     },
     "chat.planChange.affectedWorkouts": {
@@ -10818,6 +10818,42 @@
     },
     "setup.usage.turnOffInSettings": {
       "sourceHash": "dfb172b2c298300982debad142d43bf2455c2991b38a4dad0192501922303e50",
+      "translatedBy": "model"
+    },
+    "chat.aiNeeded.body": {
+      "sourceHash": "d97ebf947d2d6da7b672c45e647bd81e3fec72db9fdc9e1ed31558a32bcca50a",
+      "translatedBy": "model"
+    },
+    "chat.aiNeeded.label": {
+      "sourceHash": "e4e7d255d904b30554e01631135f18a33f02d0708596f95f65c4df4cc859543c",
+      "translatedBy": "model"
+    },
+    "chat.aiNeeded.moreOptions": {
+      "sourceHash": "bc79cdffbaa8df096f0ea0dbdf03575b6d4fa3f90f783d3795d01aa9a7a1c926",
+      "translatedBy": "model"
+    },
+    "chat.aiNeeded.sent": {
+      "sourceHash": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "translatedBy": "model"
+    },
+    "chat.aiNeeded.signingIn": {
+      "sourceHash": "2935184f8925c6bb11a9ed69e0b109a6851f04e43bf076d40ae0f30aead9190a",
+      "translatedBy": "model"
+    },
+    "chat.aiNeeded.signingInBody": {
+      "sourceHash": "964ace87f59e8a41d41734de1492fcdf6d6d2e4d2bcce650c04e461ae5954e20",
+      "translatedBy": "model"
+    },
+    "chat.aiNeeded.waiting": {
+      "sourceHash": "00b1f55d47e2a8260618ac14afa3d2334a3a81e11b24c5b053d2174026f98a28",
+      "translatedBy": "model"
+    },
+    "setup.coach.ai.choiceBelow": {
+      "sourceHash": "f3745a5958c2b0e10c7172e9d779aa4ab567304ea6b8daaac10cda3ebb67ac85",
+      "translatedBy": "model"
+    },
+    "setup.coach.ai.signingInBelow": {
+      "sourceHash": "8cbeb59961bf49ebf762a3b3a54a74ae69477b46a84ff0cdeef74560fa32a6aa",
       "translatedBy": "model"
     }
   }

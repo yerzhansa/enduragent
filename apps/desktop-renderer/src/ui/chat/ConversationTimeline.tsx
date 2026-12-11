@@ -11,6 +11,7 @@ import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { CoachSetupCard } from "../onboarding/CoachSetupCard";
 import { CoachSetupReceipt, RidesChip } from "../onboarding/CoachSetupTimeline";
+import { AiNeededReply } from "./AiNeededCard";
 import { CoachDecisionPanel } from "./CoachDecisionPanel";
 import { localTodayDateKey } from "../../calendar/dates";
 import {
@@ -183,6 +184,13 @@ export function ConversationTimeline(props: {
     projections.push({
       projection: { kind: "rides-chip" },
       value: <RidesChip />,
+      occurredAtMs: null,
+    });
+  }
+  if (setup.aiNeededCard !== null && coachShown) {
+    projections.push({
+      projection: { kind: "ai-needed" },
+      value: <AiNeededReply />,
       occurredAtMs: null,
     });
   }
