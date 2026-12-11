@@ -8,6 +8,7 @@ import {
 import { createPlanCalendarDrain, kickDrainAfter } from "./plan-calendar-drain.js";
 import { applyReportingIntervals } from "./plan-change-sending.js";
 import { createAccessTokenReader, credential } from "./oauth-access-token.js";
+import { runtimeCredentialConfigured } from "./runtime-credential-configured.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -435,24 +436,6 @@ function persistRuntimeConfig(
     next.session = session;
   }
   replacePrivateFile(path, toYaml(next));
-}
-
-function runtimeCredentialConfigured(configDir: string, config: Config): boolean {
-  if (config.llm.provider === "openai-codex") {
-    try {
-      const snapshot = loadStoredProfileSnapshot(
-        join(configDir, "auth-profiles.json"),
-        config.llm.authProfile ?? "openai-codex",
-      );
-      if (snapshot === null) return false;
-      credential(snapshot.profile);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  if (isKeylessProvider(config.llm.provider)) return true;
-  return config.llm.apiKey.length > 0;
 }
 
 function runtimeConfigSnapshot(
@@ -1106,6 +1089,7 @@ export async function createLocalCoachComposition(
         },
         logger,
         usage: turnRecordingUsageLedgerPort(input.home.root, projectedConfig.models.chat),
+        aiAccess: { configured: () => runtimeCredentialConfigured(input.home.configDir, config) },
         stateReader,
         readReferenceState: () => readReferenceState(input.home.root),
         getAccessToken,

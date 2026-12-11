@@ -286,17 +286,17 @@ describe("coach reply usage events", () => {
         text: "Synthetic queued question.",
       });
       await fromDesktop.resumeChatQueue?.({ chatId: "desktop" }, () => {});
-      expect(desktop.map((event) => event.name)).toEqual(["coach_reply_finished"]);
+      expect(desktop.map((event) => event.name)).toEqual(["coach_reply_finished", "message_sent"]);
       expect(desktop[0]?.properties).toMatchObject({ provider: "anthropic", outcome: "completed" });
 
       await fromTelegram.chat({ chatId: "desktop", message: "Synthetic bot question." });
       expect(telegram.map((event) => event.name)).toEqual(["coach_reply_finished"]);
-      expect(desktop).toHaveLength(1);
+      expect(desktop).toHaveLength(2);
 
       const generatedBefore = generated;
       await lifecycle.engine.chat({ chatId: "desktop", message: "Synthetic plain question." });
       expect(generated).toBeGreaterThan(generatedBefore);
-      expect(desktop.length + telegram.length).toBe(2);
+      expect(desktop.length + telegram.length).toBe(3);
       expect(JSON.stringify([...desktop, ...telegram])).not.toMatch(/synthetic/iu);
     } finally {
       await lifecycle.close();

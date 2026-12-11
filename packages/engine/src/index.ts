@@ -12,6 +12,7 @@ export type {
   JsonValue,
 } from "./workout-change-sets.js";
 import type {
+  ChatQueueHold,
   ChatQueueRunResult,
   ChatQueueSnapshot,
   CoachEngine,
@@ -47,6 +48,7 @@ export {
   type ResolveOpenRouterModelMetadataInput,
 } from "./openrouter-model-metadata.js";
 export type {
+  AiAccessPort,
   AthleteDataReaderPort,
   AthleteReadResult,
   AthleteStateReaderPort,
@@ -125,6 +127,8 @@ interface QueueRetryRun extends QueueRun {
   readonly claimId: string;
 }
 
+const NO_AI_HOLD: ChatQueueHold = { kind: "no-ai" };
+
 export function createCoachEngine(
   input: CreateCoachEngineInput,
 ): CoachEngine & IntentTranslationPort {
@@ -161,6 +165,23 @@ export function createCoachEngine(
       throw new Error("Durable chat queue storage is unavailable.");
     return operation as NonNullable<EngineHostPorts["chatStore"][K]>;
   };
+  const aiConfigured = (): boolean => input.ports.aiAccess?.configured() ?? true;
+  const holdWithoutAi = (chatId: string, current: ChatQueueSnapshot): ChatQueueSnapshot =>
+    current.hold === undefined && !aiConfigured()
+      ? queuePort("setChatQueueHold").call(input.ports.chatStore, chatId, NO_AI_HOLD)
+      : current;
+  const releaseNoAiHold = (chatId: string, current: ChatQueueSnapshot): ChatQueueSnapshot =>
+    current.hold?.kind === "no-ai"
+      ? queuePort("setChatQueueHold").call(input.ports.chatStore, chatId, null)
+      : current;
+  const recordSent = (chatId: string, claimId: string): void => {
+    try {
+      const count = input.ports.chatStore.markChatQueueSent?.(chatId, claimId) ?? 0;
+      if (count > 0) input.ports.usage.messagesSent?.(count);
+    } catch (error) {
+      input.ports.logger.warn("chat_queue_message_sent_failed", error);
+    }
+  };
   const snapshot = async (chatId: string): Promise<ChatQueueSnapshot> => {
     const completedClaim = input.ports.chatStore.getCompletedChatQueueClaim?.(chatId);
     if (completedClaim !== undefined && completedClaim !== null) {
@@ -169,7 +190,10 @@ export function createCoachEngine(
         messageIds: completedClaim.messageIds,
       });
     }
-    return queuePort("reconcileChatQueue").call(input.ports.chatStore, chatId);
+    return holdWithoutAi(
+      chatId,
+      queuePort("reconcileChatQueue").call(input.ports.chatStore, chatId),
+    );
   };
   const queueText = (items: readonly QueuedChatMessage[]): string =>
     items.map((item) => item.text).join("\n\n");
@@ -255,7 +279,11 @@ export function createCoachEngine(
     }
     const channel: QueueEventChannel = { events, subscribers };
     const task = withQueueAuthority(chatId, async (): Promise<ChatQueueRunResult> => {
-      const before = await snapshot(chatId);
+      const current = await snapshot(chatId);
+      if (!aiConfigured()) {
+        return { snapshot: holdWithoutAi(chatId, current), refusal: { kind: "no-ai" } };
+      }
+      const before = releaseNoAiHold(chatId, current);
       const pendingDecision = await input.ports.coachDecisions?.getDecision(chatId);
       if (
         pendingDecision?.status === "unanswered" ||
@@ -302,6 +330,7 @@ export function createCoachEngine(
         );
       }
       let interrupted = false;
+      let sent = false;
       try {
         const capabilities = selected.some((item) => item.attachmentIds.length > 0)
           ? await input.ports.attachmentCapabilities?.resolve()
@@ -348,6 +377,15 @@ export function createCoachEngine(
           (event) => {
             if (event.type === "interrupted") interrupted = true;
             publishQueueRun(channel, event);
+            if (
+              !sent &&
+              event.type !== "turn-start" &&
+              event.type !== "error" &&
+              event.type !== "interrupted"
+            ) {
+              sent = true;
+              recordSent(chatId, claimId);
+            }
           },
           (requested) => {
             decision = requested;
@@ -475,7 +513,8 @@ export function createCoachEngine(
       const item = queued.items.find(
         (candidate) => candidate.submissionId === request.submissionId,
       );
-      if (item === undefined || item.attachmentIds.length === 0) return queued;
+      if (item === undefined || item.attachmentIds.length === 0)
+        return holdWithoutAi(request.chatId, queued);
       try {
         await input.ports.chatAttachments?.acceptQueuedMessage?.({
           chatId: request.chatId,
@@ -490,7 +529,7 @@ export function createCoachEngine(
         );
         throw error;
       }
-      return queued;
+      return holdWithoutAi(request.chatId, queued);
     },
     getChatQueue: async (request) => snapshot(request.chatId),
     removeQueuedChatMessage: async (request) =>
@@ -506,10 +545,13 @@ export function createCoachEngine(
       runQueue(request.chatId, "retry", request.claimId, onEvent),
     discardQueuedTurn: (request) =>
       withQueueAuthority(request.chatId, async () =>
-        queuePort("discardChatQueueClaim").call(
-          input.ports.chatStore,
+        holdWithoutAi(
           request.chatId,
-          request.claimId,
+          queuePort("discardChatQueueClaim").call(
+            input.ports.chatStore,
+            request.chatId,
+            request.claimId,
+          ),
         ),
       ),
     getCoachDecision: (request) => agent.getCoachDecision(request),

@@ -129,9 +129,6 @@ export function tapUsageEvents(
     result: Fields | undefined,
   ): void => {
     switch (method) {
-      case "enqueueChatMessage":
-        recorder.record({ name: "message_sent" });
-        return;
       case "listPlanningRequests":
         if (result === undefined) return;
         if (openedCreationRead) reached(result.planCreation);

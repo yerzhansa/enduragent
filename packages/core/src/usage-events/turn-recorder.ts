@@ -31,6 +31,12 @@ export function usagePortWithTurnRecorder(port: UsagePort, chat: ResolvedModelPr
       const event = coachReplyFinishedEvent(line, chat);
       if (event !== undefined) recorder.record(event);
     },
+    messagesSent(count) {
+      port.messagesSent?.(count);
+      const recorder = turnRecorder.getStore();
+      if (recorder === undefined) return;
+      for (let sent = 0; sent < count; sent += 1) recorder.record({ name: "message_sent" });
+    },
   };
 }
 

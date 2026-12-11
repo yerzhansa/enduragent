@@ -2,12 +2,14 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_DROPPED_ACTIVITIES } from "@enduragent/coach-contract";
+import { EMPTY_DROPPED_ACTIVITIES, type UsageEvent } from "@enduragent/coach-contract";
 import {
   bundledAcceptedCatalog,
   readAcceptedInstallationCatalog,
+  withUsageTurnRecorder,
   type Config,
 } from "@enduragent/core";
+import type { ModelTransportDecorator } from "@enduragent/engine";
 import {
   LATEST_SCHEMA_VERSION,
   SCHEDULER_SCHEMA_VERSION,
@@ -265,7 +267,7 @@ describe("Coach with no AI credential saved", () => {
     }
   }, 30_000);
 
-  it("keeps a typed message waiting in the daemon queue", async () => {
+  it("NoMessageLost: keeps a typed message waiting in the daemon queue under a no-ai hold", async () => {
     const home = await freshHome();
     const lifecycle = await compose(home);
     try {
@@ -279,6 +281,7 @@ describe("Coach with no AI credential saved", () => {
       expect(snapshot?.items.map((item) => item.text)).toEqual([
         "Synthetic question before any AI.",
       ]);
+      expect(snapshot?.hold).toEqual({ kind: "no-ai" });
       const reread = await lifecycle.engine.getChatQueue?.({ chatId: "desktop" });
       expect(reread?.items.map((item) => item.text)).toEqual(["Synthetic question before any AI."]);
       const again = await enqueue?.({
@@ -287,6 +290,68 @@ describe("Coach with no AI credential saved", () => {
         text: "Synthetic question before any AI.",
       });
       expect(again?.items).toHaveLength(1);
+    } finally {
+      await lifecycle.close();
+    }
+  }, 30_000);
+
+  it("WaitingMessageNeverStuck, MessageSentOnlyWhenSent: sends the waiting message once after an AI is saved", async () => {
+    const home = await freshHome();
+    let generated = 0;
+    const replies: ModelTransportDecorator = () => ({
+      generate: async () => {
+        generated += 1;
+        const usage = {
+          inputTokens: 1,
+          outputTokens: 1,
+          totalTokens: 2,
+          inputTokenDetails: { noCacheTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          outputTokenDetails: { textTokens: 1, reasoningTokens: 0 },
+        };
+        return {
+          text: "Synthetic reply.",
+          toolCalls: [],
+          finishReason: "stop" as const,
+          usage,
+          totalUsage: usage,
+          steps: 1,
+        };
+      },
+    });
+    const lifecycle = await compose(home, { modelTransportDecorator: replies });
+    const recorded: UsageEvent[] = [];
+    const engine = withUsageTurnRecorder(lifecycle.engine, {
+      record: (event) => recorded.push(event),
+    });
+    try {
+      await engine.enqueueChatMessage?.({
+        chatId: "desktop",
+        submissionId: "synthetic-submission",
+        text: "Synthetic question before any AI.",
+      });
+      await expect(engine.resumeChatQueue?.({ chatId: "desktop" })).resolves.toMatchObject({
+        snapshot: {
+          hold: { kind: "no-ai" },
+          items: [{ text: "Synthetic question before any AI." }],
+        },
+        refusal: { kind: "no-ai" },
+      });
+      expect(generated).toBe(0);
+      expect(recorded).toEqual([]);
+
+      await expect(
+        lifecycle.operations.configureRuntime({ llm: { api_key: "synthetic-anthropic-key" } }),
+      ).resolves.toMatchObject({ status: "applied" });
+      const sent = await engine.resumeChatQueue?.({ chatId: "desktop" });
+      expect(sent?.response?.text).toBe("Synthetic reply.");
+      expect(sent?.snapshot.items).toEqual([]);
+      expect(sent?.snapshot.hold).toBeUndefined();
+      expect(generated).toBe(1);
+      expect(recorded.filter((event) => event.name === "message_sent")).toHaveLength(1);
+
+      await engine.resumeChatQueue?.({ chatId: "desktop" });
+      expect(generated).toBe(1);
+      expect(recorded.filter((event) => event.name === "message_sent")).toHaveLength(1);
     } finally {
       await lifecycle.close();
     }
