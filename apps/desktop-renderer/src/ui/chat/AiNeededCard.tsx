@@ -44,7 +44,7 @@ const SIGN_IN_PHASE_COPY: Readonly<Record<CoachSignIn["phase"], Message>> = {
 };
 
 const REOPEN_LINK_CLASS =
-  "cursor-pointer border-0 bg-transparent p-0 text-xs leading-4 font-medium text-ink-2 underline underline-offset-[3px] transition-colors hover:text-ink disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
+  "cursor-pointer border-0 bg-transparent p-0 text-xs leading-4 font-medium text-ink-2 underline underline-offset-[3px] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
 
 export function AiNeededReply(): ReactElement | null {
   const mode = useEnduragentStore((state) => coachSetup(state).aiNeededCard);
