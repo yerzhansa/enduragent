@@ -7,6 +7,11 @@ import { expect, test as base, type ElectronApplication, type Page } from "@play
 import { desktopFixtureLaunchArgs } from "../../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../../helpers/screencast.js";
 import { resolveElectronBinary } from "../../../scripts/electron-binary.js";
+import {
+  startWorker,
+  usageEventsEnv,
+  type CapturedUsageEvent,
+} from "../../helpers/usage-events-worker.js";
 
 const desktopRoot = resolve(import.meta.dirname, "../../..");
 const repoRoot = resolve(desktopRoot, "../..");
@@ -22,8 +27,16 @@ export interface ModelRequest {
 export interface OpenOnCoachDesktop {
   readonly page: Page;
   readonly modelRequests: readonly ModelRequest[];
+  readonly usageEvents: readonly CapturedUsageEvent[];
+  readonly authorizeLog: string;
   dropRide(): Promise<void>;
   shot(name: string): Promise<void>;
+  relaunch(): Promise<Page>;
+  holdReplies(): () => void;
+}
+
+interface ReplyGate {
+  current: Promise<void> | null;
 }
 
 function modelReply(model: string, stream: boolean): string {
@@ -49,6 +62,7 @@ function modelReply(model: string, stream: boolean): string {
 
 function startModelProvider(
   requests: ModelRequest[],
+  gate: ReplyGate,
 ): Promise<{ readonly url: string; readonly server: Server }> {
   const server = createServer((request, response) => {
     let body = "";
@@ -63,10 +77,12 @@ function startModelProvider(
       };
       const stream = parsed.stream === true;
       requests.push({ stream, body });
-      response.writeHead(200, {
-        "content-type": stream ? "text/event-stream" : "application/json",
+      void (stream ? (gate.current ?? Promise.resolve()) : Promise.resolve()).then(() => {
+        response.writeHead(200, {
+          "content-type": stream ? "text/event-stream" : "application/json",
+        });
+        response.end(modelReply(parsed.model ?? "", stream));
       });
-      response.end(modelReply(parsed.model ?? "", stream));
     });
   });
   return new Promise((ready) =>
@@ -76,7 +92,11 @@ function startModelProvider(
   );
 }
 
-function isolatedEnvironment(athleteHome: string, userData: string): Record<string, string> {
+function isolatedEnvironment(
+  athleteHome: string,
+  userData: string,
+  extra: Readonly<Record<string, string>>,
+): Record<string, string> {
   const environment = Object.fromEntries(
     Object.entries(process.env).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
@@ -108,6 +128,7 @@ function isolatedEnvironment(athleteHome: string, userData: string): Record<stri
     ENDURAGENT_NO_USAGE_PING: "1",
     LANG: "en_US.UTF-8",
     TZ: "UTC",
+    ...extra,
   };
 }
 
@@ -134,7 +155,8 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
     const ride = join(scratch, "first-ride.gpx");
     await copyFile(RIDE, ride);
     const modelRequests: ModelRequest[] = [];
-    const provider = await startModelProvider(modelRequests);
+    const gate: ReplyGate = { current: null };
+    const provider = await startModelProvider(modelRequests, gate);
     await writeFile(
       join(athleteHome, "config", "config.yaml"),
       [
@@ -154,16 +176,25 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
       ].join("\n"),
       { mode: 0o600 },
     );
+    const worker = await startWorker();
+    const authorizeLog = join(scratch, "openrouter-authorize.log");
+    const environment = isolatedEnvironment(athleteHome, userData, {
+      ...usageEventsEnv(worker),
+      ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: authorizeLog,
+    });
     const messages: string[] = [];
     let application: ElectronApplication | undefined;
     let applicationProcess: ReturnType<ElectronApplication["process"]> | undefined;
     let stopScreencast: ((path: string) => Promise<void>) | undefined;
-    try {
+    let page: Page | undefined;
+    let launches = 0;
+    const launch = async (): Promise<Page> => {
+      launches += 1;
       application = await playwright._electron.launch({
         executablePath: resolveElectronBinary(),
         args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
         cwd: desktopRoot,
-        env: isolatedEnvironment(athleteHome, userData),
+        env: environment,
         colorScheme: "light",
         locale: "en-US",
         timezoneId: "UTC",
@@ -171,38 +202,70 @@ export const test = base.extend<{ openOnCoach: OpenOnCoachDesktop }>({
       });
       applicationProcess = application.process();
       applicationProcess.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
-      const page = await application.firstWindow({ timeout: 45_000 });
-      page.on("console", (message) =>
+      const opened = await application.firstWindow({ timeout: 45_000 });
+      opened.on("console", (message) =>
         messages.push(`renderer ${message.type()}: ${message.text()}\n`),
       );
-      await page.setViewportSize({ width: 1280, height: 820 });
-      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-      await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
-      stopScreencast = await recordScreencast(page.context(), page, { testInfo });
-      await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+      await opened.setViewportSize({ width: 1280, height: 820 });
+      await opened.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+      await opened.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
+      const name = launches === 1 ? "video.webm" : `video-${launches}.webm`;
+      const stop = await recordScreencast(opened.context(), opened, { testInfo });
+      stopScreencast = (path) => stop(path.replace(/video\.webm$/u, name));
+      await expect(opened.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
         timeout: 45_000,
       });
+      page = opened;
+      return opened;
+    };
+    const close = async (): Promise<void> => {
+      await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
+      stopScreencast = undefined;
+      await application?.close().catch(() => undefined);
+      if (applicationProcess !== undefined && applicationProcess.exitCode === null) {
+        applicationProcess.kill("SIGKILL");
+      }
+      application = undefined;
+    };
+    try {
+      await launch();
       await use({
-        page,
+        get page() {
+          if (page === undefined) throw new Error("The desktop app is not running.");
+          return page;
+        },
         modelRequests,
-        dropRide: () => dropRideFile(page, ride),
+        usageEvents: worker.captured,
+        authorizeLog,
+        dropRide: () => dropRideFile(page!, ride),
         shot: async (name) => {
-          await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+          await page?.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+        },
+        holdReplies: () => {
+          let release!: () => void;
+          gate.current = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          return () => {
+            gate.current = null;
+            release();
+          };
+        },
+        relaunch: async () => {
+          await close();
+          return launch();
         },
       });
     } finally {
-      await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
       if (testInfo.status !== testInfo.expectedStatus) {
         await writeFile(testInfo.outputPath("desktop.log"), messages.join("\n")).catch(
           () => undefined,
         );
       }
-      await application?.close().catch(() => undefined);
-      if (applicationProcess !== undefined && applicationProcess.exitCode === null) {
-        applicationProcess.kill("SIGKILL");
-      }
+      await close();
       provider.server.closeAllConnections();
       await new Promise<void>((closed) => provider.server.close(() => closed()));
+      await worker.close();
       await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   },
