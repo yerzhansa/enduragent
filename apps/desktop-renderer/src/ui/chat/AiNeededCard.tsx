@@ -234,8 +234,18 @@ function AiNeededCard(): ReactElement {
     (container.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? composer())?.focus();
   }, [shown]);
 
+  const restoreOnLeave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    restoreOnLeave.current =
+      shownPanel === "api-key" && actions !== null && savedDraft !== null
+        ? () => restoreDraft(actions, savedDraft)
+        : null;
+  });
+
   useEffect(
     () => () => {
+      const surface = useEnduragentStore.getState().onboarding;
+      if (!surface.readiness.provider && !surface.wizard.busy) restoreOnLeave.current?.();
       if (focusLost()) composer()?.focus();
     },
     [],

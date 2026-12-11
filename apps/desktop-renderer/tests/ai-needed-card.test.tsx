@@ -500,6 +500,26 @@ describe("a message waiting for an AI in the Coach timeline", () => {
     wizard.controller.dispose();
   });
 
+  it("puts the AI choice back when the reply leaves with the API key panel open", async () => {
+    const user = userEvent.setup();
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(noAiBridge());
+    const chosen = (): string | undefined =>
+      useEnduragentStore.getState().onboarding.draft?.provider.provider;
+    act(() => useEnduragentStore.getState().onboardingActions?.selectProvider("openai-codex"));
+    expect(chosen()).toBe("openai-codex");
+    await user.click(within(reply()).getByRole("button", { name: "More options" }));
+    await user.click(within(reply()).getByRole("button", { name: "Use an API key instead" }));
+    expect(panel("api-key")).not.toBeNull();
+    expect(chosen()).toBe("anthropic");
+
+    act(() => waitingChat([FIRST], null));
+
+    expect(document.querySelector('[data-coach-card="ai-needed"]')).toBeNull();
+    expect(chosen()).toBe("openai-codex");
+    wizard.controller.dispose();
+  });
+
   it("OnePlaceToChooseAI: More options opens the Board 2 picker inside the reply, not in the Setup card", async () => {
     const user = userEvent.setup();
     waitingChat([FIRST]);
