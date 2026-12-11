@@ -12,7 +12,9 @@ import { createChatController } from "../src/chat/controller";
 import { unfinishedDecision } from "../src/chat/controller-helpers";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
-import type { ChatSurfaceState } from "../src/state/chat-slice";
+import { EMPTY_CHAT_SURFACE, type ChatSurfaceState } from "../src/state/chat-slice";
+import { chatResumeDue, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { useEnduragentStore } from "../src/state/store";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -181,6 +183,46 @@ describe("messages sent with no AI wait under the daemon's no-ai hold", () => {
     controller.dispose();
   });
 
+  it("WaitingMessageNeverStuck, OneReplyPerMessage: a no-ai refusal while the AI looks ready waits for the next resume, then sends once", async () => {
+    let daemonHasAi = false;
+    let queue: ChatQueueSnapshot = { schemaVersion: 1, revision: 1, items: [WAITING] };
+    let runOptions: CoachClientCallOptions<"chat"> | undefined;
+    const run = deferred<ChatQueueRunResult>();
+    const fake = daemon({
+      queue: () => queue,
+      resume: async (options) => {
+        if (!daemonHasAi) {
+          queue = { ...HELD, revision: 2 };
+          return { snapshot: queue, refusal: { kind: "no-ai" } };
+        }
+        runOptions = options;
+        return run.promise;
+      },
+    });
+    const { controller, latest, athlete } = coachSurface(fake.clients, () => true);
+    await controller.start();
+    await vi.waitFor(() => expect(latest().queueHold).toEqual({ kind: "no-ai" }));
+    await controller.start();
+    await settle();
+    expect(fake.resumeCalls(), "the drain asked a daemon with no AI again on its own").toBe(1);
+
+    daemonHasAi = true;
+    void controller.resume();
+    await vi.waitFor(() => expect(runOptions).toBeDefined());
+    deliver(runOptions, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+    deliver(runOptions, { type: "final-text", turnId: "turn-1", text: "Ride easy twice." });
+    runOptions?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: {} });
+    queue = { schemaVersion: 1, revision: 3, items: [] };
+    run.resolve({ snapshot: queue, response: { text: "Ride easy twice." } });
+
+    await vi.waitFor(() => expect(latest().status).toBe("idle"));
+    await settle();
+    expect(fake.resumeCalls()).toBe(2);
+    expect(athlete()).toEqual([{ text: WAITING.text, caption: undefined }]);
+    expect(latest().queued).toEqual([]);
+    controller.dispose();
+  });
+
   it("WaitingMessageNeverStuck, OneReplyPerMessage: the AI turning ready sends the waiting message exactly once", async () => {
     let aiReady = false;
     let queue = HELD;
@@ -300,5 +342,39 @@ describe("messages sent with no AI wait under the daemon's no-ai hold", () => {
         refusal: { kind: "no-ai" },
       }),
     ).toEqual({ phase: "idle", error: null });
+  });
+});
+
+describe("when the Coach asks the daemon to send waiting messages", () => {
+  const ready = {
+    ...useEnduragentStore.getState(),
+    onboarding: READY_ONBOARDING,
+    chat: { ...EMPTY_CHAT_SURFACE, queueHold: { kind: "no-ai" } },
+  } as const;
+  const noAi = {
+    ...ready,
+    onboarding: { ...READY_ONBOARDING, readiness: { provider: false, trainingData: true } },
+  };
+
+  it("WaitingMessageNeverStuck: resumes when the AI turns ready", () => {
+    expect(chatResumeDue(ready, noAi)).toBe(true);
+    expect(chatResumeDue(noAi, ready)).toBe(false);
+  });
+
+  it("WaitingMessageNeverStuck: resumes on the next readiness publish while a message still waits", () => {
+    const published = { ...ready, onboarding: { ...READY_ONBOARDING } };
+    expect(chatResumeDue(published, ready)).toBe(true);
+    expect(
+      chatResumeDue(
+        { ...published, chat: { ...ready.chat, queueHold: null } },
+        { ...ready, chat: { ...ready.chat, queueHold: null } },
+      ),
+      "resumed with nothing waiting",
+    ).toBe(false);
+  });
+
+  it("does not resume again when only the chat changed, so a refused resume cannot loop", () => {
+    const refused = { ...ready, chat: { ...ready.chat, queued: [] } };
+    expect(chatResumeDue(refused, ready)).toBe(false);
   });
 });

@@ -32,6 +32,7 @@ import { restoreManualSyncFocus } from "./state/manual-sync-focus";
 import { useEnduragentStore } from "./state/store";
 import {
   canType,
+  chatResumeDue,
   intervalsConnectedNow,
   onboardingCredentialMutationsBlocked,
   setupReady,
@@ -198,7 +199,7 @@ export function bootRenderer(): Disposer {
     submitAthleteFeedback: (text) => window.enduragentAuth.submitAthleteFeedback({ text }),
   });
   const disposeSetupReadiness = store.subscribe((state, previousState) => {
-    if (!setupReady(previousState) && setupReady(state)) void chatController.resume();
+    if (chatResumeDue(state, previousState)) void chatController.resume();
     else if (!canType(previousState) && canType(state)) void chatController.start();
   });
   const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.capLifted());

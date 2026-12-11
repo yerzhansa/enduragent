@@ -152,6 +152,7 @@ export function createChatController(input: ChatControllerInput): ChatController
   let decisionActionTask: Promise<void> | undefined;
   let initialized = false;
   let stalledDrainHeadId: string | null = null;
+  let noAiRefused = false;
   let activeDrainTask: Promise<void> | undefined;
   const bootProbes = idleBootProbes();
   let epoch = 0;
@@ -556,7 +557,12 @@ export function createChatController(input: ChatControllerInput): ChatController
         ) {
           interruptedQueueOrigin = undefined;
           const headId = state.queued[0]?.id;
-          if (headId !== undefined && activeQueueCall?.queuedMessageIds.includes(headId) === true) {
+          if (queuedResult.refusal?.kind === "no-ai") {
+            noAiRefused = true;
+          } else if (
+            headId !== undefined &&
+            activeQueueCall?.queuedMessageIds.includes(headId) === true
+          ) {
             stalledDrainHeadId = headId;
           }
           reduce(unansweredDrainAction(requestKey, queuedResult.refusal));
@@ -1185,7 +1191,7 @@ export function createChatController(input: ChatControllerInput): ChatController
     if (head === undefined) return false;
     if (head.command && head.restored === true) return false;
     if (head.id === stalledDrainHeadId) return false;
-    return true;
+    return !noAiRefused;
   }
 
   const drain = (allowInterrupted = false): Promise<void> => {
@@ -1567,7 +1573,10 @@ export function createChatController(input: ChatControllerInput): ChatController
       const settled = Promise.resolve(probeTask ?? decisionLoadTask).then(start);
       return settled
         .then(() => resumeSavedChoice(decisionError === null ? decision : null))
-        .then(() => drain());
+        .then(() => {
+          noAiRefused = false;
+          return drain();
+        });
     },
     capLifted() {
       const lifted = liftedSpendRefusal(decision, decisionError);
@@ -1745,6 +1754,7 @@ export function createChatController(input: ChatControllerInput): ChatController
               }
               draftSaver.clearThrough(submittedTextRevision);
               stalledDrainHeadId = null;
+              noAiRefused = false;
               applyQueueSnapshot(acknowledged);
               void refreshAttachments(client, ownership.generation, false);
               return true;

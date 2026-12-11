@@ -97,6 +97,15 @@ export function setupReady(state: Pick<EnduragentState, "onboarding" | "settings
   );
 }
 
+export function chatResumeDue(
+  state: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
+  previous: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
+): boolean {
+  if (!setupReady(state)) return false;
+  if (!setupReady(previous)) return true;
+  return state.onboarding !== previous.onboarding && state.chat.queueHold?.kind === "no-ai";
+}
+
 function aiConnection(surface: OnboardingSurfaceState): CoachAiConnection {
   if (surface.readiness.provider) return "connected";
   const wizard = surface.wizard;
