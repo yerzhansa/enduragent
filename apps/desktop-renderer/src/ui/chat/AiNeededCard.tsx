@@ -27,6 +27,7 @@ import { COACH_AI_PICKER_COPY, OPENROUTER_COPY, SIGN_IN_PROVIDER_NAMES } from ".
 import { SetupError, setupErrorId } from "../onboarding/SetupRow";
 import { AthleteMessage, CaptionedAthleteMessage } from "./AthleteMessage";
 import { CoachCardFrame } from "./coach-card-shell";
+import { chatFeedbackMessage } from "./copy";
 
 const AI_NEEDED_COPY = {
   eyebrow: msg("chat.view.title"),
@@ -59,11 +60,14 @@ export function AiNeededReply(): ReactElement | null {
 function WaitingMessage(): ReactElement | null {
   const { say, format } = usePhrasebook();
   const head = useEnduragentStore((state) => state.chat.queued[0]);
+  const onlyWaiting = useEnduragentStore((state) => state.chat.queued.length === 1);
+  const removeError = useEnduragentStore((state) => state.chat.queueMutationError ?? null);
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
   const typingAllowed = useEnduragentStore(canType);
   const actions = useEnduragentStore((state) => state.chatActions);
   if (head === undefined) return null;
-  return (
+  const removeErrorMessage = removeError === null ? null : chatFeedbackMessage(removeError);
+  const waiting = (
     <CaptionedAthleteMessage
       caption="waiting"
       action={
@@ -87,6 +91,15 @@ function WaitingMessage(): ReactElement | null {
         <AthleteMessage text={head.text} />
       </ChatTurn>
     </CaptionedAthleteMessage>
+  );
+  if (removeError === null || !onlyWaiting) return waiting;
+  return (
+    <div className="grid justify-items-end gap-1">
+      {waiting}
+      <p className="m-0 text-xs leading-4 text-danger" role="alert">
+        {removeErrorMessage === null ? removeError : say(removeErrorMessage)}
+      </p>
+    </div>
   );
 }
 

@@ -187,7 +187,7 @@ export function ConversationTimeline(props: {
       occurredAtMs: null,
     });
   }
-  if (setup.aiNeededCard !== null) {
+  if (setup.aiNeededCard !== null && coachShown) {
     projections.push({
       projection: { kind: "ai-needed" },
       value: <AiNeededReply />,

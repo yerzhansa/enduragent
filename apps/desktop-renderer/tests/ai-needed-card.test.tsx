@@ -8,10 +8,12 @@ import {
   type ChatQueuedView,
   type ChatSurfaceState,
 } from "../src/state/chat-slice";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { AiNeededReply } from "../src/ui/chat/AiNeededCard";
 import { QueuedMessages } from "../src/ui/chat/QueuedMessages";
 import { ConversationTranscript } from "../src/ui/chat/Transcript";
+import { renderTimeline } from "./coach-cards-harness";
 import { renderLocalized } from "./language-harness";
 import {
   CoachSetupHost,
@@ -48,10 +50,11 @@ function noAiBridge(): TestBridge {
 function waitingChat(
   queued: readonly ChatQueuedView[],
   hold: ChatSurfaceState["queueHold"] = { kind: "no-ai" },
+  queueMutationError: string | null = null,
 ): { readonly removeQueued: ReturnType<typeof vi.fn> } {
   const removeQueued = vi.fn();
   useEnduragentStore.setState({
-    chat: { ...EMPTY_CHAT_SURFACE, queued, queueHold: hold },
+    chat: { ...EMPTY_CHAT_SURFACE, queued, queueHold: hold, queueMutationError },
     chatActions: { removeQueued } as Partial<ChatActions> as ChatActions,
   });
   return { removeQueued };
@@ -118,6 +121,17 @@ describe("a message waiting for an AI in the Coach timeline", () => {
 
     await user.click(screen.getByRole("button", { name: "Remove queued message 1" }));
     expect(removeQueued).toHaveBeenCalledWith(FIRST.id);
+    wizard.controller.dispose();
+  });
+
+  it("NoMessageLost: says so under the waiting message when Remove fails", async () => {
+    waitingChat([FIRST], { kind: "no-ai" }, "We couldn’t remove that saved message. Try again.");
+    const wizard = await mountCoach(noAiBridge());
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We couldn’t remove that saved message. Try again.",
+    );
+    expect(screen.getByText(FIRST.text)).toBeInTheDocument();
     wizard.controller.dispose();
   });
 
@@ -292,5 +306,41 @@ describe("the Sent caption (Board 3b)", () => {
     expect(captioned[0]).toHaveTextContent(FIRST.text);
     expect(within(captioned[0] as HTMLElement).getByText("Sent")).not.toHaveAttribute("role");
     expect(captioned[0]?.querySelector("svg")).toBeNull();
+  });
+});
+
+describe("the waiting message in the Coach timeline", () => {
+  afterEach(() => {
+    resetOnboardingStore();
+    useEnduragentStore.setState({
+      activeView: "chat",
+      chat: EMPTY_CHAT_SURFACE,
+      chatActions: null,
+    });
+  });
+
+  it("follows the Setup card with the waiting message and then the reply, only on Coach", async () => {
+    useEnduragentStore.setState({
+      activeView: "chat",
+      onboarding: {
+        ...READY_ONBOARDING,
+        open: true,
+        readiness: { provider: false, trainingData: false },
+      },
+    });
+    waitingChat([FIRST]);
+    await renderTimeline();
+
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-coach-card="setup"], [data-waiting-message], [data-coach-card="ai-needed"]',
+      ),
+      (element) => element.dataset.coachCard ?? "waiting",
+    );
+    expect(rows).toEqual(["setup", "waiting", "ai-needed"]);
+
+    act(() => useEnduragentStore.setState({ activeView: "settings" }));
+    expect(document.querySelector('[data-coach-card="ai-needed"]')).toBeNull();
+    expect(document.querySelector("[data-waiting-message]")).toBeNull();
   });
 });
