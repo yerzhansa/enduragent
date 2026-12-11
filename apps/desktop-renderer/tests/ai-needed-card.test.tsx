@@ -236,6 +236,24 @@ describe("a message waiting for an AI in the Coach timeline", () => {
     wizard.controller.dispose();
   });
 
+  it("announces each sign-in phase from a status line that was already on screen", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.openRouterSignIn.mockImplementation(() => new Promise(() => undefined));
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+    const status = within(reply()).getByRole("status");
+    expect(status).toHaveTextContent("");
+
+    await user.click(within(reply()).getByRole("button", { name: "Sign in free with OpenRouter" }));
+    await waitFor(() => expect(status).toHaveTextContent("Waiting for browser…"));
+    act(() => bridge.emitOpenRouterProgress({ operationId: "op-1", phase: "completing-sign-in" }));
+
+    expect(status).toHaveTextContent("Completing sign-in…");
+    expect(within(reply()).getByRole("status")).toBe(status);
+    wizard.controller.dispose();
+  });
+
   it("OneSignInAtATime: a ChatGPT sign-in shows its progress with no reopen link", async () => {
     const user = userEvent.setup();
     const bridge = noAiBridge();
@@ -255,6 +273,171 @@ describe("a message waiting for an AI in the Coach timeline", () => {
     ).toBeNull();
     expect(aiChoicesOnScreen()).toEqual([]);
     expect(rowSubtitle("ai")).toBe("Signing in to ChatGPT in the reply below.");
+    wizard.controller.dispose();
+  });
+
+  it("WaitingMessageNeverStuck: when the browser cannot hand sign-in back, the reply offers the paste-code step", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.openRouterSignIn.mockImplementation(async ({ operationId }) => ({
+      status: "awaiting-code",
+      operationId,
+    }));
+    bridge.useCopiedOpenRouterCode.mockResolvedValueOnce({
+      status: "refused",
+      operationId: "op-1",
+      reason: "clipboard-no-code",
+    });
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+
+    await user.click(within(reply()).getByRole("button", { name: "Sign in free with OpenRouter" }));
+
+    const useCode = await within(reply()).findByRole("button", { name: "Use copied code" });
+    expect(within(reply()).getByText("Sign in with a code")).toBeInTheDocument();
+    expect(useCode).toBeEnabled();
+    expect(within(reply()).getByRole("button", { name: "Cancel sign-in" })).toBeEnabled();
+    expect(aiChoicesOnScreen()).toEqual([]);
+    expect(rowSubtitle("ai")).toBe("Signing in to OpenRouter in the reply below.");
+
+    await user.click(useCode);
+
+    expect(bridge.useCopiedOpenRouterCode).toHaveBeenCalledWith("op-1");
+    expect(
+      await within(reply()).findByText(
+        "Your clipboard does not hold an OpenRouter code. Copy the code from the browser, then choose Use copied code again.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(reply()).getByRole("button", { name: "Use copied code" })).toBeEnabled();
+    wizard.controller.dispose();
+  });
+
+  it("WaitingMessageNeverStuck: an unfinished OpenRouter sign-in says so and offers Try again and the other choices", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.openRouterSignIn
+      .mockImplementationOnce(async ({ operationId }) => ({
+        status: "refused",
+        operationId,
+        reason: "not-finished",
+      }))
+      .mockImplementation(() => new Promise(() => undefined));
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+
+    await user.click(within(reply()).getByRole("button", { name: "Sign in free with OpenRouter" }));
+
+    expect(
+      await within(reply()).findByText(
+        "Sign-in was not finished in the browser. Try again when you are ready.",
+      ),
+    ).toBeInTheDocument();
+    expect(aiChoicesOnScreen()).toEqual(AI_CHOICES);
+    expect(rowSubtitle("ai")).toBe("Choose one in the reply below.");
+
+    await user.click(within(reply()).getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(bridge.openRouterSignIn).toHaveBeenCalledTimes(2));
+    expect(within(reply()).getByText("Waiting for browser…")).toBeInTheDocument();
+    wizard.controller.dispose();
+  });
+
+  it("WaitingMessageNeverStuck: a saved OpenRouter key that did not start offers Retry activation in the reply", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.openRouterSignIn.mockImplementation(async ({ operationId }) => ({
+      status: "refused",
+      operationId,
+      reason: "saved-not-active",
+    }));
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+
+    await user.click(within(reply()).getByRole("button", { name: "Sign in free with OpenRouter" }));
+
+    expect(
+      await within(reply()).findByText(
+        "Signed in, but the coach could not start. Retry without signing in again.",
+      ),
+    ).toBeInTheDocument();
+    expect(aiChoicesOnScreen()).toEqual(AI_CHOICES);
+    bridge.applyLlmSelection.mockClear();
+
+    await user.click(within(reply()).getByRole("button", { name: "Retry activation" }));
+
+    await waitFor(() =>
+      expect(bridge.applyLlmSelection).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: "openrouter" }),
+      ),
+    );
+    expect(bridge.openRouterSignIn).toHaveBeenCalledOnce();
+    wizard.controller.dispose();
+  });
+
+  it("WaitingMessageNeverStuck: a refused ChatGPT sign-in says why and brings back the choices", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.chatGptLogin.mockImplementationOnce(async ({ operationId }) => ({
+      status: "refused",
+      operationId,
+      reason: "timed-out",
+    }));
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+
+    await user.click(within(reply()).getByRole("button", { name: "Sign in with ChatGPT" }));
+
+    await waitFor(() =>
+      expect(within(reply()).getByRole("status")).toHaveTextContent(
+        "ChatGPT sign-in timed out. Retry when you are ready.",
+      ),
+    );
+    expect(aiChoicesOnScreen()).toEqual(AI_CHOICES);
+    expect(screen.getByRole("region", { name: "Choose an AI to get a reply" })).toBe(reply());
+    wizard.controller.dispose();
+  });
+
+  it("does not call a cancelled ChatGPT sign-in a failure", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+
+    await user.click(within(reply()).getByRole("button", { name: "Sign in with ChatGPT" }));
+
+    await waitFor(() => expect(bridge.chatGptLogin).toHaveBeenCalledOnce());
+    await waitFor(() => expect(aiChoicesOnScreen()).toEqual(AI_CHOICES));
+    expect(within(reply()).getByRole("status")).toHaveTextContent("");
+    wizard.controller.dispose();
+  });
+
+  it("WaitingMessageNeverStuck: a ChatGPT sign-in whose coach did not start offers Retry activation", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.chatGptLogin.mockImplementationOnce(async ({ operationId }) => ({
+      status: "stored",
+      operationId,
+    }));
+    bridge.applyLlmSelection.mockResolvedValue({
+      status: "refused",
+      reason: "runtime-unavailable",
+    });
+    waitingChat([FIRST]);
+    const wizard = await mountCoach(bridge);
+
+    await user.click(within(reply()).getByRole("button", { name: "Sign in with ChatGPT" }));
+
+    await waitFor(() =>
+      expect(within(reply()).getByRole("status")).toHaveTextContent(
+        "Signed in, but the coach could not be activated. Retry without signing in again.",
+      ),
+    );
+    expect(aiChoicesOnScreen()).toEqual(AI_CHOICES);
+    const calls = bridge.applyLlmSelection.mock.calls.length;
+
+    await user.click(within(reply()).getByRole("button", { name: "Retry activation" }));
+
+    await waitFor(() => expect(bridge.applyLlmSelection.mock.calls.length).toBe(calls + 1));
     wizard.controller.dispose();
   });
 

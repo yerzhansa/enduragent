@@ -4,16 +4,18 @@ import { Button, ChatTurn } from "@enduragent/ui";
 import { ExternalLink, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { DESKTOP_CREDENTIAL_SLOTS } from "../../onboarding/constants";
-import type { OnboardingActions } from "../../onboarding/controller";
+import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
 import { apiKeyProviders, errorSection, offeredLanes } from "../../onboarding/lanes";
-import { chatGptReady } from "../../onboarding/machine";
+import { chatGptReady, chatGptUiPhase } from "../../onboarding/machine";
+import type { CoachSignInProvider } from "../../onboarding/coach-setup";
+import { setupOperationRunning } from "../../onboarding/setup-operation";
 import type { LlmSelectionDraft } from "../../onboarding/selection";
 import {
   canType,
   coachSetup,
   coachSignIn,
+  onboardingCredentialMutationsBlocked,
   setupSignInBlocked,
-  type CoachSignIn,
 } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { ApiKeyPanel } from "../onboarding/ApiKeyPanel";
@@ -23,7 +25,19 @@ import {
   coachAiOptions,
   type CoachAiOption,
 } from "../onboarding/CoachAiPicker";
-import { COACH_AI_PICKER_COPY, OPENROUTER_COPY, SIGN_IN_PROVIDER_NAMES } from "../onboarding/copy";
+import {
+  CHATGPT_ACTIVATION_FAILURE_COPY,
+  CHATGPT_REFUSAL_COPY,
+  CHATGPT_RETRY_ACTIVATION_LABEL,
+  COACH_AI_PICKER_COPY,
+  OPENROUTER_COPY,
+  SIGN_IN_PROVIDER_NAMES,
+} from "../onboarding/copy";
+import {
+  OpenRouterPanel,
+  openRouterPanelState,
+  type OpenRouterPanelState,
+} from "../onboarding/OpenRouterPanel";
 import { SetupError, setupErrorId } from "../onboarding/SetupRow";
 import { AthleteMessage, CaptionedAthleteMessage } from "./AthleteMessage";
 import { CoachCardFrame } from "./coach-card-shell";
@@ -38,21 +52,22 @@ const AI_NEEDED_COPY = {
   signingInBody: (provider: string): Message => msg("chat.aiNeeded.signingInBody", { provider }),
 } as const;
 
-const SIGN_IN_PHASE_COPY: Readonly<Record<CoachSignIn["phase"], Message>> = {
-  "waiting-for-browser": OPENROUTER_COPY.waiting,
-  "completing-sign-in": OPENROUTER_COPY.completing,
-};
+const SIGN_IN_PHASE_COPY: Readonly<Record<"waiting-for-browser" | "completing-sign-in", Message>> =
+  {
+    "waiting-for-browser": OPENROUTER_COPY.waiting,
+    "completing-sign-in": OPENROUTER_COPY.completing,
+  };
 
 const REOPEN_LINK_CLASS =
   "cursor-pointer border-0 bg-transparent p-0 text-xs leading-4 font-medium text-ink-2 underline underline-offset-[3px] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
 
 export function AiNeededReply(): ReactElement | null {
-  const mode = useEnduragentStore((state) => coachSetup(state).aiNeededCard);
-  if (mode === null) return null;
+  const shown = useEnduragentStore((state) => coachSetup(state).aiNeededCard !== null);
+  if (!shown) return null;
   return (
     <div className="grid gap-4">
       <WaitingMessage />
-      <AiNeededCard mode={mode} />
+      <AiNeededCard />
     </div>
   );
 }
@@ -120,16 +135,80 @@ function restoreDraft(actions: OnboardingActions, draft: LlmSelectionDraft): voi
   actions.setCustomEndpoint(draft.customEndpoint);
 }
 
-function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactElement {
+type ReplyView =
+  | {
+      readonly kind: "signing-in";
+      readonly provider: CoachSignInProvider;
+      readonly phase: "waiting-for-browser" | "completing-sign-in";
+    }
+  | { readonly kind: "openrouter-code"; readonly state: OpenRouterPanelState }
+  | { readonly kind: "openrouter-failed"; readonly state: OpenRouterPanelState }
+  | {
+      readonly kind: "chatgpt-failed";
+      readonly status: Message;
+      readonly retryActivation: boolean;
+    }
+  | { readonly kind: "choices" };
+
+const OPENROUTER_NOT_CONNECTED = { connected: false, picked: true } as const;
+
+function replyView(surface: OnboardingSurfaceState): ReplyView {
+  const signIn = coachSignIn(surface);
+  if (signIn?.phase === "awaiting-code") {
+    return {
+      kind: "openrouter-code",
+      state: openRouterPanelState(surface.openRouter, OPENROUTER_NOT_CONNECTED),
+    };
+  }
+  if (signIn !== null) {
+    return { kind: "signing-in", provider: signIn.provider, phase: signIn.phase };
+  }
+  if (surface.openRouter.signIn.phase === "failed") {
+    return {
+      kind: "openrouter-failed",
+      state: openRouterPanelState(surface.openRouter, OPENROUTER_NOT_CONNECTED),
+    };
+  }
+  if (surface.draft?.provider.provider !== "openai-codex") return { kind: "choices" };
+  const wizard = surface.wizard;
+  const phase = chatGptUiPhase(wizard);
+  if (phase === "activation-failed") {
+    return {
+      kind: "chatgpt-failed",
+      status: CHATGPT_ACTIVATION_FAILURE_COPY,
+      retryActivation: true,
+    };
+  }
+  const refusal = wizard.chatGptRefusal;
+  return phase === "login-failed" && refusal !== null && refusal !== "cancelled"
+    ? { kind: "chatgpt-failed", status: CHATGPT_REFUSAL_COPY[refusal], retryActivation: false }
+    : { kind: "choices" };
+}
+
+function replyStatus(view: ReplyView): { readonly copy: Message; readonly danger: boolean } | null {
+  if (view.kind === "signing-in") return { copy: SIGN_IN_PHASE_COPY[view.phase], danger: false };
+  return view.kind === "chatgpt-failed" ? { copy: view.status, danger: true } : null;
+}
+
+function AiNeededCard(): ReactElement {
   const { say } = usePhrasebook();
   const surface = useEnduragentStore((state) => state.onboarding);
   const actions = useEnduragentStore((state) => state.onboardingActions);
   const blocked = useEnduragentStore(setupSignInBlocked);
+  const openRouterControlsDisabled = useEnduragentStore(
+    (state) =>
+      state.onboarding.loading ||
+      state.onboarding.loadUnavailable ||
+      onboardingCredentialMutationsBlocked(state) ||
+      setupOperationRunning(state.onboarding, "openrouter-sign-in"),
+  );
   const [panel, setPanel] = useState<"picker" | "api-key" | null>(null);
   const [savedDraft, setSavedDraft] = useState<LlmSelectionDraft | null>(null);
   const container = useRef<HTMLDivElement>(null);
-  const signIn = props.mode === "connecting" ? coachSignIn(surface) : null;
-  const shown = signIn?.phase ?? panel ?? "choices";
+  const view = replyView(surface);
+  const inFlight = view.kind === "signing-in" || view.kind === "openrouter-code";
+  const shownPanel = inFlight ? null : panel;
+  const shown = view.kind === "signing-in" ? view.phase : (shownPanel ?? view.kind);
   const lastShown = useRef(shown);
 
   useEffect(() => {
@@ -140,6 +219,9 @@ function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactE
     container.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
   }, [shown]);
 
+  const leaveOpenRouter = (): void => {
+    actions?.openRouter.dismiss();
+  };
   const signInOpenRouter = (): void => {
     if (actions === null || blocked) return;
     setPanel(null);
@@ -148,6 +230,7 @@ function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactE
   };
   const signInChatGpt = (): void => {
     if (actions === null || blocked) return;
+    leaveOpenRouter();
     setPanel(null);
     actions.selectProvider("openai-codex");
     if (!chatGptReady(surface.wizard)) actions.startChatGptLogin();
@@ -156,16 +239,18 @@ function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactE
     if (option === "openrouter") signInOpenRouter();
     else if (option === "openai-codex") signInChatGpt();
     else if (actions !== null && !blocked) {
+      leaveOpenRouter();
       setPanel(null);
       actions.selectProvider(option);
     }
   };
   const keyProviders = apiKeyProviders(surface.configuration);
-  const openApiKey = (): void => {
+  const openApiKey = (provider?: string): void => {
     if (actions === null) return;
+    leaveOpenRouter();
     const current = surface.draft?.provider.provider ?? null;
     setSavedDraft(surface.draft === null ? null : { ...surface.draft });
-    const target = apiKeyTarget(keyProviders, current);
+    const target = provider ?? apiKeyTarget(keyProviders, current);
     if (target !== null && target !== current) actions.selectProvider(target);
     setPanel("api-key");
   };
@@ -175,7 +260,56 @@ function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactE
     setPanel(null);
   };
 
-  const provider = signIn === null ? null : SIGN_IN_PROVIDER_NAMES[signIn.provider];
+  const provider =
+    view.kind === "signing-in"
+      ? SIGN_IN_PROVIDER_NAMES[view.provider]
+      : view.kind === "openrouter-code"
+        ? SIGN_IN_PROVIDER_NAMES.openrouter
+        : null;
+  const status = replyStatus(view);
+  const openRouterPanel =
+    (view.kind === "openrouter-code" || view.kind === "openrouter-failed") &&
+    shownPanel === null ? (
+      <OpenRouterPanel
+        surface={surface}
+        actions={actions}
+        placement="reply"
+        state={view.state}
+        controlsDisabled={openRouterControlsDisabled}
+        onRevert={leaveOpenRouter}
+        onPasteKey={() => openApiKey("openrouter")}
+      />
+    ) : null;
+  const choices = (
+    <div className="flex min-w-0 flex-wrap gap-2 pt-0.5">
+      <Button
+        type="button"
+        variant="default"
+        size="sm"
+        disabled={blocked}
+        onClick={signInOpenRouter}
+      >
+        {say(COACH_AI_PICKER_COPY.openRouterAction)}
+        <ExternalLink aria-hidden="true" />
+      </Button>
+      <Button type="button" variant="outline" size="sm" disabled={blocked} onClick={signInChatGpt}>
+        {say(COACH_AI_PICKER_COPY.chatGptAction)}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={blocked}
+        onClick={() => {
+          leaveOpenRouter();
+          actions?.detectClaudeCli();
+          setPanel("picker");
+        }}
+      >
+        {say(AI_NEEDED_COPY.moreOptions)}
+      </Button>
+    </div>
+  );
   return (
     <div ref={container}>
       <CoachCardFrame
@@ -190,50 +324,56 @@ function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactE
             ? say(AI_NEEDED_COPY.body)
             : say(AI_NEEDED_COPY.signingInBody(provider))}
         </p>
-        {signIn !== null ? (
-          <>
-            <p
-              className="m-0 flex items-center gap-2 text-sm leading-5 text-ink-2"
-              role="status"
-              aria-live="polite"
-              data-sign-in-phase={signIn.phase}
-            >
-              <LoaderCircle
-                className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
-                aria-hidden="true"
-              />
-              <span>{say(SIGN_IN_PHASE_COPY[signIn.phase])}</span>
-            </p>
-            {signIn.phase === "completing-sign-in" ? null : (
-              <div className="flex min-w-0 flex-wrap items-center gap-2 pt-0.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={surface.loading || actions === null}
-                  onClick={() => {
-                    if (signIn.provider === "openrouter") actions?.openRouter.cancel();
-                    else actions?.cancelChatGptLogin();
-                  }}
-                >
-                  {say(OPENROUTER_COPY.cancelSignIn)}
-                </Button>
-                {signIn.provider === "openrouter" ? (
-                  <span className="inline-flex items-center">
-                    <button
-                      type="button"
-                      className={REOPEN_LINK_CLASS}
-                      disabled={actions === null}
-                      onClick={() => actions?.openRouter.reopen()}
-                    >
-                      {say(OPENROUTER_COPY.reopen)}
-                    </button>
-                  </span>
-                ) : null}
-              </div>
-            )}
-          </>
-        ) : panel === "picker" ? (
+        <p
+          className={
+            status === null
+              ? "sr-only"
+              : `m-0 flex items-center gap-2 text-sm leading-5 ${status.danger ? "text-danger" : "text-ink-2"}`
+          }
+          role="status"
+          aria-live="polite"
+          data-sign-in-phase={view.kind === "signing-in" ? view.phase : undefined}
+        >
+          {view.kind === "signing-in" ? (
+            <LoaderCircle
+              className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+          ) : null}
+          {status === null ? null : <span>{say(status.copy)}</span>}
+        </p>
+        {view.kind === "signing-in" ? (
+          view.phase === "completing-sign-in" ? null : (
+            <div className="flex min-w-0 flex-wrap items-center gap-2 pt-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={surface.loading || actions === null}
+                onClick={() => {
+                  if (view.provider === "openrouter") actions?.openRouter.cancel();
+                  else actions?.cancelChatGptLogin();
+                }}
+              >
+                {say(OPENROUTER_COPY.cancelSignIn)}
+              </Button>
+              {view.provider === "openrouter" ? (
+                <span className="inline-flex items-center">
+                  <button
+                    type="button"
+                    className={REOPEN_LINK_CLASS}
+                    disabled={actions === null}
+                    onClick={() => actions?.openRouter.reopen()}
+                  >
+                    {say(OPENROUTER_COPY.reopen)}
+                  </button>
+                </span>
+              ) : null}
+            </div>
+          )
+        ) : view.kind === "openrouter-code" ? (
+          openRouterPanel
+        ) : shownPanel === "picker" ? (
           <CoachAiPicker
             className="mb-0 ml-0"
             options={coachAiOptions({
@@ -243,10 +383,10 @@ function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactE
             apiKeyOffered={keyProviders.length > 0}
             disabled={blocked}
             onUse={use}
-            onApiKey={openApiKey}
+            onApiKey={() => openApiKey()}
             onCancel={() => setPanel(null)}
           />
-        ) : panel === "api-key" ? (
+        ) : shownPanel === "api-key" ? (
           <ApiKeyPanel
             surface={surface}
             actions={actions}
@@ -267,43 +407,27 @@ function AiNeededCard(props: { readonly mode: "choose" | "connecting" }): ReactE
             onRevert={closeApiKey}
           />
         ) : (
-          <div className="flex min-w-0 flex-wrap gap-2 pt-0.5">
-            <Button
-              type="button"
-              variant="default"
-              size="sm"
-              disabled={blocked}
-              onClick={signInOpenRouter}
-            >
-              {say(COACH_AI_PICKER_COPY.openRouterAction)}
-              <ExternalLink aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={blocked}
-              onClick={signInChatGpt}
-            >
-              {say(COACH_AI_PICKER_COPY.chatGptAction)}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={blocked}
-              onClick={() => {
-                actions?.detectClaudeCli();
-                setPanel("picker");
-              }}
-            >
-              {say(AI_NEEDED_COPY.moreOptions)}
-            </Button>
-          </div>
+          <>
+            {openRouterPanel}
+            {view.kind === "chatgpt-failed" && view.retryActivation ? (
+              <div className="flex min-w-0 flex-wrap gap-2 pt-0.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={blocked}
+                  onClick={() => actions?.retryChatGptActivation()}
+                >
+                  {say(CHATGPT_RETRY_ACTIVATION_LABEL)}
+                </Button>
+              </div>
+            ) : null}
+            {choices}
+          </>
         )}
-        {signIn === null && panel !== "api-key" ? (
+        {inFlight || openRouterPanel !== null || shownPanel === "api-key" ? null : (
           <SetupError surface={surface} section="provider" placement="reply" />
-        ) : null}
+        )}
       </CoachCardFrame>
     </div>
   );

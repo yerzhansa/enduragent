@@ -117,18 +117,21 @@ function aiConnection(surface: OnboardingSurfaceState): CoachAiConnection {
   return connecting ? "connecting" : "none";
 }
 
-export interface CoachSignIn {
-  readonly provider: CoachSignInProvider;
-  readonly phase: "waiting-for-browser" | "completing-sign-in";
-}
+export type CoachSignIn =
+  | {
+      readonly provider: CoachSignInProvider;
+      readonly phase: "waiting-for-browser" | "completing-sign-in";
+    }
+  | { readonly provider: "openrouter"; readonly phase: "awaiting-code" };
 
 export function coachSignIn(surface: OnboardingSurfaceState): CoachSignIn | null {
   const openRouter = surface.openRouter.signIn.phase;
-  if (openRouter === "waiting-for-browser" || openRouter === "awaiting-code") {
-    return { provider: "openrouter", phase: "waiting-for-browser" };
-  }
-  if (openRouter === "completing-sign-in") {
-    return { provider: "openrouter", phase: "completing-sign-in" };
+  if (
+    openRouter === "waiting-for-browser" ||
+    openRouter === "completing-sign-in" ||
+    openRouter === "awaiting-code"
+  ) {
+    return { provider: "openrouter", phase: openRouter };
   }
   const wizard = surface.wizard;
   if (wizard.chatGptLoginPhase === "waiting-for-browser") {
