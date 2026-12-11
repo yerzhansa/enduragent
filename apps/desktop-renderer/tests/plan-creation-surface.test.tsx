@@ -519,6 +519,18 @@ describe("plan creation limits step", () => {
       shown: false,
     },
     {
+      state: "a message waiting while an OpenRouter sign-in runs (the reply shows the sign-in, not choices)",
+      onboarding: {
+        ...NO_AI,
+        openRouter: {
+          ...NO_AI.openRouter,
+          signIn: { phase: "waiting-for-browser" as const, operationId: "op-1" },
+        },
+      },
+      chat: WAITING,
+      shown: false,
+    },
+    {
       state: "setup status unavailable",
       onboarding: {
         ...CLOSED_ONBOARDING,

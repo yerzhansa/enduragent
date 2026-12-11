@@ -151,4 +151,27 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
     expect(useEnduragentStore.getState().activeView).toBe("chat");
     expect(useEnduragentStore.getState().coachAiChooserRequested).toBe(false);
   });
+  it("OnePlaceToChooseAI: stores no request while the reply shows a running sign-in instead of its choices (Board 3c)", () => {
+    useEnduragentStore.setState({
+      onboarding: {
+        ...READY_ONBOARDING,
+        readiness: { provider: false, trainingData: false },
+        openRouter: {
+          ...READY_ONBOARDING.openRouter,
+          signIn: { phase: "waiting-for-browser", operationId: "op-1" },
+        },
+      },
+      chat: {
+        ...EMPTY_CHAT_SURFACE,
+        queued: [{ id: "queued-1", text: "Hi", command: false, restored: false }],
+        queueHold: { kind: "no-ai" },
+      },
+    });
+    const view = coachSetup(useEnduragentStore.getState());
+    expect(view.aiNeededCard).toBe("connecting");
+
+    chooseAiFromActivityReview();
+    expect(useEnduragentStore.getState().activeView).toBe("chat");
+    expect(useEnduragentStore.getState().coachAiChooserRequested).toBe(false);
+  });
 });
