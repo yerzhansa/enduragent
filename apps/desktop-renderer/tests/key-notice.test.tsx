@@ -130,11 +130,12 @@ describe("the key failure notice (Boards 5, 5b)", () => {
     link.addEventListener("click", (event) => event.preventDefault());
 
     await user.click(link);
+    await user.click(link);
     expect(recheckHeldAi).not.toHaveBeenCalled();
     window.dispatchEvent(new Event("focus"));
     window.dispatchEvent(new Event("focus"));
 
-    expect(recheckHeldAi).toHaveBeenCalledOnce();
+    expect(recheckHeldAi, "two clicks, one return, one recheck").toHaveBeenCalledOnce();
   });
 
   it("shows no notice while the AI works", () => {

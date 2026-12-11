@@ -231,8 +231,19 @@ function openCoachAiSettings(): void {
   useEnduragentStore.getState().setActiveView("settings");
 }
 
+let recheckArmed = false;
+
 function recheckOnReturn(recheck: () => void): void {
-  window.addEventListener("focus", recheck, { once: true });
+  if (recheckArmed) return;
+  recheckArmed = true;
+  window.addEventListener(
+    "focus",
+    () => {
+      recheckArmed = false;
+      recheck();
+    },
+    { once: true },
+  );
 }
 
 export function KeyNotice(props: { readonly className?: string }): ReactElement | null {
