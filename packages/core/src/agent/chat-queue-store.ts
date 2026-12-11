@@ -10,7 +10,7 @@ import {
   openSync,
   readFileSync,
   renameSync,
-  unlinkSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -253,6 +253,12 @@ export class ChatQueueStore {
     return this.snapshot(this.read(chatId));
   }
 
+  private windowsBinding(): WindowsPrivateDirectoryBinding {
+    if (this.windowsDirectoryBinding === undefined)
+      throw new Error("Chat queue directory is not bound.");
+    return this.windowsDirectoryBinding;
+  }
+
   enqueue(
     chatId: string,
     submissionId: string,
@@ -432,7 +438,7 @@ export class ChatQueueStore {
   private read(chatId: string): StoredQueue {
     const path = join(this.directory, safeName(chatId));
     if (this.platform === "win32") {
-      assertWindowsPrivateDirectoryStable(this.windowsDirectoryBinding!);
+      assertWindowsPrivateDirectoryStable(this.windowsBinding());
     }
     let descriptor: number;
     try {
@@ -443,7 +449,7 @@ export class ChatQueueStore {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
         if (this.platform === "win32") {
-          assertWindowsPrivateDirectoryStable(this.windowsDirectoryBinding!);
+          assertWindowsPrivateDirectoryStable(this.windowsBinding());
         }
         return emptyQueue();
       }
@@ -461,7 +467,7 @@ export class ChatQueueStore {
       if (this.platform === "win32") {
         assertWindowsPrivateFileMetadata(before);
         assertWindowsPrivateFileBinding(
-          this.windowsDirectoryBinding!,
+          this.windowsBinding(),
           path,
           windowsPrivatePathIdentity(before),
         );
@@ -486,7 +492,7 @@ export class ChatQueueStore {
         const after = fstatSync(descriptor);
         assertWindowsPrivateFileMetadata(after);
         const current = assertWindowsPrivateFileBinding(
-          this.windowsDirectoryBinding!,
+          this.windowsBinding(),
           path,
           windowsPrivatePathIdentity(after),
         );
@@ -506,7 +512,7 @@ export class ChatQueueStore {
           contentValid: true,
           authenticatedHomeBinding: true,
         });
-        assertWindowsPrivateDirectoryStable(this.windowsDirectoryBinding!);
+        assertWindowsPrivateDirectoryStable(this.windowsBinding());
       }
       return parsed;
     } finally {
@@ -521,7 +527,7 @@ export class ChatQueueStore {
     let descriptor: number | undefined;
     try {
       if (this.platform === "win32") {
-        assertWindowsPrivateDirectoryStable(this.windowsDirectoryBinding!);
+        assertWindowsPrivateDirectoryStable(this.windowsBinding());
       }
       descriptor = openSync(
         temporary,
@@ -536,7 +542,7 @@ export class ChatQueueStore {
         const temporaryMetadata = lstatSync(temporary);
         assertWindowsPrivateFileMetadata(temporaryMetadata);
         assertWindowsPrivateFileBinding(
-          this.windowsDirectoryBinding!,
+          this.windowsBinding(),
           temporary,
           windowsPrivatePathIdentity(temporaryMetadata),
         );
@@ -546,11 +552,11 @@ export class ChatQueueStore {
         const targetMetadata = lstatSync(path);
         assertWindowsPrivateFileMetadata(targetMetadata);
         assertWindowsPrivateFileBinding(
-          this.windowsDirectoryBinding!,
+          this.windowsBinding(),
           path,
           windowsPrivatePathIdentity(targetMetadata),
         );
-        assertWindowsPrivateDirectoryStable(this.windowsDirectoryBinding!);
+        assertWindowsPrivateDirectoryStable(this.windowsBinding());
       } else {
         const directoryDescriptor = openSync(
           this.directory,
@@ -565,9 +571,7 @@ export class ChatQueueStore {
       return this.snapshot(parsed);
     } catch (error) {
       if (descriptor !== undefined) closeSync(descriptor);
-      try {
-        unlinkSync(temporary);
-      } catch {}
+      rmSync(temporary, { force: true });
       throw error;
     }
   }
