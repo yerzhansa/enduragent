@@ -98,18 +98,20 @@ function sampleEvents(): UsageEvent[] {
         outcome: "stopped",
       },
     },
-    ...TurnFailureKindSchema.extract(["auth", "data_policy"]).options.map((error_kind): UsageEvent => ({
-      name: "coach_reply_finished",
-      properties: {
-        provider: "openai",
-        model: "custom",
-        input_tokens: 0,
-        output_tokens: 0,
-        duration_ms: 900,
-        outcome: "failed",
-        error_kind,
-      },
-    })),
+    ...TurnFailureKindSchema.extract(["auth", "data_policy"]).options.map(
+      (error_kind): UsageEvent => ({
+        name: "coach_reply_finished",
+        properties: {
+          provider: "openai",
+          model: "custom",
+          input_tokens: 0,
+          output_tokens: 0,
+          duration_ms: 900,
+          outcome: "failed",
+          error_kind,
+        },
+      }),
+    ),
     { name: "plan_created" },
     ...(["goal", "week", "limits", "draft"] as const).map((step): UsageEvent => ({
       name: "plan_creation_step_reached",

@@ -296,13 +296,13 @@ export function KeyNotice(props: { readonly className?: string }): ReactElement 
   return (
     <div
       className={cn(
-        "chat-key-notice flex flex-wrap items-center justify-between gap-x-inset gap-y-2 rounded-ctl border border-danger/40 bg-surface p-row text-sm leading-5 text-danger",
+        "chat-key-notice flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-ctl border border-danger/40 bg-surface p-row text-sm leading-5 text-danger",
         props.className,
       )}
       role="alert"
       data-key-notice={hold.errorKind}
     >
-      <span className="flex min-w-0 items-center gap-inset">
+      <span className="flex min-w-0 flex-[1_1_280px] items-center gap-inset">
         <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
         <span>{say(view.text)}</span>
         {view.info === null ? null : (
@@ -311,7 +311,7 @@ export function KeyNotice(props: { readonly className?: string }): ReactElement 
           </InfoTooltip>
         )}
       </span>
-      <span className="flex flex-wrap items-center gap-1">{view.actions.map(button)}</span>
+      <span className="flex flex-wrap items-center gap-2">{view.actions.map(button)}</span>
     </div>
   );
 }
