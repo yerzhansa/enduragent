@@ -1916,7 +1916,7 @@
         "title": "Quelque chose à prendre en compte ?",
         "updated_one": "Mis à jour selon {{limits}} limite",
         "updated_other": "Mis à jour selon tes {{limits}} limites",
-        "needsAi": "Choisis une IA pour transformer les limites saisies en étiquettes, ou passe cette étape."
+        "needsAi": "Choisis une IA ci-dessous pour transformer les limites saisies en étiquettes, ou passe cette étape."
       },
       "newPlan": "Nouveau plan",
       "noActivePlan": " Aucun plan n’est actif.",

@@ -53,7 +53,7 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
     useEnduragentStore.setState({
       activeView: "chat",
       chat: EMPTY_CHAT_SURFACE,
-      coachAiPickerRequested: false,
+      coachAiChooserRequested: false,
     });
     vi.restoreAllMocks();
   });
@@ -68,7 +68,7 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
     render(<CoachSetupHost />);
 
     expect(panel("ai-picker")).not.toBeNull();
-    expect(useEnduragentStore.getState().coachAiPickerRequested).toBe(false);
+    expect(useEnduragentStore.getState().coachAiChooserRequested).toBe(false);
     wizard.controller.dispose();
   });
 
@@ -83,7 +83,7 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
     expect(picker).not.toBeNull();
     expect(picker?.contains(document.activeElement)).toBe(true);
     elsewhere.remove();
-    expect(useEnduragentStore.getState().coachAiPickerRequested).toBe(false);
+    expect(useEnduragentStore.getState().coachAiChooserRequested).toBe(false);
     wizard.controller.dispose();
   });
 
@@ -126,7 +126,7 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
       expect(rowSubtitle("ai")).toBe("Choose one in the reply below.");
       expect(within(coachSetupCard()).queryByRole("button", { name: "Choose AI" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Use an API key instead" })).toBeNull();
-      expect(useEnduragentStore.getState().coachAiPickerRequested).toBe(false);
+      expect(useEnduragentStore.getState().coachAiChooserRequested).toBe(false);
     } finally {
       if (original === undefined) Reflect.deleteProperty(Element.prototype, "scrollIntoView");
       else Object.defineProperty(Element.prototype, "scrollIntoView", original);
@@ -149,6 +149,6 @@ describe("Choose AI from another page opens the one place to choose an AI", () =
 
     chooseAiFromActivityReview();
     expect(useEnduragentStore.getState().activeView).toBe("chat");
-    expect(useEnduragentStore.getState().coachAiPickerRequested).toBe(false);
+    expect(useEnduragentStore.getState().coachAiChooserRequested).toBe(false);
   });
 });

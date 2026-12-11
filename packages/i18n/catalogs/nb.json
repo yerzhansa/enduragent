@@ -1916,7 +1916,7 @@
         "title": "Noe planen må ta hensyn til?",
         "updated_one": "Oppdatert for {{limits}} grense",
         "updated_other": "Oppdatert for de {{limits}} grensene dine",
-        "needsAi": "Velg en KI for å gjøre skrevne grenser om til brikker, eller hopp over dette trinnet."
+        "needsAi": "Velg en KI nedenfor for å gjøre skrevne grenser om til brikker, eller hopp over dette trinnet."
       },
       "newPlan": "Ny plan",
       "noActivePlan": " Ingen plan er aktiv.",

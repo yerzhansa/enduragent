@@ -1916,7 +1916,7 @@
         "title": "C’è qualcosa di cui tenere conto?",
         "updated_one": "Aggiornata con {{limits}} limite",
         "updated_other": "Aggiornata con {{limits}} limiti",
-        "needsAi": "Scegli un’IA per trasformare i limiti scritti in etichette, oppure salta questo passaggio."
+        "needsAi": "Scegli un’IA qui sotto per trasformare i limiti scritti in etichette, oppure salta questo passaggio."
       },
       "newPlan": "Nuovo piano",
       "noActivePlan": " Nessun piano è attivo.",

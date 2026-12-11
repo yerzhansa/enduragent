@@ -1891,7 +1891,7 @@
         "summaryLabel": "计划草稿，已更新",
         "title": "有需要考虑的安排或限制吗？",
         "updated_other": "已按 {{limits}} 项限制更新",
-        "needsAi": "选择一个 AI 将输入的限制转为标签，或跳过此步骤。"
+        "needsAi": "在下方选择一个 AI 将输入的限制转为标签，或跳过此步骤。"
       },
       "newPlan": "新计划",
       "noActivePlan": " 当前没有启用的计划。",

@@ -1916,7 +1916,7 @@
         "title": "Worauf soll der Plan Rücksicht nehmen?",
         "updated_one": "Aktualisiert für {{limits}} Limit",
         "updated_other": "Aktualisiert für {{limits}} Limits",
-        "needsAi": "Wähle eine KI, um eingegebene Limits in Einträge umzuwandeln, oder überspringe diesen Schritt."
+        "needsAi": "Wähle unten eine KI, um eingegebene Limits in Einträge umzuwandeln, oder überspringe diesen Schritt."
       },
       "newPlan": "Neuer Plan",
       "noActivePlan": " Kein Plan ist aktiv.",

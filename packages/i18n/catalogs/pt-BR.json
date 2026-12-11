@@ -1916,7 +1916,7 @@
         "title": "Algo para levar em conta?",
         "updated_one": "Atualizado com {{limits}} limite",
         "updated_other": "Atualizado com {{limits}} limites",
-        "needsAi": "Escolha uma IA para transformar os limites digitados em etiquetas ou pule esta etapa."
+        "needsAi": "Escolha uma IA abaixo para transformar os limites digitados em etiquetas ou pule esta etapa."
       },
       "newPlan": "Novo plano",
       "noActivePlan": " Não há nenhum plano ativo.",

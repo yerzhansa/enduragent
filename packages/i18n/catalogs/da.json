@@ -1916,7 +1916,7 @@
         "title": "Noget, træningsplanen skal tage hensyn til?",
         "updated_one": "Opdateret efter {{limits}} grænse",
         "updated_other": "Opdateret efter {{limits}} grænser",
-        "needsAi": "Vælg en AI for at gøre skrevne grænser til mærker, eller spring dette trin over."
+        "needsAi": "Vælg en AI nedenfor for at gøre skrevne grænser til mærker, eller spring dette trin over."
       },
       "newPlan": "Ny træningsplan",
       "noActivePlan": " Ingen træningsplan er aktiv.",

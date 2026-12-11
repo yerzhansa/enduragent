@@ -1966,7 +1966,7 @@
         "updated_many": "Uwzględniono {{limits}} limitów",
         "updated_one": "Uwzględniono {{limits}} limit",
         "updated_other": "Uwzględniono {{limits}} limitu",
-        "needsAi": "Wybierz AI, aby zamienić wpisane limity w etykiety, albo pomiń ten krok."
+        "needsAi": "Wybierz AI poniżej, aby zamienić wpisane limity w etykiety, albo pomiń ten krok."
       },
       "newPlan": "Nowy plan",
       "noActivePlan": " Żaden plan nie jest aktywny.",

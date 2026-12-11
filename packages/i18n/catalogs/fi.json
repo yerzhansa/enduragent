@@ -1916,7 +1916,7 @@
         "title": "Onko jotain huomioitavaa?",
         "updated_one": "Päivitetty {{limits}} rajan mukaan",
         "updated_other": "Päivitetty {{limits}} rajasi mukaan",
-        "needsAi": "Valitse tekoäly, jotta kirjoittamistasi rajoista tulee tunnisteita, tai ohita tämä vaihe."
+        "needsAi": "Valitse tekoäly alta, jotta kirjoittamistasi rajoista tulee tunnisteita, tai ohita tämä vaihe."
       },
       "newPlan": "Uusi suunnitelma",
       "noActivePlan": " Aktiivista suunnitelmaa ei ole.",

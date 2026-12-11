@@ -1891,7 +1891,7 @@
         "summaryLabel": "計畫草稿，已更新",
         "title": "有需要考量的安排或限制嗎？",
         "updated_other": "已依 {{limits}} 項限制更新",
-        "needsAi": "選擇一個 AI 將輸入的限制轉為標籤，或略過此步驟。"
+        "needsAi": "在下方選擇一個 AI 將輸入的限制轉為標籤，或略過此步驟。"
       },
       "newPlan": "新計畫",
       "noActivePlan": " 目前沒有啟用的計畫。",

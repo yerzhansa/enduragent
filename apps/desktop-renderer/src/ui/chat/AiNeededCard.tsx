@@ -221,6 +221,11 @@ function AiNeededCard(): ReactElement {
   const [panel, setPanel] = useState<"picker" | "api-key" | null>(null);
   const [savedDraft, setSavedDraft] = useState<LlmSelectionDraft | null>(null);
   const container = useRef<HTMLDivElement>(null);
+  const firstChoice = useRef<HTMLButtonElement>(null);
+  const chooserRequested = useEnduragentStore(
+    (state) => state.coachAiChooserRequested && coachSetup(state).chooser === "ai-needed-card",
+  );
+  const consumeChooserRequest = useEnduragentStore((state) => state.consumeCoachAiChooserRequest);
   const view = replyView(surface);
   const inFlight = view.kind === "signing-in" || view.kind === "openrouter-code";
   const shownPanel = inFlight ? null : panel;
@@ -233,6 +238,13 @@ function AiNeededCard(): ReactElement {
     if (!focusLost()) return;
     (container.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? composer())?.focus();
   }, [shown]);
+
+  useEffect(() => {
+    if (!chooserRequested) return;
+    consumeChooserRequest();
+    container.current?.scrollIntoView({ block: "nearest" });
+    firstChoice.current?.focus();
+  }, [chooserRequested]);
 
   const restoreOnLeave = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -320,6 +332,7 @@ function AiNeededCard(): ReactElement {
   const choices = (
     <div className="flex min-w-0 flex-wrap gap-2 pt-0.5">
       <Button
+        ref={firstChoice}
         type="button"
         variant="default"
         size="sm"

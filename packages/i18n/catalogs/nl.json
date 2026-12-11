@@ -1916,7 +1916,7 @@
         "title": "Waar moet het trainingsschema rekening mee houden?",
         "updated_one": "Bijgewerkt voor {{limits}} limiet",
         "updated_other": "Bijgewerkt voor {{limits}} limieten",
-        "needsAi": "Kies een AI om getypte limieten in labels om te zetten, of sla deze stap over."
+        "needsAi": "Kies hieronder een AI om getypte limieten in labels om te zetten, of sla deze stap over."
       },
       "newPlan": "Nieuw trainingsschema",
       "noActivePlan": " Er is geen trainingsschema actief.",

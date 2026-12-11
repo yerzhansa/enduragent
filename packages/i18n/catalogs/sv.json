@@ -1916,7 +1916,7 @@
         "title": "Något som planen ska ta hänsyn till?",
         "updated_one": "Uppdaterad för {{limits}} gräns",
         "updated_other": "Uppdaterad för {{limits}} gränser",
-        "needsAi": "Välj en AI för att göra skrivna gränser till etiketter, eller hoppa över det här steget."
+        "needsAi": "Välj en AI nedan för att göra skrivna gränser till etiketter, eller hoppa över det här steget."
       },
       "newPlan": "Ny plan",
       "noActivePlan": " Ingen plan är aktiv.",
