@@ -1,7 +1,7 @@
 import { stepCountIs } from "ai";
 import type { FinishReason, ModelMessage, ToolSet } from "ai";
 import type { Message } from "@enduragent/i18n";
-import type { Phrasebook } from "@enduragent/i18n/messages";
+import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
 import type { LoggerPort } from "../host-ports.js";
 import type { GenerateResult, LanguageModelPort } from "../sport.js";
 import type { TurnContext } from "./turn-context.js";
@@ -58,7 +58,7 @@ export interface ResolvedTurnReply {
 }
 
 const WORKOUT_PLACE =
-  /[ck]alend|kalent|カレンダー|캘린더|日[历曆]|(?<!\p{L})(?:cards?|karte|tarjeta|carte|scheda|kaart|kortet|kort(?:ti|illa|issa)|kart[aęy]|karcie|cart[aã]o)(?!\p{L})|カード|카드|卡片/iu;
+  /intervals\.icu|[ck]alend|kalent|カレンダー|캘린더|日[历曆]|(?<!\p{L})(?:cards?|karte|tarjeta|carte|scheda|kaart|kortet|kort(?:ti|illa|issa)|kart[aęy]|karcie|cart[aã]o)(?!\p{L})|カード|카드|卡片/iu;
 
 function needsWorkoutCheck(context: TurnContext, reply: string): boolean {
   return (
@@ -217,7 +217,9 @@ async function verifyWorkoutReply(input: {
   input.budget.checkDeadline();
   input.signal.throwIfAborted();
   input.log.info("workout_preparation_assessment", { outcome: assessment.kind });
-  if (assessment.kind === "assessment_failed") return protocolFailure();
+  if (assessment.kind === "assessment_failed") {
+    return input.holdsText ? protocolFailure() : unchanged;
+  }
   if (assessment.kind === "no_preparation_required") return unchanged;
   if (input.result.finishReason !== "stop") return failure();
   if (input.context.turnWrites.writesCommitted > 0) return failure();
@@ -307,15 +309,22 @@ export async function resolveTurnReply(input: {
     tools = workoutReply.tools;
     finishReason = result.finishReason;
   }
-  const deliver = (shown: string, reply: RecoveredText): RecoveredText => {
+  const inReplyLanguage = async (message: Message): Promise<string> => {
+    const { language, locale } = input.context.language;
+    return (await createPhrasebook({ tag: language, locale })).say(message);
+  };
+  const deliver = async (shown: string, reply: RecoveredText): Promise<RecoveredText> => {
     if (input.holdsText || reply.text === shown) return reply;
+    const line = reply.message === undefined ? reply.text : await inReplyLanguage(reply.message);
     const isFirstText = shown.trim() === "";
-    const added = isFirstText ? reply.text : `\n\n${reply.text}`;
+    const added = isFirstText ? line : `\n\n${line}`;
     input.onTextDelta(added);
-    return isFirstText ? reply : { text: `${shown}${added}`, attributionBasis: "attempt" };
+    return isFirstText
+      ? { ...reply, text: line }
+      : { text: `${shown}${added}`, attributionBasis: "attempt" };
   };
   if (workoutReply?.kind === "verified") {
-    const recovered = deliver(input.text, workoutReply.reply);
+    const recovered = await deliver(input.text, workoutReply.reply);
     return { result, messages, tools, finishReason, recovered };
   }
   const stepRecovery = await input.recoverStepExhausted(input.text, finishReason, messages);
@@ -346,7 +355,7 @@ export async function resolveTurnReply(input: {
     tools = workoutReply.tools;
     finishReason = result.finishReason;
     if (workoutReply.kind === "verified") {
-      recovered = deliver(stepRecovery.result.text, workoutReply.reply);
+      recovered = await deliver(stepRecovery.result.text, workoutReply.reply);
     }
   }
   return { result, messages, tools, finishReason, recovered };

@@ -82,7 +82,7 @@ describe("a reply in a chat with the workout card", () => {
   it("corrects a false claim that a workout is ready, with one more call that makes the card", async () => {
     const { chat, text, streamed } = await replyTo("Add an easy hour", {
       coachTexts: [CLAIM, "It is on the card now."],
-      check: "requires_preparation",
+      check: () => "requires_preparation",
       onCoachCall: async (options) => {
         if (alreadyClaimed(options.messages)) {
           await callTool(options, "prepare_workout_changes", easyHour);
@@ -99,7 +99,7 @@ describe("a reply in a chat with the workout card", () => {
   it("adds a line below a false claim when the correction makes no card either", async () => {
     const { text, streamed, chat } = await replyTo("Add an easy hour", {
       coachTexts: [CLAIM, CLAIM],
-      check: "requires_preparation",
+      check: () => "requires_preparation",
     });
     expect(text).toBe(`${CLAIM}\n\n${FAILED}`);
     expect(streamed).toBe(text);
@@ -109,7 +109,7 @@ describe("a reply in a chat with the workout card", () => {
   it("checks a reply that looked at the waiting card and prepared nothing", async () => {
     const { chat, text } = await replyTo("Añade una hora suave", {
       coachTexts: ["Listo."],
-      check: "no_preparation_required",
+      check: () => "no_preparation_required",
       onCoachCall: async (options) => {
         await callTool(options, "get_pending_workout_changes", {});
       },
@@ -121,7 +121,7 @@ describe("a reply in a chat with the workout card", () => {
   it("adds a line below a false claim after the workout tool failed", async () => {
     const { chat, text, streamed } = await replyTo("Add an easy hour", {
       coachTexts: ["All set."],
-      check: "false_claim",
+      check: () => "false_claim",
       onCoachCall: async (options) => {
         await expect(
           callTool(options, "prepare_workout_changes", { preparation: { kind: "complete" } }),
@@ -132,6 +132,52 @@ describe("a reply in a chat with the workout card", () => {
     expect(streamed).toBe(text);
     expect(chat.checks).toHaveLength(1);
     expect(chat.coachCalls).toHaveLength(1);
+  });
+
+  it.each([
+    ["unclear", () => "The reply is fine."],
+    ["failed", failCheck],
+  ])("leaves a correct reply as it is after a check that is %s", async (_name, check) => {
+    const answer = "Your calendar has three easy rides this week.";
+    const { chat, text, streamed, events } = await replyTo("What is planned?", {
+      coachTexts: [answer],
+      check,
+    });
+    expect(chat.checks).toHaveLength(1);
+    expect(text).toBe(answer);
+    expect(streamed).toBe(answer);
+    expect(events.at(-1)).toMatchObject({ type: "final-text", text: answer });
+  });
+
+  it("adds a line when the workout tool failed and the check is unclear", async () => {
+    const { text, streamed } = await replyTo("Add an easy hour", {
+      coachTexts: ["All set."],
+      check: () => "The reply is fine.",
+      onCoachCall: async (options) => {
+        await expect(
+          callTool(options, "prepare_workout_changes", { preparation: { kind: "complete" } }),
+        ).rejects.toThrow();
+      },
+    });
+    expect(text).toBe("All set.\n\nThe coaching response could not be verified. Please try again.");
+    expect(streamed).toBe(text);
+  });
+
+  it("writes the added line in the language of the reply", async () => {
+    const claim = "Tu hora suave está en la tarjeta.";
+    const { text, streamed } = await replyTo("Añade una hora suave", {
+      coachTexts: [claim, claim],
+      check: () => "requires_preparation",
+      ports: {
+        language: {
+          resolveFor: async () => ({ language: "es", source: "message", locale: "es-ES" }),
+        },
+      },
+    });
+    expect(text).toBe(
+      `${claim}\n\nNo pude preparar esta revisión de entrenamientos. No se aplicó ningún cambio.`,
+    );
+    expect(streamed).toBe(text);
   });
 
   it("makes no check after a prepared workout or a Plan change", async () => {
@@ -157,6 +203,7 @@ describe("a reply in a chat with the workout card", () => {
 
   it.each([
     "I put it on your calendar.",
+    "I sent it to intervals.icu.",
     "El entrenamiento está en la tarjeta.",
     "Das Training ist auf der Karte.",
     "La séance est sur la carte.",
@@ -191,6 +238,10 @@ describe("a reply in a chat with the workout card", () => {
     expect(chat.checks).toHaveLength(1);
   });
 });
+
+function failCheck(): string {
+  throw new Error("The check is down");
+}
 
 function alreadyClaimed(messages: readonly { readonly content: unknown }[] | undefined): boolean {
   return JSON.stringify(messages ?? []).includes(CLAIM);
