@@ -59,6 +59,7 @@ const nonNativeDirectories = [
   "docs/",
   "guides/",
   "probes/",
+  "specs/",
   "verification/",
 ];
 
