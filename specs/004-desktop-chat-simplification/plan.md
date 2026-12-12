@@ -331,6 +331,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Boards**: none. It gives the data for `B30` and `B31`.
 - **Model rules**: `OneCardPerTurn`, `CheckLivesInsideTheReply`, `PlanChangeWaitsForTheAthlete`.
 - **Signals** (architecture section 2): after the check in the reply made or changed a Plan Change, give `rest`. Without it the card shows only at the next activity of the reply or at a tick. The id of the preview command is `replyCommandId(turnId)` from `packages/coach/src/desktop-chat/waiting.ts`, which gives the card its place.
+- **Watch out**: the port `planChangeInReply` is a second `createPlanChangeOperations` with its own translator. Its first call runs `ready()`, which ends every check that is still open as interrupted, also one that Calendar just started. It also has its own list of running checks. So before the first use, E makes the two share both, or runs `ready()` of the second one at the start.
 - **Spec ids**: US3.1, US3.2, US3.3, US3.4, US3.6, EC-05, EC-06, FR-017, FR-018, FR-019, FR-020, D-018, #1478.
 - **Tests**: `packages/coach/tests/`: `desktop-chat-plan-change-in-reply.test.ts`; `packages/engine/tests/`: `intent-translation-in-reply.test.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: change the AI model during a reply that runs a check. The reply ends, and then the new model is on. Press Stop during the check, and no card comes later.
