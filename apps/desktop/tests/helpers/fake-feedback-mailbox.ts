@@ -18,10 +18,6 @@ interface MailboxState {
 
 type MainGlobal = typeof globalThis & { feedbackMailbox: MailboxState };
 
-/**
- * Answers every https request of the main process in place of the network, so that no note can
- * reach the real mailbox. The probe proves this before a test can send one.
- */
 export async function fakeFeedbackMailbox(
   application: ElectronApplication,
 ): Promise<FakeFeedbackMailbox> {

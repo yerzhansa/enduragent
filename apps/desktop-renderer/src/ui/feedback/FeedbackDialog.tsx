@@ -13,7 +13,6 @@ import { Check, LoaderCircle } from "lucide-react";
 import { useId, useRef, useState, type ReactElement } from "react";
 import { sendFeedback, type FeedbackOutcome } from "../../feedback/controller";
 
-/** The note stays in this component until it is sent, so a closed form loses nothing. */
 export function FeedbackDialog(props: { readonly trigger: ReactElement }): ReactElement {
   const { say } = usePhrasebook();
   const [open, setOpen] = useState(false);
