@@ -120,6 +120,8 @@ describe("native desktop CI scope", () => {
     "docs/issues/001-example.md",
     "guides/getting-started.md",
     "probes/experiment.ts",
+    "specs/001-example/spec.md",
+    "specs/001-example/checklists/requirements.md",
     "tools/check-code-quality.ts",
     "tools/code-quality-baseline.json",
     "tools/coach-eval/run.ts",
