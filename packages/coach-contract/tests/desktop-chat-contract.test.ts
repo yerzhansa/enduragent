@@ -177,7 +177,8 @@ const ACTIONS: Record<ChatAction["kind"], ChatAction> = {
     attachmentIds: ["attachment-1"],
     seenQuestionId: null,
   },
-  remove: { kind: "remove", queuedMessageId: "queued-1" },
+  remove: { kind: "remove", submissionId: "submission-1" },
+  "recheck-ai": { kind: "recheck-ai" },
   stop: { kind: "stop", turnId: "turn-1" },
   retry: { kind: "retry", turnId: "turn-1" },
   discard: { kind: "discard", turnId: "turn-1" },
@@ -276,6 +277,11 @@ describe("desktop Chat contract", () => {
         expect(ChatActParamsSchema.safeParse(withUnknownField(params, path)).success).toBe(false);
       }
     }
+    const byQueueId = { kind: "remove", queuedMessageId: "queued-1" };
+    expect(
+      ChatActParamsSchema.safeParse({ chatId: "desktop", actionId: "action-1", action: byQueueId })
+        .success,
+    ).toBe(false);
     const empty = { ...ACTIONS.send, text: " \n", attachmentIds: [] };
     expect(
       ChatActParamsSchema.safeParse({ chatId: "desktop", actionId: "action-1", action: empty })

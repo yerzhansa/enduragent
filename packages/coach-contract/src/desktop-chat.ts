@@ -273,7 +273,8 @@ export const ChatActionSchema = z.discriminatedUnion("kind", [
     })
     .strict()
     .refine((value) => /\S/u.test(value.text) || value.attachmentIds.length > 0),
-  z.object({ kind: z.literal("remove"), queuedMessageId: Id }).strict(),
+  z.object({ kind: z.literal("remove"), submissionId: Id }).strict(),
+  z.object({ kind: z.literal("recheck-ai") }).strict(),
   z.object({ kind: z.enum(["stop", "retry", "discard"]), turnId: Id }).strict(),
   z.object({ kind: z.literal("answer-option"), questionId: Id, optionId: Id }).strict(),
   z.object({ kind: z.literal("skip-question"), questionId: Id }).strict(),

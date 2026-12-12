@@ -271,7 +271,10 @@ export interface ChatActParams {
 export type ChatAction =
   | { readonly kind: "send"; readonly submissionId: string; readonly text: string;
       readonly attachmentIds: readonly string[]; readonly seenQuestionId: string | null }
-  | { readonly kind: "remove"; readonly queuedMessageId: string }
+  | { readonly kind: "remove"; readonly submissionId: string }
+                                   // accepted: it is out of the queue or was never there, and a later send with this id queues nothing
+                                   // gone: its reply already started
+  | { readonly kind: "recheck-ai" }  // always accepted: clears the AI hold and wakes the sender. Sent at focus and at a first state, while `ai-refused`
   | { readonly kind: "stop"; readonly turnId: string }
   | { readonly kind: "retry"; readonly turnId: string }
   | { readonly kind: "discard"; readonly turnId: string }
@@ -657,7 +660,7 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 
 **The saving.** `rpc-server.ts` has the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeat the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` already share. When part A moves them to `chat-rpc.ts`, the two requests join that case. This takes out 56 lines; the plan counts 50. Part I removes these requests later, so it gives back less.
 
-`wire.ts`, `ports.ts` and the new lines of `composition.ts` did not fit in the free lines. So part A also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. This takes out 190 lines. `daemon-rpc-failures.test.ts` checks that every method still gives the same error. The growth after part A is 879 lines. Of these, 30 are the empty versions of `sender.ts`, `actions.ts` and `start.ts`, which part B replaces, and 42 come from the move of the tool assembly in part C.
+`wire.ts`, `ports.ts` and the new lines of `composition.ts` did not fit in the free lines. So part A also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. This takes out 190 lines. `daemon-rpc-failures.test.ts` checks that every method still gives the same error. The growth after part A is 880 lines. Of these, 30 are the empty versions of `sender.ts`, `actions.ts` and `start.ts`, which part B replaces, and 42 come from the move of the tool assembly in part C.
 
 `packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 30 free lines.
 

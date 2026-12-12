@@ -221,7 +221,7 @@ The parts differ from the first split in the architecture:
 
 Only 30 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
 
-Measured after parts A and C: 879 lines, with these three files in it. Part A cut 190 lines from `rpc-server.ts` for them (architecture section 7). Of the 879, 30 are empty versions that part B replaces, so with its 640 the total is 1,489 and 11 lines are free. The allowances for ADR-0096 are in the test, each with its reason: 123 lines in 6 files.
+Measured after parts A and C: 880 lines, with these three files in it. Part A cut 190 lines from `rpc-server.ts` for them (architecture section 7). Of the 880, 30 are empty versions that part B replaces, so with its 640 the total is 1,490 and 10 lines are free. The allowances for ADR-0096 are in the test, each with its reason: 123 lines in 6 files.
 
 \*\* Not Chat: the Feedback form and the Settings page.
 
