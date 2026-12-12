@@ -11,6 +11,7 @@ import {
   changeIdAt,
   changeOfEveryWorkout,
   desktopChatPorts,
+  seqsOf,
   type DesktopChatPortsHarness,
 } from "./helpers/desktop-chat-ports.js";
 import { serveDesktopChat } from "./helpers/desktop-chat-server.js";
@@ -79,8 +80,8 @@ describe("chat.watch in the server of the coach process", () => {
     );
     await expect(first.ended).resolves.toEqual({ ended: "replaced" });
     await h.turn("turn-1", "1998-03-03T09:00:00Z");
-    await expect.poll(() => events.map(({ seq }) => seq)).toEqual([0, 1]);
-    await expect.poll(() => other.events.map(({ seq }) => seq)).toEqual([0, 1]);
+    await expect.poll(() => seqsOf(events)).toEqual([0, 1]);
+    await expect.poll(() => seqsOf(other.events)).toEqual([0, 1]);
     expect(first.events).toHaveLength(1);
   });
 

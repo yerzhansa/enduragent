@@ -343,6 +343,7 @@ export const ChatWatchEventSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("state"), ...Numbered, state: ChatStateSchema }).strict(),
   z.object({ kind: z.literal("change"), ...Numbered, change: ChatChangeSchema }).strict(),
   z.object({ kind: z.literal("tick"), ...Numbered }).strict(),
+  z.object({ kind: z.literal("failed") }).strict(),
 ]);
 export type ChatWatchEvent = z.infer<typeof ChatWatchEventSchema>;
 

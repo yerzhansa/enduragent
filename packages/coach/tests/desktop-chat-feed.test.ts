@@ -14,6 +14,7 @@ import {
   changeIdAt,
   desktopChatPorts,
   planChange,
+  seqsOf,
   type DesktopChatPortsHarness,
 } from "./helpers/desktop-chat-ports.js";
 
@@ -302,14 +303,15 @@ describe("the feed of the desktop Chat", () => {
     await settle(20_000);
     expect(again.events).toHaveLength(1);
     again.reads = true;
-    await settle(1_000);
+    await settle(15_000);
     await h.turn("turn-4", "1998-03-03T09:07:00Z");
     await settle();
     expect(kinds(again.events)).toEqual(["state", "state", "items"]);
-    const [, full, next] = again.events;
+    const [, full] = again.events;
     expect(full?.kind === "state" && full.state.items).toHaveLength(3);
-    expect(full?.seq).toBeGreaterThan(0);
-    expect(next?.seq).toBe((full?.seq ?? 0) + 1);
+    const [, fullSeq, nextSeq] = seqsOf(again.events);
+    expect(fullSeq).toBeGreaterThan(0);
+    expect(nextSeq).toBe((fullSeq ?? 0) + 1);
 
     feed.close();
     feed = openFeed();
@@ -337,11 +339,8 @@ describe("the feed of the desktop Chat", () => {
     expect(old.events).toHaveLength(before);
     await h.turn("turn-3", "1998-03-03T09:10:00Z");
     await settle();
-    expect(next.events.map(({ kind, seq }) => [kind, seq])).toEqual([
-      ["state", 0],
-      ["tick", 0],
-      ["change", 1],
-    ]);
+    expect(next.events.map(({ kind }) => kind)).toEqual(["state", "tick", "change"]);
+    expect(seqsOf(next.events)).toEqual([0, 0, 1]);
   });
 
   it("two connections each keep their own watch", async () => {
@@ -353,8 +352,8 @@ describe("the feed of the desktop Chat", () => {
     await settle();
     await h.turn("turn-2", "1998-03-03T09:05:00Z");
     await settle();
-    expect(first.events.map(({ seq }) => seq)).toEqual([0, 1, 2]);
-    expect(second.events.map(({ seq }) => seq)).toEqual([0, 1]);
+    expect(seqsOf(first.events)).toEqual([0, 1, 2]);
+    expect(seqsOf(second.events)).toEqual([0, 1]);
     first.watch.end("closing");
     await h.turn("turn-3", "1998-03-03T09:10:00Z");
     await settle();
@@ -378,18 +377,91 @@ describe("the feed of the desktop Chat", () => {
     expect(changesOf(window.events).at(-1)).toMatchObject({ kind: "erased", state: { items: [] } });
   });
 
-  it("reads the state again after the messages could not be read: soon, and then at the pace of a tick", async () => {
+  it("says that it could not load when the messages or the state of the move cannot be read, and then loads by itself", async () => {
+    const broken = [
+      () => vi.spyOn(h.ports.timeline, "readVisibleBefore"),
+      () => vi.spyOn(h.ports, "migration"),
+    ];
+    for (const spy of broken) {
+      const read = spy().mockRejectedValue(new Error("Private words of the athlete."));
+      const window = open();
+      await settle();
+      expect(window.events).toEqual([{ kind: "failed" }]);
+      expect(h.failures.splice(0)).toHaveLength(1);
+      read.mockRestore();
+      await settle(1_000);
+      expect(kinds(window.events)).toEqual(["failed", "state"]);
+      window.watch.end("replaced");
+    }
+  });
+
+  it("Try again opens a new watch, which says at once if it could not load", async () => {
     const page = vi
       .spyOn(h.ports.timeline, "readVisibleBefore")
       .mockRejectedValue(new Error("The store is busy."));
-    const window = open();
-    await settle(60_000);
-    expect(window.events).toEqual([]);
-    expect(h.failures.splice(0)).toHaveLength(1);
-    expect(page.mock.calls.length).toBeLessThanOrEqual(6);
+    const first = open();
+    await settle(20_000);
+    first.watch.end("replaced");
+    const before = first.events.length;
+    const again = open();
+    await settle();
+    expect(again.events).toEqual([{ kind: "failed" }]);
+    again.watch.end("replaced");
     page.mockRestore();
+    const last = open();
+    await settle();
+    expect(kinds(last.events)).toEqual(["state"]);
+    expect(first.events).toHaveLength(before);
+    h.failures.length = 0;
+  });
+
+  it("a later failed read sends nothing, and the next full state replaces the old one", async () => {
+    const window = open();
+    await settle();
+    const page = vi
+      .spyOn(h.ports.timeline, "readVisibleBefore")
+      .mockRejectedValue(new Error("The store is busy."));
+    const entry = vi
+      .spyOn(h.ports.timeline, "readEntriesInRange")
+      .mockRejectedValue(new Error("The store is busy."));
+    const seq = await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    await settle(30_000);
+    expect(kinds(window.events)).toEqual(["state"]);
+    expect(h.failures.splice(0)).toHaveLength(1);
+    page.mockRestore();
+    entry.mockRestore();
     await settle(15_000);
-    expect(kinds(window.events)[0]).toBe("state");
+    expect(window.events[1]).toMatchObject({ kind: "state", state: { items: [{ seq }] } });
+
+    window.events.length = 0;
+    vi.spyOn(h.ports.timeline, "readEntriesInRange").mockRejectedValueOnce(new Error("Busy."));
+    await h.turn("turn-2", "1998-03-03T09:05:00Z");
+    await settle(1_000);
+    expect(kinds(window.events)).toEqual(["state"]);
+    h.failures.length = 0;
+  });
+
+  it("tries again after 1, 2, 4 and 8 seconds, and then once in 15 seconds, also for a window that does not read", async () => {
+    const page = vi.spyOn(h.ports.timeline, "readVisibleBefore");
+    for (const reads of [true, false]) {
+      page.mockClear();
+      if (reads) page.mockRejectedValue(new Error("The store is busy."));
+      else page.mockRestore();
+      const migration = vi.spyOn(h.ports, "migration");
+      const window = open();
+      window.reads = reads;
+      const attempts = reads ? page : migration;
+      await settle();
+      const counts = [attempts.mock.calls.length];
+      for (const ms of [1_000, 2_000, 4_000, 8_000, 14_000, 1_000]) {
+        await settle(ms);
+        counts.push(attempts.mock.calls.length);
+      }
+      expect(counts).toEqual([1, 2, 3, 4, 5, 5, 6]);
+      window.watch.end("closing");
+      migration.mockRestore();
+    }
+    h.failures.length = 0;
   });
 
   it("a part that cannot be read is named, the rest shows, and it comes back by itself", async () => {

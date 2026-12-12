@@ -221,7 +221,7 @@ The parts differ from the first split in the architecture:
 
 Only 30 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
 
-Measured after parts A and C and the first review of part A: 1,097 lines. The review added 190 lines: the messages of a reply, the small Plan, the parts that cannot be read, and the workouts new on a day. It also found 27 lines in seven files that the test did not count. Of the 1,097, 30 are empty versions that part B replaces, so the total after part B is 1,097 − 30 + 640 = **1,707. This is 207 over the limit**, and the 640 has no lines for `recheck-ai`, the remembered ids, the account check and the request for one Plan Change. The coordinator must decide before part B: a higher limit, or cuts. Part I gives about 250 back, but only at the end. The allowances for ADR-0096 are in the test, each with its reason: 123 lines in 6 files.
+Measured after parts A and C and the first review of part A: 1,106 lines. The review added 199 lines: the messages of a reply, the small Plan, the parts that cannot be read, the event `failed`, and the workouts new on a day. It also found 27 lines in seven files that the test did not count. Of the 1,106, 30 are empty versions that part B replaces, so the total after part B is 1,106 − 30 + 640 = **1,716. This is 216 over the limit**, and the 640 has no lines for `recheck-ai`, the remembered ids, the account check and the request for one Plan Change. The coordinator must decide before part B: a higher limit, or cuts. Part I gives about 250 back, but only at the end. The allowances for ADR-0096 are in the test, each with its reason: 123 lines in 6 files.
 
 \*\* Not Chat: the Feedback form and the Settings page.
 
@@ -351,6 +351,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Lines**: Control 1,400, Conversation 1,250, Markdown 490, notice place 170, card shell 110.
 - **Boards**: `B01` to `B05`, `B08`, `B09`, `B09b`, `B10` to `B14`, `B72`, `D01`, `D03`, `D06`, `N01`, `N02`, `N07`. The cards on them come in group 4.
 - **Model rules**: the window half of `TextBoxNeverLocks`, `WindowShowsTheTruth` and `WindowCatchesUp`.
+- **Watch out**: the event `failed` of `chat.watch` shows board `B09b` only when the window has no state yet. A window that has a state keeps it. **Try again** opens a new watch.
 - **Commits**: English text; control code; Markdown; screen parts; switch and shared file; moved tests. A reviewer reads them one by one.
 - **Spec ids**: US1.2, US1.4, US1.5, US1.6, US1.7, US5.2, US5.3, US6.1, US6.2, US6.3, US7.4, US10.5, EC-08, EC-09, EC-10, FR-001, FR-003, FR-004, FR-005, FR-006, FR-007, FR-008, FR-009, FR-024, FR-025, FR-026, FR-027, FR-028, FR-029, FR-036, SC-003, SC-005, SC-007, D-003, D-004, D-006, D-010, D-011, C-003, C-004, C-005, C-006, #1232, #1246, #1260, #1261, #1281, #1298, #1340, #1342, #1381, #1394, #1395, #1459, #1465, #1469, #1473, #1477, #1478, #1479, #1490.
 - **Tests**: `apps/desktop-renderer/tests/`: `coach-chat-feed.test.ts`, `coach-chat-outbox.test.ts`, `coach-chat-draft.test.ts`, `coach-chat-notice.test.tsx`, `coach-chat-markdown.test.ts`, `coach-chat-composer.test.tsx`, `coach-chat-conversation.test.tsx`, `coach-chat-size.test.ts`; `apps/desktop/tests/e2e/`: `coach-chat-send.spec.ts`, `coach-chat-stop-retry.spec.ts`, `coach-chat-waiting-messages.spec.ts`, `coach-chat-reconnect.spec.ts`, `coach-chat-notices.spec.ts`, `coach-chat-scroll.spec.ts`, `coach-chat-ask.spec.ts`. The names of the tests are in the [map](#coverage-map).
@@ -572,7 +573,7 @@ The live duplicate check is separate and earlier: it runs before part D is merge
 | The Coach picks the wrong tool with the new rules text | The cases run in tests for free. The paid run comes before the release. If a model gets fewer than 19 of 20, change the text and run only that model again. |
 | A late write to intervals.icu | A fixed `uid`, `upsertOnUid`, look first by id, and the live duplicate check before part D is merged |
 | The maintainer's yes for that check comes late | Only D, K and then I wait. B, E, F, G and H go on. |
-| The coach process grows over 1,500 lines. After part B it will be about 1,707. | The growth test from part A on. The limit or the code must change before part B. |
+| The coach process grows over 1,500 lines. After part B it will be about 1,716. | The growth test from part A on. The limit or the code must change before part B. |
 | Usage events stop, because the sender does not run through the recorder | The test in part B counts `message_sent` and `coach_reply_finished` |
 | A warning in CI hides a failed check | The strict checks are in every pull request |
 | End-to-end tests that start the app again lose the saved AI key | Restart the coach process in the test and not the app, unless the test is about a quit. Those use a fixture with its own key store. |

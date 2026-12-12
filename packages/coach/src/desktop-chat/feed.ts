@@ -55,6 +55,8 @@ function openWatch(
   let over = false;
   let reading = false;
   let failing = false;
+  let loaded = false;
+  let retries = 0;
   let readAgain: ReturnType<typeof setTimeout> | undefined;
   const held: ChatPart[] = [];
   let resolveEnded!: (result: ChatWatchResult) => void;
@@ -67,7 +69,9 @@ function openWatch(
   };
 
   const show = (event: ChatWatchEvent, state: ChatState) => {
-    if (!over) shown = send(event) ? state : null;
+    if (over) return;
+    shown = send(event) ? state : null;
+    loaded ||= shown !== null;
   };
   const sendChange = (change: ChatChange, value: Partial<ChatState> = {}) => {
     if (shown === null) return;
@@ -113,7 +117,6 @@ function openWatch(
   const run = async () => {
     if (reading || over) return;
     reading = true;
-    let readAgainMs = READ_AGAIN_MS;
     try {
       if (shown === null) await readState();
       for (let part = held.shift(); part !== undefined; part = held.shift()) {
@@ -124,11 +127,16 @@ function openWatch(
     } catch (error) {
       shown = null;
       if (!over && !failing) failed(error);
-      readAgainMs = failing ? CHAT_WATCH_TICK_MS : READ_AGAIN_MS;
+      if (!over && !loaded) send({ kind: "failed" });
       failing = true;
     }
     reading = false;
-    if (shown === null && !over) readAgain = setTimeout(() => void run(), readAgainMs);
+    if (shown !== null) retries = 0;
+    else if (!over) {
+      const waitMs = Math.min(READ_AGAIN_MS * 2 ** retries, CHAT_WATCH_TICK_MS);
+      retries += 1;
+      readAgain = setTimeout(() => void run(), waitMs);
+    }
   };
   void run();
 

@@ -254,6 +254,7 @@ describe("desktop Chat contract", () => {
       change,
     })),
     { kind: "tick", epoch: "epoch-1", seq: 11 },
+    { kind: "failed" },
   ];
 
   it("each state and change parses, and an unknown field is refused", () => {

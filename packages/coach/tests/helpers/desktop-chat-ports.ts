@@ -2,6 +2,7 @@ import type {
   ChatAttachmentComposerReadModel,
   ChatAttachmentReference,
   ChatQueueSnapshot,
+  ChatWatchEvent,
   ListPlansResult,
   PlanChangeModel,
   RunningReply,
@@ -59,6 +60,9 @@ const SPEND = {
   capStatus: "below",
   capMode: "warn",
 } as SpendSummary;
+
+export const seqsOf = (events: readonly ChatWatchEvent[]) =>
+  events.map((event) => (event.kind === "failed" ? null : event.seq));
 
 const ULID_DIGITS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
