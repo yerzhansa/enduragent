@@ -148,13 +148,15 @@ interface WorkoutReviewTools {
 function createWorkoutReviewTools(
   sport: Sport,
   port: WorkoutPreparationPort | undefined,
+  askedDuration: boolean,
 ): WorkoutReviewTools | undefined {
   if (port === undefined || sport.workoutPreparation?.version !== "aggregate-v1") return undefined;
   const turns = new WorkoutPreparationTurns(port);
   return {
     turns,
-    prepare: sport.workoutPreparation.createTool((preparation, options) =>
-      turns.submit(preparation, options),
+    prepare: sport.workoutPreparation.createTool(
+      (preparation, options) => turns.submit(preparation, options),
+      { askedDuration },
     ),
     readPending: createPendingWorkoutTool(turns),
   };
@@ -262,7 +264,11 @@ export function assembleCoachTools(input: {
   ]);
   const toolsWithoutWrites = directTools.filter(({ name }) => !calendarWrites.has(name));
   const reviewMode = (rules: WorkoutRuleOptions): ModeTools | undefined => {
-    const review = createWorkoutReviewTools(sport, ports.workoutPreparation);
+    const review = createWorkoutReviewTools(
+      sport,
+      ports.workoutPreparation,
+      rules.workoutMode === "review-card",
+    );
     return review === undefined
       ? undefined
       : modeTools([...toolsWithoutWrites, review.prepare, review.readPending], rules, review);

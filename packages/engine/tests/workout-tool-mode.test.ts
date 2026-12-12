@@ -145,13 +145,24 @@ describe("workout tools for each chat (C-008, D-017)", () => {
         await callTool(options, "prepare_workout_changes", {
           preparation: {
             kind: "complete",
-            changes: [{ kind: "add-cycling", date: TODAY, workout: easyRide }],
+            changes: [
+              { kind: "add-cycling", date: TODAY, workout: easyRide, askedDurationMinutes: 45 },
+            ],
           },
         });
       },
     });
     await chat.agent.chat("desktop", "Add an easy hour today");
-    expect(chat.prepare).toHaveBeenCalledWith(expect.objectContaining({ chatId: "desktop" }));
+    expect(chat.prepare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        chatId: "desktop",
+        preparation: expect.objectContaining({
+          changes: [
+            expect.objectContaining({ durationSeconds: 3600, requestedDurationSeconds: 2700 }),
+          ],
+        }),
+      }),
+    );
     expect(chat.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
     expect(chat.createEvent).not.toHaveBeenCalled();
     expect(chat.propose).not.toHaveBeenCalled();
