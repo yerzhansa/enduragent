@@ -2,6 +2,7 @@
 
 **Spec**: [spec.md](spec.md). The spec wins over this file.
 **Code read**: `511b6719d` on `main`. Paths are from the repository root.
+**Plan**: [plan.md](plan.md). It has the parts, the order and the tests.
 **Model**: [`verification/models/verify-desktop-chat`](../../verification/models/verify-desktop-chat/SKILL.md). The names in `code style` after "Model:" are its checks.
 
 ## The design in short
@@ -198,8 +199,8 @@ export type ChatChange =
 The window turns this into words and places. It never decides anything from it:
 
 - The reason on a waiting message comes from `sending`, `reply`, `stopped` and the link to the coach process. `no-ai` and `ai-refused` show in the conversation. A running reply, a stopped reply, the daily limit and a lost connection show in the text box frame (B10).
-- The notice is one pure function, `chat/notice.ts`, of `sending`, `stopped`, the onboarding state and the link, in the order of FR-026.
-- The waiting line shows `waitingCards.length`, and **Review** opens the first one. If it is not on a loaded page, the window loads the page around its `seq`. The coach process counts, because an old Plan Change can be outside the loaded pages. It counts a workout, a Plan Change, a choice for today, a question, Plan creation, a morning check, a missed workout and a sync problem that has a button, while they are undecided and their day has not passed (FR-025, B13). Setup and free-model cards do not count.
+- The notice is one pure function, `coach-chat/notice.ts`, of `sending`, `stopped`, the onboarding state and the link, in the order of FR-026.
+- The waiting line shows `waitingCards.length`, and **Review** opens the first one. If it is not on a loaded page, the window loads the page around its `seq`. The coach process counts, because an old Plan Change can be outside the loaded pages. It counts a workout, a Plan Change, a choice for today, a question, Plan creation, a morning check, a missed workout and a sync problem that has a button, while they are undecided and their day has not passed (FR-025, B13). A card that only informs, links or offers **Dismiss** does not count, so an expired workout does not. Setup and free-model cards do not count. An **Undo** counts only while it waits for approval.
 
 Older messages use today's `getTimelinePage` with the `before` and `around` anchors (FR-036). They are not part of the feed.
 
@@ -253,7 +254,9 @@ stateDiagram-v2
 ```
 
 - The window reads the state again by closing the request and opening a new one. There is no second way to read.
-- The coach process reads the state and takes its `seq` in one step, without an `await` between them. Changes that come later have a higher number.
+- The stores are asynchronous, so the state and its number cannot be read in one step. The feed notes the number, starts to hold changes for this window, reads every part of the state, sends the state with the noted number, and then sends the held changes. This is safe because a change carries the whole new value, and `reply-text` carries its start position.
+- The feed and the sender read the active bundle directly. They do not read through `createReconfigurableRuntimeBundle` (`packages/coach/src/runtime-bundle.ts`): each read there waits while a config change waits, and the config change waits for the running reply. A window that opens in that time would stay on Loading until the reply ends.
+- `composition.ts` builds a new conversation store for each bundle. The feed must listen to each new one.
 - The server sends at most 1 MiB that the window has not read (`MAX_PAYLOAD_BYTES` in `packages/coach/src/daemon/rpc-server.ts`). If the window is too slow, the feed drops changes for it and sends a full state next. The state stays small, because it has one page of at most 266,240 bytes.
 - `B09` is the Loading state. Text can be typed and sent there: it goes to the outbox.
 - A change is sent after the save, never before. Each store reports its own saves: `insert` in the timeline store, `commit` in the queue store, `save` in the workout store, and the end of each Plan command. So cards from other writers show at once (FR-028).
@@ -263,7 +266,7 @@ Model: `WindowShowsTheTruth`, `WindowCatchesUp`.
 
 ### The outbox
 
-C-004 says that the window keeps only the typed text. `FR-004` and board B10 also want a message that waits for a lost connection. The coach process cannot hold that message, so the window must. The outbox is the one exception:
+`FR-004` and board B10 want a message to wait while the connection is lost. The coach process cannot hold that message, so the window must. C-004 names this as its one exception:
 
 - It holds `{submissionId, text, attachmentIds, seenQuestionId}` in `localStorage`, in order.
 - The window sends the first one, waits for "accepted", and removes it. After a lost answer it sends the same `submissionId` again.
@@ -275,7 +278,7 @@ Model: `RepliedAtMostOnce` fails without `accept-once`.
 
 ### The queue file
 
-Version 4 of the file adds three things. Old files open as they do today.
+Version 4 of the file adds three things. Old files open as they do today. Before the first write of version 4, the app saves the version 3 file next to it as a copy. It removes the copy after it has read the new file back and compared the items (spec, Assumptions).
 
 | Addition | Why |
 | --- | --- |
@@ -354,7 +357,7 @@ export interface WorkoutToolPolicyPort {
 - `assembleCoachToolSets` in `coach-tool-sets.ts` builds one set for each mode. `toolSetForChat(sets, chatId)` picks it.
 - `desktop` is always `review-card`, with or without a key. The desktop bot keeps its tools and `ConfirmationGate`. The npm package passes no policy and behaves as today.
 - The same mode picks the prompt text (`mutationGuidance` and `staticRuleBlocks` in `system-prompt.ts`) and the value for `templateHashForChat`. The three must not be chosen separately.
-- `requiresConfirmation` in `composition.ts` returns false for `desktop` today. So a direct tool in Chat would write at once. A test fails if the `desktop` set has any tool from the `replacesTools` list (C-008).
+- `composition.ts` sets no `workoutPreparation` today, and `requiresConfirmation` returns false for `desktop`. So the Coach's direct tools in Chat write at once today. The new mode takes them away. The desktop bot keeps its confirmation. A test fails if the `desktop` set has any tool from the `replacesTools` list (C-008).
 
 Model: `card-only-writes`.
 
@@ -369,6 +372,8 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 | `resolve` takes `{setId, revision, press}`. The click names the version, so Chat needs no button token. Telegram and the terminal keep theirs. | FR-012 |
 | New presses `check-again` and `dismiss` for an uncertain set. Today it takes only cancel, and the app looks in intervals.icu only at a start. | Boards 3e, 3i |
 | `postedAt`, and the entry id `card:workout:<setId>` in the timeline | Delete history, FR-028 |
+| A fixed `uid` for each new workout, and `upsertOnUid` when the app creates it | A late write updates the workout and does not make a second one. See "Saving and not writing twice". |
+| `service.ts` has 746 lines. Its send and recovery code moves to a new file first. | The limit of 800 lines |
 
 Changing or deleting a sent workout needs the workout as it is now, so the Coach can prepare it only while intervals.icu answers. Creating one needs nothing.
 
@@ -402,7 +407,7 @@ stateDiagram-v2
 
 1. The turn commits the set, then the card entry is posted, then the turn is stored, then the queue claim closes. A quit between any two leaves a state that the start repairs: a set with no entry gets one, a decided set with no line gets one.
 2. Send checks the version, the account and the day. Then it saves `executing` with the workout that comes next, and only then writes. This is how `execute()` works today.
-3. A write has a recovery id. For a lost answer the app looks for it first: the external id for a new workout, the content for a change, "not found" for a delete.
+3. A write has a recovery id. For a lost answer the app looks for it first: the external id for a new workout, the content for a change, "not found" for a delete. A new workout also has a fixed `uid`, and the app creates it with `upsertOnUid=true`. The intervals.icu API describes this as "Update event with matching uid instead of creating a new one". So a first write that arrives late should find the second one. A change and a delete name an event id, so they cannot make a second workout.
 4. At a start, `executing` becomes uncertain. It never writes by itself. Today `recoverRecords()` also looks in intervals.icu at once; Chat does that in the background when there is a connection, and after a press.
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
@@ -481,11 +486,12 @@ Model: `OnlyTheAnswerCloses`, `AnswerHadSeenTheQuestion`, `OneAnswer`.
 
 ```ts
 | { readonly schemaVersion: 2; readonly status: "refused";
-    readonly reason: "reply-running" | "message-waiting" | "workout-sending" }
+    readonly reason: "reply-running" | "message-waiting" | "reply-stopped" | "option-waiting"
+      | "workout-sending" }
 ```
 
 - The checks and the erase run while the sender is held, so no reply can start between them. `ConversationHistoryRpcResult` gets the same `refusal`, so the Settings row can name it (B71).
-- `message-waiting` covers waiting items, options and a stopped reply. All three can be cleared: Remove, Skip, Discard.
+- There are five reasons, because the athlete clears each one in a different way (B71): wait for the reply, **Remove** the message, **Retry** or **Discard** the stopped reply, **Skip** the option, or wait for the workout.
 - A workout set closes if its entry is in the range. This covers ready, partial, uncertain and expired sets. Today `discard()` skips an uncertain set.
 - The set closes before its entry is erased. The erase already continues after a crash (`coach-timeline/delete-history.ts`), and closing twice does nothing.
 - An open question goes with its message. A waiting Plan Change, the Plan and the unsent text stay.
@@ -518,26 +524,29 @@ Limits are the most lines that a file may have. The largest window file is 420.
 
 ### Window, `apps/desktop-renderer/src`
 
+The old and the new Chat live side by side on the epic branch, so the new files need other paths. `ui/chat/ChatView.tsx`, `ui/chat/Composer.tsx`, `chat/markdown.ts`, `state/chat-slice.ts` and all of `ui/chat/plan-creation/` exist today. The new code goes in `coach-chat/` and `ui/coach-chat/`, and it keeps these names after the old code is gone.
+
 | Row | Files with their limits | Sum | Spec |
 | --- | --- | ---: | ---: |
-| Control | `chat/feed.ts` 230, `chat/state.ts` 220, `chat/actions.ts` 250, `chat/outbox.ts` 120, `chat/draft.ts` 150, `chat/older.ts` 110, `chat/notice.ts` 140, `state/chat-slice.ts` 180 | 1,400 | 1,500 |
-| Plan creation | `ui/chat/plan-creation/`: `chip-popovers.tsx` 420, `WeekStep.tsx` 420, `GoalStep.tsx` 230, `LimitsStep.tsx` 200, `DraftCard.tsx` 230, `DraftWeeks.tsx` 200, `DraftChips.tsx` 140, `FlowCard.tsx` 140, `confirm.tsx` 150, `parts.tsx` 110, `draft-text.ts` 190, `text.ts` 130, `week-form.ts` 120, `limit-text.ts` 60; `chat/plan-creation.ts` 160 | 2,900 | 2,600 |
-| Conversation, text box, layout | `ui/chat/`: `ChatView.tsx` 220, `Conversation.tsx` 230, `Composer.tsx` 260, `WaitingMessages.tsx` 90, `Messages.tsx` 130, `WaitingLine.tsx` 50, `StarterPrompts.tsx` 50, `copy.ts` 120; `chat/rows.ts` 100 | 1,250 | 1,300 |
-| Plan Change cards | `ui/chat/plan-change/`: `PlanChangeCard.tsx` 260, `OneWorkoutCard.tsx` 110, `TodayChoice.tsx` 100, `PlanReference.tsx` 140, `decided.tsx` 70, `text.ts` 100 | 780 | 800 |
-| Notices, AI-needed, free model | `ui/chat/NoticePlace.tsx` 170, `ui/chat/SetupCard.tsx` 300 | 470 | 500 |
-| Coach cards | `ui/chat/cards/`: `CardShell.tsx` 110, `CoachCards.tsx` 190, `PlanCards.tsx` 190, `text.ts` 70 | 560 | 650 |
-| Attachments | `ui/chat/Attachments.tsx` 330 | 330 | 350 |
-| Markdown | `chat/markdown.ts` 490 | 490 | 500 |
-| Coach Question | `ui/chat/QuestionCard.tsx` 180 | 180 | 200 |
-| Workout card | `ui/chat/workout/`: `WorkoutCard.tsx` 260, `PowerChart.tsx` 140, `steps.tsx` 110, `text.ts` 70 | 580 | 600 |
+| Control | `coach-chat/feed.ts` 230, `coach-chat/state.ts` 220, `coach-chat/actions.ts` 250, `coach-chat/outbox.ts` 120, `coach-chat/draft.ts` 150, `coach-chat/older.ts` 110, `coach-chat/notice.ts` 140, `state/coach-chat-slice.ts` 180 | 1,400 | 1,400 |
+| Plan creation | `ui/coach-chat/plan-creation/`: `chip-popovers.tsx` 420, `WeekStep.tsx` 420, `GoalStep.tsx` 230, `LimitsStep.tsx` 200, `DraftCard.tsx` 230, `DraftWeeks.tsx` 200, `DraftChips.tsx` 140, `FlowCard.tsx` 140, `confirm.tsx` 150, `parts.tsx` 110, `draft-text.ts` 190, `text.ts` 130, `week-form.ts` 120, `limit-text.ts` 60; `coach-chat/plan-creation.ts` 160 | 2,900 | 2,900 |
+| Conversation, text box, layout | `ui/coach-chat/`: `ChatView.tsx` 220, `Conversation.tsx` 230, `Composer.tsx` 260, `WaitingMessages.tsx` 90, `Messages.tsx` 130, `WaitingLine.tsx` 50, `StarterPrompts.tsx` 50, `copy.ts` 120; `coach-chat/rows.ts` 100 | 1,250 | 1,250 |
+| Plan Change cards | `ui/coach-chat/plan-change/`: `PlanChangeCard.tsx` 260, `OneWorkoutCard.tsx` 110, `TodayChoice.tsx` 100, `PlanReference.tsx` 140, `decided.tsx` 70, `text.ts` 100 | 780 | 780 |
+| Notices, AI-needed, free model | `ui/coach-chat/NoticePlace.tsx` 170, `ui/coach-chat/SetupCard.tsx` 300 | 470 | 470 |
+| Coach cards | `ui/coach-chat/cards/`: `CardShell.tsx` 110, `CoachCards.tsx` 190, `PlanCards.tsx` 190, `text.ts` 70 | 560 | 560 |
+| Attachments | `ui/coach-chat/Attachments.tsx` 330 | 330 | 330 |
+| Markdown | `coach-chat/markdown.ts` 490 | 490 | 490 |
+| Coach Question | `ui/coach-chat/QuestionCard.tsx` 180 | 180 | 180 |
+| Workout card | `ui/coach-chat/workout/`: `WorkoutCard.tsx` 260, `PowerChart.tsx` 140, `steps.tsx` 110, `text.ts` 70 | 580 | 640 |
 | **Total** | | **8,940** | **9,000** |
 
-**Plan creation does not fit its row.** 2,600 looks out of reach without changing the approved ADR-0094 design. The old row has 3,711 lines. Of these, 614 are the flow, and most of it goes, because the state comes through the feed. Another 160 go with the header and one of the two Discard buttons. The other 2,900 lines draw the three steps and the Draft, and D-005 keeps them. The table takes 300 lines from the other rows, which the spec allows. The total holds, with 60 lines to spare. That is thin.
+**Plan creation took lines from the other rows.** The first split gave it 2,600, which is out of reach without changing the approved ADR-0094 design. The old row has 3,711 lines. Of these, 614 are the flow, and most of it goes, because the state comes through the feed. Another 160 go with the header and one of the two Discard buttons. The other 2,900 lines draw the three steps and the Draft, and D-005 keeps them. The spec's table now has these rows. The total holds, with 60 lines to spare. They are in the workout card row, because Release 2 adds the same-day choice and the Calendar link there. So Release 1 has no spare lines at all.
 
 Two more notes:
 
 - The "today" numbers of the spec leave out 390 lines: `state/chat-stream.ts`, `state/coach-card-slice.ts`, `state/conversation-history-slice.ts` and `plan/chat-card.ts`. What replaces the first, second and fourth counts in the table above. `conversation-history-slice.ts` belongs to Settings and stays there.
-- Notices fit only because `AiNeededCard.tsx` (507 lines) loses its waiting messages, focus rescue and draft restore to shared parts. If ADR-0095 states are missing at 300 lines, take lines from Coach cards.
+- Notices fit only because `AiNeededCard.tsx` (507 lines) loses its waiting messages, focus rescue and draft restore to shared parts.
+- Today Calendar, Activity review, the Plan store and the setup card import from the old Chat files (`planChangePendingCheck`, `planChangeAppliedCopy`, `plan-change-rpc.ts`, `coach-card-shell.tsx`). The new Chat must give them another place to import from before the old files go.
 
 The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 
@@ -561,7 +570,7 @@ The removed requests and `runCheck` should give back about 300 lines, so the rea
 
 ADR-0096 work, not counted there: `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 200, and the tool policy about 120.
 
-Several of the files that change already have an entry in `tools/code-quality-baseline.json`. The rule for new entries is about window Chat files; the others may not get worse.
+Files over 800 lines are frozen at their size in `tools/code-quality-baseline.json`. `coach-agent.ts` (1,996), `rpc-server.ts` (2,038) and `plan-change-operations.ts` (868) are at their limit. `rpc.ts` (1,940 of 1,939) and `composition.ts` (1,701 of 1,681) are already over it on `main`. So the "+" lines above cannot go into these files. Each one first gives up at least as many lines to a new file. A changed file must also lose its other entries in that baseline, such as comments and non-null assertions.
 
 ## 8. Rejected
 
@@ -597,51 +606,25 @@ Several of the files that change already have an entry in `tools/code-quality-ba
 
 ## 10. Conflicts and design gaps
 
-**SPEC_CONFLICT**
+**SPEC_CONFLICT**: none. The one conflict, the outbox against C-004, is solved: C-004 now names it as its exception.
 
-1. C-004 says that the window has no copy of waiting messages. FR-004 and B10 need a message to wait in the window while the connection is lost. The outbox is the smallest exception. C-004 should name it.
+**DESIGN_DELTA**: none open. The boards now answer the four that this file had:
 
-The Plan creation row (2,600) is also out of reach, but the spec allows moving lines between rows, so that is not a conflict.
-
-**DESIGN_DELTA**
-
-1. B71 refuses Delete history with "Remove the waiting message, or wait until it is sent". When the item is a **stopped** reply, there is no waiting message to remove: the athlete needs Retry or Discard. The same is true for an option that waits. One text for all three would work, for example "Finish or remove the message that still waits".
-2. B41 has no state for an option that is saved but waits for the daily limit or for an AI that refused. It needs a reason and **Skip**.
-3. B12 has one text for "This key can't use the chosen model" and one for "no longer serves this model". The engine knows one failure for both, `model_unavailable` (`turn-failure-kind.ts`). Both wait and go by themselves. Two texts need a new failure kind in the engine, or the board uses one text.
-4. B13 says that **Undo** counts as a waiting card. Read as "an Undo that waits for approval", it fits the table above. Read as "every card that still offers Undo", it would keep the line on after every applied change.
+| Gap | Answer |
+| --- | --- |
+| The text for Delete history when a stopped reply or an option blocks it | B71 has five texts, one for each reason |
+| An option that is saved but waits for the limit or the AI | B41 has both states, with **Skip** |
+| One failure, `model_unavailable`, with two texts | B12 has one text: "The chosen model isn't available." |
+| When an **Undo** counts | B13 counts it only while it waits for approval |
 
 ## 11. Build parts
 
-```mermaid
-flowchart LR
-  A[A · Contract and feed] --> B[B · Queue, sender, questions]
-  C[C · Tools for each chat] --> D[D · Workout set in Chat]
-  C --> E[E · Plan Change check in the reply]
-  A --> F[F · Window base]
-  B --> F
-  F --> G[G · Cards]
-  D --> G
-  E --> G
-  F --> H[H · Plan creation]
-  G --> I[I · Delete the old Chat, checks]
-  H --> I
-  J[J · Feedback form] --> I
-```
+The parts, their order, their files and their tests are in [plan.md](plan.md#build-parts). It changes the first split of this file in four ways:
 
-| Part | Owns | Needs |
-| --- | --- | --- |
-| A | `coach-contract/src/desktop-chat.ts`, `rpc.ts`, `coach-client`, `rpc-server.ts`, `desktop-chat/feed.ts`, `state.ts`, `waiting.ts`, `composition.ts` wiring | – |
-| B | `chat-queue-store.ts`, `engine/src/index.ts`, decision code in `coach-agent.ts` and the timeline store, `desktop-chat/sender.ts`, `actions.ts`, `start.ts`, `delete-history.ts` | A |
-| C | `coach-tool-sets.ts`, tool part of `coach-agent.ts`, `system-prompt.ts`, `desktop-plan-creation-rules.ts`, coach eval (SC-008) | – |
-| D | `core/src/workout-change-sets/`, `desktop-chat/workout-card.ts`, `workout_review_*` events | C, A types |
-| E | `plan-change-request-tool.ts`, `intent-translation.ts`, `desktop-chat/plan-change-in-reply.ts`, `plan-change-operations.ts` | C |
-| F | Window rows Control, Conversation, Notices, Attachments, Markdown | A, B |
-| G | Window rows Plan Change, Coach cards, Question, Workout | D, E, F |
-| H | Window row Plan creation | F |
-| I | Removal of the old files and requests, Settings refusal texts, carry-over tests, privacy page, old `verify-desktop-chat-*` models, size checks | G, H, J |
-| J | Feedback form and sidebar button | – |
-
-B and C both change `coach-agent.ts`. Merge C first. The old window stays on the epic branch until I, and the two never ship together (C-006).
+1. Part A also makes room in the frozen files and gives each later part its own wiring file, so that parts can run at the same time.
+2. B and C do not both own `coach-agent.ts` at the same time. C goes first.
+3. The workout card in the window is its own part, K.
+4. One test switch keeps the old Chat as the default until part I.
 
 ## 12. What the model proves, and what tests must add
 
@@ -656,4 +639,4 @@ ok        DesktopChatProgress.cfg: all rules on, no violation; 12970470 distinct
 
 The 28 rules were then taken out one at a time, in 29 runs. Each run broke the check that the model's table names. A separate second run of `DesktopChat.cfg` found the same number of states. The second file has smaller bounds, because TLC keeps the whole state graph to check what must happen in the end.
 
-Tests must cover what the model leaves out: the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. The last one can still write a workout twice. No design in the app can rule it out, only make it rare: the app waits for the request to end or time out before it offers **Check and try again**.
+Tests must cover what the model leaves out: the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. The live test checks it ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
