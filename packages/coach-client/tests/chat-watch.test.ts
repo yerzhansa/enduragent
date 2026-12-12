@@ -163,7 +163,7 @@ describe("chat.watch in the client", () => {
     expect(socket.closes).toEqual([]);
   });
 
-  it("a second watch replaces the first, and other requests keep running", async () => {
+  it("a second watch on the same connection ends the first one with `replaced`, other open requests keep running, and the client opens no watch by itself", async () => {
     const first = watch();
     socket.event(1, state(0));
     const sync = connection.client.call("getConversationHistory", {});

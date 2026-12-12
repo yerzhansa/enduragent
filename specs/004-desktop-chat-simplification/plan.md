@@ -221,6 +221,8 @@ The parts differ from the first split in the architecture:
 
 Only 30 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
 
+Measured after part A without T013: 731 lines, with these three files in it. Part A cut 190 lines from `rpc-server.ts` for them (architecture section 7). Part B still has its 640, so about 130 lines are free for T013 and the parts after it.
+
 \*\* Not Chat: the Feedback form and the Settings page.
 
 ### How tight the 9,000 lines are
@@ -261,7 +263,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 ### Part A: contract, feed and room
 
 - **Goal**: the coach process can tell a client the whole state of the Chat and every change. The frozen files have room. Later parts each have their own files.
-- **Owns**: `packages/coach-contract/src/{desktop-chat,chat-rpc,rpc}.ts`, `packages/coach-client/src/{client,call-timeouts}.ts`, `packages/coach/src/daemon/{rpc-server,chat-rpc}.ts`, `packages/coach/src/composition.ts`, `packages/coach/src/serve.ts`, all first versions in `packages/coach/src/desktop-chat/`, `packages/coach-contract/src/coach-card.ts`, `packages/coach/src/coach-timeline/{cards,card-records,card-lines,sqlite-conversation-store}.ts`, one line in the old `apps/desktop-renderer/src/ui/chat/CoachCards.tsx`, `apps/desktop/src/main/security.ts`, `apps/desktop/src/preload/index.ts`, `apps/desktop-renderer/src/global.d.ts`, `packages/coach/tests/fixtures/old-desktop-home/`.
+- **Owns**: `packages/coach-contract/src/{desktop-chat,chat-rpc,rpc}.ts`, `packages/coach-client/src/{client,call-timeouts}.ts`, `packages/coach/src/daemon/{rpc-server,chat-rpc}.ts`, `packages/coach/src/composition.ts`, `packages/coach/src/serve.ts`, all first versions in `packages/coach/src/desktop-chat/`, `packages/coach-contract/src/coach-card.ts`, `packages/coach/src/coach-timeline/{cards,card-records,card-lines,sqlite-conversation-store}.ts`, one line in the old `apps/desktop-renderer/src/ui/chat/CoachCards.tsx`, `apps/desktop/src/main/{new-chat-argument,security,platform-copy}.ts`, `apps/desktop-renderer/src/platform-copy.ts`, `packages/coach/tests/fixtures/old-desktop-home/`.
 - **Deletes**: nothing.
 - **Boards**: none. `B09` and `B13` use its data.
 - **Model rules**: `WindowShowsTheTruth`, `WindowCatchesUp`.

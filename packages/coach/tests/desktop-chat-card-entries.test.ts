@@ -133,9 +133,8 @@ describe("workout cards in the conversation", () => {
     });
   });
 
-  it.each(["workout-sent", "workout-canceled"] as const)(
-    "a workout card and its %s result are saved, read back in order, and told to the Coach",
-    async (answer) => {
+  it("a workout card and its sent and canceled results are saved, read back in order, and told to the Coach", async () => {
+    for (const answer of ["workout-sent", "workout-canceled"] as const) {
       const h = await harness();
       await h.turn("turn-1", "07:00:00", "completed");
       h.at("06:59:00");
@@ -158,8 +157,8 @@ describe("workout cards in the conversation", () => {
           ? "[Card answered 11 Mar 07:00] Workout card: the athlete sent it. Sent: Four by ten (1 h 30 min) on Thu 12 Mar. Not sent: Easy spin (45 min) on Fri 13 Mar."
           : "[Card answered 11 Mar 07:00] Workout card: the athlete closed it. Sent: Four by ten (1 h 30 min) on Thu 12 Mar. Not sent: Easy spin (45 min) on Fri 13 Mar.",
       ]);
-    },
-  );
+    }
+  });
 
   it("leaves the other cards as they are", async () => {
     const h = await harness();
@@ -167,6 +166,6 @@ describe("workout cards in the conversation", () => {
   });
 });
 
-describe("the fake workout set", () => {
+describe("the fake set passes the close cases of Delete history", () => {
   workoutCloseCases(fakeWorkoutSet);
 });

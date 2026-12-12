@@ -205,7 +205,7 @@ export type WorkoutStepView =
 /** A change carries the new value, never a difference. Reply text is the one exception. */
 export type ChatChange =
   | { readonly kind: "items"; readonly upsert: readonly TimelinePageItem[] }
-  | { readonly kind: "erased"; readonly state: ChatState }             // Delete history
+  | { readonly kind: "erased"; readonly state: ChatState }             // Delete history, and the end of the move of old conversations
   | { readonly kind: "queue"; readonly waiting: readonly WaitingItem[]; readonly stopped: StoppedReply | null;
       readonly sending: SendingState; readonly question: OpenQuestion | null }
   | { readonly kind: "reply"; readonly reply: RunningReply | null }
@@ -315,7 +315,8 @@ stateDiagram-v2
 - `composition.ts` builds a new conversation store for each bundle. The feed must listen to each new one.
 - The server sends at most 1 MiB that the window has not read (`MAX_PAYLOAD_BYTES` in `packages/coach/src/daemon/rpc-server.ts`). If the window is too slow, the feed drops changes for it and sends a full state next. The state stays small, because it has one page of at most 266,240 bytes.
 - `B09` is the Loading state. Text can be typed and sent there: it goes to the outbox.
-- A change is sent after the save, never before. Each store reports its own saves: `insert` in the timeline store, `commit` in the queue store, `save` in the workout store, and the end of each Plan command. So cards from other writers show at once (FR-028).
+- A change is sent after the save, never before. The stores report their own saves: `insert` in the timeline store, `commit` in the queue store and `save` in the workout store. So cards from other writers show at once (FR-028).
+- The feed also looks again at the queue, the workout, the Plan, the day and the waiting cards after each new entry, after each request of any window, when a reply starts or ends, and at each tick. It sends only what differs. So a Plan command, a new key or a new spend limit needs no signal of its own, and a missed signal is wrong for at most 15 seconds.
 - `chat.watch` is a request with notifications, like `chat` today, because the client closes the connection on a notification that has no open request (`handleNotification` in `packages/coach-client/src/client.ts`). It does not run through the invocation coordinator. Shutdown ends it first. Otherwise the close in `rpc-server.ts` would wait for it for ever, because it waits for every open request.
 
 Model: `WindowShowsTheTruth`, `WindowCatchesUp`.
@@ -641,6 +642,8 @@ The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,520.
 
 **The saving.** `rpc-server.ts` has the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeat the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` already share. When part A moves them to `chat-rpc.ts`, the two requests join that case. This takes out 56 lines; the plan counts 50. Part I removes these requests later, so it gives back less.
+
+`wire.ts`, `ports.ts` and the new lines of `composition.ts` did not fit in the free lines. So part A also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. This takes out 190 lines. The growth after part A is 731 lines.
 
 `packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 30 free lines.
 
