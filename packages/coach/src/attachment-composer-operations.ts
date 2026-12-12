@@ -73,8 +73,9 @@ function workoutTarget(workout: NormalizedWorkout): string {
   const bounds = workout.segments.flatMap((segment) =>
     segment.power === undefined ? [] : [powerBounds(segment.power)],
   );
-  if (bounds.length === 0) return "Free ride";
-  const unit = bounds[0]!.unit;
+  const [first] = bounds;
+  if (first === undefined) return "Free ride";
+  const { unit } = first;
   if (bounds.some((bound) => bound.unit !== unit)) return "Mixed targets";
   const low = roundTarget(Math.min(...bounds.map((bound) => bound.low)));
   const high = roundTarget(Math.max(...bounds.map((bound) => bound.high)));
