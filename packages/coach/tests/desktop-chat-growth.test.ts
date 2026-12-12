@@ -45,6 +45,12 @@ const LINES_BEFORE: Readonly<Record<string, number>> = {
 
 const ADR_0096_ALLOWANCES = [
   {
+    file: "packages/coach-contract/src/desktop-chat.ts",
+    lines: 115,
+    reason:
+      "ADR-0096: the workout card. Its view, from PowerUnitSchema to WorkoutCardView (105), its two number limits, Seconds and Amount (2), and the action of its buttons (8)",
+  },
+  {
     file: "packages/coach/src/desktop-chat/ports.ts",
     lines: 16,
     reason:

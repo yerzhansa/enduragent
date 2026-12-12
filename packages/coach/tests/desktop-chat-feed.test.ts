@@ -135,6 +135,28 @@ describe("the feed of the desktop Chat", () => {
     ]);
   });
 
+  it("sends a reply and a spend limit that came while the state was read, with no wait for a tick", async () => {
+    let finishRead = (): void => undefined;
+    vi.spyOn(h.ports, "composer").mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (finishRead = resolve));
+      return h.now.composer;
+    });
+    const window = open();
+    await settle();
+    h.now.reply = REPLY;
+    signal("reply");
+    h.now.queue = { schemaVersion: 1, revision: 1, items: [] };
+    h.now.spend = { ...h.now.spend, capStatus: "reached", capMode: "warn" };
+    signal("rest");
+    finishRead();
+    await settle();
+    expect(window.events).toMatchObject([
+      { kind: "state", state: { reply: null, sending: { capReachedUsd: null } } },
+      { kind: "change", change: { kind: "reply", reply: REPLY } },
+      { kind: "change", change: { kind: "queue", sending: { capReachedUsd: 2 } } },
+    ]);
+  });
+
   it("sends only the new text of a reply, with its place", async () => {
     const window = open();
     await settle();
@@ -439,7 +461,7 @@ describe("the feed of the desktop Chat", () => {
     await h.turn("turn-2", "1998-03-03T09:05:00Z");
     await settle(1_000);
     expect(kinds(window.events)).toEqual(["state"]);
-    h.failures.length = 0;
+    expect(h.failures.splice(0)).toHaveLength(1);
   });
 
   it("tries again after 1, 2, 4 and 8 seconds, and then once in 15 seconds, also for a window that does not read", async () => {
@@ -467,14 +489,15 @@ describe("the feed of the desktop Chat", () => {
   });
 
   it("a part that cannot be read is named, the rest shows, and it comes back by itself", async () => {
-    const failing = { plan: "plans", composer: "composer" } as const;
-    for (const [part, port] of Object.entries(failing)) {
+    const failing = [
+      { part: "plan", port: "plans", unread: ["plan", "waiting-cards"] },
+      { part: "composer", port: "composer", unread: ["composer"] },
+    ] as const;
+    for (const { part, port, unread } of failing) {
       const read = vi.spyOn(h.ports, port).mockRejectedValue(new Error("The store is busy."));
       const turns = open();
       await settle();
-      expect(turns.events).toMatchObject([
-        { kind: "state", state: { [part]: null, unread: [part] } },
-      ]);
+      expect(turns.events).toMatchObject([{ kind: "state", state: { [part]: null, unread } }]);
       const seq = await h.turn(`turn-${part}`, "1998-03-03T09:00:00Z");
       await settle(30_000);
       expect(changesOf(turns.events)).toEqual([
@@ -485,10 +508,45 @@ describe("the feed of the desktop Chat", () => {
       await settle(15_000);
       expect(changesOf(turns.events).slice(1)).toEqual([
         expect.objectContaining({ kind: part }),
-        { kind: "unread", unread: [] },
+        ...unread.map((_, n) => ({ kind: "unread", unread: unread.slice(n + 1) })),
       ]);
       turns.watch.end("closing");
     }
+  });
+
+  it("says that the waiting cards are not complete while the Plan cannot be read", async () => {
+    h.now.plan = { ...h.now.plan, changes: [planChange(changeIdAt("1998-03-03T08:30:00Z"))] };
+    const read = vi.spyOn(h.ports, "plans").mockRejectedValue(new Error("The store is busy."));
+    const window = open();
+    await settle();
+    expect(window.events).toMatchObject([
+      { kind: "state", state: { waitingCards: [], unread: ["plan", "waiting-cards"] } },
+    ]);
+    expect(h.failures.splice(0)).toHaveLength(1);
+    read.mockRestore();
+    signal("rest");
+    await settle();
+    expect(changesOf(window.events)).toEqual([
+      expect.objectContaining({ kind: "plan" }),
+      { kind: "unread", unread: ["waiting-cards"] },
+      { kind: "waiting-cards", waitingCards: [{ seq: null, card: "plan-change" }] },
+      { kind: "unread", unread: [] },
+    ]);
+  });
+
+  it("logs a part again when it fails after it came back", async () => {
+    const window = open();
+    await settle();
+    for (const failure of ["first", "second"]) {
+      const read = vi.spyOn(h.ports, "plans").mockRejectedValue(new Error(failure));
+      signal("rest");
+      await settle(30_000);
+      read.mockRestore();
+      signal("rest");
+      await settle();
+    }
+    expect(h.failures.splice(0).map(String)).toEqual(["Error: first", "Error: second"]);
+    expect(changesOf(window.events).at(-1)).toEqual({ kind: "unread", unread: [] });
   });
 
   it("a Plan that is too large is left out, and the log gets only its size, once", async () => {
@@ -499,7 +557,7 @@ describe("the feed of the desktop Chat", () => {
     await settle(60_000);
     expect(window.events[0]).toMatchObject({
       kind: "state",
-      state: { plan: null, unread: ["plan"] },
+      state: { plan: null, unread: ["plan", "waiting-cards"] },
     });
     expect(kinds(window.events).slice(1)).toEqual(["tick", "tick", "tick", "tick"]);
     expect(plans).toHaveBeenCalledTimes(5);
@@ -521,12 +579,18 @@ describe("the feed of the desktop Chat", () => {
     const read = vi.spyOn(h.ports, "plans").mockRejectedValue(new Error("The store is busy."));
     signal("rest");
     await settle(30_000);
-    expect(changesOf(window.events)).toEqual([{ kind: "unread", unread: ["plan"] }]);
+    expect(changesOf(window.events)).toEqual([
+      { kind: "unread", unread: ["plan"] },
+      { kind: "unread", unread: ["plan", "waiting-cards"] },
+    ]);
     expect(h.failures.splice(0)).toHaveLength(1);
     read.mockRestore();
     signal("rest");
     await settle();
-    expect(changesOf(window.events).slice(1)).toEqual([{ kind: "unread", unread: [] }]);
+    expect(changesOf(window.events).slice(2)).toEqual([
+      { kind: "unread", unread: ["waiting-cards"] },
+      { kind: "unread", unread: [] },
+    ]);
   });
 
   it("looks again at the other parts when a reply starts and when it stops", async () => {

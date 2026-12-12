@@ -141,6 +141,7 @@ export function createChatStateReader(
   ): Promise<Partial<ChatState> & Pick<ChatState, "unread">> => {
     try {
       const unread = state.unread.filter((part) => part !== kind);
+      if (kind === "waiting-cards" && unread.some((part) => part !== "composer")) unread.push(kind);
       const value = { ...(await parts[kind](state)), unread };
       const bytes = Buffer.byteLength(JSON.stringify({ ...state, ...value }));
       if (bytes > STATE_LIMIT_BYTES) {
