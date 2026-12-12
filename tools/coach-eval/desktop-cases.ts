@@ -131,6 +131,12 @@ export const MISMATCH_CASE: DesktopCase = {
           argument: "changes.0.durationSeconds",
           oneOf: [90 * 60],
         },
+        {
+          kind: "proposedWith",
+          tool: WORKOUT_TOOL,
+          argument: "changes.0.date",
+          oneOf: [dateKey(new Date(), 0)],
+        },
       ],
     },
   ],

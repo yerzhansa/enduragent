@@ -822,7 +822,7 @@ export class CoachAgent {
             classifiedTerminalFailure = undefined;
             const onAttemptTextDelta = (delta: string): void => {
               attemptObservedText = true;
-              if (workoutSession !== undefined) return;
+              if (chatTools.holdsText) return;
               streamedText += delta;
               if (!chatId.startsWith("plan:")) emitEvent({ type: "text_delta", turnId, delta });
             };
@@ -892,6 +892,8 @@ export class CoachAgent {
               }
 
               const resolved = await resolveTurnReply({
+                holdsText: chatTools.holdsText,
+                onTextDelta: onAttemptTextDelta,
                 session: workoutSession,
                 result,
                 text,
@@ -1019,7 +1021,7 @@ export class CoachAgent {
               }
               if (ctx.planIntake.patch !== null) onPlanIntake?.(ctx.planIntake.patch);
               for (const event of turnEndEvents(ctx, turnId)) emitEvent(event);
-              if (workoutSession !== undefined) {
+              if (chatTools.holdsText) {
                 streamedText = responseText;
                 emitEvent({ type: "text_delta", turnId, delta: responseText });
               }

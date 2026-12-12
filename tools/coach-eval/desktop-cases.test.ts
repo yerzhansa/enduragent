@@ -167,6 +167,12 @@ describe("desktop Chat eval cases (SC-008, US2.8)", () => {
           argument: "changes.0.durationSeconds",
           oneOf: [90 * 60],
         },
+        {
+          kind: "proposedWith",
+          tool: "prepare_workout_changes",
+          argument: "changes.0.date",
+          oneOf: [today()],
+        },
       ]),
     );
     expect(DESKTOP_CASES).toEqual([

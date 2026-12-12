@@ -8,7 +8,7 @@ import {
   STEP_BUDGET_RULES,
   WORKOUT_PREPARATION_RULES,
 } from "../src/agent/system-prompt.js";
-import { callTool, desktopPolicy, modeChat, removeModeChats } from "./helpers/mode-chat.js";
+import { desktopPolicy, modeChat, removeModeChats } from "./helpers/mode-chat.js";
 
 afterEach(removeModeChats);
 
@@ -93,25 +93,10 @@ describe("what the Coach reads in each chat", () => {
       expect(call.system).not.toContain(other);
   });
 
-  it("tells the workout check that a Plan change went to the Plan Change tool", async () => {
-    const chat = modeChat({
-      policy: desktopPolicy,
-      onCoachCall: async (options) => {
-        await expect(callTool(options, "request_plan_change", {})).resolves.toEqual({
-          status: "requested",
-        });
-      },
-    });
-    await chat.agent.chat("desktop", "Make Thursday's ride easier");
-    expect(chat.checks.map((check) => check.system)).toEqual([
-      expect.stringContaining("plan_change_requested=yes"),
-    ]);
-
-    const plain = modeChat({ policy: desktopPolicy });
-    await plain.agent.chat("desktop", "Add an easy hour today");
-    expect(plain.checks.map((check) => check.system)).toEqual([
-      expect.not.stringContaining("plan_change_requested"),
-    ]);
+  it("uses today when the athlete names no day, and says the date (US2.1)", async () => {
+    const rules = cardRules(await coachCall({ policy: desktopPolicy }, "desktop"));
+    expect(rules).toMatch(/names no day, use today/u);
+    expect(rules).toMatch(/say the date in your reply/u);
   });
 });
 

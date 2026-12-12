@@ -278,7 +278,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Boards**: none.
 - **Model rules**: the tool half of `NoUnreviewedWrite` (planted fault `card-only-writes`).
 - **Spec ids**: US2.1, US2.8, US2.10, EC-05, FR-008, FR-010, FR-011, FR-013, FR-017, FR-019, SC-008, D-001, D-017, C-008.
-- **Tests**: `packages/engine/tests/`: `workout-tool-mode.test.ts`, `chat-prompt-by-tool-mode.test.ts`, `turn-context-reply.test.ts`; `packages/sport-cycling/tests/`: `requested-duration.test.ts`; `tools/coach-eval/`: `desktop-cases.test.ts`. The names of the tests are in the [map](#coverage-map).
+- **Tests**: `packages/engine/tests/`: `workout-tool-mode.test.ts`, `chat-prompt-by-tool-mode.test.ts`, `turn-context-reply.test.ts`, `review-card-reply.test.ts`; `packages/sport-cycling/tests/`: `requested-duration.test.ts`; `tools/coach-eval/`: `desktop-cases.test.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: `workout-tool-mode.test.ts` lists the tool names for each mode. The list of `review-card` has no name from `replacesTools` in `packages/sport-cycling/src/workout-change-set-tool.ts`. The prompt golden tests of Telegram and the command line change only in the `/plan` sentence.
 
 ### Part J: Feedback form

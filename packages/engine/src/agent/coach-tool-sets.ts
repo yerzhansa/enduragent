@@ -86,6 +86,7 @@ export function toolSetForChat(sets: CoachToolSets, chatId: string): ToolSet {
 interface WorkoutSetup {
   readonly rules: WorkoutRuleOptions;
   readonly preparation: WorkoutPreparationTurns | undefined;
+  readonly holdsText: boolean;
 }
 
 export interface ModeTools extends CoachToolSets, WorkoutSetup {}
@@ -110,6 +111,7 @@ export function toolsForChat(sets: CoachToolModes, chatId: string): ChatTools {
     tools: toolSetForChat(set, chatId),
     rules: set.rules,
     preparation: isPlan ? undefined : set.preparation,
+    holdsText: !isPlan && set.holdsText,
   };
 }
 

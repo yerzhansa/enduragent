@@ -51,6 +51,8 @@ export interface ModeChatInput {
   readonly pending?: PendingWorkoutSet;
   readonly ports?: Partial<EngineHostPorts>;
   readonly onCoachCall?: (options: GenerateOptions) => Promise<void>;
+  readonly coachTexts?: readonly string[];
+  readonly check?: string;
 }
 
 export function modeChat(input: ModeChatInput = {}) {
@@ -125,12 +127,14 @@ export function modeChat(input: ModeChatInput = {}) {
       generate: async ({ options }) => {
         if (options.tools === undefined) {
           checks.push(options);
-          return reply("no_preparation_required");
+          return reply(input.check ?? "no_preparation_required");
         }
         coachCalls.push(options);
         await input.onCoachCall?.(options);
-        options.onTextDelta?.("Done.");
-        return reply("Done.");
+        const text = input.coachTexts?.[coachCalls.length - 1] ?? "Done.";
+        options.onTextDelta?.(text);
+        options.signal?.throwIfAborted();
+        return reply(text);
       },
     }),
     ...input.ports,

@@ -109,10 +109,16 @@ describe("workout tools for each chat (C-008, D-017)", () => {
     expect(workoutTools(bot)).toEqual([...DIRECT_WRITE_TOOLS].sort());
   });
 
-  it("takes the direct write tools away from a chat that would write with no confirmation", async () => {
-    const chat = modeChat({ policy: () => "direct-with-confirmation", confirmations: false });
-    const call = await firstCall(chat, "telegram:73");
-    expect(workoutTools(call)).toEqual([]);
+  it.each([
+    { host: "has no confirmation", confirmations: false, chatId: "telegram:73" },
+    { host: "never asks in that chat", confirmations: true, chatId: "desktop" },
+  ])("starts no reply with direct tools when the host $host", async ({ confirmations, chatId }) => {
+    const chat = modeChat({ policy: () => "direct-with-confirmation", confirmations });
+    await expect(chat.agent.chat(chatId, "Add an easy hour today")).rejects.toThrow(
+      /cannot ask for confirmation/u,
+    );
+    expect(chat.coachCalls).toEqual([]);
+    expect(chat.createEvent).not.toHaveBeenCalled();
   });
 
   it("asks before the bot writes, and keeps the bot out of the workout card", async () => {

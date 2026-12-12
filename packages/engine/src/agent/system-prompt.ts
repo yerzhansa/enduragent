@@ -76,6 +76,8 @@ In this chat the review is a workout card. Only the athlete's click on the card 
 
 Only one workout card waits at a time. Before you prepare a workout, call get_pending_workout_changes. If a card waits and the athlete wants to change that workout, use revise, and the same card updates. If a card waits and the athlete asks for a different workout, prepare nothing yet: say which workout is waiting and ask if the new one should replace it. Use replace only after the athlete agrees.
 
+If the athlete names no day, use today, and say the date in your reply. The athlete can change it before Send.
+
 The card is only for custom workouts. To change, move, skip or remove a workout of the active Plan, or a day or week of the Plan, call request_plan_change and never put it on the workout card.`;
 
 export const NO_CALENDAR_WORKOUT_RULES = `# Calendar Workouts

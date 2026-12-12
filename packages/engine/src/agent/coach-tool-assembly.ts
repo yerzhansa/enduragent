@@ -1,5 +1,10 @@
 import type { Tool } from "ai";
-import type { EngineHostPorts, MemoryStorePort, ToolConfirmationPort } from "../host-ports.js";
+import type {
+  EngineHostPorts,
+  MemoryStorePort,
+  ToolConfirmationPort,
+  WorkoutToolPolicyPort,
+} from "../host-ports.js";
 import {
   EMPTY_PROVENANCE,
   UNKNOWN_PROVENANCE,
@@ -239,6 +244,7 @@ export function assembleCoachTools(input: {
     return {
       rules,
       preparation: review?.turns,
+      holdsText: review !== undefined && rules.workoutMode !== "review-card",
       ...assembleCoachToolSets({
         sportTools: Object.fromEntries(
           registrations.map((registration) => [
@@ -273,13 +279,28 @@ export function assembleCoachTools(input: {
       ? undefined
       : modeTools([...toolsWithoutWrites, review.prepare, review.readPending], rules, review);
   };
-  const policy = ports.workoutToolPolicy;
-  if (policy === undefined) {
+  const hostPolicy = ports.workoutToolPolicy;
+  if (hostPolicy === undefined) {
     const tools =
       reviewMode({ confirmationGate, workoutPreparation: true }) ??
       modeTools(directTools, { confirmationGate });
     return { decisionTool, toolSets: { kind: "same-for-all", ...tools } };
   }
+  const asksFirst = (chatId: string): boolean =>
+    [...calendarWrites].every(
+      (toolName) =>
+        confirmations?.gatedToolNames.has(toolName) === true &&
+        confirmations.requiresConfirmation({ chatId, toolName }),
+    );
+  const policy: WorkoutToolPolicyPort = {
+    modeFor: (chatId) => {
+      const mode = hostPolicy.modeFor(chatId);
+      if (mode === "direct-with-confirmation" && !asksFirst(chatId)) {
+        throw new Error("This chat cannot ask for confirmation, so it gets no direct tools.");
+      }
+      return mode;
+    },
+  };
   const none = modeTools(toolsWithoutWrites, { workoutMode: "none" });
   return {
     decisionTool,
@@ -289,9 +310,7 @@ export function assembleCoachTools(input: {
       modes: {
         none,
         "review-card": reviewMode({ workoutMode: "review-card" }) ?? none,
-        "direct-with-confirmation": confirmationGate
-          ? modeTools(directTools, { confirmationGate })
-          : none,
+        "direct-with-confirmation": modeTools(directTools, { confirmationGate }),
       },
     },
   };
