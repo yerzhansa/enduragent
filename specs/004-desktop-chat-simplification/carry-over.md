@@ -75,5 +75,6 @@ Sorted by file name. The build plan must read each test before it changes or del
 | `plan-creation-*`, `plan-ftp-at-approve` | Keep. Update Discard and the header |
 | `plan-change*` except `plan-change-text`, `chat-qa-plan-cards`, `calendar-*` | Keep |
 | `plan-change-text`, `ask-coach-*`, `replace-plan-clears-change-draft` | Rewrite: typed text now goes to the Coach |
+| `page-header-narrow`, `window-rereads-after-reconnect`, `crashed-window-reopen`, `keep-language-during-refresh` | Keep the behavior and update the parts that use Chat's header and reconnect |
 | All other files (`activity-review*`, `life-happened*`, `one-ftp*`, `race-*`, `repro-*`, `setup-*`, `settings-*`, `retired-model*`, `usage-events-privacy` and the rest) | Keep. They are mostly outside Chat. Change only the lines that use Chat's screen parts |
 | `chat-composer-locked-editor`, `chat-retry-during-plan-question`, `chat-slash-sync-needs-intervals`, `coach-search`, `coach-jump-to-date` | Delete with the feature or the lock |

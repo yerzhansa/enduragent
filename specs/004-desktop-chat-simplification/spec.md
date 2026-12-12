@@ -29,7 +29,7 @@ There are two releases (D-007):
 
 ## Decisions
 
-The numbers are from ADR-0097. *(Assumed)* marks a default that the maintainer can still change.
+D-001 to D-016 are from ADR-0097. *(Assumed)* marks a default that the maintainer can still change.
 
 | Decision | What it says |
 | --- | --- |
@@ -49,6 +49,7 @@ The numbers are from ADR-0097. *(Assumed)* marks a default that the maintainer c
 | D-014 | A Feedback button in the left sidebar opens a short form. It ships in the same release that removes `/feedback`. |
 | D-015 | Chat is rebuilt from a small base and the old code is deleted. The coach process owns the chat. |
 | D-016 | The new Chat leaves out search, jump to a date and the side panel. |
+| D-017 | The Telegram bot that the desktop app runs keeps its own workout tools and its question before each write. The workout card is only for Chat. *(Assumed, from the spec review)* |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -68,7 +69,9 @@ The athlete types and sends at any time. Every message goes to the Coach. A mess
 4. **Given** the Coach is replying, **When** the athlete presses Stop, **Then** the reply stops, and the part already written stays with **Retry** and **Discard**.
 5. **Given** a stopped reply, **When** the athlete presses Retry, **Then** the new reply replaces the stopped one, and the athlete's message shows once.
 6. **Given** the app loses its connection to the coach process, **When** the connection returns, **Then** Chat shows the current state without a restart, and the unsent text is still there.
-7. **Given** text that starts with `/`, **When** the athlete sends it, **Then** it goes to the Coach as a normal message, and no menu opens (B18).
+7. **Given** text that starts with `/`, with or without files, **When** the athlete sends it, **Then** it goes to the Coach as a normal message, and no menu opens (B18).
+8. **Given** the old version left a `/` message waiting, **When** the new version opens, **Then** it is a normal waiting message that can go or be removed.
+9. **Given** the app was closed during a reply and a later message was waiting, **When** the app starts again, **Then** the reply shows as stopped, and the later message waits until the athlete picks Retry or Discard.
 
 ---
 
@@ -88,6 +91,10 @@ The athlete asks for a workout in their own words. A card shows the steps and a 
 4. **Given** a send is in progress, **When** the app closes or the answer is lost, **Then** no workout is written twice after a restart or a retry (B3).
 5. **Given** intervals.icu is not connected, **When** the athlete clicks Send, **Then** the card says so and offers to connect.
 6. **Given** a set of three workouts where one is refused, **When** the send ends, **Then** the card shows which two were sent and offers to retry the third.
+7. **Given** a workout card, **When** the card updates at the moment the athlete clicks Send, **Then** the app sends nothing that the athlete has not seen. They click Send again on the new version.
+8. **Given** a workout card is waiting, **When** the athlete asks for a different workout, **Then** the Coach says that one is waiting and offers to replace it. The waiting card does not change until the athlete agrees. *(Assumed)*
+9. **Given** the app started with no intervals.icu key, or with no network, **When** the athlete asks for a workout and later connects, **Then** the card shows, nothing is written before Send, and Send works after the connection.
+10. **Given** the desktop app runs the Telegram bot, **When** the athlete asks for a workout in Telegram, **Then** the bot asks before it writes, as today, and the athlete can confirm or cancel there (D-017).
 
 ---
 
@@ -105,6 +112,8 @@ The athlete asks to change the active Plan. The Coach checks it during the same 
 2. **Given** an unclear request, **When** the check needs an answer, **Then** the Coach asks in the conversation, and the athlete answers in the normal text box.
 3. **Given** a Plan Change is already waiting, **When** the athlete asks for another, **Then** the Coach says that one is waiting, and no second card appears.
 4. **Given** a Plan Change and a workout card are both waiting, **When** the athlete decides one, **Then** the other stays.
+5. **Given** the check would go over the reply's spend limit, **When** the Coach runs it, **Then** the reply stops at the limit and no card appears.
+6. **Given** Plan Changes are paused because the training data is old, **When** the athlete approves a waiting card, **Then** the card says why it cannot apply, and the notice place stays free for other notices.
 
 ---
 
@@ -122,6 +131,7 @@ The Coach sometimes asks the athlete to choose. They click an option or type the
 2. **Given** an open question, **When** the athlete sends a message, **Then** it is saved as their own answer and the Coach replies to it (B5).
 3. **Given** an open question, **When** the athlete presses Escape or a number key outside the card, **Then** the question stays open (B6).
 4. **Given** an open question, **When** the app restarts, **Then** the question is still open with the same options.
+5. **Given** an open question with the focus inside its card, **When** the athlete presses Escape or clicks Skip, **Then** the question closes as skipped, and the Coach continues.
 
 ---
 
@@ -272,26 +282,26 @@ Each rule below is *(Assumed)* unless it names a decision.
 - **FR-001**: The text box and Send MUST stay available while a Plan Change, a Coach Question, a workout card or Plan creation is open. Send is off only when there is nothing to send, or while an attached file is not ready.
 - **FR-002**: Every sent message MUST go to the Coach. No other part of the app may take it.
 - **FR-003**: A message that cannot go yet MUST show as waiting, with the reason. The athlete MUST be able to remove it until it goes.
-- **FR-004**: Waiting messages MUST go by themselves, in order, at most once each, including after a restart or a lost connection.
+- **FR-004**: Waiting messages MUST go by themselves, in order, at most once each, including after a restart or a lost connection. If the reply before them stopped or failed, they MUST wait until the athlete picks Retry or Discard.
 - **FR-005**: Stop MUST end the current reply. If the first try fails, a second press MUST try again.
 - **FR-006**: A stopped or failed reply MUST offer Retry and Discard. Retry MUST replace the stopped reply. Discard MUST let later messages go.
 - **FR-007**: Unsent text and attached files MUST survive a page change, a lost connection and a restart.
-- **FR-008**: The Chat MUST have no slash commands and no `/` menu (D-006).
+- **FR-008**: The Chat MUST have no slash commands and no `/` menu (D-006). The desktop message queue MUST treat `/` text as an ordinary message, also for items that the old version saved. The Coach MUST NOT tell the athlete to type `/plan` or `/feedback`; it says to ask in Chat or use Calendar.
 - **FR-009**: **Ask the coach** and other buttons that add text MUST add it below any unsent text, and place the cursor after it (D-010).
 
 **Custom workouts**
 
-- **FR-010**: The Coach MUST NOT be able to create, change or delete an intervals.icu workout except through a workout card that the athlete sends. This replaces the Coach's direct write tools on desktop (ADR-0096 decision 5).
+- **FR-010**: In Chat, the Coach MUST NOT be able to create, change or delete a custom workout on intervals.icu except through a workout card that the athlete sends (ADR-0096 decision 5). Chat MUST NOT have the Coach's direct write tools in any connection state. The workout card MUST also work when the app starts with no intervals.icu key or no network.
 - **FR-011**: The workout card MUST show the date, duration, power, a power chart and the steps. It MUST say when the steps do not match what the athlete asked for.
-- **FR-012**: One click on Send MUST send the workout or the set. The app MUST NOT write the same workout twice.
-- **FR-013**: A change request in Chat MUST update the same card. There MUST be at most one workout card waiting.
+- **FR-012**: One click on Send MUST send the workout or the set, and only the version on the screen. A new version MUST turn off the old Send. The app MUST NOT write the same workout twice.
+- **FR-013**: A change request in Chat MUST update the same card. There MUST be at most one workout card waiting. A request for a different workout MUST NOT change the waiting card without the athlete's agreement.
 - **FR-014**: The card MUST cover every state on boards 3a to 3k, with the buttons shown there.
 - **FR-015**: The card MUST survive a restart without a new AI call.
 - **FR-016**: Steps that repeat MUST look different from steps that do not. This fixes boards 2c and 5.
 
 **Plan Changes**
 
-- **FR-017**: The Coach MUST run the Plan Change check during its reply, and answer unclear or impossible requests in words (ADR-0096 decision 3).
+- **FR-017**: The Coach MUST run the Plan Change check during its reply, and answer unclear or impossible requests in words (ADR-0096 decision 3). The cost of the check MUST count toward the reply's spend limit.
 - **FR-018**: A Plan Change MUST NOT take effect until the athlete approves it. Life happened keeps its one-tap rule (ADR-0094).
 - **FR-019**: The Coach MUST NOT use the workout card to change a Plan workout.
 - **FR-020**: The existing Plan Change cards MUST stay: the full card, the single-workout card, the choice for today, the kept intervals.icu edit, and Undo.
@@ -300,13 +310,13 @@ Each rule below is *(Assumed)* unless it names a decision.
 
 - **FR-021**: One click on an option MUST answer the question.
 - **FR-022**: A message sent while a question is open MUST be saved as the athlete's own answer. There MUST be no separate answer box (D-002).
-- **FR-023**: Number keys and Escape MUST act on a question only while the focus is inside its card.
+- **FR-023**: Number keys and Escape MUST act on a question only while the focus is inside its card. The card keeps today's Skip button, and Escape inside the card does the same. *(Assumed)*
 
 **The screen**
 
 - **FR-024**: Outside the conversation, Chat MUST show at most: the header, one waiting line, one notice, the text box (with files and waiting messages inside its frame), and the disclaimer (D-003). "Jump to latest" floats over the conversation and MUST NOT hide a message.
 - **FR-025**: The waiting line MUST count every card that waits for the athlete, and open the oldest one (D-012).
-- **FR-026**: The notice order MUST be: AI key problem, daily spend limit, Retry or Discard, free model, still connecting (D-011). It MUST be the same during Plan creation.
+- **FR-026**: The notice order MUST be: AI key problem, daily spend limit, Retry or Discard, free model, still connecting (D-011). It MUST be the same during Plan creation. Nothing else uses the notice place. Paused Plan Changes and a refused approval MUST show in the Plan Change card, or in the Coach's reply if there is no card. *(Assumed)*
 - **FR-027**: Every Coach card that asks for action MUST use one style, with the main action first. A decided card MUST become one line (D-004).
 - **FR-028**: Cards and messages MUST show in time order. A new card MUST show within 2 seconds after it is created, while Chat is open *(Assumed; today it can take 15 seconds)*.
 - **FR-029**: Chat MUST follow the newest item, unless the athlete has scrolled up.
@@ -317,13 +327,13 @@ Each rule below is *(Assumed)* unless it names a decision.
 
 - **FR-032**: Plan creation MUST keep the ADR-0094 design, with the four changes in D-005.
 - **FR-033**: Attachments MUST keep today's file types and limits, and the three ways to add a file.
-- **FR-034**: The Feedback form MUST send the note to the existing mailbox with the same stored fields as today (D-014). The Coach MUST NOT see the note.
+- **FR-034**: The Feedback form MUST send the note to the existing mailbox with the same stored fields, length limit and "too long" message as today (D-014). The Coach MUST NOT see the note.
 
 **History and data**
 
 - **FR-035**: The new Chat MUST open data saved by the old version: messages, cards, waiting items, Plans, settings, unsent text and files.
 - **FR-036**: The athlete MUST be able to scroll back to the first message.
-- **FR-037**: Delete history MUST remove messages, cards, files and their Undo. An open question goes with its message, as today. Waiting workouts MUST close (ADR-0096 decision 8). It MUST refuse while a reply runs, a message waits (as today), or a workout is being sent. The Plan, Calendar and unsent text MUST stay.
+- **FR-037**: Delete history MUST remove messages, cards, files and their Undo. An open question goes with its message, as today. Waiting workouts MUST close (ADR-0096 decision 8). It MUST refuse while a reply runs, a message waits (as today), or a workout is being sent, and say which of these is the reason. The Plan, Calendar and unsent text MUST stay.
 - **FR-038**: The Coach MUST still be able to look up old messages when it answers.
 
 **Calendar (Release 2)**
@@ -338,7 +348,7 @@ Each rule below is *(Assumed)* unless it names a decision.
 
 **Privacy and events**
 
-- **FR-046**: Usage events MUST never contain message text, workout content, Plan content, notes or keys. Add the events from ADR-0096 to the event catalog and the privacy page in the same release. The features that go away have no events to remove. The Feedback form sends no usage event *(Assumed)*.
+- **FR-046**: Usage events MUST never contain message text, workout content, Plan content, notes or keys. Add the events from ADR-0096 to the event catalog and the privacy page in the same release. A workout sent or canceled in Chat MUST record only its `workout_review_*` event, not also `change_set_decided`. The features that go away have no events to remove. The Feedback form sends no usage event *(Assumed)*.
 - **FR-047**: The privacy page MUST describe the Feedback form in place of the `/feedback` command, for desktop.
 
 ### Key Entities
@@ -357,7 +367,7 @@ Each rule below is *(Assumed)* unless it names a decision.
 ### Measurable Outcomes
 
 - **SC-001**: In every waiting state in User Story 1, 100% of typed messages reach the Coach, once each.
-- **SC-002**: In automated failure tests (lost answer, app closed, refused write, changed day), there are 0 writes without a click on Send and 0 workouts written twice.
+- **SC-002**: In automated failure tests (lost answer, app closed, refused write, changed day, start with no key, start with no network), there are 0 writes without a click on Send and 0 workouts written twice.
 - **SC-003**: With three cards waiting and three notices active, Chat shows at most 5 rows outside the conversation. Today it is about 8 to 10, estimated from the code and not measured.
 - **SC-004**: A data folder saved by the old version opens with 100% of its messages, cards, waiting items and Plans.
 - **SC-005**: Every "Keep" row in [carry-over.md](carry-over.md) has a passing test that fails without the behavior.
@@ -387,7 +397,7 @@ This section is for the builders. It names code on purpose, because D-015 is a d
 - **C-005**: No part of Chat may lock another part. A button can be busy only for its own action.
 - **C-006**: The old Chat code is deleted in Release 1. The two never ship together.
 - **C-007**: The stored message search stays in the coach process, because the Coach uses it (`conversation_search`). Only the window's search goes.
-- **C-008**: Telegram and the npm command-line apps keep their behavior. They share engine code with desktop.
+- **C-008**: Telegram and the npm command-line apps keep their behavior. The Telegram bot in the desktop app uses the same Coach engine as Chat, so the engine must choose the workout tools for each chat: the workout card tools for Chat, and today's tools with their confirmation for that bot (D-017). `toolSetForChat` already chooses other tools this way. The only text that changes there is the sentence in FR-008.
 
 ```mermaid
 flowchart LR
@@ -437,7 +447,7 @@ Measured on `4170a4773` with `wc -l`, in `apps/desktop-renderer/src`. The total 
 - Search, jump to a date, the side panel, `@` mentions and the Context Chip.
 - Merging the daily cards into one.
 - A new look for Plan creation or Calendar, beyond what this spec names.
-- Engine changes beyond C-001 to C-003 and ADR-0096.
+- Engine changes beyond C-001 to C-003, C-008, FR-008 and ADR-0096.
 - Telegram, the npm command-line apps and the phone apps.
 
 ## Assumptions
