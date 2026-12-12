@@ -1,10 +1,13 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
+import { MessageSquareWarning } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { cn } from "@enduragent/ui";
 import { VIEWS } from "../../app/views";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
+import { FeedbackDialog } from "../feedback/FeedbackDialog";
+import { FEEDBACK_BUTTON } from "./copy";
 import { SyncChip } from "./SyncChip";
 import { UpdateAvailableButton } from "./UpdateAvailableButton";
 
@@ -47,7 +50,24 @@ export function Sidebar(): ReactElement {
           );
         })}
       </nav>
-      <div className="mt-auto grid gap-0.5 border-t border-line p-inset">
+      <div className="mt-auto flex flex-col p-inset" data-feedback-entry="">
+        <FeedbackDialog
+          trigger={
+            <Button
+              variant="ghost"
+              className="w-full justify-start gap-2 px-row text-ink-2 hover:text-ink aria-expanded:bg-transparent aria-expanded:text-ink-2"
+            >
+              <MessageSquareWarning
+                className="text-ink-3 group-hover/button:text-ink-2"
+                size={16}
+                aria-hidden="true"
+              />
+              {say(FEEDBACK_BUTTON)}
+            </Button>
+          }
+        />
+      </div>
+      <div className="grid gap-0.5 border-t border-line p-inset">
         <UpdateAvailableButton locked={navigationLocked} />
         <SyncChip />
       </div>

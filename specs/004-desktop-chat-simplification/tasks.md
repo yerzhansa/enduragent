@@ -62,12 +62,12 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 
 ### Part J: Feedback form
 
-- [ ] T036 [P] TEST `apps/desktop-renderer/tests/feedback-form.test.tsx`: the note goes to the mailbox with the same fields and limit; the guide describes the Feedback form for desktop → FR-034 FR-047
-- [ ] T037 [P] TEST `apps/desktop/tests/e2e/feedback-form.spec.ts`: a sent note is confirmed; a failed note stays in the form; the form works with no AI; the Coach gets no message → US9.1 US9.2 US9.3 FR-034 D-014
-- [ ] T038 BUILD Write `apps/desktop-renderer/src/ui/feedback/FeedbackDialog.tsx` and `apps/desktop-renderer/src/feedback/controller.ts` on the bridge that exists (submitAthleteFeedback) → US9.1 US9.2 US9.3 FR-034 D-014 (proof: T036, T037)
-- [ ] T039 BUILD Add the Feedback button to `apps/desktop-renderer/src/ui/sidebar/Sidebar.tsx` and its name to `apps/desktop-renderer/src/ui/sidebar/copy.ts` → US9.1 D-014 (proof: T036, T037)
-- [ ] T040 BUILD Add the English text under `feedback.` in `packages/i18n/catalogs/en.json`, and the flag `new-chat` with the prefix `feedback` in `packages/i18n/src/unshipped-flags.json` → D-014 (proof: T036)
-- [ ] T041 BUILD Change the `/feedback` section of `guides/privacy.md` to the Feedback form for desktop. Telegram keeps its command → FR-047 (proof: T036)
+- [X] T036 [P] TEST `apps/desktop-renderer/tests/feedback-form.test.tsx`: the note goes to the mailbox with the same fields and limit; the guide describes the Feedback form for desktop → FR-034 FR-047
+- [X] T037 [P] TEST `apps/desktop/tests/e2e/feedback-form.spec.ts`: a sent note is confirmed; a failed note stays in the form; the form works with no AI; the Coach gets no message → US9.1 US9.2 US9.3 FR-034 D-014
+- [X] T038 BUILD Write `apps/desktop-renderer/src/ui/feedback/FeedbackDialog.tsx` and `apps/desktop-renderer/src/feedback/controller.ts` on the bridge that exists (submitAthleteFeedback) → US9.1 US9.2 US9.3 FR-034 D-014 (proof: T036, T037)
+- [X] T039 BUILD Add the Feedback button to `apps/desktop-renderer/src/ui/sidebar/Sidebar.tsx` and its name to `apps/desktop-renderer/src/ui/sidebar/copy.ts` → US9.1 D-014 (proof: T036, T037)
+- [X] T040 BUILD Add the English text under `feedback.` in `packages/i18n/catalogs/en.json`, and the flag `new-chat` with the prefix `feedback` in `packages/i18n/src/unshipped-flags.json` → D-014 (proof: T036)
+- [X] T041 BUILD Change the `/feedback` section of `guides/privacy.md` to the Feedback form for desktop. Telegram keeps its command → FR-047 (proof: T036)
 
 **Checkpoint**: The frozen files have room, the feed answers with the switch on, and the app with the switch off works as today.
 
