@@ -48,7 +48,7 @@
     "@fontpkg/noto-sans-cjk-sc": "2.4.0",
     "@types/node": "^25.6.0",
     "tsup": "^8.4.0",
-    "typescript": "^6.0.2",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.11"
   },
   "engines": {
