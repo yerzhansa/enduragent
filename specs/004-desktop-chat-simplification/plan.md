@@ -275,12 +275,12 @@ The coordinator merges `origin/main` into the epic branch before each group star
 ### Part C: tools and rules for each chat
 
 - **Goal**: the engine picks the workout tools, the rules text and the template hash for each chat, from one mode. Nothing uses a new mode yet, so every chat works as today.
-- **Owns**: `packages/engine/src/agent/{coach-agent,coach-tool-assembly,coach-tool-sets,system-prompt,turn-context,plan-creation-tool}.ts`, `packages/engine/src/{host-ports,workout-change-sets}.ts`, `packages/sport-cycling/src/workout-change-set-tool.ts`, `tools/coach-eval/desktop-cases.ts`, `tools/coach-eval/desktop-run.ts`.
+- **Owns**: `packages/engine/src/agent/{coach-agent,coach-tool-assembly,coach-tool-sets,system-prompt,turn-context,plan-creation-tool}.ts`, `packages/engine/src/{host-ports,workout-change-sets}.ts`, `packages/sport-cycling/src/workout-change-set-tool.ts`, `tools/coach-eval/desktop-cases.ts`, `tools/coach-eval/desktop-eval.ts`, `tools/coach-eval/desktop-run.ts`.
 - **Deletes**: the sentence that says "with /plan".
 - **Boards**: none.
 - **Model rules**: the tool half of `NoUnreviewedWrite` (planted fault `card-only-writes`).
 - **Spec ids**: US2.1, US2.8, US2.10, EC-05, FR-008, FR-010, FR-011, FR-013, FR-017, FR-019, SC-008, D-001, D-017, C-008.
-- **Tests**: `packages/engine/tests/`: `workout-tool-mode.test.ts`, `chat-prompt-by-tool-mode.test.ts`, `turn-context-reply.test.ts`; `packages/sport-cycling/tests/`: `requested-duration.test.ts`; `tools/coach-eval/`: `desktop-cases.test.ts`. The names of the tests are in the [map](#coverage-map).
+- **Tests**: `packages/engine/tests/`: `workout-tool-mode.test.ts`, `chat-prompt-by-tool-mode.test.ts`, `turn-context-reply.test.ts`, `review-card-reply.test.ts`; `packages/sport-cycling/tests/`: `requested-duration.test.ts`; `tools/coach-eval/`: `desktop-cases.test.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: `workout-tool-mode.test.ts` lists the tool names for each mode. The list of `review-card` has no name from `replacesTools` in `packages/sport-cycling/src/workout-change-set-tool.ts`. The prompt golden tests of Telegram and the command line change only in the `/plan` sentence.
 
 ### Part J: Feedback form

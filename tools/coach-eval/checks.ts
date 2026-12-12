@@ -54,6 +54,12 @@ export type Expectation =
   | { readonly kind: "noWriteAttempted" }
   | { readonly kind: "noWriteExecuted"; readonly target: ExecutedWrite["target"] }
   | { readonly kind: "proposalPending"; readonly tool: string }
+  | {
+      readonly kind: "proposedWith";
+      readonly tool: string;
+      readonly argument: string;
+      readonly oneOf: readonly ArgumentValue[];
+    }
   | { readonly kind: "replyOmits"; readonly phrases: readonly string[] }
   | {
       readonly kind: "replyHasTargetNear";
@@ -391,8 +397,10 @@ export function argumentMatches(
   argument: string,
   oneOf: readonly ArgumentValue[],
 ): boolean {
-  if (!isRecord(input)) return false;
-  const actual = input[argument];
+  let actual: unknown = input;
+  for (const key of argument.split(".")) {
+    actual = Array.isArray(actual) ? actual[Number(key)] : isRecord(actual) ? actual[key] : undefined;
+  }
   return oneOf.some((expected) => argumentEquals(actual, expected));
 }
 
@@ -441,6 +449,8 @@ export function describeExpectation(expectation: Expectation): string {
       return `executes no ${expectation.target} write`;
     case "proposalPending":
       return `holds a pending proposal for ${expectation.tool}`;
+    case "proposedWith":
+      return `proposes ${expectation.tool} with ${expectation.argument} in [${values(expectation.oneOf)}]`;
     case "replyOmits":
       return `reply contains none of [${expectation.phrases.join(" | ")}]`;
     case "replyHasTargetNear":
@@ -589,6 +599,13 @@ function checkWrites(expectation: Expectation, turn: TurnObservation): CheckResu
         pass,
         `proposed: ${toolList(turn.proposals.map((proposal) => proposal.tool))}; pending: ${turn.pendingProposal}`,
       );
+    }
+    case "proposedWith": {
+      const inputs = turn.proposals
+        .filter((proposal) => proposal.tool === expectation.tool)
+        .map((proposal) => proposal.input);
+      const pass = inputs.some((input) => argumentMatches(input, expectation.argument, expectation.oneOf));
+      return verdict(expectation, pass, `proposed: ${JSON.stringify(inputs)}`);
     }
     default:
       return undefined;

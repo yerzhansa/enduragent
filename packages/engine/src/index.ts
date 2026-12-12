@@ -88,6 +88,8 @@ export type {
   ModelTransportRequest,
   PlatformCalendarMutationsPort,
   PlatformClientPort,
+  PlanChangeCheckResult,
+  PlanChangeInReplyPort,
   PlannedWorkoutRow,
   PlanningReadPort,
   PlanCreationChangeResult,
@@ -106,10 +108,13 @@ export type {
   UsageCostBasis,
   UsageLedgerLine,
   UsagePort,
+  WorkoutToolMode,
+  WorkoutToolPolicyPort,
 } from "./host-ports.js";
 
 export { isFailedCallWithoutKnownUsage } from "./agent/turn-usage.js";
 export type { PlanCreationChange } from "./agent/plan-creation-tool.js";
+export type { TurnBudget } from "./agent/turn-budget.js";
 
 export interface CreateCoachEngineInput {
   readonly sport: Sport;
