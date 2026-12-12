@@ -70,7 +70,7 @@
     "@enduragent/engine": "workspace:*",
     "@enduragent/kernel": "workspace:*",
     "@enduragent/sport-cycling": "workspace:*",
-    "@types/node": "^25.6.0",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^4.1.11",
     "@xmldom/xmldom": "0.9.12",
     "ai": "^6.0.158",
