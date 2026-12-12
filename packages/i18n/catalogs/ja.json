@@ -1155,7 +1155,11 @@
       "receipt": {
         "ai": "コーチのAIに接続済み: {{provider}}",
         "training": "トレーニングデータに接続済み: {{source}}",
-        "trainingFiles": "トレーニングデータを追加済み: ライドファイル"
+        "trainingFiles": "トレーニングデータを追加済み: ライドファイル",
+        "aiCreditsRanOut": "コーチのAI: {{provider}}、クレジットがなくなりました",
+        "aiFreeBlocked": "コーチのAI: {{provider}}の無料モデルがブロックされています",
+        "aiKeyFailed": "コーチのAI: {{provider}}のキーが機能していません",
+        "aiNoCredits": "コーチのAI: {{provider}}、まだクレジットがありません"
       },
       "rides": {
         "dismiss": "閉じる"
@@ -1414,7 +1418,9 @@
       "sent": "送信済み",
       "signingIn": "{{provider}}にサインイン中",
       "signingInBody": "私の返信を受け取るには、ブラウザで{{provider}}へのサインインを完了してください。",
-      "waiting": "未送信 · AIを接続すると送信されます"
+      "waiting": "未送信 · AIを接続すると送信されます",
+      "choice": "未送信 · 下での選択を待っています",
+      "held": "未送信 · AIが使えるようになるまで待機します"
     },
     "attachment": {
       "activity": "記録済みのアクティビティ",
@@ -2215,6 +2221,34 @@
       "formThisWeek": "今週のフォームはどうですか？",
       "rideToday": "今日はどんなライドをすればいいですか？",
       "findFtp": "FTPはどうやって調べればいいですか？"
+    },
+    "freeModel": {
+      "blocked": "{{provider}}のプライバシー設定で、無料モデルがブロックされています。",
+      "blockedInfo": "{{provider}}のプライバシー設定で、プロンプトを記録する場合がある無料プロバイダーを許可してから、「メッセージを再試行」を選んでください。",
+      "blockedInfoTitle": "無料モデルを許可する方法",
+      "body": "今すぐ{{provider}}の無料モデルで始めるか、より質の高い返信のためにクレジットを追加してください。",
+      "eyebrow": "コーチのAI · {{provider}}",
+      "info": "{{provider}}の無料リクエストには1日の回数制限があり、1回の返信で複数回使うことがあります。",
+      "infoTitle": "{{provider}}の無料モデルについて",
+      "inUse": "{{provider}}の無料モデルを使用中です。無料リクエストには1日の回数制限があります。",
+      "openPrivacy": "プライバシー設定を開く",
+      "titleNeverPaid": "{{provider}}アカウントにまだクレジットがありません",
+      "titleRanOut": "{{provider}}のクレジットがなくなりました",
+      "use": "無料モデルを使う"
+    },
+    "keyNotice": {
+      "addApiCredit": "APIクレジットを追加",
+      "auth": "{{provider}}がこのキーを受け付けませんでした。",
+      "billing": "この{{provider}}キーにはAPIクレジットがありません。",
+      "billingOpenRouter": "この{{provider}}キーにはクレジットがありません。",
+      "chatGptAuthInfo": "ChatGPT PlusとProは、APIキーではなくChatGPTのサインインを使います。",
+      "chatGptBillingInfo": "ChatGPT PlusとProにはAPIの利用は含まれません。",
+      "chatGptPlansTitle": "ChatGPTのプランとAPIキー",
+      "claudeAuthInfo": "Claudeのサブスクリプションは、APIキーではなくClaude Code経由で使えます。",
+      "claudePlansTitle": "ClaudeのプランとAPIキー",
+      "editKey": "キーを編集",
+      "model": "このキーでは選択したモデルを使えません。",
+      "pickModel": "別のモデルを選ぶ"
     }
   },
   "plan": {
@@ -2898,7 +2932,8 @@
       "rateLimitSeconds_other": "リクエストの上限に達しました。約{{seconds}}秒後に、もう一度お試しください。",
       "reauth": "{{provider}}へのログインが無効になりました。続けるには再ログインしてください。",
       "reauthSetup": "{{provider}}へのログインが無効になりました。セットアップを開いて再ログインしてください。",
-      "unknown": "すみません、問題が発生しました。もう一度お試しください。"
+      "unknown": "すみません、問題が発生しました。もう一度お試しください。",
+      "keyRateLimited": "このキーは現在制限されています。"
     },
     "fallback": {
       "stepLimit": "データを集めている途中で処理ステップの上限に達しました。続けてほしいと伝えてもらえれば、中断したところから再開します。",

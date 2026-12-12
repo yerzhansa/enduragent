@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "Coach-KI verbunden: {{provider}}",
         "training": "Trainingsdaten verbunden: {{source}}",
-        "trainingFiles": "Trainingsdaten hinzugefügt: Fahrtdateien"
+        "trainingFiles": "Trainingsdaten hinzugefügt: Fahrtdateien",
+        "aiCreditsRanOut": "Coach-KI: {{provider}}, Guthaben aufgebraucht",
+        "aiFreeBlocked": "Coach-KI: kostenloses Modell von {{provider}} blockiert",
+        "aiKeyFailed": "Coach-KI: {{provider}}-Schlüssel funktioniert nicht",
+        "aiNoCredits": "Coach-KI: {{provider}}, noch kein Guthaben"
       },
       "rides": {
         "dismiss": "Schließen"
@@ -1424,7 +1428,9 @@
       "sent": "Gesendet",
       "signingIn": "Anmeldung bei {{provider}}",
       "signingInBody": "Schließe die Anmeldung bei {{provider}} in deinem Browser ab, um meine Antwort zu erhalten.",
-      "waiting": "Noch nicht gesendet · wird gesendet, sobald du eine KI verbindest"
+      "waiting": "Noch nicht gesendet · wird gesendet, sobald du eine KI verbindest",
+      "choice": "Noch nicht gesendet · wartet auf deine Auswahl unten",
+      "held": "Nicht gesendet · wartet, bis deine KI funktioniert"
     },
     "attachment": {
       "activity": "Aufgezeichnete Aktivität",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "Wie ist meine Form diese Woche?",
       "rideToday": "Was soll ich heute fahren?",
       "findFtp": "Wie finde ich meine FTP heraus?"
+    },
+    "freeModel": {
+      "blocked": "Die Datenschutzeinstellungen von {{provider}} blockieren die kostenlosen Modelle.",
+      "blockedInfo": "Erlaube in den Datenschutzeinstellungen von {{provider}} kostenlose Anbieter, die deine Nachrichten protokollieren dürfen, und wähle dann Nachricht erneut senden.",
+      "blockedInfoTitle": "So erlaubst du kostenlose Modelle",
+      "body": "Starte jetzt mit dem kostenlosen Modell von {{provider}} oder lade Guthaben für stärkere Antworten auf.",
+      "eyebrow": "Coach-KI · {{provider}}",
+      "info": "{{provider}} erlaubt pro Tag nur begrenzt viele kostenlose Anfragen, und eine Antwort kann mehrere verbrauchen.",
+      "infoTitle": "Über das kostenlose Modell von {{provider}}",
+      "inUse": "Du nutzt das kostenlose Modell von {{provider}}, das pro Tag nur begrenzt viele kostenlose Anfragen erlaubt.",
+      "openPrivacy": "Datenschutzeinstellungen öffnen",
+      "titleNeverPaid": "Dein {{provider}}-Konto hat noch kein Guthaben",
+      "titleRanOut": "Dein {{provider}}-Guthaben ist aufgebraucht",
+      "use": "Kostenloses Modell nutzen"
+    },
+    "keyNotice": {
+      "addApiCredit": "API-Guthaben aufladen",
+      "auth": "{{provider}} hat diesen Schlüssel nicht akzeptiert.",
+      "billing": "Dieser {{provider}}-Schlüssel hat kein API-Guthaben.",
+      "billingOpenRouter": "Dieser {{provider}}-Schlüssel hat kein Guthaben.",
+      "chatGptAuthInfo": "ChatGPT Plus und Pro nutzen die ChatGPT-Anmeldung, keine API-Schlüssel.",
+      "chatGptBillingInfo": "ChatGPT Plus und Pro decken keine API-Nutzung ab.",
+      "chatGptPlansTitle": "ChatGPT-Abos und API-Schlüssel",
+      "claudeAuthInfo": "Ein Claude-Abo funktioniert über Claude Code, nicht mit API-Schlüsseln.",
+      "claudePlansTitle": "Claude-Abos und API-Schlüssel",
+      "editKey": "Schlüssel bearbeiten",
+      "model": "Dieser Schlüssel kann das gewählte Modell nicht nutzen.",
+      "pickModel": "Anderes Modell wählen"
     }
   },
   "plan": {
@@ -2980,7 +3014,8 @@
       "rateLimitSeconds_other": "Anfragelimit erreicht. Versuche es in etwa {{seconds}} Sekunden erneut.",
       "reauth": "Deine Anmeldung bei {{provider}} ist nicht mehr gültig. Melde dich erneut an, um fortzufahren.",
       "reauthSetup": "Deine Anmeldung bei {{provider}} ist nicht mehr gültig. Öffne die Einrichtung und melde dich erneut an.",
-      "unknown": "Entschuldige, etwas ist schiefgelaufen. Versuche es bitte erneut."
+      "unknown": "Entschuldige, etwas ist schiefgelaufen. Versuche es bitte erneut.",
+      "keyRateLimited": "Dieser Schlüssel wird gerade begrenzt."
     },
     "fallback": {
       "stepLimit": "Beim Sammeln der Daten habe ich mein Schrittlimit erreicht. Bitte mich weiterzumachen, dann mache ich dort weiter, wo ich aufgehört habe.",

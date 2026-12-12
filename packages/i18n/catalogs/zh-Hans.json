@@ -1155,7 +1155,11 @@
       "receipt": {
         "ai": "教练 AI 已连接：{{provider}}",
         "training": "训练数据已连接：{{source}}",
-        "trainingFiles": "训练数据已添加：骑行文件"
+        "trainingFiles": "训练数据已添加：骑行文件",
+        "aiCreditsRanOut": "教练 AI：{{provider}}，额度已用完",
+        "aiFreeBlocked": "教练 AI：{{provider}} 免费模型被屏蔽",
+        "aiKeyFailed": "教练 AI：{{provider}} 密钥无法使用",
+        "aiNoCredits": "教练 AI：{{provider}}，尚无额度"
       },
       "rides": {
         "dismiss": "关闭"
@@ -1414,7 +1418,9 @@
       "sent": "已发送",
       "signingIn": "正在登录 {{provider}}",
       "signingInBody": "请在浏览器中完成 {{provider}} 登录，即可收到我的回复。",
-      "waiting": "尚未发送 · 连接 AI 后发送"
+      "waiting": "尚未发送 · 连接 AI 后发送",
+      "choice": "尚未发送 · 等待下方选择",
+      "held": "未发送 · 等待 AI 恢复可用"
     },
     "attachment": {
       "activity": "已记录的活动",
@@ -2215,6 +2221,34 @@
       "formThisWeek": "我这周的状态怎么样？",
       "rideToday": "我今天该骑什么？",
       "findFtp": "如何测出我的 FTP？"
+    },
+    "freeModel": {
+      "blocked": "{{provider}} 的隐私设置屏蔽了其免费模型。",
+      "blockedInfo": "请在 {{provider}} 的隐私设置中允许可能记录提示词的免费提供方，然后选择“重试发送消息”。",
+      "blockedInfoTitle": "如何允许免费模型",
+      "body": "现在先用 {{provider}} 的免费模型开始，或添加额度以获得更好的回复。",
+      "eyebrow": "教练 AI · {{provider}}",
+      "info": "{{provider}} 每天的免费请求次数有限，一次回复可能会用掉多次。",
+      "infoTitle": "关于 {{provider}} 的免费模型",
+      "inUse": "正在使用 {{provider}} 的免费模型，每天的免费请求次数有限。",
+      "openPrivacy": "打开隐私设置",
+      "titleNeverPaid": "{{provider}} 账号还没有额度",
+      "titleRanOut": "{{provider}} 额度已用完",
+      "use": "使用免费模型"
+    },
+    "keyNotice": {
+      "addApiCredit": "添加 API 额度",
+      "auth": "{{provider}} 未接受此密钥。",
+      "billing": "此 {{provider}} 密钥没有 API 额度。",
+      "billingOpenRouter": "此 {{provider}} 密钥没有额度。",
+      "chatGptAuthInfo": "ChatGPT Plus 和 Pro 使用 ChatGPT 登录，而非 API 密钥。",
+      "chatGptBillingInfo": "ChatGPT Plus 和 Pro 不包含 API 用量。",
+      "chatGptPlansTitle": "ChatGPT 套餐与 API 密钥",
+      "claudeAuthInfo": "Claude 订阅通过 Claude Code 使用，而非 API 密钥。",
+      "claudePlansTitle": "Claude 套餐与 API 密钥",
+      "editKey": "编辑密钥",
+      "model": "此密钥无法使用所选模型。",
+      "pickModel": "选择其他模型"
     }
   },
   "plan": {
@@ -2898,7 +2932,8 @@
       "rateLimitSeconds_other": "请求过于频繁，请约 {{seconds}} 秒后重试。",
       "reauth": "{{provider}} 登录已失效，请重新登录以继续。",
       "reauthSetup": "{{provider}} 登录已失效，请打开初始设置并重新登录。",
-      "unknown": "抱歉，出了点问题。请重试。"
+      "unknown": "抱歉，出了点问题。请重试。",
+      "keyRateLimited": "此密钥目前受到限流。"
     },
     "fallback": {
       "stepLimit": "收集数据时已达到步骤上限。告诉我继续，我就会接着处理。",

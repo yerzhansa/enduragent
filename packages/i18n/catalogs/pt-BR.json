@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "IA do treinador conectada: {{provider}}",
         "training": "Dados de treino conectados: {{source}}",
-        "trainingFiles": "Dados de treino adicionados: arquivos de pedalada"
+        "trainingFiles": "Dados de treino adicionados: arquivos de pedalada",
+        "aiCreditsRanOut": "IA do treinador: {{provider}}, créditos esgotados",
+        "aiFreeBlocked": "IA do treinador: modelo gratuito de {{provider}} bloqueado",
+        "aiKeyFailed": "IA do treinador: a chave de {{provider}} não funciona",
+        "aiNoCredits": "IA do treinador: {{provider}}, ainda sem créditos"
       },
       "rides": {
         "dismiss": "Fechar"
@@ -1424,7 +1428,9 @@
       "sent": "Enviada",
       "signingIn": "Entrando no {{provider}}",
       "signingInBody": "Termine de entrar no {{provider}} no seu navegador para receber minha resposta.",
-      "waiting": "Ainda não enviada · vai quando você conectar uma IA"
+      "waiting": "Ainda não enviada · vai quando você conectar uma IA",
+      "choice": "Ainda não enviada · aguardando sua escolha abaixo",
+      "held": "Não enviada · aguardando sua IA funcionar"
     },
     "attachment": {
       "activity": "Atividade registrada",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "Como está minha forma nesta semana?",
       "rideToday": "O que devo pedalar hoje?",
       "findFtp": "Como descubro meu FTP?"
+    },
+    "freeModel": {
+      "blocked": "As configurações de privacidade de {{provider}} bloqueiam os modelos gratuitos.",
+      "blockedInfo": "Nas configurações de privacidade de {{provider}}, permita provedores gratuitos que podem registrar suas mensagens e depois escolha Tentar enviar a mensagem novamente.",
+      "blockedInfoTitle": "Como permitir modelos gratuitos",
+      "body": "Comece agora com o modelo gratuito de {{provider}} ou adicione créditos para respostas melhores.",
+      "eyebrow": "IA do treinador · {{provider}}",
+      "info": "{{provider}} permite um número limitado de solicitações gratuitas por dia, e uma resposta pode usar várias.",
+      "infoTitle": "Sobre o modelo gratuito de {{provider}}",
+      "inUse": "Usando o modelo gratuito de {{provider}}, que tem um número limitado de solicitações gratuitas por dia.",
+      "openPrivacy": "Abrir configurações de privacidade",
+      "titleNeverPaid": "Sua conta de {{provider}} ainda não tem créditos",
+      "titleRanOut": "Seus créditos de {{provider}} acabaram",
+      "use": "Usar o modelo gratuito"
+    },
+    "keyNotice": {
+      "addApiCredit": "Adicionar crédito de API",
+      "auth": "{{provider}} não aceitou esta chave.",
+      "billing": "Esta chave de {{provider}} não tem crédito de API.",
+      "billingOpenRouter": "Esta chave de {{provider}} não tem créditos.",
+      "chatGptAuthInfo": "O ChatGPT Plus e o Pro usam o login do ChatGPT, não chaves de API.",
+      "chatGptBillingInfo": "O ChatGPT Plus e o Pro não cobrem o uso da API.",
+      "chatGptPlansTitle": "Planos do ChatGPT e chaves de API",
+      "claudeAuthInfo": "Uma assinatura do Claude funciona pelo Claude Code, não com chaves de API.",
+      "claudePlansTitle": "Planos do Claude e chaves de API",
+      "editKey": "Editar chave",
+      "model": "Esta chave não pode usar o modelo escolhido.",
+      "pickModel": "Escolher outro modelo"
     }
   },
   "plan": {
@@ -2980,7 +3014,8 @@
       "rateLimitSeconds_other": "Limite de solicitações atingido. Tente novamente em cerca de {{seconds}} segundos.",
       "reauth": "Sua sessão de {{provider}} não é mais válida. Entre novamente para continuar.",
       "reauthSetup": "Sua sessão de {{provider}} não é mais válida. Abra a Configuração e entre novamente.",
-      "unknown": "Desculpe, algo deu errado. Tente novamente."
+      "unknown": "Desculpe, algo deu errado. Tente novamente.",
+      "keyRateLimited": "Esta chave está sendo limitada agora."
     },
     "fallback": {
       "stepLimit": "Atingi o limite de etapas ao reunir os dados. Peça para eu continuar e retomo de onde parei.",

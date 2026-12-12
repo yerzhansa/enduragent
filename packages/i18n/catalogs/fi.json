@@ -1160,7 +1160,11 @@
       "receipt": {
         "ai": "Valmentajan tekoäly yhdistetty: {{provider}}",
         "training": "Harjoitustiedot yhdistetty: {{source}}",
-        "trainingFiles": "Harjoitustiedot lisätty: lenkkitiedostot"
+        "trainingFiles": "Harjoitustiedot lisätty: lenkkitiedostot",
+        "aiCreditsRanOut": "Valmentajan tekoäly: {{provider}}, krediitit loppuivat",
+        "aiFreeBlocked": "Valmentajan tekoäly: palvelun {{provider}} ilmainen malli estetty",
+        "aiKeyFailed": "Valmentajan tekoäly: {{provider}}-avain ei toimi",
+        "aiNoCredits": "Valmentajan tekoäly: {{provider}}, ei vielä krediittejä"
       },
       "rides": {
         "dismiss": "Sulje"
@@ -1424,7 +1428,9 @@
       "sent": "Lähetetty",
       "signingIn": "Kirjaudutaan palveluun {{provider}}",
       "signingInBody": "Viimeistele kirjautuminen palveluun {{provider}} selaimessasi, niin saat vastaukseni.",
-      "waiting": "Ei vielä lähetetty · lähtee, kun yhdistät tekoälyn"
+      "waiting": "Ei vielä lähetetty · lähtee, kun yhdistät tekoälyn",
+      "choice": "Ei vielä lähetetty · odottaa valintaasi alla",
+      "held": "Ei lähetetty · odottaa, kunnes tekoälysi toimii"
     },
     "attachment": {
       "activity": "Tallennettu suoritus",
@@ -2247,6 +2253,34 @@
       "formThisWeek": "Millainen tuoreuteni on tällä viikolla?",
       "rideToday": "Mitä ajaisin tänään?",
       "findFtp": "Miten selvitän FTP:ni?"
+    },
+    "freeModel": {
+      "blocked": "Palvelun {{provider}} tietosuoja-asetukset estävät sen ilmaiset mallit.",
+      "blockedInfo": "Salli palvelun {{provider}} tietosuoja-asetuksissa ilmaiset palveluntarjoajat, jotka voivat tallentaa viestisi lokiin, ja valitse sitten Yritä viestiä uudelleen.",
+      "blockedInfoTitle": "Näin sallit ilmaiset mallit",
+      "body": "Aloita nyt palvelun {{provider}} ilmaisella mallilla tai lisää krediittejä parempia vastauksia varten.",
+      "eyebrow": "Valmentajan tekoäly · {{provider}}",
+      "info": "{{provider}} sallii rajallisen määrän ilmaisia pyyntöjä päivässä, ja yksi vastaus voi käyttää useita.",
+      "infoTitle": "Tietoa palvelun {{provider}} ilmaisesta mallista",
+      "inUse": "Käytössä on palvelun {{provider}} ilmainen malli, jossa ilmaisia pyyntöjä on rajallinen määrä päivässä.",
+      "openPrivacy": "Avaa tietosuoja-asetukset",
+      "titleNeverPaid": "{{provider}}-tililläsi ei ole vielä krediittejä",
+      "titleRanOut": "{{provider}}-krediittisi loppuivat",
+      "use": "Käytä ilmaista mallia"
+    },
+    "keyNotice": {
+      "addApiCredit": "Lisää API-krediittiä",
+      "auth": "{{provider}} ei hyväksynyt tätä avainta.",
+      "billing": "Tällä {{provider}}-avaimella ei ole API-krediittiä.",
+      "billingOpenRouter": "Tällä {{provider}}-avaimella ei ole krediittejä.",
+      "chatGptAuthInfo": "ChatGPT Plus ja Pro käyttävät ChatGPT-kirjautumista, eivät API-avaimia.",
+      "chatGptBillingInfo": "ChatGPT Plus ja Pro eivät kata API-käyttöä.",
+      "chatGptPlansTitle": "ChatGPT-tilaukset ja API-avaimet",
+      "claudeAuthInfo": "Claude-tilaus toimii Claude Coden kautta, ei API-avaimilla.",
+      "claudePlansTitle": "Claude-tilaukset ja API-avaimet",
+      "editKey": "Muokkaa avainta",
+      "model": "Tällä avaimella ei voi käyttää valittua mallia.",
+      "pickModel": "Valitse toinen malli"
     }
   },
   "plan": {
@@ -2980,7 +3014,8 @@
       "rateLimitSeconds_other": "Pyyntöjä on nyt liikaa. Yritä uudelleen noin {{seconds}} sekunnin kuluttua.",
       "reauth": "{{provider}}-kirjautumisesi ei enää ole voimassa. Kirjaudu uudelleen jatkaaksesi.",
       "reauthSetup": "{{provider}}-kirjautumisesi ei enää ole voimassa. Avaa käyttöönotto ja kirjaudu uudelleen.",
-      "unknown": "Pahoittelut, jokin meni pieleen. Yritä uudelleen."
+      "unknown": "Pahoittelut, jokin meni pieleen. Yritä uudelleen.",
+      "keyRateLimited": "Tätä avainta rajoitetaan juuri nyt."
     },
     "fallback": {
       "stepLimit": "Tietojen keräämiseen varatut vaiheet loppuivat. Pyydä minua jatkamaan, niin jatkan siitä, mihin jäin.",
