@@ -10,6 +10,7 @@ import {
   type WebContents,
 } from "electron";
 import { desktopWindowBackgroundColor, type DesktopResolvedTheme } from "./appearance.js";
+import { newChatArguments } from "./new-chat-argument.js";
 import { systemFirstDayArgument } from "./system-first-day.js";
 import {
   DESKTOP_HOST,
@@ -149,7 +150,7 @@ export function desktopWindowOptions(
       nodeIntegration: false,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      additionalArguments: [systemFirstDayArgument()],
+      additionalArguments: [systemFirstDayArgument(), ...newChatArguments()],
     },
   };
 }

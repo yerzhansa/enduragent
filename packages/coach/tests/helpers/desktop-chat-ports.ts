@@ -168,13 +168,14 @@ export async function desktopChatPorts(path = ":memory:") {
       turnId: string,
       completedAt: string,
       kind: "turn-completed" | "turn-interrupted" = "turn-completed",
+      coachText = `Answer ${turnId}`,
     ): Promise<number> {
       await conversation.appendTurnRecord(kind, {
         chatId: "desktop",
         turnId,
         completedAt: new Date(completedAt).toISOString(),
         athleteText: `Ask ${turnId}`,
-        coachText: `Answer ${turnId}`,
+        coachText,
       });
       return (await conversation.lastEntriesOfTurns([turnId])).get(turnId)?.seq ?? 0;
     },

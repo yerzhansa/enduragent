@@ -31,7 +31,8 @@ export function copyOldDesktopHome(name: OldDesktopHome) {
   return { home: homeAt(root), remove: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-export async function firstState(chat: DesktopChat): Promise<ChatState> {
+export async function firstState(chat: DesktopChat | undefined): Promise<ChatState> {
+  if (chat === undefined) throw new Error("The new Chat is off.");
   let watch: ReturnType<DesktopChat["watch"]> | undefined;
   const state = await new Promise<ChatState>((resolveState) => {
     watch = chat.watch((event) => {
@@ -43,23 +44,21 @@ export async function firstState(chat: DesktopChat): Promise<ChatState> {
   return state;
 }
 
-export async function openOldDesktopHome(name: OldDesktopHome, reply = noReply) {
+export async function openOldDesktopHome(name: OldDesktopHome, newChat = "1") {
   const { home, remove } = copyOldDesktopHome(name);
-  const coach = await openCoach(home, reply, {
-    env: { ENDURAGENT_NEW_CHAT: "1" },
+  const coach = await openCoach(home, noReply, {
+    env: { ENDURAGENT_NEW_CHAT: newChat },
     now: () => Date.parse("1998-03-03T10:30:00.000Z"),
   });
-  const chat = coach.desktopChat?.({
-    invocations: createInvocationCoordinator(),
-    recorded: (target) => target,
-  });
-  if (chat === undefined) throw new Error("The new Chat is off.");
+  const invocations = createInvocationCoordinator();
+  const chat = coach.desktopChat?.({ invocations, recorded: (target) => target });
   return {
     coach,
     chat,
     home,
+    invocations,
     async close() {
-      chat.close();
+      chat?.close();
       await coach.shut();
       remove();
     },

@@ -1,10 +1,12 @@
 import type { Phrasebook } from "@enduragent/i18n/messages";
 import englishCatalog from "../../../../packages/i18n/catalogs/en.json" with { type: "json" };
+import { newChatFromArguments } from "./new-chat-argument.js";
 import { regionFirstDayFromArguments, type RegionFirstDay } from "./region-week.js";
 
 export interface DesktopPlatformProjection {
   readonly platform: "darwin" | "win32";
   readonly firstDayOfWeek: RegionFirstDay;
+  readonly newChat?: true;
   readonly capabilities: { readonly codexAgent: boolean };
   readonly copy: {
     readonly computer: string;
@@ -40,6 +42,7 @@ export function desktopPlatformProjection(
   return Object.freeze({
     platform: windows ? "win32" : "darwin",
     firstDayOfWeek: regionFirstDayFromArguments(process.argv),
+    ...newChatFromArguments(process.argv),
     capabilities: Object.freeze({ codexAgent: !windows }),
     copy: Object.freeze({
       computer,
