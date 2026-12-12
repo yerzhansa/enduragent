@@ -99,6 +99,11 @@ const rpcDeadlineCases = [
   ],
   ["skipCoachDecision", { chatId: "chat-1", decisionId: "decision-1" }, 30_000],
   ["resumeCoachDecision", { chatId: "chat-1", decisionId: "decision-1" }, 660_000],
+  [
+    "chat.act",
+    { chatId: "desktop", actionId: "action-1", action: { kind: "stop", turnId: "turn-1" } },
+    30_000,
+  ],
   ["resetSession", { chatId: "chat-1" }, 660_000],
   ["hasSession", { chatId: "chat-1" }, 30_000],
   ["getTimelinePage", { anchor: { kind: "latest" }, limit: 25 }, 30_000],
@@ -934,6 +939,8 @@ describe("RPC receive and observers", () => {
         runQueuedCommand: { snapshot: { schemaVersion: 1, revision: 2, items: [] } },
         retryQueuedTurn: { snapshot: { schemaVersion: 1, revision: 2, items: [] } },
         discardQueuedTurn: { schemaVersion: 1, revision: 3, items: [] },
+        "chat.watch": { ended: "closing" },
+        "chat.act": { status: "accepted" },
         getCoachDecision: { decision: { ...decision, status: "unanswered" } },
         answerCoachDecision: { decision: completedDecision },
         skipCoachDecision: { decision: { ...decision, status: "skipped" } },
@@ -1888,7 +1895,9 @@ describe("disconnect, close, and send bounds", () => {
 
   it("covers every registered method in the deadline cases", () => {
     expect(rpcDeadlineCases.map(([method]) => method).sort()).toEqual(
-      Object.keys(COACH_RPC_METHOD_REGISTRY).sort(),
+      Object.keys(COACH_RPC_METHOD_REGISTRY)
+        .filter((method) => method !== "chat.watch")
+        .sort(),
     );
   });
 

@@ -1,0 +1,6 @@
+{"sqliteVersion":"3.53.4","engine":"fts","component":"agent","event":"coach_timeline_search_ready","ts":"1998-03-03T10:35:02.109Z","level":"debug"}
+{"operation":"admission","kind":"document","result_code":"accepted","byte_bucket":"lt_1_kib","duration_bucket":"lt_10_ms","count_bucket":"1","component":"agent","event":"chat_attachment_operation","ts":"1998-03-03T10:35:02.133Z","level":"info"}
+{"operation":"preprocess","kind":"document","result_code":"ready","byte_bucket":"lt_1_kib","duration_bucket":"lt_1_s","count_bucket":"1","parser_version":"text-utf8-v1","component":"agent","event":"chat_attachment_operation","ts":"1998-03-03T10:35:02.255Z","level":"info"}
+{"turnId":"2fbbac6d-c4e8-4a87-aee3-742c65b594d7","chatId":"desktop","ok":true,"overflowAttempts":0,"timeoutAttempts":0,"rateLimitAttempts":0,"duration_ms":4,"compactions":0,"component":"agent","event":"turn_outcome","ts":"1998-03-03T10:35:02.396Z","level":"info"}
+{"turnId":"b2b1060f-7fab-4f87-b1e0-feeae363fa64","chatId":"desktop","ok":true,"overflowAttempts":0,"timeoutAttempts":0,"rateLimitAttempts":0,"duration_ms":4,"compactions":0,"component":"agent","event":"turn_outcome","ts":"1998-03-03T10:55:02.449Z","level":"info"}
+{"sqliteVersion":"3.53.4","engine":"fts","component":"agent","event":"coach_timeline_search_ready","ts":"1998-03-03T11:25:02.543Z","level":"debug"}

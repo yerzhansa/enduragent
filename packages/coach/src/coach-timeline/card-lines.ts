@@ -3,6 +3,7 @@ import type {
   KnownCoachCard,
   KnownCoachCardResolution,
   SyncProblemCard,
+  WorkoutCard,
   WeekReviewCard,
 } from "@enduragent/coach-contract";
 import type { SessionLine } from "./model-lines.js";
@@ -86,6 +87,18 @@ function syncProblemText(card: SyncProblemCard, timezone: string): string {
   }, so new rides and wellness are not arriving.${last}`;
 }
 
+const WORKOUT_CHANGE = { create: "new", change: "change to", delete: "delete" } as const;
+
+function workoutChangeText(workout: WorkoutCard["workouts"][number]): string {
+  return `${WORKOUT_CHANGE[workout.change]} ${workoutText(workout.name, workout.durationS)} on ${dayText(workout.date)}`;
+}
+
+function workoutCardText(card: WorkoutCard): string {
+  return `The app showed the athlete a card with workout changes to send to intervals.icu: ${card.workouts
+    .map(workoutChangeText)
+    .join("; ")}.`;
+}
+
 function cardText(card: KnownCoachCard, timezone: string): string {
   switch (card.cardType) {
     case "ride-debrief": {
@@ -143,6 +156,8 @@ function cardText(card: KnownCoachCard, timezone: string): string {
       return weekReviewText(card);
     case "sync-problem":
       return syncProblemText(card, timezone);
+    case "workout":
+      return workoutCardText(card);
   }
 }
 
@@ -161,6 +176,17 @@ function resolutionText(resolution: KnownCoachCardResolution): string {
     }
     case "synced-again":
       return "Sync problem: intervals.icu is syncing again.";
+    case "workout-sent":
+    case "workout-canceled": {
+      const list = (sent: boolean) =>
+        resolution.workouts
+          .filter((workout) => workout.sent === sent)
+          .map(workoutChangeText)
+          .join("; ") || "nothing";
+      return `Workout card: the athlete ${
+        resolution.answer === "workout-sent" ? "sent" : "closed"
+      } it. Sent: ${list(true)}. Not sent: ${list(false)}.`;
+    }
   }
 }
 

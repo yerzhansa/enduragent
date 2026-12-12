@@ -175,7 +175,7 @@ export function turnEntryId(turnId: string, attempt: number): string {
 
 const ATTEMPT_BATCH = 8;
 
-async function turnAttempts(
+export async function turnAttempts(
   repository: Pick<CoachTimelineRepository, "readEntriesById">,
   turnId: string,
 ): Promise<CoachTimelineEntry[]> {

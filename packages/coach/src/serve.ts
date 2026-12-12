@@ -101,6 +101,7 @@ export async function runCoachServe(
       athleteHome: input.lifecycle.home.root,
       healthState,
       invocations,
+      desktopChat: input.lifecycle.desktopChat?.({ invocations, recorded: fromDesktop }),
       beforeInvocationDrain: async () => {
         await telegram.stopPolling();
         await telegram.drainPending();

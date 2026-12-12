@@ -5,3 +5,4 @@
 packages/sport-*/SOUL.md text eol=lf
 packages/sport-*/skills/**/*.md text eol=lf
 packages/coach/tests/fixtures/coach-timeline/** -text
+packages/coach/tests/fixtures/old-desktop-home/** -text

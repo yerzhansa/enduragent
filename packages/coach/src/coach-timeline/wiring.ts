@@ -15,7 +15,11 @@ import {
   withSessionLock,
   type ConversationSearchPort,
 } from "@enduragent/engine";
-import { createCoachTimelineRepository, type CoachTimelineStore } from "@enduragent/kernel/store";
+import {
+  createCoachTimelineRepository,
+  type CoachTimelineRepository,
+  type CoachTimelineStore,
+} from "@enduragent/kernel/store";
 import type { createPlanningRequestSourceCleanup } from "../planning-request-source-cleanup.js";
 import { createCoachCards, type CoachCards } from "./cards.js";
 import { routeConversationStore } from "./conversation-router.js";
@@ -34,7 +38,10 @@ import {
 import { chatQueuePath } from "./legacy-files.js";
 import { localDayFormatter } from "./model-lines.js";
 import { TIMELINE_CHAT_ID } from "./records.js";
-import { SqliteConversationStore } from "./sqlite-conversation-store.js";
+import {
+  SqliteConversationStore,
+  type SqliteConversationStoreOptions,
+} from "./sqlite-conversation-store.js";
 import { readTimelinePage } from "./timeline-page.js";
 import { createTimelineSearch } from "./timeline-search.js";
 
@@ -42,6 +49,7 @@ export interface CoachTimelineWiringInput {
   readonly withChatStore: <T>(work: (store: ConversationStorePort) => Promise<T>) => Promise<T>;
   readonly planningCleanup: () => ReturnType<typeof createPlanningRequestSourceCleanup> | undefined;
   readonly onMigrated?: () => void;
+  readonly changed?: SqliteConversationStoreOptions["changed"];
   readonly attachmentCleanup: (
     conversationId: string,
     attachmentIds: readonly string[],
@@ -57,6 +65,7 @@ export interface CoachTimelineWiringInput {
 }
 
 export interface CoachTimelineWiring {
+  readonly repository: CoachTimelineRepository;
   readonly conversation: SqliteConversationStore;
   readonly cards: CoachCards;
   readonly compaction: ConversationCompactionScheduler;
@@ -153,6 +162,7 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
     compaction,
+    changed: input.changed,
   });
   const search = createTimelineSearch({
     store: input.store,
@@ -171,6 +181,9 @@ export async function openCoachTimeline(
   const cards: CoachCards = {
     has: (cardId) => cardWrites.write(() => coachCards.has(cardId), true),
     openCard: (idPrefix) => cardWrites.write(() => coachCards.openCard(idPrefix), null),
+    find: (cardId) => cardWrites.write(() => coachCards.find(cardId), null),
+    postAfterTurn: (turnId, cardId, card) =>
+      writeOnceMoved(() => coachCards.postAfterTurn(turnId, cardId, card), null),
     post: (cardId, card) => writeOnceMoved(() => coachCards.post(cardId, card), undefined),
     resolve: (cardId, resolution) =>
       writeOnceMoved(() => coachCards.resolve(cardId, resolution), undefined),
@@ -287,6 +300,7 @@ export async function openCoachTimeline(
     return result;
   };
   return {
+    repository,
     conversation,
     cards,
     compaction,

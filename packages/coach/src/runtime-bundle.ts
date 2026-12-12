@@ -30,6 +30,7 @@ export class CoachTextUnavailableError extends Error {
 export type RuntimeReplacement = "replaced" | "busy-replying";
 
 export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
+  readonly current: () => RuntimeBundle;
   readonly intentTranslator: IntentTranslationPort;
   readonly coachText: RideVerdictModel & MorningCheckWriterPort & WeekReviewWriterPort;
   readonly engine: CoachEngine;
@@ -78,6 +79,7 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
   };
 
   return {
+    current: () => active,
     intentTranslator: {
       translateIntent: (text, schema, context) =>
         runTurn(

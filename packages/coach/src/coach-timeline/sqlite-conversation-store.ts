@@ -22,6 +22,7 @@ import {
   type TranscriptCompletedTurnInput,
 } from "@enduragent/engine";
 import type { CoachTimelineEntry, CoachTimelineRepository } from "@enduragent/kernel/store";
+import type { ChatPart } from "../desktop-chat/ports.js";
 import { createConversationContextPort } from "./context-port.js";
 import {
   localDayFormatter,
@@ -39,6 +40,7 @@ import {
   MAX_RECORD_BYTES,
   occurredAtOf,
   TIMELINE_CHAT_ID,
+  turnAttempts,
   turnEntryId,
   type TimelineContentRecord,
 } from "./records.js";
@@ -57,6 +59,7 @@ export interface SqliteConversationStoreOptions {
   readonly timezone: () => string;
   readonly now: () => number;
   readonly compaction: CompactionControl;
+  readonly changed?: ((part: ChatPart) => void) | undefined;
 }
 
 class TimelineRecordTooLargeError extends Error {
@@ -98,6 +101,7 @@ export class SqliteConversationStore {
   async refresh(): Promise<void> {
     this.terminalTurnIds = new Set(await this.options.repository.readTerminalTurnIds());
     this.visibleEntries = await this.options.repository.countVisibleEntries();
+    this.options.changed?.({ kind: "everything" });
   }
 
   terminalTurnIdSet(): ReadonlySet<string> {
@@ -337,6 +341,33 @@ export class SqliteConversationStore {
     return this.options.repository.readNewestWithIdPrefix("card", idPrefix);
   }
 
+  async lastEntriesOfTurns(
+    turnIds: readonly string[],
+  ): Promise<ReadonlyMap<string, CoachTimelineEntry>> {
+    const last = new Map<string, CoachTimelineEntry>();
+    if (turnIds.length === 0) return last;
+    const keep = (turnId: string, entry: CoachTimelineEntry) => {
+      if (entry.seq > (last.get(turnId)?.seq ?? 0)) last.set(turnId, entry);
+    };
+    for (const turnId of turnIds) {
+      for (const entry of await turnAttempts(this.options.repository, turnId)) keep(turnId, entry);
+    }
+    const decisions = await this.options.repository.readEntriesFrom(1, [
+      "decision-requested",
+      "decision-continuation-completed",
+    ]);
+    for (const entry of decisions) {
+      const { turnId } = recordOf<{ readonly turnId: string } & TranscriptDecisionRecord>(entry);
+      if (turnIds.includes(turnId)) keep(turnId, entry);
+    }
+    return last;
+  }
+
+  async lastEntryAt(atMs: number): Promise<CoachTimelineEntry | undefined> {
+    const position = { occurredAtMs: atMs + 1, seq: 0 };
+    return (await this.options.repository.readVisibleBefore(position, 1))[0];
+  }
+
   private async newestRequest() {
     const repository = this.options.repository;
     const state = await repository.readContextState();
@@ -392,7 +423,7 @@ export class SqliteConversationStore {
         : record.kind === "turn-completed" || record.kind === "turn-interrupted"
           ? await this.nextTurnEntryId(record.turnId)
           : entryIdOf(record);
-      if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return false;
+      if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return undefined;
       const [seq] = await repository.insertEntries([
         {
           id,
@@ -411,8 +442,10 @@ export class SqliteConversationStore {
           updatedAtMs: this.options.now(),
         });
       }
-      return true;
+      return seq;
     });
-    if (inserted) this.visibleEntries += 1;
+    if (inserted === undefined) return;
+    this.visibleEntries += 1;
+    this.options.changed?.({ kind: "items", seq: inserted });
   }
 }

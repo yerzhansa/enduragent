@@ -199,6 +199,8 @@ export function CoachCard(props: { readonly view: CoachCardView }): ReactElement
       return <WeekReview view={props.view} card={card} />;
     case "sync-problem":
       return <SyncProblem view={props.view} card={card} />;
+    case "workout":
+      return null;
     default: {
       const exhaustive: never = card;
       return exhaustive;

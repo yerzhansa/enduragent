@@ -77,16 +77,18 @@ export interface ChatWatchParams {
   readonly chatId: "desktop";
 }
 
-/** Every event has the number after the one before it. `epoch` is new at each coach process start. */
+/** Each watch counts for itself: every change has the number after the one before it. `epoch` is new at each coach process start. */
 export type ChatWatchEvent =
   | { readonly kind: "state"; readonly epoch: string; readonly seq: number; readonly state: ChatState }
   | { readonly kind: "change"; readonly epoch: string; readonly seq: number; readonly change: ChatChange }
   /** Every 15 seconds. `seq` is the number of the last change, so it also shows a miss. */
-  | { readonly kind: "tick"; readonly epoch: string; readonly seq: number };
+  | { readonly kind: "tick"; readonly epoch: string; readonly seq: number }
+  /** Nothing could be read yet. The feed tries again by itself, and a `state` ends this (B09b). */
+  | { readonly kind: "failed" };
 
-/** The request ends only when the coach process closes. */
+/** The request ends when the coach process closes, or when the same connection opens a new watch. */
 export interface ChatWatchResult {
-  readonly ended: "closing";
+  readonly ended: "closing" | "replaced";
 }
 
 export interface ChatState {
@@ -100,26 +102,35 @@ export interface ChatState {
   readonly sending: SendingState;
   readonly question: OpenQuestion | null;
   readonly workout: WorkoutCardView | null;
-  readonly plan: ListPlansResult;               // Plan Changes, choice for today, Plan creation
+  readonly plan: ChatPlan | null;               // Plan Changes, choice for today, Plan creation
   readonly planPlaces: readonly PlanPlace[];    // one for each Plan Change and choice for today in `plan`
-  readonly composer: ChatAttachmentComposerReadModel;
+  readonly composer: ChatAttachmentComposerReadModel | null;
   readonly waitingCards: readonly WaitingCard[]; // oldest first
+  readonly unread: readonly ChatStatePart[];    // the parts that could not be read, see "A part that cannot be read"
 }
+
+export type ChatStatePart = "day" | "queue" | "workout" | "composer" | "plan" | "waiting-cards";
 
 export type WaitingItem =
   | {
       readonly kind: "message";
-      readonly queuedMessageId: string;
       readonly submissionId: string;
       readonly text: string;
       readonly attachments: readonly ChatAttachmentReference[];
       readonly answersQuestionId: string | null;
     }
-  | { readonly kind: "option"; readonly queuedMessageId: string; readonly questionId: string };
+  | { readonly kind: "option"; readonly questionId: string };
+
+/** A message that left `waiting` because its reply runs or stopped. It shows above that reply (B04, B05). */
+export interface ReplyMessage {
+  readonly messageId: string;
+  readonly text: string;
+  readonly attachments: readonly ChatAttachmentReference[];
+}
 
 export interface RunningReply {
   readonly turnId: string;
-  readonly messageIds: readonly string[];
+  readonly messages: readonly ReplyMessage[];
   readonly text: string;
   readonly activity: "thinking" | "reading-data" | "checking-plan" | "preparing-workout";
   readonly stopError: boolean;                  // "Couldn't stop the reply. Press Stop again."
@@ -127,7 +138,7 @@ export interface RunningReply {
 
 export interface StoppedReply {
   readonly turnId: string;
-  readonly messageIds: readonly string[];
+  readonly messages: readonly ReplyMessage[];
   readonly reason: "stopped" | "app-closed" | AgentErrorKind;   // picks the notice text (B12)
 }
 
@@ -135,18 +146,38 @@ export interface StoppedReply {
 export type SendingState =
   | { readonly kind: "ready"; readonly capReachedUsd: number | null }  // not null: the limit only warns
   | { readonly kind: "no-ai" }
-  | { readonly kind: "ai-refused"; readonly failure: AgentErrorKind; readonly provider: LlmProvider }
+  | { readonly kind: "ai-refused"; readonly failure: HeldTurnFailureKind; readonly provider: LlmProvider }
   | { readonly kind: "spend-cap"; readonly capUsd: number; readonly opensAt: string };
 
 export interface OpenQuestion {
   readonly questionId: string;
   readonly entrySeq: number;
   readonly answer: "open" | "option-waiting" | "message-waiting";
+  readonly optionId: string | null;             // the option that was clicked, also after a restart (B41)
 }
+
+/** What the cards need from `plan.list`. The whole list can be many MB. */
+export interface ChatPlan extends Pick<ListPlansResult, "calendarConnected" | "changesPaused" | "creation"> {
+  readonly active: Omit<NonNullable<ListPlansResult["active"]>, "supportingEventCandidates"> | null;
+  readonly pending: readonly PlanChangeModel[];  // whole, because the card shows every workout (B30, B31)
+  readonly decided: readonly DecidedPlanChange[];
+}
+
+/** One line in the conversation. Its full list of workouts is read when the athlete opens it. */
+export interface DecidedPlanChange
+  extends Pick<PlanChangeModel, "changeId" | "title" | "intent" | "resultRevisionNumber" | "undo" | "receipt"> {
+  readonly status: "applied" | "cancelled" | "superseded" | "stale";
+  readonly changedWorkouts: number;
+  /** The row of a change of one workout, and the rows of other races. No steps. */
+  readonly shortDiff: readonly { readonly before: ShortWorkout | null; readonly after: ShortWorkout | null; readonly keptEdit: boolean }[];
+  readonly eventSource: PlanChangeEventSource | null;
+}
+
+export type ShortWorkout = Pick<PlanChangeWorkout, "name" | "kind" | "date" | "minutes" | "supportingEventId">;
 
 /** Where a Plan Change stands, see "The place of a card". null is the end, 0 is before the first entry. */
 export interface PlanPlace {
-  readonly changeId: string;
+  readonly changeId: string | null;             // null: the choice for today, which has no change yet
   readonly afterSeq: number | null;
 }
 
@@ -163,8 +194,9 @@ export interface WorkoutCardView {
   readonly workouts: readonly WorkoutCardItem[];
   readonly state:
     | { readonly kind: "updating" }                                    // B21, the old Send is off
-    | { readonly kind: "ready"; readonly note: "none" | "changed" | "day-changed"
-          | "not-connected" | "unreachable" }                          // 3, 3f, 3g, 3g'
+    | { readonly kind: "ready"; readonly note: "none" | "changed" | "not-connected" | "unreachable" } // 3, 3g, 3g'
+    | { readonly kind: "ready"; readonly note: "day-changed";          // 3f names the workouts that are new on the day
+          readonly newOnDay: readonly { readonly date: string; readonly name: string; readonly durationSeconds: number | null }[] }
     | { readonly kind: "sending"; readonly done: number }              // 3a
     | { readonly kind: "partial"; readonly done: number }              // 3d
     | { readonly kind: "unsure"; readonly cause: "answer-lost" | "app-closed" } // 3e, 3i
@@ -188,20 +220,35 @@ export interface WorkoutFacts {
   readonly steps: readonly WorkoutStepView[];                          // a repeat holds its steps (FR-016)
 }
 
+export type WorkoutStepView =
+  | {
+      readonly kind: "step";
+      readonly seconds: number;
+      readonly intent: "warmup" | "work" | "recovery" | "cooldown" | "steady";
+      readonly target:
+        | { readonly kind: "steady"; readonly unit: "watts" | "percent_ftp"; readonly low: number; readonly high: number }
+        | { readonly kind: "ramp"; readonly unit: "watts" | "percent_ftp"; readonly from: number; readonly to: number }
+        | { readonly kind: "free" }
+        | { readonly kind: "max" };
+      readonly cadenceRpm: { readonly low: number; readonly high: number } | null;
+    }
+  | { readonly kind: "repeat"; readonly times: number; readonly steps: readonly WorkoutStepView[] };
+
 /** A change carries the new value, never a difference. Reply text is the one exception. */
 export type ChatChange =
   | { readonly kind: "items"; readonly upsert: readonly TimelinePageItem[] }
-  | { readonly kind: "erased"; readonly state: ChatState }             // Delete history
+  | { readonly kind: "erased"; readonly state: ChatState }             // Delete history, and the end of the move of old conversations
   | { readonly kind: "queue"; readonly waiting: readonly WaitingItem[]; readonly stopped: StoppedReply | null;
       readonly sending: SendingState; readonly question: OpenQuestion | null }
   | { readonly kind: "reply"; readonly reply: RunningReply | null }
   | { readonly kind: "reply-text"; readonly turnId: string; readonly from: number; readonly text: string }
   | { readonly kind: "workout"; readonly workout: WorkoutCardView | null }
   /** Also sent when a place changes: a reply starts, stops, is stored or is discarded. */
-  | { readonly kind: "plan"; readonly plan: ListPlansResult; readonly planPlaces: readonly PlanPlace[] }
-  | { readonly kind: "composer"; readonly composer: ChatAttachmentComposerReadModel }
+  | { readonly kind: "plan"; readonly plan: ChatPlan | null; readonly planPlaces: readonly PlanPlace[] }
+  | { readonly kind: "composer"; readonly composer: ChatAttachmentComposerReadModel | null }
   | { readonly kind: "waiting-cards"; readonly waitingCards: readonly WaitingCard[] }
-  | { readonly kind: "day"; readonly today: string };
+  | { readonly kind: "day"; readonly today: string }
+  | { readonly kind: "unread"; readonly unread: readonly ChatStatePart[] };
 ```
 
 The window turns this into words and places. It never decides anything from it:
@@ -212,15 +259,16 @@ The window turns this into words and places. It never decides anything from it:
 
 **The place of a card.** Two kinds of cards exist:
 
-- The workout card gets entries in the conversation, like the daily cards. `packages/coach-contract/src/coach-card.ts` has five card types today and none for a workout. Part A adds the card type `workout` with the id `card:workout:<setId>`, and the results `workout-sent` and `workout-canceled`. A result holds the name, date and duration of each workout and whether it was sent, because the set itself is gone when the next one starts. `card-records.ts`, `card-lines.ts` and `cards.ts` in `packages/coach/src/coach-timeline/` save them and write the line that the Coach reads.
-- A Plan Change and a choice for today have no entry of their own, and they do not get one. Their cards come from `state.plan`. A Plan Change needs no second copy that Delete history would have to keep in step.
+- The workout card gets entries in the conversation, like the daily cards. `packages/coach-contract/src/coach-card.ts` has five card types today and none for a workout. Part A adds the card type `workout` with the id `card:workout:<setId>`, and the results `workout-sent` and `workout-canceled`. A result holds the change (new, changed or deleted), name, date and duration of each workout and whether it was sent, because the set itself is gone when the next one starts. `card-records.ts`, `card-lines.ts` and `cards.ts` in `packages/coach/src/coach-timeline/` save them and write the line that the Coach reads.
+- A Plan Change and a choice for today have no entry of their own, and they do not get one. Their cards come from `state.plan`. A change in `decided` with no place in `planPlaces` was taken out by Delete history: it gets no card, and is there only to work out the other races. A Plan Change needs no second copy that Delete history would have to keep in step.
 
 A card that a reply made stands directly after that reply: message, reply, card (B20, B30). The time alone cannot do this. The card is made during the reply, and the turn gets its time only when the reply ends, so by time the card would stand above the message. So both cards keep the turn id:
 
 | Card | Where the turn id is | How it gets its place |
 | --- | --- | --- |
 | Workout | In the record of the set, from the reply that made the set. A later change of the set does not move the card. | The entry is posted after the turn is stored, with the time of the turn's last entry. Pages are ordered by time and then by number, so the entry stands after the turn on every page and after a restart. |
-| Plan Change, choice for today | In the id of its preview command. `planning_command` already links that id to the change, so no migration is needed. | The coach process gives its place in `planPlaces`. The window does not work it out from the time. |
+| Plan Change | In the id of its preview command. `planning_command` already links that id to the change, so no migration is needed. | The coach process gives its place in `planPlaces`. The window does not work it out from the time. |
+| Choice for today | None. No reply makes it, and it has no change id until the athlete picks a workout. | In `planPlaces` with `changeId: null`, after the last entry before its day started, as today. |
 
 A turn's last entry is the last one in the conversation with its turn id: the turn, the stopped turn, the question that it asked, or the reply to an option. After Retry this is the new reply, so the card moves down with it.
 
@@ -290,19 +338,38 @@ These go, because only the old Chat used them: `enqueueChatMessage`, `getChatQue
 stateDiagram-v2
   [*] --> Loading: Chat opens
   Loading --> Current: state
+  Loading --> Failed: failed
+  Failed --> Current: state
+  Failed --> Loading: Try again
   Current --> Current: change, seq + 1
   Current --> Reading: seq does not follow,<br/>or another epoch, or 40 s silence
   Current --> Reading: connection closed
   Reading --> Current: state
 ```
 
-- The window reads the state again by closing the request and opening a new one. There is no second way to read.
+- The window reads the state again by opening a new `chat.watch` on the same connection. There is no second way to read. The coach process ends the old watch first, with `{ended: "replaced"}`. After that no change from the old watch can arrive. The new watch starts with the full state and its own numbering. The window does not abort the old request, because the client ends the whole connection when a request is aborted, and a running sync would fail with it.
+- A window that gets `replaced` for a watch that it already left does nothing. It does not open a third one. Each connection has its own watch, so two windows do not end each other's.
 - The stores are asynchronous, so the state and its number cannot be read in one step. The feed notes the number, starts to hold changes for this window, reads every part of the state, sends the state with the noted number, and then sends the held changes. This is safe because a change carries the whole new value, and `reply-text` carries its start position.
 - The feed and the sender read the active bundle directly. They do not read through `createReconfigurableRuntimeBundle` (`packages/coach/src/runtime-bundle.ts`): each read there waits while a config change waits, and the config change waits for the running reply. A window that opens in that time would stay on Loading until the reply ends.
 - `composition.ts` builds a new conversation store for each bundle. The feed must listen to each new one.
-- The server sends at most 1 MiB that the window has not read (`MAX_PAYLOAD_BYTES` in `packages/coach/src/daemon/rpc-server.ts`). If the window is too slow, the feed drops changes for it and sends a full state next. The state stays small, because it has one page of at most 266,240 bytes.
+- The server sends at most 1 MiB that the window has not read (`MAX_PAYLOAD_BYTES` in `packages/coach/src/daemon/rpc-server.ts`). If the window is too slow, the feed drops changes for it and sends a full state next. The state stays small: one page of at most 266,240 bytes, the waiting Plan Changes, and one line for each decided one. A Plan with 300 decided changes of about 130 KB each gives a state of 246 KB.
+- **A part that cannot be read** never empties the Chat (C-005). The feed names it in `unread`, keeps its last value, or `null` or an empty list if there is none, and logs the error once until the part can be read again. Every other part still shows. With no `composer` the text box still works, and only adding files is off. The waiting cards come from `queue`, `workout` and `plan`. While one of these cannot be read, `waiting-cards` is in `unread` too, because a card can be missing. The window says so, and never shows an unread part as empty (part F). The feed reads the part again at each `rest`, so at the latest at the next tick. A part that would make the state larger than 1,000,000 bytes counts as a part that cannot be read, and the log gets its name and size, never its content.
+- **Nothing can be read**: the messages themselves, or the state of the move of old conversations. A state that is over 1,000,000 bytes without the parts that can be left out is the same case. The window must not stay on Loading for ever. A watch that has sent no state yet sends `failed`, with no reason in it. The window then shows board B09b, and **Try again** opens a new `chat.watch`. A watch that already sent a state sends nothing: the window keeps what it shows until the next full state. When such a window opens a new watch and gets `failed`, it keeps its old state too. The feed tries again by itself after 1, 2, 4 and 8 seconds, and then once in 15 seconds. It waits the same times while a window does not read. When the connection has sent its waiting data, the window gets the full state at once.
+- **See what changed** on a decided Plan Change needs its full list of workouts, which is not in the state. `plan.list` cannot give it safely: over 1 MiB its answer closes the connection, today already. So part E adds a request that reads one Plan Change by its id, and makes `plan.list` lighter.
 - `B09` is the Loading state. Text can be typed and sent there: it goes to the outbox.
-- A change is sent after the save, never before. Each store reports its own saves: `insert` in the timeline store, `commit` in the queue store, `save` in the workout store, and the end of each Plan command. So cards from other writers show at once (FR-028).
+- A change is sent after the save, never before. The stores report their own saves: `insert` in the timeline store, `commit` in the queue store and `save` in the workout store. So cards from other writers show at once (FR-028).
+- The feed also looks again at the queue, the workout, the Plan, the day and the waiting cards after each new entry, after each request of any window, when a reply starts or ends, and at each tick. It sends only what differs. So a Plan command, a new key or a new spend limit needs no signal of its own. A tick sends no change when nothing changed.
+- The look at each tick is only a safety net, and a new card must show within 2 seconds (FR-028). So everything that creates or changes a card outside a request must save an entry or give a signal. Local midnight and a Plan creation that the Coach opens or changes give `rest`.
+
+The signals (`ChatSignals` in `packages/coach/src/desktop-chat/ports.ts`), each given after the save:
+
+| Signal | Meaning | Given by |
+| --- | --- | --- |
+| `items` with a `seq` | This entry is new. `rest` follows by itself. | The timeline store, at each insert |
+| `reply` | The running reply changed. `rest` follows by itself when more than its text changed: at its start, at a new activity and at its end. | The sender (part B) |
+| `composer` | The draft, its files or what the AI accepts changed | The server after a request for the draft, and the sender when a send empties the draft (part B) |
+| `rest` | Look again at the day, the queue, the workout, the Plan and the waiting cards, and send only what differs | The server after each request, midnight, a Plan creation of the Coach, each save of the queue (B), each save of the workout set (D), each Plan Change check in a reply (E) |
+| `everything` | The entries are not what they were. The window gets a full state as `erased`. | The end of the move of old conversations, and Delete history. It also comes at each start of the coach process, so a listener reads `ports.migration()` to know if the move is done. |
 - `chat.watch` is a request with notifications, like `chat` today, because the client closes the connection on a notification that has no open request (`handleNotification` in `packages/coach-client/src/client.ts`). It does not run through the invocation coordinator. Shutdown ends it first. Otherwise the close in `rpc-server.ts` would wait for it for ever, because it waits for every open request.
 
 Model: `WindowShowsTheTruth`, `WindowCatchesUp`.
@@ -409,7 +476,8 @@ Model: `OneReplyAtATime`, `RepliedAtMostOnce`, `InOrder`, `WaitingGoes`, `QuitNe
 ### Who else writes to this conversation
 
 - **Telegram does not.** The bot uses the same engine (`desktop-telegram-runtime.ts`), but its chats are `telegram:<id>` with their own files (`coach-timeline/conversation-router.ts`). The RPC server refuses requests for `telegram:` chats. It shares the AI, the spend limit, the Plan and the memory. A Telegram message can use up the daily limit or change the Plan; both reach Chat through the feed.
-- **The npm command line does not.** Its chats are `cli:<name>`.
+- **The npm command line does not.** `cycling-coach` and its copy `enduragent` start their own engine in `packages/core/src/run-binary.ts`, with the chat `cli`. They do not contain `packages/coach`.
+- **The terminal program of this repository does not.** `packages/coach/src/enduragent.ts` has the chats `cli:<name>` in this coach process. It is not published, and the desktop app cannot start it.
 - **These do:** the daily cards (`packages/coach/src/proactive-cards/`), the answer to a card, Delete history, and the one-time import of old files. They write timeline entries. They never touch the queue, so they cannot start or stop a reply.
 
 ## 4. Workouts
@@ -430,7 +498,7 @@ export interface WorkoutToolPolicyPort {
 - If the host gives no port for the review card, `review-card` works as `none`. A chat may get `direct-with-confirmation` only if the host asks before every write in that chat. `requiresConfirmation` is false for `desktop` and `cli`, so today that means `telegram:` chats. For another chat the engine throws when the reply starts, before any AI call.
 - A `review-card` reply streams, as Chat does today, and an ordinary reply is one AI call. The engine checks a reply after it was written, and only in these cases: the workout tool was refused or failed, the Coach read the waiting set and prepared nothing, or the reply names a card, a calendar or intervals.icu. A reply that sent a Plan change is not checked for a workout claim. The word list is fixed and can miss a word form. It only decides if there is a check, not the result. A check gets at most 20 seconds, and the call that makes the card ends 10 seconds before the time limit of the reply, so the reply is saved if a call fails. If the check fails, gives no answer in time or is unclear, the reply stays as it is, unless the workout tool was refused or failed in that reply. A correction is added below the text that the athlete already saw, in the language of the reply. A false claim that names none of these and used no workout tool is not found. It cannot send anything, because only a click on the card does. The terminal and the npm bot still hold the text and check every reply.
 - If the athlete names no day, the Coach uses today and says the date (US 2.1).
-- `desktop` is always `review-card`, with or without a key. The desktop bot keeps its tools and `ConfirmationGate`. The npm package passes no policy and behaves as today.
+- `desktop` is always `review-card`, with or without a key. The desktop bot keeps its tools and `ConfirmationGate`. The npm package passes no policy and behaves as today. No shipped app has a `cli` chat in this coach process, so these chats get `none`. The terminal program of this repository then has no workout tools when the new Chat is on.
 - The same mode picks the prompt text (`mutationGuidance` and `staticRuleBlocks` in `system-prompt.ts`) and the value for `templateHashForChat`. The three must not be chosen separately.
 - `composition.ts` sets no `workoutPreparation` today, and `requiresConfirmation` returns false for `desktop`. So the Coach's direct tools in Chat write at once today. The new mode takes them away. The desktop bot keeps its confirmation. A test fails if the `desktop` set has any tool from the `replacesTools` list (C-008).
 
@@ -653,13 +721,18 @@ The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 | `packages/engine/src/index.ts`, `coach-agent.ts`, `coach-decision-tool.ts` | +90 |
 | `rpc.ts`, `rpc-server.ts`, `client.ts`, `composition.ts`, `delete-history.ts` | +120 |
 | Saved in part A: one case for the requests that send reply events | −50 |
-| **Total** | **1,470** of 1,500 |
+| `rpc.ts`, `rpc-server.ts`, `call-timeouts.ts`, `composition.ts`: the request that reads one Plan Change, part E | +14 |
+| **Total** | **1,484** of 1,500 |
 
-The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,520.
+These are the numbers of the plan. The measured size is larger, see below.
+
+The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,534.
 
 **The saving.** `rpc-server.ts` has the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeat the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` already share. When part A moves them to `chat-rpc.ts`, the two requests join that case. This takes out 56 lines; the plan counts 50. Part I removes these requests later, so it gives back less.
 
-`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 30 free lines.
+`wire.ts`, `ports.ts` and the new lines of `composition.ts` did not fit in the free lines. So part A also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. This takes out 190 lines. `daemon-rpc-failures.test.ts` checks that every method still gives the same error. The growth after part A is 1,006 lines, with the fixes of its reviews. Of these, 30 are the empty versions of `sender.ts`, `actions.ts` and `start.ts`, which part B replaces, and 42 come from the move of the tool assembly in part C. The moved code makes the tools of every kind, not only the workout tools, so these 42 count.
+
+`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, `plan.ts`, both `chat-rpc.ts` files, and each file that has a few lines of the feed or its connection: `wiring.ts`, `attachment-composer-operations.ts`, `serve.ts`, `local-runner.ts`, `runtime-bundle.ts`, `call-timeouts.ts` and the `index.ts` of the contract. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. The types of the workout card in `desktop-chat.ts` are such work: 115 lines. Part A owns the test and every allowance. Part D changes no file on the list, because part A connects its module. Part E changes a few lines of listed files for the request that reads one Plan Change, and these lines count. Neither part changes the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so the total is over the plan: 1,006 now, 1,622 after part B, and 1,636 with part E (`plan.md`).
 
 **The recheck and Remove** (section 3 and "The outbox") came after the table. They add 30 lines in part B. The size test counts 26 of them:
 
@@ -670,9 +743,9 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 | `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
 | `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
 
-This is more than the lines that are free after part A. So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The total is then 1,496 of 1,500. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
+So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The total is then 1,622, which is 122 over the limit, and 1,636 with the 14 lines of part E. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
 
-The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,220. This is an estimate.
+The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,390. This is an estimate.
 
 ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 230, and the tool policy about 120.
 

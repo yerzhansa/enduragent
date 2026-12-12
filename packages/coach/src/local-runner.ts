@@ -28,6 +28,7 @@ export interface LocalCoachLifecycle {
     PlanCreationOperations &
     PlanChangeRpcOperations;
   readonly spendMeter: SpendMeterService;
+  readonly desktopChat?: LocalCoachComposition["desktopChat"];
   readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   readonly listener: WriterProtocolListener;
   startInitialRefresh(): Promise<void>;
@@ -121,6 +122,7 @@ export async function withLocalCoach<T>(
                 engine: publishedLifecycle.engine,
                 operations: publishedLifecycle.operations,
                 spendMeter: publishedLifecycle.spendMeter,
+                desktopChat: publishedLifecycle.desktopChat,
                 confirmations: publishedLifecycle.confirmations,
                 listener: context.listener,
                 startInitialRefresh: () => publishedLifecycle.startInitialRefresh(),
