@@ -1,5 +1,24 @@
 # @enduragent/coach-contract
 
+## 0.5.0
+
+### Minor Changes
+
+- 855fb58: User-facing: When your AI key is rejected, has no credit, or can't use the chosen model, Coach says which and how to fix it, and keeps your message waiting.
+  User-facing: The waiting message sends by itself once you switch AI or edit the key, also after you restart the app.
+
+  ADR-0095 Slice 4. An auth, billing or model failure on a turn the model never accepted releases the queue claim and stores an `ai-failed` hold (error kind, provider, and a fingerprint of the AI access) on the chat queue file, instead of `retryRequired`. The hold clears when the access fingerprint changes, turns into `no-ai` when the AI is disconnected, and a billing hold is rechecked once when the athlete returns from adding credit. The classifier maps a provider's model 404, Anthropic's low-credit 400 and `insufficient_quota` to the right kind. `coach_reply_finished` gains `error_kind` on failed replies.
+
+- 3f2963d: User-facing: When your OpenRouter account has no credits, or your credits run out, Coach offers OpenRouter's free model and keeps your message waiting until you choose.
+  User-facing: After you choose the free model, a quiet note says so and offers Add credits; if OpenRouter's privacy settings block free models, Coach says how to allow them.
+
+  ADR-0095 Slice 5. `decideOpenRouterFreeRoute` now offers the free model to a paid account whose credits ran out (Option A) and takes the stored consent with the credit status it was given under, so only a never-paid account buying credits ends it. Main stores that consent per OpenRouter key (a key fingerprint in `openrouter-free-route.json` in the app's user data), forgets it on a new key, a disconnect, or a return from the credits page for an account that had paid before, and sends a non-persisted `free_route` flag on every runtime configuration. The daemon routes the chat, summary and memory models through `openrouter/free` only while that flag is set, which also changes the AI access fingerprint so a held billing message is released. The renderer re-reads the credit status at start and on every window focus while OpenRouter is the active AI. `free_model_offered` and `free_model_used` now have emitters.
+
+- 38f3380: User-facing: A message you send before choosing an AI now waits in Coach with a note, and sends by itself once you connect an AI.
+  User-facing: While the coach writes, Coach now says "Coach is replying…".
+
+  ADR-0095 Slice 3. The daemon chat queue gets a typed `no-ai` hold (queue file v3, reads v2), refuses to claim or call a model while no AI is saved, and clears the hold and sends once an AI is configured. `message_sent` moves from the renderer's enqueue tap to the daemon, fired once per queued message at its first accepted turn and recorded as `sentRecorded` so Retry and restart never count it twice. The Coach timeline shows the waiting message with a local ai-needed card (Boards 3, 3b, 3c), and the Setup card's Coach AI row points to it so there is one place to choose an AI.
+
 ## 0.4.4
 
 ### Patch Changes
