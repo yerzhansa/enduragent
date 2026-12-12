@@ -1,5 +1,6 @@
 import type { ResolvedCs } from "@enduragent/kernel/reference/cs-resolution";
 import type { LanguageResolution } from "@enduragent/i18n";
+import type { TurnBudget } from "./turn-budget.js";
 import { EMPTY_PROVENANCE, type SourceProvenance } from "../provenance.js";
 import type {
   CoachDecisionReadModel,
@@ -34,6 +35,10 @@ export interface TurnPlanIntakeRecord {
   patch: PlanIntakePatch | null;
 }
 
+export interface TurnReplyRecord {
+  limits: { readonly signal: AbortSignal; readonly budget: TurnBudget } | null;
+}
+
 export interface TurnContext {
   readonly language: LanguageResolution;
   readonly resolvedCs: ResolvedCs | null;
@@ -52,6 +57,7 @@ export interface TurnContext {
   readonly planReference: TurnPlanReferenceRecord;
   readonly planHandoff: TurnPlanHandoffRecord;
   readonly planIntake: TurnPlanIntakeRecord;
+  readonly reply: TurnReplyRecord;
 }
 
 const TURN_CONTEXT_BRAND = Symbol("turn-context");
@@ -91,6 +97,7 @@ export function createTurnContext({
     planReference: { selection: null },
     planHandoff: { suggestion: null },
     planIntake: { patch: null },
+    reply: { limits: null },
   };
   return ctx;
 }

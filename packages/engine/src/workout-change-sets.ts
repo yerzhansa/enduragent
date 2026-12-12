@@ -15,6 +15,7 @@ export type PreparedChange =
       readonly date: string;
       readonly name: string;
       readonly durationSeconds: number;
+      readonly requestedDurationSeconds?: number;
       readonly description: string;
       readonly effort: string;
       readonly structure: JsonValue | null;
@@ -25,6 +26,7 @@ export type PreparedChange =
       readonly kind: "edit";
       readonly eventId: number;
       readonly patch: WorkoutPatch;
+      readonly requestedDurationSeconds?: number;
       readonly reviewStructure?: JsonValue;
     }
   | { readonly kind: "delete"; readonly eventId: number };
@@ -115,5 +117,6 @@ export interface WorkoutPreparationCapability {
   readonly replacesTools: readonly string[];
   createTool(
     submit: (preparation: Preparation, options: unknown) => Promise<PreparationResult>,
+    options?: { readonly askedDuration: boolean },
   ): ToolRegistration;
 }

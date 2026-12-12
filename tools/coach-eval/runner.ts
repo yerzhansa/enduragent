@@ -1,4 +1,4 @@
-import { createCoachEngine, type ModelTransport } from "@enduragent/engine";
+import { createCoachEngine, type EngineHostPorts, type ModelTransport } from "@enduragent/engine";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import { RUNS_PER_KIND, type EvalCase } from "./cases.js";
 import { evaluateTurn, type CheckResult } from "./checks.js";
@@ -26,6 +26,7 @@ export interface RunContext {
   readonly meter: SpendMeter;
   readonly judge: Judge | undefined;
   readonly transport?: ModelTransport;
+  readonly adaptPorts?: (ports: EngineHostPorts, recorder: CaseRecorder) => EngineHostPorts;
 }
 
 async function runTurns(
@@ -46,7 +47,8 @@ async function runTurns(
   });
   const chatId = CHAT_IDS[evalCase.channel];
   try {
-    const engine = createCoachEngine({ sport: cyclingSport, ports: harness.ports });
+    const ports = context.adaptPorts?.(harness.ports, recorder) ?? harness.ports;
+    const engine = createCoachEngine({ sport: cyclingSport, ports });
     try {
       for (const turn of evalCase.turns) {
         recorder.startTurn();

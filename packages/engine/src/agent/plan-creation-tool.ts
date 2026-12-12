@@ -63,7 +63,7 @@ const openedIn = new WeakSet<TurnContext>();
 export function createPlanCreationTool(input: { readonly planCreation: PlanCreationPort }) {
   return tool({
     description:
-      "Open Plan creation on the Coach page of the athlete's Enduragent desktop app. It opens with three inputs, the goal, the usual week and anything to plan around, then shows a live Draft the athlete reviews and activates; nothing is saved before that. Call it with no arguments whenever the athlete asks, in any words, for a training plan, a new or different Plan, or to build, make, start or replace one. Do not write a plan, a plan outline or sample weeks yourself. After status opened, say in one short sentence that Plan creation is open below; never say a Plan was made, saved, changed or sent. After status unavailable, say Plans are made on the Coach page of the Enduragent desktop app, with /plan.",
+      "Open Plan creation on the Coach page of the athlete's Enduragent desktop app. It opens with three inputs, the goal, the usual week and anything to plan around, then shows a live Draft the athlete reviews and activates; nothing is saved before that. Call it with no arguments whenever the athlete asks, in any words, for a training plan, a new or different Plan, or to build, make, start or replace one. Do not write a plan, a plan outline or sample weeks yourself. After status opened, say in one short sentence that Plan creation is open below; never say a Plan was made, saved, changed or sent. After status unavailable, say Plans are made in the Enduragent desktop app: ask in Chat or use Calendar.",
     inputSchema: zodSchema(z.object({}).strict()),
     execute: async (_input: Record<string, never>, options: unknown) => {
       const context = getTurnContext(options);
