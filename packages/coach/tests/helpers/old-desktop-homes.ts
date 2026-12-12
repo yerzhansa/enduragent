@@ -44,11 +44,16 @@ export async function firstState(chat: DesktopChat | undefined): Promise<ChatSta
   return state;
 }
 
-export async function openOldDesktopHome(name: OldDesktopHome, newChat = "1") {
+export async function openOldDesktopHome(
+  name: OldDesktopHome,
+  newChat = "1",
+  options: { readonly reply?: Reply; readonly backgroundJobs?: boolean } = {},
+) {
   const { home, remove } = copyOldDesktopHome(name);
-  const coach = await openCoach(home, noReply, {
+  const coach = await openCoach(home, options.reply ?? noReply, {
     env: { ENDURAGENT_NEW_CHAT: newChat },
     now: () => Date.parse("1998-03-03T10:30:00.000Z"),
+    backgroundJobs: options.backgroundJobs ?? false,
   });
   const invocations = createInvocationCoordinator();
   const chat = coach.desktopChat?.({ invocations, recorded: (target) => target });

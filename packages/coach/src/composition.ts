@@ -151,6 +151,7 @@ import {
   createChatAttachmentTurns,
   createChatSignals,
   createDesktopChat,
+  signalledPlanCreation,
   type DesktopChat,
 } from "./desktop-chat/wire.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
@@ -1035,7 +1036,10 @@ export async function createLocalCoachComposition(
         coachDecisions: conversationStore,
         planningRead: coachPlanningRead(planningReadService),
         conversationSearch: timeline.conversationSearch,
-        planCreation: desktop.planCreationPort(planCreationOperations, randomUUID),
+        planCreation: signalledPlanCreation(
+          desktop.planCreationPort(planCreationOperations, randomUUID),
+          chatSignals,
+        ),
         secrets: { resolve: resolveSecretRef },
         platform: {
           legacyClient,

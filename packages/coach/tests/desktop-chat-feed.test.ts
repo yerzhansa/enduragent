@@ -7,7 +7,9 @@ import {
 } from "@enduragent/coach-contract";
 import { createChatFeed, type ChatFeed } from "../src/desktop-chat/feed.js";
 import { createChatStateReader } from "../src/desktop-chat/state.js";
+import { createDesktopChat } from "../src/desktop-chat/wire.js";
 import { replyCommandId } from "../src/desktop-chat/waiting.js";
+import { createSyncProblems } from "../src/proactive-cards/sync-problem.js";
 import {
   changeIdAt,
   desktopChatPorts,
@@ -233,6 +235,47 @@ describe("the feed of the desktop Chat", () => {
       },
       { kind: "waiting-cards", waitingCards: [{ seq: 1, card: "morning-check" }] },
     ]);
+  });
+
+  it("the card of a background job and its end are each sent before the next tick", async () => {
+    const job = createSyncProblems({
+      store: h.store,
+      cards: h.cards,
+      credentialRejected: () => true,
+    });
+    const window = open();
+    await settle();
+    await job.failed(h.now.ms);
+    await settle();
+    expect(changesOf(window.events).at(-1)).toEqual({
+      kind: "waiting-cards",
+      waitingCards: [{ seq: 1, card: "sync-problem" }],
+    });
+    await job.succeeded();
+    await settle();
+    expect(changesOf(window.events).at(-1)).toEqual({ kind: "waiting-cards", waitingCards: [] });
+    expect(kinds(window.events)).not.toContain("tick");
+  });
+
+  it("a tick sends no change when nothing changed", async () => {
+    await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    const window = open();
+    await settle();
+    await settle(45_000);
+    expect(kinds(window.events)).toEqual(["state", "tick", "tick", "tick"]);
+  });
+
+  it("the new day is sent at local midnight, before the next tick", async () => {
+    h.now.ms = Date.parse("1998-03-03T23:59:58Z");
+    const chat = createDesktopChat(h.ports, (error) => failures.push(error));
+    const events: ChatWatchEvent[] = [];
+    chat.watch((event) => events.push(event) > 0);
+    await settle();
+    h.now.ms = Date.parse("1998-03-04T00:00:00Z");
+    await settle(2_000);
+    expect(changesOf(events)).toEqual([{ kind: "day", today: "1998-03-04" }]);
+    expect(kinds(events)).not.toContain("tick");
+    chat.close();
   });
 
   it("a missed number, a slow window and a new epoch each get a full state", async () => {

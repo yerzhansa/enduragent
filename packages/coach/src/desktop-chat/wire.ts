@@ -5,7 +5,8 @@ import type {
   ChatAttachmentReference,
   CoachOperations,
 } from "@enduragent/coach-contract";
-import type { ChatAttachmentTurnPort } from "@enduragent/engine";
+import type { ChatAttachmentTurnPort, PlanCreationPort } from "@enduragent/engine";
+import { addCivilDays, dayStartInTZ, todayInTZ } from "@enduragent/engine/sport";
 import type { ChatAttachmentRepository } from "@enduragent/kernel/store";
 import type { ActivityAttachmentOperations } from "../activity-attachment-operations.js";
 import type { AttachmentComposerOperations } from "../attachment-composer-operations.js";
@@ -124,6 +125,38 @@ export function createChatSignals(): ChatSignals {
   };
 }
 
+export function signalledPlanCreation(
+  port: PlanCreationPort,
+  signals: ChatSignals,
+): PlanCreationPort {
+  const signalAfter = async <T>(saved: Promise<T>): Promise<T> => {
+    const result = await saved;
+    signals.changed({ kind: "rest" });
+    return result;
+  };
+  return {
+    open: () => signalAfter(port.open()),
+    change: (change) => signalAfter(port.change(change)),
+  };
+}
+
+function signalEachMidnight(ports: Pick<DesktopChatPorts, "signals" | "timezone" | "now">) {
+  let timer: ReturnType<typeof setTimeout>;
+  const wait = () => {
+    const [now, timezone] = [ports.now(), ports.timezone()];
+    const tomorrow = addCivilDays(todayInTZ(timezone, new Date(now)), 1);
+    timer = setTimeout(
+      () => {
+        ports.signals.changed({ kind: "rest" });
+        wait();
+      },
+      dayStartInTZ(tomorrow, timezone) - now,
+    );
+  };
+  wait();
+  return () => clearTimeout(timer);
+}
+
 export interface DesktopChat extends ChatFeed {
   act(request: ChatActParams): Promise<ChatActResult>;
   changed(part: "composer" | "rest"): void;
@@ -139,8 +172,13 @@ export function createDesktopChat(
     { view: async () => null },
   );
   const feed = createChatFeed({ reader, signals: ports.signals, epoch: randomUUID(), failed });
+  const stopMidnight = signalEachMidnight(ports);
   return {
     ...feed,
+    close() {
+      stopMidnight();
+      feed.close();
+    },
     act: async () => ({ status: "refused", reason: "failed" }),
     changed: (kind) => ports.signals.changed({ kind }),
   };

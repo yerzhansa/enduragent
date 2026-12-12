@@ -38,12 +38,14 @@ const ADR_0096_ALLOWANCES = [
   {
     file: "packages/coach/src/desktop-chat/ports.ts",
     lines: 16,
-    reason: "what the workout card and the Plan Change in a reply get from the composition",
+    reason:
+      "ADR-0096: the workout set gets its card, its calendar client and its account (14), and the reply gets its own Plan Change check (2)",
   },
   {
     file: "packages/coach/src/composition.ts",
-    lines: 13,
-    reason: "the calendar client, the account and the Plan Change check of the running reply",
+    lines: 11,
+    reason:
+      "ADR-0096: the card, the calendar client and the account of the workout set (3), and the Plan Change check of the running reply (8)",
   },
 ];
 

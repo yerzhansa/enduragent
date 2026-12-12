@@ -184,7 +184,11 @@ function generated(text: string): GenerateResult {
 export async function openCoach(
   home: AthleteHome,
   reply: Reply,
-  options: { readonly env?: Record<string, string>; readonly now?: () => number } = {},
+  options: {
+    readonly env?: Record<string, string>;
+    readonly now?: () => number;
+    readonly backgroundJobs?: boolean;
+  } = {},
 ) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   await runMigrations(store, MIGRATIONS);
@@ -198,6 +202,7 @@ export async function openCoach(
       catalog,
       readCatalog: () => catalog,
       preferredLanguages: ["en-GB"],
+      ...(options.backgroundJobs === true ? { deferInitialRefresh: true } : {}),
     },
     {
       assertRuntimeAthleteOwner: async () => undefined,
