@@ -154,15 +154,20 @@ describe("the Feedback form", () => {
     expect(note(await openForm())).toHaveValue("");
   });
 
-  it.each(["Escape", "Cancel"])("keeps an unsent note after %s", async (way) => {
+  it.each(["Escape", "Cancel", "a page change"])("keeps an unsent note after %s", async (way) => {
     render(<Sidebar />);
     const form = await openForm();
     await userEvent.type(note(form), NOTE);
-    if (way === "Escape") await userEvent.keyboard("{Escape}");
-    else await userEvent.click(press(form, "Cancel"));
+    if (way === "Cancel") await userEvent.click(press(form, "Cancel"));
+    else await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(entry()).toHaveFocus();
     expect(bridge).not.toHaveBeenCalled();
+    if (way === "a page change") {
+      const calendar = screen.getByRole("button", { name: "Calendar" });
+      await userEvent.click(calendar);
+      expect(calendar).toHaveAttribute("aria-current", "page");
+    }
 
     expect(note(await openForm())).toHaveValue(NOTE);
   });
