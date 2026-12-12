@@ -54,7 +54,6 @@ import {
   type IntentTranslationPort,
   type EngineConfig,
   type EngineHostPorts,
-  type ChatAttachmentTurnPort,
   type ModelTransportDecorator,
 } from "@enduragent/engine";
 import { resolveUserTimezone, todayInTZ } from "@enduragent/engine/sport";
@@ -99,7 +98,6 @@ import {
 import { runtimeConfigUnchanged } from "./runtime-config-unchanged.js";
 import {
   CHAT_ATTACHMENT_LIMITS,
-  type ChatAttachmentReference,
   type CoachEngine,
   type ConfigureRuntimeRpcParams,
   type ConfigureRuntimeRpcRefusalReason,
@@ -145,6 +143,7 @@ import {
 } from "./store-runtime.js";
 import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
 import { openCoachTimeline } from "./coach-timeline/wiring.js";
+import { chatComposerOperations, createChatAttachmentTurns } from "./desktop-chat/wire.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
 import { createTrainingExportService } from "./training-export.js";
 import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
@@ -902,6 +901,14 @@ export async function createLocalCoachComposition(
       workouts: workoutAttachmentOperations,
       capabilities: resolveAttachmentCapabilities,
     });
+    const chatAttachmentTurns = createChatAttachmentTurns({
+      repository: attachmentRepository,
+      activities: activityAttachmentOperations,
+      documents: documentMediaAttachmentOperations,
+      workouts: workoutAttachmentOperations,
+      observe: observeAttachment,
+      now,
+    });
     const repository = (dependencies.createRepository ?? createAnchorRepository)(
       input.context.store,
     );
@@ -990,84 +997,12 @@ export async function createLocalCoachComposition(
               athleteId: config.intervals.athleteId,
             });
       const confirmations = new ConfirmationGate(now);
-      const chatAttachments: ChatAttachmentTurnPort = {
-        acceptQueuedMessage: async (request) => {
-          await attachmentRepository.linkMessage({
-            conversationId: request.chatId,
-            messageId: request.messageId,
-            attachmentIds: request.attachmentIds,
-            createdAtMs: now(),
-          });
-        },
-        prepareQueuedTurn: async (request) => {
-          const importStartedAt = now();
-          let activity: Awaited<
-            ReturnType<typeof activityAttachmentOperations.turnPort.prepareQueuedTurn>
-          >;
-          try {
-            activity = await activityAttachmentOperations.turnPort.prepareQueuedTurn(request);
-            if (activity.activities.length > 0) {
-              observeAttachment({
-                operation: "import",
-                kind: "activity",
-                result: "succeeded",
-                durationMs: now() - importStartedAt,
-                count: activity.activities.length,
-              });
-            }
-          } catch (error) {
-            observeAttachment({
-              operation: "import",
-              kind: "activity",
-              result: "failed",
-              durationMs: now() - importStartedAt,
-            });
-            throw error;
-          }
-          const documentMedia = await documentMediaAttachmentOperations.prepareLinkedTurn(request);
-          const workout = await workoutAttachmentOperations.prepareLinkedTurn(request);
-          const attachmentContext = [documentMedia.attachmentContext, workout.attachmentContext]
-            .filter((value): value is string => value !== undefined)
-            .join("\n");
-          const untrustedAttachmentText = [
-            documentMedia.untrustedAttachmentText,
-            workout.untrustedAttachmentText,
-          ]
-            .filter((value): value is string => value !== undefined)
-            .join("\n");
-          const attachments: ChatAttachmentReference[] = [];
-          for (const message of request.messages) {
-            for (const attachment of await attachmentRepository.listMessageAttachments(
-              message.messageId,
-            )) {
-              attachments.push({
-                attachmentId: attachment.id,
-                displayName: attachment.display_name,
-                kind: attachment.kind,
-                extension: attachment.extension as ChatAttachmentReference["extension"],
-              });
-            }
-          }
-          return {
-            ...activity,
-            attachments,
-            nativeMedia: documentMedia.nativeMedia,
-            ...(attachmentContext.length === 0 ? {} : { attachmentContext }),
-            ...(untrustedAttachmentText.length === 0 ? {} : { untrustedAttachmentText }),
-          };
-        },
-        completeQueuedTurn: async (request) => {
-          await activityAttachmentOperations.turnPort.completeQueuedTurn(request);
-          await documentMediaAttachmentOperations.completeLinkedTurn(request);
-          await workoutAttachmentOperations.completeLinkedTurn(request);
-        },
-      };
       const ports: EngineHostPorts = {
         language: { resolveFor: ({ athleteText }) => coachLanguage.resolveFor({ athleteText }) },
         config: projectedConfig,
         memory,
         chatStore: conversationStore,
-        chatAttachments,
+        chatAttachments: chatAttachmentTurns,
         attachmentCapabilities: {
           resolve: (signal) =>
             attachmentCapabilityResolver.resolve(
@@ -1627,20 +1562,7 @@ export async function createLocalCoachComposition(
       ...coachOperations,
       ...timeline.operations,
       ...observedAttachmentAdmission(attachmentOperations, observeAttachment, now),
-      getChatAttachmentComposer: (request) => attachmentComposerOperations.read(request.chatId),
-      saveChatAttachmentDraftText: (request) =>
-        attachmentComposerOperations.saveText(request.chatId, request.text),
-      removeChatAttachment: (request) =>
-        attachmentComposerOperations.remove(request.chatId, request.attachmentId),
-      retryChatAttachment: (request) =>
-        attachmentComposerOperations.retry(request.chatId, request.attachmentId),
-      selectChatAttachmentWorkout: (request) =>
-        attachmentComposerOperations.selectWorkout(
-          request.chatId,
-          request.attachmentId,
-          request.workoutId,
-        ),
-      clearChatAttachmentDraft: (request) => attachmentComposerOperations.clear(request.chatId),
+      ...chatComposerOperations(attachmentComposerOperations),
       getPlanningReadModel: (request) =>
         createPlanningReadService({
           store: input.context.store,
