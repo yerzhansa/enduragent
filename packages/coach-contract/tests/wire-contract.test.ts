@@ -1020,6 +1020,8 @@ describe("coach request and event projection", () => {
           },
         },
       }),
+      "chat.watch": async () => ({ ended: "closing" }),
+      "chat.act": async () => ({ status: "accepted" }),
       getTimelinePage: async () => ({
         schemaVersion: 1,
         status: "page",

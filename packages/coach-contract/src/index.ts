@@ -19,6 +19,7 @@ export * from "./platform-path.js";
 export * from "./coach-decision.js";
 export * from "./chat-queue.js";
 export * from "./chat-rpc.js";
+export * from "./desktop-chat.js";
 export * from "./chat-attachment.js";
 export * from "./planning-read.js";
 export * from "./plan-chat-card.js";

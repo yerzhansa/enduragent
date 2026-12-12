@@ -77,16 +77,16 @@ export interface ChatWatchParams {
   readonly chatId: "desktop";
 }
 
-/** Every event has the number after the one before it. `epoch` is new at each coach process start. */
+/** Each watch counts for itself: every change has the number after the one before it. `epoch` is new at each coach process start. */
 export type ChatWatchEvent =
   | { readonly kind: "state"; readonly epoch: string; readonly seq: number; readonly state: ChatState }
   | { readonly kind: "change"; readonly epoch: string; readonly seq: number; readonly change: ChatChange }
   /** Every 15 seconds. `seq` is the number of the last change, so it also shows a miss. */
   | { readonly kind: "tick"; readonly epoch: string; readonly seq: number };
 
-/** The request ends only when the coach process closes. */
+/** The request ends when the coach process closes, or when the same connection opens a new watch. */
 export interface ChatWatchResult {
-  readonly ended: "closing";
+  readonly ended: "closing" | "replaced";
 }
 
 export interface ChatState {
@@ -146,7 +146,7 @@ export interface OpenQuestion {
 
 /** Where a Plan Change stands, see "The place of a card". null is the end, 0 is before the first entry. */
 export interface PlanPlace {
-  readonly changeId: string;
+  readonly changeId: string | null;             // null: the choice for today, which has no change yet
   readonly afterSeq: number | null;
 }
 
@@ -188,6 +188,20 @@ export interface WorkoutFacts {
   readonly steps: readonly WorkoutStepView[];                          // a repeat holds its steps (FR-016)
 }
 
+export type WorkoutStepView =
+  | {
+      readonly kind: "step";
+      readonly seconds: number;
+      readonly intent: "warmup" | "work" | "recovery" | "cooldown" | "steady";
+      readonly target:
+        | { readonly kind: "steady"; readonly unit: "watts" | "percent_ftp"; readonly low: number; readonly high: number }
+        | { readonly kind: "ramp"; readonly unit: "watts" | "percent_ftp"; readonly from: number; readonly to: number }
+        | { readonly kind: "free" }
+        | { readonly kind: "max" };
+      readonly cadenceRpm: { readonly low: number; readonly high: number } | null;
+    }
+  | { readonly kind: "repeat"; readonly times: number; readonly steps: readonly WorkoutStepView[] };
+
 /** A change carries the new value, never a difference. Reply text is the one exception. */
 export type ChatChange =
   | { readonly kind: "items"; readonly upsert: readonly TimelinePageItem[] }
@@ -220,7 +234,8 @@ A card that a reply made stands directly after that reply: message, reply, card 
 | Card | Where the turn id is | How it gets its place |
 | --- | --- | --- |
 | Workout | In the record of the set, from the reply that made the set. A later change of the set does not move the card. | The entry is posted after the turn is stored, with the time of the turn's last entry. Pages are ordered by time and then by number, so the entry stands after the turn on every page and after a restart. |
-| Plan Change, choice for today | In the id of its preview command. `planning_command` already links that id to the change, so no migration is needed. | The coach process gives its place in `planPlaces`. The window does not work it out from the time. |
+| Plan Change | In the id of its preview command. `planning_command` already links that id to the change, so no migration is needed. | The coach process gives its place in `planPlaces`. The window does not work it out from the time. |
+| Choice for today | None. No reply makes it, and it has no change id until the athlete picks a workout. | In `planPlaces` with `changeId: null`, after the last entry before its day started, as today. |
 
 A turn's last entry is the last one in the conversation with its turn id: the turn, the stopped turn, the question that it asked, or the reply to an option. After Retry this is the new reply, so the card moves down with it.
 
@@ -293,7 +308,8 @@ stateDiagram-v2
   Reading --> Current: state
 ```
 
-- The window reads the state again by closing the request and opening a new one. There is no second way to read.
+- The window reads the state again by opening a new `chat.watch` on the same connection. There is no second way to read. The coach process ends the old watch first, with `{ended: "replaced"}`. After that no change from the old watch can arrive. The new watch starts with the full state and its own numbering. The window does not abort the old request, because the client ends the whole connection when a request is aborted, and a running sync would fail with it.
+- A window that gets `replaced` for a watch that it already left does nothing. It does not open a third one. Each connection has its own watch, so two windows do not end each other's.
 - The stores are asynchronous, so the state and its number cannot be read in one step. The feed notes the number, starts to hold changes for this window, reads every part of the state, sends the state with the noted number, and then sends the held changes. This is safe because a change carries the whole new value, and `reply-text` carries its start position.
 - The feed and the sender read the active bundle directly. They do not read through `createReconfigurableRuntimeBundle` (`packages/coach/src/runtime-bundle.ts`): each read there waits while a config change waits, and the config change waits for the running reply. A window that opens in that time would stay on Loading until the reply ends.
 - `composition.ts` builds a new conversation store for each bundle. The feed must listen to each new one.

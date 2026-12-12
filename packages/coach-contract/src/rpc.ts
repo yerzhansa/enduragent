@@ -89,12 +89,16 @@ import {
 } from "./telegram-control.js";
 import {
   CHAT_DECISION_RPC_METHOD_NAMES,
+  CHAT_FEED_RPC_METHOD_NAMES,
   CHAT_QUEUE_RPC_METHOD_NAMES,
   CHAT_TURN_RPC_METHOD_NAMES,
   chatDecisionRpcRegistry,
+  chatFeedRpcRegistry,
   chatQueueRpcRegistry,
   type ChatDecisionOperations,
+  type ChatFeedOperations,
 } from "./chat-rpc.js";
+import { CHAT_WATCH_NOTIFICATION_METHOD, ChatWatchEventSchema } from "./desktop-chat.js";
 import {
   GetPlanningReadModelRpcParamsSchema,
   GetPlanningReadModelRpcResultSchema,
@@ -240,6 +244,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "resetSession",
   "hasSession",
   ...CHAT_DECISION_RPC_METHOD_NAMES,
+  ...CHAT_FEED_RPC_METHOD_NAMES,
   ...COACH_TIMELINE_RPC_METHOD_NAMES,
   "getAthleteState",
   "getPlanningReadModel",
@@ -907,6 +912,7 @@ export interface TelegramControlOperations {
 
 export type CoachRpcService = CoachEngine &
   CoachOperations &
+  ChatFeedOperations &
   CoachTimelineOperations &
   PlanningReadOperations &
   PlanningRequestOperations &
@@ -1029,6 +1035,9 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: HasSessionRequestSchema,
     })
     .strict(),
+  ...CHAT_FEED_RPC_METHOD_NAMES.map((method) =>
+    requestEnvelope(method, chatFeedRpcRegistry(z.never())[method].requestSchema),
+  ),
   ...COACH_TIMELINE_RPC_METHOD_NAMES.map((method) =>
     requestEnvelope(method, coachTimelineRpcRegistry(z.never())[method].requestSchema),
   ),
@@ -1375,7 +1384,23 @@ export type CoachOperationProgressNotificationEnvelope = z.infer<
   typeof CoachOperationProgressNotificationEnvelopeSchema
 >;
 
+export const ChatWatchNotificationEnvelopeSchema = z
+  .object({
+    jsonrpc: z.literal("2.0"),
+    method: z.literal(CHAT_WATCH_NOTIFICATION_METHOD),
+    params: z
+      .object({
+        requestId: JsonRpcIdSchema,
+        requestMethod: z.literal("chat.watch"),
+        event: ChatWatchEventSchema,
+      })
+      .strict(),
+  })
+  .strict();
+export type ChatWatchNotificationEnvelope = z.infer<typeof ChatWatchNotificationEnvelopeSchema>;
+
 export const CoachRpcNotificationEnvelopeSchema = z.union([
+  ChatWatchNotificationEnvelopeSchema,
   CoachTurnEventNotificationEnvelopeSchema,
   CoachOperationProgressNotificationEnvelopeSchema,
 ]);
@@ -1485,6 +1510,7 @@ export const COACH_RPC_METHOD_REGISTRY = {
     eventSchema: NoRpcEventSchema,
   },
   ...chatDecisionRpcRegistry(TurnEventSchema, NoRpcEventSchema),
+  ...chatFeedRpcRegistry(NoRpcEventSchema),
   ...coachTimelineRpcRegistry(NoRpcEventSchema),
   getAthleteState: {
     wireName: "getAthleteState",
@@ -1785,12 +1811,14 @@ export type CoachRpcNotification<K extends CoachRpcMethodName> = K extends
   | "answerCoachDecision"
   | "resumeCoachDecision"
   ? CoachTurnEventNotificationEnvelope
-  : K extends "importFiles" | "sync" | "selfTest" | "plan_change.preview"
-    ? Omit<CoachOperationProgressNotificationEnvelope, "params"> & {
-        params: {
-          requestId: CoachOperationProgressNotificationEnvelope["params"]["requestId"];
-          requestMethod: K;
-          event: CoachRpcEvent<K>;
-        };
-      }
-    : never;
+  : K extends "chat.watch"
+    ? ChatWatchNotificationEnvelope
+    : K extends "importFiles" | "sync" | "selfTest" | "plan_change.preview"
+      ? Omit<CoachOperationProgressNotificationEnvelope, "params"> & {
+          params: {
+            requestId: CoachOperationProgressNotificationEnvelope["params"]["requestId"];
+            requestMethod: K;
+            event: CoachRpcEvent<K>;
+          };
+        }
+      : never;

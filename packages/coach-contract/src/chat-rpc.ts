@@ -20,6 +20,18 @@ import {
   SkipCoachDecisionRpcParamsSchema,
   SkipCoachDecisionRpcResultSchema,
 } from "./coach-decision.js";
+import {
+  ChatActParamsSchema,
+  ChatActResultSchema,
+  ChatWatchEventSchema,
+  ChatWatchParamsSchema,
+  ChatWatchResultSchema,
+  type ChatActParams,
+  type ChatActResult,
+  type ChatWatchEvent,
+  type ChatWatchParams,
+  type ChatWatchResult,
+} from "./desktop-chat.js";
 import type { CoachEngine } from "./engine.js";
 
 export const CHAT_QUEUE_RPC_METHOD_NAMES = [
@@ -39,6 +51,8 @@ export const CHAT_DECISION_RPC_METHOD_NAMES = [
   "resumeCoachDecision",
 ] as const;
 
+export const CHAT_FEED_RPC_METHOD_NAMES = ["chat.watch", "chat.act"] as const;
+
 export const CHAT_TURN_RPC_METHOD_NAMES = [
   "resumeChatQueue",
   "runQueuedCommand",
@@ -50,6 +64,14 @@ export const CHAT_TURN_RPC_METHOD_NAMES = [
 export type ChatDecisionOperations = Partial<
   Pick<CoachEngine, (typeof CHAT_DECISION_RPC_METHOD_NAMES)[number]>
 >;
+
+export interface ChatFeedOperations {
+  "chat.watch"(
+    request: ChatWatchParams,
+    onEvent?: (event: ChatWatchEvent) => void,
+  ): Promise<ChatWatchResult>;
+  "chat.act"(request: ChatActParams): Promise<ChatActResult>;
+}
 
 function chatMethod<
   Name extends string,
@@ -139,5 +161,17 @@ export function chatDecisionRpcRegistry<Turn extends z.ZodType, None extends z.Z
       ResumeCoachDecisionRpcResultSchema,
       turnEvent,
     ),
+  } as const;
+}
+
+export function chatFeedRpcRegistry<None extends z.ZodType>(noEvent: None) {
+  return {
+    "chat.watch": chatMethod(
+      "chat.watch",
+      ChatWatchParamsSchema,
+      ChatWatchResultSchema,
+      ChatWatchEventSchema,
+    ),
+    "chat.act": chatMethod("chat.act", ChatActParamsSchema, ChatActResultSchema, noEvent),
   } as const;
 }

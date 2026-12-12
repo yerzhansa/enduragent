@@ -3,7 +3,7 @@ import {
   type CoachRpcMethodName,
 } from "@enduragent/coach-contract";
 
-export const COACH_RPC_CALL_TIMEOUT_MS: Record<CoachRpcMethodName, number> = {
+export const COACH_RPC_CALL_TIMEOUT_MS: Record<CoachRpcMethodName, number | null> = {
   chat: 11 * 60_000,
   stopChat: 10_000,
   admitChatAttachment: 120_000,
@@ -25,6 +25,8 @@ export const COACH_RPC_CALL_TIMEOUT_MS: Record<CoachRpcMethodName, number> = {
   answerCoachDecision: 11 * 60_000,
   skipCoachDecision: 30_000,
   resumeCoachDecision: 11 * 60_000,
+  "chat.watch": null,
+  "chat.act": 30_000,
   resetSession: 11 * 60_000,
   hasSession: 30_000,
   getTimelinePage: 30_000,

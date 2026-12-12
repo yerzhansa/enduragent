@@ -422,9 +422,11 @@ class CoachClientRuntime {
       };
       this.pending.set(id, pending);
       if (onAbort !== undefined) signal?.addEventListener("abort", onAbort, { once: true });
-      pending.timer = setTimeout(() => {
-        this.timeOut(id, pending, new CoachClientCallTimeoutError(method, timeoutMs));
-      }, timeoutMs);
+      if (timeoutMs !== null) {
+        pending.timer = setTimeout(() => {
+          this.timeOut(id, pending, new CoachClientCallTimeoutError(method, timeoutMs));
+        }, timeoutMs);
+      }
     });
     this.sendQueue.push({ id, text });
     this.startSendPump();
@@ -671,10 +673,14 @@ class CoachClientRuntime {
     return settlement.promise;
   }
 
+  private hasWork(): boolean {
+    return [...this.pending.values()].some(({ method }) => method !== "chat.watch");
+  }
+
   private scheduleIdleClose(): void {
-    if (this.lifecycle.phase !== "idle-requested" || this.pending.size > 0) return;
+    if (this.lifecycle.phase !== "idle-requested" || this.hasWork()) return;
     queueMicrotask(() => {
-      if (this.lifecycle.phase !== "idle-requested" || this.pending.size > 0) return;
+      if (this.lifecycle.phase !== "idle-requested" || this.hasWork()) return;
       void this.beginClose(1000, "", true);
     });
   }
