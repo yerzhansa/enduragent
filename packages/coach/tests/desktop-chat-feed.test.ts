@@ -8,6 +8,7 @@ import {
 import { createChatFeed, type ChatFeed } from "../src/desktop-chat/feed.js";
 import { createChatStateReader } from "../src/desktop-chat/state.js";
 import { createDesktopChat } from "../src/desktop-chat/wire.js";
+import { createWorkoutCard } from "../src/desktop-chat/workout-card.js";
 import { replyCommandId } from "../src/desktop-chat/waiting.js";
 import { createSyncProblems } from "../src/proactive-cards/sync-problem.js";
 import {
@@ -267,7 +268,11 @@ describe("the feed of the desktop Chat", () => {
 
   it("the new day is sent at local midnight, before the next tick", async () => {
     h.now.ms = Date.parse("1998-03-03T23:59:58Z");
-    const chat = createDesktopChat(h.ports, (error) => failures.push(error));
+    const chat = createDesktopChat(
+      h.ports,
+      (error) => failures.push(error),
+      createWorkoutCard(() => h.ports),
+    );
     const events: ChatWatchEvent[] = [];
     chat.watch((event) => events.push(event) > 0);
     await settle();

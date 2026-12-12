@@ -106,11 +106,11 @@ function writeFirstFiles(home: AthleteHome): void {
   );
 }
 
-function configOf(home: AthleteHome): Config {
+function configOf(home: AthleteHome, intervalsKey = ""): Config {
   return {
     dataSource: "store",
     llm: { provider: "anthropic", model: "claude-sonnet-5", apiKey: "recorded-key" },
-    intervals: { apiKey: "", athleteId: "synthetic" },
+    intervals: { apiKey: intervalsKey, athleteId: "synthetic" },
     telegram: { botToken: "" },
     session: {
       historyTokenBudgetRatio: 0.3,
@@ -188,6 +188,7 @@ export async function openCoach(
     readonly env?: Record<string, string>;
     readonly now?: () => number;
     readonly backgroundJobs?: boolean;
+    readonly intervalsKey?: string;
   } = {},
 ) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
@@ -198,7 +199,7 @@ export async function openCoach(
       env: { ENDURAGENT_HOME: home.root, ...options.env },
       home,
       context: { home, store, listener: inertWriterProtocolListener },
-      config: configOf(home),
+      config: configOf(home, options.intervalsKey),
       catalog,
       readCatalog: () => catalog,
       preferredLanguages: ["en-GB"],

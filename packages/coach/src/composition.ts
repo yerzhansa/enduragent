@@ -149,8 +149,7 @@ import {
   attachmentsOfMessage,
   chatComposerOperations,
   createChatAttachmentTurns,
-  createChatSignals,
-  createDesktopChat,
+  createNewChat,
   signalledPlanCreation,
   type DesktopChat,
 } from "./desktop-chat/wire.js";
@@ -512,7 +511,7 @@ export async function createLocalCoachComposition(
   });
   let planningTranslator: IntentTranslationPort = { translateIntent: async () => null };
   let planningLanguage: (text: string) => Promise<string> = async () => "en";
-  const chatSignals = createChatSignals();
+  const newChat = createNewChat(input.env);
   const planCreationOperations = composePlanCreation({
     store: input.context.store,
     home: input.home,
@@ -955,7 +954,7 @@ export async function createLocalCoachComposition(
       withChatStore: (work) => reconfigurable.withChatStore(work),
       planningCleanup: () => cleanupPlanningRequestSources,
       onMigrated: () => proactive.start(),
-      changed: chatSignals.changed,
+      changed: newChat.signals.changed,
       attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
       root: input.home.root,
       platform: dependencies.platform,
@@ -1014,6 +1013,7 @@ export async function createLocalCoachComposition(
             });
       const confirmations = new ConfirmationGate(now);
       const ports: EngineHostPorts = {
+        ...newChat.enginePorts,
         language: { resolveFor: ({ athleteText }) => coachLanguage.resolveFor({ athleteText }) },
         config: projectedConfig,
         memory,
@@ -1038,7 +1038,7 @@ export async function createLocalCoachComposition(
         conversationSearch: timeline.conversationSearch,
         planCreation: signalledPlanCreation(
           desktop.planCreationPort(planCreationOperations, randomUUID),
-          chatSignals,
+          newChat.signals,
         ),
         secrets: { resolve: resolveSecretRef },
         platform: {
@@ -1609,7 +1609,7 @@ export async function createLocalCoachComposition(
       spendMeter: reconfigurable.spendMeter,
       desktopChat: newChatOn(input.env)
         ? (host) =>
-            createDesktopChat(
+            newChat.open(
               {
                 ...host,
                 store: input.context.store,
@@ -1635,7 +1635,7 @@ export async function createLocalCoachComposition(
                 composer: () =>
                   attachmentComposerOperations.read("desktop", AbortSignal.timeout(500)),
                 attachments: (id) => attachmentsOfMessage(attachmentRepository, id),
-                signals: chatSignals,
+                signals: newChat.signals,
                 timezone: () => activeTimezone,
                 now,
               },

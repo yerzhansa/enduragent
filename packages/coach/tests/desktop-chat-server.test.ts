@@ -6,6 +6,7 @@ import {
   type ChatWatchEvent,
 } from "@enduragent/coach-contract";
 import { createDesktopChat } from "../src/desktop-chat/wire.js";
+import { createWorkoutCard } from "../src/desktop-chat/workout-card.js";
 import { desktopChatPorts, type DesktopChatPortsHarness } from "./helpers/desktop-chat-ports.js";
 import { serveDesktopChat } from "./helpers/desktop-chat-server.js";
 
@@ -20,9 +21,13 @@ describe("chat.watch in the server of the coach process", () => {
     closed = false;
     h = await desktopChatPorts();
     server = await serveDesktopChat({
-      desktopChat: createDesktopChat(h.ports, (error) => {
-        if (!closed) throw error;
-      }),
+      desktopChat: createDesktopChat(
+        h.ports,
+        (error) => {
+          if (!closed) throw error;
+        },
+        createWorkoutCard(() => h.ports),
+      ),
       athleteHome: "/synthetic/home",
     });
   });

@@ -30,6 +30,7 @@ const LINES_BEFORE: Readonly<Record<string, number>> = {
   "packages/engine/src/index.ts": 763,
   "packages/engine/src/chat-queue-runner.ts": 0,
   "packages/engine/src/agent/coach-agent.ts": 1_996,
+  "packages/engine/src/agent/coach-tool-assembly.ts": 0,
   "packages/engine/src/agent/coach-decisions.ts": 0,
   "packages/engine/src/agent/coach-decision-tool.ts": 128,
 };
@@ -43,9 +44,31 @@ const ADR_0096_ALLOWANCES = [
   },
   {
     file: "packages/coach/src/composition.ts",
-    lines: 11,
+    lines: 12,
     reason:
-      "ADR-0096: the card, the calendar client and the account of the workout set (3), and the Plan Change check of the running reply (8)",
+      "ADR-0096: the card, the calendar client and the account of the workout set (3), the Plan Change check of the running reply (8), and the ports of both for the engine (1)",
+  },
+  {
+    file: "packages/coach/src/desktop-chat/engine-ports.ts",
+    lines: 13,
+    reason: "ADR-0096: it only joins the engine ports of the workout set and the Plan Change check",
+  },
+  {
+    file: "packages/engine/src/agent/coach-tool-assembly.ts",
+    lines: 67,
+    reason:
+      "ADR-0096: one tool set for each mode, with the review card. The move itself added 42 lines and counts",
+  },
+  {
+    file: "packages/engine/src/agent/coach-agent.ts",
+    lines: 10,
+    reason:
+      "ADR-0096: the rules of the mode, and the stop signal and budget of the reply for tools",
+  },
+  {
+    file: "packages/engine/src/index.ts",
+    lines: 5,
+    reason: "ADR-0096: the exported types of the mode and of the Plan Change check in a reply",
   },
 ];
 

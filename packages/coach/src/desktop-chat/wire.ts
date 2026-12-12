@@ -13,9 +13,16 @@ import type { AttachmentComposerOperations } from "../attachment-composer-operat
 import type { AttachmentObservation } from "../attachment-observability.js";
 import type { DocumentMediaAttachmentOperations } from "../document-media-attachment-operations.js";
 import type { WorkoutAttachmentOperations } from "../workout-attachment-operations.js";
+import { createChatActions } from "./actions.js";
+import { joinEnginePorts, type ChatEnginePorts } from "./engine-ports.js";
 import { createChatFeed, type ChatFeed } from "./feed.js";
+import { newChatOn } from "./new-chat-switch.js";
+import { createPlanChangeInReply } from "./plan-change-in-reply.js";
 import type { ChatPart, ChatSignals, DesktopChatPorts } from "./ports.js";
+import { createChatSender } from "./sender.js";
+import { startDesktopChat } from "./start.js";
 import { createChatStateReader } from "./state.js";
+import { createWorkoutCard, type WorkoutCard } from "./workout-card.js";
 
 export async function attachmentsOfMessage(
   repository: ChatAttachmentRepository,
@@ -165,13 +172,19 @@ export interface DesktopChat extends ChatFeed {
 export function createDesktopChat(
   ports: DesktopChatPorts,
   failed: (error: unknown) => void,
+  workouts: WorkoutCard,
 ): DesktopChat {
-  const reader = createChatStateReader(
-    ports,
-    { running: () => null, stopReason: () => "app-closed", waitingTurnId: () => null },
-    { view: async () => null },
-  );
-  const feed = createChatFeed({ reader, signals: ports.signals, epoch: randomUUID(), failed });
+  const sender = createChatSender(ports, workouts);
+  const started = startDesktopChat(ports).then(sender.wake);
+  started.catch(failed);
+  const reader = createChatStateReader(ports, sender, workouts);
+  const everything = () => started.then(reader.everything);
+  const feed = createChatFeed({
+    reader: { ...reader, everything },
+    signals: ports.signals,
+    epoch: randomUUID(),
+    failed,
+  });
   const stopMidnight = signalEachMidnight(ports);
   return {
     ...feed,
@@ -179,7 +192,27 @@ export function createDesktopChat(
       stopMidnight();
       feed.close();
     },
-    act: async () => ({ status: "refused", reason: "failed" }),
+    act: createChatActions(ports, sender, workouts),
     changed: (kind) => ports.signals.changed({ kind }),
+  };
+}
+
+export function createNewChat(env: Parameters<typeof newChatOn>[0]) {
+  let opened: DesktopChatPorts | undefined;
+  const ports = () => {
+    if (opened === undefined) throw new Error("The desktop Chat is not open yet.");
+    return opened;
+  };
+  const workouts = createWorkoutCard(ports);
+  const enginePorts: ChatEnginePorts = newChatOn(env)
+    ? joinEnginePorts(workouts, createPlanChangeInReply(ports))
+    : {};
+  return {
+    signals: createChatSignals(),
+    enginePorts,
+    open(chatPorts: DesktopChatPorts, failed: (error: unknown) => void): DesktopChat {
+      opened = chatPorts;
+      return createDesktopChat(chatPorts, failed, workouts);
+    },
   };
 }
