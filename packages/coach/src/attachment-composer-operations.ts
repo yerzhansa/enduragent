@@ -19,7 +19,7 @@ import type { ManagedChatAttachmentOperations } from "./attachment-operations.js
 import type { WorkoutAttachmentOperations } from "./workout-attachment-operations.js";
 
 export interface AttachmentComposerOperations {
-  read(chatId: string): Promise<ChatAttachmentComposerReadModel>;
+  read(chatId: string, signal?: AbortSignal): Promise<ChatAttachmentComposerReadModel>;
   saveText(chatId: string, text: string): Promise<ChatAttachmentComposerReadModel>;
   remove(chatId: string, attachmentId: string): Promise<ChatAttachmentComposerReadModel>;
   retry(chatId: string, attachmentId: string): Promise<ChatAttachmentComposerReadModel>;
@@ -36,7 +36,7 @@ export interface AttachmentComposerOperationsInput {
   readonly attachments: ManagedChatAttachmentOperations;
   readonly activities: Pick<ActivityAttachmentOperations, "readPreview">;
   readonly workouts: Pick<WorkoutAttachmentOperations, "readWorkoutSet" | "selectWorkout">;
-  readonly capabilities: () => Promise<AttachmentCapabilitiesReadModel>;
+  readonly capabilities: (signal?: AbortSignal) => Promise<AttachmentCapabilitiesReadModel>;
 }
 
 function parseState(value: ChatAttachmentRow): Record<string, unknown> {
@@ -256,8 +256,11 @@ async function readDraft(
 export function createAttachmentComposerOperations(
   input: AttachmentComposerOperationsInput,
 ): AttachmentComposerOperations {
-  const read = async (chatId: string): Promise<ChatAttachmentComposerReadModel> => {
-    const capabilities = await input.capabilities();
+  const read = async (
+    chatId: string,
+    signal?: AbortSignal,
+  ): Promise<ChatAttachmentComposerReadModel> => {
+    const capabilities = await input.capabilities(signal);
     return ChatAttachmentComposerReadModelSchema.parse({
       schemaVersion: 1,
       capabilities,

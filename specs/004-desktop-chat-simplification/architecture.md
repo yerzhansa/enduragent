@@ -135,7 +135,7 @@ export interface StoppedReply {
 export type SendingState =
   | { readonly kind: "ready"; readonly capReachedUsd: number | null }  // not null: the limit only warns
   | { readonly kind: "no-ai" }
-  | { readonly kind: "ai-refused"; readonly failure: AgentErrorKind; readonly provider: LlmProvider }
+  | { readonly kind: "ai-refused"; readonly failure: HeldTurnFailureKind; readonly provider: LlmProvider }
   | { readonly kind: "spend-cap"; readonly capUsd: number; readonly opensAt: string };
 
 export interface OpenQuestion {

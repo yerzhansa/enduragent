@@ -232,7 +232,7 @@ describe("desktop Chat contract", () => {
     const states: Partial<ChatState>[] = [
       { sending: { kind: "ready", capReachedUsd: 2 } },
       { sending: { kind: "no-ai" } },
-      { sending: { kind: "ai-refused", failure: "provider-credits", provider: "openrouter" } },
+      { sending: { kind: "ai-refused", failure: "billing", provider: "openrouter" } },
       { stopped: { turnId: "turn-3", messageIds: [], reason: "stopped" } },
       { stopped: { turnId: "turn-3", messageIds: [], reason: "rate_limit" } },
       { migration: "moving" },

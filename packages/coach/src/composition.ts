@@ -143,7 +143,16 @@ import {
 } from "./store-runtime.js";
 import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
 import { openCoachTimeline } from "./coach-timeline/wiring.js";
-import { chatComposerOperations, createChatAttachmentTurns } from "./desktop-chat/wire.js";
+import { newChatOn } from "./desktop-chat/new-chat-switch.js";
+import type { DesktopChatHost } from "./desktop-chat/ports.js";
+import {
+  attachmentsOfMessage,
+  chatComposerOperations,
+  createChatAttachmentTurns,
+  createChatSignals,
+  createDesktopChat,
+  type DesktopChat,
+} from "./desktop-chat/wire.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
 import { createTrainingExportService } from "./training-export.js";
 import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
@@ -175,6 +184,7 @@ export interface LocalCoachComposition {
   readonly engine: CoachEngine;
   readonly operations: LocalCoachOperations;
   readonly spendMeter: SpendMeterService;
+  readonly desktopChat?: ((host: DesktopChatHost) => DesktopChat) | undefined;
   readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   startInitialRefresh(): Promise<void>;
   close(): Promise<void>;
@@ -501,6 +511,7 @@ export async function createLocalCoachComposition(
   });
   let planningTranslator: IntentTranslationPort = { translateIntent: async () => null };
   let planningLanguage: (text: string) => Promise<string> = async () => "en";
+  const chatSignals = createChatSignals();
   const planCreationOperations = composePlanCreation({
     store: input.context.store,
     home: input.home,
@@ -881,18 +892,21 @@ export async function createLocalCoachComposition(
     const openRouterModelMetadata = createPersistentOpenRouterModelMetadataCache(
       input.home.configDir,
     );
-    const resolveAttachmentCapabilities = () => {
+    const resolveAttachmentCapabilities = (signal?: AbortSignal) => {
       const projected = currentEngineConfig;
       if (projected === undefined) throw new Error("runtime bundle has not started");
       return createAttachmentCapabilityResolver({
         openRouterCache: openRouterModelMetadata,
         metadataMaxAgeMs: CHAT_ATTACHMENT_LIMITS.capabilityMetadataMaxAgeMs,
         now,
-      }).resolve({
-        profile: projected.models.chat,
-        transport: transportForProvider(projected.models.chat.provider),
-        ...(projected.llm.apiKey.length === 0 ? {} : { apiKey: projected.llm.apiKey }),
-      });
+      }).resolve(
+        {
+          profile: projected.models.chat,
+          transport: transportForProvider(projected.models.chat.provider),
+          ...(projected.llm.apiKey.length === 0 ? {} : { apiKey: projected.llm.apiKey }),
+        },
+        signal,
+      );
     };
     const attachmentComposerOperations = createAttachmentComposerOperations({
       repository: attachmentRepository,
@@ -940,6 +954,7 @@ export async function createLocalCoachComposition(
       withChatStore: (work) => reconfigurable.withChatStore(work),
       planningCleanup: () => cleanupPlanningRequestSources,
       onMigrated: () => proactive.start(),
+      changed: chatSignals.changed,
       attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
       root: input.home.root,
       platform: dependencies.platform,
@@ -1473,20 +1488,22 @@ export async function createLocalCoachComposition(
       readLatest: () => readReferenceState(input.home.root).latest,
       refreshIntervals: () => coachOperations.sync({}).then(() => undefined),
     });
-    const planChangeOperations = createPlanChangeOperations({
-      language: (text) => planningLanguage(text),
-      translator: reconfigurable.intentTranslator,
-      ftp,
-      eventSources,
-      logger,
-      store: input.context.store,
-      identity: planningIdentity,
-      crypto: globalThis.crypto,
-      todayDateKey: planningDateKey,
-      timezone: () => planningTimezone,
-      now,
-      calendarConnected: async () => intervalsConfigured(),
-    });
+    const planChangesWith = (translator: IntentTranslationPort) =>
+      createPlanChangeOperations({
+        language: (text) => planningLanguage(text),
+        translator,
+        ftp,
+        eventSources,
+        logger,
+        store: input.context.store,
+        identity: planningIdentity,
+        crypto: globalThis.crypto,
+        todayDateKey: planningDateKey,
+        timezone: () => planningTimezone,
+        now,
+        calendarConnected: async () => intervalsConfigured(),
+      });
+    const planChangeOperations = planChangesWith(reconfigurable.intentTranslator);
     await planChangeOperations.ready();
     const intervalsClient = () => {
       const intervals = approvedConfig().intervals;
@@ -1586,6 +1603,41 @@ export async function createLocalCoachComposition(
       engine: reconfigurable.engine,
       operations,
       spendMeter: reconfigurable.spendMeter,
+      desktopChat: newChatOn(input.env)
+        ? (host) =>
+            createDesktopChat(
+              {
+                ...host,
+                store: input.context.store,
+                timeline: timeline.repository,
+                conversation: timeline.conversation,
+                cards: timeline.cards,
+                migration: () => timeline.operations.getConversationMigration({}),
+                bundle: reconfigurable.current,
+                aiAccess: () =>
+                  runtimeAiAccess(
+                    input.home.configDir,
+                    routedRuntimeConfig(approvedConfig(), openRouterFreeRoute),
+                  ),
+                intervals: intervalsClient,
+                accountId: () => approvedConfig().intervals.athleteId,
+                plans: () => planCreationOperations["plan.list"]({}),
+                planChangeInReply: planChangesWith({
+                  translateIntent: async (...request) =>
+                    (await reconfigurable
+                      .current()
+                      .intentTranslator?.translateIntent(...request)) ?? null,
+                })["plan_change.preview"],
+                composer: () =>
+                  attachmentComposerOperations.read("desktop", AbortSignal.timeout(500)),
+                attachments: (id) => attachmentsOfMessage(attachmentRepository, id),
+                signals: chatSignals,
+                timezone: () => activeTimezone,
+                now,
+              },
+              (error) => logger.warn("desktop_chat_read_failed", error),
+            )
+        : undefined,
       confirmations: reconfigurable.confirmations,
       startInitialRefresh,
       close() {

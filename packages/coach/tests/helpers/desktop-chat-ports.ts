@@ -1,0 +1,193 @@
+import type {
+  ChatQueueSnapshot,
+  ChatState,
+  ListPlansResult,
+  RunningReply,
+  SpendSummary,
+  StoppedReply,
+  WorkoutCardView,
+} from "@enduragent/coach-contract";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
+import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
+import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
+import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
+import { createCoachCards } from "../../src/coach-timeline/cards.js";
+import { SqliteConversationStore } from "../../src/coach-timeline/sqlite-conversation-store.js";
+import type { ChatReplies, ChatWorkouts, DesktopChatPorts } from "../../src/desktop-chat/ports.js";
+import { createInvocationCoordinator } from "../../src/daemon/invocation-coordinator.js";
+import { createChatSignals } from "../../src/desktop-chat/wire.js";
+import type { RuntimeBundle } from "../../src/runtime-bundle.js";
+
+export const NO_PLAN: ListPlansResult = {
+  calendarConnected: false,
+  legacy: null,
+  creation: null,
+  active: null,
+  closed: [],
+  changes: [],
+  changesPaused: null,
+  pendingChangeCheck: null,
+};
+
+const COMPOSER: ChatState["composer"] = {
+  schemaVersion: 1,
+  capabilities: {
+    schemaVersion: 1,
+    active: { provider: "anthropic", model: "test-model", transport: "ai-sdk" },
+    documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
+    completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
+    plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
+    images: {
+      enabled: false,
+      mediaTypes: [],
+      reason: "unknown_model",
+      source: "unknown",
+      checkedAt: "1998-03-03T00:00:00.000Z",
+    },
+  },
+  draft: null,
+};
+
+const SPEND = {
+  localDate: "1998-03-03",
+  timezone: "UTC",
+  dailyCapUsd: 2,
+  knownSpendUsd: 0,
+  capStatus: "below",
+  capMode: "warn",
+} as SpendSummary;
+
+const ULID_DIGITS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+export function changeIdAt(time: string, last = "0"): string {
+  let left = Date.parse(time);
+  let id = "";
+  for (let digit = 0; digit < 10; digit += 1) {
+    id = `${ULID_DIGITS[left % 32]}${id}`;
+    left = Math.floor(left / 32);
+  }
+  return `${id}${"0".repeat(15)}${last}`;
+}
+
+export function planChange(
+  changeId: string,
+  status: ListPlansResult["changes"][number]["status"] = "pending",
+): ListPlansResult["changes"][number] {
+  const totals = { plan: 120, weeks: [{ number: 1, minutes: 120 }] };
+  return {
+    changeId,
+    planId: "01J00000000000000000000001",
+    baseRevisionNumber: 1,
+    status,
+    title: "A shorter long ride",
+    intent: { kind: "longest-workout", minutes: 120 },
+    diff: [],
+    totals: { before: totals, after: totals },
+    supersedes: null,
+    supersededBy: null,
+    resultRevisionNumber: null,
+    undo: null,
+    confidence: "high",
+    premises: [],
+  };
+}
+
+export async function desktopChatPorts(path = ":memory:") {
+  const store = openSqliteStorage(path);
+  await runMigrations(store, MIGRATIONS);
+  const timeline = createCoachTimelineRepository(store);
+  const signals = createChatSignals();
+  const now = {
+    ms: Date.parse("1998-03-03T10:00:00.000Z"),
+    plan: NO_PLAN,
+    queue: { schemaVersion: 1, revision: 0, items: [] } as ChatQueueSnapshot,
+    composer: COMPOSER,
+    spend: SPEND,
+    ai: { provider: "anthropic", access: "access-1" } as {
+      readonly provider: "anthropic";
+      readonly access: string;
+    } | null,
+    reply: null as RunningReply | null,
+    stopReason: "app-closed" as StoppedReply["reason"],
+    waitingTurnId: null as string | null,
+    workout: null as WorkoutCardView | null,
+  };
+  const compaction = new ConversationCompactionScheduler({
+    localDay: () => "1998-03-03",
+    onError: () => undefined,
+  });
+  const options = {
+    repository: timeline,
+    compaction,
+    timezone: () => "UTC",
+    now: () => now.ms,
+    changed: signals.changed,
+  };
+  const conversation = await SqliteConversationStore.open(options);
+  const unused = () => {
+    throw new Error("This test does not use this port.");
+  };
+  const bundle = {
+    chatStore: { getChatQueue: () => now.queue },
+    spendMeter: { getSpendSummary: async () => now.spend },
+  } as unknown as RuntimeBundle;
+  const ports: DesktopChatPorts = {
+    invocations: createInvocationCoordinator(),
+    recorded: (target) => target,
+    store,
+    timeline,
+    conversation,
+    migration: async () => ({ schemaVersion: 1, status: "done" }),
+    cards: createCoachCards({ ...options, conversation, store }),
+    bundle: () => bundle,
+    aiAccess: () => ({ configured: () => now.ai !== null, identity: () => now.ai }),
+    intervals: unused,
+    accountId: unused,
+    plans: async () => now.plan,
+    planChangeInReply: unused,
+    composer: async () => now.composer,
+    attachments: async () => [],
+    signals,
+    timezone: () => "UTC",
+    now: () => now.ms,
+  };
+  const replies: ChatReplies = {
+    running: () => now.reply,
+    stopReason: () => now.stopReason,
+    waitingTurnId: () => now.waitingTurnId,
+  };
+  const workouts: ChatWorkouts = { view: async () => now.workout };
+  return {
+    now,
+    store,
+    ports,
+    replies,
+    workouts,
+    cards: createCoachCards({ ...options, conversation, store }),
+    async turn(
+      turnId: string,
+      completedAt: string,
+      kind: "turn-completed" | "turn-interrupted" = "turn-completed",
+    ): Promise<number> {
+      await conversation.appendTurnRecord(kind, {
+        chatId: "desktop",
+        turnId,
+        completedAt: new Date(completedAt).toISOString(),
+        athleteText: `Ask ${turnId}`,
+        coachText: `Answer ${turnId}`,
+      });
+      return (await conversation.lastEntriesOfTurns([turnId])).get(turnId)?.seq ?? 0;
+    },
+    async linkChange(changeId: string, commandId: string): Promise<void> {
+      await store.run(
+        `INSERT INTO planning_command (command_name,command_id,request_digest,status,aggregate_refs_json,
+        result_json,error_code,error_json,version,created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter)
+        VALUES ('plan_change.preview',?,?,'succeeded',?,'{}',NULL,NULL,2,1,1,'test-device',1,0)`,
+        [commandId, "a".repeat(64), JSON.stringify({ planId: "plan-1", planChangeId: changeId })],
+      );
+    },
+    close: () => store.close(),
+  };
+}
+
+export type DesktopChatPortsHarness = Awaited<ReturnType<typeof desktopChatPorts>>;

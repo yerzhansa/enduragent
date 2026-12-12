@@ -22,6 +22,7 @@ import {
   type TranscriptCompletedTurnInput,
 } from "@enduragent/engine";
 import type { CoachTimelineEntry, CoachTimelineRepository } from "@enduragent/kernel/store";
+import type { ChatPart } from "../desktop-chat/ports.js";
 import { createConversationContextPort } from "./context-port.js";
 import {
   localDayFormatter,
@@ -58,6 +59,7 @@ export interface SqliteConversationStoreOptions {
   readonly timezone: () => string;
   readonly now: () => number;
   readonly compaction: CompactionControl;
+  readonly changed?: ((part: ChatPart) => void) | undefined;
 }
 
 class TimelineRecordTooLargeError extends Error {
@@ -99,6 +101,7 @@ export class SqliteConversationStore {
   async refresh(): Promise<void> {
     this.terminalTurnIds = new Set(await this.options.repository.readTerminalTurnIds());
     this.visibleEntries = await this.options.repository.countVisibleEntries();
+    this.options.changed?.({ kind: "everything" });
   }
 
   terminalTurnIdSet(): ReadonlySet<string> {
@@ -420,7 +423,7 @@ export class SqliteConversationStore {
         : record.kind === "turn-completed" || record.kind === "turn-interrupted"
           ? await this.nextTurnEntryId(record.turnId)
           : entryIdOf(record);
-      if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return false;
+      if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return undefined;
       const [seq] = await repository.insertEntries([
         {
           id,
@@ -439,8 +442,10 @@ export class SqliteConversationStore {
           updatedAtMs: this.options.now(),
         });
       }
-      return true;
+      return seq;
     });
-    if (inserted) this.visibleEntries += 1;
+    if (inserted === undefined) return;
+    this.visibleEntries += 1;
+    this.options.changed?.({ kind: "items", seq: inserted });
   }
 }

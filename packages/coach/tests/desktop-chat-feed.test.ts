@@ -1,0 +1,350 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ChatWatchEventSchema,
+  morningCheckCardId,
+  type ChatWatchEvent,
+  type RunningReply,
+} from "@enduragent/coach-contract";
+import { createChatFeed, type ChatFeed } from "../src/desktop-chat/feed.js";
+import { createChatStateReader } from "../src/desktop-chat/state.js";
+import { replyCommandId } from "../src/desktop-chat/waiting.js";
+import {
+  changeIdAt,
+  desktopChatPorts,
+  planChange,
+  type DesktopChatPortsHarness,
+} from "./helpers/desktop-chat-ports.js";
+
+const REPLY: RunningReply = {
+  turnId: "turn-1",
+  messageIds: ["message-1"],
+  text: "",
+  activity: "thinking",
+  stopError: false,
+};
+
+describe("the feed of the desktop Chat", () => {
+  let h: DesktopChatPortsHarness;
+  let feed: ChatFeed;
+  let epoch: number;
+  const failures: unknown[] = [];
+
+  const openFeed = () =>
+    createChatFeed({
+      reader: createChatStateReader(h.ports, h.replies, h.workouts),
+      signals: h.ports.signals,
+      epoch: `epoch-${++epoch}`,
+      failed: (error) => failures.push(error),
+    });
+
+  beforeEach(async () => {
+    epoch = 0;
+    failures.length = 0;
+    h = await desktopChatPorts();
+    await createChatStateReader(h.ports, h.replies, h.workouts).everything();
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
+    feed = openFeed();
+  });
+  afterEach(async () => {
+    feed.close();
+    vi.useRealTimers();
+    await h.close();
+    expect(failures).toEqual([]);
+  });
+
+  const open = () => {
+    const events: ChatWatchEvent[] = [];
+    const window = { events, reads: true };
+    const watch = feed.watch((event) => {
+      if (!window.reads) return false;
+      events.push(ChatWatchEventSchema.parse(event));
+      return true;
+    });
+    return Object.assign(window, { watch });
+  };
+  const settle = async (ms = 0) => {
+    const idle = async () => {
+      for (let n = 0; n < 50; n += 1) await new Promise((resolve) => setImmediate(resolve));
+    };
+    await idle();
+    await vi.advanceTimersByTimeAsync(ms);
+    await idle();
+  };
+  const kinds = (events: readonly ChatWatchEvent[]) =>
+    events.map((event) => (event.kind === "change" ? event.change.kind : event.kind));
+  const changesOf = (events: readonly ChatWatchEvent[]) =>
+    events.flatMap((event) => (event.kind === "change" ? [event.change] : []));
+  const signal = (kind: "reply" | "composer" | "rest") => h.ports.signals.changed({ kind });
+
+  it("sends one full state and then each change with the next number, and ticks with the last number", async () => {
+    const window = open();
+    await settle();
+    expect(window.events).toEqual([
+      expect.objectContaining({ kind: "state", epoch: "epoch-1", seq: 0 }),
+    ]);
+    const seq = await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    await settle();
+    h.now.composer = {
+      ...h.now.composer,
+      draft: {
+        schemaVersion: 1,
+        chatId: "desktop",
+        text: "Draft",
+        state: "active",
+        updatedAt: "1998-03-03T10:00:00.000Z",
+        attachments: [],
+      },
+    };
+    signal("composer");
+    signal("composer");
+    await settle(15_000);
+    expect(window.events.slice(1)).toEqual([
+      {
+        kind: "change",
+        epoch: "epoch-1",
+        seq: 1,
+        change: { kind: "items", upsert: [expect.objectContaining({ seq })] },
+      },
+      {
+        kind: "change",
+        epoch: "epoch-1",
+        seq: 2,
+        change: { kind: "composer", composer: h.now.composer },
+      },
+      { kind: "tick", epoch: "epoch-1", seq: 2 },
+    ]);
+  });
+
+  it("sends a change that came while the state was read after that state", async () => {
+    const window = open();
+    const seq = await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    await settle();
+    const [first, ...rest] = window.events;
+    expect(first?.kind).toBe("state");
+    const shown = first?.kind === "state" ? first.state.items.map((item) => item.seq) : [];
+    const sent = changesOf(rest).flatMap((change) =>
+      change.kind === "items" ? change.upsert.map((item) => item.seq) : [],
+    );
+    expect([...shown, ...sent]).toContain(seq);
+  });
+
+  it("sends only the new text of a reply, with its place", async () => {
+    const window = open();
+    await settle();
+    for (const reply of [
+      REPLY,
+      { ...REPLY, text: "Ride" },
+      { ...REPLY, text: "Ride easy" },
+      { ...REPLY, text: "Ride easy", activity: "reading-data" as const },
+      null,
+    ]) {
+      h.now.reply = reply;
+      signal("reply");
+      await settle();
+    }
+    expect(changesOf(window.events)).toEqual([
+      { kind: "reply", reply: REPLY },
+      { kind: "reply-text", turnId: "turn-1", from: 0, text: "Ride" },
+      { kind: "reply-text", turnId: "turn-1", from: 4, text: " easy" },
+      { kind: "reply", reply: { ...REPLY, text: "Ride easy", activity: "reading-data" } },
+      { kind: "reply", reply: null },
+    ]);
+  });
+
+  it("after the turn that made a Plan Change is stored, its new place is sent before the entry of the next message", async () => {
+    const change = planChange(changeIdAt("1998-03-03T08:30:00Z"));
+    await h.linkChange(change.changeId, replyCommandId("turn-1"));
+    const window = open();
+    await settle();
+    h.now.reply = REPLY;
+    signal("reply");
+    h.now.plan = { ...h.now.plan, changes: [change] };
+    signal("rest");
+    await settle();
+    expect(changesOf(window.events).at(-2)).toMatchObject({
+      kind: "plan",
+      planPlaces: [{ changeId: change.changeId, afterSeq: null }],
+    });
+
+    window.events.length = 0;
+    const stored = await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    h.now.reply = null;
+    signal("reply");
+    const next = await h.turn("turn-2", "1998-03-03T09:05:00Z");
+    await settle();
+    const order = changesOf(window.events).flatMap((sent): (number | string)[] =>
+      sent.kind === "items"
+        ? sent.upsert.map((item) => item.seq)
+        : sent.kind === "plan"
+          ? [`place ${sent.planPlaces[0]?.afterSeq}`]
+          : [],
+    );
+    expect(order).toEqual([stored, `place ${stored}`, next]);
+  });
+
+  it("sends a stopped attempt again as retried when its turn is stored", async () => {
+    const stopped = await h.turn("turn-1", "1998-03-03T09:00:00Z", "turn-interrupted");
+    const window = open();
+    await settle();
+    const stored = await h.turn("turn-1", "1998-03-03T09:05:00Z");
+    await settle();
+    expect(changesOf(window.events)).toEqual([
+      {
+        kind: "items",
+        upsert: [
+          expect.objectContaining({
+            seq: stopped,
+            entry: expect.objectContaining({ delivery: "retried" }),
+          }),
+          expect.objectContaining({ seq: stored }),
+        ],
+      },
+    ]);
+  });
+
+  it("local midnight sends the day", async () => {
+    const window = open();
+    await settle();
+    h.now.ms = Date.parse("1998-03-03T23:59:59Z");
+    await settle(15_000);
+    h.now.ms = Date.parse("1998-03-04T00:00:00Z");
+    await settle(15_000);
+    expect(changesOf(window.events)).toEqual([{ kind: "day", today: "1998-03-04" }]);
+  });
+
+  it("a new card is sent within 2 seconds after it is saved", async () => {
+    const window = open();
+    await settle();
+    await h.cards.post(morningCheckCardId("1998-03-03"), {
+      cardType: "morning-check",
+      localDay: "1998-03-03",
+      workout: { planWorkoutId: "0".repeat(26), name: "Ride", durationS: null },
+      facts: { hrv: null, sleepS: null, form: null, restingHeartRateBpm: null },
+      body: null,
+      actions: ["ride-as-planned", "make-it-easier"],
+    });
+    await settle(2_000);
+    expect(changesOf(window.events)).toEqual([
+      {
+        kind: "items",
+        upsert: [expect.objectContaining({ entry: expect.objectContaining({ kind: "card" }) })],
+      },
+      { kind: "waiting-cards", waitingCards: [{ seq: 1, card: "morning-check" }] },
+    ]);
+  });
+
+  it("a missed number, a slow window and a new epoch each get a full state", async () => {
+    const missed = open();
+    await settle();
+    await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    await settle();
+    missed.watch.end("replaced");
+    const again = open();
+    await settle();
+    expect(again.events).toEqual([
+      expect.objectContaining({ kind: "state", epoch: "epoch-1", seq: 0 }),
+    ]);
+
+    again.reads = false;
+    await h.turn("turn-2", "1998-03-03T09:05:00Z");
+    await h.turn("turn-3", "1998-03-03T09:06:00Z");
+    await settle(20_000);
+    expect(again.events).toHaveLength(1);
+    again.reads = true;
+    await settle(1_000);
+    await h.turn("turn-4", "1998-03-03T09:07:00Z");
+    await settle();
+    expect(kinds(again.events)).toEqual(["state", "state", "items"]);
+    const [, full, next] = again.events;
+    expect(full?.kind === "state" && full.state.items).toHaveLength(3);
+    expect(full?.seq).toBeGreaterThan(0);
+    expect(next?.seq).toBe((full?.seq ?? 0) + 1);
+
+    feed.close();
+    feed = openFeed();
+    const restarted = open();
+    await settle();
+    expect(restarted.events).toEqual([
+      expect.objectContaining({ kind: "state", epoch: "epoch-2", seq: 0 }),
+    ]);
+  });
+
+  it("after a watch is replaced, no change from it arrives, and the new one starts with the full state and its own numbering", async () => {
+    const old = open();
+    await settle();
+    await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    await settle();
+    await h.turn("turn-2", "1998-03-03T09:05:00Z");
+    await settle();
+    const before = old.events.length;
+    h.now.plan = { ...h.now.plan, changes: [planChange(changeIdAt("1998-03-03T08:30:00Z"))] };
+    signal("rest");
+    old.watch.end("replaced");
+    const next = open();
+    await settle(15_000);
+    await expect(old.watch.ended).resolves.toEqual({ ended: "replaced" });
+    expect(old.events).toHaveLength(before);
+    await h.turn("turn-3", "1998-03-03T09:10:00Z");
+    await settle();
+    expect(next.events.map(({ kind, seq }) => [kind, seq])).toEqual([
+      ["state", 0],
+      ["tick", 0],
+      ["change", 1],
+    ]);
+  });
+
+  it("two connections each keep their own watch", async () => {
+    const first = open();
+    await settle();
+    await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    await settle();
+    const second = open();
+    await settle();
+    await h.turn("turn-2", "1998-03-03T09:05:00Z");
+    await settle();
+    expect(first.events.map(({ seq }) => seq)).toEqual([0, 1, 2]);
+    expect(second.events.map(({ seq }) => seq)).toEqual([0, 1]);
+    first.watch.end("closing");
+    await h.turn("turn-3", "1998-03-03T09:10:00Z");
+    await settle();
+    expect(first.events).toHaveLength(3);
+    expect(second.events).toHaveLength(3);
+  });
+
+  it("sends the new state after Delete history, also when nothing is left as at the start", async () => {
+    const window = open();
+    await settle();
+    await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    await settle();
+    await h.store.run(
+      `INSERT INTO coach_timeline_erasure (before_ms,through_seq,scope,erased_at_ms)
+       VALUES (?,1,'everything',?)`,
+      [h.now.ms, h.now.ms],
+    );
+    await h.store.run("DELETE FROM coach_timeline_entry", []);
+    await h.ports.conversation.refresh();
+    await settle();
+    expect(changesOf(window.events).at(-1)).toMatchObject({ kind: "erased", state: { items: [] } });
+  });
+
+  it("reads the state again after a read failed", async () => {
+    const plans = vi.spyOn(h.ports, "plans").mockRejectedValue(new Error("The store is busy."));
+    const window = open();
+    await settle(3_000);
+    expect(window.events).toEqual([]);
+    expect(failures).toHaveLength(1);
+    failures.length = 0;
+    plans.mockRestore();
+    await settle(1_000);
+    expect(kinds(window.events)).toEqual(["state"]);
+  });
+
+  it("close ends every watch", async () => {
+    const window = open();
+    await settle();
+    feed.close();
+    await expect(window.watch.ended).resolves.toEqual({ ended: "closing" });
+  });
+});

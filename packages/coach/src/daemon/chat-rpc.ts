@@ -2,10 +2,13 @@ import {
   CHAT_DECISION_RPC_METHOD_NAMES,
   CHAT_QUEUE_RPC_METHOD_NAMES,
   CHAT_TURN_RPC_METHOD_NAMES,
+  CHAT_WATCH_NOTIFICATION_METHOD,
   COACH_RPC_METHOD_REGISTRY,
+  ChatWatchNotificationEnvelopeSchema,
   CoachTurnEventNotificationEnvelopeSchema,
   TurnEventSchema,
   serializeCoachRpcEnvelope,
+  type ChatWatchEvent,
   type CoachEngine,
   type CoachOperations,
   type JsonRpcId,
@@ -25,6 +28,7 @@ export const CHAT_ATTACHMENT_RPC_METHOD_NAMES = [
 ] as const;
 
 export type ChatRpcMethod =
+  | "stopChat"
   | (typeof CHAT_QUEUE_RPC_METHOD_NAMES)[number]
   | (typeof CHAT_DECISION_RPC_METHOD_NAMES)[number]
   | (typeof CHAT_ATTACHMENT_RPC_METHOD_NAMES)[number];
@@ -33,7 +37,20 @@ type ChatTurnRpcMethod = "chat" | (typeof CHAT_TURN_RPC_METHOD_NAMES)[number];
 
 export type ChatTurnForwarder = (method: ChatTurnRpcMethod, event: TurnEvent) => void;
 
+const OLD_DESKTOP_METHODS: ReadonlySet<string> = new Set([
+  "chat",
+  ...CHAT_QUEUE_RPC_METHOD_NAMES,
+  ...CHAT_DECISION_RPC_METHOD_NAMES,
+]);
+
+export function refusedByChatSwitch(method: string, params: object, newChat: boolean): boolean {
+  if (method === "chat.watch" || method === "chat.act") return !newChat;
+  const desktop = "chatId" in params && params.chatId === "desktop";
+  return newChat && desktop && OLD_DESKTOP_METHODS.has(method);
+}
+
 const CHAT_RPC_METHODS: ReadonlySet<string> = new Set([
+  "stopChat",
   ...CHAT_QUEUE_RPC_METHOD_NAMES,
   ...CHAT_DECISION_RPC_METHOD_NAMES,
   ...CHAT_ATTACHMENT_RPC_METHOD_NAMES,
@@ -58,6 +75,20 @@ export function turnEventNotification(
   );
 }
 
+export function changesComposer(method: string): boolean {
+  return method === "configureRuntime" || isChatRpcMethod(method);
+}
+
+export function chatWatchNotification(requestId: JsonRpcId, event: ChatWatchEvent): string {
+  return serializeCoachRpcEnvelope(
+    ChatWatchNotificationEnvelopeSchema.parse({
+      jsonrpc: "2.0",
+      method: CHAT_WATCH_NOTIFICATION_METHOD,
+      params: { requestId, requestMethod: "chat.watch", event },
+    }),
+  );
+}
+
 function required<T>(operation: T | undefined, unavailable: string): T {
   if (operation === undefined) throw new TypeError(unavailable);
   return operation;
@@ -74,6 +105,8 @@ export async function callChatMethod(
 ): Promise<unknown> {
   const registry = COACH_RPC_METHOD_REGISTRY;
   switch (method) {
+    case "stopChat":
+      return engine.stopChat?.(registry.stopChat.requestSchema.parse(params)) ?? { stopped: false };
     case "enqueueChatMessage":
     case "getChatQueue":
     case "removeQueuedChatMessage":

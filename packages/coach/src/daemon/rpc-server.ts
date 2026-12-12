@@ -15,6 +15,7 @@ import {
   type WindowsPrivateDirectoryBinding,
 } from "@enduragent/core";
 import {
+  CHAT_FEED_RPC_METHOD_NAMES,
   ClientHandshakeFrameSchema,
   COACH_RPC_METHOD_REGISTRY,
   COACH_TIMELINE_RPC_METHOD_NAMES,
@@ -63,11 +64,16 @@ import { serializeBoundaryError } from "./error-boundary.js";
 import { callPlanLibraryMethod, type PlanLibraryOperations } from "./plan-library-rpc.js";
 import {
   callChatMethod,
+  changesComposer,
+  chatWatchNotification,
   isChatRpcMethod,
+  refusedByChatSwitch,
   turnEventNotification,
   type ChatTurnForwarder,
 } from "./chat-rpc.js";
 import { callConversationMethod, type ConversationRpcOperations } from "./conversation-rpc.js";
+import type { ChatWatch } from "../desktop-chat/feed.js";
+import type { DesktopChat } from "../desktop-chat/wire.js";
 import type { DesktopTelegramController } from "../desktop-telegram-controller.js";
 
 const AUTH_TIMEOUT_MS = 1_000;
@@ -323,6 +329,7 @@ export interface CoachRpcServerInput {
   readonly healthState?: DaemonHealthState;
   readonly timer?: MonotonicTimer;
   readonly invocations?: InvocationCoordinator;
+  readonly desktopChat?: DesktopChat | undefined;
   readonly beforeInvocationDrain?: () => Promise<void>;
   readonly afterInvocationDrainRefusal?: () => Promise<void>;
   readonly scheduleInitialRefresh?: () => void;
@@ -351,6 +358,8 @@ interface ClientState {
   readonly detachController: AbortController;
   readonly connectionId: string;
   sendTail: Promise<void>;
+  unsentBytes: number;
+  chatWatch: ChatWatch | undefined;
   authTimer: ReturnType<typeof setTimeout> | undefined;
   authenticated: boolean;
   authority: "privileged" | "renderer" | undefined;
@@ -379,6 +388,8 @@ function createClientState(ws: WebSocket, connectionId: string): ClientState {
     detachController: new AbortController(),
     connectionId,
     sendTail: Promise.resolve(),
+    unsentBytes: 0,
+    chatWatch: undefined,
     authTimer: undefined,
     authenticated: false,
     authority: undefined,
@@ -411,9 +422,11 @@ function detach(state: ClientState, closeCode?: number, reason?: string): void {
 }
 
 function enqueueSerialized(state: ClientState, serialized: string): Promise<void> {
+  const bytes = Buffer.byteLength(serialized, "utf8");
+  state.unsentBytes += bytes;
   const step = state.sendTail.then(async () => {
     if (state.detached) return;
-    if (state.ws.bufferedAmount + Buffer.byteLength(serialized, "utf8") > MAX_PAYLOAD_BYTES) {
+    if (state.ws.bufferedAmount + bytes > MAX_PAYLOAD_BYTES) {
       detach(state, 1013, "backpressure");
       return;
     }
@@ -438,7 +451,9 @@ function enqueueSerialized(state: ClientState, serialized: string): Promise<void
       }
     });
   });
-  state.sendTail = Promise.allSettled([step]).then(() => undefined);
+  state.sendTail = Promise.allSettled([step]).then(() => {
+    state.unsentBytes -= bytes;
+  });
   return state.sendTail;
 }
 
@@ -511,6 +526,7 @@ function sameToken(received: string, expected: string): boolean {
 }
 
 const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
+  ...CHAT_FEED_RPC_METHOD_NAMES,
   "chat",
   "stopChat",
   "getChatAttachmentComposer",
@@ -914,9 +930,12 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       void enqueueSerialized(state, ordinaryError(generic.data.id, -32602, "Invalid params"));
       return;
     }
+    if (refusedByChatSwitch(registry.wireName, params.data, input.desktopChat !== undefined)) {
+      void enqueueSerialized(state, ordinaryError(generic.data.id, -32601, "Method not found"));
+      return;
+    }
     if (
       generic.data.method === "chat" ||
-      generic.data.method === "stopChat" ||
       generic.data.method === "resetSession" ||
       generic.data.method === "hasSession" ||
       isChatRpcMethod(generic.data.method)
@@ -973,38 +992,18 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               else invocationFailure = { error };
             }
             break;
-          case "stopChat":
+          case "chat.watch":
+          case "chat.act":
             try {
-              const request = COACH_RPC_METHOD_REGISTRY.stopChat.requestSchema.parse(
-                generic.data.params,
-              );
               result =
-                input.engine.stopChat === undefined
-                  ? { stopped: false }
-                  : await input.engine.stopChat(request);
+                registry.wireName === "chat.watch"
+                  ? await watchChat(state, generic.data.id)
+                  : await input.desktopChat?.act(registry.requestSchema.parse(params.data));
             } catch (error) {
               invocationFailure = { error };
             }
             break;
-          case "enqueueChatMessage":
-          case "getChatQueue":
-          case "removeQueuedChatMessage":
-          case "discardQueuedTurn":
-          case "resumeChatQueue":
-          case "runQueuedCommand":
-          case "retryQueuedTurn":
-          case "getCoachDecision":
-          case "answerCoachDecision":
-          case "skipCoachDecision":
-          case "resumeCoachDecision":
-          case "admitChatAttachment":
-          case "admitPastedChatAttachment":
-          case "getChatAttachmentComposer":
-          case "saveChatAttachmentDraftText":
-          case "removeChatAttachment":
-          case "retryChatAttachment":
-          case "selectChatAttachmentWorkout":
-          case "clearChatAttachmentDraft":
+          default:
             try {
               result = await callChatMethod(
                 registry.wireName,
@@ -1611,6 +1610,8 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
         await enqueueSerialized(state, terminal);
       } finally {
         state.activeIds.delete(requestIdKey);
+        input.desktopChat?.changed("rest");
+        if (changesComposer(registry.wireName)) input.desktopChat?.changed("composer");
       }
     };
     const invocationKey =
@@ -1625,9 +1626,11 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
         : undefined;
     let task: Promise<void>;
     try {
-      task = invocations.invoke({ key: invocationKey, signal: state.detachController.signal }, () =>
-        withRpcMethod(registry.wireName, runRequest),
-      );
+      const run = () => withRpcMethod(registry.wireName, runRequest);
+      task =
+        registry.wireName === "chat.watch"
+          ? run()
+          : invocations.invoke({ key: invocationKey, signal: state.detachController.signal }, run);
     } catch (error) {
       state.activeIds.delete(requestIdKey);
       void enqueueSerialized(
@@ -1640,6 +1643,20 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
     }
     state.requestTasks.add(task);
     void Promise.allSettled([task]).then(() => state.requestTasks.delete(task));
+  };
+
+  const watchChat = async (state: ClientState, requestId: JsonRpcId) => {
+    state.chatWatch?.end("replaced");
+    const watch = input.desktopChat?.watch((event) => {
+      const serialized = chatWatchNotification(requestId, event);
+      const bytes = Buffer.byteLength(serialized, "utf8");
+      if (state.unsentBytes + bytes > MAX_PAYLOAD_BYTES) return false;
+      void enqueueSerialized(state, serialized);
+      return true;
+    });
+    state.chatWatch = watch;
+    void state.detachedPromise.then(() => watch?.end("closing"));
+    return watch?.ended;
   };
 
   const acceptClient = (ws: WebSocket): void => {
@@ -1763,6 +1780,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
     close() {
       closePromise ??= (async () => {
         closing = true;
+        input.desktopChat?.close();
         const fence = invocations.closeAdmission();
         fence.seal();
         input.healthState?.setHealthy(false);

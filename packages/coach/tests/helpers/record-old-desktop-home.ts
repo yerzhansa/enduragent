@@ -45,7 +45,7 @@ const CONFIG_YAML = [
   "",
 ].join("\n");
 
-type Reply = (request: ModelTransportRequest) => Promise<string>;
+export type Reply = (request: ModelTransportRequest) => Promise<string>;
 
 const steady: Reply = async () => "Ninety easy minutes is a good start.";
 
@@ -66,7 +66,7 @@ function installClock(startMs: number): (ms: number) => void {
   };
 }
 
-function homeAt(root: string): AthleteHome {
+export function homeAt(root: string): AthleteHome {
   return {
     root,
     storeDir: join(root, "store"),
@@ -181,13 +181,17 @@ function generated(text: string): GenerateResult {
   };
 }
 
-async function openCoach(home: AthleteHome, reply: Reply) {
+export async function openCoach(
+  home: AthleteHome,
+  reply: Reply,
+  options: { readonly env?: Record<string, string>; readonly now?: () => number } = {},
+) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   await runMigrations(store, MIGRATIONS);
   const catalog = bundledAcceptedCatalog();
   const lifecycle = await createLocalCoachComposition(
     {
-      env: { ENDURAGENT_HOME: home.root },
+      env: { ENDURAGENT_HOME: home.root, ...options.env },
       home,
       context: { home, store, listener: inertWriterProtocolListener },
       config: configOf(home),
@@ -202,6 +206,7 @@ async function openCoach(home: AthleteHome, reply: Reply) {
         runScheduledOnce: async () => ({ kind: "skipped", reason: "cooldown" }),
       }),
       createRuntime: () => offlineRuntime(),
+      ...(options.now === undefined ? {} : { now: options.now }),
       modelTransportDecorator: () => ({
         generate: async (request) =>
           generated(

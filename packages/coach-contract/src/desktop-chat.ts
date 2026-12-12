@@ -12,7 +12,7 @@ import {
 } from "./coach-timeline.js";
 import { LlmProviderSchema } from "./llm-provider.js";
 import { ListPlansResultSchema } from "./planning-read.js";
-import { AgentErrorKindSchema } from "./turn-event.js";
+import { AgentErrorKindSchema, HeldTurnFailureKindSchema } from "./turn-event.js";
 
 const Id = z.string().min(1).max(512);
 const Count = z.number().int().min(0);
@@ -73,7 +73,7 @@ export const SendingStateSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("ai-refused"),
-      failure: AgentErrorKindSchema,
+      failure: HeldTurnFailureKindSchema,
       provider: LlmProviderSchema,
     })
     .strict(),

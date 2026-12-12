@@ -1,4 +1,10 @@
-import type { ChatAttachmentReference, CoachOperations } from "@enduragent/coach-contract";
+import { randomUUID } from "node:crypto";
+import type {
+  ChatActParams,
+  ChatActResult,
+  ChatAttachmentReference,
+  CoachOperations,
+} from "@enduragent/coach-contract";
 import type { ChatAttachmentTurnPort } from "@enduragent/engine";
 import type { ChatAttachmentRepository } from "@enduragent/kernel/store";
 import type { ActivityAttachmentOperations } from "../activity-attachment-operations.js";
@@ -6,6 +12,21 @@ import type { AttachmentComposerOperations } from "../attachment-composer-operat
 import type { AttachmentObservation } from "../attachment-observability.js";
 import type { DocumentMediaAttachmentOperations } from "../document-media-attachment-operations.js";
 import type { WorkoutAttachmentOperations } from "../workout-attachment-operations.js";
+import { createChatFeed, type ChatFeed } from "./feed.js";
+import type { ChatPart, ChatSignals, DesktopChatPorts } from "./ports.js";
+import { createChatStateReader } from "./state.js";
+
+export async function attachmentsOfMessage(
+  repository: ChatAttachmentRepository,
+  messageId: string,
+): Promise<ChatAttachmentReference[]> {
+  return (await repository.listMessageAttachments(messageId)).map((attachment) => ({
+    attachmentId: attachment.id,
+    displayName: attachment.display_name,
+    kind: attachment.kind,
+    extension: attachment.extension as ChatAttachmentReference["extension"],
+  }));
+}
 
 export interface ChatAttachmentTurnsInput {
   readonly repository: ChatAttachmentRepository;
@@ -61,20 +82,12 @@ export function createChatAttachmentTurns(input: ChatAttachmentTurnsInput): Chat
       ]
         .filter((value): value is string => value !== undefined)
         .join("\n");
-      const attachments: ChatAttachmentReference[] = [];
-      for (const message of request.messages) {
-        for (const attachment of await repository.listMessageAttachments(message.messageId)) {
-          attachments.push({
-            attachmentId: attachment.id,
-            displayName: attachment.display_name,
-            kind: attachment.kind,
-            extension: attachment.extension as ChatAttachmentReference["extension"],
-          });
-        }
-      }
+      const attachments = await Promise.all(
+        request.messages.map(({ messageId }) => attachmentsOfMessage(repository, messageId)),
+      );
       return {
         ...activity,
-        attachments,
+        attachments: attachments.flat(),
         nativeMedia: documentMedia.nativeMedia,
         ...(attachmentContext.length === 0 ? {} : { attachmentContext }),
         ...(untrustedAttachmentText.length === 0 ? {} : { untrustedAttachmentText }),
@@ -88,19 +101,7 @@ export function createChatAttachmentTurns(input: ChatAttachmentTurnsInput): Chat
   };
 }
 
-export type ChatComposerOperations = Pick<
-  CoachOperations,
-  | "getChatAttachmentComposer"
-  | "saveChatAttachmentDraftText"
-  | "removeChatAttachment"
-  | "retryChatAttachment"
-  | "selectChatAttachmentWorkout"
-  | "clearChatAttachmentDraft"
->;
-
-export function chatComposerOperations(
-  composer: AttachmentComposerOperations,
-): ChatComposerOperations {
+export function chatComposerOperations(composer: AttachmentComposerOperations) {
   return {
     getChatAttachmentComposer: (request) => composer.read(request.chatId),
     saveChatAttachmentDraftText: (request) => composer.saveText(request.chatId, request.text),
@@ -109,5 +110,38 @@ export function chatComposerOperations(
     selectChatAttachmentWorkout: (request) =>
       composer.selectWorkout(request.chatId, request.attachmentId, request.workoutId),
     clearChatAttachmentDraft: (request) => composer.clear(request.chatId),
+  } satisfies Partial<CoachOperations>;
+}
+
+export function createChatSignals(): ChatSignals {
+  const listeners = new Set<(part: ChatPart) => void>();
+  return {
+    changed: (part) => listeners.forEach((listener) => listener(part)),
+    listen: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+export interface DesktopChat extends ChatFeed {
+  act(request: ChatActParams): Promise<ChatActResult>;
+  changed(part: "composer" | "rest"): void;
+}
+
+export function createDesktopChat(
+  ports: DesktopChatPorts,
+  failed: (error: unknown) => void,
+): DesktopChat {
+  const reader = createChatStateReader(
+    ports,
+    { running: () => null, stopReason: () => "app-closed", waitingTurnId: () => null },
+    { view: async () => null },
+  );
+  const feed = createChatFeed({ reader, signals: ports.signals, epoch: randomUUID(), failed });
+  return {
+    ...feed,
+    act: async () => ({ status: "refused", reason: "failed" }),
+    changed: (kind) => ports.signals.changed({ kind }),
   };
 }
