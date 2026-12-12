@@ -20,6 +20,7 @@ import {
   WORKOUT_PREPARATION_SAVED_INFORMATION_FAILED_MESSAGE,
 } from "./coach-agent-copy.js";
 import { COACH_DECISION_TOOL_NAME } from "./coach-decision-tool.js";
+import { planChangeRequestEvents } from "./plan-change-request-tool.js";
 import { PLAN_INTAKE_TOOL_NAME } from "./plan-intake-tool.js";
 
 export interface RecoveredText {
@@ -193,6 +194,7 @@ async function verifyWorkoutReply(input: {
     cacheKey: input.cacheKey,
     turnId: input.context.turnId,
     existingPendingProposal: attempt.pendingProposalObserved,
+    planChangeRequested: planChangeRequestEvents(input.context, input.context.turnId).length > 0,
   });
   input.budget.checkDeadline();
   input.signal.throwIfAborted();

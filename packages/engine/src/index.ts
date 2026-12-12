@@ -106,6 +106,8 @@ export type {
   UsageCostBasis,
   UsageLedgerLine,
   UsagePort,
+  WorkoutToolMode,
+  WorkoutToolPolicyPort,
 } from "./host-ports.js";
 
 export { isFailedCallWithoutKnownUsage } from "./agent/turn-usage.js";

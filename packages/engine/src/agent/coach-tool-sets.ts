@@ -4,7 +4,13 @@ import {
   CONVERSATION_SEARCH_TOOL_NAME,
   createConversationSearchTool,
 } from "./conversation-search-tool.js";
-import type { ConversationSearchPort, PlanCreationPort, PlanningReadPort } from "../host-ports.js";
+import type {
+  ConversationSearchPort,
+  PlanCreationPort,
+  PlanningReadPort,
+  WorkoutToolMode,
+  WorkoutToolPolicyPort,
+} from "../host-ports.js";
 import {
   PLAN_CREATION_CHANGE_TOOL_NAME,
   PLAN_CREATION_TOOL_NAME,
@@ -17,7 +23,9 @@ import {
   PLAN_CHANGE_REQUEST_TOOL_NAME,
   createPlanChangeRequestTool,
 } from "./plan-change-request-tool.js";
+import type { WorkoutRuleOptions } from "./system-prompt.js";
 import { traceToolSet } from "./turn-trace.js";
+import type { WorkoutPreparationTurns } from "./workout-preparation.js";
 
 export interface CoachToolSets {
   readonly chat: ToolSet;
@@ -73,4 +81,38 @@ export function assembleCoachToolSets(input: {
 
 export function toolSetForChat(sets: CoachToolSets, chatId: string): ToolSet {
   return chatId.startsWith("plan:") ? sets.plan : sets.chat;
+}
+
+interface WorkoutSetup {
+  readonly rules: WorkoutRuleOptions;
+  readonly preparation: WorkoutPreparationTurns | undefined;
+}
+
+export interface ModeTools extends CoachToolSets, WorkoutSetup {}
+
+export interface ChatTools extends WorkoutSetup {
+  readonly tools: ToolSet;
+}
+
+export type CoachToolModes =
+  | ({ readonly kind: "same-for-all" } & ModeTools)
+  | {
+      readonly kind: "by-policy";
+      readonly policy: WorkoutToolPolicyPort;
+      readonly modes: Readonly<Record<WorkoutToolMode, ModeTools>>;
+    };
+
+export function toolsForChat(sets: CoachToolModes, chatId: string): ChatTools {
+  if (chatId.startsWith("plan:")) {
+    const { plan } = sets.kind === "same-for-all" ? sets : sets.modes.none;
+    return { tools: plan, rules: {}, preparation: undefined };
+  }
+  const { chat, rules, preparation } =
+    sets.kind === "same-for-all" ? sets : sets.modes[sets.policy.modeFor(chatId)];
+  return { tools: chat, rules, preparation };
+}
+
+export function assembledToolNames(sets: CoachToolModes): readonly string[] {
+  const all = sets.kind === "same-for-all" ? [sets] : Object.values(sets.modes);
+  return Object.freeze([...new Set(all.flatMap(({ chat }) => Object.keys(chat)))]);
 }

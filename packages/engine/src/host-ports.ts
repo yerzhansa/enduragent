@@ -416,6 +416,12 @@ export interface ToolConfirmationPort {
   }): Promise<unknown>;
 }
 
+export type WorkoutToolMode = "review-card" | "direct-with-confirmation" | "none";
+
+export interface WorkoutToolPolicyPort {
+  modeFor(chatId: string): WorkoutToolMode;
+}
+
 export interface PlatformClientPort {
   readonly legacyClient: IntervalsClient | null;
   readonly athleteData: AthleteDataReaderPort | undefined;
@@ -601,6 +607,7 @@ export interface LanguageResolverPort {
 
 export interface EngineHostPorts {
   readonly workoutPreparation?: WorkoutPreparationPort;
+  readonly workoutToolPolicy?: WorkoutToolPolicyPort;
   readonly config: EngineConfig;
   readonly language: LanguageResolverPort;
   readonly memory: MemoryStorePort;

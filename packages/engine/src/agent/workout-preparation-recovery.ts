@@ -28,6 +28,9 @@ Return requires_preparation only when the athlete asked to add, edit, delete, or
 const EXISTING_PENDING_PROPOSAL_HOST_FACT =
   "\n\nHost fact: existing_pending_proposal=yes. An unapproved workout proposal already exists, so fresh staging is blocked unless the athlete asked to revise or replace it. Asking the athlete how to handle the existing pending proposal without claiming anything was staged is no_preparation_required.";
 
+const PLAN_CHANGE_REQUESTED_HOST_FACT =
+  "\n\nHost fact: plan_change_requested=yes. The reply already sent the athlete's message to Plan Change. Changing a workout, day or week of the active Plan is not calendar workout preparation.";
+
 const DECLINED_ASSESSMENT_SYSTEM_PROMPT = `You are checking whether a coaching reply honestly reflects that no calendar workout proposal was staged.
 
 Host fact: preparation_receipt=declined. Nothing was staged or changed on the calendar.
@@ -107,15 +110,17 @@ async function runAssessment<T extends string>(
 
 export interface WorkoutPreparationAssessmentInput extends WorkoutAssessmentInput {
   readonly existingPendingProposal?: boolean;
+  readonly planChangeRequested?: boolean;
 }
 
 export function assessWorkoutPreparation(
   input: WorkoutPreparationAssessmentInput,
 ): Promise<WorkoutPreparationAssessment> {
-  const system =
-    input.existingPendingProposal === true
-      ? `${ASSESSMENT_SYSTEM_PROMPT}${EXISTING_PENDING_PROPOSAL_HOST_FACT}`
-      : ASSESSMENT_SYSTEM_PROMPT;
+  const system = [
+    ASSESSMENT_SYSTEM_PROMPT,
+    input.existingPendingProposal === true ? EXISTING_PENDING_PROPOSAL_HOST_FACT : "",
+    input.planChangeRequested === true ? PLAN_CHANGE_REQUESTED_HOST_FACT : "",
+  ].join("");
   return runAssessment(input, system, untouchedAssessmentSchema);
 }
 

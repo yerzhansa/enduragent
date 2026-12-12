@@ -1,4 +1,4 @@
-import type { Tool, ToolSet } from "ai";
+import type { Tool } from "ai";
 import type { EngineHostPorts, MemoryStorePort, ToolConfirmationPort } from "../host-ports.js";
 import {
   EMPTY_PROVENANCE,
@@ -6,11 +6,13 @@ import {
   unionProvenance,
   type SourceProvenance,
 } from "../provenance.js";
-import type { LanguageModelPort, Sport, SportRuntimePorts } from "../sport.js";
+import type { LanguageModelPort, Sport, SportRuntimePorts, ToolRegistration } from "../sport.js";
+import type { WorkoutPreparationPort } from "../workout-change-sets.js";
 import { createCoachDecisionTool } from "./coach-decision-tool.js";
-import { assembleCoachToolSets, type CoachToolSets } from "./coach-tool-sets.js";
+import { assembleCoachToolSets, type CoachToolModes, type ModeTools } from "./coach-tool-sets.js";
 import { createPendingWorkoutTool } from "./pending-workout-tool.js";
 import { isUntrustedEnvelope, markUntrustedResult } from "./prompt-fence.js";
+import type { WorkoutRuleOptions } from "./system-prompt.js";
 import { evictMemoryReadEntries, memoizeReadTool } from "./read-memoizer.js";
 import { provenanceFromToolResult } from "./tool-provenance.js";
 import { capToolResult, TOOL_RESULT_MAX_TOKENS } from "./tool-result-cap.js";
@@ -137,11 +139,30 @@ function wrapWriteTool(memory: MemoryStorePort, name: string, tool: Tool): Tool 
   } as Tool;
 }
 
+interface WorkoutReviewTools {
+  readonly turns: WorkoutPreparationTurns;
+  readonly prepare: ToolRegistration;
+  readonly readPending: ToolRegistration;
+}
+
+function createWorkoutReviewTools(
+  sport: Sport,
+  port: WorkoutPreparationPort | undefined,
+): WorkoutReviewTools | undefined {
+  if (port === undefined || sport.workoutPreparation?.version !== "aggregate-v1") return undefined;
+  const turns = new WorkoutPreparationTurns(port);
+  return {
+    turns,
+    prepare: sport.workoutPreparation.createTool((preparation, options) =>
+      turns.submit(preparation, options),
+    ),
+    readPending: createPendingWorkoutTool(turns),
+  };
+}
+
 export interface CoachToolAssembly {
-  readonly toolSets: CoachToolSets;
+  readonly toolSets: CoachToolModes;
   readonly decisionTool: Tool | undefined;
-  readonly confirmationGate: boolean;
-  readonly workoutPreparation: WorkoutPreparationTurns | undefined;
 }
 
 export function assembleCoachTools(input: {
@@ -167,25 +188,7 @@ export function assembleCoachTools(input: {
     resolvedCs: (options: unknown) => getTurnContext(options)?.resolvedCs ?? null,
   };
   const confirmations = ports.toolConfirmations;
-  const workoutPreparation =
-    ports.workoutPreparation !== undefined && sport.workoutPreparation?.version === "aggregate-v1"
-      ? new WorkoutPreparationTurns(ports.workoutPreparation)
-      : undefined;
-  const preparationTool =
-    workoutPreparation === undefined
-      ? undefined
-      : sport.workoutPreparation?.createTool((preparation, options) =>
-          workoutPreparation.submit(preparation, options),
-        );
-  const replacedTools = new Set(sport.workoutPreparation?.replacesTools);
-  const registrations = sport
-    .tools(runtimePorts)
-    .filter(
-      (registration) => preparationTool === undefined || !replacedTools.has(registration.name),
-    );
-  if (preparationTool !== undefined) registrations.push(preparationTool);
-  if (workoutPreparation !== undefined)
-    registrations.push(createPendingWorkoutTool(workoutPreparation));
+  const confirmationGate = confirmations !== undefined && confirmations.gatedToolNames.size > 0;
   const maxResultTokens = TOOL_RESULT_MAX_TOKENS;
   const prepareConfirmedRun = (
     name: string,
@@ -196,17 +199,8 @@ export function assembleCoachTools(input: {
     const provenance = ctx?.provenance.value ?? UNKNOWN_PROVENANCE;
     return () => runWithWriteProvenance(memory, provenance, run);
   };
-  const prepareTool = (registration: (typeof registrations)[number]): Tool => {
-    const gated = gateMutatingTool(
-      registration.name,
-      registration.tool,
-      confirmations,
-      prepareConfirmedRun,
-    );
-    return (
-      workoutPreparation?.wrap(gated, registration === preparationTool, registration.name) ?? gated
-    );
-  };
+  const gatedTool = (registration: ToolRegistration): Tool =>
+    gateMutatingTool(registration.name, registration.tool, confirmations, prepareConfirmedRun);
   const readTool = (name: string, inner: Tool): Tool =>
     observeToolProvenance(
       name,
@@ -216,12 +210,6 @@ export function assembleCoachTools(input: {
         (options: unknown) => getTurnContext(options)?.readToolCache,
       ),
     );
-  const sportTools = Object.fromEntries(
-    registrations.map((r) => [
-      r.name,
-      readTool(r.name, wrapWriteTool(memory, r.name, prepareTool(r))),
-    ]),
-  ) as ToolSet;
   const coachDecisions = ports.coachDecisions;
   const decisionTool =
     ports.config.models.chat.provider === "openai-codex" &&
@@ -233,18 +221,72 @@ export function assembleCoachTools(input: {
           now: ports.now,
         })
       : undefined;
-  const toolSets = assembleCoachToolSets({
-    sportTools,
-    decisionTool,
-    planningRead: ports.planningRead,
-    conversationSearch: ports.conversationSearch,
-    readTool,
-    planCreation: ports.planCreation,
-  });
+  const modeTools = (
+    registrations: readonly ToolRegistration[],
+    rules: WorkoutRuleOptions,
+    review?: WorkoutReviewTools,
+  ): ModeTools => {
+    const hostTool = (registration: ToolRegistration): Tool =>
+      review === undefined
+        ? gatedTool(registration)
+        : review.turns.wrap(
+            gatedTool(registration),
+            registration === review.prepare,
+            registration.name,
+          );
+    return {
+      rules,
+      preparation: review?.turns,
+      ...assembleCoachToolSets({
+        sportTools: Object.fromEntries(
+          registrations.map((registration) => [
+            registration.name,
+            readTool(
+              registration.name,
+              wrapWriteTool(memory, registration.name, hostTool(registration)),
+            ),
+          ]),
+        ),
+        decisionTool,
+        planningRead: ports.planningRead,
+        conversationSearch: ports.conversationSearch,
+        readTool,
+        planCreation: ports.planCreation,
+      }),
+    };
+  };
+  const directTools = sport.tools(runtimePorts);
+  const calendarWrites = new Set([
+    ...[...REPLAY_UNSAFE_TOOL_NAMES].filter((name) => !MEMORY_MUTATING_TOOL_NAMES.has(name)),
+    ...(sport.workoutPreparation?.replacesTools ?? []),
+  ]);
+  const toolsWithoutWrites = directTools.filter(({ name }) => !calendarWrites.has(name));
+  const reviewMode = (rules: WorkoutRuleOptions): ModeTools | undefined => {
+    const review = createWorkoutReviewTools(sport, ports.workoutPreparation);
+    return review === undefined
+      ? undefined
+      : modeTools([...toolsWithoutWrites, review.prepare, review.readPending], rules, review);
+  };
+  const policy = ports.workoutToolPolicy;
+  if (policy === undefined) {
+    const tools =
+      reviewMode({ confirmationGate, workoutPreparation: true }) ??
+      modeTools(directTools, { confirmationGate });
+    return { decisionTool, toolSets: { kind: "same-for-all", ...tools } };
+  }
+  const none = modeTools(toolsWithoutWrites, { workoutMode: "none" });
   return {
-    toolSets,
     decisionTool,
-    confirmationGate: confirmations !== undefined && confirmations.gatedToolNames.size > 0,
-    workoutPreparation,
+    toolSets: {
+      kind: "by-policy",
+      policy,
+      modes: {
+        none,
+        "review-card": reviewMode({ workoutMode: "review-card" }) ?? none,
+        "direct-with-confirmation": confirmationGate
+          ? modeTools(directTools, { confirmationGate })
+          : none,
+      },
+    },
   };
 }
