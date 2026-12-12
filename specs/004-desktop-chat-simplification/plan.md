@@ -110,8 +110,9 @@ apps/desktop-renderer/src/
 - Part D gives each new workout a fixed `uid` and creates it with `upsertOnUid: true`. If the first write arrives after the second one, intervals.icu updates the same event.
 - A change and a delete name an event id, so they cannot make a second workout.
 - The documentation does not say three things: that a `uid` from the app is stored, what happens when two requests arrive at the same moment, and what happens after the athlete deleted the event. So the app still looks first before it writes again, and still waits for the first request to end or time out.
+- Looking first has a bug today. `recoverRecords()` in `packages/core/src/workout-change-sets/service.ts` finds the event by its external id, and then also wants the same duration, load and steps. intervals.icu may fill these in, so a workout that was sent looks lost. Part D changes the rule for Chat: one event with the external id or the `uid` means sent. The fakes return what they got, so no test shows this bug today. The new fakes of part D fill in these fields. The terminal and the npm bot keep their rule (C-008).
 - A late first write can also undo an edit that the athlete made in intervals.icu in those seconds, or bring back a deleted workout. It cannot make two.
-- The live test sends the same `uid` two times and expects one event. If it fails, part D keeps the look-first rule, and the maintainer must decide if the small risk is acceptable for FR-012.
+- The live duplicate check (`tools/live-checks/workout-duplicate.ts`) writes one `uid` two times, first in turn and then at the same moment, and expects one event. **It runs before part D is merged**, and it needs the maintainer's yes. If it fails, part D is not merged until the maintainer decides if the small risk is acceptable for FR-012.
 
 ### 2. Which CI checks run on the epic branch?
 
@@ -150,6 +151,7 @@ done
 
 - The switch is the environment variable `ENDURAGENT_NEW_CHAT=1`. The coach process inherits it. The window gets it through `additionalArguments`, in the way that it gets the first day of the week today.
 - With the switch off, nothing changes: the old window sends the messages, the Coach has its tools of today, and the Plan Change check runs after the reply. The feed answers nobody, and the new sender does not run. So there are never two senders.
+- The window and the coach process each read the variable, and the app can join a coach process that it did not start. So the coach process decides. With the switch on, it refuses the queue and question requests of the old window. With it off, it refuses `chat.watch` and `chat.act`. The new window then stops with a clear error. `new-chat-switch.test.ts` has both cases.
 - With the switch on, the new window, the new sender, the workout card tools and the check inside the reply are all on. One switch for all of them means that no mixed state exists.
 - The new files have their own folders, so the old files do not change until part I.
 - The end-to-end tests choose the new Chat with `newChat: true`. A test moves to the new Chat when the part that builds its behavior is done. The [table below](#existing-tests) says which part moves which test.
@@ -200,8 +202,8 @@ The parts differ from the first split in the architecture:
 
 | Part | Needs | Runs with | New window lines | New coach lines |
 | --- | --- | --- | ---: | ---: |
-| A | – | C, J | 0 | 820 |
-| C | – | A, J | 0 | 120 * |
+| A | – | C, J | 0 | 820, and 60 * |
+| C | – | A, J | 0 | 150 * |
 | J | – | A, C | 200 ** | 0 |
 | B | A, C, J | D, E | 40 ** | 640 |
 | D | A, C, J | B, E | 0 | 440 * |
@@ -215,7 +217,9 @@ The parts differ from the first split in the architecture:
 | **Release 1** | | | **8,940 of 9,000** | **1,460 of 1,500** |
 | M, N | Release 1 | – | 60 | 350 * |
 
-\* Not in the 1,500. The spec's limit is for C-001 to C-003, and it leaves out ADR-0096 workout work. C and D are that work. The check in part E is ADR-0096 decision 3, and FR-017, not C-001 to C-003, so this plan also leaves it out. If the maintainer wants E counted, the new lines are 1,640, and about 1,340 after part I removes the old requests. The limit is about growth, so it holds in both cases, but with the small margin of an estimate.
+\* Not in the 1,500. The limit covers C-001 to C-003. It leaves out ADR-0096 work: the workout card, its tools, and the Plan Change check in part E. The spec now says so.
+
+Only 40 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 300 lines back.
 
 \*\* Not Chat: the Feedback form and the Settings page.
 
@@ -244,34 +248,37 @@ Rules for the limit:
 ### What every part does
 
 1. Branch from the latest `epic/desktop-chat-simplification`. Open a draft pull request into that branch.
-2. Write the tests of the part first, and keep the output of the failing run. For a Keep row, this is the proof that SC-005 needs.
+2. Write the tests of the part first, and keep the output of the failing run. For a Keep row, this is the proof that SC-005 needs. A test that something does **not** happen must first show that it could happen: the tool was called, the card is there, or the same step then works.
 3. Change only the files that the part owns. If another file must change, stop and tell the coordinator. Fingerprints of the older models can be out of date until part I, which reads the changed functions again.
 4. Run the tests of the part, `pnpm check`, the strict checks and `pnpm test`. Put the output in the pull request.
 5. Ask an agent that did not write the part to review the diff. Parts with a screen also check each flow in the real app, in a hidden window with the switch on, compare the boards, and attach a video.
 6. The coordinator merges with a squash after every CI job passed.
+
+The folder `verification/models/verify-desktop-chat/` has its own review now. The tasks of parts B, I and M that change it start only after the fixes of that review are merged. The names of the model rules in the parts below follow the model's table as it is then.
 
 The coordinator merges `origin/main` into the epic branch before each group starts, and checks for changes to the old Chat: `git log <last merge>..origin/main -- apps/desktop-renderer/src/chat apps/desktop-renderer/src/ui/chat`. Each fix found there gets a row in `carry-over.md` and a test in the part that owns the behavior.
 
 ### Part A: contract, feed and room
 
 - **Goal**: the coach process can tell a client the whole state of the Chat and every change. The frozen files have room. Later parts each have their own files.
-- **Owns**: `packages/coach-contract/src/{desktop-chat,chat-rpc,rpc,coach-timeline}.ts`, `packages/coach-client/src/{client,call-timeouts}.ts`, `packages/coach/src/daemon/{rpc-server,chat-rpc}.ts`, `packages/coach/src/composition.ts`, `packages/coach/src/serve.ts`, all first versions in `packages/coach/src/desktop-chat/`, `apps/desktop/src/main/security.ts`, `apps/desktop/src/preload/index.ts`, `apps/desktop-renderer/src/global.d.ts`, `packages/coach/tests/fixtures/old-desktop-home/`.
+- **Owns**: `packages/coach-contract/src/{desktop-chat,chat-rpc,rpc}.ts`, `packages/coach-client/src/{client,call-timeouts}.ts`, `packages/coach/src/daemon/{rpc-server,chat-rpc}.ts`, `packages/coach/src/composition.ts`, `packages/coach/src/serve.ts`, all first versions in `packages/coach/src/desktop-chat/`, `packages/coach-contract/src/coach-card.ts`, `packages/coach/src/coach-timeline/{cards,card-records,card-lines,sqlite-conversation-store}.ts`, one line in the old `apps/desktop-renderer/src/ui/chat/CoachCards.tsx`, `apps/desktop/src/main/security.ts`, `apps/desktop/src/preload/index.ts`, `apps/desktop-renderer/src/global.d.ts`, `packages/coach/tests/fixtures/old-desktop-home/`.
 - **Deletes**: nothing.
 - **Boards**: none. `B09` and `B13` use its data.
 - **Model rules**: `WindowShowsTheTruth`, `WindowCatchesUp`.
-- **Spec ids**: US5.1, US6.1, US6.4, FR-003, FR-025, FR-028, FR-030, FR-035, FR-036, FR-037, SC-004, SC-006, D-012, D-015, C-001, C-002, C-003, C-005, C-006.
-- **Tests**: `packages/coach-contract/tests/`: `desktop-chat-contract.test.ts`; `packages/coach-client/tests/`: `chat-watch.test.ts`; `apps/desktop/tests/`: `new-chat-switch.test.ts`; `packages/coach/tests/`: `desktop-chat-feed.test.ts`, `desktop-chat-state.test.ts`, `desktop-chat-waiting.test.ts`. The names of the tests are in the [map](#coverage-map).
+- **Gives to later parts**: the workout card type and its results for D and K; the place of each waiting card for F; the close cases of Delete history for B and D; the ports with the translator, the Plan Change preview and the cards for D and E.
+- **Spec ids**: US5.1, US5.4, US6.1, US6.4, US6.5, FR-003, FR-015, FR-025, FR-028, FR-030, FR-035, FR-036, FR-037, SC-004, SC-006, D-012, D-015, C-001, C-002, C-003, C-005, C-006.
+- **Tests**: `packages/coach-contract/tests/`: `desktop-chat-contract.test.ts`; `packages/coach-client/tests/`: `chat-watch.test.ts`; `apps/desktop/tests/`: `new-chat-switch.test.ts`; `packages/coach/tests/`: `desktop-chat-card-entries.test.ts`, `desktop-chat-growth.test.ts`, `desktop-chat-feed.test.ts`, `desktop-chat-state.test.ts`, `desktop-chat-waiting.test.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: start the coach process with the switch on, open `chat.watch` from `desktop-chat-feed.test.ts`, and see one state and then numbered changes. Start it with the switch off, and see the old end-to-end tests pass with no change. `wc -l` shows `rpc.ts` at 1,939 or fewer and `composition.ts` at 1,681 or fewer.
 
 ### Part C: tools and rules for each chat
 
 - **Goal**: the engine picks the workout tools, the rules text and the template hash for each chat, from one mode. Nothing uses a new mode yet, so every chat works as today.
-- **Owns**: `packages/engine/src/agent/{coach-agent,coach-tool-assembly,coach-tool-sets,system-prompt,turn-context,plan-creation-tool}.ts`, `packages/engine/src/host-ports.ts`, `tools/coach-eval/desktop-cases.ts`, `tools/coach-eval/desktop-run.ts`.
+- **Owns**: `packages/engine/src/agent/{coach-agent,coach-tool-assembly,coach-tool-sets,system-prompt,turn-context,plan-creation-tool}.ts`, `packages/engine/src/{host-ports,workout-change-sets}.ts`, `packages/sport-cycling/src/workout-change-set-tool.ts`, `tools/coach-eval/desktop-cases.ts`, `tools/coach-eval/desktop-run.ts`.
 - **Deletes**: the sentence that says "with /plan".
 - **Boards**: none.
 - **Model rules**: the tool half of `NoUnreviewedWrite` (planted fault `card-only-writes`).
-- **Spec ids**: US2.8, US2.10, EC-05, FR-008, FR-010, FR-013, FR-017, FR-019, SC-008, D-001, D-017, C-008.
-- **Tests**: `packages/engine/tests/`: `workout-tool-mode.test.ts`, `chat-prompt-by-tool-mode.test.ts`, `turn-context-reply.test.ts`; `tools/coach-eval/`: `desktop-cases.test.ts`. The names of the tests are in the [map](#coverage-map).
+- **Spec ids**: US2.1, US2.8, US2.10, EC-05, FR-008, FR-010, FR-011, FR-013, FR-017, FR-019, SC-008, D-001, D-017, C-008.
+- **Tests**: `packages/engine/tests/`: `workout-tool-mode.test.ts`, `chat-prompt-by-tool-mode.test.ts`, `turn-context-reply.test.ts`; `packages/sport-cycling/tests/`: `requested-duration.test.ts`; `tools/coach-eval/`: `desktop-cases.test.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: `workout-tool-mode.test.ts` lists the tool names for each mode. The list of `review-card` has no name from `replacesTools` in `packages/sport-cycling/src/workout-change-set-tool.ts`. The prompt golden tests of Telegram and the command line change only in the `/plan` sentence.
 
 ### Part J: Feedback form
@@ -288,10 +295,11 @@ The coordinator merges `origin/main` into the epic branch before each group star
 ### Part B: queue, sender, questions and Delete history
 
 - **Goal**: the coach process sends waiting messages, stops, retries, discards, answers questions and deletes history, with no window open.
-- **Owns**: `packages/core/src/agent/{chat-queue-store,chat-queue-record}.ts`, `packages/engine/src/{index,chat-queue-runner}.ts`, `packages/engine/src/agent/{coach-agent,coach-decisions,coach-decision-tool}.ts`, `packages/coach-contract/src/coach-decision.ts`, `packages/coach/src/desktop-chat/{sender,actions,start}.ts`, `packages/coach/src/coach-timeline/`, `apps/desktop-renderer/src/settings/conversation-history-controller.ts`, `apps/desktop-renderer/src/ui/settings/ConversationHistory.tsx`, the texts of the five reasons in `en.json`, `verification/models/verify-desktop-chat/scripts/`.
+- **Owns**: `packages/core/src/agent/{chat-queue-store,chat-queue-record,conversation-store,transcript-store}.ts`, `packages/engine/src/{index,chat-queue-runner,chat-queue-hold,host-ports}.ts`, `packages/engine/src/agent/{coach-agent,coach-decisions,coach-decision-tool}.ts`, `packages/coach-contract/src/{coach-decision,coach-timeline}.ts`, `packages/coach/src/desktop-chat/{sender,actions,start}.ts`, `packages/coach/src/coach-timeline/` without the three card files, the two old window files that read an answer, `apps/desktop-renderer/src/settings/conversation-history-controller.ts`, `apps/desktop-renderer/src/ui/settings/ConversationHistory.tsx`, the texts of the five reasons in `en.json`, `verification/models/verify-desktop-chat/scripts/`.
 - **Deletes**: nothing yet. The old path stays for the old window.
 - **Boards**: `B71`.
 - **Model rules**: `TextBoxNeverLocks`, `OneReplyAtATime`, `RepliedAtMostOnce`, `InOrder`, `WaitingGoes`, `QuitNeverRestarts`, `EveryReplyEnds`, `OnlyTheAnswerCloses`, `AnswerHadSeenTheQuestion`, `OneAnswer`, `NothingErasedUnanswered`, `DeleteIsNeverStuck`, `OldCheckIsGone`.
+- **Waits for nothing from D**: `packages/coach/tests/helpers/workout-close-cases.ts` from part A describes what a close must do. B proves Delete history with a fake set that passes these cases. D proves that the real set passes the same cases. `coach-chat-delete-history.spec.ts` in part I then proves both together in the app.
 - **Watch out**: usage events for a reply are recorded only for calls that go through `withUsageTurnRecorder` in `packages/coach/src/serve.ts`. The sender does not come through there, so it must run inside the same recorder.
 - **Spec ids**: US1.1, US1.2, US1.3, US1.4, US1.5, US1.8, US1.9, US1.10, US3.5, US4.1, US4.2, US4.4, US4.5, US5.4, US5.5, US5.6, US5.7, EC-01, EC-02, EC-03, EC-06, EC-08, EC-09, EC-10, EC-11, EC-14, FR-002, FR-003, FR-004, FR-005, FR-006, FR-008, FR-021, FR-022, FR-035, FR-037, SC-001, SC-004, D-001, D-002, D-006, D-008, D-013, C-002, C-005, #1261, #1281, #1395, #1457, #1458, #1473, #1475, #1489.
 - **Tests**: `packages/core/tests/`: `chat-queue-v4.test.ts`; `packages/coach/tests/`: `desktop-chat-sender.test.ts`, `desktop-chat-actions.test.ts`, `desktop-chat-question.test.ts`, `desktop-chat-start.test.ts`, `desktop-chat-delete-history.test.ts`; `apps/desktop-renderer/tests/`: `delete-history-reasons.test.tsx`; `verification/models/verify-desktop-chat/scripts/`: `check.ts`. The names of the tests are in the [map](#coverage-map).
@@ -300,15 +308,15 @@ The coordinator merges `origin/main` into the epic branch before each group star
 ### Part D: workout set in the coach process
 
 - **Goal**: the Coach prepares a workout for a card, and only a press on Send writes it.
-- **Owns**: `packages/core/src/workout-change-sets/`, `packages/coach/src/desktop-chat/workout-card.ts`, `packages/coach-contract/src/usage-events.ts`, the event rows in `guides/privacy.md`.
+- **Owns**: `packages/core/src/workout-change-sets/`, the new calendar fake in `packages/core/tests/helpers/`, `tools/live-checks/`, `packages/coach/src/desktop-chat/workout-card.ts`, `packages/coach-contract/src/usage-events.ts`, the event rows in `guides/privacy.md`.
 - **Deletes**: nothing. Telegram and the terminal keep their way to approve.
 - **Boards**: none. It gives the data for `B20` to `B24`.
 - **Model rules**: `NoHalfCard`, `StoredReplyHasItsCard`, `OneWorkoutCard`, `NoUnreviewedWrite`, `NoDuplicateWrite`, `SentIsTrue`, `ExpiredIsNeverSent`, `NoDeadEndCard`, `EverySendEnds`, `NoHiddenWorkout`.
 - **Events**: the coach process sends its own events through `createDesktopDaemonUsage` (`packages/core/src/usage-events/desktop.ts`). The list in `apps/desktop/src/main/usage-events-contract.ts` is only for events that the window records, so it does not change.
 - **Watch out**: the desktop coach process has no workout set at all today. `openWorkoutChangeSets` is used only by the npm package (`packages/core/src/run-binary.ts`). In the desktop Chat of today, the Coach writes workouts with no question. This part is the first wiring.
 - **Spec ids**: US2.1, US2.2, US2.3, US2.4, US2.6, US2.7, US2.8, US2.9, US2.10, US5.4, EC-04, EC-07, EC-12, EC-13, EC-14, EC-15, FR-010, FR-011, FR-012, FR-013, FR-014, FR-015, FR-019, FR-030, FR-046, SC-002, D-017, C-008.
-- **Tests**: `packages/core/tests/`: `workout-change-sets-desktop.test.ts`, `usage-events-workout-review.test.ts`; `packages/coach/tests/`: `desktop-chat-workout-card.test.ts`, `desktop-chat-workout-failures.test.ts`, `desktop-chat-tools.test.ts`. The names of the tests are in the [map](#coverage-map).
-- **How a reviewer checks it**: `desktop-chat-workout-failures.test.ts` has one test for each failure of SC-002, and counts the writes in a fake calendar.
+- **Tests**: `packages/core/tests/`: `workout-change-sets-desktop.test.ts`, `usage-events-workout-review.test.ts`; `packages/coach/tests/`: `desktop-chat-workout-card.test.ts`, `desktop-chat-workout-failures.test.ts`, `desktop-chat-tools.test.ts`, `desktop-chat-workout-close.test.ts`; `tools/live-checks/`: `workout-duplicate.ts`. The names of the tests are in the [map](#coverage-map).
+- **How a reviewer checks it**: `desktop-chat-workout-failures.test.ts` has one test for each failure of SC-002, and counts the writes in a fake calendar that fills in steps, load and duration. The result of the live duplicate check is in the pull request. Without it, D is not merged.
 
 ### Part E: Plan Change check in the reply
 
@@ -343,7 +351,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Boards**: `B06`, `B07`, `B30`, `B31`, `B40`, `B41`, `B50`, `B70`, `D05`, `N04`, `N05`.
 - **Model rules**: shows the states of `OneAnswer` and `PlanChangeWaitsForTheAthlete`.
 - **Spec ids**: US1.9, US3.1, US3.3, US3.4, US3.6, US4.1, US4.3, US4.5, US6.4, US6.5, US8.1, US8.2, US8.3, US8.4, EC-11, FR-007, FR-018, FR-020, FR-021, FR-022, FR-023, FR-026, FR-027, FR-028, FR-030, FR-033, SC-005, D-002, D-003, D-004, D-013, #1260, #1462, #1476, #1478, #1479, #1490.
-- **Tests**: `apps/desktop-renderer/tests/`: `coach-chat-plan-change-cards.test.tsx`, `coach-chat-coach-cards.test.tsx`, `coach-chat-question-card.test.tsx`, `coach-chat-setup-card.test.tsx`, `coach-chat-attachments.test.tsx`; `apps/desktop/tests/e2e/`: `coach-chat-plan-change.spec.ts`, `coach-chat-question.spec.ts`, `coach-chat-files.spec.ts`, `coach-chat-cards.spec.ts`. The names of the tests are in the [map](#coverage-map).
+- **Tests**: `apps/desktop-renderer/tests/`: `coach-chat-plan-change-cards.test.tsx`, `coach-chat-coach-cards.test.tsx`, `coach-chat-question-card.test.tsx`, `coach-chat-setup-card.test.tsx`, `coach-chat-attachments.test.tsx`; `apps/desktop/tests/e2e/`: `coach-chat-ai-setup.spec.ts`, `coach-chat-plan-change.spec.ts`, `coach-chat-question.spec.ts`, `coach-chat-files.spec.ts`, `coach-chat-cards.spec.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: open each board next to the app. Every card that asks has the main action first. Every decided card is one line.
 
 ### Part K: workout card in the window
@@ -410,6 +418,23 @@ See [Release checks](#release-checks). It owns `packages/i18n/catalogs/` without
 
 Translations, changeset, the release checks for US 10 and US 11, the live test for Replace and Remove, and the maintainer's approval.
 
+### Who reviews
+
+Each part is one pull request with its own review. To keep the number of agents down, one reviewer can read two parts that are open at the same time. The reviewer gives a result for each pull request. A reviewer never wrote any of the code.
+
+| Reviewer | Parts | Why together |
+| --- | --- | --- |
+| 1 | C and J | Both are small. C is ready first. |
+| 2 | A | The contract. Every other part uses it. |
+| 3 | D and E | Both answer a Coach tool inside a reply and make a card |
+| 4 | B | The largest change in the engine |
+| 5 | F | The largest change in the window |
+| 6 | G and K | All the cards, with one style |
+| 7 | H | Read against the old files |
+| 8 | I and L | One after the other: the removal, then the whole of #1511 |
+
+Release 2 needs one reviewer for M and N, and the same one for O.
+
 ### No shared files in a group
 
 This command lists a path that two parts of one group name in their BUILD tasks. It must print nothing but the last line. The shared test helpers belong to F; G, K and H do not change them.
@@ -438,7 +463,7 @@ print('checked',sum(map(len,own.values())),'paths')
 PY
 ```
 
-Its output: `checked 250 paths`
+Its output: `checked 277 paths`
 
 ## Existing tests
 
@@ -460,7 +485,7 @@ The stores stay the same, so most old data opens with no change. Only the chat q
 | Old data | What the new version does |
 | --- | --- |
 | Messages, cards, Plans, settings, unsent text, files | Reads them as they are |
-| Waiting messages and `/` items | They wait and go by themselves. The athlete can still remove them. |
+| Waiting messages and `/` items | They wait and go by themselves. The store keeps a `/` item as it is, and the new sender sends it as a message. The athlete can still remove them. |
 | A reply that was running | Shows as stopped, with Retry and Discard |
 | An option that was saved without its reply | Shows as stopped, with Retry and Discard |
 | An open question, a Plan Change that waits for approval | Stay open |
@@ -490,11 +515,12 @@ Part L does these for Release 1, and part O for Release 2.
 | Model | `node verification/models/verify-desktop-chat/scripts/check.ts`, all rules on. It needs Java 11 or newer and about half an hour. | Agent |
 | Translations | 16 languages, after the English text is final. Then the flag `new-chat` goes, and `pnpm check:catalogs` must pass without it. | Agent |
 | Paid coach eval (SC-008) | `desktop-run.ts`: 20 requests for each model that the eval tests, with its own limit. At least 19 of 20 right for each model. | **Maintainer sets the limit and approves the run first** |
-| Live intervals.icu test | On the maintainer's account, on a day with no Plan ride: ask for a test workout, check that nothing is there, press Send, check it there, send the same `uid` again from the test script and see one event, delete it. | **Maintainer says when, and checks the calendar** |
+| Live duplicate check, before part D is merged | `tools/live-checks/workout-duplicate.ts` on the maintainer's account: one test workout, the same `uid` two times, one event, and then delete it | **Maintainer says yes first** |
+| Live intervals.icu test | On the maintainer's account, on a day with no Plan ride: ask for a test workout, check that nothing is there, press Send, check it there, delete it. | **Maintainer says when, and checks the calendar** |
 | Website privacy page | The events and the Feedback form, in the website repository. It must be live with the release. | **Maintainer publishes** |
 | Approval | Release 1, the merge of #1511, and then the release pull request by its number | **Maintainer** |
 
-The live test also answers question 1. Part D can ask for it early. It does not wait for the answer, because the look-first rule stays in both cases.
+The live duplicate check is separate and earlier: it runs before part D is merged. See [answer 1](#1-can-intervalsicu-stop-a-duplicate).
 
 ## When something fails
 
@@ -510,6 +536,8 @@ The live test also answers question 1. Part D can ask for it early. It does not 
 | The daily limit is reached | Messages wait until the next day or a higher limit. Cards work. | `desktop-chat-sender.test.ts` |
 | The AI settings change during a reply | The reply ends with its own settings. The window can open in this time. | `desktop-chat-state.test.ts` |
 | The answer from intervals.icu is lost | The card says that it is not sure. The app looks before it writes again. | `desktop-chat-workout-failures.test.ts` |
+| intervals.icu filled in the steps, load or duration of a sent workout | The app finds it by its external id or `uid` and shows it as sent | `workout-change-sets-desktop.test.ts` |
+| The window and the coach process have different switches (only until part I) | The coach process refuses the request, and no message is sent | `new-chat-switch.test.ts` |
 | intervals.icu refuses a workout | The card shows what was sent and offers the rest | `coach-chat-workout-failures.spec.ts` |
 | The account or the day changes before Send | The card cannot be sent | `desktop-chat-workout-card.test.ts` |
 | Delete history stops halfway | It continues at the next start | `coach-timeline-erase-recovery.test.ts` |
@@ -527,7 +555,9 @@ The live test also answers question 1. Part D can ask for it early. It does not 
 | Part I checks about 75 end-to-end tests | F, G and H move theirs first. I moves the rest before it deletes anything. |
 | The engine also serves Telegram and the npm package | With no policy, every chat works as today. Their prompt and tool tests must not change, except the `/plan` sentence. |
 | The Coach picks the wrong tool with the new rules text | The cases run in tests for free. The paid run comes before the release. If a model gets fewer than 19 of 20, change the text and run only that model again. |
-| A late write to intervals.icu | A fixed `uid`, `upsertOnUid`, look first, and the live test |
+| A late write to intervals.icu | A fixed `uid`, `upsertOnUid`, look first by id, and the live duplicate check before part D is merged |
+| The maintainer's yes for that check comes late | Only D, K and then I wait. B, E, F, G and H go on. |
+| The coach process grows over 1,500 lines. Only 40 are free. | The growth test from part A on |
 | Usage events stop, because the sender does not run through the recorder | The test in part B counts `message_sent` and `coach_reply_finished` |
 | A warning in CI hides a failed check | The strict checks are in every pull request |
 | End-to-end tests that start the app again lose the saved AI key | Restart the coach process in the test and not the app, unless the test is about a quit. Those use a fixture with its own key store. |
@@ -536,9 +566,10 @@ The live test also answers question 1. Part D can ask for it early. It does not 
 
 1. Say if a default marked *(Assumed)* in the spec must change.
 2. Set the spend limit for the paid coach eval, and approve the run.
-3. Say when the live intervals.icu test can run, and check the calendar.
-4. Publish the website privacy page with the release.
-5. Approve Release 1, the merge of #1511 and the release pull request. The same again for Release 2.
+3. Say yes to the live duplicate check, before part D is merged.
+4. Say when the live intervals.icu test can run, and check the calendar.
+5. Publish the website privacy page with the release.
+6. Approve Release 1, the merge of #1511 and the release pull request. The same again for Release 2.
 
 ## Coverage map
 
@@ -555,13 +586,13 @@ Every id has a part that builds it and a test. A name after the file is the name
 | US1.5 | B, F | coach-chat-stop-retry.spec.ts: Retry replaces the stopped reply and the message shows once |
 | US1.6 | F | coach-chat-reconnect.spec.ts: Chat shows the current state after the coach process comes back, and the text is still there |
 | US1.7 | F | coach-chat-send.spec.ts: text that starts with / goes to the Coach, with and without a file, and no menu opens |
-| US1.8 | B | coach-chat-old-data.spec.ts: a / message from the old version waits as a normal message and can be removed; chat-queue-v4.test.ts: a saved slash-command item is read as an ordinary message |
-| US1.9 | B, G | coach-chat-waiting-messages.spec.ts: a message goes by itself after the key is fixed; desktop-chat-sender.test.ts: a refused key puts the turn back to waiting |
+| US1.8 | B | coach-chat-old-data.spec.ts: a / message from the old version waits as a normal message and can be removed; desktop-chat-sender.test.ts: with the switch on a saved / item goes as an ordinary message; chat-queue-v4.test.ts: a version 3 file with a / item opens with that item unchanged, and stays at version 3 |
+| US1.9 | B, G | coach-chat-ai-setup.spec.ts: the key is fixed on the card and the waiting message goes by itself; desktop-chat-sender.test.ts: a refused key puts the turn back to waiting |
 | US1.10 | B | coach-chat-stop-retry.spec.ts: after a quit the reply is stopped and the later message waits; desktop-chat-start.test.ts: a claim that was running opens as stopped |
-| US2.1 | D, K | coach-chat-workout.spec.ts: the 4 x 10 request shows one card that says the steps add up to 1h 30m |
-| US2.2 | D | coach-chat-workout-failures.spec.ts: nothing is written before Send; desktop-chat-workout-failures.test.ts: no write without a press on Send |
+| US2.1 | C, D, K | desktop-chat-workout-card.test.ts: 50 min asked and 90 min of steps go from the tool input to a card with both times, also after a restart; coach-chat-workout.spec.ts: the 4 x 10 request shows one card that says the steps add up to 1h 30m |
+| US2.2 | D | coach-chat-workout-failures.spec.ts: the card is ready and the calendar is empty until Send, and then it has the workout; desktop-chat-workout-failures.test.ts: the card is ready and the calendar got no write; Send then writes it exactly once |
 | US2.3 | D, K | coach-chat-workout.spec.ts: make it 50 min changes the same card |
-| US2.4 | D, K | coach-chat-workout-failures.spec.ts: a quit or a lost answer during a send writes no workout twice; desktop-chat-workout-failures.test.ts: a lost answer is looked up before another write |
+| US2.4 | D, K | coach-chat-workout-failures.spec.ts: a quit or a lost answer during a send writes no workout twice; desktop-chat-workout-failures.test.ts: a lost answer is looked up before another write; workout-change-sets-desktop.test.ts: a sent workout is found by its external id or its uid, also when intervals.icu filled in steps, load and duration |
 | US2.5 | K | coach-chat-workout.spec.ts: Send with no intervals.icu says so and offers Connect |
 | US2.6 | D, K | coach-chat-workout-failures.spec.ts: one refused workout of three leaves two sent and offers a retry |
 | US2.7 | D, K | coach-chat-workout-failures.spec.ts: a card that changes at the click is not sent; workout-change-sets-desktop.test.ts: a press that names an old revision gets changed |
@@ -582,15 +613,15 @@ Every id has a part that builds it and a test. A name after the file is the name
 | US5.1 | A | coach-chat-old-data.spec.ts: the conversation and the Plan of the old version are there |
 | US5.2 | F | coach-chat-scroll.spec.ts: older messages load to the first one and the view does not jump |
 | US5.3 | F | coach-chat-scroll.spec.ts: a new message leaves the view in place and shows Jump to latest |
-| US5.4 | B, D | coach-chat-delete-history.spec.ts: Everything clears messages, cards, waiting workouts and questions, and keeps the Plan and a waiting Plan Change; desktop-chat-delete-history.test.ts: everything closes the workout and the question |
+| US5.4 | A, B, D | desktop-chat-workout-close.test.ts: the close cases of Delete history pass on the real set; coach-chat-delete-history.spec.ts: Everything clears messages, cards, waiting workouts and questions, and keeps the Plan and a waiting Plan Change; desktop-chat-delete-history.test.ts: everything closes the workout and the question |
 | US5.5 | B | coach-chat-delete-history.spec.ts: a workout that is being sent refuses the delete and says so; desktop-chat-delete-history.test.ts: each of the five reasons is named |
 | US5.6 | B | coach-chat-delete-history.spec.ts: older than 90 days keeps today's workout card, and it can still be sent; desktop-chat-delete-history.test.ts: a range that does not reach the card keeps it |
 | US5.7 | B, I | coach-chat-old-data.spec.ts: an old Plan Change check is gone and a new request works; desktop-chat-start.test.ts: the saved check is cleared in its busy, error and ready state |
-| US6.1 | A, F | coach-chat-calm-screen.spec.ts: N waiting opens the oldest card; desktop-chat-waiting.test.ts: the oldest card is first |
+| US6.1 | A, F | desktop-chat-waiting.test.ts: a Plan Change gets the place of the last entry before it, also when that page is not loaded; coach-chat-calm-screen.spec.ts: N waiting opens the oldest card; desktop-chat-waiting.test.ts: the oldest card is first |
 | US6.2 | F | coach-chat-calm-screen.spec.ts: three notices show one |
 | US6.3 | F | coach-chat-notices.spec.ts: the next notice shows when the first is solved |
 | US6.4 | A, G | coach-chat-cards.spec.ts: a card about today changes at midnight with the app open; desktop-chat-feed.test.ts: local midnight sends the day |
-| US6.5 | G | coach-chat-coach-cards.test.tsx: a decided card is one line; coach-chat-cards.spec.ts: a decided card stays one line after a restart |
+| US6.5 | A, G | desktop-chat-card-entries.test.ts: a workout card and its sent and canceled results are saved, read back in order, and told to the Coach; coach-chat-coach-cards.test.tsx: a decided card is one line; coach-chat-cards.spec.ts: a decided card stays one line after a restart |
 | US7.1 | H | coach-chat-plan-creation.spec.ts: every step and the Draft have exactly one Discard, inside the card |
 | US7.2 | H | coach-chat-plan-creation.spec.ts: the key notice shows while Plan creation is open |
 | US7.3 | H | coach-chat-plan-creation.spec.ts: the Coach changes the open Draft in place |
@@ -618,14 +649,14 @@ Every id has a part that builds it and a test. A name after the file is the name
 | EC-01 | B | coach-chat-question.spec.ts: a message about something else is saved as the answer |
 | EC-02 | B | desktop-chat-question.test.ts: a message that waited before the question does not answer it |
 | EC-03 | B | coach-chat-question.spec.ts: a long answer with a file is one message and one reply |
-| EC-04 | D | desktop-chat-workout-card.test.ts: Stop during a preparation leaves no card; coach-chat-workout.spec.ts: Stop while the Coach prepares a workout leaves no card |
-| EC-05 | C, E | turn-context-reply.test.ts: a tool gets the turn id, the stop signal and the budget of its own reply; desktop-chat-plan-change-in-reply.test.ts: Stop ends the check and no card comes later |
+| EC-04 | D | desktop-chat-workout-card.test.ts: the tool call starts, Stop ends the reply, no card stays, and the next request makes one; coach-chat-workout.spec.ts: the Coach shows that it prepares a workout, Stop ends it with no card, and the next request makes one |
+| EC-05 | C, E | turn-context-reply.test.ts: a tool gets the turn id, the stop signal and the budget of its own reply; desktop-chat-plan-change-in-reply.test.ts: the check starts, Stop ends it with no card, and the next request makes one |
 | EC-06 | B, E | desktop-chat-plan-change-in-reply.test.ts: Retry after a reply that made a card makes no second card; desktop-chat-question.test.ts: Retry after a reply that asked makes no second question |
 | EC-07 | D, K | coach-chat-workout-failures.spec.ts: Stop leaves a running send alone |
 | EC-08 | B, F | desktop-chat-sender.test.ts: waiting messages go with no window open; coach-chat-send.spec.ts: a reply finished while the window was closed shows when it opens |
 | EC-09 | B, F | desktop-chat-start.test.ts: a claim that was running opens as stopped; coach-chat-stop-retry.spec.ts: after a quit the reply is stopped and the later message waits |
 | EC-10 | B, F | desktop-chat-sender.test.ts: the limit in stop mode holds, and the next day, a higher cap or warn mode sends; coach-chat-workout.spec.ts: Send to intervals.icu works while the limit holds messages |
-| EC-11 | B, G | coach-chat-setup-card.test.tsx: the setup card, the key card and the free-model card show in their ADR-0095 states; coach-chat-waiting-messages.spec.ts: messages wait with no AI and go when one is connected |
+| EC-11 | B, G | coach-chat-setup-card.test.tsx: the setup card, the key card and the free-model card show in their ADR-0095 states; coach-chat-ai-setup.spec.ts: messages wait with no AI and go when one is connected on the setup card |
 | EC-12 | D, K | desktop-chat-workout-card.test.ts: a workout whose day passed cannot be sent; coach-chat-workout-card.test.tsx: an expired card offers only Dismiss |
 | EC-13 | D | desktop-chat-workout-card.test.ts: a card for another account cannot be sent |
 | EC-14 | B, D | desktop-chat-workout-failures.test.ts: two presses write once; desktop-chat-question.test.ts: the first of two answers counts |
@@ -638,18 +669,18 @@ Every id has a part that builds it and a test. A name after the file is the name
 | FR-001 | F, H | coach-chat-composer.test.tsx: Send is off only when empty or while a file is not ready; coach-chat-every-state.spec.ts: a message goes to the Coach while a Plan Change, a question or a workout waits |
 | FR-002 | B | desktop-chat-sender.test.ts: every saved message reaches the engine; coach-chat-every-state.spec.ts: every typed message arrives once |
 | FR-003 | A, B, F | coach-chat-waiting-messages.spec.ts: each waiting message says why it waits; desktop-chat-actions.test.ts: remove takes a message out of the queue before it goes |
-| FR-004 | B, F | desktop-chat-sender.test.ts: waiting messages go in order, once, after a restart and a lost answer; chat-queue-v4.test.ts: a repeated submission id is accepted once, also after the queue is empty |
+| FR-004 | B, F | desktop-chat-sender.test.ts: a Retry that the AI refuses keeps its turn id and goes again by itself; desktop-chat-sender.test.ts: waiting messages go in order, once, after a restart and a lost answer; chat-queue-v4.test.ts: a repeated submission id is accepted once, also after the queue is empty |
 | FR-005 | B, F | coach-chat-stop-retry.spec.ts: a second press on Stop tries again; desktop-chat-sender.test.ts: a failed Stop can be pressed again |
 | FR-006 | B, F | coach-chat-stop-retry.spec.ts: Discard lets later messages go; coach-chat-waiting-messages.spec.ts: with no AI, Retry is off and Remove and Discard work |
 | FR-007 | F, G | coach-chat-draft.test.ts: unsent text survives a page change and a lost save; coach-chat-files.spec.ts: text and files are there after a restart |
-| FR-008 | C, B, F, I | chat-prompt-by-tool-mode.test.ts: no tool text tells the athlete to type /plan or /feedback; chat-queue-v4.test.ts: a saved slash-command item is read as an ordinary message; coach-chat-send.spec.ts: text that starts with / goes to the Coach, with and without a file, and no menu opens |
+| FR-008 | C, B, F, I | chat-prompt-by-tool-mode.test.ts: no tool text tells the athlete to type /plan or /feedback; desktop-chat-sender.test.ts: with the switch on a saved / item goes as an ordinary message; chat-queue-v4.test.ts: a version 3 file with a / item opens with that item unchanged, and stays at version 3; coach-chat-send.spec.ts: text that starts with / goes to the Coach, with and without a file, and no menu opens |
 | FR-009 | F | coach-chat-ask.spec.ts: Ask the coach adds its text below unsent text with the cursor after it |
-| FR-010 | C, D | desktop-chat-tools.test.ts: the desktop Chat never has a direct write tool, with and without a key; desktop-chat-workout-failures.test.ts: no write without a press on Send |
-| FR-011 | D, K | coach-chat-workout-card.test.tsx: the card shows date, duration, power, chart and steps, and the mismatch |
-| FR-012 | D, K | desktop-chat-workout-failures.test.ts: two presses write once; workout-change-sets-desktop.test.ts: a press that names an old revision gets changed |
+| FR-010 | C, D | desktop-chat-tools.test.ts: the desktop Chat has the review tool and no direct write tool, with and without a key; desktop-chat-workout-failures.test.ts: the card is ready and the calendar got no write; Send then writes it exactly once |
+| FR-011 | C, D, K | requested-duration.test.ts: the review-card tool keeps the asked duration, and the tool of the terminal and the npm bot has the same schema as before; desktop-chat-workout-card.test.ts: 50 min asked and 90 min of steps go from the tool input to a card with both times, also after a restart; coach-chat-workout-card.test.tsx: the card shows date, duration, power, chart and steps, and the mismatch |
+| FR-012 | D, K | workout-duplicate.ts: one event after two writes with one uid; workout-change-sets-desktop.test.ts: a sent workout is found by its external id or its uid, also when intervals.icu filled in steps, load and duration; desktop-chat-workout-failures.test.ts: two presses write once; workout-change-sets-desktop.test.ts: a press that names an old revision gets changed |
 | FR-013 | C, D | desktop-chat-workout-card.test.ts: a change updates the one card; desktop-chat-workout-card.test.ts: a different workout does not change the waiting card without replace |
 | FR-014 | D, K | coach-chat-workout-card.test.tsx: every state of B23 and B24 has its text and its buttons |
-| FR-015 | D, K | coach-chat-workout.spec.ts: the card is there after a restart with no AI call |
+| FR-015 | A, D, K | desktop-chat-card-entries.test.ts: a workout card and its sent and canceled results are saved, read back in order, and told to the Coach; coach-chat-workout.spec.ts: the card is there after a restart with no AI call |
 | FR-016 | K | coach-chat-workout-card.test.tsx: steps that repeat look different from steps that do not |
 | FR-017 | C, E | turn-context-reply.test.ts: a tool gets the turn id, the stop signal and the budget of its own reply; desktop-chat-plan-change-in-reply.test.ts: the check runs inside the reply; intent-translation-in-reply.test.ts: each call counts in the reply budget and in the spend ledger |
 | FR-018 | E, G | coach-chat-plan-change.spec.ts: a possible change shows one card and the Plan changes only after approval |
@@ -659,7 +690,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | FR-022 | B, G | desktop-chat-question.test.ts: a message that saw the question answers it and gets one reply; coach-chat-question.spec.ts: a long answer with a file is one message and one reply |
 | FR-023 | G | coach-chat-question-card.test.tsx: number keys and Escape act only with the focus inside the card |
 | FR-024 | F | coach-chat-calm-screen.spec.ts: at most five rows are outside the conversation; coach-chat-scroll.spec.ts: Jump to latest hides no message |
-| FR-025 | A, F | desktop-chat-waiting.test.ts: counts each card in the table of B13 and no other; coach-chat-calm-screen.spec.ts: N waiting opens the oldest card |
+| FR-025 | A, F | desktop-chat-waiting.test.ts: a Plan Change gets the place of the last entry before it, also when that page is not loaded; desktop-chat-waiting.test.ts: counts each card in the table of B13 and no other; coach-chat-calm-screen.spec.ts: N waiting opens the oldest card |
 | FR-026 | F, G | coach-chat-notice.test.tsx: the order of notices is fixed, also during Plan creation; coach-chat-notice.test.tsx: an error from one action is not a notice |
 | FR-027 | F, G | coach-chat-coach-cards.test.tsx: every card that asks uses one style with the main action first; coach-chat-plan-change-cards.test.tsx: the main action is first |
 | FR-028 | A, F, G | desktop-chat-feed.test.ts: a new card is sent within 2 seconds after it is saved; coach-chat-cards.spec.ts: a card from the daily job shows within 2 seconds |
@@ -671,7 +702,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | FR-034 | J | feedback-form.test.tsx: the note goes to the mailbox with the same fields and limit; feedback-form.spec.ts: the Coach gets no message |
 | FR-035 | A, B | coach-chat-old-data.spec.ts: the conversation and the Plan of the old version are there; desktop-chat-start.test.ts: a Plan Change that waits for approval stays |
 | FR-036 | A, F | coach-chat-scroll.spec.ts: older messages load to the first one and the view does not jump |
-| FR-037 | A, B | desktop-chat-delete-history.test.ts: each of the five reasons is named; delete-history-reasons.test.tsx: the Settings row and the dialog name the reason; coach-chat-delete-history.spec.ts: Everything clears messages, cards, waiting workouts and questions, and keeps the Plan and a waiting Plan Change |
+| FR-037 | A, B | desktop-chat-card-entries.test.ts: the fake set passes the close cases of Delete history; desktop-chat-workout-close.test.ts: the close cases of Delete history pass on the real set; desktop-chat-delete-history.test.ts: each of the five reasons is named; delete-history-reasons.test.tsx: the Settings row and the dialog name the reason; coach-chat-delete-history.spec.ts: Everything clears messages, cards, waiting workouts and questions, and keeps the Plan and a waiting Plan Change |
 | FR-038 | I | conversation-search-tool.test.ts: the whole file |
 | FR-039 | M, N | calendar-custom-workouts.spec.ts: custom workouts show with no Plan; calendar-custom-workouts.test.tsx: Plan time and Custom time are separate |
 | FR-040 | M | custom-workouts.test.ts: changing, ending or replacing a Plan keeps custom workouts |
@@ -688,19 +719,19 @@ Every id has a part that builds it and a test. A name after the file is the name
 | Id | Built in | Proved by |
 | --- | --- | --- |
 | SC-001 | B | coach-chat-every-state.spec.ts: every typed message arrives once |
-| SC-002 | D, K | desktop-chat-workout-failures.test.ts: every failure in the list ends with no write without Send and none twice |
+| SC-002 | D, K | workout-duplicate.ts: one event after two writes with one uid; desktop-chat-workout-failures.test.ts: for each failure in the list: the write was tried, the calendar has the workout at most once, and a set without Send has none |
 | SC-003 | F | coach-chat-calm-screen.spec.ts: at most five rows are outside the conversation |
 | SC-004 | A, B | coach-chat-old-data.spec.ts: every message, card, waiting item and Plan of the old folders is there; desktop-chat-start.test.ts: the three old folders open with all their items |
 | SC-005 | F, G, H, I | carry-over.md: each Keep row has a green test, and a saved run that fails without the behavior |
 | SC-006 | A | coach-long-conversation.spec.ts: with 10,000 messages the newest show within 1 second; desktop-chat-state.test.ts: the first page of 10,000 messages is read within the limit |
 | SC-007 | F, I, L | coach-chat-size.test.ts: the rows and the total at the release; coach-chat-size.test.ts: the rows, the total and the 800 lines hold |
-| SC-008 | C | desktop-run.ts: at least 19 of 20 requests go to the right tool, for each model; desktop-cases.test.ts: there are 10 workout and 10 Plan change requests with different words |
+| SC-008 | C | desktop-run.ts: at least 19 of 20 requests go to the right tool, for each model; desktop-cases.test.ts: there are 10 workout and 10 Plan change requests with different words, and one case that wants 50 min asked and 90 min of steps |
 
 ### Decisions
 
 | Id | Built in | Proved by |
 | --- | --- | --- |
-| D-001 | C, B | coach-chat-every-state.spec.ts: every typed message arrives once; desktop-chat-workout-failures.test.ts: no write without a press on Send |
+| D-001 | C, B | coach-chat-every-state.spec.ts: every typed message arrives once; desktop-chat-workout-failures.test.ts: the card is ready and the calendar got no write; Send then writes it exactly once |
 | D-002 | B, G | coach-chat-question.spec.ts: a typed message is saved as the answer and gets one reply |
 | D-003 | F, G | coach-chat-calm-screen.spec.ts: at most five rows are outside the conversation |
 | D-004 | F, G | coach-chat-coach-cards.test.tsx: every card that asks uses one style with the main action first |
@@ -724,13 +755,13 @@ Every id has a part that builds it and a test. A name after the file is the name
 | Id | Built in | Proved by |
 | --- | --- | --- |
 | C-001 | A, I | desktop-chat-state.test.ts: the state has every part that the coach process owns |
-| C-002 | A, B | desktop-chat-sender.test.ts: waiting messages go with no window open |
+| C-002 | A, B | desktop-chat-growth.test.ts: the coach process grew by at most 1,500 lines, and one line more fails; desktop-chat-sender.test.ts: waiting messages go with no window open |
 | C-003 | A, F | desktop-chat-contract.test.ts: each state and change parses, and an unknown field is refused; chat-watch.test.ts: one long request gets the state, the changes and the ticks; desktop-chat-feed.test.ts: a missed number, a slow window and a new epoch each get a full state; coach-chat-feed.test.ts: the window reads the state again after a gap, 40 seconds of silence or a new epoch |
 | C-004 | F | coach-chat-outbox.test.ts: only messages that are not accepted are kept, and each one goes when it is accepted |
 | C-005 | A, B, F | desktop-chat-sender.test.ts: a waiting card never stops the sender; coach-chat-composer.test.tsx: a busy card does not turn off the text box |
-| C-006 | A, F, I | new-chat-switch.test.ts: the new Chat is off by default and its sender does not run; one-chat.test.ts: no old Chat file, request or switch is left |
+| C-006 | A, F, I | new-chat-switch.test.ts: with the switch on chat.watch answers and a saved message gets a reply; with it off both requests are refused; new-chat-switch.test.ts: a window and a coach process with different switches: the request is refused in both directions and no message is sent; coach-chat-feed.test.ts: the window stops with a clear error when the coach process has the other switch; one-chat.test.ts: no old Chat file, request or switch is left |
 | C-007 | I | conversation-search-tool.test.ts: the whole file |
-| C-008 | C, D | workout-tool-mode.test.ts: each chat gets one mode for its tools, its text and its template hash; desktop-chat-tools.test.ts: the desktop Chat never has a direct write tool, with and without a key |
+| C-008 | C, D | requested-duration.test.ts: the review-card tool keeps the asked duration, and the tool of the terminal and the npm bot has the same schema as before; workout-tool-mode.test.ts: each chat gets one mode for its tools, its text and its template hash; desktop-chat-tools.test.ts: the desktop Chat has the review tool and no direct write tool, with and without a key |
 
 ### Keep rows
 
@@ -803,5 +834,5 @@ Its output:
 
 ```text
 {'D': 18, 'US': 62, 'EC': 15, 'FR': 47, 'SC': 8, 'C': 8, '#': 30} total 188 duplicates 0
-tasks 171 missing [] unknown ids []
+tasks 186 missing [] unknown ids []
 ```
