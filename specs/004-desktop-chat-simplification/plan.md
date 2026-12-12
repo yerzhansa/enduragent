@@ -221,7 +221,7 @@ The parts differ from the first split in the architecture:
 
 Only 30 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
 
-Measured after parts A and C: 880 lines, with these three files in it. Part A cut 190 lines from `rpc-server.ts` for them (architecture section 7). Of the 880, 30 are empty versions that part B replaces, so with its 640 the total is 1,490 and 10 lines are free. The allowances for ADR-0096 are in the test, each with its reason: 123 lines in 6 files.
+Measured after parts A and C: 880 lines, with these three files in it. Part A cut 190 lines from `rpc-server.ts` for them (architecture section 7). Of the 880, 30 are empty versions that part B replaces, so the total after part B is 880 − 30 + 640 = 1,490, and 10 lines are free. The 640 has no lines for `recheck-ai`, the remembered ids and the account check. If these need more than 10 lines, the total is over 1,500. The allowances for ADR-0096 are in the test, each with its reason: 123 lines in 6 files.
 
 \*\* Not Chat: the Feedback form and the Settings page.
 
@@ -771,7 +771,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | C-005 | A, B, F | desktop-chat-sender.test.ts: a waiting card never stops the sender; coach-chat-composer.test.tsx: a busy card does not turn off the text box |
 | C-006 | A, F, I | new-chat-switch.test.ts: with the switch on chat.watch sends the state; with it off chat.watch and chat.act are refused; desktop-chat-sender.test.ts: with the switch on a message saved with chat.act gets a reply; new-chat-switch.test.ts: a window and a coach process with different switches: the request is refused in both directions and no message is sent; coach-chat-feed.test.ts: the window stops with a clear error when the coach process has the other switch; one-chat.test.ts: no old Chat file, request or switch is left |
 | C-007 | I | conversation-search-tool.test.ts: the whole file |
-| C-008 | C, D | requested-duration.test.ts: the review-card tool keeps the asked duration, and the tool of the terminal and the npm bot has the same schema as before; workout-tool-mode.test.ts: each chat gets one mode for its tools, its text and its template hash; desktop-chat-tool-mode.test.ts: only `telegram:` chats can get direct tools with confirmation; desktop-chat-tools.test.ts: the desktop Chat has the review tool and no direct write tool, with and without a key |
+| C-008 | C, D | requested-duration.test.ts: the review-card tool keeps the asked duration, and the tool of the terminal and the npm bot has the same schema as before; workout-tool-mode.test.ts: each chat gets one mode for its tools, its text and its template hash; desktop-chat-tool-mode.test.ts: only `telegram:` chats can get direct tools with confirmation, and no shipped app has a `cli` chat in this coach process; desktop-chat-tools.test.ts: the desktop Chat has the review tool and no direct write tool, with and without a key |
 
 ### Keep rows
 
