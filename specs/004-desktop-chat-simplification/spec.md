@@ -279,8 +279,8 @@ Each rule below is *(Assumed)* unless it names a decision.
 - **The day of a waiting workout passes:** the card says so and cannot be sent.
 - **The connected intervals.icu account changes while a card waits:** the card cannot be sent to the new account.
 - **Two actions at the same moment**, such as a double click on Send or on an option: only the first one counts.
-- **Unsent feedback note:** it stays in the form after the form closes or the page changes, until it is sent or the app quits. It is never saved to disk. *(Assumed)*
 - **Text in files, rides or calendar notes that tells the Coach to send or approve something:** it has no effect. Only the athlete's click sends or approves.
+- **Unsent feedback note:** it stays in the form after the form closes or the page changes, until it is sent or the app quits. It is never saved to disk. *(Assumed)*
 
 ## Requirements *(mandatory)*
 

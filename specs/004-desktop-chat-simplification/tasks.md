@@ -8,7 +8,7 @@
 
 - `[P]`: can run at the same time as the other `[P]` tasks of its part.
 - `TEST`: write this test first, and see it fail. `BUILD`: make it pass. `CHECK`: run it and keep the result.
-- After the arrow are the ids that the task covers. `US1.2` is scenario 2 of user story 1. `EC-01` to `EC-15` are the edge cases, numbered in the order of the spec. `#1489` is a Keep row of carry-over.md.
+- After the arrow are the ids that the task covers. `US1.2` is scenario 2 of user story 1. `EC-01` to `EC-16` are the edge cases, numbered in the order of the spec. `#1489` is a Keep row of carry-over.md.
 - "the whole file" names a test file that exists today. It must stay green, with no change to what it expects.
 - **Operator** marks a step that only the maintainer can do.
 - Mark a task `[X]` only when its test passes on the pull request.
@@ -62,9 +62,9 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 
 ### Part J: Feedback form
 
-- [X] T036 [P] TEST `apps/desktop-renderer/tests/feedback-form.test.tsx`: the note goes to the mailbox with the same fields and limit; the guide describes the Feedback form for desktop → FR-034 FR-047
+- [X] T036 [P] TEST `apps/desktop-renderer/tests/feedback-form.test.tsx`: the note goes to the mailbox with the same fields and limit; the guide describes the Feedback form for desktop; keeps an unsent note after Escape, after Cancel and after a page change → EC-16 FR-034 FR-047
 - [X] T037 [P] TEST `apps/desktop/tests/e2e/feedback-form.spec.ts`: a sent note is confirmed; a failed note stays in the form; the form works with no AI; the Coach gets no message → US9.1 US9.2 US9.3 FR-034 D-014
-- [X] T038 BUILD Write `apps/desktop-renderer/src/ui/feedback/FeedbackDialog.tsx` and `apps/desktop-renderer/src/feedback/controller.ts` on the bridge that exists (submitAthleteFeedback) → US9.1 US9.2 US9.3 FR-034 D-014 (proof: T036, T037)
+- [X] T038 BUILD Write `apps/desktop-renderer/src/ui/feedback/FeedbackDialog.tsx` and `apps/desktop-renderer/src/feedback/controller.ts` on the bridge that exists (submitAthleteFeedback) → US9.1 US9.2 US9.3 EC-16 FR-034 D-014 (proof: T036, T037)
 - [X] T039 BUILD Add the Feedback button to `apps/desktop-renderer/src/ui/sidebar/Sidebar.tsx` and its name to `apps/desktop-renderer/src/ui/sidebar/copy.ts` → US9.1 D-014 (proof: T036, T037)
 - [X] T040 BUILD Add the English text under `feedback.` in `packages/i18n/catalogs/en.json`, and the flag `new-chat` with the prefix `feedback` in `packages/i18n/src/unshipped-flags.json` → D-014 (proof: T036)
 - [X] T041 BUILD Change the `/feedback` section of `guides/privacy.md` to the Feedback form for desktop. Telegram keeps its command → FR-047 (proof: T036)

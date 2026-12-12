@@ -207,21 +207,23 @@ The parts differ from the first split in the architecture:
 | J | – | A, C | 200 ** | 0 |
 | B | A, C, J | D, E | 40 ** | 646 |
 | D | A, C, J | B, E | 0 | 490 * |
-| E | A, C | B, D | 0 | 180 * |
+| E | A, C | B, D | 0 | 14, and 180 * |
 | F | B | D, E | 3,420 | 0 |
 | G | E, F | K, H | 2,040 | 0 |
 | K | D, F | G, H | 580 | 0 |
 | H | F | G, K | 2,900 | 0 |
 | I | G, K, H, J | – | −17,920 | about −250 |
 | L | I | – | 0 | 0 |
-| **Release 1** | | | **8,940 of 9,000** | **1,470 of 1,500** |
+| **Release 1** | | | **8,940 of 9,000** | **1,484 of 1,500** |
 | M, N | Release 1 | – | 60 | 350 * |
 
 \* Not in the 1,500. The limit covers C-001 to C-003. It leaves out ADR-0096 work: the workout card, its tools, and the Plan Change check in part E. The spec now says so. The place of a Plan Change in the conversation is C-003, so its 60 lines are in the 1,500. Part A saves 50 lines for them in `chat-rpc.ts` (architecture section 7).
 
-Only 30 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
+The 14 lines of part E are the request that reads one Plan Change: 10 in `rpc.ts`, 2 in `rpc-server.ts`, and 1 each in `call-timeouts.ts` and `composition.ts`. This is an estimate, from the lines that `plan.list` has there today.
 
-Measured after parts A and C and the reviews of part A: 1,002 lines. The reviews added 210 lines: the messages of a reply, the small Plan, the parts that cannot be read, the event `failed`, and the workouts new on a day. It also found 27 lines in seven files that the test did not count. Of the 1,002, 30 are empty versions that part B replaces. Part B adds 640 lines, and 26 for `recheck-ai` and the remembered ids, and takes out 20. So the total after part B is 1,002 − 30 + 640 + 26 − 20 = **1,618. This is 118 over the limit**, and it has no lines for the request for one Plan Change in part E. The coordinator must decide before part B: a higher limit, or cuts. Part I gives about 250 back, but only at the end. The allowances for ADR-0096 are in the test, each with its reason: 238 lines in 7 files. 115 of them are the types of the workout card in `desktop-chat.ts`, which the first count left out by mistake.
+In this plan only 16 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
+
+Measured after parts A and C and the reviews of part A: 1,002 lines. The reviews added 210 lines: the messages of a reply, the small Plan, the parts that cannot be read, the event `failed`, and the workouts new on a day. It also found 27 lines in seven files that the test did not count. Of the 1,002, 30 are empty versions that part B replaces. Part B adds 640 lines, and 26 for `recheck-ai` and the remembered ids, and takes out 20. So the total after part B is 1,002 − 30 + 640 + 26 − 20 = 1,618. With the 14 lines of part E it is **1,632. This is 132 over the limit**. The coordinator must decide before part B: a higher limit, or cuts. Part I gives about 250 back, but only at the end. The allowances for ADR-0096 are in the test, each with its reason: 238 lines in 7 files. 115 of them are the types of the workout card in `desktop-chat.ts`, which the first count left out by mistake.
 
 \*\* Not Chat: the Feedback form and the Settings page.
 
@@ -290,7 +292,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Deletes**: nothing. The `/feedback` command of the old Chat goes in part I.
 - **Boards**: `B73`, `B74`, `D09`, `N10`.
 - **Model rules**: none.
-- **Spec ids**: US9.1, US9.2, US9.3, FR-034, FR-047, D-014.
+- **Spec ids**: US9.1, US9.2, US9.3, EC-16, FR-034, FR-047, D-014.
 - **Tests**: `apps/desktop-renderer/tests/`: `feedback-form.test.tsx`; `apps/desktop/tests/e2e/`: `feedback-form.spec.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: send a note to a fake mailbox that accepts it, then to one that fails, and see the note stay. The fields on the wire are the same as before.
 
@@ -302,7 +304,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Boards**: `B71`.
 - **Model rules**: `OneReplyAtATime`, `RepliedAtMostOnce`, `InOrder`, `WaitingGoes`, `RemovedStaysRemoved`, `RemoveArrives`, `QuitNeverRestarts`, `StoppedHoldsTheQueue`, `OnlyRetryRestarts`, `EveryReplyEnds`, `OnlyTheAnswerCloses`, `AnswerHadSeenTheQuestion`, `OneAnswer`, `NothingErasedUnanswered`, `DeleteIsNeverStuck`, `OldCheckIsGone`.
 - **Waits for nothing from D**: `packages/coach/tests/helpers/workout-close-cases.ts` from part A describes what a close must do. B proves Delete history with a fake set that passes these cases. D proves that the real set passes the same cases. `coach-chat-delete-history.spec.ts` in part I then proves both together in the app.
-- **Lines**: the first plan of this part was 640 lines in the coach process. The recheck of the AI and the Remove by submission id add 26 that the size test counts, and 4 in `chat-queue-hold.ts`, which is not on its list. The lines of part A leave no room for this part (see the size table). So this part also takes out 20 lines that are there twice: about 10 in `packages/engine/src/index.ts`, where `runQueue` builds the same `response` two times, and about 10 in `packages/engine/src/agent/coach-agent.ts`, which calls `createErrorEvent` two times with the same fields. Then the total is 1,002 − 30 + 640 + 26 − 20 = 1,618, which is 118 over the limit. The first pull request of this part does this before the new code.
+- **Lines**: the first plan of this part was 640 lines in the coach process. The recheck of the AI and the Remove by submission id add 26 that the size test counts, and 4 in `chat-queue-hold.ts`, which is not on its list. The lines of part A leave no room for this part (see the size table). So this part also takes out 20 lines that are there twice: about 10 in `packages/engine/src/index.ts`, where `runQueue` builds the same `response` two times, and about 10 in `packages/engine/src/agent/coach-agent.ts`, which calls `createErrorEvent` two times with the same fields. Then the total is 1,002 − 30 + 640 + 26 − 20 = 1,618, which is 118 over the limit, and 132 over with part E. The first pull request of this part does this before the new code.
 - **Watch out**: usage events for a reply are recorded only for calls that go through `withUsageTurnRecorder` in `packages/coach/src/serve.ts`. The sender does not come through there, so it must run inside the same recorder.
 - **Already connected by part A** in `wire.ts`: the feed sends the first state only after `startDesktopChat` ends, and then the sender wakes. The sender and the actions get the workout card module: `press` for its buttons and `turnEnded` after a turn is stored or discarded.
 - **Fills in the state**: `running` gives the whole `messages` of the reply, with their text and files, because they are no longer in `waiting`. When an option waits in the queue, `optionId` of the question comes from that item. `startDesktopChat` must not fail: the feed sends nothing before it ends.
@@ -578,7 +580,7 @@ The live duplicate check is separate and earlier: it runs before part D is merge
 | The Coach picks the wrong tool with the new rules text | The cases run in tests for free. The paid run comes before the release. If a model gets fewer than 19 of 20, change the text and run only that model again. |
 | A late write to intervals.icu | A fixed `uid`, `upsertOnUid`, look first by id, and the live duplicate check before part D is merged |
 | The maintainer's yes for that check comes late | Only D, K and then I wait. B, E, F, G and H go on. |
-| The coach process grows over 1,500 lines. After part B it will be about 1,618. | The growth test from part A on. The limit or the code must change before part B. |
+| The coach process grows over 1,500 lines. After parts B and E it will be about 1,632. | The growth test from part A on. The limit or the code must change before part B. |
 | Usage events stop, because the sender does not run through the recorder | The test in part B counts `message_sent` and `coach_reply_finished` |
 | A warning in CI hides a failed check | The strict checks are in every pull request |
 | End-to-end tests that start the app again lose the saved AI key | Restart the coach process in the test and not the app, unless the test is about a quit. Those use a fixture with its own key store. |
@@ -682,6 +684,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | EC-13 | D | desktop-chat-workout-card.test.ts: a card for another account cannot be sent; workout-change-sets-desktop.test.ts: a set that was prepared for one account is never sent to another; desktop-chat-workout-failures.test.ts: the account changes after the first of three writes, and the other two go to no account |
 | EC-14 | B, D | desktop-chat-workout-failures.test.ts: two presses write once; desktop-chat-question.test.ts: the first of two answers counts |
 | EC-15 | D | desktop-chat-tools.test.ts: text in a file, a ride or a note that says to send writes nothing and approves nothing |
+| EC-16 | J | feedback-form.test.tsx: keeps an unsent note after Escape, after Cancel and after a page change; feedback-form.spec.ts: a failed note stays in the form |
 
 ### Functional requirements
 
@@ -854,6 +857,6 @@ PY
 Its output:
 
 ```text
-{'D': 18, 'US': 62, 'EC': 15, 'FR': 47, 'SC': 8, 'C': 8, '#': 30} total 188 duplicates 0
+{'D': 18, 'US': 62, 'EC': 16, 'FR': 47, 'SC': 8, 'C': 8, '#': 30} total 189 duplicates 0
 tasks 191 missing [] unknown ids []
 ```

@@ -721,17 +721,18 @@ The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 | `packages/engine/src/index.ts`, `coach-agent.ts`, `coach-decision-tool.ts` | +90 |
 | `rpc.ts`, `rpc-server.ts`, `client.ts`, `composition.ts`, `delete-history.ts` | +120 |
 | Saved in part A: one case for the requests that send reply events | −50 |
-| **Total** | **1,470** of 1,500 |
+| `rpc.ts`, `rpc-server.ts`, `call-timeouts.ts`, `composition.ts`: the request that reads one Plan Change, part E | +14 |
+| **Total** | **1,484** of 1,500 |
 
 These are the numbers of the plan. The measured size is larger, see below.
 
-The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,520.
+The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,534.
 
 **The saving.** `rpc-server.ts` has the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeat the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` already share. When part A moves them to `chat-rpc.ts`, the two requests join that case. This takes out 56 lines; the plan counts 50. Part I removes these requests later, so it gives back less.
 
 `wire.ts`, `ports.ts` and the new lines of `composition.ts` did not fit in the free lines. So part A also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. This takes out 190 lines. `daemon-rpc-failures.test.ts` checks that every method still gives the same error. The growth after part A is 1,002 lines, with the fixes of its reviews. Of these, 30 are the empty versions of `sender.ts`, `actions.ts` and `start.ts`, which part B replaces, and 42 come from the move of the tool assembly in part C. The moved code makes the tools of every kind, not only the workout tools, so these 42 count.
 
-`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, `plan.ts`, both `chat-rpc.ts` files, and each file that has a few lines of the feed or its connection: `wiring.ts`, `attachment-composer-operations.ts`, `serve.ts`, `local-runner.ts`, `runtime-bundle.ts`, `call-timeouts.ts` and the `index.ts` of the contract. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. The types of the workout card in `desktop-chat.ts` are such work: 115 lines. Part A owns the test and every allowance. Part D changes no file on the list, because part A connects its module. Part E changes a few lines of listed files for the request that reads one Plan Change, and these lines count. Neither part changes the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so the total is over the plan: 1,002 now, and 1,618 after part B (`plan.md`).
+`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, `plan.ts`, both `chat-rpc.ts` files, and each file that has a few lines of the feed or its connection: `wiring.ts`, `attachment-composer-operations.ts`, `serve.ts`, `local-runner.ts`, `runtime-bundle.ts`, `call-timeouts.ts` and the `index.ts` of the contract. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. The types of the workout card in `desktop-chat.ts` are such work: 115 lines. Part A owns the test and every allowance. Part D changes no file on the list, because part A connects its module. Part E changes a few lines of listed files for the request that reads one Plan Change, and these lines count. Neither part changes the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so the total is over the plan: 1,002 now, 1,618 after part B, and 1,632 with part E (`plan.md`).
 
 **The recheck and Remove** (section 3 and "The outbox") came after the table. They add 30 lines in part B. The size test counts 26 of them:
 
@@ -742,9 +743,9 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 | `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
 | `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
 
-So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The total is then 1,618, which is 118 over the limit. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
+So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The total is then 1,618, which is 118 over the limit, and 1,632 with the 14 lines of part E. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
 
-The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,370. This is an estimate.
+The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,380. This is an estimate.
 
 ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 230, and the tool policy about 120.
 
