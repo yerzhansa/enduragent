@@ -57,6 +57,9 @@ export interface ResolvedTurnReply {
   readonly recovered: RecoveredText;
 }
 
+const REPLY_CHECK_LIMIT_MS = 20_000;
+const REPLY_SAVE_RESERVE_MS = 10_000;
+
 const WORKOUT_PLACE =
   /intervals\.icu|[ck]alend|kalent|カレンダー|캘린더|日[历曆]|(?<!\p{L})(?:cards?|karte|tarjeta|carte|scheda|kaart|kortet|kort(?:ti|illa|issa)|kart[aęy]|karcie|cart[aã]o)(?!\p{L})|カード|카드|卡片/iu;
 
@@ -153,6 +156,15 @@ async function verifyWorkoutReply(input: {
           }
         : { text: result.text, attributionBasis: "attempt" },
   });
+  const remainingMs = (): number =>
+    input.holdsText
+      ? input.budget.remainingMs()
+      : Math.max(0, input.budget.remainingMs() - REPLY_SAVE_RESERVE_MS);
+  const checkBudget = {
+    chargeGenerateCall: () => input.budget.chargeGenerateCall(),
+    remainingMs: () =>
+      input.holdsText ? remainingMs() : Math.min(remainingMs(), REPLY_CHECK_LIMIT_MS),
+  };
   const attempt = await input.session.inspect();
   input.budget.checkDeadline();
   input.signal.throwIfAborted();
@@ -170,7 +182,7 @@ async function verifyWorkoutReply(input: {
       llm: input.llm,
       messages: input.messages,
       candidate: input.result.text,
-      budget: input.budget,
+      budget: checkBudget,
       signal: input.signal,
       cacheKey: input.cacheKey,
       turnId: input.context.turnId,
@@ -208,7 +220,7 @@ async function verifyWorkoutReply(input: {
     llm: input.llm,
     messages: input.messages,
     candidate: input.result.text,
-    budget: input.budget,
+    budget: checkBudget,
     signal: input.signal,
     cacheKey: input.cacheKey,
     turnId: input.context.turnId,
@@ -226,10 +238,10 @@ async function verifyWorkoutReply(input: {
 
   const messages = workoutPreparationCorrectionMessages(input.messages, input.result.text);
   const tools = correctionTools(input.tools, input.replayUnsafeToolNames);
-  input.budget.chargeAttempt();
-  input.budget.chargeGenerateCall();
   let result: GenerateResult;
   try {
+    input.budget.chargeAttempt();
+    input.budget.chargeGenerateCall();
     result = await input.llm.generate({
       system: input.system,
       messages,
@@ -240,11 +252,12 @@ async function verifyWorkoutReply(input: {
       turnId: input.context.turnId,
       context: input.context,
       cacheKey: input.cacheKey,
-      deadlineMs: input.budget.remainingMs(),
+      deadlineMs: remainingMs(),
       signal: input.signal,
     });
   } catch (error) {
-    if (input.signal.aborted || error instanceof TurnBudgetExceededError) throw error;
+    if (input.signal.aborted) throw error;
+    if (input.holdsText && error instanceof TurnBudgetExceededError) throw error;
     input.log.info("workout_preparation_recovery", { outcome: "provider_failure" });
     return failure();
   }
@@ -320,7 +333,7 @@ export async function resolveTurnReply(input: {
     const added = isFirstText ? line : `\n\n${line}`;
     input.onTextDelta(added);
     return isFirstText
-      ? { ...reply, text: line }
+      ? { text: line, attributionBasis: reply.attributionBasis }
       : { text: `${shown}${added}`, attributionBasis: "attempt" };
   };
   if (workoutReply?.kind === "verified") {

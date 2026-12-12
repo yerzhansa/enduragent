@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TurnEvent } from "@enduragent/coach-contract";
+import type { GenerateOptions } from "../src/sport.js";
+import { TURN_WALL_CLOCK_MS } from "../src/agent/turn-budget.js";
 import {
   callTool,
   desktopPolicy,
@@ -8,7 +10,10 @@ import {
   removeModeChats,
 } from "./helpers/mode-chat.js";
 
-afterEach(removeModeChats);
+afterEach(() => {
+  vi.restoreAllMocks();
+  removeModeChats();
+});
 
 const TODAY = new Date().toISOString().slice(0, 10);
 const CLAIM = "Your easy hour is ready on the workout card.";
@@ -163,6 +168,62 @@ describe("a reply in a chat with the workout card", () => {
     expect(streamed).toBe(text);
   });
 
+  it("keeps and saves the reply after 20 seconds when the check never answers", async () => {
+    const answer = "Your calendar has three easy rides this week.";
+    const clock = silentProvider();
+    const { chat, text, events } = await replyTo("What is planned?", {
+      coachTexts: [answer, "Rest."],
+      check: clock.neverAnswers,
+      ports: { now: clock.now },
+    });
+    expect(clock.now()).toBe(20_000);
+    expect(text).toBe(answer);
+    expect(events.at(-1)).toMatchObject({ type: "final-text", text: answer });
+    expect(await chat.agent.chat("desktop", "And tomorrow?")).toBe("Rest.");
+    expect(JSON.stringify(chat.coachCalls[1]?.messages)).toContain(answer);
+  });
+
+  it("saves the reply before the turn ends when the call that makes the card never answers", async () => {
+    const clock = silentProvider();
+    const { chat, text, streamed } = await replyTo("Add an easy hour", {
+      coachTexts: [CLAIM, "", "Rest."],
+      check: () => "requires_preparation",
+      ports: { now: clock.now },
+      onCoachCall: async (options) => {
+        const asksForCard = JSON.stringify(options.messages?.at(-1)).includes("Host correction");
+        if (asksForCard) await clock.neverAnswers(options);
+      },
+    });
+    expect(clock.now()).toBeLessThan(TURN_WALL_CLOCK_MS);
+    expect(text).toBe(`${CLAIM}\n\n${FAILED}`);
+    expect(streamed).toBe(text);
+    expect(await chat.agent.chat("desktop", "And tomorrow?")).toBe("Rest.");
+    expect(JSON.stringify(chat.coachCalls[2]?.messages)).toContain(CLAIM);
+  });
+
+  it("saves the line it shows when the Coach wrote nothing", async () => {
+    const saved = vi.fn();
+    const { text, streamed } = await replyTo("Añade una hora suave", {
+      coachTexts: [""],
+      ports: {
+        transcriptWriter: { appendCompletedTurn: saved },
+        language: {
+          resolveFor: async () => ({ language: "es", source: "message", locale: "es-ES" }),
+        },
+      },
+      onCoachCall: async (options) => {
+        await expect(
+          callTool(options, "prepare_workout_changes", { preparation: { kind: "complete" } }),
+        ).rejects.toThrow();
+      },
+    });
+    expect(streamed).toBe(
+      "No pude preparar esta revisión de entrenamientos. No se aplicó ningún cambio.",
+    );
+    expect(text).toBe(streamed);
+    expect(saved).toHaveBeenCalledWith(expect.objectContaining({ coachText: streamed }));
+  });
+
   it("writes the added line in the language of the reply", async () => {
     const claim = "Tu hora suave está en la tarjeta.";
     const { text, streamed } = await replyTo("Añade una hora suave", {
@@ -238,6 +299,26 @@ describe("a reply in a chat with the workout card", () => {
     expect(chat.checks).toHaveLength(1);
   });
 });
+
+function silentProvider() {
+  let clock = 0;
+  const deadlines: { readonly ms: number; readonly controller: AbortController }[] = [];
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    deadlines.push({ ms, controller });
+    return controller.signal;
+  });
+  return {
+    now: () => clock,
+    neverAnswers: async (options: GenerateOptions): Promise<string> => {
+      const deadline = deadlines.at(-1);
+      clock += deadline?.ms ?? 0;
+      deadline?.controller.abort(new DOMException("The call timed out", "TimeoutError"));
+      options.signal?.throwIfAborted();
+      throw new Error("The call has no deadline");
+    },
+  };
+}
 
 function failCheck(): string {
   throw new Error("The check is down");
