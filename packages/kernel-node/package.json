@@ -43,7 +43,7 @@
     "jszip": "3.10.2",
     "pdf-lib": "1.17.1",
     "tsup": "^8.4.0",
-    "typescript": "^6.0.2",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.11"
   },
   "engines": {
