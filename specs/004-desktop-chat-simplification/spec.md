@@ -10,11 +10,11 @@ stateful_arch: true
 
 **Created**: 2026-12-12
 
-**Status**: Draft, waiting for spec review
+**Status**: Spec accepted (#1508). The [architecture](architecture.md), the TLC model and the [build plan](plan.md) are written. The plan waits for its review. No product code is written yet.
 
 **Input**: ADR-0097 and, for workouts, ADR-0096. These records, their handoffs and the design boards are maintainer notes outside this repository. The [Decisions](#decisions) table lists what they decided. Behavior numbers (B1 to B24) are also from ADR-0097.
 
-**Companion file**: [carry-over.md](carry-over.md) lists every past Chat fix and says whether the new Chat keeps it.
+**Companion files**: [carry-over.md](carry-over.md) lists every past Chat fix and says whether the new Chat keeps it. [tasks.md](tasks.md) lists the work for each part.
 
 **Baseline**: commit `4170a4773` on `main`.
 
@@ -323,7 +323,7 @@ Each rule below is *(Assumed)* unless it names a decision.
 **The screen**
 
 - **FR-024**: Outside the conversation, Chat MUST show at most the header, one waiting line, one notice, the text box and the disclaimer (D-003). Files and waiting messages are inside the text box frame. "Jump to latest" floats over the conversation and MUST NOT hide a message.
-- **FR-025**: The waiting line MUST count every card that waits for the athlete, and open the oldest one (D-012).
+- **FR-025**: The waiting line MUST count every card that still needs the athlete's decision and whose day has not passed. It MUST open the oldest one (D-012). Cards that only inform, link or offer Dismiss do not count. The AI setup card and the free-model card do not count. An **Undo** counts only while it waits for approval.
 - **FR-026**: The notice order MUST be: AI key problem, daily spend limit, Retry or Discard, free model, still connecting (D-011). It MUST be the same during Plan creation. Nothing else uses the notice place. An error from one action, such as Stop or a card button, MUST show on that message, card or button. Paused Plan Changes and a refused approval MUST show in the Plan Change card, or in the Coach's reply if there is no card. *(Assumed)*
 - **FR-027**: Every Coach card that asks for action MUST use one style, with the main action first. A decided card MUST become one line (D-004).
 - **FR-028**: Cards and messages MUST show in time order. A new card MUST show within 2 seconds after it is created, while Chat is open *(Assumed)*. Today it can take 15 seconds.
@@ -403,7 +403,7 @@ This section is for the builders. It names code on purpose, because D-015 is a d
 - **C-001**: The coach process owns the conversation, waiting messages, replies, cards, Plan Changes, Coach Questions and Plan creation state. The window shows them and sends what the athlete does.
 - **C-002**: The coach process sends waiting messages. Today the window does it (`drain()` in `chat/controller.ts`), which is why so many locks exist.
 - **C-003**: The window reads one current state and then receives changes in order. If it misses one, it reads the current state again. This replaces the separate loads and the 15-second timeline refresh.
-- **C-004**: The window keeps only the text being typed and what is open on screen. It has no second copy of anything in C-001.
+- **C-004**: The window keeps only the text being typed and what is open on screen. It has no second copy of anything in C-001. There is one exception: while the connection is lost, the window keeps the messages that the coach process has not accepted yet. It removes each one when the coach process accepts it.
 - **C-005**: No part of Chat may lock another part. A button can be busy only for its own action.
 - **C-006**: The old Chat code is deleted in Release 1. The two never ship together.
 - **C-007**: The stored message search stays in the coach process, because the Coach uses it (`conversation_search`). Only the window's search goes.
@@ -425,23 +425,23 @@ flowchart LR
 
 ### Size limits
 
-Measured on `4170a4773` with `wc -l`, in `apps/desktop-renderer/src`. The total and the control row are the ADR-0097 targets. The other limits are a first split of the total *(Assumed)*. The plan can move lines between rows but cannot raise the total. The plan lists the files for each row, and a Chat file that fits no row still counts in the total.
+Measured on `4170a4773` with `wc -l`, in `apps/desktop-renderer/src`. The total and the control row are the ADR-0097 targets. The other limits are a first split of the total *(Assumed)*. The plan can move lines between rows but cannot raise the total. It moved them once: Plan creation went from 2,600 to 2,900, and the workout card from 600 to 640. The other rows gave the 340 lines. The plan lists the files for each row, and a Chat file that fits no row still counts in the total.
 
 | Part | Today | Limit |
 | --- | ---: | ---: |
-| Control (controller, helpers, turn state, history loading, store, adapter) | 4,966 | 1,500 |
-| Plan creation | 3,711 | 2,600 |
-| Conversation, text box, layout | 2,676 | 1,300 |
-| Plan Change cards | 1,819 | 800 |
-| Notices, AI-needed and free-model cards | 1,050 | 500 |
+| Control (controller, helpers, turn state, history loading, store, adapter) | 4,966 | 1,400 |
+| Plan creation | 3,711 | 2,900 |
+| Conversation, text box, layout | 2,676 | 1,250 |
+| Plan Change cards | 1,819 | 780 |
+| Notices, AI-needed and free-model cards | 1,050 | 470 |
 | Search and jump to a date | 856 | 0 |
-| Coach cards | 822 | 650 |
-| Attachments | 599 | 350 |
-| Message formatting (Markdown) | 585 | 500 |
-| Coach Question | 418 | 200 |
+| Coach cards | 822 | 560 |
+| Attachments | 599 | 330 |
+| Message formatting (Markdown) | 585 | 490 |
+| Coach Question | 418 | 180 |
 | `/` menu and `FirstSyncCard` | 237 | 0 |
 | Side panel | 181 | 0 |
-| Workout card (new) | 0 | 600 |
+| Workout card (new) | 0 | 640 |
 | **Total** | **17,920** | **9,000** |
 
 - Moving code does not count as removing it. The coach process may grow by at most 1,500 lines for C-001 to C-003, not counting the ADR-0096 workout work. *(Assumed)*
