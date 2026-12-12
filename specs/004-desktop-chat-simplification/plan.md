@@ -265,7 +265,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Deletes**: nothing.
 - **Boards**: none. `B09` and `B13` use its data.
 - **Model rules**: `WindowShowsTheTruth`, `WindowCatchesUp`.
-- **Gives to later parts**: the workout card type and its results for D and K; the place of each waiting card for F; the close cases of Delete history for B and D; the ports with the translator, the Plan Change preview and the cards for D and E.
+- **Gives to later parts**: the workout card type and its results for D and K; the place of each card after its reply for D, E, F and G; the close cases of Delete history for B and D; the ports with the translator, the Plan Change preview and the cards for D and E.
 - **Spec ids**: US5.1, US5.4, US6.1, US6.4, US6.5, FR-003, FR-015, FR-025, FR-028, FR-030, FR-035, FR-036, FR-037, SC-004, SC-006, D-012, D-015, C-001, C-002, C-003, C-005, C-006.
 - **Tests**: `packages/coach-contract/tests/`: `desktop-chat-contract.test.ts`; `packages/coach-client/tests/`: `chat-watch.test.ts`; `apps/desktop/tests/`: `new-chat-switch.test.ts`; `packages/coach/tests/`: `desktop-chat-card-entries.test.ts`, `desktop-chat-growth.test.ts`, `desktop-chat-feed.test.ts`, `desktop-chat-state.test.ts`, `desktop-chat-waiting.test.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: start the coach process with the switch on, open `chat.watch` from `desktop-chat-feed.test.ts`, and see one state and then numbered changes. Start it with the switch off, and see the old end-to-end tests pass with no change. `wc -l` shows `rpc.ts` at 1,939 or fewer and `composition.ts` at 1,681 or fewer.
@@ -463,7 +463,7 @@ print('checked',sum(map(len,own.values())),'paths')
 PY
 ```
 
-Its output: `checked 277 paths`
+Its output: `checked 278 paths`
 
 ## Existing tests
 
@@ -589,17 +589,17 @@ Every id has a part that builds it and a test. A name after the file is the name
 | US1.8 | B | coach-chat-old-data.spec.ts: a / message from the old version waits as a normal message and can be removed; desktop-chat-sender.test.ts: with the switch on a saved / item goes as an ordinary message; chat-queue-v4.test.ts: a version 3 file with a / item opens with that item unchanged, and stays at version 3 |
 | US1.9 | B, G | coach-chat-ai-setup.spec.ts: the key is fixed on the card and the waiting message goes by itself; desktop-chat-sender.test.ts: a refused key puts the turn back to waiting |
 | US1.10 | B | coach-chat-stop-retry.spec.ts: after a quit the reply is stopped and the later message waits; desktop-chat-start.test.ts: a claim that was running opens as stopped |
-| US2.1 | C, D, K | desktop-chat-workout-card.test.ts: 50 min asked and 90 min of steps go from the tool input to a card with both times, also after a restart; coach-chat-workout.spec.ts: the 4 x 10 request shows one card that says the steps add up to 1h 30m |
+| US2.1 | C, D, K | desktop-chat-card-entries.test.ts: a workout card posted for a turn is the next entry after it, also when the turn took long; desktop-chat-workout-card.test.ts: the order is message, reply, card, also after a restart; a quit between the commit and the turn, then Retry, keeps that order; coach-chat-workout.spec.ts: the card stands below the reply that made it; desktop-chat-workout-card.test.ts: 50 min asked and 90 min of steps go from the tool input to a card with both times, also after a restart; coach-chat-workout.spec.ts: the 4 x 10 request shows one card that says the steps add up to 1h 30m |
 | US2.2 | D | coach-chat-workout-failures.spec.ts: the card is ready and the calendar is empty until Send, and then it has the workout; desktop-chat-workout-failures.test.ts: the card is ready and the calendar got no write; Send then writes it exactly once |
 | US2.3 | D, K | coach-chat-workout.spec.ts: make it 50 min changes the same card |
-| US2.4 | D, K | coach-chat-workout-failures.spec.ts: a quit or a lost answer during a send writes no workout twice; desktop-chat-workout-failures.test.ts: a lost answer is looked up before another write; workout-change-sets-desktop.test.ts: a sent workout is found by its external id or its uid, also when intervals.icu filled in steps, load and duration |
+| US2.4 | D, K | coach-chat-workout-failures.spec.ts: a quit or a lost answer during a send writes no workout twice; desktop-chat-workout-failures.test.ts: a lost answer is looked up before another write; workout-change-sets-desktop.test.ts: a sent workout is found by its external id or its uid, also when intervals.icu filled in steps, load and duration; workout-change-sets-desktop.test.ts: a change counts as sent only when every sent field is the same, tested one field at a time; desktop-chat-workout-failures.test.ts: a change of only the duration or only the load that never arrived stays unsure |
 | US2.5 | K | coach-chat-workout.spec.ts: Send with no intervals.icu says so and offers Connect |
 | US2.6 | D, K | coach-chat-workout-failures.spec.ts: one refused workout of three leaves two sent and offers a retry |
 | US2.7 | D, K | coach-chat-workout-failures.spec.ts: a card that changes at the click is not sent; workout-change-sets-desktop.test.ts: a press that names an old revision gets changed |
 | US2.8 | C, D | desktop-chat-workout-card.test.ts: a different workout does not change the waiting card without replace; desktop-cases.test.ts: the different-workout case expects a question first |
 | US2.9 | D, K | coach-chat-workout.spec.ts: a start with no key and no network still shows the card, and Send works after connect; workout-change-sets-desktop.test.ts: prepare works with no account |
 | US2.10 | C, D | desktop-chat-tools.test.ts: the desktop Telegram bot asks before it writes, and cancel writes nothing |
-| US3.1 | E, G | coach-chat-plan-change.spec.ts: a possible change shows one card and the Plan changes only after approval |
+| US3.1 | E, G | desktop-chat-waiting.test.ts: a Plan Change from a reply stands directly after that turn: message, reply, card, also after a restart and after Retry; desktop-chat-waiting.test.ts: it stands at the end while its reply runs, and after the stopped reply after Stop; desktop-chat-plan-change-in-reply.test.ts: the card of a real check stands after its reply, not above the message; coach-chat-conversation.test.tsx: a card stands after the entry that its place names, and a card with no place yet stands below the reply; coach-chat-plan-change.spec.ts: the order is message, reply, card, also after a restart; coach-chat-plan-change.spec.ts: a possible change shows one card and the Plan changes only after approval |
 | US3.2 | E | coach-chat-plan-change.spec.ts: an unclear request is asked about in the conversation and answered in the text box; desktop-chat-plan-change-in-reply.test.ts: unclear returns the question |
 | US3.3 | E, G | desktop-chat-plan-change-in-reply.test.ts: one waiting Plan Change returns one-at-a-time and makes no second card; coach-chat-plan-change.spec.ts: a second request makes no second card |
 | US3.4 | E, G | coach-chat-every-state.spec.ts: deciding the workout leaves the Plan Change, and the reverse |
@@ -617,7 +617,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | US5.5 | B | coach-chat-delete-history.spec.ts: a workout that is being sent refuses the delete and says so; desktop-chat-delete-history.test.ts: each of the five reasons is named |
 | US5.6 | B | coach-chat-delete-history.spec.ts: older than 90 days keeps today's workout card, and it can still be sent; desktop-chat-delete-history.test.ts: a range that does not reach the card keeps it |
 | US5.7 | B, I | coach-chat-old-data.spec.ts: an old Plan Change check is gone and a new request works; desktop-chat-start.test.ts: the saved check is cleared in its busy, error and ready state |
-| US6.1 | A, F | desktop-chat-waiting.test.ts: a Plan Change gets the place of the last entry before it, also when that page is not loaded; coach-chat-calm-screen.spec.ts: N waiting opens the oldest card; desktop-chat-waiting.test.ts: the oldest card is first |
+| US6.1 | A, F | desktop-chat-waiting.test.ts: a Plan Change made outside a reply gets the place of the last entry before it, also when that page is not loaded; coach-chat-calm-screen.spec.ts: N waiting opens the oldest card; desktop-chat-waiting.test.ts: the oldest card is first |
 | US6.2 | F | coach-chat-calm-screen.spec.ts: three notices show one |
 | US6.3 | F | coach-chat-notices.spec.ts: the next notice shows when the first is solved |
 | US6.4 | A, G | coach-chat-cards.spec.ts: a card about today changes at midnight with the app open; desktop-chat-feed.test.ts: local midnight sends the day |
@@ -690,7 +690,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | FR-022 | B, G | desktop-chat-question.test.ts: a message that saw the question answers it and gets one reply; coach-chat-question.spec.ts: a long answer with a file is one message and one reply |
 | FR-023 | G | coach-chat-question-card.test.tsx: number keys and Escape act only with the focus inside the card |
 | FR-024 | F | coach-chat-calm-screen.spec.ts: at most five rows are outside the conversation; coach-chat-scroll.spec.ts: Jump to latest hides no message |
-| FR-025 | A, F | desktop-chat-waiting.test.ts: a Plan Change gets the place of the last entry before it, also when that page is not loaded; desktop-chat-waiting.test.ts: counts each card in the table of B13 and no other; coach-chat-calm-screen.spec.ts: N waiting opens the oldest card |
+| FR-025 | A, F | desktop-chat-waiting.test.ts: a Plan Change made outside a reply gets the place of the last entry before it, also when that page is not loaded; desktop-chat-waiting.test.ts: counts each card in the table of B13 and no other; coach-chat-calm-screen.spec.ts: N waiting opens the oldest card |
 | FR-026 | F, G | coach-chat-notice.test.tsx: the order of notices is fixed, also during Plan creation; coach-chat-notice.test.tsx: an error from one action is not a notice |
 | FR-027 | F, G | coach-chat-coach-cards.test.tsx: every card that asks uses one style with the main action first; coach-chat-plan-change-cards.test.tsx: the main action is first |
 | FR-028 | A, F, G | desktop-chat-feed.test.ts: a new card is sent within 2 seconds after it is saved; coach-chat-cards.spec.ts: a card from the daily job shows within 2 seconds |
@@ -759,7 +759,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | C-003 | A, F | desktop-chat-contract.test.ts: each state and change parses, and an unknown field is refused; chat-watch.test.ts: one long request gets the state, the changes and the ticks; desktop-chat-feed.test.ts: a missed number, a slow window and a new epoch each get a full state; coach-chat-feed.test.ts: the window reads the state again after a gap, 40 seconds of silence or a new epoch |
 | C-004 | F | coach-chat-outbox.test.ts: only messages that are not accepted are kept, and each one goes when it is accepted |
 | C-005 | A, B, F | desktop-chat-sender.test.ts: a waiting card never stops the sender; coach-chat-composer.test.tsx: a busy card does not turn off the text box |
-| C-006 | A, F, I | new-chat-switch.test.ts: with the switch on chat.watch answers and a saved message gets a reply; with it off both requests are refused; new-chat-switch.test.ts: a window and a coach process with different switches: the request is refused in both directions and no message is sent; coach-chat-feed.test.ts: the window stops with a clear error when the coach process has the other switch; one-chat.test.ts: no old Chat file, request or switch is left |
+| C-006 | A, F, I | new-chat-switch.test.ts: with the switch on chat.watch sends the state; with it off chat.watch and chat.act are refused; desktop-chat-sender.test.ts: with the switch on a message saved with chat.act gets a reply; new-chat-switch.test.ts: a window and a coach process with different switches: the request is refused in both directions and no message is sent; coach-chat-feed.test.ts: the window stops with a clear error when the coach process has the other switch; one-chat.test.ts: no old Chat file, request or switch is left |
 | C-007 | I | conversation-search-tool.test.ts: the whole file |
 | C-008 | C, D | requested-duration.test.ts: the review-card tool keeps the asked duration, and the tool of the terminal and the npm bot has the same schema as before; workout-tool-mode.test.ts: each chat gets one mode for its tools, its text and its template hash; desktop-chat-tools.test.ts: the desktop Chat has the review tool and no direct write tool, with and without a key |
 

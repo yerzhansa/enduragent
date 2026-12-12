@@ -101,6 +101,7 @@ export interface ChatState {
   readonly question: OpenQuestion | null;
   readonly workout: WorkoutCardView | null;
   readonly plan: ListPlansResult;               // Plan Changes, choice for today, Plan creation
+  readonly planPlaces: readonly PlanPlace[];    // one for each Plan Change and choice for today in `plan`
   readonly composer: ChatAttachmentComposerReadModel;
   readonly waitingCards: readonly WaitingCard[]; // oldest first
 }
@@ -143,6 +144,12 @@ export interface OpenQuestion {
   readonly answer: "open" | "option-waiting" | "message-waiting";
 }
 
+/** Where a Plan Change stands, see "The place of a card". null is the end, 0 is before the first entry. */
+export interface PlanPlace {
+  readonly changeId: string;
+  readonly afterSeq: number | null;
+}
+
 export interface WaitingCard {
   readonly seq: number | null;                  // where Review goes, see "The place of a card"
   readonly card: "workout" | "plan-change" | "today-choice" | "question" | "plan-creation"
@@ -152,7 +159,7 @@ export interface WaitingCard {
 export interface WorkoutCardView {
   readonly setId: string;
   readonly revision: number;
-  readonly entrySeq: number;
+  readonly entrySeq: number | null;             // null: at the end, until its turn is stored
   readonly workouts: readonly WorkoutCardItem[];
   readonly state:
     | { readonly kind: "updating" }                                    // B21, the old Send is off
@@ -190,7 +197,8 @@ export type ChatChange =
   | { readonly kind: "reply"; readonly reply: RunningReply | null }
   | { readonly kind: "reply-text"; readonly turnId: string; readonly from: number; readonly text: string }
   | { readonly kind: "workout"; readonly workout: WorkoutCardView | null }
-  | { readonly kind: "plan"; readonly plan: ListPlansResult }
+  /** Also sent when a place changes: a reply starts, stops or is stored. */
+  | { readonly kind: "plan"; readonly plan: ListPlansResult; readonly planPlaces: readonly PlanPlace[] }
   | { readonly kind: "composer"; readonly composer: ChatAttachmentComposerReadModel }
   | { readonly kind: "waiting-cards"; readonly waitingCards: readonly WaitingCard[] }
   | { readonly kind: "day"; readonly today: string };
@@ -205,9 +213,32 @@ The window turns this into words and places. It never decides anything from it:
 **The place of a card.** Two kinds of cards exist:
 
 - The workout card gets entries in the conversation, like the daily cards. `packages/coach-contract/src/coach-card.ts` has five card types today and none for a workout. Part A adds the card type `workout` with the id `card:workout:<setId>`, and the results `workout-sent` and `workout-canceled`. A result holds the name, date and duration of each workout and whether it was sent, because the set itself is gone when the next one starts. `card-records.ts`, `card-lines.ts` and `cards.ts` in `packages/coach/src/coach-timeline/` save them and write the line that the Coach reads.
-- A Plan Change and a choice for today have no entry of their own, and they do not get one. Their cards come from `state.plan`. Their time is the time in the change id, as today. The coach process gives `seq` as the number of the last entry at or before that time, or of the first entry when all are later. So **Review** loads the right page, and the window puts the card in its place by time. `seq` is null for Plan creation, which is always at the end, and for an empty conversation. A Plan Change needs no second copy that Delete history would have to keep in step.
+- A Plan Change and a choice for today have no entry of their own, and they do not get one. Their cards come from `state.plan`. A Plan Change needs no second copy that Delete history would have to keep in step.
 
-New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends.
+A card that a reply made stands directly after that reply: message, reply, card (B20, B30). The time alone cannot do this. The card is made during the reply, and the turn gets its time only when the reply ends, so by time the card would stand above the message. So both cards keep the turn id:
+
+| Card | Where the turn id is | How it gets its place |
+| --- | --- | --- |
+| Workout | In the record of the set, from the reply that made the set. A later change of the set does not move the card. | The entry is posted after the turn is stored, with the time of the turn's last entry. Pages are ordered by time and then by number, so the entry stands after the turn on every page and after a restart. |
+| Plan Change, choice for today | In the id of its preview command. `planning_command` already links that id to the change, so no migration is needed. | The coach process gives its place in `planPlaces`. The window does not work it out from the time. |
+
+A turn's last entry is the last one in the conversation with its turn id: the turn, the stopped turn, the question that it asked, or the reply to an option. After Retry this is the new reply, so the card moves down with it.
+
+`afterSeq` of a Plan Change is the first of these that fits:
+
+1. `null`, the end of the conversation, while its reply runs, also after Retry. Also `null` when the turn is stopped or waits to go again, and has no entry yet, for example after the app quit.
+2. The number of the turn's last entry.
+3. For a change that was made outside a reply, such as a button in Calendar or an **Undo**, and for a change whose turn was deleted: the last entry at or before the time in the change id. `0` when every entry is later.
+
+What the athlete sees:
+
+- **While the reply runs**, a new Plan Change stands below the text of the reply as soon as the check made it. A new workout card shows when the reply commits its set, also below the reply. Until then only `activity` says that the Coach prepares a workout. A card that is changed stays in its place and shows "Updating…".
+- **After Stop**, a Plan Change that was already made stands after the stopped reply. A new workout was not committed, so it has no card. A changed workout card goes back to its old version, in its old place.
+- **After the app quit between the commit and the turn**, the workout card stands at the end, below the stopped message, with `entrySeq: null`. Its entry is posted after Retry or Discard, so it cannot come above the reply. After a Discard that left no entry, it gets the time of the Discard.
+
+`seq` in `waitingCards` is where **Review** goes: the entry of the workout card, or `afterSeq` of the Plan Change. For `0` it is the first entry. It is `null` for a card at the end, for Plan creation, which is always at the end, and for an empty conversation.
+
+The sender tells the workout card module when a turn is stored or discarded, before it closes the claim. New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends, by the same rule.
 
 Older messages use today's `getTimelinePage` with the `before` and `around` anchors (FR-036). They are not part of the feed.
 
@@ -382,8 +413,8 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 | The record stays when the account changes. The card shows as `expired`, not hidden. | Board 3h |
 | `resolve` takes `{setId, revision, press}`. The click names the version, so Chat needs no button token. Telegram and the terminal keep theirs. | FR-012 |
 | New presses `check-again` and `dismiss` for an uncertain set. Today it takes only cancel, and the app looks in intervals.icu only at a start. | Boards 3e, 3i |
-| `postedAt`, and the entry id `card:workout:<setId>` in the timeline | Delete history, FR-028 |
-| `requestedDurationSeconds`, the time that the athlete asked for, in the record | FR-011. Today `workout-change-set-tool.ts` adds up the steps and nothing keeps the request. The Coach fills a new tool field, only in the `review-card` mode. The tool of the terminal and the npm bot does not change. |
+| `postedAt`, the turn id of the reply that made the set, and the entry id `card:workout:<setId>` in the timeline | Delete history, FR-028, the place of the card |
+| `requestedDurationSeconds`, the time that the athlete asked for, in the record | FR-011. Today `workout-change-set-tool.ts` adds up the steps and nothing keeps the request. The Coach fills a new tool field, only in the `review-card` mode. The field is on a new cycling workout and on a change of a sent workout that has new steps. A strength workout needs none: its `durationMinutes` is already the time that the athlete asked for, and it has no steps to add up. The same is true for a change with no new steps. The tool of the terminal and the npm bot does not change. |
 | One event with the external id or the `uid` of a new workout means "sent" | Today the event must also have the same duration, load and steps, but intervals.icu may fill these in. See "Saving and not writing twice". |
 | A fixed `uid` for each new workout, and `upsertOnUid` when the app creates it | A late write updates the workout and does not make a second one. See "Saving and not writing twice". |
 | `service.ts` has 746 lines. Its send and recovery code moves to a new file first. | The limit of 800 lines |
@@ -418,9 +449,9 @@ stateDiagram-v2
 
 **Saving and not writing twice.**
 
-1. The turn commits the set, then the card entry is posted, then the turn is stored, then the queue claim closes. A quit between any two leaves a state that the start repairs: a set with no entry gets one, a decided set with no line gets one.
+1. The turn commits the set, then the turn is stored, then the card entry is posted, then the queue claim closes. A quit between any two leaves a state that the start repairs. A set with no entry gets one, unless its turn is stopped or waits to go again: then it gets one after Retry or Discard. A decided set with no line gets one.
 2. Send checks the version, the account and the day. Then it saves `executing` with the workout that comes next, and only then writes. This is how `execute()` works today.
-3. A write has a recovery id. For a lost answer the app looks for it first. A new workout counts as sent when an event on its day has its external id or its `uid`, whatever the other fields say. `recoverRecords()` compares the whole event today, so it misses a workout whose steps, load or duration intervals.icu filled in. The `desktop` set turns the new rule, the fixed `uid` and `upsertOnUid` on with an option of `openWorkoutChangeSets`. The terminal and the npm bot keep their way (C-008). They have the same gap, but they never write again by themselves. For a change, the app compares only the name, the date and the description that it sent. For a delete, "not found" means done. A new workout also has a fixed `uid`, and the app creates it with `upsertOnUid=true`. The intervals.icu API describes this as "Update event with matching uid instead of creating a new one". So a first write that arrives late should find the second one. A change and a delete name an event id, so they cannot make a second workout.
+3. A write has a recovery id. For a lost answer the app looks for it first. A new workout counts as sent when an event on its day has its external id or its `uid`, whatever the other fields say. `recoverRecords()` compares the whole event today, so it misses a workout whose steps, load or duration intervals.icu filled in. The `desktop` set turns the new rule, the fixed `uid` and `upsertOnUid` on with an option of `openWorkoutChangeSets`. The terminal and the npm bot keep their way (C-008). They have the same gap, but they never write again by themselves. For a change, the app compares every field that it sent: name, date, description, duration, training load and structure. It means the fields of the write itself, so also the duration and the description that the tool made from the steps. It does not compare a field that it did not send. The change counts as sent only when every sent field is the same. If one is different or missing, also when intervals.icu may have filled it in, the workout stays unsure. **Check and try again** then writes the same change to the same event again. For a delete, "not found" means done. A new workout also has a fixed `uid`, and the app creates it with `upsertOnUid=true`. The intervals.icu API describes this as "Update event with matching uid instead of creating a new one". So a first write that arrives late should find the second one. A change and a delete name an event id, so they cannot make a second workout.
 4. At a start, `executing` becomes uncertain. It never writes by itself. Today `recoverRecords()` also looks in intervals.icu at once; Chat does that in the background when there is a connection, and after a press.
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
@@ -460,7 +491,7 @@ export type PlanChangeCheckResult =
 - It calls the translator and `previewIntent` directly. It does not use `runCheck`, which saves a pending check for the old answer box.
 - The translator (`packages/engine/src/intent-translation.ts`) takes the reply's signal and budget. Its own limit of 30 seconds stays as an upper limit. Each of its calls goes through `chargeGenerateCall` and the spend ledger (FR-017, D-018).
 - **It must use the translator of the bundle that runs the reply.** `reconfigurable.intentTranslator` waits while a config change waits, and the config change waits for the reply. Called inside a reply, the two would wait for each other.
-- The command id comes from the turn id. Retry keeps the turn id, so it finds the card that exists, also after the athlete decided it.
+- The command id comes from the turn id. Retry keeps the turn id, so it finds the card that exists, also after the athlete decided it. The place of the card comes from the same id (section 2).
 - The result goes back to the Coach as tool output. The Coach answers unclear and impossible requests in words.
 
 A Plan Change that is paused by old training data stays on its card. The feed sends `changesPaused` with the Plan, so **Apply** is on again after a sync. If the sync changed the Plan, the card closes as "your Plan changed first" (B31).
@@ -579,7 +610,7 @@ The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 | `rpc.ts`, `rpc-server.ts`, `client.ts`, `composition.ts`, `delete-history.ts` | +120 |
 | **Total** | **1,460** of 1,500 |
 
-`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 40 free lines.
+`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 40 free lines.
 
 The removed requests and `runCheck` should give back about 300 lines, so the real growth should be near 1,150. This is an estimate.
 
@@ -616,7 +647,7 @@ Files over 800 lines are frozen at their size in `tools/code-quality-baseline.js
 | An option and waiting messages at the same time | The option goes first, because it continues the reply that asked |
 | An old option without its reply | Opens as stopped. "It does not start again by itself." |
 | The waiting line and an **Undo** that still can be pressed | Does not count. The card is decided. An Undo that waits for approval is a Plan Change, and counts. |
-| The date of a workout card for Delete history | The day it was first posted, not the last change |
+| The date of a workout card for Delete history | The time of the reply that made it, not of the last change |
 | A set that is being sent at midnight | Finishes |
 
 ## 10. Conflicts and design gaps
