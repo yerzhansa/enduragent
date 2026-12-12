@@ -1,5 +1,29 @@
 # @enduragent/engine
 
+## 0.4.0
+
+### Minor Changes
+
+- 855fb58: User-facing: When your AI key is rejected, has no credit, or can't use the chosen model, Coach says which and how to fix it, and keeps your message waiting.
+  User-facing: The waiting message sends by itself once you switch AI or edit the key, also after you restart the app.
+
+  ADR-0095 Slice 4. An auth, billing or model failure on a turn the model never accepted releases the queue claim and stores an `ai-failed` hold (error kind, provider, and a fingerprint of the AI access) on the chat queue file, instead of `retryRequired`. The hold clears when the access fingerprint changes, turns into `no-ai` when the AI is disconnected, and a billing hold is rechecked once when the athlete returns from adding credit. The classifier maps a provider's model 404, Anthropic's low-credit 400 and `insufficient_quota` to the right kind. `coach_reply_finished` gains `error_kind` on failed replies.
+
+- 38f3380: User-facing: A message you send before choosing an AI now waits in Coach with a note, and sends by itself once you connect an AI.
+  User-facing: While the coach writes, Coach now says "Coach is replying…".
+
+  ADR-0095 Slice 3. The daemon chat queue gets a typed `no-ai` hold (queue file v3, reads v2), refuses to claim or call a model while no AI is saved, and clears the hold and sends once an AI is configured. `message_sent` moves from the renderer's enqueue tap to the daemon, fired once per queued message at its first accepted turn and recorded as `sentRecorded` so Retry and restart never count it twice. The Coach timeline shows the waiting message with a local ai-needed card (Boards 3, 3b, 3c), and the Setup card's Coach AI row points to it so there is one place to choose an AI.
+
+### Patch Changes
+
+- Updated dependencies [855fb58]
+- Updated dependencies [3f2963d]
+- Updated dependencies [19fa38b]
+- Updated dependencies [c7919bc]
+- Updated dependencies [38f3380]
+  - @enduragent/coach-contract@0.5.0
+  - @enduragent/i18n@0.5.6
+
 ## 0.3.6
 
 ### Patch Changes
