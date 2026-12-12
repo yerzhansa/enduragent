@@ -21,7 +21,6 @@ import {
   AthleteHomeIdentitySchema,
   CoachOperationProgressNotificationEnvelopeSchema,
   CoachRpcRequestEnvelopeSchema,
-  CoachTurnEventNotificationEnvelopeSchema,
   JsonRpcErrorResponseEnvelopeSchema,
   JsonRpcIdSchema,
   JsonRpcProtocolErrorResponseEnvelopeSchema,
@@ -48,7 +47,6 @@ import {
   type SpendSummary,
 } from "@enduragent/coach-contract";
 import { PlanCreationStoreError } from "@enduragent/kernel/planning";
-import { unavailableChatAttachmentAdmission } from "../attachment-operations.js";
 import { createRpcConnectionLog, withRpcMethod } from "../rpc-diagnostics.js";
 import type { WriterProtocolHandlers } from "@enduragent/kernel-node/lock";
 import WebSocket, { WebSocketServer, type RawData } from "ws";
@@ -63,6 +61,12 @@ import {
 import { HANDOFF_CAPABILITY_BYTES, type MonotonicTimer } from "./upgrade-fence.js";
 import { serializeBoundaryError } from "./error-boundary.js";
 import { callPlanLibraryMethod, type PlanLibraryOperations } from "./plan-library-rpc.js";
+import {
+  callChatMethod,
+  isChatRpcMethod,
+  turnEventNotification,
+  type ChatTurnForwarder,
+} from "./chat-rpc.js";
 import { callConversationMethod, type ConversationRpcOperations } from "./conversation-rpc.js";
 import type { DesktopTelegramController } from "../desktop-telegram-controller.js";
 
@@ -913,27 +917,9 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
     if (
       generic.data.method === "chat" ||
       generic.data.method === "stopChat" ||
-      generic.data.method === "admitChatAttachment" ||
-      generic.data.method === "admitPastedChatAttachment" ||
-      generic.data.method === "getChatAttachmentComposer" ||
-      generic.data.method === "saveChatAttachmentDraftText" ||
-      generic.data.method === "removeChatAttachment" ||
-      generic.data.method === "retryChatAttachment" ||
-      generic.data.method === "selectChatAttachmentWorkout" ||
-      generic.data.method === "clearChatAttachmentDraft" ||
-      generic.data.method === "enqueueChatMessage" ||
-      generic.data.method === "getChatQueue" ||
-      generic.data.method === "removeQueuedChatMessage" ||
-      generic.data.method === "resumeChatQueue" ||
-      generic.data.method === "runQueuedCommand" ||
-      generic.data.method === "retryQueuedTurn" ||
-      generic.data.method === "discardQueuedTurn" ||
-      generic.data.method === "getCoachDecision" ||
-      generic.data.method === "answerCoachDecision" ||
-      generic.data.method === "skipCoachDecision" ||
-      generic.data.method === "resumeCoachDecision" ||
       generic.data.method === "resetSession" ||
-      generic.data.method === "hasSession"
+      generic.data.method === "hasSession" ||
+      isChatRpcMethod(generic.data.method)
     ) {
       const chatId = (params.data as { readonly chatId: string }).chatId;
       if (
@@ -966,6 +952,14 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       let eventFailure: { readonly error: unknown } | undefined;
       let deliveryDetached = false;
       let result: unknown;
+      const forwardTurn: ChatTurnForwarder = (method, event) => {
+        if (eventFailure !== undefined) return;
+        try {
+          void enqueueSerialized(state, turnEventNotification(generic.data.id, method, event));
+        } catch (error) {
+          eventFailure = { error };
+        }
+      };
       try {
         switch (registry.wireName) {
           case "chat":
@@ -973,25 +967,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               const request = COACH_RPC_METHOD_REGISTRY.chat.requestSchema.parse(
                 generic.data.params,
               );
-              result = await input.engine.chat(request, (event) => {
-                if (eventFailure !== undefined) return;
-                try {
-                  const parsedEvent = COACH_RPC_METHOD_REGISTRY.chat.eventSchema.parse(event);
-                  const notification = CoachTurnEventNotificationEnvelopeSchema.parse({
-                    jsonrpc: "2.0",
-                    method: "coach.turnEvent",
-                    params: {
-                      requestId: generic.data.id,
-                      requestMethod: "chat",
-                      turnId: parsedEvent.turnId,
-                      event: parsedEvent,
-                    },
-                  });
-                  void enqueueSerialized(state, serializeCoachRpcEnvelope(notification));
-                } catch (error) {
-                  eventFailure = { error };
-                }
-              });
+              result = await input.engine.chat(request, (event) => forwardTurn("chat", event));
             } catch (error) {
               if (error instanceof DetachedSessionRequestError) deliveryDetached = true;
               else invocationFailure = { error };
@@ -1010,169 +986,33 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               invocationFailure = { error };
             }
             break;
-          case "admitChatAttachment":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY.admitChatAttachment.requestSchema.parse(
-                generic.data.params,
-              );
-              result =
-                input.operations.admitChatAttachment === undefined
-                  ? unavailableChatAttachmentAdmission(request)
-                  : await input.operations.admitChatAttachment(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "admitPastedChatAttachment":
-            try {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.admitPastedChatAttachment.requestSchema.parse(
-                  generic.data.params,
-                );
-              result =
-                input.operations.admitPastedChatAttachment === undefined
-                  ? {
-                      selectionId: request.selectionId,
-                      displayName: request.displayName,
-                      status: "storage_failed",
-                      failureCode: "admission_unavailable",
-                      retryable: false,
-                    }
-                  : await input.operations.admitPastedChatAttachment(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "getChatAttachmentComposer":
-            try {
-              if (input.operations.getChatAttachmentComposer === undefined) {
-                throw new Error("chat attachment composer unavailable");
-              }
-              result = await input.operations.getChatAttachmentComposer(
-                COACH_RPC_METHOD_REGISTRY.getChatAttachmentComposer.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "saveChatAttachmentDraftText":
-            try {
-              if (input.operations.saveChatAttachmentDraftText === undefined) {
-                throw new Error("chat attachment draft unavailable");
-              }
-              result = await input.operations.saveChatAttachmentDraftText(
-                COACH_RPC_METHOD_REGISTRY.saveChatAttachmentDraftText.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "removeChatAttachment":
-            try {
-              if (input.operations.removeChatAttachment === undefined) {
-                throw new Error("chat attachment removal unavailable");
-              }
-              result = await input.operations.removeChatAttachment(
-                COACH_RPC_METHOD_REGISTRY.removeChatAttachment.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "retryChatAttachment":
-            try {
-              if (input.operations.retryChatAttachment === undefined) {
-                throw new Error("chat attachment retry unavailable");
-              }
-              result = await input.operations.retryChatAttachment(
-                COACH_RPC_METHOD_REGISTRY.retryChatAttachment.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "selectChatAttachmentWorkout":
-            try {
-              if (input.operations.selectChatAttachmentWorkout === undefined) {
-                throw new Error("chat attachment workout selection unavailable");
-              }
-              result = await input.operations.selectChatAttachmentWorkout(
-                COACH_RPC_METHOD_REGISTRY.selectChatAttachmentWorkout.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "clearChatAttachmentDraft":
-            try {
-              if (input.operations.clearChatAttachmentDraft === undefined) {
-                throw new Error("chat attachment draft cleanup unavailable");
-              }
-              result = await input.operations.clearChatAttachmentDraft(
-                COACH_RPC_METHOD_REGISTRY.clearChatAttachmentDraft.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
           case "enqueueChatMessage":
           case "getChatQueue":
           case "removeQueuedChatMessage":
           case "discardQueuedTurn":
-            try {
-              const method = registry.wireName;
-              if (input.engine[method] === undefined) {
-                throw new TypeError("Chat queue is unavailable.");
-              }
-              result = await input.engine[method]?.(
-                COACH_RPC_METHOD_REGISTRY[method].requestSchema.parse(generic.data.params) as never,
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
           case "resumeChatQueue":
           case "runQueuedCommand":
           case "retryQueuedTurn":
+          case "getCoachDecision":
+          case "answerCoachDecision":
+          case "skipCoachDecision":
+          case "resumeCoachDecision":
+          case "admitChatAttachment":
+          case "admitPastedChatAttachment":
+          case "getChatAttachmentComposer":
+          case "saveChatAttachmentDraftText":
+          case "removeChatAttachment":
+          case "retryChatAttachment":
+          case "selectChatAttachmentWorkout":
+          case "clearChatAttachmentDraft":
             try {
-              const method = registry.wireName;
-              const request = COACH_RPC_METHOD_REGISTRY[method].requestSchema.parse(
+              result = await callChatMethod(
+                registry.wireName,
                 generic.data.params,
-              ) as never;
-              if (input.engine[method] === undefined) {
-                throw new TypeError("Chat queue is unavailable.");
-              }
-              result = await input.engine[method]?.(request, (event) => {
-                if (eventFailure !== undefined) return;
-                try {
-                  const parsedEvent = COACH_RPC_METHOD_REGISTRY[method].eventSchema.parse(event);
-                  const notification = CoachTurnEventNotificationEnvelopeSchema.parse({
-                    jsonrpc: "2.0",
-                    method: "coach.turnEvent",
-                    params: {
-                      requestId: generic.data.id,
-                      requestMethod: method,
-                      turnId: parsedEvent.turnId,
-                      event: parsedEvent,
-                    },
-                  });
-                  void enqueueSerialized(state, serializeCoachRpcEnvelope(notification));
-                } catch (error) {
-                  eventFailure = { error };
-                }
-              });
+                input.engine,
+                input.operations,
+                forwardTurn,
+              );
             } catch (error) {
               invocationFailure = { error };
             }
@@ -1193,84 +1033,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 generic.data.params,
               );
               result = await input.engine.hasSession(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "getCoachDecision":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY.getCoachDecision.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.engine.getCoachDecision(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "answerCoachDecision":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY.answerCoachDecision.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.engine.answerCoachDecision(request, (event) => {
-                if (eventFailure !== undefined) return;
-                try {
-                  const parsedEvent =
-                    COACH_RPC_METHOD_REGISTRY.answerCoachDecision.eventSchema.parse(event);
-                  const notification = CoachTurnEventNotificationEnvelopeSchema.parse({
-                    jsonrpc: "2.0",
-                    method: "coach.turnEvent",
-                    params: {
-                      requestId: generic.data.id,
-                      requestMethod: "answerCoachDecision",
-                      turnId: parsedEvent.turnId,
-                      event: parsedEvent,
-                    },
-                  });
-                  void enqueueSerialized(state, serializeCoachRpcEnvelope(notification));
-                } catch (error) {
-                  eventFailure = { error };
-                }
-              });
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "skipCoachDecision":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY.skipCoachDecision.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.engine.skipCoachDecision(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "resumeCoachDecision":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY.resumeCoachDecision.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.engine.resumeCoachDecision(request, (event) => {
-                if (eventFailure !== undefined) return;
-                try {
-                  const parsedEvent =
-                    COACH_RPC_METHOD_REGISTRY.resumeCoachDecision.eventSchema.parse(event);
-                  const notification = CoachTurnEventNotificationEnvelopeSchema.parse({
-                    jsonrpc: "2.0",
-                    method: "coach.turnEvent",
-                    params: {
-                      requestId: generic.data.id,
-                      requestMethod: "resumeCoachDecision",
-                      turnId: parsedEvent.turnId,
-                      event: parsedEvent,
-                    },
-                  });
-                  void enqueueSerialized(state, serializeCoachRpcEnvelope(notification));
-                } catch (error) {
-                  eventFailure = { error };
-                }
-              });
             } catch (error) {
               invocationFailure = { error };
             }
