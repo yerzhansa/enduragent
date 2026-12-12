@@ -6,7 +6,6 @@ import {
   type RunningReply,
 } from "@enduragent/coach-contract";
 import { createChatFeed, type ChatFeed } from "../src/desktop-chat/feed.js";
-import { createChatStateReader } from "../src/desktop-chat/state.js";
 import { createDesktopChat } from "../src/desktop-chat/wire.js";
 import { createWorkoutCard } from "../src/desktop-chat/workout-card.js";
 import { replyCommandId } from "../src/desktop-chat/waiting.js";
@@ -20,7 +19,7 @@ import {
 
 const REPLY: RunningReply = {
   turnId: "turn-1",
-  messageIds: ["message-1"],
+  messages: [{ messageId: "message-1", text: "Can I ride?", attachments: [] }],
   text: "",
   activity: "thinking",
   stopError: false,
@@ -30,21 +29,19 @@ describe("the feed of the desktop Chat", () => {
   let h: DesktopChatPortsHarness;
   let feed: ChatFeed;
   let epoch: number;
-  const failures: unknown[] = [];
 
   const openFeed = () =>
     createChatFeed({
-      reader: createChatStateReader(h.ports, h.replies, h.workouts),
+      reader: h.reader(),
       signals: h.ports.signals,
       epoch: `epoch-${++epoch}`,
-      failed: (error) => failures.push(error),
+      failed: (error) => h.failures.push(error),
     });
 
   beforeEach(async () => {
     epoch = 0;
-    failures.length = 0;
     h = await desktopChatPorts();
-    await createChatStateReader(h.ports, h.replies, h.workouts).everything();
+    await h.reader().everything();
     vi.useFakeTimers({
       toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
     });
@@ -54,7 +51,7 @@ describe("the feed of the desktop Chat", () => {
     feed.close();
     vi.useRealTimers();
     await h.close();
-    expect(failures).toEqual([]);
+    expect(h.failures).toEqual([]);
   });
 
   const open = () => {
@@ -121,16 +118,20 @@ describe("the feed of the desktop Chat", () => {
   });
 
   it("sends a change that came while the state was read after that state", async () => {
+    let finishRead = (): void => undefined;
+    vi.spyOn(h.ports, "plans").mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (finishRead = resolve));
+      return h.now.plan;
+    });
     const window = open();
-    const seq = await h.turn("turn-1", "1998-03-03T09:00:00Z");
     await settle();
-    const [first, ...rest] = window.events;
-    expect(first?.kind).toBe("state");
-    const shown = first?.kind === "state" ? first.state.items.map((item) => item.seq) : [];
-    const sent = changesOf(rest).flatMap((change) =>
-      change.kind === "items" ? change.upsert.map((item) => item.seq) : [],
-    );
-    expect([...shown, ...sent]).toContain(seq);
+    const seq = await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    finishRead();
+    await settle();
+    expect(window.events).toMatchObject([
+      { kind: "state", state: { items: [] } },
+      { kind: "change", change: { kind: "items", upsert: [{ seq }] } },
+    ]);
   });
 
   it("sends only the new text of a reply, with its place", async () => {
@@ -270,7 +271,7 @@ describe("the feed of the desktop Chat", () => {
     h.now.ms = Date.parse("1998-03-03T23:59:58Z");
     const chat = createDesktopChat(
       h.ports,
-      (error) => failures.push(error),
+      (error) => h.failures.push(error),
       createWorkoutCard(() => h.ports),
     );
     const events: ChatWatchEvent[] = [];
@@ -377,16 +378,100 @@ describe("the feed of the desktop Chat", () => {
     expect(changesOf(window.events).at(-1)).toMatchObject({ kind: "erased", state: { items: [] } });
   });
 
-  it("reads the state again after a read failed", async () => {
-    const plans = vi.spyOn(h.ports, "plans").mockRejectedValue(new Error("The store is busy."));
+  it("reads the state again after the messages could not be read: soon, and then at the pace of a tick", async () => {
+    const page = vi
+      .spyOn(h.ports.timeline, "readVisibleBefore")
+      .mockRejectedValue(new Error("The store is busy."));
     const window = open();
-    await settle(3_000);
+    await settle(60_000);
     expect(window.events).toEqual([]);
-    expect(failures).toHaveLength(1);
-    failures.length = 0;
-    plans.mockRestore();
-    await settle(1_000);
-    expect(kinds(window.events)).toEqual(["state"]);
+    expect(h.failures.splice(0)).toHaveLength(1);
+    expect(page.mock.calls.length).toBeLessThanOrEqual(6);
+    page.mockRestore();
+    await settle(15_000);
+    expect(kinds(window.events)[0]).toBe("state");
+  });
+
+  it("a part that cannot be read is named, the rest shows, and it comes back by itself", async () => {
+    const failing = { plan: "plans", composer: "composer" } as const;
+    for (const [part, port] of Object.entries(failing)) {
+      const read = vi.spyOn(h.ports, port).mockRejectedValue(new Error("The store is busy."));
+      const turns = open();
+      await settle();
+      expect(turns.events).toMatchObject([
+        { kind: "state", state: { [part]: null, unread: [part] } },
+      ]);
+      const seq = await h.turn(`turn-${part}`, "1998-03-03T09:00:00Z");
+      await settle(30_000);
+      expect(changesOf(turns.events)).toEqual([
+        { kind: "items", upsert: [expect.objectContaining({ seq })] },
+      ]);
+      expect(h.failures.splice(0)).toHaveLength(1);
+      read.mockRestore();
+      await settle(15_000);
+      expect(changesOf(turns.events).slice(1)).toEqual([
+        expect.objectContaining({ kind: part }),
+        { kind: "unread", unread: [] },
+      ]);
+      turns.watch.end("closing");
+    }
+  });
+
+  it("a Plan that is too large is left out, and the log gets only its size, once", async () => {
+    const change = planChange(changeIdAt("1998-03-03T08:30:00Z"));
+    h.now.plan = { ...h.now.plan, changes: [{ ...change, title: "Private".repeat(200_000) }] };
+    const plans = vi.spyOn(h.ports, "plans");
+    const window = open();
+    await settle(60_000);
+    expect(window.events[0]).toMatchObject({
+      kind: "state",
+      state: { plan: null, unread: ["plan"] },
+    });
+    expect(kinds(window.events).slice(1)).toEqual(["tick", "tick", "tick", "tick"]);
+    expect(plans).toHaveBeenCalledTimes(5);
+    expect(h.failures.splice(0).map(String)).toEqual([
+      expect.stringMatching(
+        /^Error: The state of the Chat is too large with plan: 14\d{5} bytes\.$/u,
+      ),
+    ]);
+  });
+
+  it("keeps the last value of a part that can no longer be read", async () => {
+    h.now.plan = { ...h.now.plan, changes: [planChange(changeIdAt("1998-03-03T08:30:00Z"))] };
+    const window = open();
+    await settle();
+    const read = vi.spyOn(h.ports, "plans").mockRejectedValue(new Error("The store is busy."));
+    signal("rest");
+    await settle(30_000);
+    expect(changesOf(window.events)).toEqual([{ kind: "unread", unread: ["plan"] }]);
+    expect(h.failures.splice(0)).toHaveLength(1);
+    read.mockRestore();
+    signal("rest");
+    await settle();
+    expect(changesOf(window.events).slice(1)).toEqual([{ kind: "unread", unread: [] }]);
+  });
+
+  it("looks again at the other parts when a reply starts and when it stops", async () => {
+    const window = open();
+    await settle();
+    for (const reply of [REPLY, null]) {
+      window.events.length = 0;
+      h.now.reply = reply;
+      const workout = reply === null ? "workout-2" : "workout-1";
+      h.now.workout = {
+        setId: workout,
+        revision: 1,
+        entrySeq: null,
+        workouts: [
+          { id: workout, change: "create", before: null, after: null, mismatch: null, sent: false },
+        ],
+        state: { kind: "ready", note: "none" },
+      };
+      signal("reply");
+      await settle();
+      expect(changesOf(window.events)).toContainEqual({ kind: "workout", workout: h.now.workout });
+      expect(kinds(window.events)).not.toContain("tick");
+    }
   });
 
   it("close ends every watch", async () => {

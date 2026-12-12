@@ -135,19 +135,18 @@ export const SyncProblemCardSchema = z
 export type SyncProblemCard = z.infer<typeof SyncProblemCardSchema>;
 
 const WorkoutCardWorkoutSchema = z
-  .object({ name: NameSchema, date: LocalDaySchema, durationS: SecondsSchema })
+  .object({
+    change: z.enum(["create", "change", "delete"]),
+    name: NameSchema,
+    date: LocalDaySchema,
+    durationS: SecondsSchema,
+  })
   .strict();
 
 export const WorkoutCardSchema = z
   .object({
     cardType: z.literal("workout"),
-    workouts: z
-      .array(
-        WorkoutCardWorkoutSchema.extend({
-          change: z.enum(["create", "change", "delete"]),
-        }).strict(),
-      )
-      .min(1),
+    workouts: z.array(WorkoutCardWorkoutSchema).min(1),
   })
   .strict();
 export type WorkoutCard = z.infer<typeof WorkoutCardSchema>;

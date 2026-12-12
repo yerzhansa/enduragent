@@ -12,6 +12,7 @@ import {
   type ChatAction,
   type ChatChange,
   type ChatState,
+  type ReplyMessage,
   type WorkoutCardView,
 } from "../src/index.js";
 
@@ -62,15 +63,50 @@ const WORKOUT: WorkoutCardView = {
   state: { kind: "ready", note: "none" },
 };
 
+const RACE = { name: "Hill race", kind: "event", date: "1998-03-21", minutes: 120 } as const;
+
 const PLAN: ChatState["plan"] = {
   calendarConnected: false,
-  legacy: null,
+  changesPaused: null,
   creation: null,
   active: null,
-  closed: [],
-  changes: [],
-  changesPaused: null,
-  pendingChangeCheck: null,
+  pending: [],
+  decided: [
+    {
+      changeId: "01J00000000000000000000000",
+      status: "applied",
+      title: "Hill race added",
+      intent: {
+        kind: "supporting-event",
+        operation: "add",
+        name: RACE.name,
+        date: RACE.date,
+        role: "Important",
+      },
+      resultRevisionNumber: 2,
+      undo: { eligible: true },
+      receipt: { kind: "life-happened-undone", date: "1998-03-03" },
+      changedWorkouts: 3,
+      shortDiff: [
+        { before: null, after: { ...RACE, supportingEventId: "event-1" }, keptEdit: false },
+      ],
+      eventSource: {
+        providerId: "provider-1",
+        sourceRevision: "a".repeat(64),
+        name: RACE.name,
+        date: RACE.date,
+        category: "RACE_B",
+      },
+    },
+  ],
+};
+
+const MESSAGE: ReplyMessage = {
+  messageId: "message-2",
+  text: "Can I ride twice?",
+  attachments: [
+    { attachmentId: "attachment-1", displayName: "route.txt", kind: "document", extension: "txt" },
+  ],
 };
 
 const COMPOSER: ChatState["composer"] = {
@@ -112,31 +148,32 @@ const STATE: ChatState = {
   waiting: [
     {
       kind: "message",
-      queuedMessageId: "queued-1",
       submissionId: "submission-1",
       text: "One more",
-      attachments: [
-        {
-          attachmentId: "attachment-1",
-          displayName: "route.txt",
-          kind: "document",
-          extension: "txt",
-        },
-      ],
+      attachments: MESSAGE.attachments,
       answersQuestionId: null,
     },
-    { kind: "option", queuedMessageId: "queued-2", questionId: "question-1" },
+    { kind: "option", questionId: "question-1" },
   ],
   reply: {
     turnId: "turn-2",
-    messageIds: ["message-2"],
+    messages: [MESSAGE],
     text: "I am",
     activity: "reading-data",
     stopError: false,
   },
-  stopped: { turnId: "turn-3", messageIds: ["message-3"], reason: "app-closed" },
+  stopped: {
+    turnId: "turn-3",
+    messages: [{ ...MESSAGE, messageId: "message-3" }],
+    reason: "app-closed",
+  },
   sending: { kind: "ready", capReachedUsd: null },
-  question: { questionId: "question-1", entrySeq: 12, answer: "option-waiting" },
+  question: {
+    questionId: "question-1",
+    entrySeq: 12,
+    answer: "option-waiting",
+    optionId: "option-1",
+  },
   workout: WORKOUT,
   plan: PLAN,
   planPlaces: [
@@ -148,6 +185,7 @@ const STATE: ChatState = {
     { seq: 12, card: "workout" },
     { seq: null, card: "plan-creation" },
   ],
+  unread: [],
 };
 
 const CHANGES: Record<ChatChange["kind"], ChatChange> = {
@@ -167,6 +205,7 @@ const CHANGES: Record<ChatChange["kind"], ChatChange> = {
   composer: { kind: "composer", composer: COMPOSER },
   "waiting-cards": { kind: "waiting-cards", waitingCards: STATE.waitingCards },
   day: { kind: "day", today: "1998-03-04" },
+  unread: { kind: "unread", unread: ["plan", "composer"] },
 };
 
 const ACTIONS: Record<ChatAction["kind"], ChatAction> = {
@@ -214,7 +253,7 @@ describe("desktop Chat contract", () => {
       seq: index + 1,
       change,
     })),
-    { kind: "tick", epoch: "epoch-1", seq: 10 },
+    { kind: "tick", epoch: "epoch-1", seq: 11 },
   ];
 
   it("each state and change parses, and an unknown field is refused", () => {
@@ -230,24 +269,28 @@ describe("desktop Chat contract", () => {
   });
 
   it("each way that a waiting message, a stopped reply and a workout can be parses", () => {
+    const cards: WorkoutCardView["state"][] = [
+      { kind: "updating" },
+      {
+        kind: "ready",
+        note: "day-changed",
+        newOnDay: [{ date: "1998-03-04", name: "Recovery spin", durationSeconds: 1_800 }],
+      },
+      { kind: "sending", done: 1 },
+      { kind: "partial", done: 1 },
+      { kind: "unsure", cause: "answer-lost" },
+      { kind: "expired", cause: "account-changed" },
+    ];
     const states: Partial<ChatState>[] = [
       { sending: { kind: "ready", capReachedUsd: 2 } },
       { sending: { kind: "no-ai" } },
       { sending: { kind: "ai-refused", failure: "billing", provider: "openrouter" } },
-      { stopped: { turnId: "turn-3", messageIds: [], reason: "stopped" } },
-      { stopped: { turnId: "turn-3", messageIds: [], reason: "rate_limit" } },
+      { stopped: { turnId: "turn-3", messages: [], reason: "stopped" } },
+      { stopped: { turnId: "turn-3", messages: [], reason: "rate_limit" } },
+      { plan: null, composer: null, unread: ["plan", "composer"] },
       { migration: "moving" },
       { migration: "failed" },
-      ...(
-        [
-          { kind: "updating" },
-          { kind: "ready", note: "day-changed" },
-          { kind: "sending", done: 1 },
-          { kind: "partial", done: 1 },
-          { kind: "unsure", cause: "answer-lost" },
-          { kind: "expired", cause: "account-changed" },
-        ] as const
-      ).map((state) => ({ workout: { ...WORKOUT, entrySeq: null, state } })),
+      ...cards.map((state) => ({ workout: { ...WORKOUT, entrySeq: null, state } })),
     ];
     for (const part of states) {
       expect(ChatStateSchema.safeParse({ ...STATE, ...part }).error).toBeUndefined();

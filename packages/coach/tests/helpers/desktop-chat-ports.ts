@@ -1,7 +1,9 @@
 import type {
+  ChatAttachmentComposerReadModel,
+  ChatAttachmentReference,
   ChatQueueSnapshot,
-  ChatState,
   ListPlansResult,
+  PlanChangeModel,
   RunningReply,
   SpendSummary,
   StoppedReply,
@@ -15,6 +17,7 @@ import { createCoachCards } from "../../src/coach-timeline/cards.js";
 import { SqliteConversationStore } from "../../src/coach-timeline/sqlite-conversation-store.js";
 import type { ChatReplies, ChatWorkouts, DesktopChatPorts } from "../../src/desktop-chat/ports.js";
 import { createInvocationCoordinator } from "../../src/daemon/invocation-coordinator.js";
+import { createChatStateReader } from "../../src/desktop-chat/state.js";
 import { createChatSignals } from "../../src/desktop-chat/wire.js";
 import type { RuntimeBundle } from "../../src/runtime-bundle.js";
 
@@ -29,7 +32,7 @@ export const NO_PLAN: ListPlansResult = {
   pendingChangeCheck: null,
 };
 
-const COMPOSER: ChatState["composer"] = {
+const COMPOSER: ChatAttachmentComposerReadModel = {
   schemaVersion: 1,
   capabilities: {
     schemaVersion: 1,
@@ -92,6 +95,57 @@ export function planChange(
   };
 }
 
+const interval = (seconds: number, percent: number) =>
+  ({
+    part: percent > 70 ? "interval" : "recovery",
+    seconds,
+    target: { kind: "steady", percent },
+  }) as const;
+
+export function changeOfEveryWorkout(
+  changeId: string,
+  status: PlanChangeModel["status"] = "applied",
+): PlanChangeModel {
+  const workout = (n: number, easier: boolean) => ({
+    id: `workout-${n}`,
+    name: `Sweet spot ${n}`,
+    kind: "hard" as const,
+    date: new Date(Date.parse("1998-03-02T00:00:00Z") + n * 86_400_000).toISOString().slice(0, 10),
+    minutes: easier ? 45 : 60,
+    pinned: false,
+    guidance: "Keep a steady cadence and stay seated. ".repeat(3).trim(),
+    power: 220,
+    content: {
+      version: 1 as const,
+      zone: "sweet-spot" as const,
+      load: 70,
+      why: "sustained-power" as const,
+      blocks: Array.from({ length: easier ? 3 : 4 }, () => ({
+        kind: "repeat" as const,
+        times: 3,
+        steps: [interval(200, 90), interval(100, 50)] as [
+          ReturnType<typeof interval>,
+          ReturnType<typeof interval>,
+        ],
+      })),
+    },
+  });
+  const totals = (minutes: number) => ({
+    plan: minutes * 24,
+    weeks: Array.from({ length: 24 }, (_, n) => ({ number: n + 1, minutes })),
+  });
+  return {
+    ...planChange(changeId, status),
+    undo: status === "applied" ? { eligible: false, reason: "not-newest" } : null,
+    diff: Array.from({ length: 72 }, (_, n) => ({
+      workoutId: `workout-${n}`,
+      before: workout(n, false),
+      after: workout(n, true),
+    })),
+    totals: { before: totals(180), after: totals(135) },
+  };
+}
+
 export async function desktopChatPorts(path = ":memory:") {
   const store = openSqliteStorage(path);
   await runMigrations(store, MIGRATIONS);
@@ -102,6 +156,7 @@ export async function desktopChatPorts(path = ":memory:") {
     plan: NO_PLAN,
     queue: { schemaVersion: 1, revision: 0, items: [] } as ChatQueueSnapshot,
     composer: COMPOSER,
+    attachments: {} as Record<string, ChatAttachmentReference[]>,
     spend: SPEND,
     ai: { provider: "anthropic", access: "access-1" } as {
       readonly provider: "anthropic";
@@ -146,7 +201,7 @@ export async function desktopChatPorts(path = ":memory:") {
     plans: async () => now.plan,
     planChangeInReply: unused,
     composer: async () => now.composer,
-    attachments: async () => [],
+    attachments: async (messageId) => now.attachments[messageId] ?? [],
     signals,
     timezone: () => "UTC",
     now: () => now.ms,
@@ -157,12 +212,15 @@ export async function desktopChatPorts(path = ":memory:") {
     waitingTurnId: () => now.waitingTurnId,
   };
   const workouts: ChatWorkouts = { view: async () => now.workout };
+  const failures: unknown[] = [];
   return {
     now,
     store,
     ports,
     replies,
     workouts,
+    failures,
+    reader: () => createChatStateReader(ports, replies, workouts, (error) => failures.push(error)),
     cards: createCoachCards({ ...options, conversation, store }),
     async turn(
       turnId: string,

@@ -11,6 +11,11 @@ import {
   TimelinePageItemSchema,
 } from "./coach-timeline.js";
 import { LlmProviderSchema } from "./llm-provider.js";
+import {
+  PlanChangeEventSourceSchema,
+  PlanChangeModelSchema,
+  PlanChangeWorkoutSchema,
+} from "./plan-change.js";
 import { ListPlansResultSchema } from "./planning-read.js";
 import { AgentErrorKindSchema, HeldTurnFailureKindSchema } from "./turn-event.js";
 
@@ -30,27 +35,33 @@ export type ChatWatchParams = z.infer<typeof ChatWatchParamsSchema>;
 export const ChatWatchResultSchema = z.object({ ended: z.enum(["closing", "replaced"]) }).strict();
 export type ChatWatchResult = z.infer<typeof ChatWatchResultSchema>;
 
+const MessageContent = {
+  text: z.string(),
+  attachments: z
+    .array(ChatAttachmentReferenceSchema)
+    .max(CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage),
+};
+
 export const WaitingItemSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("message"),
-      queuedMessageId: Id,
       submissionId: Id,
-      text: z.string(),
-      attachments: z
-        .array(ChatAttachmentReferenceSchema)
-        .max(CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage),
+      ...MessageContent,
       answersQuestionId: Id.nullable(),
     })
     .strict(),
-  z.object({ kind: z.literal("option"), queuedMessageId: Id, questionId: Id }).strict(),
+  z.object({ kind: z.literal("option"), questionId: Id }).strict(),
 ]);
 export type WaitingItem = z.infer<typeof WaitingItemSchema>;
+
+export const ReplyMessageSchema = z.object({ messageId: Id, ...MessageContent }).strict();
+export type ReplyMessage = z.infer<typeof ReplyMessageSchema>;
 
 export const RunningReplySchema = z
   .object({
     turnId: Id,
-    messageIds: z.array(Id),
+    messages: z.array(ReplyMessageSchema),
     text: z.string(),
     activity: z.enum(["thinking", "reading-data", "checking-plan", "preparing-workout"]),
     stopError: z.boolean(),
@@ -61,7 +72,7 @@ export type RunningReply = z.infer<typeof RunningReplySchema>;
 export const StoppedReplySchema = z
   .object({
     turnId: Id,
-    messageIds: z.array(Id),
+    messages: z.array(ReplyMessageSchema),
     reason: z.enum(["stopped", "app-closed", ...AgentErrorKindSchema.options]),
   })
   .strict();
@@ -92,6 +103,7 @@ export const OpenQuestionSchema = z
     questionId: Id,
     entrySeq: TimelineSeq,
     answer: z.enum(["open", "option-waiting", "message-waiting"]),
+    optionId: Id.nullable(),
   })
   .strict();
 export type OpenQuestion = z.infer<typeof OpenQuestionSchema>;
@@ -185,12 +197,29 @@ export const WorkoutCardViewSchema = z
     workouts: z.array(WorkoutCardItemSchema).min(1),
     state: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("updating") }).strict(),
-      z
-        .object({
-          kind: z.literal("ready"),
-          note: z.enum(["none", "changed", "day-changed", "not-connected", "unreachable"]),
-        })
-        .strict(),
+      z.discriminatedUnion("note", [
+        z
+          .object({
+            kind: z.literal("ready"),
+            note: z.enum(["none", "changed", "not-connected", "unreachable"]),
+          })
+          .strict(),
+        z
+          .object({
+            kind: z.literal("ready"),
+            note: z.literal("day-changed"),
+            newOnDay: z.array(
+              z
+                .object({
+                  date: TimelineLocalDaySchema,
+                  name: z.string().min(1),
+                  durationSeconds: Seconds.nullable(),
+                })
+                .strict(),
+            ),
+          })
+          .strict(),
+      ]),
       z.object({ kind: z.literal("sending"), done: Count }).strict(),
       z.object({ kind: z.literal("partial"), done: Count }).strict(),
       z
@@ -207,6 +236,59 @@ export const WorkoutCardViewSchema = z
   .strict();
 export type WorkoutCardView = z.infer<typeof WorkoutCardViewSchema>;
 
+const { changeId, status, title, intent, resultRevisionNumber, undo, receipt } =
+  PlanChangeModelSchema.shape;
+const { name, kind, date, minutes, supportingEventId } = PlanChangeWorkoutSchema.shape;
+const ShortWorkoutSchema = z.object({ name, kind, date, minutes, supportingEventId }).strict();
+
+export const DecidedPlanChangeSchema = z
+  .object({
+    changeId,
+    status: status.exclude(["pending"]),
+    title,
+    intent,
+    resultRevisionNumber,
+    undo,
+    receipt,
+    changedWorkouts: Count,
+    shortDiff: z.array(
+      z
+        .object({
+          before: ShortWorkoutSchema.nullable(),
+          after: ShortWorkoutSchema.nullable(),
+          keptEdit: z.boolean(),
+        })
+        .strict(),
+    ),
+    eventSource: PlanChangeEventSourceSchema.nullable(),
+  })
+  .strict();
+export type DecidedPlanChange = z.infer<typeof DecidedPlanChangeSchema>;
+
+const { calendarConnected, changesPaused, creation, active } = ListPlansResultSchema.shape;
+
+export const ChatPlanSchema = z
+  .object({
+    calendarConnected,
+    changesPaused,
+    creation,
+    active: active.unwrap().omit({ supportingEventCandidates: true }).nullable(),
+    pending: z.array(PlanChangeModelSchema),
+    decided: z.array(DecidedPlanChangeSchema),
+  })
+  .strict();
+export type ChatPlan = z.infer<typeof ChatPlanSchema>;
+
+export const ChatStatePartSchema = z.enum([
+  "day",
+  "queue",
+  "workout",
+  "composer",
+  "plan",
+  "waiting-cards",
+]);
+export type ChatStatePart = z.infer<typeof ChatStatePartSchema>;
+
 export const ChatStateSchema = z
   .object({
     today: TimelineLocalDaySchema,
@@ -219,10 +301,11 @@ export const ChatStateSchema = z
     sending: SendingStateSchema,
     question: OpenQuestionSchema.nullable(),
     workout: WorkoutCardViewSchema.nullable(),
-    plan: ListPlansResultSchema,
+    plan: ChatPlanSchema.nullable(),
     planPlaces: z.array(PlanPlaceSchema),
-    composer: ChatAttachmentComposerReadModelSchema,
+    composer: ChatAttachmentComposerReadModelSchema.nullable(),
     waitingCards: z.array(WaitingCardSchema),
+    unread: z.array(ChatStatePartSchema),
   })
   .strict();
 export type ChatState = z.infer<typeof ChatStateSchema>;
@@ -250,6 +333,7 @@ export const ChatChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("composer"), composer: StateParts.composer }).strict(),
   z.object({ kind: z.literal("waiting-cards"), waitingCards: StateParts.waitingCards }).strict(),
   z.object({ kind: z.literal("day"), today: StateParts.today }).strict(),
+  z.object({ kind: z.literal("unread"), unread: StateParts.unread }).strict(),
 ]);
 export type ChatChange = z.infer<typeof ChatChangeSchema>;
 

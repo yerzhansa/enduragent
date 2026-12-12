@@ -1632,8 +1632,7 @@ export async function createLocalCoachComposition(
                       .current()
                       .intentTranslator?.translateIntent(...request)) ?? null,
                 })["plan_change.preview"],
-                composer: () =>
-                  attachmentComposerOperations.read("desktop", AbortSignal.timeout(500)),
+                composer: (signal) => attachmentComposerOperations.read("desktop", signal),
                 attachments: (id) => attachmentsOfMessage(attachmentRepository, id),
                 signals: newChat.signals,
                 timezone: () => activeTimezone,

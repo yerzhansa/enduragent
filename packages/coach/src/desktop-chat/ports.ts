@@ -56,7 +56,7 @@ export interface DesktopChatPorts extends DesktopChatHost {
   readonly accountId: () => string;
   readonly plans: () => Promise<ListPlansResult>;
   readonly planChangeInReply: PlanChangeRpcOperations["plan_change.preview"];
-  readonly composer: () => Promise<ChatAttachmentComposerReadModel>;
+  readonly composer: (signal: AbortSignal) => Promise<ChatAttachmentComposerReadModel>;
   readonly attachments: (messageId: string) => Promise<readonly ChatAttachmentReference[]>;
   readonly signals: ChatSignals;
   readonly timezone: () => string;

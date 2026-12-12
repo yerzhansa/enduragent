@@ -2,7 +2,9 @@ import {
   MAX_TIMELINE_PAGE_ENTRIES,
   type ChatQueueHold,
   type ChatState,
+  type ChatStatePart,
   type OpenQuestion,
+  type ReplyMessage,
   type SendingState,
   type TimelinePageItem,
   type WaitingItem,
@@ -15,8 +17,25 @@ import {
   turnAttempts,
 } from "../coach-timeline/records.js";
 import { itemOf, readTimelinePage } from "../coach-timeline/timeline-page.js";
+import { chatPlan } from "./plan.js";
 import type { ChatReplies, ChatWorkouts, DesktopChatPorts } from "./ports.js";
 import { planPlaces, waitingCards } from "./waiting.js";
+
+const COMPOSER_LIMIT_MS = 500;
+const STATE_LIMIT_BYTES = 1_000_000;
+const PARTS = ["queue", "workout", "plan", "composer", "waiting-cards"] as const;
+const NOTHING_READ = {
+  waiting: [],
+  stopped: null,
+  sending: { kind: "ready", capReachedUsd: null },
+  question: null,
+  workout: null,
+  plan: null,
+  planPlaces: [],
+  composer: null,
+  waitingCards: [],
+  unread: [],
+} satisfies Partial<ChatState>;
 
 const MIGRATION = { pending: "moving", failed: "failed", done: "ready", empty: "ready" } as const;
 
@@ -26,6 +45,7 @@ export function createChatStateReader(
   ports: DesktopChatPorts,
   replies: ChatReplies,
   workouts: ChatWorkouts,
+  failed: (error: unknown) => void,
 ) {
   const { timeline, conversation } = ports;
 
@@ -53,7 +73,9 @@ export function createChatStateReader(
       (item) => item.kind === "message" && item.answersQuestionId === questionId,
     );
     const answer = continues ? "option-waiting" : typed ? "message-waiting" : "open";
-    return { questionId, entrySeq: entry.seq, answer };
+    const optionId =
+      continues && decision.answer.kind === "option" ? decision.answer.optionId : null;
+    return { questionId, entrySeq: entry.seq, answer, optionId };
   };
 
   const snapshot = () => {
@@ -65,35 +87,34 @@ export function createChatStateReader(
   const parts = {
     day: async () => ({ today: todayInTZ(ports.timezone(), new Date(ports.now())) }),
     workout: async () => ({ workout: await workouts.view() }),
-    composer: async () => ({ composer: await ports.composer() }),
+    composer: async () => ({
+      composer: await ports.composer(AbortSignal.timeout(COMPOSER_LIMIT_MS)),
+    }),
     "waiting-cards": async (state: ChatState) => ({
       waitingCards: await waitingCards(ports, state),
     }),
 
     async queue() {
       const { items, retryRequired, hold } = snapshot();
-      const running = new Set(replies.running()?.messageIds);
+      const running = new Set(replies.running()?.messages.map(({ messageId }) => messageId));
       const claimed = new Set(retryRequired?.queuedMessageIds);
       const waiting: WaitingItem[] = [];
-      for (const item of items) {
-        if (claimed.has(item.queuedMessageId) || running.has(item.messageId)) continue;
-        waiting.push({
-          kind: "message",
-          queuedMessageId: item.queuedMessageId,
-          submissionId: item.submissionId,
-          text: item.text,
-          attachments: [...(await ports.attachments(item.messageId))],
-          answersQuestionId: null,
-        });
+      const messages: ReplyMessage[] = [];
+      for (const { queuedMessageId, messageId, submissionId, text } of items) {
+        if (running.has(messageId)) continue;
+        const attachments = [...(await ports.attachments(messageId))];
+        if (claimed.has(queuedMessageId)) messages.push({ messageId, text, attachments });
+        else {
+          const answersQuestionId = null;
+          waiting.push({ kind: "message", submissionId, text, attachments, answersQuestionId });
+        }
       }
       const stopped =
         retryRequired === undefined
           ? null
           : {
               turnId: retryRequired.turnId,
-              messageIds: items
-                .filter((item) => claimed.has(item.queuedMessageId))
-                .map((item) => item.messageId),
+              messages,
               reason: replies.stopReason(retryRequired.turnId),
             };
       return {
@@ -105,15 +126,35 @@ export function createChatStateReader(
     },
 
     async plan() {
-      const plan = await ports.plans();
+      const list = await ports.plans();
       const unfinished = [snapshot().retryRequired?.turnId ?? null, replies.waitingTurnId()];
       const running = replies.running()?.turnId ?? null;
-      return { plan, planPlaces: await planPlaces(ports, plan, { running, unfinished }) };
+      const places = await planPlaces(ports, list, { running, unfinished });
+      return { plan: chatPlan(list), planPlaces: places };
     },
   };
 
+  const readPart = async (
+    kind: ChatStatePart,
+    state: ChatState,
+  ): Promise<Partial<ChatState> & Pick<ChatState, "unread">> => {
+    try {
+      const unread = state.unread.filter((part) => part !== kind);
+      const value = { ...(await parts[kind](state)), unread };
+      const bytes = Buffer.byteLength(JSON.stringify({ ...state, ...value }));
+      if (bytes > STATE_LIMIT_BYTES) {
+        throw new Error(`The state of the Chat is too large with ${kind}: ${bytes} bytes.`);
+      }
+      return value;
+    } catch (error) {
+      if (state.unread.includes(kind)) return { unread: state.unread };
+      failed(error);
+      return { unread: [...state.unread, kind] };
+    }
+  };
+
   return {
-    parts,
+    readPart,
     reply: replies.running,
 
     async items(seq: number): Promise<TimelinePageItem[]> {
@@ -132,19 +173,16 @@ export function createChatStateReader(
         limit: MAX_TIMELINE_PAGE_ENTRIES,
       });
       if (page.status !== "page") throw new Error("The newest messages could not be read.");
-      const state: ChatState = {
+      let state: ChatState = {
+        ...NOTHING_READ,
         items: page.items,
         reachedStart: page.reachedStart,
         migration: MIGRATION[(await ports.migration()).status],
         reply: replies.running(),
         ...(await parts.day()),
-        ...(await parts.queue()),
-        ...(await parts.workout()),
-        ...(await parts.plan()),
-        ...(await parts.composer()),
-        waitingCards: [],
       };
-      return { ...state, ...(await parts["waiting-cards"](state)) };
+      for (const kind of PARTS) state = { ...state, ...(await readPart(kind, state)) };
+      return state;
     },
   };
 }

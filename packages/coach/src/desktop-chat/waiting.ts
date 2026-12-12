@@ -85,11 +85,9 @@ export async function waitingCards(
     found.push(["workout", workout.entrySeq]);
   }
   const place = (id: string | null) => state.planPlaces.find((p) => p.changeId === id)?.afterSeq;
-  for (const { changeId, status } of plan.changes) {
-    if (status === "pending") found.push(["plan-change", place(changeId)]);
-  }
-  if (plan.active?.todayChoice?.eligible.length) found.push(["today-choice", place(null)]);
-  if (plan.creation !== null) found.push(["plan-creation", null]);
+  for (const { changeId } of plan?.pending ?? []) found.push(["plan-change", place(changeId)]);
+  if (plan?.active?.todayChoice?.eligible.length) found.push(["today-choice", place(null)]);
+  if (plan?.creation) found.push(["plan-creation", null]);
   const [first] = await timeline.readVisibleAfter({ occurredAtMs: 0, seq: 0 }, 1);
   const placed = await Promise.all(
     found.map(async ([card, after]) => {

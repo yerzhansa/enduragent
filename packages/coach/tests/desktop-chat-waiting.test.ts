@@ -11,7 +11,6 @@ import {
   type ListPlansResult,
   type WorkoutCardView,
 } from "@enduragent/coach-contract";
-import { createChatStateReader } from "../src/desktop-chat/state.js";
 import { replyCommandId, waitingCards } from "../src/desktop-chat/waiting.js";
 import {
   changeIdAt,
@@ -65,10 +64,10 @@ describe("the places and the count of the cards that wait", () => {
     rmSync(directory, { recursive: true, force: true });
   });
 
-  const reader = () => createChatStateReader(h.ports, h.replies, h.workouts);
+  const read = () => h.reader().everything();
   const placeOf = async (changeId: string | null) =>
-    (await reader().parts.plan()).planPlaces.find((place) => place.changeId === changeId)?.afterSeq;
-  const waiting = async () => (await reader().everything()).waitingCards;
+    (await read()).planPlaces.find((place) => place.changeId === changeId)?.afterSeq;
+  const waiting = async () => (await read()).waitingCards;
 
   it("a Plan Change from a reply stands directly after that turn: message, reply, card, also after a restart and after Retry", async () => {
     h.now.plan = { ...NO_PLAN, changes: [planChange(CHANGE)] };
@@ -111,7 +110,7 @@ describe("the places and the count of the cards that wait", () => {
         status: "unanswered",
       },
     });
-    const { question } = await reader().parts.queue();
+    const { question } = await read();
     expect(question).toMatchObject({ questionId: "decision-1", answer: "open" });
     await h.turn("turn-2", "1998-03-03T09:30:00Z");
     expect(await placeOf(CHANGE)).toBe(question?.entrySeq);
@@ -123,7 +122,7 @@ describe("the places and the count of the cards that wait", () => {
     await h.turn("turn-0", "1998-03-03T08:00:00Z");
     h.now.reply = {
       turnId: "turn-1",
-      messageIds: [],
+      messages: [],
       text: "",
       activity: "checking-plan",
       stopError: false,
@@ -183,7 +182,7 @@ describe("the places and the count of the cards that wait", () => {
     for (let n = 1; n <= 60; n += 1) {
       await h.turn(`turn-${n}`, new Date(Date.parse("1998-03-03T08:01:00Z") + n).toISOString());
     }
-    const state = await reader().everything();
+    const state = await read();
     expect(state.items.some((item) => item.seq === before)).toBe(false);
     expect(state.planPlaces).toEqual([
       { changeId: fromCalendar, afterSeq: before },
@@ -198,7 +197,7 @@ describe("the places and the count of the cards that wait", () => {
       changes: [planChange(CHANGE, "applied")],
       conversationErasedChangeIds: [CHANGE],
     };
-    expect((await reader().parts.plan()).planPlaces).toEqual([]);
+    expect((await read()).planPlaces).toEqual([]);
   });
 
   async function postEveryDailyCard() {
@@ -302,7 +301,7 @@ describe("the places and the count of the cards that wait", () => {
     const question = (answer: "open" | "option-waiting" | "message-waiting") =>
       waitingCards(h.ports, {
         today: "1998-03-03",
-        plan: NO_PLAN,
+        plan: null,
         planPlaces: [],
         workout: null,
         question: { questionId: "decision-1", entrySeq: 4, answer },

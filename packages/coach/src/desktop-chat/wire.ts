@@ -177,7 +177,7 @@ export function createDesktopChat(
   const sender = createChatSender(ports, workouts);
   const started = startDesktopChat(ports).then(sender.wake);
   started.catch(failed);
-  const reader = createChatStateReader(ports, sender, workouts);
+  const reader = createChatStateReader(ports, sender, workouts, failed);
   const everything = () => started.then(reader.everything);
   const feed = createChatFeed({
     reader: { ...reader, everything },

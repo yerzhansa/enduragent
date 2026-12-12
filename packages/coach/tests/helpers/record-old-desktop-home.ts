@@ -45,6 +45,12 @@ const CONFIG_YAML = [
   "",
 ].join("\n");
 
+const RECORDED_LLM: Config["llm"] = {
+  provider: "anthropic",
+  model: "claude-sonnet-5",
+  apiKey: "recorded-key",
+};
+
 export type Reply = (request: ModelTransportRequest) => Promise<string>;
 
 const steady: Reply = async () => "Ninety easy minutes is a good start.";
@@ -106,10 +112,10 @@ function writeFirstFiles(home: AthleteHome): void {
   );
 }
 
-function configOf(home: AthleteHome, intervalsKey = ""): Config {
+function configOf(home: AthleteHome, intervalsKey = "", llm = RECORDED_LLM): Config {
   return {
     dataSource: "store",
-    llm: { provider: "anthropic", model: "claude-sonnet-5", apiKey: "recorded-key" },
+    llm,
     intervals: { apiKey: intervalsKey, athleteId: "synthetic" },
     telegram: { botToken: "" },
     session: {
@@ -189,6 +195,7 @@ export async function openCoach(
     readonly now?: () => number;
     readonly backgroundJobs?: boolean;
     readonly intervalsKey?: string;
+    readonly llm?: Config["llm"];
   } = {},
 ) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
@@ -199,7 +206,7 @@ export async function openCoach(
       env: { ENDURAGENT_HOME: home.root, ...options.env },
       home,
       context: { home, store, listener: inertWriterProtocolListener },
-      config: configOf(home, options.intervalsKey),
+      config: configOf(home, options.intervalsKey, options.llm),
       catalog,
       readCatalog: () => catalog,
       preferredLanguages: ["en-GB"],
@@ -216,7 +223,9 @@ export async function openCoach(
       modelTransportDecorator: () => ({
         generate: async (request) =>
           generated(
-            request.options.caller === "chat" ? await reply(request) : "Nothing new to save.",
+            request.options.caller === "chat" || request.options.caller === "intent-translation"
+              ? await reply(request)
+              : "Nothing new to save.",
           ),
       }),
     },
@@ -434,12 +443,10 @@ async function postEveryCard(
   await timeline.shut();
 }
 
-async function recordWaiting(home: AthleteHome, advance: (ms: number) => void): Promise<void> {
-  const first = await openCoach(home, steady);
-  await talk(first, advance);
+async function makePlan(coach: Coach): Promise<string> {
   let commands = 0;
   const { planId } = await activatePlanCreation(
-    first.operations,
+    coach.operations,
     {
       goal: { kind: "focus", focus: "general", weeks: 4 },
       week: {
@@ -455,6 +462,37 @@ async function recordWaiting(home: AthleteHome, advance: (ms: number) => void): 
     },
     () => `recorded-creation-${++commands}`,
   );
+  return planId;
+}
+
+async function recordPlanCheck(home: AthleteHome, advance: (ms: number) => void): Promise<void> {
+  const understood = {
+    outcome: "understood",
+    title: "Did I read this right?",
+    body: "No ride is longer than half an hour.",
+    value: { kind: "longest-workout", minutes: 30 },
+  };
+  const coach = await openCoach(home, async (request) =>
+    request.options.caller === "chat" ? steady(request) : JSON.stringify(understood),
+  );
+  await talk(coach, advance);
+  const planId = await makePlan(coach);
+  const active = (await required(coach.operations["plan.list"])({})).active;
+  const checked = await coach.operations["plan_change.preview"]({
+    commandId: "recorded-plan-check",
+    planId,
+    expectedVersion: active?.version ?? 0,
+    request: { kind: "text", text: "Please keep every ride under half an hour." },
+  });
+  if (checked.status !== "checked" || checked.pendingCheck?.state !== "ready")
+    throw new Error(`The check was not saved: ${JSON.stringify(checked)}`);
+  await coach.shut();
+}
+
+async function recordWaiting(home: AthleteHome, advance: (ms: number) => void): Promise<void> {
+  const first = await openCoach(home, steady);
+  await talk(first, advance);
+  const planId = await makePlan(first);
   await first.shut();
   advance(60 * MINUTE_MS);
   await postEveryCard(home, planId, advance);
@@ -525,7 +563,7 @@ function copyHome(from: string, to: string): void {
   cpSync(from, to, { recursive: true });
 }
 
-async function record(out: string): Promise<void> {
+async function record(out: string, only?: string): Promise<void> {
   const advance = installClock(FIRST_DAY_MS);
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), "record-old-desktop-home-")));
   const freshHome = (name: string): AthleteHome => {
@@ -534,6 +572,11 @@ async function record(out: string): Promise<void> {
     return home;
   };
   try {
+    const planCheck = freshHome("plan-check");
+    await recordPlanCheck(planCheck, advance);
+    copyHome(planCheck.root, join(out, "plan-check"));
+    if (only === "plan-check") return;
+
     const waiting = freshHome("waiting");
     await recordWaiting(waiting, advance);
     copyHome(waiting.root, join(out, "waiting"));
@@ -571,5 +614,5 @@ async function record(out: string): Promise<void> {
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await record(resolve(process.argv[2] ?? FIXTURE_DIR));
+  await record(resolve(process.argv[2] ?? FIXTURE_DIR), process.argv[3]);
 }

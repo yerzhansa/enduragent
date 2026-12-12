@@ -17,10 +17,7 @@ const CARD: WorkoutCard = {
     { change: "delete", name: "Easy spin", date: "1998-03-13", durationS: 2_700 },
   ],
 };
-const SENT = CARD.workouts.map(({ change: _change, ...workout }, index) => ({
-  ...workout,
-  sent: index === 0,
-}));
+const SENT = CARD.workouts.map((workout, index) => ({ ...workout, sent: index === 0 }));
 
 const OPTION = { label: "Saturday", description: "Saturday", consequence: "Saturday" };
 
@@ -154,8 +151,8 @@ describe("workout cards in the conversation", () => {
       expect(messages.slice(-2).map(({ content }) => content)).toEqual([
         "[Card 11 Mar 07:00] The app showed the athlete a card with workout changes to send to intervals.icu: new Four by ten (1 h 30 min) on Thu 12 Mar; delete Easy spin (45 min) on Fri 13 Mar.",
         answer === "workout-sent"
-          ? "[Card answered 11 Mar 07:00] Workout card: the athlete sent it. Sent: Four by ten (1 h 30 min) on Thu 12 Mar. Not sent: Easy spin (45 min) on Fri 13 Mar."
-          : "[Card answered 11 Mar 07:00] Workout card: the athlete closed it. Sent: Four by ten (1 h 30 min) on Thu 12 Mar. Not sent: Easy spin (45 min) on Fri 13 Mar.",
+          ? "[Card answered 11 Mar 07:00] Workout card: the athlete sent it. Sent: new Four by ten (1 h 30 min) on Thu 12 Mar. Not sent: delete Easy spin (45 min) on Fri 13 Mar."
+          : "[Card answered 11 Mar 07:00] Workout card: the athlete closed it. Sent: new Four by ten (1 h 30 min) on Thu 12 Mar. Not sent: delete Easy spin (45 min) on Fri 13 Mar.",
       ]);
     }
   });

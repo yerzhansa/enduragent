@@ -3,6 +3,7 @@ import {
   CHAT_WATCH_TICK_MS,
   type ChatChange,
   type ChatState,
+  type ChatStatePart,
   type ChatWatchEvent,
   type ChatWatchResult,
 } from "@enduragent/coach-contract";
@@ -79,15 +80,20 @@ function openWatch(
     const state = await reader.everything();
     show({ kind: "state", epoch, seq, state }, state);
   };
-  const readPart = async (kind: keyof ChatStateReader["parts"]) => {
+  const readPart = async (kind: ChatStatePart) => {
     if (shown === null) return;
-    const value = await reader.parts[kind](shown);
-    if (isDeepStrictEqual({ ...shown, ...value }, shown)) return;
-    sendChange({ kind, ...value } as ChatChange, value);
+    const { unread, ...value } = await reader.readPart(kind, shown);
+    if (!isDeepStrictEqual({ ...shown, ...value }, shown)) {
+      sendChange({ kind, ...value } as ChatChange, value);
+    }
+    if (shown !== null && !isDeepStrictEqual(unread, shown.unread)) {
+      sendChange({ kind: "unread", unread }, { unread });
+    }
   };
   const readNext = async (part: ChatPart) => {
     if (part.kind === "composer") return readPart("composer");
     if (part.kind === "rest") {
+      if (shown?.unread.includes("composer")) await readPart("composer");
       for (const kind of REST) await readPart(kind);
     } else if (part.kind === "items") {
       const upsert = await reader.items(part.seq);
@@ -107,6 +113,7 @@ function openWatch(
   const run = async () => {
     if (reading || over) return;
     reading = true;
+    let readAgainMs = READ_AGAIN_MS;
     try {
       if (shown === null) await readState();
       for (let part = held.shift(); part !== undefined; part = held.shift()) {
@@ -117,10 +124,11 @@ function openWatch(
     } catch (error) {
       shown = null;
       if (!over && !failing) failed(error);
+      readAgainMs = failing ? CHAT_WATCH_TICK_MS : READ_AGAIN_MS;
       failing = true;
     }
     reading = false;
-    if (shown === null && !over) readAgain = setTimeout(() => void run(), READ_AGAIN_MS);
+    if (shown === null && !over) readAgain = setTimeout(() => void run(), readAgainMs);
   };
   void run();
 

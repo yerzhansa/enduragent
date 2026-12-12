@@ -25,13 +25,11 @@ const STATE: Extract<ChatChange, { kind: "erased" }>["state"] = {
   workout: null,
   plan: {
     calendarConnected: false,
-    legacy: null,
+    changesPaused: null,
     creation: null,
     active: null,
-    closed: [],
-    changes: [],
-    changesPaused: null,
-    pendingChangeCheck: null,
+    pending: [],
+    decided: [],
   },
   planPlaces: [],
   composer: {
@@ -53,6 +51,7 @@ const STATE: Extract<ChatChange, { kind: "erased" }>["state"] = {
     draft: null,
   },
   waitingCards: [],
+  unread: [],
 };
 
 class CoachSocket extends EventTarget {

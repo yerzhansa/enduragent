@@ -5,9 +5,14 @@ import {
   createClientHandshakeFrame,
   type ChatWatchEvent,
 } from "@enduragent/coach-contract";
-import { createDesktopChat } from "../src/desktop-chat/wire.js";
+import { createDesktopChat, type DesktopChat } from "../src/desktop-chat/wire.js";
 import { createWorkoutCard } from "../src/desktop-chat/workout-card.js";
-import { desktopChatPorts, type DesktopChatPortsHarness } from "./helpers/desktop-chat-ports.js";
+import {
+  changeIdAt,
+  changeOfEveryWorkout,
+  desktopChatPorts,
+  type DesktopChatPortsHarness,
+} from "./helpers/desktop-chat-ports.js";
 import { serveDesktopChat } from "./helpers/desktop-chat-server.js";
 
 const chatId = "desktop" as const;
@@ -15,21 +20,35 @@ const chatId = "desktop" as const;
 describe("chat.watch in the server of the coach process", () => {
   let h: DesktopChatPortsHarness;
   let server: Awaited<ReturnType<typeof serveDesktopChat>>;
+  let chat: DesktopChat;
+  const watches: ReturnType<DesktopChat["watch"]>["ended"][] = [];
   let closed = false;
 
   beforeEach(async () => {
     closed = false;
+    watches.length = 0;
     h = await desktopChatPorts();
+    chat = createDesktopChat(
+      h.ports,
+      (error) => {
+        if (!closed) throw error;
+      },
+      createWorkoutCard(() => h.ports),
+    );
+    const desktopChat: DesktopChat = {
+      ...chat,
+      watch(send) {
+        const opened = chat.watch(send);
+        watches.push(opened.ended);
+        return opened;
+      },
+    };
+    const getChatAttachmentComposer = async () => h.now.composer;
     server = await serveDesktopChat({
-      desktopChat: createDesktopChat(
-        h.ports,
-        (error) => {
-          if (!closed) throw error;
-        },
-        createWorkoutCard(() => h.ports),
-      ),
+      desktopChat,
+      operations: { getChatAttachmentComposer },
       athleteHome: "/synthetic/home",
-    });
+    } as unknown as Parameters<typeof serveDesktopChat>[0]);
   });
   afterEach(async () => {
     closed = true;
@@ -83,6 +102,52 @@ describe("chat.watch in the server of the coach process", () => {
     await expect
       .poll(() => events.at(-1))
       .toMatchObject({ change: { kind: "queue", sending: { capReachedUsd: 2 } } });
+  });
+
+  it("a closed connection ends its watch", async () => {
+    const { close, ended } = await watch();
+    const disconnected = expect(ended).rejects.toThrow("disconnected");
+    await close();
+    await disconnected;
+    expect(watches).toHaveLength(1);
+    await expect(watches[0]).resolves.toEqual({ ended: "closing" });
+  });
+
+  it("looks again at the text box after a request that can change it", async () => {
+    const { client, events } = await watch();
+    h.now.composer = {
+      ...h.now.composer,
+      draft: {
+        schemaVersion: 1,
+        chatId,
+        text: "Draft",
+        state: "active",
+        updatedAt: "1998-03-03T10:00:00.000Z",
+        attachments: [],
+      },
+    };
+    await client.call("getChatAttachmentComposer", { chatId });
+    await expect
+      .poll(() => events.slice(1))
+      .toMatchObject([{ change: { kind: "composer", composer: { draft: { text: "Draft" } } } }]);
+  });
+
+  it("a Plan with a very large history opens, with its waiting change and each old change", async () => {
+    const at = (n: number) =>
+      changeIdAt(new Date(Date.parse("1998-03-01T00:00:00Z") + n * 60_000).toISOString());
+    const changes = [
+      ...Array.from({ length: 300 }, (_, n) => changeOfEveryWorkout(at(n))),
+      changeOfEveryWorkout(at(300), "pending"),
+    ];
+    expect(Buffer.byteLength(JSON.stringify(changes[0]))).toBeGreaterThan(128_000);
+    h.now.plan = { ...h.now.plan, changes };
+    const { events } = await watch();
+    const [first] = events;
+    if (first?.kind !== "state") throw new Error("The first event is not a state.");
+    expect(first.state.unread).toEqual([]);
+    expect(first.state.plan?.pending).toEqual([changes.at(-1)]);
+    expect(first.state.plan?.decided).toHaveLength(300);
+    expect(Buffer.byteLength(JSON.stringify(first))).toBeLessThan(300_000);
   });
 
   it("a window that does not read keeps its connection and gets the full state when it reads again", async () => {

@@ -89,17 +89,13 @@ function syncProblemText(card: SyncProblemCard, timezone: string): string {
 
 const WORKOUT_CHANGE = { create: "new", change: "change to", delete: "delete" } as const;
 
-function datedWorkoutText(workout: {
-  readonly name: string;
-  readonly date: string;
-  readonly durationS: number;
-}): string {
-  return `${workoutText(workout.name, workout.durationS)} on ${dayText(workout.date)}`;
+function workoutChangeText(workout: WorkoutCard["workouts"][number]): string {
+  return `${WORKOUT_CHANGE[workout.change]} ${workoutText(workout.name, workout.durationS)} on ${dayText(workout.date)}`;
 }
 
 function workoutCardText(card: WorkoutCard): string {
   return `The app showed the athlete a card with workout changes to send to intervals.icu: ${card.workouts
-    .map((workout) => `${WORKOUT_CHANGE[workout.change]} ${datedWorkoutText(workout)}`)
+    .map(workoutChangeText)
     .join("; ")}.`;
 }
 
@@ -185,7 +181,7 @@ function resolutionText(resolution: KnownCoachCardResolution): string {
       const list = (sent: boolean) =>
         resolution.workouts
           .filter((workout) => workout.sent === sent)
-          .map(datedWorkoutText)
+          .map(workoutChangeText)
           .join("; ") || "nothing";
       return `Workout card: the athlete ${
         resolution.answer === "workout-sent" ? "sent" : "closed"

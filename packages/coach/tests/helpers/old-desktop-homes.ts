@@ -2,6 +2,7 @@ import { chmodSync, cpSync, mkdtempSync, readdirSync, realpathSync, rmSync } fro
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ChatState } from "@enduragent/coach-contract";
+import type { Config } from "@enduragent/core";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createInvocationCoordinator } from "../../src/daemon/invocation-coordinator.js";
 import type { DesktopChat } from "../../src/desktop-chat/wire.js";
@@ -9,7 +10,12 @@ import { homeAt, openCoach, type Reply } from "./record-old-desktop-home.js";
 
 const FIXTURES = resolve(import.meta.dirname, "../fixtures/old-desktop-home");
 
-export const OLD_DESKTOP_HOMES = ["waiting", "reply-running", "option-saved"] as const;
+export const OLD_DESKTOP_HOMES = [
+  "waiting",
+  "reply-running",
+  "option-saved",
+  "plan-check",
+] as const;
 export type OldDesktopHome = (typeof OLD_DESKTOP_HOMES)[number];
 
 const noReply: Reply = async () => {
@@ -51,6 +57,7 @@ export async function openOldDesktopHome(
     readonly reply?: Reply;
     readonly backgroundJobs?: boolean;
     readonly intervalsKey?: string;
+    readonly llm?: Config["llm"];
   } = {},
 ) {
   const { home, remove } = copyOldDesktopHome(name);
@@ -59,6 +66,7 @@ export async function openOldDesktopHome(
     now: () => Date.parse("1998-03-03T10:30:00.000Z"),
     backgroundJobs: options.backgroundJobs ?? false,
     intervalsKey: options.intervalsKey ?? "",
+    ...(options.llm === undefined ? {} : { llm: options.llm }),
   });
   const invocations = createInvocationCoordinator();
   const chat = coach.desktopChat?.({ invocations, recorded: (target) => target });

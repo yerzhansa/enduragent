@@ -1,5 +1,5 @@
 import { performance } from "node:perf_hooks";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   ChatStateSchema,
   type ChatQueueSnapshot,
@@ -22,7 +22,7 @@ import {
 
 function queued(...ids: readonly string[]): ChatQueueSnapshot["items"] {
   return ids.map((id, position) => ({
-    text: "One more",
+    text: `Message ${id}`,
     kind: "ordinary",
     attachmentIds: [],
     restored: false,
@@ -33,6 +33,13 @@ function queued(...ids: readonly string[]): ChatQueueSnapshot["items"] {
   }));
 }
 
+const ROUTE = {
+  attachmentId: "attachment-1",
+  displayName: "route.txt",
+  kind: "document",
+  extension: "txt",
+} as const;
+
 const EXPECTED = {
   waiting: {
     waiting: [
@@ -40,22 +47,29 @@ const EXPECTED = {
       ["/status"],
       ["I can also ride on Friday."],
     ],
-    stopped: 0,
+    stopped: [],
     question: "open",
     draft: "An unsent draft",
     cards: ["missed-workout", "sync-problem", "morning-check", "question", "plan-change"],
   },
   "reply-running": {
     waiting: [["Can I ride twice on Saturday?"], ["And what about Sunday?"]],
-    stopped: 0,
+    stopped: [],
     question: null,
     draft: null,
     cards: [],
   },
   "option-saved": {
     waiting: [],
-    stopped: 0,
+    stopped: [],
     question: "option-waiting",
+    draft: null,
+    cards: [],
+  },
+  "plan-check": {
+    waiting: [],
+    stopped: [],
+    question: null,
     draft: null,
     cards: [],
   },
@@ -69,7 +83,7 @@ describe("the state of the desktop Chat", () => {
   });
   afterEach(() => h.close());
 
-  const read = () => createChatStateReader(h.ports, h.replies, h.workouts).everything();
+  const read = () => h.reader().everything();
 
   it("the state has every part that the coach process owns", async () => {
     const change = planChange(changeIdAt("1998-03-03T09:00:00Z"));
@@ -77,12 +91,13 @@ describe("the state of the desktop Chat", () => {
     h.now.plan = { ...h.now.plan, changes: [change] };
     h.now.reply = {
       turnId: "turn-3",
-      messageIds: ["message-b"],
+      messages: [{ messageId: "message-b", text: "Message b", attachments: [] }],
       text: "I am",
       activity: "thinking",
       stopError: false,
     };
     h.now.stopReason = "rate_limit";
+    h.now.attachments = { "message-a": [ROUTE] };
     h.now.queue = {
       schemaVersion: 1,
       revision: 1,
@@ -104,22 +119,33 @@ describe("the state of the desktop Chat", () => {
       waiting: [
         {
           kind: "message",
-          queuedMessageId: "queued-c",
           submissionId: "submission-c",
-          text: "One more",
+          text: "Message c",
           attachments: [],
           answersQuestionId: null,
         },
       ],
       reply: h.now.reply,
-      stopped: { turnId: "turn-2", messageIds: ["message-a"], reason: "rate_limit" },
+      stopped: {
+        turnId: "turn-2",
+        messages: [{ messageId: "message-a", text: "Message a", attachments: [ROUTE] }],
+        reason: "rate_limit",
+      },
       sending: { kind: "ready", capReachedUsd: null },
       question: null,
       workout: null,
-      plan: h.now.plan,
+      plan: {
+        calendarConnected: false,
+        changesPaused: null,
+        creation: null,
+        active: null,
+        pending: [change],
+        decided: [],
+      },
       planPlaces: [{ changeId: change.changeId, afterSeq: seq }],
       composer: h.now.composer,
       waitingCards: [{ seq, card: "plan-change" }],
+      unread: [],
     });
   });
 
@@ -168,7 +194,9 @@ describe("the state of the desktop Chat", () => {
       () => bundle,
     );
     const ports = { ...h.ports, bundle: reconfigurable.current };
-    const state = createChatStateReader(ports, h.replies, h.workouts).everything();
+    const state = createChatStateReader(ports, h.replies, h.workouts, (error) => {
+      throw error;
+    }).everything();
     const blocked = reconfigurable.withChatStore(async () => "blocked");
     expect(await Promise.race([state.then(({ today }) => today), blocked])).toBe("1998-03-03");
     endReply();
@@ -220,7 +248,51 @@ describe("the state of the desktop Chat", () => {
   });
 });
 
+it("opens within 2 seconds when the AI provider does not say which files its model takes", async () => {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", (url: URL, options?: RequestInit) => {
+    asked.push(String(url));
+    return new Promise((_resolve, reject) => {
+      options?.signal?.addEventListener("abort", () => reject(new Error("The wait is over.")));
+    });
+  });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const old = await openOldDesktopHome("reply-running", "1", {
+    llm: { provider: "openrouter", model: "synthetic/model", apiKey: "recorded-key" },
+  });
+  onTestFinished(old.close);
+  const state = await Promise.race([
+    firstState(old.chat),
+    new Promise((resolve) => setTimeout(resolve, 2_000, "The state did not come.")),
+  ]);
+  expect(asked).toContainEqual(expect.stringContaining("synthetic/model"));
+  expect(state).toMatchObject({ unread: [], composer: { schemaVersion: 1 } });
+});
+
 describe("the folders of the old version", () => {
+  it("the folder plan-check holds the check of a typed Plan Change, with no Plan Change yet", async () => {
+    const old = await openOldDesktopHome("plan-check", "0");
+    onTestFinished(old.close);
+    expect(await old.coach.operations["plan.list"]?.({})).toMatchObject({
+      pendingChangeCheck: { state: "ready", result: { outcome: "understood" } },
+      changes: [],
+    });
+  });
+
+  it("the folder option-saved says which option the athlete chose", async () => {
+    const old = await openOldDesktopHome("option-saved");
+    onTestFinished(old.close);
+    const { question, items } = await firstState(old.chat);
+    const asked = items.find(({ seq }) => seq === question?.entrySeq)?.entry;
+    expect(asked).toMatchObject({
+      decision: {
+        options: expect.arrayContaining([
+          expect.objectContaining({ id: question?.optionId, label: "Saturday" }),
+        ]),
+      },
+    });
+  });
+
   it.each(OLD_DESKTOP_HOMES)("%s opens in the real coach process with every part", async (name) => {
     const days = await recordedDays(name);
     expect(days.every((day) => day.localDay.startsWith("1998-03-0"))).toBe(true);
@@ -237,9 +309,9 @@ describe("the folders of the old version", () => {
             ? [item.text, ...item.attachments.map(({ displayName }) => displayName)]
             : item,
         ),
-        stopped: state.stopped?.messageIds.length ?? 0,
+        stopped: state.stopped?.messages.map(({ text }) => text) ?? [],
         question: state.question?.answer ?? null,
-        draft: state.composer.draft?.text ?? null,
+        draft: state.composer?.draft?.text ?? null,
         cards: state.waitingCards.map(({ card }) => card),
       }).toEqual(EXPECTED[name]);
     } finally {
