@@ -3,7 +3,12 @@ import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { detectNativeScope, isPullRequestMergeRef, requiresNative } from "./desktop-scope";
+import {
+  detectNativeScope,
+  detectTestScope,
+  isPullRequestMergeRef,
+  requiresNative,
+} from "./desktop-scope";
 
 const temporaryRepositories: string[] = [];
 
@@ -325,7 +330,55 @@ describe("native desktop CI scope", () => {
     expect(isPullRequestMergeRef({})).toBe(false);
   });
 
-  it("writes only the native output with Node's built-in TypeScript support", () => {
+  it("skips workspace tests for a pull request that changes only specs", () => {
+    const root = fixture();
+    const base = commit(root);
+    write(root, "specs/001-example/spec.md");
+    write(root, "specs/001-example/checklists/requirements.md");
+    commit(root);
+    expect(detectTestScope(root, base, { pullRequestMergeRef: true })).toBe(false);
+    expect(detectNativeScope(root, base, { pullRequestMergeRef: true })).toBe(false);
+  });
+
+  it("keeps workspace tests for a spec-only change outside a pull request", () => {
+    const root = fixture();
+    const base = commit(root);
+    write(root, "specs/001-example/spec.md");
+    commit(root);
+    expect(detectTestScope(root, base)).toBe(true);
+  });
+
+  it.each(["README.md", ".gitignore", "packages/core/src/agent.ts", "tools/specs/example.ts"])(
+    "keeps workspace tests when a spec pull request also changes %s",
+    (path) => {
+      const root = fixture();
+      const base = commit(root);
+      write(root, "specs/001-example/spec.md");
+      write(root, path, "changed\n");
+      commit(root);
+      expect(detectTestScope(root, base, { pullRequestMergeRef: true })).toBe(true);
+    },
+  );
+
+  it("keeps workspace tests when a file moves into specs", () => {
+    const root = fixture();
+    write(root, "packages/core/src/agent.ts");
+    const base = commit(root);
+    mkdirSync(join(root, "specs/001-example"), { recursive: true });
+    renameSync(join(root, "packages/core/src/agent.ts"), join(root, "specs/001-example/agent.ts"));
+    commit(root);
+    expect(detectTestScope(root, base, { pullRequestMergeRef: true })).toBe(true);
+  });
+
+  it("keeps workspace tests when the change is empty or its base is unknown", () => {
+    const root = fixture();
+    const base = commit(root);
+    expect(detectTestScope(root, base, { pullRequestMergeRef: true })).toBe(true);
+    expect(detectTestScope(root, undefined, { pullRequestMergeRef: true })).toBe(true);
+    expect(detectTestScope(root, "f".repeat(40), { pullRequestMergeRef: true })).toBe(true);
+  });
+
+  it("writes the native and tests outputs with Node's built-in TypeScript support", () => {
     const root = fixture();
     const output = join(root, "github-output");
     const script = resolve(import.meta.dirname, "desktop-scope.ts");
@@ -333,7 +386,7 @@ describe("native desktop CI scope", () => {
       encoding: "utf8",
       env: { PATH: process.env.PATH, BASE_SHA: "", GITHUB_OUTPUT: output },
     });
-    expect(stdout).toBe("native=true\n");
+    expect(stdout).toBe("native=true\ntests=true\n");
     expect(readFileSync(output, "utf8")).toBe(stdout);
   });
 });

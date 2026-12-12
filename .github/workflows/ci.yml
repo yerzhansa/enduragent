@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       native: ${{ steps.scope.outputs.native }}
+      tests: ${{ steps.scope.outputs.tests }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
@@ -114,7 +115,7 @@ jobs:
 
   test-linux:
     needs: desktop-scope
-    if: ${{ always() }}
+    if: ${{ always() && needs.desktop-scope.outputs.tests != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -138,7 +139,7 @@ jobs:
         run: pnpm exec vitest run --shard=${{ matrix.shard }}/4
 
   test:
-    needs: [check, test-linux, policy-gate]
+    needs: [desktop-scope, check, test-linux, policy-gate]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -146,13 +147,20 @@ jobs:
       - name: Require consolidated Linux checks, parallel test shards, and PR policy gate
         env:
           EVENT_NAME: ${{ github.event_name }}
+          SCOPE_RESULT: ${{ needs.desktop-scope.result }}
+          TESTS_SCOPE: ${{ needs.desktop-scope.outputs.tests }}
           CHECK_RESULT: ${{ needs.check.result }}
           TEST_LINUX_RESULT: ${{ needs.test-linux.result }}
           POLICY_GATE_RESULT: ${{ needs.policy-gate.result }}
         run: |
-          printf 'event=%s\ncheck=%s\ntest-linux=%s\npolicy-gate=%s\n' "$EVENT_NAME" "$CHECK_RESULT" "$TEST_LINUX_RESULT" "$POLICY_GATE_RESULT"
+          printf 'event=%s\nscope=%s\ntests=%s\ncheck=%s\ntest-linux=%s\npolicy-gate=%s\n' "$EVENT_NAME" "$SCOPE_RESULT" "$TESTS_SCOPE" "$CHECK_RESULT" "$TEST_LINUX_RESULT" "$POLICY_GATE_RESULT"
+          test "$SCOPE_RESULT" = success
           test "$CHECK_RESULT" = success
-          test "$TEST_LINUX_RESULT" = success
+          if [ "$TESTS_SCOPE" = false ]; then
+            test "$TEST_LINUX_RESULT" = skipped
+          else
+            test "$TEST_LINUX_RESULT" = success
+          fi
           if [ "$EVENT_NAME" = pull_request ]; then
             test "$POLICY_GATE_RESULT" = success
           else
