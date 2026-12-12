@@ -1,0 +1,5 @@
+llm:
+  provider: anthropic
+  model: claude-sonnet-5
+session:
+  timezone: UTC

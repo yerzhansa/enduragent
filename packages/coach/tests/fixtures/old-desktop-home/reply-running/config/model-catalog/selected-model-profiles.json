@@ -1,0 +1,1 @@
+{"formatVersion":1,"profiles":[{"kind":"catalog","catalogRevision":12,"provider":"anthropic","model":"claude-sonnet-5","compatibilityProfile":"anthropic-ai-sdk-v1","contextWindowTokens":1000000,"imageInput":"supported","pricing":{"kind":"token-rates","inputUsdPerMillion":2,"outputUsdPerMillion":10,"cacheReadUsdPerMillion":0.2,"cacheWriteUsdPerMillion":2.5}}]}

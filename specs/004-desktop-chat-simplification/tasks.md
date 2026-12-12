@@ -21,7 +21,7 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 
 ### Part A: contract, feed and room in the frozen files
 
-- [ ] T001 BUILD Record three data folders with the code as it is now, with made-up content and dates in 1998: `waiting`, `reply-running` and `option-saved`. Save them in `packages/coach/tests/fixtures/old-desktop-home/` with the script `packages/coach/tests/helpers/record-old-desktop-home.ts`. Do this before any other task → FR-035 SC-004 (proof: T008, T046, T135)
+- [X] T001 BUILD Record three data folders with the code as it is now, with made-up content and dates in 1998: `waiting`, `reply-running` and `option-saved`. Save them in `packages/coach/tests/fixtures/old-desktop-home/` with the script `packages/coach/tests/helpers/record-old-desktop-home.ts`. Do this before any other task → FR-035 SC-004 (proof: T008, T046, T135)
 - [ ] T002 [P] TEST `packages/coach-contract/tests/desktop-chat-contract.test.ts`: each state and change parses, and an unknown field is refused → C-003
 - [ ] T003 [P] TEST `packages/coach-client/tests/chat-watch.test.ts`: one long request gets the state, the changes and the ticks → C-003
 - [ ] T004 [P] TEST `apps/desktop/tests/new-chat-switch.test.ts`: with the switch on chat.watch sends the state; with it off chat.watch and chat.act are refused; a window and a coach process with different switches: the request is refused in both directions and no message is sent → C-006
