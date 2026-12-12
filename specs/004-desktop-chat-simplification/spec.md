@@ -444,7 +444,7 @@ Measured on `4170a4773` with `wc -l`, in `apps/desktop-renderer/src`. The total 
 | Workout card (new) | 0 | 640 |
 | **Total** | **17,920** | **9,000** |
 
-- Moving code does not count as removing it. The coach process may grow by at most 1,500 lines for C-001 to C-003, not counting the ADR-0096 workout work. *(Assumed)*
+- Moving code does not count as removing it. The coach process may grow by at most 1,500 lines for C-001 to C-003, not counting the ADR-0096 work: the workout card, and the Plan Change check inside the reply. *(Assumed)*
 - No Chat file may be over the repository limit of 800 lines (`tools/check-code-quality.ts`), and none may have an entry in `tools/code-quality-baseline.json`.
 
 ### Design and model checks before building

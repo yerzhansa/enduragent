@@ -144,7 +144,7 @@ export interface OpenQuestion {
 }
 
 export interface WaitingCard {
-  readonly seq: number | null;                  // null: Plan creation, which has no entry
+  readonly seq: number | null;                  // where Review goes, see "The place of a card"
   readonly card: "workout" | "plan-change" | "today-choice" | "question" | "plan-creation"
     | "morning-check" | "missed-workout" | "sync-problem";
 }
@@ -169,7 +169,7 @@ export interface WorkoutCardItem {
   readonly change: "create" | "change" | "delete";                     // B24
   readonly before: WorkoutFacts | null;
   readonly after: WorkoutFacts | null;
-  readonly mismatch: string | null;                                    // FR-011
+  readonly mismatch: { readonly askedSeconds: number; readonly stepsSeconds: number } | null; // FR-011
   readonly sent: boolean;
 }
 
@@ -201,6 +201,13 @@ The window turns this into words and places. It never decides anything from it:
 - The reason on a waiting message comes from `sending`, `reply`, `stopped` and the link to the coach process. `no-ai` and `ai-refused` show in the conversation. A running reply, a stopped reply, the daily limit and a lost connection show in the text box frame (B10).
 - The notice is one pure function, `coach-chat/notice.ts`, of `sending`, `stopped`, the onboarding state and the link, in the order of FR-026.
 - The waiting line shows `waitingCards.length`, and **Review** opens the first one. If it is not on a loaded page, the window loads the page around its `seq`. The coach process counts, because an old Plan Change can be outside the loaded pages. It counts a workout, a Plan Change, a choice for today, a question, Plan creation, a morning check, a missed workout and a sync problem that has a button, while they are undecided and their day has not passed (FR-025, B13). A card that only informs, links or offers **Dismiss** does not count, so an expired workout does not. Setup and free-model cards do not count. An **Undo** counts only while it waits for approval.
+
+**The place of a card.** Two kinds of cards exist:
+
+- The workout card gets entries in the conversation, like the daily cards. `packages/coach-contract/src/coach-card.ts` has five card types today and none for a workout. Part A adds the card type `workout` with the id `card:workout:<setId>`, and the results `workout-sent` and `workout-canceled`. A result holds the name, date and duration of each workout and whether it was sent, because the set itself is gone when the next one starts. `card-records.ts`, `card-lines.ts` and `cards.ts` in `packages/coach/src/coach-timeline/` save them and write the line that the Coach reads.
+- A Plan Change and a choice for today have no entry of their own, and they do not get one. Their cards come from `state.plan`. Their time is the time in the change id, as today. The coach process gives `seq` as the number of the last entry at or before that time, or of the first entry when all are later. So **Review** loads the right page, and the window puts the card in its place by time. `seq` is null for Plan creation, which is always at the end, and for an empty conversation. A Plan Change needs no second copy that Delete history would have to keep in step.
+
+New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends.
 
 Older messages use today's `getTimelinePage` with the `before` and `around` anchors (FR-036). They are not part of the feed.
 
@@ -286,7 +293,11 @@ Version 4 of the file adds three things. Old files open as they do today. Before
 | Item kind `option` with `questionId` and `optionId` | The click on an option uses the same path |
 | `answersQuestionId` on a message, and `accepted` ids | Section 5 and the outbox |
 
-`kind: "slash-command"` is read as an ordinary message (FR-008). The branch that runs such an item alone, and holds it after a restart, goes away for `desktop` in `runQueue` (`packages/engine/src/index.ts`).
+The store writes version 4 only when a file holds one of these additions. Telegram, the command line and the old window never make one, so their files stay at version 3.
+
+The store keeps `kind: "slash-command"` as it is, because the other chats and the old window still use it. Only the new sender treats such an item as an ordinary message (FR-008).
+
+`releaseWithHold` in the store drops the claim when the AI refuses a turn, so the turn id is lost. `createChatQueueHolds` (`packages/engine/src/chat-queue-hold.ts`) calls it. For the new sender, `fail` there sets the claim to `waiting` and keeps the turn id. `beforeClaim` starts that claim again when its cause is gone. Other chats keep the old way.
 
 ### One message
 
@@ -328,7 +339,7 @@ The order is: a turn that goes again, then an option, then the oldest waiting me
 | Retry | The claim goes to `waiting` with the same turn id. If the AI or the limit blocks it, it waits and goes by itself. | FR-004, FR-006 |
 | Discard | The items of the claim go. The written part stays in the conversation. | FR-006 |
 | No AI | Items wait. Retry is off. Remove, Discard and Skip work. | `cards-never-block` |
-| Key, credit or model refused before any answer | The claim goes to `waiting` and the hold names the cause. It also does this after Retry, which is new: today a refused Retry needs another Retry. | `hold-ends-with-its-cause` |
+| Key, credit or model refused before any answer | The claim goes to `waiting`, keeps its turn id, and the hold names the cause. It also does this after Retry, which is new: today a refused Retry needs another Retry. | `hold-ends-with-its-cause` |
 | Daily limit, mode "stop" | Checked before the claim. Items wait, and the sender wakes at `opensAt`. | Edge case |
 | Rate limit, lost network, sign-in ended | Stopped, with Retry and Discard (B12). | FR-004 |
 
@@ -372,6 +383,8 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 | `resolve` takes `{setId, revision, press}`. The click names the version, so Chat needs no button token. Telegram and the terminal keep theirs. | FR-012 |
 | New presses `check-again` and `dismiss` for an uncertain set. Today it takes only cancel, and the app looks in intervals.icu only at a start. | Boards 3e, 3i |
 | `postedAt`, and the entry id `card:workout:<setId>` in the timeline | Delete history, FR-028 |
+| `requestedDurationSeconds`, the time that the athlete asked for, in the record | FR-011. Today `workout-change-set-tool.ts` adds up the steps and nothing keeps the request. The Coach fills a new tool field, only in the `review-card` mode. The tool of the terminal and the npm bot does not change. |
+| One event with the external id or the `uid` of a new workout means "sent" | Today the event must also have the same duration, load and steps, but intervals.icu may fill these in. See "Saving and not writing twice". |
 | A fixed `uid` for each new workout, and `upsertOnUid` when the app creates it | A late write updates the workout and does not make a second one. See "Saving and not writing twice". |
 | `service.ts` has 746 lines. Its send and recovery code moves to a new file first. | The limit of 800 lines |
 
@@ -407,7 +420,7 @@ stateDiagram-v2
 
 1. The turn commits the set, then the card entry is posted, then the turn is stored, then the queue claim closes. A quit between any two leaves a state that the start repairs: a set with no entry gets one, a decided set with no line gets one.
 2. Send checks the version, the account and the day. Then it saves `executing` with the workout that comes next, and only then writes. This is how `execute()` works today.
-3. A write has a recovery id. For a lost answer the app looks for it first: the external id for a new workout, the content for a change, "not found" for a delete. A new workout also has a fixed `uid`, and the app creates it with `upsertOnUid=true`. The intervals.icu API describes this as "Update event with matching uid instead of creating a new one". So a first write that arrives late should find the second one. A change and a delete name an event id, so they cannot make a second workout.
+3. A write has a recovery id. For a lost answer the app looks for it first. A new workout counts as sent when an event on its day has its external id or its `uid`, whatever the other fields say. `recoverRecords()` compares the whole event today, so it misses a workout whose steps, load or duration intervals.icu filled in. The `desktop` set turns the new rule, the fixed `uid` and `upsertOnUid` on with an option of `openWorkoutChangeSets`. The terminal and the npm bot keep their way (C-008). They have the same gap, but they never write again by themselves. For a change, the app compares only the name, the date and the description that it sent. For a delete, "not found" means done. A new workout also has a fixed `uid`, and the app creates it with `upsertOnUid=true`. The intervals.icu API describes this as "Update event with matching uid instead of creating a new one". So a first write that arrives late should find the second one. A change and a delete name an event id, so they cannot make a second workout.
 4. At a start, `executing` becomes uncertain. It never writes by itself. Today `recoverRecords()` also looks in intervals.icu at once; Chat does that in the background when there is a connection, and after a press.
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
@@ -566,9 +579,11 @@ The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 | `rpc.ts`, `rpc-server.ts`, `client.ts`, `composition.ts`, `delete-history.ts` | +120 |
 | **Total** | **1,460** of 1,500 |
 
+`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 40 free lines.
+
 The removed requests and `runCheck` should give back about 300 lines, so the real growth should be near 1,150. This is an estimate.
 
-ADR-0096 work, not counted there: `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 200, and the tool policy about 120.
+ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 200, and the tool policy about 120.
 
 Files over 800 lines are frozen at their size in `tools/code-quality-baseline.json`. `coach-agent.ts` (1,996), `rpc-server.ts` (2,038) and `plan-change-operations.ts` (868) are at their limit. `rpc.ts` (1,940 of 1,939) and `composition.ts` (1,701 of 1,681) are already over it on `main`. So the "+" lines above cannot go into these files. Each one first gives up at least as many lines to a new file. A changed file must also lose its other entries in that baseline, such as comments and non-null assertions.
 
@@ -639,4 +654,4 @@ ok        DesktopChatProgress.cfg: all rules on, no violation; 12970470 distinct
 
 The 28 rules were then taken out one at a time, in 29 runs. Each run broke the check that the model's table names. A separate second run of `DesktopChat.cfg` found the same number of states. The second file has smaller bounds, because TLC keeps the whole state graph to check what must happen in the end.
 
-Tests must cover what the model leaves out: the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. The live test checks it ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
+Tests must cover what the model leaves out: the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. A live duplicate check tests both cases before part D is merged ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
