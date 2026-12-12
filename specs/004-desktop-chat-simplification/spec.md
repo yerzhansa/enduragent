@@ -50,7 +50,7 @@ D-001 to D-016 are from ADR-0097. *(Assumed)* marks a default that the maintaine
 | D-015 | Chat is rebuilt from a small base and the old code is deleted. The coach process owns the chat. |
 | D-016 | The new Chat leaves out search, jump to a date and the side panel. |
 | D-017 | The Telegram bot that the desktop app runs keeps its own workout tools and its question before each write. The workout card is only for Chat. *(Assumed, from the spec review)* |
-| D-018 | The cost of the Plan Change check counts toward the daily spend limit. The app has no spend limit for one reply, and this spec does not add one. *(Assumed, from the spec review)* |
+| D-018 | The cost of the Plan Change check counts toward the daily spend limit. The app has no spend limit for one reply, and this spec does not add one. This makes "the turn's spend cap" in ADR-0096 decision 3 exact. *(Assumed, from the spec review)* |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -114,7 +114,7 @@ The athlete asks to change the active Plan. The Coach checks it during the same 
 2. **Given** an unclear request, **When** the check needs an answer, **Then** the Coach asks in the conversation, and the athlete answers in the normal text box.
 3. **Given** a Plan Change is already waiting, **When** the athlete asks for another, **Then** the Coach says that one is waiting, and no second card appears.
 4. **Given** a Plan Change and a workout card are both waiting, **When** the athlete decides one, **Then** the other stays.
-5. **Given** the check uses up the daily spend limit, **When** the reply ends, **Then** the reply and its card are complete, and the next message waits with the spend notice.
+5. **Given** the daily spend limit is set to stop the Coach and the check uses it up, **When** the reply ends, **Then** the reply and its card are complete, and the next message waits with the spend notice.
 6. **Given** Plan Changes are paused because the training data is old, **When** the athlete approves a waiting card, **Then** the card says why it cannot apply, and the notice place stays free for other notices.
 
 ---
@@ -152,7 +152,7 @@ The athlete opens the new version and sees the same conversation and Plan. They 
 1. **Given** a conversation and a Plan saved by the old Chat, **When** the athlete opens the new version, **Then** both are there (B21).
 2. **Given** a long conversation, **When** the athlete scrolls up, **Then** older messages load until the first one, and the view does not jump.
 3. **Given** the athlete is reading older messages, **When** a new message arrives, **Then** the view stays in place and "Jump to latest" shows.
-4. **Given** cards are waiting, **When** the athlete deletes everything, **Then** the messages and cards go, waiting workouts and questions are closed, and the Plan and Calendar stay the same.
+4. **Given** cards are waiting, **When** the athlete deletes everything, **Then** the messages and cards go, waiting workouts and questions are closed, and the Plan and Calendar stay the same. A Plan Change that waits for approval stays and can still be decided, as today.
 5. **Given** a workout is being sent, **When** the athlete deletes history, **Then** the app asks them to wait and deletes nothing.
 6. **Given** a workout card from today is waiting, **When** the athlete deletes messages older than 90 days, **Then** the card stays and can still be sent.
 7. **Given** the old version left a Plan Change check open in its separate answer box, **When** the new version opens, **Then** the check is closed, nothing shows for it, and a new Plan change request works.
@@ -269,10 +269,12 @@ Each rule below is *(Assumed)* unless it names a decision.
 - **A message that was already waiting when the question appeared:** it goes to the Coach as a normal message. It is not used as the answer, because the athlete had not seen the question. The question stays open.
 - **A long message or files while a question is open:** the message goes to the Coach as a normal message, whole and with its files, and the question is marked as answered by it. Today a typed answer is limited to 2,000 characters and has no files.
 - **Stop while the Coach prepares a workout:** the reply stops. No half-finished card stays.
+- **Stop during a Plan Change check:** the check ends, and no card appears. The check never runs longer than the reply may run.
+- **Stop, Retry or Discard after the reply already made a Plan Change or a question:** that card stays, and Retry does not make a second one.
 - **Stop while a workout is being sent to intervals.icu:** Stop ends only the Coach's reply. The send continues and its card shows the result.
 - **Window closed:** the coach process finishes the current reply and sends the waiting messages. The result shows when the window opens again.
 - **App quit during a reply:** at the next start the reply shows as stopped, with Retry and Discard. It does not start again by itself.
-- **Daily spend limit reached:** the message waits and the notice explains it. Cards that need no AI still work, including **Send to intervals.icu**.
+- **Daily spend limit reached, when the limit is set to stop the Coach:** the message waits and the notice explains it. It goes by itself on the next day, or when the athlete raises the limit or turns the stop off. When the limit only warns, nothing waits. Cards that need no AI still work, including **Send to intervals.icu**.
 - **No AI, or an AI key that fails:** messages wait, and the notice or card from ADR-0095 shows. They go by themselves when an AI works.
 - **The day of a waiting workout passes:** the card says so and cannot be sent.
 - **The connected intervals.icu account changes while a card waits:** the card cannot be sent to the new account.
@@ -288,7 +290,7 @@ Each rule below is *(Assumed)* unless it names a decision.
 - **FR-001**: The text box and Send MUST stay available while a Plan Change, a Coach Question, a workout card or Plan creation is open. Send is off only when there is nothing to send, or while an attached file is not ready.
 - **FR-002**: Every sent message MUST go to the Coach. No other part of the app may take it.
 - **FR-003**: A message that cannot go yet MUST show as waiting, with the reason. The athlete MUST be able to remove it until it goes.
-- **FR-004**: Waiting messages MUST go by themselves, in order, at most once each, including after a restart or a lost connection. There are two cases. If a message could not start (no AI, a key that fails, the daily spend limit), it waits and goes by itself when it can. If a reply started and then stopped or failed, later messages MUST wait until the athlete picks Retry or Discard.
+- **FR-004**: Waiting messages MUST go by themselves, in order, at most once each, including after a restart or a lost connection. There are two cases, as today. A message waits and goes by itself when there is no AI, when the AI refuses it because of the key, the credit or the model, or when the daily spend limit blocks it. After any other stop or failure, for example a rate limit or a lost network, later messages MUST wait until the athlete picks Retry or Discard.
 - **FR-005**: Stop MUST end the current reply. If the first try fails, a second press MUST try again.
 - **FR-006**: A stopped or failed reply MUST offer Retry and Discard. Retry MUST replace the stopped reply. Discard MUST let later messages go. With no AI connected, Retry is off, and Remove and Discard still work.
 - **FR-007**: Unsent text and attached files MUST survive a page change, a lost connection and a restart.
@@ -315,14 +317,14 @@ Each rule below is *(Assumed)* unless it names a decision.
 **Coach Questions**
 
 - **FR-021**: One click on an option MUST answer the question. With no AI connected, the options are off and Skip still works.
-- **FR-022**: A message sent while a question is open MUST be saved as the athlete's own answer. There MUST be no separate answer box (D-002).
+- **FR-022**: A message sent while a question is open MUST be saved as the athlete's own answer. There MUST be no separate answer box (D-002). It goes as one normal message with its files, the question is marked as answered by it, and the Coach MUST reply once.
 - **FR-023**: Number keys and Escape MUST act on a question only while the focus is inside its card. The card keeps today's Skip button, and Escape inside the card does the same. *(Assumed)*
 
 **The screen**
 
 - **FR-024**: Outside the conversation, Chat MUST show at most: the header, one waiting line, one notice, the text box (with files and waiting messages inside its frame), and the disclaimer (D-003). "Jump to latest" floats over the conversation and MUST NOT hide a message.
 - **FR-025**: The waiting line MUST count every card that waits for the athlete, and open the oldest one (D-012).
-- **FR-026**: The notice order MUST be: AI key problem, daily spend limit, Retry or Discard, free model, still connecting (D-011). It MUST be the same during Plan creation. Nothing else uses the notice place. Paused Plan Changes and a refused approval MUST show in the Plan Change card, or in the Coach's reply if there is no card. *(Assumed)*
+- **FR-026**: The notice order MUST be: AI key problem, daily spend limit, Retry or Discard, free model, still connecting (D-011). It MUST be the same during Plan creation. Nothing else uses the notice place. An error from one action, such as Stop or a card button, MUST show on that message, card or button. Paused Plan Changes and a refused approval MUST show in the Plan Change card, or in the Coach's reply if there is no card. *(Assumed)*
 - **FR-027**: Every Coach card that asks for action MUST use one style, with the main action first. A decided card MUST become one line (D-004).
 - **FR-028**: Cards and messages MUST show in time order. A new card MUST show within 2 seconds after it is created, while Chat is open *(Assumed; today it can take 15 seconds)*.
 - **FR-029**: Chat MUST follow the newest item, unless the athlete has scrolled up.
@@ -339,7 +341,7 @@ Each rule below is *(Assumed)* unless it names a decision.
 
 - **FR-035**: The new Chat MUST open data saved by the old version: messages, cards, waiting items, Plans, settings, unsent text and files. The one exception is a Plan Change check that waits in the old answer box: it MUST close at the first start. A Plan Change that waits for approval MUST stay.
 - **FR-036**: The athlete MUST be able to scroll back to the first message.
-- **FR-037**: Delete history MUST keep its three choices: older than 90 days, older than a year, and everything. It MUST remove the messages, cards, files and Undo in the chosen range, and nothing newer. An open question goes with its message, as today. Waiting workouts in the range MUST close (ADR-0096 decision 8). It MUST refuse while a reply runs, a message waits (as today), or a workout is being sent, and say which of these is the reason. The Plan, Calendar and unsent text MUST stay.
+- **FR-037**: Delete history MUST keep its three choices: older than 90 days, older than a year, and everything. It MUST remove the messages, cards, files and Undo in the chosen range, and nothing newer. An open question goes with its message, as today. Waiting workouts in the range MUST close (ADR-0096 decision 8). A Plan Change that waits for approval MUST stay visible, as today. It MUST refuse while a reply runs, a message waits (as today), or a workout is being sent, and say which of these is the reason. The coach process gives one reason for all of them today, so its answer must change. The Plan, Calendar and unsent text MUST stay.
 - **FR-038**: The Coach MUST still be able to look up old messages when it answers.
 
 **Calendar (Release 2)**
@@ -379,7 +381,7 @@ Each rule below is *(Assumed)* unless it names a decision.
 - **SC-005**: Every "Keep" row in [carry-over.md](carry-over.md) has a passing test that fails without the behavior.
 - **SC-006**: With 10,000 saved messages, the newest messages show within 1 second after the coach process is ready. *(Assumed)*
 - **SC-007**: Chat code meets the size limits below.
-- **SC-008**: With a Plan active, the coach eval (`tools/coach-eval`) sends 10 workout requests and 10 Plan change requests, in different words, to each model that it tests. At least 19 of 20 go to the right tool. The run stays inside the eval's own spend limit. *(Assumed)*
+- **SC-008**: With a Plan active, the coach eval (`tools/coach-eval`) sends 10 workout requests and 10 Plan change requests, in different words, to each model that it tests. At least 19 of 20 go to the right tool. This needs new eval work: an active Plan, and the desktop tools and prompt. It is a separate run with its own spend limit, which the maintainer sets before the first run. *(Assumed)*
 
 ### Release checks
 
@@ -389,7 +391,8 @@ Both releases need all of these, from D-008:
 2. Before and after videos of the main flows, and side-by-side screenshots against the design with every difference listed.
 3. One live test with a test workout on a maintainer's intervals.icu account: send it, check it there, delete it.
 4. All languages translated after the English text is final.
-5. The maintainer approves the release.
+5. Every success criterion for the release is met, the automated tests pass, the old Chat files are gone, and the combined TLC model passes with no rule switched off.
+6. The maintainer approves the release.
 
 ## Constraints from ADR-0097
 
