@@ -1460,7 +1460,10 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
     const watch = input.desktopChat?.watch((event) => {
       const serialized = chatWatchNotification(requestId, event);
       const bytes = Buffer.byteLength(serialized, "utf8");
-      if (state.unsentBytes + bytes > MAX_PAYLOAD_BYTES) return false;
+      if (state.unsentBytes + bytes > MAX_PAYLOAD_BYTES) {
+        if (state.unsentBytes > 0) void state.sendTail.then(() => watch?.drained());
+        return false;
+      }
       void enqueueSerialized(state, serialized);
       return true;
     });

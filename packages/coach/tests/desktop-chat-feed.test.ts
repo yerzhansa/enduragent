@@ -303,7 +303,8 @@ describe("the feed of the desktop Chat", () => {
     await settle(20_000);
     expect(again.events).toHaveLength(1);
     again.reads = true;
-    await settle(15_000);
+    again.watch.drained();
+    await settle();
     await h.turn("turn-4", "1998-03-03T09:07:00Z");
     await settle();
     expect(kinds(again.events)).toEqual(["state", "state", "items"]);
@@ -454,6 +455,7 @@ describe("the feed of the desktop Chat", () => {
       await settle();
       const counts = [attempts.mock.calls.length];
       for (const ms of [1_000, 2_000, 4_000, 8_000, 14_000, 1_000]) {
+        if (reads) window.watch.drained();
         await settle(ms);
         counts.push(attempts.mock.calls.length);
       }

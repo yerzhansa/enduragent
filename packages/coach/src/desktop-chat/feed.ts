@@ -16,6 +16,7 @@ const REST = ["day", "queue", "workout", "plan", "waiting-cards"] as const;
 export interface ChatWatch {
   readonly ended: Promise<ChatWatchResult>;
   end(ended: ChatWatchResult["ended"]): void;
+  drained(): void;
 }
 
 export interface ChatFeed {
@@ -150,6 +151,12 @@ function openWatch(
     changed(part: ChatPart) {
       hold(part);
       if (shown !== null) void run();
+    },
+    drained() {
+      if (failing || shown !== null) return;
+      retries = 0;
+      clearTimeout(readAgain);
+      void run();
     },
     tick() {
       if (shown !== null && !over) send({ kind: "tick", epoch, seq });

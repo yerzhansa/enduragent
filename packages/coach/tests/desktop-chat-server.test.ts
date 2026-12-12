@@ -24,9 +24,11 @@ describe("chat.watch in the server of the coach process", () => {
   let chat: DesktopChat;
   const watches: ReturnType<DesktopChat["watch"]>["ended"][] = [];
   let closed = false;
+  let refused = 0;
 
   beforeEach(async () => {
     closed = false;
+    refused = 0;
     watches.length = 0;
     h = await desktopChatPorts();
     chat = createDesktopChat(
@@ -39,7 +41,11 @@ describe("chat.watch in the server of the coach process", () => {
     const desktopChat: DesktopChat = {
       ...chat,
       watch(send) {
-        const opened = chat.watch(send);
+        const opened = chat.watch((event) => {
+          const sent = send(event);
+          refused = sent ? 0 : refused + 1;
+          return sent;
+        });
         watches.push(opened.ended);
         return opened;
       },
@@ -151,7 +157,7 @@ describe("chat.watch in the server of the coach process", () => {
     expect(Buffer.byteLength(JSON.stringify(first))).toBeLessThan(300_000);
   });
 
-  it("a window that does not read keeps its connection and gets the full state when it reads again", async () => {
+  it("a window that does not read keeps its connection and gets the full state as soon as it reads again", async () => {
     const socket = new WebSocket(server.url);
     const events: ChatWatchEvent[] = [];
     const closes: number[] = [];
@@ -173,20 +179,24 @@ describe("chat.watch in the server of the coach process", () => {
 
     socket.pause();
     const long = "Ride easy. ".repeat(4_000);
-    for (let n = 0; n < 120; n += 1) {
-      const at = new Date(Date.parse("1998-03-03T08:00:00Z") + n * 1_000).toISOString();
-      await h.turn(`turn-${n}`, at, "turn-completed", long);
+    let turns = 0;
+    while (refused < 3) {
+      if (refused === 0) {
+        turns += 1;
+        const at = new Date(Date.parse("1998-03-03T08:00:00Z") + turns * 1_000).toISOString();
+        await h.turn(`turn-${turns}`, at, "turn-completed", long);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    await new Promise((resolve) => setTimeout(resolve, 100));
     socket.resume();
     const lastText = () => {
       const state = events.filter((event) => event.kind === "state").at(-1);
       return state?.kind === "state" ? JSON.stringify(state.state.items.at(-1)) : "";
     };
-    await expect.poll(lastText, { timeout: 10_000 }).toContain("turn-119");
+    await expect.poll(lastText, { timeout: 1_500 }).toContain(`turn-${turns}`);
     const changes = events.filter((event) => event.kind === "change");
-    expect(changes.length).toBeLessThan(120);
+    expect(changes.length).toBeLessThan(turns);
     expect(closes).toEqual([]);
     socket.terminate();
-  }, 20_000);
+  }, 30_000);
 });
