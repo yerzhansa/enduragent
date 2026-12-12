@@ -31,6 +31,6 @@
 
 ## Notes
 
-- The three open items are on purpose. ADR-0097 D-015 is a decision about the code, so the spec has one section for it, "Constraints from ADR-0097", and SC-007 points to its size limits. FR-001 to FR-047 stay free of code.
+- The three open items are on purpose. ADR-0097 D-015 is a decision about the code, so the spec has one section for it, "Constraints from ADR-0097". SC-007 points to its size limits. SC-008 names the eval tool, and FR-046 names the usage events.
 - "Feature meets measurable outcomes" means that each outcome has a test path. Nothing is built yet.
 - ADR behaviors B1 to B21 and B24 each appear in an acceptance scenario. B22 and B23 were dropped with search (D-016).
