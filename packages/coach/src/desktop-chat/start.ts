@@ -1,3 +1,3 @@
 import type { DesktopChatPorts } from "./ports.js";
 
-export async function startDesktopChat(_ports: DesktopChatPorts): Promise<void> {}
+export const startDesktopChat = async (_ports: DesktopChatPorts): Promise<void> => undefined;
