@@ -575,6 +575,7 @@ export class CoachAgent {
         emitEvent({ type: "turn-start", turnId, chatId });
         let compactions = 0;
         const turnBudget = createTurnBudget(this.ports.now);
+        ctx.reply.limits = { signal: abortController.signal, budget: turnBudget };
         let flushHandled = conversation !== undefined;
         let { messages: history, lastMessageTime } = await this.chatStore.load(chatId);
 

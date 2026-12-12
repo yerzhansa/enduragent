@@ -40,14 +40,17 @@ describe("what the Coach reads in each chat", () => {
     { chat: "the npm bot", chatId: "73", input: {} },
     { chat: "a host with no card", chatId: "cli", input: { preparation: false } },
     { chat: "a Plan chat", chatId: "plan:1", input: { policy: desktopPolicy } },
-  ])("no tool text tells the athlete to type /plan or /feedback: $chat", async ({ chatId, input }) => {
-    const call = await coachCall(input, chatId);
-    const texts = await toolTexts(call);
-    expect(texts.length).toBeGreaterThan(0);
-    for (const [name, text] of [...texts, ["system", call.system ?? ""] as const]) {
-      expect(text, name).not.toMatch(/(?<![\w/])\/(?:plan|feedback)\b/u);
-    }
-  });
+  ])(
+    "no tool text tells the athlete to type /plan or /feedback: $chat",
+    async ({ chatId, input }) => {
+      const call = await coachCall(input, chatId);
+      const texts = await toolTexts(call);
+      expect(texts.length).toBeGreaterThan(0);
+      for (const [name, text] of [...texts, ["system", call.system ?? ""] as const]) {
+        expect(text, name).not.toMatch(/(?<![\w/])\/(?:plan|feedback)\b/u);
+      }
+    },
+  );
 
   it("points to Chat and Calendar when Plan creation cannot open here", async () => {
     const call = await coachCall({ policy: desktopPolicy }, "telegram:73");

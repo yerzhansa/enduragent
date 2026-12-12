@@ -29,6 +29,7 @@ import type { LedgerEventInput } from "./sport/ledger-event.js";
 import type { SourceProvenance } from "./provenance.js";
 import type { ClaudeWorkingAreaPort } from "./agent/claude-cli/working-area.js";
 import type { PlanCreationChange } from "./agent/plan-creation-tool.js";
+import type { TurnBudget } from "./agent/turn-budget.js";
 
 export type EngineDataSource = "platform" | "store";
 
@@ -422,6 +423,22 @@ export interface WorkoutToolPolicyPort {
   modeFor(chatId: string): WorkoutToolMode;
 }
 
+export type PlanChangeCheckResult =
+  | { readonly status: "card"; readonly changeId: string; readonly summary: string }
+  | { readonly status: "unclear"; readonly question: string }
+  | { readonly status: "not-possible"; readonly reason: string }
+  | { readonly status: "one-at-a-time"; readonly waitingTitle: string }
+  | { readonly status: "paused" | "no-plan" | "failed" };
+
+export interface PlanChangeInReplyPort {
+  check(input: {
+    readonly turnId: string;
+    readonly text: string;
+    readonly signal: AbortSignal;
+    readonly budget: TurnBudget;
+  }): Promise<PlanChangeCheckResult>;
+}
+
 export interface PlatformClientPort {
   readonly legacyClient: IntervalsClient | null;
   readonly athleteData: AthleteDataReaderPort | undefined;
@@ -608,6 +625,7 @@ export interface LanguageResolverPort {
 export interface EngineHostPorts {
   readonly workoutPreparation?: WorkoutPreparationPort;
   readonly workoutToolPolicy?: WorkoutToolPolicyPort;
+  readonly planChangeInReply?: PlanChangeInReplyPort;
   readonly config: EngineConfig;
   readonly language: LanguageResolverPort;
   readonly memory: MemoryStorePort;
