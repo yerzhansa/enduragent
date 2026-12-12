@@ -365,7 +365,7 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 | Change | Why |
 | --- | --- |
 | The account is empty until the first Send, then saved before the first write. Today the store path has the account id, and opening it needs intervals.icu. | FR-010, US 2.9: prepare with no key and no network |
-| The record stays when the account changes. It becomes `expired`, not hidden. | Board 3h |
+| The record stays when the account changes. The card shows as `expired`, not hidden. | Board 3h |
 | `resolve` takes `{setId, revision, press}`. The click names the version, so Chat needs no button token. Telegram and the terminal keep theirs. | FR-012 |
 | New presses `check-again` and `dismiss` for an uncertain set. Today it takes only cancel, and the app looks in intervals.icu only at a start. | Boards 3e, 3i |
 | `postedAt`, and the entry id `card:workout:<setId>` in the timeline | Delete history, FR-028 |
@@ -406,7 +406,7 @@ stateDiagram-v2
 4. At a start, `executing` becomes uncertain. It never writes by itself. Today `recoverRecords()` also looks in intervals.icu at once; Chat does that in the background when there is a connection, and after a press.
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
-7. At midnight, or when the account changes, a waiting set becomes `expired`. A set that is being sent finishes.
+7. `expired` is not saved. The card view computes it from the day and the account each time, so a revision that is rolled back after midnight is also expired. Send checks the same thing again. The feed sends the card again at midnight and after an account change. A set that is being sent finishes.
 
 Only one set waits. The service refuses a second `complete` while one is pending. A different workout needs `replace`, and the tool text says that the athlete must agree first.
 
@@ -645,10 +645,15 @@ B and C both change `coach-agent.ts`. Merge C first. The old window stays on the
 
 ## 12. What the model proves, and what tests must add
 
-The model has the rules above in one state machine, from a start with old data, with a quit or crash at any point. It has no rule switched off. Each rule was also taken out once, and TLC found the bug. See the [model's table](../../verification/models/verify-desktop-chat/SKILL.md).
+The model has the rules above in one state machine, from a start with old data, with a quit or crash at any point. It extends the ADR-0096 model, and no rule is switched off. Each rule was also taken out once, and TLC found the bug. See the [model's table](../../verification/models/verify-desktop-chat/SKILL.md).
 
 Results of `node verification/models/verify-desktop-chat/scripts/check.ts`:
 
-RESULTS
+```text
+ok        DesktopChat.cfg: all rules on, no violation; 186250117 distinct states, 1513082449 generated, depth 46
+ok        DesktopChatProgress.cfg: all rules on, no violation; 12970470 distinct states, 95381124 generated, depth 38
+```
+
+The 28 rules were then taken out one at a time, in 29 runs. Each run broke the check that the model's table names. A separate second run of `DesktopChat.cfg` found the same number of states. The second file has smaller bounds, because TLC keeps the whole state graph to check what must happen in the end.
 
 Tests must cover what the model leaves out: the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. The last one can still write a workout twice. No design in the app can rule it out, only make it rare: the app waits for the request to end or time out before it offers **Check and try again**.

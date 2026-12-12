@@ -102,7 +102,27 @@ Exit code `0`: the design holds with every rule on, and each planted fault was c
 - **Files and Plan creation steps.** They save fields and read nothing from Chat.
 - **A very late write.** After a lost answer, the model assumes that the write landed or never will before the athlete presses **Check and try again**. No probe can rule out a write that arrives after it.
 - **Time.** "Within 2 seconds" (FR-028) needs a test.
-- **Bounds.** Two messages, one question at a time, two workouts in a set, two versions of a card, two outside events in one run.
+- **Replace of a Plan ride.** FR-043 is Release 2.
+
+## Bounds
+
+| | Messages | Workouts in a set | Card versions | Outside events in one run |
+| --- | ---: | ---: | ---: | ---: |
+| `DesktopChat.cfg` | 2 | 2 | 2 | 2 |
+| `DesktopChatProgress.cfg` | 2 | 1 | 1 | 1 |
+
+An outside event is a quit, a changed AI, a changed spend limit, a passed day or changed account, a lost answer or change, a closed window, or Delete history. The whole run takes about half an hour. A run with one rule out takes seconds.
+
+## What it keeps from the ADR-0096 model
+
+| ADR-0096 check | Here |
+| --- | --- |
+| `ComposerAlwaysReachesCoach` | `TextBoxNeverLocks`, `WaitingGoes` |
+| `NoDeadEndCard` (the Plan Change answer box) | The states are gone. `OldCheckIsGone` closes the saved ones. |
+| `AtMostOneReviewCard`, `CardOnlyWhenActionable` | `OneWorkoutCard` |
+| `NoDuplicateWrite`, `NoUnreviewedWrite` | The same names, counted for each workout |
+| `DeleteHistoryLeavesNothingWaiting` | `NoHiddenWorkout` for the workout card. A waiting Plan Change now stays (FR-037), so `PlanChangeWaitsForTheAthlete` checks the opposite. |
+| `CustomNeverDeletesPlanRide` | Not here. Replace (FR-043) is Release 2, and its build part must extend this model. |
 
 ## When a rule breaks
 
