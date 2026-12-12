@@ -398,7 +398,8 @@ export interface WorkoutToolPolicyPort {
 }
 ```
 
-- `assembleCoachToolSets` in `coach-tool-sets.ts` builds one set for each mode. `toolSetForChat(sets, chatId)` picks it.
+- `coach-tool-assembly.ts` builds one set for each mode with `assembleCoachToolSets`. `toolsForChat(sets, chatId)` in `coach-tool-sets.ts` picks the set together with its rules text, once for each reply.
+- If the host gives no port for the review card, `review-card` works as `none`. If it gives no confirmation, `direct-with-confirmation` works as `none`. No mode falls back to a direct write.
 - `desktop` is always `review-card`, with or without a key. The desktop bot keeps its tools and `ConfirmationGate`. The npm package passes no policy and behaves as today.
 - The same mode picks the prompt text (`mutationGuidance` and `staticRuleBlocks` in `system-prompt.ts`) and the value for `templateHashForChat`. The three must not be chosen separately.
 - `composition.ts` sets no `workoutPreparation` today, and `requiresConfirmation` returns false for `desktop`. So the Coach's direct tools in Chat write at once today. The new mode takes them away. The desktop bot keeps its confirmation. A test fails if the `desktop` set has any tool from the `replacesTools` list (C-008).

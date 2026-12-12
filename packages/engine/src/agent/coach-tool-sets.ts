@@ -103,13 +103,14 @@ export type CoachToolModes =
     };
 
 export function toolsForChat(sets: CoachToolModes, chatId: string): ChatTools {
-  if (chatId.startsWith("plan:")) {
-    const { plan } = sets.kind === "same-for-all" ? sets : sets.modes.none;
-    return { tools: plan, rules: {}, preparation: undefined };
-  }
-  const { chat, rules, preparation } =
-    sets.kind === "same-for-all" ? sets : sets.modes[sets.policy.modeFor(chatId)];
-  return { tools: chat, rules, preparation };
+  const isPlan = chatId.startsWith("plan:");
+  const set =
+    sets.kind === "same-for-all" ? sets : sets.modes[isPlan ? "none" : sets.policy.modeFor(chatId)];
+  return {
+    tools: toolSetForChat(set, chatId),
+    rules: set.rules,
+    preparation: isPlan ? undefined : set.preparation,
+  };
 }
 
 export function assembledToolNames(sets: CoachToolModes): readonly string[] {
