@@ -417,6 +417,7 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 | New presses `check-again` and `dismiss` for an uncertain set. Today it takes only cancel, and the app looks in intervals.icu only at a start. | Boards 3e, 3i |
 | `postedAt`, the turn id of the reply that made the set, and the entry id `card:workout:<setId>` in the timeline | Delete history, FR-028, the place of the card |
 | `requestedDurationSeconds`, the time that the athlete asked for, in the record | FR-011. Today `workout-change-set-tool.ts` adds up the steps and nothing keeps the request. The Coach fills a new tool field, only in the `review-card` mode. The field is on a new cycling workout and on a change of a sent workout that has new steps. A strength workout needs none: its `durationMinutes` is already the time that the athlete asked for, and it has no steps to add up. The same is true for a change with no new steps. The tool of the terminal and the npm bot does not change. |
+| A preparation is named by the turn id and the attempt, and the record keeps the turn id of its last commit | Retry keeps the turn id. Today a stopped turn id is refused for ever, so Retry could never make a card. See "Retry of a workout request". |
 | One event with the external id or the `uid` of a new workout means "sent" | Today the event must also have the same duration, load and steps, but intervals.icu may fill these in. See "Saving and not writing twice". |
 | A fixed `uid` for each new workout, and `upsertOnUid` when the app creates it | A late write updates the workout and does not make a second one. See "Saving and not writing twice". |
 | `service.ts` has 746 lines. Its send and recovery code moves to a new file first. | The limit of 800 lines |
@@ -451,13 +452,20 @@ stateDiagram-v2
 
 **Saving and not writing twice.**
 
-1. The turn commits the set, then the turn is stored, then the card entry is posted, then the queue claim closes. A quit between any two leaves a state that the start repairs. A set with no entry gets one, unless its turn is stopped or waits to go again: then it gets one after Retry or Discard. A decided set with no line gets one.
+1. The turn commits the set, then the turn is stored, then the card entry is posted, then the queue claim closes. A quit between any two leaves a state that the start repairs. A set with no entry gets one, unless its turn is stopped or waits to go again: then it gets one after Retry or Discard. A decided set with no line gets one. The athlete can press **Send** or **Cancel** before the entry exists. Then the result is posted together with the entry, directly after it, and its time is never earlier than the time of the entry. If the set is still being sent, the result comes when the send ends, as always.
 2. Send checks the version, the account and the day. Then it saves `executing` with the workout that comes next, and only then writes. This is how `execute()` works today.
 3. A write has a recovery id. For a lost answer the app looks for it first. A new workout counts as sent when an event on its day has its external id or its `uid`, whatever the other fields say. `recoverRecords()` compares the whole event today, so it misses a workout whose steps, load or duration intervals.icu filled in. The `desktop` set turns the new rule, the fixed `uid` and `upsertOnUid` on with an option of `openWorkoutChangeSets`. The terminal and the npm bot keep their way (C-008). They have the same gap, but they never write again by themselves. For a change, the app compares every field that it sent: name, date, description, duration, training load and structure. It means the fields of the write itself, so also the duration and the description that the tool made from the steps. It does not compare a field that it did not send. The change counts as sent only when every sent field is the same. If one is different or missing, also when intervals.icu may have filled it in, the workout stays unsure. **Check and try again** looks at the event again, and one of three things is true. Every sent field is the same: it was sent. The event is still the version that the athlete reviewed: the change did not arrive, so the app writes it again. Anything else: the app writes nothing, because somebody may have changed the event, and the card stays unsure with **Dismiss**. For a delete, "not found" means done. A new workout also has a fixed `uid`, and the app creates it with `upsertOnUid=true`. The intervals.icu API describes this as "Update event with matching uid instead of creating a new one". So a first write that arrives late should find the second one. A change and a delete name an event id, so they cannot make a second workout.
 4. At a start, `executing` becomes uncertain. It never writes by itself. Today `recoverRecords()` also looks in intervals.icu at once; Chat does that in the background when there is a connection, and after a press.
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
 7. `expired` is not saved. The card view computes it from the day and the account each time, so a revision that is rolled back after midnight is also expired. Send checks the same thing again. The feed sends the card again at midnight and after an account change. A set that is being sent finishes.
+
+**Retry of a workout request.** Today `rollback()` in `service.ts` puts the turn id in `settledTurns` after Stop, a failure or a quit, and `prepare` then refuses that turn id for ever. Retry keeps the turn id, so for `desktop` the service looks at two things, in this order:
+
+1. Did this turn already commit a set, for example just before the app quit? Then `prepare` writes nothing and answers `prepared` with `alreadyMade: true`, so the Coach does not describe a new card. This also holds when the athlete already sent or canceled the set. There is no second card (EC-06).
+2. Is this attempt settled? `WorkoutPreparationTurns` in `packages/engine/src/agent/workout-preparation.ts` gives each run of a turn a new attempt id, and sends it with `prepare` and `settleTurn`. `settledTurns` holds the turn id with the attempt id. A late call of the stopped attempt is refused, and the new attempt can prepare. A late settle of the old attempt does not touch the new one.
+
+The terminal and the npm bot keep the turn id alone, as today (C-008).
 
 Only one set waits. The service refuses a second `complete` while one is pending. A different workout needs `replace`, and the tool text says that the athlete must agree first.
 
@@ -600,23 +608,29 @@ The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 
 | File | New lines, at most |
 | --- | ---: |
-| `packages/coach-contract/src/desktop-chat.ts` | 300 |
-| `packages/coach/src/desktop-chat/feed.ts` | 170 |
+| `packages/coach-contract/src/desktop-chat.ts` | 310 |
+| `packages/coach/src/desktop-chat/feed.ts` | 180 |
 | `packages/coach/src/desktop-chat/state.ts` | 200 |
 | `packages/coach/src/desktop-chat/sender.ts` | 130 |
 | `packages/coach/src/desktop-chat/actions.ts` | 190 |
-| `packages/coach/src/desktop-chat/waiting.ts` | 70 |
+| `packages/coach/src/desktop-chat/waiting.ts` | 85 |
+| `packages/coach/src/coach-timeline/sqlite-conversation-store.ts`: the two searches for the place of a Plan Change | +25 |
 | `packages/coach/src/desktop-chat/start.ts` | 80 |
 | `packages/core/src/agent/chat-queue-store.ts`, now 606: move the schemas to `chat-queue-record.ts` | +110 |
 | `packages/engine/src/index.ts`, `coach-agent.ts`, `coach-decision-tool.ts` | +90 |
 | `rpc.ts`, `rpc-server.ts`, `client.ts`, `composition.ts`, `delete-history.ts` | +120 |
-| **Total** | **1,460** of 1,500 |
+| Saved in part A: one case for the requests that send reply events | −50 |
+| **Total** | **1,470** of 1,500 |
 
-`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 40 free lines.
+The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,520.
 
-The removed requests and `runCheck` should give back about 300 lines, so the real growth should be near 1,150. This is an estimate.
+**The saving.** `rpc-server.ts` has the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeat the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` already share. When part A moves them to `chat-rpc.ts`, the two requests join that case. This takes out 56 lines; the plan counts 50. Part I removes these requests later, so it gives back less.
 
-ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the place of a Plan Change after the reply that checked it 60 (`planPlaces` in `desktop-chat.ts`, `waiting.ts` and `feed.ts`, the first named allowance in the test), the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 200, and the tool policy about 120.
+`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 30 free lines.
+
+The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,220. This is an estimate.
+
+ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 230, and the tool policy about 120.
 
 Files over 800 lines are frozen at their size in `tools/code-quality-baseline.json`. `coach-agent.ts` (1,996), `rpc-server.ts` (2,038) and `plan-change-operations.ts` (868) are at their limit. `rpc.ts` (1,940 of 1,939) and `composition.ts` (1,701 of 1,681) are already over it on `main`. So the "+" lines above cannot go into these files. Each one first gives up at least as many lines to a new file. A changed file must also lose its other entries in that baseline, such as comments and non-null assertions.
 
