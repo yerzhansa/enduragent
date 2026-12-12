@@ -1547,6 +1547,19 @@
       }
     }
   },
+  "feedback": {
+    "button": "Feedback",
+    "close": "Close",
+    "detail": "Goes to the {{product}} authors, not to your coach.",
+    "failed": "Couldn't send that note. It's still in the box — try again.",
+    "label": "Your note",
+    "placeholder": "What went wrong, or what would help?",
+    "send": "Send",
+    "sending": "Sending…",
+    "sent": "Thanks — we received your note.",
+    "title": "Send feedback",
+    "tooLong": "Keep your note to {{limit}} characters or fewer. Nothing was sent."
+  },
   "language": {
     "chooseTitle": "Choose your language",
     "continue": "Continue",

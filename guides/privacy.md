@@ -115,15 +115,17 @@ messages, memory, your chat ID, or your training data. Whoever runs the collecto
 on the spans. If the collector cannot be reached, the coach gives up on that batch after about two
 seconds and carries on, with a warning when it runs in a terminal.
 
-### /feedback
+### Feedback
 
-`/feedback` is opt-in. Nothing is sent unless you run the command with a note. Telegram and Desktop
-POST that note to `feedback.enduragent.icu`. The coach model does not receive this path. The stored
-fields are the trimmed note, the channel (`telegram` or `desktop`), a random submission UUID the app
-generated, and the time the mailbox received it. Training data, transcripts, credentials,
-intervals.icu athlete ids, ride files, the installation heartbeat UUID, IP address, and user-agent
-are not stored. Notes are not used to train a model and are not written to the heartbeat dataset.
-The operator deletes a note after reading, and in any case within twelve months.
+Feedback is opt-in. Nothing is sent unless you write a note and send it. In the Desktop app, choose
+**Feedback** in the sidebar, write your note and press **Send**. On Telegram, send `/feedback` with
+a note. Both POST the note to `feedback.enduragent.icu`. The coach model does not receive it, and
+the Desktop form sends no usage event. The stored fields are the trimmed note, the channel
+(`telegram` or `desktop`), a random submission UUID the app generated, and the time the mailbox
+received it. Training data, transcripts, credentials, intervals.icu athlete ids, ride files, the
+installation heartbeat UUID, IP address, and user-agent are not stored. Notes are not used to train
+a model and are not written to the heartbeat dataset. The operator deletes a note after reading, and
+in any case within twelve months.
 
 The heartbeat endpoint stores those four fields, a count, and the time the request was received for
 up to three months so the project can estimate active installations. Like any HTTPS service, its
