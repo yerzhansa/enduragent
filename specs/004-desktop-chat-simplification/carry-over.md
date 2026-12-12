@@ -11,7 +11,7 @@ These are 37 `fix` commits from 2026-11-20 to 2026-12-12 on `origin/main` `4170a
 | Fix | Behavior | Decision | Covered by |
 | --- | --- | --- | --- |
 | [#1489](https://github.com/yerzhansa/enduragent/pull/1489) | Waiting messages can be removed before an AI is connected | Keep | FR-003 |
-| [#1490](https://github.com/yerzhansa/enduragent/pull/1490) | Actions that need an AI are off until one is connected. Remove, Discard and Skip still work | Keep | FR-001, FR-003 |
+| [#1490](https://github.com/yerzhansa/enduragent/pull/1490) | Actions that need an AI are off until one is connected. Remove, Discard and Skip still work | Keep | FR-003, FR-006, FR-021 |
 | [#1479](https://github.com/yerzhansa/enduragent/pull/1479) | The text box grows, Send is off when empty, and a sixth file does not block the other 5 | Keep | FR-001, FR-033 |
 | [#1477](https://github.com/yerzhansa/enduragent/pull/1477) | The stopped notice sits above the text box. "Jump to latest" hides no messages | Keep | FR-024, FR-029 |
 | [#1465](https://github.com/yerzhansa/enduragent/pull/1465) | Text that starts with `/` reaches the Coach, also on Claude Code | Keep | FR-008 |
