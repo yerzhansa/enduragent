@@ -197,14 +197,13 @@ async function verifyWorkoutReply(input: {
     }
   }
 
-  if (!input.holdsText && !needsWorkoutCheck(input.context, input.result.text)) {
-    return {
-      kind: "continue",
-      result: input.result,
-      messages: input.messages,
-      tools: input.tools,
-    };
-  }
+  const unchanged: WorkoutReplyVerification = {
+    kind: "continue",
+    result: input.result,
+    messages: input.messages,
+    tools: input.tools,
+  };
+  if (!input.holdsText && !needsWorkoutCheck(input.context, input.result.text)) return unchanged;
   const assessment = await assessWorkoutPreparation({
     llm: input.llm,
     messages: input.messages,
@@ -219,13 +218,7 @@ async function verifyWorkoutReply(input: {
   input.signal.throwIfAborted();
   input.log.info("workout_preparation_assessment", { outcome: assessment.kind });
   if (assessment.kind === "assessment_failed") return protocolFailure();
-  if (assessment.kind === "no_preparation_required")
-    return {
-      kind: "continue",
-      result: input.result,
-      messages: input.messages,
-      tools: input.tools,
-    };
+  if (assessment.kind === "no_preparation_required") return unchanged;
   if (input.result.finishReason !== "stop") return failure();
   if (input.context.turnWrites.writesCommitted > 0) return failure();
 
@@ -259,17 +252,6 @@ async function verifyWorkoutReply(input: {
   input.log.info("workout_preparation_recovery", { outcome: recovered.kind });
   if (recovered.kind !== "prepared" || !completesStagedReply(result.finishReason)) return failure();
   return accepted(result, messages, tools);
-}
-
-function belowShownText(
-  shown: string,
-  reply: RecoveredText,
-  onTextDelta: (delta: string) => void,
-): RecoveredText {
-  if (reply.text === shown) return reply;
-  const added = shown.trim() === "" ? reply.text : `\n\n${reply.text}`;
-  onTextDelta(added);
-  return added === reply.text ? reply : { text: `${shown}${added}`, attributionBasis: "attempt" };
 }
 
 export async function resolveTurnReply(input: {
@@ -325,8 +307,13 @@ export async function resolveTurnReply(input: {
     tools = workoutReply.tools;
     finishReason = result.finishReason;
   }
-  const deliver = (shown: string, reply: RecoveredText): RecoveredText =>
-    input.holdsText ? reply : belowShownText(shown, reply, input.onTextDelta);
+  const deliver = (shown: string, reply: RecoveredText): RecoveredText => {
+    if (input.holdsText || reply.text === shown) return reply;
+    const isFirstText = shown.trim() === "";
+    const added = isFirstText ? reply.text : `\n\n${reply.text}`;
+    input.onTextDelta(added);
+    return isFirstText ? reply : { text: `${shown}${added}`, attributionBasis: "attempt" };
+  };
   if (workoutReply?.kind === "verified") {
     const recovered = deliver(input.text, workoutReply.reply);
     return { result, messages, tools, finishReason, recovered };
