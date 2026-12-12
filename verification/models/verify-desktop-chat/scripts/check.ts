@@ -1,0 +1,243 @@
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { availableParallelism, homedir, tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const modelDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "model", "chat");
+const MODULE = "DesktopChat";
+
+const TLC_VERSION = "1.7.4";
+const TLC_URL = `https://github.com/tlaplus/tlaplus/releases/download/v${TLC_VERSION}/tla2tools.jar`;
+const TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
+
+const DESIGN_CONFIGS = ["DesktopChat.cfg", "DesktopChatProgress.cfg"] as const;
+type DesignConfig = (typeof DESIGN_CONFIGS)[number];
+
+interface Fault {
+  readonly ruleOff: string;
+  readonly caughtBy: string;
+  readonly config?: DesignConfig;
+}
+
+const FAULTS: readonly Fault[] = [
+  { ruleOff: "accept-once", caughtBy: "RepliedAtMostOnce" },
+  { ruleOff: "answer-names-the-question", caughtBy: "AnswerHadSeenTheQuestion" },
+  { ruleOff: "one-reply-at-a-time", caughtBy: "OneReplyAtATime" },
+  { ruleOff: "go-in-order", caughtBy: "InOrder" },
+  { ruleOff: "close-stored-turns", caughtBy: "RepliedAtMostOnce" },
+  { ruleOff: "quit-means-stopped", caughtBy: "QuitNeverRestarts" },
+  {
+    ruleOff: "hold-ends-with-its-cause",
+    caughtBy: "WaitingGoes",
+    config: "DesktopChatProgress.cfg",
+  },
+  { ruleOff: "coach-process-sends", caughtBy: "WaitingGoes", config: "DesktopChatProgress.cfg" },
+  { ruleOff: "cards-never-block", caughtBy: "TextBoxNeverLocks" },
+  { ruleOff: "cards-never-block", caughtBy: "WaitingGoes", config: "DesktopChatProgress.cfg" },
+  { ruleOff: "only-the-answer-closes", caughtBy: "OnlyTheAnswerCloses" },
+  { ruleOff: "first-answer-counts", caughtBy: "OneAnswer" },
+  { ruleOff: "waiting-option-can-go", caughtBy: "DeleteIsNeverStuck" },
+  { ruleOff: "one-card-per-turn", caughtBy: "OneCardPerTurn" },
+  { ruleOff: "stop-ends-the-check", caughtBy: "CheckLivesInsideTheReply" },
+  { ruleOff: "stop-removes-half-cards", caughtBy: "NoHalfCard" },
+  { ruleOff: "commit-before-store", caughtBy: "StoredReplyHasItsCard" },
+  { ruleOff: "one-workout-card", caughtBy: "OneWorkoutCard" },
+  { ruleOff: "card-only-writes", caughtBy: "NoUnreviewedWrite" },
+  { ruleOff: "send-names-the-version", caughtBy: "NoUnreviewedWrite" },
+  { ruleOff: "probe-before-writing-again", caughtBy: "NoDuplicateWrite" },
+  { ruleOff: "expired-is-never-sent", caughtBy: "ExpiredIsNeverSent" },
+  { ruleOff: "unsure-can-close", caughtBy: "NoDeadEndCard" },
+  { ruleOff: "delete-waits", caughtBy: "NothingErasedUnanswered" },
+  { ruleOff: "delete-closes-workouts", caughtBy: "NoHiddenWorkout" },
+  { ruleOff: "delete-keeps-plan-change", caughtBy: "PlanChangeWaitsForTheAthlete" },
+  { ruleOff: "close-old-check", caughtBy: "OldCheckIsGone" },
+  { ruleOff: "count-the-changes", caughtBy: "WindowShowsTheTruth" },
+  { ruleOff: "approve-names-the-draft", caughtBy: "ApprovedDraftWasShown" },
+];
+
+type Outcome = "holds" | "breaks";
+
+interface TlcRun {
+  readonly outcome: Outcome;
+  readonly broken: string;
+  readonly generated: string;
+  readonly distinct: string;
+  readonly depth: string;
+  readonly output: string;
+}
+
+function parseOptions(argv: readonly string[]): {
+  readonly only: string | undefined;
+  readonly trace: boolean;
+} {
+  let only: string | undefined;
+  let trace = false;
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (argument === "--only") only = argv[++index];
+    else if (argument === "--trace") trace = true;
+    else throw new Error(`unknown argument ${argument}; use --only design|<rule> or --trace`);
+  }
+  return { only, trace };
+}
+
+async function tlaTools(): Promise<string> {
+  const configured = process.env.TLA2TOOLS;
+  const jar =
+    configured ?? join(homedir(), ".cache", "enduragent-verify", `tla2tools-${TLC_VERSION}.jar`);
+  if (!existsSync(jar)) {
+    if (configured !== undefined)
+      throw new Error(`TLA2TOOLS points at ${jar}, which does not exist`);
+    mkdirSync(dirname(jar), { recursive: true });
+    const response = await fetch(TLC_URL);
+    if (!response.ok)
+      throw new Error(`downloading TLC ${TLC_VERSION} failed: HTTP ${response.status}`);
+    writeFileSync(jar, Buffer.from(await response.arrayBuffer()));
+  }
+  const digest = createHash("sha256").update(readFileSync(jar)).digest("hex");
+  if (digest !== TLC_SHA256) throw new Error(`${jar} is not TLC ${TLC_VERSION} (sha256 ${digest})`);
+  return jar;
+}
+
+function javaBinary(): string {
+  const java = process.env.JAVA ?? "java";
+  if (spawnSync(java, ["-version"], { encoding: "utf8" }).status !== 0)
+    throw new Error(
+      `no Java runtime at "${java}"; install Java 11 or newer, or set JAVA to its java binary`,
+    );
+  return java;
+}
+
+function faultConfig(fault: Fault): string {
+  const design = readFileSync(join(modelDir, fault.config ?? "DesktopChat.cfg"), "utf8");
+  const [constants = "", checks = ""] = design.split("SPECIFICATION Spec");
+  const quoted = new RegExp(`"${fault.ruleOff}",?`);
+  if (!quoted.test(constants)) throw new Error(`no rule ${fault.ruleOff} in the design config`);
+  const rules = constants.replace(quoted, "").replace(/,(\s*\})/, "$1");
+  const invariants = checks.split("PROPERTIES")[0] ?? "";
+  const keyword = new RegExp(`^\\s+${fault.caughtBy}$`, "m").test(invariants)
+    ? "INVARIANT"
+    : "PROPERTY";
+  return `${rules}SPECIFICATION Spec\n${keyword} ${fault.caughtBy}\nCHECK_DEADLOCK FALSE\n`;
+}
+
+function brokenRule(output: string): string | undefined {
+  return (
+    /Invariant (\w+) is violated/.exec(output)?.[1] ??
+    /Action property (\w+) is violated/.exec(output)?.[1] ??
+    (output.includes("Temporal properties were violated") ? "a liveness property" : undefined)
+  );
+}
+
+function runTlc(
+  java: string,
+  jar: string,
+  dir: string,
+  config: string,
+  livenessCheck: "default" | "final",
+): TlcRun {
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(join(modelDir, `${MODULE}.tla`), join(dir, `${MODULE}.tla`));
+  writeFileSync(join(dir, `${MODULE}.cfg`), config);
+  const workers = String(Math.max(1, availableParallelism() - 4));
+  const result = spawnSync(
+    java,
+    [
+      "-Xmx24g",
+      "-XX:+UseParallelGC",
+      "-cp",
+      jar,
+      "tlc2.TLC",
+      "-workers",
+      workers,
+      "-cleanup",
+      "-lncheck",
+      livenessCheck,
+      "-metadir",
+      join(dir, "states"),
+      "-config",
+      `${MODULE}.cfg`,
+      `${MODULE}.tla`,
+    ],
+    { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  const output = `${result.stdout}${result.stderr}`;
+  const counts = [...output.matchAll(/([\d,]+) states generated.*?, ([\d,]+) distinct/g)].at(-1);
+  const broken = brokenRule(output);
+  if (
+    broken === undefined &&
+    !output.includes("Model checking completed. No error has been found.")
+  )
+    throw new Error(`TLC did not finish in ${dir}\n${output.slice(-3000)}`);
+  return {
+    outcome: broken === undefined ? "holds" : "breaks",
+    broken: broken ?? "",
+    generated: counts?.[1] ?? "?",
+    distinct: counts?.[2] ?? "?",
+    depth: /depth of the complete state graph search is (\d+)/.exec(output)?.[1] ?? "-",
+    output,
+  };
+}
+
+function traceOf(output: string): string {
+  const start = output.indexOf("State 1:");
+  const end = output.search(/\n\d+ states generated/);
+  return start < 0 ? output : output.slice(start, end < 0 ? undefined : end).trim();
+}
+
+function report(ok: boolean, name: string, expected: string, run: TlcRun): void {
+  process.stdout.write(
+    `${ok ? "ok      " : "MISMATCH"}  ${name}: ${expected}; ${run.distinct} distinct states, ${run.generated} generated, depth ${run.depth}\n`,
+  );
+}
+
+async function main(): Promise<void> {
+  const { only, trace } = parseOptions(process.argv.slice(2));
+  const java = javaBinary();
+  const jar = await tlaTools();
+  const workDir = mkdtempSync(join(tmpdir(), "desktop-chat-"));
+  const designs = only === undefined || only === "design" ? DESIGN_CONFIGS : [];
+  const faults = FAULTS.filter((fault) => only === undefined || fault.ruleOff === only);
+  if (designs.length + faults.length === 0) throw new Error(`nothing is named ${only}`);
+  let mismatches = 0;
+  for (const name of designs) {
+    const run = runTlc(
+      java,
+      jar,
+      join(workDir, name),
+      readFileSync(join(modelDir, name), "utf8"),
+      "final",
+    );
+    const ok = run.outcome === "holds";
+    if (!ok) mismatches += 1;
+    report(ok, name, ok ? "all rules on, no violation" : `${run.broken} is violated`, run);
+    if (!ok) process.stdout.write(`${traceOf(run.output)}\n`);
+  }
+  for (const fault of faults) {
+    const name = `${fault.ruleOff}-${fault.caughtBy}`;
+    const run = runTlc(java, jar, join(workDir, name), faultConfig(fault), "default");
+    const ok = run.outcome === "breaks";
+    if (!ok) mismatches += 1;
+    report(ok, `without ${fault.ruleOff}`, `${fault.caughtBy} ${run.outcome}`, run);
+    if (trace) process.stdout.write(`${traceOf(run.output)}\n\n`);
+  }
+  rmSync(workDir, { recursive: true, force: true });
+  process.stdout.write(
+    mismatches === 0
+      ? `\nTLC ${TLC_VERSION}: every result is the expected one.\n`
+      : `\n${mismatches} result(s) are not what the design expects.\n`,
+  );
+  if (mismatches > 0) process.exitCode = 1;
+}
+
+await main();
