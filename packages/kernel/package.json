@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
