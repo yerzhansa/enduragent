@@ -202,7 +202,7 @@ The parts differ from the first split in the architecture:
 
 | Part | Needs | Runs with | New window lines | New coach lines |
 | --- | --- | --- | ---: | ---: |
-| A | – | C, J | 0 | 820, and 120 * |
+| A | – | C, J | 0 | 830, and 60 * |
 | C | – | A, J | 0 | 150 * |
 | J | – | A, C | 200 ** | 0 |
 | B | A, C, J | D, E | 40 ** | 640 |
@@ -212,14 +212,14 @@ The parts differ from the first split in the architecture:
 | G | E, F | K, H | 2,040 | 0 |
 | K | D, F | G, H | 580 | 0 |
 | H | F | G, K | 2,900 | 0 |
-| I | G, K, H, J | – | −17,920 | about −300 |
+| I | G, K, H, J | – | −17,920 | about −250 |
 | L | I | – | 0 | 0 |
-| **Release 1** | | | **8,940 of 9,000** | **1,460 of 1,500** |
+| **Release 1** | | | **8,940 of 9,000** | **1,470 of 1,500** |
 | M, N | Release 1 | – | 60 | 350 * |
 
-\* Not in the 1,500. The limit covers C-001 to C-003. It leaves out ADR-0096 work: the workout card, its tools, and the Plan Change check in part E, with the place of its card after the reply (60 lines in part A). The spec now says so.
+\* Not in the 1,500. The limit covers C-001 to C-003. It leaves out ADR-0096 work: the workout card, its tools, and the Plan Change check in part E. The spec now says so. The place of a Plan Change in the conversation is C-003, so its 60 lines are in the 1,500. Part A saves 50 lines for them in `chat-rpc.ts` (architecture section 7).
 
-Only 40 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 300 lines back.
+Only 30 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
 
 \*\* Not Chat: the Feedback form and the Settings page.
 
@@ -557,7 +557,7 @@ The live duplicate check is separate and earlier: it runs before part D is merge
 | The Coach picks the wrong tool with the new rules text | The cases run in tests for free. The paid run comes before the release. If a model gets fewer than 19 of 20, change the text and run only that model again. |
 | A late write to intervals.icu | A fixed `uid`, `upsertOnUid`, look first by id, and the live duplicate check before part D is merged |
 | The maintainer's yes for that check comes late | Only D, K and then I wait. B, E, F, G and H go on. |
-| The coach process grows over 1,500 lines. Only 40 are free. | The growth test from part A on |
+| The coach process grows over 1,500 lines. Only 30 are free. | The growth test from part A on |
 | Usage events stop, because the sender does not run through the recorder | The test in part B counts `message_sent` and `coach_reply_finished` |
 | A warning in CI hides a failed check | The strict checks are in every pull request |
 | End-to-end tests that start the app again lose the saved AI key | Restart the coach process in the test and not the app, unless the test is about a quit. Those use a fixture with its own key store. |

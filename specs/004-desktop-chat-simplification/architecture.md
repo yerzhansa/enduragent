@@ -600,23 +600,29 @@ The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 
 | File | New lines, at most |
 | --- | ---: |
-| `packages/coach-contract/src/desktop-chat.ts` | 300 |
-| `packages/coach/src/desktop-chat/feed.ts` | 170 |
+| `packages/coach-contract/src/desktop-chat.ts` | 310 |
+| `packages/coach/src/desktop-chat/feed.ts` | 180 |
 | `packages/coach/src/desktop-chat/state.ts` | 200 |
 | `packages/coach/src/desktop-chat/sender.ts` | 130 |
 | `packages/coach/src/desktop-chat/actions.ts` | 190 |
-| `packages/coach/src/desktop-chat/waiting.ts` | 70 |
+| `packages/coach/src/desktop-chat/waiting.ts` | 85 |
+| `packages/coach/src/coach-timeline/sqlite-conversation-store.ts`: the two searches for the place of a Plan Change | +25 |
 | `packages/coach/src/desktop-chat/start.ts` | 80 |
 | `packages/core/src/agent/chat-queue-store.ts`, now 606: move the schemas to `chat-queue-record.ts` | +110 |
 | `packages/engine/src/index.ts`, `coach-agent.ts`, `coach-decision-tool.ts` | +90 |
 | `rpc.ts`, `rpc-server.ts`, `client.ts`, `composition.ts`, `delete-history.ts` | +120 |
-| **Total** | **1,460** of 1,500 |
+| Saved in part A: one case for the requests that send reply events | −50 |
+| **Total** | **1,470** of 1,500 |
 
-`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 40 free lines.
+The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,520.
 
-The removed requests and `runCheck` should give back about 300 lines, so the real growth should be near 1,150. This is an estimate.
+**The saving.** `rpc-server.ts` has the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeat the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` already share. When part A moves them to `chat-rpc.ts`, the two requests join that case. This takes out 56 lines; the plan counts 50. Part I removes these requests later, so it gives back less.
 
-ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the place of a Plan Change after the reply that checked it 60 (`planPlaces` in `desktop-chat.ts`, `waiting.ts` and `feed.ts`, the first named allowance in the test), the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 200, and the tool policy about 120.
+`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, and both `chat-rpc.ts` files. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so their new lines must fit in the row of `composition.ts` or in the 30 free lines.
+
+The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,220. This is an estimate.
+
+ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 200, and the tool policy about 120.
 
 Files over 800 lines are frozen at their size in `tools/code-quality-baseline.json`. `coach-agent.ts` (1,996), `rpc-server.ts` (2,038) and `plan-change-operations.ts` (868) are at their limit. `rpc.ts` (1,940 of 1,939) and `composition.ts` (1,701 of 1,681) are already over it on `main`. So the "+" lines above cannot go into these files. Each one first gives up at least as many lines to a new file. A changed file must also lose its other entries in that baseline, such as comments and non-null assertions.
 
