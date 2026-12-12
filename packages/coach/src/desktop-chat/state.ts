@@ -184,6 +184,10 @@ export function createChatStateReader(
         reply: replies.running(),
         ...(await parts.day()),
       };
+      const bytes = Buffer.byteLength(JSON.stringify(state));
+      if (bytes > STATE_LIMIT_BYTES) {
+        throw new Error(`The state of the Chat is too large: ${bytes} bytes.`);
+      }
       for (const kind of PARTS) state = { ...state, ...(await readPart(kind, state)) };
       return state;
     },

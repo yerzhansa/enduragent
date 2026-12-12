@@ -438,6 +438,20 @@ describe("the feed of the desktop Chat", () => {
     h.failures.length = 0;
   });
 
+  it("says that it could not load when the messages of the reply alone are too large", async () => {
+    const message = { messageId: "message-1", text: "x".repeat(600_000), attachments: [] };
+    h.now.reply = { ...REPLY, messages: [message, message] };
+    const window = open();
+    await settle(1_000);
+    expect(window.events).toEqual([{ kind: "failed" }, { kind: "failed" }]);
+    expect(h.failures.splice(0).map(String)).toEqual([
+      expect.stringMatching(/too large: 12\d{5} /u),
+    ]);
+    h.now.reply = null;
+    await settle(2_000);
+    expect(kinds(window.events).at(-1)).toBe("state");
+  });
+
   it("a later failed read sends nothing, and the next full state replaces the old one", async () => {
     const window = open();
     await settle();
