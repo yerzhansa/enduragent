@@ -273,7 +273,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 ### Part C: tools and rules for each chat
 
 - **Goal**: the engine picks the workout tools, the rules text and the template hash for each chat, from one mode. Nothing uses a new mode yet, so every chat works as today.
-- **Owns**: `packages/engine/src/agent/{coach-agent,coach-tool-assembly,coach-tool-sets,system-prompt,turn-context,plan-creation-tool}.ts`, `packages/engine/src/{host-ports,workout-change-sets}.ts`, `packages/sport-cycling/src/workout-change-set-tool.ts`, `tools/coach-eval/desktop-cases.ts`, `tools/coach-eval/desktop-run.ts`.
+- **Owns**: `packages/engine/src/agent/{coach-agent,coach-tool-assembly,coach-tool-sets,system-prompt,turn-context,plan-creation-tool}.ts`, `packages/engine/src/{host-ports,workout-change-sets}.ts`, `packages/sport-cycling/src/workout-change-set-tool.ts`, `tools/coach-eval/desktop-cases.ts`, `tools/coach-eval/desktop-eval.ts`, `tools/coach-eval/desktop-run.ts`.
 - **Deletes**: the sentence that says "with /plan".
 - **Boards**: none.
 - **Model rules**: the tool half of `NoUnreviewedWrite` (planted fault `card-only-writes`).
