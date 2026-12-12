@@ -20,7 +20,16 @@ const TLC_VERSION = "1.7.4";
 const TLC_URL = `https://github.com/tlaplus/tlaplus/releases/download/v${TLC_VERSION}/tla2tools.jar`;
 const TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
 
-const DESIGN_CONFIGS = ["DesktopChat.cfg", "DesktopChatProgress.cfg"] as const;
+const QUESTIONS = "DesktopChatQuestions.cfg";
+const PROGRESS = "DesktopChatProgress.cfg";
+const DESIGN_CONFIGS = ["DesktopChat.cfg", QUESTIONS, PROGRESS] as const;
+/** At most 16 GB. The safety runs keep their states outside the Java heap. */
+const SAFETY_MEMORY = [
+  "-Xmx5g",
+  "-XX:MaxDirectMemorySize=11g",
+  "-Dtlc2.tool.fp.FPSet.impl=tlc2.tool.fp.OffHeapDiskFPSet",
+] as const;
+const LIVENESS_MEMORY = ["-Xmx16g"] as const;
 type DesignConfig = (typeof DESIGN_CONFIGS)[number];
 
 interface Fault {
@@ -31,37 +40,53 @@ interface Fault {
 
 const FAULTS: readonly Fault[] = [
   { ruleOff: "accept-once", caughtBy: "RepliedAtMostOnce" },
+  { ruleOff: "removed-stays-removed", caughtBy: "RemovedStaysRemoved" },
+  { ruleOff: "window-keeps-the-remove", caughtBy: "RemoveArrives", config: PROGRESS },
   { ruleOff: "answer-names-the-question", caughtBy: "AnswerHadSeenTheQuestion" },
+  {
+    ruleOff: "answer-names-which-question",
+    caughtBy: "AnswerHadSeenTheQuestion",
+    config: QUESTIONS,
+  },
   { ruleOff: "one-reply-at-a-time", caughtBy: "OneReplyAtATime" },
   { ruleOff: "go-in-order", caughtBy: "InOrder" },
   { ruleOff: "close-stored-turns", caughtBy: "RepliedAtMostOnce" },
   { ruleOff: "quit-means-stopped", caughtBy: "QuitNeverRestarts" },
-  {
-    ruleOff: "hold-ends-with-its-cause",
-    caughtBy: "WaitingGoes",
-    config: "DesktopChatProgress.cfg",
-  },
-  { ruleOff: "coach-process-sends", caughtBy: "WaitingGoes", config: "DesktopChatProgress.cfg" },
-  { ruleOff: "cards-never-block", caughtBy: "TextBoxNeverLocks" },
-  { ruleOff: "cards-never-block", caughtBy: "WaitingGoes", config: "DesktopChatProgress.cfg" },
+  { ruleOff: "stopped-holds-the-queue", caughtBy: "StoppedHoldsTheQueue" },
+  { ruleOff: "stopped-waits-for-retry", caughtBy: "OnlyRetryRestarts" },
+  { ruleOff: "check-the-ai-again", caughtBy: "WaitingGoes", config: PROGRESS },
+  { ruleOff: "read-the-limit-again", caughtBy: "WaitingGoes", config: PROGRESS },
+  { ruleOff: "coach-process-sends", caughtBy: "WaitingGoes", config: PROGRESS },
+  { ruleOff: "cards-never-block", caughtBy: "WaitingGoes", config: PROGRESS },
   { ruleOff: "only-the-answer-closes", caughtBy: "OnlyTheAnswerCloses" },
   { ruleOff: "first-answer-counts", caughtBy: "OneAnswer" },
   { ruleOff: "waiting-option-can-go", caughtBy: "DeleteIsNeverStuck" },
   { ruleOff: "one-card-per-turn", caughtBy: "OneCardPerTurn" },
+  { ruleOff: "only-a-press-applies", caughtBy: "OnlyAPressApplies" },
   { ruleOff: "stop-ends-the-check", caughtBy: "CheckLivesInsideTheReply" },
+  { ruleOff: "check-has-a-limit", caughtBy: "EveryReplyEnds", config: PROGRESS },
   { ruleOff: "stop-removes-half-cards", caughtBy: "NoHalfCard" },
   { ruleOff: "commit-before-store", caughtBy: "StoredReplyHasItsCard" },
+  { ruleOff: "card-after-the-turn", caughtBy: "CardComesAfterItsReply" },
+  { ruleOff: "post-before-close", caughtBy: "NoHiddenWorkout" },
+  { ruleOff: "start-posts-the-card", caughtBy: "NoHiddenWorkout" },
+  { ruleOff: "leaving-posts-the-card", caughtBy: "NoHiddenWorkout" },
   { ruleOff: "one-workout-card", caughtBy: "OneWorkoutCard" },
   { ruleOff: "card-only-writes", caughtBy: "NoUnreviewedWrite" },
   { ruleOff: "send-names-the-version", caughtBy: "NoUnreviewedWrite" },
+  { ruleOff: "each-write-checks-the-account", caughtBy: "OnlyTheRightAccount" },
   { ruleOff: "probe-before-writing-again", caughtBy: "NoDuplicateWrite" },
+  { ruleOff: "sent-needs-an-answer", caughtBy: "SentIsTrue" },
+  { ruleOff: "send-needs-no-window", caughtBy: "EverySendEnds", config: PROGRESS },
   { ruleOff: "expired-is-never-sent", caughtBy: "ExpiredIsNeverSent" },
   { ruleOff: "unsure-can-close", caughtBy: "NoDeadEndCard" },
-  { ruleOff: "delete-waits", caughtBy: "NothingErasedUnanswered" },
+  { ruleOff: "delete-waits-for-messages", caughtBy: "NothingErasedUnanswered" },
+  { ruleOff: "delete-waits-for-options", caughtBy: "NothingErasedUnanswered" },
   { ruleOff: "delete-closes-workouts", caughtBy: "NoHiddenWorkout" },
   { ruleOff: "delete-keeps-plan-change", caughtBy: "PlanChangeWaitsForTheAthlete" },
   { ruleOff: "close-old-check", caughtBy: "OldCheckIsGone" },
   { ruleOff: "count-the-changes", caughtBy: "WindowShowsTheTruth" },
+  { ruleOff: "tick-shows-a-gap", caughtBy: "WindowCatchesUp", config: PROGRESS },
   { ruleOff: "approve-names-the-draft", caughtBy: "ApprovedDraftWasShown" },
 ];
 
@@ -86,7 +111,10 @@ function parseOptions(argv: readonly string[]): {
     const argument = argv[index];
     if (argument === "--only") only = argv[++index];
     else if (argument === "--trace") trace = true;
-    else throw new Error(`unknown argument ${argument}; use --only design|<rule> or --trace`);
+    else
+      throw new Error(
+        `unknown argument ${argument}; use --only design|faults|<config>|<rule> or --trace`,
+      );
   }
   return { only, trace };
 }
@@ -121,14 +149,13 @@ function javaBinary(): string {
 function faultConfig(fault: Fault): string {
   const design = readFileSync(join(modelDir, fault.config ?? "DesktopChat.cfg"), "utf8");
   const [constants = "", checks = ""] = design.split("SPECIFICATION Spec");
-  const quoted = new RegExp(`"${fault.ruleOff}",?`);
-  if (!quoted.test(constants)) throw new Error(`no rule ${fault.ruleOff} in the design config`);
-  const rules = constants.replace(quoted, "").replace(/,(\s*\})/, "$1");
+  const broken = constants.replace("Without = {}", `Without = {"${fault.ruleOff}"}`);
+  if (broken === constants) throw new Error("the design config takes a rule out");
+  const named = new RegExp(`^\\s+${fault.caughtBy}$`, "m");
+  if (!named.test(checks)) throw new Error(`the design config does not check ${fault.caughtBy}`);
   const invariants = checks.split("PROPERTIES")[0] ?? "";
-  const keyword = new RegExp(`^\\s+${fault.caughtBy}$`, "m").test(invariants)
-    ? "INVARIANT"
-    : "PROPERTY";
-  return `${rules}SPECIFICATION Spec\n${keyword} ${fault.caughtBy}\nCHECK_DEADLOCK FALSE\n`;
+  const keyword = named.test(invariants) ? "INVARIANT" : "PROPERTY";
+  return `${broken}SPECIFICATION Spec\n${keyword} ${fault.caughtBy}\nCHECK_DEADLOCK FALSE\n`;
 }
 
 function brokenRule(output: string): string | undefined {
@@ -145,15 +172,16 @@ function runTlc(
   dir: string,
   config: string,
   livenessCheck: "default" | "final",
+  memory: readonly string[],
 ): TlcRun {
   mkdirSync(dir, { recursive: true });
   copyFileSync(join(modelDir, `${MODULE}.tla`), join(dir, `${MODULE}.tla`));
   writeFileSync(join(dir, `${MODULE}.cfg`), config);
-  const workers = String(Math.max(1, availableParallelism() - 4));
+  const workers = String(Math.min(8, availableParallelism()));
   const result = spawnSync(
     java,
     [
-      "-Xmx24g",
+      ...memory,
       "-XX:+UseParallelGC",
       "-cp",
       jar,
@@ -206,8 +234,12 @@ async function main(): Promise<void> {
   const java = javaBinary();
   const jar = await tlaTools();
   const workDir = mkdtempSync(join(tmpdir(), "desktop-chat-"));
-  const designs = only === undefined || only === "design" ? DESIGN_CONFIGS : [];
-  const faults = FAULTS.filter((fault) => only === undefined || fault.ruleOff === only);
+  const designs = DESIGN_CONFIGS.filter(
+    (name) => only === undefined || only === "design" || only === name,
+  );
+  const faults = FAULTS.filter(
+    (fault) => only === undefined || only === "faults" || fault.ruleOff === only,
+  );
   if (designs.length + faults.length === 0) throw new Error(`nothing is named ${only}`);
   let mismatches = 0;
   for (const name of designs) {
@@ -217,6 +249,7 @@ async function main(): Promise<void> {
       join(workDir, name),
       readFileSync(join(modelDir, name), "utf8"),
       "final",
+      name === PROGRESS ? LIVENESS_MEMORY : SAFETY_MEMORY,
     );
     const ok = run.outcome === "holds";
     if (!ok) mismatches += 1;
@@ -225,7 +258,14 @@ async function main(): Promise<void> {
   }
   for (const fault of faults) {
     const name = `${fault.ruleOff}-${fault.caughtBy}`;
-    const run = runTlc(java, jar, join(workDir, name), faultConfig(fault), "default");
+    const run = runTlc(
+      java,
+      jar,
+      join(workDir, name),
+      faultConfig(fault),
+      "default",
+      LIVENESS_MEMORY,
+    );
     const ok = run.outcome === "breaks";
     if (!ok) mismatches += 1;
     report(ok, `without ${fault.ruleOff}`, `${fault.caughtBy} ${run.outcome}`, run);

@@ -378,11 +378,21 @@ Model: `WindowShowsTheTruth`, `WindowCatchesUp`.
 
 `FR-004` and board B10 want a message to wait while the connection is lost. The coach process cannot hold that message, so the window must. C-004 names this as its one exception:
 
-- It holds `{submissionId, text, attachmentIds, seenQuestionId}` in `localStorage`, in order.
+- It holds `{submissionId, text, attachmentIds, seenQuestionId, removed}` in `localStorage`, in order.
 - The window sends the first one, waits for "accepted", and removes it. After a lost answer it sends the same `submissionId` again.
 - The queue store keeps the last 200 accepted `submissionId` values, also when the queue is empty. Today the id is forgotten when the message leaves the queue (`enqueue` looks only at `items`), so a late repeat would send the message twice. Delete history keeps the list, because it holds only ids.
 
-Model: `RepliedAtMostOnce` fails without `accept-once`.
+**Remove wins.** The window cannot know if a message in the outbox was accepted, because the answer may be lost. So **Remove** on such a message hides it and sets `removed`, and the window keeps the entry. When there is a connection, it sends `remove` with the `submissionId`, also after a restart, until it gets an answer:
+
+| What the coach process has | What it does | Answer |
+| --- | --- | --- |
+| The message waits | Takes it out of the queue | `accepted` |
+| It never got the message | Puts the id in the list of accepted ids. A `send` that arrives later is answered `accepted` and puts nothing in the queue. | `accepted` |
+| Its reply already started | Nothing | `gone`. The window shows the message again, with its reply. |
+
+The last row is the same as for every **Remove** that comes too late (FR-003): with no connection, the coach process can start the reply before it hears of the Remove.
+
+Model: `RepliedAtMostOnce`, `RemovedStaysRemoved`, `RemoveArrives`.
 
 ## 3. Sending
 
@@ -427,9 +437,24 @@ stateDiagram-v2
 1. no reply runs in `desktop`;
 2. no turn is stopped;
 3. there is a waiting item;
-4. an AI is set, it did not refuse the last try, and the daily limit does not stop the Coach.
+4. an AI is set, the hold of a refused try is gone, and the daily limit does not stop the Coach.
 
 It is called after: a saved action, the end of a reply, the start of the coach process, a change of the AI or its access, the end of a sign-in, a change of the spend limit, and local midnight. It does not ask whether a window is open.
+
+**When the AI works again.** A refusal sets a hold, and no message goes while it is there. Today it clears only when the provider, model, address or key changes (`accessFingerprint` in `packages/coach/src/runtime-credential-configured.ts`). Many fixes change none of these:
+
+| Fix | Does the app see it? |
+| --- | --- |
+| Another provider, model or key | Yes, the fingerprint changes |
+| Credit added, or a higher limit, on the provider's page | No |
+| The provider turns the same key on again, or gives it access to the model | No |
+| A ChatGPT or Claude plan that gets the model again, or a sign-in with the same account | No. The fingerprint has the profile name, not the account. |
+
+A sign-in that ended is not in this list: it stops the reply, and the athlete presses **Retry** (B12). So `sender.ts` also has `recheck()`. It clears the hold and calls `wake()`. A refused try costs nothing. If the AI still refuses, the hold is back, with the same turn id. It is called:
+
+1. by the window, with `recheck-ai`, when it gets the focus or its first state while `sending` is `ai-refused`. This is the fast way for "Add credits", and it replaces `recheckOnReturn` in `ui/chat/Notice.tsx`;
+2. at the start of the coach process and at the end of a sign-in;
+3. every 30 minutes, while an item waits for this hold. This one needs no window, so the message goes also when nobody comes back (edge case "Window closed").
 
 These conditions cover everything that `canDrain` (`setupReady` in `state/onboarding-slice.ts`) checks today: an AI is the `no-ai` hold, and a broken key is the `ai-refused` hold. The language question needs no check, because the window has no text box before it is answered.
 
@@ -442,11 +467,11 @@ The order is: a turn that goes again, then an option, then the oldest waiting me
 | Retry | The claim goes to `waiting` with the same turn id. If the AI or the limit blocks it, it waits and goes by itself. | FR-004, FR-006 |
 | Discard | The items of the claim go. The written part stays in the conversation. | FR-006 |
 | No AI | Items wait. Retry is off. Remove, Discard and Skip work. | `cards-never-block` |
-| Key, credit or model refused before any answer | The claim goes to `waiting`, keeps its turn id, and the hold names the cause. It also does this after Retry, which is new: today a refused Retry needs another Retry. | `hold-ends-with-its-cause` |
-| Daily limit, mode "stop" | Checked before the claim. Items wait, and the sender wakes at `opensAt`. | Edge case |
-| Rate limit, lost network, sign-in ended | Stopped, with Retry and Discard (B12). | FR-004 |
+| Key, credit or model refused before any answer | The claim goes to `waiting`, keeps its turn id, and the hold names the cause. It also does this after Retry, which is new: today a refused Retry needs another Retry. | `check-the-ai-again` |
+| Daily limit, mode "stop" | Checked before the claim. Items wait, and the sender wakes at `opensAt`. | `read-the-limit-again` |
+| Rate limit, lost network, sign-in ended | Stopped, with Retry and Discard (B12). Nothing else starts a reply until then. | `stopped-holds-the-queue`, `stopped-waits-for-retry` |
 
-Model: `OneReplyAtATime`, `RepliedAtMostOnce`, `InOrder`, `WaitingGoes`, `QuitNeverRestarts`, `EveryReplyEnds`.
+Model: `OneReplyAtATime`, `RepliedAtMostOnce`, `InOrder`, `WaitingGoes`, `QuitNeverRestarts`, `StoppedHoldsTheQueue`, `OnlyRetryRestarts`, `EveryReplyEnds`.
 
 ### Who else writes to this conversation
 
@@ -485,8 +510,9 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 
 | Change | Why |
 | --- | --- |
-| The account is empty until the first Send, then saved before the first write. Today the store path has the account id, and opening it needs intervals.icu. | FR-010, US 2.9: prepare with no key and no network |
+| The account is in the record. `prepare` saves it when intervals.icu answers. If it does not, the record has no account, and the first Send saves the one that is connected then, before the first write. Today the store path has the account id, and opening it needs intervals.icu. | FR-010, US 2.9: prepare with no key and no network. A card that was made for one account and never sent must not go to another one (edge case). |
 | The record stays when the account changes. The card shows as `expired`, not hidden. | Board 3h |
+| The account is checked before each write, not only at Send. See "Saving and not writing twice". | Edge case: the account changes between two writes |
 | `resolve` takes `{setId, revision, press}`. The click names the version, so Chat needs no button token. Telegram and the terminal keep theirs. | FR-012 |
 | New presses `check-again` and `dismiss` for an uncertain set. Today it takes only cancel, and the app looks in intervals.icu only at a start. | Boards 3e, 3i |
 | `postedAt`, the turn id of the reply that made the set, and the entry id `card:workout:<setId>` in the timeline | Delete history, FR-028, the place of the card |
@@ -498,7 +524,7 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 
 Changing or deleting a sent workout needs the workout as it is now, so the Coach can prepare it only while intervals.icu answers. Creating one needs nothing.
 
-The service lives beside the config bundle, not in it. A config change builds a new bundle (`runtime-bundle.ts`), and a running write must not depend on it. It takes the live client for each call.
+The service lives beside the config bundle, not in it. A config change builds a new bundle (`runtime-bundle.ts`), and a running write must not depend on it. It takes the live client once for each write: it reads the account of that client and then writes with the same client.
 
 ```mermaid
 stateDiagram-v2
@@ -510,7 +536,7 @@ stateDiagram-v2
   Ready --> Sending: Send, with the version on the screen
   Sending --> Ready: the day changed, no key, or no network
   Sending --> Sent: every write confirmed
-  Sending --> Partial: a write was refused
+  Sending --> Partial: a write was refused, or the account changed
   Sending --> Unsure: an answer was lost, or the app quit
   Partial --> Sending: Retry remaining
   Unsure --> Sending: Check and try again, look first
@@ -526,8 +552,8 @@ stateDiagram-v2
 
 **Saving and not writing twice.**
 
-1. The turn commits the set, then the turn is stored, then the card entry is posted, then the queue claim closes. A quit between any two leaves a state that the start repairs. A set with no entry gets one, unless its turn is stopped or waits to go again: then it gets one after Retry or Discard. A decided set with no line gets one. The athlete can press **Send** or **Cancel** before the entry exists. Then the result is posted together with the entry, directly after it, and its time is never earlier than the time of the entry. If the set is still being sent, the result comes when the send ends, as always.
-2. Send checks the version, the account and the day. Then it saves `executing` with the workout that comes next, and only then writes. This is how `execute()` works today.
+1. The turn commits the set, then the turn is stored, then the card entry is posted, then the queue claim closes. A quit between any two leaves a state that the start repairs. A set with no entry gets one, unless its turn is stopped or waits to go again: then it gets one after Retry, or when the athlete leaves the turn with Discard, **Remove** or **Skip**. A decided set with no line gets one. The athlete can press **Send** or **Cancel** before the entry exists. Then the result is posted together with the entry, directly after it, and its time is never earlier than the time of the entry. If the set is still being sent, the result comes when the send ends, as always.
+2. Send checks the version, the account and the day. Then it saves `executing` with the workout that comes next, and only then writes. This is how `execute()` works today. New: before each write it takes the live client, reads its account and compares it with the record. If it is another account, it writes nothing more and saves the set as `retry-ready`. What was sent stays marked as sent, and the rest shows as `expired`, because the account is different. If the athlete connects the first account again, **Retry remaining** is back. The look for a lost answer, at a start and after **Check and try again**, does the same check first: another account would say "not there", and the app would write a second time.
 3. A write has a recovery id. For a lost answer the app looks for it first. A new workout counts as sent when an event on its day has its external id or its `uid`, whatever the other fields say. `recoverRecords()` compares the whole event today, so it misses a workout whose steps, load or duration intervals.icu filled in. The `desktop` set turns the new rule, the fixed `uid` and `upsertOnUid` on with an option of `openWorkoutChangeSets`. The terminal and the npm bot keep their way (C-008). They have the same gap, but they never write again by themselves. For a change, the app compares every field that it sent: name, date, description, duration, training load and structure. It means the fields of the write itself, so also the duration and the description that the tool made from the steps. It does not compare a field that it did not send. The change counts as sent only when every sent field is the same. If one is different or missing, also when intervals.icu may have filled it in, the workout stays unsure. **Check and try again** looks at the event again, and one of three things is true. Every sent field is the same: it was sent. The event is still the version that the athlete reviewed: the change did not arrive, so the app writes it again. Anything else: the app writes nothing, because somebody may have changed the event, and the card stays unsure with **Dismiss**. For a delete, "not found" means done. A new workout also has a fixed `uid`, and the app creates it with `upsertOnUid=true`. The intervals.icu API describes this as "Update event with matching uid instead of creating a new one". So a first write that arrives late should find the second one. A change and a delete name an event id, so they cannot make a second workout.
 4. At a start, `executing` becomes uncertain. It never writes by itself. Today `recoverRecords()` also looks in intervals.icu at once; Chat does that in the background when there is a connection, and after a press.
 5. A second click finds another state or another version and gets `gone` or `changed`.
@@ -543,7 +569,7 @@ The terminal and the npm bot keep the turn id alone, as today (C-008).
 
 Only one set waits. The service refuses a second `complete` while one is pending. A different workout needs `replace`, and the tool text says that the athlete must agree first.
 
-Model: `NoUnreviewedWrite`, `NoDuplicateWrite`, `SentIsTrue`, `OneWorkoutCard`, `NoHalfCard`, `StoredReplyHasItsCard`, `ExpiredIsNeverSent`, `NoDeadEndCard`, `EverySendEnds`.
+Model: `NoUnreviewedWrite`, `NoDuplicateWrite`, `SentIsTrue`, `OneWorkoutCard`, `NoHalfCard`, `StoredReplyHasItsCard`, `CardComesAfterItsReply`, `NoHiddenWorkout`, `ExpiredIsNeverSent`, `OnlyTheRightAccount`, `NoDeadEndCard`, `EverySendEnds`.
 
 **Events.** The set store of `desktop` gets its own `onDecision`, which records `workout_review_*` and not `change_set_decided` (FR-046).
 
@@ -580,7 +606,7 @@ export type PlanChangeCheckResult =
 
 A Plan Change that is paused by old training data stays on its card. The feed sends `changesPaused` with the Plan, so **Apply** is on again after a sync. If the sync changed the Plan, the card closes as "your Plan changed first" (B31).
 
-Model: `CheckLivesInsideTheReply`, `OneCardPerTurn`, `PlanChangeWaitsForTheAthlete`.
+Model: `CheckLivesInsideTheReply`, `OneCardPerTurn`, `PlanChangeWaitsForTheAthlete`, `OnlyAPressApplies`.
 
 ### Coach Question
 
@@ -601,6 +627,7 @@ stateDiagram-v2
 - **A typed answer.** `send` carries `seenQuestionId`, the question that was on the screen. If it is still open and nothing answers it yet, the item gets `answersQuestionId`. When the item is claimed, a `decision-answered` record with the new answer kind `message` and the message id is saved before the AI call. It starts no continuation. The message itself is the next turn, so there is one reply. It has no length limit of its own and keeps its files.
 - A message that was sent before the question showed has no `seenQuestionId` or an older one. It goes as a normal message and the question stays open.
 - **An option.** The click adds an `option` item. Its turn is today's continuation (`continueCoachDecision`), started by the sender. No AI: the options are off.
+- One question at a time. The question tool refuses while a question is open or its option waits. The reply to an option can ask the next question.
 - The first answer counts. An option click after a typed answer, and the reverse, gets `gone` or becomes a normal message.
 - The model sees the question and then the athlete's message. The question tool call gets a short result, "answered in the next message", so the history stays valid for the provider.
 
@@ -706,6 +733,17 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 
 `packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, `plan.ts`, both `chat-rpc.ts` files, and each file that has a few lines of the feed or its connection: `wiring.ts`, `attachment-composer-operations.ts`, `serve.ts`, `local-runner.ts`, `runtime-bundle.ts`, `call-timeouts.ts` and the `index.ts` of the contract. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. Part A owns the test and every allowance. Parts D and E change no file on the list, because part A connects their modules, so they need no allowance and do not change the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so the total is over the plan: 1,116 now, and 1,726 after part B (`plan.md`).
 
+**The recheck and Remove** (section 3 and "The outbox") came after the table. They add 30 lines in part B. The size test counts 26 of them:
+
+| File | Lines |
+| --- | ---: |
+| `sender.ts`: `recheck()` with its timer, and its calls at the start and after a sign-in | 14 |
+| `actions.ts`: `recheck-ai`, and Remove by submission id | 5 |
+| `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
+| `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
+
+This is more than the lines that are free after part A. So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The total is then 1,496 of 1,500. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
+
 The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,220. This is an estimate.
 
 ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 230, and the tool policy about 120.
@@ -748,7 +786,9 @@ Files over 800 lines are frozen at their size in `tools/code-quality-baseline.js
 
 **SPEC_CONFLICT**: none. The one conflict, the outbox against C-004, is solved: C-004 now names it as its exception.
 
-**DESIGN_DELTA**: none open. The boards now answer the four that this file had:
+**DESIGN_DELTA**: one is open. A set can be sent in part when the athlete connects another intervals.icu account. Board 3d shows a set that was sent in part, with **Retry remaining**. Board 3h shows one workout of another account, with "this workout can't be sent" and **Dismiss**. No board shows both at once. The same is true for a set that was sent in part when the day of the rest passed (3k). Part K needs the text for the rest of such a set.
+
+The boards now answer the four that this file had before:
 
 | Gap | Answer |
 | --- | --- |
@@ -768,15 +808,18 @@ The parts, their order, their files and their tests are in [plan.md](plan.md#bui
 
 ## 12. What the model proves, and what tests must add
 
-The model has the rules above in one state machine, from a start with old data, with a quit or crash at any point. It extends the ADR-0096 model, and no rule is switched off. Each rule was also taken out once, and TLC found the bug. See the [model's table](../../verification/models/verify-desktop-chat/SKILL.md).
+The model has the rules above in one state machine, from a start with old data, with a quit or crash at any point. It extends the ADR-0096 model. Its [`SKILL.md`](../../verification/models/verify-desktop-chat/SKILL.md) has one table: each property, the spec rule that it checks, and the design rules that were taken out to show that it can break. A property that is not in that table is not checked.
 
-Results of `node verification/models/verify-desktop-chat/scripts/check.ts`:
+The first version of this model hid two mistakes in the design. It let the app notice every fix of the AI, and it did not let the account change while a set was being sent. Both can now happen in the model, and the design has a rule for each.
+
+Results with no rule taken out, TLC 1.7.4, one run for each configuration:
 
 ```text
-ok        DesktopChat.cfg: all rules on, no violation; 186250117 distinct states, 1513082449 generated, depth 46
-ok        DesktopChatProgress.cfg: all rules on, no violation; 12970470 distinct states, 95381124 generated, depth 38
+DesktopChatQuestions.cfg: no violation; 936401263 states generated, 105832235 distinct, depth 43
+DesktopChat.cfg: not finished yet
+DesktopChatProgress.cfg: not finished yet
 ```
 
-The 28 rules were then taken out one at a time, in 29 runs. Each run broke the check that the model's table names. A separate second run of `DesktopChat.cfg` found the same number of states. The second file has smaller bounds, because TLC keeps the whole state graph to check what must happen in the end.
+Then each of the 45 rules was taken out alone, and each time the property in the table broke.
 
-Tests must cover what the model leaves out: the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. A live duplicate check tests both cases before part D is merged ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
+Tests must cover what the model leaves out: the text box (FR-001), how fast the app sees that the AI works again, the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. A live duplicate check tests both cases before part D is merged ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).

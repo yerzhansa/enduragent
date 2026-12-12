@@ -19,7 +19,7 @@ node verification/models/verify-desktop-chat/scripts/check.ts
 
 ```sh
 node verification/models/verify-desktop-chat/scripts/check.ts --only design
-node verification/models/verify-desktop-chat/scripts/check.ts --only delete-waits --trace
+node verification/models/verify-desktop-chat/scripts/check.ts --only delete-waits-for-options --trace
 ```
 
 It needs Java 11 or newer (`JAVA` can point at it). TLC is downloaded once to `~/.cache/enduragent-verify/`, or set `TLA2TOOLS`.
@@ -28,96 +28,82 @@ Exit code `0`: the design holds with every rule on, and each planted fault was c
 
 ## What it checks
 
-`DesktopChat.cfg` has every rule on and checks what must always be true. `DesktopChatProgress.cfg` has every rule on and checks what must happen in the end, with smaller bounds, because TLC keeps the whole graph for that.
+Every configuration has every rule on (`Without = {}`).
 
-| Rule checked | Plain meaning | Spec 004 |
-| --- | --- | --- |
-| `TextBoxNeverLocks` | The athlete can always send the next message | FR-001, FR-002, C-005 |
-| `OneReplyAtATime` | One sender, one reply | C-002 |
-| `RepliedAtMostOnce` | No message gets two replies, also after a lost answer or a restart | FR-004, SC-001 |
-| `InOrder` | Messages go in the order they were written | FR-004 |
-| `WaitingGoes` | A waiting message goes by itself when it can, with the window open or closed | FR-004, SC-001 |
-| `QuitNeverRestarts` | A reply that a quit stopped waits for Retry or Discard | FR-006, edge case |
-| `EveryReplyEnds` | No reply runs for ever | FR-005, FR-017 |
-| `OnlyTheAnswerCloses` | An earlier message never closes the question | FR-022, edge case |
-| `AnswerHadSeenTheQuestion` | A message is the answer only if the question was on the screen | FR-022, edge case |
-| `OneAnswer` | A question has one answer and one reply | FR-021, FR-022, edge case |
-| `OneCardPerTurn` | Retry makes no second card or question | Edge case |
-| `CheckLivesInsideTheReply` | Stop ends the Plan Change check, and no card comes later | FR-017, edge case |
-| `PlanChangeWaitsForTheAthlete` | Only a decision or a changed Plan ends a waiting Plan Change | FR-018, FR-037 |
-| `NoHalfCard` | Stop leaves no half-finished workout card | Edge case |
-| `StoredReplyHasItsCard` | A stored reply that announces a card has it | FR-015 |
-| `OneWorkoutCard` | At most one workout card waits | FR-013 |
-| `NoUnreviewedWrite` | Every write has a click on the version on the screen | FR-010, FR-012, SC-002 |
-| `NoDuplicateWrite` | No workout is written twice | FR-012, SC-002 |
-| `SentIsTrue` | The card never says sent for a workout that is not there | FR-014 |
-| `ExpiredIsNeverSent` | A card for a passed day or another account is only dismissed | FR-030, edge cases |
-| `NoDeadEndCard` | Every open card can be closed | FR-014 |
-| `EverySendEnds` | "Sending…" always ends | FR-014 |
-| `NothingErasedUnanswered` | Delete history never erases a message that waits | FR-037 |
-| `DeleteIsNeverStuck` | While a message or an option blocks Delete history, the athlete can clear it | FR-003, FR-006, FR-037 |
-| `NoHiddenWorkout` | No workout waits or is sent after its card was deleted | FR-037 |
-| `OldCheckIsGone` | The old answer-box check is closed after the first start | FR-035 |
-| `ApprovedDraftWasShown` | The Plan is the Draft that was on the screen | FR-032 |
-| `WindowShowsTheTruth` | A window that thinks it is current is current | C-003, C-004 |
-| `WindowCatchesUp` | The window catches up, also after a missed change | C-003, FR-028 |
+- `DesktopChat.cfg` checks what must always be true and what must be true of every step.
+- `DesktopChatQuestions.cfg` has the same checks with two questions and no workout, so that a message can hold the id of an older question.
+- `DesktopChatProgress.cfg` checks what must happen in the end.
 
-## Planted faults
+Each row names the property and the rules that were taken out to show that it can break. `scripts/check.ts` takes out one rule, runs TLC with only that property, and expects it to break. A property that is not in this table is not checked.
 
-`scripts/check.ts` takes one design rule out, runs TLC, and expects the named check to break.
-
-| Rule taken out | Must break |
-| --- | --- |
-| `accept-once`, `close-stored-turns` | `RepliedAtMostOnce` |
-| `answer-names-the-question` | `AnswerHadSeenTheQuestion` |
-| `one-reply-at-a-time` | `OneReplyAtATime` |
-| `go-in-order` | `InOrder` |
-| `quit-means-stopped` | `QuitNeverRestarts` |
-| `hold-ends-with-its-cause`, `coach-process-sends` | `WaitingGoes` |
-| `cards-never-block` | `TextBoxNeverLocks`, `WaitingGoes` |
-| `only-the-answer-closes` | `OnlyTheAnswerCloses` |
-| `first-answer-counts` | `OneAnswer` |
-| `waiting-option-can-go` | `DeleteIsNeverStuck` |
-| `one-card-per-turn` | `OneCardPerTurn` |
-| `stop-ends-the-check` | `CheckLivesInsideTheReply` |
-| `stop-removes-half-cards` | `NoHalfCard` |
-| `commit-before-store` | `StoredReplyHasItsCard` |
-| `one-workout-card` | `OneWorkoutCard` |
-| `card-only-writes`, `send-names-the-version` | `NoUnreviewedWrite` |
-| `probe-before-writing-again` | `NoDuplicateWrite` |
-| `expired-is-never-sent` | `ExpiredIsNeverSent` |
-| `unsure-can-close` | `NoDeadEndCard` |
-| `delete-waits` | `NothingErasedUnanswered` |
-| `delete-closes-workouts` | `NoHiddenWorkout` |
-| `delete-keeps-plan-change` | `PlanChangeWaitsForTheAthlete` |
-| `close-old-check` | `OldCheckIsGone` |
-| `count-the-changes` | `WindowShowsTheTruth` |
-| `approve-names-the-draft` | `ApprovedDraftWasShown` |
+| Property | Plain meaning | Spec 004 | Breaks without |
+| --- | --- | --- | --- |
+| `OneReplyAtATime` | One sender, one reply | C-002 | `one-reply-at-a-time` |
+| `RepliedAtMostOnce` | No message gets two stored replies, also after a lost answer or a restart | FR-004, SC-001 | `accept-once`, `close-stored-turns` |
+| `InOrder` | Messages go in the order they were written | FR-004 | `go-in-order` |
+| `WaitingGoes` | A waiting message goes by itself when it can, with the window open or closed. It goes also when the AI works again and nothing in the app shows it, and when the daily limit lifts. | FR-004, SC-001 | `check-the-ai-again`, `read-the-limit-again`, `coach-process-sends`, `cards-never-block` |
+| `RemovedStaysRemoved` | A removed or discarded message never goes, also when its send arrives after the Remove | FR-003 | `removed-stays-removed` |
+| `RemoveArrives` | A Remove reaches the coach process, also after a lost answer | FR-003 | `window-keeps-the-remove` |
+| `StoppedHoldsTheQueue` | After a stop or a failure no reply starts until Retry or Discard | FR-004 | `stopped-holds-the-queue` |
+| `OnlyRetryRestarts` | A stopped reply goes again only after Retry | FR-006 | `stopped-waits-for-retry` |
+| `QuitNeverRestarts` | A reply that a quit stopped does not go again by itself | FR-006, edge case | `quit-means-stopped` |
+| `EveryReplyEnds` | No reply runs for ever | FR-005, FR-017 | `check-has-a-limit` |
+| `OnlyTheAnswerCloses` | An earlier message never closes the question | FR-022, edge case | `only-the-answer-closes` |
+| `AnswerHadSeenTheQuestion` | A message is the answer only if this question was on the screen, not none and not an older one | FR-022, edge case | `answer-names-the-question`, `answer-names-which-question` |
+| `OneAnswer` | A question has one answer and one reply | FR-021, FR-022, edge case | `first-answer-counts` |
+| `OneCardPerTurn` | Retry makes no second card or question | Edge case | `one-card-per-turn` |
+| `CheckLivesInsideTheReply` | Stop ends the Plan Change check, and no card comes later | FR-017, edge case | `stop-ends-the-check` |
+| `PlanChangeWaitsForTheAthlete` | A waiting Plan Change ends only with a press, or when a sync finds another Plan | FR-018, FR-037 | `delete-keeps-plan-change` |
+| `OnlyAPressApplies` | The Coach never applies a Plan Change itself | FR-018 | `only-a-press-applies` |
+| `NoHalfCard` | Stop leaves no half-finished workout card | Edge case | `stop-removes-half-cards` |
+| `StoredReplyHasItsCard` | A stored reply that announces a card has it | FR-015 | `commit-before-store` |
+| `CardComesAfterItsReply` | The card entry comes after the turn is stored, or after the athlete left a stopped turn | US 2.1, FR-015 | `card-after-the-turn` |
+| `NoHiddenWorkout` | When its turn is over, a workout that waits, is sent or was decided is in the conversation. This holds after a quit between two saves, after the athlete left the turn, and after Delete history. | FR-015, FR-037 | `post-before-close`, `start-posts-the-card`, `leaving-posts-the-card`, `delete-closes-workouts` |
+| `OneWorkoutCard` | At most one workout card waits | FR-013 | `one-workout-card` |
+| `NoUnreviewedWrite` | Every write has a click on the version on the screen | FR-010, FR-012, SC-002 | `card-only-writes`, `send-names-the-version` |
+| `NoDuplicateWrite` | No workout is written twice | FR-012, SC-002 | `probe-before-writing-again` |
+| `SentIsTrue` | The card never says sent for a workout that is not there | FR-014 | `sent-needs-an-answer` |
+| `ExpiredIsNeverSent` | A card for a passed day or another account never starts to send | FR-030, edge cases | `expired-is-never-sent` |
+| `OnlyTheRightAccount` | No write goes to another account, also when the account changes between two writes | Edge case | `each-write-checks-the-account` |
+| `NoDeadEndCard` | Every open card can be closed | FR-014 | `unsure-can-close` |
+| `EverySendEnds` | "Sending…" always ends | FR-014 | `send-needs-no-window` |
+| `NothingErasedUnanswered` | Delete history never erases a message or an option that waits | FR-037 | `delete-waits-for-messages`, `delete-waits-for-options` |
+| `DeleteIsNeverStuck` | While a message or an option blocks Delete history, the athlete can clear it | FR-003, FR-006, FR-037 | `waiting-option-can-go` |
+| `OldCheckIsGone` | The old answer-box check is closed after the first start | FR-035 | `close-old-check` |
+| `ApprovedDraftWasShown` | The Plan is the Draft that was on the screen | FR-032 | `approve-names-the-draft` |
+| `WindowShowsTheTruth` | A window that thinks it is current is current | C-003, C-004 | `count-the-changes` |
+| `WindowCatchesUp` | The window catches up, also after a missed change | C-003, FR-028 | `tick-shows-a-gap` |
 
 ## What the model leaves out
 
+- **The text box.** The model has no text box, so it does not check that it stays on (FR-001, FR-002, C-005). It checks only that a card never stops the queue. `coach-chat-composer.test.tsx` checks the text box.
+- **How fast a fix of the AI is seen.** The model has one step for all the ways to check again: the window gets the focus, a sign-in ends, or 30 minutes pass. Only the last one always comes. The start of the coach process is in the model. Tests check each way.
+- **A Remove that comes too late.** With no connection, the reply can start before the coach process hears of the Remove. Then the message was sent, and the window shows it again.
 - **The words of the Coach.** Whether a request is for the same workout or a different one, and whether the athlete agreed to replace a card, is the Coach's judgement (FR-013). The coach eval covers it (SC-008).
 - **Kinds of workout change.** Create, change and delete use one state machine.
 - **The range of Delete history.** The model deletes the range that has everything in it. A test must cover a range that does not reach the card or the question.
 - **Files and Plan creation steps.** They save fields and read nothing from Chat.
-- **A very late write.** After a lost answer, the model assumes that the write landed or never will before the athlete presses **Check and try again**. No probe can rule out a write that arrives after it.
+- **The old conversations that still move.** A card entry that waits for the end of the move needs a test.
+- **A day that passes during a revision.** The model lets the day pass only for a card that waits. The app computes it each time the card is shown or sent.
+- **A very late write.** After a lost answer, the model assumes that the write landed or never will before the athlete presses **Check and try again**. The fixed `uid` is for that case, and the live duplicate check tests it. In the same way, a write that was already on its way when the account changed counts as sent before the change.
 - **Time.** "Within 2 seconds" (FR-028) needs a test.
 - **Replace of a Plan ride.** FR-043 is Release 2.
 
 ## Bounds
 
-| | Messages | Workouts in a set | Card versions | Outside events in one run |
-| --- | ---: | ---: | ---: | ---: |
-| `DesktopChat.cfg` | 2 | 2 | 2 | 2 |
-| `DesktopChatProgress.cfg` | 2 | 1 | 1 | 1 |
+| | Messages | Workouts in a set | Card versions | Questions | Outside events in one run |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `DesktopChat.cfg` | 2 | 2 | 2 | 1 | 2 |
+| `DesktopChatQuestions.cfg` | 2 | – | 0 | 2 | 2 |
+| `DesktopChatProgress.cfg` | 2 | 1 | 1 | 1 | 1 |
 
-An outside event is a quit, a changed AI, a changed spend limit, a passed day or changed account, a lost answer or change, a closed window, or Delete history. The whole run takes about half an hour. A run with one rule out takes seconds.
+An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. An event that only repairs does not count: an AI that works again, and a limit that lifts. So one run of `DesktopChatProgress.cfg` can reach the limit and lift it again.
 
 ## What it keeps from the ADR-0096 model
 
 | ADR-0096 check | Here |
 | --- | --- |
-| `ComposerAlwaysReachesCoach` | `TextBoxNeverLocks`, `WaitingGoes` |
+| `ComposerAlwaysReachesCoach` | `WaitingGoes` for the queue. The text box is not in this model. |
 | `NoDeadEndCard` (the Plan Change answer box) | The states are gone. `OldCheckIsGone` closes the saved ones. |
 | `AtMostOneReviewCard`, `CardOnlyWhenActionable` | `OneWorkoutCard` |
 | `NoDuplicateWrite`, `NoUnreviewedWrite` | The same names, counted for each workout |
