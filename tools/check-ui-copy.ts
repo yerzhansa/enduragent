@@ -10,6 +10,7 @@ export const DESKTOP_NAMESPACES: ReadonlySet<string> = new Set([
   "chat",
   "common",
   "desktop",
+  "feedback",
   "language",
   "plan",
   "settings",

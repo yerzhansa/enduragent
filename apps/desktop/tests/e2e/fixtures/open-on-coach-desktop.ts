@@ -92,6 +92,7 @@ export interface CoachLlm {
 }
 
 export interface OpenOnCoachDesktop {
+  readonly application: ElectronApplication;
   readonly page: Page;
   readonly modelRequests: readonly ModelRequest[];
   readonly usageEvents: readonly CapturedUsageEvent[];
@@ -401,6 +402,10 @@ export const test = base.extend<{
     try {
       await launch();
       await use({
+        get application() {
+          if (application === undefined) throw new Error("The desktop app is not running.");
+          return application;
+        },
         get page() {
           if (page === undefined) throw new Error("The desktop app is not running.");
           return page;
