@@ -171,6 +171,9 @@ export async function openCoachTimeline(
   const cards: CoachCards = {
     has: (cardId) => cardWrites.write(() => coachCards.has(cardId), true),
     openCard: (idPrefix) => cardWrites.write(() => coachCards.openCard(idPrefix), null),
+    find: (cardId) => cardWrites.write(() => coachCards.find(cardId), null),
+    postAfterTurn: (turnId, cardId, card) =>
+      writeOnceMoved(() => coachCards.postAfterTurn(turnId, cardId, card), null),
     post: (cardId, card) => writeOnceMoved(() => coachCards.post(cardId, card), undefined),
     resolve: (cardId, resolution) =>
       writeOnceMoved(() => coachCards.resolve(cardId, resolution), undefined),

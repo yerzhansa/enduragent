@@ -39,6 +39,7 @@ import {
   MAX_RECORD_BYTES,
   occurredAtOf,
   TIMELINE_CHAT_ID,
+  turnAttempts,
   turnEntryId,
   type TimelineContentRecord,
 } from "./records.js";
@@ -335,6 +336,33 @@ export class SqliteConversationStore {
 
   readNewestCardEntry(idPrefix: string): Promise<CoachTimelineEntry | undefined> {
     return this.options.repository.readNewestWithIdPrefix("card", idPrefix);
+  }
+
+  async lastEntriesOfTurns(
+    turnIds: readonly string[],
+  ): Promise<ReadonlyMap<string, CoachTimelineEntry>> {
+    const last = new Map<string, CoachTimelineEntry>();
+    if (turnIds.length === 0) return last;
+    const keep = (turnId: string, entry: CoachTimelineEntry) => {
+      if (entry.seq > (last.get(turnId)?.seq ?? 0)) last.set(turnId, entry);
+    };
+    for (const turnId of turnIds) {
+      for (const entry of await turnAttempts(this.options.repository, turnId)) keep(turnId, entry);
+    }
+    const decisions = await this.options.repository.readEntriesFrom(1, [
+      "decision-requested",
+      "decision-continuation-completed",
+    ]);
+    for (const entry of decisions) {
+      const { turnId } = recordOf<{ readonly turnId: string } & TranscriptDecisionRecord>(entry);
+      if (turnIds.includes(turnId)) keep(turnId, entry);
+    }
+    return last;
+  }
+
+  async lastEntryAt(atMs: number): Promise<CoachTimelineEntry | undefined> {
+    const position = { occurredAtMs: atMs + 1, seq: 0 };
+    return (await this.options.repository.readVisibleBefore(position, 1))[0];
   }
 
   private async newestRequest() {

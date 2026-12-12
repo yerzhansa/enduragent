@@ -134,12 +134,31 @@ export const SyncProblemCardSchema = z
   .strict();
 export type SyncProblemCard = z.infer<typeof SyncProblemCardSchema>;
 
+const WorkoutCardWorkoutSchema = z
+  .object({ name: NameSchema, date: LocalDaySchema, durationS: SecondsSchema })
+  .strict();
+
+export const WorkoutCardSchema = z
+  .object({
+    cardType: z.literal("workout"),
+    workouts: z
+      .array(
+        WorkoutCardWorkoutSchema.extend({
+          change: z.enum(["create", "change", "delete"]),
+        }).strict(),
+      )
+      .min(1),
+  })
+  .strict();
+export type WorkoutCard = z.infer<typeof WorkoutCardSchema>;
+
 export const KnownCoachCardSchema = z.discriminatedUnion("cardType", [
   RideDebriefCardSchema,
   MorningCheckCardSchema,
   MissedWorkoutCardSchema,
   WeekReviewCardSchema,
   SyncProblemCardSchema,
+  WorkoutCardSchema,
 ]);
 export type KnownCoachCard = z.infer<typeof KnownCoachCardSchema>;
 
@@ -162,6 +181,12 @@ export const KnownCoachCardResolutionSchema = z.discriminatedUnion("answer", [
     })
     .strict(),
   z.object({ answer: z.literal("synced-again") }).strict(),
+  z
+    .object({
+      answer: z.enum(["workout-sent", "workout-canceled"]),
+      workouts: z.array(WorkoutCardWorkoutSchema.extend({ sent: z.boolean() }).strict()).min(1),
+    })
+    .strict(),
 ]);
 export type KnownCoachCardResolution = z.infer<typeof KnownCoachCardResolutionSchema>;
 
@@ -205,6 +230,10 @@ export const SYNC_PROBLEM_CARD_PREFIX = "card:sync-problem:";
 
 export function syncProblemCardId(firstFailureMs: number): string {
   return `${SYNC_PROBLEM_CARD_PREFIX}${firstFailureMs}`;
+}
+
+export function workoutCardId(setId: string): string {
+  return `card:workout:${setId}`;
 }
 
 export function planChangeCardId(changeId: string): string {
