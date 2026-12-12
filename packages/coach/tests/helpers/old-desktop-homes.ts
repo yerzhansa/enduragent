@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ChatState } from "@enduragent/coach-contract";
 import type { Config } from "@enduragent/core";
+import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createInvocationCoordinator } from "../../src/daemon/invocation-coordinator.js";
 import type { DesktopChat } from "../../src/desktop-chat/wire.js";
@@ -58,9 +59,11 @@ export async function openOldDesktopHome(
     readonly backgroundJobs?: boolean;
     readonly intervalsKey?: string;
     readonly llm?: Config["llm"];
+    readonly prepare?: (home: AthleteHome) => void;
   } = {},
 ) {
   const { home, remove } = copyOldDesktopHome(name);
+  options.prepare?.(home);
   const coach = await openCoach(home, options.reply ?? noReply, {
     env: { ENDURAGENT_NEW_CHAT: newChat },
     now: () => Date.parse("1998-03-03T10:30:00.000Z"),

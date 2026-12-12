@@ -5,6 +5,7 @@ import {
   type ChatQueueSnapshot,
   type SpendSummary,
 } from "@enduragent/coach-contract";
+import { createConversationStore } from "@enduragent/core";
 import { createChatStateReader } from "../src/desktop-chat/state.js";
 import { createReconfigurableRuntimeBundle } from "../src/runtime-bundle.js";
 import {
@@ -277,6 +278,21 @@ describe("the folders of the old version", () => {
       pendingChangeCheck: { state: "ready", result: { outcome: "understood" } },
       changes: [],
     });
+  });
+
+  it("the message of the folder reply-running is still there after its reply stopped and the app started again", async () => {
+    const old = await openOldDesktopHome("reply-running", "1", {
+      prepare: ({ root }) => {
+        const store = createConversationStore(root, 0, { platform: process.platform });
+        store.reconcileChatQueue("desktop");
+      },
+    });
+    onTestFinished(old.close);
+    const { waiting, stopped } = await firstState(old.chat);
+    expect(stopped?.messages).toEqual([
+      { messageId: expect.any(String), text: "Can I ride twice on Saturday?", attachments: [] },
+    ]);
+    expect(waiting).toMatchObject([{ kind: "message", text: "And what about Sunday?" }]);
   });
 
   it("the folder option-saved says which option the athlete chose", async () => {

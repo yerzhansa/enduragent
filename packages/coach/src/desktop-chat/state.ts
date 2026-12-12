@@ -48,6 +48,7 @@ export function createChatStateReader(
   failed: (error: unknown) => void,
 ) {
   const { timeline, conversation } = ports;
+  const reported = new Set<ChatStatePart>();
 
   const sending = async (hold: ChatQueueHold | undefined): Promise<SendingState> => {
     const access = ports.aiAccess();
@@ -145,11 +146,12 @@ export function createChatStateReader(
       if (bytes > STATE_LIMIT_BYTES) {
         throw new Error(`The state of the Chat is too large with ${kind}: ${bytes} bytes.`);
       }
+      reported.delete(kind);
       return value;
     } catch (error) {
-      if (state.unread.includes(kind)) return { unread: state.unread };
-      failed(error);
-      return { unread: [...state.unread, kind] };
+      if (!reported.has(kind)) failed(error);
+      reported.add(kind);
+      return { unread: [...new Set(state.unread).add(kind)] };
     }
   };
 
