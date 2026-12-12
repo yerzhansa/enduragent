@@ -337,6 +337,8 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Already connected by part A**: add `planChangeInReply` to the `enginePorts` of `createPlanChangeInReply`. It gets the same function for the Chat ports as part D.
 - **Signals** (architecture section 2): after the check in the reply made or changed a Plan Change, give `rest`. Without it the card shows only at the next activity of the reply or at a tick. The id of the preview command is `replyCommandId(turnId)` from `packages/coach/src/desktop-chat/waiting.ts`, which gives the card its place.
 - **Watch out**: the port `planChangeInReply` is a second `createPlanChangeOperations` with its own translator. Its first call runs `ready()`, which ends every check that is still open as interrupted, also one that Calendar just started. It also has its own list of running checks. So before the first use, E makes the two share both, or runs `ready()` of the second one at the start.
+- **Adds a request that reads one Plan Change by its id**, with its full list of workouts. The state has only one line for a decided change, so **See what changed** in part G needs this request.
+- **Makes `plan.list` lighter**: today its answer holds every Plan Change with all its workouts. When the answer is over 1 MiB, the server closes the connection, also on `main`. Seven changes of 128 to 150 KB are enough. The code is in `packages/coach/src/plan-library-operations.ts`. Calendar and the old Chat read `plan.list` too, so check what they need from it first.
 - **Spec ids**: US3.1, US3.2, US3.3, US3.4, US3.6, EC-05, EC-06, FR-017, FR-018, FR-019, FR-020, D-018, #1478.
 - **Tests**: `packages/coach/tests/`: `desktop-chat-plan-change-in-reply.test.ts`; `packages/engine/tests/`: `intent-translation-in-reply.test.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: change the AI model during a reply that runs a check. The reply ends, and then the new model is on. Press Stop during the check, and no card comes later.
@@ -359,7 +361,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Goal**: every card except the workout card, the setup card, and files in the text box.
 - **Owns**: `apps/desktop-renderer/src/ui/coach-chat/plan-change/`, `ui/coach-chat/cards/` without `CardShell.tsx`, `ui/coach-chat/{QuestionCard,SetupCard,Attachments}.tsx`, `apps/desktop-renderer/src/ui/onboarding/CoachSetupCard.tsx`.
 - **Deletes**: nothing.
-- **Watch out**: a decided Plan Change has no full list of workouts in the state. **See what changed** needs a new request of the coach process that reads one Plan Change by its id. It is not decided which part adds it. `plan.list` closes the connection when its answer is over 1 MiB.
+- **Watch out**: a decided Plan Change has no full list of workouts in the state. **See what changed** needs the request that reads one Plan Change by its id, from part E. Do not use `plan.list` for it: it closes the connection when its answer is over 1 MiB.
 - **Lines**: Plan Change 780, Coach cards 450, Question 180, setup card 300, files 330.
 - **Boards**: `B06`, `B07`, `B30`, `B31`, `B40`, `B41`, `B50`, `B70`, `D05`, `N04`, `N05`.
 - **Model rules**: shows the states of `OneAnswer` and `PlanChangeWaitsForTheAthlete`.
