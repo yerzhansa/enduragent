@@ -287,6 +287,8 @@ describe("desktop Chat contract", () => {
       { kind: "sending", done: 1 },
       { kind: "partial", done: 1 },
       { kind: "unsure", cause: "answer-lost", checking: null },
+      { kind: "unsure", cause: "answer-lost", checking: "dismiss" },
+      { kind: "unsure", cause: "app-closed", checking: "check-again" },
       { kind: "expired", cause: "account-changed" },
     ];
     const states: Partial<ChatState>[] = [

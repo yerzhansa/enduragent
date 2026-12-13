@@ -280,6 +280,18 @@ describe("a write that intervals.icu may still get", () => {
       expect(results()).toEqual([["sent", "sent"]]);
     });
 
+    it("the look at a start stays unsure, and after a late write the next one finds it", async () => {
+      await loseAWrite();
+      await lookAtStart();
+      expect(state()).toEqual(UNSURE);
+      chat.calendar.deliverLateWrites();
+      later(WAIT_MS);
+      await lookAtStart();
+      expect(results()).toEqual([["sent", "sent"]]);
+      expect(chat.calendar.events()).toHaveLength(1);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
     it.each([
       ["before", 0],
       ["after", WAIT_MS],
