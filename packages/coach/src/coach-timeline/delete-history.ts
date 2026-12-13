@@ -25,7 +25,6 @@ const DECISION_SETTLING_KINDS = [
 ] as const;
 const refused = (reason: DeleteHistoryRefusal) =>
   ({ schemaVersion: 2, status: "refused", reason }) as const;
-const BUSY = { schemaVersion: 1, status: "busy" } as const;
 const MIGRATION_INCOMPLETE = { schemaVersion: 1, status: "migration-incomplete" } as const;
 
 export interface ChatHistoryGuard {
@@ -36,7 +35,7 @@ export interface ChatHistoryGuard {
 }
 
 export interface DeleteHistoryDependencies {
-  readonly chat?: ChatHistoryGuard | undefined;
+  readonly chat: ChatHistoryGuard;
   readonly root: string;
   readonly platform: NodeJS.Platform;
   readonly repository: CoachTimelineRepository;
@@ -44,8 +43,6 @@ export interface DeleteHistoryDependencies {
   readonly timezone: () => string;
   readonly now: () => number;
   readonly migrationState: () => Promise<CoachTimelineMigrationState>;
-  readonly turnRunning: () => boolean;
-  readonly queuedMessages: () => Promise<number>;
   readonly removeChatQueueIfEmpty: () => Promise<void>;
   readonly withLock: <T>(work: () => Promise<T>) => Promise<T>;
   readonly cleanupPlanningSources: (target: PlanningRequestSourceCleanupTarget) => Promise<void>;
@@ -178,7 +175,7 @@ async function eraseHistory(
   const nowMs = deps.now();
   const cutoffMs = erasureCutoffMs(scope, nowMs, deps.timezone());
   const beforeMs = await cutBeforeSplitPairs(deps.repository, cutoffMs);
-  if ((await deps.chat?.closePostedBefore(beforeMs)) === "sending") {
+  if ((await deps.chat.closePostedBefore(beforeMs)) === "sending") {
     return refused("workout-sending");
   }
   const erasure = await deps.repository.recordErasure({ beforeMs, scope, erasedAtMs: nowMs });
@@ -195,16 +192,10 @@ export async function deleteConversationHistory(
     return MIGRATION_INCOMPLETE;
   }
   const { chat } = deps;
-  if (chat !== undefined) {
-    return chat.hold(async () => {
-      const reason = chat.refusal();
-      return reason === null ? deps.withLock(() => eraseHistory(deps, scope)) : refused(reason);
-    });
-  }
-  if (deps.turnRunning()) return BUSY;
-  return deps.withLock(async () =>
-    (await deps.queuedMessages()) > 0 ? BUSY : eraseHistory(deps, scope),
-  );
+  return chat.hold(async () => {
+    const reason = chat.refusal();
+    return reason === null ? deps.withLock(() => eraseHistory(deps, scope)) : refused(reason);
+  });
 }
 
 export async function unfinishedErasure(

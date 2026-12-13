@@ -31,6 +31,7 @@ import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { openCoachTimeline } from "../../src/coach-timeline/wiring.js";
 import { createLocalCoachComposition, type LocalStoreRuntime } from "../../src/composition.js";
 import { activatePlanCreation } from "./plan-creation-v2.js";
+import { IDLE_CHAT } from "./idle-chat.js";
 
 const FIXTURE_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -289,6 +290,7 @@ async function openTimeline(home: AthleteHome) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   const jsonl = createConversationStore(home.root, 0, { platform: process.platform });
   const timeline = await openCoachTimeline({
+    chat: IDLE_CHAT,
     root: home.root,
     platform: process.platform,
     store,

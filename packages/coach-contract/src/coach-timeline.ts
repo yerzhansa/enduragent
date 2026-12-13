@@ -104,7 +104,6 @@ export const DeleteConversationHistoryRpcResultSchema = z.discriminatedUnion("st
       deletedEntries: z.number().int().min(0),
     })
     .strict(),
-  z.object({ schemaVersion: z.literal(1), status: z.literal("busy") }).strict(),
   z.object({ schemaVersion: z.literal(1), status: z.literal("migration-incomplete") }).strict(),
   z
     .object({

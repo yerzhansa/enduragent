@@ -631,7 +631,6 @@
         },
         "result": {
           "deleted": "Verlauf gelöscht.",
-          "busy": "Der Coach arbeitet noch. Warte, bis er fertig ist, und versuche es dann erneut.",
           "migrationIncomplete": "Deine früheren Nachrichten wurden noch nicht in diese Version übernommen, daher kann jetzt nur „Alles“ gelöscht werden.",
           "failed": "Der Verlauf konnte nicht gelöscht werden. Versuche es erneut."
         }

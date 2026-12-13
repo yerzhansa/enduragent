@@ -32,6 +32,7 @@ import { cyclingSport } from "@enduragent/sport-cycling";
 import { baseAgentConfig } from "../../../engine/tests/helpers/base-agent-config.js";
 import { openCoachTimeline, type CoachTimelineWiring } from "../../src/coach-timeline/wiring.js";
 import { coachPlanningRead, createPlanningReadService } from "../../src/planning-read-service.js";
+import { IDLE_CHAT } from "./idle-chat.js";
 
 export const DAY_MS = 86_400_000;
 export const FIRST_DAY_MS = Date.parse("1998-03-02T07:00:00.000Z");
@@ -148,6 +149,7 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
   const now = () => input.clock.ms;
   const jsonl = createConversationStore(input.root, 0, { platform: process.platform });
   const timeline = await openCoachTimeline({
+    chat: IDLE_CHAT,
     root: input.root,
     platform: process.platform,
     store,

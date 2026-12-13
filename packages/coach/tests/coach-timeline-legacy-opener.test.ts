@@ -8,6 +8,7 @@ import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { openCoachTimeline } from "../src/coach-timeline/wiring.js";
 import { copyFixtureHome, fixtureRunsHere } from "./helpers/coach-timeline-homes.js";
 import { tempRoot } from "./helpers/continuous-coach.js";
+import { IDLE_CHAT } from "./helpers/idle-chat.js";
 
 const cleanups: (() => void | Promise<void>)[] = [];
 
@@ -43,6 +44,7 @@ async function movedCoachTexts(home: string): Promise<Record<string, string>> {
   await runMigrations(store, MIGRATIONS);
   const jsonl = createConversationStore(home, 0, { platform: process.platform });
   const timeline = await openCoachTimeline({
+    chat: IDLE_CHAT,
     root: home,
     platform: process.platform,
     store,

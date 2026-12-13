@@ -26,6 +26,7 @@ import {
   type ContinuousCoach,
   type ContinuousCoachInput,
 } from "./helpers/continuous-coach.js";
+import { IDLE_CHAT } from "./helpers/idle-chat.js";
 
 const cleanups: (() => void | Promise<void>)[] = [];
 
@@ -127,6 +128,7 @@ async function openBareTimeline(
   const jsonl = createConversationStore(root, 0, { platform: process.platform });
   const onMigrated = vi.fn();
   const timeline = await openCoachTimeline({
+    chat: IDLE_CHAT,
     root,
     platform: process.platform,
     store,

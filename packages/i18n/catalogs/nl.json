@@ -631,7 +631,6 @@
         },
         "result": {
           "deleted": "Geschiedenis verwijderd.",
-          "busy": "De coach is nog bezig. Wacht tot hij klaar is en probeer het dan opnieuw.",
           "migrationIncomplete": "Je eerdere berichten zijn nog niet naar deze versie overgezet, dus nu kan alleen 'Alles' worden verwijderd.",
           "failed": "De geschiedenis kon niet worden verwijderd. Probeer het opnieuw."
         }

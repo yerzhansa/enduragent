@@ -32,7 +32,6 @@ const ROW_REASON = {
 
 const RESULT_COPY = {
   deleted: "settings.conversation.history.result.deleted",
-  busy: "settings.conversation.history.result.busy",
   "migration-incomplete": "settings.conversation.history.result.migrationIncomplete",
   failed: "settings.conversation.history.result.failed",
   "reply-running": "settings.conversation.history.refusal.dialog.replyRunning",

@@ -577,7 +577,6 @@
         },
         "result": {
           "deleted": "Histórico excluído.",
-          "busy": "O treinador ainda está trabalhando. Espere ele terminar e tente novamente.",
           "migrationIncomplete": "Suas mensagens anteriores ainda não foram movidas para esta versão, então agora só é possível excluir “Tudo”.",
           "failed": "Não foi possível excluir o histórico. Tente novamente."
         }

@@ -631,7 +631,6 @@
         },
         "result": {
           "deleted": "Historiken har tagits bort.",
-          "busy": "Tränaren arbetar fortfarande. Vänta tills den är klar och försök sedan igen.",
           "migrationIncomplete": "Dina tidigare meddelanden har inte flyttats till den här versionen än, så just nu kan bara ”Allt” tas bort.",
           "failed": "Historiken kunde inte tas bort. Försök igen."
         }

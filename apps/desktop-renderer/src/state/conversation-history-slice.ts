@@ -14,7 +14,6 @@ export type ConversationHistorySummary =
 
 export type ConversationHistoryResult =
   | "deleted"
-  | "busy"
   | "migration-incomplete"
   | "failed"
   | DeleteHistoryRefusal;

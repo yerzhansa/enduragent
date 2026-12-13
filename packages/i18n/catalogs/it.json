@@ -631,7 +631,6 @@
         },
         "result": {
           "deleted": "Cronologia eliminata.",
-          "busy": "Il coach sta ancora lavorando. Attendi che finisca, poi riprova.",
           "migrationIncomplete": "I tuoi messaggi precedenti non sono ancora stati spostati in questa versione, quindi per ora puoi eliminare solo «Tutto».",
           "failed": "Impossibile eliminare la cronologia. Riprova."
         }

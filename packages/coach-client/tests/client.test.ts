@@ -949,7 +949,7 @@ describe("RPC receive and observers", () => {
           reachedEnd: true,
         },
         getConversationHistory: { schemaVersion: 1, messages: 0, firstLocalDay: null },
-        deleteConversationHistory: { schemaVersion: 1, status: "busy" },
+        deleteConversationHistory: { schemaVersion: 2, status: "refused", reason: "reply-running" },
         getConversationMigration: { schemaVersion: 1, status: "done" },
         retryConversationMigration: { schemaVersion: 1, status: "done" },
         searchTimeline: {

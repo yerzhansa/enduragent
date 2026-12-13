@@ -2003,7 +2003,6 @@ export type CatalogKey =
   | "settings.conversation.history.refusal.row.replyRunning"
   | "settings.conversation.history.refusal.row.replyStopped"
   | "settings.conversation.history.refusal.row.workoutSending"
-  | "settings.conversation.history.result.busy"
   | "settings.conversation.history.result.deleted"
   | "settings.conversation.history.result.failed"
   | "settings.conversation.history.result.migrationIncomplete"

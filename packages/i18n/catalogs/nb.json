@@ -631,7 +631,6 @@
         },
         "result": {
           "deleted": "Historikken er slettet.",
-          "busy": "Treneren jobber fortsatt. Vent til den er ferdig, og prøv igjen.",
           "migrationIncomplete": "De tidligere meldingene dine er ikke flyttet over til denne versjonen ennå, så nå kan bare «Alt» slettes.",
           "failed": "Historikken kunne ikke slettes. Prøv igjen."
         }

@@ -11,7 +11,6 @@ import {
 } from "@enduragent/core";
 import {
   ConversationCompactionScheduler,
-  isSessionLockHeld,
   withSessionLock,
   type ConversationSearchPort,
 } from "@enduragent/engine";
@@ -51,7 +50,7 @@ export interface CoachTimelineWiringInput {
   readonly planningCleanup: () => ReturnType<typeof createPlanningRequestSourceCleanup> | undefined;
   readonly onMigrated?: () => void;
   readonly changed?: SqliteConversationStoreOptions["changed"];
-  readonly chat?: ChatHistoryGuard | undefined;
+  readonly chat: ChatHistoryGuard;
   readonly attachmentCleanup: (
     conversationId: string,
     attachmentIds: readonly string[],
@@ -239,9 +238,6 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
     migrationState,
-    turnRunning: () => isSessionLockHeld(TIMELINE_CHAT_ID),
-    queuedMessages: () =>
-      input.withChatStore(async (store) => store.getChatQueue(TIMELINE_CHAT_ID).items.length),
     removeChatQueueIfEmpty: () =>
       input.withChatStore(async (store) => {
         const { items, accepted } = store.readChatQueue(TIMELINE_CHAT_ID);

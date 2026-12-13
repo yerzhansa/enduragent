@@ -639,7 +639,6 @@
         },
         "result": {
           "deleted": "Historia została usunięta.",
-          "busy": "Trener wciąż pracuje. Poczekaj, aż skończy, i spróbuj ponownie.",
           "migrationIncomplete": "Twoje wcześniejsze wiadomości nie zostały jeszcze przeniesione do tej wersji, więc teraz można usunąć tylko „Wszystko”.",
           "failed": "Nie udało się usunąć historii. Spróbuj ponownie."
         },

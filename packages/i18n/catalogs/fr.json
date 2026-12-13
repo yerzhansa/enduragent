@@ -631,7 +631,6 @@
         },
         "result": {
           "deleted": "Historique supprimé.",
-          "busy": "Le coach est encore en train de travailler. Attends qu’il ait terminé, puis réessaie.",
           "migrationIncomplete": "Tes messages précédents n’ont pas encore été transférés dans cette version, donc seul « Tout » peut être supprimé pour l’instant.",
           "failed": "L’historique n’a pas pu être supprimé. Réessaie."
         }

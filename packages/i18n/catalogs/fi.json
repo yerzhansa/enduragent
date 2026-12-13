@@ -631,7 +631,6 @@
         },
         "result": {
           "deleted": "Historia poistettu.",
-          "busy": "Valmentaja työskentelee vielä. Odota, että se on valmis, ja yritä sitten uudelleen.",
           "migrationIncomplete": "Aiempia viestejäsi ei ole vielä siirretty tähän versioon, joten nyt voidaan poistaa vain ”Kaikki”.",
           "failed": "Historiaa ei voitu poistaa. Yritä uudelleen."
         }

@@ -2301,7 +2301,6 @@
           }
         },
         "result": {
-          "busy": "The coach is still working. Wait for it to finish, then try again.",
           "deleted": "History deleted.",
           "failed": "History couldn’t be deleted. Try again.",
           "migrationIncomplete": "Your earlier messages haven’t been moved into this version yet, so only Everything can be deleted now."
