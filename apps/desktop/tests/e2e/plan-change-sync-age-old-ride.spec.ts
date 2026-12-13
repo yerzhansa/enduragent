@@ -5,16 +5,16 @@ import {
   cell,
   close,
   isoDay,
-  launch,
   openCalendar,
   rideKey,
   snap,
   type Playwright,
   type Scenario,
 } from "../helpers/calendar-app.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { launchPlanChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 
-const pausedNotice =
-  "Plan Changes are paused because synchronized training is older than 24 hours. Refresh the connection, then request a fresh preview.";
+const pausedNotice = "Not applied: your synced training is more than 24 hours old.";
 const HOUR_MS = 60 * 60 * 1_000;
 
 interface QuietDays {
@@ -65,21 +65,22 @@ async function quietDays(backend: PlanCreationBackend): Promise<QuietDays> {
   };
 }
 
-async function launchQuietDays(
-  playwright: Playwright,
-): Promise<{ readonly scenario: Scenario; readonly days: QuietDays }> {
+async function launchQuietDays(playwright: Playwright): Promise<{
+  readonly scenario: Scenario;
+  readonly chat: PlanChangeChat;
+  readonly days: QuietDays;
+}> {
   let days: QuietDays | undefined;
-  const scenario = await launch(
+  const { scenario, chat } = await launchPlanChangeChat(
     playwright,
     async (backend) => {
       days = await quietDays(backend);
       return isoDay(days.today);
     },
-    "light",
     { keepsDraftText: true },
   );
   if (days === undefined) throw new TypeError("Quiet days seed did not run");
-  return { scenario, days };
+  return { scenario, chat, days };
 }
 
 test.describe("Sync age counts from the last sync, not the newest ride", () => {
@@ -102,7 +103,7 @@ test.describe("Sync age counts from the last sync, not the newest ride", () => {
   });
 
   test("lets the athlete ask the coach for a change right after a sync", async ({ playwright }) => {
-    const { scenario, days } = await launchQuietDays(playwright);
+    const { scenario, chat, days } = await launchQuietDays(playwright);
     try {
       const page = scenario.page;
       await openCalendar(scenario);
@@ -113,7 +114,7 @@ test.describe("Sync age counts from the last sync, not the newest ride", () => {
       await card
         .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
         .click();
-      const composer = page.locator("#message");
+      const { box: composer, send } = newChatPage(page);
       await expect(composer).toHaveValue(
         /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
       );
@@ -122,15 +123,16 @@ test.describe("Sync age counts from the last sync, not the newest ride", () => {
       expect((await scenario.backend.library()).changesPaused).toBeNull();
 
       const request = "Keep my longest ride to 2 hours";
-      scenario.backend.checker.understand(request, { kind: "longest-workout", minutes: 120 });
+      chat.reads(request, { intent: { kind: "longest-workout", minutes: 120 } });
       await composer.fill(request);
-      await page.getByRole("button", { name: "Send message", exact: true }).click();
-      await expect(
-        page.getByRole("region", { name: "Did I read this right?", exact: true }),
-      ).toBeVisible();
+      await send.click();
+      const change = page.locator('[data-coach-card="plan-change"]');
+      await expect(change).toBeVisible();
+      await expect(change.getByText(pausedNotice)).toHaveCount(0);
       await snap(scenario, "chat-change-understood");
 
       scenario.backend.setSyncClock(days.syncedAtMs + 25 * HOUR_MS);
+      await chat.showPlan();
       await page
         .getByRole("navigation", { name: "Main navigation" })
         .getByRole("button", { name: "Calendar", exact: true })
@@ -139,7 +141,8 @@ test.describe("Sync age counts from the last sync, not the newest ride", () => {
         .getByRole("navigation", { name: "Main navigation" })
         .getByRole("button", { name: "Coach", exact: true })
         .click();
-      await expect(page.locator("#plan-changes-notice")).toHaveText(pausedNotice);
+      await expect(change.getByText(pausedNotice, { exact: true })).toBeVisible();
+      await expect(newChatPage(page).notice).toHaveCount(0);
       expect((await scenario.backend.library()).changesPaused).toEqual({
         reason: "sync-stale",
         lastSuccessfulSyncAtMs: days.syncedAtMs,
