@@ -743,7 +743,7 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 | `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
 | `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
 
-So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The total is then 1,622, which is 122 over the limit, and 1,636 with the 14 lines of part E. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
+So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The plan then has 1,490 lines in place of 1,484. With the measured size of part A, the total is 1,622, which is 122 over the limit, and 1,636 with the 14 lines of part E. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
 
 The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,390. This is an estimate.
 
@@ -817,9 +817,12 @@ Results with no rule taken out, TLC 1.7.4, one run for each configuration:
 
 ```text
 DesktopChatQuestions.cfg: no violation; 936401263 states generated, 105832235 distinct, depth 43
-DesktopChat.cfg: not finished yet
-DesktopChatProgress.cfg: not finished yet
+DesktopChat.cfg: no violation; 10592895070 states generated, 1173154141 distinct, depth 46
+DesktopChatProgress.cfg: no violation; 43535678 states generated, 5676030 distinct, depth 34
+DesktopChatCardProgress.cfg: no violation; 40411650 states generated, 5729924 distinct, depth 32
 ```
+
+The last two check what must happen in the end. They have smaller bounds: two messages without a workout, and one message with a workout. For `DesktopChat.cfg`, TLC gives a chance of 2% (from the real hashes) to 60% (its simple estimate) that it skipped a state, because it compares states by a hash.
 
 Then each of the 45 rules was taken out alone, and each time the property in the table broke.
 
