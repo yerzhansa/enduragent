@@ -20,7 +20,7 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "d479ae03a61095a1545ad4ef8e591a50b96ab0b5b9760c06f833b9e582109a18";
+const LOCKED_WORKER_SHA256 = "371e78009813b95a6c78dde6df1b5bf7b4d23f4466ea7d18401fe74369802cd1";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -123,6 +123,13 @@ function sampleEvents(): UsageEvent[] {
     })),
     { name: "change_set_decided", properties: { decision: "approved", workout_count: 1000 } },
     { name: "change_set_decided", properties: { decision: "rejected", workout_count: 0 } },
+    { name: "workout_review_shown", properties: { workout_count: 1 } },
+    { name: "workout_review_sent", properties: { workout_count: 1000 } },
+    { name: "workout_review_canceled" },
+    ...(["partial", "uncertain", "blocked"] as const).map((kind): UsageEvent => ({
+      name: "workout_review_failed",
+      properties: { kind },
+    })),
     { name: "activity_review_opened" },
     { name: "life_happened_applied", properties: { option: "only-45-min" } },
     { name: "life_happened_applied", properties: { option: "cant-ride" } },
@@ -183,8 +190,10 @@ describe("usage events wire contract against the merged Worker", () => {
         request: harness.request,
       });
       const events = sampleEvents().filter((event) => allowedOn(event, surface));
-      for (const event of events) client.record(event);
-      await client.settled();
+      for (const event of events) {
+        client.record(event);
+        await client.settled();
+      }
 
       expect(client.stats().outcomes).toEqual({ accepted: events.length });
       expect(harness.outbound).toHaveLength(events.length);

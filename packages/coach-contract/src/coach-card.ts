@@ -183,7 +183,14 @@ export const KnownCoachCardResolutionSchema = z.discriminatedUnion("answer", [
   z
     .object({
       answer: z.enum(["workout-sent", "workout-canceled"]),
-      workouts: z.array(WorkoutCardWorkoutSchema.extend({ sent: z.boolean() }).strict()).min(1),
+      workouts: z
+        .array(
+          WorkoutCardWorkoutSchema.extend({
+            sent: z.union([z.boolean(), z.literal("unknown")]),
+            isTwice: z.literal(true).optional(),
+          }).strict(),
+        )
+        .min(1),
     })
     .strict(),
 ]);

@@ -200,35 +200,47 @@ export interface WorkoutCardView {
           readonly newOnDay: readonly { readonly date: string; readonly name: string; readonly durationSeconds: number | null }[] }
     | { readonly kind: "sending"; readonly done: number }              // 3a
     | { readonly kind: "partial"; readonly done: number }              // 3d
-    | { readonly kind: "unsure"; readonly cause: "answer-lost" | "app-closed" } // 3e, 3i
-    | { readonly kind: "expired"; readonly cause: "past" | "day-passed" | "not-ours" | "account-changed" }; // 3h, 3k
+    | { readonly kind: "unsure"; readonly cause: "answer-lost" | "app-closed"; // 3e, 3i
+          readonly checking: "dismiss" | "check-again" | null }         // "dismiss": it looks once, and the buttons wait. "check-again": the app waits up to 60 seconds and looks again, and only Dismiss works
+    | { readonly kind: "expired"; readonly cause: "past" | "day-passed" | "not-ours" | "deleted" | "account-changed" }; // 3h, 3k, 3l, 3m
 }
 
 export interface WorkoutCardItem {
   readonly id: string;
   readonly change: "create" | "change" | "delete";                     // B24
+  readonly sport: "cycling" | "strength" | null;                       // the type that Send gives a new workout. null: Send leaves the type alone
   readonly before: WorkoutFacts | null;
   readonly after: WorkoutFacts | null;
   readonly mismatch: { readonly askedSeconds: number; readonly stepsSeconds: number } | null; // FR-011
-  readonly sent: boolean;
+  readonly delivery: WorkoutDelivery;                                  // 3d, 3l, 3m
 }
 
+/** refused: intervals.icu said no. unreachable: no network or no answer before the write. unknown: the answer of the write was lost. */
+export type WorkoutDelivery = "not-tried" | "sent" | "refused" | "not-connected" | "unreachable" | "unknown";
+
+/** With `sport`, everything that Send writes, except the tag and the ids that the app adds. */
 export interface WorkoutFacts {
   readonly name: string;
   readonly date: string;
   readonly durationSeconds: number;
-  readonly power: { readonly low: number; readonly high: number } | null;
+  readonly trainingLoad: number | null;
+  readonly description: string | null;                                 // null: it says nothing that the steps do not say
+  /** The lowest and the highest target of the whole workout, with both ends of a ramp. null: none, or two units. */
+  readonly power: { readonly unit: PowerUnit; readonly low: number; readonly high: number } | null;
   readonly steps: readonly WorkoutStepView[];                          // a repeat holds its steps (FR-016)
 }
+
+export type PowerUnit = "watts" | "percent_ftp" | "zone";
 
 export type WorkoutStepView =
   | {
       readonly kind: "step";
+      readonly label: string | null;                                   // the name that the Coach gave, such as "Surge"
       readonly seconds: number;
       readonly intent: "warmup" | "work" | "recovery" | "cooldown" | "steady";
       readonly target:
-        | { readonly kind: "steady"; readonly unit: "watts" | "percent_ftp"; readonly low: number; readonly high: number }
-        | { readonly kind: "ramp"; readonly unit: "watts" | "percent_ftp"; readonly from: number; readonly to: number }
+        | { readonly kind: "steady"; readonly unit: PowerUnit; readonly low: number; readonly high: number }
+        | { readonly kind: "ramp"; readonly unit: PowerUnit; readonly from: number; readonly to: number }
         | { readonly kind: "free" }
         | { readonly kind: "max" };
       readonly cadenceRpm: { readonly low: number; readonly high: number } | null;
@@ -525,8 +537,8 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 | `postedAt`, the turn id of the reply that made the set, and the entry id `card:workout:<setId>` in the timeline | Delete history, FR-028, the place of the card |
 | `requestedDurationSeconds`, the time that the athlete asked for, in the record | FR-011. Today `workout-change-set-tool.ts` adds up the steps and nothing keeps the request. The Coach fills a new tool field, only in the `review-card` mode. The field is on a new cycling workout and on a change of a sent workout that has new steps. A strength workout needs none: its `durationMinutes` is already the time that the athlete asked for, and it has no steps to add up. The same is true for a change with no new steps. The tool of the terminal and the npm bot does not change. |
 | A preparation is named by the turn id and the attempt, and the record keeps the turn id of its last commit | Retry keeps the turn id. Today a stopped turn id is refused for ever, so Retry could never make a card. See "Retry of a workout request". |
-| One event with the external id or the `uid` of a new workout means "sent" | Today the event must also have the same duration, load and steps, but intervals.icu may fill these in. See "Saving and not writing twice". |
-| A fixed `uid` for each new workout, and `upsertOnUid` when the app creates it | A late write updates the workout and does not make a second one. See "Saving and not writing twice". |
+| An event with the external id of a new workout means "sent" | Today the event must also have the same duration, load and steps, but intervals.icu may fill these in. See "Saving and not writing twice". |
+| The time when a write with no answer ended, also after its card is closed | A late write can still arrive, so a look that finds nothing is trusted only after 60 seconds, and the next Send on that day waits too. See "Saving and not writing twice". |
 | `service.ts` has 746 lines. Its send and recovery code moves to a new file first. | The limit of 800 lines |
 
 Changing or deleting a sent workout needs the workout as it is now, so the Coach can prepare it only while intervals.icu answers. Creating one needs nothing.
@@ -548,6 +560,7 @@ stateDiagram-v2
   Partial --> Sending: Retry remaining
   Unsure --> Sending: Check and try again, look first
   Unsure --> Sent: it was there
+  Unsure --> Partial: the look at a start, when a workout is left to send
   Ready --> Expired: day passed or account changed
   Partial --> Expired
   Unsure --> Expired
@@ -561,12 +574,18 @@ stateDiagram-v2
 
 1. The turn commits the set, then the turn is stored, then the card entry is posted, then the queue claim closes. A quit between any two leaves a state that the start repairs. A set with no entry gets one, unless its turn is stopped or waits to go again: then it gets one after Retry, or when the athlete leaves the turn with Discard, **Remove** or **Skip**. A decided set with no line gets one. The athlete can press **Send** or **Cancel** before the entry exists. Then the result is posted together with the entry, directly after it, and its time is never earlier than the time of the entry. If the set is still being sent, the result comes when the send ends, as always.
 2. Send checks the version, the account and the day. Then it saves `executing` with the workout that comes next, and only then writes. This is how `execute()` works today. New: before each write it takes the live client, reads its account and compares it with the record. If it is another account, it writes nothing more and saves the set as `retry-ready`. What was sent stays marked as sent, and the rest shows as `expired`, because the account is different. If the athlete connects the first account again, **Retry remaining** is back. The look for a lost answer, at a start and after **Check and try again**, does the same check first: another account would say "not there", and the app would write a second time.
-3. A write has a recovery id. For a lost answer the app looks for it first. A new workout counts as sent when an event on its day has its external id or its `uid`, whatever the other fields say. `recoverRecords()` compares the whole event today, so it misses a workout whose steps, load or duration intervals.icu filled in. The `desktop` set turns the new rule, the fixed `uid` and `upsertOnUid` on with an option of `openWorkoutChangeSets`. The terminal and the npm bot keep their way (C-008). They have the same gap, but they never write again by themselves. For a change, the app compares every field that it sent: name, date, description, duration, training load and structure. It means the fields of the write itself, so also the duration and the description that the tool made from the steps. It does not compare a field that it did not send. The change counts as sent only when every sent field is the same. If one is different or missing, also when intervals.icu may have filled it in, the workout stays unsure. **Check and try again** looks at the event again, and one of three things is true. Every sent field is the same: it was sent. The event is still the version that the athlete reviewed: the change did not arrive, so the app writes it again. Anything else: the app writes nothing, because somebody may have changed the event, and the card stays unsure with **Dismiss**. For a delete, "not found" means done. A new workout also has a fixed `uid`, and the app creates it with `upsertOnUid=true`. The intervals.icu API describes this as "Update event with matching uid instead of creating a new one". So a first write that arrives late should find the second one. A change and a delete name an event id, so they cannot make a second workout.
+3. A write has a recovery id. For a lost answer the app looks for it first. A new workout counts as sent when an event on its day has its external id, whatever the other fields say. `recoverRecords()` compares the whole event today, so it misses a workout whose steps, load or duration intervals.icu filled in. The `desktop` set has its own opener, `openDesktopWorkoutSet` in `desktop.ts`, and only it uses the new rule and the wait. It shares the preparation and the calendar code with `openWorkoutChangeSets`. The terminal and the npm bot keep their way (C-008). They have the same gap, but they never write again by themselves. For a change, the app compares every field that it sent: name, date, description, duration, training load and structure. It means the fields of the write itself, so also the duration and the description that the tool made from the steps. It does not compare a field that it did not send. The change counts as sent only when every sent field is the same. If one is different or missing, also when intervals.icu may have filled it in, the workout stays unsure. **Check and try again** looks at the event again, and one of three things is true. Every sent field is the same: it was sent. The event is still the version that the athlete reviewed: the change did not arrive, so the app writes it again. Anything else: the app writes nothing, because somebody may have changed the event, and the card stays unsure with **Dismiss**. For a delete, "not found" means done. intervals.icu does not stop a second copy ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)), so the app gives a late write time to arrive:
+   - The record keeps the time when the write with no answer ended. After a quit during a write, it is the time of the next start. If the clock of the computer went back, the time starts again.
+   - A look that finds the workout means "sent", at any time. A look that finds nothing means "not sent" only if it started 60 seconds or more after that time. Before, it means "unknown". `lookForLost` in `desktop.ts` holds this rule for every look: at a start, after **Dismiss** and after **Check and try again**. A new request or a tool of the Coach causes no look.
+   - **Check and try again** looks at once. If it is too early, the card shows `checking: "check-again"`, and the app looks again when the time is over. Only then does it send the workout again, with the checks of every send. The wait holds no invocation key, so **Dismiss**, Delete history and a quit do not wait for it. **Dismiss**, another account or a passed day ends it. If the coach process takes no new work at that moment, the look tries again each second until it does. After a restart nothing goes by itself: the athlete presses again, and the time that passed counts.
+   - A card that closes while a write has no answer, by **Dismiss** or by Delete history, keeps that write in the record: its days, its account and, for a new workout, its external id. It stays until its days have passed. A later **Send** of any card with a workout on one of those days, on the same account, waits the rest of the 60 seconds in the same way, with `checking: "check-again"`. Then it reads those days. A new workout with the kept external id, or a changed workout, is shown to the athlete on the card, and nothing is written until the athlete presses **Send** again. Each card shows a kept workout once, so that second **Send** writes, and every later card shows it again. Without this, the same request after **Dismiss** could write the workout a second time while the first write was still on its way.
+   - If two events have the same external id, the workout counts as sent. The app deletes nothing. The result in the conversation has `isTwice`, and the Coach is told to tell the athlete.
 4. At a start, `executing` becomes uncertain. It never writes by itself. Today `recoverRecords()` also looks in intervals.icu at once; Chat does that in the background when there is a connection, and after a press.
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
 7. `expired` is not saved. The card view computes it from the day and the account each time, so a revision that is rolled back after midnight is also expired. Send checks the same thing again. The feed sends the card again at midnight and after an account change. A set that is being sent finishes.
-8. Closing a card never hides what was sent. **Dismiss** on an unsure card looks once in the calendar before it closes. A workout that is there is saved as sent, and one that is not there as not sent. With no answer, or with another account connected, it is saved as unknown, never as "not sent". A new request for a workout closes an expired card in the same way and then makes the new one, if the day passed, or if the account changed and nothing was sent. If something was sent, or an answer was lost, and the account changed, the request closes nothing: the athlete must press **Dismiss** first. If the reply is then stopped, the old card stays closed.
+8. Closing a card never hides what was sent. **Dismiss** on an unsure card looks once in the calendar before it closes. A workout that is there is saved as sent. One that is not there is saved as unknown in the first 60 seconds after the lost answer, because the write can still arrive, and as not sent after that (point 3). One that the app cannot look up, with no answer or with another account connected, is also saved as unknown, never as "not sent". A write that is unknown is kept for the next **Send** on its day (point 3). If anything on a card was sent or is unknown, a new request or a change of the card does nothing: the athlete must press **Dismiss** first, also when the day passed. On a card that is ready again after **Retry remaining**, that button is **Cancel**. If nothing was, a new request closes an expired card and then makes the new one, when a day passed or the account changed. If the reply is then stopped, the old card stays closed. A card with a workout that was deleted, or that is not the Coach's any more, also waits for **Dismiss**.
+9. The card shows everything that Send writes. It reads the steps that the Coach made, with their names, and not the text that is made from them. For a workout that is already in intervals.icu it reads the saved steps, and then the text. When the text says more than the steps, such as a note or a heart rate, the card also gets the text. A ramp with no name that starts a workout gets the intent `warmup`, so the card calls it "Warm-up". The card cannot show a platform workout document, so Chat's tool takes new steps only as authored steps.
 
 **Retry of a workout request.** Today `rollback()` in `service.ts` puts the turn id in `settledTurns` after Stop, a failure or a quit, and `prepare` then refuses that turn id for ever. Retry keeps the turn id, so for `desktop` the service looks at two things, in this order:
 
@@ -784,9 +803,11 @@ Files over 800 lines are frozen at their size in `tools/code-quality-baseline.js
 
 **SPEC_CONFLICT**: none. The one conflict, the outbox against C-004, is solved: C-004 now names it as its exception.
 
-**DESIGN_DELTA**: one is open. A set can be sent in part when the athlete connects another intervals.icu account. Board 3d shows a set that was sent in part, with **Retry remaining**. Board 3h shows one workout of another account, with "this workout can't be sent" and **Dismiss**. No board shows both at once. The same is true for a set that was sent in part when the day of the rest passed (3k). Part K needs the text for the rest of such a set.
+**DESIGN_DELTA**: no board shows the type of a new workout, a ride or strength. Part K must get a text for it.
 
-The boards now answer the four that this file had before:
+**DESIGN_DELTA**: no board shows the wait after **Check and try again** (`checking: "check-again"`, up to 60 seconds, only **Dismiss** works). A new card shows the same wait after **Send** when a closed card on its day has a write with no answer, although its own answer was not lost. No board says that a workout is in intervals.icu two times (`isTwice`). Part K must get a text for both. Until then only the Coach says the second one.
+
+The boards now answer the gaps that this file had before:
 
 | Gap | Answer |
 | --- | --- |
@@ -794,6 +815,9 @@ The boards now answer the four that this file had before:
 | An option that is saved but waits for the limit or the AI | B41 has both states, with **Skip** |
 | One failure, `model_unavailable`, with two texts | B12 has one text: "The chosen model isn't available." |
 | When an **Undo** counts | B13 counts it only while it waits for approval |
+| A set that was sent in part when another account is connected, or when the day of the rest passed | B25 has both, with only **Dismiss** |
+| Why a workout was not sent, a workout that was deleted in intervals.icu, and the line of a closed card with a workout that may have been sent | B27 |
+| The training load and the text of a workout | B26 |
 
 ## 11. Build parts
 
@@ -821,4 +845,4 @@ ReplySaving: no violation; 10212 states generated, 3598 distinct, depth 26, 1 s
 
 Then one rule at a time was taken out, in 73 runs, and each time the property in the table broke. The whole run takes about 5 minutes. An earlier single model of the whole Chat did not finish in hours. It was removed when the three small models covered every one of its properties and planted faults.
 
-Tests must cover what the model leaves out: the text box (FR-001), how fast the app sees that the AI works again, the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. A live duplicate check tests both cases before part D is merged ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
+Tests must cover what the model leaves out: the text box (FR-001), how fast the app sees that the AI works again, the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. Then it trusts a look that finds nothing only when 60 seconds have passed since that end (section 4, point 3). The model has no clock, so `workout-change-sets-desktop-late-write.test.ts` tests each look before and after that time, with a late write in between. A write that arrives even later is not covered ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).

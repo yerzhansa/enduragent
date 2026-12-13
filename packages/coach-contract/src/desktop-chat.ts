@@ -127,11 +127,12 @@ export const WaitingCardSchema = z
   .strict();
 export type WaitingCard = z.infer<typeof WaitingCardSchema>;
 
-const PowerUnitSchema = z.enum(["watts", "percent_ftp"]);
+const PowerUnitSchema = z.enum(["watts", "percent_ftp", "zone"]);
 
 const WorkoutSingleStepSchema = z
   .object({
     kind: z.literal("step"),
+    label: z.string().min(1).nullable(),
     seconds: Seconds,
     intent: z.enum(["warmup", "work", "recovery", "cooldown", "steady"]),
     target: z.discriminatedUnion("kind", [
@@ -168,20 +169,33 @@ export const WorkoutFactsSchema = z
     name: z.string().min(1).max(512),
     date: TimelineLocalDaySchema,
     durationSeconds: Seconds,
-    power: z.object({ low: Amount, high: Amount }).strict().nullable(),
+    trainingLoad: Amount.nullable(),
+    description: z.string().min(1).nullable(),
+    power: z.object({ unit: PowerUnitSchema, low: Amount, high: Amount }).strict().nullable(),
     steps: z.array(WorkoutStepViewSchema),
   })
   .strict();
 export type WorkoutFacts = z.infer<typeof WorkoutFactsSchema>;
 
+const WorkoutDeliverySchema = z.enum([
+  "not-tried",
+  "sent",
+  "refused",
+  "not-connected",
+  "unreachable",
+  "unknown",
+]);
+export type WorkoutDelivery = z.infer<typeof WorkoutDeliverySchema>;
+
 export const WorkoutCardItemSchema = z
   .object({
     id: Id,
     change: z.enum(["create", "change", "delete"]),
+    sport: z.enum(["cycling", "strength"]).nullable(),
     before: WorkoutFactsSchema.nullable(),
     after: WorkoutFactsSchema.nullable(),
     mismatch: z.object({ askedSeconds: Seconds, stepsSeconds: Seconds }).strict().nullable(),
-    sent: z.boolean(),
+    delivery: WorkoutDeliverySchema,
   })
   .strict();
 export type WorkoutCardItem = z.infer<typeof WorkoutCardItemSchema>;
@@ -220,12 +234,16 @@ export const WorkoutCardViewSchema = z
       z.object({ kind: z.literal("sending"), done: Count }).strict(),
       z.object({ kind: z.literal("partial"), done: Count }).strict(),
       z
-        .object({ kind: z.literal("unsure"), cause: z.enum(["answer-lost", "app-closed"]) })
+        .object({
+          kind: z.literal("unsure"),
+          cause: z.enum(["answer-lost", "app-closed"]),
+          checking: z.enum(["dismiss", "check-again"]).nullable(),
+        })
         .strict(),
       z
         .object({
           kind: z.literal("expired"),
-          cause: z.enum(["past", "day-passed", "not-ours", "account-changed"]),
+          cause: z.enum(["past", "day-passed", "not-ours", "deleted", "account-changed"]),
         })
         .strict(),
     ]),

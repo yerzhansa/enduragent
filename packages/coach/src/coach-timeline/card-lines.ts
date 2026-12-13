@@ -178,14 +178,22 @@ function resolutionText(resolution: KnownCoachCardResolution): string {
       return "Sync problem: intervals.icu is syncing again.";
     case "workout-sent":
     case "workout-canceled": {
-      const list = (sent: boolean) =>
-        resolution.workouts
-          .filter((workout) => workout.sent === sent)
-          .map(workoutChangeText)
-          .join("; ") || "nothing";
+      const texts = (workouts: typeof resolution.workouts) =>
+        workouts.map(workoutChangeText).join("; ");
+      const list = (sent: boolean | "unknown") =>
+        texts(resolution.workouts.filter((workout) => workout.sent === sent)) || "nothing";
+      const twice = texts(resolution.workouts.filter(({ isTwice }) => isTwice));
       return `Workout card: the athlete ${
         resolution.answer === "workout-sent" ? "sent" : "closed"
-      } it. Sent: ${list(true)}. Not sent: ${list(false)}.`;
+      } it. Sent: ${list(true)}. Not sent: ${list(false)}.${
+        resolution.workouts.some(({ sent }) => sent === "unknown")
+          ? ` Unknown, because intervals.icu gave no answer: ${list("unknown")}. It can be in the calendar, so look there before you prepare it again. In the first minute after the send, an empty calendar proves nothing, because the workout can still arrive.`
+          : ""
+      }${
+        twice === ""
+          ? ""
+          : ` In the calendar two times, because a late write arrived: ${twice}. Tell the athlete, who can delete one of them in intervals.icu.`
+      }`;
     }
   }
 }
