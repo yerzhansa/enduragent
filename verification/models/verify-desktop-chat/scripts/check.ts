@@ -22,7 +22,8 @@ const TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e05
 
 const QUESTIONS = "DesktopChatQuestions.cfg";
 const PROGRESS = "DesktopChatProgress.cfg";
-const DESIGN_CONFIGS = ["DesktopChat.cfg", QUESTIONS, PROGRESS] as const;
+const CARD_PROGRESS = "DesktopChatCardProgress.cfg";
+const DESIGN_CONFIGS = ["DesktopChat.cfg", QUESTIONS, PROGRESS, CARD_PROGRESS] as const;
 /** At most 16 GB. The safety runs keep their states outside the Java heap. */
 const SAFETY_MEMORY = [
   "-Xmx5g",
@@ -77,7 +78,7 @@ const FAULTS: readonly Fault[] = [
   { ruleOff: "each-write-checks-the-account", caughtBy: "OnlyTheRightAccount" },
   { ruleOff: "probe-before-writing-again", caughtBy: "NoDuplicateWrite" },
   { ruleOff: "sent-needs-an-answer", caughtBy: "SentIsTrue" },
-  { ruleOff: "send-needs-no-window", caughtBy: "EverySendEnds", config: PROGRESS },
+  { ruleOff: "send-needs-no-window", caughtBy: "EverySendEnds", config: CARD_PROGRESS },
   { ruleOff: "expired-is-never-sent", caughtBy: "ExpiredIsNeverSent" },
   { ruleOff: "unsure-can-close", caughtBy: "NoDeadEndCard" },
   { ruleOff: "delete-waits-for-messages", caughtBy: "NothingErasedUnanswered" },
@@ -249,7 +250,7 @@ async function main(): Promise<void> {
       join(workDir, name),
       readFileSync(join(modelDir, name), "utf8"),
       "final",
-      name === PROGRESS ? LIVENESS_MEMORY : SAFETY_MEMORY,
+      name === PROGRESS || name === CARD_PROGRESS ? LIVENESS_MEMORY : SAFETY_MEMORY,
     );
     const ok = run.outcome === "holds";
     if (!ok) mismatches += 1;

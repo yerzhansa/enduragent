@@ -32,7 +32,8 @@ Every configuration has every rule on (`Without = {}`).
 
 - `DesktopChat.cfg` checks what must always be true and what must be true of every step.
 - `DesktopChatQuestions.cfg` has the same checks with two questions and no workout, so that a message can hold the id of an older question.
-- `DesktopChatProgress.cfg` checks what must happen in the end.
+- `DesktopChatProgress.cfg` checks what must happen in the end, for two messages and no workout.
+- `DesktopChatCardProgress.cfg` has the same checks for one message and a workout.
 
 Each row names the property and the rules that were taken out to show that it can break. `scripts/check.ts` takes out one rule, runs TLC with only that property, and expects it to break. A property that is not in this table is not checked.
 
@@ -95,9 +96,14 @@ Each row names the property and the rules that were taken out to show that it ca
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `DesktopChat.cfg` | 2 | 2 | 2 | 1 | 2 |
 | `DesktopChatQuestions.cfg` | 2 | – | 0 | 2 | 2 |
-| `DesktopChatProgress.cfg` | 2 | 1 | 1 | 1 | 1 |
+| `DesktopChatProgress.cfg` | 2 | – | 0 | 1 | 1 |
+| `DesktopChatCardProgress.cfg` | 1 | 1 | 1 | 1 | 1 |
 
 An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. An event that only repairs does not count: an AI that works again, and a limit that lifts. So one run of `DesktopChatProgress.cfg` can reach the limit and lift it again.
+
+What must happen in the end is not checked for two messages together with a workout. One configuration with both has more states than TLC can check for this in a few hours. `DesktopChat.cfg` has both, but it checks only the other properties.
+
+`DesktopChat.cfg` takes about two hours with 8 workers and 16 GB. TLC compares states by a hash. For this many states it gives a chance of 2% (from the real hashes) to 60% (its simple estimate) that two states had the same hash and that one was skipped. For `DesktopChatQuestions.cfg` the chance is below 1%. A planted fault that is caught has no such doubt, because TLC shows the steps.
 
 ## What it keeps from the ADR-0096 model
 

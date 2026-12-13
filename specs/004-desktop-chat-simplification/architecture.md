@@ -817,9 +817,12 @@ Results with no rule taken out, TLC 1.7.4, one run for each configuration:
 
 ```text
 DesktopChatQuestions.cfg: no violation; 936401263 states generated, 105832235 distinct, depth 43
-DesktopChat.cfg: not finished yet
-DesktopChatProgress.cfg: not finished yet
+DesktopChat.cfg: no violation; 10592895070 states generated, 1173154141 distinct, depth 46
+DesktopChatProgress.cfg: no violation; 43535678 states generated, 5676030 distinct, depth 34
+DesktopChatCardProgress.cfg: no violation; 40411650 states generated, 5729924 distinct, depth 32
 ```
+
+The last two check what must happen in the end. They have smaller bounds: two messages without a workout, and one message with a workout. For `DesktopChat.cfg`, TLC gives a chance of 2% (from the real hashes) to 60% (its simple estimate) that it skipped a state, because it compares states by a hash.
 
 Then each of the 45 rules was taken out alone, and each time the property in the table broke.
 
