@@ -4,13 +4,12 @@ import {
   closePopover,
   draftCard,
   draftChip,
-  launchFlow,
   openChip,
   pickFocus,
   skipLimits,
-  startCreation,
   type FlowScenario,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 async function card(scenario: FlowScenario) {
   const value = await scenario.backend.card();
@@ -29,13 +28,13 @@ test.describe("Plan creation's Draft chips", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(180_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       await backend.syncFtp();
       await backend.landIcuEstimates([19980104], 276);
     });
     try {
       const { page, backend } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       await backend.seedUsualWeekHistory();
       await pickFocus(page, "General fitness");
       await acceptHistoryWeek(page);
