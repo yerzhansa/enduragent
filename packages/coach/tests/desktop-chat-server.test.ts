@@ -52,9 +52,19 @@ describe("chat.watch in the server of the coach process", () => {
       },
     };
     const getChatAttachmentComposer = async () => h.now.composer;
+    const configureRuntime = async ({ llm }: { readonly llm?: { readonly model?: string } }) => {
+      const { capabilities } = h.now.composer;
+      const active = { ...capabilities.active, model: llm?.model ?? capabilities.active.model };
+      h.now.composer = { ...h.now.composer, capabilities: { ...capabilities, active } };
+      return {
+        schemaVersion: 3,
+        status: "applied",
+        applied: { llm: llm !== undefined, intervals: false, session: false },
+      };
+    };
     server = await serveDesktopChat({
       desktopChat,
-      operations: { getChatAttachmentComposer },
+      operations: { getChatAttachmentComposer, configureRuntime },
       athleteHome: "/synthetic/home",
     } as unknown as Parameters<typeof serveDesktopChat>[0]);
   });
@@ -138,6 +148,21 @@ describe("chat.watch in the server of the coach process", () => {
     await expect
       .poll(() => events.slice(1))
       .toMatchObject([{ change: { kind: "composer", composer: { draft: { text: "Draft" } } } }]);
+  });
+
+  it("looks again at the text box after a model switch, because the new model can block an image", async () => {
+    const { client, events } = await watch();
+    await client.call("configureRuntime", { llm: { model: "text-only" } });
+    await expect
+      .poll(() => events.slice(1))
+      .toMatchObject([
+        {
+          change: {
+            kind: "composer",
+            composer: { capabilities: { active: { model: "text-only" } } },
+          },
+        },
+      ]);
   });
 
   it("a Plan with a very large history opens, with its waiting change and each old change", async () => {

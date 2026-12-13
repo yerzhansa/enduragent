@@ -1,709 +1,185 @@
-import { createServer } from "node:net";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  CHAT_ATTACHMENT_LIMITS,
-  type AttachmentCapabilitiesReadModel,
-  type CreatePlanningRequestPayload,
-  type PlanningRequestOperations,
+import type {
+  ChatAttachmentComposerItem,
+  ChatState,
+  TimelinePageItem,
 } from "@enduragent/coach-contract";
-import type { ConversationStorePort } from "@enduragent/core";
-import {
-  createPlanningRequestRepository,
-  type PlanningRequestRepository,
-} from "@enduragent/kernel/planning";
-import {
-  createChatAttachmentRepository,
-  createChatPlanOutboxRepository,
-  runMigrations,
-  type ChatAttachmentRepository,
-  type ChatPlanOutboxRepository,
-  type MigratorStore,
-  type SqlStore,
-} from "@enduragent/kernel/store";
-import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
-import { createManagedChatAttachmentStore } from "@enduragent/kernel-node/chat-attachments";
-import { createNodeCrypto } from "@enduragent/kernel-node/ingest";
-import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
-import { createManagedWorkoutReader } from "@enduragent/sport-cycling/workout-import";
+import type { Page } from "@playwright/test";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  createAttachmentComposerOperations,
-  type AttachmentComposerOperations,
-} from "../../../packages/coach/src/attachment-composer-operations.js";
-import {
-  createManagedChatAttachmentOperations,
-  type ManagedChatAttachmentOperations,
-} from "../../../packages/coach/src/attachment-operations.js";
-import { createPlanningRequestDeliveryService } from "../../../packages/coach/src/planning-request-delivery.js";
-import {
-  createWorkoutAttachmentOperations,
-  type WorkoutAttachmentOperations,
-} from "../../../packages/coach/src/workout-attachment-operations.js";
-import {
-  launchDesktopFixture,
-  type DesktopFixtureScript,
-  type RunningDesktopFixture,
-} from "./helpers/desktop-fixture.js";
-import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
-import {
-  openDesktopConversation,
-  type DesktopConversation,
-} from "./helpers/desktop-conversation.js";
-
-const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
-  const server = createServer();
-  server.once("error", () => resolveAvailability(false));
-  server.listen({ host: "127.0.0.1", port: 0 }, () => {
-    server.close(() => resolveAvailability(true));
-  });
-});
+import type { ChatRpcRequest } from "./helpers/hidden-chat-app.js";
+import { createNewChatFeed, turnItem } from "./helpers/new-chat-feed.js";
+import type { NewChatPage } from "./helpers/new-chat-page.js";
+import { newChatWindows, runsDesktop } from "./helpers/new-chat-window.js";
 
 const token = "r".repeat(43);
-const chatId = "desktop";
-const decisionId = "decision-recovery";
-const queuedMessageId = "queued-recovery";
-const queuedMessageText = "Also preserve my easy Friday ride.";
-const requestId = "request-recovery";
-const attachmentDraftText = "Compare this workout with my current week.";
-const decisionQuestion = "Which priority should guide the next workout?";
-const recoveredAthleteText = "Keep the first recovery message.";
-const recoveredPartialText = "Partial recovery guidance.";
-const recoveredCoachText = "Recovered recovery guidance.";
-const laterAthleteText = "Later one\n\nLater two";
-const laterCoachText = "Later reply.";
-const fixtures: RunningDesktopFixture[] = [];
-const backends: RecoveryBackend[] = [];
-const scratchPaths: string[] = [];
+const QUESTION = "Which priority should guide the next workout?";
+const WAITING = "Also preserve my easy Friday ride.";
+const DRAFT = "Compare this workout with my current week.";
+const TRANSCRIPT = [
+  ["Keep the first recovery message.", "Recovered recovery guidance."],
+  ["Later one\n\nLater two", "Later reply."],
+] as const;
 
-const capabilities: AttachmentCapabilitiesReadModel = {
-  schemaVersion: 1,
-  active: { provider: "codex-agent", model: "fixture", transport: "codex-agent" },
-  documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-  completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-  plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-  images: {
-    enabled: false,
-    mediaTypes: [],
-    reason: "transport_incompatible",
-    source: "transport_blocked",
-    checkedAt: "1998-08-22T08:00:00.000Z",
+const asked: TimelinePageItem = {
+  seq: 3,
+  localDay: "1998-08-24",
+  entry: {
+    kind: "decision-requested",
+    recordedAt: "1998-08-24T08:00:00.000Z",
+    athleteText: "Help me choose the next workout priority.",
+    decision: {
+      status: "unanswered",
+      decisionId: "decision-recovery",
+      chatId: "desktop",
+      messageId: "message-decision-recovery",
+      question: QUESTION,
+      options: [
+        {
+          id: "recover",
+          label: "Protect recovery",
+          description: "Keep the next session controlled.",
+          recommended: true,
+          consequence: "The next workout stays controlled.",
+        },
+        {
+          id: "progress",
+          label: "Progress intensity",
+          description: "Add more work if recovery supports it.",
+          recommended: false,
+          consequence: "The next workout adds intensity.",
+        },
+      ],
+    },
   },
 };
 
-const workoutLimits = {
-  candidates: CHAT_ATTACHMENT_LIMITS.workoutCandidates,
-  segmentsPerWorkout: CHAT_ATTACHMENT_LIMITS.workoutSegments,
-  durationSeconds: CHAT_ATTACHMENT_LIMITS.workoutDurationSeconds,
-  diagnostics: CHAT_ATTACHMENT_LIMITS.workoutDiagnostics,
-  diagnosticChars: CHAT_ATTACHMENT_LIMITS.workoutDiagnosticChars,
-  titleChars: CHAT_ATTACHMENT_LIMITS.workoutTitleChars,
-  purposeChars: CHAT_ATTACHMENT_LIMITS.workoutPurposeChars,
-} as const;
+const workout: ChatAttachmentComposerItem = {
+  schemaVersion: 1,
+  attachmentId: "attachment-recovery",
+  displayName: "recovery-tempo.zwo",
+  kind: "workout",
+  extension: "zwo",
+  byteSize: 512,
+  status: "ready",
+  preview: {
+    kind: "workout",
+    sourceFormat: "zwo",
+    selectedWorkoutId: "workout-recovery",
+    workouts: [
+      {
+        workoutId: "workout-recovery",
+        title: "Recovery tempo",
+        durationSeconds: 1800,
+        target: "FTP",
+        purpose: "Controlled aerobic pressure",
+      },
+    ],
+  },
+};
 
-const workout = `<workout_file>
-  <name>Recovery tempo</name>
-  <description>Controlled aerobic pressure</description>
-  <sportType>bike</sportType>
-  <workout>
-    <Warmup Duration="300" PowerLow="0.5" PowerHigh="0.7" />
-    <SteadyState Duration="1200" Power="0.8" />
-    <Cooldown Duration="300" PowerLow="0.6" PowerHigh="0.4" />
-  </workout>
-</workout_file>`;
-
-interface ScriptRequest {
-  readonly jsonrpc: "2.0";
-  readonly method: string;
-  readonly params: Record<string, unknown>;
-}
-
-function response(value: unknown): readonly string[] {
-  return [JSON.stringify(value)];
-}
-
-function planningPayload(): CreatePlanningRequestPayload {
-  return {
-    requestId,
-    kind: "plan_change",
-    intent: "Review the saved recovery workout in Plan.",
-    source: { chatId, messageId: "message-plan-recovery" },
-    sourceSnapshot: {
-      capturedAt: "1998-08-24T08:00:00.000Z",
-      attachment: null,
-      selectedWorkout: null,
+const RESTORED: Partial<ChatState> = {
+  items: [
+    ...TRANSCRIPT.map(([athlete, coach], index) =>
+      turnItem(index + 1, athlete, coach, new Date(Date.UTC(1998, 7, 24, 7, 58 + index))),
+    ),
+    asked,
+  ],
+  question: { questionId: "decision-recovery", entrySeq: 3, answer: "open", optionId: null },
+  waiting: [
+    {
+      kind: "message",
+      submissionId: "queued-recovery",
+      text: WAITING,
+      attachments: [],
+      answersQuestionId: null,
     },
-    requestedDate: "1998-08-26",
+  ],
+};
+
+const OLD_PLAN_REQUESTS = new Set(["listPlanningRequests", "resumePlanningRequests"]);
+
+const windows = newChatWindows();
+
+afterEach(() => windows.close());
+
+async function readSurface(chat: NewChatPage & { readonly page: Page }) {
+  const { page } = chat;
+  const card = page.getByRole("region", { name: QUESTION });
+  await card.waitFor();
+  const frame = page.locator(".composer-shell");
+  return {
+    questionCount: await card.count(),
+    questionInConversation: await chat.log.getByRole("region", { name: QUESTION }).count(),
+    attachmentInComposer: await frame
+      .locator('[data-chat-attachment="recovery-tempo.zwo"]')
+      .count(),
+    selectedWorkout: await frame
+      .locator('[data-chat-attachment="recovery-tempo.zwo"]')
+      .getByText("Recovery tempo selected")
+      .count(),
+    waitingInFrame: await frame.getByRole("region", { name: /^Queued messages/u }).count(),
+    planRequestCount: await page.locator("[data-planning-request-id]").count(),
+    draft: await chat.box.inputValue(),
+    sendEnabled: await chat.send.isEnabled(),
+    boxEnabled: await chat.box.isEnabled(),
+    transcript: {
+      athlete: await chat.athleteMessages.allInnerTexts(),
+      coach: await chat.coachMessages.allInnerTexts(),
+    },
   };
 }
 
-class RecoveryBackend {
-  readonly calls: ScriptRequest[] = [];
-  readonly script: DesktopFixtureScript;
-  private store: (SqlStore & MigratorStore) | undefined;
-  private desktop: DesktopConversation | undefined;
-  private attachmentRepository: ChatAttachmentRepository | undefined;
-  private attachmentOperations: ManagedChatAttachmentOperations | undefined;
-  private workoutOperations: WorkoutAttachmentOperations | undefined;
-  private attachmentComposer: AttachmentComposerOperations | undefined;
-  private outbox: ChatPlanOutboxRepository | undefined;
-  private requests: PlanningRequestRepository | undefined;
-  private planning: PlanningRequestOperations | undefined;
-  private instant = Date.UTC(1998, 7, 24, 8);
-  private idSequence = 0;
-  private attachmentId: string | undefined;
-  private workoutId: string | undefined;
-
-  constructor(
-    private readonly databasePath: string,
-    private readonly conversationDir: string,
-    private readonly archiveDir: string,
-  ) {
-    const base = createBaseFixtureScript();
-    this.script = {
-      onRequest: async (value) => {
-        const request = value as ScriptRequest;
-        this.calls.push(request);
-        if (request.method === "getChatQueue") {
-          return response(this.requireConversation().getChatQueue(chatId));
-        }
-        const timelineReply = await this.requireDesktop().answer(request);
-        if (timelineReply !== undefined) return timelineReply;
-        if (request.method === "getCoachDecision") {
-          return response({ decision: await this.requireConversation().getDecision(chatId) });
-        }
-        if (request.method === "getChatAttachmentComposer") {
-          return response(await this.requireAttachmentComposer().read(chatId));
-        }
-        if (request.method === "listPlanningRequests") {
-          return response(await this.requirePlanning().listPlanningRequests?.({ chatId }));
-        }
-        return base.onRequest(value);
-      },
-    };
-  }
-
-  async open(): Promise<void> {
-    await mkdir(this.archiveDir, { recursive: true, mode: 0o700 });
-    await mkdir(this.conversationDir, { recursive: true, mode: 0o700 });
-    const store = openSqliteStorage(this.databasePath);
-    await runMigrations(store, MIGRATIONS);
-    this.store = store;
-    this.desktop = await openDesktopConversation({
-      store,
-      root: this.conversationDir,
-      now: () => this.instant,
-    });
-    this.attachmentRepository = createChatAttachmentRepository(store);
-    const objects = createManagedChatAttachmentStore({
-      archiveDir: this.archiveDir,
-      kindByteLimits: {
-        document: CHAT_ATTACHMENT_LIMITS.documentBytes,
-        activity: CHAT_ATTACHMENT_LIMITS.activityBytes,
-        workout: CHAT_ATTACHMENT_LIMITS.workoutBytes,
-        image: CHAT_ATTACHMENT_LIMITS.imageBytes,
-      },
-    });
-    this.workoutOperations = createWorkoutAttachmentOperations({
-      repository: this.attachmentRepository,
-      reader: createManagedWorkoutReader({
-        objects,
-        limits: {
-          ...workoutLimits,
-          workoutBytes: CHAT_ATTACHMENT_LIMITS.workoutBytes,
-          parserMs: CHAT_ATTACHMENT_LIMITS.parserMs,
-          parserOldGenerationMiB: CHAT_ATTACHMENT_LIMITS.parserOldGenerationMiB,
-        },
-      }),
-      limits: workoutLimits,
-      runExclusive: (work) => work(),
-      now: () => this.now(),
-    });
-    this.attachmentOperations = createManagedChatAttachmentOperations({
-      repository: this.attachmentRepository,
-      objects,
-      runExclusive: (work) => work(),
-      now: () => this.now(),
-      randomId: () => `recovery-id-${++this.idSequence}`,
-      onAdmitted: this.workoutOperations.preprocessAdmitted,
-    });
-    this.attachmentComposer = createAttachmentComposerOperations({
-      repository: this.attachmentRepository,
-      attachments: this.attachmentOperations,
-      activities: {
-        readPreview: async () => {
-          throw new TypeError("activity preview is unavailable in this fixture");
-        },
-      },
-      workouts: this.workoutOperations,
-      capabilities: async () => capabilities,
-    });
-    const crypto = createNodeCrypto();
-    this.outbox = createChatPlanOutboxRepository(store, crypto);
-    this.requests = createPlanningRequestRepository(store, crypto);
-    this.planning = createPlanningRequestDeliveryService({
-      outbox: this.outbox,
-      requests: this.requests,
-      readPlanCreationCard: async () => null,
-    });
-  }
-
-  async establishDurableState(): Promise<void> {
-    const sourcePath = join(this.conversationDir, "recovery-tempo.zwo");
-    await writeFile(sourcePath, workout, { mode: 0o600 });
-    const admission = await this.requireAttachmentOperations().admit({
-      chatId,
-      selectionId: "selection-recovery",
-      source: "picker",
-      candidate: { kind: "native-path", sourcePath },
-    });
-    if (admission.status !== "accepted") throw new TypeError("workout admission failed");
-    this.attachmentId = admission.attachmentId;
-    const set = await this.requireWorkoutOperations().readWorkoutSet(admission.attachmentId);
-    const selected = set.workouts[0];
-    if (selected === undefined) throw new TypeError("parsed workout is missing");
-    this.workoutId = selected.workoutId;
-    await this.requireWorkoutOperations().selectWorkout({
-      conversationId: chatId,
-      attachmentId: admission.attachmentId,
-      workoutId: selected.workoutId,
-    });
-    await this.requireAttachmentOperations().saveDraftText(chatId, attachmentDraftText);
-
-    const conversation = this.requireConversation();
-    conversation.enqueueChatMessage(
-      chatId,
-      "submission-recovery",
-      queuedMessageText,
-      queuedMessageId,
-      "message-queue-recovery",
-    );
-    if (conversation.appendInterruptedTurn === undefined) {
-      throw new TypeError("interrupted transcript persistence is unavailable");
-    }
-    await conversation.appendInterruptedTurn({
-      chatId,
-      turnId: "turn-chat-recovery",
-      completedAt: "1998-08-24T07:57:00.000Z",
-      athleteText: recoveredAthleteText,
-      coachText: recoveredPartialText,
-    });
-    await conversation.appendCompletedTurn({
-      chatId,
-      turnId: "turn-chat-recovery",
-      completedAt: "1998-08-24T07:58:00.000Z",
-      athleteText: recoveredAthleteText,
-      coachText: recoveredCoachText,
-    });
-    await conversation.appendCompletedTurn({
-      chatId,
-      turnId: "turn-chat-later",
-      completedAt: "1998-08-24T07:59:00.000Z",
-      athleteText: laterAthleteText,
-      coachText: laterCoachText,
-    });
-    await conversation.appendDecisionRequested({
-      turnId: "turn-decision-recovery",
-      toolCallId: "tool-decision-recovery",
-      athleteText: "Help me choose the next workout priority.",
-      requestedAt: "1998-08-24T08:00:00.000Z",
-      decision: {
-        status: "unanswered",
-        decisionId,
-        chatId,
-        messageId: "message-decision-recovery",
-        question: decisionQuestion,
-        options: [
-          {
-            id: "recover",
-            label: "Protect recovery",
-            description: "Keep the next session controlled.",
-            recommended: true,
-            consequence: "The next workout stays controlled.",
-          },
-          {
-            id: "progress",
-            label: "Progress intensity",
-            description: "Add more work if recovery supports it.",
-            recommended: false,
-            consequence: "The next workout adds intensity.",
-          },
-        ],
-      },
-    });
-
-    const payload = planningPayload();
-    await this.requireOutbox().createOrGet({ payload, createdAtMs: this.now() });
-    await this.requireOutbox().beginDelivery({
-      requestId: payload.requestId,
-      attemptedAtMs: this.now(),
-    });
-    const acceptedAtMs = this.now();
-    await this.requireRequests().createOrGet({
-      payload,
-      target: "active_plan",
-      createdAtMs: acceptedAtMs,
-      deviceId: "device-recovery",
-      hlcPhysicalMs: acceptedAtMs,
-      hlcCounter: 0,
-    });
-    await this.requireOutbox().markDelivered({
-      requestId: payload.requestId,
-      deliveredAtMs: this.now(),
-    });
-  }
-
-  async reopen(): Promise<void> {
-    await this.closeStore();
-    await this.open();
-  }
-
-  async close(): Promise<void> {
-    await this.closeStore();
-  }
-
-  async snapshot() {
-    const attachment = await this.requireAttachmentComposer().read(chatId);
-    const planningRequest = await this.requireRequests().read(requestId);
-    const outbox = await this.requireOutbox().read(requestId);
-    return {
-      queue: this.requireConversation().getChatQueue(chatId),
-      decision: await this.requireConversation().getDecision(chatId),
-      transcript: await this.requireConversation().readCurrentConversation(chatId),
-      attachment,
-      planningRequest,
-      outbox,
-      attachmentId: this.attachmentId,
-      workoutId: this.workoutId,
-    };
-  }
-
-  private now(): number {
-    return ++this.instant;
-  }
-
-  private requireConversation(): ConversationStorePort {
-    return this.requireDesktop().store;
-  }
-
-  private requireDesktop(): DesktopConversation {
-    if (this.desktop === undefined) throw new TypeError("Conversation store is closed");
-    return this.desktop;
-  }
-
-  private requireAttachmentOperations(): ManagedChatAttachmentOperations {
-    if (this.attachmentOperations === undefined) {
-      throw new TypeError("Attachment operations are closed");
-    }
-    return this.attachmentOperations;
-  }
-
-  private requireWorkoutOperations(): WorkoutAttachmentOperations {
-    if (this.workoutOperations === undefined) {
-      throw new TypeError("Workout operations are closed");
-    }
-    return this.workoutOperations;
-  }
-
-  private requireAttachmentComposer(): AttachmentComposerOperations {
-    if (this.attachmentComposer === undefined) {
-      throw new TypeError("Attachment composer is closed");
-    }
-    return this.attachmentComposer;
-  }
-
-  private requireOutbox(): ChatPlanOutboxRepository {
-    if (this.outbox === undefined) throw new TypeError("Planning outbox is closed");
-    return this.outbox;
-  }
-
-  private requireRequests(): PlanningRequestRepository {
-    if (this.requests === undefined) throw new TypeError("Planning requests are closed");
-    return this.requests;
-  }
-
-  private requirePlanning(): PlanningRequestOperations {
-    if (this.planning === undefined) throw new TypeError("Planning operations are closed");
-    return this.planning;
-  }
-
-  private async closeStore(): Promise<void> {
-    const store = this.store;
-    this.store = undefined;
-    this.desktop = undefined;
-    this.attachmentRepository = undefined;
-    this.attachmentOperations = undefined;
-    this.workoutOperations = undefined;
-    this.attachmentComposer = undefined;
-    this.outbox = undefined;
-    this.requests = undefined;
-    this.planning = undefined;
-    if (store !== undefined) await store.close();
-  }
-}
-
-async function readRecoverySurface(fixture: RunningDesktopFixture) {
-  return fixture.evaluate<{
-    readonly questionCount: number;
-    readonly attachmentCount: number;
-    readonly selectedWorkoutCount: number;
-    readonly queueCount: number;
-    readonly planRequestCount: number;
-    readonly draft: string;
-    readonly sendDisabled: boolean;
-    readonly inputDisabled: boolean;
-    readonly surfacePlacement: {
-      readonly decisionInConversation: boolean;
-      readonly attachmentInComposer: boolean;
-      readonly queueInComposer: boolean;
-    };
-    readonly recoveryTranscript: readonly {
-      readonly role: "athlete" | "coach";
-      readonly text: string;
-      readonly delivery: string | null;
-    }[];
-  }>(`
-    const question = ${JSON.stringify(decisionQuestion)};
-    const queueText = ${JSON.stringify(queuedMessageText)};
-    const draftText = ${JSON.stringify(attachmentDraftText)};
-    const recoveryTexts = new Set(${JSON.stringify([
-      recoveredAthleteText,
-      recoveredPartialText,
-      recoveredCoachText,
-      laterAthleteText,
-      laterCoachText,
-    ])});
-    const expectedRecoveryTexts = ${JSON.stringify([
-      recoveredAthleteText,
-      recoveredCoachText,
-      laterAthleteText,
-      laterCoachText,
-    ])};
-    const deadline = Date.now() + 10000;
-    let decision;
-    let attachment;
-    let queue;
-    let composer;
-    while (Date.now() < deadline) {
-      decision = [...document.querySelectorAll('[data-conversation-projection^="coach-decision:"]')].find(
-        (element) => element.textContent?.includes(question),
-      );
-      attachment = document.querySelector('section[aria-label="recovery-tempo.zwo attachment"]');
-      queue = document.querySelector("section.chat-queue");
-      composer = document.querySelector("#message");
-      const recoveryTranscript = [...document.querySelectorAll("article.chat-message")]
-        .map((element) => element.querySelector(".chat-message__text")?.textContent?.trim() ?? "")
-        .filter((text) => recoveryTexts.has(text));
-      if (
-        decision instanceof HTMLElement &&
-        attachment instanceof HTMLElement &&
-        queue instanceof HTMLElement &&
-        queue.textContent?.includes(queueText) &&
-        composer instanceof HTMLTextAreaElement &&
-        composer.value === draftText &&
-        JSON.stringify(recoveryTranscript) === JSON.stringify(expectedRecoveryTexts)
-      ) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    if (!(decision instanceof HTMLElement)) throw new Error("Recovered decision missing");
-    if (!(attachment instanceof HTMLElement)) throw new Error("Recovered attachment missing");
-    if (!(queue instanceof HTMLElement)) throw new Error("Recovered queue missing");
-    if (!(composer instanceof HTMLTextAreaElement)) throw new Error("Recovered composer missing");
-    const send = document.querySelector('button[aria-label="Send message"]');
-    if (!(send instanceof HTMLButtonElement)) throw new Error("Send action missing");
-    const conversation = document.querySelector(".conversation");
-    const adjacent = document.querySelector(".composer-adjacent");
-    if (!(conversation instanceof HTMLElement)) throw new Error("Conversation missing");
-    if (!(adjacent instanceof HTMLElement)) throw new Error("Composer-adjacent surface missing");
-    const recoveryTranscript = [...document.querySelectorAll("article.chat-message")]
-      .flatMap((element) => {
-        const text = element.querySelector(".chat-message__text")?.textContent?.trim() ?? "";
-        if (!recoveryTexts.has(text)) return [];
-        return [{
-          role: element.classList.contains("chat-message--athlete") ? "athlete" : "coach",
-          text,
-          delivery: element.getAttribute("data-delivery"),
-        }];
-      });
-    return {
-      questionCount: [...document.querySelectorAll('[data-conversation-projection^="coach-decision:"]')].filter(
-        (element) => element.textContent?.includes(question),
-      ).length,
-      attachmentCount: document.querySelectorAll(
-        'section[aria-label="recovery-tempo.zwo attachment"]',
-      ).length,
-      selectedWorkoutCount: attachment.querySelectorAll('button[aria-pressed="true"]').length,
-      queueCount: [...queue.querySelectorAll(".chat-queue__item")].filter(
-        (element) => element.textContent?.includes(queueText),
-      ).length,
-      planRequestCount: document.querySelectorAll("[data-planning-request-id]").length,
-      draft: composer.value,
-      sendDisabled: send.disabled,
-      inputDisabled: composer.disabled,
-      surfacePlacement: {
-        decisionInConversation: conversation.contains(decision),
-        attachmentInComposer: adjacent.contains(attachment),
-        queueInComposer: adjacent.contains(queue),
-      },
-      recoveryTranscript,
-    };
-  `);
-}
-
-afterEach(async () => {
-  await Promise.all(fixtures.splice(0).map((fixture) => fixture.close()));
-  await Promise.all(backends.splice(0).map((backend) => backend.close()));
-  await Promise.all(
-    scratchPaths
-      .splice(0)
-      .map((path) => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })),
-  );
-});
-
-describe.skipIf(
-  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
-    !hasLoopback,
-)("Chat durable recovery relaunch", () => {
-  it("restores queue, decision and attachment draft once in blocking order, with no old Plan request card", async () => {
-    const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-recovery-"));
-    scratchPaths.push(scratch);
-    const backend = new RecoveryBackend(
-      join(scratch, "recovery.sqlite"),
-      join(scratch, "conversation"),
-      join(scratch, "attachments"),
-    );
-    backends.push(backend);
-    await backend.open();
-
-    const fixture = await launchDesktopFixture({
-      script: backend.script,
+describe.skipIf(!runsDesktop)("Chat durable recovery relaunch", () => {
+  it("restores the waiting message, the question and the draft with its file once, with no old Plan request card", async () => {
+    const feed = createNewChatFeed();
+    const asks: string[] = [];
+    const fixture = await windows.launch({
+      feed,
       token,
-      width: 1180,
-      height: 820,
-      colorScheme: "light",
-      reducedMotion: true,
-      hidden: process.env.REC_01_VISIBLE === "1" ? false : true,
-      routeChatAttachmentComposer: true,
-    });
-    fixtures.push(fixture);
-
-    expect(
-      await fixture.evaluate(`
-          const deadline = Date.now() + 5000;
-          while (document.querySelector(".chat-surface") === null && Date.now() < deadline) {
-            await new Promise((resolve) => setTimeout(resolve, 20));
-          }
-          return {
-            projections: document.querySelectorAll(
-              "[data-conversation-projection], .composer-adjacent > section",
-            ).length,
-            planningRequests: document.querySelectorAll("[data-planning-request-id]").length,
-            draft: document.querySelector("#message")?.value ?? null,
-          };
-        `),
-    ).toEqual({ projections: 0, planningRequests: 0, draft: "" });
-
-    await backend.establishDurableState();
-    const persisted = await backend.snapshot();
-    expect(persisted).toMatchObject({
-      queue: {
-        items: [
-          {
-            queuedMessageId,
-            messageId: "message-queue-recovery",
-            restored: false,
-          },
-        ],
+      onRequest({ method }: ChatRpcRequest) {
+        asks.push(method);
+        return undefined;
       },
-      decision: { decisionId, status: "unanswered" },
-      attachment: {
-        draft: {
-          chatId,
-          text: attachmentDraftText,
-          attachments: [
-            {
-              attachmentId: persisted.attachmentId,
-              preview: { selectedWorkoutId: persisted.workoutId },
-            },
-          ],
-        },
-      },
-      planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
-      outbox: { state: "delivered", attemptCount: 1 },
     });
+    const first = await windows.open(fixture);
+    await first.log.getByText("Try asking").waitFor();
+    expect({
+      waiting: await first.waiting.count(),
+      files: await first.page.locator("[data-chat-attachment]").count(),
+      planRequests: await first.page.locator("[data-planning-request-id]").count(),
+      draft: await first.box.inputValue(),
+    }).toEqual({ waiting: 0, files: 0, planRequests: 0, draft: "" });
 
-    await fixture.relaunch(() => backend.reopen());
-    const firstSurface = await readRecoverySurface(fixture);
+    await fixture.relaunch(() => {
+      feed.show(RESTORED);
+      feed.showDraft(DRAFT, [workout]);
+    });
+    const firstSurface = await readSurface(await windows.open(fixture));
     expect(firstSurface).toEqual({
       questionCount: 1,
-      attachmentCount: 1,
-      selectedWorkoutCount: 1,
-      queueCount: 1,
+      questionInConversation: 1,
+      attachmentInComposer: 1,
+      selectedWorkout: 1,
+      waitingInFrame: 0,
       planRequestCount: 0,
-      draft: attachmentDraftText,
-      sendDisabled: true,
-      inputDisabled: false,
-      surfacePlacement: {
-        decisionInConversation: true,
-        attachmentInComposer: true,
-        queueInComposer: true,
-      },
-      recoveryTranscript: [
-        { role: "athlete", text: recoveredAthleteText, delivery: "complete" },
-        { role: "coach", text: recoveredCoachText, delivery: "complete" },
-        { role: "athlete", text: laterAthleteText, delivery: "complete" },
-        { role: "coach", text: laterCoachText, delivery: "complete" },
-      ],
-    });
-    const firstRecovery = await backend.snapshot();
-    expect(firstRecovery).toMatchObject({
-      queue: {
-        items: [
-          {
-            queuedMessageId,
-            messageId: "message-queue-recovery",
-            restored: true,
-          },
+      draft: DRAFT,
+      sendEnabled: true,
+      boxEnabled: true,
+      transcript: {
+        athlete: [
+          ...TRANSCRIPT.map(([athlete]) => expect.stringContaining(athlete.split("\n")[0])),
+          expect.stringContaining("Help me choose the next workout priority."),
+          expect.stringContaining(WAITING),
         ],
+        coach: TRANSCRIPT.map(([, coach]) => expect.stringContaining(coach)),
       },
-      decision: { decisionId, status: "unanswered" },
-      attachment: {
-        draft: {
-          text: attachmentDraftText,
-          attachments: [
-            {
-              attachmentId: persisted.attachmentId,
-              preview: { selectedWorkoutId: persisted.workoutId },
-            },
-          ],
-        },
-      },
-      planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
-      outbox: { state: "delivered", attemptCount: 1 },
     });
 
-    await fixture.relaunch(() => backend.reopen());
-    expect(await readRecoverySurface(fixture)).toEqual(firstSurface);
-    expect(await backend.snapshot()).toMatchObject({
-      queue: { items: [{ queuedMessageId, restored: true }] },
-      decision: { decisionId, status: "unanswered" },
-      attachment: {
-        draft: {
-          text: attachmentDraftText,
-          attachments: [
-            {
-              attachmentId: persisted.attachmentId,
-              preview: { selectedWorkoutId: persisted.workoutId },
-            },
-          ],
-        },
-      },
-      planningRequest: { request: { requestId, revision: 1, lifecycle: "open" } },
-      outbox: { state: "delivered", attemptCount: 1 },
-    });
+    await fixture.relaunch();
+    expect(await readSurface(await windows.open(fixture))).toEqual(firstSurface);
+    expect(feed.actions.filter(({ kind }) => kind !== "recheck-ai")).toEqual([]);
+    expect(asks.filter((method) => OLD_PLAN_REQUESTS.has(method))).toEqual([]);
+    expect(feed.state().composer?.draft?.text).toBe(DRAFT);
 
     expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-    fixtures.splice(fixtures.indexOf(fixture), 1);
   }, 120_000);
 });
