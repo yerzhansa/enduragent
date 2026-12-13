@@ -6,6 +6,8 @@ import type { Preparation, PreparedChange } from "@enduragent/engine";
 import {
   openDesktopWorkoutSet,
   type DesktopWorkoutSet,
+  type LookAgain,
+  type PressResult,
   type WorkoutPress,
 } from "../../src/workout-change-sets/desktop.js";
 import { filledCalendar, type FilledCalendar } from "./filled-calendar.js";
@@ -41,6 +43,7 @@ export async function desktopWorkoutSet(calendar: FilledCalendar = filledCalenda
     });
   let set: DesktopWorkoutSet = await open();
   let turn = 0;
+  let planned: LookAgain | undefined;
 
   const prepare = (preparation: Preparation, turnId: string, attemptId = "attempt-1") =>
     set.preparation.prepare({ chatId: "desktop", turnId, attemptId, preparation });
@@ -50,6 +53,11 @@ export async function desktopWorkoutSet(calendar: FilledCalendar = filledCalenda
     const read = set.read();
     if (read === null) throw new Error("No workout card is open.");
     return read;
+  };
+  const carryOut = async (result: PressResult) => {
+    if (result.status === "refused") return result.reason;
+    planned = (await result.run()) ?? planned;
+    return set.read()?.state ?? "decided";
   };
   return {
     calendar,
@@ -67,10 +75,15 @@ export async function desktopWorkoutSet(calendar: FilledCalendar = filledCalenda
       return view();
     },
     async press(press: WorkoutPress, seen = view()) {
-      const result = await set.press({ setId: seen.setId, revision: seen.revision, press });
-      if (result.status === "refused") return result.reason;
-      await result.run();
-      return set.read()?.state ?? "decided";
+      return carryOut(await set.press({ setId: seen.setId, revision: seen.revision, press }));
+    },
+    planned: () => planned,
+    async plannedLook() {
+      if (planned === undefined) throw new Error("No look is planned.");
+      const { inMs, start } = planned;
+      planned = undefined;
+      now.ms += inMs;
+      return carryOut(await start());
     },
     async restart() {
       set = await open();

@@ -92,6 +92,7 @@ const receiptSchema = z.strictObject({
   kind: z.enum(["confirmed-write", "observed-desired-state"]),
   change: changeSchema,
   eventId: z.number().int().nullable(),
+  isTwice: z.literal(true).optional(),
 });
 export type Receipt = z.infer<typeof receiptSchema>;
 export const noticeSchema = z.discriminatedUnion("kind", [
@@ -220,6 +221,7 @@ export const recordSchema = z.strictObject({
       ...payload,
       attempting: changeSchema,
       attemptId: z.string(),
+      unansweredAtMs: z.number().optional(),
       ...dismissible,
     }),
     z.strictObject({

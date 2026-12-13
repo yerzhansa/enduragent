@@ -187,6 +187,7 @@ export const KnownCoachCardResolutionSchema = z.discriminatedUnion("answer", [
         .array(
           WorkoutCardWorkoutSchema.extend({
             sent: z.union([z.boolean(), z.literal("unknown")]),
+            isTwice: z.literal(true).optional(),
           }).strict(),
         )
         .min(1),

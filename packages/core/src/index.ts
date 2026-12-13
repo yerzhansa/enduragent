@@ -476,5 +476,7 @@ export { openDesktopWorkoutSet } from "./workout-change-sets/desktop.js";
 export type {
   CardWorkout,
   DesktopWorkoutSet,
+  LookAgain,
+  PressResult,
   UnpostedCard,
 } from "./workout-change-sets/desktop.js";

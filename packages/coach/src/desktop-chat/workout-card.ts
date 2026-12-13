@@ -8,6 +8,8 @@ import {
   openDesktopWorkoutSet,
   recordUsageEvent,
   type DesktopWorkoutSet,
+  type LookAgain,
+  type PressResult,
   type UnpostedCard,
 } from "@enduragent/core";
 import type { EngineHostPorts, WorkoutPreparationPort } from "@enduragent/engine";
@@ -77,6 +79,7 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
       const workouts = owed.changes.map((workout) => ({
         ...cardLine(workout),
         sent: workout.delivery === "unknown" ? ("unknown" as const) : workout.delivery === "sent",
+        isTwice: workout.isTwice,
       }));
       const answer = owed.result === "sent" ? "workout-sent" : "workout-canceled";
       await cards.resolve(cardId, { answer, workouts });
@@ -114,6 +117,27 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
     if (checked?.accountId === accountId && atMs - checked.atMs < CHECK_ACCOUNT_MS) return;
     checked = { accountId, atMs };
     inBackground(set.checkAccount().then(() => postOwed()));
+  }
+
+  function plan(look: LookAgain | undefined): void {
+    if (look !== undefined) setTimeout(() => void carryOut(look.start), look.inMs).unref();
+  }
+
+  async function carryOut(press: () => Promise<PressResult>): Promise<ChatActResult> {
+    let reservation: ReturnType<DesktopChatPorts["invocations"]["reserve"]> | undefined;
+    try {
+      reservation = ports().invocations.reserve({ key: SEND_KEY });
+      const result = await press();
+      if (result.status === "refused") {
+        reservation.cancel();
+        return result;
+      }
+      inBackground(reservation.run(() => result.run().then(plan).finally(postOwed)));
+      return { status: "accepted" };
+    } catch {
+      reservation?.cancel();
+      return { status: "refused", reason: "failed" };
+    }
   }
 
   const preparation: WorkoutPreparationPort = {
@@ -160,23 +184,8 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
       };
     },
 
-    async press({ setId, revision, press }) {
-      let reservation: ReturnType<DesktopChatPorts["invocations"]["reserve"]> | undefined;
-      try {
-        const set = await opened();
-        reservation = ports().invocations.reserve({ key: SEND_KEY });
-        const result = await set.press({ setId, revision, press });
-        if (result.status === "refused") {
-          reservation.cancel();
-          return result;
-        }
-        inBackground(reservation.run(() => result.run().finally(postOwed)));
-        return { status: "accepted" };
-      } catch {
-        reservation?.cancel();
-        return { status: "refused", reason: "failed" };
-      }
-    },
+    press: ({ setId, revision, press }) =>
+      carryOut(async () => (await opened()).press({ setId, revision, press })),
 
     turnEnded: (turnId) => postOwed(turnId),
 

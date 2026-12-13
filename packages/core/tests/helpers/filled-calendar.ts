@@ -19,7 +19,6 @@ export interface CalendarWrite {
   readonly account: string;
   readonly kind: "create" | "update" | "delete";
   readonly input: EventInput | null;
-  readonly upsertOnUid: boolean;
 }
 
 const refused = { ok: false, error: { kind: "Http", status: 400, body: null } } as const;
@@ -47,6 +46,7 @@ export function filledCalendar() {
     online: true,
     readable: true,
     beforeWrite: undefined as (() => void | Promise<void>) | undefined,
+    afterLook: undefined as (() => void) | undefined,
   };
   const eventsOf = (account: string) => {
     const events = calendars.get(account) ?? new Map<number, FilledEvent>();
@@ -95,38 +95,30 @@ export function filledCalendar() {
       events: {
         list: async ({ oldest, newest }: { oldest: string; newest: string }) => {
           look();
-          return {
-            ok: true,
-            value: [...eventsOf(account).values()].filter((event) => {
-              const date = (event.startDateLocal ?? "").slice(0, 10);
-              return date >= oldest && date <= newest;
-            }),
-          };
+          const value = [...eventsOf(account).values()].filter((event) => {
+            const date = (event.startDateLocal ?? "").slice(0, 10);
+            return date >= oldest && date <= newest;
+          });
+          now.afterLook?.();
+          return { ok: true, value };
         },
         get: async (id: number) => {
           look();
           const event = eventsOf(account).get(id);
           return event === undefined ? notFound : { ok: true, value: event };
         },
-        create: (input: EventInput, options: { readonly upsertOnUid?: boolean } = {}) =>
-          write({ kind: "create", input, upsertOnUid: options.upsertOnUid === true }, () => {
-            const same =
-              options.upsertOnUid === true && input.uid !== undefined
-                ? [...eventsOf(account).values()].find((event) => event.uid === input.uid)
-                : undefined;
-            if (same === undefined) return add(account, input);
-            const event = filled({ ...same, ...input, id: same.id });
-            eventsOf(account).set(event.id, event);
-            return event;
-          }),
+        create: (input: EventInput) =>
+          write({ kind: "create", input }, () =>
+            add(account, { ...input, uid: `given-by-the-calendar-${nextId}` }),
+          ),
         update: (id: number, input: EventInput) =>
-          write({ kind: "update", input, upsertOnUid: false }, () => {
+          write({ kind: "update", input }, () => {
             const event = filled({ ...eventsOf(account).get(id), ...input, id });
             eventsOf(account).set(id, event);
             return event;
           }),
         delete: (id: number) =>
-          write({ kind: "delete", input: null, upsertOnUid: false }, () => {
+          write({ kind: "delete", input: null }, () => {
             eventsOf(account).delete(id);
             return {};
           }),

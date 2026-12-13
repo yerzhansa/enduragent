@@ -10,7 +10,7 @@ import {
 } from "./helpers/desktop-workout-set.js";
 import { FIRST_ACCOUNT, SECOND_ACCOUNT } from "./helpers/filled-calendar.js";
 
-const UNSURE = { kind: "unsure", cause: "answer-lost", checking: false };
+const UNSURE = { kind: "unsure", cause: "answer-lost", checking: null };
 const READY = { kind: "ready", note: "none" };
 
 describe("the workout set of the desktop Chat", () => {
@@ -43,46 +43,31 @@ describe("the workout set of the desktop Chat", () => {
   };
 
   describe("a lost answer", () => {
-    it.each([
-      ["its external id", { uid: "changed-by-the-server" }],
-      ["its uid", { externalId: undefined }],
-    ])(
-      "a sent workout is found by %s, also when intervals.icu filled in steps, load and duration",
-      async (_by, change) => {
-        await chat.commit([ride()]);
-        chat.calendar.nextWrites("lose-the-answer");
-        expect(await chat.press("send")).toEqual(UNSURE);
-        chat.calendar.edit(firstEvent().id, {
-          ...change,
-          movingTime: 3_010,
-          icuTrainingLoad: 77,
-          workoutDoc: { steps: [{ duration: 3_010 }] } as never,
-        });
-        expect(await chat.press("check-again")).toBe("decided");
-        expect(chat.calendar.tried).toHaveLength(1);
-        expect(chat.calendar.events()).toHaveLength(1);
-      },
-    );
+    it("a sent workout is found by its external id, also when intervals.icu filled in steps, load and duration", async () => {
+      await chat.commit([ride()]);
+      chat.calendar.nextWrites("lose-the-answer");
+      expect(await chat.press("send")).toEqual(UNSURE);
+      chat.calendar.edit(firstEvent().id, {
+        movingTime: 3_010,
+        icuTrainingLoad: 77,
+        workoutDoc: { steps: [{ duration: 3_010 }] } as never,
+      });
+      expect(await chat.press("check-again")).toBe("decided");
+      expect(chat.calendar.tried).toHaveLength(1);
+      expect(chat.calendar.events()).toHaveLength(1);
+    });
 
-    it("a workout that never arrived is written again with the same uid", async () => {
+    it("a workout that never arrived is written again with the same external id and no uid", async () => {
       await chat.commit([ride()]);
       chat.calendar.nextWrites("never-arrives");
       await chat.press("send");
       expect(chat.calendar.events()).toHaveLength(0);
-      expect(await chat.press("check-again")).toBe("decided");
-      const [first, second] = chat.calendar.tried;
-      expect(first?.input?.uid).toEqual(expect.stringMatching(/\S/u));
-      expect(second?.input?.uid).toBe(first?.input?.uid);
-      expect([first?.upsertOnUid, second?.upsertOnUid]).toEqual([true, true]);
-    });
-
-    it("a first write that arrives after the second one makes no second workout", async () => {
-      await chat.commit([ride()]);
-      chat.calendar.nextWrites("arrives-late");
-      await chat.press("send");
       await chat.press("check-again");
-      chat.calendar.deliverLateWrites();
-      expect(chat.calendar.events()).toHaveLength(1);
+      expect(await chat.plannedLook()).toBe("decided");
+      const [first, second] = chat.calendar.tried;
+      expect(first?.input?.externalId).toEqual(expect.stringMatching(/\S/u));
+      expect(second?.input).toEqual(first?.input);
+      expect(first?.input).not.toHaveProperty("uid");
     });
 
     const everyField = {
@@ -155,17 +140,6 @@ describe("the workout set of the desktop Chat", () => {
       expect(await chat.press("send")).toEqual(UNSURE);
       expect(await chat.press("check-again")).toBe("decided");
       expect(chat.calendar.tried).toHaveLength(1);
-    });
-
-    it("a refused second write stays unsure, because the first one can still arrive", async () => {
-      await chat.commit([ride()]);
-      chat.calendar.nextWrites("arrives-late", "refuse");
-      await chat.press("send");
-      expect(await chat.press("check-again")).toEqual(UNSURE);
-      chat.calendar.deliverLateWrites();
-      expect(await chat.press("check-again")).toBe("decided");
-      expect(chat.calendar.events()).toHaveLength(1);
-      expect(chat.calendar.tried).toHaveLength(2);
     });
 
     it("with no answer from intervals.icu, the look changes nothing", async () => {
@@ -479,14 +453,15 @@ describe("the workout set of the desktop Chat", () => {
       await chat.commit([ride()]);
       chat.calendar.now.online = false;
       await while_("executing");
-      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: false });
+      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: null });
       await chat.set().checkAccount();
-      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: false });
+      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: null });
       chat.calendar.now.online = true;
       await chat.set().checkAccount();
-      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: false });
+      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: null });
       expect(chat.calendar.tried).toEqual([]);
-      expect(await chat.press("check-again")).toBe("decided");
+      await chat.press("check-again");
+      expect(await chat.plannedLook()).toBe("decided");
       expect(chat.calendar.events()).toHaveLength(1);
     });
 
@@ -515,7 +490,7 @@ describe("the workout set of the desktop Chat", () => {
     it("before the first write, says that the app closed, and sends after a press", async () => {
       await chat.commit([ride()]);
       await while_("preflighting");
-      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: false });
+      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: null });
       expect(chat.calendar.tried).toEqual([]);
       expect(await chat.press("check-again")).toBe("decided");
       expect(chat.calendar.tried).toHaveLength(1);

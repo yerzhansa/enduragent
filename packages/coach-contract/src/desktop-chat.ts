@@ -236,7 +236,7 @@ export const WorkoutCardViewSchema = z
         .object({
           kind: z.literal("unsure"),
           cause: z.enum(["answer-lost", "app-closed"]),
-          checking: z.boolean(),
+          checking: z.enum(["dismiss", "check-again"]).nullable(),
         })
         .strict(),
       z

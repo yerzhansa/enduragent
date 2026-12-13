@@ -14,7 +14,7 @@ const THREE = [
   ride({ name: "Three", date: "1998-03-07" }),
 ];
 const NEW_DAY = ride({ name: "New day", date: "1998-03-20" });
-const UNSURE = { kind: "unsure", cause: "answer-lost", checking: false };
+const UNSURE = { kind: "unsure", cause: "answer-lost", checking: null };
 
 describe("a workout set of the desktop Chat that cannot go on", () => {
   let chat: DesktopWorkoutSetHarness;
@@ -103,7 +103,7 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
       await chat.press("send");
       const seen = chat.view();
       const result = await chat.set().press({ ...seen, press: "dismiss" });
-      expect(chat.view().state).toEqual({ ...UNSURE, checking: true });
+      expect(chat.view().state).toEqual({ ...UNSURE, checking: "dismiss" });
       expect(await chat.press("check-again", seen)).toBe("gone");
       laterOn("1998-03-06");
       expect(await ask("turn-2")).toMatchObject({

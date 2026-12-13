@@ -10,10 +10,7 @@ export interface CalendarClient {
   readonly events: {
     get(id: number): Promise<Result<unknown>>;
     list(input: { oldest: string; newest: string }): Promise<Result<unknown>>;
-    create(
-      input: EventInput,
-      options?: { readonly upsertOnUid?: boolean },
-    ): Promise<Result<unknown>>;
+    create(input: EventInput): Promise<Result<unknown>>;
     update(id: number, input: EventInput): Promise<Result<unknown>>;
     delete(id: number): Promise<Result<unknown>>;
   };
@@ -29,7 +26,6 @@ const eventSchema = z.object({
   workoutDoc: z.json().nullable().optional(),
   tags: z.array(z.string()).nullable().optional(),
   externalId: z.string().nullable().optional(),
-  uid: z.string().nullable().optional(),
 });
 export type CalendarEvent = z.infer<typeof eventSchema>;
 
@@ -175,15 +171,17 @@ export async function lookForWrite(
   client: CalendarClient,
   change: Change,
 ): Promise<
-  { kind: "found"; eventId: number } | { kind: "missing" | "something-else" | "no-answer" }
+  | { kind: "found"; eventId: number; isTwice?: boolean }
+  | { kind: "missing" | "something-else" | "no-answer" }
 > {
   try {
     if (change.kind === "add") {
-      const event = (await readDay(client, change.prepared.date)).find(
-        ({ externalId, uid }) =>
-          externalId === change.recoveryIdentity || uid === change.recoveryIdentity,
+      const [event, second] = (await readDay(client, change.prepared.date)).filter(
+        ({ externalId }) => externalId === change.recoveryIdentity,
       );
-      return event === undefined ? { kind: "missing" } : { kind: "found", eventId: event.id };
+      return event === undefined
+        ? { kind: "missing" }
+        : { kind: "found", eventId: event.id, isTwice: second !== undefined };
     }
     const eventId = change.reviewed.eventId;
     const event = await findEvent(client, eventId);
@@ -200,23 +198,11 @@ export type WriteResult =
   | { kind: "confirmed"; eventId: number | null }
   | { kind: "rejected" }
   | { kind: "uncertain" };
-function creation(
-  change: Extract<Change, { kind: "add" }>,
-  fixedUid: boolean,
-): Parameters<CalendarClient["events"]["create"]> {
-  const input = creationInput(change);
-  return fixedUid ? [{ ...input, uid: change.recoveryIdentity }, { upsertOnUid: true }] : [input];
-}
-
-export async function write(
-  client: CalendarClient,
-  change: Change,
-  options: { readonly fixedUid?: boolean } = {},
-): Promise<WriteResult> {
+export async function write(client: CalendarClient, change: Change): Promise<WriteResult> {
   try {
     const response =
       change.kind === "add"
-        ? await client.events.create(...creation(change, options.fixedUid === true))
+        ? await client.events.create(creationInput(change))
         : change.kind === "edit"
           ? await client.events.update(change.reviewed.eventId, updateInput(change))
           : await client.events.delete(change.reviewed.eventId);

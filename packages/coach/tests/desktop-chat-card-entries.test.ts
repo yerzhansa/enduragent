@@ -171,6 +171,24 @@ describe("workout cards in the conversation", () => {
     );
   });
 
+  it("tells the Coach that a sent workout is in the calendar two times", async () => {
+    const h = await harness();
+    await h.turn("turn-1", "07:00:00", "completed");
+    await h.cards.postAfterTurn("turn-1", workoutCardId(SET_ID), CARD);
+    const [first, second] = SENT;
+    await h.cards.resolve(workoutCardId(SET_ID), {
+      answer: "workout-sent",
+      workouts: [
+        { ...first!, isTwice: true },
+        { ...second!, sent: true },
+      ],
+    });
+    const { messages } = await h.conversation.load();
+    expect(messages.at(-1)?.content).toContain(
+      "Not sent: nothing. In the calendar two times, because a late write arrived: new Four by ten (1 h 30 min) on Thu 12 Mar. Tell the athlete, who can delete one of them in intervals.icu.",
+    );
+  });
+
   it("leaves the other cards as they are", async () => {
     const h = await harness();
     expect(await h.cards.find(morningCheckCardId("1998-03-11"))).toBeNull();

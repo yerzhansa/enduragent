@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { COACH_EVENT_TAG } from "@enduragent/engine/sport";
 import {
   desktopWorkoutCard,
@@ -8,8 +8,10 @@ import {
 import { FIRST_ACCOUNT, SECOND_ACCOUNT } from "../../core/tests/helpers/filled-calendar.js";
 
 const ACCEPTED = { status: "accepted" };
-const ANSWER_LOST = { kind: "unsure", cause: "answer-lost", checking: false };
-const APP_CLOSED = { kind: "unsure", cause: "app-closed", checking: false };
+const ANSWER_LOST = { kind: "unsure", cause: "answer-lost", checking: null };
+const APP_CLOSED = { kind: "unsure", cause: "app-closed", checking: null };
+const WAITING = { ...ANSWER_LOST, checking: "check-again" };
+const WAIT_MS = 60_000;
 const NOT_SENT = { kind: "ready", note: "none" };
 
 describe("a workout is never written without a press, never twice, and never to another account", () => {
@@ -68,6 +70,7 @@ describe("a workout is never written without a press, never twice, and never to 
       await chat.press("send");
       expect(await stateOf()).toEqual(ANSWER_LOST);
       expect(chat.calendar.events()).toMatchObject([{ movingTime: 3_600 }]);
+      chat.h.now.ms += WAIT_MS;
       await chat.press("check-again");
       expect(await stateOf()).toBe("decided");
       expect(chat.calendar.tried).toHaveLength(2);
@@ -148,6 +151,88 @@ describe("a workout is never written without a press, never twice, and never to 
     },
   );
 
+  describe("Check and try again inside the waiting time", () => {
+    beforeEach(async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      await chat.reply("turn-1", [ride()]);
+      chat.calendar.nextWrites("arrives-late");
+      await chat.press("send");
+      expect(await chat.press("check-again")).toEqual(ACCEPTED);
+      expect(await stateOf()).toEqual(WAITING);
+    });
+    afterEach(() => void vi.useRealTimers());
+    const pass = async (ms: number) => {
+      chat.h.now.ms += ms;
+      await vi.advanceTimersByTimeAsync(ms);
+      await chat.settled();
+    };
+
+    it("looks again by itself when the time is over, and only then writes", async () => {
+      await pass(WAIT_MS - 1);
+      expect(await stateOf()).toEqual(WAITING);
+      expect(chat.calendar.tried).toHaveLength(1);
+      await pass(1);
+      expect(await stateOf()).toBe("decided");
+      expect(chat.calendar.tried).toHaveLength(2);
+      expect(await chat.results()).toMatchObject([{ answer: "workout-sent" }]);
+    });
+
+    it("a late write that arrives meanwhile makes no second workout", async () => {
+      chat.calendar.deliverLateWrites();
+      await pass(WAIT_MS);
+      expect(await stateOf()).toBe("decided");
+      expect(chat.calendar.events()).toHaveLength(1);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
+    it("Dismiss works at once, and nothing is written later", async () => {
+      expect(await chat.press("dismiss")).toEqual(ACCEPTED);
+      expect(await chat.results()).toMatchObject([
+        { answer: "workout-canceled", workouts: [{ sent: "unknown" }] },
+      ]);
+      await pass(WAIT_MS);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
+    it("a quit does not wait for it", async () => {
+      const { invocations } = chat.ports();
+      await invocations.closeAdmission().drain();
+      await chat.card().turnEnded("turn-1", "stored");
+      chat.h.now.ms += WAIT_MS;
+      await vi.advanceTimersByTimeAsync(WAIT_MS);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
+    it("the timer does not keep the coach process alive", async () => {
+      await chat.press("dismiss");
+      await chat.reply("turn-2", [ride()]);
+      chat.calendar.nextWrites("never-arrives");
+      await chat.press("send");
+      const timers = vi.spyOn(globalThis, "setTimeout");
+      await chat.press("check-again");
+      const planned = timers.mock.calls.findIndex(([, ms]) => ms === WAIT_MS);
+      expect(timers.mock.results[planned]?.value.hasRef()).toBe(false);
+    });
+
+    it("two copies count as sent, stay in the calendar, and the result says so", async () => {
+      chat.calendar.nextWrites("lose-the-answer");
+      await pass(WAIT_MS);
+      expect(await stateOf()).toEqual(ANSWER_LOST);
+      chat.calendar.deliverLateWrites();
+      await chat.press("check-again");
+      expect(chat.calendar.events()).toHaveLength(2);
+      expect(await chat.results()).toMatchObject([
+        { answer: "workout-sent", workouts: [{ sent: true, isTwice: true }] },
+      ]);
+    });
+
+    it("a new reply does not wait for it", async () => {
+      await chat.storeTurn("turn-2");
+      expect(await chat.entries()).toContain("turn: turn-2");
+      expect(await stateOf()).toEqual(WAITING);
+    });
+  });
+
   describe("for each failure, the write was tried and the calendar has the workout at most once", () => {
     const tryAgain = { send: "send", again: "check-again", rest: "retry-remaining" } as const;
     const failures = [
@@ -176,15 +261,16 @@ describe("a workout is never written without a press, never twice, and never to 
       await chat.press("send");
       expect(await stateOf()).toEqual(shows);
       expect(chat.calendar.tried).toHaveLength(1);
+      chat.h.now.ms += WAIT_MS;
       await chat.press(next);
       expect(await stateOf()).toBe("decided");
       expect(chat.calendar.events()).toHaveLength(1);
     });
 
     it.each([
-      ["before", "the-app-quits-first", 2],
-      ["after", "the-app-quits-after", 1],
-    ] as const)("the app closed, %s the workout arrived", async (_when, fate, writes) => {
+      ["before", "the-app-quits-first", { kind: "partial", done: 0 }, 2],
+      ["after", "the-app-quits-after", "decided", 1],
+    ] as const)("the app closed, %s the workout arrived", async (_when, fate, shows, writes) => {
       await chat.reply("turn-1", [ride()]);
       chat.calendar.nextWrites(fate);
       const { setId, revision } = await chat.view();
@@ -196,7 +282,10 @@ describe("a workout is never written without a press, never twice, and never to 
       expect(chat.calendar.tried).toHaveLength(1);
 
       chat.calendar.now.online = true;
-      await chat.press("check-again");
+      chat.h.now.ms += WAIT_MS;
+      await expect.poll(stateOf).toEqual(shows);
+      expect(chat.calendar.tried).toHaveLength(1);
+      if (shows !== "decided") await chat.press("retry-remaining");
       expect(await stateOf()).toBe("decided");
       expect(chat.calendar.tried).toHaveLength(writes);
       expect(chat.calendar.events()).toHaveLength(1);
