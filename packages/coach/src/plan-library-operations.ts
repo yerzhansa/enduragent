@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   ListPlansParamsSchema,
   ListPlansResultSchema,
+  ReadPlanChangeParamsSchema,
+  ReadPlanChangeResultSchema,
   PlanCloseRpcParamsSchema,
   PlanCloseResultSchema,
   PlanCreationDraftSchema,
@@ -13,6 +15,8 @@ import {
   type PlanCloseRpcParams,
   type PlanCloseResult,
   type PlanCreationCardModel,
+  type ReadPlanChangeParams,
+  type ReadPlanChangeResult,
 } from "@enduragent/coach-contract";
 import {
   addCivilDays,
@@ -34,18 +38,21 @@ import {
 } from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
+import { projectPendingChangeCheck } from "./plan-change-operations.js";
 import {
-  projectPendingChangeCheck,
+  insideTransaction,
   readPlanChangesPaused,
   projectTodayChoice,
   readClosedPlanOccupiesToday,
-} from "./plan-change-operations.js";
+} from "./plan-change-preview.js";
 import { markKeptEdits } from "./plan-change-kept-edits.js";
+import { createPlanChangeReader, decidedPlanChange } from "./plan-change-read.js";
 import { projectPlanChanges } from "./plan-change-undo.js";
 import { withReceipts } from "./plan-change-receipts.js";
 
 export interface PlanLibraryOperations {
   "plan.list"(request: ListPlansParams): Promise<ListPlansResult>;
+  "plan_change.read"(request: ReadPlanChangeParams): Promise<ReadPlanChangeResult>;
   "plan.close"(request: PlanCloseRpcParams): Promise<PlanCloseResult>;
 }
 
@@ -64,6 +71,7 @@ async function readConversationErasedChangeIds(
 
 export function createPlanLibraryOperations(input: {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
+  readonly lightPlanList: boolean;
   readonly repository: PlanCreationRepository;
   readonly identity: Pick<AuthoredIdentity, "newUlid">;
   readonly crypto: Crypto;
@@ -90,6 +98,7 @@ export function createPlanLibraryOperations(input: {
     project,
   } = input;
   const plans = createPlanRepository(input.store);
+  const readPlanChanges = createPlanChangeReader({ todayDateKey, timezone });
   const lifecycle = createPlanLifecycleRepository(input.store, {
     newId: () => input.identity.newUlid(),
   });
@@ -138,35 +147,49 @@ export function createPlanLibraryOperations(input: {
         sourceLabel: "Intervals.icu event",
       }));
   };
+  const changesIn = (store: ReturnType<typeof insideTransaction>) =>
+    createPlanChangeRepository(store, {
+      newId: () => input.identity.newUlid(),
+      sha256: async (text) => {
+        const digest = await input.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return [...new Uint8Array(digest)]
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("");
+      },
+    });
+  const changesOf = async (
+    store: ReturnType<typeof insideTransaction>,
+    planId: string | null,
+  ): Promise<Pick<ListPlansResult, "decided"> & { readonly changes: readonly unknown[] }> => {
+    if (input.lightPlanList) {
+      const listed = planId === null ? [] : await readPlanChanges(store, changesIn(store), planId);
+      return {
+        changes: listed.filter(({ status }) => status === "pending"),
+        decided: listed.flatMap((change) =>
+          "changedWorkouts" in change ? [decidedPlanChange(change)] : [],
+        ),
+      };
+    }
+    if (planId === null) return { changes: [] };
+    const day = { todayDateKey: todayDateKey(), timezone: timezone() };
+    const changes = await projectPlanChanges({
+      repository: changesIn(store),
+      store,
+      planId,
+      ...day,
+    });
+    return { changes: withReceipts(await markKeptEdits(store, planId, changes), day) };
+  };
   return {
     async "plan.list"(request) {
       ListPlansParamsSchema.parse(request);
       const legacy = await legacyPlan();
       const sources = intervalsConfigured() ? await input.eventSources.read() : [];
       return input.store.transaction(async () => {
-        const transactionStore = {
-          exec: (sql: string) => input.store.exec(sql),
-          get: input.store.get.bind(input.store),
-          all: input.store.all.bind(input.store),
-          run: input.store.run.bind(input.store),
-          close: () => input.store.close(),
-          transaction: async <T>(run: () => Promise<T>): Promise<T> => run(),
-        };
+        const transactionStore = insideTransaction(input.store);
         await createPlanLifecycleRepository(transactionStore, {
           newId: () => input.identity.newUlid(),
         }).completeExpired({ todayDateKey: todayDateKey(), nowMs: now() });
-        const planChanges = createPlanChangeRepository(transactionStore, {
-          newId: () => input.identity.newUlid(),
-          sha256: async (text) => {
-            const digest = await input.crypto.subtle.digest(
-              "SHA-256",
-              new TextEncoder().encode(text),
-            );
-            return [...new Uint8Array(digest)]
-              .map((byte) => byte.toString(16).padStart(2, "0"))
-              .join("");
-          },
-        });
         const creation = await input.repository.readUnfinished();
         const records = await plans.listPlans();
         const reconciliation = createPlanReconciliationRepository(transactionStore);
@@ -246,24 +269,28 @@ export function createPlanLibraryOperations(input: {
             active === null
               ? null
               : await projectPendingChangeCheck(transactionStore, active.planId),
-          changes:
-            active === null
-              ? []
-              : withReceipts(
-                  await markKeptEdits(
-                    transactionStore,
-                    active.planId,
-                    await projectPlanChanges({
-                      repository: planChanges,
-                      store: transactionStore,
-                      planId: active.planId,
-                      todayDateKey: todayDateKey(),
-                    }),
-                  ),
-                  { todayDateKey: todayDateKey(), timezone: timezone() },
-                ),
+          ...(await changesOf(transactionStore, active?.planId ?? null)),
           closed: summaries.filter((plan) => plan.status === "closed"),
         });
+      });
+    },
+    async "plan_change.read"(request) {
+      const { changeId } = ReadPlanChangeParamsSchema.parse(request);
+      return input.store.transaction(async () => {
+        const store = insideTransaction(input.store);
+        const plan = await store.get(
+          "SELECT plan_id FROM planning_plan WHERE status='active' AND plan_id=(SELECT plan_id FROM plan_change WHERE id=?)",
+          [changeId],
+        );
+        const planId = plan === undefined ? null : z.string().parse(plan.plan_id);
+        const erased =
+          planId === null ? undefined : await readConversationErasedChangeIds(store, planId);
+        if (planId === null || erased?.includes(changeId) === true) return { status: "gone" };
+        const listed = await readPlanChanges(store, changesIn(store), planId, changeId);
+        const change = listed.find((candidate) => candidate.changeId === changeId);
+        return ReadPlanChangeResultSchema.parse(
+          change === undefined ? { status: "gone" } : { status: "found", change },
+        );
       });
     },
     async "plan.close"(request) {

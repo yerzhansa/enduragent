@@ -1,6 +1,7 @@
-import type { PlanChangeModel, PlanChangeReceipt } from "@enduragent/coach-contract";
+import type { PlanChangeReceipt } from "@enduragent/coach-contract";
 import { dayStartInTZ } from "@enduragent/engine/sport";
 import { addCivilDays, dateKeyFromText } from "@enduragent/kernel/planning";
+import type { ListedPlanChange } from "./plan-change-read.js";
 import { civilOf } from "./plan-change-today.js";
 
 function dayAfter(date: string): string {
@@ -8,8 +9,8 @@ function dayAfter(date: string): string {
 }
 
 function receiptOf(
-  change: PlanChangeModel,
-  changes: readonly PlanChangeModel[],
+  change: ListedPlanChange,
+  changes: readonly ListedPlanChange[],
   context: { readonly todayDateKey: number; readonly timezone: string },
 ): PlanChangeReceipt | null {
   if (change.status !== "applied") return null;
@@ -55,9 +56,9 @@ function receiptOf(
 }
 
 export function withReceipts(
-  changes: readonly PlanChangeModel[],
+  changes: readonly ListedPlanChange[],
   context: { readonly todayDateKey: number; readonly timezone: string },
-): PlanChangeModel[] {
+): ListedPlanChange[] {
   return changes.map((change) => {
     const receipt = receiptOf(change, changes, context);
     return receipt === null ? change : { ...change, receipt };

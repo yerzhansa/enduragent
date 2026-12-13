@@ -21,6 +21,7 @@ import { createPlanCalendarDrain } from "../../src/plan-calendar-drain.js";
 import { createPlanChangeOperations } from "../../src/plan-change-operations.js";
 import { createPlanCalendarOperations } from "../../src/plan-calendar-operations.js";
 import { createPlanCreationOperations } from "../../src/plan-creation-operations.js";
+import { withShortDecided } from "./desktop-chat-ports.js";
 import type { Later } from "./manual-timers.js";
 import { activatePlanCreation, FITNESS_INPUTS, FIXED_WEEK } from "./plan-creation-v2.js";
 
@@ -62,13 +63,15 @@ export async function harness(later?: Later) {
     now: () => nowMs,
     calendarConnected: () => connected,
   };
-  const creation = createPlanCreationOperations({
+  const creationInput = {
     ...dependencies,
     repository: createPlanCreationRepository(store),
     eventCandidates: { read: async () => [] },
     eventSources: { read: async () => [] },
     today: () => String(today).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3"),
-  });
+  };
+  const creation = createPlanCreationOperations(creationInput);
+  const light = createPlanCreationOperations({ ...creationInput, lightPlanList: true });
   const changes = createPlanChangeOperations({
     eventSources: { read: async () => [] },
     ftp: createCyclingPlanFtpAdapter({
@@ -239,6 +242,11 @@ export async function harness(later?: Later) {
   return {
     store,
     creation,
+    async planInBothForms() {
+      const full = await creation["plan.list"]({});
+      expect(await light["plan.list"]({})).toEqual(withShortDecided(full));
+      return full;
+    },
     changes,
     drain,
     calendar,

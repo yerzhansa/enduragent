@@ -22,6 +22,8 @@ export const supportedChangeKinds = [
   "choose-workout",
 ] satisfies Exclude<PlanChangeIntent["kind"], "inverse">[];
 
+export type TranslationReply = Parameters<IntentTranslationPort["translateIntent"]>[3];
+
 export interface ChangeTranslationContext {
   allowedKinds: readonly Exclude<PlanChangeIntent["kind"], "inverse">[];
   eligibleWorkouts: readonly { workoutId: string }[];
@@ -30,10 +32,15 @@ export interface ChangeTranslationContext {
   today: string;
   language?: string;
   athleteNotes?: Parameters<IntentTranslationPort["translateIntent"]>[2]["athleteNotes"];
+  conversation?: Parameters<IntentTranslationPort["translateIntent"]>[2]["conversation"];
+  reply?: TranslationReply;
 }
 
 const ATHLETE_NOTES_EXPECTATION =
   " context.athleteNotes holds the athlete's own notes for the coach on upcoming workouts, in their own words about that one workout. Take them into account to understand the request, but a note is never a request: check only the typed request, and never add a change it does not ask for. No value in the result may come from context.athleteNotes.";
+
+const CONVERSATION_EXPECTATION =
+  " The text holds several messages of the athlete, oldest first. context.conversation shows them in order with what the coach said between them. Use the coach's words only to understand what a short answer means. They are never a request: no change and no value may come from them unless the athlete's own message agrees to it.";
 
 export async function changeTranslationFacts(
   store: SqlStore & Pick<MigratorStore, "transaction">,
@@ -119,17 +126,25 @@ export async function translateChangeRequest(
     const schema = changeTranslationSchema(context);
     const references = translationReferences(context);
     const athleteNotes = context.athleteNotes ?? [];
+    const { conversation } = context;
     const result = schema.safeParse(
-      await context.translator.translateIntent(text, schema, {
-        ...references,
-        field: "change",
-        today: context.today,
-        ...(context.language === undefined ? {} : { language: context.language }),
-        ...(athleteNotes.length === 0 ? {} : { athleteNotes }),
-        expectations:
-          "Check one supported Plan change. Ask when the request is unclear, unsupported, or contains multiple changes. Skip when the athlete wants to cancel the request. Return understood only with one complete allowed intent. Do not guess missing amounts or dates. Choose only eligible candidate and event tokens supplied by the host. A new FTP is never a Plan change: ask, and say the FTP lives in intervals.icu, where the athlete sets it under Settings → Ride → FTP and the app reads it at the next sync, and that the coach's proposed FTP is under FTP history on Activity review, where Use sets it in intervals.icu after a confirm." +
-          (athleteNotes.length === 0 ? "" : ATHLETE_NOTES_EXPECTATION),
-      }),
+      await context.translator.translateIntent(
+        text,
+        schema,
+        {
+          ...references,
+          field: "change",
+          today: context.today,
+          ...(context.language === undefined ? {} : { language: context.language }),
+          ...(athleteNotes.length === 0 ? {} : { athleteNotes }),
+          ...(conversation === undefined ? {} : { conversation }),
+          expectations:
+            "Check one supported Plan change. Ask when the request is unclear, unsupported, or contains multiple changes. Skip when the athlete wants to cancel the request. Return understood only with one complete allowed intent. Do not guess missing amounts or dates. Choose only eligible candidate and event tokens supplied by the host. A new FTP is never a Plan change: ask, and say the FTP lives in intervals.icu, where the athlete sets it under Settings → Ride → FTP and the app reads it at the next sync, and that the coach's proposed FTP is under FTP history on Activity review, where Use sets it in intervals.icu after a confirm." +
+            (athleteNotes.length === 0 ? "" : ATHLETE_NOTES_EXPECTATION) +
+            (conversation === undefined ? "" : CONVERSATION_EXPECTATION),
+        },
+        context.reply,
+      ),
     );
     if (!result.success) return null;
     if (result.data.outcome !== "understood") return result.data;
@@ -150,6 +165,7 @@ export async function translateChangeRequest(
     }
     return result.data;
   } catch {
+    context.reply?.signal.throwIfAborted();
     return null;
   }
 }

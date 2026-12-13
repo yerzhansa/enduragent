@@ -552,6 +552,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "plan.list",
   "plan.close",
   "plan.calendar",
+  "plan_change.read",
   "plan_change.preview",
   "plan_change.apply",
   "importFiles",
@@ -1064,6 +1065,8 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
             case "plan.list":
             case "plan.close":
             case "plan.calendar":
+            case "plan_change.read":
+            case "plan_change.apply":
               result = await callPlanLibraryMethod(
                 registry.wireName,
                 generic.data.params,
@@ -1080,16 +1083,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               result = await input.operations["plan_change.preview"](request, (event) =>
                 forwardProgress("plan_change.preview", event),
               );
-              break;
-            }
-            case "plan_change.apply": {
-              const request = COACH_RPC_METHOD_REGISTRY["plan_change.apply"].requestSchema.parse(
-                generic.data.params,
-              );
-              if (input.operations["plan_change.apply"] === undefined) {
-                throw new TypeError("Plan Change apply operation is unavailable.");
-              }
-              result = await input.operations["plan_change.apply"](request);
               break;
             }
             case "exportTrainingFile": {

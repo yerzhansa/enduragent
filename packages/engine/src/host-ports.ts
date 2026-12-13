@@ -424,16 +424,22 @@ export interface WorkoutToolPolicyPort {
 }
 
 export type PlanChangeCheckResult =
-  | { readonly status: "card"; readonly changeId: string; readonly summary: string }
+  | {
+      readonly status: "card";
+      readonly changeId: string;
+      readonly title: string;
+      readonly summary: string;
+    }
   | { readonly status: "unclear"; readonly question: string }
   | { readonly status: "not-possible"; readonly reason: string }
   | { readonly status: "one-at-a-time"; readonly waitingTitle: string }
-  | { readonly status: "paused" | "no-plan" | "failed" };
+  | { readonly status: "paused" | "no-plan" | "no-text" | "too-long" | "failed" };
 
 export interface PlanChangeInReplyPort {
   check(input: {
     readonly turnId: string;
     readonly text: string;
+    readonly messages: number;
     readonly signal: AbortSignal;
     readonly budget: TurnBudget;
   }): Promise<PlanChangeCheckResult>;

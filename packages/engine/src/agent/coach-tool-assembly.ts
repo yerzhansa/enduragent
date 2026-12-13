@@ -2,6 +2,7 @@ import type { Tool } from "ai";
 import type {
   EngineHostPorts,
   MemoryStorePort,
+  PlanChangeInReplyPort,
   ToolConfirmationPort,
   WorkoutToolPolicyPort,
 } from "../host-ports.js";
@@ -232,6 +233,7 @@ export function assembleCoachTools(input: {
     registrations: readonly ToolRegistration[],
     rules: WorkoutRuleOptions,
     review?: WorkoutReviewTools,
+    planChangeInReply?: PlanChangeInReplyPort,
   ): ModeTools => {
     const hostTool = (registration: ToolRegistration): Tool =>
       review === undefined
@@ -257,6 +259,7 @@ export function assembleCoachTools(input: {
         ),
         decisionTool,
         planningRead: ports.planningRead,
+        planChangeInReply,
         conversationSearch: ports.conversationSearch,
         readTool,
         planCreation: ports.planCreation,
@@ -269,7 +272,10 @@ export function assembleCoachTools(input: {
     ...(sport.workoutPreparation?.replacesTools ?? []),
   ]);
   const toolsWithoutWrites = directTools.filter(({ name }) => !calendarWrites.has(name));
-  const reviewMode = (rules: WorkoutRuleOptions): ModeTools | undefined => {
+  const reviewMode = (
+    rules: WorkoutRuleOptions,
+    inReply?: PlanChangeInReplyPort,
+  ): ModeTools | undefined => {
     const review = createWorkoutReviewTools(
       sport,
       ports.workoutPreparation,
@@ -277,7 +283,12 @@ export function assembleCoachTools(input: {
     );
     return review === undefined
       ? undefined
-      : modeTools([...toolsWithoutWrites, review.prepare, review.readPending], rules, review);
+      : modeTools(
+          [...toolsWithoutWrites, review.prepare, review.readPending],
+          rules,
+          review,
+          inReply,
+        );
   };
   const hostPolicy = ports.workoutToolPolicy;
   if (hostPolicy === undefined) {
@@ -301,6 +312,7 @@ export function assembleCoachTools(input: {
       return mode;
     },
   };
+  const inReply = ports.planChangeInReply;
   const none = modeTools(toolsWithoutWrites, { workoutMode: "none" });
   return {
     decisionTool,
@@ -309,7 +321,9 @@ export function assembleCoachTools(input: {
       policy,
       modes: {
         none,
-        "review-card": reviewMode({ workoutMode: "review-card" }) ?? none,
+        "review-card":
+          reviewMode({ workoutMode: "review-card" }, inReply) ??
+          modeTools(toolsWithoutWrites, { workoutMode: "none" }, undefined, inReply),
         "direct-with-confirmation": modeTools(directTools, { confirmationGate }),
       },
     },

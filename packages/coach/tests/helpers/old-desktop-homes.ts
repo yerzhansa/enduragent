@@ -75,14 +75,19 @@ export async function openOldDesktopHome(
   });
   const invocations = createInvocationCoordinator();
   const chat = coach.desktopChat?.({ invocations, recorded: (target) => target });
+  let quitting: Promise<void> | undefined;
+  const quit = (): Promise<void> => {
+    chat?.close();
+    return (quitting ??= coach.shut());
+  };
   return {
     coach,
     chat,
     home,
     invocations,
+    quit,
     async close() {
-      chat?.close();
-      await coach.shut();
+      await quit();
       remove();
     },
   };

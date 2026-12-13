@@ -6,6 +6,7 @@ import {
 } from "./conversation-search-tool.js";
 import type {
   ConversationSearchPort,
+  PlanChangeInReplyPort,
   PlanCreationPort,
   PlanningReadPort,
   WorkoutToolMode,
@@ -21,6 +22,7 @@ import { PLAN_INTAKE_TOOL_NAME, createPlanIntakeTool } from "./plan-intake-tool.
 import { PLAN_REFERENCE_TOOL_NAME, createPlanReferenceTool } from "./plan-reference-tool.js";
 import {
   PLAN_CHANGE_REQUEST_TOOL_NAME,
+  createPlanChangeCheckTool,
   createPlanChangeRequestTool,
 } from "./plan-change-request-tool.js";
 import type { WorkoutRuleOptions } from "./system-prompt.js";
@@ -36,6 +38,7 @@ export function assembleCoachToolSets(input: {
   readonly sportTools: ToolSet;
   readonly decisionTool: Tool | undefined;
   readonly planningRead?: PlanningReadPort;
+  readonly planChangeInReply?: PlanChangeInReplyPort;
   readonly conversationSearch?: ConversationSearchPort;
   readonly readTool: (name: string, tool: Tool) => Tool;
   readonly planCreation?: PlanCreationPort;
@@ -52,9 +55,10 @@ export function assembleCoachToolSets(input: {
             PLAN_REFERENCE_TOOL_NAME,
             createPlanReferenceTool({ planning: input.planningRead }),
           ),
-          [PLAN_CHANGE_REQUEST_TOOL_NAME]: createPlanChangeRequestTool({
-            planning: input.planningRead,
-          }),
+          [PLAN_CHANGE_REQUEST_TOOL_NAME]:
+            input.planChangeInReply === undefined
+              ? createPlanChangeRequestTool({ planning: input.planningRead })
+              : createPlanChangeCheckTool({ inReply: input.planChangeInReply }),
         }),
     ...(input.conversationSearch === undefined
       ? {}

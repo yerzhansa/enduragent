@@ -1,6 +1,11 @@
 import { COACH_RPC_METHOD_REGISTRY, type CoachRpcService } from "@enduragent/coach-contract";
 
-export type PlanLibraryMethod = "plan.list" | "plan.close" | "plan.calendar";
+export type PlanLibraryMethod =
+  | "plan.list"
+  | "plan.close"
+  | "plan.calendar"
+  | "plan_change.read"
+  | "plan_change.apply";
 
 export type PlanLibraryOperations = Partial<Pick<CoachRpcService, PlanLibraryMethod>>;
 
@@ -28,6 +33,20 @@ export async function callPlanLibraryMethod(
       return required(
         operations["plan.calendar"],
         "Plan calendar operation is unavailable.",
+      )(request);
+    }
+    case "plan_change.read": {
+      const request = COACH_RPC_METHOD_REGISTRY["plan_change.read"].requestSchema.parse(params);
+      return required(
+        operations["plan_change.read"],
+        "Plan Change read operation is unavailable.",
+      )(request);
+    }
+    case "plan_change.apply": {
+      const request = COACH_RPC_METHOD_REGISTRY["plan_change.apply"].requestSchema.parse(params);
+      return required(
+        operations["plan_change.apply"],
+        "Plan Change apply operation is unavailable.",
       )(request);
     }
   }

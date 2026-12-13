@@ -113,6 +113,18 @@ describe("the workout tools of each chat", () => {
     expect(calls).toEqual([]);
   });
 
+  it("with the switch on, a Telegram chat keeps its Plan change tool of today (C-008)", async () => {
+    const textOf = async (chatId: string, newChat: string) => {
+      const { options } = await requestOf(chatId, newChat);
+      await home?.close();
+      return options.tools?.request_plan_change?.description;
+    };
+    const today = await textOf("telegram:1", "0");
+    expect(today).toContain("Plan");
+    expect(await textOf("telegram:1", "1")).toBe(today);
+    expect(await textOf("desktop", "1")).not.toBe(today);
+  });
+
   it.each(["desktop", "cli", "telegram:1"])(
     "with the switch off, %s has the tools of today",
     async (chatId) => {
