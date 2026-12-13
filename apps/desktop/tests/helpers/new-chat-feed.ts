@@ -89,6 +89,8 @@ export function readyFile(attachmentId: string, displayName: string): ChatAttach
   };
 }
 
+const MOST_ITEMS = 50;
+
 type Answer = (action: ChatAction) => ChatActResult | Promise<ChatActResult> | undefined;
 
 export interface NewChatFeed {
@@ -153,7 +155,10 @@ export function createNewChatFeed(start: Partial<ChatState> = {}): NewChatFeed {
   };
   const show = (next: Partial<ChatState>): void => {
     const before = state;
-    state = ChatStateSchema.parse({ ...state, ...next });
+    const asked = { ...state, ...next };
+    const items = asked.items.slice(-MOST_ITEMS);
+    const reachedStart = asked.reachedStart && items.length === asked.items.length;
+    state = ChatStateSchema.parse({ ...asked, items, reachedStart });
     const onlyInTheWholeState =
       before.reachedStart !== state.reachedStart || before.migration !== state.migration;
     if (onlyInTheWholeState) send(whole());

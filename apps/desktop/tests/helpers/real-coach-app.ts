@@ -26,7 +26,13 @@ export interface ModelRequest {
   readonly body: string;
 }
 
-export type StubReply = string | { readonly stallAfter: string; readonly rest?: Promise<string> };
+export type StubReply =
+  | string
+  | {
+      readonly stallAfter: string;
+      readonly rest?: Promise<string>;
+      readonly inputTokens?: number;
+    };
 
 export class StubModelProvider {
   readonly requests: ModelRequest[] = [];
@@ -66,13 +72,14 @@ export class StubModelProvider {
           );
           return;
         }
-        const chunk = (delta: object, finishReason: string | null) =>
+        const chunk = (delta: object, finishReason: string | null, usage?: object) =>
           `data: ${JSON.stringify({
             id: "chatcmpl-synthetic",
             object: "chat.completion.chunk",
             created: 902_000_000,
             model,
             choices: [{ index: 0, delta, finish_reason: finishReason }],
+            ...(usage === undefined ? {} : { usage }),
           })}\n\n`;
         response.writeHead(200, {
           "content-type": "text/event-stream",
@@ -83,7 +90,16 @@ export class StubModelProvider {
         response.write(chunk({ role: "assistant", content }, null));
         const finish = (rest: string): void => {
           if (rest !== "") response.write(chunk({ content: rest }, null));
-          response.write(chunk({}, "stop"));
+          const tokens = typeof answer === "string" ? undefined : answer.inputTokens;
+          response.write(
+            chunk(
+              {},
+              "stop",
+              tokens === undefined
+                ? undefined
+                : { prompt_tokens: tokens, completion_tokens: 1, total_tokens: tokens + 1 },
+            ),
+          );
           response.end("data: [DONE]\n\n");
         };
         if (typeof answer === "string") finish("");

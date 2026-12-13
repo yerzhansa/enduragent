@@ -20,6 +20,9 @@ export function keepScroll(input: {
   let following = true;
   let held: { readonly row: Element; readonly top: number } | null = null;
   let lastTop = view.scrollTop;
+  let lastSize = "";
+
+  const size = (): string => `${view.clientWidth} ${view.clientHeight}`;
 
   const topOf = (row: Element): number =>
     row.getBoundingClientRect().top - view.getBoundingClientRect().top;
@@ -45,19 +48,11 @@ export function keepScroll(input: {
 
   const settled = (): void => {
     lastTop = view.scrollTop;
+    lastSize = size();
     input.following(following);
     const below = view.scrollHeight - view.scrollTop - view.clientHeight;
     input.jump(!following && below > PILL_HEIGHT);
     if (view.scrollTop < NEAR_TOP) input.nearTop();
-  };
-
-  const onScroll = (): void => {
-    if (view.clientHeight === 0 || view.scrollTop === lastTop) return;
-    const below = view.scrollHeight - view.scrollTop - view.clientHeight;
-    if (below <= AT_END) following = true;
-    else if (view.scrollTop < lastTop) following = false;
-    hold();
-    settled();
   };
 
   const check = (): void => {
@@ -65,6 +60,19 @@ export function keepScroll(input: {
     if (following) view.scrollTop = view.scrollHeight;
     else if (held?.row.isConnected === true) view.scrollTop += topOf(held.row) - held.top;
     else hold();
+    settled();
+  };
+
+  const onScroll = (): void => {
+    if (view.clientHeight === 0 || view.scrollTop === lastTop) return;
+    if (size() !== lastSize) {
+      check();
+      return;
+    }
+    const below = view.scrollHeight - view.scrollTop - view.clientHeight;
+    if (below <= AT_END) following = true;
+    else if (view.scrollTop < lastTop) following = false;
+    hold();
     settled();
   };
 

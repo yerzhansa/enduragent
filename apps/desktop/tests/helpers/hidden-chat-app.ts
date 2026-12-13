@@ -187,7 +187,9 @@ export function openFakeCoachChat(input: {
   readonly playwright: PlaywrightWorkerArgs["playwright"];
   readonly testInfo: TestInfo;
   readonly feed: NewChatFeed;
-  readonly onRequest?: (request: ChatRpcRequest) => readonly string[] | undefined;
+  readonly onRequest?: (
+    request: ChatRpcRequest,
+  ) => readonly string[] | undefined | Promise<readonly string[] | undefined>;
   readonly launch?: Partial<Parameters<typeof launchDesktopFixture>[0]>;
 }): Promise<HiddenChatApp> {
   const { playwright, testInfo, feed, onRequest, launch } = input;
@@ -197,9 +199,9 @@ export function openFakeCoachChat(input: {
     token: "new-chat-with-a-fake-coach-0123456789012345",
     newChat: feed,
     script: {
-      onRequest(value) {
+      async onRequest(value) {
         const request = value as ChatRpcRequest;
-        return onRequest?.(request) ?? chatRpcDefault(request);
+        return (await onRequest?.(request)) ?? chatRpcDefault(request);
       },
     },
     ...(launch === undefined ? {} : { launch }),
