@@ -15,11 +15,11 @@ Read every TLC result and trace with the pstack `/statechart` skill. When a rule
 
 ## When to run this skill
 
-Run it whenever a change touches a file in the coverage table below. `check.ts` exits `3` when any fingerprinted function changed since the sync commit; `git log ad07a86ae..HEAD -- <covered files>` shows what changed.
+Run it whenever a change touches a file in the coverage table below. `check.ts` exits `3` when any fingerprinted function changed since the sync commit; `git log af3df378d..HEAD -- <covered files>` shows what changed.
 
 ## Coverage and sync record
 
-**Last confirmed sync commit:** `ad07a86ae`
+**Last confirmed sync commit:** `af3df378d`
 
 | Model | Scope | Covered files and functions |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ node verification/models/verify-calendar-life-happened/scripts/check.ts --trace 
 node verification/models/verify-calendar-life-happened/scripts/check.ts --confirm
 ```
 
-Exit codes: `0` models, code facts, witnesses and broken variants agree (open findings are reported and expected); `1` a flag read from the code disagrees with a `.cfg`, a rule broke with no known cause, or a witness or broken variant failed; `2` Java or TLC missing; `3` covered code changed since `ad07a86ae`.
+Exit codes: `0` models, code facts, witnesses and broken variants agree (open findings are reported and expected); `1` a flag read from the code disagrees with a `.cfg`, a rule broke with no known cause, or a witness or broken variant failed; `2` Java or TLC missing; `3` covered code changed since `af3df378d`.
 
 For each model `check.ts` runs the holding rules together, each open rule alone (printing its trace), a fixed variant with every finding flag fixed, each rule's witness (it must fail, or the rule is vacuous), and each rule's broken variants (they must break).
 

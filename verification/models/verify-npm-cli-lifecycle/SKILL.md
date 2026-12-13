@@ -11,7 +11,7 @@ Always read every TLC result with the **`/statechart`** skill. When an invariant
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `a530e56b5`
+**Last confirmed sync commit:** `af3df378d`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Exit codes:
 - `0`: every holding rule passes, every open finding breaks for its documented cause and holds when fixed, every witness and broken mutant fails, `.cfg` matches live code, and fingerprints match `references/coverage.json`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java 11+ or TLC `1.7.4` is unavailable (set `JAVA` or `TLA2TOOLS` to override auto-discovery).
-- `3`: covered code changed since sync commit `a530e56b5` (re-audit models against the changed functions, then run `--confirm`).
+- `3`: covered code changed since sync commit `af3df378d` (re-audit models against the changed functions, then run `--confirm`).
 
 ## Properties checked (plain English)
 
