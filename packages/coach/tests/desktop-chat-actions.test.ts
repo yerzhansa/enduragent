@@ -211,7 +211,7 @@ describe("the actions of the window, in the real coach process", () => {
       composer?.draft?.attachments.map(({ displayName }) => displayName);
     const first = { attachmentIds: [await addFile(live.coach, "first.txt", "One")] };
     const submissionId = await live.send("See my file", first);
-    await expect.poll(() => live.ai.asked).toHaveLength(1);
+    await live.askedTimes(1);
     await live.quiet();
     await addFile(live.coach, "next.txt", "Two");
     expect(names(await live.state())).toEqual(["next.txt"]);

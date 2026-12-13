@@ -100,7 +100,7 @@ describe("the start of the coach process with data from the old version", () => 
     expect(question).toBeNull();
     await live.restart();
     await live.act({ kind: "retry", turnId: stopped?.turnId ?? "" });
-    await expect.poll(() => live.ai.asked).toHaveLength(1);
+    await live.askedTimes(1);
     expect(live.ai.asked[0]).toContain("Saturday");
     const { items } = await live.quiet();
     expect(items.at(-1)?.entry).toMatchObject({ kind: "turn", coachText: "Ride easy." });

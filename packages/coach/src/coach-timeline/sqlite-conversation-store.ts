@@ -182,7 +182,7 @@ export class SqliteConversationStore {
     try {
       await this.insert(record, lines);
     } catch (error) {
-      if (kind === "turn-completed") this.unsaved = { record, lines };
+      if (kind === "turn-completed") this.unsaved = { record: shortened(record), lines };
       throw error;
     }
     if (kind === "turn-completed") this.terminalTurnIds.add(input.turnId);
@@ -195,7 +195,7 @@ export class SqliteConversationStore {
   async saveAgain(turnId: string): Promise<boolean> {
     const { unsaved } = this;
     if (unsaved?.record.turnId !== turnId) return false;
-    await this.insert(shortened(unsaved.record), unsaved.lines);
+    await this.insert(unsaved.record, unsaved.lines);
     this.terminalTurnIds.add(turnId);
     this.unsaved = null;
     return true;

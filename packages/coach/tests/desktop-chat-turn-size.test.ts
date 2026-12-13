@@ -31,7 +31,7 @@ describe("a turn that the history can store", () => {
     }
     await live.send("Three");
     await live.useKey("first-key");
-    await expect.poll(() => live.ai.asked).toHaveLength(2);
+    await live.askedTimes(2);
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
     const turns = turnsOf(state).slice(-2);
@@ -47,7 +47,7 @@ describe("a turn that the history can store", () => {
     const texts = ["1", "2", "3"].map((start) => `${start}${sign.repeat(length)}.`);
     for (const text of texts) await live.send(text);
     await live.useKey("first-key");
-    await expect.poll(() => live.ai.asked.length).toBe(3);
+    await live.askedTimes(3);
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
     const stored = turnsOf(state).slice(-3);
@@ -70,7 +70,7 @@ describe("a turn that the history can store", () => {
     expect(await send("a".repeat(LIMIT_BYTES + 1))).toEqual(long);
     expect(await live.state()).toMatchObject({ waiting: [], reply: null, stopped: null });
     await live.send("a".repeat(LIMIT_BYTES - 2));
-    await expect.poll(() => live.ai.asked).toHaveLength(1);
+    await live.askedTimes(1);
     expect(await live.quiet()).toMatchObject({ stopped: null, waiting: [] });
   });
 
@@ -86,7 +86,7 @@ describe("a turn that the history can store", () => {
       },
     });
     await live.useKey("first-key");
-    await expect.poll(() => live.ai.asked.length).toBe(2);
+    await live.askedTimes(2);
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
     const text = turnsOf(state).at(-2)?.athleteText ?? "";
@@ -103,7 +103,7 @@ describe("a turn that the history can store", () => {
     const reply = words.repeat(times);
     live = await liveChat("plan-check", { reply: async () => reply });
     await live.send("One");
-    await expect.poll(() => live.ai.asked).toEqual(["One"]);
+    await live.asked(["One"]);
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
     const { coachText = "" } = turnsOf(state).at(-1) ?? {};
@@ -126,8 +126,8 @@ describe("a finished reply that could not be saved", () => {
     await store.run(text, []);
     await store.close();
   };
-  const unsaved = async () => {
-    live = await liveChat("plan-check");
+  const unsaved = async (reply = steady) => {
+    live = await liveChat("plan-check", { reply });
     await sql(
       "CREATE TRIGGER no_turns BEFORE INSERT ON coach_timeline_entry WHEN NEW.kind = 'turn' BEGIN SELECT RAISE(ABORT, 'disk full'); END",
     );
@@ -160,6 +160,17 @@ describe("a finished reply that could not be saved", () => {
     ]);
   });
 
+  it("stays in the state as it will be saved, also when it is longer than the state can be", async () => {
+    const turnId = await unsaved(async () => "Ride easy. ".repeat(100_000));
+    const { stopped, unread } = await live.state();
+    expect(unread).toEqual([]);
+    expect(stopped?.text.endsWith("…")).toBe(true);
+    await sql("DROP TRIGGER no_turns");
+    expect(await live.act({ kind: "retry", turnId })).toEqual({ status: "accepted" });
+    const saved = turnsOf(await live.state()).find((turn) => turn.turnId === turnId);
+    expect(saved?.coachText === stopped?.text).toBe(true);
+  });
+
   it("Retry saves it when that is possible, and does not ask the AI again", async () => {
     const turnId = await unsaved();
     await sql("DROP TRIGGER no_turns");
@@ -167,6 +178,14 @@ describe("a finished reply that could not be saved", () => {
     await live.asked(["One", "Two"]);
     const state = await live.quiet();
     expect(turnsOf(state).filter((turn) => turn.turnId === turnId)).toHaveLength(1);
+  });
+
+  it("Retry after Discard is refused, because the reply is gone", async () => {
+    const turnId = await unsaved();
+    await live.act({ kind: "remove", submissionId: "sent-2" });
+    await live.act({ kind: "discard", turnId });
+    const gone = { status: "refused", reason: "gone" };
+    expect(await live.act({ kind: "retry", turnId })).toEqual(gone);
   });
 
   it("Discard lets the next message go", async () => {

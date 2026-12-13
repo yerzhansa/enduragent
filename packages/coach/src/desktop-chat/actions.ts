@@ -82,7 +82,10 @@ export function createChatActions(
     return save((current) => addOption(current, { questionId, optionId, text: option.label }));
   };
 
-  const skip = async (questionId: string, record: ChatQueueRecord): Promise<ChatActResult> => {
+  const skip = async (
+    { questionId }: Action<"skip-question">,
+    record: ChatQueueRecord,
+  ): Promise<ChatActResult> => {
     const given = answerOf(record, questionId);
     const waits = given?.kind === "option" && waitingItems(record).includes(given);
     const status = (await conversation.getDecision(questionId))?.status;
@@ -94,49 +97,60 @@ export function createChatActions(
     return ACCEPTED;
   };
 
-  const onStopped = async (
-    { kind, turnId }: Action<"stop" | "retry" | "discard">,
+  const remove = async (
+    { submissionId }: Action<"remove">,
     record: ChatQueueRecord,
   ): Promise<ChatActResult> => {
-    const { claim } = record;
-    if (kind === "retry" && sender.stopReason(turnId) === "not-saved") {
-      return claim === undefined ? ACCEPTED : FAILED;
+    if (removeMessage(record, submissionId) === null) return GONE;
+    return save((current) => removeMessage(current, submissionId) ?? current);
+  };
+
+  const isStopped = ({ claim }: ChatQueueRecord, turnId: string) =>
+    claim?.turnId === turnId && claim.status === "retry-required";
+
+  const retry = async (turnId: string, record: ChatQueueRecord): Promise<ChatActResult> => {
+    const unsaved = conversation.unsavedReply(turnId) !== "";
+    if (!isStopped(record, turnId)) {
+      const savedByNow = !unsaved && sender.stopReason(turnId) === "not-saved";
+      return savedByNow ? ACCEPTED : GONE;
     }
-    if (claim?.turnId !== turnId || claim.status !== "retry-required") return GONE;
-    if (kind === "discard") return save(withoutClaim);
+    if (unsaved) return FAILED;
     return ports.aiAccess().configured() ? save((current) => waitAgain(current)) : NO_AI;
   };
 
-  const change = async (action: ChatActParams["action"]): Promise<ChatActResult> => {
-    const record = await sender.settled();
+  const discard = async (turnId: string, record: ChatQueueRecord): Promise<ChatActResult> =>
+    isStopped(record, turnId) ? save(withoutClaim) : GONE;
+
+  const held = (work: (record: ChatQueueRecord) => Promise<ChatActResult>) =>
+    sender.hold(async () => work(await sender.settled()));
+
+  const act = async (action: ChatActParams["action"]): Promise<ChatActResult> => {
     switch (action.kind) {
       case "send":
-        return send(action, record);
-      case "remove": {
-        const { submissionId } = action;
-        if (removeMessage(record, submissionId) === null) return GONE;
-        return save((current) => removeMessage(current, submissionId) ?? current);
-      }
+        return held((record) => send(action, record));
+      case "remove":
+        return held((record) => remove(action, record));
       case "answer-option":
-        return answerOption(action, record);
+        return held((record) => answerOption(action, record));
       case "skip-question":
-        return skip(action.questionId, record);
-      case "stop":
+        return held((record) => skip(action, record));
       case "retry":
+        return held((record) => retry(action.turnId, record));
       case "discard":
-        return onStopped(action, record);
-      case "recheck-ai":
+        return held((record) => discard(action.turnId, record));
+      case "stop":
+        return sender.stop(action.turnId);
       case "workout":
+        return workouts.press(action);
+      case "recheck-ai":
+        await sender.recheck();
         return ACCEPTED;
     }
   };
 
   return async ({ action }) => {
     try {
-      if (action.kind === "stop") return await sender.stop(action.turnId);
-      if (action.kind === "workout") return await workouts.press(action);
-      if (action.kind === "recheck-ai") await sender.recheck();
-      return await sender.hold(() => change(action));
+      return await act(action);
     } catch (error) {
       failed(error);
       return FAILED;
