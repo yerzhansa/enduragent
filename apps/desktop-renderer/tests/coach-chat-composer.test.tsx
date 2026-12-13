@@ -52,12 +52,11 @@ describe("the text box", () => {
     await show();
     const long = "é".repeat(MAX_CHAT_TURN_TEXT_BYTES / 2 + 1);
     fireEvent.change(box(), { target: { value: long } });
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(send().disabled).toBe(false);
-    await userEvent.click(send());
     expect(screen.getByRole("alert").textContent).toBe(
       "This message is too long, so make it shorter or send it in parts.",
     );
+    expect(send().disabled).toBe(false);
+    await userEvent.click(send());
     expect(box().getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
     expect(box().value).toBe(long);
     expect(send().disabled).toBe(false);

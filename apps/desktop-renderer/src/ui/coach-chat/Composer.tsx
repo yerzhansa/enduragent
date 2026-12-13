@@ -46,7 +46,6 @@ function useAddedText(input: { readonly current: HTMLTextAreaElement | null }, a
 export function Composer(props: { readonly onNewest: () => void }): ReactElement {
   const { say } = usePhrasebook();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [tooLong, setTooLong] = useState(false);
   const chat = useEnduragentStore((state) => state.coachChat);
   const actions = useEnduragentStore((state) => state.coachChatActions);
   useAddedText(box, props.onNewest);
@@ -58,7 +57,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
   const canSend = (hasText || files.length > 0) && files.every(({ status }) => status === "ready");
   const refused = chat.actions.send;
   const error =
-    tooLong || refused === "too-long"
+    isTooLong(text) || refused === "too-long"
       ? say("coachChat.composer.tooLong")
       : refused === undefined
         ? null
@@ -72,7 +71,6 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
 
   const send = (): void => {
     if (!canSend || actions === null) return;
-    setTooLong(isTooLong(text));
     const sent = actions.send(
       text,
       files.map(({ attachmentId }) => attachmentId),
@@ -166,10 +164,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
               value={text}
               aria-invalid={error === null ? undefined : true}
               aria-describedby={error === null ? undefined : ERROR_ID}
-              onChange={(event) => {
-                setTooLong(false);
-                actions?.type(event.currentTarget.value);
-              }}
+              onChange={(event) => actions?.type(event.currentTarget.value)}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
             />
