@@ -4,12 +4,11 @@ import {
   answers,
   draftCard,
   draftChip,
-  launchFlow,
   pickFocus,
-  startCreation,
   stepCard,
   type FlowScenario,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 const TYPED =
   "No rides on Fridays, a hard group ride every Saturday for 2 hours, and I like gravel";
@@ -55,7 +54,7 @@ async function addLimits(
 }
 
 async function reachLimits(scenario: FlowScenario) {
-  await startCreation(scenario.page);
+  await startCreationFromCalendar(scenario.page);
   await scenario.backend.seedUsualWeekHistory();
   await pickFocus(scenario.page, "General fitness");
   await acceptHistoryWeek(scenario.page);
@@ -66,7 +65,7 @@ test.describe("Plan creation's anything to plan around step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page, backend } = scenario;
       await reachLimits(scenario);
@@ -111,7 +110,7 @@ test.describe("Plan creation's anything to plan around step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page, backend } = scenario;
       await reachLimits(scenario);
@@ -146,7 +145,7 @@ test.describe("Plan creation's anything to plan around step", () => {
 
   test("Skip with an empty field stores an explicit none", async ({ playwright }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
       await reachLimits(scenario);
@@ -165,7 +164,7 @@ test.describe("Plan creation's anything to plan around step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
       await reachLimits(scenario);
@@ -232,7 +231,7 @@ test.describe("Plan creation's anything to plan around step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page, backend } = scenario;
       await reachLimits(scenario);
@@ -263,7 +262,7 @@ test.describe("Plan creation's anything to plan around step", () => {
 
   test("goes back to Skip once every chip is removed", async ({ playwright }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
       await reachLimits(scenario);
@@ -299,7 +298,7 @@ test.describe("Plan creation's anything to plan around step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
       await reachLimits(scenario);
@@ -307,12 +306,12 @@ test.describe("Plan creation's anything to plan around step", () => {
       await addLimits(scenario, "No riding at all for now", [{ kind: "no-training" }]);
       await expect(chips(page).getByRole("listitem")).toHaveText(["No training"]);
       const noFit =
-        "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.";
+        "No workouts fit in this Plan under your limits, so edit the limits to continue.";
       await expect(page.getByRole("article", { name: "Draft Plan, updated" })).toContainText(noFit);
       await limits.getByRole("button", { name: "Continue", exact: true }).click();
 
       const draft = draftCard(page);
-      await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
+      await expect(draft.getByRole("heading", { level: 3 })).toHaveText(
         "No workouts fit this Draft",
       );
       await expect(draft).toContainText(noFit);
@@ -326,7 +325,7 @@ test.describe("Plan creation's anything to plan around step", () => {
         .click();
       await limits.getByRole("button", { name: "Remove No training" }).click();
       await limits.getByRole("button", { name: "Skip", exact: true }).click();
-      await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
+      await expect(draft.getByRole("heading", { level: 3 })).toHaveText(
         "8 weeks · General fitness",
       );
       await expect(draftChip(page, /^Starts /u)).toBeVisible();
@@ -338,7 +337,7 @@ test.describe("Plan creation's anything to plan around step", () => {
 
   test("names a ride-time limit under an hour in minutes", async ({ playwright }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page, backend } = scenario;
       await reachLimits(scenario);

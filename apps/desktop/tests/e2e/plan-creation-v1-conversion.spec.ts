@@ -15,6 +15,7 @@ import {
   launchFlow,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow } from "../helpers/new-chat-plan-creation.js";
 import type { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const BACK_AN_HOUR_LATER = Date.parse("1998-01-05T10:00:00.000Z");
@@ -38,9 +39,13 @@ test.describe("An unfinished Plan creation from the 10-question intake", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
-      await landV1Creation(backend, databasePath, "in-progress-fitness");
-    });
+    const scenario = await launchNewChatFlow(
+      playwright,
+      testInfo,
+      async (backend, databasePath) => {
+        await landV1Creation(backend, databasePath, "in-progress-fitness");
+      },
+    );
     try {
       const { page, backend } = scenario;
       await coachPage(page).click();
@@ -76,9 +81,13 @@ test.describe("An unfinished Plan creation from the 10-question intake", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
-      await landV1Creation(backend, databasePath, "in-progress-pending-check");
-    });
+    const scenario = await launchNewChatFlow(
+      playwright,
+      testInfo,
+      async (backend, databasePath) => {
+        await landV1Creation(backend, databasePath, "in-progress-pending-check");
+      },
+    );
     try {
       const { page, backend } = scenario;
       await coachPage(page).click();
@@ -101,16 +110,20 @@ test.describe("An unfinished Plan creation from the 10-question intake", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
-      await backend.syncFtp();
-      await backend.landIcuEstimates([19980104], 276);
-      await landV1Creation(backend, databasePath, "in-review-event");
-    });
+    const scenario = await launchNewChatFlow(
+      playwright,
+      testInfo,
+      async (backend, databasePath) => {
+        await backend.syncFtp();
+        await backend.landIcuEstimates([19980104], 276);
+        await landV1Creation(backend, databasePath, "in-review-event");
+      },
+    );
     try {
       const { page, backend } = scenario;
       await coachPage(page).click();
       const draft = draftCard(page);
-      await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
+      await expect(draft.getByRole("heading", { level: 3 })).toHaveText(
         "16 weeks to Valley Gran Fondo",
       );
       const carried = answers(page);
