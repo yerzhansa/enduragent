@@ -89,7 +89,7 @@ function stoppedView(
     case "detached":
       return {
         text: kept
-          ? msg("coachChat.notice.interrupted")
+          ? msg("coachChat.notice.keptAtStop")
           : msg("coachChat.notice.interruptedNothingSaved"),
         danger: false,
         buttons,

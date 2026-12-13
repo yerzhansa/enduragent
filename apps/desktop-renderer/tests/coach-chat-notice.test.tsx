@@ -71,7 +71,7 @@ describe("the one notice", () => {
         return notice === null ? null : noticeView(notice, names).text.key;
       };
       expect(textOf([turnItem(1, { coachText: "Two rest days give" })])).toBe(
-        "coachChat.notice.interrupted",
+        "coachChat.notice.keptAtStop",
       );
       const nothingSaved = "coachChat.notice.interruptedNothingSaved";
       expect(textOf([])).toBe(nothingSaved);
@@ -79,6 +79,18 @@ describe("the one notice", () => {
       expect(textOf([turnItem(1, { coachText: "" })])).toBe(nothingSaved);
     },
   );
+
+  it("after Stop, says the written part is kept", () => {
+    const names = { provider: String, activeProvider: null, amount: String };
+    const items = [turnItem(1, { coachText: "Two rest days give" })];
+    const notice = chatNotice(
+      open({ items, stopped: { ...STOPPED, turnId: "turn-1" } }),
+      NO_PROBLEM,
+    );
+    expect(notice === null ? null : noticeView(notice, names).text.key).toBe(
+      "coachChat.notice.stopped",
+    );
+  });
 
   it("says nothing about the connection before the first state, because the conversation says it", () => {
     expect(chatNotice(EMPTY_CHAT, NO_PROBLEM)).toBeNull();

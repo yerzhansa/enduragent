@@ -1631,8 +1631,8 @@
       "freeModel": "Using {{provider}}’s free model, which has a limited number of free requests a day.",
       "freeModelInfo": "{{provider}} allows a limited number of free requests a day, and one reply can use several.",
       "freeModelInfoLabel": "About {{provider}}’s free model",
-      "interrupted": "Connection interrupted, and the part already written is kept.",
       "interruptedNothingSaved": "The reply was cut off before any of it was saved.",
+      "keptAtStop": "Only the part saved when you pressed Stop is kept.",
       "key": {
         "addApiCredit": "Add API credit",
         "auth": "{{provider}} didn’t accept this key.",

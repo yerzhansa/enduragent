@@ -70,6 +70,7 @@ export function chatNotice(
   if (state != null && state.stopped !== null) {
     const { stopped, items } = state;
     const canRetry = sending?.kind !== "no-ai" || stopped.reason === "not-saved";
+    // A stored part of a cut-off turn can only come from Stop: streamed text is saved by Stop or a finished reply.
     const kept = items.some(
       ({ entry }) =>
         entry.kind === "turn" && entry.turnId === stopped.turnId && entry.coachText !== "",
