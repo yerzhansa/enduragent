@@ -396,42 +396,21 @@ export function createCoachEngine(
             deferredPlanTurns.set(deferredKey(turn.chatId, turn.turnId), turn);
           },
         );
+        const response = {
+          text,
+          ...(decision === undefined ? {} : { decision }),
+          ...(planIntakePatch === undefined ? {} : { planIntakePatch }),
+        };
         if (interrupted) {
-          return {
-            snapshot: queuePort("requireChatQueueRetry").call(
-              input.ports.chatStore,
-              chatId,
-              claimId,
-            ),
-            response:
-              decision === undefined
-                ? { text, ...(planIntakePatch === undefined ? {} : { planIntakePatch }) }
-                : {
-                    text,
-                    decision,
-                    ...(planIntakePatch === undefined ? {} : { planIntakePatch }),
-                  },
-          };
+          const requireRetry = queuePort("requireChatQueueRetry");
+          return { snapshot: requireRetry.call(input.ports.chatStore, chatId, claimId), response };
         }
         await input.ports.chatAttachments?.completeQueuedTurn({
           chatId,
           messageIds: selected.map((item) => item.messageId),
         });
-        return {
-          snapshot: queuePort("completeChatQueueClaim").call(
-            input.ports.chatStore,
-            chatId,
-            claimId,
-          ),
-          response:
-            decision === undefined
-              ? { text, ...(planIntakePatch === undefined ? {} : { planIntakePatch }) }
-              : {
-                  text,
-                  decision,
-                  ...(planIntakePatch === undefined ? {} : { planIntakePatch }),
-                },
-        };
+        const complete = queuePort("completeChatQueueClaim");
+        return { snapshot: complete.call(input.ports.chatStore, chatId, claimId), response };
       } catch (error) {
         holds.fail(
           chatId,

@@ -762,6 +762,18 @@ export class CoachAgent {
           });
         };
 
+        const failTurn = async (failure: TurnFailure): Promise<void> => {
+          finishTurn({ ok: false, error_class: failure });
+          emitEvent({
+            ...(await this.createErrorEvent(failure, turnId, chatId)),
+            overflowAttempts,
+            timeoutAttempts,
+            rateLimitAttempts,
+            duration_ms: this.ports.now() - turnStart,
+            compactions,
+          });
+        };
+
         const compactInTurn = async () => {
           const compacted = await summarizeInStages({
             messages,
@@ -1046,19 +1058,7 @@ export class CoachAgent {
                     error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
                   }),
                 );
-                finishTurn({ ok: false, error_class: failure });
-                emitEvent(
-                  await this.createErrorEvent({
-                    failure,
-                    turnId,
-                    chatId,
-                    overflowAttempts,
-                    timeoutAttempts,
-                    rateLimitAttempts,
-                    durationMs: this.ports.now() - turnStart,
-                    compactions,
-                  }),
-                );
+                await failTurn(failure);
                 await this.recordTurn("turn-completed", {
                   chatId,
                   turnId,
@@ -1229,19 +1229,7 @@ export class CoachAgent {
             return streamedText;
           }
           const failure = classifiedTerminalFailure ?? this.classifyTurnFailure(terminalErr);
-          finishTurn({ ok: false, error_class: failure });
-          emitEvent(
-            await this.createErrorEvent({
-              failure,
-              turnId,
-              chatId,
-              overflowAttempts,
-              timeoutAttempts,
-              rateLimitAttempts,
-              durationMs: this.ports.now() - turnStart,
-              compactions,
-            }),
-          );
+          await failTurn(failure);
           throw terminalErr;
         }
       } finally {
@@ -1318,18 +1306,8 @@ export class CoachAgent {
     return this.ports.classifyFailure(err, this.config.models.chat.provider);
   }
 
-  private async createErrorEvent(input: {
-    failure: TurnFailure;
-    turnId: string;
-    chatId: string;
-    overflowAttempts: number;
-    timeoutAttempts: number;
-    rateLimitAttempts: number;
-    durationMs: number;
-    compactions: number;
-  }): Promise<Extract<TurnEvent, { type: "error" }>> {
-    const failure = input.failure;
-    const errorClass =
+  private async createErrorEvent(failure: TurnFailure, turnId: string, chatId: string) {
+    const errorClass: Extract<TurnEvent, { type: "error" }>["error_class"] =
       failure === "budget" ||
       failure === "overflow" ||
       failure === "timeout" ||
@@ -1341,17 +1319,12 @@ export class CoachAgent {
       claudeCliBilling: this.config.llm.claudeCli?.billing,
     });
     return {
-      type: "error",
-      turnId: input.turnId,
-      chatId: input.chatId,
+      type: "error" as const,
+      turnId,
+      chatId,
       error_class: errorClass,
       ...presentation,
       athleteMessage: (await this.english).say(presentation.message),
-      overflowAttempts: input.overflowAttempts,
-      timeoutAttempts: input.timeoutAttempts,
-      rateLimitAttempts: input.rateLimitAttempts,
-      duration_ms: input.durationMs,
-      compactions: input.compactions,
     };
   }
 
