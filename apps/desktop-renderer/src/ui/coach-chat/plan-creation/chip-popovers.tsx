@@ -328,7 +328,8 @@ export function FtpPopover(props: {
     typed >= PLAN_CREATION_TYPED_FTP_WATTS.min &&
     typed <= PLAN_CREATION_TYPED_FTP_WATTS.max;
   const commitTyped = (): void => {
-    if (typedValid) set({ kind: "typed", watts: typed });
+    const saved = own?.kind === "typed" && own.watts === typed;
+    if (typedValid && !saved) set({ kind: "typed", watts: typed });
   };
   return (
     <>

@@ -1,5 +1,5 @@
 import type { ChatState, TimelinePageItem } from "@enduragent/coach-contract";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chatRows, rowSource } from "../src/coach-chat/rows";
@@ -158,6 +158,22 @@ describe("the setup lines, the rides chip and the starters of the new Chat", () 
         .getAllByRole("button")
         .map((b) => b.textContent),
     ).toEqual(["Review my latest ride", "Build a training plan", "How’s my form this week?"]);
+  });
+
+  it("a starter pressed twice at once sends one message", async () => {
+    await show(true);
+    const starter = screen.getByRole("button", { name: "Review my latest ride" });
+
+    act(() => {
+      fireEvent.click(starter);
+      fireEvent.click(starter);
+    });
+    await act(async () => {});
+
+    expect(chat.coach.actions.filter(({ kind }) => kind === "send")).toEqual([
+      expect.objectContaining({ text: "Review my latest ride" }),
+    ]);
+    expect(starters()).toBeNull();
   });
 
   it("a key that stopped working says so on its line, and no chip or starters show", async () => {

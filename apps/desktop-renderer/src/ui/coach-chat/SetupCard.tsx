@@ -131,6 +131,10 @@ function focusLost(): boolean {
   return active === null || active === document.body;
 }
 
+function messageBox(): HTMLElement | null {
+  return document.querySelector<HTMLElement>("#message");
+}
+
 function AiChoice(): ReactElement {
   const { say } = usePhrasebook();
   const surface = useEnduragentStore((state) => state.onboarding);
@@ -160,8 +164,10 @@ function AiChoice(): ReactElement {
   useEffect(() => {
     if (lastShown.current === shown) return;
     lastShown.current = shown;
-    if (focusLost())
-      container.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    if (!focusLost()) return;
+    (
+      container.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? messageBox()
+    )?.focus();
   }, [shown]);
 
   useEffect(() => {
@@ -182,6 +188,7 @@ function AiChoice(): ReactElement {
     () => () => {
       const { onboarding } = useEnduragentStore.getState();
       if (!onboarding.readiness.provider && !onboarding.wizard.busy) restoreOnLeave.current?.();
+      if (focusLost()) messageBox()?.focus();
     },
     [],
   );
