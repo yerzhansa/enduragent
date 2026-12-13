@@ -9,6 +9,8 @@ import {
   type ConversationHistoryState,
 } from "../state/conversation-history-slice";
 
+const REFUSAL_REREAD_MS = 5_000;
+
 export interface ConversationHistoryController extends ConversationHistoryActions {
   dispose(): void;
 }
@@ -18,10 +20,12 @@ export function createConversationHistoryController(input: {
   readonly erase: (scope: ConversationHistoryScope) => Promise<DeleteConversationHistoryRpcResult>;
   readonly afterErase: () => Promise<void>;
   readonly publish: (next: ConversationHistoryState) => void;
+  readonly shown: () => boolean;
 }): ConversationHistoryController {
   let state = CONVERSATION_HISTORY_START;
   let generation = 0;
   let disposed = false;
+  let reread: ReturnType<typeof setTimeout> | undefined;
   const publish = (next: Partial<ConversationHistoryState>): void => {
     if (disposed) return;
     state = { ...state, ...next };
@@ -29,17 +33,13 @@ export function createConversationHistoryController(input: {
   };
   const refresh = (): void => {
     const current = ++generation;
+    clearTimeout(reread);
     if (state.summary.status !== "ready") publish({ summary: { status: "loading" } });
     void input.read().then(
-      (summary) => {
+      ({ messages, firstLocalDay, refusal }) => {
         if (current !== generation) return;
-        publish({
-          summary: {
-            status: "ready",
-            messages: summary.messages,
-            firstLocalDay: summary.firstLocalDay,
-          },
-        });
+        publish({ summary: { status: "ready", messages, firstLocalDay, refusal } });
+        if (refusal && input.shown()) reread = setTimeout(refresh, REFUSAL_REREAD_MS);
       },
       () => {
         if (current === generation) publish({ summary: { status: "unavailable" } });
@@ -53,7 +53,11 @@ export function createConversationHistoryController(input: {
       publish({ deleting: true, result: null });
       let outcome: ConversationHistoryState["result"] = "failed";
       try {
-        outcome = (await input.erase(scope)).status;
+        const answer = await input.erase(scope);
+        if (answer.status === "refused") {
+          outcome = answer.reason;
+          refresh();
+        } else outcome = answer.status;
         if (outcome === "deleted") await input.afterErase();
       } catch {
         if (outcome !== "deleted") outcome = "failed";
@@ -68,6 +72,7 @@ export function createConversationHistoryController(input: {
     },
     dispose() {
       disposed = true;
+      clearTimeout(reread);
       generation += 1;
     },
   };

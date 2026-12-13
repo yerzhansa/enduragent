@@ -2,7 +2,8 @@
   "flags": {
     "new-chat": {
       "prefixes": [
-        "feedback"
+        "feedback",
+        "settings.conversation.history.refusal"
       ],
       "enabled": false
     }

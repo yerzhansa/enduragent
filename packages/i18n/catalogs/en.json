@@ -2267,6 +2267,22 @@
         },
         "empty": "Nothing is kept on this computer yet. What the coach saved to memory stays until you change it.",
         "loading": "Counting your messages…",
+        "refusal": {
+          "dialog": {
+            "messageWaiting": "Remove the waiting message, or wait until it is sent, then try again.",
+            "optionWaiting": "Skip the question, or wait until your choice is sent, then try again.",
+            "replyRunning": "Wait for the coach to finish replying, then try again.",
+            "replyStopped": "Choose Retry or Discard in Chat, then try again.",
+            "workoutSending": "Wait until the workout is sent to intervals.icu, then try again."
+          },
+          "row": {
+            "messageWaiting": "Remove the waiting message, or wait until it is sent",
+            "optionWaiting": "Skip the question, or wait until your choice is sent",
+            "replyRunning": "Wait for the coach to finish replying",
+            "replyStopped": "Choose Retry or Discard in Chat first",
+            "workoutSending": "Wait until the workout is sent"
+          }
+        },
         "result": {
           "busy": "The coach is still working. Wait for it to finish, then try again.",
           "deleted": "History deleted.",
