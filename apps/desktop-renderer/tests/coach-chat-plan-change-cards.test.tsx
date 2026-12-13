@@ -482,6 +482,18 @@ describe("Plan Change results in the new Chat", () => {
     );
   });
 
+  it("an Undo refused because synced training is old says so under the line", async () => {
+    chat.coach.answer = (method) =>
+      method === "plan_change.preview" ? { status: "rejected", reason: "sync-stale" } : {};
+    await showPlan(planWith({ decided: [decided({})] }));
+    renderLocalized(<PlanChangeCard changeId={CHANGE_ID} />);
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("status").textContent).toBe(
+      "Not applied: your synced training is more than 24 hours old.Sync your training data, then apply this change here.",
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("an Undo refused near the race says why under the line", async () => {
     chat.coach.answer = (method) =>
       method === "plan_change.preview"

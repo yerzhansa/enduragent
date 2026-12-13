@@ -6,6 +6,7 @@ import { calendarPlanChange } from "../../../calendar/life-happened";
 import { useEnduragentStore } from "../../../state/store";
 import { usePlanDate } from "../../plan-date";
 import { CardLine } from "../cards/CardShell";
+import { PausedNote } from "./ChangeNote";
 import type { PlanChangeCommands } from "./commands";
 import { Difference } from "./Difference";
 import { OneWorkoutLine } from "./OneWorkoutCard";
@@ -111,6 +112,10 @@ export function DecidedChange(props: {
           commands.refused === null ? "coachChat.actionFailed" : REFUSED_LINES[commands.refused],
         )}
       </p>
+    ) : commands.outcome === "paused" ? (
+      <div className={UNDER_LINE}>
+        <PausedNote paused outcome="paused" />
+      </div>
     ) : null;
   const { sent } = commands;
   const one = oneWorkoutChange(change);
