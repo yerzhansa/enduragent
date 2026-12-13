@@ -69,6 +69,7 @@ export const StoppedReplySchema = z
   .object({
     turnId: Id,
     messages: z.array(ReplyMessageSchema),
+    text: z.string(),
     reason: z.enum(["stopped", "app-closed", "not-saved", ...AgentErrorKindSchema.options]),
   })
   .strict();

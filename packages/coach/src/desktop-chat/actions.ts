@@ -99,9 +99,11 @@ export function createChatActions(
     record: ChatQueueRecord,
   ): Promise<ChatActResult> => {
     const { claim } = record;
+    if (kind === "retry" && sender.stopReason(turnId) === "not-saved") {
+      return claim === undefined ? ACCEPTED : FAILED;
+    }
     if (claim?.turnId !== turnId || claim.status !== "retry-required") return GONE;
     if (kind === "discard") return save(withoutClaim);
-    if (sender.stopReason(turnId) === "not-saved") return FAILED;
     return ports.aiAccess().configured() ? save((current) => waitAgain(current)) : NO_AI;
   };
 

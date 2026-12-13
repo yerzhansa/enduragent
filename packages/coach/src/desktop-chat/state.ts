@@ -138,6 +138,7 @@ export function createChatStateReader(
           : {
               turnId: claim.turnId,
               messages: await messagesOfReply(ports, claimedItems(record)),
+              text: conversation.unsavedReply(claim.turnId),
               reason: replies.stopReason(claim.turnId),
             };
       return {

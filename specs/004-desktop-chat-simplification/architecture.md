@@ -139,6 +139,7 @@ export interface RunningReply {
 export interface StoppedReply {
   readonly turnId: string;
   readonly messages: readonly ReplyMessage[];
+  readonly text: string;         // the whole reply while the reason is `not-saved`, else "": the written part is in `items`
   readonly reason: "stopped" | "app-closed" | "not-saved" | AgentErrorKind;   // picks the notice text (B12)
 }
 
@@ -460,7 +461,7 @@ A sign-in that ended is not in this list: it stops the reply, and the athlete pr
 
 **A turn must fit into the history.** The history stores at most 5 files and 262,144 bytes for each turn, with its reply. So one turn takes only the leading messages with together at most 5 files and 65,536 bytes of text (`MAX_CHAT_TURN_TEXT_BYTES`, counted by `chatTextBytes` as JSON, so a Chinese character is 3 bytes and a line break is 2). The others go as the next turn. `send` refuses one message over that size with `too-long`. A reply that is still too long is stored from its start, about 160 KB, and ends with "…".
 
-**A reply that cannot be saved.** The coach process keeps the finished reply in memory and tries again at each wake-up, which is at least every 15 seconds. Until then the turn is stopped with the reason `not-saved`. Retry only tries to save and never asks the AI again. Discard drops the reply. If the app quits first, the reply is lost, and the turn is stopped with `app-closed`.
+**A reply that cannot be saved.** The coach process keeps the finished reply in memory and tries again at each wake-up, which is at least every 15 seconds. Until then the turn is stopped with the reason `not-saved`, and `stopped.text` has the whole reply, also for a window that connects later. Retry only tries to save and never asks the AI again: `accepted` when the reply is saved, else `failed`. Discard drops the reply. If the app quits first, the reply is lost, and the turn is stopped with `app-closed`.
 
 These conditions cover everything that `canDrain` (`setupReady` in `state/onboarding-slice.ts`) checks today: an AI is the `no-ai` hold, and a broken key is the `ai-refused` hold. The language question needs no check, because the window has no text box before it is answered.
 

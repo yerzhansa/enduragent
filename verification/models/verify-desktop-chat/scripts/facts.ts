@@ -115,7 +115,7 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/actions.ts`,
     code: "createChatActions.onStopped",
     rules: ["stopped-waits-for-retry"],
-    sha: "e0b576451ba6",
+    sha: "f50a3965c3c9",
   },
   {
     file: `${CHAT}/actions.ts`,

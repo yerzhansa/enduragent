@@ -126,6 +126,7 @@ describe("the state of the desktop Chat", () => {
       stopped: {
         turnId: "turn-2",
         messages: [{ messageId: "message-a", text: "Message a", attachments: [ROUTE] }],
+        text: "",
         reason: "rate_limit",
       },
       sending: { kind: "ready", capReachedUsd: null },

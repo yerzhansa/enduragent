@@ -172,6 +172,10 @@ export async function liveChat(
     asked: (is: readonly string[]) => expect.poll(() => ai.asked, WITHIN).toEqual(is),
     quiet: () => until(({ reply }) => reply, null),
     waits: (ms: number) => vi.advanceTimersByTimeAsync(ms),
+    nextDay: () => {
+      vi.setSystemTime(Date.now() + 24 * 60 * 60_000);
+      return vi.advanceTimersByTimeAsync(15_000);
+    },
     async spendsMoreThan(capUsd: number) {
       const line = {
         ts: Date.now(),

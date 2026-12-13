@@ -144,7 +144,10 @@ describe("a finished reply that could not be saved", () => {
       reason: "failed",
     });
     await live.waits(TICK_MS);
-    expect(await live.state()).toMatchObject({ stopped: { turnId, reason: "not-saved" } });
+    expect(await live.state()).toMatchObject({
+      reply: null,
+      stopped: { turnId, reason: "not-saved", text: "Ride easy.", messages: [{ text: "One" }] },
+    });
     expect(live.ai.asked).toEqual(["One"]);
     await sql("DROP TRIGGER no_turns");
     await live.waits(TICK_MS);
@@ -160,7 +163,7 @@ describe("a finished reply that could not be saved", () => {
   it("Retry saves it when that is possible, and does not ask the AI again", async () => {
     const turnId = await unsaved();
     await sql("DROP TRIGGER no_turns");
-    await live.act({ kind: "retry", turnId });
+    expect(await live.act({ kind: "retry", turnId })).toEqual({ status: "accepted" });
     await live.asked(["One", "Two"]);
     const state = await live.quiet();
     expect(turnsOf(state).filter((turn) => turn.turnId === turnId)).toHaveLength(1);

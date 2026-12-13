@@ -188,6 +188,10 @@ export class SqliteConversationStore {
     if (kind === "turn-completed") this.terminalTurnIds.add(input.turnId);
   }
 
+  unsavedReply(turnId: string): string {
+    return this.unsaved?.record.turnId === turnId ? this.unsaved.record.coachText : "";
+  }
+
   async saveAgain(turnId: string): Promise<boolean> {
     const { unsaved } = this;
     if (unsaved?.record.turnId !== turnId) return false;

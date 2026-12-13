@@ -20,7 +20,6 @@ import {
 import { OLD_DESKTOP_HOMES } from "./helpers/old-desktop-homes.js";
 import type { Reply } from "./helpers/record-old-desktop-home.js";
 
-const DAY_MS = 24 * 60 * 60_000;
 const TICK_MS = 15_000;
 const RECHECK_MS = 30 * 60_000;
 const CAP_USD = 2;
@@ -121,7 +120,7 @@ describe("the sender, in the real coach process", () => {
     };
 
     it.each([
-      ["the next day", () => live.waits(DAY_MS)],
+      ["the next day", () => live.nextDay()],
       [
         "a higher cap",
         () => live.coach.spendMeter.setDailySpendCap(50).then(() => live.waits(TICK_MS)),
@@ -167,7 +166,7 @@ describe("the sender, in the real coach process", () => {
     expect(state).toMatchObject({ stopped: null, sending: { kind: "spend-cap" } });
     expect(textsOf(state)).toEqual(["One"]);
     expect(live.ai.asked).toEqual([]);
-    await live.waits(DAY_MS);
+    await live.nextDay();
     await live.asked(["One"]);
     expect((await live.quiet()).items.at(-1)?.entry).toMatchObject({ turnId: reply?.turnId });
   });
