@@ -34,7 +34,6 @@ const NUMBER: Readonly<Record<number, CatalogKey>> = {
   10: "coachChat.workout.number.ten",
 };
 
-/** The steps in the order they run, with each repeat written out. */
 export function runOrder(steps: readonly WorkoutStepView[]): Step[] {
   return steps.flatMap((step) =>
     step.kind === "step"
@@ -109,7 +108,6 @@ export function useWorkoutText() {
 
   const stepName = (step: Step) => step.label ?? say(INTENT[step.intent]);
 
-  /** What changed between two versions of a workout, as the board writes it: "Repeats 4 → 2". */
   const changes = (
     before: WorkoutFacts,
     after: WorkoutFacts,

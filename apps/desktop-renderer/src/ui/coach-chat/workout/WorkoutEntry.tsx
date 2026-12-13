@@ -93,7 +93,6 @@ function Lines(props: { readonly workouts: readonly Decision[] }): ReactElement 
   );
 }
 
-/** A workout card entry in the conversation. Only its result shows: the live card has its own row. */
 export function WorkoutEntry(props: { readonly item: TimelinePageItem }): ReactElement | null {
   const result = decided(props.item);
   return result === null ? null : <Lines workouts={result.workouts} />;

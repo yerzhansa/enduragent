@@ -162,12 +162,13 @@ test("US2.7: a card that changes as Send is clicked is not sent, and Send works 
   await expect
     .poll(() => app.provider.requests.filter(({ body }) => body.includes("make it 50 min")).length)
     .toBeGreaterThan(1);
-  // The window is busy while the Coach changes the card, so the click carries the version it showed.
   await app.page.evaluate(() => {
     setTimeout(() => {
       const until = Date.now() + 5_000;
       while (Date.now() < until);
-      const buttons = document.querySelectorAll('[data-coach-card="workout"] button');
+      const buttons = document.querySelectorAll<HTMLButtonElement>(
+        '[data-coach-card="workout"] button',
+      );
       [...buttons].find((button) => button.textContent === "Send to intervals.icu")?.click();
     }, 0);
   });

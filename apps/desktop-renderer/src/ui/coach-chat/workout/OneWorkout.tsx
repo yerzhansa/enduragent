@@ -108,7 +108,6 @@ function Charts(props: { readonly item: WorkoutCardItem }): ReactNode {
   );
 }
 
-/** One workout in full: what changed, facts, charts, text, steps and the time mismatch (FR-011). */
 export function OneWorkout(props: {
   readonly item: WorkoutCardItem;
   readonly updatedFrom: WorkoutFacts | null;

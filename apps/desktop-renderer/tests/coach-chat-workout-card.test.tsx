@@ -531,6 +531,8 @@ describe("the workout card", () => {
         await show(view({ kind: "expired", cause: cause as keyof typeof said }));
         expect(text()).toContain(sentence);
         expect(buttons()).toEqual(["Dismiss"]);
+        const dismiss = within(card()).getByRole("button", { name: "Dismiss" });
+        expect(dismiss.dataset.emphasis, "Dismiss keeps the outline look alone").toBe("secondary");
       }
     });
 

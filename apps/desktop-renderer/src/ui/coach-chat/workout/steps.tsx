@@ -4,7 +4,8 @@ import { Repeat2 } from "lucide-react";
 import type { ReactElement } from "react";
 import { useWorkoutText, type Step } from "./text";
 
-const ROW = "grid grid-cols-[3.5rem_minmax(0,1fr)_auto] gap-2 py-1.75 pr-3 text-sm";
+const ROW =
+  "grid grid-cols-[minmax(3.5rem,auto)_minmax(0,1fr)_minmax(0,auto)] gap-2 py-1.75 pr-3 text-sm";
 
 function StepRow(props: { readonly step: Step; readonly inRepeat: boolean }): ReactElement {
   const text = useWorkoutText();
@@ -13,7 +14,7 @@ function StepRow(props: { readonly step: Step; readonly inRepeat: boolean }): Re
     <li className={cn(ROW, props.inRepeat ? "border-t border-line pl-6.75" : "pl-3")}>
       <span className="text-ink-2 tabular-nums">{text.duration(step.seconds)}</span>
       <span className="min-w-0 wrap-anywhere text-ink">{text.stepName(step)}</span>
-      <span className="text-right text-ink tabular-nums">{text.target(step)}</span>
+      <span className="text-right wrap-anywhere text-ink tabular-nums">{text.target(step)}</span>
     </li>
   );
 }
@@ -53,7 +54,6 @@ function Rows(props: {
   );
 }
 
-/** The steps of a workout. A repeat is indented under a bar with its count (FR-016). */
 export function Steps(props: { readonly steps: readonly WorkoutStepView[] }): ReactElement | null {
   const text = useWorkoutText();
   if (props.steps.length === 0) return null;

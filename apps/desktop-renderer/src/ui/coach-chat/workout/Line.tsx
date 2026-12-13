@@ -9,7 +9,6 @@ export const ICON = {
   plain: <Circle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ink-3" />,
 } as const;
 
-/** A sentence on the card with the icon of its tone. */
 export function Line(props: { readonly tone: Tone; readonly children: ReactNode }): ReactElement {
   return (
     <p className="m-0 flex items-start gap-2 text-sm text-ink">

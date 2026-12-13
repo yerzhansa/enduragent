@@ -37,7 +37,6 @@ const EXPIRED: Readonly<
 export const facts = (item: WorkoutCardItem): WorkoutFacts =>
   (item.after ?? item.before) as WorkoutFacts;
 
-/** The full card shows while the workout can still be reviewed and sent. */
 export function isFull(state: State): boolean {
   return (
     state.kind === "updating" ||
@@ -46,7 +45,6 @@ export function isFull(state: State): boolean {
   );
 }
 
-/** The sentences a card says in its state, most important first. */
 export function notes(
   text: WorkoutText,
   view: WorkoutCardView,
@@ -104,7 +102,6 @@ export function notes(
   return said;
 }
 
-/** The buttons of a state, main action first (FR-027). Each press names the version on the screen. */
 export function buttons(
   text: WorkoutText,
   view: WorkoutCardView,
@@ -123,7 +120,10 @@ export function buttons(
   });
   const on = (label: string, onClick: () => void): CardAction => ({ id: label, label, onClick });
   const cancel = on(say("coachChat.workout.cancel"), () => press("cancel"));
-  const dismiss = on(say("coachChat.workout.dismiss"), () => press("dismiss"));
+  const dismiss: CardAction = {
+    ...on(say("coachChat.workout.dismiss"), () => press("dismiss")),
+    emphasis: "secondary",
+  };
   const send =
     one === undefined
       ? say("coachChat.workout.sendMany", {

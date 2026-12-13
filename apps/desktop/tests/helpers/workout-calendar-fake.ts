@@ -8,10 +8,6 @@ import type { StubReply } from "./real-coach-app.js";
 
 export const ACCOUNT = "i1001";
 
-/**
- * What happens to the next write: it lands and answers, it is refused, its answer is lost, or it
- * gets no answer until `deliverHeld`, which also lands it, as a write that arrives late.
- */
 export type Fate = "lands" | "refuse" | "lose-the-answer" | "hold";
 
 export interface CalendarEvent {
@@ -24,11 +20,6 @@ export interface CalendarWrite {
   readonly name: string | null;
 }
 
-/**
- * Loaded with -r into the main process, which passes it on to the coach process through NODE_OPTIONS
- * (Playwright removes NODE_OPTIONS from the launch). Sends every request to intervals.icu to the fake, lets 127.0.0.1 through, and throws for any
- * other host, so a test can never reach a real account or service. It tells the fake that it loaded.
- */
 const PRELOAD = `
 const { pathToFileURL } = require("node:url");
 const origin = process.env.ENDURAGENT_TEST_INTERVALS_ORIGIN;
@@ -48,7 +39,6 @@ globalThis.fetch = async (input, init) => {
 void passThrough(new URL("/__loaded/" + (process.type || "node"), origin)).catch(() => undefined);
 `;
 
-/** Fills in what intervals.icu fills in for a planned workout: duration, load and steps. */
 function filled(body: Record<string, unknown>, id: number): CalendarEvent {
   return {
     ...body,
@@ -71,7 +61,6 @@ async function bodyOf(request: IncomingMessage): Promise<Record<string, unknown>
   return text === "" ? {} : (JSON.parse(text) as Record<string, unknown>);
 }
 
-/** A local intervals.icu calendar for the real app. The app reaches it only through `PRELOAD`. */
 export class WorkoutCalendarFake {
   readonly events = new Map<number, CalendarEvent>();
   readonly writes: CalendarWrite[] = [];
@@ -85,7 +74,6 @@ export class WorkoutCalendarFake {
   private origin = "";
   private preload = "";
 
-  /** Starts the fake and writes the preload into the test's data folder. */
   async prepare(home: string): Promise<void> {
     this.server = createServer((request, response) => void this.answer(request, response));
     await new Promise<void>((ready) => this.server?.listen(0, "127.0.0.1", ready));
@@ -109,7 +97,6 @@ export class WorkoutCalendarFake {
     this.fates.push(...fates);
   }
 
-  /** Lands every held write, as a write that arrives after its answer was lost. */
   deliverHeld(): void {
     for (const land of this.held.splice(0)) land();
   }
@@ -213,7 +200,6 @@ export const AS_WRITTEN = "Your steps add up to 1h 30m, not 50 min. Here it is a
 
 const minutes = (value: number) => ({ value, unit: "minutes" });
 
-/** Today in the app's time zone (UTC in these tests), as intervals.icu writes a day. */
 export function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -246,7 +232,6 @@ export function fourByTen(times = 4, date = today()) {
   };
 }
 
-/** The stub Coach prepares a card with one tool call, then answers in words after the tool result. */
 export function preparing(
   preparation: Record<string, unknown>,
   said: string,
@@ -262,14 +247,12 @@ export function workoutCard(page: Page): Locator {
   return page.locator('[data-coach-card="workout"]');
 }
 
-/** The preload must run in the app and in the coach process before anything can reach intervals.icu. */
 export async function expectOnlyTheFake(calendar: WorkoutCalendarFake): Promise<void> {
   await expect
     .poll(() => calendar.loadedIn)
     .toEqual(expect.arrayContaining(["browser", "utility"]));
 }
 
-/** Signs in to the fake intervals.icu in Settings, where Connect on the card leads, then returns to Chat. */
 export async function signInToIntervals(page: Page, calendar: WorkoutCalendarFake): Promise<void> {
   await expectOnlyTheFake(calendar);
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
@@ -290,7 +273,6 @@ export async function signInToIntervals(page: Page, calendar: WorkoutCalendarFak
 
 export type ScriptStep = StubReply | ((body: string) => StubReply);
 
-/** The pending set as the Coach read it with get_pending_workout_changes, from the request body. */
 function pendingSet(body: string): { setId: string; revision: number; ids: string[] } {
   const messages = (JSON.parse(body) as { messages: { role: string; content: unknown }[] })
     .messages;
@@ -303,7 +285,6 @@ function pendingSet(body: string): { setId: string; revision: number; ids: strin
   return { setId, revision, ids };
 }
 
-/** The stub Coach reads the pending set, then changes its first workout to `change`. */
 export function revising(change: unknown, said: string, after?: Promise<void>): ScriptStep[] {
   return [
     { toolCalls: [{ name: "get_pending_workout_changes", arguments: {} }] },

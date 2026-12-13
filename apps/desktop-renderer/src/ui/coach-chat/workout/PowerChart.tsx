@@ -6,7 +6,6 @@ import { runOrder, useWorkoutText, type Power, type Step } from "./text";
 const HARD = "bg-brand";
 const EASY = "bg-[color-mix(in_srgb,var(--brand)_65%,var(--surface))]";
 
-/** Bar heights run from half to the full height between the lowest and the highest target. */
 function bars(steps: readonly WorkoutStepView[], power: Power, tallest: number) {
   const height = (value: number) =>
     power.high === power.low
@@ -29,7 +28,7 @@ function bars(steps: readonly WorkoutStepView[], power: Power, tallest: number) 
     return (
       <div
         key={index}
-        className={cn("min-w-px", hard ? HARD : EASY, from === to && "rounded-t-chip")}
+        className={cn("min-w-0", hard ? HARD : EASY, from === to && "rounded-t-chip")}
         style={style}
       />
     );
@@ -61,7 +60,7 @@ export function PowerChart(props: {
         <span className="min-w-0 truncate">{props.caption ?? text.caption(power.unit)}</span>
         <span>{length}</span>
       </figcaption>
-      <div className="mt-2 flex h-12 items-end gap-0.5 border-b border-line-2">
+      <div className="mt-2 flex h-12 items-end gap-0.5 overflow-hidden border-b border-line-2">
         {bars(steps, power, 32)}
       </div>
       <div className="mt-1 flex justify-between text-xs text-ink-2 tabular-nums">
@@ -77,7 +76,7 @@ export function MiniChart(props: {
   readonly power: Power | null;
 }): ReactElement {
   return (
-    <div aria-hidden="true" className="flex h-7 w-24 shrink-0 items-end gap-px">
+    <div aria-hidden="true" className="flex h-7 w-24 shrink-0 items-end gap-px overflow-hidden">
       {props.power === null ? null : bars(props.steps, props.power, 22)}
     </div>
   );

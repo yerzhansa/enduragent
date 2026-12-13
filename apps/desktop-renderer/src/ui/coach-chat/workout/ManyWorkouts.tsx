@@ -61,7 +61,6 @@ function WorkoutRow(props: { readonly item: WorkoutCardItem }): ReactElement {
   );
 }
 
-/** A set that can still be sent: totals, then one row per workout with its steps on demand (B22). */
 export function ManyWorkouts(props: {
   readonly workouts: readonly WorkoutCardItem[];
 }): ReactElement {
@@ -100,7 +99,6 @@ export function ManyWorkouts(props: {
   );
 }
 
-/** One line per workout that says if it was sent and why not (B25, B27). */
 export function StatusRows(props: {
   readonly workouts: readonly WorkoutCardItem[];
   readonly otherAccount: boolean;

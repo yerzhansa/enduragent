@@ -10,7 +10,6 @@ import { ManyWorkouts, StatusRows } from "./ManyWorkouts";
 import { OneWorkout } from "./OneWorkout";
 import { useWorkoutText } from "./text";
 
-/** B21: the card remembers the version it showed last, to say what an update changed. */
 function useUpdatedFrom(view: WorkoutCardView): WorkoutFacts | null {
   const only = view.workouts.length === 1 ? view.workouts[0] : undefined;
   const current = only?.change === "create" ? only.after : null;
@@ -80,7 +79,7 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
   const failed = mark !== undefined && !["busy", "changed", "gone"].includes(mark);
   const actions = buttons(text, view, press, connect).map((action, index) => ({
     ...action,
-    emphasis: index === 0 ? ("primary" as const) : ("secondary" as const),
+    emphasis: action.emphasis ?? (index === 0 ? ("primary" as const) : ("secondary" as const)),
     disabled: action.disabled === true || mark === "busy",
   }));
   const helper: CatalogKey =
@@ -146,7 +145,6 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
   );
 }
 
-/** The workout card in the conversation: review, send, retry or cancel a custom workout. */
 export function WorkoutCard(): ReactElement | null {
   const view = useEnduragentStore((store) => store.coachChat.state?.workout ?? null);
   return view === null ? null : <Card view={view} />;
