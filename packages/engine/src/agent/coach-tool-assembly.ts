@@ -257,6 +257,7 @@ export function assembleCoachTools(input: {
         ),
         decisionTool,
         planningRead: ports.planningRead,
+        planChangeInReply: ports.planChangeInReply,
         conversationSearch: ports.conversationSearch,
         readTool,
         planCreation: ports.planCreation,
