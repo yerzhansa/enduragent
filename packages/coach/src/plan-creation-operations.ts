@@ -77,6 +77,7 @@ const STORE_REJECTIONS: Partial<
 
 export function createPlanCreationOperations(input: {
   store: SqlStore & Pick<MigratorStore, "transaction">;
+  lightPlanList?: boolean;
   repository: PlanCreationRepository;
   identity: AuthoredIdentity;
   crypto: Crypto;
@@ -280,6 +281,7 @@ export function createPlanCreationOperations(input: {
   return {
     ...createPlanLibraryOperations({
       store: input.store,
+      lightPlanList: input.lightPlanList ?? false,
       repository: input.repository,
       identity: input.identity,
       crypto: input.crypto,

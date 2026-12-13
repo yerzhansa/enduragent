@@ -40,6 +40,7 @@ import {
 } from "./plan-change-sending.js";
 import { draftIdOf, sha256 } from "./plan-calendar-edit.js";
 import type { PlanChangeHost } from "./plan-change-operations.js";
+import type { ListedPlanChange } from "./plan-change-read.js";
 
 type Premise = PlanChangeEnvelope["premises"][number];
 type DiffRow = { readonly workoutId: string; readonly after: unknown };
@@ -155,7 +156,7 @@ export async function keptRows(
   return rows;
 }
 
-function replacedChangeIds(change: PlanChangeModel): string[] {
+function replacedChangeIds(change: ListedPlanChange): string[] {
   return change.premises.flatMap((premise) => {
     if (premise.id !== APPROVAL && premise.id !== UPDATE) return [];
     const parsed = ReplacesSchema.safeParse(premise.value);
@@ -169,7 +170,7 @@ function updatedWorkoutIds(premises: readonly Premise[]): string[] {
   );
 }
 
-function editOf(row: KeptRow, changes: readonly PlanChangeModel[]): PlanChangeKeptEdit["edit"] {
+function editOf(row: KeptRow, changes: readonly ListedPlanChange[]): PlanChangeKeptEdit["edit"] {
   if (row.copy.kind === "removed-by-you") return "deleted";
   const keep = changes
     .filter(
@@ -197,14 +198,15 @@ function editedAt(copy: IcuCopy): string | null {
 export async function markKeptEdits(
   store: SqlStore,
   planId: string,
-  changes: readonly PlanChangeModel[],
-): Promise<PlanChangeModel[]> {
+  changes: readonly ListedPlanChange[],
+): Promise<ListedPlanChange[]> {
   const replaced = new Set(changes.flatMap(replacedChangeIds));
   const listed = changes.filter(
     (change) => change.status !== "superseded" || !replaced.has(change.changeId),
   );
   const pending = listed.find(
-    (change) => change.status === "pending" && !isAthletePlanChangeIntent(change.intent),
+    (change): change is PlanChangeModel =>
+      change.status === "pending" && !isAthletePlanChangeIntent(change.intent),
   );
   if (pending === undefined) return listed;
   const rows = await keptRows(store, planId, pending.diff, isLifeHappened(pending.intent));
@@ -226,8 +228,8 @@ export async function markKeptEdits(
     change !== pending
       ? change
       : {
-          ...change,
-          diff: change.diff.map((row) => {
+          ...pending,
+          diff: pending.diff.map((row) => {
             const keptEdit = marks.get(row.workoutId);
             return keptEdit === undefined ? row : { ...row, keptEdit };
           }),

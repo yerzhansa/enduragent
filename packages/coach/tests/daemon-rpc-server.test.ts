@@ -824,6 +824,10 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           calls.push("plan.close");
           return { status: "rejected", reason: "no-active-plan" };
         },
+        "plan_change.read": async () => {
+          calls.push("plan_change.read");
+          return { status: "gone" };
+        },
         "plan_change.preview": async () => {
           calls.push("plan_change.preview");
           return { status: "rejected", reason: "no-active-plan" };
@@ -926,6 +930,11 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         params: { commandId: "close-1", planId: "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedVersion: 1 },
       },
       {
+        id: 47,
+        method: "plan_change.read",
+        params: { changeId: "01ARZ3NDEKTSV4RRFFQ69G5FAW" },
+      },
+      {
         id: 45,
         method: "plan_change.preview",
         params: {
@@ -981,6 +990,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       "getPlanningReadModel",
       "plan.list",
       "plan.close",
+      "plan_change.read",
       "plan_change.preview",
       "plan_change.apply",
       "exportTrainingFile",

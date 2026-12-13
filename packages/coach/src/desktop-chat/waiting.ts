@@ -42,7 +42,9 @@ export async function planPlaces(
   open: OpenTurns,
 ): Promise<PlanPlace[]> {
   const erased = new Set(plan.conversationErasedChangeIds);
-  const changes = plan.changes.filter(({ changeId }) => !erased.has(changeId));
+  const changes = [...(plan.decided ?? []), ...plan.changes].filter(
+    ({ changeId }) => !erased.has(changeId),
+  );
   const turns = changes.length === 0 ? new Map<string, string>() : await replyTurns(ports);
   const turnIds = changes.flatMap(({ changeId }) => turns.get(changeId) ?? []);
   const last = await ports.conversation.lastEntriesOfTurns(turnIds);

@@ -552,6 +552,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "plan.list",
   "plan.close",
   "plan.calendar",
+  "plan_change.read",
   "plan_change.preview",
   "plan_change.apply",
   "importFiles",
@@ -1064,6 +1065,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
             case "plan.list":
             case "plan.close":
             case "plan.calendar":
+            case "plan_change.read":
               result = await callPlanLibraryMethod(
                 registry.wireName,
                 generic.data.params,

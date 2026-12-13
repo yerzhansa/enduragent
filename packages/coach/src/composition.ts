@@ -515,6 +515,7 @@ export async function createLocalCoachComposition(
   const newChat = createNewChat(input.env);
   const planCreationOperations = composePlanCreation({
     store: input.context.store,
+    lightPlanList: newChatOn(input.env),
     home: input.home,
     identity: planningIdentity,
     eventSources,
@@ -1595,6 +1596,7 @@ export async function createLocalCoachComposition(
       exportTrainingFile: (request, signal) => trainingExport.export(request, signal),
       ...planningRequestOperations,
       "plan.list": planCreationOperations["plan.list"],
+      "plan_change.read": planCreationOperations["plan_change.read"],
       "plan.close": kickAfter(planCreationOperations["plan.close"]),
       "plan.calendar": calendarOperations["plan.calendar"],
       ...planChangeOperations,

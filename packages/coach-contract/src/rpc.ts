@@ -105,6 +105,8 @@ import {
   ListPlansParamsSchema,
   ListPlansResultSchema,
   type PlanningReadOperations,
+  ReadPlanChangeParamsSchema,
+  ReadPlanChangeResultSchema,
 } from "./planning-read.js";
 import {
   ListPlanningRequestsRpcParamsSchema,
@@ -251,6 +253,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "plan.list",
   "plan.close",
   "plan.calendar",
+  "plan_change.read",
   "exportTrainingFile",
   "importFiles",
   "sync",
@@ -1046,6 +1049,7 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("plan.list", ListPlansParamsSchema),
   requestEnvelope("plan.close", PlanCloseRpcParamsSchema),
   requestEnvelope("plan.calendar", PlanCalendarRpcParamsSchema),
+  requestEnvelope("plan_change.read", ReadPlanChangeParamsSchema),
   requestEnvelope("exportTrainingFile", ExportTrainingFileRpcParamsSchema),
   z
     .object({
@@ -1540,6 +1544,12 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "plan.calendar",
     requestSchema: PlanCalendarRpcParamsSchema,
     responseSchema: PlanCalendarRpcResultSchema,
+    eventSchema: NoRpcEventSchema,
+  },
+  "plan_change.read": {
+    wireName: "plan_change.read",
+    requestSchema: ReadPlanChangeParamsSchema,
+    responseSchema: ReadPlanChangeResultSchema,
     eventSchema: NoRpcEventSchema,
   },
   exportTrainingFile: {
