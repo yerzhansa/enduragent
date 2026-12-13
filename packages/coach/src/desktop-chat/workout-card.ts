@@ -22,13 +22,13 @@ const CHECK_ACCOUNT_MS = 60_000;
 export interface WorkoutCard extends ChatWorkouts, WorkoutHistoryClose {
   readonly enginePorts: Pick<EngineHostPorts, "workoutToolPolicy" | "workoutPreparation">;
   press(request: Extract<ChatAction, { kind: "workout" }>): Promise<ChatActResult>;
-  /** Call it after the turn is stored, or after the athlete left a stopped turn. */
   turnEnded(turnId: string, outcome: "stored" | "discarded"): Promise<void>;
 }
 
 export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string): WorkoutCard {
   let opening: Promise<DesktopWorkoutSet> | undefined;
-  let posting: Promise<void> = Promise.resolve();
+  let posting: Promise<unknown> = Promise.resolve();
+  let failure: { readonly error: unknown } | undefined;
   let checked: { readonly accountId: string; readonly atMs: number } | undefined;
 
   function opened(): Promise<DesktopWorkoutSet> {
@@ -54,7 +54,6 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
     return opening;
   }
 
-  /** No reply and no option can still store or repeat the turn that made the card. */
   async function isQuiet(): Promise<boolean> {
     const queue = ports().bundle().chatStore.getChatQueue?.(TIMELINE_CHAT_ID);
     if (queue === undefined || queue.items.length > 0 || queue.retryRequired !== undefined)
@@ -98,17 +97,23 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
         if (mayPost) await post(set, owed);
       }
     });
-    posting = next.catch(() => undefined);
+    posting = next.catch((error: unknown) => error);
     return next;
   }
-  /** A line that could not be saved is still owed. The next turn, press or start posts it. */
-  const postLater = () => void postOwed().catch(() => undefined);
+
+  function inBackground(work: Promise<unknown>): void {
+    void work.catch((error: unknown) => {
+      failure = { error };
+      ports().signals.changed({ kind: "rest" });
+    });
+  }
+  const postLater = () => inBackground(postOwed());
 
   function checkAccount(set: DesktopWorkoutSet): void {
     const [accountId, atMs] = [ports().accountId(), ports().now()];
     if (checked?.accountId === accountId && atMs - checked.atMs < CHECK_ACCOUNT_MS) return;
     checked = { accountId, atMs };
-    void set.checkAccount().then(postLater, () => undefined);
+    inBackground(set.checkAccount().then(() => postOwed()));
   }
 
   const preparation: WorkoutPreparationPort = {
@@ -130,6 +135,9 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
     },
 
     async view(): Promise<WorkoutCardView | null> {
+      const failed = failure;
+      failure = undefined;
+      if (failed !== undefined) throw failed.error;
       const set = await opened();
       const card = set.read();
       if (card === null) return null;
@@ -155,7 +163,7 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
           reservation.cancel();
           return result;
         }
-        void reservation.run(() => result.run().finally(postOwed)).catch(() => undefined);
+        inBackground(reservation.run(() => result.run().finally(postOwed)));
         return { status: "accepted" };
       } catch {
         reservation?.cancel();

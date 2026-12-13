@@ -97,14 +97,12 @@ export type PreparationResult =
   | {
       readonly kind: "prepared";
       readonly changeCount: number;
-      /** The turn already made its set before it was retried. Nothing new was prepared. */
       readonly alreadyMade?: true;
     }
   | { readonly kind: "incomplete"; readonly message: string }
   | { readonly kind: "refused"; readonly message: string };
 
 export interface WorkoutPreparationPort {
-  /** Retry keeps the turn id, so this port also gets a new attempt id for each run of a turn. */
   readonly namesAttempts?: true;
   readPending(input: { readonly chatId: string }): Promise<PendingWorkoutSet>;
   prepare(input: {

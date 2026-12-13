@@ -136,7 +136,6 @@ export interface PreparationHost {
   ) => Partial<Record>;
 }
 
-/** A decided set whose card or result is not in the conversation yet outlives the next set. */
 function unpostedOf({ setId, card, state, unposted }: Record): DecidedSet[] | undefined {
   const decided =
     card !== undefined &&

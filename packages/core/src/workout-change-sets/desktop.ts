@@ -34,7 +34,6 @@ export interface OpenWorkoutCard {
   readonly state: WorkoutCardView["state"];
 }
 
-/** What the conversation does not show yet: the card itself, its result, or both. */
 export interface UnpostedCard {
   readonly setId: string;
   readonly turnId: string;
@@ -118,11 +117,10 @@ export async function openDesktopWorkoutSet(
 
   function serial<T>(action: () => Promise<T>): Promise<T> {
     const next = decisions.then(action);
-    decisions = next.catch(() => undefined);
+    decisions = next.catch((error: unknown) => error);
     return next;
   }
 
-  /** A send runs beside the decisions, so each save starts from the newest record. */
   function update(change: (record: Record) => Record): Promise<Record> {
     const next = saves.then(async () => {
       const record = current();
@@ -132,7 +130,7 @@ export async function openDesktopWorkoutSet(
       input.changed();
       return saved;
     });
-    saves = next.catch(() => undefined);
+    saves = next.catch((error: unknown) => error);
     return next;
   }
   const saveState = (state: State) => update((record) => ({ ...record, state }));
@@ -241,7 +239,6 @@ export async function openDesktopWorkoutSet(
     input.record({ name: "workout_review_failed", properties: { kind } });
   }
 
-  /** Nothing of this payload was written, so the athlete can press again. */
   async function giveBack(payload: Payload, reason: Exclude<Link["kind"], "open">): Promise<void> {
     const ready = { ...payload, notice: { kind: "none" } as const, delivery: randomUUID() };
     if (payload.finished.length > 0) return fail("partial", { kind: "retry-ready", ...ready });
@@ -280,7 +277,6 @@ export async function openDesktopWorkoutSet(
       .map(snapshot);
   }
 
-  /** Reads the calendar again. Returns what can be written, or `null` when the athlete must look. */
   async function reviewed(client: CalendarClient, payload: Payload): Promise<Payload | null> {
     const pending: Change[] = [];
     const finished = [...payload.finished];
@@ -328,7 +324,6 @@ export async function openDesktopWorkoutSet(
     return null;
   }
 
-  /** Writes the first workout. Returns the rest, or `null` when the send ended here. */
   async function writeNext(payload: Payload, wasUnsure = false): Promise<Payload | null> {
     const [change, ...pending] = payload.pending;
     if (change === undefined) return null;
@@ -400,13 +395,13 @@ export async function openDesktopWorkoutSet(
     const rest = { pending, context, daysRead, notice: { kind: "none" } as const };
     const link = await connect(record);
     if (link.kind !== "open") return;
-    const found = await lookForWrite(link.client, change).catch(() => null);
+    const found = await lookForWrite(link.client, change);
     let payload: Payload | null = null;
-    if (found?.kind === "found") {
+    if (found.kind === "found") {
       const { eventId } = found;
       const receipt = { kind: "observed-desired-state" as const, change, eventId };
       payload = { ...rest, finished: [...finished, receipt] };
-    } else if (found?.kind === "missing" && mayWrite) {
+    } else if (found.kind === "missing" && mayWrite) {
       payload = await writeNext({ ...rest, pending: [change, ...pending], finished }, true);
     }
     if (payload === null) return;
@@ -431,7 +426,7 @@ export async function openDesktopWorkoutSet(
         try {
           await work();
         } catch (error) {
-          await recover().catch(() => undefined);
+          await recover();
           throw error;
         } finally {
           busy = false;

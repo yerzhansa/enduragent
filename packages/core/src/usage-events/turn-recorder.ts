@@ -21,7 +21,6 @@ export function withUsageTurnRecorder<T extends object>(
   });
 }
 
-/** Records for the surface whose call runs now, as `withUsageTurnRecorder` set it. */
 export function recordUsageEvent(event: UsageEvent): void {
   turnRecorder.getStore()?.record(event);
 }

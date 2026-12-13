@@ -73,7 +73,6 @@ export async function openStore(dataDir: string, account: string) {
   }
 }
 
-/** The coach process already holds the writer lock of its home, so this store takes none. */
 export async function openDesktopStore(dataDir: string) {
   return openRecords(await makeRoot(dataDir), DESKTOP_CHAT_ID, () => true);
 }

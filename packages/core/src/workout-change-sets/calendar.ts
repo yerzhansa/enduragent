@@ -174,21 +174,27 @@ function hasEverySentField(event: CalendarEvent, sent: EventInput): boolean {
 export async function lookForWrite(
   client: CalendarClient,
   change: Change,
-): Promise<{ kind: "found"; eventId: number } | { kind: "missing" | "something-else" }> {
-  if (change.kind === "add") {
-    const event = (await readDay(client, change.prepared.date)).find(
-      ({ externalId, uid }) =>
-        externalId === change.recoveryIdentity || uid === change.recoveryIdentity,
-    );
-    return event === undefined ? { kind: "missing" } : { kind: "found", eventId: event.id };
+): Promise<
+  { kind: "found"; eventId: number } | { kind: "missing" | "something-else" | "no-answer" }
+> {
+  try {
+    if (change.kind === "add") {
+      const event = (await readDay(client, change.prepared.date)).find(
+        ({ externalId, uid }) =>
+          externalId === change.recoveryIdentity || uid === change.recoveryIdentity,
+      );
+      return event === undefined ? { kind: "missing" } : { kind: "found", eventId: event.id };
+    }
+    const eventId = change.reviewed.eventId;
+    const event = await findEvent(client, eventId);
+    if (event === undefined)
+      return change.kind === "delete" ? { kind: "found", eventId } : { kind: "something-else" };
+    if (change.kind === "edit" && hasEverySentField(event, updateInput(change)))
+      return { kind: "found", eventId };
+    return { kind: sameSnapshot(change.reviewed, snapshot(event)) ? "missing" : "something-else" };
+  } catch {
+    return { kind: "no-answer" };
   }
-  const eventId = change.reviewed.eventId;
-  const event = await findEvent(client, eventId);
-  if (event === undefined)
-    return change.kind === "delete" ? { kind: "found", eventId } : { kind: "something-else" };
-  if (change.kind === "edit" && hasEverySentField(event, updateInput(change)))
-    return { kind: "found", eventId };
-  return { kind: sameSnapshot(change.reviewed, snapshot(event)) ? "missing" : "something-else" };
 }
 export type WriteResult =
   | { kind: "confirmed"; eventId: number | null }

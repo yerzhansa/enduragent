@@ -4,7 +4,6 @@ import { checkWorkoutDuplicate } from "./workout-duplicate.js";
 const KEY = "made-up-key-for-the-fake";
 const ACCOUNT = "i424242";
 
-/** Answers like the intervals.icu API. No request leaves the process. */
 function fakeIntervals(options: { readonly stopsDuplicates: boolean; readonly deletes?: boolean }) {
   const events = new Map<number, Record<string, unknown>>();
   const requests: string[] = [];

@@ -34,10 +34,6 @@ function filled(event: FilledEvent): FilledEvent {
   };
 }
 
-/**
- * Acts like intervals.icu: it fills in steps, load and duration, keeps the `uid`, can deliver a
- * write late, and can lose a write or its answer.
- */
 export function filledCalendar() {
   const calendars = new Map<string, Map<number, FilledEvent>>();
   const tried: CalendarWrite[] = [];

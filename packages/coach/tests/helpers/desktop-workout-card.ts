@@ -29,7 +29,6 @@ export const ride = (change: Partial<Extract<PreparedChange, { kind: "add" }>> =
     ...change,
   }) as const satisfies PreparedChange;
 
-/** The real card on the real conversation, with a calendar that acts like intervals.icu. */
 export async function desktopWorkoutCard(calendar: FilledCalendar = filledCalendar()) {
   const h = await desktopChatPorts();
   let ports: DesktopChatPorts;
@@ -60,7 +59,6 @@ export async function desktopWorkoutCard(calendar: FilledCalendar = filledCalend
     if (shown === null) throw new Error("No workout card is open.");
     return shown;
   };
-  /** One run of a turn, up to the commit. */
   const attempt = (turnId: string) => {
     const attemptId = `attempt-${++attempts}`;
     return {
@@ -97,7 +95,6 @@ export async function desktopWorkoutCard(calendar: FilledCalendar = filledCalend
       await storeTurn(turnId);
       return result;
     },
-    /** The message of this turn waits for Retry or Discard, as after a quit. */
     stopTurn(turnId: string) {
       h.now.queue = {
         schemaVersion: 1,
@@ -115,7 +112,6 @@ export async function desktopWorkoutCard(calendar: FilledCalendar = filledCalend
       h.now.queue = NO_QUEUE;
       await card.turnEnded(turnId, "discarded");
     },
-    /** A press on the card as it is on the screen, until everything it started has ended. */
     async press(press: Press, seen?: { readonly setId: string; readonly revision: number }) {
       const { setId, revision } = seen ?? (await view());
       const result = await card.press({ kind: "workout", setId, revision, press });
@@ -141,7 +137,6 @@ export async function desktopWorkoutCard(calendar: FilledCalendar = filledCalend
         .filter(({ kind }) => kind === "card-resolved")
         .map(({ displayJson }) => JSON.parse(displayJson).resolution);
     },
-    /** The preparation that the Coach's own tool makes from its input. */
     async toolInput(input: unknown): Promise<Preparation> {
       let made: Preparation | undefined;
       const registration = cyclingWorkoutPreparation.createTool(

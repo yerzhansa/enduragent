@@ -47,7 +47,6 @@ function stepsOf({ steps }: ExecutableWorkout): WorkoutStepView[] {
   return shown;
 }
 
-/** A strength workout and a text of the athlete have no steps that the app can read. */
 function readSteps(structure: unknown, description: string): WorkoutStepView[] {
   for (const read of [
     () => intervalsWorkoutDocToExecutable(structure, "Workout"),
