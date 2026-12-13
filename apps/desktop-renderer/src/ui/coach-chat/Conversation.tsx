@@ -253,10 +253,9 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
     const before = shownRows.current;
     shownRows.current = rows;
     const newest = rows.filter(isMessage).at(-1);
-    const creationOpen = useEnduragentStore.getState().coachChat.state?.plan?.creation != null;
-    // Plan creation stays the last row (architecture §2), so a new message lands above it.
+    const creationBelow = useEnduragentStore.getState().coachChat.state?.plan?.creation != null;
     const row =
-      creationOpen &&
+      creationBelow &&
       before !== null &&
       before !== NO_ROWS &&
       newest !== undefined &&
