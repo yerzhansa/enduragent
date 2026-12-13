@@ -219,11 +219,6 @@ export interface ShownRows {
   readonly names: ReadonlyMap<string, string>;
 }
 
-/**
- * One message goes through several rows: waiting, reply, stopped, saved, question. Each row
- * takes the element key of the row it follows, so the log does not add the message again
- * (WCAG 4.1.3). `names` maps every name a row answers to onto its key, for the next call.
- */
 export function keepRows(rows: readonly ChatRow[], before: ReadonlyMap<string, string>): ShownRows {
   const shown = withRetriedMessage(rows, before);
   const names = new Map<string, string>();

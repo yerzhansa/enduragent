@@ -43,7 +43,6 @@ export function newChatPage(page: Page): NewChatPage {
   };
 }
 
-/** Starts counting the elements that the conversation log adds with `text` in them (WCAG 4.1.3). */
 export async function watchAdded(page: Page, text: string): Promise<() => Promise<number>> {
   await page.evaluate((watched) => {
     const log = document.querySelector('[role="log"]');

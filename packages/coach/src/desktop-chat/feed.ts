@@ -67,7 +67,6 @@ function openWatch(
     if (part.kind === "items") held.push(part);
     const kind = part.kind === "items" ? "rest" : part.kind;
     const index = held.findIndex((waiting) => waiting.kind === kind);
-    // A held reply part reads the newest reply, so it waits behind what came before it (FR-028).
     if (kind === "reply" && index !== -1) held.splice(index, 1);
     else if (index !== -1) return;
     held.push({ kind });

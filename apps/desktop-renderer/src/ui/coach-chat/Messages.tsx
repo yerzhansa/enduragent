@@ -76,10 +76,6 @@ export function savedExchange(item: TimelinePageItem | null): Saved | null {
   return entry?.kind === "turn" || entry?.kind === "decision-requested" ? entry : null;
 }
 
-/**
- * A message and what answers it, through every stage: waiting, reply, stopped, saved, question.
- * Each stage draws the message in the same place, so it is never added to the log again.
- */
 export const Exchange = memo(function Exchange({
   item,
   live,
