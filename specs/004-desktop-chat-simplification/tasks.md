@@ -184,6 +184,7 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 - [X] T118 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/SetupCard.tsx` with the ADR-0095 states, and put `apps/desktop-renderer/src/ui/onboarding/CoachSetupCard.tsx` in the new card shell → US1.9 EC-11 FR-026 (proof: T108, T109)
 - [X] T119 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/Attachments.tsx` → US8.1 US8.2 US8.3 US8.4 FR-007 FR-033 D-003 #1479 (proof: T110, T113)
 - [ ] T120 BUILD Move these tests to the new Chat: `apps/desktop/tests/e2e/{chat-composer-attachments,chat-during-ride-import,chat-qa-plan-cards,coach-proactive-cards,open-on-coach,openrouter-free-route,openrouter-sign-in,pages-with-no-ai,plan-change,plan-change-apply-written,plan-change-daily-choice,plan-change-events,plan-change-ftp,plan-change-kept-edit,plan-change-race-window,plan-change-route,plan-change-sync-age,plan-change-sync-age-old-ride,plan-change-text,plan-change-undo,slice1-readiness-gates}.spec.ts` and `apps/desktop/tests/{chat-decision-continuation,chat-panels,chat-attachment-lifecycle}.integration.test.ts` → SC-005 (proof: T111)
+  - Moved to the test-move PRs, before part I. The part F leftovers move with them.
 
 ### Part K: workout card in the window
 
