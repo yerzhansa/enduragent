@@ -383,7 +383,7 @@ The signals (`ChatSignals` in `packages/coach/src/desktop-chat/ports.ts`), each 
 | `everything` | The entries are not what they were. The window gets a full state as `erased`. | The end of the move of old conversations, and Delete history. It also comes at each start of the coach process, so a listener reads `ports.migration()` to know if the move is done. |
 - `chat.watch` is a request with notifications, like `chat` today, because the client closes the connection on a notification that has no open request (`handleNotification` in `packages/coach-client/src/client.ts`). It does not run through the invocation coordinator. Shutdown ends it first. Otherwise the close in `rpc-server.ts` would wait for it for ever, because it waits for every open request.
 
-Model: `WindowShowsTheTruth`, `WindowCatchesUp`.
+Model: `WindowShowsTheTruth`, `EveryChangeIsTold`, `WindowCatchesUp`.
 
 ### The outbox
 
@@ -404,7 +404,7 @@ Model: `WindowShowsTheTruth`, `WindowCatchesUp`.
 
 The last row is the same as for every **Remove** that comes too late (FR-003): with no connection, the coach process can start the reply before it hears of the Remove.
 
-Model: `RepliedAtMostOnce`, `RemovedStaysRemoved`, `RemoveArrives`.
+Model: `RepliedAtMostOnce`, `RemovedStaysRemoved`, `RemoveArrives`, `OneRemoveTakesOne`, `TurnKeepsItsCards`.
 
 ## 3. Sending
 
@@ -483,7 +483,7 @@ The order is: a turn that goes again, then an option, then the oldest waiting me
 | Daily limit, mode "stop" | Checked before the claim. Items wait, and the sender wakes at `opensAt`. | `read-the-limit-again` |
 | Rate limit, lost network, sign-in ended | Stopped, with Retry and Discard (B12). Nothing else starts a reply until then. | `stopped-holds-the-queue`, `stopped-waits-for-retry` |
 
-Model: `OneReplyAtATime`, `RepliedAtMostOnce`, `InOrder`, `WaitingGoes`, `QuitNeverRestarts`, `StoppedHoldsTheQueue`, `OnlyRetryRestarts`, `EveryReplyEnds`.
+Model: `OneReplyAtATime`, `RepliedAtMostOnce`, `InOrder`, `WaitingGoes`, `NothingIsLost`, `QuitNeverRestarts`, `StoppedHoldsTheQueue`, `OnlyRetryRestarts`, `EveryReplyEnds`.
 
 ### Who else writes to this conversation
 
@@ -583,7 +583,7 @@ The terminal and the npm bot keep the turn id alone, as today (C-008).
 
 Only one set waits. The service refuses a second `complete` while one is pending. A different workout needs `replace`, and the tool text says that the athlete must agree first.
 
-Model: `NoUnreviewedWrite`, `NoDuplicateWrite`, `SentIsTrue`, `OneWorkoutCard`, `NoHalfCard`, `StoredReplyHasItsCard`, `CardComesAfterItsReply`, `NoHiddenWorkout`, `ExpiredIsNeverSent`, `OnlyTheRightAccount`, `NoDeadEndCard`, `EverySendEnds`.
+Model: `NoUnreviewedWrite`, `NoDuplicateWrite`, `SentIsTrue`, `NotSentIsTrue`, `OneWorkoutCard`, `CardWaitsForTheAthlete`, `NoHalfCard`, `StoredReplyHasItsCard`, `CardComesAfterItsReply`, `NoHiddenWorkout`, `ExpiredIsNeverSent`, `OnlyTheRightAccount`, `NoDeadEndCard`, `EverySendEnds`.
 
 **Events.** The set store of `desktop` gets its own `onDecision`, which records `workout_review_*` and not `change_set_decided` (FR-046).
 
@@ -826,19 +826,14 @@ The parts, their order, their files and their tests are in [plan.md](plan.md#bui
 
 The model has the rules above in one state machine, from a start with old data, with a quit or crash at any point. It extends the ADR-0096 model. Its [`SKILL.md`](../../verification/models/verify-desktop-chat/SKILL.md) has one table: each property, the spec rule that it checks, and the design rules that were taken out to show that it can break. A property that is not in that table is not checked.
 
-The first version of this model hid two mistakes in the design. It let the app notice every fix of the AI, and it did not let the account change while a set was being sent. Both can now happen in the model, and the design has a rule for each.
+Two reviews found mistakes that earlier versions of the model hid: the app noticed every fix of the AI, the account could not change while a set was being sent, one **Remove** took out a whole refused turn, and a message that vanished passed every check. All of these can now happen in the model, and the design has a rule for each.
 
-Results with no rule taken out, TLC 1.7.4, one run for each configuration:
+Results with no rule taken out, TLC 1.7.4. These runs are still going:
 
 ```text
-DesktopChatQuestions.cfg: no violation; 936401263 states generated, 105832235 distinct, depth 43
-DesktopChat.cfg: no violation; 10592895070 states generated, 1173154141 distinct, depth 46
-DesktopChatProgress.cfg: no violation; 43535678 states generated, 5676030 distinct, depth 34
-DesktopChatCardProgress.cfg: no violation; 40411650 states generated, 5729924 distinct, depth 32
+not finished yet
 ```
 
-The last two check what must happen in the end. They have smaller bounds: two messages without a workout, and one message with a workout. For `DesktopChat.cfg`, TLC gives a chance of 2% (from the real hashes) to 60% (its simple estimate) that it skipped a state, because it compares states by a hash.
-
-Then each of the 45 rules was taken out alone, and each time the property in the table broke.
+Then each of the 53 rules was taken out alone, and each time the property in the table broke.
 
 Tests must cover what the model leaves out: the text box (FR-001), how fast the app sees that the AI works again, the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. A live duplicate check tests both cases before part D is merged ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
