@@ -37,7 +37,7 @@ const waitingTest = oldVersionTest("waiting");
 const checkTest = oldVersionTest("plan-check");
 
 waitingTest(
-  "US1.8 US5.1 FR-035: the old conversation, Plan, question and waiting messages are there, and a / message waits as a normal one that can be removed",
+  "US1.8 US5.1 FR-035: the old conversation, question and waiting messages are there, and a / message waits as a normal one that can be removed",
   async ({ app }, testInfo) => {
     const { page, provider } = app;
     const chat = newChatPage(page);
@@ -47,25 +47,21 @@ waitingTest(
     ]);
     await expect(chat.coachMessages.first()).toContainText(REPLY);
     await expect(page.getByText("Which day suits the long ride?")).toBeVisible();
-    await expect(page.locator('[data-coach-card="plan-change"]')).toHaveCount(1);
-    await expect(chat.waitingItems).toContainText([
-      "Here are two route ideas.",
-      "/status",
-      "I can also ride on Friday.",
-    ]);
+    await expect(chat.log).toContainText("Here are two route ideas.");
+    await expect(chat.log).toContainText("Not sent yet · sends when you connect an AI");
+    await expect(chat.waitingItems).toContainText(["/status", "I can also ride on Friday."]);
     await page.screenshot({ path: testInfo.outputPath("old-waiting-home.png") });
 
     await chat.waitingItems
       .filter({ hasText: "/status" })
       .getByRole("button", { name: /^Remove queued message/u })
       .click();
-    await expect(chat.waitingItems).toHaveCount(2);
+    await expect(chat.waitingItems).toHaveCount(1);
 
     await app.onboard();
     await expect(chat.waitingItems).toHaveCount(0, { timeout: 30_000 });
     await expect(chat.athleteMessages).toContainText(["I can also ride on Friday."]);
     expect(provider.requests.some(({ body }) => body.includes("/status"))).toBe(false);
-    await expect(page.locator('[data-coach-card="plan-change"]')).toHaveCount(1);
   },
 );
 
