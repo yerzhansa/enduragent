@@ -86,6 +86,52 @@ const ADR_0096_ALLOWANCES = [
   },
 ];
 
+const CHECK = "the Plan Change check, which is ADR-0096 work";
+const LIST = "Calendar and the Plan pages use plan.list too, not only the new Chat";
+const READ = "Of plan_change.read, the 14 lines in the listed files count";
+
+const NOT_COUNTED_IN_PART_E: Readonly<
+  Record<string, { readonly reason: string; readonly movedHere?: number }>
+> = {
+  "packages/coach/src/desktop-chat/plan-change-in-reply.ts": { reason: CHECK },
+  "packages/coach/src/plan-change-preview.ts": { reason: CHECK },
+  "packages/coach/src/plan-change-operations.ts": { reason: CHECK },
+  "packages/coach/src/plan-change-translator.ts": { reason: CHECK },
+  "packages/engine/src/intent-translation.ts": { reason: CHECK },
+  "packages/engine/src/agent/plan-change-request-tool.ts": { reason: CHECK },
+  "packages/engine/src/agent/coach-tool-sets.ts": { reason: CHECK },
+  "packages/engine/src/agent/workout-reply.ts": { reason: CHECK },
+  "packages/coach-contract/src/planning-read.ts": {
+    reason: `The types of plan.list. ${LIST}. ${READ}`,
+    movedHere: 33,
+  },
+  "packages/coach/src/plan-change-read.ts": {
+    reason: `The short form of plan.list. ${LIST}. ${READ}`,
+    movedHere: 50,
+  },
+  "packages/coach/src/daemon/plan-library-rpc.ts": {
+    reason: `The requests of the Plan. ${LIST}. ${READ}`,
+    movedHere: 9,
+  },
+  "packages/coach/src/plan-library-operations.ts": { reason: `It answers plan.list. ${LIST}` },
+  "packages/coach/src/plan-change-undo.ts": { reason: `Undo in plan.list. ${LIST}` },
+  "packages/coach/src/plan-change-receipts.ts": { reason: `The receipts in plan.list. ${LIST}` },
+  "packages/coach/src/plan-change-kept-edits.ts": {
+    reason: `The kept edits in plan.list. ${LIST}`,
+  },
+  "packages/coach/src/plan-creation-composition.ts": {
+    reason: "It only passes on which form plan.list has",
+  },
+  "packages/coach/src/plan-creation-operations.ts": {
+    reason: "It only passes on which form plan.list has",
+  },
+};
+
+const MOVED_OUT_OF_THE_COUNT = Object.values(NOT_COUNTED_IN_PART_E).reduce(
+  (sum, { movedHere = 0 }) => sum + movedHere,
+  0,
+);
+
 function linesOf(file: string): number {
   const path = join(ROOT, file);
   return existsSync(path) ? readFileSync(path, "utf8").split("\n").length - 1 : 0;
@@ -95,7 +141,7 @@ function growthOf(lines: (file: string) => number): number {
   const allowed = ADR_0096_ALLOWANCES.reduce((sum, allowance) => sum + allowance.lines, 0);
   return Object.entries(LINES_BEFORE).reduce(
     (sum, [file, before]) => sum + lines(file) - before,
-    -allowed,
+    MOVED_OUT_OF_THE_COUNT - allowed,
   );
 }
 
@@ -115,5 +161,13 @@ describe("the size of the new Chat in the coach process", () => {
 
   it("gives an allowance only to a listed file", () => {
     for (const { file } of ADR_0096_ALLOWANCES) expect(LINES_BEFORE).toHaveProperty([file]);
+  });
+
+  it("still counts the lines that moved to a file that it does not count", () => {
+    expect(MOVED_OUT_OF_THE_COUNT).toBe(92);
+    for (const file of Object.keys(NOT_COUNTED_IN_PART_E)) {
+      expect(LINES_BEFORE).not.toHaveProperty([file]);
+      expect(linesOf(file), file).toBeGreaterThan(0);
+    }
   });
 });
