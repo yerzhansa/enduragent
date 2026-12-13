@@ -27,7 +27,7 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/sender.ts`,
     code: "createChatSender.closeClaim",
     rules: ["close-stored-turns", "quit-means-stopped"],
-    sha: "5cf2934aaa80",
+    sha: "55b5c4c9955a",
   },
   {
     file: `${CHAT}/sender.ts`,
@@ -56,7 +56,7 @@ const FACTS: readonly Fact[] = [
       "cards-never-block",
       "read-the-limit-again",
     ],
-    sha: "9415107a9374",
+    sha: "9d1df7af8428",
   },
   {
     file: `${CHAT}/sender.ts`,
@@ -97,7 +97,7 @@ const FACTS: readonly Fact[] = [
       "answer-names-the-question",
       "answer-names-which-question",
     ],
-    sha: "1bdad32d1138",
+    sha: "314cd0202470",
   },
   {
     file: `${CHAT}/actions.ts`,
@@ -115,7 +115,7 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/actions.ts`,
     code: "createChatActions.onStopped",
     rules: ["stopped-waits-for-retry"],
-    sha: "68d0cdfed689",
+    sha: "e0b576451ba6",
   },
   {
     file: `${CHAT}/actions.ts`,
@@ -190,7 +190,7 @@ const FACTS: readonly Fact[] = [
     rules: ["first-answer-counts"],
     sha: "0169e89ef1f7",
   },
-  { file: `${QUEUE}/chat-queue-record.ts`, code: "claimNext", rules: ["go-in-order"], sha: "fa75d361044c" },
+  { file: `${QUEUE}/chat-queue-record.ts`, code: "claimNext", rules: ["go-in-order"], sha: "fba481ba5154" },
   {
     file: `${QUEUE}/chat-queue-record.ts`,
     code: "waitAgain",

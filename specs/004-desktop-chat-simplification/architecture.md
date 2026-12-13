@@ -139,7 +139,7 @@ export interface RunningReply {
 export interface StoppedReply {
   readonly turnId: string;
   readonly messages: readonly ReplyMessage[];
-  readonly reason: "stopped" | "app-closed" | AgentErrorKind;   // picks the notice text (B12)
+  readonly reason: "stopped" | "app-closed" | "not-saved" | AgentErrorKind;   // picks the notice text (B12)
 }
 
 /** Why waiting items do not go now. "ready" also covers "a reply runs". */
@@ -325,6 +325,7 @@ export type ChatRefusal =
   | "changed"       // a newer version is on the way: "This workout just changed, so it was not sent."
   | "no-ai"
   | "stop-failed"
+  | "too-long"      // the text of a `send` is over `MAX_CHAT_TURN_TEXT_BYTES`, and nothing was saved
   | "failed";       // nothing was saved, the same press can be tried again
 ```
 
@@ -440,7 +441,7 @@ stateDiagram-v2
 3. there is a waiting item;
 4. an AI is set, the hold of a refused try is gone, and the daily limit does not stop the Coach.
 
-It is called after: a saved action, the end of a reply, the start of the coach process, a change of the AI or its access, the end of a sign-in, a change of the spend limit, and local midnight. It does not ask whether a window is open.
+It is called after: a saved action, the end of a reply, the start of the coach process, a change of the AI or its access, the end of a sign-in, a change of the spend limit, a refused update after which the app takes work again, and local midnight. It does not ask whether a window is open.
 
 **When the AI works again.** A refusal sets a hold, and no message goes while it is there. Today it clears only when the provider, model, address or key changes (`accessFingerprint` in `packages/coach/src/runtime-credential-configured.ts`). Many fixes change none of these:
 
@@ -457,14 +458,18 @@ A sign-in that ended is not in this list: it stops the reply, and the athlete pr
 2. at the start of the coach process and at the end of a sign-in;
 3. every 30 minutes, while an item waits for this hold. This one needs no window, so the message goes also when nobody comes back (edge case "Window closed").
 
+**A turn must fit into the history.** The history stores at most 5 files and 262,144 bytes for each turn, with its reply. So one turn takes only the leading messages with together at most 5 files and 65,536 bytes of text (`MAX_CHAT_TURN_TEXT_BYTES`, counted by `chatTextBytes` as JSON, so a Chinese character is 3 bytes and a line break is 2). The others go as the next turn. `send` refuses one message over that size with `too-long`. A reply that is still too long is stored from its start, about 160 KB, and ends with "…".
+
+**A reply that cannot be saved.** The coach process keeps the finished reply in memory and tries again at each wake-up, which is at least every 15 seconds. Until then the turn is stopped with the reason `not-saved`. Retry only tries to save and never asks the AI again. Discard drops the reply. If the app quits first, the reply is lost, and the turn is stopped with `app-closed`.
+
 These conditions cover everything that `canDrain` (`setupReady` in `state/onboarding-slice.ts`) checks today: an AI is the `no-ai` hold, and a broken key is the `ai-refused` hold. The language question needs no check, because the window has no text box before it is answered.
 
-The order is: a turn that goes again, then an option, then the oldest waiting messages. Messages that wait together go as one turn, as today. Each reply runs through `invocations.invoke({ key: "desktop" })`, so an update or shutdown waits for it, as today.
+The order is: a turn that goes again, then an option, then the oldest waiting messages. Messages that wait together go as one turn, as today, while the history can store that turn (see below). Each reply runs through `invocations.invoke({ key: "desktop" })`, so an update or shutdown waits for it, as today.
 
 | Event | What happens | Rule |
 | --- | --- | --- |
 | Restart | A claim whose turn is stored is closed. Any other claim becomes stopped. Waiting items stay. | `close-stored-turns`, `quit-means-stopped` |
-| Stop | Aborts the turn, its Plan Change check and its workout preparation. If it fails, `stopError` shows and the next press tries again. Too late: the reply is complete. | `stop-ends-the-check` |
+| Stop | Aborts the turn, its Plan Change check and its workout preparation. If it fails, `stopError` shows and the next press tries again. A second press on a reply that already stops is accepted. Too late: the reply is complete. | `stop-ends-the-check` |
 | Retry | The claim goes to `waiting` with the same turn id. If the AI or the limit blocks it, it waits and goes by itself. | FR-004, FR-006 |
 | Discard | The items of the claim go. The written part stays in the conversation. | FR-006 |
 | No AI | Items wait. Retry is off. Remove, Discard and Skip work. | `cards-never-block` |
