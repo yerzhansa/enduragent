@@ -254,6 +254,16 @@ describe("a reply in a chat with the workout card", () => {
 
     const planChange = await replyTo("Make Thursday easier", {
       coachTexts: ["I am checking it. Your calendar stays the same until then."],
+      ports: {
+        planChangeInReply: {
+          check: async () => ({
+            status: "card",
+            changeId: "change-1",
+            title: "Easier Thursday",
+            summary: "Thursday becomes an easy ride.",
+          }),
+        },
+      },
       onCoachCall: async (options) => {
         await callTool(options, "request_plan_change", {});
       },
