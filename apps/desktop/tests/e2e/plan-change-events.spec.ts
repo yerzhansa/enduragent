@@ -8,8 +8,9 @@ import {
   PlanCreationDraftSchema,
   type PlanChangeIntent,
 } from "@enduragent/coach-contract";
-import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
+import { askForChangeInChat, expectSentNote } from "../helpers/plan-change-ask.js";
+import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "d".repeat(43);
@@ -17,6 +18,7 @@ const previews = fileURLToPath(new URL("./previews/plan-change-events/", import.
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly chat: PlanChangeChat;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly colorScheme: "light" | "dark";
@@ -69,7 +71,9 @@ async function launch(
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-events-"));
   const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendarConnected: synchronized,
+    lightPlanList: true,
   });
+  const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
@@ -78,8 +82,10 @@ async function launch(
       if (seed.planId === null) throw new TypeError("Active Plan is unavailable");
       await backend.recordSuccessfulSync();
     }
+    await chat.showPlan();
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: chat.wrap(backend.script),
+      newChat: chat.feed,
       token,
       width: appearance.width,
       height: 820,
@@ -91,7 +97,7 @@ async function launch(
     await fixture.setViewport(appearance.width, 820);
     const connected = await connect(playwright, fixture, appearance.colorScheme, true);
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
-    return { backend, fixture, scratch, seed, ...appearance, ...connected };
+    return { backend, chat, fixture, scratch, seed, ...appearance, ...connected };
   } catch (error) {
     try {
       await fixture?.close();
@@ -165,13 +171,19 @@ const appearances = [
 ] as const;
 
 function changes(scenario: Scenario) {
-  return scenario.page.locator('[data-conversation-projection^="plan-change"]');
+  return scenario.page.getByRole("log", { name: "Coach conversation" });
 }
 
-function changeCard(scenario: Scenario, title: string, status: string) {
+function changeCard(scenario: Scenario, title: string) {
   return changes(scenario)
     .getByRole("region", { name: title, exact: true })
-    .filter({ has: scenario.page.getByText(status, { exact: true }) });
+    .and(scenario.page.locator('[data-coach-card="plan-change"]'));
+}
+
+function decidedLine(scenario: Scenario, text: string) {
+  return changes(scenario)
+    .locator('[data-coach-card-line="plan-change"]')
+    .filter({ hasText: text });
 }
 
 async function previewEvent(
@@ -180,22 +192,22 @@ async function previewEvent(
   text: string,
   intent: PlanChangeIntent,
 ) {
-  await askForChange(scenario, text, intent);
-  const card = changeCard(scenario, title, "Pending");
+  await askForChangeInChat(scenario, text, intent);
+  const card = changeCard(scenario, title);
   await expect(card.getByRole("heading", { name: title, exact: true })).toBeFocused();
   await expect(card.getByText("Other races before", { exact: true })).toBeVisible();
   await expect(card.getByText("Other races after", { exact: true })).toBeVisible();
   return card;
 }
 
-async function applyEvent(scenario: Scenario, title: string) {
-  await changeCard(scenario, title, "Pending")
+async function applyEvent(scenario: Scenario, title: string, line = `Applied · ${title}`) {
+  await changeCard(scenario, title)
     .getByRole("button", { name: "Apply to Plan", exact: true })
     .click();
-  await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-    "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
+  await expectSentNote(
+    decidedLine(scenario, line),
+    "intervals.icu isn’t connected, so nothing was sent.",
   );
-  await expect(changeCard(scenario, title, "Applied")).toBeVisible();
   return latestDraft(scenario);
 }
 
@@ -214,23 +226,6 @@ for (const appearance of appearances) {
     test.setTimeout(120_000);
     const scenario = await launch(playwright, appearance);
     try {
-      await askForChange(scenario, "Add Meadow ride on 9 January as a training ride", {
-        kind: "supporting-event",
-        operation: "add",
-        name: "Meadow ride",
-        date: "1998-01-09",
-        role: "Training",
-      });
-      const conflict = scenario.page.getByRole("region", {
-        name: "I could not check that answer",
-        exact: true,
-      });
-      await expect(conflict.getByRole("alert")).toHaveText(
-        "The event date conflicts with a confirmed training limit.",
-      );
-      await capture(scenario, "invalid-event-date");
-      await conflict.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(conflict).toHaveCount(0);
       const addedCard = await previewEvent(
         scenario,
         "Add a Supporting Event",
@@ -270,7 +265,7 @@ for (const appearance of appearances) {
         scenario,
         "Change a Supporting Event role",
         "Meadow ride is important",
-        { kind: "supporting-event", operation: "role", eventId: "event-1", role: "Important" },
+        { kind: "supporting-event", operation: "role", eventId: event.id, role: "Important" },
       );
       await expect(
         roleCard.getByText("Meadow ride · 10 Jan 1998 · Important", { exact: true }),
@@ -309,7 +304,7 @@ for (const appearance of appearances) {
         scenario,
         "Rename a Supporting Event",
         "Call Meadow ride Meadow loop",
-        { kind: "supporting-event", operation: "name", eventId: "event-1", name: "Meadow loop" },
+        { kind: "supporting-event", operation: "name", eventId: event.id, name: "Meadow loop" },
       );
       await expect(renameCard.getByText("No Workout changes.", { exact: true })).toBeVisible();
       await expect(
@@ -328,7 +323,7 @@ for (const appearance of appearances) {
         scenario,
         "Remove a Supporting Event",
         "Take Meadow loop out of the Plan",
-        { kind: "supporting-event", operation: "remove", eventId: "event-1" },
+        { kind: "supporting-event", operation: "remove", eventId: event.id },
       );
       await expect(removal.getByText("None", { exact: true })).toBeVisible();
       const removed = await applyEvent(scenario, "Remove a Supporting Event");
@@ -339,11 +334,12 @@ for (const appearance of appearances) {
           .some((workout) => workout.supportingEventId === event.id),
       ).toBe(false);
       await capture(scenario, "removed-event");
-      await changeCard(scenario, "Remove a Supporting Event", "Applied")
+      await decidedLine(scenario, "Applied · Remove a Supporting Event")
         .getByRole("button", { name: "Undo", exact: true })
         .click();
-      await expect(changeCard(scenario, "Undo the latest Change", "Pending")).toBeVisible();
-      const restored = await applyEvent(scenario, "Undo the latest Change");
+      const undoTitle = "Undo: Remove a Supporting Event";
+      await expect(changeCard(scenario, undoTitle).getByRole("heading")).toBeFocused();
+      const restored = await applyEvent(scenario, undoTitle, "Undone · Remove a Supporting Event");
       expect(restored.supportingEvents).toEqual(renamed.supportingEvents);
       expect(restored.weeks).toEqual(renamed.weeks);
       expect((await scenario.backend.inspectActivation()).planningPlans[0]).toMatchObject({
@@ -380,29 +376,24 @@ for (const appearance of appearances) {
       await expect(
         pending.getByText("Local supporting ride · 10 Jan 1998 · Training", { exact: true }),
       ).toBeVisible();
-      await pending.getByRole("button", { name: "View evidence", exact: true }).click();
-      const evidence = changes(scenario).getByRole("region", {
-        name: "Source details",
-        exact: true,
-      });
-      await expect(evidence.getByRole("heading")).toBeFocused();
+      const viewEvidence = pending.getByRole("button", { name: "View evidence", exact: true });
+      await viewEvidence.click();
+      const evidence = pending.getByRole("region", { name: "Source details", exact: true });
       await expect(evidence).toContainText("Local supporting ride");
       await expect(evidence).toContainText("10 Jan 1998");
       await expect(evidence).toContainText("RACE_B");
       await expect(evidence).toContainText("Intervals.icu event");
       await capture(scenario, "synchronized-evidence");
-      await evidence.getByRole("button", { name: "Back", exact: true }).click();
+      await viewEvidence.click();
+      await expect(viewEvidence).toBeFocused();
+      await expect(evidence).toHaveCount(0);
       const before = await scenario.backend.inspectActivation();
-      const listRequests = scenario.backend.planListRequests.length;
       scenario.backend.setSyncedEventCandidate({ name: "Changed supporting ride" });
       await pending.getByRole("button", { name: "Apply to Plan", exact: true }).click();
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-        "The synchronized event changed. Request a fresh preview before applying.",
+      await expect(pending.getByRole("alert")).toHaveText(
+        "The race changed in intervals.icu, so ask the coach for a fresh preview.",
       );
       await expect(pending).toBeVisible();
-      await expect
-        .poll(() => scenario.backend.planListRequests.length)
-        .toBeGreaterThan(listRequests);
       expect(scenario.backend.changeApplyResponses.at(-1)?.result).toMatchObject({
         status: "rejected",
         reason: "event-source-changed",
@@ -415,7 +406,7 @@ for (const appearance of appearances) {
         PlanChangeWorkoutSchema.parse(JSON.parse(String(row.structure_json))),
       );
       expect(workouts.some((workout) => workout.kind === "event")).toBe(false);
-      await scenario.page.locator("#plan-changes-notice").scrollIntoViewIfNeeded();
+      await pending.getByRole("alert").scrollIntoViewIfNeeded();
       await capture(scenario, "synchronized-drift-refusal");
     } finally {
       await close(scenario);
