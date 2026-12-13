@@ -90,7 +90,6 @@ function entryTime({ entry }: TimelinePageItem): number {
   return Date.parse("recordedAt" in entry ? entry.recordedAt : entry.completedAt);
 }
 
-/** ADR-0095: a setup line stands where it happened, after the last entry before it. */
 function setupPlace(
   { items, reachedStart }: RowSource,
   { occurredAtMs }: CoachReceipt,
