@@ -137,7 +137,10 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
     async view(): Promise<WorkoutCardView | null> {
       const failed = failure;
       failure = undefined;
-      if (failed !== undefined) throw failed.error;
+      if (failed !== undefined) {
+        ports().signals.changed({ kind: "rest" });
+        throw failed.error;
+      }
       const set = await opened();
       const card = set.read();
       if (card === null) return null;

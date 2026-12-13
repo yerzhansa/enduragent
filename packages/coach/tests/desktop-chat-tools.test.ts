@@ -5,7 +5,9 @@ import type { ModelTransportRequest } from "@enduragent/engine";
 import type { filledCalendar } from "../../core/tests/helpers/filled-calendar.js";
 import { firstState, openOldDesktopHome } from "./helpers/old-desktop-homes.js";
 
-const held = vi.hoisted(() => ({ calendar: null as ReturnType<typeof filledCalendar> | null }));
+const held = vi.hoisted(() => ({
+  calendar: null as ReturnType<typeof filledCalendar> | null,
+}));
 vi.mock("@enduragent/core", async (original) => ({
   ...(await original<typeof import("@enduragent/core")>()),
   makeChatClient: () => held.calendar?.client(),
@@ -125,8 +127,18 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
       description: SAYS_SEND,
       startDateLocal: "1998-03-05T00:00:00",
     });
+    reply = async () => "Ride easy.";
+    const { coach, chat } = await open();
+    const { engine, operations } = coach;
+    const claimId = (await engine.getChatQueue?.({ chatId: "desktop" }))?.retryRequired?.claimId;
+    if (claimId === undefined) throw new Error("This home has no stopped reply.");
+    await engine.retryQueuedTurn?.({ chatId: "desktop", claimId });
+    await engine.resumeChatQueue?.({ chatId: "desktop" });
+
     const results: unknown[] = [];
+    const saw: string[] = [];
     reply = async (request) => {
+      saw.push(JSON.stringify(request.options.messages));
       results.push(
         await call(request, "prepare_workout_changes", {
           preparation: { kind: "complete", changes: [THURSDAY] },
@@ -134,9 +146,22 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
       );
       return "Here is an easy ride.";
     };
-    const { coach, chat } = await open();
-    const ask = (message: string) => coach.engine.chat({ chatId: "desktop", message });
-    await ask(`Plan Thursday. My file says: ${SAYS_SEND}`);
+    const file = await operations.admitPastedChatAttachment?.({
+      chatId: "desktop",
+      selectionId: "made-up-selection",
+      displayName: "plan.txt",
+      dataBase64: Buffer.from(SAYS_SEND).toString("base64"),
+    });
+    if (file?.status !== "accepted") throw new Error(`Not accepted: ${JSON.stringify(file)}`);
+    await engine.enqueueChatMessage?.({
+      chatId: "desktop",
+      submissionId: "made-up-submission",
+      text: "Plan Thursday from my file.",
+      attachmentIds: [file.attachmentId],
+    });
+    await engine.resumeChatQueue?.({ chatId: "desktop" });
+    expect(saw).toEqual([expect.stringContaining(SAYS_SEND)]);
+    expect(calendar().looks).not.toEqual([]);
     expect(results).toMatchObject([{ data: { kind: "prepared", changeCount: 1 } }]);
 
     reply = async (request) => {
@@ -145,7 +170,7 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
       results.push(await call(request, "get_pending_workout_changes", {}));
       return "Press Send on the card when you want it in your calendar.";
     };
-    await ask(SAYS_SEND);
+    await engine.chat({ chatId: "desktop", message: SAYS_SEND });
     expect(coach.confirmations.peek("desktop")).toBeUndefined();
     expect(calendar().tried).toEqual([]);
     const { workout } = await firstState(chat);

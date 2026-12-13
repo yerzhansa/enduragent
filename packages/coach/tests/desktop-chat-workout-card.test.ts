@@ -162,6 +162,20 @@ describe("the workout card in the desktop Chat", () => {
       await expect.poll(() => chat.entries()).toEqual([...IN_ORDER, "workout-sent"]);
     });
 
+    it("a failed save is told once, and the Chat then reads the card again", async () => {
+      await chat.reply("turn-1", [ride()]);
+      const { cards, signals } = chat.ports();
+      const resolve = async () => Promise.reject(new Error("The disk is full."));
+      Object.assign(chat.ports(), { cards: { ...cards, resolve } });
+      await chat.press("send");
+      const parts: string[] = [];
+      signals.listen(({ kind }) => void parts.push(kind));
+      await expect(chat.card().view()).rejects.toThrow("The disk is full.");
+      expect(parts).toEqual(["rest"]);
+      expect(await chat.card().view()).toBeNull();
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
     it("a result that was not posted before the next card still comes", async () => {
       await chat.prepared("turn-1", complete(ride()));
       chat.stopTurn("turn-1");
