@@ -6,8 +6,6 @@ import { z } from "zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LanguageModelUsage } from "ai";
 import { CoachAgent } from "../src/agent/coach-agent.js";
-import { createCoachEngine } from "../src/index.js";
-import { readUsageLedger } from "../../core/src/usage-ledger.js";
 import { COACH_DECISION_TOOL_NAME } from "../src/agent/coach-decision-tool.js";
 import { TURN_WALL_CLOCK_MS } from "../src/agent/turn-budget.js";
 import type {
