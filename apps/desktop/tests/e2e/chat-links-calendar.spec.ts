@@ -90,7 +90,7 @@ function firstWorkout(plan: ActivePlanReadModel) {
 
 async function ask(chat: ChatScenario, question: string, reply: CoachReply): Promise<void> {
   const { scenario, feed } = chat;
-  feed.answer(async (action) => {
+  feed.answer((action) => {
     if (action.kind !== "send" || action.text !== question) return undefined;
     scenario.backend.addPastTurn({
       turnId: action.submissionId,
@@ -99,8 +99,7 @@ async function ask(chat: ChatScenario, question: string, reply: CoachReply): Pro
       coachText: reply.text,
       planReference: reply.planReference,
     });
-    await feed.refresh();
-    return { status: "accepted" };
+    return feed.refresh().then(() => ({ status: "accepted" }) as const);
   });
   const { box, send } = newChatPage(scenario.page);
   await box.fill(question);
