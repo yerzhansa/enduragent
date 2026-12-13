@@ -2,7 +2,6 @@ import {
   PlanChangeEventSourceSchema,
   type ChatAttachmentComposerReadModel,
   type ChatAttachmentReference,
-  type ChatQueueSnapshot,
   type ChatWatchEvent,
   type DecidedPlanChange,
   type ListPlansResult,
@@ -13,6 +12,7 @@ import {
   type StoppedReply,
   type WorkoutCardView,
 } from "@enduragent/coach-contract";
+import type { ChatQueueRecord } from "@enduragent/core";
 import { ConversationCompactionScheduler } from "@enduragent/engine";
 import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
@@ -54,6 +54,8 @@ const COMPOSER: ChatAttachmentComposerReadModel = {
   },
   draft: null,
 };
+
+export const NO_QUEUE: ChatQueueRecord = { schemaVersion: 3, revision: 0, items: [] };
 
 const SPEND = {
   localDate: "1998-03-03",
@@ -205,7 +207,7 @@ export async function desktopChatPorts(path = ":memory:") {
   const now = {
     ms: Date.parse("1998-03-03T10:00:00.000Z"),
     plan: NO_PLAN,
-    queue: { schemaVersion: 1, revision: 0, items: [] } as ChatQueueSnapshot,
+    queue: NO_QUEUE,
     composer: COMPOSER,
     attachments: {} as Record<string, ChatAttachmentReference[]>,
     spend: SPEND,
@@ -215,7 +217,6 @@ export async function desktopChatPorts(path = ":memory:") {
     } | null,
     reply: null as RunningReply | null,
     stopReason: "app-closed" as StoppedReply["reason"],
-    waitingTurnId: null as string | null,
     workout: null as WorkoutCardView | null,
   };
   const compaction = new ConversationCompactionScheduler({
@@ -234,7 +235,13 @@ export async function desktopChatPorts(path = ":memory:") {
     throw new Error("This test does not use this port.");
   };
   const bundle = {
-    chatStore: { getChatQueue: () => now.queue },
+    chatStore: {
+      readChatQueue: () => now.queue,
+      updateChatQueue: (_chatId: string, change: (record: ChatQueueRecord) => ChatQueueRecord) => {
+        now.queue = change(now.queue);
+      },
+    },
+    engine: {},
     spendMeter: { getSpendSummary: async () => now.spend },
   } as unknown as RuntimeBundle;
   const ports: DesktopChatPorts = {
@@ -246,6 +253,7 @@ export async function desktopChatPorts(path = ":memory:") {
     migration: async () => ({ schemaVersion: 1, status: "done" }),
     cards: createCoachCards({ ...options, conversation, store }),
     bundle: () => bundle,
+    engine: bundle.engine,
     aiAccess: () => ({ configured: () => now.ai !== null, identity: () => now.ai }),
     intervals: unused,
     accountId: unused,
@@ -253,6 +261,7 @@ export async function desktopChatPorts(path = ":memory:") {
     planChangeInReply: {} as DesktopChatPorts["planChangeInReply"],
     composer: async () => now.composer,
     attachments: async (messageId) => now.attachments[messageId] ?? [],
+    linkAttachments: async () => undefined,
     signals,
     timezone: () => "UTC",
     now: () => now.ms,
@@ -260,7 +269,6 @@ export async function desktopChatPorts(path = ":memory:") {
   const replies: ChatReplies = {
     running: () => now.reply,
     stopReason: () => now.stopReason,
-    waitingTurnId: () => now.waitingTurnId,
   };
   const workouts: ChatWorkouts = { view: async () => now.workout };
   const failures: unknown[] = [];

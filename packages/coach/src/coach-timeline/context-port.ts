@@ -50,6 +50,7 @@ function decisionOutcome(decision: CoachDecisionReadModel | null): string {
   if (decision.status === "skipped") return "skipped";
   if (decision.status === "abandoned") return "not answered";
   const answer = decision.answer;
+  if (answer.kind === "message") return "answered in the next message";
   const chosen =
     answer.kind === "custom"
       ? `answered in their own words: "${answer.text.slice(0, 160)}"`

@@ -1,5 +1,6 @@
 import type {
   AgentErrorKind,
+  AiFailedHold,
   ChatQueueHold,
   ChatQueueSnapshot,
   TurnRefusal,
@@ -17,11 +18,14 @@ export interface ChatQueueHolds {
     current: ChatQueueSnapshot,
     recheck: boolean,
   ): { readonly snapshot: ChatQueueSnapshot; readonly refusal?: TurnRefusal };
-  fail(
-    chatId: string,
-    claimId: string,
-    failure: { readonly kind: AgentErrorKind; readonly accepted: boolean } | undefined,
-  ): ChatQueueSnapshot;
+  refusal(run: TurnRun): AiFailedHold | null;
+  fail(chatId: string, claimId: string, hold: AiFailedHold | null): ChatQueueSnapshot;
+}
+
+export interface TurnRun {
+  interrupted: boolean;
+  accepted: boolean;
+  failedKind: AgentErrorKind | undefined;
 }
 
 export function createChatQueueHolds(
@@ -56,18 +60,17 @@ export function createChatQueueHolds(
         return { snapshot: reconciled, refusal: { kind: "ai-failed" } };
       return { snapshot: reconciled };
     },
-    fail(chatId, claimId, failure) {
+    refusal({ failedKind, accepted }) {
       const errorKind =
-        failure === undefined || failure.accepted ? null : heldTurnFailureKind(failure.kind);
+        failedKind === undefined || accepted ? null : heldTurnFailureKind(failedKind);
       const route = identity();
-      if (errorKind !== null && route !== null) {
+      if (errorKind === null || route === null) return null;
+      return { kind: "ai-failed", errorKind, provider: route.provider, access: route.access };
+    },
+    fail(chatId, claimId, hold) {
+      if (hold !== null) {
         if (store.releaseChatQueueClaim === undefined) throw new Error(STORAGE_UNAVAILABLE);
-        return store.releaseChatQueueClaim(chatId, claimId, {
-          kind: "ai-failed",
-          errorKind,
-          provider: route.provider,
-          access: route.access,
-        });
+        return store.releaseChatQueueClaim(chatId, claimId, hold);
       }
       if (store.requireChatQueueRetry === undefined) throw new Error(STORAGE_UNAVAILABLE);
       return store.requireChatQueueRetry(chatId, claimId);

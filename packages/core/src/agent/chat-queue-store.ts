@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
   constants,
+  copyFileSync,
+  existsSync,
   fchmodSync,
   fsyncSync,
   fstatSync,
@@ -16,15 +18,12 @@ import {
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
-  CHAT_ATTACHMENT_LIMITS,
-  ChatQueueHoldSchema,
   ChatQueueSnapshotSchema,
   type AiFailedHold,
   type ChatQueueHold,
   type ChatQueueSnapshot,
   type QueuedChatMessage,
 } from "@enduragent/coach-contract";
-import { z } from "zod";
 import {
   assertWindowsPrivateDirectoryStable,
   assertWindowsPrivateFileBinding,
@@ -36,193 +35,24 @@ import {
   windowsPrivatePathIdentity,
   type WindowsPrivateDirectoryBinding,
 } from "../io/windows-private-path-policy.js";
-
-const LegacyStoredItemSchema = z
-  .object({
-    queuedMessageId: z.string().min(1),
-    submissionId: z.string().min(1),
-    text: z.string().refine((value) => /\S/u.test(value)),
-    kind: z.enum(["ordinary", "slash-command"]),
-  })
-  .strict();
-
-const storedItemShape = {
-  queuedMessageId: z.string().min(1),
-  submissionId: z.string().min(1),
-  messageId: z.string().min(1),
-  text: z.string(),
-  kind: z.enum(["ordinary", "slash-command"]),
-  attachmentIds: z.array(z.string().min(1)).max(CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage),
-};
-
-function validateStoredItem(
-  value: {
-    readonly text: string;
-    readonly kind: "ordinary" | "slash-command";
-    readonly attachmentIds: readonly string[];
-  },
-  context: z.RefinementCtx,
-): void {
-  if (!/\S/u.test(value.text) && value.attachmentIds.length === 0) {
-    context.addIssue({ code: "custom", path: ["text"], message: "queued item is empty" });
-  }
-  if (new Set(value.attachmentIds).size !== value.attachmentIds.length) {
-    context.addIssue({
-      code: "custom",
-      path: ["attachmentIds"],
-      message: "attachment ids must be unique",
-    });
-  }
-  if (value.kind === "slash-command" && value.attachmentIds.length !== 0) {
-    context.addIssue({
-      code: "custom",
-      path: ["attachmentIds"],
-      message: "slash commands are text-only",
-    });
-  }
-}
-
-const StoredItemV2Schema = z.object(storedItemShape).strict().superRefine(validateStoredItem);
-
-const StoredItemSchema = z
-  .object({ ...storedItemShape, sentRecorded: z.literal(true).optional() })
-  .strict()
-  .superRefine(validateStoredItem);
-
-const StoredClaimSchema = z
-  .object({
-    claimId: z.string().min(1),
-    queuedMessageIds: z.array(z.string().min(1)).min(1),
-    turnId: z.string().min(1),
-    status: z.enum(["claimed", "retry-required"]),
-  })
-  .strict();
-
-function validateQueueHead(
-  value: {
-    readonly items: readonly { readonly queuedMessageId: string; readonly submissionId: string }[];
-    readonly claim?: z.infer<typeof StoredClaimSchema>;
-  },
-  context: z.RefinementCtx,
-): void {
-  const ids = value.items.map((item) => item.queuedMessageId);
-  const submissions = value.items.map((item) => item.submissionId);
-  if (new Set(ids).size !== ids.length) {
-    context.addIssue({ code: "custom", path: ["items"], message: "duplicate queue ids" });
-  }
-  if (new Set(submissions).size !== submissions.length) {
-    context.addIssue({ code: "custom", path: ["items"], message: "duplicate submissions" });
-  }
-  if (
-    value.claim !== undefined &&
-    (value.claim.queuedMessageIds.length > ids.length ||
-      value.claim.queuedMessageIds.some((id, index) => id !== ids[index]))
-  ) {
-    context.addIssue({ code: "custom", path: ["claim"], message: "claim is not queue head" });
-  }
-}
-
-const LegacyStoredQueueSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    revision: z.number().int().nonnegative(),
-    items: z.array(LegacyStoredItemSchema),
-    claim: StoredClaimSchema.optional(),
-  })
-  .strict()
-  .superRefine(validateQueueHead);
-
-function validateMessageIds(
-  value: { readonly items: readonly { readonly messageId: string }[] },
-  context: z.RefinementCtx,
-): void {
-  const messageIds = value.items.map((item) => item.messageId);
-  if (new Set(messageIds).size !== messageIds.length) {
-    context.addIssue({ code: "custom", path: ["items"], message: "duplicate message ids" });
-  }
-}
-
-const StoredQueueV2Schema = z
-  .object({
-    schemaVersion: z.literal(2),
-    revision: z.number().int().nonnegative(),
-    items: z.array(StoredItemV2Schema),
-    claim: StoredClaimSchema.optional(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    validateQueueHead(value, context);
-    validateMessageIds(value, context);
-  });
-
-const StoredQueueSchema = z
-  .object({
-    schemaVersion: z.literal(3),
-    revision: z.number().int().nonnegative(),
-    items: z.array(StoredItemSchema),
-    claim: StoredClaimSchema.optional(),
-    hold: ChatQueueHoldSchema.optional(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    validateQueueHead(value, context);
-    validateMessageIds(value, context);
-    if (value.hold !== undefined && (value.items.length === 0 || value.claim !== undefined)) {
-      context.addIssue({
-        code: "custom",
-        path: ["hold"],
-        message: "a hold needs waiting items and no claim",
-      });
-    }
-  });
-
-type StoredQueue = z.infer<typeof StoredQueueSchema>;
-type StoredClaim = z.infer<typeof StoredClaimSchema>;
+import {
+  canHold,
+  ChatQueueRecordSchema,
+  parseChatQueueRecord,
+  StoredItemSchema,
+  versionOf,
+  withoutClaim,
+  type ChatQueueRecord,
+  type StoredClaim,
+} from "./chat-queue-record.js";
 
 export interface ChatQueueStoreHooks {
   readonly afterFileOpen?: (path: string, descriptor: number) => void;
   readonly afterFileRead?: (path: string, descriptor: number) => void;
 }
 
-function emptyQueue(): StoredQueue {
+function emptyQueue(): ChatQueueRecord {
   return { schemaVersion: 3, revision: 0, items: [] };
-}
-
-const KNOWN_HOLD_KINDS: ReadonlySet<string> = new Set(
-  ChatQueueHoldSchema.options.map((option) => option.shape.kind.value),
-);
-
-function withoutUnknownHold(value: unknown): unknown {
-  if (typeof value !== "object" || value === null || !("hold" in value)) return value;
-  const { hold, ...rest } = value;
-  const kind = typeof hold === "object" && hold !== null && "kind" in hold ? hold.kind : null;
-  return typeof kind === "string" && !KNOWN_HOLD_KINDS.has(kind) ? rest : value;
-}
-
-function parseStoredQueue(stored: unknown): StoredQueue {
-  const value = withoutUnknownHold(stored);
-  const current = StoredQueueSchema.safeParse(value);
-  if (current.success) return current.data;
-  const previous = StoredQueueV2Schema.safeParse(value);
-  if (previous.success) {
-    return StoredQueueSchema.parse({
-      ...previous.data,
-      schemaVersion: 3,
-      items: previous.data.items.map((item) => ({ ...item, sentRecorded: true })),
-    });
-  }
-  const legacy = LegacyStoredQueueSchema.parse(value);
-  return StoredQueueSchema.parse({
-    schemaVersion: 3,
-    revision: legacy.revision,
-    items: legacy.items.map((item) => ({
-      ...item,
-      messageId: item.queuedMessageId,
-      attachmentIds: [],
-      sentRecorded: true,
-    })),
-    ...(legacy.claim === undefined ? {} : { claim: legacy.claim }),
-  });
 }
 
 function safeName(chatId: string): string {
@@ -271,6 +101,12 @@ export class ChatQueueStore {
 
   get(chatId: string): ChatQueueSnapshot {
     return this.snapshot(this.read(chatId));
+  }
+
+  update(chatId: string, change: (record: ChatQueueRecord) => ChatQueueRecord): void {
+    const state = this.read(chatId);
+    const next = change(state);
+    if (next !== state) this.commit(chatId, { ...next, revision: state.revision + 1 });
   }
 
   private windowsBinding(): WindowsPrivateDirectoryBinding {
@@ -344,18 +180,14 @@ export class ChatQueueStore {
     const state = this.read(chatId);
     if (state.claim?.claimId !== claimId)
       throw new Error("The queue claim changed before completion.");
-    const claimed = new Set(state.claim.queuedMessageIds);
-    const items = state.items.filter((item) => !claimed.has(item.queuedMessageId));
     state.claim.queuedMessageIds.forEach((id) => this.freshIds.delete(id));
-    return this.commit(chatId, { schemaVersion: 3, revision: state.revision + 1, items });
+    return this.commit(chatId, { ...withoutClaim(state), revision: state.revision + 1 });
   }
 
   setHold(chatId: string, hold: ChatQueueHold | null): ChatQueueSnapshot {
     const state = this.read(chatId);
     if (isDeepStrictEqual(state.hold ?? null, hold)) return this.snapshot(state);
-    if (hold !== null && (state.items.length === 0 || state.claim !== undefined)) {
-      return this.snapshot(state);
-    }
+    if (hold !== null && !canHold(state)) return this.snapshot(state);
     const { hold: _previous, ...rest } = state;
     return this.commit(chatId, {
       ...rest,
@@ -418,7 +250,8 @@ export class ChatQueueStore {
     const state = this.read(chatId);
     if (state.items.length === 0 && state.claim === undefined) return this.snapshot(state);
     state.items.forEach((item) => this.freshIds.delete(item.queuedMessageId));
-    return this.commit(chatId, { schemaVersion: 3, revision: state.revision + 1, items: [] });
+    const { claim: _claim, hold: _hold, ...rest } = state;
+    return this.commit(chatId, { ...rest, revision: state.revision + 1, items: [] });
   }
 
   reconcile(chatId: string, completedTurnIds: ReadonlySet<string>): ChatQueueSnapshot {
@@ -446,24 +279,28 @@ export class ChatQueueStore {
     };
   }
 
-  private snapshot(state: StoredQueue): ChatQueueSnapshot {
-    const items: QueuedChatMessage[] = state.items.map(
-      ({ sentRecorded: _sentRecorded, ...item }, position) => ({
-        ...item,
-        position,
-        restored: !this.freshIds.has(item.queuedMessageId),
-      }),
+  private snapshot(state: ChatQueueRecord): ChatQueueSnapshot {
+    const messages = state.items.flatMap(({ kind, ...item }) =>
+      kind === "option" ? [] : [{ ...item, kind }],
     );
+    const items: QueuedChatMessage[] = messages.map(
+      (
+        { sentRecorded: _sent, answersQuestionId: _question, optionId: _option, ...item },
+        position,
+      ) => ({ ...item, position, restored: !this.freshIds.has(item.queuedMessageId) }),
+    );
+    const { refused: _refused, ...claim } = state.claim ?? { status: "claimed" };
+    const stopped = claim.status === "retry-required" && state.items[0]?.kind !== "option";
     return ChatQueueSnapshotSchema.parse({
       schemaVersion: 1,
       revision: state.revision,
       items,
-      ...(state.claim?.status === "retry-required" ? { retryRequired: state.claim } : {}),
-      ...(state.hold === undefined ? {} : { hold: state.hold }),
+      ...(stopped ? { retryRequired: claim } : {}),
+      ...(state.hold === undefined || items.length === 0 ? {} : { hold: state.hold }),
     });
   }
 
-  private read(chatId: string): StoredQueue {
+  read(chatId: string): ChatQueueRecord {
     const path = join(this.directory, safeName(chatId));
     if (this.platform === "win32") {
       assertWindowsPrivateDirectoryStable(this.windowsBinding());
@@ -502,9 +339,9 @@ export class ChatQueueStore {
       }
       const contents = readFileSync(descriptor, "utf8");
       this.hooks.afterFileRead?.(path, descriptor);
-      let parsed: StoredQueue;
+      let parsed: ChatQueueRecord;
       try {
-        parsed = parseStoredQueue(JSON.parse(contents));
+        parsed = parseChatQueueRecord(JSON.parse(contents));
       } catch (error) {
         if (this.platform === "win32") {
           assertWindowsPrivatePathRead({
@@ -548,8 +385,8 @@ export class ChatQueueStore {
     }
   }
 
-  private commit(chatId: string, state: StoredQueue): ChatQueueSnapshot {
-    const parsed = StoredQueueSchema.parse(state);
+  private commit(chatId: string, state: ChatQueueRecord): ChatQueueSnapshot {
+    const parsed = ChatQueueRecordSchema.parse({ ...state, schemaVersion: versionOf(state) });
     const path = join(this.directory, safeName(chatId));
     const temporary = `${path}.${randomBytes(16).toString("hex")}.tmp`;
     let descriptor: number | undefined;
@@ -575,6 +412,8 @@ export class ChatQueueStore {
           windowsPrivatePathIdentity(temporaryMetadata),
         );
       }
+      const copy = `${path}.v3`;
+      if (parsed.schemaVersion > state.schemaVersion && existsSync(path)) copyFileSync(path, copy);
       renameSync(temporary, path);
       if (this.platform === "win32") {
         const targetMetadata = lstatSync(path);
@@ -596,11 +435,28 @@ export class ChatQueueStore {
           closeSync(directoryDescriptor);
         }
       }
+      if (existsSync(copy)) this.checkAgainstCopy(chatId, parsed, path, copy);
       return this.snapshot(parsed);
     } catch (error) {
       if (descriptor !== undefined) closeSync(descriptor);
       rmSync(temporary, { force: true });
       throw error;
     }
+  }
+  private checkAgainstCopy(
+    chatId: string,
+    written: ChatQueueRecord,
+    path: string,
+    copy: string,
+  ): void {
+    try {
+      if (!isDeepStrictEqual(this.read(chatId), written)) {
+        throw new Error("The new chat queue file does not match its items.");
+      }
+    } catch (error) {
+      renameSync(copy, path);
+      throw error;
+    }
+    rmSync(copy, { force: true });
   }
 }

@@ -18,7 +18,7 @@ function call(id: string): ModelMessage {
   };
 }
 
-function result(id: string): ModelMessage {
+function result(id: string, status = "skipped"): ModelMessage {
   return {
     role: "tool",
     content: [
@@ -26,7 +26,7 @@ function result(id: string): ModelMessage {
         type: "tool-result",
         toolCallId: id,
         toolName: "request_user_decision",
-        output: { type: "json", value: { status: "skipped" } },
+        output: { type: "json", value: { status } },
       },
     ],
   };
@@ -45,11 +45,27 @@ describe("withToolResultsAdjacent", () => {
     await assertProvidersAccept("Coach.", sent);
   });
 
-  it("leaves every other sequence as it is", () => {
+  it("leaves a valid sequence as it is", () => {
     const valid = [ASKED, call("d1"), result("d1"), CARD, REPLY];
-    const noResult = [ASKED, call("d1"), CARD, REPLY, ASKED, call("d2"), result("d2")];
-
     expect(withToolResultsAdjacent(valid)).toEqual(valid);
-    expect(withToolResultsAdjacent(noResult)).toEqual(noResult);
+  });
+
+  it("gives a question that is still open a result, so the messages after it can go", async () => {
+    const stored = [ASKED, call("d1"), ASKED, REPLY, ASKED];
+    await expect(assertProvidersAccept("Coach.", stored)).rejects.toThrow();
+    const sent = withToolResultsAdjacent(stored);
+    expect(sent).toEqual([ASKED, call("d1"), result("d1", "presented"), ASKED, REPLY, ASKED]);
+    await assertProvidersAccept("Coach.", sent);
+  });
+
+  it("puts an answer that came after other replies next to its question, and the last one counts", async () => {
+    const answers = [result("d1", "answered"), result("d1", "skipped")];
+    const sent = withToolResultsAdjacent([call("d1"), ASKED, REPLY, ...answers, ASKED]);
+    expect(sent).toEqual([call("d1"), result("d1", "skipped"), ASKED, REPLY, ASKED]);
+    await assertProvidersAccept("Coach.", [ASKED, ...sent]);
+  });
+
+  it("drops an answer whose question is no longer in the messages", () => {
+    expect(withToolResultsAdjacent([result("d1"), ASKED])).toEqual([ASKED]);
   });
 });

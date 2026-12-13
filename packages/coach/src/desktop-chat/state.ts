@@ -6,9 +6,16 @@ import {
   type OpenQuestion,
   type ReplyMessage,
   type SendingState,
+  type StoppedReply,
   type TimelinePageItem,
   type WaitingItem,
 } from "@enduragent/coach-contract";
+import {
+  claimedItems,
+  waitingItems,
+  type ChatQueueItem,
+  type ChatQueueRecord,
+} from "@enduragent/core";
 import { addCivilDays, dayStartInTZ, todayInTZ } from "@enduragent/engine/sport";
 import {
   decisionEntryId,
@@ -16,6 +23,7 @@ import {
   TIMELINE_CHAT_ID,
   turnAttempts,
 } from "../coach-timeline/records.js";
+import { readSpendCap } from "../coach-engine-adapter.js";
 import { itemOf, readTimelinePage } from "../coach-timeline/timeline-page.js";
 import { chatPlan } from "./plan.js";
 import type { ChatReplies, ChatWorkouts, DesktopChatPorts } from "./ports.js";
@@ -39,6 +47,41 @@ const NOTHING_READ = {
 
 const MIGRATION = { pending: "moving", failed: "failed", done: "ready", empty: "ready" } as const;
 
+export const chatQueue = ({ bundle }: Pick<DesktopChatPorts, "bundle">): ChatQueueRecord =>
+  bundle().chatStore.readChatQueue(TIMELINE_CHAT_ID);
+
+export function messagesOfReply(
+  ports: Pick<DesktopChatPorts, "attachments">,
+  items: readonly ChatQueueItem[],
+): Promise<ReplyMessage[]> {
+  return Promise.all(
+    items
+      .filter(({ kind }) => kind !== "option")
+      .map(async ({ messageId, text }) => {
+        return { messageId, text, attachments: [...(await ports.attachments(messageId))] };
+      }),
+  );
+}
+
+export async function sendingState(
+  ports: Pick<DesktopChatPorts, "aiAccess" | "bundle">,
+  hold: ChatQueueHold | undefined,
+): Promise<SendingState> {
+  const access = ports.aiAccess();
+  if (!access.configured()) return { kind: "no-ai" };
+  if (hold?.kind === "ai-failed" && hold.access === access.identity?.()?.access) {
+    return { kind: "ai-refused", failure: hold.errorKind, provider: hold.provider };
+  }
+  const reading = await readSpendCap(ports.bundle().spendMeter);
+  if (reading.kind === "unreadable" || reading.summary.capStatus !== "reached") {
+    return { kind: "ready", capReachedUsd: null };
+  }
+  const { capMode, dailyCapUsd: capReachedUsd, localDate, timezone } = reading.summary;
+  if (capMode === "warn") return { kind: "ready", capReachedUsd };
+  const opensAt = dayStartInTZ(addCivilDays(localDate, 1), timezone);
+  return { kind: "spend-cap", capUsd: capReachedUsd, opensAt: new Date(opensAt).toISOString() };
+}
+
 export type ChatStateReader = ReturnType<typeof createChatStateReader>;
 
 export function createChatStateReader(
@@ -50,39 +93,33 @@ export function createChatStateReader(
   const { timeline, conversation } = ports;
   const reported = new Set<ChatStatePart>();
 
-  const sending = async (hold: ChatQueueHold | undefined): Promise<SendingState> => {
-    const access = ports.aiAccess();
-    if (!access.configured()) return { kind: "no-ai" };
-    if (hold?.kind === "ai-failed" && hold.access === access.identity?.()?.access) {
-      return { kind: "ai-refused", failure: hold.errorKind, provider: hold.provider };
-    }
-    const spend = await ports.bundle().spendMeter.getSpendSummary();
-    const capReachedUsd = spend.capStatus === "reached" ? spend.dailyCapUsd : null;
-    if (capReachedUsd === null || spend.capMode === "warn") return { kind: "ready", capReachedUsd };
-    const opensAt = dayStartInTZ(addCivilDays(spend.localDate, 1), spend.timezone);
-    return { kind: "spend-cap", capUsd: capReachedUsd, opensAt: new Date(opensAt).toISOString() };
-  };
-
-  const question = async (waiting: readonly WaitingItem[]): Promise<OpenQuestion | null> => {
-    const decision = await conversation.getDecision();
-    const continues = decision?.status === "answered" && decision.continuation.status === "pending";
-    if (decision === null || (decision.status !== "unanswered" && !continues)) return null;
+  const question = async (
+    { items }: ChatQueueRecord,
+    waiting: readonly ChatQueueItem[],
+  ): Promise<OpenQuestion | null> => {
+    const option = waiting.find(({ kind }) => kind === "option");
+    const decision = await conversation.getDecision(option?.answersQuestionId);
+    if (decision === null || (option === undefined && decision.status !== "unanswered"))
+      return null;
     const questionId = decision.decisionId;
     const entry = await timeline.readEntry(decisionEntryId(questionId, "requested"));
     if (entry === undefined) return null;
-    const typed = waiting.some(
-      (item) => item.kind === "message" && item.answersQuestionId === questionId,
-    );
-    const answer = continues ? "option-waiting" : typed ? "message-waiting" : "open";
-    const optionId =
-      continues && decision.answer.kind === "option" ? decision.answer.optionId : null;
-    return { questionId, entrySeq: entry.seq, answer, optionId };
+    const typed = items.some(({ answersQuestionId }) => answersQuestionId === questionId);
+    const answer = option !== undefined ? "option-waiting" : typed ? "message-waiting" : "open";
+    return { questionId, entrySeq: entry.seq, answer, optionId: option?.optionId ?? null };
   };
 
-  const snapshot = () => {
-    const queue = ports.bundle().chatStore.getChatQueue?.(TIMELINE_CHAT_ID);
-    if (queue === undefined) throw new Error("Durable chat queue storage is unavailable.");
-    return queue;
+  const stoppedReply = async (record: ChatQueueRecord): Promise<StoppedReply | null> => {
+    const { claim } = record;
+    if (claim === undefined || claim.status === "waiting") return null;
+    const { turnId } = claim;
+    const isSaved = conversation.terminalTurnIdSet().has(turnId);
+    if (isSaved || turnId === replies.running()?.turnId) return null;
+    const messages = await messagesOfReply(ports, claimedItems(record));
+    const unsaved = conversation.unsavedReply(turnId);
+    return unsaved === null
+      ? { turnId, messages, text: "", reason: replies.stopReason(turnId) }
+      : { turnId, messages, text: unsaved, reason: "not-saved" };
   };
 
   const parts = {
@@ -96,39 +133,28 @@ export function createChatStateReader(
     }),
 
     async queue() {
-      const { items, retryRequired, hold } = snapshot();
-      const running = new Set(replies.running()?.messages.map(({ messageId }) => messageId));
-      const claimed = new Set(retryRequired?.queuedMessageIds);
-      const waiting: WaitingItem[] = [];
-      const messages: ReplyMessage[] = [];
-      for (const { queuedMessageId, messageId, submissionId, text } of items) {
-        if (running.has(messageId)) continue;
-        const attachments = [...(await ports.attachments(messageId))];
-        if (claimed.has(queuedMessageId)) messages.push({ messageId, text, attachments });
-        else {
-          const answersQuestionId = null;
-          waiting.push({ kind: "message", submissionId, text, attachments, answersQuestionId });
-        }
-      }
-      const stopped =
-        retryRequired === undefined
-          ? null
-          : {
-              turnId: retryRequired.turnId,
-              messages,
-              reason: replies.stopReason(retryRequired.turnId),
-            };
+      const record = chatQueue(ports);
+      const { hold } = record;
+      const items = waitingItems(record);
+      const waiting = await Promise.all(
+        items.map(async (item): Promise<WaitingItem> => {
+          const { kind, answersQuestionId = null, submissionId, messageId, text } = item;
+          if (kind === "option") return { kind, questionId: answersQuestionId ?? "" };
+          const attachments = [...(await ports.attachments(messageId))];
+          return { kind: "message", submissionId, text, attachments, answersQuestionId };
+        }),
+      );
       return {
         waiting,
-        stopped,
-        sending: await sending(hold),
-        question: await question(waiting),
+        stopped: await stoppedReply(record),
+        sending: await sendingState(ports, hold),
+        question: await question(record, items),
       };
     },
 
     async plan() {
       const list = await ports.plans();
-      const unfinished = [snapshot().retryRequired?.turnId ?? null, replies.waitingTurnId()];
+      const unfinished = [chatQueue(ports).claim?.turnId ?? null];
       const running = replies.running()?.turnId ?? null;
       const places = await planPlaces(ports, list, { running, unfinished });
       return { plan: chatPlan(list), planPlaces: places };

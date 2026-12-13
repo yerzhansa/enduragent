@@ -218,6 +218,7 @@ export function bootRenderer(): Disposer {
       await Promise.all([chatController.historyErased(), planController.refresh(true)]);
     },
     publish: (next) => store.getState().setConversationHistory(next),
+    shown: () => store.getState().activeView === "settings",
   });
   store.getState().bindConversationHistoryActions(conversationHistory);
   const disposeHistoryRefresh = store.subscribe((state, previousState) => {

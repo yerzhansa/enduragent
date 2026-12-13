@@ -1,4 +1,4 @@
-import type { ConversationHistoryScope } from "@enduragent/coach-contract";
+import type { ConversationHistoryScope, DeleteHistoryRefusal } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import type { EnduragentState } from "./store";
 
@@ -9,9 +9,15 @@ export type ConversationHistorySummary =
       readonly status: "ready";
       readonly messages: number;
       readonly firstLocalDay: string | null;
+      readonly refusal?: DeleteHistoryRefusal | null;
     };
 
-export type ConversationHistoryResult = "deleted" | "busy" | "migration-incomplete" | "failed";
+export type ConversationHistoryResult =
+  | "deleted"
+  | "busy"
+  | "migration-incomplete"
+  | "failed"
+  | DeleteHistoryRefusal;
 
 export interface ConversationHistoryState {
   readonly summary: ConversationHistorySummary;
@@ -38,9 +44,14 @@ export interface ConversationHistorySlice {
   bindConversationHistoryActions: (actions: ConversationHistoryActions | null) => void;
 }
 
-export function conversationTurnBusy(state: Pick<EnduragentState, "chat">): boolean {
+export function conversationTurnBusy({
+  chat,
+  conversationHistory: { summary },
+}: Pick<EnduragentState, "chat" | "conversationHistory">): boolean {
+  const coachNamesTheReason = summary.status === "ready" && summary.refusal !== undefined;
   return (
-    state.chat.status !== "idle" || state.chat.queued.length > 0 || state.chat.retryRequired != null
+    !coachNamesTheReason &&
+    (chat.status !== "idle" || chat.queued.length > 0 || chat.retryRequired != null)
   );
 }
 

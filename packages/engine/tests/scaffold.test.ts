@@ -87,6 +87,7 @@ describe("engine scaffold", () => {
       "createClaudeWorkingArea",
       "createCoachEngine",
       "dateKeySchema",
+      "decisionConsequence",
       "decisionRequestInput",
       "demoteSummaryHeadings",
       "ensureClaudeCliReady",
