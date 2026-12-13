@@ -119,6 +119,7 @@ apps/desktop-renderer/src/
 - 60 seconds are enough, because a request of the app ends after 30 seconds and is not repeated (`makeChatClient` in `packages/core/src/reference/sync/intervals-client-factory.ts`). So a lost write has twice that time to arrive, and the code counts the wait from that limit.
 - A change and a delete name an event id, so they cannot make a second workout. They wait too, because a late change could undo a newer edit.
 - What is left: a write that arrives after more than 60 seconds, a computer clock that is moved forward during the wait, and a workout that somebody moved to another day in intervals.icu before the app looked for it. If the app sees two events with one external id, the workout counts as sent, the app deletes nothing, and the Coach is told, so that it can tell the athlete.
+- **Decided on 13 December 2026**: the maintainer accepts the small risk that is left for FR-012. A workout that reaches intervals.icu after the wait can be there twice.
 - `recoverRecords()` in `packages/core/src/workout-change-sets/service.ts` also wants the same duration, load and steps. intervals.icu fills these in, so a workout that was sent can look lost. Chat does not use that rule. The terminal and the npm bot keep it (C-008).
 
 ### 2. Which CI checks run on the epic branch?
@@ -603,8 +604,7 @@ The live duplicate check ran on 13 December 2026, before part D was merged. See 
 | Part I checks about 75 end-to-end tests | F, G and H move theirs first. I moves the rest before it deletes anything. |
 | The engine also serves Telegram and the npm package | With no policy, every chat works as today. Their prompt and tool tests must not change, except the `/plan` sentence. |
 | The Coach picks the wrong tool with the new rules text | The cases run in tests for free. The paid run comes before the release. If a model gets fewer than 19 of 20, change the text and run only that model again. |
-| A late write to intervals.icu | The app waits 60 seconds after a write with no answer, looks by the external id, and only then writes. A later write can still make a second workout |
-| The maintainer does not accept that risk | Only D, K and then I wait. B, E, F, G and H go on. |
+| A late write to intervals.icu | The app waits 60 seconds after a write with no answer, looks by the external id, and only then writes. A later write can still make a second workout. The maintainer accepted this ([answer 1](#1-can-intervalsicu-stop-a-duplicate)) |
 | The coach process grows over 1,500 lines. After parts B and E it will be about 1,792. | The growth test from part A on. The limit or the code must change before part B. |
 | Usage events stop, because the sender does not run through the recorder | The test in part B counts `message_sent` and `coach_reply_finished` |
 | A warning in CI hides a failed check | The strict checks are in every pull request |
@@ -614,9 +614,8 @@ The live duplicate check ran on 13 December 2026, before part D was merged. See 
 
 1. Say if a default marked *(Assumed)* in the spec must change.
 2. Set the spend limit for the paid coach eval, and approve the run.
-3. Say if the small risk of a later write is acceptable ([answer 1](#1-can-intervalsicu-stop-a-duplicate)), before part D is merged.
-4. Say when the live intervals.icu test can run, and check the calendar.
-5. Publish the website privacy page with the release.
+3. Say when the live intervals.icu test can run, and check the calendar.
+4. Publish the website privacy page with the release.
 6. Approve Release 1, the merge of #1511 and the release pull request. The same again for Release 2.
 
 ## Coverage map
