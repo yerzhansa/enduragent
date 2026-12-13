@@ -274,6 +274,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
       legacy: null,
       creation: null,
       changes: [],
+      decided: [],
       changesPaused: null,
       pendingChangeCheck: null,
       active: {

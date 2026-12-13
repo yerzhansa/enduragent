@@ -172,7 +172,7 @@ describe("plan.list Changes erased from the conversation", () => {
     await test.decide(pending, 2, "apply");
 
     const library = await test.library();
-    expect(library.changes.map((change) => [change.changeId, change.status])).toEqual(
+    expect(library.decided.map((change) => [change.changeId, change.status])).toEqual(
       expect.arrayContaining([
         [applied, "applied"],
         [cancelled, "cancelled"],

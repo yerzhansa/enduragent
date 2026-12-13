@@ -293,6 +293,7 @@ describe("Plan Change contract", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
       pendingChangeCheck: null,
     };

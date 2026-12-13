@@ -91,6 +91,7 @@ describe("Plan library contract", () => {
       active: { ...active, todayChoice: null, supportingEventCandidates: [candidate] },
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
       pendingChangeCheck: null,
     };
@@ -124,6 +125,7 @@ describe("Plan library contract", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
       pendingChangeCheck: null,
     };
@@ -151,6 +153,7 @@ describe("Plan library contract", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
       pendingChangeCheck: null,
     };
@@ -177,6 +180,7 @@ describe("Plan library contract", () => {
       active: { ...active, todayChoice: null, supportingEventCandidates: [] },
       closed: [],
       changes: [],
+      decided: [],
     };
     expect(ListPlansResultSchema.safeParse(library).success).toBe(false);
     for (const changesPaused of [
@@ -207,6 +211,7 @@ describe("Plan library contract", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
       pendingChangeCheck: null,
     };
@@ -241,6 +246,7 @@ describe("Plan library contract", () => {
         active: { ...active, todayChoice: null, supportingEventCandidates: [] },
         closed: [closed],
         changes: [],
+        decided: [],
         changesPaused: null,
         pendingChangeCheck: null,
       };

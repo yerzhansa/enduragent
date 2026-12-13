@@ -28,6 +28,7 @@ import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { seedPastFtpChange } from "../../../apps/desktop/tests/helpers/past-ftp-change.js";
 import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
+import { listWithEveryChange } from "./helpers/every-change.js";
 import {
   activatePlanCreation,
   FITNESS_GOAL,
@@ -355,7 +356,7 @@ describe("Plan Change operations", () => {
     expect((await test.creation["plan.list"]({})).changes).toEqual([first.change]);
     expect(await test.preview()).toEqual(first);
     const second = await test.preview({ kind: "weekly-duration", hours: 2 }, "replacement");
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       {
         changeId: first.change.changeId,
         status: "superseded",
@@ -473,7 +474,7 @@ describe("Plan Change operations", () => {
       source_id: preview.change.changeId,
       parent_revision_number: 1,
     });
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       { status: "applied", resultRevisionNumber: 2 },
     ]);
     expect(await test.changes["plan_change.apply"](request)).toEqual(result);
@@ -597,7 +598,7 @@ describe("Plan Change operations", () => {
     expect(
       await test.store.all("SELECT * FROM plan_revision WHERE plan_id = ?", [test.planId]),
     ).toHaveLength(1);
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       { status: "cancelled", supersededBy: null },
     ]);
     await test.creation["plan.close"]({
@@ -651,7 +652,7 @@ describe("confirmed inverse Changes", () => {
       const forward = await test.preview(intent);
       expect(forward.change.diff.length).toBeGreaterThan(0);
       await applyChange(test, forward.change.changeId, 1, "apply-forward");
-      expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+      expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
         { changeId: forward.change.changeId, undo: { eligible: true } },
       ]);
       const changedRows = await test.workouts();
@@ -696,7 +697,7 @@ describe("confirmed inverse Changes", () => {
           beforeRows.find((before) => before.id === row.id)?.structure_json,
         );
       }
-      expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+      expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
         {
           changeId: forward.change.changeId,
           status: "applied",
@@ -773,7 +774,7 @@ describe("confirmed inverse Changes", () => {
       "replacement",
       2,
     );
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       { undo: { eligible: true } },
       { status: "superseded", undo: null },
       { status: "pending", undo: null },
@@ -786,7 +787,7 @@ describe("confirmed inverse Changes", () => {
       decision: "cancel",
     });
     expect(await test.preview(inverseIntent, "inverse-preview", 2)).toEqual(inverse);
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       { undo: { eligible: true } },
       { status: "superseded", undo: null },
       { status: "cancelled", undo: null },
@@ -809,7 +810,7 @@ describe("confirmed inverse Changes", () => {
       2,
     );
     await applyChange(test, second.change.changeId, 2, "apply-second");
-    const listed = (await test.creation["plan.list"]({})).changes;
+    const listed = (await listWithEveryChange(test.creation)).changes;
     expect(listed.find((row) => row.changeId === forward.change.changeId)?.undo).toEqual({
       eligible: false,
       reason: "not-newest",
@@ -873,7 +874,7 @@ describe("confirmed inverse Changes", () => {
     const pending = await test.preview({ kind: "longest-workout", minutes: 20 }, "pending", 2);
     today = 19980925;
     expect(
-      (await test.creation["plan.list"]({})).changes.find(
+      (await listWithEveryChange(test.creation)).changes.find(
         (row) => row.changeId === forward.change.changeId,
       )?.undo,
     ).toEqual({ eligible: false, reason: "nothing-to-restore" });
@@ -888,7 +889,7 @@ describe("confirmed inverse Changes", () => {
     ).toEqual({ status: "rejected", reason: "invalid-intent" });
     expect(await dumpStore(test.store)).toBe(before);
     expect(
-      (await test.creation["plan.list"]({})).changes.find(
+      (await listWithEveryChange(test.creation)).changes.find(
         (row) => row.changeId === pending.change.changeId,
       )?.status,
     ).toBe("pending");
@@ -3102,7 +3103,7 @@ it("does not publish an older translated request after a newer preview is cancel
   ).toMatchObject({ status: "cancelled" });
   finish.resolve();
   expect(await older).toEqual({ status: "rejected", reason: "stale-version" });
-  const list = await test.creation["plan.list"]({});
+  const list = await listWithEveryChange(test.creation);
   expect(list.changes).toHaveLength(1);
   expect(list.changes[0]?.status).toBe("cancelled");
 });

@@ -32,6 +32,7 @@ import {
   fillPlanCreation,
   type PlanCreationTestInputs,
 } from "./helpers/plan-creation-v2.js";
+import { listWithEveryChange } from "./helpers/every-change.js";
 
 const today = "1998-01-05";
 const id = (value: string) => `${"0".repeat(26 - value.length)}${value}`;
@@ -496,7 +497,7 @@ describe("The active Plan's FTP test under Plan Changes", () => {
     const test = await activated();
     const { preview, rows } = await test.change({ kind: "weekly-duration", hours: 0.75 }, 1);
     expect(rows.some((row) => row.name === "FTP test")).toBe(false);
-    const listed = await test.host["plan.list"]({});
+    const listed = await listWithEveryChange(test.host);
     expect(
       listed.changes
         .find((change) => change.changeId === preview.changeId)

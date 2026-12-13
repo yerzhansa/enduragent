@@ -111,6 +111,7 @@ describe("typed answer checks", () => {
         active: null,
         closed: [],
         changes: [],
+        decided: [],
         changesPaused: null,
       }).pendingChangeCheck,
     ).toBeNull();

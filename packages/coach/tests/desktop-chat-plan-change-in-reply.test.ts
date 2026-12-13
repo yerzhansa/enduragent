@@ -6,6 +6,7 @@ import { createPlanChangeInReply } from "../src/desktop-chat/plan-change-in-repl
 import { createPlanChangePreview } from "../src/plan-change-preview.js";
 import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { desktopChatPorts } from "./helpers/desktop-chat-ports.js";
+import { listWithEveryChange } from "./helpers/every-change.js";
 import { firstState, openOldDesktopHome } from "./helpers/old-desktop-homes.js";
 import { planWithChanges } from "./helpers/plan-with-changes.js";
 import { openCoach, type Reply } from "./helpers/record-old-desktop-home.js";
@@ -317,7 +318,7 @@ describe("the check of a Plan change in a reply", () => {
       say: (turnId: string, text: string, messages: number) =>
         port.check({ turnId, text, messages, signal: new AbortController().signal, budget }),
       changeIds: async () =>
-        (await plan.creation["plan.list"]({})).changes.map(({ changeId, status }) => [
+        (await listWithEveryChange(plan.creation)).changes.map(({ changeId, status }) => [
           changeId,
           status,
         ]),
