@@ -27,6 +27,7 @@ import {
   deleteConversationHistory,
   finishUnfinishedErasure,
   unfinishedErasure,
+  type ChatHistoryGuard,
   type DeleteHistoryDependencies,
 } from "./delete-history.js";
 import {
@@ -50,6 +51,7 @@ export interface CoachTimelineWiringInput {
   readonly planningCleanup: () => ReturnType<typeof createPlanningRequestSourceCleanup> | undefined;
   readonly onMigrated?: () => void;
   readonly changed?: SqliteConversationStoreOptions["changed"];
+  readonly chat?: ChatHistoryGuard | undefined;
   readonly attachmentCleanup: (
     conversationId: string,
     attachmentIds: readonly string[],
@@ -227,7 +229,9 @@ export async function openCoachTimeline(
       eraseRetry = undefined;
     });
   };
+  const { chat } = input;
   const erasure: DeleteHistoryDependencies = {
+    chat,
     root: input.root,
     platform,
     repository,
@@ -240,7 +244,8 @@ export async function openCoachTimeline(
       input.withChatStore(async (store) => store.getChatQueue(TIMELINE_CHAT_ID).items.length),
     removeChatQueueIfEmpty: () =>
       input.withChatStore(async (store) => {
-        if (store.getChatQueue(TIMELINE_CHAT_ID).items.length > 0) return;
+        const { items, accepted } = store.readChatQueue(TIMELINE_CHAT_ID);
+        if (items.length > 0 || accepted !== undefined) return;
         rmSync(chatQueuePath(input.root), { force: true });
       }),
     withLock: lockPausingWriters,
@@ -323,6 +328,11 @@ export async function openCoachTimeline(
       getConversationHistory: async () => ({
         schemaVersion: 1,
         ...(await repository.readHistorySummary()),
+        ...(chat === undefined
+          ? {}
+          : {
+              refusal: chat.refusal() ?? ((await chat.workoutSending()) ? "workout-sending" : null),
+            }),
       }),
       deleteConversationHistory: deleteThenFinishMove,
       getConversationMigration: async () => migrationResult(await migrationState()),

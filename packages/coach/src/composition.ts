@@ -711,7 +711,6 @@ export async function createLocalCoachComposition(
         schedulerStarted = true;
       }
     }
-    const logger = createSubsystemLogger("agent", input.home.root);
     const observeAttachment = (observation: AttachmentObservation): void => {
       observeChatAttachment(logger, observation);
     };
@@ -749,7 +748,7 @@ export async function createLocalCoachComposition(
       now,
     });
     const activityAttachmentOperations = createActivityAttachmentOperations({
-      repository: attachmentRepository,
+      repository: newChat.attachmentsOfTurns(attachmentRepository),
       reader: createManagedActivityReader({
         objects: attachmentObjects,
         limits: {
@@ -892,8 +891,10 @@ export async function createLocalCoachComposition(
     const openRouterModelMetadata = createPersistentOpenRouterModelMetadataCache(
       input.home.configDir,
     );
-    const resolveAttachmentCapabilities = (signal?: AbortSignal) => {
-      const projected = currentEngineConfig;
+    const resolveAttachmentCapabilities = (
+      projected: EngineConfig | undefined,
+      signal?: AbortSignal,
+    ) => {
       if (projected === undefined) throw new Error("runtime bundle has not started");
       return createAttachmentCapabilityResolver({
         openRouterCache: openRouterModelMetadata,
@@ -913,7 +914,7 @@ export async function createLocalCoachComposition(
       attachments: attachmentOperations,
       activities: activityAttachmentOperations,
       workouts: workoutAttachmentOperations,
-      capabilities: resolveAttachmentCapabilities,
+      capabilities: (signal) => resolveAttachmentCapabilities(currentEngineConfig, signal),
     });
     const chatAttachmentTurns = createChatAttachmentTurns({
       repository: attachmentRepository,
@@ -955,6 +956,7 @@ export async function createLocalCoachComposition(
       planningCleanup: () => cleanupPlanningRequestSources,
       onMigrated: () => proactive.start(),
       changed: newChat.signals.changed,
+      chat: newChat.history,
       attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
       root: input.home.root,
       platform: dependencies.platform,
@@ -999,11 +1001,6 @@ export async function createLocalCoachComposition(
         projectedConfig.models,
       );
       currentEngineConfig = projectedConfig;
-      const attachmentCapabilityResolver = createAttachmentCapabilityResolver({
-        openRouterCache: openRouterModelMetadata,
-        metadataMaxAgeMs: CHAT_ATTACHMENT_LIMITS.capabilityMetadataMaxAgeMs,
-        now,
-      });
       const legacyClient =
         config.intervals.apiKey.length === 0
           ? null
@@ -1020,17 +1017,7 @@ export async function createLocalCoachComposition(
         chatStore: conversationStore,
         chatAttachments: chatAttachmentTurns,
         attachmentCapabilities: {
-          resolve: (signal) =>
-            attachmentCapabilityResolver.resolve(
-              {
-                profile: projectedConfig.models.chat,
-                transport: transportForProvider(projectedConfig.models.chat.provider),
-                ...(projectedConfig.llm.apiKey.length === 0
-                  ? {}
-                  : { apiKey: projectedConfig.llm.apiKey }),
-              },
-              signal,
-            ),
+          resolve: (signal) => resolveAttachmentCapabilities(projectedConfig, signal),
         },
         transcriptWriter: conversationStore,
         coachDecisions: conversationStore,
@@ -1327,6 +1314,7 @@ export async function createLocalCoachComposition(
         changesNothing ? "wait" : "refuse",
       );
       if (replacement === "busy-replying") return "busy-replying";
+      if (request.llm !== undefined) newChat.recheck();
       if (request.intervals !== undefined && candidate.intervals.apiKey.length > 0) {
         if (initialRefreshStarted && initialRefreshConfigCaptured && intervalsOwnerReady) {
           ensureSchedulerStarted();
@@ -1618,6 +1606,7 @@ export async function createLocalCoachComposition(
                 cards: timeline.cards,
                 migration: () => timeline.operations.getConversationMigration({}),
                 bundle: reconfigurable.current,
+                engine: reconfigurable.engine,
                 aiAccess: () =>
                   runtimeAiAccess(
                     input.home.configDir,
@@ -1634,6 +1623,7 @@ export async function createLocalCoachComposition(
                 })["plan_change.preview"],
                 composer: (signal) => attachmentComposerOperations.read("desktop", signal),
                 attachments: (id) => attachmentsOfMessage(attachmentRepository, id),
+                linkAttachments: chatAttachmentTurns.acceptQueuedMessage,
                 signals: newChat.signals,
                 timezone: () => activeTimezone,
                 now,

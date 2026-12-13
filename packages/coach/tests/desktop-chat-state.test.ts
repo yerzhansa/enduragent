@@ -1,19 +1,17 @@
 import { performance } from "node:perf_hooks";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import {
-  ChatStateSchema,
-  type ChatQueueSnapshot,
-  type SpendSummary,
-} from "@enduragent/coach-contract";
-import { createConversationStore } from "@enduragent/core";
+import { ChatStateSchema, type SpendSummary } from "@enduragent/coach-contract";
+import { createConversationStore, type ChatQueueRecord } from "@enduragent/core";
 import { createChatStateReader } from "../src/desktop-chat/state.js";
 import { createReconfigurableRuntimeBundle } from "../src/runtime-bundle.js";
 import {
   changeIdAt,
   desktopChatPorts,
+  NO_QUEUE,
   planChange,
   type DesktopChatPortsHarness,
 } from "./helpers/desktop-chat-ports.js";
+import { liveChat, NO_AI, refuses } from "./helpers/live-chat.js";
 import {
   firstState,
   OLD_DESKTOP_HOMES,
@@ -21,16 +19,14 @@ import {
   recordedDays,
 } from "./helpers/old-desktop-homes.js";
 
-function queued(...ids: readonly string[]): ChatQueueSnapshot["items"] {
-  return ids.map((id, position) => ({
+function queued(...ids: readonly string[]): ChatQueueRecord["items"] {
+  return ids.map((id) => ({
     text: `Message ${id}`,
     kind: "ordinary",
     attachmentIds: [],
-    restored: false,
     queuedMessageId: `queued-${id}`,
     messageId: `message-${id}`,
     submissionId: `submission-${id}`,
-    position,
   }));
 }
 
@@ -54,8 +50,8 @@ const EXPECTED = {
     cards: ["missed-workout", "sync-problem", "morning-check", "question", "plan-change"],
   },
   "reply-running": {
-    waiting: [["Can I ride twice on Saturday?"], ["And what about Sunday?"]],
-    stopped: [],
+    waiting: [["And what about Sunday?"]],
+    stopped: ["Can I ride twice on Saturday?"],
     question: null,
     draft: null,
     cards: [],
@@ -63,7 +59,7 @@ const EXPECTED = {
   "option-saved": {
     waiting: [],
     stopped: [],
-    question: "option-waiting",
+    question: null,
     draft: null,
     cards: [],
   },
@@ -100,10 +96,10 @@ describe("the state of the desktop Chat", () => {
     h.now.stopReason = "rate_limit";
     h.now.attachments = { "message-a": [ROUTE] };
     h.now.queue = {
-      schemaVersion: 1,
+      schemaVersion: 3,
       revision: 1,
-      items: queued("a", "b", "c"),
-      retryRequired: {
+      items: queued("a", "c"),
+      claim: {
         claimId: "claim-1",
         queuedMessageIds: ["queued-a"],
         turnId: "turn-2",
@@ -162,8 +158,7 @@ describe("the state of the desktop Chat", () => {
       opensAt: "1998-03-03T23:00:00.000Z",
     });
     h.now.queue = {
-      schemaVersion: 1,
-      revision: 1,
+      ...NO_QUEUE,
       items: queued("a"),
       hold: {
         kind: "ai-failed",
@@ -295,10 +290,15 @@ describe("the folders of the old version", () => {
     expect(waiting).toMatchObject([{ kind: "message", text: "And what about Sunday?" }]);
   });
 
-  it("the folder option-saved says which option the athlete chose", async () => {
-    const old = await openOldDesktopHome("option-saved");
+  it("the folder option-saved says which option the athlete chose while it waits to go again", async () => {
+    const old = await liveChat("option-saved", { reply: refuses });
     onTestFinished(old.close);
-    const { question, items } = await firstState(old.chat);
+    const { stopped } = await old.state();
+    await old.act({ kind: "retry", turnId: stopped?.turnId ?? "" });
+    const { question, items } = await old.until(
+      (state) => state.question?.answer,
+      "option-waiting",
+    );
     const asked = items.find(({ seq }) => seq === question?.entrySeq)?.entry;
     expect(asked).toMatchObject({
       decision: {
@@ -313,12 +313,13 @@ describe("the folders of the old version", () => {
     const days = await recordedDays(name);
     expect(days.every((day) => day.localDay.startsWith("1998-03-0"))).toBe(true);
     expect(days.every((day) => day.occurredAt.startsWith("1998-03-0"))).toBe(true);
-    const old = await openOldDesktopHome(name);
+    const old = await openOldDesktopHome(name, "1", { llm: NO_AI });
     try {
       const state = await firstState(old.chat);
       expect(ChatStateSchema.parse(state)).toEqual(state);
       expect(state).toMatchObject({ today: "1998-03-03", migration: "ready", reachedStart: true });
-      expect(state.items).toHaveLength(days.length);
+      const closedByTheStart = name === "option-saved" ? 1 : 0;
+      expect(state.items).toHaveLength(days.length + closedByTheStart);
       expect({
         waiting: state.waiting.map((item) =>
           item.kind === "message"

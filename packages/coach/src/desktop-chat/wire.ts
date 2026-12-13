@@ -11,6 +11,8 @@ import type { ChatAttachmentRepository } from "@enduragent/kernel/store";
 import type { ActivityAttachmentOperations } from "../activity-attachment-operations.js";
 import type { AttachmentComposerOperations } from "../attachment-composer-operations.js";
 import type { AttachmentObservation } from "../attachment-observability.js";
+import type { ChatHistoryGuard } from "../coach-timeline/delete-history.js";
+import { TIMELINE_CHAT_ID } from "../coach-timeline/records.js";
 import type { DocumentMediaAttachmentOperations } from "../document-media-attachment-operations.js";
 import type { WorkoutAttachmentOperations } from "../workout-attachment-operations.js";
 import { createChatActions } from "./actions.js";
@@ -19,9 +21,9 @@ import { createChatFeed, type ChatFeed } from "./feed.js";
 import { newChatOn } from "./new-chat-switch.js";
 import { createPlanChangeInReply } from "./plan-change-in-reply.js";
 import type { ChatPart, ChatSignals, DesktopChatPorts } from "./ports.js";
-import { createChatSender } from "./sender.js";
+import { createChatSender, type ChatSender } from "./sender.js";
 import { startDesktopChat } from "./start.js";
-import { createChatStateReader } from "./state.js";
+import { chatQueue, createChatStateReader } from "./state.js";
 import { createWorkoutCard, type WorkoutCard } from "./workout-card.js";
 
 export async function attachmentsOfMessage(
@@ -45,7 +47,7 @@ export interface ChatAttachmentTurnsInput {
   readonly now: () => number;
 }
 
-export function createChatAttachmentTurns(input: ChatAttachmentTurnsInput): ChatAttachmentTurnPort {
+export function createChatAttachmentTurns(input: ChatAttachmentTurnsInput) {
   const { repository, activities, documents, workouts, observe, now } = input;
   return {
     acceptQueuedMessage: async (request) => {
@@ -106,7 +108,7 @@ export function createChatAttachmentTurns(input: ChatAttachmentTurnsInput): Chat
       await documents.completeLinkedTurn(request);
       await workouts.completeLinkedTurn(request);
     },
-  };
+  } satisfies ChatAttachmentTurnPort;
 }
 
 export function chatComposerOperations(composer: AttachmentComposerOperations) {
@@ -173,10 +175,15 @@ export function createDesktopChat(
   ports: DesktopChatPorts,
   failed: (error: unknown) => void,
   workouts: WorkoutCard,
+  sender: ChatSender = createChatSender(() => ports, workouts),
 ): DesktopChat {
-  const sender = createChatSender(ports, workouts);
-  const started = startDesktopChat(ports).then(sender.wake);
-  started.catch(failed);
+  const start = () => sender.hold(() => startDesktopChat(ports, sender));
+  const started = start().catch(failed);
+  const closeSender = sender.open(failed);
+  const stopListening = ports.signals.listen((part) => {
+    if (part.kind === "everything") start().catch(failed);
+  });
+  started.then(sender.recheck).catch(failed);
   const reader = createChatStateReader(ports, sender, workouts, failed);
   const everything = () => started.then(reader.everything);
   const feed = createChatFeed({
@@ -189,11 +196,33 @@ export function createDesktopChat(
   return {
     ...feed,
     close() {
+      stopListening();
+      closeSender();
       stopMidnight();
       feed.close();
     },
-    act: createChatActions(ports, sender, workouts),
+    act: createChatActions(ports, sender, workouts, failed),
     changed: (kind) => ports.signals.changed({ kind }),
+  };
+}
+
+export function createChatHistoryGuard(
+  ports: () => DesktopChatPorts,
+  sender: ChatSender,
+  workouts: WorkoutCard,
+): ChatHistoryGuard {
+  return {
+    hold: (work) => sender.hold(() => sender.settled().then(work)),
+    refusal() {
+      if (sender.running() !== null) return "reply-running";
+      const record = chatQueue(ports());
+      if (record.claim !== undefined && record.claim.status !== "waiting") return "reply-stopped";
+      const [first] = record.items;
+      if (first === undefined) return null;
+      return first.kind === "option" ? "option-waiting" : "message-waiting";
+    },
+    workoutSending: async () => (await workouts.view())?.state.kind === "sending",
+    closePostedBefore: (beforeMs) => workouts.closePostedBefore(beforeMs),
   };
 }
 
@@ -204,15 +233,28 @@ export function createNewChat(env: Parameters<typeof newChatOn>[0]) {
     return opened;
   };
   const workouts = createWorkoutCard(ports);
-  const enginePorts: ChatEnginePorts = newChatOn(env)
-    ? joinEnginePorts(workouts, createPlanChangeInReply(ports))
+  const sender = createChatSender(ports, workouts);
+  let recheck = (): void => undefined;
+  const isOn = newChatOn(env);
+  const enginePorts: ChatEnginePorts = isOn
+    ? joinEnginePorts(workouts, createPlanChangeInReply(ports), sender.enginePort)
     : {};
   return {
     signals: createChatSignals(),
     enginePorts,
+    attachmentsOfTurns: (repository: ChatAttachmentRepository): ChatAttachmentRepository => ({
+      ...repository,
+      linkMessage: async (message) => {
+        const linkedOnSend = isOn && message.conversationId === TIMELINE_CHAT_ID;
+        if (!linkedOnSend) await repository.linkMessage(message);
+      },
+    }),
+    history: isOn ? createChatHistoryGuard(ports, sender, workouts) : undefined,
+    recheck: () => recheck(),
     open(chatPorts: DesktopChatPorts, failed: (error: unknown) => void): DesktopChat {
       opened = chatPorts;
-      return createDesktopChat(chatPorts, failed, workouts);
+      recheck = () => void sender.recheck().catch(failed);
+      return createDesktopChat(chatPorts, failed, workouts, sender);
     },
   };
 }

@@ -1,6 +1,7 @@
 import type {
   ChatAttachmentComposerReadModel,
   ChatAttachmentReference,
+  CoachEngine,
   ConversationMigrationRpcResult,
   ListPlansResult,
   PlanChangeRpcOperations,
@@ -9,7 +10,7 @@ import type {
   WorkoutCardView,
 } from "@enduragent/coach-contract";
 import type { IntervalsClient } from "@enduragent/core";
-import type { AiAccessPort } from "@enduragent/engine";
+import type { AiAccessPort, ChatAttachmentTurnPort } from "@enduragent/engine";
 import type { CoachTimelineRepository, SqlStore } from "@enduragent/kernel/store";
 import type { CoachCards } from "../coach-timeline/cards.js";
 import type { SqliteConversationStore } from "../coach-timeline/sqlite-conversation-store.js";
@@ -28,7 +29,6 @@ export interface ChatSignals {
 export interface ChatReplies {
   running(): RunningReply | null;
   stopReason(turnId: string): StoppedReply["reason"];
-  waitingTurnId(): string | null;
 }
 
 export interface ChatWorkouts {
@@ -45,12 +45,13 @@ export interface DesktopChatHost {
 }
 
 export interface DesktopChatPorts extends DesktopChatHost {
-  readonly store: Pick<SqlStore, "all">;
+  readonly store: Pick<SqlStore, "all" | "run">;
   readonly timeline: CoachTimelineRepository;
   readonly conversation: SqliteConversationStore;
   readonly migration: () => Promise<ConversationMigrationRpcResult>;
   readonly cards: Pick<CoachCards, "postAfterTurn" | "find" | "resolve">;
   readonly bundle: () => RuntimeBundle;
+  readonly engine: CoachEngine;
   readonly aiAccess: () => AiAccessPort;
   readonly intervals: () => IntervalsClient | null;
   readonly accountId: () => string;
@@ -58,6 +59,7 @@ export interface DesktopChatPorts extends DesktopChatHost {
   readonly planChangeInReply: PlanChangeRpcOperations["plan_change.preview"];
   readonly composer: (signal: AbortSignal) => Promise<ChatAttachmentComposerReadModel>;
   readonly attachments: (messageId: string) => Promise<readonly ChatAttachmentReference[]>;
+  readonly linkAttachments: NonNullable<ChatAttachmentTurnPort["acceptQueuedMessage"]>;
   readonly signals: ChatSignals;
   readonly timezone: () => string;
   readonly now: () => number;

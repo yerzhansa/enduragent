@@ -16,6 +16,7 @@ import {
   changeIdAt,
   desktopChatPorts,
   NO_PLAN,
+  NO_QUEUE,
   planChange,
   type DesktopChatPortsHarness,
 } from "./helpers/desktop-chat-ports.js";
@@ -139,33 +140,25 @@ describe("the places and the count of the cards that wait", () => {
     h.now.plan = { ...NO_PLAN, changes: [planChange(CHANGE)] };
     await h.linkChange(CHANGE, replyCommandId("turn-1"));
     const before = await h.turn("turn-0", "1998-03-03T08:00:00Z");
-    h.now.waitingTurnId = "turn-1";
-    expect(await placeOf(CHANGE)).toBeNull();
-    h.now.waitingTurnId = null;
-    h.now.queue = {
-      schemaVersion: 1,
-      revision: 2,
-      items: [
-        {
-          queuedMessageId: "queued-1",
-          messageId: "message-1",
-          submissionId: "submission-1",
-          text: "Shorten my long ride",
-          kind: "ordinary",
-          attachmentIds: [],
-          position: 0,
-          restored: true,
-        },
-      ],
-      retryRequired: {
-        claimId: "claim-1",
-        queuedMessageIds: ["queued-1"],
-        turnId: "turn-1",
-        status: "retry-required",
-      },
-    };
-    expect(await placeOf(CHANGE)).toBeNull();
-    h.now.queue = { schemaVersion: 1, revision: 3, items: [] };
+    for (const status of ["waiting", "retry-required"] as const) {
+      h.now.queue = {
+        schemaVersion: 4,
+        revision: 2,
+        items: [
+          {
+            queuedMessageId: "queued-1",
+            messageId: "message-1",
+            submissionId: "submission-1",
+            text: "Shorten my long ride",
+            kind: "ordinary",
+            attachmentIds: [],
+          },
+        ],
+        claim: { claimId: "claim-1", queuedMessageIds: ["queued-1"], turnId: "turn-1", status },
+      };
+      expect(await placeOf(CHANGE)).toBeNull();
+    }
+    h.now.queue = NO_QUEUE;
     expect(await placeOf(CHANGE)).toBe(before);
   });
 

@@ -1,0 +1,282 @@
+import { randomUUID } from "node:crypto";
+import { afterEach, describe, expect, it } from "vitest";
+import type { ChatState } from "@enduragent/coach-contract";
+import {
+  fails,
+  gate,
+  hangs,
+  liveChat,
+  NO_AI,
+  refuses,
+  steady,
+  type LiveChat,
+} from "./helpers/live-chat.js";
+import { OLD_DESKTOP_HOMES } from "./helpers/old-desktop-homes.js";
+
+const DAY_MS = 24 * 60 * 60_000;
+const TICK_MS = 15_000;
+const RECHECK_MS = 30 * 60_000;
+const CAP_USD = 2;
+
+const textsOf = ({ waiting }: ChatState) =>
+  waiting.map((item) => (item.kind === "message" ? item.text : item.kind));
+const repliesOf = ({ items }: ChatState) =>
+  items.flatMap(({ entry }) => (entry.kind === "turn" ? [entry.athleteText] : []));
+
+describe("the sender, in the real coach process", () => {
+  let live: LiveChat;
+  afterEach(() => live.close());
+
+  it("with the switch on a message saved with chat.act gets a reply", async () => {
+    live = await liveChat("plan-check");
+    await live.send("How was my week?");
+    await live.asked(["How was my week?"]);
+    const { items } = await live.quiet();
+    expect(items.at(-1)?.entry).toMatchObject({
+      kind: "turn",
+      athleteText: "How was my week?",
+      coachText: "Ride easy.",
+    });
+    expect(live.events.map(({ name }) => name).toSorted()).toEqual([
+      "coach_reply_finished",
+      "message_sent",
+    ]);
+  });
+
+  it("waiting messages go in order after the reply", async () => {
+    const first = gate();
+    live = await liveChat("plan-check", { reply: () => first.opened.then(steady) });
+    await live.send("One");
+    await live.asked(["One"]);
+    await live.send("Two");
+    await live.send("Three");
+    const state = await live.state();
+    expect(state.reply?.messages).toEqual([{ messageId: "sent-1", text: "One", attachments: [] }]);
+    expect(textsOf(state)).toEqual(["Two", "Three"]);
+    first.open();
+    await live.asked(["One", "Two\n\nThree"]);
+    await live.quiet();
+  });
+
+  it("a waiting card never stops the sender, and with the switch on a saved / item goes as an ordinary message", async () => {
+    live = await liveChat("waiting");
+    await expect.poll(() => live.ai.asked).toHaveLength(1);
+    const state = await live.quiet();
+    expect(live.ai.asked[0]).toContain("Here are two route ideas.");
+    expect(live.ai.asked[0]).toContain("/status\n\nI can also ride on Friday.");
+    expect(state).toMatchObject({ waiting: [], stopped: null, question: { answer: "open" } });
+    expect(state.composer?.draft?.text).toBe("An unsent draft");
+    expect(state.waitingCards.map(({ card }) => card)).toEqual([
+      "missed-workout",
+      "sync-problem",
+      "morning-check",
+      "question",
+      "plan-change",
+    ]);
+  });
+
+  it("waiting messages go with no window open", async () => {
+    live = await liveChat("waiting", { llm: NO_AI });
+    await live.waits(TICK_MS);
+    expect(live.ai.asked).toEqual([]);
+    await live.useKey("first-key");
+    await expect.poll(() => live.ai.asked).toHaveLength(1);
+  });
+
+  it.each(OLD_DESKTOP_HOMES)("every saved message of %s reaches the engine", async (name) => {
+    live = await liveChat(name, { llm: NO_AI });
+    const before = await live.state();
+    const texts = [...(before.stopped?.messages.map(({ text }) => text) ?? []), ...textsOf(before)];
+    await live.useKey("first-key");
+    if (before.stopped !== null) {
+      await live.act({ kind: "retry", turnId: before.stopped.turnId });
+    }
+    await live.send("Last");
+    await expect.poll(() => live.ai.asked.join("\n")).toContain("Last");
+    for (const text of texts) expect(live.ai.asked.join("\n")).toContain(text);
+    expect(await live.quiet()).toMatchObject({ waiting: [], stopped: null });
+  });
+
+  describe("the daily limit", () => {
+    const reached = async () => {
+      live = await liveChat("plan-check");
+      await live.send("One");
+      await live.until((state) => repliesOf(state).includes("One"), true);
+      await live.spendsMoreThan(CAP_USD);
+      await live.send("Two");
+      await live.waits(TICK_MS);
+      expect(await live.state()).toMatchObject({
+        sending: { kind: "spend-cap", capUsd: CAP_USD },
+        reply: null,
+        stopped: null,
+      });
+      expect(live.ai.asked).toEqual(["One"]);
+    };
+
+    it.each([
+      ["the next day", () => live.waits(DAY_MS)],
+      [
+        "a higher cap",
+        () => live.coach.spendMeter.setDailySpendCap(50).then(() => live.waits(TICK_MS)),
+      ],
+      [
+        "warn mode",
+        () =>
+          live.coach.spendMeter.setDailySpendCap(CAP_USD, "warn").then(() => live.waits(TICK_MS)),
+      ],
+    ])("in stop mode holds, and %s sends", async (_name, change) => {
+      await reached();
+      await change();
+      await live.asked(["One", "Two"]);
+    });
+
+    it("is checked before the claim, never inside a reply", async () => {
+      const first = gate();
+      live = await liveChat("plan-check", { reply: () => first.opened.then(steady) });
+      await live.send("One");
+      await live.asked(["One"]);
+      await live.spendsMoreThan(CAP_USD);
+      first.open();
+      const state = await live.quiet();
+      expect(repliesOf(state)).toContain("One");
+      await live.send("Two");
+      expect(textsOf(await live.state())).toEqual(["Two"]);
+      expect(live.ai.asked).toEqual(["One"]);
+    });
+  });
+
+  describe("when the AI refuses", () => {
+    const REFUSED = { kind: "ai-refused", failure: "auth", provider: "anthropic" } as const;
+    const refused = async () => {
+      live = await liveChat("plan-check", { reply: refuses });
+      await live.send("One");
+      await live.until(({ sending }) => sending, REFUSED);
+      await live.asked(["One"]);
+    };
+
+    it("a refused key puts the turn back to waiting", async () => {
+      await refused();
+      const state = await live.state();
+      expect(state).toMatchObject({ stopped: null, reply: null });
+      expect(textsOf(state)).toEqual(["One"]);
+      await live.waits(TICK_MS);
+      expect(live.ai.asked).toEqual(["One"]);
+      live.ai.reply = steady;
+      await live.useKey("second-key");
+      await live.asked(["One", "One"]);
+      expect(repliesOf(await live.quiet())).toContain("One");
+    });
+
+    it.each([
+      [
+        "goes after recheck-ai when only the credit changed",
+        () => live.act({ kind: "recheck-ai" }),
+      ],
+      ["goes after 30 minutes with no window and no change", () => live.waits(RECHECK_MS)],
+      ["goes at the next start", () => live.restart()],
+      ["goes after a sign-in with the same account", () => live.useKey("recorded-key")],
+    ])("a message %s", async (_name, change) => {
+      await refused();
+      live.ai.reply = steady;
+      await change();
+      await live.asked(["One", "One"]);
+      expect(await live.quiet()).toMatchObject({ waiting: [], sending: { kind: "ready" } });
+    });
+
+    it("a recheck while the AI still refuses makes one try and waits again, with no new usage event", async () => {
+      await refused();
+      const before = [...live.events];
+      expect(await live.act({ kind: "recheck-ai" })).toEqual({ status: "accepted" });
+      await live.asked(["One", "One"]);
+      await live.until(({ sending }) => sending, REFUSED);
+      await live.waits(TICK_MS);
+      expect(live.ai.asked).toEqual(["One", "One"]);
+      expect(live.events).toEqual(before);
+    });
+
+    it("a Retry that the AI refuses keeps its turn id and goes again by itself", async () => {
+      live = await liveChat("plan-check", { reply: fails });
+      await live.send("One");
+      await live.until(({ stopped }) => stopped?.reason, "unknown");
+      const { stopped } = await live.state();
+      const turnId = stopped?.turnId ?? "";
+      live.ai.reply = refuses;
+      expect(await live.act({ kind: "retry", turnId })).toEqual({ status: "accepted" });
+      await live.until(({ sending }) => sending, REFUSED);
+      expect(await live.state()).toMatchObject({ stopped: null });
+      live.ai.reply = steady;
+      await live.useKey("second-key");
+      await live.asked(["One", "One", "One"]);
+      const { items } = await live.quiet();
+      expect(items.at(-1)?.entry).toMatchObject({ kind: "turn", turnId });
+    });
+  });
+
+  it("a recheck does not start a stopped reply", async () => {
+    live = await liveChat("plan-check", { reply: fails });
+    await live.send("One");
+    await live.until(({ stopped }) => stopped?.reason, "unknown");
+    await live.send("Two");
+    live.ai.reply = steady;
+    await live.act({ kind: "recheck-ai" });
+    await live.waits(RECHECK_MS);
+    const state = await live.state();
+    expect(state.stopped?.messages).toMatchObject([{ text: "One" }]);
+    expect(textsOf(state)).toEqual(["Two"]);
+    expect(live.ai.asked).toEqual(["One"]);
+  });
+
+  it("a failed reply that was discarded lets the queue go on", async () => {
+    live = await liveChat("plan-check", { reply: fails });
+    await live.send("One");
+    await live.until(({ stopped }) => stopped?.reason, "unknown");
+    await live.send("Two");
+    live.ai.reply = steady;
+    const turnId = (await live.state()).stopped?.turnId ?? "";
+    expect(await live.act({ kind: "discard", turnId })).toEqual({ status: "accepted" });
+    await live.asked(["One", "Two"]);
+    expect(repliesOf(await live.quiet())).not.toContain("One");
+  });
+
+  it("a failed Stop can be pressed again, and a stopped reply waits for Retry", async () => {
+    const other = gate();
+    live = await liveChat("plan-check", { reply: hangs });
+    void live.invocations.invoke({ key: "desktop" }, () => other.opened);
+    await live.send("One");
+    const turnId = (await live.until(({ reply }) => reply?.stopError, false)).reply?.turnId ?? "";
+    expect(await live.act({ kind: "stop", turnId })).toEqual({
+      status: "refused",
+      reason: "stop-failed",
+    });
+    expect((await live.state()).reply).toMatchObject({ turnId, stopError: true });
+    other.open();
+    await live.asked(["One"]);
+    expect(await live.act({ kind: "stop", turnId })).toEqual({ status: "accepted" });
+    expect(await live.quiet()).toMatchObject({ stopped: { turnId, reason: "stopped" } });
+    expect(await live.act({ kind: "stop", turnId })).toEqual({ status: "refused", reason: "gone" });
+  });
+
+  it("waiting messages go in order, once, after a restart and a lost answer", async () => {
+    const submissionId = randomUUID();
+    live = await liveChat("plan-check", { reply: hangs });
+    await live.send("One", { submissionId });
+    await live.asked(["One"]);
+    await live.send("Two");
+    const reopen = await live.crash();
+    live.ai.reply = steady;
+    await reopen();
+    const state = await live.state();
+    expect(state.stopped).toMatchObject({ reason: "app-closed", messages: [{ text: "One" }] });
+    await live.send("One", { submissionId });
+    expect(textsOf(await live.state())).toEqual(["Two"]);
+    expect(live.ai.asked).toEqual(["One"]);
+    await live.act({ kind: "retry", turnId: state.stopped?.turnId ?? "" });
+    await live.asked(["One", "One", "Two"]);
+    await live.quiet();
+    await live.send("One", { submissionId });
+    await live.restart();
+    await live.send("One", { submissionId });
+    await live.waits(TICK_MS);
+    expect(live.ai.asked).toEqual(["One", "One", "Two"]);
+  });
+});

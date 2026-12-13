@@ -1,12 +1,134 @@
 import type { ChatActParams, ChatActResult } from "@enduragent/coach-contract";
+import {
+  acceptMessage,
+  addOption,
+  isAccepted,
+  removeMessage,
+  waitAgain,
+  waitingItems,
+  withoutClaim,
+  withoutItem,
+  type ChatQueueRecord,
+} from "@enduragent/core";
+import { TIMELINE_CHAT_ID } from "../coach-timeline/records.js";
 import type { DesktopChatPorts } from "./ports.js";
 import type { ChatSender } from "./sender.js";
+import { chatQueue } from "./state.js";
 import type { WorkoutCard } from "./workout-card.js";
 
+type Action<K extends ChatActParams["action"]["kind"]> = Extract<
+  ChatActParams["action"],
+  { readonly kind: K }
+>;
+
+const ACCEPTED = { status: "accepted" } as const;
+const GONE = { status: "refused", reason: "gone" } as const;
+const NO_AI = { status: "refused", reason: "no-ai" } as const;
+
 export function createChatActions(
-  _ports: DesktopChatPorts,
-  _sender: ChatSender,
-  _workouts: WorkoutCard,
+  ports: DesktopChatPorts,
+  sender: ChatSender,
+  workouts: WorkoutCard,
+  failed: (error: unknown) => void,
 ): (request: ChatActParams) => Promise<ChatActResult> {
-  return async () => ({ status: "refused", reason: "failed" });
+  const { conversation } = ports;
+  const chatId = TIMELINE_CHAT_ID;
+
+  const save = async (change: (record: ChatQueueRecord) => ChatQueueRecord) => {
+    const before = chatQueue(ports);
+    if (before.claim !== undefined && change(before).claim === undefined) {
+      await workouts.turnEnded(before.claim.turnId, "discarded");
+    }
+    sender.save(change);
+    return ACCEPTED;
+  };
+  const answerOf = ({ items }: ChatQueueRecord, questionId: string) =>
+    items.find(({ answersQuestionId }) => answersQuestionId === questionId);
+
+  const send = async (message: Action<"send">, record: ChatQueueRecord): Promise<ChatActResult> => {
+    const { submissionId, text, attachmentIds, seenQuestionId } = message;
+    if (isAccepted(record, submissionId)) return ACCEPTED;
+    if (attachmentIds.length > 0) {
+      await ports.linkAttachments({ chatId, messageId: submissionId, attachmentIds });
+      ports.signals.changed({ kind: "composer" });
+    }
+    const answers =
+      seenQuestionId !== null &&
+      answerOf(record, seenQuestionId) === undefined &&
+      (await conversation.getDecision(seenQuestionId))?.status === "unanswered";
+    const answersQuestionId = answers ? seenQuestionId : null;
+    const item = { submissionId, text, attachmentIds, answersQuestionId };
+    return save((current) => acceptMessage(current, item));
+  };
+
+  const answerOption = async (
+    { questionId, optionId }: Action<"answer-option">,
+    record: ChatQueueRecord,
+  ): Promise<ChatActResult> => {
+    if (!ports.aiAccess().configured()) return NO_AI;
+    const given = answerOf(record, questionId);
+    if (given !== undefined) return given.optionId === optionId ? ACCEPTED : GONE;
+    const decision = await conversation.getDecision(questionId);
+    const option = decision?.options.find(({ id }) => id === optionId);
+    if (decision?.status !== "unanswered" || option === undefined) return GONE;
+    return save((current) => addOption(current, { questionId, optionId, text: option.label }));
+  };
+
+  const skip = async (questionId: string, record: ChatQueueRecord): Promise<ChatActResult> => {
+    const given = answerOf(record, questionId);
+    const waits = given?.kind === "option" && waitingItems(record).includes(given);
+    const status = (await conversation.getDecision(questionId))?.status;
+    if (status === "skipped") return ACCEPTED;
+    if (!waits && (given !== undefined || status !== "unanswered")) return GONE;
+    if (waits) await save((current) => withoutItem(current, given.submissionId));
+    const skippedAt = new Date(ports.now()).toISOString();
+    await conversation.skipDecision({ chatId, decisionId: questionId, skippedAt });
+    return ACCEPTED;
+  };
+
+  const onStopped = async (
+    { kind, turnId }: Action<"stop" | "retry" | "discard">,
+    record: ChatQueueRecord,
+  ): Promise<ChatActResult> => {
+    const { claim } = record;
+    if (claim?.turnId !== turnId || claim.status !== "retry-required") return GONE;
+    if (kind === "discard") return save(withoutClaim);
+    return ports.aiAccess().configured() ? save((current) => waitAgain(current)) : NO_AI;
+  };
+
+  const change = async (action: ChatActParams["action"]): Promise<ChatActResult> => {
+    const record = await sender.settled();
+    switch (action.kind) {
+      case "send":
+        return send(action, record);
+      case "remove": {
+        const { submissionId } = action;
+        if (removeMessage(record, submissionId) === null) return GONE;
+        return save((current) => removeMessage(current, submissionId) ?? current);
+      }
+      case "answer-option":
+        return answerOption(action, record);
+      case "skip-question":
+        return skip(action.questionId, record);
+      case "stop":
+      case "retry":
+      case "discard":
+        return onStopped(action, record);
+      case "recheck-ai":
+      case "workout":
+        return ACCEPTED;
+    }
+  };
+
+  return async ({ action }) => {
+    try {
+      if (action.kind === "stop") return await sender.stop(action.turnId);
+      if (action.kind === "workout") return await workouts.press(action);
+      if (action.kind === "recheck-ai") await sender.recheck();
+      return await sender.hold(() => change(action));
+    } catch (error) {
+      failed(error);
+      return { status: "refused", reason: "failed" };
+    }
+  };
 }

@@ -78,7 +78,7 @@ type SpendCapReading =
   | { readonly kind: "read"; readonly summary: SpendSummary }
   | { readonly kind: "unreadable"; readonly error: unknown };
 
-async function readSpendCap(reader: SpendCapReader): Promise<SpendCapReading> {
+export async function readSpendCap(reader: SpendCapReader): Promise<SpendCapReading> {
   try {
     return { kind: "read", summary: await reader.getSpendSummary() };
   } catch (error) {
