@@ -8,8 +8,6 @@ export interface BackendChatFeed extends NewChatFeed {
   refresh(): Promise<void>;
 }
 
-// The new window reads the Chat only from chat.watch. This feed shows what the fake
-// backend stored, and reads it again after every request, as the coach process does.
 export function backendChatFeed(): BackendChatFeed {
   const feed = createNewChatFeed();
   let backend: PlanCreationBackend | undefined;

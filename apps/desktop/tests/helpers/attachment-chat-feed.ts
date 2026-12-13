@@ -13,8 +13,6 @@ const COMPOSER_CHANGES = new Set([
   "clearChatAttachmentDraft",
 ]);
 
-// The new window reads the text box only from chat.watch, so the fake backend's
-// draft goes into the feed now and again after each request that changes it.
 export async function feedComposer(
   backend: ChatAttachmentBackend,
   feed: NewChatFeed,
