@@ -8,6 +8,7 @@ import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 
 const DAY = "2031-05-14";
+const YESTERDAY = "2031-05-13";
 const WORKOUT = {
   planWorkoutId: "01J0000000000000000000000A",
   name: "Controlled effort",
@@ -57,7 +58,7 @@ const morning = cardItem(1, {
 
 const missed = cardItem(2, {
   cardType: "missed-workout",
-  localDay: DAY,
+  localDay: YESTERDAY,
   workouts: [WORKOUT],
   week: { done: 0, counted: 1 },
   next: { localDay: "2031-05-15", name: "Endurance ride", durationS: 6000 },
@@ -151,6 +152,11 @@ describe("Coach cards in the new Chat", () => {
     );
     unmount();
     expect(renderLocalized(<Entry item={answered} />).container.textContent).toBe("");
+  });
+
+  it("a missed workout card posted today asks, although its workout was yesterday", async () => {
+    await show(missed, { today: DAY });
+    expect(within(region(/Yesterday/u)).getByRole("button", { name: "Move it" })).toBeTruthy();
   });
 
   it("a card whose day passed is one line, and it changes when the day changes", async () => {
