@@ -11,7 +11,6 @@ type LaunchOptions = NonNullable<Parameters<typeof launchFlow>[4]>;
 
 export interface NewChatFlow extends FlowScenario {
   readonly feed: NewChatFeed;
-  /** Shows the Plan of the fake coach process in the feed, as the real one does after each request. */
   showPlan(): Promise<void>;
 }
 
@@ -29,7 +28,6 @@ function chatPlan(list: ListPlansResult): Pick<ChatState, "plan" | "planPlaces">
   };
 }
 
-/** Opens the new Chat on the Plan creation backend. The feed follows the backend's Plan. */
 export async function launchNewChatFlow(
   playwright: Playwright,
   testInfo: TestInfo,
@@ -71,7 +69,6 @@ function navigation(page: Page, name: string): Locator {
     .getByRole("button", { name, exact: true });
 }
 
-/** Starts Plan creation the way the athlete does in the new Chat: from Calendar. */
 export async function startCreationFromCalendar(page: Page): Promise<void> {
   await navigation(page, "Calendar").click();
   await page.getByRole("button", { name: "Start a Plan in Chat", exact: true }).click();
@@ -81,7 +78,6 @@ export async function startCreationFromCalendar(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-/** The Coach of the fake feed: it answers a message with its reply, and can change the open Draft first. */
 export function coachInFeed(scenario: NewChatFlow): {
   readonly results: PlanCreationChangeResult[];
   onMessage(text: string, reply: string, change?: PlanCreationChange): void;

@@ -148,7 +148,7 @@ export function DraftCard(props: {
         <h3
           id={titleId}
           tabIndex={-1}
-          className="mt-1 mb-0 rounded-chip text-xl leading-7 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="mt-1 mb-0 rounded-chip text-lg leading-7 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {draft === null
             ? say("coachChat.planCreation.draft.noWorkoutsTitle")

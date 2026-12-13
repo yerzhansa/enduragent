@@ -126,7 +126,7 @@ function DraftWeek(props: {
   return (
     <section aria-label={label} className="px-4 pt-3" data-parity="draft.week">
       <div className="flex items-baseline gap-2 border-b border-line pb-1.5">
-        <h3 className="m-0 text-sm leading-5 font-semibold">{label}</h3>
+        <h4 className="m-0 text-sm leading-5 font-semibold">{label}</h4>
         <span className="text-xs leading-4 text-ink-2">
           {week.phase === undefined
             ? range

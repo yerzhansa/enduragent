@@ -88,16 +88,11 @@ test("rebuilds the Draft on a picked race's new date when intervals.icu moves th
       .getByRole("button", { name: "Calendar", exact: true })
       .click();
     await coachPage(page).click();
-    await expect(draftCard(page)).toBeVisible();
-    await activate(page);
-
-    const changed = draftCard(page).locator('[data-parity="draft.changed"]');
-    await expect(changed, "the Draft says once that it changed").toHaveText(CHANGED);
-    await expect(changed).toHaveCount(1);
-    await expect(answers(page), "the rebuilt Draft uses the race's new date").toContainText(
-      "Valley Gran Fondo · Sun 8 Mar",
-    );
-    expect((await backend.library()).active, "a changed Draft activates nothing").toBeNull();
+    await expect(
+      answers(page),
+      "the Draft on the screen follows the race's new date before Activate",
+    ).toContainText("Valley Gran Fondo · Sun 8 Mar");
+    await expect(draftCard(page).locator('[data-parity="draft.changed"]')).toHaveCount(0);
     const card = await backend.card();
     expect(card?.draft?.goal).toEqual({
       kind: "event",

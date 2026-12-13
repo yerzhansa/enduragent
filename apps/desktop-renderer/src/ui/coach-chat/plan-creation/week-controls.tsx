@@ -5,8 +5,6 @@ import { Stepper } from "../../kit/Stepper";
 import type { PlanCreationText } from "./text";
 import { hoursStep, longestStep, toggleDay, type FormStep, type WeekForm } from "./week-form";
 
-/** The hours, ride days and longest ride of a week. The Week step and the Draft chips share them. */
-
 interface Control {
   readonly text: PlanCreationText;
   readonly form: WeekForm;
@@ -67,7 +65,6 @@ export function LongestControl(props: Control & { readonly parity?: string }): R
   );
 }
 
-/** In the Draft, `keepOne` stops the last ride day from going. */
 export function DaysControl(
   props: Control & {
     readonly compact?: boolean;
@@ -94,7 +91,6 @@ export function DaysControl(
   );
 }
 
-/** Ride days that change each week. Turning it off brings back `days` when none are chosen. */
 export function FlexibleControl(
   props: Omit<Control, "labelledBy"> & {
     readonly compact?: boolean;

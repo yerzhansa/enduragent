@@ -16,8 +16,6 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { CoachChatActions } from "../state/coach-chat-slice";
 
-/** The window's half of Plan creation: what is open on screen. The card itself comes from the feed. */
-
 type Card = PlanCreationCardModel;
 
 export type EditableStep = Exclude<PlanCreationStep, "draft">;
@@ -49,7 +47,6 @@ export interface PlanCreationScreen {
   readonly saving: boolean;
   readonly error: CatalogKey | null;
   readonly draftChanged: boolean;
-  /** The one line that stays after the card goes, until the conversation moves on. */
   readonly ended: {
     readonly kind: "discarded" | "activated";
     readonly afterSeq: number | null;
@@ -78,7 +75,6 @@ type Command =
 
 export interface PlanCreationReads {
   readonly creation: () => Card | null;
-  /** `undefined` while the Plan could not be read. */
   readonly active: () => ChatPlan["active"] | undefined;
   readonly lastSeq: () => number | null;
   readonly actions: () => CoachChatActions | null;
@@ -205,7 +201,6 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
     followEditor(card);
   };
 
-  /** One answer at a time, sent against the card on the screen. The next waits until the feed shows its result. */
   const send = async (command: Command): Promise<void> => {
     const card = reads.creation();
     if (!live || card === null || busy() || now().confirm !== null) return;

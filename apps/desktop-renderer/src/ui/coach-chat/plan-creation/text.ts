@@ -27,16 +27,14 @@ export const FOCUS_DETAILS: Readonly<Record<PlanCreationFocus, CatalogKey>> = {
   general: "coachChat.planCreation.focus.generalDetail",
 };
 
-/** The coach process explains a Draft with no workouts in English. These two have a translation. */
-const EXPLANATIONS: Readonly<Record<string, CatalogKey>> = {
+const TRANSLATED_EXPLANATIONS: Readonly<Record<string, CatalogKey>> = {
   "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.":
     "coachChat.planCreation.feedback.workoutsUnavailable",
   "Choose an event date on or after the Plan start.":
     "coachChat.planCreation.feedback.eventBeforeStart",
 };
 
-/** A Monday in 1998, so that adding `isoDay - 1` days names that weekday. */
-const MONDAY = 19980105;
+const MONDAY_IN_1998 = 19980105;
 
 export type PlanCreationText = ReturnType<typeof usePlanCreationText>;
 
@@ -63,7 +61,7 @@ export function usePlanCreationText() {
   const dayToggles: readonly DayToggle[] = weekdayOrder(
     rendererPlatformProjection().firstDayOfWeek,
   ).map((value) => {
-    const day = addDays(MONDAY, value - 1);
+    const day = addDays(MONDAY_IN_1998, value - 1);
     const text = `${String(day).slice(0, 4)}-${String(day).slice(4, 6)}-${String(day).slice(6)}`;
     return { value, short: planDate(text, { weekday: "narrow" }), long: calendar.weekdayLong(day) };
   });
@@ -117,7 +115,7 @@ export function usePlanCreationText() {
         });
   };
   const explain = (value: string): string => {
-    const key = EXPLANATIONS[value];
+    const key = TRANSLATED_EXPLANATIONS[value];
     return key === undefined ? value : say(key);
   };
   return {

@@ -42,7 +42,7 @@ function Confirm(props: {
         aria-busy={saving ? "true" : undefined}
       >
         <DialogHeader className="gap-0">
-          <DialogTitle className="mt-0 mb-inset text-xl font-semibold">{props.title}</DialogTitle>
+          <DialogTitle className="mt-0 mb-inset text-lg font-semibold">{props.title}</DialogTitle>
           <DialogDescription className="m-0 leading-5">{props.detail}</DialogDescription>
           {props.note === undefined ? null : (
             <p className="mt-inset mb-0 text-sm leading-5 text-ink-2">{props.note}</p>
@@ -93,7 +93,6 @@ export function DiscardDialog(): ReactElement {
   );
 }
 
-/** Names the Plan that runs now, from the Chat state. Activate sends the Draft on the screen. */
 export function ActivateDialog(): ReactElement {
   const { say } = usePhrasebook();
   const flow = usePlanCreation();

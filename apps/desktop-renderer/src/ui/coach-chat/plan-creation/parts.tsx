@@ -61,7 +61,7 @@ export function StepHeader(props: {
           ref={heading}
           id={props.titleId}
           tabIndex={-1}
-          className="m-0 text-base leading-6 font-semibold outline-none"
+          className="relative m-0 text-base leading-6 font-semibold outline-none"
         >
           <span className="sr-only">{props.prefix}</span>
           {props.title}
@@ -83,7 +83,6 @@ export function StepHeader(props: {
   );
 }
 
-/** One answered input: with a check and an outlined button above a step, plain in the Draft. */
 export function AnswerRow(props: {
   readonly label: string;
   readonly value: string;
@@ -135,7 +134,6 @@ export function AnswerRow(props: {
   );
 }
 
-/** The step's actions: the note, then Discard, then the main action. The only Discard (D-005). */
 export function StepFooter(props: {
   readonly note?: ReactNode;
   readonly children?: ReactNode;

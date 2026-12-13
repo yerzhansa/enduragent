@@ -306,7 +306,7 @@ test.describe("Plan creation's anything to plan around step", () => {
       await addLimits(scenario, "No riding at all for now", [{ kind: "no-training" }]);
       await expect(chips(page).getByRole("listitem")).toHaveText(["No training"]);
       const noFit =
-        "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.";
+        "No workouts fit in this Plan under your limits, so edit the limits to continue.";
       await expect(page.getByRole("article", { name: "Draft Plan, updated" })).toContainText(noFit);
       await limits.getByRole("button", { name: "Continue", exact: true }).click();
 

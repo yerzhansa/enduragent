@@ -180,7 +180,6 @@ function Ended(): ReactElement | null {
   );
 }
 
-/** Plan creation at the end of the conversation (D-005): the card of the coach process, and its one Discard. */
 export function FlowCard(): ReactElement {
   const model = useEnduragentStore((state) => state.coachChat.state?.plan?.creation ?? null);
   const [flow] = useState(() =>
