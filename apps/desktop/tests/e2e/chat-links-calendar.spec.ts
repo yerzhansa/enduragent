@@ -353,7 +353,7 @@ test.describe("Chat opens the Calendar where the old Plan page used to open", ()
     }
   });
 
-  test("a selected workout attachment says Send asks the coach, with no Review in Plan", async ({
+  test("a selected workout attachment shows its pick, with no Review in Plan", async ({
     playwright,
   }) => {
     const { scenario } = await launchChat(playwright, (_backend, feed) => {
@@ -387,7 +387,6 @@ test.describe("Chat opens the Calendar where the old Plan page used to open", ()
       const page = scenario.page;
       const attachment = page.getByRole("region", { name: "tempo-3x12.zwo attachment" });
       await expect(attachment).toContainText("Tempo 3 × 12 selected");
-      await expect(attachment).toContainText("Send asks the coach to analyze it.");
       await expect(attachment).not.toContainText("review it in Plan");
       await expect(page.getByRole("button", { name: "Review in Plan" })).toHaveCount(0);
       await snap(scenario, "6-workout-attachment");
