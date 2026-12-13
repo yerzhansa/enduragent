@@ -122,7 +122,7 @@ export function MissedWorkout(props: {
 }): ReactElement {
   const text = useCardText();
   const { card, view } = props;
-  const dayPassed = useDayPassed(card.localDay);
+  const dayPassed = useDayPassed(view.localDay);
   if (dayPassed) {
     return (
       <CardLine card={card.cardType} tone="neutral">

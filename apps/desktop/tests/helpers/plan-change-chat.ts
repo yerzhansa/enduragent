@@ -1,4 +1,9 @@
-import type { ChatAction, PlanChangeIntent, PlanPlace } from "@enduragent/coach-contract";
+import type {
+  ChatAction,
+  ChatState,
+  PlanChangeIntent,
+  PlanPlace,
+} from "@enduragent/coach-contract";
 import { chatPlan } from "../../../../packages/coach/src/desktop-chat/plan.js";
 import { replyCommandId } from "../../../../packages/coach/src/desktop-chat/waiting.js";
 import { launch, type Playwright, type Scenario } from "./calendar-app.js";
@@ -19,21 +24,25 @@ export interface PlanChangeChat {
   wrap(script: DesktopFixtureScript): DesktopFixtureScript;
 }
 
+export async function chatPlanOf(
+  backend: PlanCreationBackend,
+): Promise<Pick<ChatState, "plan" | "planPlaces">> {
+  const plan = chatPlan(await backend.library());
+  const planPlaces: PlanPlace[] = [...plan.decided, ...plan.pending].map(({ changeId }) => ({
+    changeId,
+    afterSeq: null,
+  }));
+  if (plan.active?.todayChoice != null) planPlaces.push({ changeId: null, afterSeq: null });
+  return { plan, planPlaces };
+}
+
 export function planChangeChat(
   backend: PlanCreationBackend,
   feed: NewChatFeed = createNewChatFeed(),
 ): PlanChangeChat {
   const readings = new Map<string, Reading>();
 
-  const showPlan = async (): Promise<void> => {
-    const plan = chatPlan(await backend.library());
-    const places: PlanPlace[] = [...plan.decided, ...plan.pending].map(({ changeId }) => ({
-      changeId,
-      afterSeq: null,
-    }));
-    if (plan.active?.todayChoice != null) places.push({ changeId: null, afterSeq: null });
-    feed.show({ plan, planPlaces: places });
-  };
+  const showPlan = async (): Promise<void> => feed.show(await chatPlanOf(backend));
 
   const check = async (text: string, turnId: string): Promise<string> => {
     const reading = readings.get(text);
