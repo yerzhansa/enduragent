@@ -25,7 +25,7 @@ import {
 } from "../coach-timeline/records.js";
 import { readSpendCap } from "../coach-engine-adapter.js";
 import { itemOf, readTimelinePage } from "../coach-timeline/timeline-page.js";
-import { chatPlan } from "./plan.js";
+import { chatPlan, withoutCalendarConfirms } from "./plan.js";
 import type { ChatReplies, ChatWorkouts, DesktopChatPorts } from "./ports.js";
 import { planPlaces, waitingCards } from "./waiting.js";
 
@@ -153,7 +153,7 @@ export function createChatStateReader(
     },
 
     async plan() {
-      const list = await ports.plans();
+      const list = withoutCalendarConfirms(await ports.plans());
       const unfinished = [chatQueue(ports).claim?.turnId ?? null];
       const running = replies.running()?.turnId ?? null;
       const places = await planPlaces(ports, list, { running, unfinished });
