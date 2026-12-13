@@ -2,25 +2,33 @@ import { msg, type Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
+import type { CoachStarters } from "../../onboarding/coach-setup";
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 
-const STARTERS: readonly Message[] = [
-  msg("coachChat.starters.reviewLatestRide"),
-  msg("coachChat.starters.buildPlan"),
-  msg("coachChat.starters.formThisWeek"),
-];
+const STARTERS: Readonly<Record<CoachStarters, readonly Message[]>> = {
+  "with-rides": [
+    msg("coachChat.starters.reviewLatestRide"),
+    msg("coachChat.starters.buildPlan"),
+    msg("coachChat.starters.formThisWeek"),
+  ],
+  "without-rides": [
+    msg("coachChat.starters.buildPlan"),
+    msg("coachChat.starters.rideToday"),
+    msg("coachChat.starters.findFtp"),
+  ],
+};
 
 export function StarterPrompts(): ReactElement | null {
   const { say } = usePhrasebook();
-  const shown = useEnduragentStore((state) => coachSetup(state).starters !== null);
+  const starters = useEnduragentStore((state) => coachSetup(state).starters);
   const actions = useEnduragentStore((state) => state.coachChatActions);
-  if (!shown) return null;
+  if (starters === null) return null;
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2" data-starter-prompts={starters}>
       <p className="m-0 text-xs text-ink-2">{say("coachChat.starters.label")}</p>
       <div className="flex flex-wrap gap-2">
-        {STARTERS.map((starter) => (
+        {STARTERS[starters].map((starter) => (
           <Button
             key={starter.key}
             variant="outline"

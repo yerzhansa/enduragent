@@ -7,6 +7,7 @@ import {
   type TimelinePageItem,
 } from "@enduragent/coach-contract";
 import type { ReactElement } from "react";
+import { localDayOfTime } from "../../../calendar/dates";
 import { syncProblemNeedsSignIn } from "../../../state/sync-slice";
 import { useEnduragentStore } from "../../../state/store";
 import type { FactItem } from "../../kit-next/card-rows";
@@ -14,7 +15,6 @@ import { CardLine, CardShell, CardText } from "./CardShell";
 import { MissedWorkout, WeekReview } from "./PlanCards";
 import {
   askTheCoach,
-  localDayOfTime,
   useCardText,
   useDayPassed,
   type CardText as Text,

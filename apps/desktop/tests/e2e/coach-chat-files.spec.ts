@@ -2,7 +2,8 @@ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import type { ChatAttachmentComposerItem, ChatState } from "@enduragent/coach-contract";
+import type { ChatAttachmentComposerItem } from "@enduragent/coach-contract";
+import { feedComposer } from "../helpers/attachment-chat-feed.js";
 import {
   attachmentCapabilities,
   ChatAttachmentBackend,
@@ -18,16 +19,6 @@ import { createNewChatFeed, type NewChatFeed } from "../helpers/new-chat-feed.js
 import { newChatPage } from "../helpers/new-chat-page.js";
 
 test.describe.configure({ timeout: 120_000 });
-
-const COMPOSER_CHANGES = new Set([
-  "admitChatAttachment",
-  "admitPastedChatAttachment",
-  "saveChatAttachmentDraftText",
-  "removeChatAttachment",
-  "retryChatAttachment",
-  "selectChatAttachmentWorkout",
-  "clearChatAttachmentDraft",
-]);
 
 interface Files {
   readonly app: HiddenChatApp;
@@ -51,29 +42,14 @@ async function withFiles(
     base: { onRequest: (value) => chatRpcDefault(value as ChatRpcRequest) },
   });
   await backend.open();
-  const composerOf = async (): Promise<ChatState["composer"]> => {
-    const [answer] = await backend.script.onRequest({
-      method: "getChatAttachmentComposer",
-      params: { chatId: "desktop" },
-    });
-    return JSON.parse(answer ?? "null") as ChatState["composer"];
-  };
   let app: HiddenChatApp | undefined;
   try {
-    feed.show({ composer: await composerOf() });
     app = await openHiddenChatApp({
       playwright,
       testInfo,
       token: "coach-chat-files-e2e-0123456789abcdefghijxx",
       newChat: feed,
-      script: {
-        async onRequest(value) {
-          const answer = await backend.script.onRequest(value);
-          const { method } = value as ChatRpcRequest;
-          if (COMPOSER_CHANGES.has(method)) feed.show({ composer: await composerOf() });
-          return answer;
-        },
-      },
+      script: await feedComposer(backend, feed),
       launch: { inspectMain: true, routeChatAttachmentOperations: true },
     });
     const opened = app;

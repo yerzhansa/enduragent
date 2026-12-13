@@ -41,7 +41,9 @@ function offerCard(page: Page): Locator {
 }
 
 function freeNotice(page: Page, kind: "in-use" | "blocked"): Locator {
-  return page.locator(`[data-free-model-notice="${kind}"]`);
+  return kind === "in-use"
+    ? page.locator('[data-chat-notice="free-model"]')
+    : page.locator('[data-chat-notice="stopped"]').filter({ hasText: BLOCKED });
 }
 
 async function connectOpenRouterKey(page: Page): Promise<void> {
@@ -97,7 +99,10 @@ async function expectOffer(
   await expect(log.getByText(QUESTION, { exact: true })).toHaveCount(1);
   await expect(log.getByText(CHOICE_CAPTION)).toBeVisible();
   await expect(log.getByText(receipt)).toBeVisible();
-  await expect(page.locator("[data-key-notice]"), "no key notice next to the offer").toHaveCount(0);
+  await expect(
+    page.locator('[data-chat-notice="key"]'),
+    "no key notice next to the offer",
+  ).toHaveCount(0);
   await expect(page.locator('[data-coach-card="rides-chip"]')).toHaveCount(0);
   await expect
     .poll(() => eventCount(usageEvents, "free_model_offered"), { timeout: 15_000 })
@@ -122,6 +127,7 @@ async function useFreeModel(page: Page, requests: readonly ModelRequest[]): Prom
 
 test.describe("OpenRouter free route: never-paid account (ADR-0095 Slice 5)", () => {
   test.use({
+    newChat: true,
     coachLlm: { provider: "openrouter", model: PAID_MODEL },
     openRouterCredit: "never-paid",
   });
@@ -178,7 +184,7 @@ test.describe("OpenRouter free route: never-paid account (ADR-0095 Slice 5)", ()
     expect(accepted(modelRequests, RECONNECTED)).toEqual([]);
   });
 
-  test("names OpenRouter's privacy setting when it blocks the free model, then Retry message sends", async ({
+  test("names OpenRouter's privacy setting when it blocks the free model, then Retry sends", async ({
     openOnCoach,
   }) => {
     const { page, modelRequests } = openOnCoach;
@@ -195,10 +201,11 @@ test.describe("OpenRouter free route: never-paid account (ADR-0095 Slice 5)", ()
       timeout: 30_000,
     });
     await expect(notice).toContainText(BLOCKED);
-    await expect(notice.locator(":scope > span:last-child > button")).toHaveText([
+    await expect(notice.getByRole("button", { name: /^(?!How to allow)/u })).toHaveText([
       /^Open privacy settings/u,
       /^Add credits/u,
-      /^Retry message$/u,
+      /^Retry$/u,
+      /^Discard$/u,
     ]);
     const log = conversation(page);
     await expect(log.getByText("Coach AI: OpenRouter free model blocked")).toBeVisible();
@@ -212,7 +219,7 @@ test.describe("OpenRouter free route: never-paid account (ADR-0095 Slice 5)", ()
     openOnCoach.failRequests(({ model }) =>
       isFreeModel(model) ? null : STUB_FAILURES.openRouterNoCredits,
     );
-    await notice.getByRole("button", { name: "Retry message", exact: true }).click();
+    await notice.getByRole("button", { name: "Retry", exact: true }).click();
     await expect(log.getByText(STUB_REPLY, { exact: true })).toHaveCount(1, { timeout: 30_000 });
     await expect(notice).toHaveCount(0);
     await expect(freeNotice(page, "in-use")).toBeVisible();
@@ -221,7 +228,11 @@ test.describe("OpenRouter free route: never-paid account (ADR-0095 Slice 5)", ()
 });
 
 test.describe("OpenRouter free route: paid account that ran out (ADR-0095 Slice 5)", () => {
-  test.use({ coachLlm: { provider: "openrouter", model: PAID_MODEL }, openRouterCredit: "paid" });
+  test.use({
+    newChat: true,
+    coachLlm: { provider: "openrouter", model: PAID_MODEL },
+    openRouterCredit: "paid",
+  });
 
   test("offers the free model when credits run out, keeps it on focus, and goes back to paid after Add credits", async ({
     openOnCoach,

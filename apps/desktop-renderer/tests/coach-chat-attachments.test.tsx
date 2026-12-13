@@ -117,6 +117,9 @@ describe("files in the text box", () => {
       "PDF · 3 KB · Your coach can read this file.",
     );
     expect(row("saturday-ride.fit").closest(".composer-shell")).not.toBeNull();
+    expect(screen.getByRole("region", { name: "saturday-ride.fit attachment" })).toBe(
+      row("saturday-ride.fit"),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Attach files" }));
     expect(pickFiles).toHaveBeenLastCalledWith("choose");
     const image = new File(["x"], "shot.png", { type: "image/png" });

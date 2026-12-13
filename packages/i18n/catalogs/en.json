@@ -2132,9 +2132,11 @@
     },
     "starters": {
       "buildPlan": "Build a training plan",
+      "findFtp": "How do I find my FTP?",
       "formThisWeek": "How’s my form this week?",
       "label": "Try asking",
-      "reviewLatestRide": "Review my latest ride"
+      "reviewLatestRide": "Review my latest ride",
+      "rideToday": "What should I ride today?"
     },
     "title": "Coach",
     "waiting": {
