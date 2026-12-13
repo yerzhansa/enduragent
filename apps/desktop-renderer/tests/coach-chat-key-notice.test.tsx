@@ -8,11 +8,12 @@ import { NoticePlace } from "../src/ui/coach-chat/NoticePlace";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 
+const WAITING_TEXT = "Plan my week around a Saturday race.";
 const WAITING: ChatState["waiting"] = [
   {
     kind: "message",
     submissionId: "m1",
-    text: "Plan my week around a Saturday race.",
+    text: WAITING_TEXT,
     attachments: [],
     answersQuestionId: null,
   },
@@ -107,7 +108,7 @@ describe("the key failure notice in the new Chat (Boards 5, 5b)", () => {
     await failing("auth", "openai");
     renderLocalized(<ChatView />);
 
-    expect(screen.getByText(WAITING[0]!.text)).toBeInTheDocument();
+    expect(screen.getByText(WAITING_TEXT)).toBeInTheDocument();
     expect(screen.getByText("Not sent · waits until your AI works")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "More options" })).toBeNull();
   });
