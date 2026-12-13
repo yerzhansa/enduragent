@@ -187,7 +187,7 @@ function resolutionText(resolution: KnownCoachCardResolution): string {
         resolution.answer === "workout-sent" ? "sent" : "closed"
       } it. Sent: ${list(true)}. Not sent: ${list(false)}.${
         resolution.workouts.some(({ sent }) => sent === "unknown")
-          ? ` Unknown, because intervals.icu gave no answer: ${list("unknown")}. It can be in the calendar, so look there before you prepare it again.`
+          ? ` Unknown, because intervals.icu gave no answer: ${list("unknown")}. It can be in the calendar, so look there before you prepare it again. In the first minute after the send, an empty calendar proves nothing, because the workout can still arrive.`
           : ""
       }${
         twice === ""

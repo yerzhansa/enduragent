@@ -20,6 +20,7 @@ import { cardItem, cardLine } from "./workout-facts.js";
 
 const SEND_KEY = "desktop-workout";
 const CHECK_ACCOUNT_MS = 60_000;
+const TRY_AGAIN_MS = 1_000;
 
 export interface WorkoutCard extends ChatWorkouts, WorkoutHistoryClose {
   readonly enginePorts: Pick<EngineHostPorts, "workoutToolPolicy" | "workoutPreparation">;
@@ -120,7 +121,11 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
   }
 
   function plan(look: LookAgain | undefined): void {
-    if (look !== undefined) setTimeout(() => void carryOut(look.start), look.inMs).unref();
+    if (look === undefined) return;
+    setTimeout(() => {
+      if (ports().invocations.canAdmit()) void carryOut(look.start);
+      else plan({ ...look, inMs: TRY_AGAIN_MS });
+    }, look.inMs).unref();
   }
 
   async function carryOut(press: () => Promise<PressResult>): Promise<ChatActResult> {

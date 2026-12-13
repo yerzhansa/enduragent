@@ -167,7 +167,7 @@ describe("workout cards in the conversation", () => {
     });
     const { messages } = await h.conversation.load();
     expect(messages.at(-1)?.content).toContain(
-      "Sent: nothing. Not sent: nothing. Unknown, because intervals.icu gave no answer: new Four by ten (1 h 30 min) on Thu 12 Mar; delete Easy spin (45 min) on Fri 13 Mar. It can be in the calendar, so look there before you prepare it again.",
+      "Sent: nothing. Not sent: nothing. Unknown, because intervals.icu gave no answer: new Four by ten (1 h 30 min) on Thu 12 Mar; delete Easy spin (45 min) on Fri 13 Mar. It can be in the calendar, so look there before you prepare it again. In the first minute after the send, an empty calendar proves nothing, because the workout can still arrive.",
     );
   });
 

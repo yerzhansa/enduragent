@@ -187,6 +187,13 @@ const decidedSetSchema = z.strictObject({
   state: z.discriminatedUnion("kind", [completedSchema, canceledSchema]),
 });
 export type DecidedSet = z.infer<typeof decidedSetSchema>;
+const unansweredWriteSchema = z.strictObject({
+  account: z.string().optional(),
+  days: z.array(dateSchema).min(1),
+  atMs: z.number(),
+  externalId: z.string().optional(),
+});
+export type UnansweredWrite = z.infer<typeof unansweredWriteSchema>;
 export const recordSchema = z.strictObject({
   version: z.literal(1),
   account: z.string().optional(),
@@ -196,6 +203,7 @@ export const recordSchema = z.strictObject({
   settledTurns: z.array(z.string()),
   card: cardSchema.optional(),
   unposted: z.array(decidedSetSchema).optional(),
+  unanswered: z.array(unansweredWriteSchema).optional(),
   state: z.discriminatedUnion("kind", [
     z.strictObject({
       kind: z.literal("staged"),

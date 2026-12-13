@@ -205,7 +205,7 @@ describe("a workout is never written without a press, never twice, and never to 
 
     it("the timer does not keep the coach process alive", async () => {
       await chat.press("dismiss");
-      await chat.reply("turn-2", [ride()]);
+      await chat.reply("turn-2", [ride({ date: "1998-03-06" })]);
       chat.calendar.nextWrites("never-arrives");
       await chat.press("send");
       const timers = vi.spyOn(globalThis, "setTimeout");
@@ -224,6 +224,32 @@ describe("a workout is never written without a press, never twice, and never to 
       expect(await chat.results()).toMatchObject([
         { answer: "workout-sent", workouts: [{ sent: true, isTwice: true }] },
       ]);
+    });
+
+    it("a look that is due while no new work is allowed starts when it is allowed again", async () => {
+      const fence = chat.ports().invocations.closeAdmission();
+      await fence.drain();
+      chat.h.now.ms += WAIT_MS;
+      await vi.advanceTimersByTimeAsync(WAIT_MS + 5_000);
+      expect(await stateOf()).toEqual(WAITING);
+      expect(fence.reopen()).toBe(true);
+      await pass(1_000);
+      expect(await stateOf()).toBe("decided");
+      expect(chat.calendar.tried).toHaveLength(2);
+    });
+
+    it("after Dismiss, the same request waits and shows the late workout", async () => {
+      await chat.press("dismiss");
+      await chat.reply("turn-2", [ride()]);
+      expect(await chat.press("send")).toEqual(ACCEPTED);
+      await chat.settled();
+      expect(await stateOf()).toEqual(WAITING);
+      expect(chat.calendar.tried).toHaveLength(1);
+      chat.calendar.deliverLateWrites();
+      await pass(WAIT_MS);
+      expect(await stateOf()).toMatchObject({ kind: "ready", note: "day-changed" });
+      expect(chat.calendar.events()).toHaveLength(1);
+      expect(chat.calendar.tried).toHaveLength(1);
     });
 
     it("a new reply does not wait for it", async () => {

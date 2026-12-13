@@ -285,6 +285,7 @@ export function createPreparation(host: PreparationHost): WorkoutPreparationPort
             settledTurns: previous?.settledTurns ?? [],
             card: retain ? previous.card : undefined,
             unposted: previous === undefined || retain ? previous?.unposted : unpostedOf(previous),
+            unanswered: previous?.unanswered,
             state: { kind: "incomplete", turnId, finished, prior },
           };
           if (preparation.kind === "incomplete") {

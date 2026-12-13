@@ -21,8 +21,11 @@ describe("a write that intervals.icu may still get", () => {
   });
   afterEach(() => chat.remove());
 
-  const loseAWrite = async (fate: "arrives-late" | "never-arrives" = "arrives-late") => {
-    await chat.commit([ride()]);
+  const loseAWrite = async (
+    fate: "arrives-late" | "never-arrives" = "arrives-late",
+    date = "1998-03-05",
+  ) => {
+    await chat.commit([ride({ date })]);
     chat.calendar.nextWrites(fate);
     expect(await chat.press("send")).toEqual(UNSURE);
   };
@@ -193,7 +196,7 @@ describe("a write that intervals.icu may still get", () => {
     it("the planned look of a closed set leaves the next one alone", async () => {
       const planned = chat.planned();
       await chat.press("dismiss");
-      await loseAWrite("never-arrives");
+      await loseAWrite("never-arrives", "1998-03-06");
       expect(await chat.press("check-again")).toEqual(WAITING);
       expect(await planned?.start()).toEqual({ status: "refused", reason: "gone" });
       expect(state()).toEqual(WAITING);
@@ -348,6 +351,169 @@ describe("a write that intervals.icu may still get", () => {
       await lookAtStart();
       expect(state()).toEqual(NOT_SENT);
       expect(chat.calendar.tried).toHaveLength(1);
+    });
+  });
+
+  describe("after Dismiss, the same request again", () => {
+    const ask = async (change = ride()) => {
+      const turnId = `turn-${++asked}`;
+      const made = await chat.prepare({ kind: "complete", changes: [change] }, turnId);
+      expect(made.kind).toBe("prepared");
+      await chat.settle(turnId, "commit");
+    };
+    let asked = 10;
+    const dismissed = async (fate?: "never-arrives") => {
+      await loseAWrite(fate);
+      later(4_000);
+      await chat.press("dismiss");
+      expect(results()).toEqual([["canceled", "unknown"]]);
+    };
+    const LATE_IS_THERE = {
+      kind: "ready",
+      note: "day-changed",
+      newOnDay: [{ date: "1998-03-05", name: "Steady 50" }],
+    };
+
+    it("waits for the late write, and shows it before a second one is sent", async () => {
+      await dismissed();
+      later(20_000);
+      await ask();
+      later(5_000);
+      expect(await chat.press("send")).toEqual(WAITING);
+      expect(chat.planned()?.inMs).toBe(WAIT_MS - 29_000);
+      chat.calendar.deliverLateWrites();
+      expect(await chat.plannedLook()).toMatchObject(LATE_IS_THERE);
+      expect(chat.calendar.tried).toHaveLength(1);
+      expect(await chat.press("send")).toBe("decided");
+      expect(chat.calendar.events()).toHaveLength(2);
+    });
+
+    it("sends it once when the first write never arrives", async () => {
+      await dismissed("never-arrives");
+      await ask();
+      expect(await chat.press("send")).toEqual(WAITING);
+      expect(await chat.plannedLook()).toBe("decided");
+      expect(chat.calendar.events()).toHaveLength(1);
+    });
+
+    it("shows a late workout also when it came before the new card", async () => {
+      await dismissed();
+      chat.calendar.deliverLateWrites();
+      await ask();
+      await chat.press("send");
+      expect(await chat.plannedLook()).toMatchObject(LATE_IS_THERE);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
+    it("shows a late workout also when the card was made with no network, long after", async () => {
+      await dismissed();
+      chat.calendar.deliverLateWrites();
+      chat.calendar.now.online = false;
+      later(WAIT_MS);
+      await ask();
+      chat.calendar.now.online = true;
+      expect(await chat.press("send")).toMatchObject(LATE_IS_THERE);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
+    it("the time and the day hold after a restart, and nothing goes by itself", async () => {
+      await dismissed();
+      await chat.restart();
+      await ask();
+      later(10_000);
+      expect(await chat.press("send")).toEqual(WAITING);
+      await chat.restart();
+      expect(state()).toEqual({ kind: "ready", note: "none" });
+      expect(await chat.press("send")).toEqual(WAITING);
+      expect(chat.planned()?.inMs).toBe(WAIT_MS - 14_000);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
+    it("starts the time again when the clock went back", async () => {
+      await dismissed("never-arrives");
+      await ask();
+      later(-3_600_000);
+      expect(await chat.press("send")).toEqual(WAITING);
+      expect(chat.planned()?.inMs).toBe(WAIT_MS);
+      expect(await chat.plannedLook()).toBe("decided");
+    });
+
+    it("another account does not wait, and the first one still shows its late workout", async () => {
+      await dismissed();
+      chat.calendar.deliverLateWrites();
+      chat.calendar.now.account = SECOND_ACCOUNT;
+      await ask();
+      expect(await chat.press("send")).toBe("decided");
+      chat.calendar.now.account = "i1001";
+      await ask();
+      expect(await chat.press("send")).toEqual(WAITING);
+      expect(await chat.plannedLook()).toMatchObject(LATE_IS_THERE);
+    });
+
+    it("another day does not wait", async () => {
+      await dismissed();
+      await ask(ride({ date: "1998-03-06" }));
+      expect(await chat.press("send")).toBe("decided");
+      expect(chat.calendar.tried).toHaveLength(2);
+    });
+
+    it("while it waits, Dismiss works and the Coach cannot change the card", async () => {
+      await dismissed();
+      await ask();
+      await chat.press("send");
+      const { setId, revision } = chat.view();
+      const replace = { kind: "replace", base: { setId, revision }, changes: [ride()] } as const;
+      expect(await chat.prepare(replace, "turn-replace")).toMatchObject({ kind: "refused" });
+      expect(await chat.press("send")).toBe("gone");
+      const planned = chat.planned();
+      expect(await chat.press("dismiss")).toBe("decided");
+      expect(await planned?.start()).toEqual({ status: "refused", reason: "gone" });
+      expect(results().at(-1)).toEqual(["canceled", "not-tried"]);
+      await ask();
+      expect(await chat.press("send")).toMatchObject(WAITING);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
+    it("waits also when Delete history closed the first card", async () => {
+      await loseAWrite();
+      await chat.set().posted(chat.view().setId, chat.now.ms, null);
+      await chat.set().closePostedBefore(Number.MAX_SAFE_INTEGER);
+      await ask();
+      expect(await chat.press("send")).toEqual(WAITING);
+      chat.calendar.deliverLateWrites();
+      expect(await chat.plannedLook()).toMatchObject(LATE_IS_THERE);
+    });
+
+    it("waits also for the rest of a set that had its own lost answer", async () => {
+      await dismissed("never-arrives");
+      const turnId = "turn-two";
+      const changes = [ride({ date: "1998-03-06" }), ride()];
+      await chat.prepare({ kind: "complete", changes }, turnId);
+      await chat.settle(turnId, "commit");
+      expect(await chat.press("send")).toEqual(WAITING);
+      chat.calendar.nextWrites("lose-the-answer");
+      expect(await chat.plannedLook()).toEqual(UNSURE);
+      expect(await chat.press("check-again")).toBe("decided");
+      expect(chat.calendar.events()).toHaveLength(2);
+    });
+
+    it("waits also before it changes the same workout again", async () => {
+      const { id } = chat.calendar.add({
+        category: "WORKOUT",
+        name: "Tempo",
+        startDateLocal: "1998-03-05T00:00:00",
+        tags: [COACH_EVENT_TAG],
+      });
+      const rename = (name: string) => [{ kind: "edit" as const, eventId: id, patch: { name } }];
+      await chat.commit(rename("Easy"));
+      chat.calendar.nextWrites("arrives-late");
+      await chat.press("send");
+      await chat.press("dismiss");
+      await chat.prepare({ kind: "complete", changes: rename("Hard") }, "turn-hard");
+      await chat.settle("turn-hard", "commit");
+      expect(await chat.press("send")).toEqual(WAITING);
+      chat.calendar.deliverLateWrites();
+      expect(await chat.plannedLook()).toMatchObject({ kind: "ready", note: "changed" });
     });
   });
 
