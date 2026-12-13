@@ -260,76 +260,28 @@ test.describe("Key failure notices: OpenRouter billing with an unreadable credit
   });
 });
 
-function conversation(page: Page): Locator {
-  return page.getByRole("log", { name: "Coach conversation" });
-}
-
-function keyNotice(page: Page): Locator {
-  return page.locator("[data-key-notice]");
-}
-
-async function connectKeyInCoach(page: Page, provider: ProviderId, key: string): Promise<void> {
-  const card = page.locator('[data-coach-card="setup"]');
-  await card.getByRole("button", { name: "Choose AI", exact: true }).click();
-  await card.getByRole("button", { name: "Use an API key instead", exact: true }).click();
-  const panel = card.locator('[data-setup-panel="api-key"]');
-  await panel.locator("#onboarding-llm-provider-coach").click();
-  await page.getByRole("option", { name: PROVIDERS[provider].name, exact: true }).click();
-  await panel.locator(`#credential-${provider}-coach`).fill(key);
-  await panel.locator("button", { hasText: /^Save$/u }).click();
-  await expect(card).toHaveCount(0, { timeout: 30_000 });
-}
-
-async function send(page: Page, text: string): Promise<void> {
-  const composer = page.locator("#message");
-  await composer.fill(text);
-  await composer.press("Enter");
-}
-
-async function expectHeldWithCard(
-  page: Page,
-  provider: ProviderId,
-  kind: "auth" | "billing" | "model",
-  text: string,
-  fixes: readonly string[],
-): Promise<void> {
-  const notice = keyNotice(page);
-  await expect(notice, "Board 5: the key notice sits above the message box").toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(notice).toHaveAttribute("data-key-notice", kind);
-  await expect(notice).toContainText(text);
-  await expect(
-    notice.locator(":scope > span:last-child > *"),
-    "Board 5b fixes for this kind",
-  ).toHaveText(fixes.map((fix) => new RegExp(`^${fix}`, "u")));
-  const log = conversation(page);
-  await expect(log.getByText(QUESTION, { exact: true }), "the message shows once").toHaveCount(1);
-  await expect(log.getByText(HELD_CAPTION), "the message visibly waits").toBeVisible();
-  await expect(
-    log.getByText(`Coach AI: ${PROVIDERS[provider].name} key not working`),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry message", exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-coach-card="rides-chip"]')).toHaveCount(0);
-  await expect(page.locator("[data-starter-prompts]"), "no Slice 6 starters").toHaveCount(0);
-}
-
 test.describe("The sign-in from the key notice", () => {
+  test.use({ newChat: true });
+
   test("a sign-in started from the key notice shows its progress in the reply", async ({
     openOnCoach,
   }) => {
     const { page, authorizeLog } = openOnCoach;
-    await connectKeyInCoach(page, "deepseek", STUB_KEY);
+    const chat = newChatPage(page);
+    await connectKey(page, "deepseek", STUB_KEY);
     openOnCoach.failRequests(() => STUB_FAILURES.rejectedKey);
-    await send(page, QUESTION);
-    await expectHeldWithCard(page, "deepseek", "auth", "DeepSeek didn’t accept this key.", [
+    await chat.say(QUESTION);
+    await expectHeld(chat, "DeepSeek didn’t accept this key.", [
       "Sign in free with OpenRouter",
       "Edit key",
     ]);
+    const line = chat.log.locator('[data-coach-card-receipt="setup-ai"]');
+    await expect(line).toHaveText("Coach AI: DeepSeek key not working");
+    await expect(line).toHaveAttribute("data-receipt-state", "key-failed");
+    await expect(page.locator('[data-coach-card="rides-chip"]')).toHaveCount(0);
+    await expect(page.locator("[data-starter-prompts]"), "no Slice 6 starters").toHaveCount(0);
 
-    await keyNotice(page)
-      .getByRole("button", { name: /^Sign in free with OpenRouter/u })
-      .click();
+    await chat.notice.getByRole("button", { name: /^Sign in free with OpenRouter/u }).click();
     const reply = page.locator('[data-coach-card="ai-needed"]');
     await expect(reply.getByText("Waiting for browser…"), "Board 3c in the reply").toBeVisible({
       timeout: 15_000,
@@ -338,7 +290,7 @@ test.describe("The sign-in from the key notice", () => {
       reply.getByText("Finish signing in with OpenRouter in your browser to get my reply."),
     ).toBeVisible();
     await expect(reply.getByRole("button", { name: "Cancel sign-in", exact: true })).toBeVisible();
-    await expect(conversation(page).getByText(QUESTION, { exact: true })).toHaveCount(1);
+    await expect(chat.athleteMessages).toHaveCount(1);
     await expect
       .poll(async () => (await openOnCoach.openedExternalUrls()).length, {
         message: `one sign-in page opened (${authorizeLog})`,
@@ -348,7 +300,8 @@ test.describe("The sign-in from the key notice", () => {
 
     await reply.getByRole("button", { name: "Cancel sign-in", exact: true }).click();
     await expect(reply).toHaveCount(0);
-    await expect(keyNotice(page)).toHaveAttribute("data-key-notice", "auth");
-    await expect(conversation(page).getByText(HELD_CAPTION)).toBeVisible();
+    await expect(chat.notice).toHaveAttribute("data-chat-notice", "key");
+    await expect(chat.notice).toContainText("DeepSeek didn’t accept this key.");
+    await expect(chat.log.getByText(HELD_CAPTION)).toBeVisible();
   });
 });

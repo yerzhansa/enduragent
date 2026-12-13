@@ -206,7 +206,7 @@ test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
   });
 });
 
-test.describe("Pages with no AI: Plan creation and starters (ADR-0095 Slice 6)", () => {
+test.describe("Pages with no AI: Plan creation (ADR-0095 Slice 6)", () => {
   test("Calendar works with no AI, and Start a Plan in Chat reaches an active Plan", async ({
     openOnCoach,
   }) => {
@@ -257,6 +257,10 @@ test.describe("Pages with no AI: Plan creation and starters (ADR-0095 Slice 6)",
     await openOnCoach.shot("plan-limits-waiting");
     expect(modelRequests, "no model call without an AI").toHaveLength(0);
   });
+});
+
+test.describe("Pages with no AI: starters (ADR-0095 Slice 6)", () => {
+  test.use({ newChat: true });
 
   test("starter prompts follow training data and send once through the chat queue", async ({
     openOnCoach,

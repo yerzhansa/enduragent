@@ -129,6 +129,8 @@ test.describe("Coach opens with no setup gate", () => {
 });
 
 test.describe("Coach opens with no setup gate: rides chip", () => {
+  test.use({ newChat: true });
+
   test("disconnecting in Settings brings back only the missing row", async ({ openOnCoach }) => {
     const { page } = openOnCoach;
     const shell = page.locator("[data-shell]");
