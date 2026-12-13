@@ -38,17 +38,13 @@ import {
 } from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
-import { projectPendingChangeCheck } from "./plan-change-operations.js";
 import {
   insideTransaction,
   readPlanChangesPaused,
   projectTodayChoice,
   readClosedPlanOccupiesToday,
 } from "./plan-change-preview.js";
-import { markKeptEdits } from "./plan-change-kept-edits.js";
 import { createPlanChangeReader, decidedPlanChange } from "./plan-change-read.js";
-import { projectPlanChanges } from "./plan-change-undo.js";
-import { withReceipts } from "./plan-change-receipts.js";
 
 export interface PlanLibraryOperations {
   "plan.list"(request: ListPlansParams): Promise<ListPlansResult>;
@@ -71,7 +67,6 @@ async function readConversationErasedChangeIds(
 
 export function createPlanLibraryOperations(input: {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
-  readonly lightPlanList: boolean;
   readonly repository: PlanCreationRepository;
   readonly identity: Pick<AuthoredIdentity, "newUlid">;
   readonly crypto: Crypto;
@@ -161,24 +156,13 @@ export function createPlanLibraryOperations(input: {
     store: ReturnType<typeof insideTransaction>,
     planId: string | null,
   ): Promise<Pick<ListPlansResult, "decided"> & { readonly changes: readonly unknown[] }> => {
-    if (input.lightPlanList) {
-      const listed = planId === null ? [] : await readPlanChanges(store, changesIn(store), planId);
-      return {
-        changes: listed.filter(({ status }) => status === "pending"),
-        decided: listed.flatMap((change) =>
-          "changedWorkouts" in change ? [decidedPlanChange(change)] : [],
-        ),
-      };
-    }
-    if (planId === null) return { changes: [] };
-    const day = { todayDateKey: todayDateKey(), timezone: timezone() };
-    const changes = await projectPlanChanges({
-      repository: changesIn(store),
-      store,
-      planId,
-      ...day,
-    });
-    return { changes: withReceipts(await markKeptEdits(store, planId, changes), day) };
+    const listed = planId === null ? [] : await readPlanChanges(store, changesIn(store), planId);
+    return {
+      changes: listed.filter(({ status }) => status === "pending"),
+      decided: listed.flatMap((change) =>
+        "changedWorkouts" in change ? [decidedPlanChange(change)] : [],
+      ),
+    };
   };
   return {
     async "plan.list"(request) {
@@ -265,10 +249,6 @@ export function createPlanLibraryOperations(input: {
                     createPlanWorkoutMatchRepository(transactionStore).readSyncStatus(),
                   now,
                 }),
-          pendingChangeCheck:
-            active === null
-              ? null
-              : await projectPendingChangeCheck(transactionStore, active.planId),
           ...(await changesOf(transactionStore, active?.planId ?? null)),
           closed: summaries.filter((plan) => plan.status === "closed"),
         });

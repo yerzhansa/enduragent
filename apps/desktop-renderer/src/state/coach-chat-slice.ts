@@ -21,22 +21,38 @@ export interface CoachChatActions {
   moveOldMessages(): void;
 }
 
+export interface ComposerPrefill {
+  readonly text: string;
+  readonly revision: number;
+}
+
 export interface CoachChatSlice {
   readonly coachChat: ChatSurface;
   readonly coachChatActions: CoachChatActions | null;
+  readonly composerPrefill: ComposerPrefill | null;
   showCoachChat: (change: Partial<ChatSurface>) => void;
   bindCoachChatActions: (actions: CoachChatActions | null) => void;
+  requestComposerPrefill: (text: string) => void;
+  clearComposerPrefill: (revision: number) => void;
 }
 
 export const createCoachChatSlice: StateCreator<EnduragentState, [], [], CoachChatSlice> = (
   set,
+  get,
 ) => ({
   coachChat: EMPTY_CHAT,
   coachChatActions: null,
+  composerPrefill: null,
   showCoachChat(change) {
     set((state) => ({ coachChat: { ...state.coachChat, ...change } }));
   },
   bindCoachChatActions(actions) {
     set({ coachChatActions: actions });
+  },
+  requestComposerPrefill(text) {
+    set({ composerPrefill: { text, revision: (get().composerPrefill?.revision ?? 0) + 1 } });
+  },
+  clearComposerPrefill(revision) {
+    if (get().composerPrefill?.revision === revision) set({ composerPrefill: null });
   },
 });

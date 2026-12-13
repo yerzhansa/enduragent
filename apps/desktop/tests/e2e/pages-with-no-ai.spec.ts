@@ -48,16 +48,6 @@ async function top(locator: Locator): Promise<number> {
   return box.y;
 }
 
-async function sendWaiting(page: Page): Promise<void> {
-  const composer = page.locator("#message");
-  await composer.fill(WAITING_TEXT);
-  await composer.press("Enter");
-  await expect(page.locator("[data-waiting-message]"), "the message waits").toContainText(
-    WAITING_TEXT,
-  );
-  await expect(aiNeededCard(page)).toBeVisible();
-}
-
 async function sendWaitingInNewChat(page: Page): Promise<void> {
   const chat = newChatPage(page);
   await chat.say(WAITING_TEXT);
@@ -129,8 +119,6 @@ async function addRecentRide(
 }
 
 test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
-  test.use({ newChat: true });
-
   test("Activity review asks for an AI only in the verdict, and Choose AI opens the Coach picker", async ({
     openOnCoach,
   }) => {
@@ -250,7 +238,7 @@ test.describe("Pages with no AI: Plan creation (ADR-0095 Slice 6)", () => {
     test.setTimeout(150_000);
     const { page, modelRequests } = openOnCoach;
     await addRecentRide(page, openOnCoach);
-    await sendWaiting(page);
+    await sendWaitingInNewChat(page);
 
     const limits = await startPlanToLimits(page);
     await expectLimitsPointBelow(limits, aiNeededCard(page));
@@ -260,8 +248,6 @@ test.describe("Pages with no AI: Plan creation (ADR-0095 Slice 6)", () => {
 });
 
 test.describe("Pages with no AI: starters (ADR-0095 Slice 6)", () => {
-  test.use({ newChat: true });
-
   test("starter prompts follow training data and send once through the chat queue", async ({
     openOnCoach,
   }) => {

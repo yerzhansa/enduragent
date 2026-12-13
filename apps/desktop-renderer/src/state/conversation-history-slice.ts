@@ -14,7 +14,6 @@ export type ConversationHistorySummary =
 
 export type ConversationHistoryResult =
   | "deleted"
-  | "busy"
   | "migration-incomplete"
   | "failed"
   | DeleteHistoryRefusal;
@@ -42,17 +41,6 @@ export interface ConversationHistorySlice {
   readonly conversationHistoryActions: ConversationHistoryActions | null;
   setConversationHistory: (next: ConversationHistoryState) => void;
   bindConversationHistoryActions: (actions: ConversationHistoryActions | null) => void;
-}
-
-export function conversationTurnBusy({
-  chat,
-  conversationHistory: { summary },
-}: Pick<EnduragentState, "chat" | "conversationHistory">): boolean {
-  const coachNamesTheReason = summary.status === "ready" && summary.refusal !== undefined;
-  return (
-    !coachNamesTheReason &&
-    (chat.status !== "idle" || chat.queued.length > 0 || chat.retryRequired != null)
-  );
 }
 
 export const createConversationHistorySlice: StateCreator<

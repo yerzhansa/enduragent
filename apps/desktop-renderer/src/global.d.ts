@@ -10,12 +10,6 @@ interface EnduragentAuth {
   getTimelinePage(
     input: import("@enduragent/coach-contract").GetTimelinePageRpcParams,
   ): Promise<import("@enduragent/coach-contract").GetTimelinePageRpcResult>;
-  searchTimeline(
-    input: import("@enduragent/coach-contract").SearchTimelineRpcParams,
-  ): Promise<import("@enduragent/coach-contract").SearchTimelineRpcResult>;
-  listTimelineDays(
-    input: import("@enduragent/coach-contract").ListTimelineDaysRpcParams,
-  ): Promise<import("@enduragent/coach-contract").ListTimelineDaysRpcResult>;
   answerCoachCard(
     input: import("@enduragent/coach-contract").AnswerCoachCardRpcParams,
   ): Promise<import("@enduragent/coach-contract").AnswerCoachCardRpcResult>;

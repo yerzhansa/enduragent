@@ -6,6 +6,7 @@ import { createPlanChangeInReply } from "../src/desktop-chat/plan-change-in-repl
 import { createPlanChangePreview } from "../src/plan-change-preview.js";
 import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { desktopChatPorts } from "./helpers/desktop-chat-ports.js";
+import { listWithEveryChange } from "./helpers/every-change.js";
 import { firstState, openOldDesktopHome } from "./helpers/old-desktop-homes.js";
 import { planWithChanges } from "./helpers/plan-with-changes.js";
 import { openCoach, type Reply } from "./helpers/record-old-desktop-home.js";
@@ -44,13 +45,12 @@ async function checkPlanChange({ options }: Request, messages = 1): Promise<Plan
 
 async function coachWithPlan(
   answer: (request: Request) => Promise<unknown>,
-  newChat = "1",
   runCheck: (check: () => Promise<PlanChangeCheckResult>) => Promise<PlanChangeCheckResult> = (
     check,
   ) => check(),
 ) {
   const results: PlanChangeCheckResult[] = [];
-  const old = await openOldDesktopHome("plan-check", newChat, {
+  const old = await openOldDesktopHome("plan-check", {
     reply: async (request) => {
       if (request.options.caller === "intent-translation")
         return JSON.stringify(await answer(request));
@@ -79,7 +79,6 @@ async function coachWithPlan(
   const restart = async () => {
     await old.quit();
     const coach = await openCoach(old.home, async () => "Hello.", {
-      env: { ENDURAGENT_NEW_CHAT: "1" },
       now: () => Date.parse("1998-03-03T11:00:00.000Z"),
     });
     const desktop = coach.desktopChat?.({
@@ -135,7 +134,6 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
     const beforeCheck = held();
     const coach = await coachWithPlan(
       async () => SHORTER,
-      "1",
       async (check) => {
         beforeCheck.entered();
         await beforeCheck.released;
@@ -169,7 +167,6 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
         await check.released;
         return SHORTER;
       },
-      "1",
       async (run) => {
         run().catch(() => undefined);
         await check.reached;
@@ -185,7 +182,7 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
   });
 
   it("after a restart, the answer to a question is checked with the request, in the athlete's words", async () => {
-    const old = await openOldDesktopHome("plan-check", "1", {
+    const old = await openOldDesktopHome("plan-check", {
       reply: async () => "How long should the longest ride be?",
     });
     onTestFinished(old.close);
@@ -203,7 +200,6 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
       return "I looked at your Plan.";
     };
     const coach = await openCoach(old.home, reply, {
-      env: { ENDURAGENT_NEW_CHAT: "1" },
       now: () => Date.parse("1998-03-03T11:00:00.000Z"),
     });
     const desktop = coach.desktopChat?.({
@@ -247,16 +243,6 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
     await coach.talk("Keep every ride under half an hour").reply;
     expect(coach.results).toMatchObject([{ status: "card" }]);
     expect((await coach.state()).plan?.pending).toHaveLength(1);
-  });
-
-  it("with the switch off, the window starts the check after the reply, as today", async () => {
-    const coach = await coachWithPlan(async () => SHORTER, "0");
-    const turn = coach.talk("Keep every ride under half an hour");
-    await turn.reply;
-
-    expect(coach.results).toEqual([{ status: "requested" }]);
-    expect(turn.events).toContain("plan-change-requested");
-    expect((await coach.coach.operations["plan.list"]?.({}))?.changes).toEqual([]);
   });
 });
 
@@ -332,7 +318,7 @@ describe("the check of a Plan change in a reply", () => {
       say: (turnId: string, text: string, messages: number) =>
         port.check({ turnId, text, messages, signal: new AbortController().signal, budget }),
       changeIds: async () =>
-        (await plan.creation["plan.list"]({})).changes.map(({ changeId, status }) => [
+        (await listWithEveryChange(plan.creation)).changes.map(({ changeId, status }) => [
           changeId,
           status,
         ]),
@@ -551,71 +537,6 @@ describe("the check of a Plan change in a reply", () => {
 
     expect(await t.check("turn-1")).toMatchObject({ status: "one-at-a-time" });
     expect(await t.changeIds()).toEqual([[calendar, "pending"]]);
-  });
-
-  it("a check that the old Chat started keeps running and gets its own answer", async () => {
-    const answer = held();
-    const t = await replies(
-      [SHORTER, SHORTER],
-      answer.released.then(() => SHORTER),
-    );
-    const request = {
-      commandId: "old-chat-check",
-      planId: t.planId,
-      expectedVersion: await t.version(),
-      request: { kind: "text", text: "Rides under half an hour" },
-    } as const;
-    const started = held();
-    const oldChat = t.changes["plan_change.preview"](request, () => started.entered());
-    await started.reached;
-
-    const busy = { status: "one-at-a-time", waitingTitle: "Rides under half an hour" };
-    expect(await t.check("turn-1")).toEqual(busy);
-    answer.release();
-    expect(await oldChat).toMatchObject({ status: "checked", pendingCheck: { state: "ready" } });
-    expect(await t.changeIds()).toEqual([]);
-  });
-
-  it("a check of the old Chat that waits for the athlete's confirmation is cleared by the card of the reply", async () => {
-    const t = await replies([SHORTER], Promise.resolve(SHORTER));
-    await t.changes["plan_change.preview"]({
-      commandId: "old-chat-check",
-      planId: t.planId,
-      expectedVersion: await t.version(),
-      request: { kind: "text", text: "Rides under half an hour" },
-    });
-    const waiting = async () => (await t.creation["plan.list"]({})).pendingChangeCheck;
-    expect(await waiting()).toMatchObject({ state: "ready" });
-
-    expect(await t.check("turn-1")).toMatchObject({ status: "card" });
-    expect(await waiting()).toBeNull();
-  });
-
-  it("a check that the old Chat starts during the check of the reply also gets its own answer", async () => {
-    const answer = held();
-    const t = await replies(
-      [SHORTER],
-      answer.released.then(() => SHORTER),
-    );
-    const started = held();
-    let oldChat: Promise<unknown> | undefined;
-    t.beforeAnswer.run = async () => {
-      oldChat = t.changes["plan_change.preview"](
-        {
-          commandId: "old-chat-check",
-          planId: t.planId,
-          expectedVersion: 1,
-          request: { kind: "text", text: "Rides under half an hour" },
-        },
-        () => started.entered(),
-      );
-      await started.reached;
-    };
-
-    expect(await t.check("turn-1")).toMatchObject({ status: "one-at-a-time" });
-    answer.release();
-    expect(await oldChat).toMatchObject({ status: "checked", pendingCheck: { state: "ready" } });
-    expect(await t.changeIds()).toEqual([]);
   });
 
   it.each(["apply", "cancel"] as const)(

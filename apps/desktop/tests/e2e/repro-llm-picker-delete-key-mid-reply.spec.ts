@@ -7,10 +7,10 @@ import {
 } from "../helpers/desktop-fixture.js";
 import { coachSetupCard, connectApiKeyInCoach, expectOpenOnCoach } from "../helpers/coach-setup.js";
 import { recordScreencast } from "../helpers/screencast.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 
 const TOKEN = "d".repeat(43);
 const ANTHROPIC_KEY = `sk-ant-api03-${"0".repeat(80)}`;
-const TURN_ID = "turn-repro-llm-picker-delete";
 const NOT_DELETED = "The coach could not stop using this credential safely. It was not deleted.";
 const RELOAD_NOTICE = "Saved credential status needs to be reloaded before setup can continue.";
 
@@ -24,17 +24,6 @@ interface LlmRuntimeRequest {
   readonly model?: string;
   readonly api_key?: string;
   readonly clear_credential?: boolean;
-}
-
-interface QueuedMessage {
-  readonly queuedMessageId: string;
-  readonly messageId: string;
-  readonly submissionId: string;
-  readonly attachmentIds: readonly string[];
-  readonly text: string;
-  readonly kind: "ordinary" | "slash-command";
-  readonly position: number;
-  readonly restored: false;
 }
 
 function response(value: unknown): readonly string[] {
@@ -78,47 +67,35 @@ class ScriptedCoach {
   readonly llmRequests: LlmRuntimeRequest[] = [];
   readonly unexpected: string[] = [];
   private llm = { provider: "anthropic", model: "claude-sonnet-5", configured: false };
-  private revision = 0;
-  private queued: QueuedMessage[] = [];
-  private hasSession = false;
   private releaseReply: (() => void) | undefined;
   replyStreaming = false;
 
+  readonly feed = createNewChatFeed();
+
+  constructor() {
+    this.feed.answer((action) => {
+      if (action.kind !== "send") return undefined;
+      const message = { messageId: action.submissionId, text: action.text, attachments: [] };
+      this.feed.startReply([message], "Here is your plan for");
+      this.replyStreaming = true;
+      this.releaseReply = () => {
+        this.replyStreaming = false;
+        this.feed.finishReply("Here is your plan for the week.");
+      };
+      return { status: "accepted" };
+    });
+  }
+
   release(): void {
     this.releaseReply?.();
+    this.releaseReply = undefined;
   }
 
   get credentialConfigured(): boolean {
     return this.llm.configured;
   }
 
-  private snapshot() {
-    return { schemaVersion: 1 as const, revision: this.revision, items: this.queued };
-  }
-
   readonly script: DesktopFixtureScript = {
-    onStreamRequest: async (value, emitFrame) => {
-      const request = value as ScriptRequest;
-      if (request.method !== "resumeChatQueue") {
-        this.unexpected.push(`stream:${request.method}`);
-        throw new Error(`Unexpected streamed Coach request: ${request.method}`);
-      }
-      this.hasSession = true;
-      emitFrame(JSON.stringify({ type: "turn-start", turnId: TURN_ID, chatId: "desktop" }));
-      emitFrame(
-        JSON.stringify({ type: "text_delta", turnId: TURN_ID, delta: "Here is your plan for" }),
-      );
-      this.replyStreaming = true;
-      await new Promise<void>((resolve) => {
-        this.releaseReply = resolve;
-      });
-      this.replyStreaming = false;
-      const text = "Here is your plan for the week.";
-      emitFrame(JSON.stringify({ type: "final-text", turnId: TURN_ID, text }));
-      this.queued = [];
-      this.revision += 1;
-      return JSON.stringify({ snapshot: this.snapshot(), response: { text } });
-    },
     onRequest: async (value) => {
       const request = value as ScriptRequest;
       switch (request.method) {
@@ -132,8 +109,6 @@ class ScriptedCoach {
           return response({ value: "metric", source: "default" });
         case "setUnitsPreference":
           return response({ value: "metric", source: "cycling" });
-        case "getChatQueue":
-          return response(this.snapshot());
         case "getChatAttachmentComposer":
         case "saveChatAttachmentDraftText":
         case "removeChatAttachment":
@@ -141,27 +116,6 @@ class ScriptedCoach {
         case "selectChatAttachmentWorkout":
         case "clearChatAttachmentDraft":
           return response(emptyAttachmentComposer);
-        case "enqueueChatMessage": {
-          const params = request.params as { submissionId: string; text: string };
-          if (!this.queued.some((item) => item.submissionId === params.submissionId)) {
-            this.revision += 1;
-            this.queued.push({
-              queuedMessageId: `queued-${this.revision}`,
-              messageId: `message-${this.revision}`,
-              submissionId: params.submissionId,
-              attachmentIds: [],
-              text: params.text,
-              kind: "ordinary",
-              position: this.queued.length,
-              restored: false,
-            });
-          }
-          return response(this.snapshot());
-        }
-        case "stopChat":
-          return response({ stopped: false });
-        case "hasSession":
-          return response({ hasSession: this.hasSession });
         case "getCoachDecision":
           return response({ decision: null });
         case "getTimelinePage":
@@ -279,6 +233,7 @@ const test = base.extend<{ desktop: Desktop }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
+        chatFeed: coach.feed,
         token: TOKEN,
         width: 1180,
         height: 820,
@@ -343,7 +298,7 @@ test("deleting the active AI key while the coach replies keeps the key and never
   await expect(coachSetupCard(page)).toHaveCount(0);
   await expect(shell).toHaveAttribute("data-shell", "app");
 
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const box = page.getByRole("textbox", { name: "Message your coach" });
   await box.fill("Build me a training plan for next month.");
   await box.press("Enter");
   await expect(page.getByText("Here is your plan for", { exact: true })).toBeVisible();

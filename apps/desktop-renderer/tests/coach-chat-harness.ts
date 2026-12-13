@@ -32,6 +32,8 @@ export const EMPTY_CHAT_STATE: ChatState = {
   unread: [],
 };
 
+export const OPEN_CHAT: ChatSurface = { ...EMPTY_CHAT, link: "open", state: EMPTY_CHAT_STATE };
+
 export function chatState(values: Partial<ChatState> = {}): ChatState {
   return { ...EMPTY_CHAT_STATE, ...values };
 }

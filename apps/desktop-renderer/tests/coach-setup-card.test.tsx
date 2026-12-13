@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OnboardingSurfaceState } from "../src/onboarding/controller";
-import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
+import { EMPTY_CHAT } from "../src/coach-chat/state";
 import {
   coachSetup,
   intervalsConnectedNow,
@@ -11,7 +11,8 @@ import {
 } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { USAGE_SURFACE_START } from "../src/state/usage-slice";
-import { renderTimeline } from "./coach-cards-harness";
+import { ChatView } from "../src/ui/coach-chat/ChatView";
+import { OPEN_CHAT } from "./coach-chat-harness";
 import { CoachSetupCard } from "../src/ui/onboarding/CoachSetupCard";
 import { renderLocalized } from "./language-harness";
 import {
@@ -358,7 +359,7 @@ describe("Coach timeline setup surfaces", () => {
     globalThis.localStorage.removeItem(RIDES_CHIP_DISMISSED_KEY);
     resetOnboardingStore();
     useEnduragentStore.setState({
-      chat: EMPTY_CHAT_SURFACE,
+      coachChat: EMPTY_CHAT,
       coachSetupConnectedAt: { ai: null, training: null },
       ridesChipDismissed: false,
     });
@@ -367,11 +368,11 @@ describe("Coach timeline setup surfaces", () => {
   it("never shows the Setup card and the rides chip together", () => {
     useEnduragentStore.setState({
       activeView: "chat",
-      chat: EMPTY_CHAT_SURFACE,
+      coachChat: OPEN_CHAT,
       onboarding: noAi,
       ridesChipDismissed: false,
     });
-    renderTimeline();
+    renderLocalized(<ChatView />);
     expect(document.querySelector('[data-coach-card="setup"]')).not.toBeNull();
     expect(document.querySelector('[data-coach-card="rides-chip"]')).toBeNull();
 
@@ -389,10 +390,10 @@ describe("Coach timeline setup surfaces", () => {
   it("brings back only the missing row when the AI is disconnected", () => {
     useEnduragentStore.setState({
       activeView: "chat",
-      chat: EMPTY_CHAT_SURFACE,
+      coachChat: OPEN_CHAT,
       onboarding: { ...READY_ONBOARDING, open: true },
     });
-    renderTimeline();
+    renderLocalized(<ChatView />);
     expect(document.querySelector('[data-coach-card="setup"]')).toBeNull();
 
     setOnboarding({
@@ -412,11 +413,11 @@ describe("Coach timeline setup surfaces", () => {
   it("brings the rides chip back when training data is disconnected", () => {
     useEnduragentStore.setState({
       activeView: "chat",
-      chat: EMPTY_CHAT_SURFACE,
+      coachChat: OPEN_CHAT,
       onboarding: { ...READY_ONBOARDING, open: true },
       ridesChipDismissed: true,
     });
-    renderTimeline();
+    renderLocalized(<ChatView />);
 
     setOnboarding({
       ...READY_ONBOARDING,
@@ -430,10 +431,10 @@ describe("Coach timeline setup surfaces", () => {
   it("drops the setup receipts when conversation history is deleted", () => {
     useEnduragentStore.setState({
       activeView: "chat",
-      chat: EMPTY_CHAT_SURFACE,
+      coachChat: OPEN_CHAT,
       onboarding: noAi,
     });
-    renderTimeline();
+    renderLocalized(<ChatView />);
     setOnboarding({
       ...noAi,
       configuration: { ...TEST_LLM_CONFIGURATION, active: TEST_LLM_CONFIGURATION.active },
@@ -453,7 +454,7 @@ describe("Coach timeline setup surfaces", () => {
     const user = userEvent.setup();
     useEnduragentStore.setState({
       activeView: "chat",
-      chat: EMPTY_CHAT_SURFACE,
+      coachChat: OPEN_CHAT,
       onboarding: {
         ...READY_ONBOARDING,
         open: true,
@@ -461,7 +462,7 @@ describe("Coach timeline setup surfaces", () => {
       },
       ridesChipDismissed: false,
     });
-    renderTimeline();
+    renderLocalized(<ChatView />);
 
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
 

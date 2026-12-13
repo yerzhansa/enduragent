@@ -91,8 +91,8 @@ describe("Plan library contract", () => {
       active: { ...active, todayChoice: null, supportingEventCandidates: [candidate] },
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
-      pendingChangeCheck: null,
     };
     expect(ListPlansResultSchema.parse(library)).toEqual(library);
     expect(
@@ -124,8 +124,8 @@ describe("Plan library contract", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
-      pendingChangeCheck: null,
     };
     expect(ListPlansParamsSchema.parse({})).toEqual({});
     expect(ListPlansResultSchema.parse(empty)).toEqual(empty);
@@ -151,8 +151,8 @@ describe("Plan library contract", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
-      pendingChangeCheck: null,
     };
     expect(LegacyPlanSummarySchema.parse(legacy)).toEqual(legacy);
     expect(ListPlansResultSchema.parse(library)).toEqual(library);
@@ -177,6 +177,7 @@ describe("Plan library contract", () => {
       active: { ...active, todayChoice: null, supportingEventCandidates: [] },
       closed: [],
       changes: [],
+      decided: [],
     };
     expect(ListPlansResultSchema.safeParse(library).success).toBe(false);
     for (const changesPaused of [
@@ -207,8 +208,8 @@ describe("Plan library contract", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
-      pendingChangeCheck: null,
     };
     expect(ListPlansResultSchema.safeParse(library).success).toBe(false);
     expect(ListPlansResultSchema.safeParse({ ...library, calendarConnected: "true" }).success).toBe(
@@ -241,8 +242,8 @@ describe("Plan library contract", () => {
         active: { ...active, todayChoice: null, supportingEventCandidates: [] },
         closed: [closed],
         changes: [],
+        decided: [],
         changesPaused: null,
-        pendingChangeCheck: null,
       };
       expect(ListPlansResultSchema.parse(library)).toEqual(library);
       expect(ListPlansResultSchema.safeParse({ ...library, active: closed }).success).toBe(false);

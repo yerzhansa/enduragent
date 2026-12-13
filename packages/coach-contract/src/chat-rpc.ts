@@ -1,16 +1,5 @@
 import { z } from "zod";
 import {
-  ChatQueueRunResultSchema,
-  ChatQueueSnapshotSchema,
-  DiscardQueuedTurnRequestSchema,
-  EnqueueChatMessageRequestSchema,
-  GetChatQueueRequestSchema,
-  RemoveQueuedChatMessageRequestSchema,
-  ResumeChatQueueRequestSchema,
-  RetryQueuedTurnRequestSchema,
-  RunQueuedCommandRequestSchema,
-} from "./chat-queue.js";
-import {
   AnswerCoachDecisionRpcParamsSchema,
   AnswerCoachDecisionRpcResultSchema,
   GetCoachDecisionRpcParamsSchema,
@@ -34,16 +23,6 @@ import {
 } from "./desktop-chat.js";
 import type { CoachEngine } from "./engine.js";
 
-export const CHAT_QUEUE_RPC_METHOD_NAMES = [
-  "enqueueChatMessage",
-  "getChatQueue",
-  "removeQueuedChatMessage",
-  "resumeChatQueue",
-  "runQueuedCommand",
-  "retryQueuedTurn",
-  "discardQueuedTurn",
-] as const;
-
 export const CHAT_DECISION_RPC_METHOD_NAMES = [
   "getCoachDecision",
   "answerCoachDecision",
@@ -53,13 +32,7 @@ export const CHAT_DECISION_RPC_METHOD_NAMES = [
 
 export const CHAT_FEED_RPC_METHOD_NAMES = ["chat.watch", "chat.act"] as const;
 
-export const CHAT_TURN_RPC_METHOD_NAMES = [
-  "resumeChatQueue",
-  "runQueuedCommand",
-  "retryQueuedTurn",
-  "answerCoachDecision",
-  "resumeCoachDecision",
-] as const;
+export const CHAT_TURN_RPC_METHOD_NAMES = ["answerCoachDecision", "resumeCoachDecision"] as const;
 
 export type ChatDecisionOperations = Partial<
   Pick<CoachEngine, (typeof CHAT_DECISION_RPC_METHOD_NAMES)[number]>
@@ -80,56 +53,6 @@ function chatMethod<
   Event extends z.ZodType,
 >(wireName: Name, requestSchema: Request, responseSchema: Response, eventSchema: Event) {
   return { wireName, requestSchema, responseSchema, eventSchema } as const;
-}
-
-export function chatQueueRpcRegistry<Turn extends z.ZodType, None extends z.ZodType>(
-  turnEvent: Turn,
-  noEvent: None,
-) {
-  return {
-    enqueueChatMessage: chatMethod(
-      "enqueueChatMessage",
-      EnqueueChatMessageRequestSchema,
-      ChatQueueSnapshotSchema,
-      noEvent,
-    ),
-    getChatQueue: chatMethod(
-      "getChatQueue",
-      GetChatQueueRequestSchema,
-      ChatQueueSnapshotSchema,
-      noEvent,
-    ),
-    removeQueuedChatMessage: chatMethod(
-      "removeQueuedChatMessage",
-      RemoveQueuedChatMessageRequestSchema,
-      ChatQueueSnapshotSchema,
-      noEvent,
-    ),
-    resumeChatQueue: chatMethod(
-      "resumeChatQueue",
-      ResumeChatQueueRequestSchema,
-      ChatQueueRunResultSchema,
-      turnEvent,
-    ),
-    runQueuedCommand: chatMethod(
-      "runQueuedCommand",
-      RunQueuedCommandRequestSchema,
-      ChatQueueRunResultSchema,
-      turnEvent,
-    ),
-    retryQueuedTurn: chatMethod(
-      "retryQueuedTurn",
-      RetryQueuedTurnRequestSchema,
-      ChatQueueRunResultSchema,
-      turnEvent,
-    ),
-    discardQueuedTurn: chatMethod(
-      "discardQueuedTurn",
-      DiscardQueuedTurnRequestSchema,
-      ChatQueueSnapshotSchema,
-      noEvent,
-    ),
-  } as const;
 }
 
 export function chatDecisionRpcRegistry<Turn extends z.ZodType, None extends z.ZodType>(

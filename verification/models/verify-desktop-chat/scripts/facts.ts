@@ -8,6 +8,8 @@ const CHAT = "packages/coach/src/desktop-chat";
 const TIMELINE = "packages/coach/src/coach-timeline";
 const QUEUE = "packages/core/src/agent";
 const ENGINE = "packages/engine/src";
+const SETS = "packages/core/src/workout-change-sets";
+const WINDOW = "apps/desktop-renderer/src/coach-chat";
 
 interface Fact {
   readonly file: string;
@@ -153,7 +155,12 @@ const FACTS: readonly Fact[] = [
     rules: ["count-the-changes", "tick-shows-a-gap"],
     sha: "a07932e5abf2",
   },
-  { file: `${CHAT}/feed.ts`, code: "createChatFeed", rules: ["tick-shows-a-gap"], sha: "c7f2e3831911" },
+  {
+    file: `${CHAT}/feed.ts`,
+    code: "createChatFeed",
+    rules: ["tick-shows-a-gap"],
+    sha: "c7f2e3831911",
+  },
   {
     file: `${CHAT}/wire.ts`,
     code: "createDesktopChat",
@@ -196,7 +203,12 @@ const FACTS: readonly Fact[] = [
     rules: ["first-answer-counts"],
     sha: "0169e89ef1f7",
   },
-  { file: `${QUEUE}/chat-queue-record.ts`, code: "claimNext", rules: ["go-in-order"], sha: "fba481ba5154" },
+  {
+    file: `${QUEUE}/chat-queue-record.ts`,
+    code: "claimNext",
+    rules: ["go-in-order"],
+    sha: "fba481ba5154",
+  },
   {
     file: `${QUEUE}/chat-queue-record.ts`,
     code: "waitAgain",
@@ -243,13 +255,107 @@ const FACTS: readonly Fact[] = [
     file: `${TIMELINE}/delete-history.ts`,
     code: "eraseHistory",
     rules: ["delete-closes-workouts", "delete-keeps-plan-change"],
-    sha: "d66f2b841eda",
+    sha: "59a9ea648623",
   },
   {
     file: `${TIMELINE}/delete-history.ts`,
     code: "deleteConversationHistory",
     rules: ["delete-waits-for-messages", "delete-waits-for-options"],
-    sha: "92efd06fd86f",
+    sha: "b0aca10ae437",
+  },
+  {
+    file: `${CHAT}/workout-card.ts`,
+    code: "createWorkoutCard.post",
+    rules: ["post-before-close", "card-after-the-turn"],
+    sha: "5632d1d8ece9",
+  },
+  {
+    file: `${CHAT}/workout-card.ts`,
+    code: "createWorkoutCard.postOwed",
+    rules: ["start-posts-the-card", "leaving-posts-the-card"],
+    sha: "b248fbf85f46",
+  },
+  {
+    file: `${CHAT}/workout-card.ts`,
+    code: "createWorkoutCard.carryOut",
+    rules: ["send-needs-no-window"],
+    sha: "f64894fc3140",
+  },
+  {
+    file: `${SETS}/desktop.ts`,
+    code: "openDesktopWorkoutSet.press",
+    rules: [
+      "card-only-writes",
+      "send-names-the-version",
+      "dismiss-looks-first",
+      "expired-is-never-sent",
+    ],
+    sha: "b7c1a4835092",
+  },
+  {
+    file: `${SETS}/desktop.ts`,
+    code: "openDesktopWorkoutSet.connect",
+    rules: ["send-takes-the-account", "each-write-checks-the-account", "look-checks-the-account"],
+    sha: "135fed379c85",
+  },
+  {
+    file: `${SETS}/desktop.ts`,
+    code: "openDesktopWorkoutSet.writeNext",
+    rules: ["each-write-checks-the-account", "sent-needs-an-answer"],
+    sha: "a78ebc740766",
+  },
+  {
+    file: `${SETS}/desktop.ts`,
+    code: "openDesktopWorkoutSet.lookForLost",
+    rules: ["look-checks-the-account", "probe-before-writing-again"],
+    sha: "99966eeec6f6",
+  },
+  {
+    file: `${SETS}/desktop.ts`,
+    code: "openDesktopWorkoutSet.closedCardsWaitMs",
+    rules: ["probe-before-writing-again"],
+    sha: "19c8f58cd0b0",
+  },
+  {
+    file: `${SETS}/desktop.ts`,
+    code: "openDesktopWorkoutSet.settleLost",
+    rules: ["unsure-can-close"],
+    sha: "5339e4f488cc",
+  },
+  {
+    file: `${SETS}/desktop.ts`,
+    code: "openDesktopWorkoutSet.lookAgain",
+    rules: ["expired-is-never-sent"],
+    sha: "8bbec2de50b9",
+  },
+  {
+    file: `${SETS}/desktop.ts`,
+    code: "openDesktopWorkoutSet.closePostedBefore",
+    rules: ["delete-closes-workouts"],
+    sha: "ff4aadf6d556",
+  },
+  {
+    file: `${CHAT}/plan-change-in-reply.ts`,
+    code: "checkInReply",
+    rules: [
+      "stop-ends-the-check",
+      "check-has-a-limit",
+      "only-a-press-applies",
+      "one-card-per-turn",
+    ],
+    sha: "5fc819a32db8",
+  },
+  {
+    file: `${CHAT}/plan-change-in-reply.ts`,
+    code: "waitingOf",
+    rules: ["one-card-per-turn"],
+    sha: "f97c9fb87272",
+  },
+  {
+    file: `${WINDOW}/plan-creation.ts`,
+    code: "createPlanCreation.activate",
+    rules: ["approve-names-the-draft"],
+    sha: "59daec254ccb",
   },
 ];
 

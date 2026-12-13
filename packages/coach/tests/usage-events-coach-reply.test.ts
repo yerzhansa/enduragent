@@ -23,6 +23,7 @@ import {
   type LocalStoreRuntime,
 } from "../src/composition.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 
 const ENV_KEYS = [
   "ANTHROPIC_API_KEY",
@@ -271,21 +272,29 @@ describe("coach reply usage events", () => {
     const lifecycle = await compose(home, { modelTransportDecorator: replies });
     const desktop: UsageEvent[] = [];
     const telegram: UsageEvent[] = [];
-    const fromDesktop = withUsageTurnRecorder(lifecycle.engine, {
-      record: (event) => desktop.push(event),
+    const chat = lifecycle.desktopChat?.({
+      invocations: createInvocationCoordinator(),
+      recorded: (target) =>
+        withUsageTurnRecorder(target, { record: (event) => desktop.push(event) }),
     });
     const fromTelegram = withUsageTurnRecorder(lifecycle.engine, {
       record: (event) => telegram.push(event),
     });
     try {
-      expect(fromDesktop.enqueueChatMessage).toBeDefined();
-      expect(fromDesktop.resumeChatQueue).toBeDefined();
-      await fromDesktop.enqueueChatMessage?.({
-        chatId: "desktop",
-        submissionId: "synthetic-submission",
-        text: "Synthetic queued question.",
-      });
-      await fromDesktop.resumeChatQueue?.({ chatId: "desktop" }, () => {});
+      expect(
+        await chat?.act({
+          chatId: "desktop",
+          actionId: "send-1",
+          action: {
+            kind: "send",
+            submissionId: "synthetic-submission",
+            text: "Synthetic queued question.",
+            attachmentIds: [],
+            seenQuestionId: null,
+          },
+        }),
+      ).toEqual({ status: "accepted" });
+      await vi.waitFor(() => expect(desktop).toHaveLength(2));
       expect(desktop.map((event) => event.name)).toEqual(["coach_reply_finished", "message_sent"]);
       expect(desktop[0]?.properties).toMatchObject({ provider: "anthropic", outcome: "completed" });
 
@@ -299,6 +308,7 @@ describe("coach reply usage events", () => {
       expect(desktop.length + telegram.length).toBe(3);
       expect(JSON.stringify([...desktop, ...telegram])).not.toMatch(/synthetic/iu);
     } finally {
+      chat?.close();
       await lifecycle.close();
     }
   }, 30_000);

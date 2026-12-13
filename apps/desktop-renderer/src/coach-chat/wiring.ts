@@ -8,7 +8,6 @@ export interface ChatWiringInput {
   readonly refreshTraining: () => Promise<void>;
   readonly refreshPlan: () => Promise<void>;
   readonly refreshSpend: () => Promise<void>;
-  readonly retryFirstSync: () => void;
 }
 
 export interface ChatWiring {
@@ -16,9 +15,6 @@ export interface ChatWiring {
   openPlanChange(): void;
   dropped(event: DroppedChatFiles): boolean | void;
   dispose(): void;
-  synced?(): void;
-  modelChanged?(): void;
-  historyErased?(): Promise<void>;
 }
 
 type DroppedChatFiles = Parameters<

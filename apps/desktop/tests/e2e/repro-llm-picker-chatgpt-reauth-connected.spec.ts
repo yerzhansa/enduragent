@@ -7,10 +7,10 @@ import {
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
 import { recordScreencast } from "../helpers/screencast.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 
 const TOKEN = "c".repeat(43);
-const TURN_ID = "turn-repro-llm-picker-reauth";
-const REAUTH_COPY = "Your ChatGPT sign-in is no longer valid. Open Setup and sign in again.";
+const REAUTH_COPY = "Your ChatGPT sign-in is no longer valid.";
 const STORED_PROFILE = {
   type: "oauth",
   access: "synthetic-expired-access",
@@ -22,17 +22,6 @@ const STORED_PROFILE = {
 interface ScriptRequest {
   readonly method: string;
   readonly params: unknown;
-}
-
-interface QueuedMessage {
-  readonly queuedMessageId: string;
-  readonly messageId: string;
-  readonly submissionId: string;
-  readonly attachmentIds: readonly string[];
-  readonly text: string;
-  readonly kind: "ordinary" | "slash-command";
-  readonly position: number;
-  readonly restored: false;
 }
 
 function response(value: unknown): readonly string[] {
@@ -76,49 +65,32 @@ class ScriptedCoach {
   readonly unexpected: string[] = [];
   readonly configureRequests: unknown[] = [];
   profilesPath: string | undefined;
-  private revision = 0;
-  private queued: QueuedMessage[] = [];
-  private hasSession = false;
 
-  private snapshot() {
-    return { schemaVersion: 1 as const, revision: this.revision, items: this.queued };
+  readonly feed = createNewChatFeed();
+
+  constructor() {
+    this.feed.answer((action) => {
+      if (action.kind !== "send") return undefined;
+      return (async () => {
+        if (this.profilesPath !== undefined) {
+          await writeFile(
+            this.profilesPath,
+            JSON.stringify({ "openai-codex": { ...STORED_PROFILE, signInRejected: true } }),
+            { mode: 0o600 },
+          );
+        }
+        const messages = [{ messageId: action.submissionId, text: action.text, attachments: [] }];
+        const turnId = this.feed.startReply(messages);
+        this.feed.show({
+          reply: null,
+          stopped: { turnId, messages, text: "", reason: "subscription-signed-out" },
+        });
+        return { status: "accepted" } as const;
+      })();
+    });
   }
 
   readonly script: DesktopFixtureScript = {
-    onStreamRequest: async (value, emitFrame) => {
-      const request = value as ScriptRequest;
-      if (request.method !== "resumeChatQueue") {
-        this.unexpected.push(`stream:${request.method}`);
-        throw new Error(`Unexpected streamed Coach request: ${request.method}`);
-      }
-      this.hasSession = true;
-      if (this.profilesPath !== undefined) {
-        await writeFile(
-          this.profilesPath,
-          JSON.stringify({ "openai-codex": { ...STORED_PROFILE, signInRejected: true } }),
-          { mode: 0o600 },
-        );
-      }
-      emitFrame(JSON.stringify({ type: "turn-start", turnId: TURN_ID, chatId: "desktop" }));
-      emitFrame(
-        JSON.stringify({
-          type: "error",
-          turnId: TURN_ID,
-          chatId: "desktop",
-          error_class: "unknown",
-          kind: "subscription-signed-out",
-          athleteMessage: REAUTH_COPY,
-          overflowAttempts: 0,
-          timeoutAttempts: 0,
-          rateLimitAttempts: 0,
-          duration_ms: 1,
-          compactions: 0,
-        }),
-      );
-      this.queued = [];
-      this.revision += 1;
-      return JSON.stringify({ snapshot: this.snapshot(), response: { text: "" } });
-    },
     onRequest: async (value) => {
       const request = value as ScriptRequest;
       switch (request.method) {
@@ -132,8 +104,6 @@ class ScriptedCoach {
           return response({ value: "metric", source: "default" });
         case "setUnitsPreference":
           return response({ value: "metric", source: "cycling" });
-        case "getChatQueue":
-          return response(this.snapshot());
         case "getChatAttachmentComposer":
         case "saveChatAttachmentDraftText":
         case "removeChatAttachment":
@@ -141,27 +111,8 @@ class ScriptedCoach {
         case "selectChatAttachmentWorkout":
         case "clearChatAttachmentDraft":
           return response(emptyAttachmentComposer);
-        case "enqueueChatMessage": {
-          const params = request.params as { submissionId: string; text: string };
-          if (!this.queued.some((item) => item.submissionId === params.submissionId)) {
-            this.revision += 1;
-            this.queued.push({
-              queuedMessageId: `queued-${this.revision}`,
-              messageId: `message-${this.revision}`,
-              submissionId: params.submissionId,
-              attachmentIds: [],
-              text: params.text,
-              kind: "ordinary",
-              position: this.queued.length,
-              restored: false,
-            });
-          }
-          return response(this.snapshot());
-        }
         case "stopChat":
           return response({ stopped: false });
-        case "hasSession":
-          return response({ hasSession: this.hasSession });
         case "getCoachDecision":
           return response({ decision: null });
         case "getTimelinePage":
@@ -253,6 +204,7 @@ const test = base.extend<{ desktop: Desktop }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
+        chatFeed: coach.feed,
         token: TOKEN,
         width: 1180,
         height: 820,
@@ -318,13 +270,13 @@ test("after chat says the ChatGPT sign-in is no longer valid, Setup offers to si
   await expect(shell).toHaveAttribute("data-shell", "app");
   await expect(page.locator('[data-coach-card="setup"]')).toHaveCount(0);
 
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const box = page.getByRole("textbox", { name: "Message your coach" });
   await box.fill("How should I ride today?");
   await box.press("Enter");
   await expect(page.getByText(REAUTH_COPY).first()).toBeVisible();
 
   await navigate(page, "Settings");
-  const aiRow = page.locator('[data-setup-row="ai"]');
+  const aiRow = page.locator('[data-setup-card] [data-setup-row="ai"]');
   await expect(aiRow).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: testInfo.outputPath("setup-after-reauth-error.png") });

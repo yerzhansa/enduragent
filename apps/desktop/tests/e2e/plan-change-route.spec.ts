@@ -25,9 +25,7 @@ interface Scenario {
 
 async function launch(playwright: Parameters<Parameters<typeof test>[2]>[0]["playwright"]) {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-route-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
-    lightPlanList: true,
-  });
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {});
   const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
@@ -42,7 +40,7 @@ async function launch(playwright: Parameters<Parameters<typeof test>[2]>[0]["pla
     await chat.showPlan();
     fixture = await launchDesktopFixture({
       script: chat.wrap(backend.script),
-      newChat: chat.feed,
+      chatFeed: chat.feed,
       token,
       width: 1180,
       height: 820,

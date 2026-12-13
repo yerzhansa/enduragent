@@ -2,11 +2,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  PlanChangeEventSourceSchema,
   type ChatAttachmentComposerReadModel,
   type ChatAttachmentReference,
   type ChatWatchEvent,
-  type DecidedPlanChange,
   type ListPlansResult,
   type PlanChangeModel,
   type PlanChangeWorkout,
@@ -26,6 +24,7 @@ import type { ChatReplies, ChatWorkouts, DesktopChatPorts } from "../../src/desk
 import { createInvocationCoordinator } from "../../src/daemon/invocation-coordinator.js";
 import { createChatStateReader } from "../../src/desktop-chat/state.js";
 import { createChatSignals } from "../../src/desktop-chat/wire.js";
+import { decidedPlanChange } from "../../src/plan-change-read.js";
 import type { RuntimeBundle } from "../../src/runtime-bundle.js";
 
 export const NO_PLAN: ListPlansResult = {
@@ -35,8 +34,8 @@ export const NO_PLAN: ListPlansResult = {
   active: null,
   closed: [],
   changes: [],
+  decided: [],
   changesPaused: null,
-  pendingChangeCheck: null,
 };
 
 const COMPOSER: ChatAttachmentComposerReadModel = {
@@ -170,34 +169,24 @@ function short(workout: PlanChangeWorkout | null) {
   };
 }
 
-function decidedOf(
-  { changeId, title, intent, resultRevisionNumber, undo, receipt, diff, premises }: PlanChangeModel,
-  status: DecidedPlanChange["status"],
-): DecidedPlanChange {
-  const isShort = ({ before, after }: PlanChangeModel["diff"][number]) =>
-    diff.length === 1 || Boolean(before?.supportingEventId ?? after?.supportingEventId);
-  const source = premises.find(({ id }) => id === "event-source")?.value;
-  return {
-    changeId,
-    status,
-    title,
-    intent,
-    resultRevisionNumber,
-    undo,
-    ...(receipt === undefined ? {} : { receipt }),
-    changedWorkouts: diff.length,
-    shortDiff: diff.filter(isShort).map(({ before, after }) => ({
-      before: short(before),
-      after: short(after),
-    })),
-    eventSource: PlanChangeEventSourceSchema.safeParse(source).data ?? null,
-  };
-}
-
 export function withShortDecided({ changes, ...list }: ListPlansResult): ListPlansResult {
   const waiting = changes.filter(({ status }) => status === "pending");
   const decided = changes.flatMap((change) =>
-    change.status === "pending" ? [] : [decidedOf(change, change.status)],
+    change.status === "pending"
+      ? []
+      : [
+          decidedPlanChange({
+            ...change,
+            status: change.status,
+            createdAtMs: 0,
+            changedWorkouts: change.diff.length,
+            diff: change.diff.map(({ workoutId, before, after }) => ({
+              workoutId,
+              before: short(before),
+              after: short(after),
+            })),
+          }),
+        ],
   );
   return { ...list, changes: waiting, decided };
 }

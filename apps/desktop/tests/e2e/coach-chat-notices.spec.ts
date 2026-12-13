@@ -17,7 +17,6 @@ let answer: (body: string) => StubReply;
 
 const test = realCoachAppTest({
   timezone: "UTC",
-  newChat: true,
   reply: (body) => answer(body),
   prepareHome: (home) =>
     writeFile(

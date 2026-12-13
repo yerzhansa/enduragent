@@ -5,6 +5,7 @@ import { createLanguageSettingsController } from "../src/settings/language-contr
 import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
+import { OPEN_CHAT } from "./coach-chat-harness";
 import { renderWithLanguage } from "./language-harness";
 
 const NO_AI_ONBOARDING = Object.freeze({
@@ -25,6 +26,7 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     useEnduragentStore.setState({
+      coachChat: OPEN_CHAT,
       onboarding: CLOSED_ONBOARDING,
       onboardingActions: null,
       settings: EMPTY_SETTINGS_SURFACE,
@@ -46,6 +48,7 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
       view: { render: (next) => useEnduragentStore.getState().patchSettings({ language: next }) },
     });
     useEnduragentStore.setState({
+      coachChat: OPEN_CHAT,
       activeView: "chat",
       onboarding: NO_AI_ONBOARDING,
       settingsPorts: { language: { set: vi.fn() } } as never,
@@ -76,6 +79,7 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
   it("shows Setup once the language read resolves to a saved preference or becomes unavailable", async () => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["uk"]);
     useEnduragentStore.setState({
+      coachChat: OPEN_CHAT,
       activeView: "chat",
       onboarding: NO_AI_ONBOARDING,
       settings: { ...EMPTY_SETTINGS_SURFACE, language: { status: "loading", value: null } },
@@ -111,6 +115,7 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
       view: { render: (next) => useEnduragentStore.getState().patchSettings({ language: next }) },
     });
     useEnduragentStore.setState({
+      coachChat: OPEN_CHAT,
       activeView: "chat",
       onboarding: NO_AI_ONBOARDING,
       settingsPorts: { language: { set: vi.fn() } } as never,
@@ -140,6 +145,7 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
   it("shows Setup immediately when the OS language is already supported", async () => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"]);
     useEnduragentStore.setState({
+      coachChat: OPEN_CHAT,
       activeView: "chat",
       onboarding: NO_AI_ONBOARDING,
       settings: { ...EMPTY_SETTINGS_SURFACE, language: { status: "loading", value: null } },

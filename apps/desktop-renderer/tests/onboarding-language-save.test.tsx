@@ -7,6 +7,7 @@ import { createLanguageSettingsController } from "../src/settings/language-contr
 import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
+import { OPEN_CHAT } from "./coach-chat-harness";
 import { renderWithLanguage } from "./language-harness";
 
 const german = await createPhrasebook({ tag: "de", locale: "de-DE" });
@@ -31,6 +32,7 @@ async function firstLaunchWithFailingSave() {
     view: { render: (next) => useEnduragentStore.getState().patchSettings({ language: next }) },
   });
   useEnduragentStore.setState({
+    coachChat: OPEN_CHAT,
     activeView: "chat",
     onboarding: NO_AI_ONBOARDING,
     settingsPorts: { language: { set: (value: never) => void language.set(value) } } as never,
@@ -67,6 +69,7 @@ describe("first-launch language save failure", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     useEnduragentStore.setState({
+      coachChat: OPEN_CHAT,
       onboarding: CLOSED_ONBOARDING,
       onboardingActions: null,
       settings: EMPTY_SETTINGS_SURFACE,

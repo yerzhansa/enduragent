@@ -1,30 +1,29 @@
 ---- MODULE PlanFtpWiring ----
 EXTENDS Naturals
 
-\* Renderer wiring that keeps Plan creation's FTP fresh across syncs: the Week step's
+\* Wiring that keeps Plan creation's FTP fresh across syncs: the Week step's
 \* "Also used ... FTP" line before the Draft, and the Draft's FTP chip and its popover.
 \*
 \* Code anchors:
-\*   - apps/desktop-renderer/src/page-wiring.ts: refreshPlanCreationAfterSync
-\*   - apps/desktop-renderer/src/boot.ts: trainingSyncCoordinator.refreshTrainingContext
-\*   - apps/desktop-renderer/src/chat/controller.ts: refreshPlanCreation
-\*   - apps/desktop-renderer/src/chat/plan-creation-flow.ts: receive, install
-\*   - apps/desktop-renderer/src/ui/chat/plan-creation/DraftChips.tsx: DraftChips (FTP chip label)
-\*   - apps/desktop-renderer/src/ui/chat/plan-creation/chip-popovers.tsx: FtpPopover
+\*   - packages/coach/src/daemon/rpc-server.ts: every request, sync too, ends with desktopChat.changed
+\*   - packages/coach/src/desktop-chat/plan.ts: the feed's Plan part carries plan.list's creation card
+\*   - apps/desktop-renderer/src/ui/coach-chat/plan-creation/FlowCard.tsx: reads the card from the feed state
+\*   - apps/desktop-renderer/src/ui/coach-chat/plan-creation/DraftChips.tsx: DraftChips (FTP chip label)
+\*   - apps/desktop-renderer/src/ui/coach-chat/plan-creation/chip-popovers.tsx: FtpPopover
 
 CONSTANTS
-  RefreshOnSyncWithCard,      \* page-wiring.ts: a sync reloads Plan creation while a card is open
-  RefreshGuardsNoPlan,        \* page-wiring.ts: skips the reload when no Plan creation is open
-  InstallAcceptsSameVersion,  \* plan-creation-flow.ts: install takes a reload with the same version
+  RefreshOnSyncWithCard,      \* rpc-server.ts: a sync makes the feed send the creation card again
+  RefreshGuardsNoPlan,        \* the window makes no Plan creation request of its own after a sync
+  InstallAcceptsSameVersion,  \* FlowCard.tsx: the window shows the card of the latest feed state
   ChipReadsCard               \* DraftChips.tsx: the FTP chip label comes from the installed card
 
 VARIABLES
   coachFtp,        \* FTP facts on the coach: 1 (initial) or 2 (after sync)
   stage,           \* "none" | "step" (Goal, Week or Limits) | "draft"
   popoverOpen,     \* TRUE while the Draft's FTP chip popover is open
-  shownFtp,        \* FTP version in store.chat.planCreation (0 when stage = "none")
+  shownFtp,        \* FTP version in coachChat.state.plan.creation (0 when stage = "none")
   chipFtp,         \* FTP version the Draft's FTP chip shows (0 before a Draft)
-  loadInFlight,    \* 0 (idle) or the coachFtp snapshot (1|2) of an in-flight listPlanningRequests read
+  loadInFlight,    \* 0 (idle) or the coachFtp snapshot (1|2) of a feed read on its way to the window
   spuriousRefresh  \* TRUE if a sync reloaded Plan creation while none was open
 
 vars == <<coachFtp, stage, popoverOpen, shownFtp, chipFtp, loadInFlight, spuriousRefresh>>
@@ -91,8 +90,7 @@ CloseCreation ==
   /\ chipFtp' = 0
   /\ UNCHANGED <<coachFtp, loadInFlight, spuriousRefresh>>
 
-\* An intervals.icu sync finishes with a new FTP and runs boot.ts:refreshTrainingContext ->
-\* page-wiring.ts:refreshPlanCreationAfterSync(store, () => chatController.refreshPlanCreation()).
+\* An intervals.icu sync finishes with a new FTP; rpc-server.ts tells the desktop Chat feed.
 SyncUpdatesFtp ==
   /\ coachFtp = 1
   /\ coachFtp' = 2
@@ -105,8 +103,8 @@ SyncUpdatesFtp ==
        /\ loadInFlight' = IF fires THEN 2 ELSE loadInFlight
   /\ UNCHANGED <<stage, popoverOpen, shownFtp, chipFtp>>
 
-\* The reload (listPlanningRequests -> flow.receive -> install) lands. No athlete command ran,
-\* so the card keeps its version; install keeps it only when it accepts the same version.
+\* The feed's read of plan.list reaches the window. No athlete command ran, so the card keeps
+\* its version; the window shows it only when it does not compare versions.
 RefreshLoadResolves ==
   /\ loadInFlight /= 0
   /\ LET next == IF stage = "none" THEN 0

@@ -267,7 +267,7 @@ const test = base.extend<{ desktop: Desktop }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
-        newChat: createNewChatFeed(),
+        chatFeed: createNewChatFeed(),
         token: TOKEN,
         routeChatAttachmentComposer: true,
         width: 1180,

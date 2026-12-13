@@ -1,5 +1,5 @@
 {
-  "syncCommit": "ad07a86ae",
+  "syncCommit": "af3df378d",
   "fingerprints": {
     "apps/desktop-renderer/src/calendar/life-happened-controller.ts :: const run = async (": "7dd621c48dcc",
     "apps/desktop-renderer/src/calendar/life-happened-controller.ts :: const confirmOpen = (): PlanChangeModel | null => {": "d79492083dfe",
@@ -11,7 +11,7 @@
     "apps/desktop-renderer/src/calendar/life-happened-controller.ts :: async feelBetter() {": "92b9169a16d5",
     "apps/desktop-renderer/src/calendar/life-happened-controller.ts :: async approve() {": "001c5f1ba108",
     "apps/desktop-renderer/src/calendar/life-happened-controller.ts :: async notNow() {": "98fc2d90724a",
-    "apps/desktop-renderer/src/calendar/life-happened-wiring.ts :: const controller = createLifeHappenedController({": "e6ae39cd06e0",
+    "apps/desktop-renderer/src/calendar/life-happened-wiring.ts :: const controller = createLifeHappenedController({": "99d1bc6bae11",
     "apps/desktop-renderer/src/calendar/life-happened-wiring.ts :: store.getState().bindLifeHappenedActions({": "7da6557d0807",
     "apps/desktop-renderer/src/calendar/life-happened-wiring.ts :: dispose: () => store": "7a10e01d93e0",
     "apps/desktop-renderer/src/ui/calendar/KeepingEasyBanner.tsx :: <PopoverTrigger": "c383c6f1bd5f",

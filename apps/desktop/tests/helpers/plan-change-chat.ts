@@ -97,7 +97,7 @@ export function planChangeChat(
 export async function launchPlanChangeChat(
   playwright: Playwright,
   prepare: Parameters<typeof launch>[1],
-  options: Omit<NonNullable<Parameters<typeof launch>[3]>, "newChat" | "wrapScript"> = {},
+  options: Omit<NonNullable<Parameters<typeof launch>[3]>, "chatFeed" | "wrapScript"> = {},
 ): Promise<{ readonly scenario: Scenario; readonly chat: PlanChangeChat }> {
   const feed = createNewChatFeed();
   let chat: PlanChangeChat | undefined;
@@ -110,8 +110,7 @@ export async function launchPlanChangeChat(
     "light",
     {
       ...options,
-      newChat: feed,
-      lightPlanList: true,
+      chatFeed: feed,
       wrapScript: (script) => {
         if (chat === undefined) throw new Error("the Plan was not prepared");
         return chat.wrap(script);

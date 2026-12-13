@@ -5,25 +5,14 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { createNewChatFeed, type NewChatFeed } from "../helpers/new-chat-feed.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "u".repeat(43);
-const TURN_ID = "turn-units-reread";
 
 interface ScriptRequest {
   readonly method: string;
   readonly params: unknown;
-}
-
-interface QueuedMessage {
-  readonly queuedMessageId: string;
-  readonly messageId: string;
-  readonly submissionId: string;
-  readonly attachmentIds: readonly string[];
-  readonly text: string;
-  readonly kind: "ordinary";
-  readonly position: number;
-  readonly restored: false;
 }
 
 const emptyAttachmentComposer = {
@@ -69,6 +58,17 @@ const runtimeConfig = {
   },
 } as const;
 
+function replyingFeed(reply: string): NewChatFeed {
+  const feed = createNewChatFeed();
+  feed.answer((action) => {
+    if (action.kind !== "send") return undefined;
+    feed.startReply([{ messageId: action.submissionId, text: action.text, attachments: [] }]);
+    feed.finishReply(reply);
+    return { status: "accepted" };
+  });
+  return feed;
+}
+
 function response(value: unknown): readonly string[] {
   return [JSON.stringify(value)];
 }
@@ -76,27 +76,8 @@ function response(value: unknown): readonly string[] {
 class UnitsCoach {
   readonly unexpected: string[] = [];
   unitReads = 0;
-  private hasSession = false;
-  private revision = 0;
-  private queued: QueuedMessage[] = [];
-
-  private snapshot() {
-    return { schemaVersion: 1 as const, revision: this.revision, items: this.queued };
-  }
 
   readonly script: DesktopFixtureScript = {
-    onStreamRequest: async (value, emitFrame) => {
-      const request = value as ScriptRequest;
-      if (request.method !== "resumeChatQueue") {
-        throw new Error(`Unexpected streamed Coach request: ${request.method}`);
-      }
-      this.hasSession = true;
-      emitFrame(JSON.stringify({ type: "turn-start", turnId: TURN_ID, chatId: "desktop" }));
-      emitFrame(JSON.stringify({ type: "final-text", turnId: TURN_ID, text: "Ride easy today." }));
-      this.queued = [];
-      this.revision += 1;
-      return JSON.stringify({ snapshot: this.snapshot(), response: { text: "Ride easy today." } });
-    },
     onRequest: async (value) => {
       const request = value as ScriptRequest;
       switch (request.method) {
@@ -108,31 +89,10 @@ class UnitsCoach {
           this.unitReads += 1;
           if (this.unitReads === 1) throw new Error("coach busy");
           return response({ value: "imperial", source: "athlete" });
-        case "getChatQueue":
-          return response(this.snapshot());
         case "getChatAttachmentComposer":
         case "saveChatAttachmentDraftText":
         case "clearChatAttachmentDraft":
           return response(emptyAttachmentComposer);
-        case "enqueueChatMessage": {
-          const params = request.params as { submissionId: string; text: string };
-          if (!this.queued.some((item) => item.submissionId === params.submissionId)) {
-            this.revision += 1;
-            this.queued.push({
-              queuedMessageId: `queued-${this.revision}`,
-              messageId: `message-${this.revision}`,
-              submissionId: params.submissionId,
-              attachmentIds: [],
-              text: params.text,
-              kind: "ordinary",
-              position: this.queued.length,
-              restored: false,
-            });
-          }
-          return response(this.snapshot());
-        }
-        case "hasSession":
-          return response({ hasSession: this.hasSession });
         case "getCoachDecision":
           return response({ decision: null });
         case "getTimelinePage":
@@ -205,6 +165,7 @@ const test = base.extend<{ unitsApp: UnitsApp }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
+        chatFeed: replyingFeed("Ride easy today."),
         token: TOKEN,
         width: 1180,
         height: 820,
@@ -226,7 +187,7 @@ const test = base.extend<{ unitsApp: UnitsApp }>({
         const shell = page.locator("[data-shell]");
         await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
         await expect(shell).toHaveAttribute("data-shell", "app");
-        await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
+        await expect(page.getByRole("textbox", { name: "Message your coach" })).toBeEnabled();
         await use({ page, coach });
       } finally {
         const failed = testInfo.status !== testInfo.expectedStatus;
@@ -255,7 +216,7 @@ const test = base.extend<{ unitsApp: UnitsApp }>({
 test("saved imperial units show after a chat turn when the launch read failed", async ({
   unitsApp: { page, coach },
 }, testInfo) => {
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const box = page.getByRole("textbox", { name: "Message your coach" });
   await box.fill("What should I ride today?");
   await box.press("Enter");
   await expect(page.getByText("Ride easy today.", { exact: true })).toBeVisible();

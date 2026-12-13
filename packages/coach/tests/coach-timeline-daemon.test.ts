@@ -24,6 +24,7 @@ import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { inertWriterProtocolListener } from "@enduragent/kernel-node/lock";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createLocalCoachComposition, type LocalStoreRuntime } from "../src/composition.js";
+import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
 import { planWorkout, seedActivePlan } from "./helpers/training-seed.js";
@@ -303,7 +304,13 @@ async function compose(
     },
   );
   cleanups.push(() => lifecycle.close());
-  return lifecycle;
+  const chat = lifecycle.desktopChat?.({
+    invocations: createInvocationCoordinator(),
+    recorded: (target) => target,
+  });
+  if (chat === undefined) throw new Error("The desktop Chat did not open.");
+  cleanups.push(async () => chat.close());
+  return Object.assign(lifecycle, { chat });
 }
 
 beforeEach(() => {
@@ -356,18 +363,35 @@ describe("desktop coach timeline in the daemon", () => {
     const provider = stubProvider();
     const lifecycle = await compose(home, provider.decorator);
     provider.holdNext();
-    const reply = lifecycle.engine
-      .chat({ chatId: "desktop", message: "Plan my weekend." })
-      .catch((error: unknown) => error);
+    expect(
+      await lifecycle.chat.act({
+        chatId: "desktop",
+        actionId: "send-1",
+        action: {
+          kind: "send",
+          submissionId: "submission-1",
+          text: "Plan my weekend.",
+          attachmentIds: [],
+          seenQuestionId: null,
+        },
+      }),
+    ).toEqual({ status: "accepted" });
     await provider.entered;
 
     expect(await lifecycle.operations.deleteConversationHistory!({ scope: "everything" })).toEqual({
-      schemaVersion: 1,
-      status: "busy",
+      schemaVersion: 2,
+      status: "refused",
+      reason: "reply-running",
     });
 
     provider.release();
-    await reply;
+    await vi.waitFor(async () => {
+      const page = await lifecycle.operations.getTimelinePage!({
+        anchor: { kind: "latest" },
+        limit: 50,
+      });
+      if (page.status !== "page" || page.items.length !== 21) throw new Error("reply not saved");
+    });
     expect(await lifecycle.operations.deleteConversationHistory!({ scope: "everything" })).toEqual({
       schemaVersion: 1,
       status: "deleted",

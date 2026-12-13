@@ -57,7 +57,7 @@ export function assembleCoachToolSets(input: {
           ),
           [PLAN_CHANGE_REQUEST_TOOL_NAME]:
             input.planChangeInReply === undefined
-              ? createPlanChangeRequestTool({ planning: input.planningRead })
+              ? createPlanChangeRequestTool()
               : createPlanChangeCheckTool({ inReply: input.planChangeInReply }),
         }),
     ...(input.conversationSearch === undefined

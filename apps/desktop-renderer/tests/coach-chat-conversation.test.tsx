@@ -330,6 +330,30 @@ describe("the window", () => {
     expect(log.added().filter((text) => /How far\?|Today|Partly/u.test(text))).toEqual([]);
   });
 
+  it("an earlier page that fails to load says so, and Try again loads it", async () => {
+    await show({ items: [turnItem(5)], reachedStart: false });
+    const asked: number[] = [];
+    chat.answerPages(async () => {
+      asked.push(asked.length);
+      return asked.length === 1
+        ? { schemaVersion: 1, status: "restart-required" }
+        : {
+            schemaVersion: 1,
+            status: "page",
+            items: [turnItem(1)],
+            reachedStart: true,
+            reachedEnd: false,
+          };
+    });
+    await act(async () => useEnduragentStore.getState().coachChatActions?.loadOlder());
+    const log = screen.getByRole("log");
+    expect(within(log).getByText("Couldn’t load earlier messages.")).toBeTruthy();
+    await act(async () => within(log).getByRole("button", { name: "Try again" }).click());
+    expect(asked).toHaveLength(2);
+    expect(within(log).queryByText("Couldn’t load earlier messages.")).toBeNull();
+    expect(within(log).getByText("Start of your conversation with your coach")).toBeTruthy();
+  });
+
   it("a reply that asks a question keeps the message in place when the question shows", async () => {
     const asks = {
       seq: 2,

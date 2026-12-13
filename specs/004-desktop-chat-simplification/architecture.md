@@ -345,7 +345,7 @@ export type ChatRefusal =
 
 Plan buttons keep the requests of today: `plan_change.preview` for typed intents, `plan_change.apply`, and `plan_creation.*`. Calendar uses them too, and they already carry the expected version. Their results also come through the feed. `answerCoachCard` and the attachment requests stay.
 
-These go, because only the old Chat used them: `enqueueChatMessage`, `getChatQueue`, `removeQueuedChatMessage`, `resumeChatQueue`, `runQueuedCommand`, `retryQueuedTurn`, `discardQueuedTurn`, the four Coach decision requests for `desktop`, and the `text` and `check-action` kinds of `plan_change.preview`. The builder checks each one for another caller before removing it.
+These requests go, because only the old Chat used them: `enqueueChatMessage`, `getChatQueue`, `removeQueuedChatMessage`, `resumeChatQueue`, `runQueuedCommand`, `retryQueuedTurn`, `discardQueuedTurn`, and the `text` and `check-action` kinds of `plan_change.preview`. The four Coach decision requests and `chat` stay, because the npm CLI uses them; the coach process refuses them for `desktop`, so only `chat.watch` and `chat.act` reach the desktop Chat. The builder checks each one for another caller before removing it.
 
 ### How the window notices a missed change
 

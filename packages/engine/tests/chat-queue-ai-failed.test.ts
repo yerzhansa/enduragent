@@ -9,6 +9,7 @@ import { createCoachEngine } from "../src/index.js";
 import type { EngineHostPorts, ModelTransportRequest } from "../src/host-ports.js";
 import type { GenerateResult, Sport } from "../src/sport.js";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
+import { enqueue } from "./helpers/queue-seed.js";
 
 const roots: string[] = [];
 
@@ -67,11 +68,12 @@ function setup(
   };
   const engine = createCoachEngine({ sport: cyclingSport as unknown as Sport, ports });
   const claim = vi.spyOn(ports.chatStore, "claimChatQueue");
-  return { root, route, sent, claim, engine };
+  return { root, route, sent, claim, engine, ports };
 }
 
-function send(engine: ReturnType<typeof setup>["engine"], text = "Plan my week.") {
-  return engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "submission-1", text });
+function send({ engine, ports }: ReturnType<typeof setup>, text = "Plan my week.") {
+  enqueue(ports, { chatId: "desktop", submissionId: "submission-1", text });
+  return engine.getChatQueue!({ chatId: "desktop" });
 }
 
 async function failFirstTurn(error: unknown) {
@@ -81,7 +83,7 @@ async function failFirstTurn(error: unknown) {
     return generated("Ride easy.");
   });
   const harness = setup(generate);
-  await send(harness.engine);
+  await send(harness);
   const events: TurnEvent["type"][] = [];
   await expect(
     harness.engine.resumeChatQueue!({ chatId: "desktop" }, (event) => events.push(event.type)),
@@ -191,28 +193,6 @@ describe("a rejected AI key holds the message (ADR-0095 Slice 4)", () => {
     await expect(engine.resumeChatQueue!({ chatId: "desktop" })).resolves.toMatchObject({
       refusal: { kind: "ai-failed" },
     });
-  });
-
-  it("a Retry that hits a rejected key keeps today's Retry claim", async () => {
-    let failure: unknown = Object.assign(new Error("synthetic socket reset"), {
-      code: "ECONNRESET",
-    });
-    const harness = setup(async () => {
-      throw failure;
-    });
-    await send(harness.engine);
-    await expect(harness.engine.resumeChatQueue!({ chatId: "desktop" })).rejects.toThrow();
-    const claimId = (await harness.engine.getChatQueue!({ chatId: "desktop" })).retryRequired
-      ?.claimId;
-    if (claimId === undefined) throw new Error("Expected a retry claim");
-
-    failure = providerError(401);
-    await expect(harness.engine.retryQueuedTurn!({ chatId: "desktop", claimId })).rejects.toBe(
-      failure,
-    );
-    const read = await harness.engine.getChatQueue!({ chatId: "desktop" });
-    expect(read.hold).toBeUndefined();
-    expect(read.retryRequired?.claimId).toBe(claimId);
   });
 
   it("a network failure keeps today's Retry claim and sets no hold", async () => {

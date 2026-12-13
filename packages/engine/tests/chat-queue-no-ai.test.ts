@@ -9,6 +9,7 @@ import { markProviderAuthFailure } from "../src/provider-auth-failure.js";
 import type { EngineHostPorts, ModelTransportRequest } from "../src/host-ports.js";
 import type { GenerateResult, Sport } from "../src/sport.js";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
+import { enqueue } from "./helpers/queue-seed.js";
 
 const roots: string[] = [];
 const NO_AI = { kind: "no-ai" } as const;
@@ -48,19 +49,19 @@ function setup(generate: (request: ModelTransportRequest) => Promise<GenerateRes
   };
   const engine = createCoachEngine({ sport: cyclingSport as unknown as Sport, ports });
   const claim = vi.spyOn(ports.chatStore, "claimChatQueue");
-  return { access, sent, claim, engine };
-}
-
-function send(engine: ReturnType<typeof setup>["engine"], submissionId: string, text: string) {
-  return engine.enqueueChatMessage!({ chatId: "desktop", submissionId, text });
+  const send = (submissionId: string, text: string) => {
+    enqueue(ports, { chatId: "desktop", submissionId, text });
+    return engine.getChatQueue!({ chatId: "desktop" });
+  };
+  return { access, sent, claim, engine, send };
 }
 
 describe("waiting messages with no AI", () => {
   it("NoModelCallWithoutAI: a message sent with no AI waits under a no-ai hold", async () => {
     const generate = vi.fn(async () => generated("Done"));
-    const { engine, claim, sent } = setup(generate);
+    const { engine, claim, sent, send } = setup(generate);
 
-    const queued = await send(engine, "submission-1", "Can I ride tomorrow?");
+    const queued = await send("submission-1", "Can I ride tomorrow?");
     expect(queued.hold).toEqual(NO_AI);
     expect(queued.items.map((item) => item.text)).toEqual(["Can I ride tomorrow?"]);
 
@@ -74,9 +75,9 @@ describe("waiting messages with no AI", () => {
   });
 
   it("NoMessageLost: a message saved before the AI went away shows the no-ai hold on the next read", async () => {
-    const { engine, access } = setup(async () => generated("Done"));
+    const { engine, access, send } = setup(async () => generated("Done"));
     access.ready = true;
-    const saved = await send(engine, "submission-1", "Can I ride tomorrow?");
+    const saved = await send("submission-1", "Can I ride tomorrow?");
     expect(saved.hold).toBeUndefined();
 
     access.ready = false;
@@ -89,8 +90,8 @@ describe("waiting messages with no AI", () => {
 
   it("WaitingMessageNeverStuck, OneReplyPerMessage, OneTurnAtATime: an AI connecting sends the waiting message once", async () => {
     const generate = vi.fn(async () => generated("Ride easy."));
-    const { engine, access, claim, sent } = setup(generate);
-    await send(engine, "submission-1", "Can I ride tomorrow?");
+    const { engine, access, claim, sent, send } = setup(generate);
+    await send("submission-1", "Can I ride tomorrow?");
     access.ready = true;
 
     const [first, second] = await Promise.all([
@@ -107,15 +108,13 @@ describe("waiting messages with no AI", () => {
     expect(sent).toEqual([1]);
   });
 
-  it("MessageSentOnlyWhenSent, NoModelCallWithoutAI: a rejected key records nothing and Retry waits for an AI", async () => {
-    let rejecting = true;
+  it("MessageSentOnlyWhenSent: a rejected key records nothing", async () => {
     const generate = vi.fn(async () => {
-      if (rejecting) throw markProviderAuthFailure(new Error("synthetic key rejected"));
-      return generated("Ride easy.");
+      throw markProviderAuthFailure(new Error("synthetic key rejected"));
     });
-    const { engine, access, sent } = setup(generate);
+    const { engine, access, sent, send } = setup(generate);
     access.ready = true;
-    await send(engine, "submission-1", "Can I ride tomorrow?");
+    await send("submission-1", "Can I ride tomorrow?");
     const events: TurnEvent["type"][] = [];
 
     await expect(
@@ -123,67 +122,21 @@ describe("waiting messages with no AI", () => {
     ).rejects.toThrow("synthetic key rejected");
     expect(events).toEqual(["turn-start", "error"]);
     expect(sent).toEqual([]);
-    const failed = await engine.getChatQueue!({ chatId: "desktop" });
-    const claimId = failed.retryRequired?.claimId;
-    if (claimId === undefined) throw new Error("Expected a retry claim");
-
-    access.ready = false;
-    const callsBefore = generate.mock.calls.length;
-    await expect(engine.retryQueuedTurn!({ chatId: "desktop", claimId })).resolves.toEqual({
-      snapshot: failed,
-      refusal: NO_AI,
-    });
-    expect(generate).toHaveBeenCalledTimes(callsBefore);
-
-    access.ready = true;
-    rejecting = false;
-    const retried = await engine.retryQueuedTurn!({ chatId: "desktop", claimId });
-    expect(retried.response?.text).toBe("Ride easy.");
-    expect(retried.snapshot.items).toEqual([]);
-    expect(sent).toEqual([1]);
   });
 
-  it("OneMessageSentEvent: a reply cut off by the network, then Retry, records message_sent once", async () => {
-    let cutOff = true;
+  it("OneMessageSentEvent: a reply cut off by the network records message_sent once", async () => {
     const generate = vi.fn(async (request: ModelTransportRequest) => {
-      if (!cutOff) return generated("Ride easy.");
       const options = request.options as { onTextDelta?: (delta: string) => void };
       options.onTextDelta?.("Ride");
       throw Object.assign(new Error("synthetic socket reset"), { code: "ECONNRESET" });
     });
-    const { engine, access, sent } = setup(generate);
+    const { engine, access, sent, send } = setup(generate);
     access.ready = true;
-    await send(engine, "submission-1", "Can I ride tomorrow?");
+    await send("submission-1", "Can I ride tomorrow?");
 
     await expect(engine.resumeChatQueue!({ chatId: "desktop" })).rejects.toThrow(
       "synthetic socket reset",
     );
     expect(sent).toEqual([1]);
-    const failed = await engine.getChatQueue!({ chatId: "desktop" });
-    const claimId = failed.retryRequired?.claimId;
-    if (claimId === undefined) throw new Error("Expected a retry claim");
-
-    cutOff = false;
-    const retried = await engine.retryQueuedTurn!({ chatId: "desktop", claimId });
-    expect(retried.snapshot.items).toEqual([]);
-    expect(sent).toEqual([1]);
-  });
-
-  it("NoMessageLost: messages left after a discarded turn wait under the no-ai hold", async () => {
-    const { engine, access } = setup(async () => {
-      throw markProviderAuthFailure(new Error("synthetic key rejected"));
-    });
-    access.ready = true;
-    await send(engine, "submission-1", "Can I ride tomorrow?");
-    await send(engine, "submission-2", "/review");
-    await expect(engine.resumeChatQueue!({ chatId: "desktop" })).rejects.toThrow();
-    const failed = await engine.getChatQueue!({ chatId: "desktop" });
-    const claimId = failed.retryRequired?.claimId;
-    if (claimId === undefined) throw new Error("Expected a retry claim");
-
-    access.ready = false;
-    const discarded = await engine.discardQueuedTurn!({ chatId: "desktop", claimId });
-    expect(discarded.items.map((item) => item.text)).toEqual(["/review"]);
-    expect(discarded.hold).toEqual(NO_AI);
   });
 });

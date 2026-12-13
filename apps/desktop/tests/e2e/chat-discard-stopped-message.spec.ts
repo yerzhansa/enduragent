@@ -11,7 +11,6 @@ const WAITING_COPY = "Sends after you retry or discard the earlier message.";
 
 const test = realCoachAppTest({
   timezone: "UTC",
-  newChat: true,
   reply: (body) => (body.includes(SECOND_MESSAGE) ? SECOND_REPLY : { stallAfter: PARTIAL_REPLY }),
 });
 

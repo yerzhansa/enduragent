@@ -3,8 +3,6 @@ import { WebSocketServer, type WebSocket as ServerWebSocket } from "ws";
 import {
   COACH_RPC_METHOD_REGISTRY,
   PLAN_CHANGE_TRANSLATION_BUDGET_MS,
-  PlanChangeCheckProgressSchema,
-  type PlanChangeCheckProgress,
   PROTOCOL_VERSION,
   createAcceptedServerHandshakeFrame,
   createVersionMismatchServerHandshakeFrame,
@@ -80,13 +78,6 @@ const rpcDeadlineCases = [
     120_000,
   ],
   ["clearChatAttachmentDraft", { chatId: "desktop" }, 120_000],
-  ["enqueueChatMessage", { chatId: "chat-1", submissionId: "submission-1", text: "Hello" }, 30_000],
-  ["getChatQueue", { chatId: "chat-1" }, 30_000],
-  ["removeQueuedChatMessage", { chatId: "chat-1", queuedMessageId: "queued-1" }, 30_000],
-  ["resumeChatQueue", { chatId: "chat-1" }, 660_000],
-  ["runQueuedCommand", { chatId: "chat-1", queuedMessageId: "queued-1" }, 660_000],
-  ["retryQueuedTurn", { chatId: "chat-1", claimId: "claim-1" }, 660_000],
-  ["discardQueuedTurn", { chatId: "chat-1", claimId: "claim-1" }, 30_000],
   ["getCoachDecision", { chatId: "chat-1" }, 30_000],
   [
     "answerCoachDecision",
@@ -933,13 +924,8 @@ describe("RPC receive and observers", () => {
         retryChatAttachment: attachmentComposer,
         selectChatAttachmentWorkout: attachmentComposer,
         clearChatAttachmentDraft: attachmentComposer,
-        enqueueChatMessage: { schemaVersion: 1, revision: 1, items: [] },
         getChatQueue: { schemaVersion: 1, revision: 1, items: [] },
-        removeQueuedChatMessage: { schemaVersion: 1, revision: 2, items: [] },
         resumeChatQueue: { snapshot: { schemaVersion: 1, revision: 2, items: [] } },
-        runQueuedCommand: { snapshot: { schemaVersion: 1, revision: 2, items: [] } },
-        retryQueuedTurn: { snapshot: { schemaVersion: 1, revision: 2, items: [] } },
-        discardQueuedTurn: { schemaVersion: 1, revision: 3, items: [] },
         "chat.watch": { ended: "closing" },
         "chat.act": { status: "accepted" },
         getCoachDecision: { decision: { ...decision, status: "unanswered" } },
@@ -956,7 +942,7 @@ describe("RPC receive and observers", () => {
           reachedEnd: true,
         },
         getConversationHistory: { schemaVersion: 1, messages: 0, firstLocalDay: null },
-        deleteConversationHistory: { schemaVersion: 1, status: "busy" },
+        deleteConversationHistory: { schemaVersion: 2, status: "refused", reason: "reply-running" },
         getConversationMigration: { schemaVersion: 1, status: "done" },
         retryConversationMigration: { schemaVersion: 1, status: "done" },
         searchTimeline: {
@@ -990,7 +976,6 @@ describe("RPC receive and observers", () => {
         "plan.list": {
           calendarConnected: false,
           changesPaused: null,
-          pendingChangeCheck: null,
           legacy: null,
           creation: null,
           active: null,
@@ -1953,7 +1938,7 @@ describe("disconnect, close, and send bounds", () => {
       commandId: "change-preview",
       planId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
       expectedVersion: 1,
-      request: { kind: "text", text: "make the long ride shorter" },
+      intent: { kind: "longest-workout", minutes: 30 },
     });
 
     await vi.advanceTimersByTimeAsync(PLAN_CHANGE_TRANSLATION_BUDGET_MS);
@@ -2455,196 +2440,5 @@ describe("public observer types", () => {
       ((envelope: CoachClientTerminalEnvelope) => void) | undefined
     >();
     expectTypeOf<JsonRpcProtocolErrorResponseEnvelope>().not.toExtend<CoachClientTerminalEnvelope>();
-  });
-});
-
-describe("typed answer-check progress", () => {
-  const planId = "00000000000000000000000001";
-  const metadata = {
-    schemaVersion: 1,
-    checkId: "check-1",
-    commandId: "change-1",
-    sourceVersion: 2,
-    attempt: 1,
-  };
-  const changeParams = {
-    commandId: "change-1",
-    planId,
-    expectedVersion: 2,
-    request: { kind: "text", text: "Shorten the long ride to 30 minutes" },
-  } as const;
-  const submission = { field: "change", text: changeParams.request.text } as const;
-  const changeEvent = PlanChangeCheckProgressSchema.parse({
-    type: "answer-check",
-    planId,
-    pendingCheck: { ...metadata, state: "busy", submission },
-  });
-  const secondEvent = PlanChangeCheckProgressSchema.parse({
-    ...changeEvent,
-    pendingCheck: {
-      ...metadata,
-      commandId: "change-2",
-      checkId: "check-2",
-      state: "busy",
-      submission,
-    },
-  });
-  const syncEvent = { phase: "started", completed: 0, total: 1 };
-
-  it("routes concurrent checks only to the callback for their request id and method", async () => {
-    const { socket, connecting } = acceptedSocket();
-    const client = await connecting;
-    socket.sendHook = () => {};
-    const firstEvents: PlanChangeCheckProgress[] = [];
-    const secondEvents: PlanChangeCheckProgress[] = [];
-    const first = client.call("plan_change.preview", changeParams, {
-      onNotificationEnvelope: (envelope) => {
-        expectTypeOf(envelope.params.requestMethod).toEqualTypeOf<"plan_change.preview">();
-        expectTypeOf(envelope.params.event).toEqualTypeOf<PlanChangeCheckProgress>();
-      },
-      onEvent: (event) => {
-        expectTypeOf(event).toEqualTypeOf<PlanChangeCheckProgress>();
-        firstEvents.push(event);
-      },
-    });
-    const second = client.call(
-      "plan_change.preview",
-      { ...changeParams, commandId: "change-2" },
-      { onEvent: (event) => secondEvents.push(event) },
-    );
-    for (const params of [
-      { requestId: 2, requestMethod: "plan_change.preview", event: secondEvent },
-      { requestId: 1, requestMethod: "plan_change.preview", event: changeEvent },
-    ])
-      socket.emitMessage(
-        JSON.stringify({ jsonrpc: "2.0", method: "coach.operationProgress", params }),
-      );
-    expect(firstEvents).toEqual([changeEvent]);
-    expect(secondEvents).toEqual([secondEvent]);
-    for (const id of [1, 2])
-      socket.emitMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          result: { status: "checked", planId, pendingCheck: null },
-        }),
-      );
-    await Promise.all([first, second]);
-    expect(socket.closeCalls).toEqual([]);
-    socket.closeSynchronously = true;
-    await client.close();
-  });
-
-  it.each([
-    {
-      name: "unknown request",
-      requestId: 999,
-      requestMethod: "plan_change.preview",
-      event: changeEvent,
-    },
-    {
-      name: "wrong request method",
-      requestId: 1,
-      requestMethod: "sync",
-      event: syncEvent,
-    },
-    {
-      name: "removed Plan creation answer method",
-      requestId: 1,
-      requestMethod: "plan_creation.answer",
-      event: changeEvent,
-    },
-    {
-      name: "wrong event shape",
-      requestId: 1,
-      requestMethod: "plan_change.preview",
-      event: syncEvent,
-    },
-    {
-      name: "invalid field value",
-      requestId: 1,
-      requestMethod: "plan_change.preview",
-      event: {
-        ...changeEvent,
-        pendingCheck: {
-          ...metadata,
-          state: "ready",
-          submission,
-          result: {
-            outcome: "understood",
-            title: "Confirm",
-            body: "Please confirm this change.",
-            value: "Shorter",
-          },
-        },
-      },
-    },
-  ])("rejects $name without publishing progress", async ({ name: _name, ...params }) => {
-    const { socket, connecting } = acceptedSocket();
-    const client = await connecting;
-    socket.sendHook = () => {};
-    const events = vi.fn();
-    const envelopes = vi.fn();
-    const pending = client
-      .call("plan_change.preview", changeParams, {
-        onEvent: events,
-        onNotificationEnvelope: envelopes,
-      })
-      .catch((error: unknown) => error);
-    socket.emitMessage(
-      JSON.stringify({ jsonrpc: "2.0", method: "coach.operationProgress", params }),
-    );
-    expect(await pending).toBeInstanceOf(CoachClientProtocolError);
-    expect(events).not.toHaveBeenCalled();
-    expect(envelopes).not.toHaveBeenCalled();
-    expect(socket.closeCalls).toHaveLength(1);
-  });
-
-  it("keeps answer checks connected through the model budget and publishes busy before the result", async () => {
-    vi.useFakeTimers();
-    const { socket, connecting } = acceptedSocket();
-    const client = await connecting;
-    socket.sendHook = () => {};
-    const order: string[] = [];
-    const pending = client
-      .call("plan_change.preview", changeParams, {
-        onEvent: (event) => order.push(event.pendingCheck.state),
-      })
-      .then(() => order.push("result"));
-    socket.emitMessage(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        method: "coach.operationProgress",
-        params: { requestId: 1, requestMethod: "plan_change.preview", event: changeEvent },
-      }),
-    );
-    await vi.advanceTimersByTimeAsync(PLAN_CHANGE_TRANSLATION_BUDGET_MS);
-    expect(order).toEqual(["busy"]);
-    expect(socket.closeCalls).toEqual([]);
-    socket.emitMessage(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        result: {
-          status: "checked",
-          planId,
-          pendingCheck: {
-            ...metadata,
-            state: "ready",
-            submission,
-            result: {
-              outcome: "ask",
-              title: "How long?",
-              body: "Tell me the maximum length of the long ride.",
-              value: null,
-            },
-          },
-        },
-      }),
-    );
-    await pending;
-    expect(order).toEqual(["busy", "result"]);
-    socket.closeSynchronously = true;
-    await client.close();
   });
 });

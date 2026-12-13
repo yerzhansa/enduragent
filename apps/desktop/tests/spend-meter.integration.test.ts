@@ -444,7 +444,7 @@ async function launch(
   });
   const fixture = await launchDesktopFixture({
     script: scripted.fixture,
-    newChat: feed,
+    chatFeed: feed,
     token,
     width: display.width ?? 1440,
     height: display.height ?? 900,
@@ -668,7 +668,6 @@ describe.skipIf(
       "getUpdateState",
       "initialSetupStatusSettled",
       "listTelegramAllowedSenders",
-      "listTimelineDays",
       "llmConfiguration",
       "onChatgptLoginProgress",
       "onDroppedChatAttachments",
@@ -697,7 +696,6 @@ describe.skipIf(
       "retryConversationMigration",
       "retryCredentialRecovery",
       "retryFailedCredentials",
-      "searchTimeline",
       "setAppearance",
       "setStartAtLogin",
       "signInWithIntervals",

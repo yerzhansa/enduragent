@@ -2,7 +2,7 @@ import {
   PlanChangeEventSourceSchema,
   PlanChangeFtpSourcesSchema,
   PlanChangeIntentSchema,
-  PlanChangeRequestSchema,
+  PlanChangeRequestPremiseSchema,
   type DecidedPlanChange,
   type PlanChangeApplyResult,
   type PlanChangeIntent,
@@ -352,8 +352,8 @@ export function premiseValue(
         ? premise.value
         : say("coachChat.planChange.none");
     case "request": {
-      const parsed = PlanChangeRequestSchema.safeParse(premise.value);
-      return parsed.success && parsed.data.kind === "text" ? parsed.data.text : null;
+      const parsed = PlanChangeRequestPremiseSchema.safeParse(premise.value);
+      return parsed.success ? parsed.data.text : null;
     }
     case "ftp-sources":
       return ftpSources(premise.value, phrasebook);

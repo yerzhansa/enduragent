@@ -67,9 +67,7 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-race-window-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
-    lightPlanList: true,
-  });
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {});
   const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
@@ -78,7 +76,7 @@ async function launch(
     await chat.showPlan();
     fixture = await launchDesktopFixture({
       script: chat.wrap(backend.script),
-      newChat: chat.feed,
+      chatFeed: chat.feed,
       token,
       width: appearance.width,
       height: 820,

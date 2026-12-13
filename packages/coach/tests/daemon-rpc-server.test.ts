@@ -156,8 +156,8 @@ const operations: CoachOperations &
     active: null,
     closed: [],
     changes: [],
+    decided: [],
     changesPaused: null,
-    pendingChangeCheck: null,
   }),
   "plan.close": async () => ({ status: "rejected", reason: "no-active-plan" }),
   "plan_change.preview": async () => ({ status: "rejected", reason: "no-active-plan" }),
@@ -772,32 +772,12 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           calls.push(`resumeCoachDecision:${chatId}`);
           return { decision: { ...completedDecision, chatId }, resumed: true };
         },
-        enqueueChatMessage: async ({ chatId }) => {
-          calls.push(`enqueueChatMessage:${chatId}`);
-          return { schemaVersion: 1, revision: 1, items: [] };
-        },
         getChatQueue: async ({ chatId }) => {
           calls.push(`getChatQueue:${chatId}`);
           return { schemaVersion: 1, revision: 1, items: [] };
         },
-        removeQueuedChatMessage: async ({ chatId }) => {
-          calls.push(`removeQueuedChatMessage:${chatId}`);
-          return { schemaVersion: 1, revision: 2, items: [] };
-        },
         resumeChatQueue: async ({ chatId }) => {
           calls.push(`resumeChatQueue:${chatId}`);
-          return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
-        },
-        runQueuedCommand: async ({ chatId }) => {
-          calls.push(`runQueuedCommand:${chatId}`);
-          return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
-        },
-        discardQueuedTurn: async ({ chatId, claimId }) => {
-          calls.push(`discardQueuedTurn:${chatId}:${claimId}`);
-          return { schemaVersion: 1, revision: 3, items: [] };
-        },
-        retryQueuedTurn: async ({ chatId }) => {
-          calls.push(`retryQueuedTurn:${chatId}`);
           return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
         },
         getAthleteState: async () => {
@@ -816,8 +796,8 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
             active: null,
             closed: [],
             changes: [],
+            decided: [],
             changesPaused: null,
-            pendingChangeCheck: null,
           };
         },
         "plan.close": async () => {
@@ -902,25 +882,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         method: "resumeCoachDecision",
         params: { chatId: "chat", decisionId: "decision-1" },
       },
-      {
-        id: 35,
-        method: "enqueueChatMessage",
-        params: { chatId: "chat", submissionId: "submission-1", text: "Hello" },
-      },
-      { id: 36, method: "getChatQueue", params: { chatId: "chat" } },
-      {
-        id: 37,
-        method: "removeQueuedChatMessage",
-        params: { chatId: "chat", queuedMessageId: "queued-1" },
-      },
-      { id: 38, method: "resumeChatQueue", params: { chatId: "chat" } },
-      {
-        id: 39,
-        method: "runQueuedCommand",
-        params: { chatId: "chat", queuedMessageId: "queued-1" },
-      },
-      { id: 40, method: "retryQueuedTurn", params: { chatId: "chat", claimId: "claim-1" } },
-      { id: 140, method: "discardQueuedTurn", params: { chatId: "chat", claimId: "claim-1" } },
       { id: 4, method: "getAthleteState", params: {} },
       { id: 41, method: "getPlanningReadModel", params: {} },
       { id: 42, method: "plan.list", params: {} },
@@ -979,13 +940,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       "answerCoachDecision:chat",
       "skipCoachDecision:chat",
       "resumeCoachDecision:chat",
-      "enqueueChatMessage:chat",
-      "getChatQueue:chat",
-      "removeQueuedChatMessage:chat",
-      "resumeChatQueue:chat",
-      "runQueuedCommand:chat",
-      "retryQueuedTurn:chat",
-      "discardQueuedTurn:chat:claim-1",
       "getAthleteState",
       "getPlanningReadModel",
       "plan.list",
@@ -1034,11 +988,11 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           params:
             method === "answerCoachDecision"
               ? {
-                  chatId: "desktop",
+                  chatId: "cli",
                   decisionId: "decision-1",
                   answer: { kind: "option", optionId: "option-1" },
                 }
-              : { chatId: "desktop", decisionId: "decision-1" },
+              : { chatId: "cli", decisionId: "decision-1" },
         }),
       );
       const start = parseCoachRpcEnvelope(await client.frames.next());
@@ -1076,7 +1030,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         jsonrpc: "2.0",
         id: "chat",
         method: "chat",
-        params: { chatId: "desktop", message: "hold" },
+        params: { chatId: "cli", message: "hold" },
       }),
     );
     client.ws.send(
@@ -1084,7 +1038,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         jsonrpc: "2.0",
         id: "reset",
         method: "resetSession",
-        params: { chatId: "desktop" },
+        params: { chatId: "cli" },
       }),
     );
     await vi.waitFor(() => expect(chat).toHaveBeenCalledOnce());
@@ -1117,7 +1071,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         jsonrpc: "2.0",
         id: "chat",
         method: "chat",
-        params: { chatId: "desktop", message: "hold" },
+        params: { chatId: "cli", message: "hold" },
       }),
     );
     await vi.waitFor(() => expect(chat).toHaveBeenCalledOnce());
@@ -1126,7 +1080,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         jsonrpc: "2.0",
         id: "stop",
         method: "stopChat",
-        params: { chatId: "desktop", turnId: "turn-1" },
+        params: { chatId: "cli", turnId: "turn-1" },
       }),
     );
 
@@ -1135,7 +1089,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       id: "stop",
       result: { stopped: true },
     });
-    expect(stopChat).toHaveBeenCalledWith({ chatId: "desktop", turnId: "turn-1" });
+    expect(stopChat).toHaveBeenCalledWith({ chatId: "cli", turnId: "turn-1" });
 
     chatResult.resolve({ text: "partial" });
     expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
@@ -1165,7 +1119,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         id: "answer",
         method: "answerCoachDecision",
         params: {
-          chatId: "desktop",
+          chatId: "cli",
           decisionId: "decision-1",
           answer: { kind: "option", optionId: "option-1" },
         },
@@ -1177,7 +1131,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         jsonrpc: "2.0",
         id: "stop-decision",
         method: "stopChat",
-        params: { chatId: "desktop", turnId: "turn-2" },
+        params: { chatId: "cli", turnId: "turn-2" },
       }),
     );
 
@@ -1186,7 +1140,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       id: "stop-decision",
       result: { stopped: true },
     });
-    expect(stopChat).toHaveBeenCalledWith({ chatId: "desktop", turnId: "turn-2" });
+    expect(stopChat).toHaveBeenCalledWith({ chatId: "cli", turnId: "turn-2" });
 
     answerResult.resolve({ decision: completedDecision });
     expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
@@ -2081,8 +2035,8 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
-      pendingChangeCheck: null,
     }));
     const closePlan = vi.fn<PlanCreationOperations["plan.close"]>(async () => ({
       status: "closed",
@@ -2227,8 +2181,8 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           active: null,
           closed: [],
           changes: [],
+          decided: [],
           changesPaused: null,
-          pendingChangeCheck: null,
         },
       },
       {
@@ -2271,7 +2225,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     expect(activatePlanCreation).toHaveBeenCalledWith(activateParams);
     expect(listPlans).toHaveBeenCalledWith({});
     expect(closePlan).toHaveBeenCalledWith(closeParams);
-    expect(previewPlanChange).toHaveBeenCalledWith(changePreviewParams, expect.any(Function));
+    expect(previewPlanChange).toHaveBeenCalledWith(changePreviewParams);
     expect(applyPlanChange).toHaveBeenCalledWith(changeApplyParams);
 
     for (const request of [
@@ -2594,7 +2548,7 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     await client.close();
   });
 
-  it("binds renderer capabilities to the ordinary Chat and dedicated Plan namespaces", async () => {
+  it("keeps the window to the Chat feed: no conversation, question or session request (C-001)", async () => {
     const token = "x".repeat(43);
     const chat = vi.fn(async () => ({ text: "ok" }));
     const resetSession = vi.fn(async () => ({ memoryFlushed: true }));
@@ -2608,7 +2562,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       decision: completedDecision,
       resumed: true,
     }));
-    const getChatQueue = vi.fn(async () => ({ schemaVersion: 1 as const, revision: 0, items: [] }));
     const getPlanningReadModel = vi.fn(async (): Promise<GetPlanningReadModelRpcResult> => ({
       schemaVersion: 1,
       status: "no-plan",
@@ -2624,7 +2577,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
         answerCoachDecision,
         skipCoachDecision,
         resumeCoachDecision,
-        getChatQueue,
       }),
       operations: { ...operations, getPlanningReadModel },
       token,
@@ -2639,21 +2591,14 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       rendererCapability,
     });
 
-    const foreignChatIds = [
-      "cli:default",
-      "other",
-      "telegram:1",
-      "",
-      " ",
-      "desktop\0",
-      "../desktop",
-    ];
     const scopedMethods = [
       "chat",
       "getCoachDecision",
       "answerCoachDecision",
       "skipCoachDecision",
       "resumeCoachDecision",
+      "resetSession",
+      "hasSession",
     ] as const;
     const paramsFor = (method: (typeof scopedMethods)[number], chatId: string) => {
       if (method === "chat") return { chatId, message: "hello" };
@@ -2664,7 +2609,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
           answer: { kind: "option", optionId: "option-1" },
         };
       }
-      if (method === "getCoachDecision") return { chatId };
       if (method === "skipCoachDecision" || method === "resumeCoachDecision") {
         return { chatId, decisionId: "decision-1" };
       }
@@ -2672,86 +2616,27 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     };
     let id = 0;
     for (const method of scopedMethods) {
-      for (const chatId of foreignChatIds) {
+      for (const chatId of ["desktop", "cli:default", `plan:${"0".repeat(25)}1`]) {
         id += 1;
         client.ws.send(
-          JSON.stringify({
-            jsonrpc: "2.0",
-            id,
-            method,
-            params: paramsFor(method, chatId),
-          }),
+          JSON.stringify({ jsonrpc: "2.0", id, method, params: paramsFor(method, chatId) }),
         );
         expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
           id,
-          error: { code: -32602, message: "Invalid params" },
+          error: { code: -32601, message: "Method not found" },
         });
       }
     }
-    expect(chat).not.toHaveBeenCalled();
-    expect(getCoachDecision).not.toHaveBeenCalled();
-    expect(answerCoachDecision).not.toHaveBeenCalled();
-    expect(skipCoachDecision).not.toHaveBeenCalled();
-    expect(resumeCoachDecision).not.toHaveBeenCalled();
-
-    for (const method of scopedMethods) {
-      id += 1;
-      client.ws.send(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          method,
-          params: paramsFor(method, "desktop"),
-        }),
-      );
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id, result: {} });
-    }
-    expect(chat).toHaveBeenCalledOnce();
-    expect(getCoachDecision).toHaveBeenCalledOnce();
-    expect(answerCoachDecision).toHaveBeenCalledOnce();
-    expect(skipCoachDecision).toHaveBeenCalledOnce();
-    expect(resumeCoachDecision).toHaveBeenCalledOnce();
-
-    for (const method of ["resetSession", "hasSession"] as const) {
-      id += 1;
-      client.ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params: { chatId: "desktop" } }));
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-        id,
-        error: { code: -32601, message: "Method not found" },
-      });
-    }
-    expect(resetSession).not.toHaveBeenCalled();
-    expect(hasSession).not.toHaveBeenCalled();
-
-    const planChatId = `plan:${"0".repeat(25)}1`;
-    id += 1;
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id,
-        method: "getChatQueue",
-        params: { chatId: planChatId },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id,
-      result: { schemaVersion: 1, revision: 0, items: [] },
-    });
-    expect(getChatQueue).toHaveBeenCalledWith({ chatId: planChatId });
-    id += 1;
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id,
-        method: "chat",
-        params: { chatId: planChatId, message: "bypass" },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id,
-      error: { code: -32602, message: "Invalid params" },
-    });
-    expect(chat).toHaveBeenCalledOnce();
+    for (const called of [
+      chat,
+      getCoachDecision,
+      answerCoachDecision,
+      skipCoachDecision,
+      resumeCoachDecision,
+      resetSession,
+      hasSession,
+    ])
+      expect(called).not.toHaveBeenCalled();
 
     id += 1;
     client.ws.send(

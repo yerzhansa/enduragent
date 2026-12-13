@@ -7,7 +7,7 @@ description: Formally verify the design of the rebuilt Desktop Chat (spec 004) w
 
 Three small models of the new Chat, and one for a reply that cannot be saved, checked with **TLC (`tla2tools@1.7.4`)**. They prove the design in [`architecture.md`](../../../specs/004-desktop-chat-simplification/architecture.md) before the product code exists. `ChatWorkout.tla` extends the workout card model of ADR-0096. The whole run takes about 5 minutes.
 
-The models describe a design, not code. They have no source fingerprints yet. The build part that adds the coach process chat module must add them, in the way that `verify-desktop-chat-turn-queue` does it.
+`scripts/facts.ts` ties each rule to the functions that keep it, with a fingerprint of each. `check.ts --facts` names every function that changed since it was read; read it again for its rules, then set its new fingerprint.
 
 Read a broken rule with the pstack `/statechart` skill. `model/chat/view.ts` has the words for it.
 

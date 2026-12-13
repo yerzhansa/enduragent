@@ -57,7 +57,7 @@ async function launch(
     app = await openHiddenChatApp({
       playwright,
       testInfo,
-      newChat: feed,
+      chatFeed: feed,
       script: await feedComposer(backend, feed),
       token: TOKEN,
       launch: { inspectMain: true, routeChatAttachmentOperations: true },

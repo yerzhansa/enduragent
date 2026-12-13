@@ -169,28 +169,10 @@ export type EnqueueChatMessageRequest = z.infer<typeof EnqueueChatMessageRequest
 export const GetChatQueueRequestSchema = z.object({ chatId: z.string().min(1) }).strict();
 export type GetChatQueueRequest = z.infer<typeof GetChatQueueRequestSchema>;
 
-export const RemoveQueuedChatMessageRequestSchema = z
-  .object({ chatId: z.string().min(1), queuedMessageId: z.string().min(1) })
-  .strict();
-export type RemoveQueuedChatMessageRequest = z.infer<typeof RemoveQueuedChatMessageRequestSchema>;
-
 export const ResumeChatQueueRequestSchema = GetChatQueueRequestSchema.extend({
   recheckHeldAi: z.literal(true).optional(),
 }).strict();
 export type ResumeChatQueueRequest = z.infer<typeof ResumeChatQueueRequestSchema>;
-
-export const RunQueuedCommandRequestSchema = z
-  .object({ chatId: z.string().min(1), queuedMessageId: z.string().min(1) })
-  .strict();
-export type RunQueuedCommandRequest = z.infer<typeof RunQueuedCommandRequestSchema>;
-
-export const RetryQueuedTurnRequestSchema = z
-  .object({ chatId: z.string().min(1), claimId: z.string().min(1) })
-  .strict();
-export type RetryQueuedTurnRequest = z.infer<typeof RetryQueuedTurnRequestSchema>;
-
-export const DiscardQueuedTurnRequestSchema = RetryQueuedTurnRequestSchema;
-export type DiscardQueuedTurnRequest = z.infer<typeof DiscardQueuedTurnRequestSchema>;
 
 export const ChatQueueRunResultSchema = z
   .object({

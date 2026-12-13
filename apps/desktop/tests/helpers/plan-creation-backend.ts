@@ -312,7 +312,6 @@ export class PlanCreationBackend {
       readonly syncKicksCalendar?: boolean;
       readonly turnStartDelayMs?: number;
       readonly proactiveCards?: boolean;
-      readonly lightPlanList?: boolean;
     } = {},
   ) {
     const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
@@ -326,7 +325,6 @@ export class PlanCreationBackend {
           return JSON.stringify(
             await this.changes["plan_change.preview"](
               PlanChangePreviewRpcParamsSchema.parse(request.params),
-              (event) => emitFrame(JSON.stringify({ event })),
             ),
           );
         }
@@ -617,7 +615,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       refreshIntervals: async () => {},
     });
     this.changes = createPlanChangeOperations({
-      translator: this.checker,
       ftp,
       eventSources: { read: () => this.readSyncedEventCandidates() },
       logger: { warn: () => {} },
@@ -639,7 +636,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     });
     this.host = createPlanCreationOperations({
       translator: this.checker,
-      lightPlanList: this.options.lightPlanList ?? false,
       store: this.store,
       repository: this.repository,
       identity,
@@ -657,7 +653,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
       now: () => this.instant,
     });
-    await this.changes.ready();
     if (this.options.calendar !== undefined) {
       const drain = createPlanCalendarDrain({
         store: this.store,
@@ -926,6 +921,11 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
   async calendarRun(): Promise<void> {
     await this.calendarDrain?.kick();
     await this.calendarDrain?.idle();
+  }
+
+  async coachOpensPlanCreation(turnId: string): Promise<boolean> {
+    const port = planCreationPort(this.requireHost(), () => `coach-${turnId}`);
+    return (await port.open()).status === "opened";
   }
 
   replyNext(reply: CoachReply): void {
@@ -1198,9 +1198,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
       },
     });
     if (preview.status !== "previewed")
-      throw new TypeError(
-        `Event seed was rejected: ${preview.status === "rejected" ? preview.reason : preview.status}`,
-      );
+      throw new TypeError(`Event seed was rejected: ${preview.reason}`);
     const applied = await this.applyChange({
       commandId: "seed-manual-event-apply",
       planId: active.planId,

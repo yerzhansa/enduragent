@@ -31,6 +31,7 @@ import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { openCoachTimeline } from "../../src/coach-timeline/wiring.js";
 import { createLocalCoachComposition, type LocalStoreRuntime } from "../../src/composition.js";
 import { activatePlanCreation } from "./plan-creation-v2.js";
+import { IDLE_CHAT } from "./idle-chat.js";
 
 const FIXTURE_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -210,6 +211,7 @@ export async function openCoach(
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   await runMigrations(store, MIGRATIONS);
   const catalog = bundledAcceptedCatalog();
+  let ports: EngineHostPorts | undefined;
   const lifecycle = await createLocalCoachComposition(
     {
       env: { ENDURAGENT_HOME: home.root, ...options.env },
@@ -229,6 +231,7 @@ export async function openCoach(
       }),
       createRuntime: () => offlineRuntime(options.athleteData),
       createBackend: (backend) => {
+        ports = backend.ports;
         options.onPorts?.(backend.ports);
         return createCoachEngine(backend);
       },
@@ -245,6 +248,7 @@ export async function openCoach(
   );
   return {
     ...lifecycle,
+    ports: () => required(ports),
     async shut() {
       await lifecycle.close();
       await store.close();
@@ -266,12 +270,20 @@ async function queue(
   text: string,
   attachmentIds: readonly string[] = [],
 ): Promise<void> {
-  await required(coach.engine.enqueueChatMessage)({
-    chatId: CHAT,
-    submissionId: `recorded-submission-${++submissions}`,
+  const { chatStore, chatAttachments, randomId } = coach.ports();
+  const submissionId = `recorded-submission-${++submissions}`;
+  const queued = required(chatStore.enqueueChatMessage).call(
+    chatStore,
+    CHAT,
+    submissionId,
     text,
-    ...(attachmentIds.length === 0 ? {} : { attachmentIds: [...attachmentIds] }),
-  });
+    randomId(),
+    randomId(),
+    attachmentIds,
+  );
+  const messageId = queued.items.find((item) => item.submissionId === submissionId)?.messageId;
+  if (attachmentIds.length === 0 || messageId === undefined) return;
+  await required(chatAttachments?.acceptQueuedMessage)({ chatId: CHAT, messageId, attachmentIds });
 }
 
 export async function addFile(coach: Coach, name: string, text: string): Promise<string> {
@@ -289,6 +301,7 @@ async function openTimeline(home: AthleteHome) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   const jsonl = createConversationStore(home.root, 0, { platform: process.platform });
   const timeline = await openCoachTimeline({
+    chat: IDLE_CHAT,
     root: home.root,
     platform: process.platform,
     store,
@@ -478,30 +491,6 @@ async function makePlan(coach: Coach): Promise<string> {
   return planId;
 }
 
-async function recordPlanCheck(home: AthleteHome, advance: (ms: number) => void): Promise<void> {
-  const understood = {
-    outcome: "understood",
-    title: "Did I read this right?",
-    body: "No ride is longer than half an hour.",
-    value: { kind: "longest-workout", minutes: 30 },
-  };
-  const coach = await openCoach(home, async (request) =>
-    request.options.caller === "chat" ? steady(request) : JSON.stringify(understood),
-  );
-  await talk(coach, advance);
-  const planId = await makePlan(coach);
-  const active = (await required(coach.operations["plan.list"])({})).active;
-  const checked = await coach.operations["plan_change.preview"]({
-    commandId: "recorded-plan-check",
-    planId,
-    expectedVersion: active?.version ?? 0,
-    request: { kind: "text", text: "Please keep every ride under half an hour." },
-  });
-  if (checked.status !== "checked" || checked.pendingCheck?.state !== "ready")
-    throw new Error(`The check was not saved: ${JSON.stringify(checked)}`);
-  await coach.shut();
-}
-
 async function recordWaiting(home: AthleteHome, advance: (ms: number) => void): Promise<void> {
   const first = await openCoach(home, steady);
   await talk(first, advance);
@@ -576,7 +565,7 @@ function copyHome(from: string, to: string): void {
   cpSync(from, to, { recursive: true });
 }
 
-async function record(out: string, only?: string): Promise<void> {
+async function record(out: string): Promise<void> {
   const advance = installClock(FIRST_DAY_MS);
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), "record-old-desktop-home-")));
   const freshHome = (name: string): AthleteHome => {
@@ -585,11 +574,6 @@ async function record(out: string, only?: string): Promise<void> {
     return home;
   };
   try {
-    const planCheck = freshHome("plan-check");
-    await recordPlanCheck(planCheck, advance);
-    copyHome(planCheck.root, join(out, "plan-check"));
-    if (only === "plan-check") return;
-
     const waiting = freshHome("waiting");
     await recordWaiting(waiting, advance);
     copyHome(waiting.root, join(out, "waiting"));
@@ -627,5 +611,5 @@ async function record(out: string, only?: string): Promise<void> {
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await record(resolve(process.argv[2] ?? FIXTURE_DIR), process.argv[3]);
+  await record(resolve(process.argv[2] ?? FIXTURE_DIR));
 }

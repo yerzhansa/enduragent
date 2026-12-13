@@ -34,7 +34,7 @@ CONSTANTS
     StopBypassesAdmission,     \* stopChat runs on the active bundle without awaiting admission
     ReadsBypassAdmission,      \* getCoachDecision runs on the active bundle without awaiting admission
     RuntimeConfigReadOffLane,  \* getRuntimeConfig does not wait on the serialized lane
-    QueueCallsBypassAdmission, \* getChatQueue and enqueueChatMessage run without awaiting admission
+    QueueCallsBypassAdmission, \* getChatQueue runs without awaiting admission
     ReplaceHonoursDeadline,    \* replace() stops waiting for the drain when the change's signal aborts
     DeadlineRefusesBusy,       \* a change dropped at its deadline answers busy-replying, not an error
     RefuseWhileReplying,       \* a change that finds a reply running is refused (busy-replying)
@@ -60,7 +60,7 @@ VARIABLES
     cfgRead,        \* getRuntimeConfig: "absent", "queued", "answered", "timed-out"
     pageRead,       \* getCoachDecision: "absent", "admitting", "answered", "timed-out"
     pageCapture,
-    queueCall,      \* getChatQueue or enqueueChatMessage: "absent", "admitting", "answered", "timed-out"
+    queueCall,      \* getChatQueue: "absent", "admitting", "answered", "timed-out"
     queueCapture,
     active,         \* the bundle run() selects: "old" or "new"
     catalogSession, \* composition.ts catalogSession (model list pin): "old" or "new"
@@ -182,8 +182,8 @@ ReplyStops ==     \* the aborted turn unwinds (coach-agent.ts stopChat aborted i
                    aborted, deadlineFired, clientGaveUp, barrier, readParts, coachParts,
                    desktop, windowParts>>
 
-\* chat/controller.ts requestStop sends stopChat only once the turn is bound
-\* (its first turn event); a Stop pressed earlier is held until then.
+\* Composer.tsx sends Stop as a chat.act for the running reply's turn id, so it
+\* names a turn that the coach process already started.
 StopArrives ==
     /\ Settled /\ stop = "absent" /\ reply = "streaming"
     /\ stop' = "admitting"
@@ -192,7 +192,7 @@ StopArrives ==
                    deadlineFired, clientGaveUp, barrier, readParts, coachParts,
                    desktop, windowParts>>
 
-StopTimesOut ==   \* 10 s client timeout; chat/controller.ts never resends Stop
+StopTimesOut ==   \* 10 s client timeout; the window never resends Stop by itself
     \* Settled with stop "admitting" means Stop waits behind the barrier. Only
     \* the drain holds the barrier long enough for a 10 s timer.
     /\ Settled /\ stop = "admitting" /\ change = "draining"
@@ -265,7 +265,7 @@ PageReadTimesOut ==
                    kind, aborted, deadlineFired, clientGaveUp, barrier, cfgRead,
                    pageCapture, coachParts, desktop, windowParts>>
 
-QueueCallArrives == \* the window's getChatQueue or enqueueChatMessage, runtime-bundle.ts:81-84
+QueueCallArrives == \* the Chat sender's getChatQueue, runtime-bundle.ts:111-112
     /\ Settled /\ queueCall = "absent"
     /\ queueCall' = "admitting"
     /\ queueCapture' = IF QueueCallsBypassAdmission THEN "open" ELSE Capture

@@ -51,7 +51,7 @@ async function launchCards(
       return today;
     },
     "light",
-    { proactiveCards: true, newChat: feed, lightPlanList: true, extraEnv: { TZ: "UTC" } },
+    { proactiveCards: true, chatFeed: feed, extraEnv: { TZ: "UTC" } },
   );
   return Object.assign(scenario, { feed });
 }

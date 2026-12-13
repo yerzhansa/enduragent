@@ -551,7 +551,7 @@ export const COVERED: readonly Covered[] = [
   {
     file: COACH_AGENT,
     kind: "statement",
-    needle: "workoutSession = chatId.startsWith",
+    needle: "workoutSession = chatTools.preparation?.begin(",
     models: "workout-preparation-turns",
   },
   {

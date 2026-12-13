@@ -60,8 +60,8 @@ describe("conversation history controller", () => {
     expect(last()).toMatchObject({ deleting: false, result: "deleted" });
   });
 
-  it("keeps the dialog's refusal when the coach is busy or the move is unfinished", async () => {
-    for (const status of ["busy", "migration-incomplete"] as const) {
+  it("keeps the dialog's refusal when the move is unfinished", async () => {
+    for (const status of ["migration-incomplete"] as const) {
       const { controller, last, afterErase } = subject({
         erase: async () => ({ schemaVersion: 1, status }),
       });

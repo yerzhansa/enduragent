@@ -303,31 +303,7 @@ describe("CoachAgent transcript recording", () => {
       },
     });
 
-  it("hands a typed change to the active Plan to Plan Change with the athlete's own words", async () => {
-    const answers: unknown[] = [];
-    const setup = planChangeHarness("active", answers);
-    const events: TurnEvent[] = [];
-    const athleteText =
-      "Please make next week's Tuesday controlled effort an easy endurance ride instead.";
-
-    await setup.agent.chat("desktop", athleteText, undefined, (event) => events.push(event));
-
-    expect(answers).toEqual([{ status: "requested" }]);
-    expect(events.slice(-2)).toEqual([
-      { type: "plan-change-requested", turnId: "turn-transcript-1", text: athleteText },
-      {
-        type: "final-text",
-        turnId: "turn-transcript-1",
-        text: "I sent that to Plan Change below.",
-      },
-    ]);
-  });
-
-  it.each([
-    { chatId: "desktop", lifecycle: null, status: "no-plan" },
-    { chatId: "desktop", lifecycle: "draft", status: "no-plan" },
-    { chatId: "telegram:42", lifecycle: "active", status: "unavailable" },
-  ] as const)(
+  it.each([{ chatId: "telegram:42", lifecycle: "active", status: "unavailable" }] as const)(
     "requests no Plan Change in $chatId when the Plan is $lifecycle",
     async ({ chatId, lifecycle, status }) => {
       const answers: unknown[] = [];

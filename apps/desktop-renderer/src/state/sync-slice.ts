@@ -1,5 +1,6 @@
 import type { SyncProblemCard } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
+import type { FirstSyncState } from "../first-sync";
 import type { ManualSyncViewState } from "../training-context/manual-sync";
 import type { EnduragentState } from "./store";
 
@@ -16,13 +17,17 @@ export const IDLE_MANUAL_SYNC: ManualSyncViewState = Object.freeze({
   tone: "idle" as const,
 });
 
+export const IDLE_FIRST_SYNC: FirstSyncState = Object.freeze({ status: "idle" });
+
 export interface SyncSlice {
   readonly sync: ManualSyncViewState;
+  readonly firstSync: FirstSyncState;
   readonly syncActions: SyncActions | null;
   readonly intervalsSignInRejected: boolean;
   readonly intervalsSignInChecked: boolean;
   readonly intervalsSignInRequested: boolean;
   setSync: (next: ManualSyncViewState) => void;
+  setFirstSync: (next: FirstSyncState) => void;
   bindSyncActions: (actions: SyncActions | null) => void;
   setIntervalsSignInRejected: (rejected: boolean, checked: boolean) => void;
   requestIntervalsSignIn: () => void;
@@ -59,12 +64,16 @@ export function intervalsPastedKeyRetired(state: Pick<EnduragentState, "onboardi
 
 export const createSyncSlice: StateCreator<EnduragentState, [], [], SyncSlice> = (set, get) => ({
   sync: IDLE_MANUAL_SYNC,
+  firstSync: IDLE_FIRST_SYNC,
   syncActions: null,
   intervalsSignInRejected: false,
   intervalsSignInChecked: false,
   intervalsSignInRequested: false,
   setSync(next) {
     set({ sync: next });
+  },
+  setFirstSync(next) {
+    set({ firstSync: next });
   },
   bindSyncActions(actions) {
     set({ syncActions: actions });

@@ -3,7 +3,6 @@ import { msg, type Message } from "@enduragent/i18n";
 export interface DesktopPlatformProjection {
   readonly platform: "darwin" | "win32";
   readonly firstDayOfWeek: 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  readonly newChat?: true;
   readonly capabilities: {
     readonly codexAgent: boolean;
   };

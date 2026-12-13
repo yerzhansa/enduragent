@@ -57,7 +57,7 @@ async function launchWithEstimatedFtp(
     "light",
     {
       waitForApprove: true,
-      newChat: createNewChatFeed(),
+      chatFeed: createNewChatFeed(),
       ...(extraEnv === undefined ? {} : { extraEnv }),
     },
   );
@@ -346,7 +346,7 @@ test.describe("Opening the Calendar", () => {
         return isoDay(MONDAY);
       },
       "light",
-      { waitForApprove: true, newChat: createNewChatFeed() },
+      { waitForApprove: true, chatFeed: createNewChatFeed() },
     );
     try {
       await openCalendar(scenario);

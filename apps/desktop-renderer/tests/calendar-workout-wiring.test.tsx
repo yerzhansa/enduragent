@@ -10,7 +10,7 @@ import { MOVE_DIALOG_CLOSED } from "../src/calendar/move-controller";
 import { WORKOUT_NOTE_NONE, WORKOUT_NOTE_SAVE_DELAY_MS } from "../src/calendar/note-controller";
 import { WORKOUT_CARD_CLOSED } from "../src/calendar/workout-card-controller";
 import { startCalendar } from "../src/calendar/wiring";
-import type { ChatActions } from "../src/state/chat-slice";
+import type { CoachChatActions } from "../src/state/coach-chat-slice";
 import type { PlanLibraryActions } from "../src/state/plan-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { CalendarView } from "../src/ui/calendar/CalendarView";
@@ -27,20 +27,19 @@ const clients: DesktopCoachClientProvider = {
 };
 
 function start() {
-  const saveAttachmentDraftText = vi.fn();
-  const submit = vi.fn();
+  const send = vi.fn();
   const changeInChat = vi.fn();
   useEnduragentStore.setState({
-    chatActions: { saveAttachmentDraftText, submit } as Partial<ChatActions> as ChatActions,
+    coachChatActions: { send } as Partial<CoachChatActions> as CoachChatActions,
     planLibraryActions: { changeInChat } as Partial<PlanLibraryActions> as PlanLibraryActions,
   });
   const dispose = startCalendar(useEnduragentStore, clients);
-  return { dispose, saveAttachmentDraftText, submit, changeInChat };
+  return { dispose, send, changeInChat };
 }
 
 afterEach(() => {
   useEnduragentStore.setState({
-    chatActions: null,
+    coachChatActions: null,
     planLibraryActions: null,
     composerPrefill: null,
     calendarWorkout: WORKOUT_CARD_CLOSED,
@@ -252,13 +251,9 @@ describe("asking the coach from a workout card", () => {
     const test = start();
     useEnduragentStore.getState().calendarWorkoutActions?.open(PLAN_ID, workoutId(1));
     useEnduragentStore.getState().calendarWorkoutActions?.askCoach(DRAFT);
-    expect(useEnduragentStore.getState().composerPrefill).toMatchObject({
-      text: DRAFT,
-      mode: "plan-change",
-    });
+    expect(useEnduragentStore.getState().composerPrefill).toMatchObject({ text: DRAFT });
     expect(test.changeInChat).toHaveBeenCalledOnce();
-    expect(test.saveAttachmentDraftText).not.toHaveBeenCalled();
-    expect(test.submit).not.toHaveBeenCalled();
+    expect(test.send).not.toHaveBeenCalled();
     test.dispose();
   });
 

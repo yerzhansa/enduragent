@@ -675,7 +675,7 @@ describe("Plan calendar drain", () => {
         [planWorkoutId],
       ),
     ).toEqual([{ plan_workout_id: planWorkoutId, text: "Shorter this week, travelling." }]);
-    const listed = await test.creation["plan.list"]({});
+    const listed = await test.listWithEveryChange();
     const kept = listed.changes.find((change) => change.intent.kind === "keep-intervals-change");
     expect(kept).toMatchObject({
       status: "applied",
@@ -951,7 +951,7 @@ describe("Plan calendar drain", () => {
     expect(await move(test, { planId, planWorkoutId: first.id, toDateKey: free })).toEqual({
       status: "moved",
     });
-    const listed = await test.creation["plan.list"]({});
+    const listed = await test.listWithEveryChange();
     expect(listed.changes.find((change) => change.intent.kind === "move-by-you")).toMatchObject({
       status: "applied",
       undo: { eligible: false, reason: "athlete-change" },

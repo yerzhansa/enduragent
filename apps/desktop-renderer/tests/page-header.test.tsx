@@ -1,18 +1,10 @@
-import type { PlanCreationCardModel } from "@enduragent/coach-contract";
 import { readdir, readFile } from "node:fs/promises";
 import { posix, resolve, sep } from "node:path";
-import { act, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
-import { useEnduragentStore } from "../src/state/store";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { Page } from "../src/ui/Page";
-import { ChatView } from "../src/ui/chat/ChatView";
-import { renderLocalized } from "./language-harness";
-import { planCreationCard } from "./plan-creation-fixtures";
 
 const sourceRoot = resolve(import.meta.dirname, "..", "src");
-
-const activePlanCreation: PlanCreationCardModel = planCreationCard("goal");
 
 async function sourceFiles(): Promise<readonly string[]> {
   const entries = await readdir(sourceRoot, { recursive: true });
@@ -21,12 +13,6 @@ async function sourceFiles(): Promise<readonly string[]> {
     .map((entry) => entry.split(sep).join(posix.sep))
     .sort();
 }
-
-afterEach(() => {
-  act(() => {
-    useEnduragentStore.setState({ chat: EMPTY_CHAT_SURFACE });
-  });
-});
 
 describe("one-row desktop page header", () => {
   it("renders a fixed 52 px single-row header with non-wrapping title and actions, container-queried subtitle, and full accessible description", () => {
@@ -87,28 +73,6 @@ describe("one-row desktop page header", () => {
     );
     expect(region).not.toHaveAttribute("aria-describedby");
     expect(region.querySelector("[data-page-subtitle]")).toBeNull();
-  });
-
-  it("wires ChatView header subtitle into the Chat region accessible description with container-query sr-only hiding", () => {
-    act(() => {
-      useEnduragentStore.setState({
-        chat: { ...EMPTY_CHAT_SURFACE, planCreation: activePlanCreation },
-      });
-    });
-
-    renderLocalized(<ChatView />);
-
-    const region = screen.getByRole("region", { name: "Coach" });
-    const subtitle = region.querySelector<HTMLElement>("[data-page-subtitle-text]");
-    expect(subtitle).not.toBeNull();
-    expect(subtitle).toHaveClass("block", "truncate", "@max-[7rem]/page-subtitle:sr-only");
-    expect(subtitle?.parentElement).toHaveClass("@container/page-subtitle", "min-w-0", "flex-1");
-    expect(region).toHaveAttribute("aria-describedby", subtitle?.id);
-    expect(region).toHaveAccessibleDescription(subtitle?.textContent ?? "");
-
-    const actions = region.querySelector<HTMLElement>("[data-page-header-actions]");
-    expect(actions).not.toBeNull();
-    expect(actions).toHaveClass("shrink-0", "flex-nowrap", "whitespace-nowrap");
   });
 
   it("routes every desktop view through the shared desktop Page component rather than raw @enduragent/ui Page", async () => {

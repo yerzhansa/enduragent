@@ -1,18 +1,17 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { TurnEvent } from "@enduragent/coach-contract";
 import { expect, test as base, type Browser, type Page } from "@playwright/test";
 import {
   launchDesktopFixture,
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../../helpers/desktop-fixture.js";
+import { createNewChatFeed, type NewChatFeed } from "../../helpers/new-chat-feed.js";
 import { desktopFixtureWindowHidden } from "../../helpers/desktop-fixture-launch-args.js";
 
 const token = "p".repeat(43);
 const intervalsApproval = "a".repeat(64);
-const turnId = "turn-playwright-chat";
 
 interface ScriptRequest {
   readonly jsonrpc: "2.0";
@@ -20,42 +19,15 @@ interface ScriptRequest {
   readonly params: unknown;
 }
 
-interface QueuedMessage {
-  readonly queuedMessageId: string;
-  readonly messageId: string;
-  readonly submissionId: string;
-  readonly attachmentIds: readonly string[];
-  readonly text: string;
-  readonly kind: "ordinary" | "slash-command";
-  readonly position: number;
-  readonly restored: false;
-}
-
-type TurnErrorEvent = Extract<TurnEvent, { type: "error" }>;
-
 export interface ScriptedCoach {
   waitForPrompt(expected: string): Promise<void>;
   emitText(delta: string): void;
   finish(finalText: string): void;
-  fail(event: Omit<TurnErrorEvent, "type" | "turnId" | "chatId">): void;
-}
-
-class ScriptedTurnFailure extends Error {
-  constructor() {
-    super("Scripted Coach turn failed");
-  }
-}
-
-interface ScriptedTurn {
-  readonly coach: ScriptedCoach;
-  run(prompt: string, emitFrame: (frame: string) => void): Promise<string>;
-  abort(): void;
 }
 
 interface ChatDesktop {
   readonly page: Page;
   readonly coach: ScriptedCoach;
-  readonly streamRequests: readonly string[];
   openedExternalUrls(): Promise<readonly string[]>;
   approveIntervalsSignIn(): Promise<void>;
 }
@@ -96,152 +68,35 @@ function response(value: unknown): readonly string[] {
   return [JSON.stringify(value)];
 }
 
-function deferred<T>(): {
-  readonly promise: Promise<T>;
-  resolve(value: T): void;
-  reject(reason: unknown): void;
-} {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
+function scriptedCoach(feed: NewChatFeed): ScriptedCoach {
+  const prompts: string[] = [];
+  let streamed = "";
+  feed.answer((action) => {
+    if (action.kind !== "send") return undefined;
+    prompts.push(action.text);
+    feed.startReply([{ messageId: action.submissionId, text: action.text, attachments: [] }]);
+    return { status: "accepted" };
   });
-  return { promise, resolve, reject };
-}
-
-async function bounded<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), timeoutMs);
-  });
-  try {
-    return await Promise.race([promise, timeout]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
-function createScriptedTurn(): ScriptedTurn {
-  let prompt = deferred<string>();
-  let emitFrame: ((frame: string) => void) | undefined;
-  let outcome: ReturnType<typeof deferred<string>> | undefined;
-  let streamedText = "";
-  let settled = false;
   return {
-    coach: {
-      fail(event) {
-        if (settled || emitFrame === undefined || outcome === undefined) {
-          throw new Error("Coach stream is not active");
-        }
-        emitFrame(JSON.stringify({ ...event, type: "error", turnId, chatId: "desktop" }));
-        const failed = outcome;
-        prompt = deferred<string>();
-        emitFrame = undefined;
-        outcome = undefined;
-        streamedText = "";
-        failed.reject(new ScriptedTurnFailure());
-      },
-      async waitForPrompt(expected) {
-        const actual = await bounded(prompt.promise, 10_000, "Chat prompt did not reach Coach");
-        if (actual !== expected) {
-          throw new Error(`Coach received an unexpected prompt: ${JSON.stringify(actual)}`);
-        }
-      },
-      emitText(delta) {
-        if (settled || emitFrame === undefined || delta.length === 0) {
-          throw new Error("Coach stream is not active");
-        }
-        streamedText += delta;
-        emitFrame(JSON.stringify({ type: "text_delta", turnId, delta }));
-      },
-      finish(finalText) {
-        if (settled || emitFrame === undefined || outcome === undefined) {
-          throw new Error("Coach stream is not active");
-        }
-        if (finalText !== streamedText) {
-          throw new Error("Coach final text does not match its streamed text");
-        }
-        settled = true;
-        emitFrame(JSON.stringify({ type: "final-text", turnId, text: finalText }));
-        outcome.resolve(finalText);
-      },
+    async waitForPrompt(expected) {
+      await expect.poll(() => prompts.at(-1), { timeout: 10_000 }).toBe(expected);
     },
-    async run(nextPrompt, nextEmitFrame) {
-      if (settled || emitFrame !== undefined) throw new Error("Coach stream already started");
-      emitFrame = nextEmitFrame;
-      outcome = deferred<string>();
-      emitFrame(JSON.stringify({ type: "turn-start", turnId, chatId: "desktop" }));
-      prompt.resolve(nextPrompt);
-      return await outcome.promise;
+    emitText(delta) {
+      streamed += delta;
+      feed.write(delta);
     },
-    abort() {
-      if (settled) return;
-      settled = true;
-      outcome?.reject(new Error("Coach fixture closed"));
+    finish(finalText) {
+      if (finalText !== streamed)
+        throw new Error("Coach final text does not match its streamed text");
+      streamed = "";
+      feed.finishReply(finalText);
     },
   };
 }
 
-interface RetryRequiredClaim {
-  readonly claimId: string;
-  readonly queuedMessageIds: readonly string[];
-  readonly turnId: string;
-  readonly status: "retry-required";
-}
-
-function createScript(
-  turn: ScriptedTurn,
-  options: ChatDesktopScriptOptions,
-  streamRequests: string[],
-): DesktopFixtureScript {
+function createScript(options: ChatDesktopScriptOptions): DesktopFixtureScript {
   let durableTrainingData = options.durableTrainingData;
-  let queueRevision = 0;
-  let queueItems: QueuedMessage[] = [];
-  let retryRequired: RetryRequiredClaim | undefined;
-  const queueSnapshot = () => ({
-    schemaVersion: 1 as const,
-    revision: queueRevision,
-    items: queueItems,
-    ...(retryRequired === undefined ? {} : { retryRequired }),
-  });
-
   return {
-    async onStreamRequest(value, emitFrame) {
-      const request = value as ScriptRequest;
-      streamRequests.push(request.method);
-      if (request.method === "retryQueuedTurn") {
-        const claimId = (request.params as { readonly claimId?: unknown }).claimId;
-        if (retryRequired === undefined || claimId !== retryRequired.claimId) {
-          throw new Error("Coach retry does not match the retry-required claim");
-        }
-      } else if (request.method !== "resumeChatQueue" || retryRequired !== undefined) {
-        throw new Error(`Unexpected streamed Coach request: ${request.method}`);
-      }
-      const queued = queueItems[0];
-      if (queued === undefined || queueItems.length !== 1) {
-        throw new Error("Coach stream requires one queued prompt");
-      }
-      let finalText: string;
-      try {
-        finalText = await turn.run(queued.text, emitFrame);
-      } catch (error) {
-        if (error instanceof ScriptedTurnFailure) {
-          retryRequired = {
-            claimId: `claim-${queueRevision}`,
-            queuedMessageIds: [queued.queuedMessageId],
-            turnId,
-            status: "retry-required",
-          };
-          queueRevision += 1;
-        }
-        throw error;
-      }
-      queueItems = [];
-      retryRequired = undefined;
-      queueRevision += 1;
-      return JSON.stringify({ snapshot: queueSnapshot(), response: { text: finalText } });
-    },
     onRequest(value) {
       const request = value as ScriptRequest;
       if (request.method === "getAthleteState") {
@@ -274,7 +129,6 @@ function createScript(
       if (request.method === "setUnitsPreference") {
         return response({ value: "metric", source: "cycling" });
       }
-      if (request.method === "getChatQueue") return response(queueSnapshot());
       if (
         request.method === "getChatAttachmentComposer" ||
         request.method === "saveChatAttachmentDraftText" ||
@@ -284,36 +138,6 @@ function createScript(
         request.method === "clearChatAttachmentDraft"
       ) {
         return response(emptyAttachmentComposer);
-      }
-      if (request.method === "enqueueChatMessage") {
-        const params = request.params as {
-          readonly submissionId: string;
-          readonly text: string;
-          readonly attachmentIds?: readonly string[];
-        };
-        if (!queueItems.some((item) => item.submissionId === params.submissionId)) {
-          queueRevision += 1;
-          queueItems.push({
-            queuedMessageId: `queued-${queueRevision}`,
-            messageId: `message-${queueRevision}`,
-            submissionId: params.submissionId,
-            attachmentIds: params.attachmentIds ?? [],
-            text: params.text,
-            kind: params.text.trimStart().startsWith("/") ? "slash-command" : "ordinary",
-            position: queueItems.length,
-            restored: false,
-          });
-        }
-        return response(queueSnapshot());
-      }
-      if (request.method === "removeQueuedChatMessage") {
-        const queuedMessageId = (request.params as { readonly queuedMessageId: string })
-          .queuedMessageId;
-        queueItems = queueItems
-          .filter((item) => item.queuedMessageId !== queuedMessageId)
-          .map((item, position) => ({ ...item, position }));
-        queueRevision += 1;
-        return response(queueSnapshot());
       }
       if (request.method === "getCoachDecision") return response({ decision: null });
       if (request.method === "getTimelinePage") {
@@ -438,8 +262,8 @@ export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
     use,
     testInfo,
   ) => {
-    const turn = createScriptedTurn();
-    const streamRequests: string[] = [];
+    const feed = createNewChatFeed();
+    const coach = scriptedCoach(feed);
     const directory = await mkdtemp(join(tmpdir(), "chat-desktop-e2e-"));
     const externalUrlLog = join(directory, "external-urls.log");
     const intervalsAuthorizeLog = join(directory, "intervals-authorize.log");
@@ -449,11 +273,7 @@ export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
     const messages: string[] = [];
     try {
       fixture = await launchDesktopFixture({
-        script: createScript(
-          turn,
-          { durableTrainingData, intervalsRuntimeApplies },
-          streamRequests,
-        ),
+        script: createScript({ durableTrainingData, intervalsRuntimeApplies }),
         token,
         width: 1180,
         height: 820,
@@ -461,6 +281,7 @@ export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
         reducedMotion: true,
         hidden: desktopFixtureWindowHidden(process.env.PWDEBUG),
         routeChatAttachmentComposer: true,
+        chatFeed: feed,
         extraEnv: {
           ...desktopExtraEnv,
           ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: externalUrlLog,
@@ -482,15 +303,14 @@ export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
       await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
       await expect(shell).toHaveAttribute("data-shell", "app");
       await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
-      await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
+      await expect(page.getByRole("textbox", { name: "Message your coach" })).toBeEnabled();
       await expect(page.locator('[data-coach-card="setup"]')).toHaveCount(0);
       if (!durableTrainingData) {
         await expect(page.locator('[data-coach-card="rides-chip"]')).toBeVisible();
       }
       await use({
         page,
-        coach: turn.coach,
-        streamRequests,
+        coach,
         async openedExternalUrls() {
           const text = await readFile(externalUrlLog, "utf8").catch(() => "");
           return text.split("\n").filter((line) => line.length > 0);
@@ -520,7 +340,6 @@ export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
           () => {},
         );
       }
-      turn.abort();
       await browser?.close().catch(() => {});
       await fixture?.close().catch(() => {});
       await rm(directory, { recursive: true, force: true });

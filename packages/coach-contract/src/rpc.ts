@@ -90,11 +90,9 @@ import {
 import {
   CHAT_DECISION_RPC_METHOD_NAMES,
   CHAT_FEED_RPC_METHOD_NAMES,
-  CHAT_QUEUE_RPC_METHOD_NAMES,
   CHAT_TURN_RPC_METHOD_NAMES,
   chatDecisionRpcRegistry,
   chatFeedRpcRegistry,
-  chatQueueRpcRegistry,
   type ChatDecisionOperations,
   type ChatFeedOperations,
 } from "./chat-rpc.js";
@@ -135,7 +133,6 @@ import {
 import {
   PlanChangePreviewRpcParamsSchema,
   PlanChangePreviewResultSchema,
-  PlanChangeCheckProgressSchema,
   PlanChangeApplyRpcParamsSchema,
   PlanChangeApplyRpcResultSchema,
   type PlanChangeRpcOperations,
@@ -242,7 +239,6 @@ export const COACH_RPC_METHOD_NAMES = [
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
   "clearChatAttachmentDraft",
-  ...CHAT_QUEUE_RPC_METHOD_NAMES,
   "resetSession",
   "hasSession",
   ...CHAT_DECISION_RPC_METHOD_NAMES,
@@ -1016,9 +1012,6 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: ClearChatAttachmentDraftRequestSchema,
     })
     .strict(),
-  ...CHAT_QUEUE_RPC_METHOD_NAMES.map((method) =>
-    requestEnvelope(method, chatQueueRpcRegistry(z.never(), z.never())[method].requestSchema),
-  ),
   ...CHAT_DECISION_RPC_METHOD_NAMES.map((method) =>
     requestEnvelope(method, chatDecisionRpcRegistry(z.never(), z.never())[method].requestSchema),
   ),
@@ -1352,22 +1345,13 @@ export const CoachOperationProgressNotificationEnvelopeSchema = z
   .object({
     jsonrpc: z.literal("2.0"),
     method: z.literal(COACH_OPERATION_PROGRESS_NOTIFICATION_METHOD),
-    params: z.discriminatedUnion("requestMethod", [
-      z
-        .object({
-          requestId: JsonRpcIdSchema,
-          requestMethod: z.enum(["importFiles", "sync", "selfTest"]),
-          event: OperationProgressEventSchema,
-        })
-        .strict(),
-      z
-        .object({
-          requestId: JsonRpcIdSchema,
-          requestMethod: z.literal("plan_change.preview"),
-          event: PlanChangeCheckProgressSchema,
-        })
-        .strict(),
-    ]),
+    params: z
+      .object({
+        requestId: JsonRpcIdSchema,
+        requestMethod: z.enum(["importFiles", "sync", "selfTest"]),
+        event: OperationProgressEventSchema,
+      })
+      .strict(),
   })
   .strict();
 export type CoachOperationProgressNotificationEnvelope = z.infer<
@@ -1486,7 +1470,6 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: ChatAttachmentComposerReadModelSchema,
     eventSchema: NoRpcEventSchema,
   },
-  ...chatQueueRpcRegistry(TurnEventSchema, NoRpcEventSchema),
   resetSession: {
     wireName: "resetSession",
     requestSchema: ResetSessionRequestSchema,
@@ -1782,7 +1765,7 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "plan_change.preview",
     requestSchema: PlanChangePreviewRpcParamsSchema,
     responseSchema: PlanChangePreviewResultSchema,
-    eventSchema: PlanChangeCheckProgressSchema,
+    eventSchema: NoRpcEventSchema,
   },
   "plan_change.apply": {
     wireName: "plan_change.apply",
@@ -1809,7 +1792,7 @@ export type CoachRpcNotification<K extends CoachRpcMethodName> = K extends
   ? CoachTurnEventNotificationEnvelope
   : K extends "chat.watch"
     ? ChatWatchNotificationEnvelope
-    : K extends "importFiles" | "sync" | "selfTest" | "plan_change.preview"
+    : K extends "importFiles" | "sync" | "selfTest"
       ? Omit<CoachOperationProgressNotificationEnvelope, "params"> & {
           params: {
             requestId: CoachOperationProgressNotificationEnvelope["params"]["requestId"];

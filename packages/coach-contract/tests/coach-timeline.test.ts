@@ -112,7 +112,7 @@ describe("coach timeline RPC schemas", () => {
 
   it("names the three delete scopes and the refusals", () => {
     expect(() => DeleteConversationHistoryRpcParamsSchema.parse({ scope: "today" })).toThrow();
-    for (const status of ["busy", "migration-incomplete"] as const) {
+    for (const status of ["migration-incomplete"] as const) {
       expect(DeleteConversationHistoryRpcResultSchema.parse({ schemaVersion: 1, status })).toEqual({
         schemaVersion: 1,
         status,

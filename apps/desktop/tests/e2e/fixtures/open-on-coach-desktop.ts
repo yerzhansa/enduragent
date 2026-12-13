@@ -302,13 +302,11 @@ export type OpenRouterAcceptanceCredit = "paid" | "never-paid" | "unknown";
 export const test = base.extend<{
   coachLlm: CoachLlm;
   openRouterCredit: OpenRouterAcceptanceCredit;
-  newChat: boolean;
   openOnCoach: OpenOnCoachDesktop;
 }>({
   coachLlm: [{ provider: "deepseek", model: "deepseek-v4-flash" }, { option: true }],
   openRouterCredit: ["paid", { option: true }],
-  newChat: [false, { option: true }],
-  openOnCoach: async ({ playwright, coachLlm, openRouterCredit, newChat }, use, testInfo) => {
+  openOnCoach: async ({ playwright, coachLlm, openRouterCredit }, use, testInfo) => {
     const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
     const scratch = await mkdtemp(join(temporaryRoot, "enduragent-open-on-coach-"));
     const athleteHome = join(scratch, "h");
@@ -345,7 +343,6 @@ export const test = base.extend<{
     const authorizeLog = join(scratch, "openrouter-authorize.log");
     const environment = isolatedEnvironment(athleteHome, userData, {
       ...usageEventsEnv(worker),
-      ...(newChat ? { ENDURAGENT_NEW_CHAT: "1" } : {}),
       ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: authorizeLog,
       ENDURAGENT_ACCEPTANCE_OPENROUTER_CREDIT: openRouterCredit,
       OPENAI_BASE_URL: `${provider.url}/v1`,

@@ -1,72 +1,19 @@
 import type { CoachClient } from "@enduragent/coach-client";
-import type {
-  AttachmentCapabilitiesReadModel,
-  ChatAttachmentComposerReadModel,
-  PlanCalendarRideReview,
-} from "@enduragent/coach-contract";
+import type { PlanCalendarRideReview } from "@enduragent/coach-contract";
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { startCalendarPages } from "../src/page-wiring";
-import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
-import { ChatView } from "../src/ui/chat/ChatView";
+import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { TODAY, ride, rideId, rides } from "./activity-review-fixture";
+import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized as render } from "./language-harness";
 
 const SETTLED = { timeout: 5_000 };
-
-const CAPABILITIES: AttachmentCapabilitiesReadModel = {
-  schemaVersion: 1,
-  active: { provider: "test", model: "text-only", transport: "test" },
-  documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-  completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-  plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-  images: {
-    enabled: false,
-    mediaTypes: [],
-    reason: "model_incompatible",
-    source: "maintained_catalogue",
-    checkedAt: "1998-09-02T00:00:00.000Z",
-  },
-};
-
-function surface(text: string | null): ChatAttachmentComposerReadModel {
-  return {
-    schemaVersion: 1,
-    capabilities: CAPABILITIES,
-    draft:
-      text === null
-        ? null
-        : {
-            schemaVersion: 1,
-            chatId: "desktop",
-            text,
-            state: "active",
-            updatedAt: "1998-09-02T00:00:00.000Z",
-            attachments: [],
-          },
-  };
-}
-
-function chatActions(): ChatActions {
-  const saveAttachmentDraftText = vi.fn((text: string) => {
-    queueMicrotask(() =>
-      store.setState({ chat: { ...store.getState().chat, attachments: surface(text) } }),
-    );
-  });
-  const actions: Record<string, unknown> = {
-    saveAttachmentDraftText,
-    submit: vi.fn(async () => true),
-  };
-  return new Proxy(actions, {
-    get: (target, property: string) => target[property] ?? vi.fn(),
-  }) as never;
-}
 
 function review(patch: Partial<PlanCalendarRideReview> = {}): PlanCalendarRideReview {
   return {
@@ -117,12 +64,10 @@ beforeEach(() => {
   store.setState({
     activeView: "chat",
     runtimeReady: true,
-    chat: { ...EMPTY_CHAT_SURFACE, attachments: surface(null) },
     firstSync: { status: "idle" },
     training: EMPTY_TRAINING_SURFACE,
     planLibrary: { status: "loading", value: null },
     planSurface: { status: "loading", value: null },
-    chatActions: chatActions(),
     onboarding: READY_ONBOARDING,
   });
 });
@@ -163,9 +108,16 @@ describe("the coach's verdict wiring", () => {
 });
 
 describe("Ask the coach about this ride", () => {
+  async function openChat() {
+    const chat = startChatOnScreen();
+    await act(() => chat.show(chatState()));
+    render(<ChatView />);
+    return chat;
+  }
+
   it("opens the mounted Chat with a draft that names the ride and sends nothing", async () => {
     const test = started();
-    render(<ChatView />);
+    const chat = await openChat();
     act(() => store.getState().setActiveView("activity-review"));
     await vi.waitFor(() => expect(store.getState().activityReview.kind).toBe("ready"), SETTLED);
     act(() =>
@@ -179,24 +131,16 @@ describe("Ask the coach about this ride", () => {
         expect(composer()).toHaveValue("What do you make of my ride “Road ride” on Thu 20 Aug?"),
       SETTLED,
     );
-    await vi.waitFor(
-      () =>
-        expect(store.getState().chat.attachments?.draft?.text).toBe(
-          "What do you make of my ride “Road ride” on Thu 20 Aug?",
-        ),
-      SETTLED,
-    );
-    expect(store.getState().chatActions?.submit).not.toHaveBeenCalled();
+    expect(chat.coach.actions.filter(({ kind }) => kind === "send")).toEqual([]);
     expect(store.getState().composerPrefill).toBeNull();
+    chat.close();
     test.dispose();
   });
 
   it("keeps a draft the athlete already started and adds the ride after it", async () => {
     const test = started();
-    store.setState({
-      chat: { ...store.getState().chat, attachments: surface("Keep my question") },
-    });
-    render(<ChatView />);
+    const chat = await openChat();
+    act(() => store.getState().coachChatActions?.type("Keep my question"));
     await waitFor(() => expect(composer()).toHaveValue("Keep my question"), SETTLED);
     act(() => store.getState().setActiveView("activity-review"));
     await vi.waitFor(() => expect(store.getState().activityReview.kind).toBe("ready"), SETTLED);
@@ -205,19 +149,7 @@ describe("Ask the coach about this ride", () => {
       () => expect(composer()).toHaveValue("Keep my question\n\nAbout my ride on Thu 20 Aug?"),
       SETTLED,
     );
-    test.dispose();
-  });
-
-  it("still puts the question in the composer when Chat cannot save the draft", async () => {
-    const test = started();
-    const busy = { ...store.getState().chatActions, saveAttachmentDraftText: vi.fn() };
-    store.setState({ chatActions: busy as never });
-    render(<ChatView />);
-    act(() => store.getState().setActiveView("activity-review"));
-    await vi.waitFor(() => expect(store.getState().activityReview.kind).toBe("ready"), SETTLED);
-    act(() => store.getState().activityReviewActions?.askCoach("About my ride on Thu 20 Aug?"));
-    await waitFor(() => expect(composer()).toHaveValue("About my ride on Thu 20 Aug?"), SETTLED);
-    expect(store.getState().activeView).toBe("chat");
+    chat.close();
     test.dispose();
   });
 });

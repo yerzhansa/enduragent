@@ -79,9 +79,7 @@ describe("the start of the coach process with data from the old version", () => 
     for (const start of [() => undefined, live.restart]) {
       await start();
       await live.state();
-      expect(await required(live.coach.operations["plan.list"])({})).toMatchObject({
-        pendingChangeCheck: null,
-      });
+      expect(await required(live.coach.operations["plan.list"])({})).toMatchObject({});
     }
   });
 

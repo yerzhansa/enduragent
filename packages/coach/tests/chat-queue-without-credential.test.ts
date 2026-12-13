@@ -23,6 +23,8 @@ import {
   type LocalStoreRuntime,
 } from "../src/composition.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
+import { firstState } from "./helpers/old-desktop-homes.js";
 
 const ENV_KEYS = [
   "ANTHROPIC_API_KEY",
@@ -267,34 +269,6 @@ describe("Coach with no AI credential saved", () => {
     }
   }, 30_000);
 
-  it("NoMessageLost: keeps a typed message waiting in the daemon queue under a no-ai hold", async () => {
-    const home = await freshHome();
-    const lifecycle = await compose(home);
-    try {
-      const enqueue = lifecycle.engine.enqueueChatMessage;
-      expect(enqueue).toBeDefined();
-      const snapshot = await enqueue?.({
-        chatId: "desktop",
-        submissionId: "synthetic-submission",
-        text: "Synthetic question before any AI.",
-      });
-      expect(snapshot?.items.map((item) => item.text)).toEqual([
-        "Synthetic question before any AI.",
-      ]);
-      expect(snapshot?.hold).toEqual({ kind: "no-ai" });
-      const reread = await lifecycle.engine.getChatQueue?.({ chatId: "desktop" });
-      expect(reread?.items.map((item) => item.text)).toEqual(["Synthetic question before any AI."]);
-      const again = await enqueue?.({
-        chatId: "desktop",
-        submissionId: "synthetic-submission",
-        text: "Synthetic question before any AI.",
-      });
-      expect(again?.items).toHaveLength(1);
-    } finally {
-      await lifecycle.close();
-    }
-  }, 30_000);
-
   it("WaitingMessageNeverStuck, MessageSentOnlyWhenSent: sends the waiting message once after an AI is saved", async () => {
     const home = await freshHome();
     let generated = 0;
@@ -320,21 +294,29 @@ describe("Coach with no AI credential saved", () => {
     });
     const lifecycle = await compose(home, { modelTransportDecorator: replies });
     const recorded: UsageEvent[] = [];
-    const engine = withUsageTurnRecorder(lifecycle.engine, {
-      record: (event) => recorded.push(event),
+    const chat = lifecycle.desktopChat?.({
+      invocations: createInvocationCoordinator(),
+      recorded: (target) =>
+        withUsageTurnRecorder(target, { record: (event) => recorded.push(event) }),
     });
+    const sent = () => recorded.filter((event) => event.name === "message_sent");
     try {
-      await engine.enqueueChatMessage?.({
-        chatId: "desktop",
-        submissionId: "synthetic-submission",
-        text: "Synthetic question before any AI.",
-      });
-      await expect(engine.resumeChatQueue?.({ chatId: "desktop" })).resolves.toMatchObject({
-        snapshot: {
-          hold: { kind: "no-ai" },
-          items: [{ text: "Synthetic question before any AI." }],
-        },
-        refusal: { kind: "no-ai" },
+      expect(
+        await chat?.act({
+          chatId: "desktop",
+          actionId: "send-1",
+          action: {
+            kind: "send",
+            submissionId: "synthetic-submission",
+            text: "Synthetic question before any AI.",
+            attachmentIds: [],
+            seenQuestionId: null,
+          },
+        }),
+      ).toEqual({ status: "accepted" });
+      expect(await firstState(chat)).toMatchObject({
+        sending: { kind: "no-ai" },
+        waiting: [{ kind: "message", text: "Synthetic question before any AI." }],
       });
       expect(generated).toBe(0);
       expect(recorded).toEqual([]);
@@ -342,17 +324,16 @@ describe("Coach with no AI credential saved", () => {
       await expect(
         lifecycle.operations.configureRuntime({ llm: { api_key: "synthetic-anthropic-key" } }),
       ).resolves.toMatchObject({ status: "applied" });
-      const sent = await engine.resumeChatQueue?.({ chatId: "desktop" });
-      expect(sent?.response?.text).toBe("Synthetic reply.");
-      expect(sent?.snapshot.items).toEqual([]);
-      expect(sent?.snapshot.hold).toBeUndefined();
+      await vi.waitFor(() => expect(sent()).toHaveLength(1));
       expect(generated).toBe(1);
-      expect(recorded.filter((event) => event.name === "message_sent")).toHaveLength(1);
+      expect((await firstState(chat)).waiting).toEqual([]);
 
-      await engine.resumeChatQueue?.({ chatId: "desktop" });
+      await lifecycle.operations.configureRuntime({ llm: { api_key: "synthetic-anthropic-key" } });
+      await new Promise((settle) => setTimeout(settle, 200));
       expect(generated).toBe(1);
-      expect(recorded.filter((event) => event.name === "message_sent")).toHaveLength(1);
+      expect(sent()).toHaveLength(1);
     } finally {
+      chat?.close();
       await lifecycle.close();
     }
   }, 30_000);

@@ -1,8 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app/App";
-import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
-import { resetChatStream } from "../src/state/chat-stream";
+import { EMPTY_CHAT } from "../src/coach-chat/state";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { paletteCustomProperties, type ResolvedTheme } from "@enduragent/ui";
@@ -27,8 +26,7 @@ beforeEach(() => {
   useEnduragentStore.setState({
     activeView: "chat",
     runtimeReady: true,
-    chat: EMPTY_CHAT_SURFACE,
-    chatActions: null,
+    coachChat: EMPTY_CHAT,
     onboarding: READY_ONBOARDING,
     paletteId: PALETTE_ID,
     appearance: "system",
@@ -39,23 +37,21 @@ afterEach(() => {
   vi.restoreAllMocks();
   useEnduragentStore.setState({
     activeView: "chat",
-    chat: EMPTY_CHAT_SURFACE,
-    chatActions: null,
+    coachChat: EMPTY_CHAT,
     appearance: "system",
   });
-  resetChatStream();
 });
 
 describe("app appearance", () => {
   it("re-stamps the palette when the operating system flips scheme under System", async () => {
     const onReady = vi.fn();
     render(<App onReady={onReady} />);
-    await screen.findByLabelText("Coaching conversation");
+    await screen.findByRole("main", { name: "Coach" });
     act(() => {
       useEnduragentStore.getState().setAppearance("system");
     });
 
-    expect(screen.getByLabelText("Coaching conversation")).toBeInTheDocument();
+    expect(screen.getByRole("main", { name: "Coach" })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
     expect(background()).toBe(stamped("light"));
     expect(useEnduragentStore.getState().theme).toBe("light");
@@ -78,7 +74,7 @@ describe("app appearance", () => {
 
   it("stops listening to the operating system once the athlete pins an appearance", async () => {
     render(<App onReady={vi.fn()} />);
-    await screen.findByLabelText("Coaching conversation");
+    await screen.findByRole("main", { name: "Coach" });
     act(() => {
       useEnduragentStore.getState().setAppearance("system");
     });
@@ -98,7 +94,7 @@ describe("app appearance", () => {
 
   it("drops the operating-system listener when the app unmounts", async () => {
     const view = render(<App onReady={vi.fn()} />);
-    await screen.findByLabelText("Coaching conversation");
+    await screen.findByRole("main", { name: "Coach" });
     expect(matchMediaListenerCount()).toBe(1);
 
     view.unmount();

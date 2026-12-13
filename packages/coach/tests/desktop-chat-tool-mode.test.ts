@@ -45,9 +45,9 @@ describe("the workout tools of each chat", () => {
     vi.unstubAllGlobals();
   });
 
-  const requestOf = async (chatId: string, newChat: string) => {
+  const requestOf = async (chatId: string) => {
     const requests: ModelTransportRequest[] = [];
-    home = await openOldDesktopHome("reply-running", newChat, {
+    home = await openOldDesktopHome("reply-running", {
       intervalsKey: "made-up-key",
       reply: async (request) => {
         requests.push(request);
@@ -94,15 +94,12 @@ describe("the workout tools of each chat", () => {
     }
   });
 
-  it.each(["desktop", "cli"])(
-    "with the switch on, %s has no tool that writes at once",
-    async (chatId) => {
-      expect(directWritesOf(await requestOf(chatId, "1"))).toEqual([]);
-    },
-  );
+  it.each(["desktop", "cli"])("%s has no tool that writes at once", async (chatId) => {
+    expect(directWritesOf(await requestOf(chatId))).toEqual([]);
+  });
 
-  it("with the switch on, a Telegram chat keeps its tools, and a write waits for a confirmation", async () => {
-    const request = await requestOf("telegram:1", "1");
+  it("a Telegram chat keeps its tools, and a write waits for a confirmation", async () => {
+    const request = await requestOf("telegram:1");
     expect(directWritesOf(request)).toEqual(DIRECT_WRITES);
     await request.options.tools?.intervals_create_workout?.execute?.(WORKOUT, {
       toolCallId: "call-1",
@@ -113,22 +110,15 @@ describe("the workout tools of each chat", () => {
     expect(calls).toEqual([]);
   });
 
-  it("with the switch on, a Telegram chat keeps its Plan change tool of today (C-008)", async () => {
-    const textOf = async (chatId: string, newChat: string) => {
-      const { options } = await requestOf(chatId, newChat);
+  it("a Telegram chat keeps the Plan change tool of the command-line chat, and only the desktop Chat checks in the reply (C-008)", async () => {
+    const textOf = async (chatId: string) => {
+      const { options } = await requestOf(chatId);
       await home?.close();
       return options.tools?.request_plan_change?.description;
     };
-    const today = await textOf("telegram:1", "0");
+    const today = await textOf("cli");
     expect(today).toContain("Plan");
-    expect(await textOf("telegram:1", "1")).toBe(today);
-    expect(await textOf("desktop", "1")).not.toBe(today);
+    expect(await textOf("telegram:1")).toBe(today);
+    expect(await textOf("desktop")).not.toBe(today);
   });
-
-  it.each(["desktop", "cli", "telegram:1"])(
-    "with the switch off, %s has the tools of today",
-    async (chatId) => {
-      expect(directWritesOf(await requestOf(chatId, "0"))).toEqual(DIRECT_WRITES);
-    },
-  );
 });

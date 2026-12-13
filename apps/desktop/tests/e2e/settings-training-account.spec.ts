@@ -36,7 +36,7 @@ for (const appearance of ["light", "dark"] as const) {
       ).toHaveCount(0);
       await page.screenshot({ path: info.outputPath("settings-account-hidden.png") });
       await navigation.getByRole("button", { name: "Coach", exact: true }).click();
-      await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Message your coach" })).toBeVisible();
       await navigation.getByRole("button", { name: "Settings", exact: true }).click();
       await expect(page.getByLabel("Athlete ID", { exact: true })).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();

@@ -434,7 +434,7 @@ describe("coach engine adapter", () => {
     expect(getCoachDecision).toHaveBeenCalledOnce();
   });
 
-  it("validates injected athlete state and exposes exactly eight methods", async () => {
+  it("validates injected athlete state and exposes exactly eleven methods", async () => {
     const getAthleteState = vi.fn(async (): Promise<AthleteState> => state);
     const engine = createCoachEngineAdapter({
       coachLanguage,
@@ -448,18 +448,13 @@ describe("coach engine adapter", () => {
     expect(Object.keys(engine).sort()).toEqual([
       "answerCoachDecision",
       "chat",
-      "discardQueuedTurn",
-      "enqueueChatMessage",
       "getAthleteState",
       "getChatQueue",
       "getCoachDecision",
       "hasSession",
-      "removeQueuedChatMessage",
       "resetSession",
       "resumeChatQueue",
       "resumeCoachDecision",
-      "retryQueuedTurn",
-      "runQueuedCommand",
       "skipCoachDecision",
       "stopChat",
     ]);

@@ -1439,6 +1439,7 @@ async function runDesktop(): Promise<void> {
       const detectRendererSurface = () => {
         const shell = document.querySelector('[data-shell="app"][data-onboarding="settled"]');
         if (shell === null || shell.querySelector("button.sync-chip") === null) return null;
+        if (shell.querySelector('[role="log"] [data-row]') === null) return null;
         return shell.querySelector('[data-setup-host="coach"]') === null ? "app" : "setup-card";
       };
       const poll = () => new Promise((resolve) => setTimeout(resolve, 20));

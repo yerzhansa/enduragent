@@ -8,7 +8,6 @@ import { PlanChangeEnvelopeSchema, PlanCreationStoreError } from "@enduragent/ke
 import type { SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
 import { insideTransaction } from "../plan-change-preview.js";
-import { projectPendingChangeCheck } from "../plan-change-operations.js";
 import type { DesktopChatPorts } from "./ports.js";
 import { requestOf } from "./plan-change-request.js";
 import { replyCommandId } from "./waiting.js";
@@ -82,11 +81,9 @@ async function waitingOf(store: SqlStore, planId: string): Promise<PlanChangeChe
     "SELECT rationale FROM plan_change WHERE plan_id=? AND status='preview'",
     [planId],
   );
-  if (row !== undefined) return { status: "one-at-a-time", waitingTitle: String(row.rationale) };
-  const check = await projectPendingChangeCheck(store, planId);
-  return check?.state === "busy"
-    ? { status: "one-at-a-time", waitingTitle: check.submission.text }
-    : null;
+  return row === undefined
+    ? null
+    : { status: "one-at-a-time", waitingTitle: String(row.rationale) };
 }
 
 function resultOf(preview: PlanChangePreviewResult): PlanChangeCheckResult {
@@ -99,7 +96,6 @@ function resultOf(preview: PlanChangePreviewResult): PlanChangeCheckResult {
       summary: summaryOf(change, DECIDED.preview),
     };
   }
-  if (preview.status === "checked") return { status: "failed" };
   switch (preview.reason) {
     case "no-active-plan":
       return { status: "no-plan" };

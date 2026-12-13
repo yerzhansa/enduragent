@@ -12,6 +12,7 @@ import type { EngineHostPorts, ModelTransportRequest } from "../src/host-ports.j
 import type { AttachmentCapabilitiesPort, ChatAttachmentTurnPort } from "../src/host-ports.js";
 import type { GenerateResult, Sport } from "../src/sport.js";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
+import { enqueue } from "./helpers/queue-seed.js";
 
 const roots: string[] = [];
 
@@ -101,7 +102,7 @@ describe("engine durable chat queue", () => {
       ["earlier-message", "How was my ride?"],
       ["latest-message", "Come recupero domani?"],
     ] as const) {
-      await engine.enqueueChatMessage!({ chatId: "desktop", submissionId, text });
+      enqueue(ports, { chatId: "desktop", submissionId, text });
     }
 
     await engine.resumeChatQueue!({ chatId: "desktop" });
@@ -164,7 +165,7 @@ describe("engine durable chat queue", () => {
       turn: { language: "en", languageSource: "preference" },
     });
     await started;
-    await engine.enqueueChatMessage!({
+    enqueue(ports, {
       chatId: "desktop",
       submissionId: "later",
       text: "Come recupero?",
@@ -186,7 +187,7 @@ describe("engine durable chat queue", () => {
     expect(requests.at(-1)?.options.system).toContain("The athlete chose Japanese (日本語).");
   });
 
-  it("resolves the latest queued athlete message at execution and again on retry", async () => {
+  it("resolves the latest queued athlete message at execution", async () => {
     const requests: ModelTransportRequest[] = [];
     const { engine, ports } = setup(undefined, async (request) => {
       requests.push(request);
@@ -194,14 +195,14 @@ describe("engine durable chat queue", () => {
       return generated("Done");
     });
     const resolveFor = vi.spyOn(ports.language, "resolveFor");
-    let language: LanguageResolution = { language: "it", source: "preference", locale: "it-IT" };
-    resolveFor.mockImplementation(async () => language);
-    await engine.enqueueChatMessage!({
+    const language: LanguageResolution = { language: "it", source: "preference", locale: "it-IT" };
+    resolveFor.mockResolvedValue(language);
+    enqueue(ports, {
       chatId: "desktop",
       submissionId: "earlier-message",
       text: "How was my ride?",
     });
-    await engine.enqueueChatMessage!({
+    enqueue(ports, {
       chatId: "desktop",
       submissionId: "latest-message",
       text: "Come recupero domani?",
@@ -216,85 +217,6 @@ describe("engine durable chat queue", () => {
     expect(
       getTurnContext({ experimental_context: requests[0]?.options.context })?.athleteText,
     ).toBe("How was my ride?\n\nCome recupero domani?");
-    const failed = await engine.getChatQueue!({ chatId: "desktop" });
-    const claimId = failed.retryRequired?.claimId;
-    expect(claimId).toBeDefined();
-    if (claimId === undefined) throw new Error("Expected a retry claim");
-    language = { language: "ja", source: "preference", locale: "ja-JP" };
-    await engine.retryQueuedTurn!({ chatId: "desktop", claimId });
-    expect(resolveFor).toHaveBeenCalledTimes(2);
-    expect(resolveFor).toHaveBeenLastCalledWith({
-      chatId: "desktop",
-      athleteText: "Come recupero domani?",
-    });
-    expect(requests.at(-1)?.options.system).toContain("The athlete chose Japanese (日本語).");
-    expect(JSON.stringify(requests.at(-1)?.options.messages)).toContain(
-      "How was my ride?\\n\\nCome recupero domani?",
-    );
-  });
-
-  it("assigns host-owned Message identities and preserves ordinary attachment references", async () => {
-    const { engine } = setup();
-    const queued = await engine.enqueueChatMessage!({
-      chatId: "desktop",
-      submissionId: "submission-1",
-      text: "Review this activity",
-      attachmentIds: ["attachment-1"],
-    });
-    expect(queued.items[0]).toMatchObject({
-      queuedMessageId: "id-1",
-      messageId: "id-2",
-      attachmentIds: ["attachment-1"],
-    });
-    await expect(
-      engine.enqueueChatMessage!({
-        chatId: "desktop",
-        submissionId: "submission-2",
-        text: "/review",
-        attachmentIds: ["attachment-2"],
-      }),
-    ).rejects.toThrow(/text-only/u);
-  });
-
-  it("links admitted attachments to the stable queued Message or rolls the queue item back", async () => {
-    const acceptQueuedMessage = vi.fn(async () => {});
-    const linked = setup(undefined, undefined, {
-      acceptQueuedMessage,
-      prepareQueuedTurn: async () => ({ activities: [] }),
-      completeQueuedTurn: async () => {},
-    });
-    await expect(
-      linked.engine.enqueueChatMessage!({
-        chatId: "desktop",
-        submissionId: "submission-linked",
-        text: "",
-        attachmentIds: ["attachment-1"],
-      }),
-    ).resolves.toMatchObject({ items: [{ messageId: "id-2", attachmentIds: ["attachment-1"] }] });
-    expect(acceptQueuedMessage).toHaveBeenCalledWith({
-      chatId: "desktop",
-      messageId: "id-2",
-      attachmentIds: ["attachment-1"],
-    });
-
-    const failed = setup(undefined, undefined, {
-      acceptQueuedMessage: async () => {
-        throw new Error("link failed");
-      },
-      prepareQueuedTurn: async () => ({ activities: [] }),
-      completeQueuedTurn: async () => {},
-    });
-    await expect(
-      failed.engine.enqueueChatMessage!({
-        chatId: "desktop",
-        submissionId: "submission-failed",
-        text: "Review",
-        attachmentIds: ["attachment-1"],
-      }),
-    ).rejects.toThrow("link failed");
-    await expect(failed.engine.getChatQueue!({ chatId: "desktop" })).resolves.toMatchObject({
-      items: [],
-    });
   });
 
   it("imports queued attachments before Coach and exposes only normalized canonical activity fields", async () => {
@@ -342,7 +264,7 @@ describe("engine durable chat queue", () => {
       { prepareQueuedTurn, completeQueuedTurn },
     );
     const transcriptAppend = vi.spyOn(value.ports.transcriptWriter, "appendCompletedTurn");
-    await value.engine.enqueueChatMessage!({
+    enqueue(value.ports, {
       chatId: "desktop",
       submissionId: "submission-1",
       text: "Review the ride",
@@ -380,27 +302,15 @@ describe("engine durable chat queue", () => {
   });
 
   it("leaves the stable queue claim retryable when attachment preparation fails before Coach", async () => {
-    const generate = vi.fn(async () => generated("Reviewed after recovery"));
+    const generate = vi.fn(async () => generated("Unexpected"));
     const prepareQueuedTurn = vi
       .fn<ChatAttachmentTurnPort["prepareQueuedTurn"]>()
-      .mockRejectedValueOnce(new Error("import interrupted"))
-      .mockResolvedValue({
-        activities: [],
-        attachments: [
-          {
-            attachmentId: "attachment-1",
-            displayName: "recovery-ride.fit",
-            kind: "activity",
-            extension: "fit",
-          },
-        ],
-      });
+      .mockRejectedValue(new Error("import interrupted"));
     const { engine, ports } = setup(undefined, generate, {
       prepareQueuedTurn,
       completeQueuedTurn: async () => {},
     });
-    const transcriptAppend = vi.spyOn(ports.transcriptWriter, "appendCompletedTurn");
-    await engine.enqueueChatMessage!({
+    enqueue(ports, {
       chatId: "desktop",
       submissionId: "submission-1",
       text: "Review the ride",
@@ -415,26 +325,6 @@ describe("engine durable chat queue", () => {
       items: [{ messageId: "id-2", attachmentIds: ["attachment-1"] }],
       retryRequired: { queuedMessageIds: ["id-1"] },
     });
-    await expect(
-      engine.retryQueuedTurn!({
-        chatId: "desktop",
-        claimId: interrupted.retryRequired!.claimId,
-      }),
-    ).resolves.toMatchObject({ response: { text: "Reviewed after recovery" } });
-    expect(transcriptAppend).toHaveBeenCalledWith(
-      expect.objectContaining({
-        athleteText: "Review the ride",
-        coachText: "Reviewed after recovery",
-        attachments: [
-          {
-            attachmentId: "attachment-1",
-            displayName: "recovery-ride.fit",
-            kind: "activity",
-            extension: "fit",
-          },
-        ],
-      }),
-    );
   });
 
   it("recovers attachment completion after restart without sending a completed turn twice", async () => {
@@ -458,7 +348,7 @@ describe("engine durable chat queue", () => {
       completeQueuedTurn,
     };
     const first = setup(undefined, generate, chatAttachments);
-    const queued = await first.engine.enqueueChatMessage!({
+    const queued = enqueue(first.ports, {
       chatId: "desktop",
       submissionId: "submission-recovery",
       text: "Review the ride",
@@ -529,7 +419,7 @@ describe("engine durable chat queue", () => {
         },
       },
     );
-    await value.engine.enqueueChatMessage!({
+    enqueue(value.ports, {
       chatId: "desktop",
       submissionId: "submission-image",
       text: "Review this image",
@@ -555,14 +445,14 @@ describe("engine durable chat queue", () => {
 
   it("groups consecutive ordinary messages and stops at a command barrier", async () => {
     const requests: ModelTransportRequest[] = [];
-    const { engine } = setup(undefined, async (request) => {
+    const { engine, ports } = setup(undefined, async (request) => {
       requests.push(request);
       return generated(`Reply ${requests.length}`);
     });
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "First" });
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s2", text: "Second" });
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s3", text: "/review" });
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s4", text: "Later" });
+    enqueue(ports, { chatId: "desktop", submissionId: "s1", text: "First" });
+    enqueue(ports, { chatId: "desktop", submissionId: "s2", text: "Second" });
+    enqueue(ports, { chatId: "desktop", submissionId: "s3", text: "/review" });
+    enqueue(ports, { chatId: "desktop", submissionId: "s4", text: "Later" });
 
     const first = await engine.resumeChatQueue!({ chatId: "desktop" });
     expect(first.response?.text).toBe("Reply 1");
@@ -574,9 +464,9 @@ describe("engine durable chat queue", () => {
     expect(command.snapshot.items.map((item) => item.text)).toEqual(["Later"]);
   });
 
-  it("requires Run command only after a slash command is restored", async () => {
+  it("holds a restored slash command instead of running it on resume", async () => {
     const first = setup();
-    const queued = await first.engine.enqueueChatMessage!({
+    const queued = enqueue(first.ports, {
       chatId: "desktop",
       submissionId: "s1",
       text: "/review",
@@ -587,15 +477,12 @@ describe("engine durable chat queue", () => {
     const held = await restored.engine.resumeChatQueue!({ chatId: "desktop" });
     expect(held.response).toBeUndefined();
     expect(held.snapshot.items[0]).toMatchObject({ restored: true, queuedMessageId: id });
-    await expect(
-      restored.engine.runQueuedCommand!({ chatId: "desktop", queuedMessageId: id }),
-    ).resolves.toMatchObject({ response: { text: "Done" }, snapshot: { items: [] } });
   });
 
   it("does not claim or run while an unanswered coach decision owns the chat", async () => {
     const generate = vi.fn(async () => generated("Unexpected"));
     const { engine, ports } = setup(undefined, generate);
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "Later" });
+    enqueue(ports, { chatId: "desktop", submissionId: "s1", text: "Later" });
     ports.coachDecisions!.appendDecisionRequested({
       turnId: "turn-decision",
       decision: {
@@ -639,7 +526,7 @@ describe("engine durable chat queue", () => {
     });
     const { engine, ports } = setup(undefined, generate);
     ports.chatStore.overwriteHistory("desktop", [{ role: "user", content: "Earlier message" }]);
-    await engine.enqueueChatMessage!({
+    enqueue(ports, {
       chatId: "desktop",
       submissionId: "submission-1",
       text: "Queued during reset race",
@@ -660,7 +547,7 @@ describe("engine durable chat queue", () => {
   it("reconciles a durably projected claimed turn without rerunning it", async () => {
     const generate = vi.fn(async () => generated("Unexpected"));
     const { engine, ports } = setup(undefined, generate);
-    const queued = await engine.enqueueChatMessage!({
+    const queued = enqueue(ports, {
       chatId: "desktop",
       submissionId: "s1",
       text: "First",
@@ -679,166 +566,16 @@ describe("engine durable chat queue", () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it("hands an active recovery claim to a fresh retry before later ordinary work", async () => {
-    let announceStarted!: () => void;
-    const started = new Promise<void>((resolve) => {
-      announceStarted = resolve;
-    });
-    const requests: ModelTransportRequest[] = [];
-    const generate = vi.fn((request: ModelTransportRequest): Promise<GenerateResult> => {
-      requests.push(request);
-      if (requests.length === 1) {
-        request.options.onTextDelta?.("Partial");
-        announceStarted();
-        return new Promise<GenerateResult>((_resolve, reject) => {
-          request.options.signal?.addEventListener("abort", () => reject(new Error("stopped")), {
-            once: true,
-          });
-        });
-      }
-      return Promise.resolve(generated(requests.length === 2 ? "Recovered" : "Later reply"));
-    });
-    const { engine } = setup(undefined, generate);
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "First" });
-    const activeEvents: TurnEvent[] = [];
-    const running = engine.resumeChatQueue!({ chatId: "desktop" }, (event) =>
-      activeEvents.push(event),
-    );
-    await started;
-    await engine.enqueueChatMessage!({
-      chatId: "desktop",
-      submissionId: "s2",
-      text: "Later 1",
-    });
-    await engine.enqueueChatMessage!({
-      chatId: "desktop",
-      submissionId: "s3",
-      text: "Later 2",
-    });
-
-    const recovery = await engine.getChatQueue!({ chatId: "desktop" });
-    expect(recovery.items.map((item) => item.text)).toEqual(["First", "Later 1", "Later 2"]);
-    expect(recovery.retryRequired).toMatchObject({
-      queuedMessageIds: [recovery.items[0]!.queuedMessageId],
-    });
-
-    const retryEvents: TurnEvent[] = [];
-    const retrying = engine.retryQueuedTurn!(
-      { chatId: "desktop", claimId: recovery.retryRequired!.claimId },
-      (event) => retryEvents.push(event),
-    );
-    await expect(running).resolves.toMatchObject({
-      response: { text: "Partial" },
-      snapshot: { retryRequired: { claimId: recovery.retryRequired!.claimId } },
-    });
-    const retried = await retrying;
-    expect(retried.response?.text).toBe("Recovered");
-    expect(retried.snapshot.items.map((item) => item.text)).toEqual(["Later 1", "Later 2"]);
-    expect(retried.snapshot.retryRequired).toBeUndefined();
-    const firstTurnId = activeEvents.find((event) => event.type === "turn-start")?.turnId;
-    const retryTurnId = retryEvents.find((event) => event.type === "turn-start")?.turnId;
-    expect(retryTurnId).toBeDefined();
-    expect(retryTurnId).toBe(firstTurnId);
-    expect(retryEvents.map((event) => event.type)).toEqual(["turn-start", "final-text"]);
-
-    const later = await engine.resumeChatQueue!({ chatId: "desktop" });
-    expect(later.response?.text).toBe("Later reply");
-    expect(later.snapshot.items).toEqual([]);
-    expect(requests[1]?.options.messages?.at(-1)).toMatchObject({
-      role: "user",
-      content: expect.stringContaining("First"),
-    });
-    expect(requests[2]?.options.messages?.at(-1)).toMatchObject({
-      role: "user",
-      content: expect.stringContaining("Later 1\n\nLater 2"),
-    });
-    expect(generate).toHaveBeenCalledTimes(3);
-  });
-
-  it("coalesces a duplicate retry after its turn starts and preserves different-claim behavior", async () => {
-    const failure = new Error("terminal queue failure");
-    let announceRetryStarted!: () => void;
-    const retryStarted = new Promise<void>((resolve) => {
-      announceRetryStarted = resolve;
-    });
-    let completeRetry!: () => void;
-    let attempts = 0;
-    const generate = vi.fn((request: ModelTransportRequest): Promise<GenerateResult> => {
-      attempts += 1;
-      if (attempts === 1) return Promise.reject(failure);
-      return new Promise<GenerateResult>((resolve, reject) => {
-        completeRetry = () => resolve(generated("Recovered"));
-        request.options.signal?.addEventListener("abort", () => reject(new Error("restarted")), {
-          once: true,
-        });
-        announceRetryStarted();
-      });
-    });
-    const { engine } = setup(undefined, generate);
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "Queued" });
-    await expect(engine.resumeChatQueue!({ chatId: "desktop" })).rejects.toBe(failure);
-    const recovery = await engine.getChatQueue!({ chatId: "desktop" });
-
-    const retryEvents: TurnEvent[] = [];
-    const collectRetryEvent = (event: TurnEvent): void => {
-      retryEvents.push(event);
-    };
-    const first = engine.retryQueuedTurn!(
-      { chatId: "desktop", claimId: recovery.retryRequired!.claimId },
-      collectRetryEvent,
-    );
-    await retryStarted;
-    const sameSubscriber = engine.retryQueuedTurn!(
-      { chatId: "desktop", claimId: recovery.retryRequired!.claimId },
-      collectRetryEvent,
-    );
-    expect(sameSubscriber).toBe(first);
-    expect(retryEvents.map((event) => event.type)).toEqual(["turn-start"]);
-    const duplicateEvents: TurnEvent[] = [];
-    const duplicate = engine.retryQueuedTurn!(
-      { chatId: "desktop", claimId: recovery.retryRequired!.claimId },
-      (event) => duplicateEvents.push(event),
-    );
-    expect(duplicate).toBe(first);
-    expect(duplicateEvents.map((event) => event.type)).toEqual(["turn-start"]);
-    const throwingSubscriber = vi.fn(() => {
-      throw new Error("detached subscriber");
-    });
-    expect(() =>
-      engine.retryQueuedTurn!(
-        { chatId: "desktop", claimId: recovery.retryRequired!.claimId },
-        throwingSubscriber,
-      ),
-    ).not.toThrow();
-
-    const different = engine.retryQueuedTurn!({ chatId: "desktop", claimId: "stale-claim" });
-    expect(different).not.toBe(first);
-    await expect(different).resolves.toMatchObject({
-      snapshot: { retryRequired: { claimId: recovery.retryRequired!.claimId } },
-    });
-
-    completeRetry();
-    const [firstResult, duplicateResult] = await Promise.all([first, duplicate]);
-    expect(duplicateResult).toBe(firstResult);
-    expect(firstResult).toMatchObject({ response: { text: "Recovered" }, snapshot: { items: [] } });
-    expect(retryEvents.filter((event) => event.type === "turn-start")).toHaveLength(1);
-    expect(retryEvents.filter((event) => event.type === "final-text")).toHaveLength(1);
-    expect(duplicateEvents.map((event) => event.type)).toEqual(["turn-start", "final-text"]);
-    expect(duplicateEvents).toEqual(retryEvents);
-    expect(throwingSubscriber).toHaveBeenCalledTimes(2);
-    expect(generate).toHaveBeenCalledTimes(2);
-  });
-
   it("keeps a thrown queue claim unchanged while direct chat succeeds", async () => {
     const failure = new Error("terminal queue failure");
     let attempts = 0;
     const generate = vi.fn(async () => {
       attempts += 1;
       if (attempts === 1) throw failure;
-      return generated(attempts === 2 ? "Direct reply" : "Recovered");
+      return generated("Direct reply");
     });
-    const { engine } = setup(undefined, generate);
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "Queued" });
+    const { engine, ports } = setup(undefined, generate);
+    enqueue(ports, { chatId: "desktop", submissionId: "s1", text: "Queued" });
 
     await expect(engine.resumeChatQueue!({ chatId: "desktop" })).rejects.toBe(failure);
     const beforeDirect = await engine.getChatQueue!({ chatId: "desktop" });
@@ -850,14 +587,7 @@ describe("engine durable chat queue", () => {
       text: "Direct reply",
     });
     expect(await engine.getChatQueue!({ chatId: "desktop" })).toEqual(beforeDirect);
-
-    await expect(
-      engine.retryQueuedTurn!({
-        chatId: "desktop",
-        claimId: beforeDirect.retryRequired!.claimId,
-      }),
-    ).resolves.toMatchObject({ response: { text: "Recovered" }, snapshot: { items: [] } });
-    expect(generate).toHaveBeenCalledTimes(3);
+    expect(generate).toHaveBeenCalledTimes(2);
   });
 
   it("Stop marks only the active claim retry-required and never drains the command behind it", async () => {
@@ -865,10 +595,7 @@ describe("engine durable chat queue", () => {
     const active = new Promise<void>((resolve) => {
       started = resolve;
     });
-    let attempts = 0;
     const generate = vi.fn((request: ModelTransportRequest) => {
-      attempts += 1;
-      if (attempts === 2) return Promise.resolve(generated("Recovered"));
       return new Promise<GenerateResult>((_resolve, reject) => {
         started();
         request.options.signal?.addEventListener("abort", () => reject(new Error("stopped")), {
@@ -877,9 +604,8 @@ describe("engine durable chat queue", () => {
       });
     });
     const { engine, ports } = setup(undefined, generate);
-    const transcriptAppend = vi.spyOn(ports.transcriptWriter, "appendCompletedTurn");
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "First" });
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s2", text: "/review" });
+    enqueue(ports, { chatId: "desktop", submissionId: "s1", text: "First" });
+    enqueue(ports, { chatId: "desktop", submissionId: "s2", text: "/review" });
     let activeTurnId: string | undefined;
     const running = engine.resumeChatQueue!({ chatId: "desktop" }, (event) => {
       if (event.type === "turn-start") activeTurnId = event.turnId;
@@ -895,65 +621,6 @@ describe("engine durable chat queue", () => {
     });
     expect(snapshot.items.map((item) => item.text)).toEqual(["First", "/review"]);
     expect(generate).toHaveBeenCalledTimes(1);
-
-    const retried = await engine.retryQueuedTurn!({
-      chatId: "desktop",
-      claimId: snapshot.retryRequired!.claimId,
-    });
-    expect(retried.response?.text).toBe("Recovered");
-    expect(retried.snapshot.retryRequired).toBeUndefined();
-    expect(retried.snapshot.items.map((item) => item.text)).toEqual(["/review"]);
-    expect(transcriptAppend).toHaveBeenCalledWith(
-      expect.objectContaining({ athleteText: "First", coachText: "Recovered" }),
-    );
-    expect(generate).toHaveBeenCalledTimes(2);
-  });
-
-  it("discards a stopped claim so a message sent during the stopped turn drains next", async () => {
-    let started!: () => void;
-    const active = new Promise<void>((resolve) => {
-      started = resolve;
-    });
-    const generate = vi.fn((request: ModelTransportRequest) => {
-      if (generate.mock.calls.length > 1) return Promise.resolve(generated("Second reply"));
-      return new Promise<GenerateResult>((_resolve, reject) => {
-        started();
-        request.options.signal?.addEventListener("abort", () => reject(new Error("stopped")), {
-          once: true,
-        });
-      });
-    });
-    const completeQueuedTurn = vi.fn<ChatAttachmentTurnPort["completeQueuedTurn"]>();
-    const { engine } = setup(undefined, generate, {
-      prepareQueuedTurn: async () => ({ activities: [] }),
-      completeQueuedTurn,
-    });
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "First" });
-    let activeTurnId: string | undefined;
-    const running = engine.resumeChatQueue!({ chatId: "desktop" }, (event) => {
-      if (event.type === "turn-start") activeTurnId = event.turnId;
-    });
-    await active;
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s2", text: "Second" });
-    await engine.stopChat!({ chatId: "desktop", turnId: activeTurnId! });
-    const stopped = await running;
-    const claimId = stopped.snapshot.retryRequired!.claimId;
-    expect(stopped.snapshot.items.map((item) => item.text)).toEqual(["First", "Second"]);
-    expect(completeQueuedTurn).not.toHaveBeenCalled();
-
-    await expect(
-      engine.discardQueuedTurn!({ chatId: "desktop", claimId: "other-claim" }),
-    ).rejects.toThrow(/changed before discard/u);
-    const discarded = await engine.discardQueuedTurn!({ chatId: "desktop", claimId });
-    expect(discarded.retryRequired).toBeUndefined();
-    expect(discarded.items.map((item) => item.text)).toEqual(["Second"]);
-    expect(completeQueuedTurn).not.toHaveBeenCalled();
-
-    const drained = await engine.resumeChatQueue!({ chatId: "desktop" });
-    expect(drained.response?.text).toBe("Second reply");
-    expect(drained.snapshot.items).toEqual([]);
-    expect(generate).toHaveBeenCalledTimes(2);
-    expect(completeQueuedTurn).toHaveBeenCalledTimes(1);
   });
 
   it("completes a claimed turn, keeps follow-ups and keeps the old turns when the desktop crosses the reset hour", async () => {
@@ -973,12 +640,12 @@ describe("engine durable chat queue", () => {
       })}\n`,
       { encoding: "utf8", mode: 0o600 },
     );
-    await engine.enqueueChatMessage!({
+    enqueue(ports, {
       chatId: "desktop",
       submissionId: "s1",
       text: "Morning check-in",
     });
-    await engine.enqueueChatMessage!({
+    enqueue(ports, {
       chatId: "desktop",
       submissionId: "s2",
       text: "/review",
@@ -1021,8 +688,8 @@ describe("engine durable chat queue", () => {
       })}\n`,
       { encoding: "utf8", mode: 0o600 },
     );
-    await engine.enqueueChatMessage!({ chatId, submissionId: "s1", text: "Morning check-in" });
-    await engine.enqueueChatMessage!({ chatId, submissionId: "s2", text: "/review" });
+    enqueue(ports, { chatId, submissionId: "s1", text: "Morning check-in" });
+    enqueue(ports, { chatId, submissionId: "s2", text: "/review" });
 
     const events: TurnEvent[] = [];
     const result = await engine.resumeChatQueue!({ chatId }, (event) => events.push(event));
@@ -1057,8 +724,8 @@ describe("engine durable chat queue", () => {
       request.options.onTextDelta?.("lo");
       return generated("Hello");
     });
-    const { engine } = setup(undefined, generate);
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "Ping" });
+    const { engine, ports } = setup(undefined, generate);
+    enqueue(ports, { chatId: "desktop", submissionId: "s1", text: "Ping" });
 
     const firstEvents: TurnEvent[] = [];
     const onFirstEvent = (event: TurnEvent): void => {
@@ -1102,64 +769,6 @@ describe("engine durable chat queue", () => {
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
-  it("replays and streams turn events to an overlapping runQueuedCommand caller", async () => {
-    let announceStarted!: () => void;
-    const started = new Promise<void>((resolve) => {
-      announceStarted = resolve;
-    });
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const generate = vi.fn(async (request: ModelTransportRequest): Promise<GenerateResult> => {
-      request.options.onTextDelta?.("Part ");
-      announceStarted();
-      await gate;
-      request.options.onTextDelta?.("two");
-      return generated("Part two");
-    });
-    const firstSetup = setup();
-    const queued = await firstSetup.engine.enqueueChatMessage!({
-      chatId: "desktop",
-      submissionId: "s1",
-      text: "/review",
-    });
-    const commandId = queued.items[0]!.queuedMessageId;
-    const restored = setup(firstSetup.root, generate);
-
-    const firstEvents: TurnEvent[] = [];
-    const first = restored.engine.runQueuedCommand!(
-      { chatId: "desktop", queuedMessageId: commandId },
-      (event) => firstEvents.push(event),
-    );
-    let second!: ReturnType<NonNullable<typeof restored.engine.runQueuedCommand>>;
-    const secondEvents: TurnEvent[] = [];
-    try {
-      await started;
-
-      second = restored.engine.runQueuedCommand!(
-        { chatId: "desktop", queuedMessageId: commandId },
-        (event) => secondEvents.push(event),
-      );
-      expect(second).toBe(first);
-      expect(secondEvents).toEqual(firstEvents);
-    } finally {
-      release();
-      await Promise.allSettled([first]);
-    }
-    const [firstResult, secondResult] = await Promise.all([first, second]);
-    expect(secondResult).toBe(firstResult);
-    expect(firstResult).toMatchObject({ response: { text: "Part two" }, snapshot: { items: [] } });
-    expect(secondEvents).toEqual(firstEvents);
-    expect(secondEvents.map((event) => event.type)).toEqual([
-      "turn-start",
-      "text_delta",
-      "text_delta",
-      "final-text",
-    ]);
-    expect(generate).toHaveBeenCalledTimes(1);
-  });
-
   it("completes cleanly when getChatQueue marks an active claim retry-required mid-stream and no retry runs", async () => {
     let announceStarted!: () => void;
     const started = new Promise<void>((resolve) => {
@@ -1175,9 +784,9 @@ describe("engine durable chat queue", () => {
       await gate;
       return generated("Completed");
     });
-    const { engine } = setup(undefined, generate);
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: "First" });
-    await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s2", text: "/review" });
+    const { engine, ports } = setup(undefined, generate);
+    enqueue(ports, { chatId: "desktop", submissionId: "s1", text: "First" });
+    enqueue(ports, { chatId: "desktop", submissionId: "s2", text: "/review" });
 
     const running = engine.resumeChatQueue!({ chatId: "desktop" });
     try {

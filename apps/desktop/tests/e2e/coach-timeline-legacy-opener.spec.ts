@@ -12,7 +12,6 @@ const REPLY = "Keep today easy then.";
 
 const test = realCoachAppTest({
   timezone: "Europe/Madrid",
-  newChat: true,
   reply: () => "null",
   prepareHome: async (athleteHome) => {
     await seedThreeConversations(athleteHome);

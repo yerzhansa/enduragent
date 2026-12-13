@@ -166,7 +166,6 @@ export interface PlanChangeRepository {
   captureChangeSequence(planId: string): Promise<number>;
   preview(input: PreviewPlanChangeInput): Promise<PlanChangePreviewStoreResult>;
   apply(input: ApplyPlanChangeInput): Promise<PlanChangeApplyStoreResult>;
-  listChanges(planId: string): Promise<PlanChangeRecord[]>;
   readUndoContext(planId: string): Promise<PlanChangeUndoContext | null>;
 }
 const ActiveRowSchema = z.object({
@@ -185,13 +184,6 @@ const ChangeRowSchema = z.object({
   preview_fingerprint: z.string().regex(/^[0-9a-f]{64}$/u),
 });
 type ChangeRow = z.infer<typeof ChangeRowSchema>;
-type Retirement =
-  | { status: "cancelled"; supersededBy: null }
-  | { status: "superseded"; supersededBy: string };
-const ChangeCommandRowSchema = z.object({
-  command_name: z.enum(["plan_change.apply", "plan_change.preview"]),
-  result_json: z.string(),
-});
 const SnapshotSchema = z.object({
   weeks: z.array(
     z.object({
@@ -268,15 +260,10 @@ export function createPlanChangeRepository(
           [planId],
         ),
       ).change_sequence;
-  const project = (
-    row: ChangeRow,
-    retirements: ReadonlyMap<string, Retirement>,
-  ): PlanChangeRecord => {
+  const project = (row: ChangeRow): PlanChangeRecord => {
     const envelope = PlanChangeEnvelopeSchema.parse(JSON.parse(row.diff_json));
-    const state =
-      row.status === "discarded"
-        ? (retirements.get(row.id) ?? fail())
-        : { status: row.status === "preview" ? "pending" : row.status, supersededBy: null };
+    if (row.status === "discarded") fail();
+    const state = { status: row.status === "preview" ? "pending" : row.status, supersededBy: null };
     return PlanChangeRecordSchema.parse({
       ...envelope,
       ...state,
@@ -299,8 +286,7 @@ export function createPlanChangeRepository(
       "SELECT * FROM plan_change WHERE plan_id=? AND status='applied' ORDER BY result_revision_number DESC LIMIT 1",
       [active.plan_id],
     );
-    const newestApplied =
-      newest === undefined ? null : project(ChangeRowSchema.parse(newest), new Map());
+    const newestApplied = newest === undefined ? null : project(ChangeRowSchema.parse(newest));
     const previous =
       newestApplied === null
         ? null
@@ -754,37 +740,6 @@ export function createPlanChangeRepository(
       return store.transaction(async () => {
         const active = await readActive();
         return active === null || active.plan_id !== planId ? null : readUndoContext(active);
-      });
-    },
-    async listChanges(planId) {
-      return store.transaction(async () => {
-        const rows = await store.all(
-          "SELECT * FROM plan_change WHERE plan_id=? ORDER BY status='preview',created_at_ms,id",
-          [planId],
-        );
-        const commands = await store.all(
-          "SELECT command_name,result_json FROM planning_command WHERE json_extract(aggregate_refs_json,'$.planId')=? AND command_name IN ('plan_change.apply','plan_change.preview') AND status='succeeded' AND COALESCE(json_extract(aggregate_refs_json,'$.check'),0)=0",
-          [planId],
-        );
-        const retirements = new Map<string, Retirement>();
-        for (const raw of commands) {
-          const command = ChangeCommandRowSchema.parse(raw);
-          if (command.command_name === "plan_change.apply") {
-            const result = PlanChangeApplyStoreResultSchema.parse(JSON.parse(command.result_json));
-            if (result.status === "cancelled")
-              retirements.set(result.changeId, { status: "cancelled", supersededBy: null });
-          } else {
-            const result = PlanChangePreviewStoreResultSchema.parse(
-              JSON.parse(command.result_json),
-            );
-            if (result.status === "previewed" && result.change.supersedes !== null)
-              retirements.set(result.change.supersedes, {
-                status: "superseded",
-                supersededBy: result.change.changeId,
-              });
-          }
-        }
-        return rows.map((row) => project(ChangeRowSchema.parse(row), retirements));
       });
     },
   };

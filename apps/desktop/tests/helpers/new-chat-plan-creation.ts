@@ -15,7 +15,7 @@ export interface NewChatFlow extends FlowScenario {
 }
 
 function chatPlan(list: ListPlansResult): Pick<ChatState, "plan" | "planPlaces" | "waitingCards"> {
-  const { active, calendarConnected, changesPaused, creation, changes } = list;
+  const { active, calendarConnected, changesPaused, creation, changes, decided } = list;
   const pending = changes.filter(({ status }) => status === "pending");
   let shown: ChatPlan["active"] = null;
   if (active !== null) {
@@ -23,8 +23,8 @@ function chatPlan(list: ListPlansResult): Pick<ChatState, "plan" | "planPlaces" 
     shown = plan;
   }
   return {
-    plan: { calendarConnected, changesPaused, creation, active: shown, pending, decided: [] },
-    planPlaces: pending.map(({ changeId }) => ({ changeId, afterSeq: null })),
+    plan: { calendarConnected, changesPaused, creation, active: shown, pending, decided },
+    planPlaces: [...decided, ...pending].map(({ changeId }) => ({ changeId, afterSeq: null })),
     waitingCards: creation === null ? [] : [{ seq: null, card: "plan-creation" }],
   };
 }
@@ -35,7 +35,7 @@ export async function launchNewChatFlow(
   prepare: (backend: PlanCreationBackend, databasePath: string) => Promise<void> = async () =>
     undefined,
   extraEnv?: Readonly<Record<string, string>>,
-  options: Omit<LaunchOptions, "newChat"> = {},
+  options: Omit<LaunchOptions, "chatFeed"> = {},
 ): Promise<NewChatFlow> {
   const feed = createNewChatFeed({ today: TODAY });
   let backend: PlanCreationBackend | undefined;
@@ -59,7 +59,7 @@ export async function launchNewChatFlow(
       await showPlan();
     },
     extraEnv,
-    { ...options, newChat: followed },
+    { ...options, chatFeed: followed },
   );
   return Object.assign(scenario, { feed, showPlan });
 }

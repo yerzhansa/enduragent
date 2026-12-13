@@ -917,19 +917,6 @@ describe("coach request and event projection", () => {
       selectChatAttachmentWorkout: async () =>
         fake.getChatAttachmentComposer!({ chatId: "desktop" }),
       clearChatAttachmentDraft: async () => fake.getChatAttachmentComposer!({ chatId: "desktop" }),
-      enqueueChatMessage: async () => ({ schemaVersion: 1, revision: 1, items: [] }),
-      getChatQueue: async () => ({ schemaVersion: 1, revision: 1, items: [] }),
-      removeQueuedChatMessage: async () => ({ schemaVersion: 1, revision: 2, items: [] }),
-      resumeChatQueue: async () => ({
-        snapshot: { schemaVersion: 1, revision: 2, items: [] },
-      }),
-      runQueuedCommand: async () => ({
-        snapshot: { schemaVersion: 1, revision: 2, items: [] },
-      }),
-      retryQueuedTurn: async () => ({
-        snapshot: { schemaVersion: 1, revision: 2, items: [] },
-      }),
-      discardQueuedTurn: async () => ({ schemaVersion: 1, revision: 3, items: [] }),
       resetSession: async () => ({ memoryFlushed: true }),
       hasSession: async () => ({ hasSession: false }),
       getCoachDecision: async () => ({ decision: null }),
@@ -1034,7 +1021,11 @@ describe("coach request and event projection", () => {
         messages: 0,
         firstLocalDay: null,
       }),
-      deleteConversationHistory: async () => ({ schemaVersion: 1, status: "busy" }),
+      deleteConversationHistory: async () => ({
+        schemaVersion: 2,
+        status: "refused",
+        reason: "reply-running",
+      }),
       getConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
       retryConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
       searchTimeline: async () => ({
@@ -1083,8 +1074,8 @@ describe("coach request and event projection", () => {
         active: null,
         closed: [],
         changes: [],
+        decided: [],
         changesPaused: null,
-        pendingChangeCheck: null,
       }),
       "plan.close": async () => ({ status: "rejected", reason: "no-active-plan" }),
       "plan.calendar": async () => ({ status: "settings", weekDelivery: "send-each-week" }),

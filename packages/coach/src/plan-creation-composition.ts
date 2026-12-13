@@ -20,7 +20,6 @@ export function firstDayOfWeekFrom(env: Readonly<Record<string, string | undefin
 
 export function composePlanCreation(input: {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
-  readonly lightPlanList: boolean;
   readonly home: AthleteHome;
   readonly identity: AuthoredIdentity;
   readonly eventSources: { read(): Promise<PlanChangeEventSource[]> };
@@ -40,7 +39,6 @@ export function composePlanCreation(input: {
         input.translator().translateIntent(text, schema, context),
     },
     store: input.store,
-    lightPlanList: input.lightPlanList,
     repository: createPlanCreationRepository(input.store),
     identity: input.identity,
     crypto: globalThis.crypto,
