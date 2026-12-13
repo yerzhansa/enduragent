@@ -126,6 +126,21 @@ describe("Coach questions, in the real coach process", () => {
     });
   });
 
+  it("a typed answer whose reply the AI refused leaves the question answered when it is removed", async () => {
+    const { questionId, optionId } = await open();
+    live.ai.reply = refuses;
+    const submissionId = await live.send("Friday is better.", { seenQuestionId: questionId });
+    await live.until(({ sending }) => sending.kind, "ai-refused");
+    expect(await live.act({ kind: "remove", submissionId })).toEqual(ACCEPTED);
+    const answer = { kind: "answer-option", questionId, optionId: optionId("Sunday") } as const;
+    expect(await live.act(answer)).toEqual(GONE);
+    await live.restart();
+    const { waiting, question, items } = await live.state();
+    expect({ waiting, question }).toEqual({ waiting: [], question: null });
+    const answers = items.filter(({ entry }) => entry.kind === "decision-answered");
+    expect(answers.map(({ entry }) => entry)).toMatchObject([{ answer: { kind: "message" } }]);
+  });
+
   it("Retry after a reply that asked makes no second question", async () => {
     let turnId = "";
     live = await liveChat("plan-check", {
