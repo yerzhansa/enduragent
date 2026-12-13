@@ -245,15 +245,15 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 ### Part L: translations and release checks
 
 - [x] T156 CHECK Run `pnpm check:catalogs` and `pnpm i18n:check` with no flag in `packages/i18n/src/unshipped-flags.json`: all 17 languages are complete → D-008
-- [ ] T157 CHECK Run `apps/desktop-renderer/tests/coach-chat-size.test.ts` and `pnpm check:code-quality`: no Chat file has more than 800 lines, and none has an entry in the baseline → SC-007
+- [x] T157 CHECK Run `apps/desktop-renderer/tests/coach-chat-size.test.ts` and `pnpm check:code-quality`: no Chat file has more than 800 lines, and none has an entry in the baseline → SC-007
 - [ ] T158 CHECK **Operator:** set the spend limit first. Then run `tools/coach-eval/desktop-run.ts` for each model: at least 19 of 20 requests go to the right tool. Add the table to `tools/coach-eval/RESULTS.md` → SC-008
 - [ ] T159 CHECK For each Keep row of `specs/004-desktop-chat-simplification/carry-over.md`: its test is green, and the pull request of its part has a run that fails without the behavior. Put the table in the umbrella pull request → SC-005
-- [ ] T160 CHECK Compare every Release 1 board with the app, light, dark and 760 px: `render-boards.ts`, `dom-sampler.ts` and `audit-parity.ts` in `verification/models/verify-design-parity/scripts/`. List each difference and its reason → D-008
-- [ ] T161 CHECK Run `verification/models/verify-desktop-chat/scripts/check.ts` with every rule on and each planted fault. It needs Java 11 or newer and about 5 minutes → D-008
+- [x] T160 CHECK Compare every Release 1 board with the app, light, dark and 760 px: `render-boards.ts`, `dom-sampler.ts` and `audit-parity.ts` in `verification/models/verify-design-parity/scripts/`. List each difference and its reason → D-008
+- [x] T161 CHECK Run `verification/models/verify-desktop-chat/scripts/check.ts` with every rule on and each planted fault. It needs Java 11 or newer and about 5 minutes → D-008
 - [x] T162 BUILD Translate `coachChat.` and `feedback.` into the 16 other languages in `packages/i18n/catalogs/` with the translation skill. Then remove the flag `new-chat` from `packages/i18n/src/unshipped-flags.json`. The English text is final at this point → US7.4 D-008 (proof: T156)
 - [ ] T163 BUILD Fix what T157 finds in `apps/desktop-renderer/src/coach-chat/` and `apps/desktop-renderer/src/ui/coach-chat/`: split a file with too many lines by its jobs. Do not add an entry to the baseline → SC-007 (proof: T157)
-- [ ] T164 CHECK Run all acceptance scenarios of Release 1 in the real app, light and dark, and save one screenshot or video for each → D-008 SC-001
-- [ ] T165 CHECK Record the before and after videos of the main flows, and attach them to the umbrella PR → D-008
+- [x] T164 CHECK Run all acceptance scenarios of Release 1 in the real app, light and dark, and save one screenshot or video for each → D-008 SC-001
+- [x] T165 CHECK Record the before and after videos of the main flows, and attach them to the umbrella PR → D-008
 - [ ] T166 CHECK **Operator:** run the live intervals.icu test in the plan: send, check, delete → D-008 SC-002
 - [ ] T167 CHECK **Operator:** publish the new website privacy page with the release. It is in another repository → FR-046 FR-047
 - [ ] T193 CHECK **Operator:** say yes to the deploy. The agent does the rest, in the separate backend repository, under `workers/usage-events`: add `workout_review_shown`, `workout_review_sent`, `workout_review_canceled` and `workout_review_failed` to the Worker, with the properties of `packages/coach-contract/src/usage-events.ts`, only for the desktop, each with a test. Merge and deploy. Check the live Worker: a `GET` answers 405, an empty JSON object answers 400, and the tag of the live version is the merged commit. Do this before T169 and before the release pull request is merged. Never send a valid event to the live Worker by hand. See "The usage events Worker" in [plan.md](plan.md#the-usage-events-worker) → FR-046
