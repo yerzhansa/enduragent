@@ -8,6 +8,7 @@ export const DESKTOP_NAMESPACES: ReadonlySet<string> = new Set([
   "activity",
   "archive",
   "chat",
+  "coachChat",
   "common",
   "desktop",
   "feedback",
