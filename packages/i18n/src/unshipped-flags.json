@@ -1,12 +1,3 @@
 {
-  "flags": {
-    "new-chat": {
-      "prefixes": [
-        "coachChat",
-        "feedback",
-        "settings.conversation.history.refusal"
-      ],
-      "enabled": false
-    }
-  }
+  "flags": {}
 }
