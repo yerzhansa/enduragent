@@ -32,10 +32,8 @@ const SHORT_FIELDS = ["name", "kind", "date", "minutes", "supportingEventId"] as
 const ShortRowSchema = z.array(z.unknown()).transform(([workoutId, ...values]) => {
   const workout = (from: number) => {
     const [name, kind, date, minutes, eventId] = values.slice(from, from + SHORT_FIELDS.length);
-    const supportingEventId = eventId ?? undefined;
-    return name === null
-      ? null
-      : ShortWorkoutSchema.parse({ name, kind, date, minutes, supportingEventId });
+    const event = eventId === null ? {} : { supportingEventId: eventId };
+    return name === null ? null : ShortWorkoutSchema.parse({ name, kind, date, minutes, ...event });
   };
   return {
     workoutId: String(workoutId),
