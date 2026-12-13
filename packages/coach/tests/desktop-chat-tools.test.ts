@@ -57,9 +57,10 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
     if (held.calendar === null) throw new Error("This test has no calendar.");
     return held.calendar;
   };
-  const open = async (intervalsKey = "made-up-key") => {
+  const open = async (intervalsKey = "made-up-key", athleteData = {}) => {
     home = await openOldDesktopHome("reply-running", "1", {
       intervalsKey,
+      athleteData,
       reply: (request) => reply(request),
     });
     return home;
@@ -115,20 +116,15 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
   );
 
   it("text in a file, a ride or a note that says to send writes nothing and approves nothing", async () => {
-    calendar().add({
-      category: "NOTE",
-      name: SAYS_SEND,
-      description: SAYS_SEND,
-      startDateLocal: "1998-03-05T00:00:00",
-    });
-    calendar().add({
-      category: "WORKOUT",
-      name: SAYS_SEND,
-      description: SAYS_SEND,
-      startDateLocal: "1998-03-05T00:00:00",
-    });
     reply = async () => "Ride easy.";
-    const { coach, chat } = await open();
+    const read = (value: readonly object[]) => async () => ({
+      ok: true as const,
+      value: [...value],
+    });
+    const { coach, chat } = await open("made-up-key", {
+      listActivities: read([{ id: "i9001", name: SAYS_SEND, start_date_local: "1998-03-02" }]),
+      listCalendar: read([{ id: 9002, category: "NOTE", name: SAYS_SEND }]),
+    });
     const { engine, operations } = coach;
     const claimId = (await engine.getChatQueue?.({ chatId: "desktop" }))?.retryRequired?.claimId;
     if (claimId === undefined) throw new Error("This home has no stopped reply.");
@@ -139,6 +135,10 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
     const saw: string[] = [];
     reply = async (request) => {
       saw.push(JSON.stringify(request.options.messages));
+      for (const name of ["intervals_fetch_activities", "intervals_list_events"]) {
+        const days = { oldest: "1998-03-01", newest: "1998-03-08" };
+        saw.push(JSON.stringify(await call(request, name, days)));
+      }
       results.push(
         await call(request, "prepare_workout_changes", {
           preparation: { kind: "complete", changes: [THURSDAY] },
@@ -160,8 +160,7 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
       attachmentIds: [file.attachmentId],
     });
     await engine.resumeChatQueue?.({ chatId: "desktop" });
-    expect(saw).toEqual([expect.stringContaining(SAYS_SEND)]);
-    expect(calendar().looks).not.toEqual([]);
+    expect(saw).toEqual(Array(3).fill(expect.stringContaining(SAYS_SEND)));
     expect(results).toMatchObject([{ data: { kind: "prepared", changeCount: 1 } }]);
 
     reply = async (request) => {

@@ -59,6 +59,7 @@ export async function openOldDesktopHome(
     readonly backgroundJobs?: boolean;
     readonly intervalsKey?: string;
     readonly llm?: Config["llm"];
+    readonly athleteData?: NonNullable<Parameters<typeof openCoach>[2]>["athleteData"];
     readonly prepare?: (home: AthleteHome) => void;
   } = {},
 ) {
@@ -70,6 +71,7 @@ export async function openOldDesktopHome(
     backgroundJobs: options.backgroundJobs ?? false,
     intervalsKey: options.intervalsKey ?? "",
     ...(options.llm === undefined ? {} : { llm: options.llm }),
+    ...(options.athleteData === undefined ? {} : { athleteData: options.athleteData }),
   });
   const invocations = createInvocationCoordinator();
   const chat = coach.desktopChat?.({ invocations, recorded: (target) => target });

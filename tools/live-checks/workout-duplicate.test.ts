@@ -8,6 +8,11 @@ function fakeIntervals(options: { readonly stopsDuplicates: boolean; readonly de
   const events = new Map<number, Record<string, unknown>>();
   const requests: string[] = [];
   let nextId = 1;
+  let writes = 0;
+  let onTheirWay = 0;
+  let mostAtOnce = 0;
+  let secondIsHere = (): void => undefined;
+  const second = new Promise<void>((resolve) => (secondIsHere = resolve));
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -16,6 +21,12 @@ function fakeIntervals(options: { readonly stopsDuplicates: boolean; readonly de
     requests.push(`${request.method} ${url.pathname}${url.search}`);
     if (request.method === "POST") {
       const body = (await request.json()) as Record<string, unknown>;
+      writes += 1;
+      onTheirWay += 1;
+      mostAtOnce = Math.max(mostAtOnce, onTheirWay);
+      if (writes === 3) await second;
+      if (writes === 4) secondIsHere();
+      onTheirWay -= 1;
       const same =
         options.stopsDuplicates && url.searchParams.get("upsertOnUid") === "true"
           ? [...events.values()].find(({ uid }) => uid === body.uid)
@@ -37,7 +48,7 @@ function fakeIntervals(options: { readonly stopsDuplicates: boolean; readonly de
     }
     return json([...events.values()]);
   };
-  return { events, fetch, requests };
+  return { events, fetch, requests, mostAtOnce: () => mostAtOnce };
 }
 
 async function run(
@@ -77,6 +88,12 @@ describe("the live duplicate check", () => {
     expect(fake.requests.filter((line) => line.startsWith("POST"))).toHaveLength(4);
     expect(fake.events.size).toBe(0);
     for (const secret of [KEY, ACCOUNT]) expect(text).not.toContain(secret);
+  });
+
+  it("the second round has both writes on their way before one is answered", async () => {
+    const fake = fakeIntervals({ stopsDuplicates: true });
+    expect((await run(fake)).code).toBe(0);
+    expect(fake.mostAtOnce()).toBe(2);
   });
 
   it("two events fail, and both are deleted", async () => {
