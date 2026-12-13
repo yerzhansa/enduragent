@@ -3,7 +3,6 @@ import {
   ChatQueueSnapshotSchema,
   EnqueueChatMessageRequestSchema,
   PROTOCOL_VERSION,
-  RunQueuedCommandRequestSchema,
 } from "../src/index.js";
 
 describe("chat queue contract", () => {
@@ -65,16 +64,6 @@ describe("chat queue contract", () => {
           turnId: "turn-1",
           status: "retry-required",
         },
-      }),
-    ).toThrow();
-  });
-
-  it("rejects extra command identity fields", () => {
-    expect(() =>
-      RunQueuedCommandRequestSchema.parse({
-        chatId: "desktop",
-        queuedMessageId: "queued-1",
-        text: "/review",
       }),
     ).toThrow();
   });

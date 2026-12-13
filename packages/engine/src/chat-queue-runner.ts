@@ -29,16 +29,7 @@ interface QueueRetryRun extends QueueRun {
   readonly claimId: string;
 }
 
-type QueueOperations = Pick<
-  CoachEngine,
-  | "enqueueChatMessage"
-  | "getChatQueue"
-  | "removeQueuedChatMessage"
-  | "resumeChatQueue"
-  | "runQueuedCommand"
-  | "retryQueuedTurn"
-  | "discardQueuedTurn"
->;
+type QueueOperations = Pick<CoachEngine, "getChatQueue" | "resumeChatQueue">;
 
 const newTurnRun = (): TurnRun => ({ interrupted: false, accepted: false, failedKind: undefined });
 
@@ -364,44 +355,7 @@ export function createChatQueueRunner(
     return task;
   };
   const operations = {
-    enqueueChatMessage: async (request) => {
-      const queued = queuePort("enqueueChatMessage").call(
-        ports.chatStore,
-        request.chatId,
-        request.submissionId,
-        request.text,
-        ports.randomId(),
-        ports.randomId(),
-        request.attachmentIds,
-      );
-      const item = queued.items.find(
-        (candidate) => candidate.submissionId === request.submissionId,
-      );
-      if (item === undefined || item.attachmentIds.length === 0)
-        return holds.reconcile(request.chatId, queued);
-      try {
-        await ports.chatAttachments?.acceptQueuedMessage?.({
-          chatId: request.chatId,
-          messageId: item.messageId,
-          attachmentIds: item.attachmentIds,
-        });
-      } catch (error) {
-        queuePort("removeQueuedChatMessage").call(
-          ports.chatStore,
-          request.chatId,
-          item.queuedMessageId,
-        );
-        throw error;
-      }
-      return holds.reconcile(request.chatId, queued);
-    },
     getChatQueue: async (request) => snapshot(request.chatId),
-    removeQueuedChatMessage: async (request) =>
-      queuePort("removeQueuedChatMessage").call(
-        ports.chatStore,
-        request.chatId,
-        request.queuedMessageId,
-      ),
     resumeChatQueue: (request, onEvent) =>
       sender?.chatId === request.chatId
         ? runClaimed(sender, onEvent)
@@ -413,17 +367,6 @@ export function createChatQueueRunner(
             undefined,
             request.recheckHeldAi === true,
           ),
-    runQueuedCommand: (request, onEvent) =>
-      runQueue(request.chatId, "command", request.queuedMessageId, onEvent),
-    retryQueuedTurn: (request, onEvent) =>
-      runQueue(request.chatId, "retry", request.claimId, onEvent),
-    discardQueuedTurn: (request) =>
-      withQueueAuthority(request.chatId, async () =>
-        holds.reconcile(
-          request.chatId,
-          queuePort("discardChatQueueClaim").call(ports.chatStore, request.chatId, request.claimId),
-        ),
-      ),
   } satisfies QueueOperations;
   return { operations, withQueueAuthority };
 }

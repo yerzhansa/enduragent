@@ -1,17 +1,9 @@
-import { join } from "node:path";
 import type { ModelMessage } from "ai";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import type { ChatState } from "@enduragent/coach-contract";
 import type { ModelTransportRequest } from "@enduragent/engine";
-import { readTimelinePage } from "../src/coach-timeline/timeline-page.js";
-import {
-  FIRST_DAY_MS,
-  messageText,
-  openContinuousCoach,
-  StubProvider,
-  tempRoot,
-  type Clock,
-  type ContinuousCoach,
-} from "./helpers/continuous-coach.js";
+import { messageText } from "./helpers/continuous-coach.js";
+import { liveChat, type LiveChat } from "./helpers/live-chat.js";
 
 const QUESTION = "Give me a short history of the hour record.";
 const PARTIAL = "The hour record began on a velodrome in Paris";
@@ -19,77 +11,24 @@ const FULL = "Riders have chased the hour record since 1893, on track and alone.
 const SECOND_STOP = "Riders have chased the hour record since";
 const NEXT_QUESTION = "Which attempt was the most famous?";
 
-const cleanups: (() => void | Promise<void>)[] = [];
-
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-});
-
 type Reply = { readonly text: string } | { readonly partial: string };
 
-function scriptedChat(provider: StubProvider, replies: Reply[]): ModelTransportRequest[] {
+function scripted(replies: Reply[]) {
   const chats: ModelTransportRequest[] = [];
-  provider.answers.chat = (request) => {
+  const reply = (request: ModelTransportRequest): Promise<string> => {
+    if (request.options.caller !== "chat") return Promise.resolve("");
     chats.push(request);
-    const reply = replies.shift();
-    if (reply === undefined) throw new Error("Coach asked for an unscripted reply");
-    if ("text" in reply) return reply.text;
-    request.options.onTextDelta?.(reply.partial);
+    const next = replies.shift();
+    if (next === undefined) throw new Error("Coach asked for an unscripted reply");
+    if ("text" in next) return Promise.resolve(next.text);
+    request.options.onTextDelta?.(next.partial);
     return new Promise<string>((_resolve, reject) => {
       request.options.signal?.addEventListener("abort", () => reject(new Error("stopped")), {
         once: true,
       });
     });
   };
-  return chats;
-}
-
-async function open(root: string, provider: StubProvider, clock: Clock) {
-  const coach = await openContinuousCoach({
-    root,
-    storePath: join(root, "store.sqlite"),
-    clock,
-    provider,
-  });
-  cleanups.push(() => coach.close());
-  return coach;
-}
-
-async function stopFirstAnswer(coach: ContinuousCoach, chats: readonly ModelTransportRequest[]) {
-  const engine = coach.engine;
-  await engine.enqueueChatMessage!({ chatId: "desktop", submissionId: "s1", text: QUESTION });
-  let turnId: string | undefined;
-  const running = engine.resumeChatQueue!({ chatId: "desktop" }, (event) => {
-    if (event.type === "turn-start") turnId = event.turnId;
-  });
-  await vi.waitFor(() => expect(chats).toHaveLength(1));
-  await engine.stopChat!({ chatId: "desktop", turnId: turnId! });
-  const stopped = await running;
-  const claimId = stopped.snapshot.retryRequired?.claimId;
-  if (claimId === undefined) throw new Error("Stopping the answer did not hold the message");
-  return claimId;
-}
-
-async function stopRetry(coach: ContinuousCoach, claimId: string, chats: readonly unknown[]) {
-  const count = chats.length;
-  let turnId: string | undefined;
-  const retrying = coach.engine.retryQueuedTurn!({ chatId: "desktop", claimId }, (event) => {
-    if (event.type === "turn-start") turnId = event.turnId;
-  });
-  await vi.waitFor(() => expect(chats).toHaveLength(count + 1));
-  await coach.engine.stopChat!({ chatId: "desktop", turnId: turnId! });
-  const stopped = await retrying;
-  return stopped.snapshot.retryRequired?.claimId ?? claimId;
-}
-
-async function transcript(coach: ContinuousCoach) {
-  const page = await readTimelinePage(coach.repository, { anchor: { kind: "latest" }, limit: 50 });
-  if (page.status !== "page") throw new Error("expected a timeline page");
-  return page.items.flatMap(({ entry }) =>
-    entry.kind === "turn" && entry.delivery !== "retried"
-      ? [entry.athleteText, `${entry.delivery ?? "complete"}: ${entry.coachText}`]
-      : [],
-  );
+  return { chats, reply };
 }
 
 function conversationOf(request: ModelTransportRequest): string[] {
@@ -102,41 +41,49 @@ function count(lines: readonly string[], text: string): number {
   return lines.filter((line) => line.includes(text)).length;
 }
 
+const ours = [QUESTION, NEXT_QUESTION];
+
+function transcript({ items }: ChatState): string[] {
+  return items.flatMap(({ entry }) =>
+    entry.kind === "turn" && entry.delivery !== "retried" && ours.includes(entry.athleteText)
+      ? [entry.athleteText, `${entry.delivery ?? "complete"}: ${entry.coachText}`]
+      : [],
+  );
+}
+
+async function stop(live: LiveChat, partial: string): Promise<string> {
+  const { reply } = await live.until(({ reply }) => reply?.text, partial);
+  const turnId = reply?.turnId ?? "";
+  expect(await live.act({ kind: "stop", turnId })).toEqual({ status: "accepted" });
+  await live.until(({ stopped }) => stopped?.reason, "stopped");
+  return turnId;
+}
+
 describe("retrying a stopped coach answer", () => {
+  let live: LiveChat;
+  afterEach(() => live.close());
+
   it("replaces the stopped partial on the timeline, after reopening, and in the coach's memory", async () => {
-    const root = tempRoot(cleanups);
-    const clock: Clock = { ms: FIRST_DAY_MS };
-    const provider = new StubProvider();
-    const chats = scriptedChat(provider, [
+    const { chats, reply } = scripted([
       { partial: PARTIAL },
       { text: FULL },
       { text: "Merckx in 1972." },
     ]);
-    const coach = await open(root, provider, clock);
+    live = await liveChat("plan-check", { reply });
+    await live.send(QUESTION);
+    const turnId = await stop(live, PARTIAL);
+    expect(transcript(await live.state())).toEqual([QUESTION, `interrupted: ${PARTIAL}`]);
 
-    const claimId = await stopFirstAnswer(coach, chats);
-    expect(await transcript(coach)).toEqual([QUESTION, `interrupted: ${PARTIAL}`]);
-
-    const retried = await coach.engine.retryQueuedTurn!({ chatId: "desktop", claimId });
-    expect(retried.response?.text).toBe(FULL);
-
+    expect(await live.act({ kind: "retry", turnId })).toEqual({ status: "accepted" });
+    expect(transcript(await live.quiet())).toEqual([QUESTION, `complete: ${FULL}`]);
     const retryPrompt = conversationOf(chats[1]!);
     expect(count(retryPrompt, QUESTION)).toBe(1);
     expect(count(retryPrompt, PARTIAL)).toBe(0);
 
-    expect(await transcript(coach)).toEqual([QUESTION, `complete: ${FULL}`]);
-
-    await coach.close();
-    cleanups.pop();
-    const reopened = await open(root, provider, clock);
-    expect(await transcript(reopened)).toEqual([QUESTION, `complete: ${FULL}`]);
-
-    await reopened.engine.enqueueChatMessage!({
-      chatId: "desktop",
-      submissionId: "s2",
-      text: NEXT_QUESTION,
-    });
-    await reopened.engine.resumeChatQueue!({ chatId: "desktop" });
+    await live.restart();
+    expect(transcript(await live.state())).toEqual([QUESTION, `complete: ${FULL}`]);
+    await live.send(NEXT_QUESTION);
+    await live.quiet();
     const nextPrompt = conversationOf(chats[2]!);
     expect(count(nextPrompt, QUESTION)).toBe(1);
     expect(count(nextPrompt, FULL)).toBe(1);
@@ -144,45 +91,37 @@ describe("retrying a stopped coach answer", () => {
   });
 
   it("keeps the newest partial when the retry is stopped too", async () => {
-    const root = tempRoot(cleanups);
-    const provider = new StubProvider();
-    const chats = scriptedChat(provider, [{ partial: PARTIAL }, { partial: SECOND_STOP }]);
-    const coach = await open(root, provider, { ms: FIRST_DAY_MS });
+    const { reply } = scripted([{ partial: PARTIAL }, { partial: SECOND_STOP }]);
+    live = await liveChat("plan-check", { reply });
+    await live.send(QUESTION);
+    const turnId = await stop(live, PARTIAL);
+    await live.act({ kind: "retry", turnId });
+    await stop(live, SECOND_STOP);
 
-    const claimId = await stopFirstAnswer(coach, chats);
-    await stopRetry(coach, claimId, chats);
-
-    expect(await transcript(coach)).toEqual([QUESTION, `interrupted: ${SECOND_STOP}`]);
+    expect(transcript(await live.state())).toEqual([QUESTION, `interrupted: ${SECOND_STOP}`]);
   });
 
   it("keeps the first partial when the retry is stopped before any text", async () => {
-    const root = tempRoot(cleanups);
-    const provider = new StubProvider();
-    const chats = scriptedChat(provider, [{ partial: PARTIAL }, { partial: "" }]);
-    const coach = await open(root, provider, { ms: FIRST_DAY_MS });
+    const { chats, reply } = scripted([{ partial: PARTIAL }, { partial: "" }]);
+    live = await liveChat("plan-check", { reply });
+    await live.send(QUESTION);
+    const turnId = await stop(live, PARTIAL);
+    await live.act({ kind: "retry", turnId });
+    await expect.poll(() => chats.length).toBe(2);
+    await stop(live, "");
 
-    const claimId = await stopFirstAnswer(coach, chats);
-    await stopRetry(coach, claimId, chats);
-
-    expect(await transcript(coach)).toEqual([QUESTION, `interrupted: ${PARTIAL}`]);
+    expect(transcript(await live.state())).toEqual([QUESTION, `interrupted: ${PARTIAL}`]);
   });
 
   it("keeps a stopped partial when the athlete moves on without retrying", async () => {
-    const root = tempRoot(cleanups);
-    const provider = new StubProvider();
-    const chats = scriptedChat(provider, [{ partial: PARTIAL }, { text: "Merckx in 1972." }]);
-    const coach = await open(root, provider, { ms: FIRST_DAY_MS });
+    const { chats, reply } = scripted([{ partial: PARTIAL }, { text: "Merckx in 1972." }]);
+    live = await liveChat("plan-check", { reply });
+    await live.send(QUESTION);
+    const turnId = await stop(live, PARTIAL);
+    expect(await live.act({ kind: "discard", turnId })).toEqual({ status: "accepted" });
+    await live.send(NEXT_QUESTION);
 
-    const claimId = await stopFirstAnswer(coach, chats);
-    await coach.engine.discardQueuedTurn!({ chatId: "desktop", claimId });
-    await coach.engine.enqueueChatMessage!({
-      chatId: "desktop",
-      submissionId: "s2",
-      text: NEXT_QUESTION,
-    });
-    await coach.engine.resumeChatQueue!({ chatId: "desktop" });
-
-    expect(await transcript(coach)).toEqual([
+    expect(transcript(await live.quiet())).toEqual([
       QUESTION,
       `interrupted: ${PARTIAL}`,
       NEXT_QUESTION,

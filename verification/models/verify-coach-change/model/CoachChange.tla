@@ -34,7 +34,7 @@ CONSTANTS
     StopBypassesAdmission,     \* stopChat runs on the active bundle without awaiting admission
     ReadsBypassAdmission,      \* getCoachDecision runs on the active bundle without awaiting admission
     RuntimeConfigReadOffLane,  \* getRuntimeConfig does not wait on the serialized lane
-    QueueCallsBypassAdmission, \* getChatQueue and enqueueChatMessage run without awaiting admission
+    QueueCallsBypassAdmission, \* getChatQueue runs without awaiting admission
     ReplaceHonoursDeadline,    \* replace() stops waiting for the drain when the change's signal aborts
     DeadlineRefusesBusy,       \* a change dropped at its deadline answers busy-replying, not an error
     RefuseWhileReplying,       \* a change that finds a reply running is refused (busy-replying)
@@ -60,7 +60,7 @@ VARIABLES
     cfgRead,        \* getRuntimeConfig: "absent", "queued", "answered", "timed-out"
     pageRead,       \* getCoachDecision: "absent", "admitting", "answered", "timed-out"
     pageCapture,
-    queueCall,      \* getChatQueue or enqueueChatMessage: "absent", "admitting", "answered", "timed-out"
+    queueCall,      \* getChatQueue: "absent", "admitting", "answered", "timed-out"
     queueCapture,
     active,         \* the bundle run() selects: "old" or "new"
     catalogSession, \* composition.ts catalogSession (model list pin): "old" or "new"
@@ -265,7 +265,7 @@ PageReadTimesOut ==
                    kind, aborted, deadlineFired, clientGaveUp, barrier, cfgRead,
                    pageCapture, coachParts, desktop, windowParts>>
 
-QueueCallArrives == \* the window's getChatQueue or enqueueChatMessage, runtime-bundle.ts:81-84
+QueueCallArrives == \* the Chat sender's getChatQueue, runtime-bundle.ts:111-112
     /\ Settled /\ queueCall = "absent"
     /\ queueCall' = "admitting"
     /\ queueCapture' = IF QueueCallsBypassAdmission THEN "open" ELSE Capture

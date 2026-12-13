@@ -269,34 +269,6 @@ describe("Coach with no AI credential saved", () => {
     }
   }, 30_000);
 
-  it("NoMessageLost: keeps a typed message waiting in the daemon queue under a no-ai hold", async () => {
-    const home = await freshHome();
-    const lifecycle = await compose(home);
-    try {
-      const enqueue = lifecycle.engine.enqueueChatMessage;
-      expect(enqueue).toBeDefined();
-      const snapshot = await enqueue?.({
-        chatId: "desktop",
-        submissionId: "synthetic-submission",
-        text: "Synthetic question before any AI.",
-      });
-      expect(snapshot?.items.map((item) => item.text)).toEqual([
-        "Synthetic question before any AI.",
-      ]);
-      expect(snapshot?.hold).toEqual({ kind: "no-ai" });
-      const reread = await lifecycle.engine.getChatQueue?.({ chatId: "desktop" });
-      expect(reread?.items.map((item) => item.text)).toEqual(["Synthetic question before any AI."]);
-      const again = await enqueue?.({
-        chatId: "desktop",
-        submissionId: "synthetic-submission",
-        text: "Synthetic question before any AI.",
-      });
-      expect(again?.items).toHaveLength(1);
-    } finally {
-      await lifecycle.close();
-    }
-  }, 30_000);
-
   it("WaitingMessageNeverStuck, MessageSentOnlyWhenSent: sends the waiting message once after an AI is saved", async () => {
     const home = await freshHome();
     let generated = 0;

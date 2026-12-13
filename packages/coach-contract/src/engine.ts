@@ -18,13 +18,8 @@ import {
 import type {
   ChatQueueRunResult,
   ChatQueueSnapshot,
-  DiscardQueuedTurnRequest,
-  EnqueueChatMessageRequest,
   GetChatQueueRequest,
-  RemoveQueuedChatMessageRequest,
   ResumeChatQueueRequest,
-  RetryQueuedTurnRequest,
-  RunQueuedCommandRequest,
 } from "./chat-queue.js";
 import { TrainingExportCivilDateSchema } from "./training-export.js";
 
@@ -156,22 +151,11 @@ export interface GetPlanDecisionIntakePatchRequest {
 export interface CoachEngine {
   chat(request: ChatRequest, onEvent?: (event: TurnEvent) => void): Promise<ChatResponse>;
   stopChat?(request: StopChatRequest): Promise<StopChatResponse>;
-  enqueueChatMessage?(request: EnqueueChatMessageRequest): Promise<ChatQueueSnapshot>;
   getChatQueue?(request: GetChatQueueRequest): Promise<ChatQueueSnapshot>;
-  removeQueuedChatMessage?(request: RemoveQueuedChatMessageRequest): Promise<ChatQueueSnapshot>;
   resumeChatQueue?(
     request: ResumeChatQueueRequest,
     onEvent?: (event: TurnEvent) => void,
   ): Promise<ChatQueueRunResult>;
-  runQueuedCommand?(
-    request: RunQueuedCommandRequest,
-    onEvent?: (event: TurnEvent) => void,
-  ): Promise<ChatQueueRunResult>;
-  retryQueuedTurn?(
-    request: RetryQueuedTurnRequest,
-    onEvent?: (event: TurnEvent) => void,
-  ): Promise<ChatQueueRunResult>;
-  discardQueuedTurn?(request: DiscardQueuedTurnRequest): Promise<ChatQueueSnapshot>;
   getCoachDecision(request: GetCoachDecisionRpcParams): Promise<GetCoachDecisionRpcResult>;
   answerCoachDecision(
     request: AnswerCoachDecisionRpcParams,

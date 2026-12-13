@@ -108,26 +108,12 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
       chat: (request, onEvent) => runTurn((bundle) => bundle.engine.chat(request, onEvent)),
       stopChat: (request) =>
         run(async (bundle) => bundle.engine.stopChat?.(request) ?? { stopped: false }),
-      enqueueChatMessage: (request) =>
-        run((bundle) => bundle.engine.enqueueChatMessage?.(request) ?? queueUnavailable()),
       getChatQueue: (request) =>
         run((bundle) => bundle.engine.getChatQueue?.(request) ?? queueUnavailable()),
-      removeQueuedChatMessage: (request) =>
-        run((bundle) => bundle.engine.removeQueuedChatMessage?.(request) ?? queueUnavailable()),
       resumeChatQueue: (request, onEvent) =>
         runTurn(
           (bundle) => bundle.engine.resumeChatQueue?.(request, onEvent) ?? queueUnavailable(),
         ),
-      runQueuedCommand: (request, onEvent) =>
-        runTurn(
-          (bundle) => bundle.engine.runQueuedCommand?.(request, onEvent) ?? queueUnavailable(),
-        ),
-      retryQueuedTurn: (request, onEvent) =>
-        runTurn(
-          (bundle) => bundle.engine.retryQueuedTurn?.(request, onEvent) ?? queueUnavailable(),
-        ),
-      discardQueuedTurn: (request) =>
-        run((bundle) => bundle.engine.discardQueuedTurn?.(request) ?? queueUnavailable()),
       getCoachDecision: (request) => run((bundle) => bundle.engine.getCoachDecision(request)),
       answerCoachDecision: (request, onEvent) =>
         runTurn((bundle) => bundle.engine.answerCoachDecision(request, onEvent)),

@@ -211,6 +211,7 @@ export async function openCoach(
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   await runMigrations(store, MIGRATIONS);
   const catalog = bundledAcceptedCatalog();
+  let ports: EngineHostPorts | undefined;
   const lifecycle = await createLocalCoachComposition(
     {
       env: { ENDURAGENT_HOME: home.root, ...options.env },
@@ -230,6 +231,7 @@ export async function openCoach(
       }),
       createRuntime: () => offlineRuntime(options.athleteData),
       createBackend: (backend) => {
+        ports = backend.ports;
         options.onPorts?.(backend.ports);
         return createCoachEngine(backend);
       },
@@ -246,6 +248,7 @@ export async function openCoach(
   );
   return {
     ...lifecycle,
+    ports: () => required(ports),
     async shut() {
       await lifecycle.close();
       await store.close();
@@ -267,12 +270,20 @@ async function queue(
   text: string,
   attachmentIds: readonly string[] = [],
 ): Promise<void> {
-  await required(coach.engine.enqueueChatMessage)({
-    chatId: CHAT,
-    submissionId: `recorded-submission-${++submissions}`,
+  const { chatStore, chatAttachments, randomId } = coach.ports();
+  const submissionId = `recorded-submission-${++submissions}`;
+  const queued = required(chatStore.enqueueChatMessage).call(
+    chatStore,
+    CHAT,
+    submissionId,
     text,
-    ...(attachmentIds.length === 0 ? {} : { attachmentIds: [...attachmentIds] }),
-  });
+    randomId(),
+    randomId(),
+    attachmentIds,
+  );
+  const messageId = queued.items.find((item) => item.submissionId === submissionId)?.messageId;
+  if (attachmentIds.length === 0 || messageId === undefined) return;
+  await required(chatAttachments?.acceptQueuedMessage)({ chatId: CHAT, messageId, attachmentIds });
 }
 
 export async function addFile(coach: Coach, name: string, text: string): Promise<string> {

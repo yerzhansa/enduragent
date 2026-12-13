@@ -12,6 +12,7 @@ import {
   createCoachEngine,
   type AthleteDataReaderPort,
   type ChatAttachmentTurnPort,
+  type EngineHostPorts,
   type ModelTransportRequest,
   type UsageLedgerLine,
 } from "@enduragent/engine";
@@ -119,6 +120,7 @@ export interface ContinuousCoach {
   readonly timeline: CoachTimelineWiring;
   readonly repository: CoachTimelineRepository;
   readonly store: SqlStore & MigratorStore;
+  readonly chatStore: EngineHostPorts["chatStore"];
   usage(): readonly UsageLedgerLine[];
   close(): Promise<void>;
 }
@@ -193,6 +195,7 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
     timeline,
     repository,
     store,
+    chatStore,
     usage: () => readUsageLedger(input.root).lines,
     async close() {
       await timeline.stop();
