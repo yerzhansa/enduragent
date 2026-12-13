@@ -126,8 +126,8 @@ describe("a finished reply that could not be saved", () => {
     await store.run(text, []);
     await store.close();
   };
-  const unsaved = async () => {
-    live = await liveChat("plan-check");
+  const unsaved = async (reply = steady) => {
+    live = await liveChat("plan-check", { reply });
     await sql(
       "CREATE TRIGGER no_turns BEFORE INSERT ON coach_timeline_entry WHEN NEW.kind = 'turn' BEGIN SELECT RAISE(ABORT, 'disk full'); END",
     );
@@ -158,6 +158,17 @@ describe("a finished reply that could not be saved", () => {
       { turnId, athleteText: "One", coachText: "Ride easy." },
       { athleteText: "Two" },
     ]);
+  });
+
+  it("stays in the state as it will be saved, also when it is longer than the state can be", async () => {
+    const turnId = await unsaved(async () => "Ride easy. ".repeat(100_000));
+    const { stopped, unread } = await live.state();
+    expect(unread).toEqual([]);
+    expect(stopped?.text.endsWith("…")).toBe(true);
+    await sql("DROP TRIGGER no_turns");
+    expect(await live.act({ kind: "retry", turnId })).toEqual({ status: "accepted" });
+    const saved = turnsOf(await live.state()).find((turn) => turn.turnId === turnId);
+    expect(saved?.coachText === stopped?.text).toBe(true);
   });
 
   it("Retry saves it when that is possible, and does not ask the AI again", async () => {

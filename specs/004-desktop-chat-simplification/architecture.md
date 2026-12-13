@@ -139,7 +139,7 @@ export interface RunningReply {
 export interface StoppedReply {
   readonly turnId: string;
   readonly messages: readonly ReplyMessage[];
-  readonly text: string;         // the whole reply while the reason is `not-saved`, else "": the written part is in `items`
+  readonly text: string;         // the reply as it will be saved while the reason is `not-saved`, else "": the written part is in `items`
   readonly reason: "stopped" | "app-closed" | "not-saved" | AgentErrorKind;   // picks the notice text (B12)
 }
 
