@@ -1,4 +1,4 @@
-import type { ChatAction, ChatQueueSnapshot } from "@enduragent/coach-contract";
+import type { ChatAction } from "@enduragent/coach-contract";
 import type { Preparation, PreparationResult, PreparedChange } from "@enduragent/engine";
 import { cyclingWorkoutPreparation } from "@enduragent/sport-cycling";
 import {
@@ -9,11 +9,9 @@ import { createInvocationCoordinator } from "../../src/daemon/invocation-coordin
 import { createWorkoutCard, type WorkoutCard } from "../../src/desktop-chat/workout-card.js";
 import { createChatSignals } from "../../src/desktop-chat/wire.js";
 import type { DesktopChatPorts } from "../../src/desktop-chat/ports.js";
-import { desktopChatPorts } from "./desktop-chat-ports.js";
+import { desktopChatPorts, NO_QUEUE } from "./desktop-chat-ports.js";
 
 export type Press = Extract<ChatAction, { kind: "workout" }>["press"];
-
-const NO_QUEUE: ChatQueueSnapshot = { schemaVersion: 1, revision: 0, items: [] };
 
 export const ride = (change: Partial<Extract<PreparedChange, { kind: "add" }>> = {}) =>
   ({
@@ -97,16 +95,25 @@ export async function desktopWorkoutCard(calendar: FilledCalendar = filledCalend
     },
     stopTurn(turnId: string) {
       h.now.queue = {
-        schemaVersion: 1,
+        schemaVersion: 3,
         revision: 1,
-        items: [{ queuedMessageId: `queued-${turnId}`, messageId: `message-${turnId}` }],
-        retryRequired: {
+        items: [
+          {
+            queuedMessageId: `queued-${turnId}`,
+            submissionId: `submission-${turnId}`,
+            messageId: `message-${turnId}`,
+            text: "Plan my week.",
+            kind: "ordinary",
+            attachmentIds: [],
+          },
+        ],
+        claim: {
           claimId: `claim-${turnId}`,
           queuedMessageIds: [`queued-${turnId}`],
           turnId,
           status: "retry-required",
         },
-      } as unknown as ChatQueueSnapshot;
+      };
     },
     async leaveTurn(turnId: string) {
       h.now.queue = NO_QUEUE;

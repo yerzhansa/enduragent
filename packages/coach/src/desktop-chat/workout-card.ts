@@ -16,6 +16,7 @@ import type { EngineHostPorts, WorkoutPreparationPort } from "@enduragent/engine
 import { cardResolvedEntryId } from "../coach-timeline/card-records.js";
 import { TIMELINE_CHAT_ID } from "../coach-timeline/records.js";
 import type { ChatWorkouts, DesktopChatPorts, WorkoutHistoryClose } from "./ports.js";
+import { chatQueue } from "./state.js";
 import { cardItem, cardLine } from "./workout-facts.js";
 
 const SEND_KEY = "desktop-workout";
@@ -58,9 +59,8 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
   }
 
   async function isQuiet(): Promise<boolean> {
-    const queue = ports().bundle().chatStore.getChatQueue?.(TIMELINE_CHAT_ID);
-    if (queue === undefined || queue.items.length > 0 || queue.retryRequired !== undefined)
-      return false;
+    const queue = chatQueue(ports());
+    if (queue.items.length > 0 || queue.claim !== undefined) return false;
     const decision = await ports().conversation.getDecision();
     return decision?.status !== "answered" || decision.continuation.status !== "pending";
   }

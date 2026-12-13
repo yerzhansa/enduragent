@@ -96,6 +96,13 @@ describe("the workout card in the desktop Chat", () => {
       await expect.poll(() => chat.entries()).toEqual(IN_ORDER);
     });
 
+    it("a set whose turn was not stored, and that nothing waits for, gets its entry at the next start", async () => {
+      await chat.prepared("turn-1", complete(ride()));
+      chat.restart();
+      await chat.view();
+      await expect.poll(() => chat.entries()).toEqual(["card: Steady 50"]);
+    });
+
     it.each(["Discard", "Remove", "Skip"])(
       "%s of a turn that the app quit after its set was saved posts the card entry",
       async () => {

@@ -129,6 +129,7 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
       listCalendar: read([{ id: 9002, category: "NOTE", name: SAYS_SEND }]),
     });
     const { engine, operations } = coach;
+    if (chat === undefined) throw new Error("The new Chat is off.");
     const act = (action: ChatAction) =>
       chat.act({ chatId: "desktop", actionId: randomUUID(), action });
     const turnId = (await engine.getChatQueue?.({ chatId: "desktop" }))?.retryRequired?.turnId;
