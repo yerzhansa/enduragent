@@ -23,7 +23,7 @@ async function readerOfOne() {
 
 describe("the request that reads one Plan Change", () => {
   it.each([null, "apply", "cancel"] as const)(
-    "brings its full list of workouts, after the decision %s",
+    "one Plan Change comes by its id with its full list of workouts, after the decision %s",
     async (decision) => {
       const t = await readerOfOne();
       await t.seedLargeCanceled(3);

@@ -1314,22 +1314,8 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("plan_creation.preview", PlanCreationPreviewRpcParamsSchema),
   requestEnvelope("plan_creation.discard", PlanCreationDiscardRpcParamsSchema),
   requestEnvelope("plan_creation.activate", PlanCreationActivateRpcParamsSchema),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_change.preview"),
-      params: PlanChangePreviewRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_change.apply"),
-      params: PlanChangeApplyRpcParamsSchema,
-    })
-    .strict(),
+  requestEnvelope("plan_change.preview", PlanChangePreviewRpcParamsSchema),
+  requestEnvelope("plan_change.apply", PlanChangeApplyRpcParamsSchema),
 ]);
 export type CoachRpcRequestEnvelope = z.infer<typeof CoachRpcRequestEnvelopeSchema>;
 

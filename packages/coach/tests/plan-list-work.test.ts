@@ -57,7 +57,7 @@ const RACE = {
 } as const;
 
 describe("the work of one look at the Plan", () => {
-  it("60 large decided Plan Changes cost the Chat no more full reads than none", async () => {
+  it("a look at the Chat reads no decided Plan Change in full: 60 large ones cost the same as none", async () => {
     for (const large of [0, 60]) {
       const chat = await chatWith(large);
       const { state, fullReads } = await chat.look();
