@@ -78,7 +78,7 @@ function keyView({ errorKind, provider }: AiFailedHold, names: NoticeNames): Not
 
 function stoppedView(
   reason: StoppedReply["reason"],
-  kept: boolean,
+  keptAtStop: boolean,
   names: NoticeNames,
 ): NoticeView {
   const buttons = ["retry", "discard"] as const;
@@ -88,7 +88,7 @@ function stoppedView(
     case "app-closed":
     case "detached":
       return {
-        text: kept
+        text: keptAtStop
           ? msg("coachChat.notice.keptAtStop")
           : msg("coachChat.notice.interruptedNothingSaved"),
         danger: false,
@@ -140,7 +140,7 @@ export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
       return { text: msg("coachChat.notice.capWaits", amount), danger: true, info, buttons };
     }
     case "stopped":
-      return stoppedView(notice.stopped.reason, notice.kept, names);
+      return stoppedView(notice.stopped.reason, notice.keptAtStop, names);
     case "free-model":
       return {
         text: msg("coachChat.notice.freeModel", OPENROUTER),

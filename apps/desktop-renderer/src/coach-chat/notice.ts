@@ -14,7 +14,7 @@ export type ChatNotice =
       readonly kind: "stopped";
       readonly stopped: StoppedReply;
       readonly canRetry: boolean;
-      readonly kept: boolean;
+      readonly keptAtStop: boolean;
     }
   | { readonly kind: "free-model" }
   | { readonly kind: "connecting" };
@@ -70,12 +70,11 @@ export function chatNotice(
   if (state != null && state.stopped !== null) {
     const { stopped, items } = state;
     const canRetry = sending?.kind !== "no-ai" || stopped.reason === "not-saved";
-    // A stored part of a cut-off turn can only come from Stop: streamed text is saved by Stop or a finished reply.
-    const kept = items.some(
+    const keptAtStop = items.some(
       ({ entry }) =>
         entry.kind === "turn" && entry.turnId === stopped.turnId && entry.coachText !== "",
     );
-    return { kind: "stopped", stopped, canRetry, kept };
+    return { kind: "stopped", stopped, canRetry, keptAtStop };
   }
   if (setup.freeModelInUse) return { kind: "free-model" };
   return link === "lost" ? { kind: "connecting" } : null;
