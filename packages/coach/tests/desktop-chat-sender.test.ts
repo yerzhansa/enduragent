@@ -41,7 +41,7 @@ describe("the sender, in the real coach process", () => {
       athleteText: "How was my week?",
       coachText: "Ride easy.",
     });
-    expect(live.events.map(({ name }) => name).toSorted()).toEqual([
+    expect(live.events.map(({ name }) => name).sort()).toEqual([
       "coach_reply_finished",
       "message_sent",
     ]);

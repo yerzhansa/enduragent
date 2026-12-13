@@ -79,7 +79,7 @@ const textOf = (content: unknown): string =>
       : "";
 
 function lastMessageOf({ options }: ModelTransportRequest): string {
-  const message = options.messages?.findLast(({ role }) => role === "user");
+  const message = options.messages?.filter(({ role }) => role === "user").at(-1);
   return textOf(message?.content).replace(/\nCurrent time: .*$/su, "");
 }
 
