@@ -6,6 +6,7 @@ export interface ConversationScroll {
   follow(): void;
   check(): void;
   show(row: Element): void;
+  reveal(row: Element): void;
   stop(): void;
 }
 
@@ -18,6 +19,7 @@ export function keepScroll(input: {
 }): ConversationScroll {
   const { view, content } = input;
   let following = true;
+  let revealed = false;
   let held: { readonly row: Element; readonly top: number } | null = null;
   let lastTop = view.scrollTop;
   let lastSize = "";
@@ -49,7 +51,7 @@ export function keepScroll(input: {
   const settled = (): void => {
     lastTop = view.scrollTop;
     lastSize = size();
-    input.following(following);
+    input.following(following || revealed);
     const below = view.scrollHeight - view.scrollTop - view.clientHeight;
     input.jump(!following && below > PILL_HEIGHT);
     if (view.scrollTop < NEAR_TOP) input.nearTop();
@@ -69,6 +71,7 @@ export function keepScroll(input: {
       check();
       return;
     }
+    revealed = false;
     const below = view.scrollHeight - view.scrollTop - view.clientHeight;
     if (below <= AT_END) following = true;
     else if (view.scrollTop < lastTop) following = false;
@@ -84,12 +87,24 @@ export function keepScroll(input: {
   return {
     follow() {
       following = true;
+      revealed = false;
       check();
     },
     check,
     show(row) {
       following = false;
+      revealed = false;
       view.scrollTop += topOf(row);
+      hold();
+      settled();
+    },
+    reveal(row) {
+      check();
+      const top = topOf(row);
+      if ((!following && !revealed) || (top >= 0 && top < view.clientHeight - PILL_HEIGHT)) return;
+      following = false;
+      revealed = true;
+      view.scrollTop += top;
       hold();
       settled();
     },

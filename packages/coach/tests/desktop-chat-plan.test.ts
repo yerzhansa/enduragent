@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished } from "vitest";
-import { ChatPlanSchema, type PlanChangeModel } from "@enduragent/coach-contract";
+import { type ChatChange, ChatPlanSchema, type PlanChangeModel } from "@enduragent/coach-contract";
+import { chatWatchNotification } from "../src/daemon/chat-rpc.js";
 import { chatPlan } from "../src/desktop-chat/plan.js";
 import { changeIdAt, changeOfEveryWorkout, NO_PLAN } from "./helpers/desktop-chat-ports.js";
 import { planWithChanges } from "./helpers/plan-with-changes.js";
@@ -16,6 +17,9 @@ const decidedOf = async (content: Partial<PlanChangeModel>) => {
   const changeId = await t.seedCanceled(content);
   const plan = chatPlan(await t.creation["plan.list"]({}));
   expect(ChatPlanSchema.parse(plan)).toEqual(plan);
+  const change: ChatChange = { kind: "plan", plan, planPlaces: [] };
+  const sent = chatWatchNotification(1, { kind: "change", epoch: "e", seq: 1, change });
+  expect(JSON.parse(sent).params.event.change).toStrictEqual(change);
   expect(plan.decided).toMatchObject([{ changeId, status: "cancelled" }]);
   return plan.decided[0];
 };
@@ -44,7 +48,7 @@ describe("the Plan that the desktop Chat gets", () => {
     });
   });
 
-  it("a decided change of one workout has its name, day and minutes", async () => {
+  it("a decided change of one workout has its name, day and minutes, and goes out to the Chat window", async () => {
     const { name, kind, date } = before;
     expect((await decidedOf({ diff: [row] }))?.shortDiff).toEqual([
       {

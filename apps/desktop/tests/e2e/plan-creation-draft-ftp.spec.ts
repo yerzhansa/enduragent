@@ -4,14 +4,13 @@ import {
   closePopover,
   draftCard,
   draftChip,
-  launchFlow,
   openChip,
   pickFocus,
   skipLimits,
-  startCreation,
   stepCard,
   type FlowScenario,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 function week(page: Page, number: number): Locator {
   return draftCard(page)
@@ -24,7 +23,7 @@ function wattTargets(page: Page): Locator {
 }
 
 async function reachDraft(scenario: FlowScenario): Promise<void> {
-  await startCreation(scenario.page);
+  await startCreationFromCalendar(scenario.page);
   await scenario.backend.seedUsualWeekHistory();
   await pickFocus(scenario.page, "General fitness");
   await acceptHistoryWeek(scenario.page);
@@ -36,7 +35,7 @@ test.describe("Plan creation's FTP chip", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       await backend.syncFtp();
       await backend.landIcuEstimates([19980104], 276);
     });
@@ -93,7 +92,7 @@ test.describe("Plan creation's FTP chip", () => {
 
   test("rides by feel by default when there is no FTP", async ({ playwright }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
       await reachDraft(scenario);
@@ -124,12 +123,12 @@ test.describe("Plan creation's FTP chip", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       await backend.landFtpChange(250);
     });
     try {
       const { page, backend } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       await backend.seedUsualWeekHistory();
       await pickFocus(page, "General fitness");
       await expect(stepCard(page, "week")).toContainText(
