@@ -522,7 +522,7 @@ export const MODELS: readonly ModelSpec[] = [
           const resolve = s.code(s.block(CARDS, "async resolve(cardId, resolution) {"));
           const answer = s.code(s.block(CARDS, "async answer(request) {"));
           return (
-            /const\s+entry\s*=\s*await\s+conversation\.readCardEntry\s*\(\s*cardId\s*\)\s*;\s*if\s*\(\s*entry\s*===\s*undefined\b[^)]*\)\s*return\s*;/.test(
+            /const\s+entry\s*=\s*await\s+conversation\.readCardEntry\s*\(\s*cardId\s*\)\s*;\s*if\s*\(\s*entry\s*===\s*undefined\b[^\n]*\)\s*return\s*;/.test(
               resolve,
             ) && /if\s*\(\s*entry\s*===\s*undefined\s*\)\s*return\s+UNKNOWN_CARD/.test(answer)
           );
