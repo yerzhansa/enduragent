@@ -2,7 +2,7 @@ import { mainChatPendingChange } from "../calendar/life-happened";
 import type { ListPlansResult, PlanningReadModel } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import type { EnduragentState } from "./store";
-import { PLAN_CHANGES_PAUSED_NOTICE, PLAN_CHANGES_RESUMED_NOTICE } from "./chat-slice";
+import { PLAN_CHANGES_PAUSED_NOTICE, PLAN_CHANGES_RESUMED_NOTICE } from "../plan/plan-change-view";
 
 export type PlanReadSurfaceState =
   | { readonly status: "loading"; readonly value: null }

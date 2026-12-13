@@ -157,6 +157,10 @@ export function createCoachChat(input: {
       ask,
       readPlanChange: (changeId) =>
         ask(`plan-change:${changeId}`, (client) => client.call("plan_change.read", { changeId })),
+      startPlanCreation() {
+        const commandId = crypto.randomUUID();
+        void ask("plan-creation", (client) => client.call("plan_creation.start", { commandId }));
+      },
       addFiles(from) {
         mark("files", "busy");
         input.pickFiles(from).then(addedFiles, () => addedFiles(null));

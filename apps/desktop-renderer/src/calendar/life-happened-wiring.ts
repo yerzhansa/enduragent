@@ -1,5 +1,4 @@
 import type { DesktopCoachClientProvider } from "../coach-client";
-import { applyPlanChange, previewPlanChange } from "../chat/plan-change-rpc";
 import type { useEnduragentStore } from "../state/store";
 import type { PlanCalendarRead } from "./grid";
 import { createLifeHappenedController } from "./life-happened-controller";
@@ -11,8 +10,8 @@ export function startLifeHappened(
 ): { readonly observe: (read: PlanCalendarRead) => void; readonly dispose: () => void } {
   const controller = createLifeHappenedController({
     call: async (request) => (await clients.getClient()).call("plan.calendar", request),
-    preview: (request) => previewPlanChange(clients, request),
-    apply: (request) => applyPlanChange(clients, request),
+    preview: async (request) => (await clients.getClient()).call("plan_change.preview", request),
+    apply: async (request) => (await clients.getClient()).call("plan_change.apply", request),
     readCalendar: () => {
       const calendar = store.getState().calendar;
       return calendar.kind === "ready" ? calendar.read : null;

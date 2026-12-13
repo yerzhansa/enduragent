@@ -2,7 +2,7 @@ import type { AiFailedHold, StoppedReply } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 import type { ChatNotice } from "../../coach-chat/notice";
 
-export const PRODUCT = { product: "Enduragent" } as const;
+const PRODUCT = { product: "Enduragent" } as const;
 
 export const API_CREDIT_PAGES: Readonly<Record<string, string>> = {
   openai: "https://platform.openai.com/settings/organization/billing/overview",

@@ -1,4 +1,3 @@
-import { mainChatPendingChange } from "../calendar/life-happened";
 import type {
   AttachmentAdmissionReadModel,
   ChatAttachmentComposerReadModel,
@@ -11,7 +10,6 @@ import type {
   ListPlansResult,
   PlanChangeIntent,
   PlanChangeRequest,
-  PlanChangePendingCheck,
   ListTimelineDaysRpcParams,
   ListTimelineDaysRpcResult,
   SearchTimelineRpcParams,
@@ -34,7 +32,21 @@ import type {
 } from "../chat/hydration";
 import type { FirstSyncState } from "../first-sync";
 import type { ChatStatus, ChatTranscriptMessage } from "../turn-state";
+import {
+  EMPTY_PLAN_CHANGE_SURFACE,
+  planChangePendingInLibrary,
+  type PlanChangeSurfaceState,
+} from "../plan/plan-change-view";
 import type { EnduragentState } from "./store";
+
+export {
+  EMPTY_PLAN_CHANGE_SURFACE,
+  PLAN_CHANGES_PAUSED_NOTICE,
+  PLAN_CHANGES_RESUMED_NOTICE,
+  planChangePendingCheck,
+  planChangePendingInLibrary,
+  type PlanChangeSurfaceState,
+} from "../plan/plan-change-view";
 
 export interface ChatMessageView {
   readonly id: string;
@@ -247,49 +259,10 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
 
 export const IDLE_FIRST_SYNC: FirstSyncState = Object.freeze({ status: "idle" });
 
-export const PLAN_CHANGES_PAUSED_NOTICE =
-  "Plan Changes are paused because synchronized training is older than 24 hours. Refresh the connection, then request a fresh preview.";
-export const PLAN_CHANGES_RESUMED_NOTICE =
-  "Sources are available again. Request a fresh preview before applying.";
-
-export interface PlanChangeSurfaceState {
-  readonly pendingCheck?: PlanChangePendingCheck | null;
-  readonly checkEditing?: boolean;
-  readonly open: boolean;
-  readonly textRouting: boolean;
-  readonly planId: string | null;
-  readonly busy: boolean;
-  readonly error: string | null;
-  readonly notice: string | null;
-  readonly focusRequest: {
-    readonly target: "preview" | "change" | "check";
-    readonly revision: number;
-  } | null;
-}
-
-export const EMPTY_PLAN_CHANGE_SURFACE: PlanChangeSurfaceState = Object.freeze({
-  open: false,
-  textRouting: false,
-  planId: null,
-  busy: false,
-  error: null,
-  notice: null,
-  focusRequest: null,
-});
-
 export function planChangeAfterHistoryErased(
   surface: PlanChangeSurfaceState,
 ): PlanChangeSurfaceState {
   return { ...surface, error: null, notice: null, focusRequest: null };
-}
-
-export function planChangePendingCheck(
-  surface: PlanChangeSurfaceState,
-  library: ListPlansResult | null,
-): PlanChangePendingCheck | null {
-  return surface.pendingCheck === undefined
-    ? (library?.pendingChangeCheck ?? null)
-    : surface.pendingCheck;
 }
 
 export function planChangeOpenForActivePlan(
@@ -297,10 +270,6 @@ export function planChangeOpenForActivePlan(
   library: ListPlansResult | null,
 ): boolean {
   return library?.active != null && surface.open && surface.planId === library.active.planId;
-}
-
-export function planChangePendingInLibrary(library: ListPlansResult | null): boolean {
-  return library?.changes.some(mainChatPendingChange) ?? false;
 }
 
 export function planChangeCardsAllowed(

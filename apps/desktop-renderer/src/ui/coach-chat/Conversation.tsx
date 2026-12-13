@@ -30,7 +30,6 @@ import { useEnduragentStore } from "../../state/store";
 import { useCalendarText } from "../calendar/calendar-text";
 import { FloatingPillButton, TimelineDivider, TimelineStatus } from "../kit-next/timeline";
 import { usePlanDate } from "../plan-date";
-import { PRODUCT } from "./copy";
 import { Entry, NextMessage, RunningTurn, StoppedTurn } from "./Messages";
 import { FlowCard } from "./plan-creation/FlowCard";
 import { PlanChangeCard } from "./plan-change/PlanChangeCard";
@@ -199,7 +198,7 @@ function NotOpen(): ReactElement {
           </Button>
         </>
       ) : (
-        say("coachChat.wrongVersion", PRODUCT)
+        say("coachChat.wrongVersion", { product: "Enduragent" })
       )}
     </div>
   );

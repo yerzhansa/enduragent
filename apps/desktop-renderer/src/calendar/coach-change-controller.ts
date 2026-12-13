@@ -3,8 +3,11 @@ import type {
   PlanCalendarRpcParams,
   PlanCalendarRpcResult,
 } from "@enduragent/coach-contract";
-import { planChangeAppliedCopy, planChangeApplyRejectionCopy } from "../chat/controller-helpers";
-import type { PlanChangeSurfaceState } from "../state/chat-slice";
+import {
+  planChangeAppliedCopy,
+  planChangeApplyRejectionCopy,
+  type PlanChangeSurfaceState,
+} from "../plan/plan-change-view";
 
 type ApproveRequest = Extract<PlanCalendarRpcParams, { action: "approve-change" }>;
 

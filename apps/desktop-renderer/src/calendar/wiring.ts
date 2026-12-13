@@ -1,6 +1,6 @@
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { rendererPlatformProjection } from "../platform-copy";
-import { planChangePendingCheck } from "../state/chat-slice";
+import { planChangePendingCheck } from "../plan/plan-change-view";
 import type { useEnduragentStore } from "../state/store";
 import { opensCalendarAfterActivate } from "./approval";
 import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
@@ -179,6 +179,7 @@ export function startCalendar(
       leavePlanChange(store);
       store.getState().setActiveView("chat");
       store.getState().chatActions?.startPlanCreation();
+      store.getState().coachChatActions?.startPlanCreation();
     },
   });
   const workout = createWorkoutCardController({

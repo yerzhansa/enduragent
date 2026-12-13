@@ -3,35 +3,11 @@ import { Button, buttonVariants, cn, InfoTooltip } from "@enduragent/ui";
 import { CircleAlert, ExternalLink } from "lucide-react";
 import type { ReactElement } from "react";
 import { chatNotice, type ChatNotice } from "../../coach-chat/notice";
-import type { CoachSignInProvider } from "../../onboarding/coach-setup";
-import { chatGptReady } from "../../onboarding/machine";
-import { coachSetup, setupSignInBlocked } from "../../state/onboarding-slice";
+import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
-import { API_CREDIT_PAGES, NOTICE_BUTTONS, noticeView, type NoticeButton } from "./copy";
-
-export function useCoachSignIn(): ((provider: CoachSignInProvider) => void) | null {
-  const actions = useEnduragentStore((state) => state.onboardingActions);
-  const surface = useEnduragentStore((state) => state.onboarding);
-  const blocked = useEnduragentStore(setupSignInBlocked);
-  if (actions === null || blocked) return null;
-  return (provider) => {
-    if (provider === "chatgpt") {
-      actions.openRouter.dismiss();
-      actions.selectProvider("openai-codex");
-      if (!chatGptReady(surface.wizard)) actions.startChatGptLogin();
-      return;
-    }
-    actions.selectProvider("openrouter");
-    const saved = surface.wizard.credentialStatus.openrouter === "configured";
-    if (!saved || surface.configuration?.active?.provider === "openrouter") {
-      actions.openRouter.start();
-      return;
-    }
-    actions.openRouter.dismiss();
-    actions.saveModelKey();
-  };
-}
+import { API_CREDIT_PAGES, NOTICE_BUTTONS, noticeView, type NoticeButton } from "./notice-view";
+import { useCoachSignIn } from "./useCoachSignIn";
 
 function useAnswerMarks(notice: ChatNotice) {
   const turnId = notice.kind === "stopped" ? notice.stopped.turnId : "";

@@ -12,6 +12,7 @@ export interface CoachChatActions {
   act(key: string, action: ChatAction): Promise<boolean>;
   ask<T>(key: string, request: (client: DesktopCoachClient) => Promise<T>): Promise<T | null>;
   readPlanChange(changeId: string): Promise<ReadPlanChangeResult | null>;
+  startPlanCreation(): void;
   addFiles(from: "choose" | "paste"): void;
   dismissFile(selectionId: string): void;
   loadOlder(): Promise<void>;

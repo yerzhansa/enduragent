@@ -1,7 +1,7 @@
 import type { PlanCalendarRideDecision } from "@enduragent/coach-contract";
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { localTodayDateKey } from "../calendar/dates";
-import { planChangePendingCheck, planChangePendingInLibrary } from "../state/chat-slice";
+import { planChangePendingCheck, planChangePendingInLibrary } from "../plan/plan-change-view";
 import { setManualSyncFocusTarget } from "../state/manual-sync-focus";
 import { setupReady } from "../state/onboarding-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
