@@ -8,8 +8,8 @@ import {
 import { FIRST_ACCOUNT, SECOND_ACCOUNT } from "../../core/tests/helpers/filled-calendar.js";
 
 const ACCEPTED = { status: "accepted" };
-const ANSWER_LOST = { kind: "unsure", cause: "answer-lost" };
-const APP_CLOSED = { kind: "unsure", cause: "app-closed" };
+const ANSWER_LOST = { kind: "unsure", cause: "answer-lost", checking: false };
+const APP_CLOSED = { kind: "unsure", cause: "app-closed", checking: false };
 const NOT_SENT = { kind: "ready", note: "none" };
 
 describe("a workout is never written without a press, never twice, and never to another account", () => {

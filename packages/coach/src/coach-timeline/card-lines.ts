@@ -178,14 +178,18 @@ function resolutionText(resolution: KnownCoachCardResolution): string {
       return "Sync problem: intervals.icu is syncing again.";
     case "workout-sent":
     case "workout-canceled": {
-      const list = (sent: boolean) =>
+      const list = (sent: boolean | "unknown") =>
         resolution.workouts
           .filter((workout) => workout.sent === sent)
           .map(workoutChangeText)
           .join("; ") || "nothing";
       return `Workout card: the athlete ${
         resolution.answer === "workout-sent" ? "sent" : "closed"
-      } it. Sent: ${list(true)}. Not sent: ${list(false)}.`;
+      } it. Sent: ${list(true)}. Not sent: ${list(false)}.${
+        resolution.workouts.some(({ sent }) => sent === "unknown")
+          ? ` Unknown, because intervals.icu gave no answer: ${list("unknown")}. It can be in the calendar, so look there before you prepare it again.`
+          : ""
+      }`;
     }
   }
 }

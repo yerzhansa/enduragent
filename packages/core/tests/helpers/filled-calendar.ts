@@ -45,6 +45,7 @@ export function filledCalendar() {
   const now = {
     account: FIRST_ACCOUNT as string | null,
     online: true,
+    readable: true,
     beforeWrite: undefined as (() => void | Promise<void>) | undefined,
   };
   const eventsOf = (account: string) => {
@@ -61,6 +62,11 @@ export function filledCalendar() {
   const connect = (account: string) => {
     const online = () => {
       if (!now.online) throw new TypeError("fetch failed");
+    };
+    const look = () => {
+      online();
+      if (!now.readable) throw new TypeError("The calendar did not answer.");
+      looks.push(account);
     };
     const write = async <T>(
       entry: Omit<CalendarWrite, "account">,
@@ -88,8 +94,7 @@ export function filledCalendar() {
       },
       events: {
         list: async ({ oldest, newest }: { oldest: string; newest: string }) => {
-          online();
-          looks.push(account);
+          look();
           return {
             ok: true,
             value: [...eventsOf(account).values()].filter((event) => {
@@ -99,8 +104,7 @@ export function filledCalendar() {
           };
         },
         get: async (id: number) => {
-          online();
-          looks.push(account);
+          look();
           const event = eventsOf(account).get(id);
           return event === undefined ? notFound : { ok: true, value: event };
         },

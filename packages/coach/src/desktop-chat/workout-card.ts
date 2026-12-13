@@ -10,7 +10,7 @@ import {
   type DesktopWorkoutSet,
   type UnpostedCard,
 } from "@enduragent/core";
-import type { EngineHostPorts, WorkoutPreparationPort } from "@enduragent/engine";
+import type { EngineHostPorts, Preparation, WorkoutPreparationPort } from "@enduragent/engine";
 import { cardResolvedEntryId } from "../coach-timeline/card-records.js";
 import { TIMELINE_CHAT_ID } from "../coach-timeline/records.js";
 import type { ChatWorkouts, DesktopChatPorts, WorkoutHistoryClose } from "./ports.js";
@@ -18,6 +18,21 @@ import { cardItem, cardLine } from "./workout-facts.js";
 
 const SEND_KEY = "desktop-workout";
 const CHECK_ACCOUNT_MS = 60_000;
+const HIDDEN_STEPS =
+  "The card cannot show a platform workout document. Give the new steps as authored steps, as for a new workout.";
+
+function hasHiddenSteps(preparation: Preparation): boolean {
+  if (preparation.kind === "incomplete") return false;
+  const changes =
+    preparation.kind === "revise"
+      ? preparation.replacements.map(({ change }) => change)
+      : preparation.changes;
+  return changes.some((change) => {
+    if (change.kind === "delete") return false;
+    const structure = change.kind === "add" ? change.structure : change.patch.structure;
+    return structure !== undefined && structure !== null;
+  });
+}
 
 export interface WorkoutCard extends ChatWorkouts, WorkoutHistoryClose {
   readonly enginePorts: Pick<EngineHostPorts, "workoutToolPolicy" | "workoutPreparation">;
@@ -76,7 +91,7 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
     if (entry !== undefined && owed.result !== null) {
       const workouts = owed.changes.map((workout) => ({
         ...cardLine(workout),
-        sent: workout.sent,
+        sent: workout.delivery === "unknown" ? ("unknown" as const) : workout.delivery === "sent",
       }));
       const answer = owed.result === "sent" ? "workout-sent" : "workout-canceled";
       await cards.resolve(cardId, { answer, workouts });
@@ -119,7 +134,12 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
   const preparation: WorkoutPreparationPort = {
     namesAttempts: true,
     readPending: async (request) => (await opened()).preparation.readPending(request),
-    prepare: async (request) => (await opened()).preparation.prepare(request),
+    prepare: async (request) => {
+      if (hasHiddenSteps(request.preparation)) return { kind: "refused", message: HIDDEN_STEPS };
+      const result = await (await opened()).preparation.prepare(request);
+      postLater();
+      return result;
+    },
     settleTurn: async (request) => (await opened()).preparation.settleTurn(request),
   };
 

@@ -148,7 +148,7 @@ const activeStateSchema = z.discriminatedUnion("kind", [
     ...ready,
     card: cardNoteSchema.optional(),
   }),
-  z.strictObject({ kind: z.literal("retry-ready"), ...ready }),
+  z.strictObject({ kind: z.literal("retry-ready"), ...ready, card: cardNoteSchema.optional() }),
   z.strictObject({
     kind: z.literal("awaiting-approval"),
     ...payload,
@@ -170,6 +170,7 @@ const completedSchema = z.strictObject({
 const canceledSchema = z.strictObject({
   kind: z.literal("canceled"),
   finished: z.array(receiptSchema),
+  unknown: changeSchema.optional(),
   pending: z.array(changeSchema).optional(),
 });
 const cardSchema = z.strictObject({

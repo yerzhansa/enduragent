@@ -175,7 +175,7 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
     const { workout } = await firstState(chat);
     expect(workout).toMatchObject({
       state: { kind: "ready", note: "none" },
-      workouts: [{ change: "create", sent: false, after: { name: "Easy ride" } }],
+      workouts: [{ change: "create", delivery: "not-tried", after: { name: "Easy ride" } }],
     });
   });
 

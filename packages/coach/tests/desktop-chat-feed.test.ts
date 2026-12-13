@@ -617,7 +617,14 @@ describe("the feed of the desktop Chat", () => {
         revision: 1,
         entrySeq: null,
         workouts: [
-          { id: workout, change: "create", before: null, after: null, mismatch: null, sent: false },
+          {
+            id: workout,
+            change: "create",
+            before: null,
+            after: null,
+            mismatch: null,
+            delivery: "not-tried",
+          },
         ],
         state: { kind: "ready", note: "none" },
       };

@@ -10,7 +10,7 @@ import {
 } from "./helpers/desktop-workout-set.js";
 import { FIRST_ACCOUNT, SECOND_ACCOUNT } from "./helpers/filled-calendar.js";
 
-const UNSURE = { kind: "unsure", cause: "answer-lost" };
+const UNSURE = { kind: "unsure", cause: "answer-lost", checking: false };
 const READY = { kind: "ready", note: "none" };
 
 describe("the workout set of the desktop Chat", () => {
@@ -264,9 +264,13 @@ describe("the workout set of the desktop Chat", () => {
       expect(result.kind).toBe("refused");
     });
 
-    it("a set that was prepared with no account takes the connected one at the first Send", async () => {
+    it("a set that was prepared with no account takes the connected one at the first Send, also when another one was connected before", async () => {
       chat.calendar.now.account = null;
       await chat.commit([ride(), ride({ date: "1998-03-06" })]);
+      chat.calendar.now.account = SECOND_ACCOUNT;
+      await chat.set().checkAccount();
+      expect(chat.view().state).toEqual(READY);
+      chat.calendar.now.account = null;
       expect(await chat.press("send")).toEqual({ kind: "ready", note: "not-connected" });
       chat.calendar.now.account = FIRST_ACCOUNT;
       expect(chat.view().state).toEqual(READY);
@@ -323,7 +327,11 @@ describe("the workout set of the desktop Chat", () => {
       await chat.press("send");
       expect(chat.calendar.tried.map(({ account }) => account)).toEqual([FIRST_ACCOUNT]);
       expect(chat.view().state).toEqual({ kind: "expired", cause: "account-changed" });
-      expect(chat.view().changes.map(({ sent }) => sent)).toEqual([true, false, false]);
+      expect(chat.view().changes.map(({ delivery }) => delivery)).toEqual([
+        "sent",
+        "not-tried",
+        "not-tried",
+      ]);
 
       chat.calendar.now.beforeWrite = undefined;
       chat.calendar.now.account = FIRST_ACCOUNT;
@@ -413,7 +421,7 @@ describe("the workout set of the desktop Chat", () => {
       expect(await chat.press("send")).toEqual({ kind: "partial", done: 1 });
       chat.calendar.edit(event.id, { name: "Changed by the athlete" });
       expect(await chat.press("retry-remaining")).toEqual({ kind: "ready", note: "changed" });
-      expect(chat.view().changes.map(({ sent }) => sent)).toEqual([true, false]);
+      expect(chat.view().changes.map(({ delivery }) => delivery)).toEqual(["sent", "not-tried"]);
       expect(chat.calendar.tried).toHaveLength(2);
       expect(await chat.press("send")).toBe("decided");
     });
@@ -471,12 +479,12 @@ describe("the workout set of the desktop Chat", () => {
       await chat.commit([ride()]);
       chat.calendar.now.online = false;
       await while_("executing");
-      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed" });
+      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: false });
       await chat.set().checkAccount();
-      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed" });
+      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: false });
       chat.calendar.now.online = true;
       await chat.set().checkAccount();
-      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed" });
+      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: false });
       expect(chat.calendar.tried).toEqual([]);
       expect(await chat.press("check-again")).toBe("decided");
       expect(chat.calendar.events()).toHaveLength(1);
@@ -507,7 +515,7 @@ describe("the workout set of the desktop Chat", () => {
     it("before the first write, says that the app closed, and sends after a press", async () => {
       await chat.commit([ride()]);
       await while_("preflighting");
-      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed" });
+      expect(chat.view().state).toEqual({ kind: "unsure", cause: "app-closed", checking: false });
       expect(chat.calendar.tried).toEqual([]);
       expect(await chat.press("check-again")).toBe("decided");
       expect(chat.calendar.tried).toHaveLength(1);

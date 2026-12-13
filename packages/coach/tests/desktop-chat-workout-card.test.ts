@@ -212,9 +212,9 @@ describe("the workout card in the desktop Chat", () => {
         {
           change: "create",
           before: null,
-          after: { durationSeconds: 5_400, power: { low: 200, high: 220 } },
+          after: { durationSeconds: 5_400, power: null },
           mismatch: { askedSeconds: 3_000, stepsSeconds: 5_400 },
-          sent: false,
+          delivery: "not-tried",
         },
       ]);
       expect(shown.workouts[0]?.after?.steps).toMatchObject([
@@ -451,6 +451,35 @@ describe("the workout card in the desktop Chat", () => {
       expect(await chat.entries()).toEqual([...IN_ORDER, "workout-canceled"]);
     });
 
+    it("a new request after its day passed posts one result, and then the new card", async () => {
+      await chat.reply("turn-1", [ride()]);
+      chat.h.now.ms = Date.parse("1998-03-06T00:00:01Z");
+      const request = complete(ride({ name: "New day", date: "1998-03-07" }));
+      expect(await chat.prepared("turn-2", request)).toEqual({ kind: "prepared", changeCount: 1 });
+      await expect.poll(() => chat.entries()).toEqual([...IN_ORDER, "workout-canceled"]);
+      await chat.h.turn("turn-2", "1998-03-06T00:01:00Z");
+      await chat.card().turnEnded("turn-2", "stored");
+      expect(await chat.entries()).toEqual([
+        ...IN_ORDER,
+        "workout-canceled",
+        "turn: turn-2",
+        "card: New day",
+      ]);
+      expect((await chat.view()).state).toEqual(READY);
+    });
+
+    it("Dismiss says that it does not know if a workout was sent, when intervals.icu gives no answer", async () => {
+      await chat.reply("turn-1", [ride()]);
+      chat.calendar.nextWrites("lose-the-answer");
+      await chat.press("send");
+      chat.calendar.now.readable = false;
+      expect(await chat.press("dismiss")).toEqual({ status: "accepted" });
+      expect(await chat.results()).toMatchObject([
+        { answer: "workout-canceled", workouts: [{ name: "Steady 50", sent: "unknown" }] },
+      ]);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
     it("a card for another account cannot be sent", async () => {
       await chat.reply("turn-1", [ride()]);
       await chat.view();
@@ -473,7 +502,10 @@ describe("the workout card in the desktop Chat", () => {
       await expect
         .poll(async () => (await chat.view()).state)
         .toEqual({ kind: "expired", cause: "account-changed" });
-      expect((await chat.view()).workouts.map(({ sent }) => sent)).toEqual([true, false]);
+      expect((await chat.view()).workouts.map(({ delivery }) => delivery)).toEqual([
+        "sent",
+        "refused",
+      ]);
 
       chat.calendar.now.account = FIRST_ACCOUNT;
       await expect

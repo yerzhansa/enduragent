@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { UsageEvent, WorkoutCardView } from "@enduragent/coach-contract";
-import type { WorkoutPreparationPort } from "@enduragent/engine";
+import type { UsageEvent, WorkoutCardView, WorkoutDelivery } from "@enduragent/coach-contract";
+import type { Preparation, WorkoutPreparationPort } from "@enduragent/engine";
 import { todayInTZ } from "@enduragent/engine/sport";
 import {
   accountIdentity,
@@ -24,7 +24,7 @@ export type WorkoutPress = "send" | "retry-remaining" | "check-again" | "cancel"
 
 export interface CardWorkout {
   readonly change: Change;
-  readonly sent: boolean;
+  readonly delivery: WorkoutDelivery;
 }
 
 export interface OpenWorkoutCard {
@@ -81,21 +81,62 @@ const FITTING: { readonly [kind in "ready" | "partial" | "unsure" | "expired"]: 
   unsure: ["check-again", "dismiss"],
   expired: ["dismiss"],
 };
+const BLOCKED: { readonly [reason in WorkoutChangeError["reason"]]: Expiry } = {
+  pastProtected: "past",
+  cannotVerify: "deleted",
+  coachOnly: "not-ours",
+  workoutOnly: "not-ours",
+  accountChanged: "account-changed",
+};
+const STILL_SENDING =
+  "The waiting workout card is busy with intervals.icu. Ask the athlete to wait until it is done.";
 const CLOSE_FIRST =
-  "The athlete must close the waiting workout card with its own button before you can prepare this.";
+  "The athlete must press Dismiss on the waiting workout card before you can prepare this. Tell them so.";
 
 function openChanges(state: State): readonly Change[] {
   if (!("context" in state)) return [];
   return "attempting" in state ? [state.attempting, ...state.pending] : state.pending;
 }
 
+function whyNotSent(state: State): WorkoutDelivery {
+  if (state.kind !== "retry-ready") return "not-tried";
+  if (state.notice.kind === "rejected") return "refused";
+  const note = state.card?.note;
+  return note === "not-connected" || note === "unreachable" ? note : "not-tried";
+}
+
 function cardWorkouts(state: State): CardWorkout[] {
-  const rest = state.kind === "canceled" ? (state.pending ?? []) : openChanges(state);
+  const isCanceled = state.kind === "canceled";
+  const unknown = isCanceled ? state.unknown : "attempting" in state ? state.attempting : undefined;
+  const rest = isCanceled ? (state.pending ?? []) : "context" in state ? state.pending : [];
   return [
-    ...state.finished.map(({ change }) => ({ change, sent: true })),
-    ...rest.map((change) => ({ change, sent: false })),
+    ...state.finished.map(({ change }) => ({ change, delivery: "sent" as const })),
+    ...(unknown === undefined ? [] : [{ change: unknown, delivery: "unknown" as const }]),
+    ...rest.map((change, index) => ({
+      change,
+      delivery: index === 0 ? whyNotSent(state) : ("not-tried" as const),
+    })),
   ];
 }
+
+function closedText(state: State): string {
+  const workouts = cardWorkouts(state);
+  const list = (fits: (delivery: WorkoutDelivery) => boolean) =>
+    workouts
+      .filter(({ delivery }) => fits(delivery))
+      .map(({ change }) => `${nameOf(change)} (${dayOf(change)})`)
+      .join(", ") || "nothing";
+  const notSent = list((delivery) => delivery !== "sent" && delivery !== "unknown");
+  const unknown = workouts.some(({ delivery }) => delivery === "unknown")
+    ? ` Unknown, look in the calendar first: ${list((delivery) => delivery === "unknown")}.`
+    : "";
+  return `The waiting workout card can no longer be sent. Sent: ${list((delivery) => delivery === "sent")}. Not sent: ${notSent}.${unknown} Do not prepare a sent workout again. A new complete set closes this card.`;
+}
+
+const nameOf = (change: Change) =>
+  (change.kind === "add" ? change.prepared : change.reviewed).name ?? "a workout";
+
+const mayBeSent = (state: State) => state.finished.length > 0 || state.kind === "uncertain";
 
 const attemptKey = (request: { readonly turnId: string; readonly attemptId?: string }) =>
   `${request.turnId} ${request.attemptId ?? ""}`;
@@ -108,7 +149,8 @@ export async function openDesktopWorkoutSet(
 ): Promise<DesktopWorkoutSet> {
   const store = await openDesktopStore(input.dataDir);
   const seen: { account?: string; answered: boolean } = { answered: false };
-  let busy = false;
+  let busy: "sending" | "checking" | undefined;
+  let toldAboutSet: string | undefined;
   let decisions: Promise<unknown> = Promise.resolve();
   let saves: Promise<unknown> = Promise.resolve();
 
@@ -154,14 +196,15 @@ export async function openDesktopWorkoutSet(
       : { kind: "open", client, account };
   }
 
+  const hasPassedDay = (state: State) =>
+    openChanges(state).some((change) => dayOf(change) < today());
+
   function expiry({ account, state }: Pick<Record, "account" | "state">): Expiry | undefined {
     if (account !== undefined && seen.account !== undefined && account !== seen.account)
       return "account-changed";
-    if (state.kind === "blocked")
-      return state.notice.kind === "blocked" && state.notice.reason === "pastProtected"
-        ? "past"
-        : "not-ours";
-    return openChanges(state).some((change) => dayOf(change) < today()) ? "day-passed" : undefined;
+    if (state.kind === "blocked" && state.notice.kind === "blocked")
+      return BLOCKED[state.notice.reason];
+    return hasPassedDay(state) ? "day-passed" : undefined;
   }
 
   function readyNote(note: CardNote | undefined): CardNote | { readonly note: "none" } {
@@ -175,17 +218,17 @@ export async function openDesktopWorkoutSet(
     if (state.kind === "staged" || state.kind === "incomplete") return { kind: "updating" };
     if (isDecided(state) || state.kind === "abandoned") return null;
     const done = state.finished.length;
-    if (busy) return { kind: "sending", done };
+    if (busy === "sending") return { kind: "sending", done };
+    const checking = busy === "checking";
     const cause = expiry(record);
-    if (cause !== undefined) return { kind: "expired", cause };
-    if (state.kind === "uncertain")
-      return {
-        kind: "unsure",
-        cause: state.notice.kind === "recoveredUncertain" ? "app-closed" : "answer-lost",
-      };
+    if (cause !== undefined && !checking) return { kind: "expired", cause };
+    if (state.kind === "uncertain" || checking) {
+      const isRecovered = state.notice.kind === "recoveredUncertain";
+      return { kind: "unsure", cause: isRecovered ? "app-closed" : "answer-lost", checking };
+    }
     if (state.kind === "review-ready") return { kind: "ready", ...readyNote(state.card) };
     const stopped = state.kind !== "retry-ready" || state.notice.kind === "recoveredStopped";
-    return stopped ? { kind: "unsure", cause: "app-closed" } : { kind: "partial", done };
+    return stopped ? { kind: "unsure", cause: "app-closed", checking } : { kind: "partial", done };
   }
 
   function read(): OpenWorkoutCard | null {
@@ -240,14 +283,14 @@ export async function openDesktopWorkoutSet(
   }
 
   async function giveBack(payload: Payload, reason: Exclude<Link["kind"], "open">): Promise<void> {
-    const ready = { ...payload, notice: { kind: "none" } as const, delivery: randomUUID() };
+    const ready = {
+      ...payload,
+      notice: { kind: "none" } as const,
+      delivery: randomUUID(),
+      ...(reason === "other-account" ? {} : { card: { note: reason } }),
+    };
     if (payload.finished.length > 0) return fail("partial", { kind: "retry-ready", ...ready });
-    const noted = reason === "not-connected" || reason === "unreachable";
-    await saveState({
-      kind: "review-ready",
-      ...ready,
-      ...(noted ? { card: { note: reason } } : {}),
-    });
+    await saveState({ kind: "review-ready", ...ready });
   }
 
   async function reviewAgain(payload: Payload, card: CardNote): Promise<void> {
@@ -388,37 +431,58 @@ export async function openDesktopWorkoutSet(
     }
   }
 
-  async function look(mayWrite: boolean): Promise<void> {
+  async function lookForLost(): Promise<{
+    readonly kind: "found" | "missing" | "unknown";
+    readonly payload: Payload;
+  } | null> {
     const record = current();
-    if (record?.state.kind !== "uncertain") return;
+    if (record?.state.kind !== "uncertain") return null;
     const { attempting: change, pending, finished, context, daysRead } = record.state;
-    const rest = { pending, context, daysRead, notice: { kind: "none" } as const };
+    const rest = { pending, finished, context, daysRead, notice: { kind: "none" } as const };
     const link = await connect(record);
-    if (link.kind !== "open") return;
-    const found = await lookForWrite(link.client, change);
-    let payload: Payload | null = null;
-    if (found.kind === "found") {
+    const found = link.kind === "open" ? await lookForWrite(link.client, change) : null;
+    if (found?.kind === "found") {
       const { eventId } = found;
       const receipt = { kind: "observed-desired-state" as const, change, eventId };
-      payload = { ...rest, finished: [...finished, receipt] };
-    } else if (found.kind === "missing" && mayWrite) {
-      payload = await writeNext({ ...rest, pending: [change, ...pending], finished }, true);
+      return { kind: "found", payload: { ...rest, finished: [...finished, receipt] } };
     }
+    const payload = { ...rest, pending: [change, ...pending] };
+    return { kind: found?.kind === "missing" ? "missing" : "unknown", payload };
+  }
+
+  async function saveLooked(payload: Payload): Promise<void> {
+    if (payload.pending.length === 0) return complete(payload.finished);
+    await saveState({
+      kind: "retry-ready",
+      ...payload,
+      notice: { kind: "recoveredObserved" },
+      delivery: randomUUID(),
+    });
+  }
+
+  async function lookAtStart(): Promise<void> {
+    const looked = await lookForLost();
+    if (looked?.kind === "found") await saveLooked(looked.payload);
+  }
+
+  async function checkAndTryAgain(): Promise<void> {
+    const looked = await lookForLost();
+    if (looked === null || looked.kind === "unknown") return;
+    const payload =
+      looked.kind === "found" ? looked.payload : await writeNext(looked.payload, true);
     if (payload === null) return;
     if (payload.pending.length === 0) return complete(payload.finished);
-    if (!mayWrite)
-      return saveState({
-        kind: "retry-ready",
-        ...payload,
-        notice: { kind: "recoveredObserved" },
-        delivery: randomUUID(),
-      }).then(() => undefined);
     await saveState({ kind: "preflighting", ...payload });
     return sendAll(payload);
   }
 
-  function start(work: () => Promise<void>): PressResult {
-    busy = true;
+  async function settleLost(): Promise<void> {
+    const looked = await lookForLost();
+    if (looked !== null && looked.kind !== "unknown") await saveLooked(looked.payload);
+  }
+
+  function start(doing: "sending" | "checking", work: () => Promise<void>): PressResult {
+    busy = doing;
     input.changed();
     return {
       status: "accepted",
@@ -429,18 +493,50 @@ export async function openDesktopWorkoutSet(
           await recover();
           throw error;
         } finally {
-          busy = false;
+          busy = undefined;
           input.changed();
         }
       },
     };
   }
 
-  async function close(state: State): Promise<PressResult> {
-    const { finished } = state;
-    await saveState({ kind: "canceled", finished, pending: [...openChanges(state)] });
+  async function close(): Promise<void> {
+    const state = current()?.state;
+    if (state === undefined || !("context" in state)) return;
+    const { finished, pending } = state;
+    const unknown = "attempting" in state ? { unknown: state.attempting } : {};
+    await saveState({ kind: "canceled", finished, ...unknown, pending });
     input.record({ name: "workout_review_canceled" });
-    return { status: "accepted", run: async () => undefined };
+  }
+
+  function givesWay({ state }: Record, cause: Expiry | undefined): boolean {
+    if (cause === "past" || hasPassedDay(state)) return true;
+    return cause === "account-changed" && !mayBeSent(state);
+  }
+
+  async function blocker(): Promise<{ text: string; gives: boolean } | undefined> {
+    if (busy !== undefined) return { text: STILL_SENDING, gives: false };
+    const shown = read()?.state;
+    const record = current();
+    if (record === undefined || shown === undefined) return undefined;
+    if (shown.kind === "ready" || shown.kind === "updating") return undefined;
+    if (!givesWay(record, shown.kind === "expired" ? shown.cause : undefined))
+      return { text: CLOSE_FIRST, gives: false };
+    await settleLost();
+    return { text: closedText(current()?.state ?? record.state), gives: true };
+  }
+
+  async function makeRoom(preparation: Preparation): Promise<string | undefined> {
+    if (busy === undefined && read() !== null) await connect(current());
+    const found = await blocker();
+    const record = current();
+    if (found === undefined || record === undefined) return undefined;
+    if (!found.gives) return found.text;
+    const mustTell = mayBeSent(record.state) && toldAboutSet !== record.setId;
+    toldAboutSet = record.setId;
+    if (preparation.kind !== "complete" || mustTell) return found.text;
+    await close();
+    return undefined;
   }
 
   const refused = (reason: "gone" | "changed"): PressResult => ({ status: "refused", reason });
@@ -463,9 +559,12 @@ export async function openDesktopWorkoutSet(
         serial,
         today,
         turnKey: attemptKey,
-        beforeRead: async (record) =>
-          record !== undefined && (busy || expiry(record) !== undefined) ? CLOSE_FIRST : undefined,
-        beforePrepare: async ({ turnId, attemptId }) => {
+        beforeRead: async (record) => {
+          const found = await blocker();
+          if (found?.gives === true) toldAboutSet = record?.setId;
+          return found?.text;
+        },
+        beforePrepare: async ({ turnId, attemptId, preparation }) => {
           const key = attemptKey({ turnId, attemptId });
           const before = current();
           if (
@@ -479,10 +578,8 @@ export async function openDesktopWorkoutSet(
           const { state, card } = record;
           if (card?.committedTurnId === turnId)
             return { kind: "prepared", changeCount: cardWorkouts(state).length, alreadyMade: true };
-          const shown = read()?.state.kind;
-          return shown === undefined || shown === "ready" || shown === "updating"
-            ? undefined
-            : { kind: "refused", message: CLOSE_FIRST };
+          const reason = await makeRoom(preparation);
+          return reason === undefined ? undefined : { kind: "refused", message: reason };
         },
         connect: async (previous) => {
           const open = read() === null ? undefined : previous;
@@ -517,7 +614,8 @@ export async function openDesktopWorkoutSet(
     press: ({ setId, revision, press }) =>
       serial(async () => {
         const shown = read();
-        if (shown?.setId !== setId || shown.state.kind === "sending") return refused("gone");
+        if (shown?.setId !== setId || shown.state.kind === "sending" || busy !== undefined)
+          return refused("gone");
         if (shown.state.kind === "updating" || shown.revision !== revision)
           return refused("changed");
         if (!FITTING[shown.state.kind].includes(press))
@@ -525,8 +623,14 @@ export async function openDesktopWorkoutSet(
         await recover();
         const state = current()?.state;
         if (state === undefined || !("context" in state)) return refused("gone");
-        if (press === "cancel" || press === "dismiss") return close(state);
-        if (state.kind === "uncertain") return start(() => look(true));
+        if (state.kind === "uncertain")
+          return press === "dismiss"
+            ? start("checking", () => settleLost().then(close))
+            : start("sending", checkAndTryAgain);
+        if (press === "cancel" || press === "dismiss") {
+          await close();
+          return { status: "accepted", run: async () => undefined };
+        }
         const { pending, finished, context, daysRead } = state;
         const payload: Payload = {
           pending,
@@ -536,7 +640,7 @@ export async function openDesktopWorkoutSet(
           notice: { kind: "none" },
         };
         await saveState({ kind: "preflighting", ...payload });
-        return start(() => sendAll(payload));
+        return start("sending", () => sendAll(payload));
       }),
 
     async checkAccount() {
@@ -544,7 +648,7 @@ export async function openDesktopWorkoutSet(
       if (link.kind !== "open" || !looksForLost) return;
       looksForLost = false;
       await serial(async () => {
-        if (!busy) await look(false);
+        if (busy === undefined) await lookAtStart();
       });
     },
 
