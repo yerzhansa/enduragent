@@ -34,12 +34,12 @@ import {
 } from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
+import { projectPendingChangeCheck } from "./plan-change-operations.js";
 import {
-  projectPendingChangeCheck,
   readPlanChangesPaused,
   projectTodayChoice,
   readClosedPlanOccupiesToday,
-} from "./plan-change-operations.js";
+} from "./plan-change-preview.js";
 import { markKeptEdits } from "./plan-change-kept-edits.js";
 import { projectPlanChanges } from "./plan-change-undo.js";
 import { withReceipts } from "./plan-change-receipts.js";
