@@ -1434,6 +1434,7 @@ export type CatalogKey =
   | "coachChat.notice.freeModelInfo"
   | "coachChat.notice.freeModelInfoLabel"
   | "coachChat.notice.interrupted"
+  | "coachChat.notice.interruptedNothingSaved"
   | "coachChat.notice.key.addApiCredit"
   | "coachChat.notice.key.auth"
   | "coachChat.notice.key.billing"

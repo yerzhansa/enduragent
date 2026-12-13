@@ -76,14 +76,24 @@ function keyView({ errorKind, provider }: AiFailedHold, names: NoticeNames): Not
   return { text, danger: true, info, buttons };
 }
 
-function stoppedView(reason: StoppedReply["reason"], names: NoticeNames): NoticeView {
+function stoppedView(
+  reason: StoppedReply["reason"],
+  kept: boolean,
+  names: NoticeNames,
+): NoticeView {
   const buttons = ["retry", "discard"] as const;
   switch (reason) {
     case "stopped":
       return { text: msg("coachChat.notice.stopped"), danger: false, buttons };
     case "app-closed":
     case "detached":
-      return { text: msg("coachChat.notice.interrupted"), danger: false, buttons };
+      return {
+        text: kept
+          ? msg("coachChat.notice.interrupted")
+          : msg("coachChat.notice.interruptedNothingSaved"),
+        danger: false,
+        buttons,
+      };
     case "not-saved":
       return { text: msg("coachChat.notice.notSaved", PRODUCT), danger: true, buttons };
     case "rate_limit":
@@ -130,7 +140,7 @@ export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
       return { text: msg("coachChat.notice.capWaits", amount), danger: true, info, buttons };
     }
     case "stopped":
-      return stoppedView(notice.stopped.reason, names);
+      return stoppedView(notice.stopped.reason, notice.kept, names);
     case "free-model":
       return {
         text: msg("coachChat.notice.freeModel", OPENROUTER),
