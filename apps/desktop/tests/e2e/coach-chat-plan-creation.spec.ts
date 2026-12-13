@@ -109,6 +109,44 @@ test("the key notice shows while Plan creation is open", async ({ playwright }, 
   }
 });
 
+test("a question sent at the Draft and its reply come into view", async ({
+  playwright,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const scenario = await launchNewChatFlow(playwright, testInfo, withFtp);
+  try {
+    const { page, feed, fixture } = scenario;
+    const chat = newChatPage(page);
+    await toDraft(scenario);
+    for (const width of [1280, 760]) {
+      await fixture.setViewport(width, 820);
+      await page.setViewportSize({ width, height: 820 });
+      await chat.log.press("End");
+      await expect(draftCard(page).getByRole("button", { name: "Activate Plan" })).toBeInViewport();
+
+      const question = `Does a Plan fit around my holidays at ${width} px?`;
+      const sent = feed.actions.length;
+      await chat.say(question);
+      const mine = chat.athleteMessages.filter({ hasText: question });
+      await expect(mine, `${width} px: my message comes into view`).toBeInViewport();
+      await expect(chat.log).toHaveAttribute("aria-live", "polite");
+
+      const send = feed.actions.slice(sent).find((action) => action.kind === "send");
+      if (send?.kind !== "send") throw new Error("the question was not sent");
+      feed.startReply([{ messageId: send.submissionId, text: question, attachments: [] }]);
+      const answer = `Yes, at ${width} px the Plan works around your holidays.`;
+      feed.finishReply(answer);
+      const reply = chat.coachMessages.filter({ hasText: answer });
+      await expect(reply, `${width} px: the Coach's reply comes into view`).toBeInViewport();
+      await expect(mine, `${width} px: my message stays in view`).toBeInViewport();
+      await expect(chat.log).toHaveAttribute("aria-live", "polite");
+      await page.screenshot({ path: testInfo.outputPath(`reply-in-view-${width}.png`) });
+    }
+  } finally {
+    await scenario.finish();
+  }
+});
+
 test("the Coach changes the open Draft in place", async ({ playwright }, testInfo) => {
   test.setTimeout(150_000);
   const scenario = await launchNewChatFlow(playwright, testInfo, withFtp);

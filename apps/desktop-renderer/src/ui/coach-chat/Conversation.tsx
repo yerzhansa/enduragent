@@ -40,6 +40,9 @@ import { WorkoutCard } from "./workout/WorkoutCard";
 
 const NO_ROWS: readonly ChatRow[] = [];
 
+const isMessage = (row: ChatRow): boolean =>
+  row.kind === "entry" || row.kind === "reply" || row.kind === "stopped" || row.kind === "waiting";
+
 function WeekDivider({ week }: { readonly week: ChatWeek }): ReactElement {
   const { say } = usePhrasebook();
   const range = useCalendarText().weekRange(week.start, week.end);
@@ -214,6 +217,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
   const view = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const scroll = useRef<ConversationScroll | null>(null);
+  const shownRows = useRef<readonly ChatRow[] | null>(null);
   const [following, setFollowing] = useState(true);
   const [jump, setJump] = useState(false);
   const source = useEnduragentStore(useShallow((state) => rowSource(state.coachChat)));
@@ -242,13 +246,30 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
     return () => kept.stop();
   }, []);
 
-  useEffect(() => scroll.current?.check(), [rows]);
+  const rowNamed = (name: string): Element | null =>
+    content.current?.querySelector(`[data-row="${CSS.escape(name)}"]`) ?? null;
+
+  useEffect(() => {
+    const before = shownRows.current;
+    shownRows.current = rows;
+    const newest = rows.filter(isMessage).at(-1);
+    const creationOpen = useEnduragentStore.getState().coachChat.state?.plan?.creation != null;
+    // Plan creation stays the last row (architecture §2), so a new message lands above it.
+    const row =
+      creationOpen &&
+      before !== null &&
+      before !== NO_ROWS &&
+      newest !== undefined &&
+      !before.some(({ key }) => key === newest.key)
+        ? rowNamed(newest.key)
+        : null;
+    if (row === null) scroll.current?.check();
+    else scroll.current?.reveal(row);
+  }, [rows]);
 
   useImperativeHandle(
     props.handle,
     () => {
-      const rowNamed = (name: string): Element | null =>
-        content.current?.querySelector(`[data-row="${CSS.escape(name)}"]`) ?? null;
       const review = async (card: WaitingCard): Promise<void> => {
         const { coachChat, coachChatActions } = useEnduragentStore.getState();
         if (coachChat.state === null) return;
