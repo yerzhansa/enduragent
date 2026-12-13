@@ -288,7 +288,7 @@ What the athlete sees:
 
 `seq` in `waitingCards` is where **Review** goes: the entry of the workout card, or `afterSeq` of the Plan Change. For `0` it is the first entry. It is `null` for a card at the end, for Plan creation, which is always at the end, and for an empty conversation.
 
-The sender tells the workout card module when a turn is stored or discarded, before it closes the claim. If that fails, the sender logs the error and closes the claim, so that a card never stops the messages. The card module posts the card later. New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends, by the same rule.
+The sender tells the workout card module when a turn is stored or discarded, before it closes the claim. If that fails, the sender logs the error and closes the claim, so that a card never stops the messages. The card module posts it after the next reply or at the next start. New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends, by the same rule.
 
 Older messages use today's `getTimelinePage` with the `before` and `around` anchors (FR-036). They are not part of the feed.
 

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatState } from "@enduragent/coach-contract";
 import type { ChatQueueRecord } from "@enduragent/core";
@@ -184,6 +184,24 @@ describe("the actions of the window, in the real coach process", () => {
     await live.asked(["One", "Two", "Two"]);
     await live.quiet();
     expect(heard.slice(1)).toEqual([[stored, "stored", stored]]);
+  });
+
+  it("a quit after the turn was stored: the workout card hears of it at the next start", async () => {
+    const first = gate();
+    live = await liveChat("plan-check", { reply: () => first.opened.then(steady) });
+    await live.send("One");
+    await live.asked(["One"]);
+    const turnId = (await live.state()).reply?.turnId ?? "";
+    const queue = chatQueuePath(live.home.root);
+    const claimed = readFileSync(queue);
+    first.open();
+    await live.quiet();
+    const heard: (string | undefined)[][] = [];
+    card.turnEnded = async (...ended) => void heard.push(ended);
+    await live.restart(undefined, () => writeFileSync(queue, claimed));
+    expect(await live.quiet()).toMatchObject({ stopped: null, waiting: [] });
+    expect(heard).toEqual([[turnId, "stored"]]);
+    expect(live.ai.asked).toEqual(["One"]);
   });
 
   it("a workout card that cannot be posted stops neither the messages nor Discard", async () => {
