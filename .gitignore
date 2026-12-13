@@ -19,7 +19,10 @@ AGENTS.override.md
 .agents/
 .worktrees/
 .specify/
-specs/
+# older local specs; new ones (004 and up) are tracked
+specs/001-*/
+specs/002-*/
+specs/003-*/
 skills-lock.json
 # fuzz-parity divergence / oracle-error captures (dev-time only, never committed)
 packages/core/tests/fixtures/_fuzz-fail/
