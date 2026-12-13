@@ -15,10 +15,6 @@ interface Usage {
 
 const BASELINE: readonly Usage[] = [
   { file: "ui/calendar/TrainingExportControls.tsx", className: "leading-[1.45]" },
-  { file: "ui/chat/FirstSyncCard.tsx", className: "tracking-[0.08em]" },
-  { file: "ui/chat/SlashPopup.tsx", className: "rounded-[4px]" },
-  { file: "ui/chat/SlashPopup.tsx", className: "tracking-[0.07em]" },
-  { file: "ui/chat/TrainingContextPanel.tsx", className: "tracking-[0.06em]" },
   { file: "ui/onboarding/AiRow.tsx", className: "size-[15px]" },
   { file: "ui/onboarding/SetupCard.tsx", className: "h-[30px]" },
   { file: "ui/onboarding/SetupRow.tsx", className: "size-[18px]" },

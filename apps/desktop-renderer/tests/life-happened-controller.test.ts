@@ -13,7 +13,6 @@ import {
   bannerConfirm,
   calendarPlanChange,
   lifeHappenedReach,
-  mainChatLibrary,
   restCards,
   shownOptions,
   todayConfirm,
@@ -482,17 +481,10 @@ describe("Life happened projections", () => {
     ).toBeNull();
   });
 
-  it("keeps Calendar confirms out of Main Chat but leaves its receipts", () => {
+  it("tells a Calendar change from one asked for in Chat", () => {
     const weekly = change({ kind: "weekly-duration", hours: 6 }, { changeId: EASY });
-    const applied = { ...keepEasy, changeId: "0".repeat(25) + "A", status: "applied" as const };
     expect(calendarPlanChange(keepEasy)).toBe(true);
     expect(calendarPlanChange(weekly)).toBe(false);
-    expect(mainChatLibrary(library([keepEasy, weekly, applied]))?.changes).toEqual([
-      weekly,
-      applied,
-    ]);
-    const plain = library([weekly]);
-    expect(mainChatLibrary(plain)).toBe(plain);
   });
 
   it("draws a past day the athlete changed as a rest day, but not today's", () => {

@@ -4,35 +4,6 @@ import type { SpendSettingsPort, SpendSurfaceState } from "../settings-slice";
 
 const SPEND_CAP_REACHED_PREFIX = "You’ve reached today’s ";
 
-export function capRefusesTurns(summary: SpendSummary | null): boolean {
-  return summary?.capMode === "enforce" && summary.capStatus === "reached";
-}
-
-interface SpendSummaryStore {
-  subscribe(
-    listener: (
-      state: { readonly settings: { readonly spend: { readonly summary: SpendSummary | null } } },
-      previous: {
-        readonly settings: { readonly spend: { readonly summary: SpendSummary | null } };
-      },
-    ) => void,
-  ): () => void;
-}
-
-export function resumeChatWhenCapLifts(
-  store: SpendSummaryStore,
-  resume: () => Promise<void>,
-): () => void {
-  return store.subscribe((state, previous) => {
-    if (
-      capRefusesTurns(previous.settings.spend.summary) &&
-      !capRefusesTurns(state.settings.spend.summary)
-    ) {
-      void resume();
-    }
-  });
-}
-
 export function currency(value: number, detail = false): string {
   if (value === 0) return "$0.00";
   if (value > 0 && value < 0.01) return detail ? `$${value.toFixed(4)}` : "<$0.01";

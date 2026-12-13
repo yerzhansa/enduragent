@@ -44,17 +44,6 @@ export interface ConversationHistorySlice {
   bindConversationHistoryActions: (actions: ConversationHistoryActions | null) => void;
 }
 
-export function conversationTurnBusy({
-  chat,
-  conversationHistory: { summary },
-}: Pick<EnduragentState, "chat" | "conversationHistory">): boolean {
-  const coachNamesTheReason = summary.status === "ready" && summary.refusal !== undefined;
-  return (
-    !coachNamesTheReason &&
-    (chat.status !== "idle" || chat.queued.length > 0 || chat.retryRequired != null)
-  );
-}
-
 export const createConversationHistorySlice: StateCreator<
   EnduragentState,
   [],

@@ -125,15 +125,4 @@ describe("the Settings row and the dialog name the reason", () => {
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(read).toHaveBeenCalledTimes(3);
   });
-
-  it("with the old Chat the window itself says that the coach works", async () => {
-    refusal = undefined;
-    const { chat } = useEnduragentStore.getState();
-    useEnduragentStore.setState({ chat: { ...chat, status: "streaming" } });
-    await open();
-    expect(row()).toHaveTextContent("Wait for the coach to finish");
-    expect(button()).toBeDisabled();
-    act(() => useEnduragentStore.setState({ chat }));
-    expect(button()).toBeEnabled();
-  });
 });

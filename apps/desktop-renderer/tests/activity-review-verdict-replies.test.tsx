@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { refreshOpenCalendarPage, startCalendarPages } from "../src/page-wiring";
-import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
+import { EMPTY_CHAT } from "../src/coach-chat/state";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
@@ -139,7 +139,7 @@ beforeEach(() => {
   store.setState({
     activeView: "chat",
     runtimeReady: true,
-    chat: { ...EMPTY_CHAT_SURFACE },
+    coachChat: EMPTY_CHAT,
     firstSync: { status: "idle" },
     training: EMPTY_TRAINING_SURFACE,
     planLibrary: { status: "loading", value: null },

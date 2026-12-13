@@ -4,8 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { Shell } from "../src/app/Shell";
 import { loadSettingsView } from "../src/app/views";
 import type { CredentialSettingsState } from "../src/settings/credential-controller";
-import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
-import { resetChatStream } from "../src/state/chat-stream";
+import { OPEN_CHAT } from "./coach-chat-harness";
 import {
   CLOSED_ONBOARDING,
   READY_ONBOARDING,
@@ -41,56 +40,6 @@ const NO_AI_ONBOARDING = Object.freeze({
   readiness: Object.freeze({ provider: false, trainingData: false }),
 });
 
-function stubActions(): ChatActions {
-  return {
-    closePlanChange: vi.fn(),
-    previewPlanChange: vi.fn(),
-    applyPlanChange: vi.fn(),
-    submit: vi.fn(),
-    chooseAttachments: vi.fn(),
-    pasteAttachment: vi.fn(),
-    receiveAttachmentAdmissions: vi.fn(),
-    saveAttachmentDraftText: vi.fn(),
-    removeAttachment: vi.fn(),
-    retryAttachment: vi.fn(),
-    selectAttachmentWorkout: vi.fn(),
-    retryPlanCreationLoad: vi.fn(),
-    startPlanCreation: vi.fn(),
-    setPlanCreation: vi.fn(),
-    quickChangePlanCreation: vi.fn(),
-    editPlanCreationStep: vi.fn(),
-    readPlanCreationLimits: vi.fn(),
-    removePlanCreationLimit: vi.fn(),
-    confirmPlanCreationLimits: vi.fn(),
-    openPlanCreation: vi.fn(),
-    openPlanCreationDiscard: vi.fn(),
-    cancelPlanCreationDiscard: vi.fn(),
-    confirmPlanCreationDiscard: vi.fn(),
-    openPlanCreationActivate: vi.fn(),
-    cancelPlanCreationActivate: vi.fn(),
-    confirmPlanCreationActivate: vi.fn(),
-    stop: vi.fn(),
-    removeQueued: vi.fn(),
-    runQueuedCommand: vi.fn(),
-    retryQueuedTurn: vi.fn(),
-    retry: vi.fn(),
-    discardRetry: vi.fn(),
-    loadEarlier: vi.fn(),
-    loadLater: vi.fn(),
-    loadTimelineWindow: vi.fn(),
-    searchTimeline: vi.fn(),
-    listTimelineDays: vi.fn(),
-    retryHydration: vi.fn(),
-    retryMigration: vi.fn(),
-    retryFirstSync: vi.fn(),
-    openOpenRouterCredits: vi.fn(),
-    recheckHeldAi: vi.fn(),
-    answerDecision: vi.fn(),
-    skipDecision: vi.fn(),
-    retryDecision: vi.fn(),
-  };
-}
-
 function stravaDroppedActivities() {
   return {
     overall: {
@@ -125,8 +74,7 @@ describe("shell", () => {
     useEnduragentStore.setState({
       activeView: "chat",
       runtimeReady: true,
-      chat: EMPTY_CHAT_SURFACE,
-      chatActions: stubActions(),
+      coachChat: OPEN_CHAT,
       training: EMPTY_TRAINING_SURFACE,
       sync: IDLE_MANUAL_SYNC,
       syncActions: null,
@@ -144,8 +92,7 @@ describe("shell", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     useEnduragentStore.setState({
-      chat: EMPTY_CHAT_SURFACE,
-      chatActions: null,
+      coachChat: OPEN_CHAT,
       training: EMPTY_TRAINING_SURFACE,
       sync: IDLE_MANUAL_SYNC,
       syncActions: null,
@@ -160,7 +107,6 @@ describe("shell", () => {
       },
     });
     clearTrainingRestrictionFocusRequest();
-    resetChatStream();
   });
 
   it("renders the sidebar and the chat region by default", async () => {
@@ -168,14 +114,12 @@ describe("shell", () => {
 
     expect(screen.getByText("Enduragent")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Coaching conversation")).toBeInTheDocument();
-    expect(document.querySelector("div.thread")).not.toBeNull();
-    expect(document.querySelector("div.composer-wrap")).not.toBeNull();
-    expect(document.querySelector("textarea#message")).not.toBeNull();
+    expect(screen.getByRole("main", { name: "Coach" })).toBeInTheDocument();
+    expect(screen.getByRole("log", { name: "Coach conversation" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Message your coach" })).toBeInTheDocument();
     expect(document.querySelector("button.sync-chip")).not.toBeNull();
     expect(document.querySelector("[data-sidebar-setup-readiness]")).toBeNull();
     expect(screen.getByRole("heading", { name: "Coach" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Hide training context" })).toBeInTheDocument();
     expect(document.querySelector('[data-view="chat"]')).not.toBeNull();
     expect(document.querySelector('[data-onboarding="settled"]')).not.toBeNull();
     expect(document.querySelector("[data-setup-host]")).toBeNull();
@@ -206,10 +150,9 @@ describe("shell", () => {
 
     await user.click(screen.getByRole("button", { name: "Calendar" }));
     expect(await screen.findByRole("region", { name: "Calendar" })).toBeInTheDocument();
-    expect(document.querySelector("div.thread")).not.toBeNull();
-    const conversation = screen.getByLabelText("Coaching conversation");
+    const conversation = screen.getByRole("log", { name: "Coach conversation", hidden: true });
     expect(conversation.closest(".hidden")).not.toBeNull();
-    expect(screen.getByRole("region", { name: "Calendar" }).querySelector("div.thread")).toBeNull();
+    expect(screen.getByRole("region", { name: "Calendar" }).contains(conversation)).toBe(false);
 
     await user.click(screen.getByRole("button", { name: "Activity review" }));
     expect(await screen.findByRole("region", { name: "Activity review" })).toBeInTheDocument();
@@ -222,7 +165,7 @@ describe("shell", () => {
     await waitFor(() => {
       expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
     });
-    expect(screen.getByLabelText("Coaching conversation")).toBeInTheDocument();
+    expect(screen.getByRole("main", { name: "Coach" })).toBeInTheDocument();
   });
 
   it("keeps focus on the Calendar navigation button while switching views", async () => {
@@ -331,15 +274,14 @@ describe("shell", () => {
     const user = userEvent.setup();
     const onReady = vi.fn<() => void>();
     await renderWithLanguage(<Shell onReady={onReady} />);
-    const thread = document.querySelector("div.thread");
-    const noticeHost = document.querySelector("div.chat-notice-host");
+    const conversation = screen.getByRole("log", { name: "Coach conversation" });
+    const box = screen.getByRole("textbox", { name: "Message your coach" });
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
     await screen.findByRole("region", { name: "Settings" });
 
-    expect(thread?.isConnected).toBe(true);
-    expect(noticeHost?.isConnected).toBe(true);
-    expect(document.querySelector("textarea#message")).not.toBeNull();
+    expect(conversation.isConnected).toBe(true);
+    expect(box.isConnected).toBe(true);
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
@@ -407,7 +349,7 @@ describe("shell", () => {
     expect(document.querySelector('[data-shell="app"]')).not.toBeNull();
     expect(document.querySelector('[data-setup-host="gate"]')).toBeNull();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
-    expect(document.querySelector("div.thread")).not.toBeNull();
+    expect(screen.getByRole("log", { name: "Coach conversation" })).toBeInTheDocument();
     const card = document.querySelector<HTMLElement>('[data-coach-card="setup"]');
     if (card === null) throw new TypeError("Setup card missing");
     expect(within(card).getByRole("button", { name: "Choose AI" })).toBeEnabled();
@@ -424,7 +366,8 @@ describe("shell", () => {
     await renderWithLanguage(<Shell onReady={() => {}} />);
 
     expect(document.querySelector('[data-view="calendar"]')).not.toBeNull();
-    expect(document.querySelector('[data-coach-card="setup"]')).toBeNull();
+    const card = document.querySelector('[data-coach-card="setup"]');
+    expect(card?.closest(".hidden"), "only the hidden Chat holds the Setup card").not.toBeNull();
     expect(setupSurfaceOnScreen(useEnduragentStore.getState())).toBe(false);
     expect(useEnduragentStore.getState().activeView).toBe("calendar");
   });

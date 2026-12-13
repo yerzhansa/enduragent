@@ -1,8 +1,6 @@
-import { mainChatPendingChange } from "../calendar/life-happened";
 import type { ListPlansResult, PlanningReadModel } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import type { EnduragentState } from "./store";
-import { PLAN_CHANGES_PAUSED_NOTICE, PLAN_CHANGES_RESUMED_NOTICE } from "../plan/plan-change-view";
 
 export type PlanReadSurfaceState =
   | { readonly status: "loading"; readonly value: null }
@@ -32,34 +30,7 @@ export const createPlanSlice: StateCreator<EnduragentState, [], [], PlanSlice> =
   planLibrary: { status: "loading", value: null },
   planLibraryActions: null,
   setPlanLibrary(value) {
-    set((state) => {
-      if (value.status !== "ready") return { planLibrary: value };
-      const activePlanId = value.value.active?.planId;
-      const surfaceOpen =
-        activePlanId !== undefined &&
-        ((state.planChange.open && state.planChange.planId === activePlanId) ||
-          value.value.changes.some(mainChatPendingChange));
-      if (!surfaceOpen) return { planLibrary: value };
-      if (value.value.changesPaused !== null) {
-        return {
-          planLibrary: value,
-          planChange: {
-            ...state.planChange,
-            error: null,
-            notice: PLAN_CHANGES_PAUSED_NOTICE,
-          },
-        };
-      }
-      const wasPaused =
-        state.planChange.notice === PLAN_CHANGES_PAUSED_NOTICE ||
-        (state.planLibrary.status === "ready" && state.planLibrary.value.changesPaused !== null);
-      return {
-        planLibrary: value,
-        ...(wasPaused
-          ? { planChange: { ...state.planChange, notice: PLAN_CHANGES_RESUMED_NOTICE } }
-          : {}),
-      };
-    });
+    set({ planLibrary: value });
   },
   bindPlanLibraryActions(actions) {
     set({ planLibraryActions: actions });

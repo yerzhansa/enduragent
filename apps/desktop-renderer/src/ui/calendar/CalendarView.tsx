@@ -81,11 +81,9 @@ function useSubtitle(read: PlanCalendarRead | null): string | undefined {
 function NoPlanCard(props: { readonly read: PlanCalendarRead }): ReactElement {
   const { say } = usePhrasebook();
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
-  const chatActions = useEnduragentStore((state) => state.chatActions);
   const coachChatActions = useEnduragentStore((state) => state.coachChatActions);
   const start = (): void => {
     setActiveView("chat");
-    chatActions?.openPlanCreation();
     coachChatActions?.startPlanCreation();
   };
   return (

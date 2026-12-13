@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_START, type CalendarViewState } from "../src/calendar/controller";
 import type { ActivityReviewActions } from "../src/state/activity-review-slice";
 import type { CalendarActions } from "../src/state/calendar-slice";
-import type { ChatActions } from "../src/state/chat-slice";
+import type { CoachChatActions } from "../src/state/coach-chat-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { CalendarView } from "../src/ui/calendar/CalendarView";
 import { activity, calendarRead, plan, week, workout } from "./calendar-fixture";
@@ -76,7 +76,7 @@ afterEach(() => {
     useEnduragentStore.setState({
       calendar: CALENDAR_START,
       calendarActions: null,
-      chatActions: null,
+      coachChatActions: null,
       activeView: "chat",
     });
   });
@@ -148,13 +148,13 @@ describe("the Calendar page", () => {
     expect(rows[2]).toHaveTextContent("Nothing planned");
   });
 
-  it("starts the same Plan creation as /plan from Start a Plan in Chat", async () => {
+  it("starts Plan creation in Chat from Start a Plan in Chat", async () => {
     const user = userEvent.setup();
-    const openPlanCreation = vi.fn();
+    const startPlanCreation = vi.fn();
     act(() => {
       useEnduragentStore.setState({
         activeView: "calendar",
-        chatActions: { openPlanCreation } as Partial<ChatActions> as ChatActions,
+        coachChatActions: { startPlanCreation } as Partial<CoachChatActions> as CoachChatActions,
       });
     });
     show({
@@ -170,7 +170,7 @@ describe("the Calendar page", () => {
     await user.click(start);
 
     expect(useEnduragentStore.getState().activeView).toBe("chat");
-    expect(openPlanCreation).toHaveBeenCalledOnce();
+    expect(startPlanCreation).toHaveBeenCalledOnce();
   });
 
   it("opens a ride's Activity review from its tile, by click and by keyboard", async () => {

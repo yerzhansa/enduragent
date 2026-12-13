@@ -31,22 +31,6 @@ export function calendarPlanChange(change: Pick<PlanChangeModel, "intent">): boo
   return CALENDAR_INTENTS.has(change.intent.kind);
 }
 
-export function mainChatPendingChange(change: Pick<PlanChangeModel, "intent" | "status">): boolean {
-  return change.status === "pending" && !calendarPlanChange(change);
-}
-
-export function mainChatLibrary(library: ListPlansResult | null): ListPlansResult | null {
-  if (library === null || !library.changes.some((change) => calendarPlanChange(change))) {
-    return library;
-  }
-  return {
-    ...library,
-    changes: library.changes.filter(
-      (change) => change.status !== "pending" || !calendarPlanChange(change),
-    ),
-  };
-}
-
 export function shownOptions(view: PlanCalendarLifeHappened): readonly LifeHappenedOption[] {
   return LIFE_HAPPENED_OPTIONS.filter(
     (option) => view.options.includes(option) || view.applied?.option === option,

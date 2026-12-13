@@ -11,10 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@enduragent/ui";
-import {
-  conversationTurnBusy,
-  type ConversationHistoryResult,
-} from "../../state/conversation-history-slice";
+import type { ConversationHistoryResult } from "../../state/conversation-history-slice";
 import { useEnduragentStore } from "../../state/store";
 import { usePlanDate } from "../plan-date";
 import { settingsStyles as styles } from "./styles";
@@ -54,7 +51,6 @@ function DeleteHistoryDialog(props: {
   const actions = useEnduragentStore((state) => state.conversationHistoryActions);
   const deleting = useEnduragentStore((state) => state.conversationHistory.deleting);
   const result = useEnduragentStore((state) => state.conversationHistory.result);
-  const busy = useEnduragentStore(conversationTurnBusy);
   const [scope, setScope] = useState<ConversationHistoryScope>("older-than-90-days");
   const cancel = useRef<HTMLButtonElement>(null);
   const name = useId();
@@ -123,7 +119,7 @@ function DeleteHistoryDialog(props: {
           <Button
             variant="destructive-solid"
             size="default"
-            disabled={deleting || busy || actions === null}
+            disabled={deleting || actions === null}
             onClick={() => {
               void actions?.erase(scope).then((deleted) => {
                 if (deleted) props.onOpenChange(false);
@@ -147,7 +143,6 @@ export function ConversationHistoryRow(): ReactElement {
   const result = useEnduragentStore((state) => state.conversationHistory.result);
   const deleting = useEnduragentStore((state) => state.conversationHistory.deleting);
   const actions = useEnduragentStore((state) => state.conversationHistoryActions);
-  const busy = useEnduragentStore(conversationTurnBusy);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const detailId = useId();
@@ -171,9 +166,6 @@ export function ConversationHistoryRow(): ReactElement {
         <span className={styles.rowDetail} id={detailId}>
           {detail}
         </span>
-        {busy ? (
-          <span className={styles.rowDetail}>{say("settings.conversation.history.busy")}</span>
-        ) : null}
         <span className={styles.rowDetail} role="status" aria-live="polite">
           {refusal
             ? say(ROW_REASON[refusal])
@@ -189,7 +181,7 @@ export function ConversationHistoryRow(): ReactElement {
         size="sm"
         className="bg-surface text-danger"
         aria-describedby={detailId}
-        disabled={busy || Boolean(refusal) || deleting}
+        disabled={Boolean(refusal) || deleting}
         onClick={() => {
           actions?.dismissResult();
           setOpen(true);
