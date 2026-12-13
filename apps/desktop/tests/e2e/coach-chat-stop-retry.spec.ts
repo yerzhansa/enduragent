@@ -1,7 +1,7 @@
 import type { StoppedReply } from "@enduragent/coach-contract";
 import { expect } from "@playwright/test";
 import { createNewChatFeed, turnItem } from "../helpers/new-chat-feed.js";
-import { newChatPage, type NewChatPage } from "../helpers/new-chat-page.js";
+import { newChatPage, watchAdded, type NewChatPage } from "../helpers/new-chat-page.js";
 import { openFakeCoachChat } from "../helpers/hidden-chat-app.js";
 import { realCoachAppTest, type StubReply } from "../helpers/real-coach-app.js";
 
@@ -53,6 +53,28 @@ test("Retry replaces the stopped reply and the message shows once", async ({ app
   await expect(chat.log).not.toContainText(WRITTEN);
   await expect(chat.athleteMessages).toHaveCount(1);
   await expect(chat.notice).toHaveCount(0);
+});
+
+test("Retry keeps the message in place and does not add it or the stopped part again (WCAG 4.1.3)", async ({
+  app,
+}) => {
+  await app.onboard();
+  const chat = newChatPage(app.page);
+  await askAndWaitForText(chat);
+  await chat.stop.click();
+  await expect(chat.retry).toBeEnabled();
+  const message = await watchAdded(app.page, ASKED);
+  const stoppedPart = await watchAdded(app.page, WRITTEN);
+  answer = () => FULL;
+  await chat.retry.click();
+
+  await expect(chat.coachMessages).toContainText([FULL]);
+  await expect(chat.log.locator("[data-chat-reply]")).toHaveCount(0);
+  await expect(chat.athleteMessages).toHaveCount(1);
+  expect({ message: await message(), stoppedPart: await stoppedPart() }).toEqual({
+    message: 0,
+    stoppedPart: 0,
+  });
 });
 
 test("Discard lets later messages go", async ({ app }) => {

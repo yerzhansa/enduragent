@@ -15,8 +15,6 @@ import {
 import type { CoachReceipt } from "../onboarding/coach-setup";
 import { waitingMessages, type ChatSurface } from "./state";
 
-type Turn = Extract<TimelinePageItem["entry"], { kind: "turn" }>;
-
 export interface ChatWeek {
   readonly start: number;
   readonly end: number;
@@ -27,8 +25,14 @@ export type ChatRow =
   | { readonly kind: "week"; readonly key: string; readonly week: ChatWeek }
   | { readonly kind: "day"; readonly key: string; readonly day: string }
   | { readonly kind: "entry"; readonly key: string; readonly item: TimelinePageItem }
-  | { readonly kind: "reply" | "stopped"; readonly key: string; readonly turn: Turn | null }
-  | { readonly kind: "waiting" | "workout"; readonly key: string }
+  | {
+      readonly kind: "reply" | "stopped";
+      readonly key: string;
+      readonly item: TimelinePageItem | null;
+      readonly links: readonly string[];
+    }
+  | { readonly kind: "waiting"; readonly key: string; readonly links: readonly string[] }
+  | { readonly kind: "workout"; readonly key: string }
   | { readonly kind: "plan-change"; readonly key: string; readonly changeId: string | null }
   | {
       readonly kind: "setup";
@@ -140,7 +144,7 @@ export function chatRows(
   firstDay: FirstDayOfWeek,
   receipts: readonly CoachReceipt[],
 ): readonly ChatRow[] {
-  const { items, replyId, waitingId, stopped, plan, today } = source;
+  const { items, replyId, replyMessages, waitingId, stopped, plan, today } = source;
   const attempts = shownAttempts(items);
   const cards = placedCards(source, receipts);
   const rows: ChatRow[] = [];
@@ -164,21 +168,23 @@ export function chatRows(
   const cardsBefore = (seq: number): void => {
     while ((cards[0]?.after ?? Infinity) < seq) cards.splice(0, 1).forEach(({ row }) => place(row));
   };
+  const replyLinks = messageNames(replyMessages);
   let stoppedShown = stopped === null || stopped.turnId === replyId;
   for (const item of items) {
     const { seq, localDay, entry } = item;
     cardsBefore(seq);
     const turn = entry.kind === "turn" ? entry : null;
-    if (
-      turn === null
-        ? item === items.at(-1) && isQuestionOf(source, entry)
-        : attempts.get(turn.turnId) !== item
-    )
+    if (turn === null && item === items.at(-1) && isQuestionOf(source, entry)) {
+      replyLinks.push(`entry:${seq}`);
       continue;
-    if (turn !== null && turn.turnId === replyId) continue;
-    startDay(localDay, seq);
+    }
+    if (turn !== null && attempts.get(turn.turnId) !== item) continue;
+    const retrying = turn !== null && turn.turnId === replyId;
+    if (!retrying || localDay === today) startDay(localDay, seq);
+    if (retrying) continue;
     if (turn !== null && turn.turnId === stopped?.turnId) {
-      rows.push({ kind: "stopped", key: `turn:${turn.turnId}`, turn });
+      const links = messageNames(stopped.messages);
+      rows.push({ kind: "stopped", key: `turn:${turn.turnId}`, item, links });
       stoppedShown = true;
     } else {
       rows.push({
@@ -191,11 +197,63 @@ export function chatRows(
   cardsBefore(Infinity);
   if (day !== "" && (!stoppedShown || replyId !== undefined || waitingId !== undefined))
     startDay(today, "now");
-  if (!stoppedShown) rows.push({ kind: "stopped", key: `turn:${stopped?.turnId}`, turn: null });
-  if (replyId !== undefined) rows.push({ kind: "reply", key: `turn:${replyId}`, turn: null });
+  if (!stoppedShown) {
+    const links = messageNames(stopped?.messages);
+    rows.push({ kind: "stopped", key: `turn:${stopped?.turnId}`, item: null, links });
+  }
+  if (replyId !== undefined)
+    rows.push({ kind: "reply", key: `turn:${replyId}`, item: null, links: replyLinks });
   cards.forEach(({ row }) => place(row));
-  if (waitingId !== undefined) rows.push({ kind: "waiting", key: `message:${waitingId}` });
+  if (waitingId !== undefined)
+    rows.push({ kind: "waiting", key: `message:${waitingId}`, links: [] });
   return rows;
+}
+
+function messageNames(messages: RunningReply["messages"] | undefined): string[] {
+  return messages?.map(({ messageId }) => `message:${messageId}`) ?? [];
+}
+
+export interface ShownRows {
+  readonly rows: readonly ChatRow[];
+  readonly keys: readonly string[];
+  readonly names: ReadonlyMap<string, string>;
+}
+
+/**
+ * One message goes through several rows: waiting, reply, stopped, saved, question. Each row
+ * takes the element key of the row it follows, so the log does not add the message again
+ * (WCAG 4.1.3). `names` maps every name a row answers to onto its key, for the next call.
+ */
+export function keepRows(rows: readonly ChatRow[], before: ReadonlyMap<string, string>): ShownRows {
+  const shown = withRetriedMessage(rows, before);
+  const names = new Map<string, string>();
+  const used = new Set<string>();
+  const keys = shown.map((row) => {
+    const own = "links" in row ? [row.key, ...row.links] : [row.key];
+    const kept = own
+      .map((name) => before.get(name))
+      .find((key) => key !== undefined && !used.has(key));
+    const key = kept ?? row.key;
+    used.add(key);
+    for (const name of own) names.set(name, key);
+    return key;
+  });
+  return { rows: shown, keys, names };
+}
+
+function withRetriedMessage(
+  rows: readonly ChatRow[],
+  before: ReadonlyMap<string, string>,
+): readonly ChatRow[] {
+  const waiting = rows.find((row) => row.kind === "waiting");
+  const was = waiting === undefined ? undefined : before.get(waiting.key);
+  if (waiting?.kind !== "waiting" || was === undefined) return rows;
+  const stopped = rows.find(
+    (row) => row.kind === "entry" && row.item.entry.kind === "turn" && before.get(row.key) === was,
+  );
+  if (stopped === undefined) return rows;
+  const retried = { ...waiting, links: [stopped.key] };
+  return rows.flatMap((row) => (row === waiting ? [] : row === stopped ? [retried] : [row]));
 }
 
 export const PLAN_CREATION_ROW = "plan-creation";

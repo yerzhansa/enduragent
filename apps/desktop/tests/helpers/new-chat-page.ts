@@ -42,3 +42,24 @@ export function newChatPage(page: Page): NewChatPage {
     },
   };
 }
+
+/** Starts counting the elements that the conversation log adds with `text` in them (WCAG 4.1.3). */
+export async function watchAdded(page: Page, text: string): Promise<() => Promise<number>> {
+  await page.evaluate((watched) => {
+    const log = document.querySelector('[role="log"]');
+    if (log === null) throw new Error("the conversation log is missing");
+    const counts = ((globalThis as { addedToLog?: Record<string, number> }).addedToLog ??= {});
+    counts[watched] = 0;
+    new MutationObserver((records) => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes)
+          if (node instanceof Element && node.textContent?.includes(watched)) counts[watched] += 1;
+    }).observe(log, { childList: true, subtree: true });
+  }, text);
+  return () =>
+    page.evaluate(
+      (watched) =>
+        (globalThis as { addedToLog?: Record<string, number> }).addedToLog?.[watched] ?? 0,
+      text,
+    );
+}
