@@ -119,7 +119,10 @@ async function deleteOlderHistory(page: Page): Promise<string> {
   await row.getByRole("button", { name: "Delete history…" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete conversation history?" });
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
-  const said = dialog.or(row).getByText(/History deleted\.|then try again\./u).first();
+  const said = dialog
+    .or(row)
+    .getByText(/History deleted\.|then try again\./u)
+    .first();
   await said.waitFor();
   const text = (await said.innerText()).trim();
   if (await dialog.isVisible()) await page.keyboard.press("Escape");

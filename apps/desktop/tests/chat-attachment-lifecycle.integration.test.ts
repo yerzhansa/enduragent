@@ -122,11 +122,19 @@ describe.skipIf(!runsDesktop)("Chat attachment production lifecycle", () => {
         feed.show(composer("", []));
         const message = { messageId: action.submissionId, text: "", attachments: [rideReference] };
         turnId = feed.startReply([message], PARTIAL);
-        feed.show({ reply: null, stopped: { turnId, messages: [message], text: PARTIAL, reason: "unknown" } });
+        feed.show({
+          reply: null,
+          stopped: { turnId, messages: [message], text: PARTIAL, reason: "unknown" },
+        });
       }
       if (action.kind === "retry") {
         const messages = feed.state().stopped?.messages ?? [];
-        const retried = { turnId: action.turnId, messages, text: "", activity: "thinking" } as const;
+        const retried = {
+          turnId: action.turnId,
+          messages,
+          text: "",
+          activity: "thinking",
+        } as const;
         feed.show({ stopped: null, reply: { ...retried, stopError: false } });
         feed.show({ reply: null, items: [storedTurn(action.turnId)] });
       }

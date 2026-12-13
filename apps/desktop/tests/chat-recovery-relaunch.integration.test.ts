@@ -109,7 +109,9 @@ async function readSurface(chat: NewChatPage & { readonly page: Page }) {
   return {
     questionCount: await card.count(),
     questionInConversation: await chat.log.getByRole("region", { name: QUESTION }).count(),
-    attachmentInComposer: await frame.locator('[data-chat-attachment="recovery-tempo.zwo"]').count(),
+    attachmentInComposer: await frame
+      .locator('[data-chat-attachment="recovery-tempo.zwo"]')
+      .count(),
     selectedWorkout: await frame
       .locator('[data-chat-attachment="recovery-tempo.zwo"]')
       .getByText("Recovery tempo selected")

@@ -54,79 +54,78 @@ ${"nonwrapping".repeat(36)}
 [Guide](https://example.test/guide)`;
 
 const BRIDGE_KEYS = [
-    "acknowledgeTelegramGapWarning",
-    "addTelegramAllowedSender",
-    "answerCoachCard",
-    "applyLlmSelection",
-    "beginTelegramPairing",
-    "cancelChatgptLogin",
-    "cancelIntervalsSignIn",
-    "cancelOpenRouterSignIn",
-    "cancelTelegramPairing",
-    "changeUsageEvents",
-    "chatgptLogin",
-    "chatgptStatus",
-    "checkForUpdates",
-    "chooseChatAttachments",
-    "chooseImportFiles",
-    "claudeCliRecheck",
-    "claudeCliStatus",
-    "credentialRecoveryStatus",
-    "credentialStatuses",
-    "deleteConversationHistory",
-    "deleteCredential",
-    "disableTelegram",
-    "enableTelegram",
-    "exportTrainingFile",
-    "getConversationHistory",
-    "getConversationMigration",
-    "getDaemonConnection",
-    "getPlanningReadModel",
-    "getTimelinePage",
-    "getUpdateState",
-    "initialSetupStatusSettled",
-    "listTelegramAllowedSenders",
-    "listTimelineDays",
-    "llmConfiguration",
-    "onChatgptLoginProgress",
-    "onDroppedChatAttachments",
-    "onDroppedImportFiles",
-    "onIntervalsSignInProgress",
-    "onOpenRouterSignInProgress",
-    "onOpenSettings",
-    "onUpdateState",
-    "openOpenRouterPage",
-    "openRouterFreeRoute",
-    "openRouterSignIn",
-    "pasteChatAttachment",
-    "pasteTelegramTokenFromClipboard",
-    "platform",
-    "readStartAtLogin",
-    "readUsageEvents",
-    "reconcileTelegram",
-    "recordUsageEvent",
-    "removeTelegram",
-    "removeTelegramAllowedSender",
-    "removeTelegramWebhook",
-    "reopenIntervalsSignIn",
-    "reopenOpenRouterSignIn",
-    "resetAllCredentials",
-    "restartToUpdate",
-    "retryConversationMigration",
-    "retryCredentialRecovery",
-    "retryFailedCredentials",
-    "searchTimeline",
-    "setAppearance",
-    "setStartAtLogin",
-    "signInWithIntervals",
-    "startOpenRouterCodeSignIn",
-    "submitAthleteFeedback",
-    "telegramStatus",
-    "useCopiedOpenRouterCode",
-    "useOpenRouterFreeModel",
-    "writeCredential",
+  "acknowledgeTelegramGapWarning",
+  "addTelegramAllowedSender",
+  "answerCoachCard",
+  "applyLlmSelection",
+  "beginTelegramPairing",
+  "cancelChatgptLogin",
+  "cancelIntervalsSignIn",
+  "cancelOpenRouterSignIn",
+  "cancelTelegramPairing",
+  "changeUsageEvents",
+  "chatgptLogin",
+  "chatgptStatus",
+  "checkForUpdates",
+  "chooseChatAttachments",
+  "chooseImportFiles",
+  "claudeCliRecheck",
+  "claudeCliStatus",
+  "credentialRecoveryStatus",
+  "credentialStatuses",
+  "deleteConversationHistory",
+  "deleteCredential",
+  "disableTelegram",
+  "enableTelegram",
+  "exportTrainingFile",
+  "getConversationHistory",
+  "getConversationMigration",
+  "getDaemonConnection",
+  "getPlanningReadModel",
+  "getTimelinePage",
+  "getUpdateState",
+  "initialSetupStatusSettled",
+  "listTelegramAllowedSenders",
+  "listTimelineDays",
+  "llmConfiguration",
+  "onChatgptLoginProgress",
+  "onDroppedChatAttachments",
+  "onDroppedImportFiles",
+  "onIntervalsSignInProgress",
+  "onOpenRouterSignInProgress",
+  "onOpenSettings",
+  "onUpdateState",
+  "openOpenRouterPage",
+  "openRouterFreeRoute",
+  "openRouterSignIn",
+  "pasteChatAttachment",
+  "pasteTelegramTokenFromClipboard",
+  "platform",
+  "readStartAtLogin",
+  "readUsageEvents",
+  "reconcileTelegram",
+  "recordUsageEvent",
+  "removeTelegram",
+  "removeTelegramAllowedSender",
+  "removeTelegramWebhook",
+  "reopenIntervalsSignIn",
+  "reopenOpenRouterSignIn",
+  "resetAllCredentials",
+  "restartToUpdate",
+  "retryConversationMigration",
+  "retryCredentialRecovery",
+  "retryFailedCredentials",
+  "searchTimeline",
+  "setAppearance",
+  "setStartAtLogin",
+  "signInWithIntervals",
+  "startOpenRouterCodeSignIn",
+  "submitAthleteFeedback",
+  "telegramStatus",
+  "useCopiedOpenRouterCode",
+  "useOpenRouterFreeModel",
+  "writeCredential",
 ];
-
 
 const trainingContext = {
   performanceProgress: { kind: "unavailable", reason: "not-synced" },
@@ -288,25 +287,6 @@ const athleteState = {
 const readySetupStatus = {
   schemaVersion: 1,
   durableTrainingData: true,
-} as const;
-
-const emptyAttachmentComposer = {
-  schemaVersion: 1,
-  capabilities: {
-    schemaVersion: 1,
-    active: { provider: "test", model: "text-only", transport: "test" },
-    documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-    completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-    plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-    images: {
-      enabled: false,
-      mediaTypes: [],
-      reason: "model_incompatible",
-      source: "maintained_catalogue",
-      checkedAt: "2026-08-26T00:00:00.000Z",
-    },
-  },
-  draft: null,
 } as const;
 
 const tallTurn =
@@ -804,15 +784,17 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
 
     feed.finishReply();
     await expect.poll(() => chat.log.locator("[data-chat-reply]").count()).toBe(0);
-    expect(Math.abs((await chat.log.evaluate((view) => view.scrollTop)) - reading)).toBeLessThanOrEqual(
-      1,
-    );
-    expect(Math.abs(((await anchor.boundingBox())?.y ?? Number.NaN) - anchorTop)).toBeLessThanOrEqual(
-      1,
-    );
+    expect(
+      Math.abs((await chat.log.evaluate((view) => view.scrollTop)) - reading),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(((await anchor.boundingBox())?.y ?? Number.NaN) - anchorTop),
+    ).toBeLessThanOrEqual(1);
     expect(await bottomGap(chat)).toBeGreaterThan(160);
     expect(await chat.box.inputValue()).toBe(streamDraft);
-    expect(await chat.coachMessages.getByText("Hidden update 12", { exact: false }).count()).toBe(1);
+    expect(await chat.coachMessages.getByText("Hidden update 12", { exact: false }).count()).toBe(
+      1,
+    );
     expect(sendsOf(feed).map(({ text }) => text)).toEqual([streamQuestion]);
   }, 150_000);
 
@@ -1055,14 +1037,19 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
     await fixture.setViewport(720, 800);
     const compactRoom = await readingRoom(chat);
     expect({
-      tableScrollsLocally: await coach.locator(".chat-markdown__table-scroll").evaluate(
-        (scroll) =>
-          scroll.scrollWidth > scroll.clientWidth && getComputedStyle(scroll).overflowX === "auto",
-      ),
-      codeScrollsLocally: await coach.locator("pre").evaluate(
-        (code) =>
-          code.scrollWidth > code.clientWidth && getComputedStyle(code).overflowX === "auto",
-      ),
+      tableScrollsLocally: await coach
+        .locator(".chat-markdown__table-scroll")
+        .evaluate(
+          (scroll) =>
+            scroll.scrollWidth > scroll.clientWidth &&
+            getComputedStyle(scroll).overflowX === "auto",
+        ),
+      codeScrollsLocally: await coach
+        .locator("pre")
+        .evaluate(
+          (code) =>
+            code.scrollWidth > code.clientWidth && getComputedStyle(code).overflowX === "auto",
+        ),
       ...compactRoom,
     }).toEqual({
       tableScrollsLocally: true,
