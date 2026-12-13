@@ -319,7 +319,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Goal**: the Coach prepares a workout for a card, and only a press on Send writes it.
 - **Owns**: `packages/core/src/workout-change-sets/`, `packages/engine/src/agent/workout-preparation.ts`, the attempt id in `packages/engine/src/workout-change-sets.ts` (after part C), the new calendar fake in `packages/core/tests/helpers/`, `tools/live-checks/`, `packages/coach/src/desktop-chat/workout-card.ts`, `packages/coach-contract/src/usage-events.ts`, the event rows in `guides/privacy.md`.
 - **Deletes**: nothing. Telegram and the terminal keep their way to approve.
-- **Boards**: none. It gives the data for `B20` to `B24`.
+- **Boards**: none. It gives the data for `B20` to `B25`.
 - **Model rules**: `NoHalfCard`, `StoredReplyHasItsCard`, `CardComesAfterItsReply`, `OneWorkoutCard`, `NoUnreviewedWrite`, `NoDuplicateWrite`, `SentIsTrue`, `ExpiredIsNeverSent`, `OnlyTheRightAccount`, `NoDeadEndCard`, `EverySendEnds`, `NoHiddenWorkout`.
 - **Events**: the coach process sends its own events through `createDesktopDaemonUsage` (`packages/core/src/usage-events/desktop.ts`). The list in `apps/desktop/src/main/usage-events-contract.ts` is only for events that the window records, so it does not change.
 - **Watch out**: the desktop coach process has no workout set at all today. `openWorkoutChangeSets` is used only by the npm package (`packages/core/src/run-binary.ts`). In the desktop Chat of today, the Coach writes workouts with no question. This part is the first wiring.
@@ -327,7 +327,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Fills in the state**: the note `day-changed` names the workouts that are new on that day in `newOnDay` (board B23, 3f). Each workout of a result has its `change`, so a deleted workout is not told as sent.
 - **Signals** (architecture section 2): after each save of the set give `rest`. The card entry gives its own signal. When `everything` comes, read `ports.migration()`, because the signal also comes at each start and after Delete history. Act on the end of the move only when the state is `done` or `empty`.
 - **Spec ids**: US2.1, US2.2, US2.3, US2.4, US2.6, US2.7, US2.8, US2.9, US2.10, US5.4, EC-04, EC-06, EC-07, EC-12, EC-13, EC-14, EC-15, FR-010, FR-011, FR-012, FR-013, FR-014, FR-015, FR-019, FR-030, FR-046, SC-002, D-017, C-008.
-- **Tests**: `packages/core/tests/`: `workout-change-sets-desktop.test.ts`, `usage-events-workout-review.test.ts`; `packages/coach/tests/`: `desktop-chat-workout-card.test.ts`, `desktop-chat-workout-failures.test.ts`, `desktop-chat-tools.test.ts`, `desktop-chat-workout-close.test.ts`; `tools/live-checks/`: `workout-duplicate.ts`. The names of the tests are in the [map](#coverage-map).
+- **Tests**: `packages/core/tests/`: `workout-change-sets-desktop.test.ts`, `workout-change-sets-desktop-closing.test.ts`, `usage-events-workout-review.test.ts`; `packages/coach/tests/`: `desktop-chat-workout-card.test.ts`, `desktop-chat-workout-facts.test.ts`, `desktop-chat-workout-failures.test.ts`, `desktop-chat-tools.test.ts`, `desktop-chat-workout-close.test.ts`; `tools/live-checks/`: `workout-duplicate.ts`. The names of the tests are in the [map](#coverage-map).
 - **How a reviewer checks it**: `desktop-chat-workout-failures.test.ts` has one test for each failure of SC-002, and counts the writes in a fake calendar that fills in steps, load and duration. The result of the live duplicate check is in the pull request. Without it, D is not merged.
 
 ### Part E: Plan Change check in the reply
@@ -380,11 +380,11 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Owns**: `apps/desktop-renderer/src/ui/coach-chat/workout/`, `apps/desktop/tests/helpers/workout-calendar-fake.ts`.
 - **Deletes**: nothing.
 - **Lines**: 580. The row has 640, and the last 60 are for Release 2.
-- **Boards**: `B20` to `B24`, `D02`, `D04`, `N03`.
+- **Boards**: `B20` to `B25`, `D02`, `D04`, `N03`.
 - **Model rules**: shows every state of `NoDeadEndCard`.
 - **Spec ids**: US2.1, US2.3, US2.4, US2.5, US2.6, US2.7, US2.9, EC-07, EC-12, FR-011, FR-012, FR-014, FR-015, FR-016, SC-002.
 - **Tests**: `apps/desktop-renderer/tests/`: `coach-chat-workout-card.test.tsx`; `apps/desktop/tests/e2e/`: `coach-chat-workout.spec.ts`, `coach-chat-workout-failures.spec.ts`. The names of the tests are in the [map](#coverage-map).
-- **How a reviewer checks it**: run `coach-chat-workout-failures.spec.ts` and compare each state with `B23` and `B24`.
+- **How a reviewer checks it**: run `coach-chat-workout-failures.spec.ts` and compare each state with `B23`, `B24` and `B25`.
 
 ### Part H: Plan creation in the window
 
@@ -703,7 +703,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | FR-011 | C, D, K | requested-duration.test.ts: the review-card tool keeps the asked duration, and the tool of the terminal and the npm bot has the same schema as before; desktop-chat-workout-card.test.ts: 50 min asked and 90 min of steps go from the tool input to a card with both times, also after a restart; desktop-chat-workout-card.test.ts: a change of a sent workout with new steps also shows both times, and a strength workout shows no mismatch; coach-chat-workout-card.test.tsx: the card shows date, duration, power, chart and steps, and the mismatch |
 | FR-012 | D, K | workout-duplicate.ts: one event after two writes with one uid; workout-change-sets-desktop.test.ts: a sent workout is found by its external id or its uid, also when intervals.icu filled in steps, load and duration; desktop-chat-workout-failures.test.ts: two presses write once; workout-change-sets-desktop.test.ts: a press that names an old revision gets changed |
 | FR-013 | C, D | desktop-chat-workout-card.test.ts: a change updates the one card; desktop-chat-workout-card.test.ts: a different workout does not change the waiting card without replace |
-| FR-014 | D, K | coach-chat-workout-card.test.tsx: every state of B23 and B24 has its text and its buttons |
+| FR-014 | D, K | coach-chat-workout-card.test.tsx: every state of B23, B24 and B25 has its text and its buttons |
 | FR-015 | A, D, K | desktop-chat-workout-card.test.ts: Send or Cancel before the card entry exists posts the result together with the entry; desktop-chat-card-entries.test.ts: a workout card and its sent and canceled results are saved, read back in order, and told to the Coach; coach-chat-workout.spec.ts: the card is there after a restart with no AI call |
 | FR-016 | K | coach-chat-workout-card.test.tsx: steps that repeat look different from steps that do not |
 | FR-017 | C, E | turn-context-reply.test.ts: a tool gets the turn id, the stop signal and the budget of its own reply; desktop-chat-plan-change-in-reply.test.ts: the check runs inside the reply; intent-translation-in-reply.test.ts: each call counts in the reply budget and in the spend ledger |

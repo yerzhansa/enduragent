@@ -199,8 +199,9 @@ export interface WorkoutCardView {
           readonly newOnDay: readonly { readonly date: string; readonly name: string; readonly durationSeconds: number | null }[] }
     | { readonly kind: "sending"; readonly done: number }              // 3a
     | { readonly kind: "partial"; readonly done: number }              // 3d
-    | { readonly kind: "unsure"; readonly cause: "answer-lost" | "app-closed" } // 3e, 3i
-    | { readonly kind: "expired"; readonly cause: "past" | "day-passed" | "not-ours" | "account-changed" }; // 3h, 3k
+    | { readonly kind: "unsure"; readonly cause: "answer-lost" | "app-closed"; // 3e, 3i
+          readonly checking: boolean }                                 // Dismiss looks once, and the buttons wait
+    | { readonly kind: "expired"; readonly cause: "past" | "day-passed" | "not-ours" | "deleted" | "account-changed" }; // 3h, 3k, 3l, 3m
 }
 
 export interface WorkoutCardItem {
@@ -209,25 +210,35 @@ export interface WorkoutCardItem {
   readonly before: WorkoutFacts | null;
   readonly after: WorkoutFacts | null;
   readonly mismatch: { readonly askedSeconds: number; readonly stepsSeconds: number } | null; // FR-011
-  readonly sent: boolean;
+  readonly delivery: WorkoutDelivery;                                  // 3d, 3l, 3m
 }
 
+/** refused: intervals.icu said no. unreachable: no network or no answer before the write. unknown: the answer of the write was lost. */
+export type WorkoutDelivery = "not-tried" | "sent" | "refused" | "not-connected" | "unreachable" | "unknown";
+
+/** Everything that Send writes, except the tag and the ids that the app adds. */
 export interface WorkoutFacts {
   readonly name: string;
   readonly date: string;
   readonly durationSeconds: number;
-  readonly power: { readonly low: number; readonly high: number } | null;
+  readonly trainingLoad: number | null;
+  readonly description: string | null;                                 // null: it says nothing that the steps do not say
+  /** The lowest and the highest target of the whole workout, with both ends of a ramp. null: none, or two units. */
+  readonly power: { readonly unit: PowerUnit; readonly low: number; readonly high: number } | null;
   readonly steps: readonly WorkoutStepView[];                          // a repeat holds its steps (FR-016)
 }
+
+export type PowerUnit = "watts" | "percent_ftp" | "zone";
 
 export type WorkoutStepView =
   | {
       readonly kind: "step";
+      readonly label: string | null;                                   // the name that the Coach gave, such as "Surge"
       readonly seconds: number;
       readonly intent: "warmup" | "work" | "recovery" | "cooldown" | "steady";
       readonly target:
-        | { readonly kind: "steady"; readonly unit: "watts" | "percent_ftp"; readonly low: number; readonly high: number }
-        | { readonly kind: "ramp"; readonly unit: "watts" | "percent_ftp"; readonly from: number; readonly to: number }
+        | { readonly kind: "steady"; readonly unit: PowerUnit; readonly low: number; readonly high: number }
+        | { readonly kind: "ramp"; readonly unit: PowerUnit; readonly from: number; readonly to: number }
         | { readonly kind: "free" }
         | { readonly kind: "max" };
       readonly cadenceRpm: { readonly low: number; readonly high: number } | null;
@@ -387,6 +398,7 @@ Model: `WindowShowsTheTruth`, `WindowCatchesUp`.
 | What the coach process has | What it does | Answer |
 | --- | --- | --- |
 | The message waits | Takes it out of the queue | `accepted` |
+| The message is part of a turn that the AI refused, and the turn waits to go again | Takes out only this message. The claim keeps the other messages and its turn id, and they still go by themselves. When the last message leaves, a workout card that has no entry yet gets it, and then the claim closes. | `accepted` |
 | It never got the message | Puts the id in the list of accepted ids. A `send` that arrives later is answered `accepted` and puts nothing in the queue. | `accepted` |
 | Its reply already started | Nothing | `gone`. The window shows the message again, with its reply. |
 
@@ -423,7 +435,7 @@ stateDiagram-v2
   Waiting --> Removed: Remove
   Running --> Answered: the turn is stored
   Running --> Again: key, credit or model refused
-  Again --> Running: by itself, when the AI changes
+  Again --> Running: by itself, when the AI changes or at a recheck
   Again --> Removed: Remove
   Running --> Stopped: Stop, any other failure, or the app quit
   Stopped --> Again: Retry
@@ -510,7 +522,7 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 
 | Change | Why |
 | --- | --- |
-| The account is in the record. `prepare` saves it when intervals.icu answers. If it does not, the record has no account, and the first Send saves the one that is connected then, before the first write. Today the store path has the account id, and opening it needs intervals.icu. | FR-010, US 2.9: prepare with no key and no network. A card that was made for one account and never sent must not go to another one (edge case). |
+| The account is in the record. `prepare` saves it when intervals.icu answers. If it does not, the record has no account, and the first Send saves the one that is connected when the athlete presses it, before the first write, also if another one was connected before. Today the store path has the account id, and opening it needs intervals.icu. | FR-010, US 2.9: prepare with no key and no network. A card that was made for one account and never sent must not go to another one (edge case). |
 | The record stays when the account changes. The card shows as `expired`, not hidden. | Board 3h |
 | The account is checked before each write, not only at Send. See "Saving and not writing twice". | Edge case: the account changes between two writes |
 | `resolve` takes `{setId, revision, press}`. The click names the version, so Chat needs no button token. Telegram and the terminal keep theirs. | FR-012 |
@@ -546,8 +558,8 @@ stateDiagram-v2
   Unsure --> Expired
   Ready --> Canceled: Cancel
   Partial --> Canceled: Dismiss
-  Unsure --> Canceled: Dismiss
-  Expired --> Canceled: Dismiss
+  Unsure --> Canceled: Dismiss, look once first
+  Expired --> Canceled: Dismiss, or a new request (point 8)
 ```
 
 **Saving and not writing twice.**
@@ -559,6 +571,8 @@ stateDiagram-v2
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
 7. `expired` is not saved. The card view computes it from the day and the account each time, so a revision that is rolled back after midnight is also expired. Send checks the same thing again. The feed sends the card again at midnight and after an account change. A set that is being sent finishes.
+8. Closing a card never hides what was sent. **Dismiss** on an unsure card looks once in the calendar before it closes. A workout that is there is saved as sent, and one that is not there as not sent. With no answer, or with another account connected, it is saved as unknown, never as "not sent". A new request for a workout closes an expired card in the same way and then makes the new one, if the day passed, or if the account changed and nothing was sent. If something was sent, or an answer was lost, and the account changed, the request closes nothing: the athlete must press **Dismiss** first. If the reply is then stopped, the old card stays closed. If something was sent, or is unknown, the first try of the Coach closes nothing yet. It only tells the Coach what was sent, so that the same workout is not prepared again, and the next try closes the card. When the Coach reads the waiting set first, it learns the same thing there.
+9. The card shows everything that Send writes. It reads the steps that the Coach made, with their names, and not the text that is made from them. For a workout that is already in intervals.icu it reads the saved steps, and then the text. When the text says more than the steps, such as a note or a heart rate, the card also gets the text. The card cannot show a platform workout document, so in Chat the tool refuses one and asks for steps.
 
 **Retry of a workout request.** Today `rollback()` in `service.ts` puts the turn id in `settledTurns` after Stop, a failure or a quit, and `prepare` then refuses that turn id for ever. Retry keeps the turn id, so for `desktop` the service looks at two things, in this order:
 
@@ -774,7 +788,7 @@ Files over 800 lines are frozen at their size in `tools/code-quality-baseline.js
 | --- | --- |
 | A refused key after Retry | Waits and goes by itself, like the first try. FR-004 makes no difference between them. |
 | Retry while the daily limit blocks | Is accepted and waits |
-| Remove of a message that answers a question | The question opens again |
+| Remove of a message that answers a question | The question opens again. If the AI already refused its reply, the question stays answered, because it closes when the reply starts. |
 | Discard of a stopped reply to a typed answer | The question stays answered. The Coach saw the answer. |
 | An option that waits for an AI or the limit | **Skip** takes it back. Without this, the athlete could never clear it, and Delete history would stay refused. |
 | An option and waiting messages at the same time | The option goes first, because it continues the reply that asked |
@@ -787,9 +801,9 @@ Files over 800 lines are frozen at their size in `tools/code-quality-baseline.js
 
 **SPEC_CONFLICT**: none. The one conflict, the outbox against C-004, is solved: C-004 now names it as its exception.
 
-**DESIGN_DELTA**: one is open. A set can be sent in part when the athlete connects another intervals.icu account. Board 3d shows a set that was sent in part, with **Retry remaining**. Board 3h shows one workout of another account, with "this workout can't be sent" and **Dismiss**. No board shows both at once. The same is true for a set that was sent in part when the day of the rest passed (3k). Part K needs the text for the rest of such a set.
+**DESIGN_DELTA**: the boards have no text for these, so part K must get one for each: a workout of a set that was not sent because there was no answer or no connection (3d has only "refused"), a workout that was deleted in intervals.icu, the line of a closed card with a workout that may have been sent, and the training load and the text of a workout.
 
-The boards now answer the four that this file had before:
+The boards now answer the five that this file had before:
 
 | Gap | Answer |
 | --- | --- |
@@ -797,6 +811,7 @@ The boards now answer the four that this file had before:
 | An option that is saved but waits for the limit or the AI | B41 has both states, with **Skip** |
 | One failure, `model_unavailable`, with two texts | B12 has one text: "The chosen model isn't available." |
 | When an **Undo** counts | B13 counts it only while it waits for approval |
+| A set that was sent in part when another account is connected, or when the day of the rest passed | B25 has both, with only **Dismiss** |
 
 ## 11. Build parts
 
