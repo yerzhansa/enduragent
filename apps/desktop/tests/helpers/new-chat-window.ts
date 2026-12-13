@@ -35,9 +35,20 @@ export interface NewChatWindows {
 export function newChatWindows(): NewChatWindows {
   const fixtures: RunningDesktopFixture[] = [];
   const browsers: Browser[] = [];
+  const media = new WeakMap<RunningDesktopFixture, Parameters<Page["emulateMedia"]>[0]>();
   return {
     async launch({ feed, token, onRequest, launch }) {
+      const options = {
+        width: 1180,
+        height: 820,
+        colorScheme: "light",
+        reducedMotion: true,
+        hidden: true,
+        routeChatAttachmentComposer: true,
+        ...launch,
+      } as const;
       const fixture = await launchDesktopFixture({
+        ...options,
         script: {
           async onRequest(value) {
             const request = value as ChatRpcRequest;
@@ -46,15 +57,10 @@ export function newChatWindows(): NewChatWindows {
         },
         token,
         newChat: feed,
-        width: 1180,
-        height: 820,
-        colorScheme: "light",
-        reducedMotion: true,
-        hidden: true,
-        routeChatAttachmentComposer: true,
-        ...launch,
       });
       fixtures.push(fixture);
+      const reducedMotion = options.reducedMotion ? "reduce" : "no-preference";
+      media.set(fixture, { colorScheme: options.colorScheme, reducedMotion });
       return fixture;
     },
     async open(fixture) {
@@ -65,6 +71,8 @@ export function newChatWindows(): NewChatWindows {
         ?.pages()
         .find((entry) => entry.url().startsWith("enduragent://app/"));
       if (page === undefined) throw new Error("the app window is missing");
+      // Playwright resets the emulated media of a page that it joins.
+      await page.emulateMedia(media.get(fixture) ?? {});
       const chat = newChatPage(page);
       await chat.box.waitFor();
       return { ...chat, page };
