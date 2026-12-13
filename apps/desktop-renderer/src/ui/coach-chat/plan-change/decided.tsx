@@ -151,7 +151,9 @@ export function DecidedChange(props: {
             {sent === null ? null : <SentNote said={SENT_LINES[sent]} />}
             {failed}
           </>
-        ) : null
+        ) : (
+          failed
+        )
       }
     >
       {line}

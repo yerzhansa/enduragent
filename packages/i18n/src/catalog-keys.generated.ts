@@ -1462,7 +1462,6 @@ export type CatalogKey =
   | "coachChat.planChange.cancel"
   | "coachChat.planChange.chooseWorkout"
   | "coachChat.planChange.confidence"
-  | "coachChat.planChange.confidenceValue"
   | "coachChat.planChange.day.fri"
   | "coachChat.planChange.day.mon"
   | "coachChat.planChange.day.sat"

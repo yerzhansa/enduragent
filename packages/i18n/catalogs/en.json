@@ -1664,7 +1664,6 @@
       "cancel": "Cancel",
       "chooseWorkout": "Choose one eligible Workout",
       "confidence": "Confidence",
-      "confidenceValue": "{{confidence}}. Based on your confirmed limits and the available training record.",
       "day": {
         "fri": "Fri",
         "mon": "Mon",

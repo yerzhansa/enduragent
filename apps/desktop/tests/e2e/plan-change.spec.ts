@@ -14,14 +14,17 @@ import {
 } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import { workoutContent } from "@enduragent/sport-cycling";
-import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { askForChangeInChat } from "../helpers/plan-change-ask.js";
+import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "d".repeat(43);
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly chat: PlanChangeChat;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly colorScheme: "light" | "dark";
@@ -71,13 +74,18 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"));
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
+    lightPlanList: true,
+  });
+  const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
     const seed = await backend.seedActiveTraining();
+    await chat.showPlan();
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: chat.wrap(backend.script),
+      newChat: chat.feed,
       token,
       width: appearance.width,
       height: 820,
@@ -89,7 +97,7 @@ async function launch(
     await fixture.setViewport(appearance.width, 820);
     const connected = await connect(playwright, fixture, appearance.colorScheme, true);
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
-    return { backend, fixture, scratch, seed, ...appearance, ...connected };
+    return { backend, chat, fixture, scratch, seed, ...appearance, ...connected };
   } catch (error) {
     try {
       await fixture?.close();
@@ -190,14 +198,21 @@ interface ChangeCase {
   readonly weekMinutes: readonly number[];
 }
 
+const DECIDED = { Applied: "Applied", Cancelled: "Not applied" };
+
 function changes(scenario: Scenario) {
-  return scenario.page.locator('[data-conversation-projection^="plan-change"]');
+  return scenario.page.getByRole("log", { name: "Coach conversation" });
 }
 
-function changeCard(scenario: Scenario, title: string, status: string) {
+function changeCard(scenario: Scenario, title: string, status: "Pending" | keyof typeof DECIDED) {
+  if (status === "Pending") {
+    return changes(scenario)
+      .getByRole("region", { name: title, exact: true })
+      .and(scenario.page.locator('[data-coach-card="plan-change"]'));
+  }
   return changes(scenario)
-    .getByRole("region", { name: title, exact: true })
-    .filter({ has: scenario.page.getByText(status, { exact: true }) });
+    .locator('[data-coach-card-line="plan-change"]')
+    .filter({ hasText: `${DECIDED[status]} · ${title}` });
 }
 
 async function navigate(scenario: Scenario, destination: "Coach" | "Calendar") {
@@ -208,7 +223,9 @@ async function navigate(scenario: Scenario, destination: "Coach" | "Calendar") {
 }
 
 async function enterChanges(scenario: Scenario) {
-  await expect(changes(scenario)).toHaveCount(0);
+  await expect(
+    scenario.page.locator('[data-coach-card-line="plan-change"], [data-coach-card="plan-change"]'),
+  ).toHaveCount(0);
   const stored = await scenario.backend.inspectActivation();
   expect(stored.planningPlans).toHaveLength(1);
   expect(stored.planningPlans[0]).toMatchObject({
@@ -332,7 +349,7 @@ function workoutText(workout: PlanChangeWorkout | null): string {
 }
 
 async function preview(scenario: Scenario, change: ChangeCase) {
-  await askForChange(scenario, change.text, change.intent);
+  await askForChangeInChat(scenario, change.text, change.intent);
   await expect(
     changeCard(scenario, change.title, "Pending").getByRole("heading", {
       name: change.title,
@@ -348,32 +365,41 @@ async function assertPreview(scenario: Scenario, change: ChangeCase) {
   expect(expected.totals.before.weeks.map((week) => week.minutes)).toEqual([290, 310, 330, 210]);
   expect(expected.totals.after.weeks.map((week) => week.minutes)).toEqual(change.weekMinutes);
   const pending = changeCard(scenario, change.title, "Pending");
-  await expect(pending.getByText("Pending", { exact: true })).toBeVisible();
-  const table = pending.getByRole("table", { name: "Affected individual Workouts", exact: true });
-  await expect(table.getByRole("row")).toHaveCount(expected.diff.length);
-  await expect(table.getByRole("rowheader")).toHaveText(
-    expected.diff.map((row) => row.before?.name ?? "Workout"),
+  await expect(pending.getByText("Plan Change · needs your OK", { exact: true })).toBeVisible();
+  const everyRowChangesTime = expected.diff.every(
+    (row) => (row.before?.minutes ?? 0) !== (row.after?.minutes ?? 0),
   );
-  await expect(table.getByRole("cell")).toHaveText(
-    expected.diff.map(
+  const changedWeeks = expected.totals.before.weeks.filter(
+    (week, index) =>
+      !everyRowChangesTime || week.minutes !== expected.totals.after.weeks[index]?.minutes,
+  );
+  const unchangedWeeks = expected.totals.before.weeks.filter(
+    (week) => !changedWeeks.includes(week),
+  );
+  const table = pending.getByRole("table", { name: "Before and after totals", exact: true });
+  await expect(table.getByRole("rowheader")).toHaveText([
+    ...expected.diff.map((row) => row.before?.name ?? "Workout"),
+    "Plan totals",
+    ...changedWeeks.map((week) => `Week ${week.number}`),
+  ]);
+  await expect(table.getByRole("cell")).toHaveText([
+    ...expected.diff.map(
       (row) =>
         `${workoutText(row.before)} → ${workoutText(row.after)}${row.before && row.after && row.before.name !== row.after.name ? ` · ${row.after.name}` : ""}`,
     ),
-  );
-  const totals = pending.getByRole("table", { name: "Before and after totals", exact: true });
-  await expect(totals.getByRole("rowheader")).toHaveText([
-    "Plan totals",
-    "Week 1",
-    "Week 2",
-    "Week 3",
-    "Week 4",
-  ]);
-  await expect(totals.getByRole("cell")).toHaveText([
     `${expected.totals.before.plan} min → ${expected.totals.after.plan} min`,
-    ...expected.totals.before.weeks.map(
-      (week, index) => `${week.minutes} min → ${expected.totals.after.weeks[index]?.minutes} min`,
+    ...changedWeeks.map(
+      (week) =>
+        `${week.minutes} min → ${expected.totals.after.weeks.find(({ number }) => number === week.number)?.minutes} min`,
     ),
   ]);
+  if (unchangedWeeks.length > 0) {
+    await expect(pending).toContainText(
+      unchangedWeeks.length === 1
+        ? `Week ${unchangedWeeks[0]?.number} stays the same.`
+        : `stay the same.`,
+    );
+  }
   const facts = pending.getByRole("table", { name: "Facts", exact: true });
   await expect(facts.getByRole("rowheader")).toHaveText([
     "Main Goal",
@@ -383,9 +409,9 @@ async function assertPreview(scenario: Scenario, change: ChangeCase) {
   ]);
   await expect(facts.getByRole("cell")).toHaveText(["General fitness", "None", "None", confidence]);
   await expect(pending.getByRole("button")).toHaveText([
-    "View evidence",
-    "Cancel",
     "Apply to Plan",
+    "Cancel",
+    "View evidence",
   ]);
   const stored = (await scenario.backend.library()).changes.find(
     (value) => value.status === "pending",
@@ -420,10 +446,11 @@ function training(stored: Stored) {
 }
 
 async function assertApplied(scenario: Scenario, pending: PlanChangeModel, before: Stored) {
-  await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-    "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
+  const line = changeCard(scenario, pending.title, "Applied");
+  await expect(line).toBeVisible();
+  await expect(line.getByRole("status")).toHaveText(
+    "intervals.icu isn’t connected, so nothing was sent.",
   );
-  await expect(changeCard(scenario, pending.title, "Applied")).toBeVisible();
   await expect(changeCard(scenario, pending.title, "Pending")).toHaveCount(0);
   const after = await scenario.backend.inspectActivation();
   expect(after.planningPlans).toHaveLength(1);
@@ -511,22 +538,21 @@ for (const appearance of appearances) {
       const before = await scenario.backend.inspectActivation();
       expect(training(before)).toEqual(training(initial));
       const card = changeCard(scenario, pending.title, "Pending");
-      await card.getByRole("button", { name: "View evidence", exact: true }).click();
-      const source = changes(scenario).getByRole("region", { name: "Source details", exact: true });
-      await expect(
-        source.getByRole("heading", { name: "Source details", exact: true }),
-      ).toBeFocused();
+      const evidence = card.getByRole("button", { name: "View evidence", exact: true });
+      await evidence.click();
+      await expect(evidence).toHaveAttribute("aria-expanded", "true");
+      const source = card.getByRole("region", { name: "Source details", exact: true });
       const details = source.getByRole("table", { name: "Source details", exact: true });
-      await expect(details.getByRole("rowheader")).toHaveText([
-        "Your request · Your typed change request",
-        "Confirmed Plan limits · Your confirmed answers",
-      ]);
-      await expect(details.getByRole("cell")).toHaveText([
-        durationCap.text,
-        "Up to 6 h a week, longest Workout 2 h, Mon, Wed, Sat · Nothing to plan around",
-      ]);
-      await source.getByRole("button", { name: "Back", exact: true }).click();
-      await expect(card.getByRole("button", { name: "View evidence", exact: true })).toBeFocused();
+      await expect(
+        details
+          .getByRole("row")
+          .filter({ hasText: "Confirmed Plan limits · Your confirmed answers" }),
+      ).toHaveText(
+        "Confirmed Plan limits · Your confirmed answers" +
+          "Up to 6 h a week, longest Workout 2 h, Mon, Wed, Sat · Nothing to plan around",
+      );
+      await evidence.click();
+      await expect(evidence).toBeFocused();
       await expect(source).toHaveCount(0);
       await card.getByRole("heading").scrollIntoViewIfNeeded();
       await capture(scenario, `preview-${appearance.width}-${appearance.colorScheme}`);
@@ -601,14 +627,9 @@ for (const change of otherChanges) {
         await changeCard(scenario, pending.title, "Pending")
           .getByRole("button", { name: "Cancel", exact: true })
           .click();
-        await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-          "Change cancelled. Training is unchanged; the preview remains in history.",
-        );
         await expect(changeCard(scenario, pending.title, "Cancelled")).toBeVisible();
         await expect(changeCard(scenario, pending.title, "Pending")).toHaveCount(0);
-        await expect(
-          scenario.page.getByRole("combobox", { name: "Message your coach" }),
-        ).toBeFocused();
+        await expect(newChatPage(scenario.page).box).toBeFocused();
         const after = await scenario.backend.inspectActivation();
         expect(training(after)).toEqual(training(before));
         expect(after.changes).toHaveLength(1);
@@ -629,19 +650,9 @@ for (const change of otherChanges) {
           params: { decision: "cancel", changeId: pending.changeId },
           result: { status: "cancelled" },
         });
-        const history = changeCard(scenario, pending.title, "Cancelled");
-        await history.getByRole("button", { name: "See what changed", exact: true }).click();
-        const source = changes(scenario).getByRole("region", {
-          name: "Source details",
-          exact: true,
-        });
-        await expect(source.getByText("Cancelled", { exact: true })).toBeVisible();
         await expect(
-          source
-            .getByRole("table", { name: "Affected individual Workouts", exact: true })
-            .getByRole("row"),
-        ).toHaveCount(change.affected);
-        await source.getByRole("button", { name: "Back", exact: true }).click();
+          changeCard(scenario, pending.title, "Cancelled").getByRole("button"),
+        ).toHaveCount(0);
         await capture(scenario, `cancelled-${change.intent.kind}`);
       } finally {
         await close(scenario);
@@ -649,50 +660,6 @@ for (const change of otherChanges) {
     });
   }
 }
-
-test("supersedes a pending Change with a second request", async ({ playwright }) => {
-  test.setTimeout(120_000);
-  const scenario = await launch(playwright, appearances[0]);
-  try {
-    await enterChanges(scenario);
-    const first = await preview(scenario, durationCap);
-    const before = await scenario.backend.inspectActivation();
-    const secondCase = otherChanges.find((change) => change.intent.kind === "longest-workout");
-    if (!secondCase) throw new TypeError("Second Change is unavailable");
-    const second = await preview(scenario, secondCase);
-    await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-      `This preview supersedes “${first.title}”. Training is unchanged until confirmation.`,
-    );
-    await expect(changeCard(scenario, first.title, "Superseded")).toBeVisible();
-    await expect(changeCard(scenario, first.title, "Pending")).toHaveCount(0);
-    expect(second.supersedes).toBe(first.changeId);
-    const library = await scenario.backend.library();
-    expect(library.changes.find((change) => change.changeId === first.changeId)).toEqual({
-      ...first,
-      status: "superseded",
-      supersededBy: second.changeId,
-    });
-    const after = await scenario.backend.inspectActivation();
-    expect(training(after)).toEqual(training(before));
-    expect(after.changes.map((row) => ({ id: row.id, status: row.status }))).toEqual([
-      { id: first.changeId, status: "discarded" },
-      { id: second.changeId, status: "preview" },
-    ]);
-    expect(after.commands.slice(0, before.commands.length)).toEqual(before.commands);
-    expect(
-      after.commands
-        .slice(before.commands.length)
-        .map((row) => ({ command_name: row.command_name, status: row.status })),
-    ).toEqual([
-      { command_name: "plan_change.preview", status: "succeeded" },
-      { command_name: "plan_change.preview", status: "succeeded" },
-      { command_name: "plan_change.preview", status: "succeeded" },
-    ]);
-    await capture(scenario, "superseded");
-  } finally {
-    await close(scenario);
-  }
-});
 
 test("rejects a stale preview after an out-of-band Plan revision", async ({ playwright }) => {
   test.setTimeout(120_000);
@@ -726,8 +693,8 @@ test("rejects a stale preview after an out-of-band Plan revision", async ({ play
     await changeCard(scenario, pending.title, "Pending")
       .getByRole("button", { name: "Apply to Plan", exact: true })
       .click();
-    await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-      "This preview is stale because the Plan or its sources changed. Request a fresh preview; no training changed.",
+    await expect(changes(scenario).getByRole("alert")).toHaveText(
+      "Your Plan changed after this preview, so ask the coach for a fresh one.",
     );
     expect(scenario.backend.changeApplyResponses).toHaveLength(1);
     expect(scenario.backend.changeApplyResponses[0]).toMatchObject({

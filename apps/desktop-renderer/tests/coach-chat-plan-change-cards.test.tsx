@@ -54,7 +54,8 @@ const FULL: PlanChangeModel = {
   supersededBy: null,
   resultRevisionNumber: null,
   undo: null,
-  confidence: "Moderate confidence",
+  confidence:
+    "Moderate confidence. Based on your confirmed limits and the available training record.",
   premises: [
     { id: "confirmed-limits", label: "Confirmed limits", source: "You", value: "" },
     {
@@ -167,6 +168,9 @@ describe("Plan Change cards in the new Chat", () => {
     );
     expect(card().textContent).toContain("Plan totals600 min → 450 min");
     expect(card().textContent).toContain("Main GoalGeneral fitness");
+    expect(card().textContent).toContain(
+      "ConfidenceModerate confidence. Based on your confirmed limits and the available training record.Apply",
+    );
     expect(actionLabels()).toEqual(["Apply to Plan", "Cancel", "View evidence"]);
     expect(within(card()).getByRole("button", { name: "Apply to Plan" }).dataset["emphasis"]).toBe(
       "primary",
@@ -468,6 +472,14 @@ describe("Plan Change results in the new Chat", () => {
       expect(within(card()).getByRole("button", { name: "Apply to Plan" })).toBeTruthy();
       unmount();
     }
+  });
+
+  it("a refused Apply still says why when the change closed meanwhile", async () => {
+    await applyWith(FULL, { status: "rejected", reason: "stale-version" });
+    await showPlan(planWith({ decided: [decided({ status: "superseded", undo: null })] }));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Your Plan changed after this preview, so ask the coach for a fresh one.",
+    );
   });
 
   it("an Undo refused near the race says why under the line", async () => {
