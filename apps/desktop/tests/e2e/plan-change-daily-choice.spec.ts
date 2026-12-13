@@ -9,6 +9,7 @@ import {
   PlanCreationDraftSchema,
 } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
+import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "d".repeat(43);
@@ -16,6 +17,7 @@ const previews = fileURLToPath(new URL("./previews/plan-change-daily-choice/", i
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly chat: PlanChangeChat;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly colorScheme: "light" | "dark";
@@ -65,13 +67,18 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-daily-choice-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"));
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
+    lightPlanList: true,
+  });
+  const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
     const seed = await backend.seedActiveTraining({ mode: "flexible" });
+    await chat.showPlan();
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: chat.wrap(backend.script),
+      newChat: chat.feed,
       token,
       width: appearance.width,
       height: 820,
@@ -83,7 +90,7 @@ async function launch(
     await fixture.setViewport(appearance.width, 820);
     const connected = await connect(playwright, fixture, appearance.colorScheme, true);
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
-    return { backend, fixture, scratch, seed, ...appearance, ...connected };
+    return { backend, chat, fixture, scratch, seed, ...appearance, ...connected };
   } catch (error) {
     try {
       await fixture?.close();
@@ -156,11 +163,11 @@ const appearances = [
   { width: 720, colorScheme: "dark" },
 ] as const;
 const choiceTitle = "Choose a Workout for today";
-const inverseTitle = "Undo the latest Change";
+const inverseTitle = `Undo: ${choiceTitle}`;
 const occupiedReason = "Today already belongs to a dated Workout.";
 
 function changes(scenario: Scenario) {
-  return scenario.page.locator('[data-conversation-projection^="plan-change"]');
+  return scenario.page.getByRole("log", { name: "Coach conversation" });
 }
 
 function todayCard(scenario: Scenario) {
@@ -170,10 +177,16 @@ function todayCard(scenario: Scenario) {
   });
 }
 
-function changeCard(scenario: Scenario, title: string, status: string) {
+function changeCard(scenario: Scenario, title: string) {
   return changes(scenario)
     .getByRole("region", { name: title, exact: true })
-    .filter({ has: scenario.page.getByText(status, { exact: true }) });
+    .and(scenario.page.locator('[data-coach-card="plan-change"]'));
+}
+
+function decidedLine(scenario: Scenario, text: string) {
+  return changes(scenario)
+    .locator('[data-coach-card-line="plan-change"]')
+    .filter({ hasText: text });
 }
 
 for (const appearance of appearances) {
@@ -192,7 +205,7 @@ for (const appearance of appearances) {
       expect(choice.eligible.length).toBeGreaterThan(1);
       expect(initial.workouts).toHaveLength(0);
       const today = todayCard(scenario);
-      await expect(today.getByText("Today", { exact: true })).toBeVisible();
+      await expect(today.getByText("Today · needs your choice", { exact: true })).toBeVisible();
       for (const workout of choice.eligible) {
         await expect(
           today.getByText(`${workout.name} · ${workout.minutes} min`, { exact: true }),
@@ -203,13 +216,8 @@ for (const appearance of appearances) {
       }
       await capture(scenario, "eligible-workouts");
       await today.getByRole("button", { name: `Review ${selected.name}`, exact: true }).click();
-      const pending = changeCard(scenario, choiceTitle, "Pending");
+      const pending = changeCard(scenario, choiceTitle);
       await expect(pending.getByRole("heading", { name: choiceTitle, exact: true })).toBeFocused();
-      await expect(
-        pending.getByText("Only this Workout will receive today’s date after confirmation.", {
-          exact: true,
-        }),
-      ).toBeVisible();
       const previewRequests = scenario.backend.creationRequests.filter(
         (request) => request.method === "plan_change.preview",
       );
@@ -232,21 +240,22 @@ for (const appearance of appearances) {
         pending
           .getByRole("table", { name: "Before and after totals", exact: true })
           .getByRole("cell"),
-      ).toHaveText(
-        [
+      ).toHaveText([
+        new RegExp(`^Undated · ${selected.minutes} min → .+ · ${selected.minutes} min$`, "u"),
+        ...[
           preview.totals.before.plan,
           ...preview.totals.before.weeks.map((week) => week.minutes),
         ].map((minutes) => `${minutes} min → ${minutes} min`),
-      );
+      ]);
       expect(preview.totals.before.weeks.every((week) => week.minutes > 0)).toBe(true);
       expect(preview.totals.after).toEqual(preview.totals.before);
       expect((await scenario.backend.inspectActivation()).workouts).toEqual(initial.workouts);
       await pending.scrollIntoViewIfNeeded();
       await capture(scenario, "pending-choice");
       await pending.getByRole("button", { name: "Apply to Plan", exact: true }).click();
-      await expect(changeCard(scenario, choiceTitle, "Applied")).toBeVisible();
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-        "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
+      const appliedLine = decidedLine(scenario, `Applied · ${choiceTitle}`);
+      await expect(appliedLine.getByRole("status")).toHaveText(
+        "intervals.icu isn’t connected, so nothing was sent.",
       );
       const applied = await scenario.backend.inspectActivation();
       const afterDraft = PlanCreationDraftSchema.parse(
@@ -282,10 +291,8 @@ for (const appearance of appearances) {
       }
       await today.getByRole("heading").scrollIntoViewIfNeeded();
       await capture(scenario, "blocked-workouts");
-      await changeCard(scenario, choiceTitle, "Applied")
-        .getByRole("button", { name: "Undo", exact: true })
-        .click();
-      const inverse = changeCard(scenario, inverseTitle, "Pending");
+      await appliedLine.getByRole("button", { name: "Undo", exact: true }).click();
+      const inverse = changeCard(scenario, inverseTitle);
       await expect(inverse.getByRole("heading")).toBeFocused();
       const inversePreview = (await scenario.backend.library()).changes.find(
         (change) => change.status === "pending",
@@ -298,7 +305,7 @@ for (const appearance of appearances) {
       await inverse.scrollIntoViewIfNeeded();
       await capture(scenario, "pending-undo");
       await inverse.getByRole("button", { name: "Apply to Plan", exact: true }).click();
-      await expect(changeCard(scenario, inverseTitle, "Applied")).toBeVisible();
+      await expect(decidedLine(scenario, `Undone · ${choiceTitle}`)).toBeVisible();
       const restored = await scenario.backend.inspectActivation();
       expect(restored.planningPlans[0]).toMatchObject({ version: 3, current_revision_number: 3 });
       expect(restored.workouts).toEqual(initial.workouts);
