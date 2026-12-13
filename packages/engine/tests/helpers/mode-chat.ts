@@ -171,7 +171,7 @@ export function modeChat(input: ModeChatInput = {}) {
         ],
       },
     });
-    const answered = await agent.answerCoachDecision({
+    const answered = await agent.decisions.answerCoachDecision({
       chatId,
       decisionId: "decision-1",
       answer: { kind: "option", optionId: "easy" },

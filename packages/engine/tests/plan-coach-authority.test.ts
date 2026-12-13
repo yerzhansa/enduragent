@@ -453,7 +453,7 @@ describe("Plan coach authority", () => {
     });
     const events: Array<{ readonly type: string }> = [];
 
-    const result = await agent.answerCoachDecision(
+    const result = await agent.decisions.answerCoachDecision(
       {
         chatId,
         decisionId: "decision-1",
@@ -554,7 +554,7 @@ describe("Plan coach authority", () => {
     });
 
     await expect(
-      agent.answerCoachDecision({
+      agent.decisions.answerCoachDecision({
         chatId,
         decisionId: "decision-1",
         answer: { kind: "option", optionId: "one" },

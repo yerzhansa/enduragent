@@ -72,6 +72,7 @@ describe("engine public export surface", () => {
       "createClaudeWorkingArea",
       "createCoachEngine",
       "dateKeySchema",
+      "decisionConsequence",
       "decisionRequestInput",
       "demoteSummaryHeadings",
       "ensureClaudeCliReady",
