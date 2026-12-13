@@ -145,7 +145,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
                   <ComposerAction
                     mode="send"
                     aria-label={say("coachChat.composer.send")}
-                    className="disabled:bg-sunk disabled:text-ink-3 disabled:opacity-100"
+                    className="border-0 disabled:bg-sunk disabled:text-ink-3 disabled:opacity-100"
                     disabled={!canSend}
                   />
                 )}
