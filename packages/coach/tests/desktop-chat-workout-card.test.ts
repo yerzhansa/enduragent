@@ -468,17 +468,30 @@ describe("the workout card in the desktop Chat", () => {
       expect((await chat.view()).state).toEqual(READY);
     });
 
-    it("Dismiss says that it does not know if a workout was sent, when intervals.icu gives no answer", async () => {
+    it("a new request closes a card for another account that was never sent, and makes a new one", async () => {
       await chat.reply("turn-1", [ride()]);
-      chat.calendar.nextWrites("lose-the-answer");
-      await chat.press("send");
-      chat.calendar.now.readable = false;
-      expect(await chat.press("dismiss")).toEqual({ status: "accepted" });
-      expect(await chat.results()).toMatchObject([
-        { answer: "workout-canceled", workouts: [{ name: "Steady 50", sent: "unknown" }] },
-      ]);
-      expect(chat.calendar.tried).toHaveLength(1);
+      chat.calendar.now.account = SECOND_ACCOUNT;
+      const result = await chat.reply("turn-2", [ride({ name: "New" })]);
+      expect(result).toEqual({ kind: "prepared", changeCount: 1 });
+      expect(await chat.press("send")).toEqual({ status: "accepted" });
+      expect(chat.calendar.events(SECOND_ACCOUNT).map(({ name }) => name)).toEqual(["New"]);
+      expect(chat.calendar.events(FIRST_ACCOUNT)).toEqual([]);
     });
+
+    it.each(["refuse", "lose-the-answer"] as const)(
+      "a new request does not close a card for another account that was sent in part or is unsure: %s",
+      async (fate) => {
+        await chat.reply("turn-1", [ride(), ride({ name: "Two", date: "1998-03-06" })]);
+        chat.calendar.nextWrites(null, fate);
+        await chat.press("send");
+        chat.calendar.now.account = SECOND_ACCOUNT;
+        expect(await chat.prepared("turn-2", complete(ride()))).toMatchObject({
+          kind: "refused",
+          message: expect.stringContaining("The athlete must press Dismiss"),
+        });
+        expect(await chat.entries()).toEqual(IN_ORDER);
+      },
+    );
 
     it("a card for another account cannot be sent", async () => {
       await chat.reply("turn-1", [ride()]);

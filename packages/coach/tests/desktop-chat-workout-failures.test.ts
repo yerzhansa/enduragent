@@ -130,6 +130,24 @@ describe("a workout is never written without a press, never twice, and never to 
     expect(await stateOf()).toEqual({ kind: "expired", cause: "account-changed" });
   });
 
+  it.each([
+    ["is there", "lose-the-answer", true, "workout-sent", true],
+    ["is not there", "never-arrives", true, "workout-canceled", false],
+    ["cannot be looked up", "lose-the-answer", false, "workout-canceled", "unknown"],
+  ] as const)(
+    "Dismiss on an unsure card looks once, writes nothing, and saves what it knows: the workout %s",
+    async (_name, fate, readable, answer, sent) => {
+      await chat.reply("turn-1", [ride()]);
+      chat.calendar.nextWrites(fate);
+      await chat.press("send");
+      chat.calendar.now.readable = readable;
+      expect(await chat.press("dismiss")).toEqual({ status: "accepted" });
+      expect(await chat.card().view()).toBeNull();
+      expect(await chat.results()).toMatchObject([{ answer, workouts: [{ sent }] }]);
+      expect(chat.calendar.tried).toHaveLength(1);
+    },
+  );
+
   describe("for each failure, the write was tried and the calendar has the workout at most once", () => {
     const tryAgain = { send: "send", again: "check-again", rest: "retry-remaining" } as const;
     const failures = [

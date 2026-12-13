@@ -4,7 +4,11 @@ import { checkWorkoutDuplicate } from "./workout-duplicate.js";
 const KEY = "made-up-key-for-the-fake";
 const ACCOUNT = "i424242";
 
-function fakeIntervals(options: { readonly stopsDuplicates: boolean; readonly deletes?: boolean }) {
+function fakeIntervals(options: {
+  readonly stopsDuplicates: boolean;
+  readonly deletes?: boolean;
+  readonly saves?: (event: Record<string, unknown>) => Record<string, unknown>;
+}) {
   const events = new Map<number, Record<string, unknown>>();
   const requests: string[] = [];
   let nextId = 1;
@@ -15,6 +19,11 @@ function fakeIntervals(options: { readonly stopsDuplicates: boolean; readonly de
   const second = new Promise<void>((resolve) => (secondIsHere = resolve));
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+  const save = (id: number, body: Record<string, unknown>) => {
+    const event = { ...body, id, athlete_id: ACCOUNT, icu_training_load: 38, workout_doc: {} };
+    events.set(id, options.saves?.(event) ?? event);
+    return events.get(id);
+  };
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
@@ -32,21 +41,18 @@ function fakeIntervals(options: { readonly stopsDuplicates: boolean; readonly de
           ? [...events.values()].find(({ uid }) => uid === body.uid)
           : undefined;
       const id = same === undefined ? nextId++ : Number(same.id);
-      const event = {
-        ...body,
-        id,
-        athlete_id: ACCOUNT,
-        icu_training_load: 38,
-        workout_doc: { steps: [] },
-      };
-      events.set(id, event);
-      return json(event);
+      return json(save(id, body));
+    }
+    if (request.method === "PUT") {
+      const id = Number(url.pathname.split("/").at(-1));
+      return json(save(id, { ...events.get(id), ...((await request.json()) as object) }));
     }
     if (request.method === "DELETE") {
       if (options.deletes !== false) events.delete(Number(url.pathname.split("/").at(-1)));
       return json({});
     }
-    return json([...events.values()]);
+    const one = events.get(Number(url.pathname.split("/").at(-1)));
+    return json(one ?? [...events.values()]);
   };
   return { events, fetch, requests, mostAtOnce: () => mostAtOnce };
 }
@@ -73,11 +79,12 @@ describe("the live duplicate check", () => {
     const fake = fakeIntervals({ stopsDuplicates: true });
     const { code, lines, text } = await run(fake);
     expect(code).toBe(0);
-    expect(lines.slice(0, 2).map((line) => JSON.parse(line))).toEqual(
-      ["in turn", "at the same moment"].map((round) => ({
+    expect(lines.slice(0, 3).map((line) => JSON.parse(line))).toEqual(
+      ["in turn", "at the same moment", "then changed"].map((round) => ({
         round,
         writes: ["confirmed", "confirmed"],
         events: 1,
+        foundByTheApp: true,
         keptUid: true,
         keptExternalId: true,
         filledIn: ["icuTrainingLoad", "workoutDoc"],
@@ -85,7 +92,8 @@ describe("the live duplicate check", () => {
         deleted: true,
       })),
     );
-    expect(fake.requests.filter((line) => line.startsWith("POST"))).toHaveLength(4);
+    expect(fake.requests.filter((line) => line.startsWith("POST"))).toHaveLength(5);
+    expect(fake.requests.filter((line) => line.startsWith("PUT"))).toHaveLength(1);
     expect(fake.events.size).toBe(0);
     for (const secret of [KEY, ACCOUNT]) expect(text).not.toContain(secret);
   });
@@ -94,6 +102,33 @@ describe("the live duplicate check", () => {
     const fake = fakeIntervals({ stopsDuplicates: true });
     expect((await run(fake)).code).toBe(0);
     expect(fake.mostAtOnce()).toBe(2);
+  });
+
+  it.each([
+    ["the uid is lost", (event: object) => ({ ...event, uid: "another-uid" })],
+    ["the external id is lost", (event: object) => ({ ...event, external_id: null })],
+    [
+      "both are lost",
+      (event: object) => ({ ...event, uid: "another-uid", external_id: "another-id" }),
+    ],
+  ])("fails when %s, and still deletes the workout", async (_name, saves) => {
+    const fake = fakeIntervals({ stopsDuplicates: true, saves });
+    const { code, lines } = await run(fake);
+    expect(code).toBe(1);
+    expect(lines.at(-1)).toBe("FAIL");
+    expect(fake.events.size).toBe(0);
+  });
+
+  it("fails when the app would not find its own change of the steps", async () => {
+    const saves = (event: Record<string, unknown>) => ({
+      ...event,
+      moving_time: Number(event.moving_time) + 1,
+    });
+    const { code, lines } = await run(fakeIntervals({ stopsDuplicates: true, saves }));
+    expect(code).toBe(1);
+    const results = lines.slice(0, 3).map((line) => JSON.parse(line));
+    expect(results.map(({ foundByTheApp }) => foundByTheApp)).toEqual([true, true, false]);
+    expect(results[2]).toMatchObject({ changed: ["movingTime"] });
   });
 
   it("two events fail, and both are deleted", async () => {

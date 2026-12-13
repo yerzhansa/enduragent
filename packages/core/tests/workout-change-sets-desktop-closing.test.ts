@@ -209,9 +209,7 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
       chat.calendar.nextWrites(null, "refuse");
       await chat.press("send");
       laterOn("1998-03-08");
-      const pending = await chat
-        .set()
-        .preparation.readPending({ chatId: "desktop", turnId: "turn-2", attemptId: "attempt-1" });
+      const pending = await chat.set().preparation.readPending({ chatId: "desktop" });
       expect(pending).toMatchObject({ kind: "unavailable" });
       expect("reason" in pending && pending.reason).toContain("Sent: One (1998-03-05).");
       expect((await ask("turn-2")).kind).toBe("prepared");

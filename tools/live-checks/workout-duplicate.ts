@@ -2,9 +2,21 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { addCivilDays } from "@enduragent/engine/sport";
+import {
+  serializeIntervalsWorkoutSteps,
+  type IntervalsWorkoutSteps,
+} from "@enduragent/sport-cycling";
 import type { IntervalsClient } from "intervals-icu-api";
 import { makeChatClient } from "../../packages/core/src/reference/sync/intervals-client-factory.js";
-import { creationInput, write } from "../../packages/core/src/workout-change-sets/calendar.js";
+import {
+  creationInput,
+  desired,
+  lookForWrite,
+  readEvent,
+  snapshot,
+  updateInput,
+  write,
+} from "../../packages/core/src/workout-change-sets/calendar.js";
 import type { Change } from "../../packages/core/src/workout-change-sets/record.js";
 
 const HELP = `Does intervals.icu keep one workout when the app writes it two times with one uid?
@@ -12,17 +24,21 @@ const HELP = `Does intervals.icu keep one workout when the app writes it two tim
   INTERVALS_API_KEY=<key> pnpm exec tsx tools/live-checks/workout-duplicate.ts --write
 
 It makes one test workout 300 days from today, two times: first one write after the other, then both
-writes at the same moment. It deletes each test workout. It prints no key and no account.
+writes at the same moment. Then it makes one more and changes its steps. It passes only if each
+workout is there once, keeps its uid and its external id, and is found by the look of the app.
+It deletes each test workout. It prints no key and no account.
 Without --write it sends nothing.`;
 
 const NAME = "Enduragent test workout, safe to delete";
 type Addition = Extract<Change, { kind: "add" }>;
-type Round = "in turn" | "at the same moment";
+type Edit = Extract<Change, { kind: "edit" }>;
+type Round = "in turn" | "at the same moment" | "then changed";
 
 export interface RoundResult {
   readonly round: Round;
   readonly writes: readonly string[];
   readonly events: number;
+  readonly foundByTheApp: boolean;
   readonly keptUid: boolean;
   readonly keptExternalId: boolean;
   readonly filledIn: readonly string[];
@@ -30,8 +46,31 @@ export interface RoundResult {
   readonly deleted: boolean;
 }
 
+function steps(hard: number, times: number): IntervalsWorkoutSteps {
+  const minutes = (value: number) => ({ value, unit: "minutes" as const });
+  const watts = (value: number) => ({ kind: "watts" as const, value });
+  return {
+    steps: [
+      {
+        type: "ramp",
+        duration: minutes(10),
+        power: { kind: "watts", low: 90, high: 100 },
+        label: "Warm-up",
+      },
+      {
+        type: "set",
+        repeat: times,
+        interval: { type: "interval", duration: minutes(4), power: watts(hard), label: "Surge" },
+        recovery: { type: "recovery", duration: minutes(6), power: watts(100) },
+      },
+      { type: "cooldown", duration: minutes(5), power: watts(90) },
+    ],
+  };
+}
+
 function testWorkout(date: string): Addition {
   const id = randomUUID();
+  const written = serializeIntervalsWorkoutSteps(steps(150, 3));
   return {
     kind: "add",
     id,
@@ -41,8 +80,8 @@ function testWorkout(date: string): Addition {
       sport: "cycling",
       date,
       name: NAME,
-      durationSeconds: 2_700,
-      description: "- 10m 100w\n- 30m 150w\n- 5m 90w",
+      durationSeconds: written.movingTime,
+      description: written.description,
       effort: "150 W",
       structure: null,
       trainingLoad: null,
@@ -55,14 +94,24 @@ async function eventsOf(client: IntervalsClient, change: Addition) {
   const response = await client.events.list({ oldest: date, newest: date });
   if (!response.ok) throw new Error(`The calendar did not answer: ${response.error.kind}.`);
   return response.value.filter(
-    ({ uid, externalId }) =>
-      uid === change.recoveryIdentity || externalId === change.recoveryIdentity,
+    ({ uid, externalId, name }) =>
+      uid === change.recoveryIdentity || externalId === change.recoveryIdentity || name === NAME,
   );
 }
 
 async function removeAll(client: IntervalsClient, change: Addition): Promise<boolean> {
   for (const { id } of await eventsOf(client, change)) await client.events.delete(id);
   return (await eventsOf(client, change)).length === 0;
+}
+
+async function changeSteps(client: IntervalsClient, change: Addition): Promise<Edit> {
+  const [event] = await eventsOf(client, change);
+  if (event === undefined) throw new Error("The test workout is not in the calendar.");
+  const reviewed = snapshot(await readEvent(client, event.id));
+  const { movingTime, description } = serializeIntervalsWorkoutSteps(steps(130, 5));
+  const patch = { durationSeconds: movingTime, description };
+  const edit: Edit = { kind: "edit", id: change.id, reviewed, desired: reviewed, patch };
+  return { ...edit, desired: desired(edit, reviewed) };
 }
 
 async function tryRound(
@@ -72,25 +121,40 @@ async function tryRound(
   settleMs: number,
 ): Promise<RoundResult> {
   const change = testWorkout(date);
-  const send = async () => (await write(client, change, { fixedUid: true })).kind;
+  const send = async (what: Change = change) =>
+    (await write(client, what, { fixedUid: true })).kind;
+  let last: Change = change;
   let found: Awaited<ReturnType<typeof eventsOf>> = [];
   let writes: string[] = [];
+  let foundByTheApp = false;
   let deleted = false;
   try {
-    writes =
-      round === "in turn" ? [await send(), await send()] : await Promise.all([send(), send()]);
+    if (round === "at the same moment") writes = await Promise.all([send(), send()]);
+    else {
+      writes = [await send()];
+      if (round === "then changed") {
+        await wait(settleMs);
+        last = await changeSteps(client, change);
+      }
+      writes.push(await send(last));
+    }
     await wait(settleMs);
+    foundByTheApp = (await lookForWrite(client, last)).kind === "found";
     found = await eventsOf(client, change);
   } finally {
     deleted = await removeAll(client, change).catch(() => false);
   }
   const [event] = found;
-  const sent: Readonly<Record<string, unknown>> = { ...creationInput(change) };
+  const sent: Readonly<Record<string, unknown>> = {
+    ...creationInput(change),
+    ...(last.kind === "edit" ? updateInput(last) : {}),
+  };
   const got: Readonly<Record<string, unknown>> = { ...event };
   return {
     round,
     writes,
     events: found.length,
+    foundByTheApp,
     keptUid: event?.uid === change.recoveryIdentity,
     keptExternalId: event?.externalId === change.recoveryIdentity,
     filledIn: ["movingTime", "icuTrainingLoad", "workoutDoc", "description"].filter(
@@ -101,6 +165,13 @@ async function tryRound(
     ),
     deleted,
   };
+}
+
+function isGood(result: RoundResult): boolean {
+  const { round, writes, events, keptUid, keptExternalId, foundByTheApp, deleted } = result;
+  const isWritten =
+    writes[0] === "confirmed" && (round !== "then changed" || writes[1] === writes[0]);
+  return isWritten && events === 1 && keptUid && keptExternalId && foundByTheApp && deleted;
 }
 
 export async function checkWorkoutDuplicate(input: {
@@ -126,19 +197,19 @@ export async function checkWorkoutDuplicate(input: {
   });
   const date = addCivilDays(input.today, 300);
   let passed = true;
-  for (const round of ["in turn", "at the same moment"] as const) {
+  for (const round of ["in turn", "at the same moment", "then changed"] as const) {
     try {
       const result = await tryRound(client, round, date, input.settleMs ?? 5_000);
       input.print(JSON.stringify(result));
       if (!result.deleted) input.print(`Delete "${NAME}" on ${date} by hand.`);
-      passed &&= result.events === 1 && result.deleted && result.writes[0] === "confirmed";
+      passed &&= isGood(result);
     } catch (error) {
       input.print(`${round}: ${error instanceof Error ? error.message : "failed"}`);
       input.print(`Look for "${NAME}" on ${date}, and delete it by hand.`);
       passed = false;
     }
   }
-  input.print(passed ? "PASS: one workout after two writes." : "FAIL");
+  input.print(passed ? "PASS: one workout after two writes, with its ids and its change." : "FAIL");
   return passed ? 0 : 1;
 }
 
