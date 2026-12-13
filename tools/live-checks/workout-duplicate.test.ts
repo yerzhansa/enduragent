@@ -10,6 +10,7 @@ function fakeIntervals(options: {
   readonly saves?: (event: Record<string, unknown>) => Record<string, unknown>;
 }) {
   const events = new Map<number, Record<string, unknown>>();
+  const writtenAs = new Map<unknown, number>();
   const requests: string[] = [];
   let nextId = 1;
   let writes = 0;
@@ -38,9 +39,10 @@ function fakeIntervals(options: {
       onTheirWay -= 1;
       const same =
         options.stopsDuplicates && url.searchParams.get("upsertOnUid") === "true"
-          ? [...events.values()].find(({ uid }) => uid === body.uid)
+          ? writtenAs.get(body.uid)
           : undefined;
-      const id = same === undefined ? nextId++ : Number(same.id);
+      const id = same ?? nextId++;
+      writtenAs.set(body.uid, id);
       return json(save(id, body));
     }
     if (request.method === "PUT") {
