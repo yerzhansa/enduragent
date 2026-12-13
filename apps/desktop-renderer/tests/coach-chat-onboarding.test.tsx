@@ -115,6 +115,10 @@ describe("the setup lines, the rides chip and the starters of the new Chat", () 
     const line = log.querySelector('[data-coach-card-receipt="setup-ai"]');
     expect(line?.textContent).toBe("Coach AI connected: DeepSeek");
     expect(line?.getAttribute("data-receipt-state")).toBe("connected");
+    expect(
+      log.firstElementChild?.classList.contains("justify-end"),
+      "setup lines are not messages: the empty conversation starts at the top (B17)",
+    ).toBe(false);
     expect(starters()?.dataset["starterPrompts"]).toBe("without-rides");
     expect(
       within(starters()!)

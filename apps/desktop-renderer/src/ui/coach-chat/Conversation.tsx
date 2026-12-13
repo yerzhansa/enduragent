@@ -228,7 +228,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
         : chatRows(source, rendererPlatformProjection().firstDayOfWeek, receipts),
     [source, receipts],
   );
-  const anythingSent = rows.length > 0;
+  const anythingSent = rows.some(({ kind }) => kind !== "setup");
 
   useEffect(() => {
     if (view.current === null || content.current === null) return;
