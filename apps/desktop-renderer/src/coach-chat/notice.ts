@@ -10,7 +10,12 @@ import { waitingMessages, type ChatSurface } from "./state";
 export type ChatNotice =
   | { readonly kind: "key"; readonly problem: AiFailedHold }
   | { readonly kind: "spend-cap"; readonly capUsd: number; readonly waits: boolean }
-  | { readonly kind: "stopped"; readonly stopped: StoppedReply; readonly canRetry: boolean }
+  | {
+      readonly kind: "stopped";
+      readonly stopped: StoppedReply;
+      readonly canRetry: boolean;
+      readonly keptAtStop: boolean;
+    }
   | { readonly kind: "free-model" }
   | { readonly kind: "connecting" };
 
@@ -63,8 +68,13 @@ export function chatNotice(
     return { kind: "spend-cap", capUsd: sending.capReachedUsd, waits: false };
   }
   if (state != null && state.stopped !== null) {
-    const canRetry = sending?.kind !== "no-ai" || state.stopped.reason === "not-saved";
-    return { kind: "stopped", stopped: state.stopped, canRetry };
+    const { stopped, items } = state;
+    const canRetry = sending?.kind !== "no-ai" || stopped.reason === "not-saved";
+    const keptAtStop = items.some(
+      ({ entry }) =>
+        entry.kind === "turn" && entry.turnId === stopped.turnId && entry.coachText !== "",
+    );
+    return { kind: "stopped", stopped, canRetry, keptAtStop };
   }
   if (setup.freeModelInUse) return { kind: "free-model" };
   return link === "lost" ? { kind: "connecting" } : null;

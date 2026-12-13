@@ -184,6 +184,35 @@ describe("the places and the count of the cards that wait", () => {
     ]);
   });
 
+  it("leaves out a Life happened change that waits for its OK in Calendar: no card, no place, no count", async () => {
+    const at = (minute: number) => changeIdAt(`1998-03-03T08:${minute}:00Z`);
+    const fromCalendar: ListPlansResult["changes"] = [
+      {
+        ...planChange(at(10)),
+        intent: {
+          kind: "life-happened",
+          date: "1998-03-03",
+          workoutId: "workout-1",
+          rule: { kind: "time-off", offersKeepEasy: false },
+        },
+      },
+      {
+        ...planChange(at(20)),
+        intent: { kind: "no-hard-training", start: "1998-03-03", end: "1998-03-09" },
+      },
+      {
+        ...planChange(at(30)),
+        intent: { kind: "end-no-hard-training", changeId: at(5), end: "1998-03-04" },
+      },
+    ];
+    const fromChat = planChange(CHANGE);
+    h.now.plan = { ...NO_PLAN, changes: [...fromCalendar, fromChat] };
+    const state = await read();
+    expect(state.plan?.pending).toEqual([fromChat]);
+    expect(state.planPlaces.map(({ changeId }) => changeId)).toEqual([CHANGE]);
+    expect(state.waitingCards.map(({ card }) => card)).toEqual(["plan-change"]);
+  });
+
   it("gives no place to a Plan Change that Delete history took out of the conversation", async () => {
     h.now.plan = {
       ...NO_PLAN,
