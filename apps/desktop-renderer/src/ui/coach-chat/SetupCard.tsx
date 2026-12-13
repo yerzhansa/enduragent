@@ -1,3 +1,470 @@
-export function SetupCard(): null {
-  return null;
+import type { Message } from "@enduragent/i18n";
+import { usePhrasebook } from "@enduragent/i18n/react";
+import { Button, InfoTooltip } from "@enduragent/ui";
+import { ExternalLink, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import type { FreeModelOfferReason } from "../../onboarding/bridge";
+import type { CoachSignInProvider } from "../../onboarding/coach-setup";
+import { DESKTOP_CREDENTIAL_SLOTS } from "../../onboarding/constants";
+import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
+import { apiKeyProviders, errorSection, offeredLanes } from "../../onboarding/lanes";
+import { chatGptReady, chatGptUiPhase } from "../../onboarding/machine";
+import type { LlmSelectionDraft } from "../../onboarding/selection";
+import { setupOperationRunning } from "../../onboarding/setup-operation";
+import {
+  coachSetup,
+  coachSignIn,
+  onboardingCredentialMutationsBlocked,
+  setupSignInBlocked,
+} from "../../state/onboarding-slice";
+import { useEnduragentStore } from "../../state/store";
+import { ApiKeyPanel } from "../onboarding/ApiKeyPanel";
+import {
+  CoachAiPicker,
+  claudeCliFound,
+  coachAiOptions,
+  type CoachAiOption,
+} from "../onboarding/CoachAiPicker";
+import { CoachSetupCard } from "../onboarding/CoachSetupCard";
+import {
+  CHATGPT_ACTIVATION_FAILURE_COPY,
+  CHATGPT_REFUSAL_COPY,
+  CHATGPT_RETRY_ACTIVATION_LABEL,
+  COACH_AI_PICKER_COPY,
+  OPENROUTER_COPY,
+  SIGN_IN_PROVIDER_NAMES,
+} from "../onboarding/copy";
+import {
+  OpenRouterPanel,
+  openRouterPanelState,
+  type OpenRouterPanelState,
+} from "../onboarding/OpenRouterPanel";
+import { SetupError, setupErrorId } from "../onboarding/SetupRow";
+import { CardShell } from "./cards/CardShell";
+
+const OPENROUTER = "OpenRouter";
+
+type ReplyView =
+  | {
+      readonly kind: "signing-in";
+      readonly provider: CoachSignInProvider;
+      readonly phase: "waiting-for-browser" | "completing-sign-in";
+    }
+  | { readonly kind: "openrouter-code"; readonly state: OpenRouterPanelState }
+  | { readonly kind: "openrouter-failed"; readonly state: OpenRouterPanelState }
+  | { readonly kind: "chatgpt-failed"; readonly status: Message; readonly retryActivation: boolean }
+  | { readonly kind: "choices" };
+
+const NOT_CONNECTED = { connected: false, picked: true } as const;
+
+function replyView(surface: OnboardingSurfaceState): ReplyView {
+  const signIn = coachSignIn(surface);
+  if (signIn?.phase === "awaiting-code") {
+    return {
+      kind: "openrouter-code",
+      state: openRouterPanelState(surface.openRouter, NOT_CONNECTED),
+    };
+  }
+  if (signIn !== null)
+    return { kind: "signing-in", provider: signIn.provider, phase: signIn.phase };
+  if (surface.openRouter.signIn.phase === "failed") {
+    return {
+      kind: "openrouter-failed",
+      state: openRouterPanelState(surface.openRouter, NOT_CONNECTED),
+    };
+  }
+  if (surface.draft?.provider.provider !== "openai-codex") return { kind: "choices" };
+  const phase = chatGptUiPhase(surface.wizard);
+  if (phase === "activation-failed") {
+    return {
+      kind: "chatgpt-failed",
+      status: CHATGPT_ACTIVATION_FAILURE_COPY,
+      retryActivation: true,
+    };
+  }
+  const refusal = surface.wizard.chatGptRefusal;
+  return phase === "login-failed" && refusal !== null && refusal !== "cancelled"
+    ? { kind: "chatgpt-failed", status: CHATGPT_REFUSAL_COPY[refusal], retryActivation: false }
+    : { kind: "choices" };
+}
+
+function startSignIn(
+  provider: CoachSignInProvider,
+  actions: OnboardingActions,
+  surface: OnboardingSurfaceState,
+): void {
+  if (provider === "chatgpt") {
+    actions.openRouter.dismiss();
+    actions.selectProvider("openai-codex");
+    if (!chatGptReady(surface.wizard)) actions.startChatGptLogin();
+    return;
+  }
+  actions.selectProvider("openrouter");
+  const reactivates =
+    surface.wizard.credentialStatus.openrouter === "configured" &&
+    surface.configuration?.active?.provider !== "openrouter";
+  if (!reactivates) {
+    actions.openRouter.start();
+    return;
+  }
+  actions.openRouter.dismiss();
+  actions.saveModelKey();
+}
+
+function restoreDraft(actions: OnboardingActions, draft: LlmSelectionDraft): void {
+  actions.selectProvider(draft.provider.provider);
+  actions.selectModel(draft.modelChoice);
+  actions.setCustomModel(draft.customModel);
+  actions.setEndpointMode(draft.endpointMode);
+  actions.setCustomEndpoint(draft.customEndpoint);
+}
+
+function keyTarget(providers: ReturnType<typeof apiKeyProviders>, current: string | null) {
+  if (providers.some((entry) => entry.provider === current)) return current;
+  const anthropic = providers.find((entry) => entry.provider === "anthropic");
+  return (anthropic ?? providers[0])?.provider ?? null;
+}
+
+function focusLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body;
+}
+
+function AiChoice(): ReactElement {
+  const { say } = usePhrasebook();
+  const surface = useEnduragentStore((state) => state.onboarding);
+  const actions = useEnduragentStore((state) => state.onboardingActions);
+  const blocked = useEnduragentStore(setupSignInBlocked);
+  const openRouterOff = useEnduragentStore(
+    (state) =>
+      state.onboarding.loading ||
+      state.onboarding.loadUnavailable ||
+      onboardingCredentialMutationsBlocked(state) ||
+      setupOperationRunning(state.onboarding, "openrouter-sign-in"),
+  );
+  const chooserRequested = useEnduragentStore(
+    (state) => state.coachAiChooserRequested && coachSetup(state).chooser === "ai-needed-card",
+  );
+  const consumeChooserRequest = useEnduragentStore((state) => state.consumeCoachAiChooserRequest);
+  const [panel, setPanel] = useState<"picker" | "api-key" | null>(null);
+  const [savedDraft, setSavedDraft] = useState<LlmSelectionDraft | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const firstChoice = useRef<HTMLButtonElement>(null);
+  const view = replyView(surface);
+  const inFlight = view.kind === "signing-in" || view.kind === "openrouter-code";
+  const shownPanel = inFlight ? null : panel;
+  const shown = view.kind === "signing-in" ? view.phase : (shownPanel ?? view.kind);
+  const lastShown = useRef(shown);
+
+  useEffect(() => {
+    if (lastShown.current === shown) return;
+    lastShown.current = shown;
+    if (focusLost())
+      container.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+  }, [shown]);
+
+  useEffect(() => {
+    if (!chooserRequested) return;
+    consumeChooserRequest();
+    container.current?.scrollIntoView({ block: "nearest" });
+    firstChoice.current?.focus();
+  }, [chooserRequested, consumeChooserRequest]);
+
+  const restoreOnLeave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    restoreOnLeave.current =
+      shownPanel === "api-key" && actions !== null && savedDraft !== null
+        ? () => restoreDraft(actions, savedDraft)
+        : null;
+  });
+  useEffect(
+    () => () => {
+      const { onboarding } = useEnduragentStore.getState();
+      if (!onboarding.readiness.provider && !onboarding.wizard.busy) restoreOnLeave.current?.();
+    },
+    [],
+  );
+
+  const leaveOpenRouter = (): void => actions?.openRouter.dismiss();
+  const signIn = (provider: CoachSignInProvider): void => {
+    if (actions === null || blocked) return;
+    setPanel(null);
+    startSignIn(provider, actions, surface);
+  };
+  const use = (option: CoachAiOption): void => {
+    if (option === "openrouter") signIn("openrouter");
+    else if (option === "openai-codex") signIn("chatgpt");
+    else if (actions !== null && !blocked) {
+      leaveOpenRouter();
+      setPanel(null);
+      actions.selectProvider(option);
+    }
+  };
+  const keyProviders = apiKeyProviders(surface.configuration);
+  const openApiKey = (provider?: string): void => {
+    if (actions === null) return;
+    leaveOpenRouter();
+    const current = surface.draft?.provider.provider ?? null;
+    setSavedDraft(surface.draft === null ? null : { ...surface.draft });
+    const target = provider ?? keyTarget(keyProviders, current);
+    if (target !== null && target !== current) actions.selectProvider(target);
+    setPanel("api-key");
+  };
+  const closeApiKey = (): void => {
+    if (actions !== null && savedDraft !== null) restoreDraft(actions, savedDraft);
+    setSavedDraft(null);
+    setPanel(null);
+  };
+
+  const provider =
+    view.kind === "signing-in"
+      ? SIGN_IN_PROVIDER_NAMES[view.provider]
+      : view.kind === "openrouter-code"
+        ? SIGN_IN_PROVIDER_NAMES.openrouter
+        : null;
+  const status =
+    shownPanel !== null
+      ? null
+      : view.kind === "signing-in"
+        ? {
+            text:
+              view.phase === "waiting-for-browser"
+                ? say("coachChat.setup.waitingForBrowser")
+                : say(OPENROUTER_COPY.completing),
+            danger: false,
+          }
+        : view.kind === "chatgpt-failed"
+          ? { text: say(view.status), danger: true }
+          : null;
+  const openRouterPanel =
+    (view.kind === "openrouter-code" || view.kind === "openrouter-failed") &&
+    shownPanel === null ? (
+      <OpenRouterPanel
+        surface={surface}
+        actions={actions}
+        placement="reply"
+        state={view.state}
+        controlsDisabled={openRouterOff}
+        onRevert={leaveOpenRouter}
+        onPasteKey={() => openApiKey("openrouter")}
+      />
+    ) : null;
+  const choices = (
+    <div className="flex min-w-0 flex-wrap gap-2 pt-1">
+      <Button ref={firstChoice} size="sm" disabled={blocked} onClick={() => signIn("openrouter")}>
+        {say(COACH_AI_PICKER_COPY.openRouterAction)}
+        <ExternalLink aria-hidden="true" />
+      </Button>
+      <Button variant="outline" size="sm" disabled={blocked} onClick={() => signIn("chatgpt")}>
+        {say(COACH_AI_PICKER_COPY.chatGptAction)}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={blocked}
+        onClick={() => {
+          leaveOpenRouter();
+          actions?.detectClaudeCli();
+          setPanel("picker");
+        }}
+      >
+        {say("coachChat.setup.moreOptions")}
+      </Button>
+    </div>
+  );
+  const body = (() => {
+    if (view.kind === "signing-in") {
+      if (view.phase === "completing-sign-in") return null;
+      return (
+        <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={surface.loading || actions === null}
+            onClick={() =>
+              view.provider === "openrouter"
+                ? actions?.openRouter.cancel()
+                : actions?.cancelChatGptLogin()
+            }
+          >
+            {say("coachChat.setup.cancelSignIn")}
+          </Button>
+          {view.provider === "openrouter" ? (
+            <button
+              type="button"
+              className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-ink-2 underline underline-offset-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none"
+              disabled={actions === null}
+              onClick={() => actions?.openRouter.reopen()}
+            >
+              {say("coachChat.setup.signInAgainPage")}
+            </button>
+          ) : null}
+        </div>
+      );
+    }
+    if (view.kind === "openrouter-code") return openRouterPanel;
+    if (shownPanel === "picker") {
+      return (
+        <CoachAiPicker
+          className="mb-0 ml-0"
+          options={coachAiOptions({
+            offered: offeredLanes(surface.configuration, surface.wizard),
+            claudeFound: claudeCliFound(surface.wizard.claudeCliState),
+          })}
+          apiKeyOffered={keyProviders.length > 0}
+          disabled={blocked}
+          onUse={use}
+          onApiKey={() => openApiKey()}
+          onCancel={() => setPanel(null)}
+        />
+      );
+    }
+    if (shownPanel === "api-key") {
+      return (
+        <ApiKeyPanel
+          surface={surface}
+          actions={actions}
+          placement="reply"
+          keyProviders={keyProviders}
+          keySlot={DESKTOP_CREDENTIAL_SLOTS.find(
+            (slot) => slot === surface.draft?.provider.provider,
+          )}
+          describedBy={
+            errorSection(surface.wizard.fixedError, surface.lastCommit) === "provider"
+              ? setupErrorId("reply")
+              : undefined
+          }
+          controlsDisabled={blocked}
+          onSave={() => {
+            if (!blocked) actions?.saveModelKey();
+          }}
+          onRevert={closeApiKey}
+        />
+      );
+    }
+    return (
+      <>
+        {openRouterPanel}
+        {view.kind === "chatgpt-failed" && view.retryActivation ? (
+          <div className="flex min-w-0 flex-wrap gap-2 pt-1">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={blocked}
+              onClick={() => actions?.retryChatGptActivation()}
+            >
+              {say(CHATGPT_RETRY_ACTIVATION_LABEL)}
+            </Button>
+          </div>
+        ) : null}
+        {choices}
+      </>
+    );
+  })();
+  return (
+    <div ref={container}>
+      <CardShell
+        card="ai-needed"
+        eyebrow={say("coachChat.title")}
+        label={
+          provider === null
+            ? say("coachChat.setup.aiLabel")
+            : say("coachChat.setup.signingIn", { provider })
+        }
+      >
+        <p className="m-0 text-sm">
+          {provider === null
+            ? say("coachChat.setup.aiBody")
+            : say("coachChat.setup.signingInBody", { provider })}
+        </p>
+        <p
+          role="status"
+          aria-live="polite"
+          data-sign-in-phase={view.kind === "signing-in" ? view.phase : undefined}
+          className={
+            status === null
+              ? "sr-only"
+              : `m-0 flex items-center gap-2 text-sm ${status.danger ? "text-danger" : "text-ink-2"}`
+          }
+        >
+          {view.kind === "signing-in" ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+            />
+          ) : null}
+          {status?.text}
+        </p>
+        {body}
+        {inFlight || openRouterPanel !== null || shownPanel === "api-key" ? null : (
+          <SetupError surface={surface} section="provider" placement="reply" />
+        )}
+      </CardShell>
+    </div>
+  );
+}
+
+function FreeModel(props: { readonly reason: FreeModelOfferReason }): ReactElement {
+  const { say } = usePhrasebook();
+  const accepting = useEnduragentStore((state) => state.onboarding.openRouter.acceptingFree);
+  const blocked = useEnduragentStore(setupSignInBlocked);
+  const actions = useEnduragentStore((state) => state.onboardingActions);
+  const values = { provider: OPENROUTER };
+  return (
+    <CardShell
+      card="free-model-offer"
+      eyebrow={say("coachChat.setup.free.eyebrow", values)}
+      label={say(
+        props.reason === "never-paid"
+          ? "coachChat.setup.free.titleNeverPaid"
+          : "coachChat.setup.free.titleRanOut",
+        values,
+      )}
+      busy={accepting}
+      actions={[
+        {
+          id: "use-free",
+          label: say("coachChat.setup.free.use"),
+          emphasis: "primary",
+          disabled: accepting || blocked || actions === null,
+          onClick: () => actions?.openRouter.useFreeModel(),
+        },
+        {
+          id: "add-credits",
+          label: say("coachChat.notice.addCredits"),
+          disabled: actions === null,
+          onClick: () => actions?.openRouter.addCredits(),
+        },
+      ]}
+    >
+      <div className="flex min-w-0 items-center gap-1" data-free-model-offer={props.reason}>
+        <h3 className="m-0 text-base font-semibold wrap-anywhere">
+          {say(
+            props.reason === "never-paid"
+              ? "coachChat.setup.free.titleNeverPaid"
+              : "coachChat.setup.free.titleRanOut",
+            values,
+          )}
+        </h3>
+        <InfoTooltip
+          label={say("coachChat.setup.free.infoTitle", values)}
+          title={say("coachChat.setup.free.infoTitle", values)}
+        >
+          {say("coachChat.setup.free.info", values)}
+        </InfoTooltip>
+      </div>
+      <p className="m-0 text-sm">{say("coachChat.setup.free.body", values)}</p>
+    </CardShell>
+  );
+}
+
+export function SetupCard(): ReactElement {
+  const view = useEnduragentStore(coachSetup);
+  return (
+    <>
+      {view.setupCard === null ? null : <CoachSetupCard view={view.setupCard} />}
+      {view.aiNeededCard === null ? null : <AiChoice />}
+      {view.freeOffer === null ? null : <FreeModel reason={view.freeOffer} />}
+    </>
+  );
 }

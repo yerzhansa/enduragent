@@ -138,9 +138,12 @@ export function memoryStorage(values: Record<string, string> = {}): Storage {
   };
 }
 
+type PickFiles = Parameters<typeof createCoachChat>[0]["pickFiles"];
+
 export function startChat(
   storage = memoryStorage(),
   surface: { read: () => ChatSurface; show: (change: Partial<ChatSurface>) => void } = kept(),
+  pickFiles: PickFiles = async () => [],
 ) {
   const coach = fakeCoach();
   let pages: (
@@ -155,7 +158,7 @@ export function startChat(
     ...surface,
     readPage: (request) => pages(request),
     moveOldMessages: async () => undefined,
-    pickFiles: async () => [],
+    pickFiles,
   });
   return {
     chat,
@@ -181,13 +184,14 @@ function kept() {
   };
 }
 
-export function startChatOnScreen(storage = memoryStorage()) {
+export function startChatOnScreen(storage = memoryStorage(), pickFiles?: PickFiles) {
   const { getState, setState } = useEnduragentStore;
   setState({ coachChat: EMPTY_CHAT, onboarding: READY_ONBOARDING, activeView: "chat" });
-  const started = startChat(storage, {
-    read: () => getState().coachChat,
-    show: getState().showCoachChat,
-  });
+  const started = startChat(
+    storage,
+    { read: () => getState().coachChat, show: getState().showCoachChat },
+    pickFiles,
+  );
   getState().bindCoachChatActions(started.chat.actions);
   return {
     ...started,

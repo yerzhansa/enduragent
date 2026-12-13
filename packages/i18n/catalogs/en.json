@@ -1665,6 +1665,15 @@
       "chooseWorkout": "Choose one eligible Workout",
       "confidence": "Confidence",
       "confidenceValue": "{{confidence}}. Based on your confirmed limits and the available training record.",
+      "day": {
+        "fri": "Fri",
+        "mon": "Mon",
+        "sat": "Sat",
+        "sun": "Sun",
+        "thu": "Thu",
+        "tue": "Tue",
+        "wed": "Wed"
+      },
       "decided": {
         "applied": "Applied · {{title}}",
         "cancelled": "Not applied · {{title}}",
@@ -1679,6 +1688,8 @@
       "eventTraining": "Training",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "eyebrow": "Plan Change · needs your OK",
+      "facts": "Facts",
+      "ftpElsewhere": "To change your FTP, set it in intervals.icu, or use FTP history in Activity review.",
       "ftpTestMoved": "Moved to {{date}}: its day no longer allows 60 minutes of hard training.",
       "ftpTestRemoved": "Removed: no day left in your Plan allows 60 minutes of hard training.",
       "ftpTestRemovedHardWeekDone": "Removed: the only days left are in weeks that have already had their hard session.",
@@ -1721,6 +1732,21 @@
         "title": "{{day}}: {{workout}} becomes {{duration}}"
       },
       "planTotals": "Plan totals",
+      "premise": {
+        "ftpCandidate": "{{source}} · {{watts}} W",
+        "ftpEntry": "Your entry · {{watts}} W",
+        "ftpIntervals": "{{provider}} FTP",
+        "ftpIntervalsEstimate": "{{provider}} eFTP",
+        "ftpManual": "Saved athlete FTP",
+        "ftpSelected": "{{source}} · {{watts}} W · selected",
+        "minutes": "{{minutes}} min",
+        "watts": "{{watts}} W",
+        "weekdayBlocked": "{{day}} · Unavailable",
+        "weekdayEasy": "{{day}} · No hard training",
+        "weekdayMinutes": "{{day}} · {{minutes}} min",
+        "weeklyHours_one": "{{hours}} hour a week",
+        "weeklyHours_other": "{{hours}} hours a week"
+      },
       "readDifference": "See what changed",
       "receipt": {
         "feelBetter": "You feel better; hard workouts are back from {{date}}",
@@ -1741,6 +1767,7 @@
       "synced": "Your training data is up to date, so you can apply this now.",
       "todayEyebrow": "Today · needs your choice",
       "tooLong": "Too long for today’s limit of {{minutes}} min.",
+      "totals": "Before and after totals",
       "unchangedWeeks_one": "Week {{weeks}} stays the same.",
       "unchangedWeeks_other": "Weeks {{weeks}} stay the same.",
       "undated": "Undated",
@@ -2075,6 +2102,8 @@
       "free": {
         "body": "Start with {{provider}}’s free model now, or add credits for stronger replies.",
         "eyebrow": "Coach AI · {{provider}}",
+        "info": "{{provider}} allows a limited number of free requests a day, and one reply can use several.",
+        "infoTitle": "About {{provider}}’s free model",
         "titleNeverPaid": "Your {{provider}} account has no credits yet",
         "titleRanOut": "Your {{provider}} credits ran out",
         "use": "Use the free model"
