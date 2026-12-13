@@ -8,6 +8,7 @@ import {
   type PlanChangeEventSource,
   type PlanChangePreviewResult,
   type PlanChangesPaused,
+  type PlanCreationDraft,
 } from "@enduragent/coach-contract";
 import { readAppliedIntent, readStandingIntents } from "./plan-change-applied-intent.js";
 import { applyPlanChangeRule, planChangeRules } from "./plan-change-rules.js";
@@ -50,6 +51,10 @@ import { eventTitles, titles } from "./plan-change-titles.js";
 import type { ReproposeRequest } from "./plan-change-kept-edits.js";
 
 export const PROPOSAL_STALE_AFTER_HOURS = 24;
+
+function races({ supportingEvents }: Pick<PlanCreationDraft, "supportingEvents">) {
+  return supportingEvents.map(({ name, date, role }) => ({ name, date, role }));
+}
 
 export async function readPlanChangesPaused(input: {
   calendarConnected: () => Promise<boolean>;
@@ -437,6 +442,7 @@ export function createPlanChangePreview(input: PlanChangePreviewInput) {
             ],
             confidence:
               "Moderate confidence. Based on your confirmed limits and the available training record.",
+            supportingEvents: { before: races(draft), after: races(after) },
           }),
         };
       },

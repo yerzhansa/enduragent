@@ -12,6 +12,7 @@ import {
   PlanCloseRpcParamsSchema,
   PlanCreationDraftSchema,
   SupportingEventRoleSchema,
+  SupportingEventSchema,
 } from "./plan-creation.js";
 
 export const PLAN_CHANGE_TRANSLATION_BUDGET_MS = 30_000;
@@ -355,6 +356,8 @@ export const PlanChangeKeptEditSchema = z
   .strict();
 export type PlanChangeKeptEdit = z.infer<typeof PlanChangeKeptEditSchema>;
 
+const PlanChangeRaceSchema = SupportingEventSchema.pick({ name: true, date: true, role: true });
+
 export const PlanChangeModelSchema = z
   .object({
     changeId: PlanCloseRpcParamsSchema.shape.planId,
@@ -397,6 +400,10 @@ export const PlanChangeModelSchema = z
       ])
       .nullable(),
     confidence: z.string(),
+    supportingEvents: z
+      .object({ before: z.array(PlanChangeRaceSchema), after: z.array(PlanChangeRaceSchema) })
+      .strict()
+      .optional(),
     receipt: PlanChangeReceiptSchema.optional(),
     premises: z.array(
       z
