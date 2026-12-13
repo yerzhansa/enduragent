@@ -99,7 +99,7 @@ const test = base.extend<{ crashApp: RunningDesktopFixture }>({
     try {
       fixture = await launchDesktopFixture({
         script,
-        newChat: createNewChatFeed(),
+        chatFeed: createNewChatFeed(),
         token: TOKEN,
         width: 1180,
         height: 820,

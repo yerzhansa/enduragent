@@ -1,24 +1,11 @@
 import { asSchema } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createPlanChangeRequestTool,
-  planChangeRequestEvents,
-} from "../src/agent/plan-change-request-tool.js";
+import { createPlanChangeRequestTool } from "../src/agent/plan-change-request-tool.js";
 import { createTurnContext } from "../src/agent/turn-context.js";
 import type { PlanChangeCheckResult, PlanChangeInReplyPort } from "../src/host-ports.js";
 import { callTool, desktopPolicy, modeChat, removeModeChats } from "./helpers/mode-chat.js";
 
 afterEach(removeModeChats);
-
-const activePlan = {
-  getPlanningReadModel: async () =>
-    ({
-      schemaVersion: 1,
-      status: "ready",
-      asOfDateKey: 19980105,
-      plan: { lifecycle: "active" },
-    }) as never,
-};
 
 const CARD = {
   status: "card",
@@ -27,35 +14,21 @@ const CARD = {
   summary: "Easy Monday",
 } as const;
 
-async function request(athleteText: string) {
-  const context = createTurnContext({
-    language: { language: "en", source: "default", locale: "en-GB" },
-    resolvedCs: null,
-    chatId: "desktop",
-    athleteText,
-    turnId: "turn-1",
-  });
-  const tool = createPlanChangeRequestTool({ planning: activePlan });
-  const result = await (tool.execute as (input: unknown, options: unknown) => Promise<unknown>)(
-    {},
-    { toolCallId: "tool-1", experimental_context: context },
-  );
-  return { result, events: planChangeRequestEvents(context, "turn-1") };
-}
-
-describe("request_plan_change", () => {
-  it.each([
-    { athleteText: "   ", status: "no-text" },
-    { athleteText: "a".repeat(2_001), status: "too-long" },
-  ])("hands off nothing when the message is $status", async ({ athleteText, status }) => {
-    await expect(request(athleteText)).resolves.toEqual({ result: { status }, events: [] });
-  });
-
-  it("hands off the athlete's message when it fits a Plan Change check", async () => {
-    await expect(request("Make Monday easy")).resolves.toEqual({
-      result: { status: "requested" },
-      events: [{ type: "plan-change-requested", turnId: "turn-1", text: "Make Monday easy" }],
+describe("request_plan_change outside the desktop Chat (C-008)", () => {
+  it("says Plan changes are made in the desktop Chat", async () => {
+    const context = createTurnContext({
+      language: { language: "en", source: "default", locale: "en-GB" },
+      resolvedCs: null,
+      chatId: "telegram:73",
+      athleteText: "Make Monday easy",
+      turnId: "turn-1",
     });
+    const tool = createPlanChangeRequestTool();
+    const result = await (tool.execute as (input: unknown, options: unknown) => Promise<unknown>)(
+      {},
+      { toolCallId: "tool-1", experimental_context: context },
+    );
+    expect(result).toEqual({ status: "unavailable" });
   });
 });
 
@@ -198,7 +171,7 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
   });
 
   it("only the review-card chat gets this tool; the Telegram bot keeps the tool of today (C-008)", async () => {
-    const today = createPlanChangeRequestTool({ planning: activePlan }).description;
+    const today = createPlanChangeRequestTool().description;
     const texts = await Promise.all(
       ["desktop", "telegram:73", "cli"].map(async (chatId) => (await replyWith({ chatId })).text),
     );

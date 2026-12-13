@@ -59,7 +59,7 @@ export async function withPlanAndRide(
       return isoDay(today);
     },
     "light",
-    { keepsDraftText: true, newChat: feed },
+    { keepsDraftText: true, chatFeed: feed },
   );
   try {
     await run({ ...newChatPage(scenario.page), scenario, feed });

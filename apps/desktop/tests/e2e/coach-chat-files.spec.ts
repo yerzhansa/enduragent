@@ -48,7 +48,7 @@ async function withFiles(
       playwright,
       testInfo,
       token: "coach-chat-files-e2e-0123456789abcdefghijxx",
-      newChat: feed,
+      chatFeed: feed,
       script: await feedComposer(backend, feed),
       launch: { inspectMain: true, routeChatAttachmentOperations: true },
     });
@@ -156,7 +156,7 @@ test("a file with several workouts asks for one", async ({ playwright }, testInf
     playwright,
     testInfo,
     token: "coach-chat-files-workouts-0123456789abcdefx",
-    newChat: feed,
+    chatFeed: feed,
     script: {
       async onRequest(value) {
         const request = value as ChatRpcRequest;

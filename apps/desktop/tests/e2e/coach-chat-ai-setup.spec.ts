@@ -13,7 +13,7 @@ const DEEPSEEK = {
 const ASK = "How should I train this week?";
 const ANSWER = "Two easy rides and one long one.";
 
-const test = realCoachAppTest({ timezone: "UTC", newChat: true, reply: () => ANSWER });
+const test = realCoachAppTest({ timezone: "UTC", reply: () => ANSWER });
 
 test("messages wait with no AI and go when one is connected on the setup card", async ({
   app,

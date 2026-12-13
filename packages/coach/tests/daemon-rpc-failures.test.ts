@@ -21,8 +21,16 @@ vi.mock("@enduragent/coach-contract", async (original) => {
 });
 
 const TOKEN = "a".repeat(43);
-const NEW_CHAT_ONLY = new Set(["chat.watch", "chat.act"]);
-const METHODS = Object.keys(COACH_RPC_METHOD_REGISTRY).filter((name) => !NEW_CHAT_ONLY.has(name));
+const CHAT_FEED = new Set(["chat.watch", "chat.act"]);
+// C-001: the desktop Chat module answers these for "desktop", so they fail here for another chat.
+const DESKTOP_CHAT_OWNED = new Set([
+  "chat",
+  "getCoachDecision",
+  "answerCoachDecision",
+  "skipCoachDecision",
+  "resumeCoachDecision",
+]);
+const METHODS = Object.keys(COACH_RPC_METHOD_REGISTRY).filter((name) => !CHAT_FEED.has(name));
 
 describe("a request whose operation fails", () => {
   let stop = async () => {};
@@ -68,7 +76,7 @@ describe("a request whose operation fails", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     };
     for (const method of METHODS) {
-      const params = { chatId: "desktop" };
+      const params = { chatId: DESKTOP_CHAT_OWNED.has(method) ? "cli" : "desktop" };
       socket.send(JSON.stringify({ jsonrpc: "2.0", id: method, method, params }));
     }
     return answers;

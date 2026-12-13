@@ -233,7 +233,7 @@ test("Coach shows one Open Calendar button, in the page header, at every width",
       return "1998-01-05";
     },
     "light",
-    { newChat: feed },
+    { chatFeed: feed },
   );
   try {
     const { page, fixture, backend } = scenario;
@@ -351,7 +351,7 @@ function openWithFiles(playwright: Playwright, testInfo: TestInfo): Promise<Hidd
     playwright,
     testInfo,
     token: TOKEN,
-    newChat: createNewChatFeed({ composer: draftWithFiles() }),
+    chatFeed: createNewChatFeed({ composer: draftWithFiles() }),
     script: { onRequest: (value) => chatRpcDefault(value as ChatRpcRequest) },
   });
 }

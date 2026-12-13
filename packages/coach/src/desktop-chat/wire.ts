@@ -18,7 +18,6 @@ import { createChatActions } from "./actions.js";
 import { joinEnginePorts, type ChatEnginePorts } from "./engine-ports.js";
 import { createChatFeed, type ChatFeed } from "./feed.js";
 import { createChatHistoryGuard } from "./history-guard.js";
-import { newChatOn } from "./new-chat-switch.js";
 import { createPlanChangeInReply } from "./plan-change-in-reply.js";
 import type { ChatPart, ChatSignals, DesktopChatPorts } from "./ports.js";
 import { createChatSender, type ChatSender } from "./sender.js";
@@ -206,7 +205,7 @@ export function createDesktopChat(
   };
 }
 
-export function createNewChat(env: Parameters<typeof newChatOn>[0], dataDir: string) {
+export function createChatWiring(dataDir: string) {
   let opened: DesktopChatPorts | undefined;
   const ports = () => {
     if (opened === undefined) throw new Error("The desktop Chat is not open yet.");
@@ -215,21 +214,21 @@ export function createNewChat(env: Parameters<typeof newChatOn>[0], dataDir: str
   const workouts = createWorkoutCard(ports, dataDir);
   const sender = createChatSender(ports, workouts);
   let recheck = (): void => undefined;
-  const isOn = newChatOn(env);
-  const enginePorts: ChatEnginePorts = isOn
-    ? joinEnginePorts(workouts, createPlanChangeInReply(ports), sender.enginePort)
-    : {};
+  const enginePorts: ChatEnginePorts = joinEnginePorts(
+    workouts,
+    createPlanChangeInReply(ports),
+    sender.enginePort,
+  );
   return {
     signals: createChatSignals(),
     enginePorts,
     attachmentsOfTurns: (repository: ChatAttachmentRepository): ChatAttachmentRepository => ({
       ...repository,
       linkMessage: async (message) => {
-        const linkedOnSend = isOn && message.conversationId === TIMELINE_CHAT_ID;
-        if (!linkedOnSend) await repository.linkMessage(message);
+        if (message.conversationId !== TIMELINE_CHAT_ID) await repository.linkMessage(message);
       },
     }),
-    history: isOn ? createChatHistoryGuard(ports, sender, workouts) : undefined,
+    history: createChatHistoryGuard(ports, sender, workouts),
     recheck: () => recheck(),
     open(chatPorts: DesktopChatPorts, failed: (error: unknown) => void): DesktopChat {
       opened = chatPorts;

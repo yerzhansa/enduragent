@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatAction } from "@enduragent/coach-contract";
 import type { ModelTransportRequest } from "@enduragent/engine";
@@ -61,7 +59,7 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
     return held.calendar;
   };
   const open = async (intervalsKey = "made-up-key", athleteData = {}) => {
-    home = await openOldDesktopHome("reply-running", "1", {
+    home = await openOldDesktopHome("reply-running", {
       intervalsKey,
       athleteData,
       reply: (request) => reply(request),
@@ -188,15 +186,5 @@ describe("the workout tools of the desktop Chat and the desktop Telegram bot", (
       state: { kind: "ready", note: "none" },
       workouts: [{ change: "create", delivery: "not-tried", after: { name: "Easy ride" } }],
     });
-  });
-
-  it("with the switch off, the coach process opens no workout set", async () => {
-    reply = async () => "Ride easy.";
-    home = await openOldDesktopHome("reply-running", "0", {
-      intervalsKey: "made-up-key",
-      reply: (request) => reply(request),
-    });
-    await home.coach.engine.chat({ chatId: "desktop", message: "Hello" });
-    expect(existsSync(join(home.home.root, "workout-change-sets"))).toBe(false);
   });
 });

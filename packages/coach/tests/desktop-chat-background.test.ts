@@ -23,7 +23,7 @@ describe("cards that no window asked for, in the real coach process", () => {
   };
 
   it("a card that a background job writes after a sync shows within 2 seconds, without a tick", async () => {
-    home = await openOldDesktopHome("waiting", "1", { backgroundJobs: true });
+    home = await openOldDesktopHome("waiting", { backgroundJobs: true });
     const { events, changes } = changesOf(home);
     await expect.poll(() => events.length, WITHIN).toBeGreaterThan(0);
     const before = changes().length;
@@ -60,7 +60,7 @@ describe("cards that no window asked for, in the real coach process", () => {
         );
       return "The questions are open.";
     };
-    home = await openOldDesktopHome("reply-running", "1", { reply });
+    home = await openOldDesktopHome("reply-running", { reply });
     const { events, changes } = changesOf(home);
     sent = changes;
     await expect.poll(() => events.length, WITHIN).toBeGreaterThan(0);

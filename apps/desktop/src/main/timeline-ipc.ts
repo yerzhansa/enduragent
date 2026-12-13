@@ -9,10 +9,6 @@ import {
   DeleteConversationHistoryRpcResultSchema,
   GetTimelinePageRpcParamsSchema,
   GetTimelinePageRpcResultSchema,
-  ListTimelineDaysRpcParamsSchema,
-  ListTimelineDaysRpcResultSchema,
-  SearchTimelineRpcParamsSchema,
-  SearchTimelineRpcResultSchema,
   type CoachTimelineOperations,
 } from "@enduragent/coach-contract";
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from "electron";
@@ -23,13 +19,14 @@ import {
   DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
   DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
   DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
-  DESKTOP_SEARCH_TIMELINE_CHANNEL,
-  DESKTOP_TIMELINE_DAYS_CHANNEL,
   DESKTOP_TIMELINE_PAGE_CHANNEL,
 } from "./constants.js";
 import { isTrustedConnectionRequest } from "./security.js";
 
-export type DesktopTimelineClient = CoachTimelineOperations;
+export type DesktopTimelineClient = Omit<
+  CoachTimelineOperations,
+  "searchTimeline" | "listTimelineDays"
+>;
 
 export function createConnectionTimelineClient(
   connection: Readonly<{
@@ -61,8 +58,6 @@ export function createConnectionTimelineClient(
       call((client) => client.call("getConversationMigration", request)),
     retryConversationMigration: (request) =>
       call((client) => client.call("retryConversationMigration", request)),
-    searchTimeline: (request) => call((client) => client.call("searchTimeline", request)),
-    listTimelineDays: (request) => call((client) => client.call("listTimelineDays", request)),
     answerCoachCard: (request) => call((client) => client.call("answerCoachCard", request)),
   };
 }
@@ -147,26 +142,6 @@ export function installDesktopTimelineIpc(input: {
         ConversationMigrationRpcResultSchema,
         (request) => input.run((client) => client.retryConversationMigration(request)),
         0,
-      ),
-    ],
-    [
-      DESKTOP_SEARCH_TIMELINE_CHANNEL,
-      timelineHandler(
-        input.currentWindow,
-        SearchTimelineRpcParamsSchema,
-        SearchTimelineRpcResultSchema,
-        (request) => input.run((client) => client.searchTimeline(request)),
-        1,
-      ),
-    ],
-    [
-      DESKTOP_TIMELINE_DAYS_CHANNEL,
-      timelineHandler(
-        input.currentWindow,
-        ListTimelineDaysRpcParamsSchema,
-        ListTimelineDaysRpcResultSchema,
-        (request) => input.run((client) => client.listTimelineDays(request)),
-        1,
       ),
     ],
     [

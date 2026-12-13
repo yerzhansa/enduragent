@@ -12,7 +12,6 @@ let stopPressed = false;
 
 const test = realCoachAppTest({
   timezone: "UTC",
-  newChat: true,
   reply: (body) => {
     if (body.includes(FOLLOW_UP)) return FOLLOW_UP_REPLY;
     if (body.includes(QUESTION)) {

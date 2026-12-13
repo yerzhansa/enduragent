@@ -31,7 +31,6 @@ async function expectWaiting({ log, athleteMessages }: NewChatPage, text: string
 }
 
 test.describe("Waiting messages with no AI (ADR-0095 Slice 3)", () => {
-  test.use({ newChat: true });
 
   test("a message sent with no AI waits and sends once on connect", async ({ openOnCoach }) => {
     const { page, modelRequests, usageEvents } = openOnCoach;
@@ -150,7 +149,6 @@ async function expectSignInChoice(page: Page, text: string): Promise<void> {
 }
 
 test.describe("The sign-in from a waiting message", () => {
-  test.use({ newChat: true });
 
   test("a sign-in started from the reply replaces its AI buttons until cancelled", async ({
     openOnCoach,

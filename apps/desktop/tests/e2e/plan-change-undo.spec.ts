@@ -81,7 +81,7 @@ async function launch(
     await chat.showPlan();
     fixture = await launchDesktopFixture({
       script: chat.wrap(backend.script),
-      newChat: chat.feed,
+      chatFeed: chat.feed,
       token,
       width: appearance.width,
       height: 820,

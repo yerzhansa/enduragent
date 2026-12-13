@@ -1,6 +1,5 @@
 import { flushSync } from "react-dom";
 import { refreshOpenCalendarPage, startCalendarPages } from "./page-wiring";
-import { startOldChat } from "./chat/wiring";
 import { startCoachChat } from "./coach-chat/wiring";
 import { createConversationHistoryController } from "./settings/conversation-history-controller";
 import { createDesktopCoachClientProvider } from "./coach-client";
@@ -128,7 +127,6 @@ export function bootRenderer(): Disposer {
     refreshTrainingContext: async () => {
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
       refreshOpenCalendarPage(store);
-      chat.synced?.();
     },
     intervalsSignInSaved: () =>
       store.getState().onboarding.wizard.credentialStatus["intervals-icu"] === "configured",
@@ -153,8 +151,7 @@ export function bootRenderer(): Disposer {
     publish: (next) => store.getState().patchSettings({ spend: next }),
   });
   const spendController = createSpendMeterController({ clients, view: spendAdapter.view });
-  const startChat = platform.newChat === true ? startCoachChat : startOldChat;
-  const chat = startChat({
+  const chat = startCoachChat({
     store,
     clients,
     refreshTraining: async () => {
@@ -162,7 +159,6 @@ export function bootRenderer(): Disposer {
     },
     refreshPlan: () => planController.refresh(true),
     refreshSpend: () => spendController.refresh(),
-    retryFirstSync: () => void firstSyncController.retry(),
   });
   let erasesEverything = false;
   const conversationHistory = createConversationHistoryController({
@@ -173,7 +169,7 @@ export function bootRenderer(): Disposer {
     },
     afterErase: async () => {
       if (erasesEverything) store.getState().forgetCoachSetupReceipts();
-      await Promise.all([chat.historyErased?.(), planController.refresh(true)]);
+      await planController.refresh(true);
     },
     publish: (next) => store.getState().setConversationHistory(next),
     shown: () => store.getState().activeView === "settings",
@@ -289,7 +285,6 @@ export function bootRenderer(): Disposer {
     load: () => window.enduragentAuth.llmConfiguration(),
     apply: (selection) => window.enduragentAuth.applyLlmSelection(selection),
     onSaved: () => {
-      chat.modelChanged?.();
       void onboarding.refresh(false);
     },
     openSetup: openSetupFromSettings,

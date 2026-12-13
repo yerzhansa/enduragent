@@ -97,7 +97,6 @@ async function openApiKeySettings(page: Page): Promise<Locator> {
 }
 
 test.describe("Key failure notices (ADR-0095 Slice 4)", () => {
-  test.use({ newChat: true });
 
   test("a rejected key keeps the message waiting across a coach restart and sends it once after Edit key", async ({
     openOnCoach,
@@ -172,7 +171,7 @@ test.describe("Key failure notices (ADR-0095 Slice 4)", () => {
 });
 
 test.describe("Key failure notices: OpenAI billing", () => {
-  test.use({ newChat: true, coachLlm: { provider: "openai", model: PROVIDERS.openai.model } });
+  test.use({ coachLlm: { provider: "openai", model: PROVIDERS.openai.model } });
 
   test("Add API credit opens OpenAI billing, and coming back checks the message again", async ({
     openOnCoach,
@@ -202,7 +201,6 @@ test.describe("Key failure notices: OpenAI billing", () => {
 
 test.describe("Key failure notices: Anthropic billing", () => {
   test.use({
-    newChat: true,
     coachLlm: { provider: "anthropic", model: PROVIDERS.anthropic.model },
   });
 
@@ -233,7 +231,6 @@ test.describe("Key failure notices: Anthropic billing", () => {
 
 test.describe("Key failure notices: OpenRouter billing with an unreadable credit status", () => {
   test.use({
-    newChat: true,
     coachLlm: { provider: "openrouter", model: PROVIDERS.openrouter.model },
     openRouterCredit: "unknown",
   });
@@ -261,7 +258,6 @@ test.describe("Key failure notices: OpenRouter billing with an unreadable credit
 });
 
 test.describe("The sign-in from the key notice", () => {
-  test.use({ newChat: true });
 
   test("a sign-in started from the key notice shows its progress in the reply", async ({
     openOnCoach,

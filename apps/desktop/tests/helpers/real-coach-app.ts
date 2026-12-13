@@ -1,24 +1,15 @@
-import { copyFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import {
-  coachSetupCard,
-  connectApiKeyForNewChat,
-  connectApiKeyInCoach,
-  expectOpenOnCoach,
-  onboardWithApiKeyAndRide,
-  type ApiKeyEntry,
-} from "./coach-setup.js";
+import { test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { connectApiKeyForNewChat, type ApiKeyEntry } from "./coach-setup.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
 import { recordScreencast } from "./screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 const desktopRoot = resolve(import.meta.dirname, "../..");
-const repoRoot = resolve(desktopRoot, "../..");
-const RIDE = join(repoRoot, "packages/kernel-node/tests/fixtures/ingest/fallback-cycling.gpx");
 const DEEPSEEK_KEY = `sk-${"0".repeat(32)}`;
 
 export interface ModelRequest {
@@ -195,7 +186,6 @@ export interface RealCoachApp {
 
 export interface RealCoachAppOptions {
   readonly timezone: string;
-  readonly newChat?: true;
   readonly reply: (body: string) => StubReply;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
   readonly launch?: () => {
@@ -205,30 +195,6 @@ export interface RealCoachAppOptions {
 }
 
 const DEEPSEEK: ApiKeyEntry = { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY };
-
-async function onboard(page: Page, ride: string, newChat: boolean): Promise<void> {
-  if (newChat) await connectApiKeyForNewChat(page, DEEPSEEK);
-  else await onboardWithApiKeyAndRide(page, DEEPSEEK, ride);
-}
-
-async function reenterForgottenModelKey(page: Page, newChat: boolean): Promise<void> {
-  if (newChat) {
-    await connectApiKeyForNewChat(page, DEEPSEEK);
-    return;
-  }
-  await expectOpenOnCoach(page);
-  const card = coachSetupCard(page);
-  await expect(card.locator('[data-setup-row="ai"]')).toBeVisible({ timeout: 45_000 });
-  await expect(
-    card.locator('[data-setup-row="training"]'),
-    "the saved rides survive the relaunch, so only the AI is asked for",
-  ).toHaveCount(0);
-  await connectApiKeyInCoach(page, DEEPSEEK);
-  await expect(card).toHaveCount(0);
-  const shell = page.locator("[data-shell]");
-  await expect(shell).toHaveAttribute("data-shell", "app");
-  await expect(shell).toHaveAttribute("data-view", "chat");
-}
 
 export async function sendToCoach(page: Page, text: string): Promise<void> {
   const box = page.getByLabel("Message your coach", { exact: true });
@@ -246,8 +212,6 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       const userData = join(scratch, "u");
       await mkdir(join(athleteHome, "config"), { recursive: true, mode: 0o700 });
       await mkdir(userData, { recursive: true, mode: 0o700 });
-      const ride = join(scratch, "first-ride.gpx");
-      await copyFile(RIDE, ride);
       const provider = new StubModelProvider(options.reply);
       const providerUrl = await provider.start();
       await writeFile(
@@ -270,7 +234,6 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
         { mode: 0o600 },
       );
       await options.prepareHome?.(athleteHome);
-      const newChat = options.newChat === true;
       const messages: string[] = [];
       let launches = 0;
       let page: Page | undefined;
@@ -292,7 +255,6 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
           cwd: desktopRoot,
           env: {
             ...isolatedEnvironment(athleteHome, userData, options.timezone),
-            ...(newChat ? { ENDURAGENT_NEW_CHAT: "1" } : {}),
             ...extra?.environment,
           },
           colorScheme: "light",
@@ -336,11 +298,11 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
           },
           athleteHome,
           provider,
-          onboard: () => onboard(first, ride, newChat),
+          onboard: () => connectApiKeyForNewChat(first, DEEPSEEK),
           relaunch: async () => {
             await close();
             const window = await launch();
-            await reenterForgottenModelKey(window, newChat);
+            await connectApiKeyForNewChat(window, DEEPSEEK);
             return window;
           },
         });

@@ -1,8 +1,6 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Suspense, useEffect, type ReactElement } from "react";
 import { useEnduragentStore } from "../state/store";
-import { rendererPlatformProjection } from "../platform-copy";
-import { ChatView as OldChatView } from "../ui/chat/ChatView";
 import { ChatView } from "../ui/coach-chat/ChatView";
 import { clearTrainingRestrictionFocusRequest } from "../ui/settings/restriction-focus";
 import { Sidebar } from "../ui/sidebar/Sidebar";
@@ -58,7 +56,7 @@ export function Shell(props: { readonly onReady: () => void }): ReactElement {
           <div className="flex min-h-0 min-w-0 flex-col">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               <div className={activeView === "chat" ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
-                {rendererPlatformProjection().newChat === true ? <ChatView /> : <OldChatView />}
+                <ChatView />
               </div>
               {VIEWS.filter(
                 (view) => view.id === activeView && view.page !== REACT_CHAT_REGION,

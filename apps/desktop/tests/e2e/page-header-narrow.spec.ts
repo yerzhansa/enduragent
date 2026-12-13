@@ -279,7 +279,7 @@ test.describe("One-row page headers in narrow windows", () => {
           return isoDay(today);
         },
         theme,
-        { newChat: createNewChatFeed() },
+        { chatFeed: createNewChatFeed() },
       );
       try {
         const { page, fixture } = scenario;

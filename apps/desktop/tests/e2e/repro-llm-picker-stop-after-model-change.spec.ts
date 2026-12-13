@@ -136,7 +136,6 @@ function isolatedEnvironment(athleteHome: string, userData: string): Record<stri
     ENDURAGENT_ACCEPTANCE_CREDENTIAL_BACKEND: "memory",
     ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1",
     ENDURAGENT_ACCEPTANCE_HIDDEN: "1",
-    ENDURAGENT_NEW_CHAT: "1",
     ENDURAGENT_NO_USAGE_PING: "1",
     LANG: "en_US.UTF-8",
     TZ: "UTC",

@@ -61,7 +61,6 @@ async function seedConversationBeforeResetHour(athleteHome: string): Promise<voi
 
 const test = realCoachAppTest({
   timezone: "UTC",
-  newChat: true,
   reply: () => REPLY_AFTER,
   prepareHome: seedConversationBeforeResetHour,
 });

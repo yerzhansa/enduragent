@@ -13,7 +13,7 @@ const REST = " for two hours, and that was right.";
 
 let answer: (body: string) => StubReply;
 
-const test = realCoachAppTest({ timezone: "UTC", newChat: true, reply: (body) => answer(body) });
+const test = realCoachAppTest({ timezone: "UTC", reply: (body) => answer(body) });
 
 test.beforeEach(() => {
   answer = () => "Noted.";

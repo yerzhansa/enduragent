@@ -80,13 +80,6 @@ const rpcDeadlineCases = [
     120_000,
   ],
   ["clearChatAttachmentDraft", { chatId: "desktop" }, 120_000],
-  ["enqueueChatMessage", { chatId: "chat-1", submissionId: "submission-1", text: "Hello" }, 30_000],
-  ["getChatQueue", { chatId: "chat-1" }, 30_000],
-  ["removeQueuedChatMessage", { chatId: "chat-1", queuedMessageId: "queued-1" }, 30_000],
-  ["resumeChatQueue", { chatId: "chat-1" }, 660_000],
-  ["runQueuedCommand", { chatId: "chat-1", queuedMessageId: "queued-1" }, 660_000],
-  ["retryQueuedTurn", { chatId: "chat-1", claimId: "claim-1" }, 660_000],
-  ["discardQueuedTurn", { chatId: "chat-1", claimId: "claim-1" }, 30_000],
   ["getCoachDecision", { chatId: "chat-1" }, 30_000],
   [
     "answerCoachDecision",

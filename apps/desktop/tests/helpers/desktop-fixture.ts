@@ -43,7 +43,7 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
-import type { NewChatFeed } from "./new-chat-feed.js";
+import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 export interface DesktopFixtureScript {
@@ -316,7 +316,7 @@ export async function launchDesktopFixture(input: {
   readonly seedConfig?: boolean;
   readonly sessionTimezonePinned?: false | "embedded" | "legacy";
   readonly extraEnv?: Readonly<Record<string, string>>;
-  readonly newChat?: NewChatFeed;
+  readonly chatFeed?: NewChatFeed;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
   readonly invocations?: InvocationCoordinator;
   readonly scratchRoot?: string;
@@ -768,7 +768,7 @@ export async function launchDesktopFixture(input: {
     athleteHome,
     owner: "unmanaged-foreground",
     invocations: input.invocations,
-    desktopChat: input.newChat?.chat,
+    desktopChat: (input.chatFeed ?? createNewChatFeed()).chat,
   });
   const binding = await lock.listener.bind({
     request: createHealthzRequestHandler({ appVersion: "0.0.1" }),
@@ -851,7 +851,6 @@ export async function launchDesktopFixture(input: {
     const exitOnParentStdinEof = input.applicationBundle === undefined;
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      ...(input.newChat === undefined ? {} : { ENDURAGENT_NEW_CHAT: "1" }),
       ...input.extraEnv,
       ENDURAGENT_HOME: athleteHome,
       ENDURAGENT_ACCEPTANCE_HIDDEN: input.hidden === false ? "0" : "1",

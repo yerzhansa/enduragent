@@ -23,7 +23,6 @@ let script: ScriptStep[] = [];
 
 const test = realCoachAppTest({
   timezone: "UTC",
-  newChat: true,
   reply: (body) => scripted(script)(body),
   prepareHome: async (home) => {
     calendar = new WorkoutCalendarFake();

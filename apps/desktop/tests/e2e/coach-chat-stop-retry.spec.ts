@@ -18,7 +18,7 @@ const WAITS = "Sends after you retry or discard the earlier message.";
 
 let answer: (body: string) => StubReply;
 
-const test = realCoachAppTest({ timezone: "UTC", newChat: true, reply: (body) => answer(body) });
+const test = realCoachAppTest({ timezone: "UTC", reply: (body) => answer(body) });
 
 test.beforeEach(() => {
   answer = () => ({ stallAfter: WRITTEN });

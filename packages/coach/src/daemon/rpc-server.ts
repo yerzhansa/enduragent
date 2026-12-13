@@ -67,7 +67,7 @@ import {
   changesComposer,
   chatWatchNotification,
   isChatRpcMethod,
-  refusedByChatSwitch,
+  refusedForDesktopChat,
   turnEventNotification,
   type ChatTurnForwarder,
 } from "./chat-rpc.js";
@@ -527,7 +527,6 @@ function sameToken(received: string, expected: string): boolean {
 
 const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   ...CHAT_FEED_RPC_METHOD_NAMES,
-  "chat",
   "stopChat",
   "getChatAttachmentComposer",
   "saveChatAttachmentDraftText",
@@ -535,17 +534,6 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
   "clearChatAttachmentDraft",
-  "enqueueChatMessage",
-  "getChatQueue",
-  "removeQueuedChatMessage",
-  "resumeChatQueue",
-  "runQueuedCommand",
-  "retryQueuedTurn",
-  "discardQueuedTurn",
-  "getCoachDecision",
-  "answerCoachDecision",
-  "skipCoachDecision",
-  "resumeCoachDecision",
   ...COACH_TIMELINE_RPC_METHOD_NAMES,
   "getAthleteState",
   "getPlanningReadModel",
@@ -577,19 +565,8 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "plan_creation.activate",
 ]);
 
-const PLAN_CHAT_RENDERER_METHODS = new Set<CoachRpcMethodName>([
-  "stopChat",
-  "enqueueChatMessage",
-  "getChatQueue",
-  "removeQueuedChatMessage",
-  "resumeChatQueue",
-  "runQueuedCommand",
-  "retryQueuedTurn",
-]);
-
-function rendererChatIdAllowed(method: CoachRpcMethodName, chatId: string): boolean {
-  if (chatId === "desktop") return true;
-  return PLAN_CHAT_RENDERER_METHODS.has(method) && /^plan:[0-9A-HJKMNP-TV-Z]{26}$/u.test(chatId);
+function rendererChatIdAllowed(chatId: string): boolean {
+  return chatId === "desktop";
 }
 
 function generateRendererCapability(
@@ -931,7 +908,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       void enqueueSerialized(state, ordinaryError(generic.data.id, -32602, "Invalid params"));
       return;
     }
-    if (refusedByChatSwitch(registry.wireName, params.data, input.desktopChat !== undefined)) {
+    if (refusedForDesktopChat(registry.wireName, params.data)) {
       void enqueueSerialized(state, ordinaryError(generic.data.id, -32601, "Method not found"));
       return;
     }
@@ -947,7 +924,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
         ((generic.data.method === "admitChatAttachment" ||
           generic.data.method === "admitPastedChatAttachment") &&
           chatId !== "desktop") ||
-        (state.authority === "renderer" && !rendererChatIdAllowed(generic.data.method, chatId))
+        (state.authority === "renderer" && !rendererChatIdAllowed(chatId))
       ) {
         void enqueueSerialized(state, ordinaryError(generic.data.id, -32602, "Invalid params"));
         return;

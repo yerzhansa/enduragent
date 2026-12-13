@@ -35,7 +35,7 @@ export async function launchNewChatFlow(
   prepare: (backend: PlanCreationBackend, databasePath: string) => Promise<void> = async () =>
     undefined,
   extraEnv?: Readonly<Record<string, string>>,
-  options: Omit<LaunchOptions, "newChat"> = {},
+  options: Omit<LaunchOptions, "chatFeed"> = {},
 ): Promise<NewChatFlow> {
   const feed = createNewChatFeed({ today: TODAY });
   let backend: PlanCreationBackend | undefined;
@@ -59,7 +59,7 @@ export async function launchNewChatFlow(
       await showPlan();
     },
     extraEnv,
-    { ...options, newChat: followed },
+    { ...options, chatFeed: followed },
   );
   return Object.assign(scenario, { feed, showPlan });
 }

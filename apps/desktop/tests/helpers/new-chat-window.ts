@@ -56,7 +56,7 @@ export function newChatWindows(): NewChatWindows {
           },
         },
         token,
-        newChat: feed,
+        chatFeed: feed,
       });
       fixtures.push(fixture);
       const reducedMotion = options.reducedMotion ? "reduce" : "no-preference";

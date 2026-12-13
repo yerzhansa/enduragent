@@ -42,7 +42,7 @@ async function launch(playwright: Parameters<Parameters<typeof test>[2]>[0]["pla
     await chat.showPlan();
     fixture = await launchDesktopFixture({
       script: chat.wrap(backend.script),
-      newChat: chat.feed,
+      chatFeed: chat.feed,
       token,
       width: 1180,
       height: 820,

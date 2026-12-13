@@ -65,7 +65,7 @@ async function launchChat(
       return TODAY;
     },
     "light",
-    { newChat: feed, lightPlanList: true },
+    { chatFeed: feed, lightPlanList: true },
   );
   if (plan === null) throw new TypeError("The Chat Plan was not read");
   await expect(newChatPage(scenario.page).log).toBeVisible();
@@ -431,7 +431,7 @@ test("the Chat header's Open Calendar opens the Calendar on this week and closes
       return TODAY;
     },
     "light",
-    { newChat: feed },
+    { chatFeed: feed },
   );
   try {
     const { page, backend } = scenario;

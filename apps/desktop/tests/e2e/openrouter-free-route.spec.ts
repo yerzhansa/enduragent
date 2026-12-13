@@ -127,7 +127,6 @@ async function useFreeModel(page: Page, requests: readonly ModelRequest[]): Prom
 
 test.describe("OpenRouter free route: never-paid account (ADR-0095 Slice 5)", () => {
   test.use({
-    newChat: true,
     coachLlm: { provider: "openrouter", model: PAID_MODEL },
     openRouterCredit: "never-paid",
   });
@@ -229,7 +228,6 @@ test.describe("OpenRouter free route: never-paid account (ADR-0095 Slice 5)", ()
 
 test.describe("OpenRouter free route: paid account that ran out (ADR-0095 Slice 5)", () => {
   test.use({
-    newChat: true,
     coachLlm: { provider: "openrouter", model: PAID_MODEL },
     openRouterCredit: "paid",
   });

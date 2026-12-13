@@ -44,13 +44,12 @@ async function checkPlanChange({ options }: Request, messages = 1): Promise<Plan
 
 async function coachWithPlan(
   answer: (request: Request) => Promise<unknown>,
-  newChat = "1",
   runCheck: (check: () => Promise<PlanChangeCheckResult>) => Promise<PlanChangeCheckResult> = (
     check,
   ) => check(),
 ) {
   const results: PlanChangeCheckResult[] = [];
-  const old = await openOldDesktopHome("plan-check", newChat, {
+  const old = await openOldDesktopHome("plan-check", {
     reply: async (request) => {
       if (request.options.caller === "intent-translation")
         return JSON.stringify(await answer(request));
@@ -79,7 +78,6 @@ async function coachWithPlan(
   const restart = async () => {
     await old.quit();
     const coach = await openCoach(old.home, async () => "Hello.", {
-      env: { ENDURAGENT_NEW_CHAT: "1" },
       now: () => Date.parse("1998-03-03T11:00:00.000Z"),
     });
     const desktop = coach.desktopChat?.({
@@ -135,7 +133,6 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
     const beforeCheck = held();
     const coach = await coachWithPlan(
       async () => SHORTER,
-      "1",
       async (check) => {
         beforeCheck.entered();
         await beforeCheck.released;
@@ -169,7 +166,6 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
         await check.released;
         return SHORTER;
       },
-      "1",
       async (run) => {
         run().catch(() => undefined);
         await check.reached;
@@ -185,7 +181,7 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
   });
 
   it("after a restart, the answer to a question is checked with the request, in the athlete's words", async () => {
-    const old = await openOldDesktopHome("plan-check", "1", {
+    const old = await openOldDesktopHome("plan-check", {
       reply: async () => "How long should the longest ride be?",
     });
     onTestFinished(old.close);
@@ -203,7 +199,6 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
       return "I looked at your Plan.";
     };
     const coach = await openCoach(old.home, reply, {
-      env: { ENDURAGENT_NEW_CHAT: "1" },
       now: () => Date.parse("1998-03-03T11:00:00.000Z"),
     });
     const desktop = coach.desktopChat?.({
@@ -247,16 +242,6 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
     await coach.talk("Keep every ride under half an hour").reply;
     expect(coach.results).toMatchObject([{ status: "card" }]);
     expect((await coach.state()).plan?.pending).toHaveLength(1);
-  });
-
-  it("with the switch off, the window starts the check after the reply, as today", async () => {
-    const coach = await coachWithPlan(async () => SHORTER, "0");
-    const turn = coach.talk("Keep every ride under half an hour");
-    await turn.reply;
-
-    expect(coach.results).toEqual([{ status: "requested" }]);
-    expect(turn.events).toContain("plan-change-requested");
-    expect((await coach.coach.operations["plan.list"]?.({}))?.changes).toEqual([]);
   });
 });
 

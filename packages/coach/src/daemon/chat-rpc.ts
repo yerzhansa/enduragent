@@ -1,6 +1,5 @@
 import {
   CHAT_DECISION_RPC_METHOD_NAMES,
-  CHAT_QUEUE_RPC_METHOD_NAMES,
   CHAT_TURN_RPC_METHOD_NAMES,
   CHAT_WATCH_NOTIFICATION_METHOD,
   COACH_RPC_METHOD_REGISTRY,
@@ -29,7 +28,6 @@ export const CHAT_ATTACHMENT_RPC_METHOD_NAMES = [
 
 export type ChatRpcMethod =
   | "stopChat"
-  | (typeof CHAT_QUEUE_RPC_METHOD_NAMES)[number]
   | (typeof CHAT_DECISION_RPC_METHOD_NAMES)[number]
   | (typeof CHAT_ATTACHMENT_RPC_METHOD_NAMES)[number];
 
@@ -37,21 +35,18 @@ type ChatTurnRpcMethod = "chat" | (typeof CHAT_TURN_RPC_METHOD_NAMES)[number];
 
 export type ChatTurnForwarder = (method: ChatTurnRpcMethod, event: TurnEvent) => void;
 
-const OLD_DESKTOP_METHODS: ReadonlySet<string> = new Set([
+const DESKTOP_CHAT_OWNED: ReadonlySet<string> = new Set([
   "chat",
-  ...CHAT_QUEUE_RPC_METHOD_NAMES,
   ...CHAT_DECISION_RPC_METHOD_NAMES,
 ]);
 
-export function refusedByChatSwitch(method: string, params: object, newChat: boolean): boolean {
-  if (method === "chat.watch" || method === "chat.act") return !newChat;
-  const desktop = "chatId" in params && params.chatId === "desktop";
-  return newChat && desktop && OLD_DESKTOP_METHODS.has(method);
+// C-001: the Chat module owns the desktop conversation, so only chat.watch and chat.act reach it.
+export function refusedForDesktopChat(method: string, params: object): boolean {
+  return "chatId" in params && params.chatId === "desktop" && DESKTOP_CHAT_OWNED.has(method);
 }
 
 const CHAT_RPC_METHODS: ReadonlySet<string> = new Set([
   "stopChat",
-  ...CHAT_QUEUE_RPC_METHOD_NAMES,
   ...CHAT_DECISION_RPC_METHOD_NAMES,
   ...CHAT_ATTACHMENT_RPC_METHOD_NAMES,
 ]);
@@ -107,15 +102,6 @@ export async function callChatMethod(
   switch (method) {
     case "stopChat":
       return engine.stopChat?.(registry.stopChat.requestSchema.parse(params)) ?? { stopped: false };
-    case "enqueueChatMessage":
-    case "getChatQueue":
-    case "removeQueuedChatMessage":
-    case "discardQueuedTurn":
-      required(engine[method], QUEUE_UNAVAILABLE);
-      return engine[method]?.(registry[method].requestSchema.parse(params) as never);
-    case "resumeChatQueue":
-    case "runQueuedCommand":
-    case "retryQueuedTurn":
     case "answerCoachDecision":
     case "resumeCoachDecision":
       required(engine[method], QUEUE_UNAVAILABLE);

@@ -90,11 +90,9 @@ import {
 import {
   CHAT_DECISION_RPC_METHOD_NAMES,
   CHAT_FEED_RPC_METHOD_NAMES,
-  CHAT_QUEUE_RPC_METHOD_NAMES,
   CHAT_TURN_RPC_METHOD_NAMES,
   chatDecisionRpcRegistry,
   chatFeedRpcRegistry,
-  chatQueueRpcRegistry,
   type ChatDecisionOperations,
   type ChatFeedOperations,
 } from "./chat-rpc.js";
@@ -242,7 +240,6 @@ export const COACH_RPC_METHOD_NAMES = [
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
   "clearChatAttachmentDraft",
-  ...CHAT_QUEUE_RPC_METHOD_NAMES,
   "resetSession",
   "hasSession",
   ...CHAT_DECISION_RPC_METHOD_NAMES,
@@ -1016,9 +1013,6 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: ClearChatAttachmentDraftRequestSchema,
     })
     .strict(),
-  ...CHAT_QUEUE_RPC_METHOD_NAMES.map((method) =>
-    requestEnvelope(method, chatQueueRpcRegistry(z.never(), z.never())[method].requestSchema),
-  ),
   ...CHAT_DECISION_RPC_METHOD_NAMES.map((method) =>
     requestEnvelope(method, chatDecisionRpcRegistry(z.never(), z.never())[method].requestSchema),
   ),
@@ -1486,7 +1480,6 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: ChatAttachmentComposerReadModelSchema,
     eventSchema: NoRpcEventSchema,
   },
-  ...chatQueueRpcRegistry(TurnEventSchema, NoRpcEventSchema),
   resetSession: {
     wireName: "resetSession",
     requestSchema: ResetSessionRequestSchema,

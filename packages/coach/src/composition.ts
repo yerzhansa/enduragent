@@ -144,13 +144,12 @@ import {
 } from "./store-runtime.js";
 import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
 import { openCoachTimeline } from "./coach-timeline/wiring.js";
-import { newChatOn } from "./desktop-chat/new-chat-switch.js";
 import type { DesktopChatHost } from "./desktop-chat/ports.js";
 import {
   attachmentsOfMessage,
   chatComposerOperations,
   createChatAttachmentTurns,
-  createNewChat,
+  createChatWiring,
   signalledPlanCreation,
   type DesktopChat,
 } from "./desktop-chat/wire.js";
@@ -512,10 +511,10 @@ export async function createLocalCoachComposition(
   });
   let planningTranslator: IntentTranslationPort = { translateIntent: async () => null };
   let planningLanguage: (text: string) => Promise<string> = async () => "en";
-  const newChat = createNewChat(input.env, input.home.root);
+  const chatWiring = createChatWiring(input.home.root);
   const planCreationOperations = composePlanCreation({
     store: input.context.store,
-    lightPlanList: newChatOn(input.env),
+    lightPlanList: true,
     home: input.home,
     identity: planningIdentity,
     eventSources,
@@ -750,7 +749,7 @@ export async function createLocalCoachComposition(
       now,
     });
     const activityAttachmentOperations = createActivityAttachmentOperations({
-      repository: newChat.attachmentsOfTurns(attachmentRepository),
+      repository: chatWiring.attachmentsOfTurns(attachmentRepository),
       reader: createManagedActivityReader({
         objects: attachmentObjects,
         limits: {
@@ -957,8 +956,8 @@ export async function createLocalCoachComposition(
       withChatStore: (work) => reconfigurable.withChatStore(work),
       planningCleanup: () => cleanupPlanningRequestSources,
       onMigrated: () => proactive.start(),
-      changed: newChat.signals.changed,
-      chat: newChat.history,
+      changed: chatWiring.signals.changed,
+      chat: chatWiring.history,
       attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
       root: input.home.root,
       platform: dependencies.platform,
@@ -1012,7 +1011,7 @@ export async function createLocalCoachComposition(
             });
       const confirmations = new ConfirmationGate(now);
       const ports: EngineHostPorts = {
-        ...newChat.enginePorts,
+        ...chatWiring.enginePorts,
         language: { resolveFor: ({ athleteText }) => coachLanguage.resolveFor({ athleteText }) },
         config: projectedConfig,
         memory,
@@ -1027,7 +1026,7 @@ export async function createLocalCoachComposition(
         conversationSearch: timeline.conversationSearch,
         planCreation: signalledPlanCreation(
           desktop.planCreationPort(planCreationOperations, randomUUID),
-          newChat.signals,
+          chatWiring.signals,
         ),
         secrets: { resolve: resolveSecretRef },
         platform: {
@@ -1316,7 +1315,7 @@ export async function createLocalCoachComposition(
         changesNothing ? "wait" : "refuse",
       );
       if (replacement === "busy-replying") return "busy-replying";
-      if (request.llm !== undefined) newChat.recheck();
+      if (request.llm !== undefined) chatWiring.recheck();
       if (request.intervals !== undefined && candidate.intervals.apiKey.length > 0) {
         if (initialRefreshStarted && initialRefreshConfigCaptured && intervalsOwnerReady) {
           ensureSchedulerStarted();
@@ -1599,37 +1598,35 @@ export async function createLocalCoachComposition(
       engine: reconfigurable.engine,
       operations,
       spendMeter: reconfigurable.spendMeter,
-      desktopChat: newChatOn(input.env)
-        ? (host) =>
-            newChat.open(
-              {
-                ...host,
-                store: input.context.store,
-                timeline: timeline.repository,
-                conversation: timeline.conversation,
-                cards: timeline.cards,
-                migration: () => timeline.operations.getConversationMigration({}),
-                bundle: reconfigurable.current,
-                engine: reconfigurable.engine,
-                aiAccess: () =>
-                  runtimeAiAccess(
-                    input.home.configDir,
-                    routedRuntimeConfig(approvedConfig(), openRouterFreeRoute),
-                  ),
-                intervals: intervalsClient,
-                accountId: () => approvedConfig().intervals.athleteId,
-                plans: () => planCreationOperations["plan.list"]({}),
-                planChangeInReply: createPlanChangePreview(planChangeInput),
-                composer: (signal) => attachmentComposerOperations.read("desktop", signal),
-                attachments: (id) => attachmentsOfMessage(attachmentRepository, id),
-                linkAttachments: chatAttachmentTurns.acceptQueuedMessage,
-                signals: newChat.signals,
-                timezone: () => activeTimezone,
-                now,
-              },
-              (error) => logger.warn("desktop_chat_read_failed", error),
-            )
-        : undefined,
+      desktopChat: (host) =>
+        chatWiring.open(
+          {
+            ...host,
+            store: input.context.store,
+            timeline: timeline.repository,
+            conversation: timeline.conversation,
+            cards: timeline.cards,
+            migration: () => timeline.operations.getConversationMigration({}),
+            bundle: reconfigurable.current,
+            engine: reconfigurable.engine,
+            aiAccess: () =>
+              runtimeAiAccess(
+                input.home.configDir,
+                routedRuntimeConfig(approvedConfig(), openRouterFreeRoute),
+              ),
+            intervals: intervalsClient,
+            accountId: () => approvedConfig().intervals.athleteId,
+            plans: () => planCreationOperations["plan.list"]({}),
+            planChangeInReply: createPlanChangePreview(planChangeInput),
+            composer: (signal) => attachmentComposerOperations.read("desktop", signal),
+            attachments: (id) => attachmentsOfMessage(attachmentRepository, id),
+            linkAttachments: chatAttachmentTurns.acceptQueuedMessage,
+            signals: chatWiring.signals,
+            timezone: () => activeTimezone,
+            now,
+          },
+          (error) => logger.warn("desktop_chat_read_failed", error),
+        ),
       confirmations: reconfigurable.confirmations,
       startInitialRefresh,
       close() {

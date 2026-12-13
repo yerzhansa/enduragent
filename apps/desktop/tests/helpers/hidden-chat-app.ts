@@ -133,7 +133,7 @@ export async function openHiddenChatApp(input: {
   readonly testInfo: TestInfo;
   readonly script: DesktopFixtureScript;
   readonly token: string;
-  readonly newChat?: NewChatFeed;
+  readonly chatFeed?: NewChatFeed;
   readonly launch?: Partial<Parameters<typeof launchDesktopFixture>[0]>;
 }): Promise<HiddenChatApp> {
   const fixture = await launchDesktopFixture({
@@ -145,7 +145,7 @@ export async function openHiddenChatApp(input: {
     reducedMotion: true,
     hidden: true,
     routeChatAttachmentComposer: true,
-    ...(input.newChat === undefined ? {} : { newChat: input.newChat }),
+    ...(input.chatFeed === undefined ? {} : { chatFeed: input.chatFeed }),
     extraEnv: { ENDURAGENT_ACCEPTANCE_HIDDEN: "1", LANG: "en_US.UTF-8", TZ: "UTC" },
     ...input.launch,
   });
@@ -197,7 +197,7 @@ export function openFakeCoachChat(input: {
     playwright,
     testInfo,
     token: "new-chat-with-a-fake-coach-0123456789012345",
-    newChat: feed,
+    chatFeed: feed,
     script: {
       async onRequest(value) {
         const request = value as ChatRpcRequest;

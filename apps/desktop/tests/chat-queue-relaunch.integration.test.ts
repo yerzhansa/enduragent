@@ -54,7 +54,7 @@ async function launch(feed: NewChatFeed, beforeAnswer: (method: string) => void 
       },
     },
     token,
-    newChat: feed,
+    chatFeed: feed,
     width: 1180,
     height: 820,
     colorScheme: "light",

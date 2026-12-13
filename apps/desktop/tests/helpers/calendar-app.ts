@@ -77,7 +77,7 @@ export async function launch(
     readonly turnStartDelayMs?: number;
     readonly proactiveCards?: boolean;
     readonly calendarConnected?: boolean;
-    readonly newChat?: NewChatFeed;
+    readonly chatFeed?: NewChatFeed;
     readonly lightPlanList?: boolean;
   } = {},
 ): Promise<Scenario> {
@@ -109,7 +109,7 @@ export async function launch(
       hidden: true,
       routeChatAttachmentComposer: true,
       ...(options.extraEnv === undefined ? {} : { extraEnv: options.extraEnv }),
-      ...(options.newChat === undefined ? {} : { newChat: options.newChat }),
+      ...(options.chatFeed === undefined ? {} : { chatFeed: options.chatFeed }),
     });
     return {
       calendar,

@@ -160,16 +160,14 @@ describe("the light plan.list", () => {
     expect(JSON.parse(sent).params.event.change).toStrictEqual(change);
   });
 
-  it.each([
-    ["0", ["changes"]],
-    ["1", ["changes", "decided"]],
-  ])("with the switch at %s, the coach process answers with %j", async (newChat, parts) => {
-    const old = await openOldDesktopHome("waiting", newChat);
+  it("the coach process answers plan.list with the waiting changes and the decided ones", async () => {
+    const old = await openOldDesktopHome("waiting");
     onTestFinished(old.close);
     const list = await old.coach.operations["plan.list"]?.({});
-    expect(Object.keys(list ?? {}).filter((key) => ["changes", "decided"].includes(key))).toEqual(
-      parts,
-    );
+    expect(Object.keys(list ?? {}).filter((key) => ["changes", "decided"].includes(key))).toEqual([
+      "changes",
+      "decided",
+    ]);
     expect(list?.changes).toMatchObject([{ status: "pending", diff: expect.any(Array) }]);
   });
 });

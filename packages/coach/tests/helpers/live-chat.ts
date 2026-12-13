@@ -110,7 +110,6 @@ export async function liveChat(
         return ai.reply(request);
       },
       {
-        env: { ENDURAGENT_NEW_CHAT: "1" },
         now: () => Date.now(),
         llm,
         onPorts: (given) => (ports = given),

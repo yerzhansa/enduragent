@@ -917,19 +917,6 @@ describe("coach request and event projection", () => {
       selectChatAttachmentWorkout: async () =>
         fake.getChatAttachmentComposer!({ chatId: "desktop" }),
       clearChatAttachmentDraft: async () => fake.getChatAttachmentComposer!({ chatId: "desktop" }),
-      enqueueChatMessage: async () => ({ schemaVersion: 1, revision: 1, items: [] }),
-      getChatQueue: async () => ({ schemaVersion: 1, revision: 1, items: [] }),
-      removeQueuedChatMessage: async () => ({ schemaVersion: 1, revision: 2, items: [] }),
-      resumeChatQueue: async () => ({
-        snapshot: { schemaVersion: 1, revision: 2, items: [] },
-      }),
-      runQueuedCommand: async () => ({
-        snapshot: { schemaVersion: 1, revision: 2, items: [] },
-      }),
-      retryQueuedTurn: async () => ({
-        snapshot: { schemaVersion: 1, revision: 2, items: [] },
-      }),
-      discardQueuedTurn: async () => ({ schemaVersion: 1, revision: 3, items: [] }),
       resetSession: async () => ({ memoryFlushed: true }),
       hasSession: async () => ({ hasSession: false }),
       getCoachDecision: async () => ({ decision: null }),

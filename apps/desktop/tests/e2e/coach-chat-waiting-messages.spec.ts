@@ -11,7 +11,7 @@ const WRITTEN = "Yesterday you rode easy";
 
 let answer: (body: string) => StubReply;
 
-const test = realCoachAppTest({ timezone: "UTC", newChat: true, reply: (body) => answer(body) });
+const test = realCoachAppTest({ timezone: "UTC", reply: (body) => answer(body) });
 
 test.beforeEach(() => {
   answer = () => ({ stallAfter: WRITTEN });

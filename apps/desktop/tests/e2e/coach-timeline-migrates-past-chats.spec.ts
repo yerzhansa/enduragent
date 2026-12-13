@@ -30,7 +30,6 @@ const ATHLETE_LINES = [
 
 const test = realCoachAppTest({
   timezone: "Europe/Madrid",
-  newChat: true,
   reply: (body) => (body.includes(QUESTION) ? REPLY : "null"),
   prepareHome: async (athleteHome) => {
     await seedThreeConversations(athleteHome);

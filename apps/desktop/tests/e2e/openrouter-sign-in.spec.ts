@@ -240,7 +240,7 @@ const test = base.extend<{ openRouterDesktop: OpenRouterDesktop }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
-        newChat: createNewChatFeed(),
+        chatFeed: createNewChatFeed(),
         token: TOKEN,
         width: 1180,
         height: 820,

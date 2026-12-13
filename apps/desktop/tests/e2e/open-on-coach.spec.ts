@@ -35,7 +35,6 @@ function repliesTo(requests: readonly ModelRequest[], text: string): number {
 }
 
 test.describe("Coach opens with no setup gate", () => {
-  test.use({ newChat: true });
 
   test("first launch lands in Coach with no gate", async ({ openOnCoach }) => {
     const { page } = openOnCoach;
@@ -129,7 +128,6 @@ test.describe("Coach opens with no setup gate", () => {
 });
 
 test.describe("Coach opens with no setup gate: rides chip", () => {
-  test.use({ newChat: true });
 
   test("disconnecting in Settings brings back only the missing row", async ({ openOnCoach }) => {
     const { page } = openOnCoach;

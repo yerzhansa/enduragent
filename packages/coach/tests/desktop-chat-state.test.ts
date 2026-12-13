@@ -1,4 +1,6 @@
+import { join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ChatStateSchema, type SpendSummary } from "@enduragent/coach-contract";
 import { createConversationStore, type ChatQueueRecord } from "@enduragent/core";
@@ -13,6 +15,7 @@ import {
 } from "./helpers/desktop-chat-ports.js";
 import { liveChat, NO_AI, refuses } from "./helpers/live-chat.js";
 import {
+  copyOldDesktopHome,
   firstState,
   OLD_DESKTOP_HOMES,
   openOldDesktopHome,
@@ -254,7 +257,7 @@ it("opens within 2 seconds when the AI provider does not say which files its mod
     });
   });
   onTestFinished(() => void vi.unstubAllGlobals());
-  const old = await openOldDesktopHome("reply-running", "1", {
+  const old = await openOldDesktopHome("reply-running", {
     llm: { provider: "openrouter", model: "synthetic/model", apiKey: "recorded-key" },
   });
   onTestFinished(old.close);
@@ -267,17 +270,24 @@ it("opens within 2 seconds when the AI provider does not say which files its mod
 });
 
 describe("the folders of the old version", () => {
-  it("the folder plan-check holds the check of a typed Plan Change, with no Plan Change yet", async () => {
-    const old = await openOldDesktopHome("plan-check", "0");
-    onTestFinished(old.close);
-    expect(await old.coach.operations["plan.list"]?.({})).toMatchObject({
-      pendingChangeCheck: { state: "ready", result: { outcome: "understood" } },
-      changes: [],
+  it("the folder plan-check holds the check of a typed Plan Change, with no Plan Change yet", () => {
+    const { home, remove } = copyOldDesktopHome("plan-check");
+    onTestFinished(remove);
+    const db = new DatabaseSync(join(home.root, "store", "store.db"), { readOnly: true });
+    onTestFinished(() => db.close());
+    const plan = db
+      .prepare("SELECT pending_check_json FROM planning_plan WHERE status='active'")
+      .get() as { readonly pending_check_json: string | null };
+    const stored = JSON.parse(plan.pending_check_json ?? "null") as { checkJson: string } | null;
+    expect(JSON.parse(stored?.checkJson ?? "null")).toMatchObject({
+      state: "ready",
+      result: { outcome: "understood" },
     });
+    expect(db.prepare("SELECT count(*) AS n FROM plan_change").get()).toEqual({ n: 0 });
   });
 
   it("the message of the folder reply-running is still there after its reply stopped and the app started again", async () => {
-    const old = await openOldDesktopHome("reply-running", "1", {
+    const old = await openOldDesktopHome("reply-running", {
       prepare: ({ root }) => {
         const store = createConversationStore(root, 0, { platform: process.platform });
         store.reconcileChatQueue("desktop");
@@ -314,7 +324,7 @@ describe("the folders of the old version", () => {
     const days = await recordedDays(name);
     expect(days.every((day) => day.localDay.startsWith("1998-03-0"))).toBe(true);
     expect(days.every((day) => day.occurredAt.startsWith("1998-03-0"))).toBe(true);
-    const old = await openOldDesktopHome(name, "1", { llm: NO_AI });
+    const old = await openOldDesktopHome(name, { llm: NO_AI });
     try {
       const state = await firstState(old.chat);
       expect(ChatStateSchema.parse(state)).toEqual(state);
