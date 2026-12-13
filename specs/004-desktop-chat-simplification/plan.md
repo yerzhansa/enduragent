@@ -214,14 +214,14 @@ The parts differ from the first split in the architecture:
 | H | F | G, K | 2,900 | 0 |
 | I | G, K, H, J | – | −17,920 | about −250 |
 | L | I | – | 0 | 0 |
-| **Release 1** | | | **8,940 of 9,000** | **1,484 of 1,500** |
+| **Release 1** | | | **8,940 of 9,000** | **1,490 of 1,500** |
 | M, N | Release 1 | – | 60 | 350 * |
 
 \* Not in the 1,500. The limit covers C-001 to C-003. It leaves out ADR-0096 work: the workout card, its tools, and the Plan Change check in part E. The spec now says so. The place of a Plan Change in the conversation is C-003, so its 60 lines are in the 1,500. Part A saves 50 lines for them in `chat-rpc.ts` (architecture section 7).
 
 The 14 lines of part E are the request that reads one Plan Change: 10 in `rpc.ts`, 2 in `rpc-server.ts`, and 1 each in `call-timeouts.ts` and `composition.ts`. This is an estimate, from the lines that `plan.list` has there today.
 
-In this plan only 16 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
+In this plan only 10 of the 1,500 lines are free, and `wire.ts`, `ports.ts` and `engine-ports.ts` have no line of their own in the architecture's table. `desktop-chat-growth.test.ts` fails in CI when the growth is over the limit. A part that needs more cuts its own files first. Part I gives about 250 lines back.
 
 Measured after parts A and C and the reviews of part A: 1,006 lines. The reviews added 214 lines: the messages of a reply, the small Plan, the parts that cannot be read, the event `failed`, and the workouts new on a day. It also found 27 lines in seven files that the test did not count. Of the 1,006, 30 are empty versions that part B replaces. Part B adds 640 lines, and 26 for `recheck-ai` and the remembered ids, and takes out 20. So the total after part B is 1,006 − 30 + 640 + 26 − 20 = 1,622. With the 14 lines of part E it is **1,636. This is 136 over the limit**. The coordinator must decide before part B: a higher limit, or cuts. Part I gives about 250 back, but only at the end. The allowances for ADR-0096 are in the test, each with its reason: 238 lines in 7 files. 115 of them are the types of the workout card in `desktop-chat.ts`, which the first count left out by mistake.
 
