@@ -16,6 +16,10 @@ export interface IntentTranslationContext {
     readonly text: string;
     readonly savedAt: string;
   }[];
+  readonly conversation?: readonly {
+    readonly from: "athlete" | "coach";
+    readonly text: string;
+  }[];
 }
 
 export interface TranslationReply {
@@ -102,6 +106,7 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
           today: context.today,
           language: context.language,
           athleteNotes: context.athleteNotes,
+          conversation: context.conversation,
         },
       });
       const options = {

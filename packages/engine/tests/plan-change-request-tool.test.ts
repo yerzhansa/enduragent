@@ -62,14 +62,17 @@ describe("request_plan_change", () => {
 describe("request_plan_change with the check in the reply (FR-017)", () => {
   async function replyWith(input: {
     readonly result?: PlanChangeCheckResult;
+    readonly results?: readonly PlanChangeCheckResult[];
     readonly chatId?: string;
     readonly message?: string;
     readonly calls?: readonly object[];
     readonly coachText?: string;
     readonly afterCalls?: () => void;
   }) {
-    const result = input.result ?? { status: "failed" };
-    const check = vi.fn<PlanChangeInReplyPort["check"]>(async () => result);
+    const left = [...(input.results ?? [])];
+    const check = vi.fn<PlanChangeInReplyPort["check"]>(
+      async () => left.shift() ?? input.result ?? { status: "failed" },
+    );
     const outputs: unknown[] = [];
     const events: string[] = [];
     const chat = modeChat({
@@ -115,6 +118,7 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     { status: "no-plan" },
     { status: "failed" },
     { status: "too-long" },
+    { status: "no-text" },
   ])("gives the Coach the result $status, and the window starts no check", async (result) => {
     const reply = await replyWith({ result });
 
@@ -123,6 +127,7 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     expect(reply.check).toHaveBeenCalledExactlyOnceWith({
       turnId: "turn-1",
       text: "Make Monday easy",
+      messages: 1,
       signal: expect.any(AbortSignal),
       budget: expect.objectContaining({ chargeGenerateCall: expect.any(Function) }),
     });
@@ -159,14 +164,37 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     expect(reply.check).toHaveBeenCalledOnce();
   });
 
-  it("checks the athlete's own message, whatever the AI writes", async () => {
+  it("the AI only says how many messages belong to the request, from 1 to 3, and writes none of it", async () => {
     const reply = await replyWith({
       message: "45 minutes",
-      calls: [{ request: "Make every ride 45 minutes" }],
+      calls: [{ messages: 2, request: "Make every ride 45 minutes" }],
     });
 
-    expect(reply.check.mock.calls[0]?.[0].text).toBe("45 minutes");
-    expect(Object.keys(reply.inputOf())).toEqual([]);
+    expect(reply.check.mock.calls[0]?.[0]).toMatchObject({ text: "45 minutes", messages: 2 });
+    expect(reply.inputOf()).toEqual({
+      messages: expect.objectContaining({ minimum: 1, maximum: 3 }),
+    });
+  });
+
+  it("a clicked option has no typed text, and the coach process still gets the request", async () => {
+    const reply = await replyWith({ message: "", calls: [{ messages: 2 }] });
+
+    expect(reply.check.mock.calls[0]?.[0]).toMatchObject({ text: "", messages: 2 });
+  });
+
+  it("checks again in the same reply with another number of messages, but never after a card", async () => {
+    const unclear = { status: "unclear", question: "What should be 45 minutes?" } as const;
+    const reply = await replyWith({
+      results: [unclear, CARD],
+      calls: [{}, { messages: 2 }, { messages: 3 }],
+    });
+
+    expect(reply.outputs).toEqual([
+      unclear,
+      CARD,
+      { status: "one-at-a-time", waitingTitle: "An easier ride" },
+    ]);
+    expect(reply.check.mock.calls.map(([{ messages }]) => messages)).toEqual([1, 2]);
   });
 
   it("only the review-card chat gets this tool; the Telegram bot keeps the tool of today (C-008)", async () => {
@@ -208,19 +236,10 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     expect(reply.checks).toEqual([]);
   });
 
-  it.each([
-    {
-      name: "another chat",
-      chatId: "telegram:73",
-      message: "Make Monday easy",
-      status: "unavailable",
-    },
-    { name: "an empty message", message: "   ", status: "no-text" },
-    { name: "a long message", message: "a".repeat(2_001), status: "too-long" },
-  ])("checks nothing for $name", async ({ status, ...input }) => {
-    const reply = await replyWith(input);
+  it("checks nothing for another chat", async () => {
+    const reply = await replyWith({ chatId: "telegram:73" });
 
-    expect(reply.outputs).toEqual([{ status }]);
+    expect(reply.outputs).toEqual([{ status: "unavailable" }]);
     expect(reply.check).not.toHaveBeenCalled();
   });
 });

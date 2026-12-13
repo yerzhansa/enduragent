@@ -585,7 +585,8 @@ Today the `request_plan_change` tool only raises an event, and the window starts
 export interface PlanChangeInReplyPort {
   check(input: {
     readonly turnId: string;
-    readonly text: string;              // the newest message, in the athlete's own words
+    readonly text: string;              // the newest message, empty for a clicked option
+    readonly messages: number;          // how many of the athlete's last messages are the request, 1 to 3
     readonly signal: AbortSignal;       // the reply's own
     readonly budget: TurnBudget;        // the reply's own
   }): Promise<PlanChangeCheckResult>;
@@ -601,12 +602,14 @@ export type PlanChangeCheckResult =
   | { readonly status: "unclear"; readonly question: string }
   | { readonly status: "not-possible"; readonly reason: string }
   | { readonly status: "one-at-a-time"; readonly waitingTitle: string }
-  | { readonly status: "paused" | "no-plan" | "too-long" | "failed" };
+  | { readonly status: "paused" | "no-plan" | "no-text" | "too-long" | "failed" };
 ```
 
 - It looks for a waiting Plan Change first and returns `one-at-a-time`. `previewIntent` in `plan-change-preview.ts` would replace the waiting one. A typed check that still runs counts as waiting too. Only the old Chat starts typed checks, and Calendar sends a ready change. It looks again in the transaction that saves the card.
-- **The checked text is always the athlete's.** The tool has no arguments, so the AI cannot change the request. After `unclear`, the coach process remembers the turn and the text that it checked. If the next message comes directly after that finished reply, the check gets both texts, the request first. The Plan Change saves them as the athlete's request. It is kept in memory only. After a restart, after another message or a stopped reply, or when the Coach asked with no check, the newest message is checked alone, and the Coach can ask again. A new request directly after the question is joined to the old one too, because the coach process cannot tell it from an answer. Both texts together can have 2,000 characters, or the result is `too-long`.
-- A reply makes at most one card. When the Coach calls the tool again after `card`, it gets `one-at-a-time`. When the AI fails and the same reply tries again, it gets the same `card`.
+- **The checked text is always the athlete's.** The AI does not write the request. It only gives `messages`: how many of the athlete's last messages belong to the request, from 1 to 3, with 1 as the default. The coach process takes these messages from the saved conversation, word for word, and the Plan Change saves them as the athlete's request. A clicked option counts as a message, with its label as the text. So a request in several messages works after a restart, after a question with no check, and after a click, and a new request after a question is checked alone.
+- **What counts as a message**: what the AI sees as one. A retried message counts once. A message whose reply was stopped before its first word is not in the AI's conversation, so it does not count. Messages that went as one turn count as one. Nothing from before Delete history or a new conversation counts. A file gives no text, and a message with only a file counts with no text. The messages together can have 2,000 characters, or the result is `too-long`. With no typed text at all it is `no-text`.
+- With more than one message, the checker also gets the last 1,000 characters of what the Coach said after each earlier one, marked as the Coach's words. It may use them only to understand a short answer. They are never saved or shown as the athlete's words.
+- A reply makes at most one card. When the Coach calls the tool again after `card`, it gets `one-at-a-time`. After another result it can check again with another number of messages. When the AI fails and the same reply tries again, it gets the same `card`.
 - The check ends with its reply: after Stop, and also when the reply fails or reaches its time limit. `chat()` aborts its signal in every case, so no card comes later.
 - Only the mode `review-card` gets this tool. Telegram and the other chats keep the tool and the text of today (C-008).
 - It calls the translator and `previewIntent` directly. It does not use `runCheck`, which saves a pending check for the old answer box.
@@ -754,7 +757,7 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 | `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
 | `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
 
-So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The plan then has 1,490 lines in place of 1,484. With the measured size of part A, the total is 1,622, which is 122 over the limit, and 1,636 with the 14 lines of part E. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
+So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The plan then has 1,490 lines in place of 1,484. With the measured size of part A, the total is 1,622, which is 122 over the limit, and 1,793 with the 171 lines of part E as measured. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
 
 The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,390. This is an estimate.
 

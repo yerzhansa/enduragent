@@ -93,6 +93,7 @@ const CHECK = "the Plan Change check, which is ADR-0096 work";
 const LIST = "Calendar and the Plan pages use plan.list too, not only the new Chat";
 const NOT_COUNTED_IN_PART_E: Readonly<Record<string, string>> = {
   "packages/coach/src/desktop-chat/plan-change-in-reply.ts": CHECK,
+  "packages/coach/src/desktop-chat/plan-change-request.ts": CHECK,
   "packages/coach/src/plan-change-preview.ts": CHECK,
   "packages/coach/src/plan-change-operations.ts": CHECK,
   "packages/coach/src/plan-change-translator.ts": CHECK,

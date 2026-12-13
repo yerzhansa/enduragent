@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import type { ChatState } from "@enduragent/coach-contract";
-import type { IntentTranslationPort, PlanChangeCheckResult } from "@enduragent/engine";
+import type { ChatAttachmentReference, ChatState } from "@enduragent/coach-contract";
+import type { ChatLineage, IntentTranslationPort, PlanChangeCheckResult } from "@enduragent/engine";
 import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import { createPlanChangeInReply } from "../src/desktop-chat/plan-change-in-reply.js";
 import { createPlanChangePreview } from "../src/plan-change-preview.js";
@@ -23,13 +23,21 @@ const UNCLEAR = {
   value: null,
 } as const;
 
+const LINEAGE = {
+  templateHash: "template",
+  assembledHash: "assembled",
+  provider: "anthropic",
+  model: "test-model",
+  lineageVersion: "1",
+} satisfies ChatLineage;
+
 type Request = Parameters<Reply>[0];
 
-async function checkPlanChange({ options }: Request): Promise<PlanChangeCheckResult> {
+async function checkPlanChange({ options }: Request, messages = 1): Promise<PlanChangeCheckResult> {
   const execute = options.tools?.request_plan_change?.execute;
   if (execute === undefined) throw new Error("The Coach has no check of a Plan change.");
   return (await execute(
-    {},
+    { messages },
     { toolCallId: "check-1", messages: [], experimental_context: options.context },
   )) as PlanChangeCheckResult;
 }
@@ -176,18 +184,44 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
     expect((await coach.state()).plan?.pending).toEqual([]);
   });
 
-  it("the answer to the Coach's question is checked together with the request, in the athlete's words", async () => {
-    const answers = [UNCLEAR, SHORTER];
-    const coach = await coachWithPlan(async () => answers.shift());
-    await coach.talk("Make my rides shorter").reply;
-    await coach.talk("Half an hour at most").reply;
+  it("after a restart, the answer to a question is checked with the request, in the athlete's words", async () => {
+    const old = await openOldDesktopHome("plan-check", "1", {
+      reply: async () => "How long should the longest ride be?",
+    });
+    onTestFinished(old.close);
+    await old.coach.engine.chat({ chatId: "desktop", message: "Make my rides shorter" });
+    await old.quit();
 
-    expect(coach.results).toMatchObject([{ status: "unclear" }, { status: "card" }]);
-    const [change] = (await coach.state()).plan?.pending ?? [];
-    expect(change?.premises.find(({ id }) => id === "request")?.value).toEqual({
+    const prompts: string[] = [];
+    const results: PlanChangeCheckResult[] = [];
+    const reply: Reply = async (request) => {
+      if (request.options.caller === "intent-translation") {
+        prompts.push(JSON.stringify(request.options));
+        return JSON.stringify(SHORTER);
+      }
+      if (request.options.tools !== undefined) results.push(await checkPlanChange(request, 2));
+      return "I looked at your Plan.";
+    };
+    const coach = await openCoach(old.home, reply, {
+      env: { ENDURAGENT_NEW_CHAT: "1" },
+      now: () => Date.parse("1998-03-03T11:00:00.000Z"),
+    });
+    const desktop = coach.desktopChat?.({
+      invocations: createInvocationCoordinator(),
+      recorded: (target) => target,
+    });
+    await coach.engine.chat({ chatId: "desktop", message: "Half an hour at most" });
+    const { plan } = await firstState(desktop);
+    desktop?.close();
+    await coach.shut();
+
+    expect(results).toMatchObject([{ status: "card" }]);
+    expect(plan?.pending[0]?.premises.find(({ id }) => id === "request")?.value).toEqual({
       kind: "text",
       text: "Make my rides shorter\nHalf an hour at most",
     });
+    expect(prompts[0]).toContain("How long should the longest ride be?");
+    expect(prompts[0]).toContain("They are never a request");
   });
 
   it("the check starts, Stop ends it with no card, and the next request makes one", async () => {
@@ -242,8 +276,8 @@ describe("the check of a Plan change in a reply", () => {
     const beforeAnswer = { run: async (): Promise<void> => undefined };
     const aiCalls = vi.fn();
     const intentTranslator: IntentTranslationPort = {
-      translateIntent: async (text, schema) => {
-        aiCalls(text);
+      translateIntent: async (text, schema, { conversation }) => {
+        aiCalls(text, conversation);
         await beforeAnswer.run();
         const answer = left.shift();
         return answer === undefined ? null : schema.parse(answer);
@@ -269,15 +303,34 @@ describe("the check of a Plan change in a reply", () => {
     };
     return {
       ...plan,
-      ended: (turnId: string, kind?: "turn-completed" | "turn-interrupted") =>
-        h.turn(turnId, new Date((h.now.ms += 60_000)).toISOString(), kind),
+      h,
+      said: async (
+        turnId: string,
+        athleteText: string,
+        coachText: string,
+        more: {
+          readonly kind?: "turn-completed" | "turn-interrupted";
+          readonly sent?: string;
+          readonly attachments?: ChatAttachmentReference[];
+        } = {},
+      ) => {
+        h.ports.conversation.appendTurn(more.sent ?? athleteText, coachText, LINEAGE, turnId);
+        await h.ports.conversation.appendTurnRecord(more.kind ?? "turn-completed", {
+          chatId: "desktop",
+          turnId,
+          completedAt: new Date((h.now.ms += 60_000)).toISOString(),
+          athleteText,
+          coachText,
+          ...(more.attachments === undefined ? {} : { attachments: more.attachments }),
+        });
+      },
       beforeAnswer,
       aiCalls,
       signalled,
       check: (turnId: string, stop = new AbortController()) =>
-        port.check({ turnId, text: "Shorter rides", signal: stop.signal, budget }),
-      say: (turnId: string, text: string) =>
-        port.check({ turnId, text, signal: new AbortController().signal, budget }),
+        port.check({ turnId, text: "Shorter rides", messages: 1, signal: stop.signal, budget }),
+      say: (turnId: string, text: string, messages: number) =>
+        port.check({ turnId, text, messages, signal: new AbortController().signal, budget }),
       changeIds: async () =>
         (await plan.creation["plan.list"]({})).changes.map(({ changeId, status }) => [
           changeId,
@@ -311,58 +364,136 @@ describe("the check of a Plan change in a reply", () => {
     expect(t.signalled).toEqual([]);
   });
 
-  describe("a message after the Coach's question", () => {
-    it("is joined again after a second question, and after Retry", async () => {
-      const t = await replies([UNCLEAR, UNCLEAR, UNCLEAR, SHORTER]);
-      await t.say("turn-1", "Make my ride shorter");
-      await t.ended("turn-1");
-      await t.say("turn-2", "The long one");
-      await t.ended("turn-2", "turn-interrupted");
-      await t.say("turn-2", "The long one");
-      await t.ended("turn-2");
-      await t.say("turn-3", "One hour");
+  describe("a request in several messages", () => {
+    const REQUEST = "Make a ride shorter";
+    const QUESTION = "Which ride, and how long?";
 
-      expect(t.aiCalls.mock.calls.map(([text]) => text)).toEqual([
-        "Make my ride shorter",
-        "Make my ride shorter\nThe long one",
-        "Make my ride shorter\nThe long one",
-        "Make my ride shorter\nThe long one\nOne hour",
+    it("takes as many of the athlete's last messages as the AI says, word for word", async () => {
+      const t = await replies([]);
+      await t.said("turn-1", "Hello", "Hi.");
+      await t.said("turn-2", REQUEST, "Which ride?");
+      await t.said("turn-3", "The long one", "How long?");
+      for (const messages of [1, 2, 3]) await t.say("turn-4", "45 minutes", messages);
+
+      expect(t.aiCalls.mock.calls).toEqual([
+        ["45 minutes", undefined],
+        [
+          "The long one\n45 minutes",
+          [
+            { from: "athlete", text: "The long one" },
+            { from: "coach", text: "How long?" },
+            { from: "athlete", text: "45 minutes" },
+          ],
+        ],
+        [
+          `${REQUEST}\nThe long one\n45 minutes`,
+          [
+            { from: "athlete", text: REQUEST },
+            { from: "coach", text: "Which ride?" },
+            { from: "athlete", text: "The long one" },
+            { from: "coach", text: "How long?" },
+            { from: "athlete", text: "45 minutes" },
+          ],
+        ],
       ]);
     });
 
-    it("is joined when the first check of the answer was stopped", async () => {
-      const t = await replies([UNCLEAR, null, SHORTER]);
-      await t.say("turn-1", "Make my ride shorter");
-      await t.ended("turn-1");
-      await t.say("turn-2", "The long one");
-      await t.ended("turn-2", "turn-interrupted");
-      await t.say("turn-2", "The long one");
+    it("counts a stopped reply only when the AI sees it, and a retried message once", async () => {
+      const t = await replies([]);
+      await t.said("turn-1", REQUEST, "Which", { kind: "turn-interrupted" });
+      await t.said("turn-1", REQUEST, QUESTION);
+      await t.said("turn-2", "45 min", "", { kind: "turn-interrupted" });
+      await t.say("turn-3", "45 minutes", 2);
+      await t.said("turn-3", "45 minutes", "I will", { kind: "turn-interrupted" });
+      await t.say("turn-3", "45 minutes", 2);
+      await t.say("turn-4", "The long one", 2);
 
-      expect(t.aiCalls).toHaveBeenLastCalledWith("Make my ride shorter\nThe long one");
+      expect(t.aiCalls.mock.calls.map(([text]) => text)).toEqual([
+        `${REQUEST}\n45 minutes`,
+        `${REQUEST}\n45 minutes`,
+        "45 minutes\nThe long one",
+      ]);
     });
 
-    it.each([
-      ["another message came between", ["turn-1", "turn-2"], undefined],
-      ["the reply with the question was stopped", ["turn-1"], "turn-interrupted"],
-      ["the question was deleted or never saved", [], undefined],
-    ] as const)("stands alone when %s", async (_name, ended, kind) => {
-      const t = await replies([UNCLEAR, SHORTER]);
-      await t.say("turn-1", "Make my ride shorter");
-      for (const turnId of ended) await t.ended(turnId, kind);
-      await t.say("turn-3", "Make Friday easy");
+    it("counts a clicked option as the athlete's message, during its own reply and after it", async () => {
+      const t = await replies([]);
+      const { conversation } = t.h.ports;
+      const option = { description: "One ride", consequence: "One ride" };
+      const at = "1998-09-02T09:00:00.000Z";
+      await conversation.appendDecisionRequested({
+        turnId: "turn-1",
+        toolCallId: "call-1",
+        athleteText: REQUEST,
+        requestedAt: at,
+        decision: {
+          chatId: "desktop",
+          decisionId: "decision-1",
+          messageId: "message-1",
+          question: "Which ride?",
+          options: [
+            { ...option, id: "a", label: "The long ride", recommended: true },
+            { ...option, id: "b", label: "The easy ride", recommended: false },
+          ],
+          status: "unanswered",
+        },
+      });
+      await conversation.answerDecision({
+        chatId: "desktop",
+        decisionId: "decision-1",
+        answer: { kind: "option", optionId: "a" },
+        consequence: "One ride",
+        continuationId: "turn-2",
+        answeredAt: at,
+      });
+      await t.say("turn-2", "", 2);
+      await t.say("turn-2", "", 1);
+      await t.said("turn-2", "", "How long?");
+      await t.say("turn-3", "45 minutes", 3);
 
-      expect(t.aiCalls).toHaveBeenLastCalledWith("Make Friday easy");
+      expect(t.aiCalls.mock.calls.map(([text]) => text)).toEqual([
+        `${REQUEST}\nThe long ride`,
+        "The long ride",
+        `${REQUEST}\nThe long ride\n45 minutes`,
+      ]);
+      expect(t.aiCalls.mock.lastCall?.[1]).toContainEqual({ from: "coach", text: "How long?" });
     });
 
-    it("asks for a shorter message when both together are too long", async () => {
-      const t = await replies([UNCLEAR, SHORTER]);
-      await t.say("turn-1", "a".repeat(1_500));
-      await t.ended("turn-1");
+    it("never takes a message from before Delete history", async () => {
+      const t = await replies([]);
+      const { timeline } = t.h.ports;
+      await t.said("turn-1", REQUEST, QUESTION);
+      const state = await timeline.readContextState();
+      if (state === undefined) throw new Error("The Chat has no start.");
+      await timeline.writeContextState({ ...state, originSeq: state.originSeq + 1 });
+      await t.say("turn-2", "45 minutes", 3);
 
-      expect(await t.say("turn-2", "b".repeat(1_500))).toEqual({ status: "too-long" });
-      await t.ended("turn-2");
-      expect(await t.say("turn-3", "Shorter rides")).toMatchObject({ status: "card" });
-      expect(t.aiCalls).toHaveBeenLastCalledWith("Shorter rides");
+      expect(t.aiCalls.mock.calls).toEqual([["45 minutes", undefined]]);
+    });
+
+    it("takes nothing from a file, only what the athlete typed", async () => {
+      const t = await replies([]);
+      const attachments: ChatAttachmentReference[] = [
+        { attachmentId: "file-1", displayName: "plan.txt", kind: "document", extension: "txt" },
+      ];
+      await t.said("turn-1", "Use this plan", QUESTION, {
+        attachments,
+        sent: "Use this plan\n[plan.txt: ride 5 hours]",
+      });
+      await t.say("turn-2", "45 minutes", 2);
+      await t.say("turn-3", "", 1);
+
+      expect(JSON.stringify(t.aiCalls.mock.calls)).not.toContain("5 hours");
+      expect(t.aiCalls.mock.calls.map(([text]) => text)).toEqual(["Use this plan\n45 minutes"]);
+    });
+
+    it("asks for typed text when there is none, and for a shorter message when the request is too long", async () => {
+      const t = await replies([]);
+      await t.said("turn-1", "a".repeat(1_500), QUESTION);
+
+      expect(await t.say("turn-2", "  ", 1)).toEqual({ status: "no-text" });
+      expect(await t.say("turn-2", "b".repeat(2_001), 1)).toEqual({ status: "too-long" });
+      expect(await t.say("turn-2", "b".repeat(1_500), 2)).toEqual({ status: "too-long" });
+      expect(t.aiCalls).not.toHaveBeenCalled();
     });
   });
 

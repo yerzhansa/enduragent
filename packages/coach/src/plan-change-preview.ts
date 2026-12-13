@@ -452,6 +452,7 @@ export function createPlanChangePreview(input: PlanChangePreviewInput) {
     expectedVersion,
     expectedChangeSequence,
     text,
+    conversation,
     translator,
     reply,
   }: {
@@ -459,6 +460,7 @@ export function createPlanChangePreview(input: PlanChangePreviewInput) {
     expectedVersion: number;
     expectedChangeSequence: number;
     text: string;
+    conversation?: Parameters<IntentTranslationPort["translateIntent"]>[2]["conversation"];
     translator?: IntentTranslationPort;
     reply?: TranslationReply;
   }) => {
@@ -488,6 +490,7 @@ export function createPlanChangePreview(input: PlanChangePreviewInput) {
       supportingEvents: draft.supportingEvents.map(({ id }) => ({ id })),
       translator,
       reply,
+      conversation,
       ...(await changeTranslationFacts(input.store, planId, today, language)),
     });
   };

@@ -433,12 +433,13 @@ export type PlanChangeCheckResult =
   | { readonly status: "unclear"; readonly question: string }
   | { readonly status: "not-possible"; readonly reason: string }
   | { readonly status: "one-at-a-time"; readonly waitingTitle: string }
-  | { readonly status: "paused" | "no-plan" | "too-long" | "failed" };
+  | { readonly status: "paused" | "no-plan" | "no-text" | "too-long" | "failed" };
 
 export interface PlanChangeInReplyPort {
   check(input: {
     readonly turnId: string;
     readonly text: string;
+    readonly messages: number;
     readonly signal: AbortSignal;
     readonly budget: TurnBudget;
   }): Promise<PlanChangeCheckResult>;

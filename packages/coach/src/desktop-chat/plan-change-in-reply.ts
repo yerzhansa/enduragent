@@ -10,10 +10,10 @@ import { z } from "zod";
 import { insideTransaction } from "../plan-change-preview.js";
 import { projectPendingChangeCheck } from "../plan-change-operations.js";
 import type { DesktopChatPorts } from "./ports.js";
+import { requestOf } from "./plan-change-request.js";
 import { replyCommandId } from "./waiting.js";
 
 type Reply = Parameters<PlanChangeInReplyPort["check"]>[0];
-type Asked = { readonly turnId: string; readonly text: string };
 type Change = Pick<z.infer<typeof PlanChangeEnvelopeSchema>, "title" | "diff">;
 
 export interface PlanChangeInReply {
@@ -125,25 +125,7 @@ function resultOf(preview: PlanChangePreviewResult): PlanChangeCheckResult {
   }
 }
 
-async function requestOf(
-  { conversation }: DesktopChatPorts,
-  { turnId, text }: Reply,
-  asked: Asked | null,
-): Promise<string> {
-  if (asked === null) return text;
-  if (asked.turnId === turnId) return asked.text;
-  const turns = await conversation.readCurrentConversation();
-  const before = turns.filter((turn) => turn.turnId !== turnId).at(-1);
-  return before?.kind === "turn-completed" && before.turnId === asked.turnId
-    ? `${asked.text}\n${text}`
-    : text;
-}
-
-async function checkInReply(
-  ports: DesktopChatPorts,
-  reply: Reply,
-  last: { asked: Asked | null },
-): Promise<PlanChangeCheckResult> {
+async function checkInReply(ports: DesktopChatPorts, reply: Reply): Promise<PlanChangeCheckResult> {
   const { store, repository, admit, stamp, translate, previewIntent } = ports.planChangeInReply;
   const { turnId, signal } = reply;
   const commandId = replyCommandId(turnId);
@@ -157,21 +139,21 @@ async function checkInReply(
   if (waiting !== null) return waiting;
   if ((await admit(store)) !== null) return { status: "paused" };
 
-  const text = await requestOf(ports, reply, last.asked);
+  const { text, conversation } = await requestOf(ports, reply);
+  if (!/\S/u.test(text)) return { status: "no-text" };
   if (!AnswerCheckTextSchema.safeParse(text).success) return { status: "too-long" };
   const expectedChangeSequence = await repository.captureChangeSequence(planId);
   const current = { planId, expectedVersion, expectedChangeSequence };
   const translator = ports.bundle().intentTranslator;
-  const read = await translate({ ...current, text, translator, reply }).catch((error: unknown) => {
-    if (error instanceof PlanCreationStoreError && error.code === "stale-version") return null;
-    throw error;
-  });
+  const read = await translate({ ...current, text, conversation, translator, reply }).catch(
+    (error: unknown) => {
+      if (error instanceof PlanCreationStoreError && error.code === "stale-version") return null;
+      throw error;
+    },
+  );
   signal.throwIfAborted();
   if (read === null) return (await waitingOf(store, planId)) ?? { status: "failed" };
-  if (read.outcome !== "understood") {
-    last.asked = { turnId, text };
-    return { status: "unclear", question: read.body };
-  }
+  if (read.outcome !== "understood") return { status: "unclear", question: read.body };
 
   const command = await stamp({ commandId });
   const result = await store.transaction(async () => {
@@ -194,8 +176,5 @@ async function checkInReply(
 }
 
 export function createPlanChangeInReply(ports: () => DesktopChatPorts): PlanChangeInReply {
-  const last: { asked: Asked | null } = { asked: null };
-  return {
-    enginePorts: { planChangeInReply: { check: (reply) => checkInReply(ports(), reply, last) } },
-  };
+  return { enginePorts: { planChangeInReply: { check: (reply) => checkInReply(ports(), reply) } } };
 }
