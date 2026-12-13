@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { UsageEvent, WorkoutCardView, WorkoutDelivery } from "@enduragent/coach-contract";
 import type { Preparation, WorkoutPreparationPort } from "@enduragent/engine";
 import { todayInTZ } from "@enduragent/engine/sport";
+import { CHAT_PER_REQUEST_TIMEOUT_MS } from "../reference/sync/intervals-client-factory.js";
 import {
   accountIdentity,
   desired,
@@ -108,8 +109,7 @@ const BLOCKED: { readonly [reason in WorkoutChangeError["reason"]]: Expiry } = {
   workoutOnly: "not-ours",
   accountChanged: "account-changed",
 };
-// A request to intervals.icu ends after 30 seconds and is not repeated, so this is twice its whole life.
-const LATE_WRITE_MS = 60_000;
+const LATE_WRITE_MS = 2 * CHAT_PER_REQUEST_TIMEOUT_MS;
 const STILL_SENDING =
   "The waiting workout card is busy with intervals.icu. Ask the athlete to wait until it is done.";
 const CLOSE_FIRST =
