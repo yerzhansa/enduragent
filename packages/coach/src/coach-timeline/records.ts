@@ -107,6 +107,7 @@ const RECORD_SCHEMAS = {
       answer: CoachDecisionAnswerSchema,
       consequence: z.string().min(1).max(2_000),
       continuationId: Id,
+      turnId: Id.optional(),
       answeredAt: Iso,
     })
     .strict(),
@@ -319,22 +320,35 @@ export function foldDecision(
   records: readonly TranscriptDecisionRecord[],
 ): CoachDecisionReadModel | null {
   let decision: CoachDecisionReadModel | null = null;
+  let unanswered: CoachDecisionReadModel | null = null;
   for (const record of records) {
     if (record.kind === "decision-requested") {
-      decision = unansweredDecision(record);
+      unanswered = unansweredDecision(record);
+      decision = unanswered;
       continue;
     }
-    if (decision === null) continue;
+    if (decision === null || unanswered === null) continue;
     if (record.kind === "decision-answered" && decision.status === "unanswered") {
       decision = {
         ...decision,
         status: "answered",
         answer: record.answer,
         consequence: record.consequence,
-        continuation: { continuationId: record.continuationId, status: "pending" },
+        continuation:
+          record.turnId === undefined
+            ? { continuationId: record.continuationId, status: "pending" }
+            : {
+                continuationId: record.continuationId,
+                status: "completed",
+                turnId: record.turnId,
+                coachText: "",
+              },
       };
-    } else if (record.kind === "decision-skipped" && decision.status === "unanswered") {
-      decision = { ...decision, status: "skipped" };
+    } else if (
+      record.kind === "decision-skipped" &&
+      (decision.status === "unanswered" || decision.status === "answered")
+    ) {
+      decision = { ...unanswered, status: "skipped" };
     } else if (record.kind === "decision-abandoned" && decision.status === "unanswered") {
       decision = { ...decision, status: "abandoned", reason: record.reason };
     } else if (

@@ -86,9 +86,10 @@ describe("the queue file, version 4", () => {
 
   it("keeps the last 200 accepted ids", () => {
     const store = new ChatQueueStore(newRoot());
-    for (let n = 0; n < 203; n += 1) {
-      store.update(CHAT, (record) => removeMessage(record, `submission-${n}`) ?? record);
-    }
+    const ids = Array.from({ length: 203 }, (_, n) => `submission-${n}`);
+    store.update(CHAT, (record) =>
+      ids.reduce((next, id) => removeMessage(next, id) ?? next, record),
+    );
     const accepted = store.record(CHAT).accepted ?? [];
     expect(accepted).toHaveLength(200);
     expect(accepted[0]).toEqual({ submissionId: "submission-3", removed: true });

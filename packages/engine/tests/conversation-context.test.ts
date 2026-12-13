@@ -84,14 +84,6 @@ function episode(firstSeq: number, lastSeq: number, text: string, day = "1998-03
 
 describe("compaction cut points", () => {
   it("a compaction cut never splits a decision pair or a turn", () => {
-    const open = snapshot([
-      turn(1, 1_000),
-      turn(2, 1_000),
-      requested(3, "open", false, 1_000),
-      ...Array.from({ length: 9 }, (_, index) => turn(index + 4, 1_000)),
-    ]);
-    expect(chooseCompactionRange(open, 4_000)?.lastSeq).toBe(2);
-
     const paired = snapshot([
       turn(1, 1_000),
       turn(2, 1_000),
@@ -117,6 +109,13 @@ describe("compaction cut points", () => {
       "tool",
       "assistant",
     ]);
+  });
+
+  it("a question that stays open does not stop compaction after the conversation went on", () => {
+    const asked = [turn(1, 1_000), turn(2, 1_000), requested(3, "open", false, 1_000)];
+    expect(cutAllowedAfter(asked)).toEqual([true, true, false]);
+    const later = Array.from({ length: 9 }, (_, index) => turn(index + 4, 1_000));
+    expect(chooseCompactionRange(snapshot([...asked, ...later]), 4_000)?.lastSeq).toBe(4);
   });
 
   it("keeps the 6 newest turns word for word", () => {

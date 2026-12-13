@@ -624,7 +624,7 @@ export type {
 } from "./agent/conversation-context.js";
 export { isSessionLockHeld, withSessionLock } from "./agent/session-lock.js";
 export { estimateMessagesTokens } from "./agent/token-utils.js";
-export { decisionRequestInput } from "./agent/coach-decision-tool.js";
+export { decisionConsequence, decisionRequestInput } from "./agent/coach-decision-tool.js";
 export { truncateUtf16Safe } from "./text-truncate.js";
 export { warnOrphanSections, _resetOrphanWarnCacheForTesting } from "./sport/orphan-sections.js";
 export { capToolResult, TOOL_RESULT_MAX_TOKENS } from "./agent/tool-result-cap.js";
