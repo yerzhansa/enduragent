@@ -11,6 +11,8 @@ import { Composer } from "../src/ui/coach-chat/Composer";
 import { chatState, memoryStorage, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 
+type Ready = Extract<ChatAttachmentComposerItem, { status: "ready" }>;
+
 const base = { schemaVersion: 1 as const, kind: "activity" as const, extension: "fit" as const };
 
 const RIDE: ChatAttachmentComposerItem = {
@@ -34,7 +36,7 @@ const NOTES: ChatAttachmentComposerItem = {
   extension: "pdf",
   byteSize: 3_072,
   status: "ready",
-  preview: { kind: "document", extractedTextChars: 400 },
+  preview: { kind: "document", extractedTextChars: 400, visualPageCount: 0 },
 };
 
 const BROKEN: ChatAttachmentComposerItem = {
@@ -159,7 +161,7 @@ describe("files in the text box", () => {
       method: "selectChatAttachmentWorkout",
       params: { chatId: "desktop", attachmentId: "block", workoutId: "a" },
     });
-    const picked = { ...BLOCK, preview: { ...BLOCK.preview, selectedWorkoutId: "a" } };
+    const picked = { ...BLOCK, preview: { ...(BLOCK as Ready).preview, selectedWorkoutId: "a" } };
     await act(() => chat.show(chatState(composerWith(picked as ChatAttachmentComposerItem))));
     expect(row("january-block.zwo").textContent).toContain("Over-unders selected");
     expect(send().disabled).toBe(false);

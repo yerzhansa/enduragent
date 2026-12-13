@@ -2,7 +2,6 @@ import type { ChatState } from "@enduragent/coach-contract";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OnboardingActions } from "../src/onboarding/controller";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { SetupCard } from "../src/ui/coach-chat/SetupCard";
@@ -58,7 +57,7 @@ describe("the setup cards of the new Chat", () => {
       onboardingActions: {
         selectProvider: vi.fn(),
         openRouter: { start: openRouter, dismiss: vi.fn() },
-      } as unknown as OnboardingActions,
+      } as never,
     });
     await show(NO_AI_YET, { ...WAITING, sending: { kind: "no-ai" } });
     expect(screen.getByRole("region", { name: "Connect an AI to get coach replies" })).toBeTruthy();
@@ -79,7 +78,7 @@ describe("the setup cards of the new Chat", () => {
     useEnduragentStore.setState({
       onboardingActions: {
         openRouter: { useFreeModel, addCredits: vi.fn() },
-      } as unknown as OnboardingActions,
+      } as never,
     });
     await show(
       {
