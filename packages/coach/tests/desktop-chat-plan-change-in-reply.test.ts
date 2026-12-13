@@ -506,6 +506,17 @@ describe("the check of a Plan change in a reply", () => {
     expect(await t.changeIds()).toEqual([]);
   });
 
+  it("after a request that is not possible, the same reply can check more messages and make a card", async () => {
+    const t = await replies([
+      { ...SHORTER, value: { kind: "easy-ride", date: "1998-09-04" } },
+      SHORTER,
+    ]);
+    await t.said("turn-1", "Keep my rides short", "How short?");
+
+    expect(await t.say("turn-2", "Half an hour", 1)).toMatchObject({ status: "not-possible" });
+    expect(await t.say("turn-2", "Half an hour", 2)).toMatchObject({ status: "card" });
+  });
+
   it("a change that the Plan cannot make returns the reason", async () => {
     const t = await replies([{ ...SHORTER, value: { kind: "easy-ride", date: "1998-09-04" } }]);
     const result = await t.check("turn-1");
