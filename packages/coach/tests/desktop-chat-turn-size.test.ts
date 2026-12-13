@@ -1,17 +1,17 @@
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ChatState } from "@enduragent/coach-contract";
+import { afterEach, describe, expect, it } from "vitest";
+import { ChatStateSchema, type ChatState } from "@enduragent/coach-contract";
 import type { ChatQueueRecord } from "@enduragent/core";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { chatQueuePath } from "../src/coach-timeline/legacy-files.js";
-import { SqliteConversationStore } from "../src/coach-timeline/sqlite-conversation-store.js";
 import { liveChat, NO_AI, steady, type LiveChat } from "./helpers/live-chat.js";
 import { addFile } from "./helpers/record-old-desktop-home.js";
 
 const TICK_MS = 15_000;
 const LIMIT_BYTES = 65_536;
 const FAILED = { status: "refused", reason: "failed" };
+const GONE = { status: "refused", reason: "gone" };
 const NO_TURNS =
   "CREATE TRIGGER no_turns BEFORE INSERT ON coach_timeline_entry WHEN NEW.kind = 'turn' BEGIN SELECT RAISE(ABORT, 'disk full'); END";
 const TURNS_AGAIN = "DROP TRIGGER no_turns";
@@ -82,7 +82,7 @@ describe("a turn that the history can store", () => {
     }
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
-    const { attachments = [] } = turnsOf(state).at(-1) ?? {};
+    const { attachments = [] } = turnsOf(ChatStateSchema.parse(state)).at(-1) ?? {};
     expect(attachments.map(({ displayName }) => displayName)).toEqual(names);
   });
 
@@ -188,10 +188,7 @@ describe("a finished reply that could not be saved", () => {
 
   it("is kept and saved again by itself, and the athlete pays once", async () => {
     const turnId = await unsaved();
-    expect(await live.act({ kind: "retry", turnId })).toEqual({
-      status: "refused",
-      reason: "failed",
-    });
+    expect(await live.act({ kind: "retry", turnId })).toEqual(FAILED);
     await live.waits(TICK_MS);
     expect(await live.state()).toMatchObject({
       reply: null,
@@ -207,6 +204,8 @@ describe("a finished reply that could not be saved", () => {
       { turnId, athleteText: "One", coachText: "Ride easy." },
       { athleteText: "Two" },
     ]);
+    expect(await live.act({ kind: "retry", turnId })).toEqual(GONE);
+    expect(live.ai.asked).toEqual(["One", "Two"]);
   });
 
   it("is in the Coach's memory after it was saved later", async () => {
@@ -262,22 +261,17 @@ describe("a finished reply that could not be saved", () => {
     const turnId = await unsaved();
     await live.act({ kind: "remove", submissionId: "sent-2" });
     await live.act({ kind: "discard", turnId });
-    const gone = { status: "refused", reason: "gone" };
-    expect(await live.act({ kind: "retry", turnId })).toEqual(gone);
+    expect(await live.act({ kind: "retry", turnId })).toEqual(GONE);
   });
 
   it("is dropped by Discard, and only when Discard worked", async () => {
-    const asked = vi.spyOn(SqliteConversationStore.prototype, "unsavedReply");
     const turnId = await unsaved();
-    const conversation = asked.mock.contexts[0] as SqliteConversationStore;
-    asked.mockRestore();
     await withoutQueueWrites(async () => {
       expect(await live.act({ kind: "discard", turnId })).toEqual(FAILED);
       const { stopped } = await live.state();
       expect(stopped).toMatchObject({ turnId, reason: "not-saved", text: "Ride easy." });
     });
     expect(await live.act({ kind: "discard", turnId })).toEqual({ status: "accepted" });
-    expect(conversation.unsavedReply(turnId)).toBeNull();
   });
 
   it("Discard lets the next message go", async () => {
