@@ -1,20 +1,45 @@
-import type { ChatPlan, PlanChangeIntent, PlanChangeModel } from "@enduragent/coach-contract";
+import type {
+  ChatPlan,
+  PlanChangeApplyRpcResult,
+  PlanChangeIntent,
+  PlanChangeIntervals,
+  PlanChangeModel,
+  PlanChangePreviewResult,
+} from "@enduragent/coach-contract";
 import { useRef, useState } from "react";
 import { useEnduragentStore } from "../../../state/store";
-import { markedRows } from "./text";
+import { markedRows, REFUSED_LINES, type Refusal } from "./text";
 
 export type Outcome = "done" | "paused" | "failed";
 type Decision = "apply" | "cancel" | "replace-edits" | "keep-edits";
 
-const KEY = "plan-change-command";
-
-function outcomeOf(
-  result: { readonly status: string; readonly reason?: string } | null,
-): Outcome | null {
-  if (result === null) return null;
-  if (result.status !== "rejected") return "done";
-  return result.reason === "sync-stale" ? "paused" : "failed";
+interface Settled {
+  readonly outcome: Outcome;
+  readonly sent: PlanChangeIntervals | null;
+  readonly refused: Refusal | null;
 }
+
+const KEY = "plan-change-command";
+const DONE: Settled = { outcome: "done", sent: null, refused: null };
+const PAUSED: Settled = { outcome: "paused", sent: null, refused: null };
+const FAILED: Settled = { outcome: "failed", sent: null, refused: null };
+
+function applied(result: PlanChangeApplyRpcResult | null): Settled | null {
+  if (result === null) return null;
+  if (result.status === "applied") return { ...DONE, sent: result.intervals };
+  if (result.status !== "rejected") return DONE;
+  if (result.reason === "sync-stale") return PAUSED;
+  return result.reason in REFUSED_LINES ? { ...FAILED, refused: result.reason as Refusal } : FAILED;
+}
+
+function previewed(result: PlanChangePreviewResult | null): Settled | null {
+  if (result === null) return null;
+  if (result.status !== "rejected") return DONE;
+  if (result.reason === "sync-stale") return PAUSED;
+  return result.reason === "race-window" ? { ...FAILED, refused: "race-window" } : FAILED;
+}
+
+export type PlanChangeCommands = ReturnType<typeof usePlanChangeCommands>;
 
 export function usePlanChangeCommands(plan: ChatPlan) {
   const actions = useEnduragentStore((store) => store.coachChatActions);
@@ -23,7 +48,7 @@ export function usePlanChangeCommands(plan: ChatPlan) {
       ([key, mark]) => key.startsWith(KEY) && mark === "busy",
     ),
   );
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [settled, setSettled] = useState<Settled | null>(null);
   const commandIds = useRef(new Map<string, string>());
   const active = plan.active;
 
@@ -35,14 +60,17 @@ export function usePlanChangeCommands(plan: ChatPlan) {
     return fresh;
   };
 
-  const run = async (key: string, send: (commandId: string) => Promise<Outcome | null>) => {
+  const run = async (
+    key: string,
+    send: (commandId: string) => Promise<Settled | null>,
+  ): Promise<Outcome> => {
     if (actions === null || active === null) return "failed";
-    setOutcome(null);
+    setSettled(null);
     const result = await send(commandId(key));
     if (result !== null) commandIds.current.delete(key);
-    const settled = result ?? "failed";
-    setOutcome(settled);
-    return settled;
+    const done = result ?? FAILED;
+    setSettled(done);
+    return done.outcome;
   };
 
   const decide = (change: PlanChangeModel, decision: Decision) =>
@@ -55,7 +83,7 @@ export function usePlanChangeCommands(plan: ChatPlan) {
           .ask(key, (client) =>
             client.call("plan_change.apply", { ...plan, changeId: change.changeId, decision }),
           )
-          .then(outcomeOf);
+          .then(applied);
       }
       return actions
         .ask(key, (client) =>
@@ -72,7 +100,7 @@ export function usePlanChangeCommands(plan: ChatPlan) {
           }),
         )
         .then((result) =>
-          result === null ? null : result.status === "change-approved" ? "done" : "failed",
+          result === null ? null : result.status === "change-approved" ? DONE : FAILED,
         );
     });
 
@@ -88,19 +116,23 @@ export function usePlanChangeCommands(plan: ChatPlan) {
             intent,
           }),
         )
-        .then(outcomeOf);
+        .then(previewed);
     });
 
-  const notNow = async (change: PlanChangeModel) => {
-    if ((await decide(change, "cancel")) !== "done" || actions === null) return;
+  const notNow = async (change: PlanChangeModel): Promise<Outcome> => {
+    const outcome = await decide(change, "cancel");
+    if (outcome !== "done" || actions === null) return outcome;
     await actions.ask(`${KEY}:not-now`, (client) =>
       client.call("answerCoachCard", { answer: "not-now", changeId: change.changeId }),
     );
+    return outcome;
   };
 
   return {
     busy: busy || actions === null,
-    outcome,
+    outcome: settled?.outcome ?? null,
+    sent: settled?.sent ?? null,
+    refused: settled?.refused ?? null,
     apply: (change: PlanChangeModel) => decide(change, "apply"),
     cancel: (change: PlanChangeModel) => decide(change, "cancel"),
     approveKept: (change: PlanChangeModel, choice: "replace-edits" | "keep-edits") =>

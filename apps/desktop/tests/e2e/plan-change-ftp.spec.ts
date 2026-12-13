@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
 import { PlanChangeWorkoutSchema, PlanCreationDraftSchema } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
+import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "d".repeat(43);
@@ -12,6 +13,7 @@ const previews = fileURLToPath(new URL("./previews/plan-change-ftp/", import.met
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly chat: PlanChangeChat;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly colorScheme: "light" | "dark";
@@ -61,13 +63,18 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-ftp-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"));
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
+    lightPlanList: true,
+  });
+  const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
     const seed = await backend.seedActiveTraining();
+    await chat.showPlan();
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: chat.wrap(backend.script),
+      newChat: chat.feed,
       token,
       width: appearance.width,
       height: 820,
@@ -79,7 +86,7 @@ async function launch(
     await fixture.setViewport(appearance.width, 820);
     const connected = await connect(playwright, fixture, appearance.colorScheme, true);
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
-    return { backend, fixture, scratch, seed, ...appearance, ...connected };
+    return { backend, chat, fixture, scratch, seed, ...appearance, ...connected };
   } catch (error) {
     try {
       await fixture?.close();
@@ -154,16 +161,22 @@ const appearances = [
   { width: 720, colorScheme: "dark" },
 ] as const;
 const changeTitle = "Correct FTP";
-const inverseTitle = "Undo the latest Change";
+const inverseTitle = `Undo: ${changeTitle}`;
 
 function changes(scenario: Scenario) {
-  return scenario.page.locator('[data-conversation-projection^="plan-change"]');
+  return scenario.page.getByRole("log", { name: "Coach conversation" });
 }
 
-function changeCard(scenario: Scenario, title: string, status: string) {
+function changeCard(scenario: Scenario, title: string) {
   return changes(scenario)
     .getByRole("region", { name: title, exact: true })
-    .filter({ has: scenario.page.getByText(status, { exact: true }) });
+    .and(scenario.page.locator('[data-coach-card="plan-change"]'));
+}
+
+function decidedLine(scenario: Scenario, text: string) {
+  return changes(scenario)
+    .locator('[data-coach-card-line="plan-change"]')
+    .filter({ hasText: text });
 }
 
 function storedWorkouts(stored: Stored) {
@@ -182,28 +195,30 @@ for (const appearance of appearances) {
       const initial = await scenario.backend.inspectActivation();
       expect(storedWorkouts(initial).every((workout) => workout.power === null)).toBe(true);
       const past = await scenario.backend.seedPastFtpChange(scenario.seed.planId, 220);
-      const pastDiff =
-        (await scenario.backend.library()).changes.find(
+      const changed =
+        (await scenario.backend.library()).decided?.find(
           (change) => change.changeId === past.changeId,
-        )?.diff ?? [];
-      expect(pastDiff.length).toBeGreaterThan(0);
-      const navigation = scenario.page.getByRole("navigation", { name: "Main navigation" });
-      await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
-      await navigation.getByRole("button", { name: "Coach", exact: true }).click();
-      const applied = changeCard(scenario, changeTitle, "Applied");
+        )?.changedWorkouts ?? 0;
+      expect(changed).toBeGreaterThan(0);
+      const pastDiff = Array.from({ length: changed });
+      await scenario.chat.showPlan();
+      const applied = decidedLine(scenario, `Applied · ${changeTitle}`);
       await expect(applied.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
       await capture(scenario, "applied-ftp-change");
       await applied.getByRole("button", { name: "Undo", exact: true }).click();
-      const inverse = changeCard(scenario, inverseTitle, "Pending");
+      const inverse = changeCard(scenario, inverseTitle);
       await expect(inverse.getByRole("heading")).toBeFocused();
+      const totals = scenario.page.getByRole("rowheader", { name: /^(?:Plan totals|Week \d+)$/u });
       await expect(
         inverse
-          .getByRole("table", { name: "Affected individual Workouts", exact: true })
+          .getByRole("table", { name: "Before and after totals", exact: true })
+          .getByRole("row")
+          .filter({ hasNot: totals })
           .getByRole("cell"),
       ).toHaveText(pastDiff.map(() => / · 220 W → .* · \d+ min/));
       await capture(scenario, "undo-preview");
       await inverse.getByRole("button", { name: "Apply to Plan", exact: true }).click();
-      await expect(changeCard(scenario, inverseTitle, "Applied")).toBeVisible();
+      await expect(decidedLine(scenario, `Undone · ${changeTitle}`)).toBeVisible();
       const restored = await scenario.backend.inspectActivation();
       expect(restored.planningPlans[0]).toMatchObject({ version: 3, current_revision_number: 3 });
       const restoredDraft = PlanCreationDraftSchema.parse(
