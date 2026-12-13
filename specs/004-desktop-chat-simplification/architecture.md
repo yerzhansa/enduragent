@@ -161,6 +161,7 @@ export interface OpenQuestion {
 export interface ChatPlan extends Pick<ListPlansResult, "calendarConnected" | "changesPaused" | "creation"> {
   readonly active: Omit<NonNullable<ListPlansResult["active"]>, "supportingEventCandidates"> | null;
   readonly pending: readonly PlanChangeModel[];  // whole, because the card shows every workout (B30, B31)
+  // A pending card lists the races before and after from `PlanChangeModel.supportingEvents` (name, date, role), which the preview fills.
   readonly decided: readonly DecidedPlanChange[];
 }
 
@@ -169,7 +170,7 @@ export interface DecidedPlanChange
   extends Pick<PlanChangeModel, "changeId" | "title" | "intent" | "resultRevisionNumber" | "undo" | "receipt"> {
   readonly status: "applied" | "cancelled" | "superseded" | "stale";
   readonly changedWorkouts: number;
-  /** The row of a change of one workout, and the rows of other races. No steps. */
+  /** The row of a change of one workout, and the rows of workouts tied to a race. No steps. */
   readonly shortDiff: readonly { readonly before: ShortWorkout | null; readonly after: ShortWorkout | null; readonly keptEdit: boolean }[];
   readonly eventSource: PlanChangeEventSource | null;
 }
@@ -273,7 +274,7 @@ The window turns this into words and places. It never decides anything from it:
 **The place of a card.** Two kinds of cards exist:
 
 - The workout card gets entries in the conversation, like the daily cards. `packages/coach-contract/src/coach-card.ts` has five card types today and none for a workout. Part A adds the card type `workout` with the id `card:workout:<setId>`, and the results `workout-sent` and `workout-canceled`. A result holds the change (new, changed or deleted), name, date and duration of each workout and whether it was sent, because the set itself is gone when the next one starts. `card-records.ts`, `card-lines.ts` and `cards.ts` in `packages/coach/src/coach-timeline/` save them and write the line that the Coach reads.
-- A Plan Change and a choice for today have no entry of their own, and they do not get one. Their cards come from `state.plan`. A change in `decided` with no place in `planPlaces` was taken out by Delete history: it gets no card, and is there only to work out the other races. A Plan Change needs no second copy that Delete history would have to keep in step.
+- A Plan Change and a choice for today have no entry of their own, and they do not get one. Their cards come from `state.plan`. A change in `decided` with no place in `planPlaces` was taken out by Delete history: it gets no card, and is there only so that the line of its Undo can name it. A Plan Change needs no second copy that Delete history would have to keep in step.
 
 A card that a reply made stands directly after that reply: message, reply, card (B20, B30). The time alone cannot do this. The card is made during the reply, and the turn gets its time only when the reply ends, so by time the card would stand above the message. So both cards keep the turn id:
 
