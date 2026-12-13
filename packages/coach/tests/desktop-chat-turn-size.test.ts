@@ -31,7 +31,7 @@ describe("a turn that the history can store", () => {
     }
     await live.send("Three");
     await live.useKey("first-key");
-    await expect.poll(() => live.ai.asked).toHaveLength(2);
+    await live.askedTimes(2);
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
     const turns = turnsOf(state).slice(-2);
@@ -47,7 +47,7 @@ describe("a turn that the history can store", () => {
     const texts = ["1", "2", "3"].map((start) => `${start}${sign.repeat(length)}.`);
     for (const text of texts) await live.send(text);
     await live.useKey("first-key");
-    await expect.poll(() => live.ai.asked.length).toBe(3);
+    await live.askedTimes(3);
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
     const stored = turnsOf(state).slice(-3);
@@ -70,7 +70,7 @@ describe("a turn that the history can store", () => {
     expect(await send("a".repeat(LIMIT_BYTES + 1))).toEqual(long);
     expect(await live.state()).toMatchObject({ waiting: [], reply: null, stopped: null });
     await live.send("a".repeat(LIMIT_BYTES - 2));
-    await expect.poll(() => live.ai.asked).toHaveLength(1);
+    await live.askedTimes(1);
     expect(await live.quiet()).toMatchObject({ stopped: null, waiting: [] });
   });
 
@@ -86,7 +86,7 @@ describe("a turn that the history can store", () => {
       },
     });
     await live.useKey("first-key");
-    await expect.poll(() => live.ai.asked.length).toBe(2);
+    await live.askedTimes(2);
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
     const text = turnsOf(state).at(-2)?.athleteText ?? "";
@@ -103,7 +103,7 @@ describe("a turn that the history can store", () => {
     const reply = words.repeat(times);
     live = await liveChat("plan-check", { reply: async () => reply });
     await live.send("One");
-    await expect.poll(() => live.ai.asked).toEqual(["One"]);
+    await live.asked(["One"]);
     const state = await live.quiet();
     expect(state).toMatchObject({ stopped: null, waiting: [] });
     const { coachText = "" } = turnsOf(state).at(-1) ?? {};

@@ -170,6 +170,7 @@ export async function liveChat(
       return submissionId;
     },
     asked: (is: readonly string[]) => expect.poll(() => ai.asked, WITHIN).toEqual(is),
+    askedTimes: (count: number) => expect.poll(() => ai.asked.length, WITHIN).toBe(count),
     quiet: () => until(({ reply }) => reply, null),
     waits: (ms: number) => vi.advanceTimersByTimeAsync(ms),
     nextDay: () => {

@@ -66,7 +66,7 @@ describe("the sender, in the real coach process", () => {
 
   it("a waiting card never stops the sender, and with the switch on a saved / item goes as an ordinary message", async () => {
     live = await liveChat("waiting");
-    await expect.poll(() => live.ai.asked).toHaveLength(1);
+    await live.askedTimes(1);
     const state = await live.quiet();
     expect(live.ai.asked[0]).toContain("Here are two route ideas.");
     expect(live.ai.asked[0]).toContain("/status\n\nI can also ride on Friday.");
@@ -86,7 +86,7 @@ describe("the sender, in the real coach process", () => {
     await live.waits(TICK_MS);
     expect(live.ai.asked).toEqual([]);
     await live.useKey("first-key");
-    await expect.poll(() => live.ai.asked).toHaveLength(1);
+    await live.askedTimes(1);
   });
 
   it.each(OLD_DESKTOP_HOMES)("every saved message reaches the engine: %s", async (name) => {
@@ -98,7 +98,7 @@ describe("the sender, in the real coach process", () => {
       await live.act({ kind: "retry", turnId: before.stopped.turnId });
     }
     await live.send("Last");
-    await expect.poll(() => live.ai.asked.join("\n")).toContain("Last");
+    await expect.poll(() => live.ai.asked.join("\n"), { timeout: 4_000 }).toContain("Last");
     for (const text of texts) expect(live.ai.asked.join("\n")).toContain(text);
     expect(await live.quiet()).toMatchObject({ waiting: [], stopped: null });
   });

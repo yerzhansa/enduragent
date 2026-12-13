@@ -49,7 +49,7 @@ describe("Coach questions, in the real coach process", () => {
     });
     live.ai.reply = steady;
     await live.act({ kind: "recheck-ai" });
-    await expect.poll(() => live.ai.asked).toHaveLength(2);
+    await live.askedTimes(2);
     expect(live.ai.asked[1]).toContain("Sunday");
     const after = await live.quiet();
     expect(after).toMatchObject({ question: null, waiting: [], stopped: null });
@@ -69,7 +69,7 @@ describe("Coach questions, in the real coach process", () => {
     live.ai.reply = steady;
     const seenQuestionId = second.question?.questionId ?? "";
     await live.send("Friday is better.", { seenQuestionId });
-    await expect.poll(() => live.ai.asked).toHaveLength(2);
+    await live.askedTimes(2);
     expect((await live.quiet()).question).toBeNull();
     expect(live.events.map(({ name }) => name).sort()).toEqual([
       "coach_reply_finished",
@@ -198,7 +198,7 @@ describe("Coach questions, in the real coach process", () => {
     expect(await erase()).toMatchObject({ status: "refused", reason: "option-waiting" });
     live.ai.reply = steady;
     await live.act({ kind: "recheck-ai" });
-    await expect.poll(() => live.ai.asked).toHaveLength(2);
+    await live.askedTimes(2);
     expect(live.ai.asked[1]).toContain("Saturday");
     expect(await live.quiet()).toMatchObject({ question: null, waiting: [], stopped: null });
     expect(await erase()).toMatchObject({ status: "deleted" });
