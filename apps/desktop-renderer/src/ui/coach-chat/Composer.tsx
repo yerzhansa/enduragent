@@ -12,7 +12,7 @@ import {
 import { isTooLong } from "../../coach-chat/actions";
 import { draftFiles } from "../../coach-chat/state";
 import { useEnduragentStore } from "../../state/store";
-import { Attachments } from "./Attachments";
+import { Attachments, readyToSend } from "./Attachments";
 import { WaitingMessages } from "./WaitingMessages";
 
 const ERROR_ID = "message-error";
@@ -54,7 +54,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
   const reply = state?.reply ?? null;
   const files = draftFiles(chat);
   const hasText = /\S/u.test(text);
-  const canSend = (hasText || files.length > 0) && files.every(({ status }) => status === "ready");
+  const canSend = (hasText || files.length > 0) && files.every(readyToSend);
   const refused = chat.actions.send;
   const error =
     isTooLong(text) || refused === "too-long"
