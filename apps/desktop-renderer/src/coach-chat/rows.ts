@@ -6,6 +6,7 @@ import type {
   WaitingCard,
 } from "@enduragent/coach-contract";
 import { addDays, daysBetween, rowStart, type FirstDayOfWeek } from "../calendar/dates";
+import type { CoachReceipt } from "../onboarding/coach-setup";
 import { waitingMessages, type ChatSurface } from "./state";
 
 type Turn = Extract<TimelinePageItem["entry"], { kind: "turn" }>;
@@ -22,7 +23,8 @@ export type ChatRow =
   | { readonly kind: "entry"; readonly key: string; readonly item: TimelinePageItem }
   | { readonly kind: "reply" | "stopped"; readonly key: string; readonly turn: Turn | null }
   | { readonly kind: "waiting" | "workout"; readonly key: string }
-  | { readonly kind: "plan-change"; readonly key: string; readonly changeId: string | null };
+  | { readonly kind: "plan-change"; readonly key: string; readonly changeId: string | null }
+  | { readonly kind: "setup"; readonly key: string; readonly receipt: CoachReceipt };
 
 type PlacedParts = "items" | "reachedStart" | "today" | "workout" | "plan" | "planPlaces";
 
@@ -84,7 +86,23 @@ function isQuestionOf({ replyMessages }: RowSource, entry: TimelinePageItem["ent
   return entry.athleteText === replyMessages.map(({ text }) => text).join("\n\n");
 }
 
-function placedCards({ items, reachedStart, planPlaces, plan, workout }: RowSource) {
+function entryTime({ entry }: TimelinePageItem): number {
+  return Date.parse("recordedAt" in entry ? entry.recordedAt : entry.completedAt);
+}
+
+/** ADR-0095: a setup line stands where it happened, after the last entry before it. */
+function setupPlace(
+  { items, reachedStart }: RowSource,
+  { occurredAtMs }: CoachReceipt,
+): number | null {
+  if (occurredAtMs === null) return Infinity;
+  const after = items.filter((item) => entryTime(item) <= occurredAtMs).at(-1);
+  if (after !== undefined) return after.seq;
+  return reachedStart || items.length === 0 ? 0 : null;
+}
+
+function placedCards(source: RowSource, receipts: readonly CoachReceipt[]) {
+  const { items, reachedStart, planPlaces, plan, workout } = source;
   const first = items[0]?.seq ?? 0;
   const pending = new Set(plan?.pending.map(({ changeId }) => changeId));
   const cards: { readonly after: number; readonly row: ChatRow }[] = [];
@@ -97,13 +115,22 @@ function placedCards({ items, reachedStart, planPlaces, plan, workout }: RowSour
     const row = { kind: "workout", key: `workout:${workout.setId}` } as const;
     cards.push({ after: workout.entrySeq ?? Infinity, row });
   }
+  for (const receipt of receipts) {
+    const after = setupPlace(source, receipt);
+    if (after !== null)
+      cards.push({ after, row: { kind: "setup", key: `setup:${receipt.kind}`, receipt } });
+  }
   return cards.sort((left, right) => (left.after === right.after ? 0 : left.after - right.after));
 }
 
-export function chatRows(source: RowSource, firstDay: FirstDayOfWeek): readonly ChatRow[] {
+export function chatRows(
+  source: RowSource,
+  firstDay: FirstDayOfWeek,
+  receipts: readonly CoachReceipt[],
+): readonly ChatRow[] {
   const { items, replyId, waitingId, stopped, plan, today } = source;
   const attempts = shownAttempts(items);
-  const cards = placedCards(source);
+  const cards = placedCards(source, receipts);
   const rows: ChatRow[] = [];
   let day = "";
   let week = 0;

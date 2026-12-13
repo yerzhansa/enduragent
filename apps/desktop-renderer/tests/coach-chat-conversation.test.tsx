@@ -17,7 +17,7 @@ import { renderLocalized } from "./language-harness";
 const MONDAY = 1;
 const rowsOf = (values: Partial<ChatState>) => {
   const source = rowSource({ ...EMPTY_CHAT, link: "open", state: chatState(values) });
-  return source === null ? [] : chatRows(source, MONDAY);
+  return source === null ? [] : chatRows(source, MONDAY, []);
 };
 const keysOf = (...args: Parameters<typeof rowsOf>) =>
   rowsOf(...args)

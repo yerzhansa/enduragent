@@ -29,6 +29,7 @@ import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { useCalendarText } from "../calendar/calendar-text";
 import { FloatingPillButton, TimelineDivider, TimelineStatus } from "../kit-next/timeline";
+import { CoachSetupReceipt } from "../onboarding/CoachSetupTimeline";
 import { usePlanDate } from "../plan-date";
 import { Entry, NextMessage, RunningTurn, StoppedTurn } from "./Messages";
 import { FlowCard } from "./plan-creation/FlowCard";
@@ -99,6 +100,8 @@ function RowContent({ row }: { readonly row: ChatRow }): ReactElement | null {
       return <WorkoutCard />;
     case "plan-change":
       return <PlanChangeCard changeId={row.changeId} />;
+    case "setup":
+      return <CoachSetupReceipt receipt={row.receipt} />;
   }
 }
 
@@ -217,10 +220,13 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
   const [following, setFollowing] = useState(true);
   const [jump, setJump] = useState(false);
   const source = useEnduragentStore(useShallow((state) => rowSource(state.coachChat)));
+  const receipts = useEnduragentStore((state) => coachSetup(state).receipts);
   const rows = useMemo(
     () =>
-      source === null ? NO_ROWS : chatRows(source, rendererPlatformProjection().firstDayOfWeek),
-    [source],
+      source === null
+        ? NO_ROWS
+        : chatRows(source, rendererPlatformProjection().firstDayOfWeek, receipts),
+    [source, receipts],
   );
   const anythingSent = rows.length > 0;
 

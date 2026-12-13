@@ -26,6 +26,7 @@ import {
   type CoachAiOption,
 } from "../onboarding/CoachAiPicker";
 import { CoachSetupCard } from "../onboarding/CoachSetupCard";
+import { RidesChip } from "../onboarding/CoachSetupTimeline";
 import {
   CHATGPT_ACTIVATION_FAILURE_COPY,
   CHATGPT_REFUSAL_COPY,
@@ -462,7 +463,11 @@ export function SetupCard(): ReactElement {
   const view = useEnduragentStore(coachSetup);
   return (
     <>
-      {view.setupCard === null ? null : <CoachSetupCard view={view.setupCard} />}
+      {view.setupCard !== null ? (
+        <CoachSetupCard view={view.setupCard} />
+      ) : view.ridesChip ? (
+        <RidesChip />
+      ) : null}
       {view.aiNeededCard === null ? null : <AiChoice />}
       {view.freeOffer === null ? null : <FreeModel reason={view.freeOffer} />}
     </>
