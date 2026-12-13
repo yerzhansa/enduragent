@@ -1,5 +1,6 @@
 import type { StoppedReply } from "@enduragent/coach-contract";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { killCoach, waitForNewCoach } from "../helpers/coach-process.js";
 import { createNewChatFeed, turnItem } from "../helpers/new-chat-feed.js";
 import { newChatPage, type NewChatPage } from "../helpers/new-chat-page.js";
 import { openFakeCoachChat } from "../helpers/hidden-chat-app.js";
@@ -10,7 +11,9 @@ const LATER = "And what about next week";
 const WRITTEN = "Two rest days give your legs time";
 const FULL = "Your legs get stronger while you rest.";
 const STOPPED = "Response stopped, and the part already written is kept.";
-const INTERRUPTED = "Connection interrupted, and the part already written is kept.";
+const KEPT_AT_STOP = "Only the part saved when you pressed Stop is kept.";
+const RETRY_TEXT = "Rest lets you";
+const NOTHING_SAVED = "The reply was cut off before any of it was saved.";
 const WAITS = "Sends after you retry or discard the earlier message.";
 
 let answer: (body: string) => StubReply;
@@ -71,18 +74,58 @@ test("Discard lets later messages go", async ({ app }) => {
   await expect(chat.notice).toHaveCount(0);
 });
 
-test("after a quit the reply is stopped and the later message waits", async ({ app }) => {
+test("after a quit the reply is stopped and the later message waits", async ({ app }, testInfo) => {
   await app.onboard();
   await askAndWaitForText(newChatPage(app.page));
   await newChatPage(app.page).say(LATER);
   await expect(newChatPage(app.page).waitingItems).toContainText([LATER]);
 
   const chat = newChatPage(await app.relaunch());
-  await expect(chat.notice).toContainText(INTERRUPTED);
+  await expect(chat.notice).toContainText(NOTHING_SAVED);
   await expect(chat.athleteMessages).toContainText([ASKED]);
+  await expect(chat.log).not.toContainText(WRITTEN);
+  await app.page.screenshot({ path: testInfo.outputPath("quit-nothing-saved.png") });
   await expect(chat.retry).toBeEnabled();
   await expect(chat.waitingItems).toContainText([LATER]);
   await expect(chat.waiting).toContainText(WAITS);
+});
+
+async function stopThenRetry(app: { page: Page }): Promise<void> {
+  await askAndWaitForText(newChatPage(app.page));
+  await newChatPage(app.page).stop.click();
+  await expect(newChatPage(app.page).notice).toContainText(STOPPED);
+  answer = () => ({ stallAfter: RETRY_TEXT });
+  await newChatPage(app.page).retry.click();
+  await expect(newChatPage(app.page).coachMessages).toContainText(RETRY_TEXT);
+}
+
+async function expectOnlyStopPart(chat: NewChatPage): Promise<void> {
+  await expect(chat.notice).toContainText(KEPT_AT_STOP, { timeout: 30_000 });
+  await expect(chat.coachMessages).toContainText(WRITTEN);
+  await expect(chat.log).not.toContainText(RETRY_TEXT);
+}
+
+test("after a quit during Retry, only the part kept by Stop shows and the notice says so", async ({
+  app,
+}, testInfo) => {
+  await app.onboard();
+  await stopThenRetry(app);
+
+  const chat = newChatPage(await app.relaunch());
+  await expectOnlyStopPart(chat);
+  await app.page.screenshot({ path: testInfo.outputPath("quit-part-kept.png") });
+});
+
+test("after a coach crash during Retry, only the part kept by Stop shows and the notice says so", async ({
+  app,
+}, testInfo) => {
+  await app.onboard();
+  await stopThenRetry(app);
+
+  const killed = await killCoach(app.application);
+  await waitForNewCoach(app.application, killed);
+  await expectOnlyStopPart(newChatPage(app.page));
+  await app.page.screenshot({ path: testInfo.outputPath("crash-part-kept.png") });
 });
 
 test("Retry replaces the stopped reply after a restart", async ({ app }) => {
@@ -92,6 +135,7 @@ test("Retry replaces the stopped reply after a restart", async ({ app }) => {
   await expect(newChatPage(app.page).notice).toContainText(STOPPED);
 
   const chat = newChatPage(await app.relaunch());
+  await expect(chat.notice).toContainText(KEPT_AT_STOP);
   await expect(chat.retry).toBeEnabled();
   answer = () => FULL;
   await chat.retry.click();

@@ -33,8 +33,11 @@ test("Chat shows the current state after the coach process comes back, and the t
   await app.page.screenshot({ path: testInfo.outputPath("coach-is-away.png") });
   await waitForNewCoach(app.application, killed);
 
-  await expect(chat.notice).toContainText("Connection interrupted", { timeout: 30_000 });
+  await expect(chat.notice).toContainText("The reply was cut off before any of it was saved.", {
+    timeout: 30_000,
+  });
   await expect(chat.athleteMessages).toContainText([ASKED]);
+  await app.page.screenshot({ path: testInfo.outputPath("crash-nothing-saved.png") });
   await expect(chat.box).toHaveValue(`${UNSENT}orrow`);
   await expect(chat.box).toBeFocused();
 
