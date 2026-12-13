@@ -1,10 +1,12 @@
 import { CoachRpcRemoteError } from "@enduragent/coach-client";
-import type { ChatState, ChatWatchEvent } from "@enduragent/coach-contract";
+import type { ChatChange, ChatState, ChatWatchEvent } from "@enduragent/coach-contract";
 import type { DesktopCoachClientProvider } from "../coach-client";
-import { applyChange, withState } from "./state";
+import { applyChange, endsWithoutEntry, withState } from "./state";
 
 const SILENCE_MS = 40_000;
+const ENDED_REPLY_MS = 300;
 const UNKNOWN_METHOD = -32_601;
+const REPLACES_REPLY: ReadonlySet<ChatChange["kind"]> = new Set(["reply", "queue", "erased"]);
 
 export type ChatLink = "connecting" | "open" | "lost" | "failed" | "wrong-version";
 
@@ -29,12 +31,31 @@ export function createChatFeed(input: {
   let failures = 0;
   let silence: ReturnType<typeof setTimeout> | undefined;
   let again: ReturnType<typeof setTimeout> | undefined;
+  let endedReply: ReturnType<typeof setTimeout> | undefined;
 
   const notShown = (): void => input.link(input.read() === null ? "connecting" : "lost");
+
+  const keepEndedReply = (): void => {
+    clearTimeout(endedReply);
+    endedReply = setTimeout(() => {
+      endedReply = undefined;
+      const state = input.read();
+      if (state !== null) input.show({ ...state, reply: null });
+    }, ENDED_REPLY_MS);
+  };
+
+  const endReply = (state: ChatState): ChatState => {
+    if (endedReply === undefined) return state;
+    clearTimeout(endedReply);
+    endedReply = undefined;
+    return { ...state, reply: null };
+  };
 
   const leave = (): void => {
     watch += 1;
     place = null;
+    clearTimeout(endedReply);
+    endedReply = undefined;
     clearTimeout(silence);
     clearTimeout(again);
     again = undefined;
@@ -57,10 +78,17 @@ export function createChatFeed(input: {
 
   const showNext = (event: Extract<ChatWatchEvent, { kind: "state" | "change" }>): boolean => {
     const before = input.read();
+    if (event.kind === "change" && before !== null && endsWithoutEntry(before, event.change)) {
+      place = { epoch: event.epoch, seq: event.seq };
+      keepEndedReply();
+      return true;
+    }
+    const replaced = event.kind === "state" || REPLACES_REPLY.has(event.change.kind);
+    const base = replaced && before !== null ? endReply(before) : before;
     const next =
       event.kind === "state"
-        ? withState(before, event.state)
-        : before && applyChange(before, event.change);
+        ? withState(base, event.state)
+        : base && applyChange(base, event.change);
     if (next === null) return false;
     place = { epoch: event.epoch, seq: event.seq };
     input.show(next);
@@ -78,7 +106,10 @@ export function createChatFeed(input: {
   const receive = (event: ChatWatchEvent): void => {
     listenForSilence();
     if (event.kind === "failed") {
-      if (input.read() === null) input.link("failed");
+      if (input.read() === null) {
+        clearTimeout(silence);
+        input.link("failed");
+      }
       return;
     }
     if (!follows(event)) {

@@ -71,16 +71,26 @@ export function createCoachChat(input: {
   });
   const older = createOlderMessages({ readPage: input.readPage, read: readState, show });
 
+  const act: CoachChatActions["act"] = async (key, action) => {
+    mark(key, "busy");
+    const result = await request(action).catch(
+      () => ({ status: "refused", reason: "failed" }) as const,
+    );
+    mark(key, result.status === "accepted" ? null : result.reason);
+    return result.status === "accepted";
+  };
   const recheckAi = (): void => {
-    if (readState()?.sending.kind !== "ai-refused") return;
-    void request({ kind: "recheck-ai" }).catch(() => undefined);
+    if (readState()?.sending.kind === "ai-refused") void act("recheck-ai", { kind: "recheck-ai" });
   };
   const heard = (event: ChatWatchEvent): void => {
     const kind = event.kind === "change" ? event.change.kind : event.kind;
-    const everything = kind === "state" || kind === "erased" || kind === "tick";
-    const composer = readState()?.composer;
-    if (composer && (everything || kind === "composer")) draft.saved(composer.draft?.text ?? "");
-    if (everything || kind === "queue") outbox.told();
+    const state = readState();
+    if (state === null) return;
+    const everything = kind === "state" || kind === "erased";
+    if (state.composer !== null && (everything || kind === "composer" || kind === "tick")) {
+      draft.saved(state.composer.draft?.text ?? "");
+    }
+    if (everything || kind === "queue" || kind === "reply") outbox.told(state, everything);
     if (kind === "state") {
       outbox.connected();
       recheckAi();
@@ -114,7 +124,7 @@ export function createCoachChat(input: {
       },
       addText: draft.add,
       send(text, attachmentIds) {
-        if (isTooLong(text)) return false;
+        if (isTooLong(text) || (text.trim() === "" && attachmentIds.length === 0)) return false;
         const question = readState()?.question;
         const kept = outbox.send({
           submissionId: crypto.randomUUID(),
@@ -130,14 +140,7 @@ export function createCoachChat(input: {
         mark(`remove:${submissionId}`, null);
         outbox.remove(submissionId);
       },
-      async act(key, action) {
-        mark(key, "busy");
-        const result = await request(action).catch(
-          () => ({ status: "refused", reason: "failed" }) as const,
-        );
-        mark(key, result.status === "accepted" ? null : result.reason);
-        return result.status === "accepted";
-      },
+      act,
       ask,
       readPlanChange: (changeId) =>
         ask(`plan-change:${changeId}`, (client) => client.call("plan_change.read", { changeId })),

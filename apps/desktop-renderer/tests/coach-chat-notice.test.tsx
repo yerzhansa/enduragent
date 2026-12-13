@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { AiFailedHold, ChatState, StoppedReply } from "@enduragent/coach-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chatNotice, setupFacts } from "../src/coach-chat/notice";
@@ -61,7 +60,8 @@ describe("the one notice", () => {
     expect(retry({ ...STOPPED, reason: "not-saved" })).toMatchObject({ canRetry: true });
   });
 
-  it("says nothing about the connection when Chat could not load, because the conversation says it", () => {
+  it("says nothing about the connection before the first state, because the conversation says it", () => {
+    expect(chatNotice(EMPTY_CHAT, NO_PROBLEM)).toBeNull();
     expect(chatNotice({ ...EMPTY_CHAT, link: "failed" }, NO_PROBLEM)).toBeNull();
     expect(chatNotice({ ...EMPTY_CHAT, link: "wrong-version" }, NO_PROBLEM)).toBeNull();
   });

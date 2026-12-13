@@ -1,11 +1,9 @@
-// @vitest-environment jsdom
 import { render } from "@testing-library/react";
-import { createElement, Fragment } from "react";
 import { describe, expect, it } from "vitest";
 import { coachMarkdown, MARKDOWN_LIMITS } from "../src/coach-chat/markdown";
 
 function show(source: string, limits = MARKDOWN_LIMITS): HTMLElement {
-  return render(createElement(Fragment, null, coachMarkdown(source, limits))).container;
+  return render(<>{coachMarkdown(source, limits)}</>).container;
 }
 
 function texts(root: HTMLElement, selector: string): (string | null)[] {

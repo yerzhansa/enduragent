@@ -67,5 +67,5 @@ export function chatNotice(
     return { kind: "stopped", stopped: state.stopped, canRetry };
   }
   if (setup.freeModelInUse) return { kind: "free-model" };
-  return link === "connecting" || link === "lost" ? { kind: "connecting" } : null;
+  return link === "lost" ? { kind: "connecting" } : null;
 }

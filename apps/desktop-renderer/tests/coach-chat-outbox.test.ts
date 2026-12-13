@@ -1,7 +1,8 @@
 import type { ChatActResult } from "@enduragent/coach-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CoachRpcRemoteError } from "@enduragent/coach-client";
 import { createOutbox, OUTBOX_KEY, type OutboxItem } from "../src/coach-chat/outbox";
-import { memoryStorage } from "./coach-chat-harness";
+import { chatState, memoryStorage } from "./coach-chat-harness";
 
 const ACCEPTED: ChatActResult = { status: "accepted" };
 const message = (submissionId: string, text = `Text ${submissionId}`) => ({
@@ -40,6 +41,16 @@ function open(storage = memoryStorage()) {
   };
 }
 
+const waitingOf = (...ids: string[]) =>
+  chatState({
+    waiting: ids.map((submissionId) => ({
+      kind: "message",
+      submissionId,
+      text: "",
+      attachments: [],
+      answersQuestionId: null,
+    })),
+  });
 const offline = (): never => {
   throw new Error("no connection");
 };
@@ -69,9 +80,48 @@ describe("the messages that the coach process has not accepted", () => {
     accept(ACCEPTED);
     await settle();
     expect(kept()).toEqual([]);
-    expect(shown(), "they stay in view until the feed tells the queue").toEqual(["one", "two"]);
-    outbox.told();
+    expect(shown(), "they stay in view until the state shows them").toEqual(["one", "two"]);
+    outbox.told(waitingOf("one"), false);
+    expect(shown()).toEqual(["two"]);
+    outbox.told(waitingOf("one", "two"), false);
     expect(shown()).toEqual([]);
+  });
+
+  it("an accepted message never goes out of view before the state shows it", async () => {
+    const { outbox, shown } = open();
+    outbox.send(message("one"));
+    await settle();
+    outbox.told(chatState(), false);
+    expect(shown(), "a change that was read before the message was saved").toEqual(["one"]);
+    outbox.told(chatState(), true);
+    expect(shown(), "a full state knows every message").toEqual([]);
+  });
+
+  it("a message that the state showed before the answer goes when it is accepted", async () => {
+    const { coach, outbox, shown } = open();
+    let accept: (result: ChatActResult) => void = () => {};
+    coach.answer = () => new Promise((resolve) => (accept = resolve));
+    outbox.send(message("one"));
+    await settle();
+    outbox.told(waitingOf("one"), false);
+    outbox.told(chatState(), false);
+    expect(shown()).toEqual(["one"]);
+    accept(ACCEPTED);
+    await settle();
+    expect(shown()).toEqual([]);
+  });
+
+  it("a request that the coach process cannot read does not hold the next message", async () => {
+    const { asked, coach, outbox, refused } = open();
+    coach.answer = (name) => {
+      if (name === "send one") throw new CoachRpcRemoteError(-32602, "Invalid params");
+      return ACCEPTED;
+    };
+    outbox.send(message("one"));
+    outbox.send(message("two"));
+    await settle();
+    expect(asked).toEqual(["send one", "send two"]);
+    expect(refused).toHaveBeenCalledWith(expect.objectContaining(message("one")), "failed");
   });
 
   it("sends the same message again after the answer is lost", async () => {
@@ -162,8 +212,9 @@ describe("Remove", () => {
     expect(hidden()).toEqual(["waiting"]);
     await settle();
     expect(asked).toEqual(["remove waiting"]);
-    expect(hidden(), "it stays hidden until the feed tells the queue").toEqual(["waiting"]);
-    outbox.told();
+    outbox.told(waitingOf("waiting"), false);
+    expect(hidden(), "a change that was read before the remove").toEqual(["waiting"]);
+    outbox.told(chatState(), false);
     expect(hidden()).toEqual([]);
   });
 

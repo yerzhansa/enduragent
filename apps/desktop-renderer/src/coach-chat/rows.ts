@@ -49,6 +49,11 @@ function shownAttempts(items: readonly TimelinePageItem[]): ReadonlyMap<string, 
   return attempts;
 }
 
+function isQuestionOf(reply: ChatState["reply"], entry: TimelinePageItem["entry"]): boolean {
+  if (entry.kind !== "decision-requested" || !reply?.messages.length) return false;
+  return entry.athleteText === reply.messages.map(({ text }) => text).join("\n\n");
+}
+
 function placedCards({ items, reachedStart, planPlaces, plan, workout }: ChatState) {
   const first = items[0]?.seq ?? 0;
   const pending = new Set(plan?.pending.map(({ changeId }) => changeId));
@@ -70,7 +75,7 @@ export function chatRows(
   sending: readonly WaitingMessage[],
   firstDay: FirstDayOfWeek,
 ): readonly ChatRow[] {
-  const { items, reply, stopped, plan, question, today } = state;
+  const { items, reply, stopped, plan, today } = state;
   const attempts = shownAttempts(items);
   const cards = placedCards(state);
   const rows: ChatRow[] = [];
@@ -95,7 +100,7 @@ export function chatRows(
     const turn = entry.kind === "turn" ? entry : null;
     if (
       turn === null
-        ? reply !== null && seq === question?.entrySeq
+        ? item === items.at(-1) && isQuestionOf(reply, entry)
         : attempts.get(turn.turnId) !== item
     )
       continue;

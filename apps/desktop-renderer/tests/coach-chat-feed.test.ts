@@ -1,5 +1,5 @@
 import { CoachRpcRemoteError } from "@enduragent/coach-client";
-import type { ChatChange, ChatState, RunningReply } from "@enduragent/coach-contract";
+import type { ChatChange, ChatState, RunningReply, StoppedReply } from "@enduragent/coach-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChatFeed, type ChatLink } from "../src/coach-chat/feed";
 import { applyChange, withState } from "../src/coach-chat/state";
@@ -137,6 +137,69 @@ describe("the feed of the Chat window", () => {
     expect(coach.watches).toHaveLength(2);
     coach.watches[1]?.send({ kind: "state", epoch: "a", seq: 0, state: chatState() });
     expect(links.at(-1)).toBe("open");
+  });
+
+  it("stays on the error while the coach process tries again by itself", async () => {
+    const { coach, links } = open();
+    await settle();
+    coach.watches[0]?.send({ kind: "failed" });
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(links.at(-1)).toBe("failed");
+    expect(coach.watches).toHaveLength(1);
+  });
+
+  describe("the end of a reply that has no entry", () => {
+    const reply: RunningReply = {
+      turnId: "turn",
+      messages: [{ messageId: "one", text: "Why?", attachments: [] }],
+      text: "Two rest days",
+      activity: "thinking",
+      stopError: false,
+    };
+    const stopped: StoppedReply = { ...reply, reason: "not-saved" };
+    const queue = { waiting: [], sending: chatState().sending, question: null };
+
+    async function replying(values: Partial<ChatState> = {}) {
+      const chat = open();
+      await settle();
+      const state = chatState({ reply, ...values });
+      chat.coach.watches[0]?.send({ kind: "state", epoch: "a", seq: 0, state });
+      const change = (seq: number, change: ChatChange): void =>
+        chat.coach.watches[0]?.send({ kind: "change", epoch: "a", seq, change });
+      return { ...chat, change };
+    }
+
+    it("does not take the reply out of view before the stopped one is there", async () => {
+      const { change, shown } = await replying();
+      change(1, { kind: "reply", reply: null });
+      expect(shown()?.reply).toEqual(reply);
+      change(2, { kind: "queue", ...queue, stopped: { ...stopped, messages: reply.messages } });
+      expect(shown()).toMatchObject({ reply: null, stopped: { text: "Two rest days" } });
+    });
+
+    it("goes by itself when nothing takes its place", async () => {
+      const { change, coach, shown } = await replying();
+      change(1, { kind: "reply", reply: null });
+      change(2, today("2031-05-15"));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shown()).toMatchObject({ reply: null, today: "2031-05-15" });
+      expect(coach.watches).toHaveLength(1);
+    });
+
+    it("goes at once when the reply is an entry", async () => {
+      const entry = { ...turnItem(1).entry, turnId: "turn" };
+      const { change, shown } = await replying({ items: [{ ...turnItem(1), entry }] as never });
+      change(1, { kind: "reply", reply: null });
+      expect(shown()?.reply).toBeNull();
+    });
+
+    it("gives its place to the next reply", async () => {
+      const { change, shown } = await replying();
+      change(1, { kind: "reply", reply: null });
+      change(2, { kind: "reply", reply: { ...reply, turnId: "next" } });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(shown()?.reply?.turnId).toBe("next");
+    });
   });
 
   it("the window stops with a clear error when the coach process has the other switch", async () => {

@@ -120,6 +120,15 @@ export function applyChange(state: ChatState, change: ChatChange): ChatState | n
   }
 }
 
+export function endsWithoutEntry(
+  { items, reply, question }: ChatState,
+  change: ChatChange,
+): boolean {
+  if (change.kind !== "reply" || change.reply !== null || reply === null) return false;
+  const saved = items.some(({ entry }) => entry.kind === "turn" && entry.turnId === reply.turnId);
+  return !saved && question === null;
+}
+
 export function withOlder(
   state: ChatState,
   older: readonly TimelinePageItem[],

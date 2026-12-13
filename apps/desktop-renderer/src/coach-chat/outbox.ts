@@ -1,7 +1,10 @@
-import type { ChatAction, ChatActResult, ChatRefusal } from "@enduragent/coach-contract";
+import { CoachRpcRemoteError } from "@enduragent/coach-client";
+import type { ChatAction, ChatActResult, ChatRefusal, ChatState } from "@enduragent/coach-contract";
 import { waitBeforeTry } from "./feed";
 
 export const OUTBOX_KEY = "enduragent.desktop.chat.outbox";
+
+const INVALID_PARAMS = -32_602;
 
 type SendOrRemove = Extract<ChatAction, { kind: "send" | "remove" }>;
 
@@ -15,13 +18,14 @@ export interface OutboxMessage {
 export interface OutboxItem extends OutboxMessage {
   readonly removed: boolean;
   readonly accepted?: true;
+  readonly shown?: true;
 }
 
 export interface Outbox {
   send(message: OutboxMessage): boolean;
   remove(submissionId: string): void;
   connected(): void;
-  told(): void;
+  told(state: ChatState, everything: boolean): void;
   close(): void;
 }
 
@@ -74,7 +78,9 @@ export function createOutbox(input: {
   const keep = (next: readonly OutboxItem[]): boolean => {
     items = next;
     input.show(items);
-    const notAccepted = next.filter(({ accepted }) => accepted === undefined);
+    const notAccepted = next
+      .filter(({ accepted }) => accepted === undefined)
+      .map(({ shown: _, ...item }) => item);
     try {
       input.storage.setItem(OUTBOX_KEY, JSON.stringify(notAccepted));
       return true;
@@ -86,6 +92,10 @@ export function createOutbox(input: {
   const settle = (asked: OutboxItem, result: ChatActResult): void => {
     const now = items.find(({ submissionId }) => submissionId === asked.submissionId);
     if (now === undefined || now.removed !== asked.removed) return;
+    if (result.status === "accepted" && !now.removed && now.shown) {
+      keep(items.filter((item) => item !== now));
+      return;
+    }
     if (result.status === "accepted") {
       keep(items.map((item) => (item === now ? { ...item, accepted: true } : item)));
       return;
@@ -94,6 +104,14 @@ export function createOutbox(input: {
     if (!asked.removed || result.reason !== "gone") input.refused(asked, result.reason);
   };
 
+  const ask = (item: OutboxItem): Promise<ChatActResult> =>
+    input.act(request(item)).catch((error: unknown) => {
+      if (error instanceof CoachRpcRemoteError && error.code === INVALID_PARAMS) {
+        return { status: "refused", reason: "failed" };
+      }
+      throw error;
+    });
+
   const run = async (): Promise<void> => {
     if (running || closed) return;
     running = true;
@@ -101,7 +119,7 @@ export function createOutbox(input: {
     const next = (): OutboxItem | undefined => items.find(({ accepted }) => accepted === undefined);
     try {
       for (let item = next(); item !== undefined && !closed; item = next()) {
-        settle(item, await input.act(request(item)));
+        settle(item, await ask(item));
         failures = 0;
       }
     } catch {
@@ -141,10 +159,21 @@ export function createOutbox(input: {
       failures = 0;
       void run();
     },
-    told() {
-      if (items.some(({ accepted }) => accepted)) {
-        keep(items.filter(({ accepted }) => accepted === undefined));
-      }
+    told(state, everything) {
+      if (items.length === 0) return;
+      const waiting = new Set(
+        state.waiting.map((item) => (item.kind === "message" ? item.submissionId : "")),
+      );
+      const started = [state.reply, state.stopped].flatMap((turn) => turn?.messages ?? []);
+      const shown = new Set([...waiting, ...started.map(({ messageId }) => messageId)]);
+      const settled = ({ accepted, removed, submissionId }: OutboxItem): boolean =>
+        accepted === true &&
+        (everything || (removed ? !waiting.has(submissionId) : shown.has(submissionId)));
+      keep(
+        items
+          .filter((item) => !settled(item))
+          .map((item) => (shown.has(item.submissionId) ? { ...item, shown: true } : item)),
+      );
     },
     close() {
       closed = true;
