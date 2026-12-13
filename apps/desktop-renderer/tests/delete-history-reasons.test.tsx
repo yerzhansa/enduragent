@@ -53,7 +53,7 @@ describe("the Settings row and the dialog name the reason", () => {
   const erase = vi.fn(async () =>
     refusal
       ? { schemaVersion: 2 as const, status: "refused" as const, reason: refusal }
-      : { schemaVersion: 2 as const, status: "deleted" as const, deletedEntries: 4 },
+      : { schemaVersion: 1 as const, status: "deleted" as const, deletedEntries: 4 },
   );
   let controller: ReturnType<typeof createConversationHistoryController>;
 
