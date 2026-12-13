@@ -419,3 +419,30 @@ describe("activating the Draft on the screen", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("the FTP chip of the Draft", () => {
+  it("Test first right after a typed FTP saves Test first", async () => {
+    const card = planCreationCard("draft");
+    answers["plan_creation.set"] = () => ({ status: "set", planCreation: card });
+    const user = await open(card);
+    const chips = screen.getByRole("group", { name: "Edit the Draft" });
+    await user.click(within(chips).getByRole("button", { name: /^FTP 248 W/u }));
+    const popover = await screen.findByRole("dialog");
+    await user.click(within(popover).getByRole("radio", { name: /Type a number/u }));
+    await user.type(within(popover).getByRole("textbox", { name: "FTP in watts" }), "260{Enter}");
+    await waitFor(() => expect(sent("plan_creation.set")).toHaveLength(1));
+    await feed({
+      ...card,
+      version: card.version + 1,
+      overrides: { ...card.overrides, ftp: { kind: "typed", watts: 260 } },
+    });
+
+    await user.click(within(popover).getByRole("radio", { name: /Test first/u }));
+
+    await waitFor(() => expect(sent("plan_creation.set")).toHaveLength(2));
+    expect(sent("plan_creation.set")[1]).toMatchObject({
+      key: "overrides",
+      value: { ftp: { kind: "test-first" } },
+    });
+  });
+});
