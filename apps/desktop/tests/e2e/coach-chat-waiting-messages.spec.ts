@@ -1,5 +1,5 @@
 import type { ChatState } from "@enduragent/coach-contract";
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base, type Locator } from "@playwright/test";
 import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 import { openFakeCoachChat } from "../helpers/hidden-chat-app.js";
@@ -118,3 +118,54 @@ base("with no AI, Retry is off and Remove and Discard work", async ({ playwright
     await app.close();
   }
 });
+
+const SENTENCE =
+  "Can you look at my Saturday ride and tell me if I should keep Sunday long or move the long ride to Monday?";
+const LINK = `https://example.invalid/route?${"a1b2c3".repeat(50)}`;
+
+base(
+  "a long waiting message keeps Send, Stop and Remove inside the text box frame",
+  async ({ playwright }, testInfo) => {
+    const feed = createNewChatFeed();
+    const app = await openFakeCoachChat({ playwright, testInfo, feed });
+    try {
+      const chat = newChatPage(app.page);
+      const frame = app.page.locator(".composer-shell");
+      feed.startReply([asked], WRITTEN);
+      feed.show({ waiting: [message("s1", SENTENCE), message("s2", LINK)] });
+      await chat.box.fill("And one more thing");
+      const controls: Record<string, Locator> = {
+        Send: chat.send,
+        Stop: chat.stop,
+        "Remove 1": chat.waitingItems.getByRole("button", { name: "Remove queued message 1" }),
+        "Remove 2": chat.waitingItems.getByRole("button", { name: "Remove queued message 2" }),
+      };
+      for (const [width, height] of [
+        [760, 600],
+        [1280, 860],
+        [360, 720],
+      ] as const) {
+        await app.fixture.setViewport(width, height);
+        for (const [name, control] of Object.entries(controls)) {
+          await expect
+            .poll(
+              async () => {
+                const [outer, inner] = await Promise.all([
+                  frame.boundingBox(),
+                  control.boundingBox(),
+                ]);
+                if (outer === null || inner === null) return "not shown";
+                return inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width
+                  ? "inside"
+                  : `outside: ${Math.round(inner.x)} beyond ${Math.round(outer.x + outer.width)}`;
+              },
+              { message: `${name} at ${width} px` },
+            )
+            .toBe("inside");
+        }
+      }
+    } finally {
+      await app.close();
+    }
+  },
+);
