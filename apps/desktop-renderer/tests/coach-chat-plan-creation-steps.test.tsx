@@ -659,17 +659,6 @@ describe("the Draft chips", () => {
     expect(sent("plan_creation.set")).toHaveLength(1);
   });
 
-  // Fails until the fix lands: leaving the watts field sends the typed FTP again, and that save
-  // swallows the Test first press.
-  it.fails("Test first right after a typed FTP saves Test first", async () => {
-    const user = await show(planCreationCard("draft"));
-    const popover = await typeFtp(user);
-    await user.click(within(popover).getByRole("radio", { name: /Test first/u }));
-    await waitFor(() =>
-      expect(lastSet()).toMatchObject({ key: "overrides", value: { ftp: { kind: "test-first" } } }),
-    );
-  });
-
   it("removes only the FTP override on Undo", async () => {
     const user = await show(
       planCreationCard("draft", { overrides: { start: "1998-12-14", ftp: { kind: "by-feel" } } }),

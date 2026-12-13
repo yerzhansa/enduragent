@@ -23,9 +23,14 @@ import {
 } from "./constants.js";
 import { isTrustedConnectionRequest } from "./security.js";
 
-export type DesktopTimelineClient = Omit<
+export type DesktopTimelineClient = Pick<
   CoachTimelineOperations,
-  "searchTimeline" | "listTimelineDays"
+  | "getTimelinePage"
+  | "getConversationHistory"
+  | "deleteConversationHistory"
+  | "getConversationMigration"
+  | "retryConversationMigration"
+  | "answerCoachCard"
 >;
 
 export function createConnectionTimelineClient(

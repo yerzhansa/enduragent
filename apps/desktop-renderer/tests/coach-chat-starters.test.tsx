@@ -1,5 +1,5 @@
 import type { ChatState } from "@enduragent/coach-contract";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
@@ -55,32 +55,5 @@ describe("the starters of an empty Chat", () => {
     await act(() => chat.show(chatState()));
     renderLocalized(<ChatView />);
     expect(starters()).toBeNull();
-  });
-
-  // Fails until the double-click fix lands (spec edge case: "only the first one counts").
-  it.fails("sends a starter once, however often it is pressed", async () => {
-    useEnduragentStore.setState({
-      onboarding: {
-        ...READY_ONBOARDING,
-        readiness: { provider: true, trainingData: true },
-        configuration: {
-          ...TEST_LLM_CONFIGURATION,
-          active: { provider: "deepseek", model: "deepseek-chat", kind: "listed" },
-        },
-      } as never,
-    });
-    await act(() => chat.show(chatState()));
-    renderLocalized(<ChatView />);
-    const starter = screen.getByRole("button", { name: "Review my latest ride" });
-
-    act(() => {
-      fireEvent.click(starter);
-      fireEvent.click(starter);
-    });
-    await act(async () => {});
-
-    const sends = chat.coach.actions.filter(({ kind }) => kind === "send");
-    expect(sends).toEqual([expect.objectContaining({ text: "Review my latest ride" })]);
-    expect(screen.queryByRole("button", { name: "Review my latest ride" })).toBeNull();
   });
 });

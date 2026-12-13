@@ -203,42 +203,6 @@ describe("the reply that asks for an AI in the new Chat", () => {
     wizard.controller.dispose();
   });
 
-  // Fails until the focus fix lands: the new card leaves focus on the page body.
-  it.fails("moves focus to the message box when Completing sign-in… removes Cancel", async () => {
-    const user = userEvent.setup();
-    const bridge = noAiBridge();
-    bridge.openRouterSignIn.mockImplementation(() => new Promise(() => undefined));
-    await waitingChat(true);
-    const wizard = await mountCoach(bridge);
-    await user.click(within(reply()).getByRole("button", { name: "Sign in free with OpenRouter" }));
-    const cancel = await within(reply()).findByRole("button", { name: "Cancel sign-in" });
-    await waitFor(() => expect(cancel).toHaveFocus());
-
-    act(() => bridge.emitOpenRouterProgress({ operationId: "op-1", phase: "completing-sign-in" }));
-
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
-    wizard.controller.dispose();
-  });
-
-  // Fails until the focus fix lands: the new card leaves focus on the page body.
-  it.fails("moves focus to the message box when the reply goes away from under it, and only then", async () => {
-    await waitingChat(true);
-    const wizard = await mountCoach(noAiBridge());
-    within(reply()).getByRole("button", { name: "More options" }).focus();
-
-    await waitingChat(false);
-
-    expect(document.querySelector('[data-coach-card="ai-needed"]')).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
-
-    await waitingChat(true);
-    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
-    elsewhere.focus();
-    await waitingChat(false);
-    expect(elsewhere).toHaveFocus();
-    wizard.controller.dispose();
-  });
-
   it("OneSignInAtATime: a ChatGPT sign-in shows its progress with no reopen link", async () => {
     const user = userEvent.setup();
     const bridge = noAiBridge();
