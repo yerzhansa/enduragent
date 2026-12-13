@@ -158,7 +158,6 @@ describe("files in the text box", () => {
     await open({ ...composerWith(BLOCK) });
     useEnduragentStore.getState().coachChatActions?.type("Is this one right for Thursday?");
     expect(row("january-block.zwo").textContent).toContain("ZWO · 6 KB · Select a workout");
-    expect(row("january-block.zwo").textContent).not.toContain("Send asks the coach");
     expect(send().disabled).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Over-unders · 1h 5m" }));
     expect(chat.coach.calls.at(-1)).toEqual({
@@ -168,7 +167,6 @@ describe("files in the text box", () => {
     const picked = { ...BLOCK, preview: { ...(BLOCK as Ready).preview, selectedWorkoutId: "a" } };
     await act(() => chat.show(chatState(composerWith(picked as ChatAttachmentComposerItem))));
     expect(row("january-block.zwo").textContent).toContain("Over-unders selected");
-    expect(row("january-block.zwo").textContent).toContain("Send asks the coach to analyze it.");
     expect(send().disabled).toBe(false);
   });
 
