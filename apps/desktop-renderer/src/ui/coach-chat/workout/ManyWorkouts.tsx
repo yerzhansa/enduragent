@@ -11,7 +11,7 @@ import { Steps } from "./steps";
 import { useWorkoutText } from "./text";
 
 const ROW: Readonly<Record<Delivery, [CatalogKey, Tone]>> = {
-  "not-tried": ["coachChat.workout.row.notSent", "plain"],
+  "not-tried": ["coachChat.workout.row.notSent", "neutral"],
   sent: ["coachChat.workout.row.sent", "ok"],
   refused: ["coachChat.workout.row.refused", "danger"],
   unreachable: ["coachChat.workout.row.unreachable", "danger"],
@@ -113,7 +113,11 @@ export function StatusRows(props: {
             : ROW[item.delivery];
         const one = facts(item);
         return (
-          <li key={item.id} className="m-0 flex items-start gap-2 text-sm text-ink">
+          <li
+            key={item.id}
+            data-tone={tone}
+            className="m-0 flex items-start gap-2 text-sm text-ink"
+          >
             {ICON[tone]}
             <span className="min-w-0 wrap-anywhere">
               {text.say(key, { name: one.name, date: text.day(one.date) })}

@@ -550,6 +550,32 @@ describe("the workout card", () => {
       expect(text()).toContain("dismiss this card, then ask me.");
     });
 
+    it("each sentence has the tone of the board: a block is red, a wait is amber, a plain fact is grey", async () => {
+      const toneOf = (said: string) =>
+        [...card().querySelectorAll("[data-tone]")]
+          .find((line) => plain(line.textContent).includes(said))
+          ?.getAttribute("data-tone");
+      await show(view({ kind: "ready", note: "not-connected" }));
+      expect(toneOf("Connect intervals.icu to send workouts.")).toBe("danger");
+      await show(view({ kind: "partial", done: 0 }, [workout({ delivery: "refused" })]));
+      expect(toneOf("Not sent: intervals.icu refused it.")).toBe("danger");
+      await show(view({ kind: "partial", done: 0 }, [workout()]));
+      expect(toneOf("Not sent to intervals.icu.")).toBe("neutral");
+      await show(view({ kind: "expired", cause: "day-passed" }));
+      expect(toneOf("has passed; ask me for a new day.")).toBe("neutral");
+      await show(view({ kind: "expired", cause: "past" }));
+      expect(toneOf("Past days")).toBe("danger");
+      await show(
+        view(
+          { kind: "unsure", cause: "answer-lost", checking: null },
+          delivered(["sent", "unknown"]),
+        ),
+      );
+      expect(toneOf("not sure: no answer")).toBe("warn");
+      expect(toneOf("Easy spin")).toBe("neutral");
+      expect(toneOf("I’ll check intervals.icu first")).toBe("warn");
+    });
+
     it("3l: with another account, a sent workout names the first account", async () => {
       await show(view({ kind: "expired", cause: "account-changed" }, delivered(["sent"])));
       expect(within(card()).getAllByRole("listitem")[0]?.textContent).toBe(

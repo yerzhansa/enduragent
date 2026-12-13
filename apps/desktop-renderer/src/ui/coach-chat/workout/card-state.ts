@@ -14,15 +14,15 @@ type State = WorkoutCardView["state"];
 
 export type Delivery = WorkoutCardItem["delivery"];
 
-export type Tone = "warn" | "danger" | "ok" | "plain";
+export type Tone = "warn" | "danger" | "ok" | "neutral" | "plain";
 
-const NOT_SENT_ONE: Readonly<Record<Delivery, CatalogKey>> = {
-  "not-tried": "coachChat.workout.one.notSent",
-  sent: "coachChat.workout.one.notSent",
-  refused: "coachChat.workout.one.refused",
-  unreachable: "coachChat.workout.one.unreachable",
-  "not-connected": "coachChat.workout.one.notConnected",
-  unknown: "coachChat.workout.one.notSent",
+const NOT_SENT_ONE: Readonly<Record<Delivery, readonly [Tone, CatalogKey]>> = {
+  "not-tried": ["neutral", "coachChat.workout.one.notSent"],
+  sent: ["neutral", "coachChat.workout.one.notSent"],
+  refused: ["danger", "coachChat.workout.one.refused"],
+  unreachable: ["danger", "coachChat.workout.one.unreachable"],
+  "not-connected": ["danger", "coachChat.workout.one.notConnected"],
+  unknown: ["neutral", "coachChat.workout.one.notSent"],
 };
 
 const EXPIRED: Readonly<
@@ -75,17 +75,18 @@ export function notes(
     }
   }
   if (state.kind === "ready" && state.note === "not-connected") {
-    said.push(["warn", say("coachChat.workout.notConnected")]);
+    said.push(["danger", say("coachChat.workout.notConnected")]);
   }
   if (state.kind === "ready" && state.note === "unreachable") {
-    said.push(["warn", say("coachChat.workout.unreachable")]);
+    said.push(["danger", say("coachChat.workout.unreachable")]);
   }
   if (state.kind === "unsure") {
     const key = state.checking === "check-again" ? "unsureWaits" : "unsure";
     said.push(["warn", say(`coachChat.workout.${key}`)]);
   }
   if (state.kind === "partial" && one !== undefined) {
-    said.push(["warn", say(NOT_SENT_ONE[one.delivery])]);
+    const [tone, key] = NOT_SENT_ONE[one.delivery];
+    said.push([tone, say(key)]);
   }
   if (state.kind === "expired") {
     const anyGone = workouts.some(({ delivery }) => delivery === "sent" || delivery === "unknown");
@@ -97,7 +98,8 @@ export function notes(
           : one === undefined
             ? say("coachChat.workout.dayPassedNone")
             : say("coachChat.workout.dayPassed", { date: text.day(facts(one).date) });
-    said.push(["warn", sentence]);
+    const passedForOne = state.cause === "day-passed" && !anyGone && one !== undefined;
+    said.push([passedForOne ? "neutral" : "danger", sentence]);
   }
   return said;
 }
