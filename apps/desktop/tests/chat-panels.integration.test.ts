@@ -796,7 +796,7 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
     expect(sendsOf(feed).map(({ text }) => text)).toEqual([streamQuestion]);
   }, 150_000);
 
-  it.fails("known gap, rows remount: a finished reply keeps its rows, the selection and the focus", async () => {
+  it("a finished reply keeps its rows, the selection and the focus", async () => {
     const feed = createNewChatFeed();
     feed.answer((action) => {
       if (action.kind !== "send") return undefined;

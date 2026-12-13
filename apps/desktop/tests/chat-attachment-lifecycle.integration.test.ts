@@ -6,6 +6,7 @@ import type {
 } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it } from "vitest";
 import { attachmentCapabilities } from "./helpers/chat-attachment-backend.js";
+import { chatRpcDefault, rpcReply } from "./helpers/hidden-chat-app.js";
 import { createNewChatFeed, type NewChatFeed } from "./helpers/new-chat-feed.js";
 import type { NewChatPage } from "./helpers/new-chat-page.js";
 import { newChatWindows, runsDesktop } from "./helpers/new-chat-window.js";
@@ -16,6 +17,7 @@ const IMAGE = "Synthetic recovery image.png";
 const IMAGE_TEXT = "Keep this recovery image for the next conversation.";
 const PARTIAL = "I imported the synthetic ride and started reviewing";
 const COMPLETED = "The synthetic ride is stored once in Training and ready for review.";
+const TEXT_ONLY_MODEL = "synthetic-text-only";
 
 const ride: ChatAttachmentComposerItem = {
   schemaVersion: 1,
@@ -140,13 +142,40 @@ describe.skipIf(!runsDesktop)("Chat attachment production lifecycle", () => {
       }
       return { status: "accepted" };
     });
+    let model = "synthetic-sees-images";
+    const switchedTo: unknown[] = [];
     const fixture = await windows.launch({
       feed,
       token,
-      onRequest({ method, params }) {
-        if (method !== "saveChatAttachmentDraftText") return undefined;
+      onRequest(request) {
+        const { method, params } = request;
         const { composer: now } = feed.state();
-        feed.show(composer(String(params.text), now?.draft?.attachments ?? [], now?.capabilities));
+        if (method === "saveChatAttachmentDraftText") {
+          feed.show(
+            composer(String(params.text), now?.draft?.attachments ?? [], now?.capabilities),
+          );
+        }
+        if (method === "getRuntimeConfig") {
+          const [config = "{}"] = chatRpcDefault(request);
+          const runtime = JSON.parse(config) as Record<string, unknown>;
+          const llm = { provider: "openai", model, credential_configured: true };
+          return rpcReply({ ...runtime, llm });
+        }
+        if (method === "configureRuntime") {
+          const llm = params.llm as { readonly model?: string } | undefined;
+          switchedTo.push(llm?.model);
+          model = llm?.model ?? model;
+          if (model === TEXT_ONLY_MODEL) {
+            const { preview: _, ...file } = image;
+            const blocked = { ...file, status: "blocked", reason: "model_incompatible" } as const;
+            feed.show(composer(now?.draft?.text ?? "", [blocked], TEXT_ONLY));
+          }
+          return rpcReply({
+            schemaVersion: 3,
+            status: "applied",
+            applied: { llm: true, intervals: false, session: false },
+          });
+        }
         return undefined;
       },
     });
@@ -219,9 +248,16 @@ describe.skipIf(!runsDesktop)("Chat attachment production lifecycle", () => {
       sendEnabled: true,
     });
 
-    const { preview: _, ...file } = image;
-    const blocked = { ...file, status: "blocked", reason: "model_incompatible" } as const;
-    feed.show(composer(IMAGE_TEXT, [blocked], TEXT_ONLY));
+    const nav = withImage.page.getByRole("navigation", { name: "Main navigation" });
+    await nav.getByRole("button", { name: "Settings", exact: true }).click();
+    await withImage.page.locator("#coach-model").click();
+    await withImage.page.getByRole("option", { name: "Other model…" }).click();
+    const custom = withImage.page.locator("#coach-custom-model");
+    await custom.fill(TEXT_ONLY_MODEL);
+    await custom.blur();
+    await withImage.page.getByText("Coach settings saved.").waitFor();
+    expect(switchedTo).toEqual([TEXT_ONLY_MODEL]);
+    await nav.getByRole("button", { name: "Coach", exact: true }).click();
     await imageRow.getByText("This model can’t view this file.").waitFor();
     expect({
       settingsActionCount: await imageRow.getByRole("button", { name: "Open Settings" }).count(),
