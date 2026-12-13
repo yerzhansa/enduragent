@@ -26,8 +26,14 @@ export interface ModelRequest {
   readonly body: string;
 }
 
+export interface StubToolCall {
+  readonly name: string;
+  readonly arguments: unknown;
+}
+
 export type StubReply =
   | string
+  | { readonly toolCalls: readonly StubToolCall[]; readonly after?: Promise<void> }
   | {
       readonly stallAfter: string;
       readonly rest?: Promise<string>;
@@ -86,6 +92,20 @@ export class StubModelProvider {
           "cache-control": "no-cache",
         });
         const answer = reply(body);
+        if (typeof answer !== "string" && "toolCalls" in answer) {
+          const tool_calls = answer.toolCalls.map((call, index) => ({
+            index,
+            id: `call-${String(this.requests.length)}-${String(index)}`,
+            type: "function",
+            function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+          }));
+          void (answer.after ?? Promise.resolve()).then(() => {
+            response.write(chunk({ role: "assistant", content: null, tool_calls }, null));
+            response.write(chunk({}, "tool_calls"));
+            response.end("data: [DONE]\n\n");
+          });
+          return;
+        }
         const content = typeof answer === "string" ? answer : answer.stallAfter;
         response.write(chunk({ role: "assistant", content }, null));
         const finish = (rest: string): void => {
@@ -178,6 +198,10 @@ export interface RealCoachAppOptions {
   readonly newChat?: true;
   readonly reply: (body: string) => StubReply;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
+  readonly launch?: () => {
+    readonly environment: Record<string, string>;
+    readonly nodeArguments: readonly string[];
+  };
 }
 
 const DEEPSEEK: ApiKeyEntry = { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY };
@@ -257,13 +281,19 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
         testInfo.outputPath(launches === 1 ? "video.webm" : `video-${launches}.webm`);
       const launch = async (): Promise<Page> => {
         launches += 1;
+        const extra = options.launch?.();
         application = await playwright._electron.launch({
           executablePath: resolveElectronBinary(),
-          args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
+          args: [
+            ...(extra?.nodeArguments ?? []),
+            desktopRoot,
+            ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
+          ],
           cwd: desktopRoot,
           env: {
             ...isolatedEnvironment(athleteHome, userData, options.timezone),
             ...(newChat ? { ENDURAGENT_NEW_CHAT: "1" } : {}),
+            ...extra?.environment,
           },
           colorScheme: "light",
           locale: "en-US",

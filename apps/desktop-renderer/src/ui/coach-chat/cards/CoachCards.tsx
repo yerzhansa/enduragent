@@ -12,6 +12,7 @@ import { syncProblemNeedsSignIn } from "../../../state/sync-slice";
 import { useEnduragentStore } from "../../../state/store";
 import type { FactItem } from "../../kit-next/card-rows";
 import { CardLine, CardShell, CardText } from "./CardShell";
+import { WorkoutEntry } from "../workout/WorkoutEntry";
 import { MissedWorkout, WeekReview } from "./PlanCards";
 import {
   askTheCoach,
@@ -330,7 +331,7 @@ function isWorkoutRecord(entry: TimelinePageItem["entry"]): boolean {
 
 export function CoachCard({ item }: { readonly item: TimelinePageItem }): ReactElement | null {
   const { entry } = item;
-  if (isWorkoutRecord(entry)) return null;
+  if (isWorkoutRecord(entry)) return <WorkoutEntry item={item} />;
   if (entry.kind !== "card") return null;
   return <CardEntry item={item} cardId={entry.cardId} card={entry.card} />;
 }

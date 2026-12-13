@@ -227,6 +227,16 @@ describe("Coach cards in the new Chat", () => {
     expect((await show(workout)).container.textContent).toBe("");
   });
 
+  it("3b: a decided workout card draws the workout line", async () => {
+    const sent = resolvedItem(7, 6, {
+      answer: "workout-sent",
+      workouts: [{ change: "create", name: "2 × 10", date: DAY, durationS: 3000, sent: true }],
+    });
+    expect((await show(sent)).container.textContent).toBe(
+      "Sent 2 × 10 (Wed 14 May) to intervals.icu.",
+    );
+  });
+
   it("a Plan request from an old version only informs", async () => {
     const turn: TimelinePageItem = {
       seq: 7,
