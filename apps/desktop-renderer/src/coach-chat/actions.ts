@@ -1,6 +1,7 @@
 import {
   chatTextBytes,
   MAX_CHAT_TURN_TEXT_BYTES,
+  type AttachmentAdmissionReadModel,
   type ChatActParams,
   type ChatActResult,
   type ChatRefusal,
@@ -16,10 +17,16 @@ import { createOlderMessages } from "./older";
 import { createOutbox } from "./outbox";
 import type { ChatSurface } from "./state";
 
+type AddedFiles = readonly AttachmentAdmissionReadModel[];
+type DroppedFiles =
+  | { readonly phase: "started" }
+  | { readonly phase: "settled"; readonly results: AddedFiles | null };
+
 export interface CoachChat {
   readonly actions: CoachChatActions;
   ready(): void;
   focused(): void;
+  dropped(event: DroppedFiles): boolean | void;
   close(): void;
 }
 
@@ -34,6 +41,7 @@ export function createCoachChat(input: {
   readonly show: (change: Partial<ChatSurface>) => void;
   readonly readPage: (request: GetTimelinePageRpcParams) => Promise<GetTimelinePageRpcResult>;
   readonly moveOldMessages: () => Promise<unknown>;
+  readonly pickFiles: (from: "choose" | "paste") => Promise<AddedFiles>;
 }): CoachChat {
   const { clients, storage, read, show } = input;
   const readState = () => read().state;
@@ -78,6 +86,11 @@ export function createCoachChat(input: {
     );
     mark(key, result.status === "accepted" ? null : result.reason);
     return result.status === "accepted";
+  };
+  const addedFiles = (results: AddedFiles | null): void => {
+    mark("files", results === null ? "failed" : null);
+    const notAdded = results?.filter(({ status }) => status !== "accepted" && status !== "removed");
+    if (notAdded !== undefined) show({ notAdded });
   };
   const recheckAi = (): void => {
     if (readState()?.sending.kind === "ai-refused") void act("recheck-ai", { kind: "recheck-ai" });
@@ -144,6 +157,13 @@ export function createCoachChat(input: {
       ask,
       readPlanChange: (changeId) =>
         ask(`plan-change:${changeId}`, (client) => client.call("plan_change.read", { changeId })),
+      addFiles(from) {
+        mark("files", "busy");
+        input.pickFiles(from).then(addedFiles, () => addedFiles(null));
+      },
+      dismissFile(selectionId) {
+        show({ notAdded: read().notAdded.filter((file) => file.selectionId !== selectionId) });
+      },
       loadOlder: older.load,
       loadTo: older.loadTo,
       open: feed.open,
@@ -153,6 +173,12 @@ export function createCoachChat(input: {
       if (read().link !== "open") feed.open();
     },
     focused: recheckAi,
+    dropped(event) {
+      if (event.phase === "settled") return addedFiles(event.results);
+      if (read().actions.files === "busy") return false;
+      mark("files", "busy");
+      return true;
+    },
     close() {
       feed.close();
       outbox.close();

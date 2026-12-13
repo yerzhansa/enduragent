@@ -9,8 +9,10 @@ import type {
   TimelinePageItem,
 } from "@enduragent/coach-contract";
 import { createCoachChat } from "../src/coach-chat/actions";
-import { EMPTY_CHAT } from "../src/coach-chat/state";
+import { EMPTY_CHAT, type ChatSurface } from "../src/coach-chat/state";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { useEnduragentStore } from "../src/state/store";
 
 export const EMPTY_CHAT_STATE: ChatState = {
   today: "2031-05-14",
@@ -136,9 +138,11 @@ export function memoryStorage(values: Record<string, string> = {}): Storage {
   };
 }
 
-export function startChat(storage = memoryStorage()) {
+export function startChat(
+  storage = memoryStorage(),
+  surface: { read: () => ChatSurface; show: (change: Partial<ChatSurface>) => void } = kept(),
+) {
   const coach = fakeCoach();
-  let surface = EMPTY_CHAT;
   let pages: (
     request: GetTimelinePageRpcParams,
   ) => Promise<GetTimelinePageRpcResult> = async () => ({
@@ -148,16 +152,16 @@ export function startChat(storage = memoryStorage()) {
   const chat = createCoachChat({
     clients: coach.clients,
     storage,
-    read: () => surface,
-    show: (change) => (surface = { ...surface, ...change }),
+    ...surface,
     readPage: (request) => pages(request),
     moveOldMessages: async () => undefined,
+    pickFiles: async () => [],
   });
   return {
     chat,
     coach,
     storage,
-    surface: () => surface,
+    surface: surface.read,
     answerPages: (next: typeof pages) => (pages = next),
     send: (event: ChatWatchEvent) => coach.watches.at(-1)?.send(event),
     async show(state: ChatState) {
@@ -165,6 +169,31 @@ export function startChat(storage = memoryStorage()) {
       await Promise.resolve();
       await Promise.resolve();
       coach.watches.at(-1)?.send({ kind: "state", epoch: "a", seq: 0, state });
+    },
+  };
+}
+
+function kept() {
+  let surface = EMPTY_CHAT;
+  return {
+    read: () => surface,
+    show: (change: Partial<ChatSurface>) => void (surface = { ...surface, ...change }),
+  };
+}
+
+export function startChatOnScreen(storage = memoryStorage()) {
+  const { getState, setState } = useEnduragentStore;
+  setState({ coachChat: EMPTY_CHAT, onboarding: READY_ONBOARDING, activeView: "chat" });
+  const started = startChat(storage, {
+    read: () => getState().coachChat,
+    show: getState().showCoachChat,
+  });
+  getState().bindCoachChatActions(started.chat.actions);
+  return {
+    ...started,
+    close() {
+      started.chat.close();
+      setState({ coachChat: EMPTY_CHAT, coachChatActions: null, composerPrefill: null });
     },
   };
 }

@@ -1,4 +1,6 @@
 import type {
+  AttachmentAdmissionReadModel,
+  ChatAttachmentDraftReadModel,
   ChatChange,
   ChatRefusal,
   ChatState,
@@ -12,6 +14,7 @@ export interface ChatSurface {
   readonly state: ChatState | null;
   readonly outbox: readonly OutboxItem[];
   readonly text: string;
+  readonly notAdded: readonly AttachmentAdmissionReadModel[];
   readonly older: "idle" | "loading" | "failed";
   readonly actions: Readonly<Record<string, "busy" | ChatRefusal>>;
 }
@@ -21,6 +24,7 @@ export const EMPTY_CHAT: ChatSurface = {
   state: null,
   outbox: [],
   text: "",
+  notAdded: [],
   older: "idle",
   actions: {},
 };
@@ -87,6 +91,15 @@ export function waitingMessages(chat: ChatSurface): WaitingMessages {
   if (reason !== null) return { head: null, inFrame: messages, reason };
   const [head = null, ...inFrame] = messages;
   return { head, inFrame, reason: "afterMessage" };
+}
+
+export function draftFiles({
+  state,
+  outbox,
+}: ChatSurface): ChatAttachmentDraftReadModel["attachments"] {
+  const sent = new Set(outbox.flatMap(({ attachmentIds }) => attachmentIds));
+  const files = state?.composer?.draft?.attachments ?? [];
+  return files.filter(({ attachmentId }) => !sent.has(attachmentId));
 }
 
 function upsertItems(

@@ -5,13 +5,20 @@ import type {
   StoppedReply,
   TimelinePageItem,
 } from "@enduragent/coach-contract";
-import { describe, expect, it } from "vitest";
-import { chatRows, weekOf } from "../src/coach-chat/rows";
-import { chatState, turnItem } from "./coach-chat-harness";
+import { act, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { chatRows, rowSource, weekOf } from "../src/coach-chat/rows";
+import { EMPTY_CHAT } from "../src/coach-chat/state";
+import { useEnduragentStore } from "../src/state/store";
+import { ChatView } from "../src/ui/coach-chat/ChatView";
+import { chatState, startChatOnScreen, turnItem } from "./coach-chat-harness";
+import { renderLocalized } from "./language-harness";
 
 const MONDAY = 1;
-const rowsOf = (values: Partial<ChatState>, sending: Parameters<typeof chatRows>[1] = []) =>
-  chatRows(chatState(values), sending, MONDAY);
+const rowsOf = (values: Partial<ChatState>) => {
+  const source = rowSource({ ...EMPTY_CHAT, link: "open", state: chatState(values) });
+  return source === null ? [] : chatRows(source, MONDAY);
+};
 const keysOf = (...args: Parameters<typeof rowsOf>) =>
   rowsOf(...args)
     .filter(({ kind }) => kind !== "week" && kind !== "day")
@@ -88,8 +95,10 @@ describe("the order of the conversation", () => {
 
   it("a day and a week start once, and a new day starts with the first message of it", () => {
     const yesterday = { ...turnItem(1), localDay: "2031-05-11" };
-    const sending = [{ submissionId: "now", text: "Hi", files: [] }];
-    const kinds = rowsOf({ items: [yesterday], today: "2031-05-12" }, sending).map(
+    const waiting: ChatState["waiting"] = [
+      { kind: "message", submissionId: "now", text: "", attachments: [], answersQuestionId: null },
+    ];
+    const kinds = rowsOf({ items: [yesterday], today: "2031-05-12", waiting }).map(
       ({ kind }) => kind,
     );
     expect(kinds).toEqual(["week", "day", "entry", "week", "day", "waiting"]);
@@ -111,5 +120,94 @@ describe("the week of a day", () => {
 
   it("says only the dates when the Plan could not be read", () => {
     expect(weekOf(20310514, null, MONDAY)).toMatchObject({ plan: "unread", start: 20310512 });
+  });
+});
+
+const UNREAD_QUEUE = "Some messages couldn’t be loaded yet and may be waiting to send.";
+const UNREAD_CARDS = "Some cards couldn’t be loaded yet and may be waiting for you.";
+
+describe("the window", () => {
+  let chat: ReturnType<typeof startChatOnScreen>;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    chat = startChatOnScreen();
+    renderLocalized(<ChatView />);
+  });
+  afterEach(() => {
+    chat.close();
+    vi.unstubAllGlobals();
+  });
+
+  const show = (values: Partial<ChatState> = {}) => act(() => chat.show(chatState(values)));
+  const message = (id: string): ChatState["waiting"][number] => ({
+    kind: "message",
+    submissionId: id,
+    text: `Text ${id}`,
+    attachments: [],
+    answersQuestionId: null,
+  });
+
+  it("an unread queue does not look like nothing waits, and the text goes when it is read", async () => {
+    await show({ reply: REPLY, unread: ["queue"] });
+    const frame = () => screen.getByRole("region", { name: /^Queued messages/u });
+    expect(within(frame()).getByRole("status").textContent).toBe(UNREAD_QUEUE);
+    expect(frame().getAttribute("aria-label")).toBe("Queued messages");
+    await show({ reply: REPLY, unread: ["queue"], waiting: [message("a")] });
+    expect(within(frame()).getByText("Text a")).toBeTruthy();
+    expect(within(frame()).getByRole("button", { name: "Remove queued message 1" })).toBeTruthy();
+    await show({ reply: REPLY, waiting: [message("a"), message("b")] });
+    expect(screen.queryByText(UNREAD_QUEUE)).toBeNull();
+    expect(frame().getAttribute("aria-label")).toBe("Queued messages, 2");
+    expect(within(frame()).getByRole("status").textContent).toBe("Sends after this reply.");
+    await show({ reply: REPLY });
+    expect(screen.queryByRole("region", { name: /^Queued messages/u })).toBeNull();
+  });
+
+  it("the waiting line says when it could not check all cards", async () => {
+    const line = () => screen.queryByRole("region", { name: "Waiting for you" });
+    const waitingCards: ChatState["waitingCards"] = [{ seq: 1, card: "question" }];
+    await show();
+    expect(line()).toBeNull();
+    await show({ unread: ["waiting-cards"] });
+    expect(line()?.textContent).toBe(UNREAD_CARDS);
+    await show({ unread: ["waiting-cards"], waitingCards });
+    expect(line()?.textContent).toBe(UNREAD_CARDS);
+    await show({ waitingCards });
+    expect(line()?.textContent).toBe("1 waiting·Review");
+  });
+
+  it("the conversation says that it opens, that it could not open, and that the app must restart", async () => {
+    const log = screen.getByRole("log", { name: "Coach conversation" });
+    expect(log.textContent).toBe("Loading chat…");
+    const link = (next: "failed" | "wrong-version") =>
+      act(() => useEnduragentStore.getState().showCoachChat({ link: next }));
+    link("failed");
+    expect(log.textContent).toBe("Couldn’t load earlier messages.Try again");
+    link("wrong-version");
+    expect(log.textContent).toBe("Chat couldn’t start. Quit and reopen Enduragent.");
+    await show();
+    expect(log.textContent).toContain("Try asking");
+  });
+
+  it("a saved entry with no Coach text shows nothing in its place", async () => {
+    await show({ items: [turnItem(1, { coachText: "" })] });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
+
+  it("a reply that is not saved yet keeps its whole text in the conversation", async () => {
+    await show({
+      stopped: { ...STOPPED, text: "**All** of it", reason: "not-saved" },
+      sending: { kind: "no-ai" },
+    });
+    expect(screen.getByRole("log").textContent).toContain("How far?");
+    expect(screen.getByText("All").tagName).toBe("STRONG");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Retry" }).disabled).toBe(false);
   });
 });

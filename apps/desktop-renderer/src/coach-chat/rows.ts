@@ -1,6 +1,12 @@
-import type { ChatPlan, ChatState, TimelinePageItem } from "@enduragent/coach-contract";
+import type {
+  ChatPlan,
+  ChatState,
+  RunningReply,
+  TimelinePageItem,
+  WaitingCard,
+} from "@enduragent/coach-contract";
 import { addDays, daysBetween, rowStart, type FirstDayOfWeek } from "../calendar/dates";
-import type { WaitingMessage } from "./state";
+import { waitingMessages, type ChatSurface } from "./state";
 
 type Turn = Extract<TimelinePageItem["entry"], { kind: "turn" }>;
 
@@ -15,9 +21,33 @@ export type ChatRow =
   | { readonly kind: "day"; readonly key: string; readonly day: string }
   | { readonly kind: "entry"; readonly key: string; readonly item: TimelinePageItem }
   | { readonly kind: "reply" | "stopped"; readonly key: string; readonly turn: Turn | null }
-  | { readonly kind: "waiting"; readonly key: string; readonly message: WaitingMessage }
-  | { readonly kind: "workout"; readonly key: string }
+  | { readonly kind: "waiting" | "workout"; readonly key: string }
   | { readonly kind: "plan-change"; readonly key: string; readonly changeId: string | null };
+
+type PlacedParts = "items" | "reachedStart" | "today" | "workout" | "plan" | "planPlaces";
+
+export interface RowSource extends Pick<ChatState, PlacedParts | "stopped"> {
+  readonly replyId: string | undefined;
+  readonly replyMessages: RunningReply["messages"] | undefined;
+  readonly waitingId: string | undefined;
+}
+
+export function rowSource(chat: ChatSurface): RowSource | null {
+  if (chat.state === null) return null;
+  const { items, reachedStart, today, workout, plan, planPlaces, stopped, reply } = chat.state;
+  return {
+    items,
+    reachedStart,
+    today,
+    workout,
+    plan,
+    planPlaces,
+    stopped,
+    replyId: reply?.turnId,
+    replyMessages: reply?.messages,
+    waitingId: waitingMessages(chat).head?.submissionId,
+  };
+}
 
 export function dateKeyOf(day: string): number {
   return Number(day.replaceAll("-", ""));
@@ -49,12 +79,12 @@ function shownAttempts(items: readonly TimelinePageItem[]): ReadonlyMap<string, 
   return attempts;
 }
 
-function isQuestionOf(reply: ChatState["reply"], entry: TimelinePageItem["entry"]): boolean {
-  if (entry.kind !== "decision-requested" || !reply?.messages.length) return false;
-  return entry.athleteText === reply.messages.map(({ text }) => text).join("\n\n");
+function isQuestionOf({ replyMessages }: RowSource, entry: TimelinePageItem["entry"]): boolean {
+  if (entry.kind !== "decision-requested" || !replyMessages?.length) return false;
+  return entry.athleteText === replyMessages.map(({ text }) => text).join("\n\n");
 }
 
-function placedCards({ items, reachedStart, planPlaces, plan, workout }: ChatState) {
+function placedCards({ items, reachedStart, planPlaces, plan, workout }: RowSource) {
   const first = items[0]?.seq ?? 0;
   const pending = new Set(plan?.pending.map(({ changeId }) => changeId));
   const cards: { readonly after: number; readonly row: ChatRow }[] = [];
@@ -70,14 +100,10 @@ function placedCards({ items, reachedStart, planPlaces, plan, workout }: ChatSta
   return cards.sort((left, right) => (left.after === right.after ? 0 : left.after - right.after));
 }
 
-export function chatRows(
-  state: ChatState,
-  sending: readonly WaitingMessage[],
-  firstDay: FirstDayOfWeek,
-): readonly ChatRow[] {
-  const { items, reply, stopped, plan, today } = state;
+export function chatRows(source: RowSource, firstDay: FirstDayOfWeek): readonly ChatRow[] {
+  const { items, replyId, waitingId, stopped, plan, today } = source;
   const attempts = shownAttempts(items);
-  const cards = placedCards(state);
+  const cards = placedCards(source);
   const rows: ChatRow[] = [];
   let day = "";
   let week = 0;
@@ -93,18 +119,18 @@ export function chatRows(
     while ((cards[0]?.after ?? Infinity) < seq)
       rows.push(...cards.splice(0, 1).map(({ row }) => row));
   };
-  let stoppedShown = stopped === null || stopped.turnId === reply?.turnId;
+  let stoppedShown = stopped === null || stopped.turnId === replyId;
   for (const item of items) {
     const { seq, localDay, entry } = item;
     cardsBefore(seq);
     const turn = entry.kind === "turn" ? entry : null;
     if (
       turn === null
-        ? item === items.at(-1) && isQuestionOf(reply, entry)
+        ? item === items.at(-1) && isQuestionOf(source, entry)
         : attempts.get(turn.turnId) !== item
     )
       continue;
-    if (turn !== null && turn.turnId === reply?.turnId) continue;
+    if (turn !== null && turn.turnId === replyId) continue;
     startDay(localDay, seq);
     if (turn !== null && turn.turnId === stopped?.turnId) {
       rows.push({ kind: "stopped", key: `turn:${turn.turnId}`, turn });
@@ -118,12 +144,30 @@ export function chatRows(
     }
   }
   cardsBefore(Infinity);
-  if (day !== "" && (!stoppedShown || reply !== null || sending.length > 0))
+  if (day !== "" && (!stoppedShown || replyId !== undefined || waitingId !== undefined))
     startDay(today, "today");
   if (!stoppedShown) rows.push({ kind: "stopped", key: `turn:${stopped?.turnId}`, turn: null });
-  if (reply !== null) rows.push({ kind: "reply", key: `turn:${reply.turnId}`, turn: null });
+  if (replyId !== undefined) rows.push({ kind: "reply", key: `turn:${replyId}`, turn: null });
   rows.push(...cards.map(({ row }) => row));
-  for (const message of sending)
-    rows.push({ kind: "waiting", key: `message:${message.submissionId}`, message });
+  if (waitingId !== undefined) rows.push({ kind: "waiting", key: `message:${waitingId}` });
   return rows;
+}
+
+export const PLAN_CREATION_ROW = "plan-creation";
+
+export function rowOfCard({ card, seq }: WaitingCard, state: ChatState): string {
+  switch (card) {
+    case "workout":
+      return `workout:${state.workout?.setId}`;
+    case "plan-change":
+      return `plan-change:${state.plan?.pending[0]?.changeId}`;
+    case "today-choice":
+      return "plan-change:null";
+    case "plan-creation":
+      return PLAN_CREATION_ROW;
+    case "question":
+      return `entry:${state.question?.entrySeq ?? seq}`;
+    default:
+      return `entry:${seq}`;
+  }
 }
