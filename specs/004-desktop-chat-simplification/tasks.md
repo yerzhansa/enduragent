@@ -2,7 +2,7 @@
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [architecture.md](architecture.md), [carry-over.md](carry-over.md)
 
-**Order**: follow the arrows in [Order and parallel work](#order-and-parallel-work). A part starts when every part that points to it is merged. The parts in one group can run at the same time, because no two of them change the same file. Each part is one pull request into `epic/desktop-chat-simplification`.
+**Order**: follow the arrows in [Order and parallel work](#order-and-parallel-work). A part starts when every part that points to it is merged. The parts in one group can run at the same time, because no two of them change the same file. Each part is one pull request into `epic/desktop-chat-simplification`. Parts M, N and O go into the epic branch of Release 2.
 
 ## How to read a task
 
@@ -144,7 +144,7 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 - [ ] T088 [P] TEST `apps/desktop-renderer/tests/coach-chat-composer.test.tsx`: Send is off only when empty or while a file is not ready; a busy card does not turn off the text box; the text box grows and Send is off when empty → FR-001 C-005 #1479
 - [ ] T089 [P] TEST `apps/desktop-renderer/tests/coach-chat-conversation.test.tsx`: a card stands after the entry that its place names, and a card with no place yet stands below the reply; an item with the same id shows once → US3.1 #1260
 - [ ] T192 [P] TEST `apps/desktop-renderer/tests/coach-chat-decided-plan-change.test.ts`: the window reads the workouts of a decided Plan Change with `plan_change.read`, not with `plan.list`, and takes the answer `gone`. T105 of part G tests the card → FR-020
-- [ ] T090 [P] TEST `apps/desktop-renderer/tests/coach-chat-size.test.ts`: the rows, the total and the 800 lines hold → SC-007
+- [ ] T090 [P] TEST `apps/desktop-renderer/tests/coach-chat-size.test.ts`: no Chat file has more than 800 lines, and none has an entry in the code-quality baseline → SC-007
 - [ ] T091 [P] TEST `apps/desktop/tests/e2e/coach-chat-send.spec.ts`: two messages sent during a reply show as waiting and go in order; text that starts with / goes to the Coach, with and without a file, and no menu opens; a reply finished while the window was closed shows when it opens; a message shows once while the Coach works on it → US1.2 US1.7 EC-08 FR-008 D-006 #1381 #1465
 - [ ] T092 [P] TEST `apps/desktop/tests/e2e/coach-chat-stop-retry.spec.ts`: Stop keeps the written part with Retry and Discard; Retry replaces the stopped reply and the message shows once; after a quit the reply is stopped and the later message waits; a second press on Stop tries again; Discard lets later messages go; Retry replaces the stopped reply after a restart → US1.4 US1.5 US1.10 EC-09 FR-005 FR-006 #1281 #1395 #1473
 - [ ] T093 [P] TEST `apps/desktop/tests/e2e/coach-chat-waiting-messages.spec.ts`: a removed message is never sent; each waiting message says why it waits; with no AI, Retry is off and Remove and Discard work; a waiting message can be removed before an AI is connected → US1.3 FR-003 FR-006 #1489 #1490
@@ -158,7 +158,7 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 - [ ] T101 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/{ChatView,Conversation,Composer,WaitingMessages,Messages,WaitingLine,StarterPrompts,NoticePlace}.tsx`, `apps/desktop-renderer/src/ui/coach-chat/copy.ts` and `apps/desktop-renderer/src/ui/coach-chat/cards/CardShell.tsx`. Add empty versions of the files of G, K and H, so that those parts change only their own files. `WaitingMessages.tsx` and `WaitingLine.tsx` show the texts of board `B15-part-not-loaded` when `queue` or `waiting-cards` is in `unread` → US1.2 US1.4 US1.5 US1.7 US5.2 US5.3 US6.1 US6.2 US6.3 EC-08 EC-09 EC-10 FR-001 FR-003 FR-005 FR-006 FR-008 FR-024 FR-025 FR-027 FR-029 C-005 SC-003 D-003 D-004 D-006 #1232 #1281 #1298 #1340 #1381 #1394 #1395 #1459 #1465 #1469 #1473 #1477 #1479 #1490 (proof: T088, T089, T091, T092, T093, T095, T096, T191)
 - [ ] T102 BUILD Choose the old or the new Chat in `apps/desktop-renderer/src/{app/Shell.tsx,boot.ts,page-wiring.ts,state/store.ts}`. Give Calendar, Activity review and the Plan store a small shared file, `apps/desktop-renderer/src/plan/plan-change-view.ts`, in place of their imports from the old Chat. When the coach process refuses because it has the other switch, stop with a clear error. The files: `apps/desktop-renderer/src/calendar/{wiring,life-happened-wiring,coach-change-controller}.ts`, `apps/desktop-renderer/src/activity-review/wiring.ts` and `apps/desktop-renderer/src/state/plan-slice.ts` → US10.5 FR-009 D-010 C-006 #1342 #1478 (proof: T097)
 - [ ] T103 BUILD Add `newChat` to `apps/desktop/tests/helpers/{hidden-chat-app,real-coach-app,desktop-fixture,coach-setup}.ts` and a fake feed in `apps/desktop/tests/helpers/new-chat-feed.ts` that can send every card kind of the contract, so that G, K and H do not change it. Move the old tests of part F in the plan's table to the new Chat → SC-005 (proof: T091)
-- [ ] T104 BUILD Put the rows of the spec's table in `apps/desktop-renderer/tests/coach-chat-size.test.ts`. Rows of parts that are not built yet count as 0 → SC-007 (proof: T090)
+- [ ] T104 BUILD Write the check in `apps/desktop-renderer/tests/coach-chat-size.test.ts`. It reads every file in the Chat folders of the window, so a new file is checked by itself, and `tools/code-quality-baseline.json` → SC-007 (proof: T090)
 
 **Checkpoint**: With the switch on, the athlete can talk to the Coach in the new window.
 
@@ -179,7 +179,7 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 - [ ] T113 [P] TEST `apps/desktop/tests/e2e/coach-chat-files.spec.ts`: a sixth file says the limit is 5 and the 5 can be sent; a file that cannot be read says why and can be removed; a file with several workouts asks for one; text and files are there after a restart → US8.1 US8.2 US8.3 US8.4 FR-007 #1479
 - [ ] T114 [P] TEST `apps/desktop/tests/e2e/coach-chat-cards.spec.ts`: a card about today changes at midnight with the app open; a decided card stays one line after a restart; a card from the daily job shows within 2 seconds → US6.4 US6.5 FR-028
 - [ ] T115 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/plan-change/{PlanChangeCard,OneWorkoutCard,TodayChoice,PlanReference,decided}.tsx` and `apps/desktop-renderer/src/ui/coach-chat/plan-change/text.ts` → US3.1 US3.3 US3.4 US3.6 US6.5 FR-018 FR-020 FR-027 D-004 #1476 #1478 (proof: T105, T111)
-- [ ] T116 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/cards/{CoachCards,PlanCards}.tsx` and `apps/desktop-renderer/src/ui/coach-chat/cards/text.ts` → US6.4 US6.5 FR-027 FR-028 FR-030 #1462 (proof: T106, T114)
+- [ ] T116 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/cards/{CoachCards,PlanCards}.tsx` and `apps/desktop-renderer/src/ui/coach-chat/cards/text.ts`. `PlanCards.tsx` and `PlanReference.tsx` use one function for the line of a workout → US6.4 US6.5 FR-027 FR-028 FR-030 #1462 (proof: T106, T114)
 - [ ] T117 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/QuestionCard.tsx` → US4.1 US4.3 US4.5 FR-021 FR-022 FR-023 D-002 D-013 #1260 #1490 (proof: T107, T112)
 - [ ] T118 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/SetupCard.tsx` with the ADR-0095 states, and put `apps/desktop-renderer/src/ui/onboarding/CoachSetupCard.tsx` in the new card shell → US1.9 EC-11 FR-026 (proof: T108, T109)
 - [ ] T119 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/Attachments.tsx` → US8.1 US8.2 US8.3 US8.4 FR-007 FR-033 D-003 #1479 (proof: T110, T113)
@@ -197,7 +197,7 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 
 - [ ] T126 [P] TEST `apps/desktop-renderer/tests/coach-chat-plan-creation.test.tsx`: the text box hint is translated while the Draft is open; the three steps and the Draft match the ADR-0094 content; a limit under an hour shows in minutes; the six timing cases → US7.4 FR-032 #1445 #1448
 - [ ] T127 [P] TEST `apps/desktop/tests/e2e/coach-chat-plan-creation.spec.ts`: every step and the Draft have exactly one Discard, inside the card; the key notice shows while Plan creation is open; the Coach changes the open Draft in place → US7.1 US7.2 US7.3 FR-032 D-005
-- [ ] T128 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/plan-creation/`: the files of architecture section 7, as copies of `apps/desktop-renderer/src/ui/chat/plan-creation/` that lose the header, the second Discard and the state copies. The week step and the Draft chips share one set of controls → US7.1 US7.3 US7.4 FR-032 D-005 #1448 (proof: T126, T127)
+- [ ] T128 BUILD Write `apps/desktop-renderer/src/ui/coach-chat/plan-creation/`: the files of architecture section 7, as copies of `apps/desktop-renderer/src/ui/chat/plan-creation/` that lose the header, the second Discard and the state copies. The new files do not copy what is there twice today: the week step and the Draft chips share one set of controls, the answered rows are one row, and day names and durations come from the Calendar's text helpers → US7.1 US7.3 US7.4 FR-032 D-005 #1448 (proof: T126, T127)
 - [ ] T129 BUILD Write `apps/desktop-renderer/src/coach-chat/plan-creation.ts` on the Plan creation requests of today. **Activate** names the Draft on the screen → US7.2 US7.3 FR-001 FR-032 #1445 (proof: T126, T127)
 - [ ] T130 BUILD Move these tests to the new Chat: `apps/desktop/tests/e2e/{plan-creation-approve,plan-creation-coach-change,plan-creation-draft-changed,plan-creation-draft-changes,plan-creation-draft-chips,plan-creation-draft-ftp,plan-creation-draft-view,plan-creation-goal,plan-creation-limits,plan-creation-narrow-window,plan-creation-timing,plan-creation-usage-events,plan-creation-v1-conversion,plan-creation-week,plan-ftp-at-approve,replace-plan-clears-change-draft}.spec.ts` → SC-005 (proof: T127)
 
@@ -244,25 +244,28 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 ### Part L: translations and release checks
 
 - [ ] T156 CHECK Run `pnpm check:catalogs` and `pnpm i18n:check` with no flag in `packages/i18n/src/unshipped-flags.json`: all 17 languages are complete → D-008
-- [ ] T157 CHECK Run `apps/desktop-renderer/tests/coach-chat-size.test.ts` and `wc -l` on the Chat folders → SC-007
+- [ ] T157 CHECK Run `apps/desktop-renderer/tests/coach-chat-size.test.ts` and `pnpm check:code-quality`: no Chat file has more than 800 lines, and none has an entry in the baseline → SC-007
 - [ ] T158 CHECK **Operator:** set the spend limit first. Then run `tools/coach-eval/desktop-run.ts` for each model: at least 19 of 20 requests go to the right tool. Add the table to `tools/coach-eval/RESULTS.md` → SC-008
 - [ ] T159 CHECK For each Keep row of `specs/004-desktop-chat-simplification/carry-over.md`: its test is green, and the pull request of its part has a run that fails without the behavior. Put the table in the umbrella pull request → SC-005
 - [ ] T160 CHECK Compare every Release 1 board with the app, light, dark and 760 px: `render-boards.ts`, `dom-sampler.ts` and `audit-parity.ts` in `verification/models/verify-design-parity/scripts/`. List each difference and its reason → D-008
-- [ ] T161 CHECK Run `verification/models/verify-desktop-chat/scripts/check.ts` with every rule on and each planted fault. It needs Java 11 or newer and about half an hour → D-008
+- [ ] T161 CHECK Run `verification/models/verify-desktop-chat/scripts/check.ts` with every rule on and each planted fault. It needs Java 11 or newer and about 5 minutes → D-008
 - [ ] T162 BUILD Translate `coachChat.` and `feedback.` into the 16 other languages in `packages/i18n/catalogs/` with the translation skill. Then remove the flag `new-chat` from `packages/i18n/src/unshipped-flags.json`. The English text is final at this point → US7.4 D-008 (proof: T156)
-- [ ] T163 BUILD Fix any size row that is over in `apps/desktop-renderer/src/coach-chat/` and `apps/desktop-renderer/src/ui/coach-chat/`, by moving or cutting lines. The total stays at 9,000 → SC-007 (proof: T157)
+- [ ] T163 BUILD Fix what T157 finds in `apps/desktop-renderer/src/coach-chat/` and `apps/desktop-renderer/src/ui/coach-chat/`: split a file with too many lines by its jobs. Do not add an entry to the baseline → SC-007 (proof: T157)
 - [ ] T164 CHECK Run all acceptance scenarios of Release 1 in the real app, light and dark, and save one screenshot or video for each → D-008 SC-001
 - [ ] T165 CHECK Record the before and after videos of the main flows, and attach them to the umbrella PR → D-008
 - [ ] T166 CHECK **Operator:** run the live intervals.icu test in the plan: send, check, delete → D-008 SC-002
 - [ ] T167 CHECK **Operator:** publish the new website privacy page with the release. It is in another repository → FR-046 FR-047
+- [ ] T193 CHECK **Operator:** say yes to the deploy. The agent does the rest, in the separate backend repository, under `workers/usage-events`: add `workout_review_shown`, `workout_review_sent`, `workout_review_canceled` and `workout_review_failed` to the Worker, with the properties of `packages/coach-contract/src/usage-events.ts`, only for the desktop, each with a test. Merge and deploy. Check the live Worker: a `GET` answers 405, an empty JSON object answers 400, and the tag of the live version is the merged commit. Do this before T169 and before the release pull request is merged. Never send a valid event to the live Worker by hand. See "The usage events Worker" in [plan.md](plan.md#the-usage-events-worker) → FR-046
 - [ ] T168 CHECK Merge `origin/main` into the epic branch, run `pnpm check`, the strict checks and the full test suite, and wait for CI on #1511 → D-008 SC-005
 - [ ] T169 CHECK **Operator:** approve Release 1, and the merge of #1511 → D-008
 
-**Checkpoint**: Release 1 is ready for the maintainer.
+**Checkpoint**: Release 1 is ready for the maintainer. This work ends when it is on `main`.
 
 ---
 
-## Release 2
+## Release 2: M, then N, then O, after Release 1 is on `main`
+
+Release 2 is a separate piece of work. It gets a new epic branch from `origin/main`.
 
 ### Part M: custom workouts in the coach process (Release 2)
 
@@ -281,13 +284,14 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 - [ ] T179 [P] TEST `apps/desktop/tests/e2e/coach-chat-same-day.spec.ts`: Add alongside is selected first; Replace marks the Plan ride after the send; the Sent line opens the workout in Calendar → US11.1 US11.2 FR-043 FR-044
 - [ ] T180 BUILD Show custom workouts in `apps/desktop-renderer/src/ui/calendar/CalendarGrid.tsx` and `apps/desktop-renderer/src/calendar/grid.ts`, with the **Custom** badge and two separate times → US10.1 US10.2 FR-039 FR-045 (proof: T177, T178)
 - [ ] T181 BUILD Write `apps/desktop-renderer/src/ui/calendar/CustomWorkoutSheet.tsx` and `apps/desktop-renderer/src/calendar/custom-workout-controller.ts`: steps, state, **Ask the coach**, **Remove…**, keep or restore → US10.3 US10.4 FR-041 FR-042 (proof: T177, T178)
-- [ ] T182 BUILD Add **Add alongside**, **Replace** and the link in the Sent line to `apps/desktop-renderer/src/ui/coach-chat/workout/WorkoutCard.tsx`. The row has 60 lines for this → US11.1 US11.2 FR-043 FR-044 (proof: T179)
+- [ ] T182 BUILD Add **Add alongside**, **Replace** and the link in the Sent line to `apps/desktop-renderer/src/ui/coach-chat/workout/WorkoutCard.tsx` → US11.1 US11.2 FR-043 FR-044 (proof: T179)
 
 ### Part O: Release 2 checks
 
 - [ ] T183 CHECK Run every acceptance scenario of user stories 10 and 11 in the real app, light and dark, and compare every Release 2 board. Videos go in the Release 2 umbrella pull request → D-007
 - [ ] T184 BUILD Translate the Release 2 text, run the release checks for Release 2, and add its changeset in `.changeset/` → D-007 D-008 (proof: T183)
 - [ ] T185 CHECK **Operator:** run the live test for Release 2: replace a Plan ride, remove a custom workout → D-008
+- [ ] T194 CHECK **Operator:** say yes to the deploy. The agent does the same as in T193 for `calendar_custom_opened` and `calendar_custom_removed`. Do this before T186 and before the Release 2 pull request is merged → FR-046
 - [ ] T186 CHECK **Operator:** approve Release 2 → D-008
 
 **Checkpoint**: Release 2 is ready for the maintainer.

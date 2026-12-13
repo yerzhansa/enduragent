@@ -712,37 +712,36 @@ Model: `NothingErasedUnanswered`, `DeleteIsNeverStuck`, `NoHiddenWorkout`, `Plan
 
 Model: the start state has all of these. `OldCheckIsGone`.
 
-## 7. Files and limits
+## 7. Files
 
-The window has a limit: the numbers below are the most lines that a file may have. The coach process has none. Its code follows the spec ("Quality of the coach process").
+The code follows the spec ([Quality of the code](spec.md#quality-of-the-code)). It has no limit for its total size. A file has at most 800 lines.
 
 ### Window, `apps/desktop-renderer/src`
 
 The old and the new Chat live side by side on the epic branch, so the new files need other paths. `ui/chat/ChatView.tsx`, `ui/chat/Composer.tsx`, `chat/markdown.ts`, `state/chat-slice.ts` and all of `ui/chat/plan-creation/` exist today. The new code goes in `coach-chat/` and `ui/coach-chat/`, and it keeps these names after the old code is gone.
 
-| Row | Files with their limits | Sum | Spec |
-| --- | --- | ---: | ---: |
-| Control | `coach-chat/feed.ts` 230, `coach-chat/state.ts` 220, `coach-chat/actions.ts` 250, `coach-chat/outbox.ts` 120, `coach-chat/draft.ts` 150, `coach-chat/older.ts` 110, `coach-chat/notice.ts` 140, `state/coach-chat-slice.ts` 180 | 1,400 | 1,400 |
-| Plan creation | `ui/coach-chat/plan-creation/`: `chip-popovers.tsx` 420, `WeekStep.tsx` 420, `GoalStep.tsx` 230, `LimitsStep.tsx` 200, `DraftCard.tsx` 230, `DraftWeeks.tsx` 200, `DraftChips.tsx` 140, `FlowCard.tsx` 140, `confirm.tsx` 150, `parts.tsx` 110, `draft-text.ts` 190, `text.ts` 130, `week-form.ts` 120, `limit-text.ts` 60; `coach-chat/plan-creation.ts` 160 | 2,900 | 2,900 |
-| Conversation, text box, layout | `ui/coach-chat/`: `ChatView.tsx` 220, `Conversation.tsx` 230, `Composer.tsx` 260, `WaitingMessages.tsx` 90, `Messages.tsx` 130, `WaitingLine.tsx` 50, `StarterPrompts.tsx` 50, `copy.ts` 120; `coach-chat/rows.ts` 100 | 1,250 | 1,250 |
-| Plan Change cards | `ui/coach-chat/plan-change/`: `PlanChangeCard.tsx` 260, `OneWorkoutCard.tsx` 110, `TodayChoice.tsx` 100, `PlanReference.tsx` 140, `decided.tsx` 70, `text.ts` 100 | 780 | 780 |
-| Notices, AI-needed, free model | `ui/coach-chat/NoticePlace.tsx` 170, `ui/coach-chat/SetupCard.tsx` 300 | 470 | 470 |
-| Coach cards | `ui/coach-chat/cards/`: `CardShell.tsx` 110, `CoachCards.tsx` 190, `PlanCards.tsx` 190, `text.ts` 70 | 560 | 560 |
-| Attachments | `ui/coach-chat/Attachments.tsx` 330 | 330 | 330 |
-| Markdown | `coach-chat/markdown.ts` 490 | 490 | 490 |
-| Coach Question | `ui/coach-chat/QuestionCard.tsx` 180 | 180 | 180 |
-| Workout card | `ui/coach-chat/workout/`: `WorkoutCard.tsx` 260, `PowerChart.tsx` 140, `steps.tsx` 110, `text.ts` 70 | 580 | 640 |
-| **Total** | | **8,940** | **9,000** |
+| What | Files |
+| --- | --- |
+| Control | `coach-chat/feed.ts`, `coach-chat/state.ts`, `coach-chat/actions.ts`, `coach-chat/outbox.ts`, `coach-chat/draft.ts`, `coach-chat/older.ts`, `coach-chat/notice.ts`, `state/coach-chat-slice.ts` |
+| Plan creation | `ui/coach-chat/plan-creation/`: `chip-popovers.tsx`, `WeekStep.tsx`, `GoalStep.tsx`, `LimitsStep.tsx`, `DraftCard.tsx`, `DraftWeeks.tsx`, `DraftChips.tsx`, `FlowCard.tsx`, `confirm.tsx`, `parts.tsx`, `draft-text.ts`, `text.ts`, `week-form.ts`, `limit-text.ts`; `coach-chat/plan-creation.ts` |
+| Conversation, text box, layout | `ui/coach-chat/`: `ChatView.tsx`, `Conversation.tsx`, `Composer.tsx`, `WaitingMessages.tsx`, `Messages.tsx`, `WaitingLine.tsx`, `StarterPrompts.tsx`, `copy.ts`; `coach-chat/rows.ts` |
+| Plan Change cards | `ui/coach-chat/plan-change/`: `PlanChangeCard.tsx`, `OneWorkoutCard.tsx`, `TodayChoice.tsx`, `PlanReference.tsx`, `decided.tsx`, `text.ts` |
+| Notices, AI-needed, free model | `ui/coach-chat/NoticePlace.tsx`, `ui/coach-chat/SetupCard.tsx` |
+| Coach cards | `ui/coach-chat/cards/`: `CardShell.tsx`, `CoachCards.tsx`, `PlanCards.tsx`, `text.ts` |
+| Attachments | `ui/coach-chat/Attachments.tsx` |
+| Markdown | `coach-chat/markdown.ts` |
+| Coach Question | `ui/coach-chat/QuestionCard.tsx` |
+| Workout card | `ui/coach-chat/workout/`: `WorkoutCard.tsx`, `PowerChart.tsx`, `steps.tsx`, `text.ts` |
 
-**Plan creation took lines from the other rows.** The first split gave it 2,600, which is out of reach without changing the approved ADR-0094 design. The old row has 3,711 lines. Of these, 614 are the flow, and most of it goes, because the state comes through the feed. Another 160 go with the header and one of the two Discard buttons. The other 2,900 lines draw the three steps and the Draft, and D-005 keeps them. The spec's table now has these rows. The total holds, with 60 lines to spare. They are in the workout card row, because Release 2 adds the same-day choice and the Calendar link there. So Release 1 has no spare lines at all.
+A part can split a file or join two, when the code gets clearer by it.
 
-Two more notes:
+Three notes:
 
-- The "today" numbers of the spec leave out 390 lines: `state/chat-stream.ts`, `state/coach-card-slice.ts`, `state/conversation-history-slice.ts` and `plan/chat-card.ts`. What replaces the first, second and fourth counts in the table above. `conversation-history-slice.ts` belongs to Settings and stays there.
-- Notices fit only because `AiNeededCard.tsx` (507 lines) loses its waiting messages, focus rescue and draft restore to shared parts.
+- `state/chat-stream.ts`, `state/coach-card-slice.ts` and `plan/chat-card.ts` also belong to the old Chat and go with it. `state/conversation-history-slice.ts` belongs to Settings and stays there.
+- `AiNeededCard.tsx` (507 lines today) gives its waiting messages, focus rescue and draft restore to the shared parts.
 - Today Calendar, Activity review, the Plan store and the setup card import from the old Chat files (`planChangePendingCheck`, `planChangeAppliedCopy`, `plan-change-rpc.ts`, `coach-card-shell.tsx`). The new Chat must give them another place to import from before the old files go.
 
-The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
+The Feedback form (US 9) is not Chat. It goes in `ui/feedback/`.
 
 ### Coach process
 
@@ -831,23 +830,19 @@ The parts, their order, their files and their tests are in [plan.md](plan.md#bui
 
 ## 12. What the model proves, and what tests must add
 
-The model has the rules above in one state machine, from a start with old data, with a quit or crash at any point. It extends the ADR-0096 model. Its [`SKILL.md`](../../verification/models/verify-desktop-chat/SKILL.md) has one table: each property, the spec rule that it checks, and the design rules that were taken out to show that it can break. A property that is not in that table is not checked.
+The model has the rules above in three small state machines, from a start with old data, with a quit or crash at any point: `ChatQueue` for messages, replies and Coach Questions, `ChatWorkout` for the workout card, and `ChatFeed` for the window feed, Plan Changes, the Draft Plan and Delete history. Each one has the parts of the others that it reads in a short form, and the model that owns a part proves that it moves only as the short form allows. `ChatWorkout` extends the ADR-0096 model. The [`SKILL.md`](../../verification/models/verify-desktop-chat/SKILL.md) has one table: each property, its model, the spec rule that it checks, and the design rules that were taken out to show that it can break. A property that is not in that table is not checked.
 
 Two reviews found mistakes that earlier versions of the model hid: the app noticed every fix of the AI, the account could not change while a set was being sent, one **Remove** took out a whole refused turn, and a message that vanished passed every check. All of these can now happen in the model, and the design has a rule for each.
 
-Results with no rule taken out, TLC 1.7.4:
+Results with no rule taken out, TLC 1.7.4, with what must always be true, what must be true of every step and what must happen in the end:
 
 ```text
-DesktopChatQuestions.cfg: no violation; 690268496 states generated, 78043557 distinct, depth 43
-DesktopChatProgress.cfg: no violation; 38638443 states generated, 4968861 distinct, depth 34
-DesktopChatCardProgress.cfg: no violation; 34505914 states generated, 4502170 distinct, depth 31
-DesktopChatMixedProgress.cfg: no violation; 1015734 states generated, 158568 distinct, depth 29
-ReplySaving.cfg: no violation; 10212 states generated, 3598 distinct, depth 26
-DesktopChat.cfg: not finished yet
+ChatQueue: no violation; 17282754 states generated, 2718767 distinct, depth 40, 204 s
+ChatWorkout: no violation; 197651 states generated, 34821 distinct, depth 24, 1 s
+ChatFeed: no violation; 490186 states generated, 61644 distinct, depth 21, 2 s
+ReplySaving: no violation; 10212 states generated, 3598 distinct, depth 26, 1 s
 ```
 
-The three with "Progress" in the name check what must happen in the end, so they have smaller bounds. `ReplySaving.cfg` is a small model of its own, for a finished reply that cannot be saved.
-
-Then each of the 64 rules was taken out alone, and each time the property in the table broke.
+Then one rule at a time was taken out, in 73 runs, and each time the property in the table broke. The whole run takes about 5 minutes. An earlier single model of the whole Chat did not finish in hours. It was removed when the three small models covered every one of its properties and planted faults.
 
 Tests must cover what the model leaves out: the text box (FR-001), how fast the app sees that the AI works again, the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. Then it trusts a look that finds nothing only when 60 seconds have passed since that end (section 4, point 3). The model has no clock, so `workout-change-sets-desktop-late-write.test.ts` tests each look before and after that time, with a late write in between. A write that arrives even later is not covered ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
