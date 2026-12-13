@@ -78,6 +78,7 @@ export async function launch(
     readonly proactiveCards?: boolean;
     readonly calendarConnected?: boolean;
     readonly newChat?: NewChatFeed;
+    readonly lightPlanList?: boolean;
   } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
@@ -91,7 +92,7 @@ export async function launch(
     syncKicksCalendar: options.syncKicksCalendar ?? false,
     turnStartDelayMs: options.turnStartDelayMs ?? 0,
     proactiveCards: options.proactiveCards ?? false,
-    newChat: options.newChat !== undefined,
+    lightPlanList: options.lightPlanList ?? false,
   });
   let fixture: RunningDesktopFixture | undefined;
   try {

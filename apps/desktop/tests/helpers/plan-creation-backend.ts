@@ -312,7 +312,7 @@ export class PlanCreationBackend {
       readonly syncKicksCalendar?: boolean;
       readonly turnStartDelayMs?: number;
       readonly proactiveCards?: boolean;
-      readonly newChat?: boolean;
+      readonly lightPlanList?: boolean;
     } = {},
   ) {
     const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
@@ -639,6 +639,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     });
     this.host = createPlanCreationOperations({
       translator: this.checker,
+      lightPlanList: this.options.lightPlanList ?? false,
       store: this.store,
       repository: this.repository,
       identity,
@@ -655,7 +656,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       today: () => this.civilDate,
       todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
       now: () => this.instant,
-      lightPlanList: this.options.newChat === true,
     });
     await this.changes.ready();
     if (this.options.calendar !== undefined) {

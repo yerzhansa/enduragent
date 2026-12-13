@@ -5,19 +5,18 @@ import {
   answeredRow,
   answers,
   draftCard,
-  launchFlow,
   pickFocus,
   skipLimits,
-  startCreation,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 test.describe("Plan creation's goal step", () => {
   test("takes a race synced from intervals.icu as the goal with one tap", async ({
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       backend.setSyncedEventCandidate({
         id: 41,
         name: "Valley Gran Fondo",
@@ -27,7 +26,7 @@ test.describe("Plan creation's goal step", () => {
     });
     try {
       const { page } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       const races = stepCard(page, "goal").getByRole("radiogroup", { name: "Races" });
       const race = races.getByRole("radio", { name: /Valley Gran Fondo/u });
       await expect(race, "the synced race is offered unselected").toHaveAttribute(
@@ -48,10 +47,10 @@ test.describe("Plan creation's goal step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       const length = stepCard(page, "goal").getByRole("radiogroup", { name: "Plan length" });
       await expect(length.getByRole("radio", { name: "8 weeks", exact: true })).toHaveAttribute(
         "aria-checked",
@@ -86,10 +85,10 @@ test.describe("Plan creation's goal step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       const goal = stepCard(page, "goal");
       await goal.getByRole("radio", { name: "Other length, 4 to 24 weeks" }).click();
       const stepper = goal.getByRole("group", { name: "Plan length in weeks, 4 to 24" });
@@ -116,10 +115,10 @@ test.describe("Plan creation's goal step", () => {
 
   test("takes another event by its name and date", async ({ playwright }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       const goal = stepCard(page, "goal");
       await goal.getByRole("radio", { name: /Another event/u }).click();
       const use = goal.getByRole("button", { name: "Use this event" });
@@ -143,7 +142,7 @@ test.describe("Plan creation's goal step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       syncRaces(backend, [
         {
           id: 51,
@@ -173,7 +172,7 @@ test.describe("Plan creation's goal step", () => {
     });
     try {
       const { page, backend } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       const races = stepCard(page, "goal").getByRole("radiogroup", { name: "Races" });
       const rows = races.locator('[data-parity="goal.race"]');
       await expect(rows).toHaveCount(3);
@@ -193,7 +192,7 @@ test.describe("Plan creation's goal step", () => {
       await expect(answeredRow(page, "goal")).toContainText("Spring Classic · Sun 1 Mar");
       await acceptHistoryWeek(page);
       await skipLimits(page);
-      await expect(draftCard(page).getByRole("heading", { level: 2 })).toHaveText(
+      await expect(draftCard(page).getByRole("heading", { level: 3 })).toHaveText(
         "8 weeks to Spring Classic",
       );
       await answers(page)

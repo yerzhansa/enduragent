@@ -1,5 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import type { ChatChange } from "@enduragent/coach-contract";
 import type { Row } from "@enduragent/kernel/store";
+import { chatWatchNotification } from "../src/daemon/chat-rpc.js";
 import { chatPlan } from "../src/desktop-chat/plan.js";
 import { createChatStateReader } from "../src/desktop-chat/state.js";
 import { desktopChatPorts, withShortDecided } from "./helpers/desktop-chat-ports.js";
@@ -151,7 +153,11 @@ describe("the light plan.list", () => {
         expect.objectContaining({ after: expect.objectContaining({ name: RACE.name }) }),
       ]),
     });
-    expect(chatPlan(await same()).decided).toEqual(decided);
+    const chat = chatPlan(await same());
+    expect(chat.decided).toEqual(decided);
+    const change: ChatChange = { kind: "plan", plan: chat, planPlaces: [] };
+    const sent = chatWatchNotification(1, { kind: "change", epoch: "e", seq: 1, change });
+    expect(JSON.parse(sent).params.event.change).toStrictEqual(change);
   });
 
   it.each([
