@@ -616,7 +616,7 @@ The live duplicate check ran on 13 December 2026, before part D was merged. See 
 2. Set the spend limit for the paid coach eval, and approve the run.
 3. Say when the live intervals.icu test can run, and check the calendar.
 4. Publish the website privacy page with the release.
-6. Approve Release 1, the merge of #1511 and the release pull request. The same again for Release 2.
+5. Approve Release 1, the merge of #1511 and the release pull request. The same again for Release 2.
 
 ## Coverage map
 
