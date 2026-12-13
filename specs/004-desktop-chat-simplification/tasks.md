@@ -2,7 +2,7 @@
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [architecture.md](architecture.md), [carry-over.md](carry-over.md)
 
-**Order**: follow the arrows in [Order and parallel work](#order-and-parallel-work). A part starts when every part that points to it is merged. The parts in one group can run at the same time, because no two of them change the same file. Each part is one pull request into `epic/desktop-chat-simplification`. Parts M, N and O go into `epic/desktop-calendar-workouts`.
+**Order**: follow the arrows in [Order and parallel work](#order-and-parallel-work). A part starts when every part that points to it is merged. The parts in one group can run at the same time, because no two of them change the same file. Each part is one pull request into `epic/desktop-chat-simplification`. Parts M, N and O go into the epic branch of Release 2.
 
 ## How to read a task
 
@@ -248,7 +248,7 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 - [ ] T158 CHECK **Operator:** set the spend limit first. Then run `tools/coach-eval/desktop-run.ts` for each model: at least 19 of 20 requests go to the right tool. Add the table to `tools/coach-eval/RESULTS.md` → SC-008
 - [ ] T159 CHECK For each Keep row of `specs/004-desktop-chat-simplification/carry-over.md`: its test is green, and the pull request of its part has a run that fails without the behavior. Put the table in the umbrella pull request → SC-005
 - [ ] T160 CHECK Compare every Release 1 board with the app, light, dark and 760 px: `render-boards.ts`, `dom-sampler.ts` and `audit-parity.ts` in `verification/models/verify-design-parity/scripts/`. List each difference and its reason → D-008
-- [ ] T161 CHECK Run `verification/models/verify-desktop-chat/scripts/check.ts` with every rule on and each planted fault. It needs Java 11 or newer and about half an hour → D-008
+- [ ] T161 CHECK Run `verification/models/verify-desktop-chat/scripts/check.ts` with every rule on and each planted fault. It needs Java 11 or newer and a few minutes for each model → D-008
 - [ ] T162 BUILD Translate `coachChat.` and `feedback.` into the 16 other languages in `packages/i18n/catalogs/` with the translation skill. Then remove the flag `new-chat` from `packages/i18n/src/unshipped-flags.json`. The English text is final at this point → US7.4 D-008 (proof: T156)
 - [ ] T163 BUILD Fix what T157 finds in `apps/desktop-renderer/src/coach-chat/` and `apps/desktop-renderer/src/ui/coach-chat/`: split a file with too many lines by its jobs. Do not add an entry to the baseline → SC-007 (proof: T157)
 - [ ] T164 CHECK Run all acceptance scenarios of Release 1 in the real app, light and dark, and save one screenshot or video for each → D-008 SC-001
@@ -259,13 +259,13 @@ Every pull request also does the steps in "What every part does" in [plan.md](pl
 - [ ] T168 CHECK Merge `origin/main` into the epic branch, run `pnpm check`, the strict checks and the full test suite, and wait for CI on #1511 → D-008 SC-005
 - [ ] T169 CHECK **Operator:** approve Release 1, and the merge of #1511 → D-008
 
-**Checkpoint**: Release 1 is ready for the maintainer. Part M does not wait for the tasks with the word **Operator**.
+**Checkpoint**: Release 1 is ready for the maintainer. This work ends when it is on `main`.
 
 ---
 
-## Group 7: M, then N, then O (Release 2), after the agents' work of L
+## Release 2: M, then N, then O, after Release 1 is on `main`
 
-Release 2 does not wait for the maintainer's steps of Release 1. Its epic branch, `epic/desktop-calendar-workouts`, is cut from the Release 1 epic branch. See "Release 2 starts without a pause" in [plan.md](plan.md#release-2-starts-without-a-pause).
+Release 2 is a separate piece of work. It gets a new epic branch from `origin/main`.
 
 ### Part M: custom workouts in the coach process (Release 2)
 
@@ -321,8 +321,7 @@ flowchart LR
   K --> I
   H --> I
   I --> L
-  L -- "the agents' work is done" --> M
-  M --> N --> O
+  L --> M --> N --> O
 ```
 
 - Inside a part: the tests first, then the BUILD tasks from top to bottom.
