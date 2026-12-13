@@ -1665,7 +1665,6 @@
       "cancel": "Cancel",
       "chooseWorkout": "Choose one eligible Workout",
       "confidence": "Confidence",
-      "confidenceValue": "{{confidence}}. Based on your confirmed limits and the available training record.",
       "day": {
         "fri": "Fri",
         "mon": "Mon",
@@ -1758,9 +1757,26 @@
         "ride": "Life happened · {{date}} is now a {{minutes}} min ride",
         "undone": "Life happened undone · {{date}} is back to the Plan’s workout"
       },
+      "refused": {
+        "dayChanged": "The day changed while this was open, so ask the coach for today again.",
+        "eventChanged": "The race changed in intervals.icu, so ask the coach for a fresh preview.",
+        "ftpChanged": "Your FTP changed, so ask the coach for a fresh preview.",
+        "notEligible": "This workout no longer fits your Plan, so nothing changed.",
+        "notPending": "This change is no longer waiting, so nothing changed.",
+        "raceWindow": "Only lighter training is allowed this close to your race, so nothing changed.",
+        "stale": "Your Plan changed after this preview, so ask the coach for a fresh one."
+      },
       "renamedDifference": "{{before}} → {{after}} · {{name}}",
       "reviewSummary": "Your training stays the same until you apply these changes.",
       "reviewWorkout": "Review {{name}}",
+      "sent": {
+        "laterWeeks": "It goes to intervals.icu when its week goes out.",
+        "notConnected": "intervals.icu isn’t connected, so nothing was sent.",
+        "unchanged": "Nothing on intervals.icu changed.",
+        "waiting": "It isn’t on intervals.icu yet.",
+        "written": "intervals.icu has it now.",
+        "writtenLaterWeeks": "intervals.icu has the weeks already sent; later weeks get it when they go out."
+      },
       "sourceDetails": "Source details",
       "sourceRow": "{{label}} · {{source}}",
       "stale": "Not applied: your synced training is more than 24 hours old.",

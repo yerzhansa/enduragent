@@ -1,5 +1,5 @@
 import { Card } from "@enduragent/ui";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, Ref } from "react";
 import { ActionRow, FactsRow, type CardAction, type FactItem } from "../../kit-next/card-rows";
 import { ReceiptRow, type ReceiptTone } from "../../kit-next/timeline";
 
@@ -8,6 +8,7 @@ export function CardShell(props: {
   readonly eyebrow: string;
   readonly title?: string;
   readonly titleId?: string;
+  readonly titleRef?: Ref<HTMLHeadingElement>;
   readonly label?: string;
   readonly corner?: ReactNode;
   readonly facts?: readonly FactItem[];
@@ -34,6 +35,7 @@ export function CardShell(props: {
       {title === undefined ? null : (
         <h3
           id={props.titleId}
+          ref={props.titleRef}
           tabIndex={-1}
           className="m-0 rounded-chip text-base leading-6 font-semibold wrap-anywhere text-ink outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
