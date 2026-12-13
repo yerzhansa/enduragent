@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
 import {
   coachSetupCard,
+  connectApiKeyForNewChat,
   connectApiKeyInCoach,
   expectOpenOnCoach,
   onboardWithApiKeyAndRide,
@@ -25,7 +26,13 @@ export interface ModelRequest {
   readonly body: string;
 }
 
-export type StubReply = string | { readonly stallAfter: string };
+export type StubReply =
+  | string
+  | {
+      readonly stallAfter: string;
+      readonly rest?: Promise<string>;
+      readonly inputTokens?: number;
+    };
 
 export class StubModelProvider {
   readonly requests: ModelRequest[] = [];
@@ -65,13 +72,14 @@ export class StubModelProvider {
           );
           return;
         }
-        const chunk = (delta: object, finishReason: string | null) =>
+        const chunk = (delta: object, finishReason: string | null, usage?: object) =>
           `data: ${JSON.stringify({
             id: "chatcmpl-synthetic",
             object: "chat.completion.chunk",
             created: 902_000_000,
             model,
             choices: [{ index: 0, delta, finish_reason: finishReason }],
+            ...(usage === undefined ? {} : { usage }),
           })}\n\n`;
         response.writeHead(200, {
           "content-type": "text/event-stream",
@@ -80,9 +88,22 @@ export class StubModelProvider {
         const answer = reply(body);
         const content = typeof answer === "string" ? answer : answer.stallAfter;
         response.write(chunk({ role: "assistant", content }, null));
-        if (typeof answer !== "string") return;
-        response.write(chunk({}, "stop"));
-        response.end("data: [DONE]\n\n");
+        const finish = (rest: string): void => {
+          if (rest !== "") response.write(chunk({ content: rest }, null));
+          const tokens = typeof answer === "string" ? undefined : answer.inputTokens;
+          response.write(
+            chunk(
+              {},
+              "stop",
+              tokens === undefined
+                ? undefined
+                : { prompt_tokens: tokens, completion_tokens: 1, total_tokens: tokens + 1 },
+            ),
+          );
+          response.end("data: [DONE]\n\n");
+        };
+        if (typeof answer === "string") finish("");
+        else void answer.rest?.then(finish);
       });
     });
   }
@@ -144,6 +165,7 @@ function isolatedEnvironment(
 }
 
 export interface RealCoachApp {
+  readonly application: ElectronApplication;
   readonly page: Page;
   readonly athleteHome: string;
   readonly provider: StubModelProvider;
@@ -153,17 +175,23 @@ export interface RealCoachApp {
 
 export interface RealCoachAppOptions {
   readonly timezone: string;
+  readonly newChat?: true;
   readonly reply: (body: string) => StubReply;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
 }
 
 const DEEPSEEK: ApiKeyEntry = { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY };
 
-async function onboard(page: Page, ride: string): Promise<void> {
-  await onboardWithApiKeyAndRide(page, DEEPSEEK, ride);
+async function onboard(page: Page, ride: string, newChat: boolean): Promise<void> {
+  if (newChat) await connectApiKeyForNewChat(page, DEEPSEEK);
+  else await onboardWithApiKeyAndRide(page, DEEPSEEK, ride);
 }
 
-async function reenterForgottenModelKey(page: Page): Promise<void> {
+async function reenterForgottenModelKey(page: Page, newChat: boolean): Promise<void> {
+  if (newChat) {
+    await connectApiKeyForNewChat(page, DEEPSEEK);
+    return;
+  }
   await expectOpenOnCoach(page);
   const card = coachSetupCard(page);
   await expect(card.locator('[data-setup-row="ai"]')).toBeVisible({ timeout: 45_000 });
@@ -179,7 +207,7 @@ async function reenterForgottenModelKey(page: Page): Promise<void> {
 }
 
 export async function sendToCoach(page: Page, text: string): Promise<void> {
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const box = page.getByLabel("Message your coach", { exact: true });
   await box.click();
   await box.pressSequentially(text, { delay: 20 });
   await box.press("Enter");
@@ -218,6 +246,7 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
         { mode: 0o600 },
       );
       await options.prepareHome?.(athleteHome);
+      const newChat = options.newChat === true;
       const messages: string[] = [];
       let launches = 0;
       let page: Page | undefined;
@@ -232,7 +261,10 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
           executablePath: resolveElectronBinary(),
           args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
           cwd: desktopRoot,
-          env: isolatedEnvironment(athleteHome, userData, options.timezone),
+          env: {
+            ...isolatedEnvironment(athleteHome, userData, options.timezone),
+            ...(newChat ? { ENDURAGENT_NEW_CHAT: "1" } : {}),
+          },
           colorScheme: "light",
           locale: "en-US",
           timezoneId: options.timezone,
@@ -264,17 +296,21 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       try {
         const first = await launch();
         await use({
+          get application() {
+            if (application === undefined) throw new Error("the desktop app is not running");
+            return application;
+          },
           get page() {
             if (page === undefined) throw new Error("the desktop app is not running");
             return page;
           },
           athleteHome,
           provider,
-          onboard: () => onboard(first, ride),
+          onboard: () => onboard(first, ride, newChat),
           relaunch: async () => {
             await close();
             const window = await launch();
-            await reenterForgottenModelKey(window);
+            await reenterForgottenModelKey(window, newChat);
             return window;
           },
         });

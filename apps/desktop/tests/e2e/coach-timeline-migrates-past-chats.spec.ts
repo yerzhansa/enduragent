@@ -5,7 +5,8 @@ import {
   countInStore,
   seedThreeConversations,
 } from "../helpers/coach-timeline-seed.js";
-import { realCoachAppTest, sendToCoach } from "../helpers/real-coach-app.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { realCoachAppTest } from "../helpers/real-coach-app.js";
 
 const QUESTION = "How did the whole week go?";
 const REPLY = "A steady week, so keep Sunday easy.";
@@ -29,6 +30,7 @@ const ATHLETE_LINES = [
 
 const test = realCoachAppTest({
   timezone: "Europe/Madrid",
+  newChat: true,
   reply: (body) => (body.includes(QUESTION) ? REPLY : "null"),
   prepareHome: async (athleteHome) => {
     await seedThreeConversations(athleteHome);
@@ -95,24 +97,13 @@ test("past chats move into one coach timeline with only the current segment in c
     "day: Sat 14 Mar 1998",
   ];
   expect(separators.slice(0, migratedSeparators.length)).toEqual(migratedSeparators);
-  await expect(
-    conversation.locator("[data-coach-card-receipt]"),
-    "setting up in Coach today leaves its receipts in the timeline",
-  ).not.toHaveCount(0);
-  expect(
-    separators.slice(migratedSeparators.length),
-    "only today's setup receipts follow the migrated days",
-  ).toEqual([
-    expect.stringMatching(/^week: .+No Plan$/u),
-    expect.stringMatching(/^day: Today · /u),
-  ]);
   await shot("01-migrated-timeline");
 
-  const notes = conversation
-    .locator("[data-message-id]")
-    .filter({ hasText: ATHLETE_LINES[0] })
-    .filter({ hasText: "notes-1.txt" });
-  await expect(notes, "the 1998 turn still shows its sent attachment").toContainText("TXT");
+  const notes = conversation.getByRole("article").filter({ hasText: ATHLETE_LINES[0] });
+  await expect(
+    notes.getByRole("listitem").filter({ hasText: "notes-1.txt" }),
+    "the 1998 turn still shows its sent attachment",
+  ).toBeVisible();
   await notes.scrollIntoViewIfNeeded();
   await shot("02-old-attachment");
   expect(existsSync(attachmentBytesPath(athleteHome, "att-a01")), "its bytes are kept").toBe(true);
@@ -124,7 +115,7 @@ test("past chats move into one coach timeline with only the current segment in c
     "every sent attachment still belongs to a timeline entry",
   ).toBe(3);
 
-  await sendToCoach(page, QUESTION);
+  await newChatPage(page).say(QUESTION);
   await expect(conversation.getByText(REPLY)).toBeVisible({ timeout: 30_000 });
   const request = provider.turnRequest(QUESTION);
   expect(request, "the current segment is in context").toContain("Feeling fresher today.");

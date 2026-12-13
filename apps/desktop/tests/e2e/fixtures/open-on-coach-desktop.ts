@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { killCoach, waitForNewCoach } from "../../helpers/coach-process.js";
 import { desktopFixtureLaunchArgs } from "../../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../../helpers/screencast.js";
 import { resolveElectronBinary } from "../../../scripts/electron-binary.js";
@@ -301,11 +302,13 @@ export type OpenRouterAcceptanceCredit = "paid" | "never-paid" | "unknown";
 export const test = base.extend<{
   coachLlm: CoachLlm;
   openRouterCredit: OpenRouterAcceptanceCredit;
+  newChat: boolean;
   openOnCoach: OpenOnCoachDesktop;
 }>({
   coachLlm: [{ provider: "deepseek", model: "deepseek-v4-flash" }, { option: true }],
   openRouterCredit: ["paid", { option: true }],
-  openOnCoach: async ({ playwright, coachLlm, openRouterCredit }, use, testInfo) => {
+  newChat: [false, { option: true }],
+  openOnCoach: async ({ playwright, coachLlm, openRouterCredit, newChat }, use, testInfo) => {
     const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
     const scratch = await mkdtemp(join(temporaryRoot, "enduragent-open-on-coach-"));
     const athleteHome = join(scratch, "h");
@@ -342,6 +345,7 @@ export const test = base.extend<{
     const authorizeLog = join(scratch, "openrouter-authorize.log");
     const environment = isolatedEnvironment(athleteHome, userData, {
       ...usageEventsEnv(worker),
+      ...(newChat ? { ENDURAGENT_NEW_CHAT: "1" } : {}),
       ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: authorizeLog,
       ENDURAGENT_ACCEPTANCE_OPENROUTER_CREDIT: openRouterCredit,
       OPENAI_BASE_URL: `${provider.url}/v1`,
@@ -443,33 +447,7 @@ export const test = base.extend<{
           if (application === undefined || page === undefined) {
             throw new Error("The desktop app is not running.");
           }
-          const coach = await application.evaluate(
-            ({ app }) =>
-              app
-                .getAppMetrics()
-                .find((metric) => metric.type === "Utility" && metric.name === "enduragent serve")
-                ?.pid,
-          );
-          if (coach === undefined) throw new Error("The coach process is not running.");
-          process.kill(coach, "SIGKILL");
-          await expect
-            .poll(
-              () =>
-                application?.evaluate(
-                  ({ app }, previous) =>
-                    app
-                      .getAppMetrics()
-                      .some(
-                        (metric) =>
-                          metric.type === "Utility" &&
-                          metric.name === "enduragent serve" &&
-                          metric.pid !== previous,
-                      ),
-                  coach,
-                ),
-              { timeout: 30_000 },
-            )
-            .toBe(true);
+          await waitForNewCoach(application, await killCoach(application));
           await page.reload();
           await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
             timeout: 45_000,

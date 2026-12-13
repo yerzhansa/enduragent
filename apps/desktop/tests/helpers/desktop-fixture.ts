@@ -17,6 +17,7 @@ import {
   PlanChangePreviewResultSchema,
   PlanChangeApplyRpcResultSchema,
   PlanCalendarRpcResultSchema,
+  ReadPlanChangeResultSchema,
   SearchTimelineRpcResultSchema,
   type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
@@ -42,6 +43,7 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
+import type { NewChatFeed } from "./new-chat-feed.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 export interface DesktopFixtureScript {
@@ -314,6 +316,7 @@ export async function launchDesktopFixture(input: {
   readonly seedConfig?: boolean;
   readonly sessionTimezonePinned?: false | "embedded" | "legacy";
   readonly extraEnv?: Readonly<Record<string, string>>;
+  readonly newChat?: NewChatFeed;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
   readonly invocations?: InvocationCoordinator;
   readonly scratchRoot?: string;
@@ -679,6 +682,11 @@ export async function launchDesktopFixture(input: {
         await scriptedStream(input.script, "plan_change.preview", request, onEvent, 0),
       );
     },
+    async "plan_change.read"(request) {
+      return ReadPlanChangeResultSchema.parse(
+        finalFrame(await invoke("plan_change.read", request)),
+      );
+    },
     async "plan_change.apply"(request) {
       return PlanChangeApplyRpcResultSchema.parse(
         finalFrame(await invoke("plan_change.apply", request)),
@@ -760,6 +768,7 @@ export async function launchDesktopFixture(input: {
     athleteHome,
     owner: "unmanaged-foreground",
     invocations: input.invocations,
+    desktopChat: input.newChat?.chat,
   });
   const binding = await lock.listener.bind({
     request: createHealthzRequestHandler({ appVersion: "0.0.1" }),
@@ -842,6 +851,7 @@ export async function launchDesktopFixture(input: {
     const exitOnParentStdinEof = input.applicationBundle === undefined;
     const env: NodeJS.ProcessEnv = {
       ...process.env,
+      ...(input.newChat === undefined ? {} : { ENDURAGENT_NEW_CHAT: "1" }),
       ...input.extraEnv,
       ENDURAGENT_HOME: athleteHome,
       ENDURAGENT_ACCEPTANCE_HIDDEN: input.hidden === false ? "0" : "1",

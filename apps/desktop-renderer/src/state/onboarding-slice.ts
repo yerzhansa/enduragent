@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import { setupFacts } from "../coach-chat/notice";
 import { languageDone } from "../language";
 import {
   coachSetupView,
@@ -101,19 +102,19 @@ export function setupReady(state: Pick<EnduragentState, "onboarding" | "settings
 }
 
 export function heldAiRecheckDue(
-  state: Pick<EnduragentState, "onboarding" | "chat">,
-  previous: Pick<EnduragentState, "onboarding" | "chat">,
+  state: Pick<EnduragentState, "onboarding" | "chat" | "coachChat">,
+  previous: Pick<EnduragentState, "onboarding" | "chat" | "coachChat">,
 ): boolean {
   const surface = state.onboarding;
   if (
-    state.chat.queueHold?.kind === "ai-failed" &&
+    chatFacts(state).hold?.kind === "ai-failed" &&
     surface.openRouter.freeRoute?.inUse === true &&
     previous.onboarding.openRouter.freeRoute?.inUse !== true
   ) {
     return true;
   }
   return (
-    state.chat.queueHold?.kind === "ai-failed" &&
+    chatFacts(state).hold?.kind === "ai-failed" &&
     previous.onboarding.wizard.busy &&
     !surface.wizard.busy &&
     surface.lastCommit === "provider" &&
@@ -175,7 +176,13 @@ function trainingSource(surface: OnboardingSurfaceState): TrainingSource | null 
 
 type CoachSetupState = Pick<
   EnduragentState,
-  "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage" | "chat"
+  | "onboarding"
+  | "settings"
+  | "coachSetupConnectedAt"
+  | "ridesChipDismissed"
+  | "usage"
+  | "chat"
+  | "coachChat"
 >;
 
 function conversationEmpty(chat: EnduragentState["chat"]): boolean {
@@ -195,6 +202,17 @@ function freeModelBlocked(chat: EnduragentState["chat"]): boolean {
   );
 }
 
+function chatFacts(
+  state: Pick<EnduragentState, "chat" | "coachChat">,
+): Pick<CoachSetupInputs, "hold" | "conversationEmpty" | "freeModelBlocked"> {
+  if (state.coachChat.state !== null) return setupFacts(state.coachChat);
+  return {
+    hold: state.chat.queueHold,
+    conversationEmpty: conversationEmpty(state.chat),
+    freeModelBlocked: freeModelBlocked(state.chat),
+  };
+}
+
 function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
   const surface = state.onboarding;
   return {
@@ -207,11 +225,9 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     trainingConnectedAtMs: state.coachSetupConnectedAt.training,
     ridesChipDismissed: state.ridesChipDismissed,
     usageLine: usageSharingActive(state),
-    hold: state.chat.queueHold,
     signIn: coachSignIn(surface)?.provider ?? null,
-    conversationEmpty: conversationEmpty(state.chat),
     openRouter: surface.openRouter.freeRoute,
-    freeModelBlocked: freeModelBlocked(state.chat),
+    ...chatFacts(state),
   };
 }
 

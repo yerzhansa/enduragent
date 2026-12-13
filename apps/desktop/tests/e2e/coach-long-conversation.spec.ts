@@ -1,19 +1,18 @@
 import { createHash } from "node:crypto";
-import { copyFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import { onboardWithApiKeyAndRide } from "../helpers/coach-setup.js";
+import { connectApiKeyForNewChat } from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 const desktopRoot = resolve(import.meta.dirname, "../..");
-const repoRoot = resolve(desktopRoot, "../..");
-const RIDE = join(repoRoot, "packages/kernel-node/tests/fixtures/ingest/fallback-cycling.gpx");
 const DEEPSEEK_KEY = `sk-${"0".repeat(32)}`;
 const TURNS = 120;
 const FIRST_TURN_MS = Date.parse("1999-01-04T07:00:00.000Z");
@@ -183,6 +182,7 @@ function isolatedEnvironment(athleteHome: string, userData: string): Record<stri
     ENDURAGENT_ACCEPTANCE_CREDENTIAL_BACKEND: "memory",
     ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1",
     ENDURAGENT_ACCEPTANCE_HIDDEN: "1",
+    ENDURAGENT_NEW_CHAT: "1",
     ENDURAGENT_NO_USAGE_PING: "1",
     LANG: "en_US.UTF-8",
     TZ: "UTC",
@@ -224,7 +224,6 @@ function episodeCount(athleteHome: string): number {
 interface Desktop {
   readonly page: Page;
   readonly athleteHome: string;
-  readonly ride: string;
   readonly provider: StubModelProvider;
 }
 
@@ -237,8 +236,6 @@ const test = base.extend<{ desktop: Desktop }>({
     await mkdir(join(athleteHome, "config"), { recursive: true, mode: 0o700 });
     await mkdir(userData, { recursive: true, mode: 0o700 });
     await seedLongConversation(athleteHome);
-    const ride = join(scratch, "first-ride.gpx");
-    await copyFile(RIDE, ride);
     const provider = new StubModelProvider();
     const providerUrl = await provider.start();
     await writeFile(
@@ -285,7 +282,7 @@ const test = base.extend<{ desktop: Desktop }>({
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       stopScreencast = await recordScreencast(page.context(), page, { testInfo });
-      await use({ page, athleteHome, ride, provider });
+      await use({ page, athleteHome, provider });
     } finally {
       await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
       await writeFile(
@@ -317,27 +314,20 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function send(page: Page, text: string): Promise<void> {
-  const box = page.getByRole("combobox", { name: "Message your coach" });
-  await box.click();
-  await box.pressSequentially(text, { delay: 20 });
-  await box.press("Enter");
-}
-
 test("the coach recalls turn 3 of a 120-turn conversation from an episode and search", async ({
   desktop,
 }, testInfo) => {
   test.setTimeout(300_000);
-  const { page, athleteHome, ride, provider } = desktop;
+  const { page, athleteHome, provider } = desktop;
   const shell = page.locator("[data-shell]");
   const conversation = page.getByRole("log", { name: "Coach conversation" });
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 
-  await onboardWithApiKeyAndRide(
-    page,
-    { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY },
-    ride,
-  );
+  await connectApiKeyForNewChat(page, {
+    provider: "DeepSeek",
+    slot: "deepseek",
+    key: DEEPSEEK_KEY,
+  });
   await expect(shell).toHaveAttribute("data-shell", "app");
   await expect(shell).toHaveAttribute("data-view", "chat");
   await expect(conversation.getByText(coachText(TURNS - 1).slice(0, 40))).toBeVisible({
@@ -352,7 +342,7 @@ test("the coach recalls turn 3 of a 120-turn conversation from an episode and se
     .toBeGreaterThan(0);
   await shot("01-long-conversation-after-background-compaction");
 
-  await send(page, QUESTION);
+  await newChatPage(page).say(QUESTION);
   await expect(conversation.getByText(ANSWER)).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(500);
   await shot("02-coach-recalls-turn-3");

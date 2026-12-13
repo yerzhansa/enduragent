@@ -1,0 +1,44 @@
+import type { Locator, Page } from "@playwright/test";
+
+export interface NewChatPage {
+  readonly log: Locator;
+  readonly athleteMessages: Locator;
+  readonly coachMessages: Locator;
+  readonly waiting: Locator;
+  readonly waitingItems: Locator;
+  readonly notice: Locator;
+  readonly box: Locator;
+  readonly send: Locator;
+  readonly stop: Locator;
+  readonly retry: Locator;
+  readonly discard: Locator;
+  readonly jumpToLatest: Locator;
+  say(text: string): Promise<void>;
+}
+
+export function newChatPage(page: Page): NewChatPage {
+  const log = page.getByRole("log", { name: "Coach conversation" });
+  const spokenBy = (label: string): Locator =>
+    log.getByRole("article").filter({ has: page.getByText(label, { exact: true }) });
+  const waiting = page.getByRole("region", { name: /^Queued messages/u });
+  const notice = page.locator("[data-chat-notice]");
+  const box = page.getByRole("textbox", { name: "Message your coach" });
+  return {
+    log,
+    athleteMessages: spokenBy("Your message"),
+    coachMessages: spokenBy("Coach response"),
+    waiting,
+    waitingItems: waiting.getByRole("listitem"),
+    notice,
+    box,
+    send: page.getByRole("button", { name: "Send message" }),
+    stop: page.getByRole("button", { name: "Stop responding" }),
+    retry: notice.getByRole("button", { name: "Retry" }),
+    discard: notice.getByRole("button", { name: "Discard" }),
+    jumpToLatest: page.getByRole("button", { name: "Jump to latest" }),
+    async say(text) {
+      await box.fill(text);
+      await box.press("Enter");
+    },
+  };
+}

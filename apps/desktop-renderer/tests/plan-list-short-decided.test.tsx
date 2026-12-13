@@ -252,8 +252,8 @@ describe("the readers of plan.list outside the old Chat, when a decided Plan Cha
     expect(files.sort()).toEqual([
       "calendar/coach-change-controller.ts",
       "calendar/life-happened.ts",
+      "plan/plan-change-view.ts",
       "plan/supporting-events.ts",
-      "state/chat-slice.ts",
       "state/plan-slice.ts",
       "usage-events/rpc-tap.ts",
     ]);

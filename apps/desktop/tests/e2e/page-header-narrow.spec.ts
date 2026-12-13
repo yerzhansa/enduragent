@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { addCivilDays } from "@enduragent/kernel/planning";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 import { close, isoDay, launch, minutesOf, rideKey, snap } from "../helpers/calendar-app.js";
 
 interface ButtonMetrics {
@@ -98,7 +99,7 @@ async function resizeTo(
 async function inspectPageHeader(page: Page): Promise<HeaderMetrics> {
   return page.evaluate(() => {
     const section =
-      [...document.querySelectorAll<HTMLElement>("section[aria-label], section.chat-surface")].find(
+      [...document.querySelectorAll<HTMLElement>("section[aria-label]")].find(
         (candidate) => candidate.getBoundingClientRect().width > 0,
       ) ?? null;
     if (section === null) throw new Error("Visible page section not found");
@@ -278,6 +279,7 @@ test.describe("One-row page headers in narrow windows", () => {
           return isoDay(today);
         },
         theme,
+        { newChat: createNewChatFeed() },
       );
       try {
         const { page, fixture } = scenario;

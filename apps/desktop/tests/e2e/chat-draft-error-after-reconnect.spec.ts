@@ -5,11 +5,12 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 import { TRAINING_CURRENT_ATHLETE_STATE } from "../helpers/training-current-athlete-state.js";
 
 const TOKEN = "d".repeat(43);
 const DRAFT = "Synthetic question for the coach about tomorrow's ride";
-const DRAFT_ERROR = "Couldn’t reach the coach, so your message is still in the box.";
 
 interface ScriptRequest {
   readonly method: string;
@@ -266,6 +267,7 @@ const test = base.extend<{ desktop: Desktop }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
+        newChat: createNewChatFeed(),
         token: TOKEN,
         routeChatAttachmentComposer: true,
         width: 1180,
@@ -330,16 +332,15 @@ test("after the connection drops while a typed message is being saved, the windo
 }, testInfo) => {
   const { page, coach } = desktop;
   const chip = page.locator("[data-sync-chip]");
-  const message = page.locator("textarea#message");
-  const draftError = page.getByRole("alert").filter({ hasText: DRAFT_ERROR });
-  await expect(message).toBeEnabled({ timeout: 15_000 });
+  const { box, log } = newChatPage(page);
+  await expect(log).toContainText("Try asking", { timeout: 15_000 });
   await page.evaluate(recordSyncDetails);
 
   await page.locator("button.sync-chip").click();
   await coach.syncRequested.promise;
   await expect(chip).toHaveAttribute("data-status", "syncing");
 
-  await message.click();
+  await box.click();
   await page.keyboard.type(DRAFT);
   await expect
     .poll(() => coach.calls.includes("saveChatAttachmentDraftText"), {
@@ -351,7 +352,8 @@ test("after the connection drops while a typed message is being saved, the windo
   coach.connectionDropped = true;
   const dropped = await page.evaluate(dropCoachSockets);
   expect(dropped).toBeGreaterThan(0);
-  await expect(draftError, "The chat box says the message could not reach the coach").toBeVisible();
+  await expect(box, "The message stays in the box while the coach is away").toHaveValue(DRAFT);
+  await expect(box).toBeEditable();
   coach.releaseResave();
   await expect
     .poll(() => page.evaluate(syncDetails), {
@@ -371,15 +373,13 @@ test("after the connection drops while a typed message is being saved, the windo
     .soft(chip, "The sidebar shows the finished sync without the athlete pressing anything")
     .toHaveAttribute("data-status", "synced", { timeout: 10_000 });
   await expect
-    .soft(draftError, "The chat box error clears once the coach can be reached again")
-    .toBeHidden({ timeout: 10_000 });
-  expect
-    .soft(
-      coach.draftSavesAfterDrop,
-      "The typed message reached the coach after the reconnect without the athlete typing again",
-    )
+    .poll(() => coach.draftSavesAfterDrop, {
+      message:
+        "The typed message reached the coach after the reconnect without the athlete typing again",
+    })
     .toContain(DRAFT);
-  await expect.soft(message, "The typed message is still in the box").toHaveValue(DRAFT);
+  await expect.soft(box, "The typed message is still in the box").toHaveValue(DRAFT);
+  await expect.soft(page.getByRole("alert")).toHaveCount(0);
   expect
     .soft(
       coach.athleteStateReadsAfterSync(),

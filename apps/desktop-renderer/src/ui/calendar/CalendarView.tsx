@@ -82,9 +82,11 @@ function NoPlanCard(props: { readonly read: PlanCalendarRead }): ReactElement {
   const { say } = usePhrasebook();
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
   const chatActions = useEnduragentStore((state) => state.chatActions);
+  const coachChatActions = useEnduragentStore((state) => state.coachChatActions);
   const start = (): void => {
     setActiveView("chat");
     chatActions?.openPlanCreation();
+    coachChatActions?.startPlanCreation();
   };
   return (
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-surface px-5 py-4.5">

@@ -1,0 +1,226 @@
+import type {
+  ChatPlan,
+  ChatState,
+  RunningReply,
+  StoppedReply,
+  TimelinePageItem,
+} from "@enduragent/coach-contract";
+import { act, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { chatRows, rowSource, weekOf } from "../src/coach-chat/rows";
+import { EMPTY_CHAT } from "../src/coach-chat/state";
+import { useEnduragentStore } from "../src/state/store";
+import { ChatView } from "../src/ui/coach-chat/ChatView";
+import { chatState, startChatOnScreen, turnItem } from "./coach-chat-harness";
+import { renderLocalized } from "./language-harness";
+
+const MONDAY = 1;
+const rowsOf = (values: Partial<ChatState>) => {
+  const source = rowSource({ ...EMPTY_CHAT, link: "open", state: chatState(values) });
+  return source === null ? [] : chatRows(source, MONDAY);
+};
+const keysOf = (...args: Parameters<typeof rowsOf>) =>
+  rowsOf(...args)
+    .filter(({ kind }) => kind !== "week" && kind !== "day")
+    .map(({ key }) => key);
+const planOf = (values: object) =>
+  ({ active: null, pending: [], decided: [], ...values }) as unknown as ChatPlan;
+
+const REPLY: RunningReply = {
+  turnId: "turn-9",
+  messages: [{ messageId: "one", text: "How far?", attachments: [] }],
+  text: "",
+  activity: "thinking",
+  stopError: false,
+};
+const STOPPED: StoppedReply = { ...REPLY, reason: "stopped" };
+
+describe("the order of the conversation", () => {
+  it("a card stands after the entry that its place names, and a card with no place yet stands below the reply", () => {
+    const planPlaces = [
+      { changeId: "early", afterSeq: 1 },
+      { changeId: "first", afterSeq: 0 },
+      { changeId: "now", afterSeq: null },
+    ];
+    expect(keysOf({ items: [turnItem(1), turnItem(2)], planPlaces, reply: REPLY })).toEqual([
+      "plan-change:first",
+      "turn:turn-1",
+      "plan-change:early",
+      "turn:turn-2",
+      "turn:turn-9",
+      "plan-change:now",
+    ]);
+  });
+
+  it("a card whose entry is not loaded waits for it, but a card that asks shows at the top", () => {
+    const state = {
+      items: [turnItem(5)],
+      reachedStart: false,
+      plan: planOf({ pending: [{ changeId: "asks" }] }),
+      planPlaces: [
+        { changeId: "asks", afterSeq: 2 },
+        { changeId: "decided", afterSeq: 3 },
+      ],
+    };
+    expect(keysOf(state)).toEqual(["plan-change:asks", "turn:turn-5"]);
+    expect(keysOf({ ...state, reachedStart: true })).toEqual([
+      "plan-change:asks",
+      "plan-change:decided",
+      "turn:turn-5",
+    ]);
+  });
+
+  it("an item with the same id shows once", () => {
+    const entry = { ...turnItem(9).entry, delivery: "interrupted" } as TimelinePageItem["entry"];
+    const interrupted = { ...turnItem(1), entry };
+    const items = [interrupted, turnItem(2), { ...turnItem(9), seq: 3 }];
+    expect(keysOf({ items })).toEqual(["turn:turn-2", "turn:turn-9"]);
+    expect(keysOf({ items: [interrupted], stopped: STOPPED })).toEqual(["turn:turn-9"]);
+    expect(keysOf({ items: [interrupted], reply: REPLY, stopped: STOPPED })).toEqual([
+      "turn:turn-9",
+    ]);
+  });
+
+  it("the message of a reply that asks shows once while the reply ends", () => {
+    const asks = {
+      ...turnItem(2),
+      entry: { kind: "decision-requested", athleteText: "How far?" },
+    } as unknown as TimelinePageItem;
+    expect(keysOf({ items: [turnItem(1), asks], reply: REPLY })).toEqual([
+      "turn:turn-1",
+      "turn:turn-9",
+    ]);
+    expect(keysOf({ items: [turnItem(1), asks] })).toEqual(["turn:turn-1", "entry:2"]);
+  });
+
+  it("a day and a week start once, and a new day starts with the first message of it", () => {
+    const yesterday = { ...turnItem(1), localDay: "2031-05-11" };
+    const waiting: ChatState["waiting"] = [
+      { kind: "message", submissionId: "now", text: "", attachments: [], answersQuestionId: null },
+    ];
+    const kinds = rowsOf({ items: [yesterday], today: "2031-05-12", waiting }).map(
+      ({ kind }) => kind,
+    );
+    expect(kinds).toEqual(["week", "day", "entry", "week", "day", "waiting"]);
+    expect(rowsOf({ items: [yesterday], today: "2031-05-12" })).toHaveLength(3);
+  });
+});
+
+describe("the week of a day", () => {
+  const plan = planOf({ active: { name: "Base", weeks: 4, start: "2031-05-14" } });
+
+  it.each([
+    [20310512, "before", 20310512, 20310513],
+    [20310514, { week: 1, name: "Base" }, 20310514, 20310520],
+    [20310610, { week: 4, name: "Base" }, 20310604, 20310610],
+    [20310611, "none", 20310611, 20310615],
+  ] as const)("%i", (day, expected, start, end) => {
+    expect(weekOf(day, plan, MONDAY)).toEqual({ plan: expected, start, end });
+  });
+
+  it("says only the dates when the Plan could not be read", () => {
+    expect(weekOf(20310514, null, MONDAY)).toMatchObject({ plan: "unread", start: 20310512 });
+  });
+});
+
+const UNREAD_QUEUE = "Some messages couldn’t be loaded yet and may be waiting to send.";
+const UNREAD_CARDS = "Some cards couldn’t be loaded yet and may be waiting for you.";
+
+describe("the window", () => {
+  let chat: ReturnType<typeof startChatOnScreen>;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    chat = startChatOnScreen();
+    renderLocalized(<ChatView />);
+  });
+  afterEach(() => {
+    chat.close();
+    vi.unstubAllGlobals();
+  });
+
+  const show = (values: Partial<ChatState> = {}) => act(() => chat.show(chatState(values)));
+  const message = (id: string): ChatState["waiting"][number] => ({
+    kind: "message",
+    submissionId: id,
+    text: `Text ${id}`,
+    attachments: [],
+    answersQuestionId: null,
+  });
+
+  it("an unread queue does not look like nothing waits, and the text goes when it is read", async () => {
+    await show({ reply: REPLY, unread: ["queue"] });
+    const frame = () => screen.getByRole("region", { name: /^Queued messages/u });
+    expect(within(frame()).getByRole("status").textContent).toBe(UNREAD_QUEUE);
+    expect(frame().getAttribute("aria-label")).toBe("Queued messages");
+    await show({ reply: REPLY, unread: ["queue"], waiting: [message("a")] });
+    expect(within(frame()).getByText("Text a")).toBeTruthy();
+    expect(within(frame()).getByRole("button", { name: "Remove queued message 1" })).toBeTruthy();
+    await show({ reply: REPLY, waiting: [message("a"), message("b")] });
+    expect(screen.queryByText(UNREAD_QUEUE)).toBeNull();
+    expect(frame().getAttribute("aria-label")).toBe("Queued messages, 2");
+    expect(within(frame()).getByRole("status").textContent).toBe("Sends after this reply.");
+    await show({ reply: REPLY });
+    expect(screen.queryByRole("region", { name: /^Queued messages/u })).toBeNull();
+  });
+
+  it("the waiting line says when it could not check all cards", async () => {
+    const line = () => screen.queryByRole("region", { name: "Waiting for you" });
+    const waitingCards: ChatState["waitingCards"] = [{ seq: 1, card: "question" }];
+    await show();
+    expect(line()).toBeNull();
+    await show({ unread: ["waiting-cards"] });
+    expect(line()?.textContent).toBe(UNREAD_CARDS);
+    await show({ unread: ["waiting-cards"], waitingCards });
+    expect(line()?.textContent).toBe(UNREAD_CARDS);
+    await show({ waitingCards });
+    expect(line()?.textContent).toBe("1 waiting·Review");
+  });
+
+  it("the conversation says that it opens, that it could not open, and that the app must restart", async () => {
+    const log = screen.getByRole("log", { name: "Coach conversation" });
+    expect(log.textContent).toBe("Loading chat…");
+    const link = (next: "failed" | "wrong-version") =>
+      act(() => useEnduragentStore.getState().showCoachChat({ link: next }));
+    link("failed");
+    expect(log.textContent).toBe("Couldn’t load earlier messages.Try again");
+    link("wrong-version");
+    expect(log.textContent).toBe("Chat couldn’t start. Quit and reopen Enduragent.");
+    await show();
+    expect(log.textContent).toContain("Try asking");
+  });
+
+  it("a saved entry with no Coach text shows nothing in its place", async () => {
+    await show({ items: [turnItem(1, { coachText: "" })] });
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
+
+  it("a reply that is not saved yet keeps its whole text in the conversation", async () => {
+    await show({
+      stopped: { ...STOPPED, text: "**All** of it", reason: "not-saved" },
+      sending: { kind: "no-ai" },
+    });
+    expect(screen.getByRole("log").textContent).toContain("How far?");
+    expect(screen.getByText("All").tagName).toBe("STRONG");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Retry" }).disabled).toBe(false);
+  });
+
+  it("a list marker with no text yet does not show in a running reply", async () => {
+    await show({ reply: { ...REPLY, text: "- Coffee stop\n-" } });
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("list").parentElement?.textContent).toBe("Coffee stop");
+    await show({ reply: { ...REPLY, text: "-" } });
+    expect(screen.getByRole("log").textContent).toContain("Coach is replying…");
+  });
+
+  it("an ended sign-in with a provider that is not read yet shows no sentence with a gap", async () => {
+    await show({ stopped: { ...STOPPED, reason: "subscription-signed-out" } });
+    expect(screen.getByText("The coach couldn’t respond.")).toBeTruthy();
+  });
+});

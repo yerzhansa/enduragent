@@ -1,6 +1,17 @@
 import { expect, test, type Locator } from "@playwright/test";
 import type { ActivePlanReadModel } from "@enduragent/coach-contract";
-import { close, launch, snap, type Playwright, type Scenario } from "../helpers/calendar-app.js";
+import {
+  close,
+  launch,
+  openCalendar,
+  openWorkoutCard,
+  showPlan,
+  snap,
+  type Playwright,
+  type Scenario,
+} from "../helpers/calendar-app.js";
+import { openView } from "../helpers/coach-setup.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 import type { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const TODAY = "1998-01-05";
@@ -167,13 +178,6 @@ async function rowTracks(card: Locator): Promise<readonly (readonly string[])[]>
   );
 }
 
-async function sidebar(scenario: Scenario, name: string): Promise<void> {
-  await scenario.page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name, exact: true })
-    .click();
-}
-
 async function expectCalendarOnThisWeek(scenario: Scenario): Promise<void> {
   const page = scenario.page;
   await expect(page.locator('[data-calendar-state="ready"]')).toBeVisible();
@@ -186,31 +190,6 @@ function chatCard(scenario: Scenario, title: string): Locator {
 }
 
 test.describe("Chat opens the Calendar where the old Plan page used to open", () => {
-  test("the Chat header's Open Calendar opens the Calendar on this week", async ({
-    playwright,
-  }) => {
-    const { scenario } = await launchChat(playwright);
-    try {
-      const page = scenario.page;
-      const header = page.locator(".chat-surface > header");
-      const open = header.getByRole("button", { name: "Open Calendar", exact: true });
-      await expect(open, "the Chat header offers Open Calendar").toBeEnabled();
-      await expect(header.getByRole("button", { name: "Open Active Plan" })).toHaveCount(0);
-      const panel = page.locator("aside.training-context");
-      await expect(panel).toContainText("General fitness");
-      await expect(
-        panel.getByRole("button", { name: "Open Calendar", exact: true }),
-        "the Training context panel leaves Open Calendar to the header",
-      ).toHaveCount(0);
-      await snap(scenario, "1-chat-header-and-panel");
-      await open.click();
-      await expectCalendarOnThisWeek(scenario);
-      await snap(scenario, "1-calendar-from-header");
-    } finally {
-      await close(scenario);
-    }
-  });
-
   test("the Plan card renders for a Chat Plan and Open Plan details opens Plan details in the Calendar", async ({
     playwright,
   }) => {
@@ -411,49 +390,65 @@ test.describe("Chat opens the Calendar where the old Plan page used to open", ()
   });
 });
 
-const OPEN_CALENDAR = [
-  {
-    name: "the Chat header's",
-    shot: "7-header-after-sheet",
-    open: async (scenario: Scenario) => {
-      await scenario.page
-        .locator(".chat-surface > header")
-        .getByRole("button", { name: "Open Calendar", exact: true })
-        .click();
-    },
-  },
-  {
-    name: "the week card's",
-    shot: "7-week-card-after-sheet",
-    open: async (scenario: Scenario, plan: ActivePlanReadModel) => {
-      const card = await askAboutWeek(scenario, plan);
-      await card.getByRole("button", { name: "Open Calendar", exact: true }).click();
-    },
-  },
-] as const;
+test("the week card's Open Calendar closes a workout sheet left open from an earlier visit", async ({
+  playwright,
+}) => {
+  const { scenario, plan } = await launchChat(playwright);
+  try {
+    const card = await askAboutWorkout(scenario, plan);
+    await card.getByRole("button", { name: "Open workout", exact: true }).click();
+    await expect(scenario.page.locator("[data-workout-sheet]")).toBeVisible();
+    await openView(scenario.page, "Coach");
+    const week = await askAboutWeek(scenario, plan);
+    await week.getByRole("button", { name: "Open Calendar", exact: true }).click();
+    await expectCalendarOnThisWeek(scenario);
+    await snap(scenario, "7-week-card-after-sheet");
+    await expect(
+      scenario.page.locator("[data-workout-sheet]"),
+      "the earlier workout sheet no longer covers the week",
+    ).toHaveCount(0);
+  } finally {
+    await close(scenario);
+  }
+});
 
-test.describe("Open Calendar from Chat shows this week with no sheet left open", () => {
-  for (const entry of OPEN_CALENDAR) {
-    test(`${entry.name} Open Calendar closes a workout sheet left open from an earlier visit`, async ({
-      playwright,
-    }) => {
-      const { scenario, plan } = await launchChat(playwright);
-      try {
-        const card = await askAboutWorkout(scenario, plan);
-        await card.getByRole("button", { name: "Open workout", exact: true }).click();
-        await expect(scenario.page.locator("[data-workout-sheet]")).toBeVisible();
-        await sidebar(scenario, "Coach");
-        await expect(scenario.page.locator(".chat-surface")).toBeVisible();
-        await entry.open(scenario, plan);
-        await expectCalendarOnThisWeek(scenario);
-        await snap(scenario, entry.shot);
-        await expect(
-          scenario.page.locator("[data-workout-sheet]"),
-          "the earlier workout sheet no longer covers the week",
-        ).toHaveCount(0);
-      } finally {
-        await close(scenario);
-      }
-    });
+test("the Chat header's Open Calendar opens the Calendar on this week and closes a workout sheet left open", async ({
+  playwright,
+}) => {
+  const feed = createNewChatFeed();
+  const scenario = await launch(
+    playwright,
+    async (backend) => {
+      await backend.seedActiveTraining();
+      await backend.calendarIdle();
+      return TODAY;
+    },
+    "light",
+    { newChat: feed },
+  );
+  try {
+    const { page, backend } = scenario;
+    const header = page.locator("[data-page-header]").filter({ hasText: "Coach" });
+    const open = header.getByRole("button", { name: "Open Calendar", exact: true });
+    await expect(header).toBeVisible();
+    await expect(open, "there is no Plan yet").toHaveCount(0);
+    await showPlan(backend, feed);
+    await expect(open, "the Chat header offers Open Calendar").toBeEnabled();
+    await expect(header.getByRole("button", { name: "Open Active Plan" })).toHaveCount(0);
+
+    await openCalendar(scenario);
+    await openWorkoutCard(page, page.locator("[data-workout-id]").first());
+    await expect(page.locator("[data-workout-sheet]")).toBeVisible();
+    await openView(page, "Coach");
+    await snap(scenario, "1-chat-header");
+    await open.click();
+    await expectCalendarOnThisWeek(scenario);
+    await expect(
+      page.locator("[data-workout-sheet]"),
+      "the earlier workout sheet no longer covers the week",
+    ).toHaveCount(0);
+    await snap(scenario, "1-calendar-from-header");
+  } finally {
+    await close(scenario);
   }
 });
