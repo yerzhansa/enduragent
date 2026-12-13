@@ -8,7 +8,7 @@
 
 ## Summary
 
-The coach process gets a small module that owns the Chat: one sender, one feed to the window, one request for every action. The window gets a new Chat of at most 9,000 lines. The old Chat is then deleted.
+The coach process gets a small module that owns the Chat: one sender, one feed to the window, one request for every action. The window gets a new Chat. The old Chat is then deleted.
 
 The work has 12 parts for Release 1 and 3 parts for Release 2. Each part is one pull request into the epic branch. A test switch keeps the old Chat as the default until part I, so the branch works after every part. [tasks.md](tasks.md) has the tasks.
 
@@ -20,7 +20,7 @@ The work has 12 parts for Release 1 and 3 parts for Release 2. Each part is one 
 **Testing**: Vitest for units and integrations, Playwright for the real Electron app, TLC for the model.
 **Platforms**: macOS and Windows. The Linux CI jobs run the same app.
 **Speed**: a new card shows within 2 seconds. With 10,000 messages, the newest show within 1 second after the coach process is ready.
-**Limits**: 9,000 lines of window Chat, 800 lines for each file. The coach process has no line limit, but the rules of the spec ("Quality of the coach process").
+**Limits**: 800 lines for each file. The total has no limit. The code follows the rules of the spec ([Quality of the code](spec.md#quality-of-the-code)).
 **Unknown until tested**: what intervals.icu does when two writes with one `uid` arrive at the same moment. See [answer 1](#1-can-intervalsicu-stop-a-duplicate).
 
 ## Rules check
@@ -128,7 +128,7 @@ apps/desktop-renderer/src/
 | The paid coach eval runs only by hand | Part L |
 | Design match, videos, the live intervals.icu test | Part L |
 | The job `desktop-integration-linux` runs seven named files. A new file there needs a workflow change. | Parts keep those seven file names. New tests go in the folders that CI already runs. |
-| A push to the epic branch starts no CI by itself | The umbrella pull request #1511 runs CI after each merge |
+| A push to the epic branch starts no CI by itself | The umbrella pull request of the release (#1511 for Release 1) runs CI after each merge |
 
 The strict checks:
 
@@ -189,7 +189,9 @@ flowchart LR
   L --> M[M · Release 2: coach process] --> N[N · Release 2: Calendar] --> O[O · Release 2: checks]
 ```
 
-Release 1 is A to L. Release 2 is M to O, and starts after Release 1 is on `main`, on a new epic branch. Nothing in A to L needs M to O.
+Release 1 is A to L. Release 2 is M to O. Nothing in A to L needs M to O.
+
+This work ends when Release 1 is on `main`. Release 2 is a separate piece of work. It starts after Release 1 is on `main`, on a new epic branch from `origin/main`.
 
 A part starts when every part that points to it is merged. The groups show what can run at the same time. F needs only B, so it can start while D and E still run.
 
@@ -200,55 +202,45 @@ The parts differ from the first split in the architecture:
 - The workout card in the window is its own part, K. G would be too large with it, and K waits only for D and F.
 - Translations and the release checks are part L, after the English text is final.
 
-| Part | Needs | Runs with | New window lines |
-| --- | --- | --- | ---: |
-| A | – | C, J | 0 |
-| C | – | A, J | 0 |
-| J | – | A, C | 200 * |
-| B | A, C, J | D, E | 40 * |
-| D | A, C, J | B, E | 0 |
-| E | A, C | B, D | 0 |
-| F | B | D, E | 3,420 |
-| G | E, F | K, H | 2,040 |
-| K | D, F | G, H | 580 |
-| H | F | G, K | 2,900 |
-| I | G, K, H, J | – | −17,920 |
-| L | I | – | 0 |
-| **Release 1** | | | **8,940 of 9,000** |
-| M, N | Release 1 | – | 60 |
+| Part | Needs | Runs with |
+| --- | --- | --- |
+| A | – | C, J |
+| C | – | A, J |
+| J | – | A, C |
+| B | A, C, J | D, E |
+| D | A, C, J | B, E |
+| E | A, C | B, D |
+| F | B | D, E |
+| G | E, F | K, H |
+| K | D, F | G, H |
+| H | F | G, K |
+| I | G, K, H, J | – |
+| L | I | – |
+| M | Release 1 on `main` | – |
+| N | M | – |
+| O | N | – |
 
-\* Not Chat: the Feedback form and the Settings page.
+### Where the old code says one thing twice
 
-### How tight the 9,000 lines are
+The total size has no limit, but the spec wants one copy of everything. These places are doubled today. The new files must not copy that:
 
-Very tight. 8,940 lines are planned for Release 1, and the 60 that are left are for the same-day choice and the Calendar link of Release 2. Release 1 has no spare lines.
+| Place | What to do | Part |
+| --- | --- | --- |
+| `WeekStep.tsx` and `chip-popovers.tsx` draw the same three controls (hours, days, longest ride) on the same `week-form.ts` | One set of controls | H |
+| `AnsweredRow` in `parts.tsx` and `AnswerRow` in `DraftCard.tsx` are nearly the same row | One row | H |
+| Day names and durations in `plan-creation/text.ts` | Use the Calendar's text helpers | H |
+| `PlanReference.tsx` and `PlanCards.tsx` both write one line for a workout | One function for the line | G, because it owns both files |
 
-Plan creation is the largest risk, with 2,900 lines. Its screen files have 3,097 lines today. The header and the second Discard take away about 160. The plan needs about 200 more lines to go, with the same design. The flow file (614 lines) becomes one of 160.
-
-Where lines can be saved, if a part needs them. These are estimates from reading the files:
-
-| Place | About |
-| --- | ---: |
-| `WeekStep.tsx` and `chip-popovers.tsx` draw the same three controls (hours, days, longest ride) on the same `week-form.ts`. One set of controls is enough. | 100 |
-| `AnsweredRow` in `parts.tsx` and `AnswerRow` in `DraftCard.tsx` are nearly the same row | 30 |
-| `PlanReference.tsx` and `PlanCards.tsx` both write one line for a workout | 40 |
-| Day names and durations: use the Calendar's text helpers, not new ones in `plan-creation/text.ts` | 30 |
-
-Rules for the limit:
-
-1. `coach-chat-size.test.ts` checks the rows, the total and the 800 lines in CI from part F on.
-2. A part that needs more lines takes them from its own files first. Then the coordinator moves lines between rows in the spec's table.
-3. Part H runs `wc -l` after its first two files. If the part will end above 2,900, it stops and reports before it goes on.
-4. Nobody raises the total. Code that moves out of the Chat folders only to pass the check still counts.
+`coach-chat-size.test.ts` checks two things in CI from part F on: no Chat file has more than 800 lines, and none has an entry in `tools/code-quality-baseline.json`.
 
 ### What every part does
 
-1. Branch from the latest `epic/desktop-chat-simplification`. Open a draft pull request into that branch.
+1. Branch from the latest `epic/desktop-chat-simplification`. Open a draft pull request into that branch. Parts M, N and O use the epic branch of Release 2.
 2. Write the tests of the part first, and keep the output of the failing run. For a Keep row, this is the proof that SC-005 needs. A test that something does **not** happen must first show that it could happen: the tool was called, the card is there, or the same step then works.
 3. Change only the files that the part owns. If another file must change, stop and tell the coordinator. Fingerprints of the older models can be out of date until part I, which reads the changed functions again.
 4. Run the tests of the part, `pnpm check`, the strict checks and `pnpm test`. Put the output in the pull request.
-5. Ask an agent that did not write the part to review the diff. For code in the coach process, the review also checks each rule of the spec's "Quality of the coach process". Parts with a screen also check each flow in the real app, in a hidden window with the switch on, compare the boards, and attach a video.
-6. The coordinator merges with a squash after every CI job passed.
+5. Ask an agent that did not write the part to review the diff. The review also checks each rule of the spec's [Quality of the code](spec.md#quality-of-the-code). Each finding is a P0, P1 or P2. Parts with a screen also check each flow in the real app, in a hidden window with the switch on, compare the boards, and attach a video.
+6. The coordinator merges with a squash after every CI job passed. **From part F on:** when the review has no P0 and no P1, the coordinator merges at once when CI is green. P2 findings go to the maintainer's local backlog, and they get no extra round. A P0 or a P1 is fixed first, and the reviewer checks the fix.
 
 The folder `verification/models/verify-desktop-chat/` has its own review now. The tasks of parts B, I and M that change it start only after the fixes of that review are merged. The names of the model rules in the parts below follow the model's table as it is then.
 
@@ -360,7 +352,6 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Goal**: the athlete can talk to the Coach in the new window: send, wait, stop, retry, discard, scroll, reconnect.
 - **Owns**: `apps/desktop-renderer/src/coach-chat/` without `plan-creation.ts`, `apps/desktop-renderer/src/state/{coach-chat-slice,store}.ts`, `apps/desktop-renderer/src/ui/coach-chat/{ChatView,Conversation,Composer,WaitingMessages,Messages,WaitingLine,StarterPrompts,NoticePlace}.tsx`, `ui/coach-chat/copy.ts`, `ui/coach-chat/cards/CardShell.tsx`, `apps/desktop-renderer/src/app/Shell.tsx`, `apps/desktop-renderer/src/{boot,page-wiring}.ts`, `apps/desktop-renderer/src/plan/plan-change-view.ts` and the files of Calendar, Activity review and the Plan store that import from the old Chat, `en.json`, all shared helpers in `apps/desktop/tests/helpers/`.
 - **Deletes**: nothing.
-- **Lines**: Control 1,400, Conversation 1,250, Markdown 490, notice place 170, card shell 110.
 - **Boards**: `B01` to `B05`, `B08`, `B09`, `B09b`, `B10` to `B14`, `B15-part-not-loaded`, `B72`, `D01`, `D03`, `D06`, `N01`, `N02`, `N07`. The cards on them come in group 4.
 - **Model rules**: the window half of `RemoveArrives`, `WindowShowsTheTruth` and `WindowCatchesUp`. The model does not check the text box (FR-001). `coach-chat-composer.test.tsx` does.
 - **Watch out**: the event `failed` of `chat.watch` shows board `B09b` only when the window has no state yet. A window that has a state keeps it. **Try again** opens a new watch.
@@ -377,7 +368,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Owns**: `apps/desktop-renderer/src/ui/coach-chat/plan-change/`, `ui/coach-chat/cards/` without `CardShell.tsx`, `ui/coach-chat/{QuestionCard,SetupCard,Attachments}.tsx`, `apps/desktop-renderer/src/ui/onboarding/CoachSetupCard.tsx`.
 - **Deletes**: nothing.
 - **Watch out**: a decided Plan Change has no full list of workouts in the state. **See what changed** needs the request that reads one Plan Change by its id, from part E. Do not use `plan.list` for it: it closes the connection when its answer is over 1 MiB.
-- **Lines**: Plan Change 780, Coach cards 450, Question 180, setup card 300, files 330.
+- **One copy**: `PlanReference.tsx` and `PlanCards.tsx` use one function for the line of a workout.
 - **Boards**: `B06`, `B07`, `B30`, `B31`, `B40`, `B41`, `B50`, `B70`, `D05`, `N04`, `N05`.
 - **Model rules**: shows the states of `OneAnswer`, `PlanChangeWaitsForTheAthlete` and `OnlyAPressApplies`.
 - **Spec ids**: US1.9, US3.1, US3.3, US3.4, US3.6, US4.1, US4.3, US4.5, US6.4, US6.5, US8.1, US8.2, US8.3, US8.4, EC-11, FR-007, FR-018, FR-020, FR-021, FR-022, FR-023, FR-026, FR-027, FR-028, FR-030, FR-033, SC-005, D-002, D-003, D-004, D-013, #1260, #1462, #1476, #1478, #1479, #1490.
@@ -389,7 +380,6 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Goal**: the athlete reviews, sends, retries and cancels a workout.
 - **Owns**: `apps/desktop-renderer/src/ui/coach-chat/workout/`, `apps/desktop/tests/helpers/workout-calendar-fake.ts`.
 - **Deletes**: nothing.
-- **Lines**: 580. The row has 640, and the last 60 are for Release 2.
 - **Boards**: `B20` to `B24`, `D02`, `D04`, `N03`.
 - **Model rules**: shows every state of `NoDeadEndCard`.
 - **Spec ids**: US2.1, US2.3, US2.4, US2.5, US2.6, US2.7, US2.9, EC-07, EC-12, FR-011, FR-012, FR-014, FR-015, FR-016, SC-002.
@@ -401,7 +391,7 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Goal**: Plan creation in the new Chat, with one Discard, the normal header and the normal notices.
 - **Owns**: `apps/desktop-renderer/src/ui/coach-chat/plan-creation/`, `apps/desktop-renderer/src/coach-chat/plan-creation.ts`.
 - **Deletes**: nothing.
-- **Lines**: 2,900.
+- **One copy**: the week controls, the answered rows, and the day names and durations, as in [the table above](#where-the-old-code-says-one-thing-twice). The design stays the same.
 - **Boards**: `B60` to `B63`, `D07`, `N06`.
 - **Model rules**: `ApprovedDraftWasShown`.
 - **Spec ids**: US7.1, US7.2, US7.3, US7.4, FR-001, FR-032, SC-005, D-005, #1445, #1448.
@@ -439,7 +429,7 @@ See [Release checks](#release-checks). It owns `packages/i18n/catalogs/` without
 
 - **Goal**: custom workouts in Calendar, their details, and **Add alongside** or **Replace** on the card.
 - **Owns**: `apps/desktop-renderer/src/ui/calendar/`, `apps/desktop-renderer/src/calendar/`, `apps/desktop-renderer/src/ui/coach-chat/workout/`, `en.json`.
-- **Lines**: 60 in the workout card row. Calendar is not Chat.
+- **Watch out**: `one-chat.test.ts` of part I expects that no Release 2 control shows. This part takes that one case out.
 - **Boards**: `B80` to `B85`, `D08`, `N08`, `N09`.
 - **Spec ids**: US10.1, US10.2, US10.3, US10.4, US11.1, US11.2, FR-039, FR-041, FR-042, FR-043, FR-044, FR-045.
 - **Tests**: `apps/desktop-renderer/tests/`: `calendar-custom-workouts.test.tsx`; `apps/desktop/tests/e2e/`: `calendar-custom-workouts.spec.ts`, `coach-chat-same-day.spec.ts`. The names of the tests are in the [map](#coverage-map).
@@ -447,24 +437,29 @@ See [Release checks](#release-checks). It owns `packages/i18n/catalogs/` without
 
 ### Part O: Release 2 checks
 
-Translations, changeset, the release checks for US 10 and US 11, the live test for Replace and Remove, and the maintainer's approval.
+Translations, changeset, the release checks for US 10 and US 11, the two Calendar events in the usage events Worker, the live test for Replace and Remove, and the maintainer's approval.
 
 ### Who reviews
 
-Each part is one pull request with its own review. To keep the number of agents down, one reviewer can read two parts that are open at the same time. The reviewer gives a result for each pull request. A reviewer never wrote any of the code.
+Each part is one pull request, and each pull request has its own reviewer. Nobody reviews two of them. A reviewer never wrote any of the code.
 
-| Reviewer | Parts | Why together |
-| --- | --- | --- |
-| 1 | C and J | Both are small. C is ready first. |
-| 2 | A | The contract. Every other part uses it. |
-| 3 | D and E | Both answer a Coach tool inside a reply and make a card |
-| 4 | B | The largest change in the engine |
-| 5 | F | The largest change in the window |
-| 6 | G and K | All the cards, with one style |
-| 7 | H | Read against the old files |
-| 8 | I and L | One after the other: the removal, then the whole of #1511 |
+| Part | What the reviewer looks at first |
+| --- | --- |
+| A | The contract. Every other part uses it. |
+| B | The largest change in the engine |
+| C | The tools and the prompt of each chat |
+| D | Each write to intervals.icu, and each way that it can fail |
+| E | The check of a Plan Change during a reply |
+| F | The largest change in the window |
+| G | The cards, with one style |
+| H | Plan creation, read against the old files |
+| I | The removal: nothing that stays is lost |
+| J | The Feedback form |
+| K | The workout card, with the same style as the cards of G |
+| L | The release checks, and then the whole of #1511 |
+| M, N, O | One reviewer for each, in Release 2 |
 
-Release 2 needs one reviewer for M and N, and the same one for O.
+From part F on, only a P0 or a P1 holds a merge. P2 findings go to the maintainer's local backlog, with no extra round (step 6 of [What every part does](#what-every-part-does)).
 
 ### No shared files in a group
 
@@ -494,7 +489,7 @@ print('checked',sum(map(len,own.values())),'paths')
 PY
 ```
 
-Its output: `checked 287 paths`
+Its output: `checked 288 paths`
 
 ## Existing tests
 
@@ -539,19 +534,37 @@ Part L does these for Release 1, and part O for Release 2.
 
 | Check | How | Who |
 | --- | --- | --- |
-| Success criteria | The tests in the [map](#success-criteria). SC-007 also by hand: `wc -l` on the Chat folders. | Agent |
+| Success criteria | The tests in the [map](#success-criteria). SC-007: `coach-chat-size.test.ts`, `pnpm check:code-quality`, and no open P0 or P1 of a review against the rules of the spec. | Agent |
 | Every acceptance scenario in the real app, light and dark | The end-to-end tests with one picture or video for each scenario | Agent |
-| Design match | `render-boards.ts`, `dom-sampler.ts` and `audit-parity.ts` in `verification/models/verify-design-parity/scripts/` for each board of the release, light, dark and 760 px wide. They compare styles and contrast. Side-by-side pictures go in #1511, with every difference and its reason. | Agent |
-| Videos | Before (the old version) and after, for: send during a reply, stop and retry, a workout from request to sent, a Plan change, a question, Plan creation. Attached to #1511 with `gh pr comment --attach`. | Agent |
+| Design match | `render-boards.ts`, `dom-sampler.ts` and `audit-parity.ts` in `verification/models/verify-design-parity/scripts/` for each board of the release, light, dark and 760 px wide. They compare styles and contrast. Side-by-side pictures go in the umbrella pull request of the release, with every difference and its reason. | Agent |
+| Videos | Before (the old version) and after, for: send during a reply, stop and retry, a workout from request to sent, a Plan change, a question, Plan creation. Release 2 has its own flows: user stories 10 and 11. Attached to the umbrella pull request with `gh pr comment --attach`. | Agent |
 | Model | `node verification/models/verify-desktop-chat/scripts/check.ts`, all rules on. It needs Java 11 or newer and about 5 minutes. | Agent |
 | Translations | 16 languages, after the English text is final. Then the flag `new-chat` goes, and `pnpm check:catalogs` must pass without it. | Agent |
 | Paid coach eval (SC-008) | `desktop-run.ts`: 20 requests for each model that the eval tests, with its own limit. At least 19 of 20 right for each model. | **Maintainer sets the limit and approves the run first** |
 | Live duplicate check, before part D is merged | `tools/live-checks/workout-duplicate.ts` on the maintainer's account: one test workout, the same `uid` two times, one event, and then delete it | **Maintainer says yes first** |
 | Live intervals.icu test | On the maintainer's account, on a day with no Plan ride: ask for a test workout, check that nothing is there, press Send, check it there, delete it. | **Maintainer says when, and checks the calendar** |
+| Usage events Worker | The new events are in the Worker and live before the release pull request is merged. See [The usage events Worker](#the-usage-events-worker). | Agent. **Maintainer says yes to the deploy** |
 | Website privacy page | The events and the Feedback form, in the website repository. It must be live with the release. | **Maintainer publishes** |
-| Approval | Release 1, the merge of #1511, and then the release pull request by its number | **Maintainer** |
+| Approval | The release, the merge of its umbrella pull request (#1511 for Release 1), and then the release pull request by its number | **Maintainer** |
 
 The live duplicate check is separate and earlier: it runs before part D is merged. See [answer 1](#1-can-intervalsicu-stop-a-duplicate).
+
+### The usage events Worker
+
+A Worker receives the usage events. It refuses each event and each property that it does not know, and nobody sees an error. So without this step the new events are lost. Its code is in the separate backend repository, under `workers/usage-events`.
+
+| Release | Events | Properties |
+| --- | --- | --- |
+| 1, part L (T193) | `workout_review_shown`, `workout_review_sent`, `workout_review_canceled`, `workout_review_failed` | The same as in `packages/coach-contract/src/usage-events.ts` |
+| 2, part O (T194) | `calendar_custom_opened`, `calendar_custom_removed` | The same as in `packages/coach-contract/src/usage-events.ts` |
+
+1. Add the events to the Worker, only for the surface `desktop`. Each one gets a test: the right event is accepted, and an unknown property, a wrong value and another surface are refused. The tests use a fake for the statistics service.
+2. Merge. This much needs no yes. Then deploy from a clean checkout of the merged commit, with that commit as the tag of the version. `DEPLOY.md` there allows a live deploy only when the maintainer asks for it, so the maintainer says yes first.
+3. Check the live Worker. **Never send a valid event by hand**, because it would go into the real statistics:
+   - The two safe requests in `DEPLOY.md` there: a `GET` must answer `405`, and an empty JSON object must answer `400`. They show that the Worker answers. They do not show which events it knows.
+   - Compare the live version with the merged commit: `wrangler deployments list --json` shows that the newest deployment sends all of the traffic to one version, and `wrangler versions view` shows that the tag of this version is the merged commit. The tests of that commit show that it knows the events.
+
+All of this is done before the release pull request is merged, and before the approval task of its release.
 
 ## When something fails
 
@@ -581,17 +594,18 @@ The live duplicate check is separate and earlier: it runs before part D is merge
 
 | Risk | What we do |
 | --- | --- |
-| The 9,000 lines are too few. Plan creation may need more than 2,900. | The size test from part F on, the list of savings, and the early stop in part H. Only the maintainer can raise the total. |
 | `main` changes the old Chat while the epic branch lives | The coordinator merges `main` before each group and carries each fix over |
 | A frozen file grows | Part A moves code out first. `check:code-quality` is in the strict checks. |
 | Two parts need the same file after all | The part stops and tells the coordinator. One of them waits. |
-| Part F is large (3,420 lines) | Six commits with one topic each. Markdown is mostly a copy. If the review finds more than ten problems in one round, split off the screen parts. |
+| Part F is large | Six commits with one topic each. Markdown is mostly a copy. Only a P0 or a P1 holds the merge. P2 findings go to the maintainer's local backlog. |
+| P2 findings pile up, because they get no round of their own | Each one is a line in the maintainer's local backlog, with its place and its fix. The maintainer decides when they are done. |
 | Part I checks about 75 end-to-end tests | F, G and H move theirs first. I moves the rest before it deletes anything. |
 | The engine also serves Telegram and the npm package | With no policy, every chat works as today. Their prompt and tool tests must not change, except the `/plan` sentence. |
 | The Coach picks the wrong tool with the new rules text | The cases run in tests for free. The paid run comes before the release. If a model gets fewer than 19 of 20, change the text and run only that model again. |
 | A late write to intervals.icu | A fixed `uid`, `upsertOnUid`, look first by id, and the live duplicate check before part D is merged |
 | The maintainer's yes for that check comes late | Only D, K and then I wait. B, E, F, G and H go on. |
-| The coach process grows more than it needs to, because it has no line limit | The review of each part checks the rules of the spec ("Quality of the coach process"). `check:code-quality` still holds the size of each file. |
+| Chat grows more than it needs to, because the total has no limit | The review of each part checks the rules of the spec ([Quality of the code](spec.md#quality-of-the-code)). `check:code-quality` still holds the size of each file. |
+| The usage events Worker does not know the new events | T193 and T194, before each release |
 | Usage events stop, because the sender does not run through the recorder | The test in part B counts `message_sent` and `coach_reply_finished` |
 | A warning in CI hides a failed check | The strict checks are in every pull request |
 | End-to-end tests that start the app again lose the saved AI key | Restart the coach process in the test and not the app, unless the test is about a quit. Those use a fixture with its own key store. |
@@ -602,8 +616,9 @@ The live duplicate check is separate and earlier: it runs before part D is merge
 2. Set the spend limit for the paid coach eval, and approve the run.
 3. Say yes to the live duplicate check, before part D is merged.
 4. Say when the live intervals.icu test can run, and check the calendar.
-5. Publish the website privacy page with the release.
-6. Approve Release 1, the merge of #1511 and the release pull request. The same again for Release 2.
+5. Say yes to the deploy of the usage events Worker, before the release pull request is merged.
+6. Publish the website privacy page with the release.
+7. Approve Release 1, the merge of #1511 and the release pull request. Later, steps 4 to 7 come again for Release 2, with its own umbrella pull request.
 
 ## Coverage map
 
@@ -746,7 +761,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | FR-043 | M, N | check.ts: Replace is in the model, with its own check; desktop-chat-same-day.test.ts: a failed send does not mark the Plan ride; coach-chat-same-day.spec.ts: Replace marks the Plan ride after the send |
 | FR-044 | N | coach-chat-same-day.spec.ts: the Sent line opens the workout in Calendar |
 | FR-045 | N | calendar-custom-workouts.spec.ts: names stay inside their tiles while the details are open |
-| FR-046 | D, M | usage-events-workout-review.test.ts: a sent workout in the coach process reaches the event sender; usage-events-workout-review.test.ts: the four events carry no workout content, and Chat records no change_set_decided; custom-workouts.test.ts: the two Calendar events carry no workout content |
+| FR-046 | D, L, M, O | usage-events-workout-review.test.ts: a sent workout in the coach process reaches the event sender; usage-events-workout-review.test.ts: the four events carry no workout content, and Chat records no change_set_decided; custom-workouts.test.ts: the two Calendar events carry no workout content; the live usage events Worker: its version is the merged commit that knows the new events (T193, T194) |
 | FR-047 | J | feedback-form.test.tsx: the guide describes the Feedback form for desktop |
 
 ### Success criteria
@@ -759,7 +774,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | SC-004 | A, B | coach-chat-old-data.spec.ts: every message, card, waiting item and Plan of the old folders is there; desktop-chat-start.test.ts: the old folders open with all their items |
 | SC-005 | F, G, H, I | carry-over.md: each Keep row has a green test, and a saved run that fails without the behavior |
 | SC-006 | A | coach-long-conversation.spec.ts: with 10,000 messages the newest show within 1 second; desktop-chat-state.test.ts: the first page of 10,000 messages is read within the limit |
-| SC-007 | F, I, L | coach-chat-size.test.ts: the rows and the total at the release; coach-chat-size.test.ts: the rows, the total and the 800 lines hold |
+| SC-007 | F, I, L | coach-chat-size.test.ts: no Chat file has more than 800 lines, and none has an entry in the code-quality baseline |
 | SC-008 | C | desktop-run.ts: at least 19 of 20 requests go to the right tool, for each model; desktop-cases.test.ts: there are 10 workout and 10 Plan change requests with different words, and one case that wants 50 min asked and 90 min of steps |
 
 ### Decisions

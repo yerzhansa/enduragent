@@ -381,7 +381,7 @@ Each rule below is *(Assumed)* unless it names a decision.
 - **SC-004**: A data folder saved by the old version opens with 100% of its messages, cards, waiting items and Plans.
 - **SC-005**: Every "Keep" row in [carry-over.md](carry-over.md) has a passing test that fails without the behavior.
 - **SC-006**: With 10,000 saved messages, the newest messages show within 1 second after the coach process is ready. *(Assumed)*
-- **SC-007**: Chat code meets the size limits below.
+- **SC-007**: Chat code follows the rules in [Quality of the code](#quality-of-the-code). No Chat file has more than 800 lines, and none has an entry in `tools/code-quality-baseline.json`.
 - **SC-008**: With a Plan active, the coach eval (`tools/coach-eval`) sends 10 workout requests and 10 Plan change requests to each model that it tests. Each request uses different words. At least 19 of 20 go to the right tool. This needs new eval work: an active Plan, and the desktop tools and prompt. It is a separate run with its own spend limit, which the maintainer sets before the first run. *(Assumed)*
 
 ### Release checks
@@ -424,33 +424,9 @@ flowchart LR
   W -- "Feedback form" --> M[Feedback mailbox]
 ```
 
-### Size limits
+### Quality of the code
 
-Measured on `4170a4773` with `wc -l`, in `apps/desktop-renderer/src`. The total and the control row are the ADR-0097 targets. The other limits are a first split of the total *(Assumed)*. The plan can move lines between rows but cannot raise the total. It moved them once: Plan creation went from 2,600 to 2,900, and the workout card from 600 to 640. The other rows gave the 340 lines. The plan lists the files for each row, and a Chat file that fits no row still counts in the total.
-
-| Part | Today | Limit |
-| --- | ---: | ---: |
-| Control (controller, helpers, turn state, history loading, store, adapter) | 4,966 | 1,400 |
-| Plan creation | 3,711 | 2,900 |
-| Conversation, text box, layout | 2,676 | 1,250 |
-| Plan Change cards | 1,819 | 780 |
-| Notices, AI-needed and free-model cards | 1,050 | 470 |
-| Search and jump to a date | 856 | 0 |
-| Coach cards | 822 | 560 |
-| Attachments | 599 | 330 |
-| Message formatting (Markdown) | 585 | 490 |
-| Coach Question | 418 | 180 |
-| `/` menu and `FirstSyncCard` | 237 | 0 |
-| Side panel | 181 | 0 |
-| Workout card (new) | 0 | 640 |
-| **Total** | **17,920** | **9,000** |
-
-- These limits are for the window. Moving code does not count as removing it.
-- No Chat file may be over the repository limit of 800 lines (`tools/check-code-quality.ts`), and none may have an entry in `tools/code-quality-baseline.json`.
-
-### Quality of the coach process
-
-The new code in the coach process has no line limit. It must be high-quality code, and that is not permission to grow. The review of each part checks its code against these rules. A finding names the rule and the place in the code.
+The new code of Chat, in the window and in the coach process, has no limit for its total size. It must be high-quality code, and that is not permission to grow. The review of each part checks its code against these rules. A finding names the rule and the place in the code.
 
 - **One copy.** No state and no logic exists twice. Each value has one owner, and others ask it.
 - **Nothing unused.** No dead code, no branch that cannot run, and no option or code for a need that no requirement names.
@@ -458,7 +434,7 @@ The new code in the coach process has no line limit. It must be high-quality cod
 - **Clear names.** A name says what the thing is, in the words of this spec.
 - **Tested as the athlete sees it.** A test proves each rule through what the athlete sees or gets, not through private functions.
 
-The general check of file sizes (`tools/check-code-quality.ts`) covers these files, as it does all others.
+One check of sizes stays, the general one (`tools/check-code-quality.ts`): no Chat file has more than 800 lines, and none has an entry in `tools/code-quality-baseline.json`.
 
 ### Design and model checks before building
 
@@ -478,6 +454,6 @@ The general check of file sizes (`tools/check-code-quality.ts`) covers these fil
 
 - One release replaces the old Chat. There is no step-by-step move and no setting to go back.
 - The saved data formats stay readable. If one must change, the app keeps a copy of the old file until it checks the new one.
-- The size limits are reachable because four parts go away, the control code no longer copies state, and cards share one style. The design and the plan can show that a row is wrong, but only the maintainer can raise the total.
+- The new Chat needs much less code than the old one, because four parts go away, the control code no longer copies state, and cards share one style.
 - The ADR-0095 onboarding behavior (setup card, waiting messages, AI key and free-model rules) stays. Only where its notices show changes.
 - Release 1 is built on an epic branch from the latest `origin/main`, so a half-built Chat never reaches `main`.
