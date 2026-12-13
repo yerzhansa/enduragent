@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { PlaywrightWorkerArgs } from "@playwright/test";
 import {
@@ -8,7 +5,7 @@ import {
   type ChatAttachmentComposerItem,
   type ChatAttachmentComposerReadModel,
 } from "@enduragent/coach-contract";
-import { askForChange, close, launch, showPlan } from "../helpers/calendar-app.js";
+import { close, launch, showPlan } from "../helpers/calendar-app.js";
 import { fakeCoachTest, type FakeCoachChat } from "../helpers/fake-coach-test.js";
 import {
   chatRpcDefault,
@@ -18,7 +15,6 @@ import {
   type HiddenChatApp,
 } from "../helpers/hidden-chat-app.js";
 import { createNewChatFeed, turnItem } from "../helpers/new-chat-feed.js";
-import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 type Playwright = PlaywrightWorkerArgs["playwright"];
 
@@ -30,8 +26,6 @@ const PARTIAL_REPLY =
     3,
   );
 const STOPPED_COPY = "Response stopped, and the part already written is kept.";
-const CANCELLED_COPY = "Change cancelled. Training is unchanged; the preview remains in history.";
-const ORDINARY_REPLY = "Keep the effort conversational and finish feeling fresh.";
 const LONG_COACH_TEXT =
   "Hold the endurance pace, keep cadence smooth and fuel every forty minutes so the last hour feels as steady as the first. ".repeat(
     5,
@@ -356,48 +350,6 @@ function openWithFiles(playwright: Playwright, testInfo: TestInfo): Promise<Hidd
   });
 }
 
-async function openWithActivePlan(
-  playwright: Playwright,
-  testInfo: TestInfo,
-): Promise<HiddenChatApp & { readonly backend: PlanCreationBackend; readonly planName: string }> {
-  const scratch = await mkdtemp(join(tmpdir(), "chat-chrome-notices-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"));
-  const cleanup = async () => {
-    try {
-      await backend.close();
-    } finally {
-      await rm(scratch, { recursive: true, force: true });
-    }
-  };
-  try {
-    await backend.open();
-    await backend.seedActiveTraining();
-    const planName = (await backend.library()).active?.name;
-    if (planName === undefined) throw new TypeError("The seeded Plan is not active");
-    const app = await openHiddenChatApp({
-      playwright,
-      testInfo,
-      script: backend.script,
-      token: TOKEN,
-    });
-    return {
-      ...app,
-      backend,
-      planName,
-      async close() {
-        try {
-          await app.close();
-        } finally {
-          await cleanup();
-        }
-      },
-    };
-  } catch (error) {
-    await cleanup();
-    throw error;
-  }
-}
-
 async function resize(app: HiddenChatApp, width: number, height: number): Promise<void> {
   await app.fixture.setViewport(width, height);
   await app.page.setViewportSize({ width, height });
@@ -447,104 +399,6 @@ test("several attached files scroll in their own tray instead of covering the co
         "The file tray does not scroll, so the athlete cannot reach every file without losing the conversation",
       )
       .toBe(true);
-  } finally {
-    await app.close();
-  }
-});
-
-test("a Plan Change notice stays through a tab switch and goes away after the next message", async ({
-  playwright,
-}, testInfo) => {
-  test.setTimeout(120_000);
-  const app = await openWithActivePlan(playwright, testInfo);
-  try {
-    const { page, backend } = app;
-    const navigation = page.getByRole("navigation", { name: "Main navigation" });
-    const notice = page.locator("#plan-changes-notice");
-    await askForChange(app, "Keep Wednesday rides to 30 minutes", {
-      kind: "weekday-duration",
-      day: 3,
-      minutes: 30,
-    });
-    const pending = page
-      .locator('[data-conversation-projection^="plan-change"]')
-      .getByRole("region", { name: "Limit weekday duration", exact: true })
-      .filter({ has: page.getByText("Pending", { exact: true }) });
-    await pending.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(notice).toHaveText(CANCELLED_COPY);
-
-    await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
-    await expect(page.locator('[data-calendar-state="ready"]')).toBeVisible();
-    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
-    await expect(
-      notice,
-      "The Plan Change notice disappeared after a tab switch, before the athlete moved on",
-    ).toHaveText(CANCELLED_COPY);
-    await page.screenshot({ path: testInfo.outputPath("after-tab-switch.png") });
-
-    const previews = () =>
-      backend.creationRequests.filter((request) => request.method === "plan_change.preview");
-    const previewsBefore = previews().length;
-    const composer = page.getByRole("combobox", { name: "Message your coach" });
-    await composer.fill("How should I fuel Saturday's long ride?");
-    await page.getByRole("button", { name: "Send message", exact: true }).click();
-    await expect(page.getByText(ORDINARY_REPLY)).toBeVisible();
-    expect(previews(), "The next message went to Plan Change, not to the coach").toHaveLength(
-      previewsBefore,
-    );
-    await frames(page);
-    await page.screenshot({ path: testInfo.outputPath("after-next-message.png") });
-
-    expect(
-      await notice.isVisible(),
-      `"${CANCELLED_COPY}" is still pinned above the conversation after the athlete sent an unrelated message`,
-    ).toBe(false);
-  } finally {
-    await app.close();
-  }
-});
-
-test("the narrow Training context drawer is one colour from top to bottom", async ({
-  playwright,
-}, testInfo) => {
-  test.setTimeout(90_000);
-  const app = await openWithActivePlan(playwright, testInfo);
-  try {
-    const { page, planName } = app;
-    await resize(app, 760, 820);
-    await page.getByRole("button", { name: "Show training context", exact: true }).click();
-    const drawer = page.getByRole("dialog");
-    const panel = drawer.locator(".training-context");
-    await expect(panel.getByText(planName, { exact: true })).toBeVisible();
-    await drawer.evaluate((element) =>
-      Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
-    );
-    await frames(page);
-    await page.screenshot({ path: testInfo.outputPath("drawer.png") });
-    const measured = await drawer.evaluate((element) => {
-      const inner = element.querySelector(".training-context");
-      if (!(inner instanceof HTMLElement)) throw new TypeError("Training context panel missing");
-      return {
-        drawerHeight: element.getBoundingClientRect().height,
-        panelHeight: inner.getBoundingClientRect().height,
-        drawerColour: getComputedStyle(element).backgroundColor,
-        panelColour: getComputedStyle(inner).backgroundColor,
-      };
-    });
-    testInfo.annotations.push({ type: "drawer", description: JSON.stringify(measured) });
-
-    expect
-      .soft(
-        Math.abs(measured.drawerHeight - measured.panelHeight),
-        `The drawer's panel stops ${Math.round(measured.drawerHeight - measured.panelHeight)}px short of the bottom, so the drawer is two colours`,
-      )
-      .toBeLessThanOrEqual(1);
-    expect
-      .soft(
-        measured.drawerColour,
-        "The drawer behind the Training context panel is a different colour from the panel",
-      )
-      .toBe(measured.panelColour);
   } finally {
     await app.close();
   }

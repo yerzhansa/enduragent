@@ -12,6 +12,7 @@ import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
 import { createPlanChangeOperations } from "../../src/plan-change-operations.js";
 import { createPlanCreationOperations } from "../../src/plan-creation-operations.js";
 import { changeOfEveryWorkout } from "./desktop-chat-ports.js";
+import { listWithEveryChange } from "./every-change.js";
 import { activatePlanCreation, FITNESS_GOAL } from "./plan-creation-v2.js";
 
 type Store = SqlStore & MigratorStore;
@@ -20,7 +21,6 @@ export async function planWithChanges(
   options: {
     readonly store?: Store;
     readonly translator?: IntentTranslationPort;
-    readonly lightPlanList?: boolean;
     readonly races?: PlanChangeEventSource[];
   } = {},
 ) {
@@ -49,10 +49,7 @@ export async function planWithChanges(
     eventSources,
     today: () => "1998-09-02",
   };
-  const creation = createPlanCreationOperations({
-    ...creationInput,
-    lightPlanList: options.lightPlanList ?? false,
-  });
+  const creation = createPlanCreationOperations(creationInput);
   const changeInput = {
     ...dependencies,
     calendarConnected: async () => false,
@@ -141,7 +138,7 @@ export async function planWithChanges(
     planId,
     draft,
     version,
-    fullList: () => createPlanCreationOperations(creationInput)["plan.list"]({}),
+    listWithEveryChange: () => listWithEveryChange(creation),
     async preview(intent: PlanChangeIntent = { kind: "longest-workout", minutes: 60 }) {
       const result = await changes["plan_change.preview"]({
         commandId: `preview-${++sequence}`,

@@ -65,7 +65,7 @@ async function launchChat(
       return TODAY;
     },
     "light",
-    { chatFeed: feed, lightPlanList: true },
+    { chatFeed: feed },
   );
   if (plan === null) throw new TypeError("The Chat Plan was not read");
   await expect(newChatPage(scenario.page).log).toBeVisible();

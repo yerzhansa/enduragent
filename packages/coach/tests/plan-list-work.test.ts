@@ -14,7 +14,7 @@ const ONLY_IN_A_WHOLE_WORKOUT = "stay seated";
 async function chatWith(large: number) {
   const h = await desktopChatPorts();
   onTestFinished(() => h.close());
-  const plan = await planWithChanges({ store: h.store, lightPlanList: true });
+  const plan = await planWithChanges({ store: h.store });
   const ids = await plan.seedLargeCanceled(large);
   const ports = { ...h.ports, plans: () => plan.creation["plan.list"]({}) };
   const reader = createChatStateReader(ports, h.replies, h.workouts, (error) => {
@@ -87,7 +87,7 @@ describe("the work of one look at the Plan", () => {
   });
 
   it("300 large Plan Changes stay under 1 MiB and keep the connection", async () => {
-    const plan = await planWithChanges({ lightPlanList: true });
+    const plan = await planWithChanges({});
     onTestFinished(() => plan.close());
     await plan.seedLargeCanceled(300);
     const server = await serveDesktopChat({
@@ -104,13 +104,13 @@ describe("the work of one look at the Plan", () => {
   });
 });
 
-describe("the light plan.list", () => {
-  it("says the same as the full one about each decided Plan Change, and keeps the waiting one whole", async () => {
-    const plan = await planWithChanges({ lightPlanList: true, races: [RACE] });
+describe("the short plan.list", () => {
+  it("says the same as plan_change.read about each decided Plan Change, and keeps the waiting one whole", async () => {
+    const plan = await planWithChanges({ races: [RACE] });
     onTestFinished(() => plan.close());
     const same = async () => {
       const light = await plan.creation["plan.list"]({});
-      expect(light).toEqual(withShortDecided(await plan.fullList()));
+      expect(light).toEqual(withShortDecided(await plan.listWithEveryChange()));
       return light;
     };
     const steps = [

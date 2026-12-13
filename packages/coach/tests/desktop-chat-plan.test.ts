@@ -12,7 +12,7 @@ if (row?.before == null || row.after === null) throw new Error("The change has n
 const { before, after } = row;
 
 const decidedOf = async (content: Partial<PlanChangeModel>) => {
-  const t = await planWithChanges({ lightPlanList: true });
+  const t = await planWithChanges({});
   onTestFinished(() => t.close());
   const changeId = await t.seedCanceled(content);
   const plan = chatPlan(await t.creation["plan.list"]({}));

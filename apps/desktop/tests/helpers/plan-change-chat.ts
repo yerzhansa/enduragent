@@ -111,7 +111,6 @@ export async function launchPlanChangeChat(
     {
       ...options,
       chatFeed: feed,
-      lightPlanList: true,
       wrapScript: (script) => {
         if (chat === undefined) throw new Error("the Plan was not prepared");
         return chat.wrap(script);

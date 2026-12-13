@@ -1070,6 +1070,7 @@ describe("coach request and event projection", () => {
         active: null,
         closed: [],
         changes: [],
+        decided: [],
         changesPaused: null,
         pendingChangeCheck: null,
       }),

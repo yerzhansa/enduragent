@@ -312,7 +312,6 @@ export class PlanCreationBackend {
       readonly syncKicksCalendar?: boolean;
       readonly turnStartDelayMs?: number;
       readonly proactiveCards?: boolean;
-      readonly lightPlanList?: boolean;
     } = {},
   ) {
     const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
@@ -639,7 +638,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     });
     this.host = createPlanCreationOperations({
       translator: this.checker,
-      lightPlanList: this.options.lightPlanList ?? false,
       store: this.store,
       repository: this.repository,
       identity,

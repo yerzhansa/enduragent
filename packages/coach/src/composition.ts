@@ -514,7 +514,6 @@ export async function createLocalCoachComposition(
   const chatWiring = createChatWiring(input.home.root);
   const planCreationOperations = composePlanCreation({
     store: input.context.store,
-    lightPlanList: true,
     home: input.home,
     identity: planningIdentity,
     eventSources,

@@ -156,6 +156,7 @@ const operations: CoachOperations &
     active: null,
     closed: [],
     changes: [],
+    decided: [],
     changesPaused: null,
     pendingChangeCheck: null,
   }),
@@ -816,6 +817,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
             active: null,
             closed: [],
             changes: [],
+            decided: [],
             changesPaused: null,
             pendingChangeCheck: null,
           };
@@ -2055,6 +2057,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       active: null,
       closed: [],
       changes: [],
+      decided: [],
       changesPaused: null,
       pendingChangeCheck: null,
     }));

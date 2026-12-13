@@ -5,7 +5,7 @@ import { openOldDesktopHome } from "./helpers/old-desktop-homes.js";
 import { planWithChanges } from "./helpers/plan-with-changes.js";
 
 async function readerOfOne() {
-  const plan = await planWithChanges({ lightPlanList: true });
+  const plan = await planWithChanges({});
   onTestFinished(() => plan.close());
   const server = await serveDesktopChat({
     operations: { "plan_change.read": plan.creation["plan_change.read"] },
@@ -17,7 +17,7 @@ async function readerOfOne() {
     ...plan,
     read: (changeId: string) => client.call("plan_change.read", { changeId }),
     inFullList: async (changeId: string) =>
-      (await plan.fullList()).changes.find((change) => change.changeId === changeId),
+      (await plan.listWithEveryChange()).changes.find((change) => change.changeId === changeId),
   };
 }
 

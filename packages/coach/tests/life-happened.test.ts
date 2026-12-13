@@ -95,7 +95,7 @@ async function changeOf(test: Harness, planId: string, intent: PlanChangeIntent)
 }
 
 async function listed(test: Harness) {
-  return (await test.planInBothForms()).changes;
+  return (await test.listWithEveryChange()).changes;
 }
 
 async function pendingKinds(test: Harness) {
@@ -323,7 +323,7 @@ describe("Life happened on today's workout", () => {
     const test = await harness();
     const { planId } = await test.activate("flexible", START);
     await test.approve(planId);
-    const choice = (await test.planInBothForms()).active?.todayChoice?.eligible[0];
+    const choice = (await test.listWithEveryChange()).active?.todayChoice?.eligible[0];
     if (choice === undefined) throw new Error("Expected a pool workout to choose");
     expect(
       await changeOf(test, planId, { kind: "choose-workout", workoutId: choice.workoutId }),
@@ -340,7 +340,9 @@ describe("Life happened on today's workout", () => {
     expect(test.calendar.deletes).toEqual([event.id]);
     expect((await read(test)).lifeHappened?.applied?.now).toEqual({ kind: "pool" });
     expect(
-      (await test.planInBothForms()).active?.todayChoice?.eligible.map((entry) => entry.workoutId),
+      (await test.listWithEveryChange()).active?.todayChoice?.eligible.map(
+        (entry) => entry.workoutId,
+      ),
     ).toContain(choice.workoutId);
     expect(await tap(test, sent, "undo")).toMatchObject({ status: "life-happened-applied" });
     expect((await todayRows(test, planId)).map((row) => row.name)).toEqual([choice.name]);
@@ -350,7 +352,8 @@ describe("Life happened on today's workout", () => {
     const test = await harness();
     const { planId } = await test.activate("flexible", START);
     await test.approve(planId);
-    const eligible = async () => (await test.planInBothForms()).active?.todayChoice?.eligible ?? [];
+    const eligible = async () =>
+      (await test.listWithEveryChange()).active?.todayChoice?.eligible ?? [];
     const [first] = await eligible();
     if (first === undefined) throw new Error("Expected a pool workout to choose");
     await changeOf(test, planId, { kind: "choose-workout", workoutId: first.workoutId });
@@ -764,7 +767,7 @@ describe("which Life happened options today's workout gets", () => {
 
 describe("the desktop Chat beside a confirm that waits in Calendar", () => {
   const chatPending = async (test: Harness) =>
-    chatPlan(withoutCalendarConfirms(await test.planInBothForms())).pending;
+    chatPlan(withoutCalendarConfirms(await test.listWithEveryChange())).pending;
 
   it("leaves out a tap's confirm over an intervals.icu edit", async () => {
     const test = await harness();

@@ -14,6 +14,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "./desktop-fixture.js";
+import { backendChatFeed } from "./backend-chat-feed.js";
 import type { NewChatFeed } from "./new-chat-feed.js";
 import { createMemoryPlanCalendar } from "./plan-calendar-fake.js";
 import { PlanCreationBackend } from "./plan-creation-backend.js";
@@ -78,7 +79,6 @@ export async function launch(
     readonly proactiveCards?: boolean;
     readonly calendarConnected?: boolean;
     readonly chatFeed?: NewChatFeed;
-    readonly lightPlanList?: boolean;
   } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
@@ -92,13 +92,14 @@ export async function launch(
     syncKicksCalendar: options.syncKicksCalendar ?? false,
     turnStartDelayMs: options.turnStartDelayMs ?? 0,
     proactiveCards: options.proactiveCards ?? false,
-    lightPlanList: options.lightPlanList ?? false,
   });
   let fixture: RunningDesktopFixture | undefined;
   try {
     backend.setCivilDate(seedDay);
     await backend.open();
     const today = await prepare(backend, calendar, databasePath);
+    const followed = options.chatFeed === undefined ? backendChatFeed() : undefined;
+    await followed?.follow(backend);
     fixture = await launchDesktopFixture({
       script: options.wrapScript?.(backend.script) ?? backend.script,
       token,
@@ -109,7 +110,7 @@ export async function launch(
       hidden: true,
       routeChatAttachmentComposer: true,
       ...(options.extraEnv === undefined ? {} : { extraEnv: options.extraEnv }),
-      ...(options.chatFeed === undefined ? {} : { chatFeed: options.chatFeed }),
+      chatFeed: options.chatFeed ?? followed,
     });
     return {
       calendar,

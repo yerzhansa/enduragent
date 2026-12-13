@@ -193,7 +193,7 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
           Math.round((event.durationS ?? 0) / 60) > limit,
       );
       expect(changed).toEqual([]);
-      const { changes, decided = [] } = await scenario.backend.library();
+      const { changes, decided } = await scenario.backend.library();
       expect(
         [...changes, ...decided]
           .filter((change) => change.title === TITLE)

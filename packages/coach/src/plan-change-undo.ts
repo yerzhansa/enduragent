@@ -1,12 +1,11 @@
 import {
-  PlanChangeModelSchema,
   PlanCreationDraftSchema,
   isCalendarPlanChangeIntent,
   type PlanChangeModel,
   type PlanCreationDraft,
 } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
-import type { PlanChangeRepository, PlanChangeUndoContext } from "@enduragent/kernel/planning";
+import type { PlanChangeUndoContext } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
 import { applyScheduleIntent } from "@enduragent/sport-cycling";
 import { z } from "zod";
@@ -66,22 +65,4 @@ export function undoOf(
   return restored.diff.length > 0 || metadataChanged(draft, restored.after)
     ? { eligible: true }
     : { eligible: false, reason: "nothing-to-restore" };
-}
-
-export async function projectPlanChanges(input: {
-  repository: PlanChangeRepository;
-  store: SqlStore;
-  planId: string;
-  todayDateKey: number;
-}): Promise<PlanChangeModel[]> {
-  const changes = await input.repository.listChanges(input.planId);
-  if (!changes.some((change) => change.status === "applied"))
-    return changes.map((change) => PlanChangeModelSchema.parse({ ...change, undo: null }));
-  const context = await input.repository.readUndoContext(input.planId);
-  const completedWorkoutIds = await readCompletedWorkoutIds(input.store, input.planId);
-  return changes.map((change) => {
-    const intent = PlanChangeModelSchema.shape.intent.parse(change.intent);
-    const undo = undoOf({ ...change, intent }, context, completedWorkoutIds, input.todayDateKey);
-    return PlanChangeModelSchema.parse({ ...change, undo });
-  });
 }

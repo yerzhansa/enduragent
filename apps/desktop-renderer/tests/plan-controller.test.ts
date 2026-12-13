@@ -24,6 +24,7 @@ describe("Plan controller", () => {
         pendingChangeCheck: null,
         changesPaused: null,
         changes: [],
+        decided: [],
       }),
       renderLibrary: vi.fn(),
       read: vi.fn(async () => {
@@ -57,6 +58,7 @@ describe("Plan library refresh", () => {
     pendingChangeCheck: null,
     changesPaused: null,
     changes: [],
+    decided: [],
   };
 
   function subject(

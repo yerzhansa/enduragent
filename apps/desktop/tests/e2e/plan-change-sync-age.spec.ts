@@ -76,7 +76,6 @@ async function launch(
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-sync-age-"));
   const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendarConnected: true,
-    lightPlanList: true,
   });
   const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;

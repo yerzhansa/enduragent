@@ -70,9 +70,7 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-undo-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
-    lightPlanList: true,
-  });
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {});
   const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
@@ -336,7 +334,7 @@ async function assertRestored(scenario: Scenario, initial: Stored, inverse: Plan
       PlanChangeWorkoutSchema.parse(JSON.parse(String(row.structure_json))),
     ),
   ).toEqual(scenario.seed.draft.weeks.flatMap((week) => week.workouts));
-  const decided = (await scenario.backend.library()).decided ?? [];
+  const { decided } = await scenario.backend.library();
   expect(decided.find((change) => change.changeId === inverse.changeId)).toMatchObject({
     status: "applied",
     undo: { eligible: false, reason: "inverse" },

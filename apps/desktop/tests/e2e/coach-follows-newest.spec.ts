@@ -92,7 +92,7 @@ test("the Coach page keeps the newest card and the athlete's message in view", a
       return TODAY;
     },
     "light",
-    { proactiveCards: true, chatFeed: feed, lightPlanList: true, extraEnv: { TZ: "UTC" } },
+    { proactiveCards: true, chatFeed: feed, extraEnv: { TZ: "UTC" } },
   );
   const page = scenario.page;
   let stopFilm: ((path: string) => Promise<void>) | undefined;

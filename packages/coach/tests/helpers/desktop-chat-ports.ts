@@ -35,6 +35,7 @@ export const NO_PLAN: ListPlansResult = {
   active: null,
   closed: [],
   changes: [],
+  decided: [],
   changesPaused: null,
   pendingChangeCheck: null,
 };
