@@ -695,7 +695,7 @@ Model: the start state has all of these. `OldCheckIsGone`.
 
 ## 7. Files and limits
 
-Limits are the most lines that a file may have. The largest window file is 420.
+The window has a limit: the numbers below are the most lines that a file may have. The coach process has none. Its code follows the spec ("Quality of the coach process").
 
 ### Window, `apps/desktop-renderer/src`
 
@@ -725,51 +725,29 @@ Two more notes:
 
 The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 
-### Coach process, C-001 to C-003
+### Coach process
 
-| File | New lines, at most |
-| --- | ---: |
-| `packages/coach-contract/src/desktop-chat.ts` | 310 |
-| `packages/coach/src/desktop-chat/feed.ts` | 180 |
-| `packages/coach/src/desktop-chat/state.ts` | 200 |
-| `packages/coach/src/desktop-chat/sender.ts` | 130 |
-| `packages/coach/src/desktop-chat/actions.ts` | 190 |
-| `packages/coach/src/desktop-chat/waiting.ts` | 85 |
-| `packages/coach/src/coach-timeline/sqlite-conversation-store.ts`: the two searches for the place of a Plan Change | +25 |
-| `packages/coach/src/desktop-chat/start.ts` | 80 |
-| `packages/core/src/agent/chat-queue-store.ts`, now 606: move the schemas to `chat-queue-record.ts` | +110 |
-| `packages/engine/src/index.ts`, `coach-agent.ts`, `coach-decision-tool.ts` | +90 |
-| `rpc.ts`, `rpc-server.ts`, `client.ts`, `composition.ts`, `delete-history.ts` | +120 |
-| Saved in part A: one case for the requests that send reply events | −50 |
-| `rpc.ts`, `rpc-server.ts`, `call-timeouts.ts`, `composition.ts`: the request that reads one Plan Change, part E | +14 |
-| **Total** | **1,484** of 1,500 |
+| File | Its one job |
+| --- | --- |
+| `packages/coach-contract/src/desktop-chat.ts` | The state, the changes and the actions of the Chat |
+| `packages/coach/src/desktop-chat/feed.ts` | Sends the state, and then each change in order |
+| `packages/coach/src/desktop-chat/state.ts` | Reads the state from its owners |
+| `packages/coach/src/desktop-chat/plan.ts` | The Plan as the Chat shows it |
+| `packages/coach/src/desktop-chat/waiting.ts` | The places of cards and Plan Changes in the conversation |
+| `packages/coach/src/desktop-chat/sender.ts` | Runs one reply at a time |
+| `packages/coach/src/desktop-chat/actions.ts` | Does what the athlete pressed |
+| `packages/coach/src/desktop-chat/start.ts` | Repairs what a quit or the old version left |
+| `packages/coach/src/desktop-chat/history-guard.ts` | Says why history cannot be deleted now |
+| `packages/coach/src/desktop-chat/workout-card.ts` | The workout set and its card |
+| `packages/coach/src/desktop-chat/plan-change-in-reply.ts`, `plan-change-request.ts` | Checks a Plan Change during a reply, and finds the athlete's words for it |
+| `packages/coach/src/desktop-chat/wire.ts`, `ports.ts`, `engine-ports.ts` | Connect these modules to the coach process and to the engine |
+| `packages/core/src/agent/chat-queue-record.ts` | The queue file and each change of it, as pure functions |
+| `packages/core/src/agent/chat-queue-store.ts` | Reads and writes the queue file |
+| `packages/engine/src/chat-queue-runner.ts` | Runs the claimed turn |
 
-These are the numbers of the plan. The measured size is larger, see below.
+`rpc-server.ts` had the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeated the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` share. Part A joined them in `chat-rpc.ts`. It also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. `daemon-rpc-failures.test.ts` checks that every method still gives the same error.
 
-The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,534.
-
-**The saving.** `rpc-server.ts` has the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeat the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` already share. When part A moves them to `chat-rpc.ts`, the two requests join that case. This takes out 56 lines; the plan counts 50. Part I removes these requests later, so it gives back less.
-
-`wire.ts`, `ports.ts` and the new lines of `composition.ts` did not fit in the free lines. So part A also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. This takes out 190 lines. `daemon-rpc-failures.test.ts` checks that every method still gives the same error. The growth after part A is 1,006 lines, with the fixes of its reviews. Of these, 30 are the empty versions of `sender.ts`, `actions.ts` and `start.ts`, which part B replaces, and 42 come from the move of the tool assembly in part C. The moved code makes the tools of every kind, not only the workout tools, so these 42 count.
-
-`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, `plan.ts`, both `chat-rpc.ts` files, and each file that has a few lines of the feed or its connection: `wiring.ts`, `attachment-composer-operations.ts`, `serve.ts`, `local-runner.ts`, `runtime-bundle.ts`, `call-timeouts.ts` and the `index.ts` of the contract. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. The types of the workout card in `desktop-chat.ts` are such work: 115 lines. Part A owns the test and every allowance. Part D changes no file on the list, because part A connects its module. Part E changes a few lines of listed files for the request that reads one Plan Change, and these lines count. Part D does not change the test. Part E adds the files that the test does not count, each with its reason. Three files that received moved code count in full: `planning-read.ts`, `plan-change-read.ts` and `plan-library-rpc.ts`. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so the total is over the plan: 1,006 after part A, and 1,176 after part E.
-
-**The recheck and Remove** (section 3 and "The outbox") came after the table. They add 30 lines in part B. The size test counts 26 of them:
-
-| File | Lines |
-| --- | ---: |
-| `sender.ts`: `recheck()` with its timer, and its calls at the start and after a sign-in | 14 |
-| `actions.ts`: `recheck-ai`, and Remove by submission id | 5 |
-| `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
-| `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
-
-So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The plan then has 1,490 lines in place of 1,484. With the measured size of part A, the total is 1,622, which is 122 over the limit, and 1,792 with the 170 lines of part E as measured. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
-
-The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,390. This is an estimate.
-
-ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 230, and the tool policy about 120.
-
-Files over 800 lines are frozen at their size in `tools/code-quality-baseline.json`. `coach-agent.ts` (1,996), `rpc-server.ts` (2,038) and `plan-change-operations.ts` (868) are at their limit. `rpc.ts` (1,940 of 1,939) and `composition.ts` (1,701 of 1,681) are already over it on `main`. So the "+" lines above cannot go into these files. Each one first gives up at least as many lines to a new file. A changed file must also lose its other entries in that baseline, such as comments and non-null assertions.
+Files over 800 lines are frozen at their size in `tools/code-quality-baseline.json`. `coach-agent.ts` (1,996), `rpc-server.ts` (2,038) and `plan-change-operations.ts` (868) are at their limit. `rpc.ts` (1,940 of 1,939) and `composition.ts` (1,701 of 1,681) are already over it on `main`. So before one of these files gets new lines, it gives up at least as many to a new file. A changed file must also lose its other entries in that baseline, such as comments and non-null assertions.
 
 ## 8. Rejected
 
