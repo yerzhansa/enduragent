@@ -200,6 +200,14 @@ export type WriteResult =
   | { kind: "confirmed"; eventId: number | null }
   | { kind: "rejected" }
   | { kind: "uncertain" };
+function creation(
+  change: Extract<Change, { kind: "add" }>,
+  fixedUid: boolean,
+): Parameters<CalendarClient["events"]["create"]> {
+  const input = creationInput(change);
+  return fixedUid ? [{ ...input, uid: change.recoveryIdentity }, { upsertOnUid: true }] : [input];
+}
+
 export async function write(
   client: CalendarClient,
   change: Change,
@@ -208,12 +216,7 @@ export async function write(
   try {
     const response =
       change.kind === "add"
-        ? options.fixedUid === true
-          ? await client.events.create(
-              { ...creationInput(change), uid: change.recoveryIdentity },
-              { upsertOnUid: true },
-            )
-          : await client.events.create(creationInput(change))
+        ? await client.events.create(...creation(change, options.fixedUid === true))
         : change.kind === "edit"
           ? await client.events.update(change.reviewed.eventId, updateInput(change))
           : await client.events.delete(change.reviewed.eventId);
