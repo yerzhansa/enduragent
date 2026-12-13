@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ChatState } from "@enduragent/coach-contract";
+import { acceptMessage } from "@enduragent/core";
+import { createChatSender } from "../src/desktop-chat/sender.js";
+import type { WorkoutCard } from "../src/desktop-chat/workout-card.js";
+import { desktopChatPorts } from "./helpers/desktop-chat-ports.js";
 import {
   fails,
   gate,
@@ -279,4 +283,35 @@ describe("the sender, in the real coach process", () => {
     await live.waits(TICK_MS);
     expect(live.ai.asked).toEqual(["One", "One", "Two"]);
   });
+});
+
+describe("a message that the sender is about to claim", () => {
+  it.each(["the app quits", "the coach process stops taking work"])(
+    "keeps waiting when %s",
+    async (why) => {
+      const h = await desktopChatPorts();
+      const [reading, read] = [gate(), gate()];
+      const attachments = async () => {
+        reading.open();
+        await read.opened;
+        return [];
+      };
+      const ports = { ...h.ports, attachments };
+      const sender = createChatSender(() => ports, {} as WorkoutCard);
+      const close = sender.open((error) => h.failures.push(error));
+      const message = { submissionId: "one", text: "One", attachmentIds: [] };
+      sender.save((record) => acceptMessage(record, { ...message, answersQuestionId: null }));
+      await reading.opened;
+      if (why === "the app quits") close();
+      else ports.invocations.closeAdmission();
+      read.open();
+      await sender.hold(async () => undefined);
+      expect(sender.running()).toBeNull();
+      expect(h.now.queue.claim).toBeUndefined();
+      expect(h.now.queue.items).toHaveLength(1);
+      expect(h.failures).toEqual([]);
+      close();
+      await h.close();
+    },
+  );
 });

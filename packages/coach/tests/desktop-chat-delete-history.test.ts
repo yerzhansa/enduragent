@@ -150,10 +150,14 @@ describe("Delete history, in the real coach process", () => {
     workout.set = { isOpen: async () => true, close: { closePostedBefore } };
     const erasing = erase();
     await closing.opened;
-    const sending = live.send("One");
+    const order: string[] = [];
+    const sending = live.send("One").finally(() => order.push("sent"));
+    await live.state();
+    order.push("erased");
     close.open();
     expect(await erasing).toMatchObject({ status: "deleted" });
     const submissionId = await sending;
+    expect(order).toEqual(["erased", "sent"]);
     await live.asked(["One"]);
     expect((await live.quiet()).items).toHaveLength(1);
     expect(await erase()).toMatchObject({ status: "deleted" });

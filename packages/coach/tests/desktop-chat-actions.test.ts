@@ -1,5 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatState } from "@enduragent/coach-contract";
+import type { ChatQueueRecord } from "@enduragent/core";
+import { chatQueuePath } from "../src/coach-timeline/legacy-files.js";
+import type { WorkoutCard } from "../src/desktop-chat/workout-card.js";
 import {
   fails,
   gate,
@@ -10,15 +14,33 @@ import {
   steady,
   type LiveChat,
 } from "./helpers/live-chat.js";
+import { addFile } from "./helpers/record-old-desktop-home.js";
 
 const ACCEPTED = { status: "accepted" };
 const GONE = { status: "refused", reason: "gone" };
 const textsOf = ({ waiting }: ChatState) =>
   waiting.map((item) => (item.kind === "message" ? item.text : item.kind));
 
+const card = vi.hoisted(
+  () => ({ turnEnded: async () => undefined }) as Pick<WorkoutCard, "turnEnded">,
+);
+
+vi.mock("../src/desktop-chat/workout-card.js", async (original) => {
+  const real = await original<typeof import("../src/desktop-chat/workout-card.js")>();
+  return {
+    createWorkoutCard: (...given: Parameters<typeof real.createWorkoutCard>): WorkoutCard => ({
+      ...real.createWorkoutCard(...given),
+      turnEnded: (...ended) => card.turnEnded(...ended),
+    }),
+  };
+});
+
 describe("the actions of the window, in the real coach process", () => {
   let live: LiveChat;
-  afterEach(() => live.close());
+  afterEach(async () => {
+    await live.close();
+    card.turnEnded = async () => undefined;
+  });
 
   const remove = (submissionId: string) => live.act({ kind: "remove", submissionId });
 
@@ -117,5 +139,83 @@ describe("the actions of the window, in the real coach process", () => {
       stopped: null,
       sending: { kind: "no-ai" },
     });
+  });
+
+  it("a repeat of a message with a file keeps the file that the athlete added after it", async () => {
+    live = await liveChat("plan-check");
+    const names = ({ composer }: ChatState) =>
+      composer?.draft?.attachments.map(({ displayName }) => displayName);
+    const first = { attachmentIds: [await addFile(live.coach, "first.txt", "One")] };
+    const submissionId = await live.send("See my file", first);
+    await expect.poll(() => live.ai.asked).toHaveLength(1);
+    await live.quiet();
+    await addFile(live.coach, "next.txt", "Two");
+    expect(names(await live.state())).toEqual(["next.txt"]);
+    await live.send("See my file", { submissionId, ...first });
+    expect(names(await live.state())).toEqual(["next.txt"]);
+    expect(live.ai.asked).toHaveLength(1);
+  });
+
+  it("the workout card hears that a turn was stored or discarded, before its claim closes", async () => {
+    live = await liveChat("plan-check", { reply: hangs });
+    const heard: (string | undefined)[][] = [];
+    card.turnEnded = async (turnId, outcome) => {
+      const queue = readFileSync(chatQueuePath(live.home.root), "utf8");
+      heard.push([turnId, outcome, (JSON.parse(queue) as ChatQueueRecord).claim?.turnId]);
+    };
+    const stop = async () => {
+      const { reply } = await live.until((state) => state.reply?.activity, "thinking");
+      const turnId = reply?.turnId ?? "";
+      await live.act({ kind: "stop", turnId });
+      await live.quiet();
+      return turnId;
+    };
+    await live.send("One");
+    await live.asked(["One"]);
+    const discarded = await stop();
+    expect(heard).toEqual([]);
+    await live.act({ kind: "discard", turnId: discarded });
+    expect(heard).toEqual([[discarded, "discarded", discarded]]);
+    await live.send("Two");
+    await live.asked(["One", "Two"]);
+    const stored = await stop();
+    live.ai.reply = steady;
+    await live.act({ kind: "retry", turnId: stored });
+    await live.asked(["One", "Two", "Two"]);
+    await live.quiet();
+    expect(heard.slice(1)).toEqual([[stored, "stored", stored]]);
+  });
+
+  it("a workout card that cannot be posted stops neither the messages nor Discard", async () => {
+    live = await liveChat("plan-check");
+    card.turnEnded = async () => Promise.reject(new Error("The set cannot be read."));
+    await live.send("One");
+    await live.asked(["One"]);
+    expect(await live.quiet()).toMatchObject({ stopped: null, waiting: [] });
+    live.ai.reply = fails;
+    await live.send("Two");
+    const { stopped } = await live.until((state) => state.stopped?.reason, "unknown");
+    live.ai.reply = steady;
+    expect(await live.act({ kind: "discard", turnId: stopped?.turnId ?? "" })).toEqual(ACCEPTED);
+    await live.send("Three");
+    await live.asked(["One", "Two", "Three"]);
+    expect(await live.quiet()).toMatchObject({ stopped: null, waiting: [] });
+  });
+
+  it("Remove and Skip tell the workout card about a refused turn that they end", async () => {
+    live = await liveChat("option-saved", { reply: refuses });
+    const heard: [string, string][] = [];
+    card.turnEnded = async (...ended) => void heard.push(ended);
+    const optionTurn = (await live.state()).stopped?.turnId ?? "";
+    await live.act({ kind: "retry", turnId: optionTurn });
+    const { question } = await live.until(({ sending }) => sending.kind, "ai-refused");
+    const questionId = question?.questionId ?? "";
+    expect(await live.act({ kind: "skip-question", questionId })).toEqual(ACCEPTED);
+    expect(heard).toEqual([[optionTurn, "discarded"]]);
+    await live.act({ kind: "recheck-ai" });
+    const submissionId = await live.send("One");
+    await live.until(({ sending }) => sending.kind, "ai-refused");
+    expect(await remove(submissionId)).toEqual(ACCEPTED);
+    expect(heard.map(([, outcome]) => outcome)).toEqual(["discarded", "discarded"]);
   });
 });

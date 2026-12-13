@@ -116,6 +116,9 @@ describe("Coach questions, in the real coach process", () => {
       waiting: [{ answersQuestionId: questionId }],
       question: { questionId, answer: "message-waiting" },
     });
+    const second = await live.send("Or Monday.", { seenQuestionId: questionId });
+    expect((await live.state()).waiting[1]).toMatchObject({ answersQuestionId: null });
+    await live.act({ kind: "remove", submissionId: second });
     expect(await live.act({ kind: "remove", submissionId })).toEqual(ACCEPTED);
     expect(await live.state()).toMatchObject({
       waiting: [],

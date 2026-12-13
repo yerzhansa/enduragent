@@ -37,7 +37,7 @@ export function createChatActions(
   const save = async (change: (record: ChatQueueRecord) => ChatQueueRecord) => {
     const before = chatQueue(ports);
     if (before.claim !== undefined && change(before).claim === undefined) {
-      await workouts.turnEnded(before.claim.turnId, "discarded");
+      await sender.turnEnded(before.claim.turnId, "discarded");
     }
     sender.save(change);
     return ACCEPTED;

@@ -270,7 +270,7 @@ async function queue(
   });
 }
 
-async function addFile(coach: Coach, name: string, text: string): Promise<string> {
+export async function addFile(coach: Coach, name: string, text: string): Promise<string> {
   const admitted = await required(coach.operations.admitPastedChatAttachment)({
     chatId: CHAT,
     selectionId: `recorded-selection-${name}`,

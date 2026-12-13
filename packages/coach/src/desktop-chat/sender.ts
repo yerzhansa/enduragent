@@ -15,7 +15,6 @@ import {
 } from "@enduragent/core";
 import { decisionConsequence, type ChatSenderPort, type ClaimedTurn } from "@enduragent/engine";
 import { TIMELINE_CHAT_ID } from "../coach-timeline/records.js";
-import { DaemonAdmissionClosedError } from "../daemon/invocation-coordinator.js";
 import type { ChatReplies, DesktopChatPorts } from "./ports.js";
 import { chatQueue, messagesOfReply, sendingState } from "./state.js";
 import type { WorkoutCard } from "./workout-card.js";
@@ -30,6 +29,7 @@ export interface ChatSender extends ChatReplies {
   hold<T>(work: () => Promise<T>): Promise<T>;
   settled(): Promise<ChatQueueRecord>;
   save(change: (record: ChatQueueRecord) => ChatQueueRecord): void;
+  turnEnded: WorkoutCard["turnEnded"];
   stop(turnId: string): Promise<ChatActResult>;
   open(failed: (error: unknown) => void): () => void;
 }
@@ -59,6 +59,8 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     update(change);
     ports().signals.changed({ kind: "rest" });
   };
+  const turnEnded: WorkoutCard["turnEnded"] = (turnId, outcome) =>
+    workouts.turnEnded(turnId, outcome).catch(failed);
   const show = (next: RunningReply | null) => {
     reply = next;
     ports().signals.changed({ kind: "reply" });
@@ -103,28 +105,25 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
 
   const run = async (turnId: string, items: readonly ChatQueueItem[]) => {
     const { invocations, recorded, engine } = ports();
-    let refused = false;
     try {
       const result = await invocations.invoke({ key: TIMELINE_CHAT_ID }, async () => {
         await answerQuestion(turnId, items);
         return recorded(engine).resumeChatQueue?.(CHAT, onEvent);
       });
-      refused = result?.refusal !== undefined;
-      if (refused) save((record) => waitAgain(record));
+      if (result?.refusal !== undefined) save((record) => waitAgain(record));
     } catch (error) {
-      if (error instanceof DaemonAdmissionClosedError) save((record) => waitAgain(record));
-      else if (ended === null) {
+      if (ended === null) {
         ended = { turnId, reason: "unknown" };
         failed(error);
       }
     }
     await hold(() => closeClaim().finally(() => show(null))).catch(failed);
-    if (!refused) wake();
+    wake();
   };
 
   const startNext = async () => {
     const chat = ports();
-    if (reply !== null || closed || !chat.invocations.canAdmit()) return;
+    if (reply !== null) return;
     const record = await settled();
     const { claim } = record;
     if (record.items.length === 0 || claim?.status === "retry-required") return;
@@ -133,7 +132,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     const turnId = next.claim?.turnId ?? "";
     const items = claimedItems(next);
     const messages = await messagesOfReply(chat, items);
-    if (closed) return;
+    if (closed || !chat.invocations.canAdmit()) return;
     started = claim === undefined ? "new" : claim.refused === true ? "after-refusal" : "again";
     ended = null;
     update(() => next);
@@ -160,7 +159,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
         return { ...record.claim, started, messages, isOption: messages[0]?.kind === "option" };
       },
       refused: (_claimId, refusal) => save((record) => waitAgain(record, refusal)),
-      turnStored: (turnId) => workouts.turnEnded(turnId, "stored"),
+      turnStored: (turnId) => turnEnded(turnId, "stored"),
     },
     running: () => reply,
     stopReason: (turnId) => (ended?.turnId === turnId ? ended.reason : "app-closed"),
@@ -169,6 +168,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     hold,
     settled,
     save,
+    turnEnded,
     async stop(turnId) {
       if (reply?.turnId !== turnId) return { status: "refused", reason: "gone" };
       const { engine } = ports().bundle();
