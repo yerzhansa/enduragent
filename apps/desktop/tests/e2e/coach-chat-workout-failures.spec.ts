@@ -209,3 +209,38 @@ test("EC-07: Stop ends only the Coach's reply, and a running send finishes", asy
   expect(posts()).toHaveLength(1);
   expect(calendar.events.size).toBe(1);
 });
+
+test("FR-014: the lines of decided cards show in the conversation (3b, B28, B24)", async ({
+  app,
+}, testInfo) => {
+  await app.onboard();
+  await signInToIntervals(app.page, calendar);
+  script = preparing(complete(fourByTen()), AS_WRITTEN);
+  await cardReady(app.page);
+  calendar.nextWrites("lose-the-answer");
+  const card = workoutCard(app.page);
+  await card.getByRole("button", { name: "Send to intervals.icu" }).click();
+  await expect(card).toContainText(UNSURE);
+  const [written] = calendar.events.values();
+  if (written === undefined) throw new Error("the lost write did not land");
+  calendar.events.set(written.id + 1, { ...written, id: written.id + 1 });
+
+  await card.getByRole("button", { name: "Check and try again" }).click();
+  await expect(card).toHaveCount(0);
+  const lines = app.page.locator('[data-coach-card-line="workout"]');
+  const named = `${FOUR_BY_TEN} \\(.+\\)`;
+  await expect(lines).toHaveText([
+    new RegExp(`^Sent ${named} to intervals\\.icu\\.$`, "u"),
+    new RegExp(`^${named} may be in intervals\\.icu twice; you can delete one copy there\\.$`, "u"),
+  ]);
+
+  script = preparing(complete({ kind: "delete", eventId: written.id }), "Here it is.");
+  await newChatPage(app.page).say("remove the first copy");
+  await card.getByRole("button", { name: "Delete from intervals.icu" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(lines.last()).toHaveText(
+    new RegExp(`^Deleted ${named} from intervals\\.icu\\.$`, "u"),
+  );
+  expect(calendar.events.has(written.id)).toBe(false);
+  await app.page.screenshot({ path: testInfo.outputPath("decided-lines.png") });
+});
