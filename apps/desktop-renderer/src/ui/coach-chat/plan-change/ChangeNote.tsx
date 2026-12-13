@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import type { Outcome } from "./commands";
 
 export function PausedNote(props: {
+  readonly id?: string;
   readonly paused: boolean;
   readonly outcome: Outcome | null;
 }): ReactElement | null {
@@ -14,7 +15,7 @@ export function PausedNote(props: {
   }, [paused]);
   if (!paused && !seenPause) return null;
   return (
-    <div role="status" className="grid gap-0.5 text-xs">
+    <div id={props.id} role="status" className="grid gap-0.5 text-xs">
       {paused ? (
         <>
           <p className="m-0 font-semibold text-ink">{say("coachChat.planChange.stale")}</p>

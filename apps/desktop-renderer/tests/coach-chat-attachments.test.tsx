@@ -98,7 +98,10 @@ const row = (name: string) =>
 
 describe("files in the text box", () => {
   let chat: ReturnType<typeof startChatOnScreen>;
-  afterEach(() => chat.close());
+  afterEach(() => {
+    chat.close();
+    vi.restoreAllMocks();
+  });
 
   const open = async (values: Partial<ChatState>, picked: AttachmentAdmissionReadModel[] = []) => {
     const pickFiles = vi.fn(async () => picked);
@@ -129,11 +132,33 @@ describe("files in the text box", () => {
     expect(pickFiles).toHaveBeenLastCalledWith("paste");
   });
 
+  it("a ride shorter than a minute leaves out its duration, as a missing distance is", async () => {
+    const short = {
+      ...RIDE,
+      preview: {
+        kind: "activity",
+        sourceFormat: "fit",
+        sessions: [{ sport: "cycling", startUtc: 0, durationSeconds: 2, distanceMeters: null }],
+      },
+    } as ChatAttachmentComposerItem;
+    await open(composerWith(short));
+    expect(row("saturday-ride.fit").textContent).toContain(
+      "FIT · 47 KB · Will be imported when sent",
+    );
+  });
+
   it("a sixth file says the limit is 5, and the five can still be sent", async () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      const bottom = this.getAttribute("data-chat-attachment") === null ? 100 : 160;
+      return { bottom } as DOMRect;
+    });
     await open(composerWith(RIDE, NOTES), [sixth]);
     await userEvent.click(screen.getByRole("button", { name: "Attach files" }));
     const limit = row("Up to 5 files per message");
     expect(limit.textContent).toContain("Send these first, then add race-day.png.");
+    expect(limit.parentElement?.scrollTop, "the tray scrolls the limit row into view").toBe(60);
     expect(send().disabled).toBe(false);
     await userEvent.click(within(limit).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("Up to 5 files per message")).toBeNull();
