@@ -27,7 +27,7 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/sender.ts`,
     code: "createChatSender.closeClaim",
     rules: ["close-stored-turns", "quit-means-stopped"],
-    sha: "55b5c4c9955a",
+    sha: "6f39171d7aeb",
   },
   {
     file: `${CHAT}/sender.ts`,
@@ -115,13 +115,13 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/actions.ts`,
     code: "createChatActions.retry",
     rules: ["stopped-waits-for-retry"],
-    sha: "cee91fcd2e8d",
+    sha: "acb147bd37b0",
   },
   {
     file: `${CHAT}/actions.ts`,
     code: "createChatActions.discard",
     rules: ["stopped-waits-for-retry"],
-    sha: "2853e934dfbd",
+    sha: "5e8d22e8e911",
   },
   {
     file: `${CHAT}/actions.ts`,
