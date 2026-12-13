@@ -39,6 +39,7 @@ import {
   foldDecision,
   MAX_RECORD_BYTES,
   occurredAtOf,
+  shortened,
   TIMELINE_CHAT_ID,
   turnAttempts,
   turnEntryId,
@@ -90,6 +91,10 @@ export class SqliteConversationStore {
   private terminalTurnIds = new Set<string>();
   private visibleEntries = 0;
   private pendingModel: { readonly turnId: string; readonly lines: SessionLine[] } | null = null;
+  private unsaved: {
+    readonly record: TranscriptTurnRecord;
+    readonly lines: readonly SessionLine[] | null;
+  } | null = null;
   readonly context: ConversationContextPort;
 
   private constructor(private readonly options: SqliteConversationStoreOptions) {
@@ -173,8 +178,23 @@ export class SqliteConversationStore {
     ) {
       return;
     }
-    await this.insert(record, pending?.turnId === input.turnId ? pending.lines : null);
+    const lines = pending?.turnId === input.turnId ? pending.lines : null;
+    try {
+      await this.insert(record, lines);
+    } catch (error) {
+      if (kind === "turn-completed") this.unsaved = { record, lines };
+      throw error;
+    }
     if (kind === "turn-completed") this.terminalTurnIds.add(input.turnId);
+  }
+
+  async saveAgain(turnId: string): Promise<boolean> {
+    const { unsaved } = this;
+    if (unsaved?.record.turnId !== turnId) return false;
+    await this.insert(shortened(unsaved.record), unsaved.lines);
+    this.terminalTurnIds.add(turnId);
+    this.unsaved = null;
+    return true;
   }
 
   async appendDecisionRequested(

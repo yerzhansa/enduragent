@@ -1,6 +1,8 @@
 import {
   CHAT_ATTACHMENT_LIMITS,
+  chatTextBytes,
   ChatQueueHoldSchema,
+  MAX_CHAT_TURN_TEXT_BYTES,
   type AiFailedHold,
 } from "@enduragent/coach-contract";
 import { z } from "zod";
@@ -336,13 +338,28 @@ function claimOf(
   return { claimId: turnId, turnId, queuedMessageIds, status };
 }
 
+function fitsOneTurn(items: readonly ChatQueueItem[]): boolean {
+  const files = items.flatMap(({ attachmentIds }) => attachmentIds);
+  const text = items.map((item) => item.text).join("\n\n");
+  return (
+    files.length <= CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage &&
+    chatTextBytes(text) <= MAX_CHAT_TURN_TEXT_BYTES
+  );
+}
+
 export function claimNext(record: ChatQueueRecord, turnId: string): ChatQueueRecord {
   const { hold: _hold, claim, items, ...rest } = record;
-  const next = items[0]?.kind === "option" ? items.slice(0, 1) : items;
+  let size = 1;
+  if (items[0]?.kind !== "option") {
+    while (size < items.length && fitsOneTurn(items.slice(0, size + 1))) size += 1;
+  }
   return {
     ...rest,
     items,
-    claim: claim === undefined ? claimOf(turnId, next, "claimed") : { ...claim, status: "claimed" },
+    claim:
+      claim === undefined
+        ? claimOf(turnId, items.slice(0, size), "claimed")
+        : { ...claim, status: "claimed" },
   };
 }
 

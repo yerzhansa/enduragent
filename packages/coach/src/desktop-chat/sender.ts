@@ -67,7 +67,16 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
   };
 
   const closeClaim = async () => {
-    if (chatQueue(ports()).claim !== undefined) await ports().bundle().engine.getChatQueue?.(CHAT);
+    const { bundle, conversation, signals } = ports();
+    const { claim } = chatQueue(ports());
+    if (claim === undefined) return;
+    const saved = await conversation.saveAgain(claim.turnId).catch((error: unknown) => {
+      ended = { turnId: claim.turnId, reason: "not-saved" };
+      failed(error);
+      return false;
+    });
+    await bundle().engine.getChatQueue?.(CHAT);
+    if (saved) signals.changed({ kind: "rest" });
   };
   const settled = async () => {
     if (reply === null) await closeClaim();

@@ -1,4 +1,9 @@
-import type { ChatActParams, ChatActResult } from "@enduragent/coach-contract";
+import {
+  chatTextBytes,
+  MAX_CHAT_TURN_TEXT_BYTES,
+  type ChatActParams,
+  type ChatActResult,
+} from "@enduragent/coach-contract";
 import {
   acceptMessage,
   addOption,
@@ -22,7 +27,9 @@ type Action<K extends ChatActParams["action"]["kind"]> = Extract<
 >;
 
 const ACCEPTED = { status: "accepted" } as const;
+const TOO_LONG = { status: "refused", reason: "too-long" } as const;
 const GONE = { status: "refused", reason: "gone" } as const;
+const FAILED = { status: "refused", reason: "failed" } as const;
 const NO_AI = { status: "refused", reason: "no-ai" } as const;
 
 export function createChatActions(
@@ -48,6 +55,7 @@ export function createChatActions(
   const send = async (message: Action<"send">, record: ChatQueueRecord): Promise<ChatActResult> => {
     const { submissionId, text, attachmentIds, seenQuestionId } = message;
     if (isAccepted(record, submissionId)) return ACCEPTED;
+    if (chatTextBytes(text) > MAX_CHAT_TURN_TEXT_BYTES) return TOO_LONG;
     if (attachmentIds.length > 0) {
       await ports.linkAttachments({ chatId, messageId: submissionId, attachmentIds });
       ports.signals.changed({ kind: "composer" });
@@ -93,6 +101,7 @@ export function createChatActions(
     const { claim } = record;
     if (claim?.turnId !== turnId || claim.status !== "retry-required") return GONE;
     if (kind === "discard") return save(withoutClaim);
+    if (sender.stopReason(turnId) === "not-saved") return FAILED;
     return ports.aiAccess().configured() ? save((current) => waitAgain(current)) : NO_AI;
   };
 
@@ -128,7 +137,7 @@ export function createChatActions(
       return await sender.hold(() => change(action));
     } catch (error) {
       failed(error);
-      return { status: "refused", reason: "failed" };
+      return FAILED;
     }
   };
 }

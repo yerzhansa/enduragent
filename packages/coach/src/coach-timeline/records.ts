@@ -1,6 +1,9 @@
 import { z } from "zod";
 import {
+  CHAT_ATTACHMENT_LIMITS,
   ChatAttachmentReferenceSchema,
+  chatTextBytes,
+  MAX_CHAT_TURN_TEXT_BYTES,
   CoachDecisionAnswerSchema,
   CoachDecisionContinuationLineageSchema,
   CoachDecisionReadModelSchema,
@@ -20,6 +23,7 @@ import type {
 
 export const TIMELINE_CHAT_ID = "desktop";
 export const MAX_RECORD_BYTES = 262_144;
+const RECORD_REST_BYTES = 32_768;
 
 export interface TimelineBoundaryRecord {
   readonly version: 1;
@@ -151,6 +155,26 @@ export function parseTimelineRecord(line: string): TimelineRecord | null {
   if (typeof kind !== "string" || !Object.hasOwn(RECORD_SCHEMAS, kind)) return null;
   const schema = RECORD_SCHEMAS[kind as keyof typeof RECORD_SCHEMAS];
   return schema.safeParse(value).success ? (value as TimelineRecord) : null;
+}
+
+function startOf(text: string, maxBytes: number): string {
+  let start = text;
+  while (chatTextBytes(start) > maxBytes) {
+    start = start.slice(0, Math.floor((start.length * maxBytes) / chatTextBytes(start)));
+  }
+  return start === text ? text : `${start.replace(/\p{Cs}$/u, "")}…`;
+}
+
+export function shortened(record: TranscriptTurnRecord): TranscriptTurnRecord {
+  const coachBytes = MAX_RECORD_BYTES - MAX_CHAT_TURN_TEXT_BYTES - RECORD_REST_BYTES;
+  return {
+    ...record,
+    athleteText: startOf(record.athleteText, MAX_CHAT_TURN_TEXT_BYTES),
+    coachText: startOf(record.coachText, coachBytes),
+    ...(record.attachments === undefined
+      ? {}
+      : { attachments: record.attachments.slice(0, CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage) }),
+  };
 }
 
 export function assertTimelineRecord(record: TimelineRecord): void {

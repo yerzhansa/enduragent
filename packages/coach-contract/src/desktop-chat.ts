@@ -73,7 +73,7 @@ export const StoppedReplySchema = z
   .object({
     turnId: Id,
     messages: z.array(ReplyMessageSchema),
-    reason: z.enum(["stopped", "app-closed", ...AgentErrorKindSchema.options]),
+    reason: z.enum(["stopped", "app-closed", "not-saved", ...AgentErrorKindSchema.options]),
   })
   .strict();
 export type StoppedReply = z.infer<typeof StoppedReplySchema>;
@@ -347,6 +347,12 @@ export const ChatWatchEventSchema = z.discriminatedUnion("kind", [
 ]);
 export type ChatWatchEvent = z.infer<typeof ChatWatchEventSchema>;
 
+export const MAX_CHAT_TURN_TEXT_BYTES = 65_536;
+
+export function chatTextBytes(text: string): number {
+  return new TextEncoder().encode(JSON.stringify(text)).byteLength;
+}
+
 export const ChatActionSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -379,7 +385,14 @@ export const ChatActParamsSchema = z
   .strict();
 export type ChatActParams = z.infer<typeof ChatActParamsSchema>;
 
-export const ChatRefusalSchema = z.enum(["gone", "changed", "no-ai", "stop-failed", "failed"]);
+export const ChatRefusalSchema = z.enum([
+  "gone",
+  "changed",
+  "no-ai",
+  "stop-failed",
+  "too-long",
+  "failed",
+]);
 export type ChatRefusal = z.infer<typeof ChatRefusalSchema>;
 
 export const ChatActResultSchema = z.discriminatedUnion("status", [
