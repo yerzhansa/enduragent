@@ -456,4 +456,4 @@ One check of sizes stays, the general one (`tools/check-code-quality.ts`): no Ch
 - The saved data formats stay readable. If one must change, the app keeps a copy of the old file until it checks the new one.
 - The new Chat needs much less code than the old one, because four parts go away, the control code no longer copies state, and cards share one style.
 - The ADR-0095 onboarding behavior (setup card, waiting messages, AI key and free-model rules) stays. Only where its notices show changes.
-- Release 1 is built on an epic branch from the latest `origin/main`, so a half-built Chat never reaches `main`. Release 2 is built on its own epic branch, cut from that one, so it does not wait until Release 1 is out.
+- Release 1 is built on an epic branch from the latest `origin/main`, so a half-built Chat never reaches `main`.

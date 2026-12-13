@@ -10,7 +10,7 @@
 
 The coach process gets a small module that owns the Chat: one sender, one feed to the window, one request for every action. The window gets a new Chat. The old Chat is then deleted.
 
-The work has 12 parts for Release 1 and 3 parts for Release 2. Each part is one pull request into the epic branch of its release. A test switch keeps the old Chat as the default until part I, so the branch works after every part. [tasks.md](tasks.md) has the tasks.
+The work has 12 parts for Release 1 and 3 parts for Release 2. Each part is one pull request into the epic branch. A test switch keeps the old Chat as the default until part I, so the branch works after every part. [tasks.md](tasks.md) has the tasks.
 
 ## Technical Context
 
@@ -30,16 +30,15 @@ This repository has no separate constitution. Its rules are in `AGENTS.md`. The 
 | Rule | How this plan follows it |
 | --- | --- |
 | One pull request, one concern, one squash commit | Each part has one goal. Part F is the largest and is split into commits that can be read one by one. |
-| The umbrella pull request is merged with a merge commit, and only with the maintainer's approval | #1511 stays a draft until part L, and the umbrella of Release 2 until part O. No part targets `main`. |
+| The umbrella pull request is merged with a merge commit, and only with the maintainer's approval | #1511 stays a draft until part L. No part targets `main`. |
 | Before and after videos for a change that the athlete sees | Steps 5 and 6 of "What every part does", and part L |
 | A changeset with a `User-facing:` line | One for each release, in parts I and O. Parts behind the switch change nothing for the athlete. |
 | No new entry in the code-quality baseline | Part A makes room in the frozen files first. New files have no entry. |
-| An epic branch starts from `origin/main` | Release 1 does. Release 2 starts from the Release 1 epic branch, because the maintainer wants no pause between them. See [Release 2 starts without a pause](#release-2-starts-without-a-pause). |
 | No real athlete data in fixtures | Made-up content, dates in 1998, `check:fixture-privacy` |
 | Finish English text before translating | Part F writes the final English text. Part L translates. |
 | Workflow files need the maintainer's approval | No part changes a workflow file. See [answer 2](#2-which-ci-checks-run-on-the-epic-branch). |
 
-The start of Release 2 is the one exception, and the maintainer decided it. So there is no complexity table.
+No rule is broken, so there is no complexity table.
 
 ## Services and stores
 
@@ -187,10 +186,12 @@ flowchart LR
   D --> K
   E --> G
   G4 --> I --> L
-  L -- "the agents' work is done" --> M[M · Release 2: coach process] --> N[N · Release 2: Calendar] --> O[O · Release 2: checks]
+  L --> M[M · Release 2: coach process] --> N[N · Release 2: Calendar] --> O[O · Release 2: checks]
 ```
 
 Release 1 is A to L. Release 2 is M to O. Nothing in A to L needs M to O.
+
+This work ends when Release 1 is on `main`. Release 2 is a separate piece of work. It starts after Release 1 is on `main`, on a new epic branch from `origin/main`.
 
 A part starts when every part that points to it is merged. The groups show what can run at the same time. F needs only B, so it can start while D and E still run.
 
@@ -215,20 +216,9 @@ The parts differ from the first split in the architecture:
 | H | F | G, K |
 | I | G, K, H, J | – |
 | L | I | – |
-| M | The agents' work of L | – |
+| M | Release 1 on `main` | – |
 | N | M | – |
 | O | N | – |
-
-### Release 2 starts without a pause
-
-Part M starts as soon as the agents' work of part L is done. That is every task of part L that does not have the word **Operator**. Release 1 can still wait for the maintainer then: the paid eval, the live test, the privacy page, the deploy of the usage events Worker, or the approval.
-
-- Release 2 has its own epic branch, `epic/desktop-calendar-workouts`. It is cut from `epic/desktop-chat-simplification`. Parts M, N and O branch from it and merge into it.
-- Its umbrella pull request is a draft from the start. Its base is `epic/desktop-chat-simplification`, so it shows only the changes of Release 2, and the CI runs.
-- A fix to Release 1 goes to the Release 1 branch first. The coordinator then merges that branch into the Release 2 branch.
-- Right before #1511 is merged, the coordinator changes the base of the Release 2 umbrella to `main`, and then merges #1511. GitHub deletes a merged branch by itself in this repository, so in this order it cannot close the Release 2 umbrella. After that, the coordinator merges `origin/main` into the Release 2 branch.
-- Release 2 cannot get into Release 1, because nothing is merged from the Release 2 branch into the Release 1 branch.
-- The maintainer still approves each merge to `main` and each release by itself.
 
 ### Where the old code says one thing twice
 
@@ -245,7 +235,7 @@ The total size has no limit, but the spec wants one copy of everything. These pl
 
 ### What every part does
 
-1. Branch from the latest `epic/desktop-chat-simplification`. Open a draft pull request into that branch. Parts M, N and O use `epic/desktop-calendar-workouts` for both, and for `BASE_SHA` in the strict checks.
+1. Branch from the latest `epic/desktop-chat-simplification`. Open a draft pull request into that branch. Parts M, N and O use the epic branch of Release 2.
 2. Write the tests of the part first, and keep the output of the failing run. For a Keep row, this is the proof that SC-005 needs. A test that something does **not** happen must first show that it could happen: the tool was called, the card is there, or the same step then works.
 3. Change only the files that the part owns. If another file must change, stop and tell the coordinator. Fingerprints of the older models can be out of date until part I, which reads the changed functions again.
 4. Run the tests of the part, `pnpm check`, the strict checks and `pnpm test`. Put the output in the pull request.
@@ -254,7 +244,7 @@ The total size has no limit, but the spec wants one copy of everything. These pl
 
 The folder `verification/models/verify-desktop-chat/` has its own review now. The tasks of parts B, I and M that change it start only after the fixes of that review are merged. The names of the model rules in the parts below follow the model's table as it is then.
 
-The coordinator merges `origin/main` into the epic branch before each group starts, and checks for changes to the old Chat: `git log <last merge>..origin/main -- apps/desktop-renderer/src/chat apps/desktop-renderer/src/ui/chat`. Each fix found there gets a row in `carry-over.md` and a test in the part that owns the behavior. Until #1511 is merged, Release 2 gets `main` through the Release 1 branch.
+The coordinator merges `origin/main` into the epic branch before each group starts, and checks for changes to the old Chat: `git log <last merge>..origin/main -- apps/desktop-renderer/src/chat apps/desktop-renderer/src/ui/chat`. Each fix found there gets a row in `carry-over.md` and a test in the part that owns the behavior.
 
 ### Part A: contract, feed and room
 
@@ -451,20 +441,23 @@ Translations, changeset, the release checks for US 10 and US 11, the two Calenda
 
 ### Who reviews
 
-Each part is one pull request with its own review. To keep the number of agents down, one reviewer can read two parts that are open at the same time. The reviewer gives a result for each pull request. A reviewer never wrote any of the code.
+Each part is one pull request, and each pull request has its own reviewer. Nobody reviews two of them. A reviewer never wrote any of the code.
 
-| Reviewer | Parts | Why together |
-| --- | --- | --- |
-| 1 | C and J | Both are small. C is ready first. |
-| 2 | A | The contract. Every other part uses it. |
-| 3 | D and E | Both answer a Coach tool inside a reply and make a card |
-| 4 | B | The largest change in the engine |
-| 5 | F | The largest change in the window |
-| 6 | G and K | All the cards, with one style |
-| 7 | H | Read against the old files |
-| 8 | I and L | One after the other: the removal, then the whole of #1511 |
-
-Release 2 needs one reviewer for M and N, and the same one for O.
+| Part | What the reviewer looks at first |
+| --- | --- |
+| A | The contract. Every other part uses it. |
+| B | The largest change in the engine |
+| C | The tools and the prompt of each chat |
+| D | Each write to intervals.icu, and each way that it can fail |
+| E | The check of a Plan Change during a reply |
+| F | The largest change in the window |
+| G | The cards, with one style |
+| H | Plan creation, read against the old files |
+| I | The removal: nothing that stays is lost |
+| J | The Feedback form |
+| K | The workout card, with the same style as the cards of G |
+| L | The release checks, and then the whole of #1511 |
+| M, N, O | One reviewer for each, in Release 2 |
 
 From part F on, only a P0 or a P1 holds a merge. P2 findings go to the maintainer's local backlog, with no extra round (step 6 of [What every part does](#what-every-part-does)).
 
@@ -537,7 +530,7 @@ Going back to the old version is not supported (spec, Assumptions). An old app t
 
 ## Release checks
 
-Part L does these for Release 1, and part O for Release 2. The steps of Release 1 that wait for the maintainer do not hold the start of part M.
+Part L does these for Release 1, and part O for Release 2.
 
 | Check | How | Who |
 | --- | --- | --- |
@@ -545,7 +538,7 @@ Part L does these for Release 1, and part O for Release 2. The steps of Release 
 | Every acceptance scenario in the real app, light and dark | The end-to-end tests with one picture or video for each scenario | Agent |
 | Design match | `render-boards.ts`, `dom-sampler.ts` and `audit-parity.ts` in `verification/models/verify-design-parity/scripts/` for each board of the release, light, dark and 760 px wide. They compare styles and contrast. Side-by-side pictures go in the umbrella pull request of the release, with every difference and its reason. | Agent |
 | Videos | Before (the old version) and after, for: send during a reply, stop and retry, a workout from request to sent, a Plan change, a question, Plan creation. Release 2 has its own flows: user stories 10 and 11. Attached to the umbrella pull request with `gh pr comment --attach`. | Agent |
-| Model | `node verification/models/verify-desktop-chat/scripts/check.ts`, all rules on. It needs Java 11 or newer and about half an hour. | Agent |
+| Model | `node verification/models/verify-desktop-chat/scripts/check.ts`, all rules on. It needs Java 11 or newer and a few minutes for each model. | Agent |
 | Translations | 16 languages, after the English text is final. Then the flag `new-chat` goes, and `pnpm check:catalogs` must pass without it. | Agent |
 | Paid coach eval (SC-008) | `desktop-run.ts`: 20 requests for each model that the eval tests, with its own limit. At least 19 of 20 right for each model. | **Maintainer sets the limit and approves the run first** |
 | Live duplicate check, before part D is merged | `tools/live-checks/workout-duplicate.ts` on the maintainer's account: one test workout, the same `uid` two times, one event, and then delete it | **Maintainer says yes first** |
@@ -612,7 +605,6 @@ All of this is done before the release pull request is merged, and before the ap
 | A late write to intervals.icu | A fixed `uid`, `upsertOnUid`, look first by id, and the live duplicate check before part D is merged |
 | The maintainer's yes for that check comes late | Only D, K and then I wait. B, E, F, G and H go on. |
 | Chat grows more than it needs to, because the total has no limit | The review of each part checks the rules of the spec ([Quality of the code](spec.md#quality-of-the-code)). `check:code-quality` still holds the size of each file. |
-| Release 1 changes after Release 2 started | Each fix goes to the Release 1 branch first, and is then merged into the Release 2 branch. If the fix changes what Release 2 uses, the tests of Release 2 run again. |
 | The usage events Worker does not know the new events | T193 and T194, before each release |
 | Usage events stop, because the sender does not run through the recorder | The test in part B counts `message_sent` and `coach_reply_finished` |
 | A warning in CI hides a failed check | The strict checks are in every pull request |
@@ -626,9 +618,7 @@ All of this is done before the release pull request is merged, and before the ap
 4. Say when the live intervals.icu test can run, and check the calendar.
 5. Say yes to the deploy of the usage events Worker, before the release pull request is merged.
 6. Publish the website privacy page with the release.
-7. Approve Release 1, the merge of #1511 and the release pull request.
-
-Release 2 does not wait for steps 2 and 4 to 7. It is built in the meantime. Then the maintainer does steps 4 to 7 again for Release 2, with its own umbrella pull request. Nothing gets to `main` without that approval.
+7. Approve Release 1, the merge of #1511 and the release pull request. Later, steps 4 to 7 come again for Release 2, with its own umbrella pull request.
 
 ## Coverage map
 
