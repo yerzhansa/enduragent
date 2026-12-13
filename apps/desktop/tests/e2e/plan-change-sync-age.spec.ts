@@ -268,7 +268,6 @@ for (const appearance of [
       await expect(
         pendingCard(scenario).getByRole("button", { name: "Apply to Plan", exact: true }),
       ).toBeEnabled();
-      // US3.3: one change waits at a time, so Undo stays off while this card waits.
       await expect(
         changes(scenario).getByRole("button", { name: "Undo", exact: true }),
       ).toBeDisabled();

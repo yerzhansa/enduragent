@@ -259,7 +259,10 @@ async function applyDurationChange(scenario: Scenario) {
   return applied;
 }
 
-async function previewUndo(scenario: Scenario, applied: PlanChangeModel) {
+async function previewUndo(
+  scenario: Scenario,
+  applied: Pick<PlanChangeModel, "changeId" | "title">,
+) {
   const requestsBefore = scenario.backend.creationRequests.length;
   await decidedLine(scenario, "Applied").getByRole("button", { name: "Undo", exact: true }).click();
   const pending = changeCard(scenario, inverseTitle, "Pending");

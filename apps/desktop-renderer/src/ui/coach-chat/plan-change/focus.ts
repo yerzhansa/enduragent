@@ -24,7 +24,6 @@ function typing(): boolean {
   );
 }
 
-// FR-020: a card that arrives while the Chat is open takes focus once; cards there at open do not.
 export function useArrivalFocus(changeId: string, heading: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (pendingAtOpen === null || pendingAtOpen.has(changeId) || focused.has(changeId)) return;

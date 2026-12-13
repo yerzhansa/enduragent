@@ -160,7 +160,6 @@ function PlacedChange(props: {
   readonly plan: ChatPlan;
 }): ReactElement | null {
   const { changeId, plan } = props;
-  // One owner across pending and decided, so what Apply said stays on the decided line.
   const commands = usePlanChangeCommands(plan);
   const waiting = plan.pending.find((change) => change.changeId === changeId);
   if (waiting !== undefined) {

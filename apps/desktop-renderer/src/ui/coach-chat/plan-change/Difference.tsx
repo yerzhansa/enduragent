@@ -36,9 +36,7 @@ export function ChangeFacts(props: {
       <FactRow label={say("coachChat.planChange.eventsAfter")}>
         {raceList(races(change.diff.map(({ after }) => after)))}
       </FactRow>
-      <FactRow label={say("coachChat.planChange.confidence")}>
-        {change.confidence}
-      </FactRow>
+      <FactRow label={say("coachChat.planChange.confidence")}>{change.confidence}</FactRow>
     </FactTable>
   );
 }
