@@ -35,6 +35,8 @@ const REPLY_OUTCOMES = new Set(["completed", "stopped", "failed"]);
 // Failed reply kinds from the desktop's ADR-0095.
 const REPLY_ERROR_KINDS = new Set(["auth", "billing", "model", "rate", "network", "data_policy", "other"]);
 const CHANGE_SET_DECISIONS = new Set(["approved", "rejected"]);
+// The workout card of the desktop's ADR-0096.
+const WORKOUT_REVIEW_FAILURES = new Set(["partial", "uncertain", "blocked"]);
 // Plan creation and Life happened values from the desktop's ADR-0094.
 const PLAN_CREATION_STEPS = new Set(["goal", "week", "limits", "draft"]);
 const USUAL_WEEK_SOURCES = new Set(["history", "preference", "preset", "athlete"]);
@@ -83,6 +85,10 @@ const EVENTS = new Map([
     "change_set_decided",
     { properties: { decision: oneOf(CHANGE_SET_DECISIONS), workout_count: countUpTo(1000) } },
   ],
+  ["workout_review_shown", { surfaces: DESKTOP_ONLY, properties: { workout_count: countUpTo(1000) } }],
+  ["workout_review_sent", { surfaces: DESKTOP_ONLY, properties: { workout_count: countUpTo(1000) } }],
+  ["workout_review_canceled", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["workout_review_failed", { surfaces: DESKTOP_ONLY, properties: { kind: oneOf(WORKOUT_REVIEW_FAILURES) } }],
   ["activity_review_opened", { properties: {} }],
   ["plan_creation_step_reached", { surfaces: DESKTOP_ONLY, properties: { step: oneOf(PLAN_CREATION_STEPS) } }],
   ["plan_creation_week_accepted", { surfaces: DESKTOP_ONLY, properties: { source: oneOf(USUAL_WEEK_SOURCES) } }],

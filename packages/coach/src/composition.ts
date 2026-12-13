@@ -511,7 +511,7 @@ export async function createLocalCoachComposition(
   });
   let planningTranslator: IntentTranslationPort = { translateIntent: async () => null };
   let planningLanguage: (text: string) => Promise<string> = async () => "en";
-  const newChat = createNewChat(input.env);
+  const newChat = createNewChat(input.env, input.home.root);
   const planCreationOperations = composePlanCreation({
     store: input.context.store,
     home: input.home,

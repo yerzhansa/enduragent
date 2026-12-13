@@ -1,0 +1,247 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { COACH_EVENT_TAG } from "@enduragent/engine/sport";
+import {
+  desktopWorkoutCard,
+  ride,
+  type DesktopWorkoutCardHarness,
+} from "./helpers/desktop-workout-card.js";
+import { FIRST_ACCOUNT, SECOND_ACCOUNT } from "../../core/tests/helpers/filled-calendar.js";
+
+const ACCEPTED = { status: "accepted" };
+const ANSWER_LOST = { kind: "unsure", cause: "answer-lost" };
+const APP_CLOSED = { kind: "unsure", cause: "app-closed" };
+const NOT_SENT = { kind: "ready", note: "none" };
+
+describe("a workout is never written without a press, never twice, and never to another account", () => {
+  let chat: DesktopWorkoutCardHarness;
+  beforeEach(async () => {
+    chat = await desktopWorkoutCard();
+  });
+  afterEach(() => chat.close());
+
+  const stateOf = async () => (await chat.card().view())?.state ?? "decided";
+
+  it("the card is ready and the calendar got no write", async () => {
+    await chat.reply("turn-1", [ride()]);
+    expect(await stateOf()).toEqual(NOT_SENT);
+    expect(chat.calendar.tried).toEqual([]);
+    expect(chat.calendar.events()).toEqual([]);
+  });
+
+  it("Send then writes it exactly once", async () => {
+    await chat.reply("turn-1", [ride()]);
+    expect(await chat.press("send")).toEqual(ACCEPTED);
+    expect(await stateOf()).toBe("decided");
+    expect(chat.calendar.tried).toHaveLength(1);
+    expect(chat.calendar.events()).toMatchObject([
+      { name: "Steady 50", startDateLocal: "1998-03-05T00:00:00", type: "Ride" },
+    ]);
+  });
+
+  it("a lost answer is looked up before another write", async () => {
+    await chat.reply("turn-1", [ride()]);
+    chat.calendar.nextWrites("lose-the-answer");
+    await chat.press("send");
+    expect(await stateOf()).toEqual(ANSWER_LOST);
+    chat.calendar.looks.length = 0;
+    await chat.press("check-again");
+    expect(chat.calendar.looks).toEqual([FIRST_ACCOUNT]);
+    expect(await stateOf()).toBe("decided");
+    expect(chat.calendar.tried).toHaveLength(1);
+  });
+
+  it.each([
+    ["duration", { durationSeconds: 4_200 }, { movingTime: 4_200 }],
+    ["load", { trainingLoad: 61 }, { icuTrainingLoad: 61 }],
+  ])(
+    "a change of only the %s that never arrived stays unsure, and Check and try again writes it",
+    async (_field, patch, written) => {
+      const event = chat.calendar.add({
+        category: "WORKOUT",
+        name: "Tempo",
+        startDateLocal: "1998-03-06T00:00:00",
+        movingTime: 3_600,
+        tags: [COACH_EVENT_TAG],
+      });
+      await chat.reply("turn-1", [{ kind: "edit", eventId: event.id, patch }]);
+      chat.calendar.nextWrites("never-arrives");
+      await chat.press("send");
+      expect(await stateOf()).toEqual(ANSWER_LOST);
+      expect(chat.calendar.events()).toMatchObject([{ movingTime: 3_600 }]);
+      await chat.press("check-again");
+      expect(await stateOf()).toBe("decided");
+      expect(chat.calendar.tried).toHaveLength(2);
+      expect(chat.calendar.events()).toMatchObject([{ name: "Tempo", ...written }]);
+    },
+  );
+
+  it("two presses write once", async () => {
+    await chat.reply("turn-1", [ride()]);
+    const seen = await chat.view();
+    const results = await Promise.all([chat.press("send", seen), chat.press("send", seen)]);
+    expect(results).toContainEqual(ACCEPTED);
+    expect(results).toContainEqual({ status: "refused", reason: "gone" });
+    expect(chat.calendar.tried).toHaveLength(1);
+  });
+
+  it("a press while the first write is on its way writes nothing, and Dismiss cannot close it", async () => {
+    await chat.reply("turn-1", [ride()]);
+    const { setId, revision } = await chat.view();
+    const press = (name: "send" | "dismiss" | "cancel") =>
+      chat.card().press({ kind: "workout", setId, revision, press: name });
+    let answer: (() => void) | undefined;
+    chat.calendar.now.beforeWrite = () => new Promise((resolve) => (answer = resolve));
+    expect(await press("send")).toEqual(ACCEPTED);
+    expect(await stateOf()).toEqual({ kind: "sending", done: 0 });
+    for (const name of ["send", "dismiss", "cancel"] as const) {
+      expect(await press(name)).toEqual({ status: "refused", reason: "gone" });
+    }
+    await expect.poll(() => answer).toBeDefined();
+    answer?.();
+    await chat.settled();
+    expect(await stateOf()).toBe("decided");
+    expect(chat.calendar.tried).toHaveLength(1);
+  });
+
+  it("the account changes after the first of three writes, and the other two go to no account", async () => {
+    await chat.reply("turn-1", [
+      ride({ name: "One" }),
+      ride({ name: "Two", date: "1998-03-06" }),
+      ride({ name: "Three", date: "1998-03-07" }),
+    ]);
+    chat.calendar.now.beforeWrite = () => void (chat.calendar.now.account = SECOND_ACCOUNT);
+    await chat.press("send");
+    expect(chat.calendar.tried).toMatchObject([{ account: FIRST_ACCOUNT, input: { name: "One" } }]);
+    expect(await stateOf()).toEqual({ kind: "expired", cause: "account-changed" });
+    expect(await chat.press("retry-remaining")).toEqual({ status: "refused", reason: "changed" });
+    expect(chat.calendar.tried).toHaveLength(1);
+  });
+
+  it("Check and try again on another account looks nowhere and writes nothing", async () => {
+    await chat.reply("turn-1", [ride()]);
+    chat.calendar.nextWrites("never-arrives");
+    await chat.press("send");
+    chat.calendar.looks.length = 0;
+    chat.calendar.now.account = SECOND_ACCOUNT;
+    await chat.press("check-again");
+    expect(chat.calendar.looks).toEqual([]);
+    expect(chat.calendar.tried).toHaveLength(1);
+    expect(await stateOf()).toEqual({ kind: "expired", cause: "account-changed" });
+  });
+
+  describe("for each failure, the write was tried and the calendar has the workout at most once", () => {
+    const tryAgain = { send: "send", again: "check-again", rest: "retry-remaining" } as const;
+    const failures = [
+      {
+        name: "a lost answer, and the workout arrived",
+        fail: () => chat.calendar.nextWrites("lose-the-answer"),
+        shows: ANSWER_LOST,
+        next: tryAgain.again,
+      },
+      {
+        name: "a lost answer, and the workout never arrived",
+        fail: () => chat.calendar.nextWrites("never-arrives"),
+        shows: ANSWER_LOST,
+        next: tryAgain.again,
+      },
+      {
+        name: "a refused write",
+        fail: () => chat.calendar.nextWrites("refuse"),
+        shows: { kind: "partial", done: 0 },
+        next: tryAgain.rest,
+      },
+    ];
+    it.each(failures)("$name", async ({ fail, shows, next }) => {
+      await chat.reply("turn-1", [ride()]);
+      fail();
+      await chat.press("send");
+      expect(await stateOf()).toEqual(shows);
+      expect(chat.calendar.tried).toHaveLength(1);
+      await chat.press(next);
+      expect(await stateOf()).toBe("decided");
+      expect(chat.calendar.events()).toHaveLength(1);
+    });
+
+    it.each([
+      ["before", "the-app-quits-first", 2],
+      ["after", "the-app-quits-after", 1],
+    ] as const)("the app closed, %s the workout arrived", async (_when, fate, writes) => {
+      await chat.reply("turn-1", [ride()]);
+      chat.calendar.nextWrites(fate);
+      const { setId, revision } = await chat.view();
+      await chat.card().press({ kind: "workout", setId, revision, press: "send" });
+      await expect.poll(() => chat.calendar.tried.length).toBe(1);
+      chat.calendar.now.online = false;
+      chat.restart();
+      expect(await stateOf()).toEqual(APP_CLOSED);
+      expect(chat.calendar.tried).toHaveLength(1);
+
+      chat.calendar.now.online = true;
+      await chat.press("check-again");
+      expect(await stateOf()).toBe("decided");
+      expect(chat.calendar.tried).toHaveLength(writes);
+      expect(chat.calendar.events()).toHaveLength(1);
+    });
+
+    it("a changed day", async () => {
+      chat.calendar.add({
+        category: "WORKOUT",
+        name: "Was there",
+        startDateLocal: "1998-03-05T00:00:00",
+      });
+      await chat.reply("turn-1", [ride()]);
+      chat.calendar.add({
+        category: "WORKOUT",
+        name: "Group ride",
+        startDateLocal: "1998-03-05T00:00:00",
+        movingTime: 7_200,
+      });
+      const seen = await chat.view();
+      await chat.press("send");
+      expect(await stateOf()).toEqual({
+        kind: "ready",
+        note: "day-changed",
+        newOnDay: [{ date: "1998-03-05", name: "Group ride", durationSeconds: 7_200 }],
+      });
+      expect(chat.calendar.tried).toEqual([]);
+      expect(await chat.press("send", seen)).toEqual({ status: "refused", reason: "changed" });
+      await chat.press("send");
+      expect(chat.calendar.events().map(({ name }) => name)).toEqual([
+        "Was there",
+        "Group ride",
+        "Steady 50",
+      ]);
+    });
+
+    it.each([
+      ["key", "not-connected", { account: null }, { account: FIRST_ACCOUNT }],
+      ["network", "unreachable", { online: false }, { online: true }],
+    ] as const)("a start with no %s", async (_what, note, without, withIt) => {
+      Object.assign(chat.calendar.now, without);
+      await chat.reply("turn-1", [ride()]);
+      expect(await stateOf()).toEqual(NOT_SENT);
+      await chat.press("send");
+      expect(await stateOf()).toEqual({ kind: "ready", note });
+      expect(chat.calendar.tried).toEqual([]);
+
+      Object.assign(chat.calendar.now, withIt);
+      await chat.press("send");
+      expect(await stateOf()).toBe("decided");
+      expect(chat.calendar.events()).toHaveLength(1);
+      expect(chat.calendar.tried).toHaveLength(1);
+    });
+
+    it("a set without Send has none, whatever else happens", async () => {
+      await chat.reply("turn-1", [ride()]);
+      chat.restart();
+      await chat.view();
+      chat.calendar.now.account = SECOND_ACCOUNT;
+      chat.ports().signals.changed({ kind: "everything" });
+      await chat.view();
+      await chat.card().closePostedBefore(Number.MAX_SAFE_INTEGER);
+      await chat.settled();
+      expect(chat.calendar.tried).toEqual([]);
+      expect(chat.calendar.events()).toEqual([]);
+    });
+  });
+});

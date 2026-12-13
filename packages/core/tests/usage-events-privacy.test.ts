@@ -23,6 +23,7 @@ const ALLOWED_PROPERTY_KEYS = [
   "duration_ms",
   "error_kind",
   "input_tokens",
+  "kind",
   "model",
   "option",
   "outcome",
@@ -105,6 +106,11 @@ function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<strin
       };
     case "change_set_decided":
       return { decision: "approved", workout_count: 2 };
+    case "workout_review_shown":
+    case "workout_review_sent":
+      return { workout_count: 2 };
+    case "workout_review_failed":
+      return { kind: "partial" };
     case "life_happened_applied":
       return { option: "cant-ride" };
     case "keep_it_easy_decided":

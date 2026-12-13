@@ -197,13 +197,13 @@ export function createDesktopChat(
   };
 }
 
-export function createNewChat(env: Parameters<typeof newChatOn>[0]) {
+export function createNewChat(env: Parameters<typeof newChatOn>[0], dataDir: string) {
   let opened: DesktopChatPorts | undefined;
   const ports = () => {
     if (opened === undefined) throw new Error("The desktop Chat is not open yet.");
     return opened;
   };
-  const workouts = createWorkoutCard(ports);
+  const workouts = createWorkoutCard(ports, dataDir);
   const enginePorts: ChatEnginePorts = newChatOn(env)
     ? joinEnginePorts(workouts, createPlanChangeInReply(ports))
     : {};

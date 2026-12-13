@@ -471,3 +471,10 @@ export type {
 } from "./release-notes.js";
 
 export * from "./usage-events/index.js";
+
+export { openDesktopWorkoutSet } from "./workout-change-sets/desktop.js";
+export type {
+  CardWorkout,
+  DesktopWorkoutSet,
+  UnpostedCard,
+} from "./workout-change-sets/desktop.js";

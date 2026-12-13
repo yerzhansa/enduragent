@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { COACH_EVENT_TAG, isCoachOwnedEvent, todayInTZ } from "@enduragent/engine/sport";
 import type { EventInput, Result } from "intervals-icu-api";
@@ -9,7 +10,10 @@ export interface CalendarClient {
   readonly events: {
     get(id: number): Promise<Result<unknown>>;
     list(input: { oldest: string; newest: string }): Promise<Result<unknown>>;
-    create(input: EventInput): Promise<Result<unknown>>;
+    create(
+      input: EventInput,
+      options?: { readonly upsertOnUid?: boolean },
+    ): Promise<Result<unknown>>;
     update(id: number, input: EventInput): Promise<Result<unknown>>;
     delete(id: number): Promise<Result<unknown>>;
   };
@@ -25,6 +29,7 @@ const eventSchema = z.object({
   workoutDoc: z.json().nullable().optional(),
   tags: z.array(z.string()).nullable().optional(),
   externalId: z.string().nullable().optional(),
+  uid: z.string().nullable().optional(),
 });
 export type CalendarEvent = z.infer<typeof eventSchema>;
 
@@ -77,12 +82,23 @@ export async function accountIdentity(client: CalendarClient): Promise<string> {
     .parse(response.value)
     .id.toString();
 }
-export async function readEvent(client: CalendarClient, id: number): Promise<CalendarEvent> {
-  const response = await client.events.get(id);
+function answeredEvent(response: Result<unknown>, id: number): CalendarEvent {
   if (!response.ok) throw new Error("The workout cannot be verified in intervals.icu.");
   const event = eventSchema.parse(response.value);
   if (event.id !== id) throw new Error("The calendar returned another workout.");
   return event;
+}
+export async function readEvent(client: CalendarClient, id: number): Promise<CalendarEvent> {
+  return answeredEvent(await client.events.get(id), id);
+}
+export async function findEvent(
+  client: CalendarClient,
+  id: number,
+): Promise<CalendarEvent | undefined> {
+  const response = await client.events.get(id);
+  return !response.ok && response.error.kind === "NotFound"
+    ? undefined
+    : answeredEvent(response, id);
 }
 export async function readDay(client: CalendarClient, date: string): Promise<CalendarEvent[]> {
   const response = await client.events.list({ oldest: date, newest: date });
@@ -140,15 +156,66 @@ export function updateInput(change: Extract<Change, { kind: "edit" }>): EventInp
     ...(patch.structure === undefined ? {} : structureInput(patch.structure)),
   };
 }
+export function isWriteOf(
+  change: Change,
+  event: Pick<CalendarEvent, "externalId" | "uid">,
+): boolean {
+  return (
+    change.kind === "add" &&
+    (event.externalId === change.recoveryIdentity || event.uid === change.recoveryIdentity)
+  );
+}
+function hasEverySentField(event: CalendarEvent, sent: EventInput): boolean {
+  const day = (value: CalendarEvent | EventInput) => ({
+    ...value,
+    startDateLocal: value.startDateLocal?.slice(0, 10),
+  });
+  const found: Readonly<Record<string, unknown>> = day(event);
+  return Object.entries(day(sent)).every(
+    ([field, value]) =>
+      value === undefined ||
+      isDeepStrictEqual(
+        normalizeJson(z.json().parse(found[field] ?? null)),
+        normalizeJson(z.json().parse(value)),
+      ),
+  );
+}
+export async function lookForWrite(
+  client: CalendarClient,
+  change: Change,
+): Promise<{ kind: "found"; eventId: number } | { kind: "missing" | "something-else" }> {
+  if (change.kind === "add") {
+    const event = (await readDay(client, change.prepared.date)).find((found) =>
+      isWriteOf(change, found),
+    );
+    return event === undefined ? { kind: "missing" } : { kind: "found", eventId: event.id };
+  }
+  const eventId = change.reviewed.eventId;
+  const event = await findEvent(client, eventId);
+  if (event === undefined)
+    return change.kind === "delete" ? { kind: "found", eventId } : { kind: "something-else" };
+  if (change.kind === "edit" && hasEverySentField(event, updateInput(change)))
+    return { kind: "found", eventId };
+  return { kind: sameSnapshot(change.reviewed, snapshot(event)) ? "missing" : "something-else" };
+}
 export type WriteResult =
   | { kind: "confirmed"; eventId: number | null }
   | { kind: "rejected" }
   | { kind: "uncertain" };
-export async function write(client: CalendarClient, change: Change): Promise<WriteResult> {
+export async function write(
+  client: CalendarClient,
+  change: Change,
+  options: { readonly fixedUid?: boolean } = {},
+): Promise<WriteResult> {
   try {
     const response =
       change.kind === "add"
-        ? await client.events.create(creationInput(change))
+        ? options.fixedUid === true
+          ? await client.events.create(
+              { ...creationInput(change), uid: change.recoveryIdentity },
+              { upsertOnUid: true },
+            )
+          : await client.events.create(creationInput(change))
         : change.kind === "edit"
           ? await client.events.update(change.reviewed.eventId, updateInput(change))
           : await client.events.delete(change.reviewed.eventId);

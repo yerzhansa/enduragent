@@ -292,11 +292,9 @@ describe("the feed of the desktop Chat", () => {
 
   it("the new day is sent at local midnight, before the next tick", async () => {
     h.now.ms = Date.parse("1998-03-03T23:59:58Z");
-    const chat = createDesktopChat(
-      h.ports,
-      (error) => h.failures.push(error),
-      createWorkoutCard(() => h.ports),
-    );
+    const workouts = createWorkoutCard(() => h.ports, h.dataDir);
+    await workouts.view();
+    const chat = createDesktopChat(h.ports, (error) => h.failures.push(error), workouts);
     const events: ChatWatchEvent[] = [];
     chat.watch((event) => events.push(event) > 0);
     await settle();

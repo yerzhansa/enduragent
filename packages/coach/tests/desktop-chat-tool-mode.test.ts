@@ -67,7 +67,7 @@ describe("the workout tools of each chat", () => {
   it("only `telegram:` chats can get direct tools with confirmation", () => {
     const { workoutToolPolicy } = createWorkoutCard(() => {
       throw new Error("The mode needs no open Chat.");
-    }).enginePorts;
+    }, "/no-data-folder").enginePorts;
     const modes = ["desktop", "telegram:1", "cli", "cli:1", "plan:1", "telegram", "Telegram:1", ""];
     expect(modes.map((chatId) => [chatId, workoutToolPolicy?.modeFor(chatId)])).toEqual([
       ["desktop", "review-card"],

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const dateSchema = z.iso.date();
 const json = z.json();
+const requestedDurationSeconds = z.number().int().positive().optional();
 export const patchSchema = z
   .strictObject({
     date: dateSchema.optional(),
@@ -18,6 +19,7 @@ export const additionSchema = z.strictObject({
   date: dateSchema,
   name: z.string().min(1).max(120),
   durationSeconds: z.number().int().positive(),
+  requestedDurationSeconds,
   description: z.string(),
   effort: z.string(),
   structure: json.nullable(),
@@ -30,6 +32,7 @@ const preparedChangeSchema = z.discriminatedUnion("kind", [
     kind: z.literal("edit"),
     eventId: z.number().int(),
     patch: patchSchema,
+    requestedDurationSeconds,
     reviewStructure: json.optional(),
   }),
   z.strictObject({ kind: z.literal("delete"), eventId: z.number().int() }),
@@ -78,6 +81,7 @@ export const changeSchema = z.discriminatedUnion("kind", [
     reviewed: snapshotSchema,
     desired: snapshotSchema,
     patch: patchSchema,
+    requestedDurationSeconds,
     reviewStructure: json.optional(),
   }),
   z.strictObject({ kind: z.literal("delete"), id: z.string(), reviewed: snapshotSchema }),
@@ -116,15 +120,34 @@ const payload = {
   pending: z.array(changeSchema),
   finished: z.array(receiptSchema),
   context: z.array(snapshotSchema),
+  daysRead: z.array(dateSchema).optional(),
   notice: noticeSchema,
 };
 const ready = { ...payload, delivery: z.string() };
+const cardNoteSchema = z.discriminatedUnion("note", [
+  z.strictObject({ note: z.enum(["changed", "not-connected", "unreachable"]) }),
+  z.strictObject({
+    note: z.literal("day-changed"),
+    newOnDay: z.array(
+      z.strictObject({
+        date: dateSchema,
+        name: z.string().min(1),
+        durationSeconds: z.number().nonnegative().nullable(),
+      }),
+    ),
+  }),
+]);
+export type CardNote = z.infer<typeof cardNoteSchema>;
 const dismissible = {
   delivery: z.string().nullable().default(null),
   tokenDigest: z.string().nullable().default(null),
 };
 const activeStateSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("review-ready"), ...ready }),
+  z.strictObject({
+    kind: z.literal("review-ready"),
+    ...ready,
+    card: cardNoteSchema.optional(),
+  }),
   z.strictObject({ kind: z.literal("retry-ready"), ...ready }),
   z.strictObject({
     kind: z.literal("awaiting-approval"),
@@ -140,15 +163,43 @@ const unsettled = {
     .strictObject({ revision: z.number().int().positive(), state: activeStateSchema })
     .optional(),
 };
+const completedSchema = z.strictObject({
+  kind: z.literal("completed"),
+  finished: z.array(receiptSchema),
+});
+const canceledSchema = z.strictObject({
+  kind: z.literal("canceled"),
+  finished: z.array(receiptSchema),
+  pending: z.array(changeSchema).optional(),
+});
+const cardSchema = z.strictObject({
+  turnId: z.string(),
+  committedTurnId: z.string(),
+  postedAtMs: z.number().int().optional(),
+  resultPosted: z.literal(true).optional(),
+});
+const decidedSetSchema = z.strictObject({
+  setId: z.string(),
+  card: cardSchema,
+  state: z.discriminatedUnion("kind", [completedSchema, canceledSchema]),
+});
+export type DecidedSet = z.infer<typeof decidedSetSchema>;
 export const recordSchema = z.strictObject({
   version: z.literal(1),
-  account: z.string(),
+  account: z.string().optional(),
   chatId: z.string(),
   setId: z.string(),
   revision: z.number().int().positive(),
   settledTurns: z.array(z.string()),
+  card: cardSchema.optional(),
+  unposted: z.array(decidedSetSchema).optional(),
   state: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("staged"), ...payload, ...unsettled }),
+    z.strictObject({
+      kind: z.literal("staged"),
+      ...payload,
+      ...unsettled,
+      account: z.string().optional(),
+    }),
     z.strictObject({
       kind: z.literal("incomplete"),
       finished: z.array(receiptSchema),
@@ -174,12 +225,12 @@ export const recordSchema = z.strictObject({
       finished: z.array(receiptSchema),
       delivery: z.string().nullable(),
     }),
-    z.strictObject({ kind: z.literal("completed"), finished: z.array(receiptSchema) }),
-    z.strictObject({ kind: z.literal("canceled"), finished: z.array(receiptSchema) }),
+    completedSchema,
+    canceledSchema,
   ]),
 });
 export type Record = z.infer<typeof recordSchema>;
 export type Payload = Pick<
   Extract<Record["state"], { kind: "review-ready" }>,
-  "pending" | "finished" | "context" | "notice"
+  "pending" | "finished" | "context" | "daysRead" | "notice"
 >;

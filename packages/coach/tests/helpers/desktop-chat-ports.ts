@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type {
   ChatAttachmentComposerReadModel,
   ChatAttachmentReference,
@@ -217,8 +220,10 @@ export async function desktopChatPorts(path = ":memory:") {
   };
   const workouts: ChatWorkouts = { view: async () => now.workout };
   const failures: unknown[] = [];
+  const dataDir = mkdtempSync(join(tmpdir(), "desktop-chat-"));
   return {
     now,
+    dataDir,
     store,
     ports,
     replies,
@@ -249,7 +254,10 @@ export async function desktopChatPorts(path = ":memory:") {
         [commandId, "a".repeat(64), JSON.stringify({ planId: "plan-1", planChangeId: changeId })],
       );
     },
-    close: () => store.close(),
+    async close() {
+      await store.close();
+      rmSync(dataDir, { recursive: true, force: true });
+    },
   };
 }
 
