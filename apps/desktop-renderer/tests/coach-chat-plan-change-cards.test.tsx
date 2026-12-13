@@ -173,6 +173,41 @@ describe("Plan Change cards in the new Chat", () => {
     );
   });
 
+  it("the races before and after show with the role each one has", async () => {
+    const meadow = { name: "Meadow ride", date: "2031-05-17" };
+    await show(
+      planWith({
+        pending: [
+          {
+            ...FULL,
+            supportingEvents: {
+              before: [{ ...meadow, role: "Training" }],
+              after: [
+                { ...meadow, role: "Important" },
+                { name: "Hill loop", date: "2031-05-24", role: "Training" },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    expect(card().textContent).toContain("Other races beforeMeadow ride · 17 May 2031 · Training");
+    expect(card().textContent).toContain(
+      "Other races afterMeadow ride · 17 May 2031 · Important; Hill loop · 24 May 2031 · Training",
+    );
+  });
+
+  it("no race list from the coach leaves the race rows out", async () => {
+    await show(planWith({ pending: [FULL] }));
+    expect(card().textContent).not.toContain("Other races");
+  });
+
+  it("an empty race list says None", async () => {
+    await show(planWith({ pending: [{ ...FULL, supportingEvents: { before: [], after: [] } }] }));
+    expect(card().textContent).toContain("Other races beforeNone");
+    expect(card().textContent).toContain("Other races afterNone");
+  });
+
   it("weeks that do not change fold into one line", async () => {
     await show(planWith({ pending: [FULL] }));
     expect(card().textContent).not.toContain("Week 1200");
