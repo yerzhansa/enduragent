@@ -129,7 +129,7 @@ apps/desktop-renderer/src/
 | The paid coach eval runs only by hand | Part L |
 | Design match, videos, the live intervals.icu test | Part L |
 | The job `desktop-integration-linux` runs seven named files. A new file there needs a workflow change. | Parts keep those seven file names. New tests go in the folders that CI already runs. |
-| A push to the epic branch starts no CI by itself | The umbrella pull request #1511 runs CI after each merge |
+| A push to the epic branch starts no CI by itself | The umbrella pull request of the release (#1511 for Release 1) runs CI after each merge |
 
 The strict checks:
 
