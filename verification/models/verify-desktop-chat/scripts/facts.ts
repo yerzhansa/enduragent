@@ -151,7 +151,7 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/feed.ts`,
     code: "openWatch",
     rules: ["count-the-changes", "tick-shows-a-gap"],
-    sha: "65ea4bd338f4",
+    sha: "a07932e5abf2",
   },
   { file: `${CHAT}/feed.ts`, code: "createChatFeed", rules: ["tick-shows-a-gap"], sha: "c7f2e3831911" },
   {
