@@ -54,6 +54,7 @@ export function tapUsageEvents(
   const workoutCounts = new Map<string, number>();
   const reachedSteps = new Set<string>();
   let openedCreationRead = false;
+  let listedCreation = false;
 
   const stepOf = (planCreation: unknown) => {
     const card = fields(planCreation);
@@ -152,6 +153,10 @@ export function tapUsageEvents(
         return;
       case "plan.list":
         if (Array.isArray(result?.changes)) remember(result.changes);
+        if (result === undefined) return;
+        if (listedCreation) reached(result.creation);
+        else alreadyReached(result.creation);
+        listedCreation = true;
         return;
       case "plan_change.preview":
         if (result?.status === "previewed") remember([result.change]);

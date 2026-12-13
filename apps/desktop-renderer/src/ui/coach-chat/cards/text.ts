@@ -24,12 +24,6 @@ export interface CardText {
   list(values: readonly string[]): string;
 }
 
-export function localDayOfTime(ms: number): string {
-  const date = new Date(ms);
-  const two = (value: number): string => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-}
-
 function isBefore(day: string, today: string): boolean {
   return dateKeyOf(day) < dateKeyOf(today);
 }

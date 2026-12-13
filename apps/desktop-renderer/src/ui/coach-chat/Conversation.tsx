@@ -29,6 +29,7 @@ import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { useCalendarText } from "../calendar/calendar-text";
 import { FloatingPillButton, TimelineDivider, TimelineStatus } from "../kit-next/timeline";
+import { CoachSetupReceipt } from "../onboarding/CoachSetupTimeline";
 import { usePlanDate } from "../plan-date";
 import { Entry, NextMessage, RunningTurn, StoppedTurn } from "./Messages";
 import { FlowCard } from "./plan-creation/FlowCard";
@@ -39,6 +40,9 @@ import { StarterPrompts } from "./StarterPrompts";
 import { WorkoutCard } from "./workout/WorkoutCard";
 
 const NO_ROWS: readonly ChatRow[] = [];
+
+const isMessage = (row: ChatRow): boolean =>
+  row.kind === "entry" || row.kind === "reply" || row.kind === "stopped" || row.kind === "waiting";
 
 function WeekDivider({ week }: { readonly week: ChatWeek }): ReactElement {
   const { say } = usePhrasebook();
@@ -99,6 +103,8 @@ function RowContent({ row }: { readonly row: ChatRow }): ReactElement | null {
       return <WorkoutCard />;
     case "plan-change":
       return <PlanChangeCard changeId={row.changeId} />;
+    case "setup":
+      return <CoachSetupReceipt receipt={row.receipt} />;
   }
 }
 
@@ -214,15 +220,19 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
   const view = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const scroll = useRef<ConversationScroll | null>(null);
+  const shownRows = useRef<readonly ChatRow[] | null>(null);
   const [following, setFollowing] = useState(true);
   const [jump, setJump] = useState(false);
   const source = useEnduragentStore(useShallow((state) => rowSource(state.coachChat)));
+  const receipts = useEnduragentStore((state) => coachSetup(state).receipts);
   const rows = useMemo(
     () =>
-      source === null ? NO_ROWS : chatRows(source, rendererPlatformProjection().firstDayOfWeek),
-    [source],
+      source === null
+        ? NO_ROWS
+        : chatRows(source, rendererPlatformProjection().firstDayOfWeek, receipts),
+    [source, receipts],
   );
-  const anythingSent = rows.length > 0;
+  const anythingSent = rows.some(({ kind }) => kind !== "setup");
 
   useEffect(() => {
     if (view.current === null || content.current === null) return;
@@ -242,13 +252,29 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
     return () => kept.stop();
   }, []);
 
-  useEffect(() => scroll.current?.check(), [rows]);
+  const rowNamed = (name: string): Element | null =>
+    content.current?.querySelector(`[data-row="${CSS.escape(name)}"]`) ?? null;
+
+  useEffect(() => {
+    const before = shownRows.current;
+    shownRows.current = rows;
+    const newest = rows.filter(isMessage).at(-1);
+    const creationBelow = useEnduragentStore.getState().coachChat.state?.plan?.creation != null;
+    const row =
+      creationBelow &&
+      before !== null &&
+      before !== NO_ROWS &&
+      newest !== undefined &&
+      !before.some(({ key }) => key === newest.key)
+        ? rowNamed(newest.key)
+        : null;
+    if (row === null) scroll.current?.check();
+    else scroll.current?.reveal(row);
+  }, [rows]);
 
   useImperativeHandle(
     props.handle,
     () => {
-      const rowNamed = (name: string): Element | null =>
-        content.current?.querySelector(`[data-row="${CSS.escape(name)}"]`) ?? null;
       const review = async (card: WaitingCard): Promise<void> => {
         const { coachChat, coachChatActions } = useEnduragentStore.getState();
         if (coachChat.state === null) return;

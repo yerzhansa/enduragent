@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 import {
   coachSetupCard,
   expectOpenOnCoach,
@@ -239,6 +240,7 @@ const test = base.extend<{ openRouterDesktop: OpenRouterDesktop }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
+        newChat: createNewChatFeed(),
         token: TOKEN,
         width: 1180,
         height: 820,

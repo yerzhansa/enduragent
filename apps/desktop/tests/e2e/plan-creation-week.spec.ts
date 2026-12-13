@@ -3,12 +3,11 @@ import {
   answeredRow,
   draftCard,
   draftChip,
-  launchFlow,
   pickFocus,
   skipLimits,
-  startCreation,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 function continueButton(page: Page) {
   return stepCard(page, "week").getByRole("button", { name: "Continue", exact: true });
@@ -24,10 +23,10 @@ test.describe("Plan creation's usual week step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page, backend } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       await backend.seedUsualWeekHistory();
       await pickFocus(page, "General fitness");
       const week = stepCard(page, "week");
@@ -68,10 +67,10 @@ test.describe("Plan creation's usual week step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       await pickFocus(page, "General fitness");
       const presets = [
         { name: "3 days · 4 h a week", preset: "3-days-4h", hours: 4 },
@@ -114,10 +113,10 @@ test.describe("Plan creation's usual week step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       await pickFocus(page, "General fitness");
       const week = stepCard(page, "week");
       await week.getByRole("radio", { name: /^Set my own/u }).click();
@@ -154,10 +153,10 @@ test.describe("Plan creation's usual week step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       await pickFocus(page, "General fitness");
       const week = stepCard(page, "week");
       await week.getByRole("radio", { name: /^Set my own/u }).click();
@@ -191,10 +190,10 @@ test.describe("Plan creation's usual week step", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page, backend } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       await backend.seedUsualWeekHistory();
       await pickFocus(page, "General fitness");
       const week = stepCard(page, "week");

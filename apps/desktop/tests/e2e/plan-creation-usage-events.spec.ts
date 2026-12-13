@@ -6,13 +6,12 @@ import {
   answers,
   coachPage,
   draftCard,
-  launchFlow,
   pickFocus,
   skipLimits,
-  startCreation,
   stepCard,
   TODAY,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 import {
   startWorker,
   usageEventsEnv,
@@ -40,7 +39,7 @@ test("counts each Plan creation step once per creation, the accepted week and on
 }, testInfo) => {
   test.setTimeout(240_000);
   const worker = await startWorker();
-  const scenario = await launchFlow(
+  const scenario = await launchNewChatFlow(
     playwright,
     testInfo,
     async (backend) => {
@@ -51,15 +50,15 @@ test("counts each Plan creation step once per creation, the accepted week and on
   );
   try {
     const { backend } = scenario;
-    await startCreation(scenario.page);
-    await scenario.page.locator("[data-plan-creation-discard]").first().click();
+    await startCreationFromCalendar(scenario.page);
+    await scenario.page.getByRole("button", { name: "Discard", exact: true }).click();
     await scenario.page
       .getByRole("dialog")
       .getByRole("button", { name: "Discard creation" })
       .click();
     await expect(stepCard(scenario.page, "goal")).toHaveCount(0);
 
-    await startCreation(scenario.page);
+    await startCreationFromCalendar(scenario.page);
     await backend.seedUsualWeekHistory();
     await pickFocus(scenario.page, "Raise FTP");
     await expect(stepCard(scenario.page, "week")).toBeVisible();
