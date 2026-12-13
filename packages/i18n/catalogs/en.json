@@ -2148,7 +2148,8 @@
         "notSent": "Not sent: {{workouts}}.",
         "sent": "Sent {{workout}} to intervals.icu.",
         "sentSome_one": "Sent {{done}} of {{count}} workout to intervals.icu.",
-        "sentSome_other": "Sent {{done}} of {{count}} workouts to intervals.icu."
+        "sentSome_other": "Sent {{done}} of {{count}} workouts to intervals.icu.",
+        "twice": "{{workout}} may be in intervals.icu twice; you can delete one copy there."
       },
       "delete": "Delete from intervals.icu",
       "deletedThere": "A workout here was deleted in intervals.icu; dismiss this card, then ask me for new workouts.",
@@ -2194,6 +2195,7 @@
       "ofFtp": "{{percent}} of FTP",
       "one": {
         "notConnected": "Not sent: intervals.icu was not connected.",
+        "notSent": "Not sent to intervals.icu.",
         "refused": "Not sent: intervals.icu refused it.",
         "unreachable": "Not sent: couldn’t reach intervals.icu."
       },
@@ -2235,6 +2237,7 @@
       "tryAgain": "Try again",
       "unreachable": "Can’t reach intervals.icu right now.",
       "unsure": "I’ll check intervals.icu first, so nothing is sent twice.",
+      "unsureWaits": "I’ll check intervals.icu again within a minute, then send only what hasn’t arrived.",
       "updated": "Updated",
       "updating": "Updating…",
       "watts": "{{watts}} W",
