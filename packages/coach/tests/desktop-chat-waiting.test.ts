@@ -173,7 +173,7 @@ describe("the places and the count of the cards that wait", () => {
     const fromCalendar = changeIdAt("1998-03-03T08:00:10Z", "1");
     const first = changeIdAt("1998-03-01T00:00:00Z", "2");
     h.now.plan = {
-      ...planWith([planChange(fromCalendar), planChange(first, "applied")]),
+      ...planWith([planChange(first, "applied"), planChange(fromCalendar)]),
       conversationErasedChangeIds: [],
     };
     await h.linkChange(fromCalendar, "calendar-button");
@@ -185,8 +185,8 @@ describe("the places and the count of the cards that wait", () => {
     const state = await read();
     expect(state.items.some((item) => item.seq === before)).toBe(false);
     expect(state.planPlaces).toEqual([
-      { changeId: fromCalendar, afterSeq: before },
       { changeId: first, afterSeq: 0 },
+      { changeId: fromCalendar, afterSeq: before },
       { changeId: null, afterSeq: before - 1 },
     ]);
   });

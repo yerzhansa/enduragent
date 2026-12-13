@@ -14,13 +14,10 @@ export class TurnBudgetExceededError extends Error {
 }
 
 export interface TurnBudget {
-  /** Charge one llm.generate call; the provider steps a call runs internally are not counted. Throws TurnBudgetExceededError("generate_calls") past the cap. Call BEFORE every llm.generate. */
   chargeGenerateCall(): void;
-  /** Charge one outer generate attempt. Throws "generate_attempts" past the attempt cap. */
   chargeAttempt(): void;
-  /** Between-attempt deadline check (never mid-attempt). Throws "wall_clock" on overrun. */
+  attempts(): number;
   checkDeadline(): void;
-  /** Milliseconds left in the turn's wall-clock budget (never negative). Lets a per-call LLM deadline be bounded by the budget the next attempt still has. */
   remainingMs(): number;
 }
 
@@ -47,6 +44,7 @@ export function createTurnBudget(now: () => number): TurnBudget {
         );
       }
     },
+    attempts: () => attempts,
     checkDeadline() {
       if (now() - turnStart >= TURN_WALL_CLOCK_MS) {
         throw new TurnBudgetExceededError(

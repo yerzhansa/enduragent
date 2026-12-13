@@ -21,7 +21,7 @@ import {
 } from "./coach-agent-copy.js";
 import { COACH_DECISION_TOOL_NAME } from "./coach-decision-tool.js";
 import { readPendingWorkout } from "./pending-workout-tool.js";
-import { planChangeRequestEvents } from "./plan-change-request-tool.js";
+import { planChangeAskedIn } from "./plan-change-request-tool.js";
 import { PLAN_INTAKE_TOOL_NAME } from "./plan-intake-tool.js";
 
 export interface RecoveredText {
@@ -64,10 +64,7 @@ const WORKOUT_PLACE =
   /intervals\.icu|[ck]alend|kalent|カレンダー|캘린더|日[历曆]|(?<!\p{L})(?:cards?|karte|tarjeta|carte|scheda|kaart|kortet|kort(?:ti|illa|issa)|kart[aęy]|karcie|cart[aã]o)(?!\p{L})|カード|카드|卡片/iu;
 
 function needsWorkoutCheck(context: TurnContext, reply: string): boolean {
-  return (
-    planChangeRequestEvents(context, context.turnId).length === 0 &&
-    (readPendingWorkout(context) || WORKOUT_PLACE.test(reply))
-  );
+  return !planChangeAskedIn(context) && (readPendingWorkout(context) || WORKOUT_PLACE.test(reply));
 }
 
 function completesStagedReply(finishReason: FinishReason): boolean {

@@ -350,12 +350,12 @@ stateDiagram-v2
 - The window reads the state again by opening a new `chat.watch` on the same connection. There is no second way to read. The coach process ends the old watch first, with `{ended: "replaced"}`. After that no change from the old watch can arrive. The new watch starts with the full state and its own numbering. The window does not abort the old request, because the client ends the whole connection when a request is aborted, and a running sync would fail with it.
 - A window that gets `replaced` for a watch that it already left does nothing. It does not open a third one. Each connection has its own watch, so two windows do not end each other's.
 - The stores are asynchronous, so the state and its number cannot be read in one step. The feed notes the number, starts to hold changes for this window, reads every part of the state, sends the state with the noted number, and then sends the held changes. This is safe because a change carries the whole new value, and `reply-text` carries its start position.
-- The feed and the sender read the active bundle directly. They do not read through `createReconfigurableRuntimeBundle` (`packages/coach/src/runtime-bundle.ts`): each read there waits while a config change waits, and the config change waits for the running reply. A window that opens in that time would stay on Loading until the reply ends.
+- The feed and the sender read the active bundle directly. They do not read through `createReconfigurableRuntimeBundle` (`packages/coach/src/runtime-bundle.ts`): each read there waits while a save of the AI settings waits, and that save waits for the running reply. Only a save of the same settings waits. A change, for example another AI model, is refused with `busy-replying` while a reply runs. A window that opens in that time would stay on Loading until the reply ends.
 - `composition.ts` builds a new conversation store for each bundle. The feed must listen to each new one.
 - The server sends at most 1 MiB that the window has not read (`MAX_PAYLOAD_BYTES` in `packages/coach/src/daemon/rpc-server.ts`). If the window is too slow, the feed drops changes for it and sends a full state next. The state stays small: one page of at most 266,240 bytes, the waiting Plan Changes, and one line for each decided one. A Plan with 300 decided changes of about 130 KB each gives a state of 246 KB.
 - **A part that cannot be read** never empties the Chat (C-005). The feed names it in `unread`, keeps its last value, or `null` or an empty list if there is none, and logs the error once until the part can be read again. Every other part still shows. With no `composer` the text box still works, and only adding files is off. The waiting cards come from `queue`, `workout` and `plan`. While one of these cannot be read, `waiting-cards` is in `unread` too, because a card can be missing. The window says so, and never shows an unread part as empty (part F). The feed reads the part again at each `rest`, so at the latest at the next tick. A part that would make the state larger than 1,000,000 bytes counts as a part that cannot be read, and the log gets its name and size, never its content.
 - **Nothing can be read**: the messages themselves, or the state of the move of old conversations. A state that is over 1,000,000 bytes without the parts that can be left out is the same case. The window must not stay on Loading for ever. A watch that has sent no state yet sends `failed`, with no reason in it. The window then shows board B09b, and **Try again** opens a new `chat.watch`. A watch that already sent a state sends nothing: the window keeps what it shows until the next full state. When such a window opens a new watch and gets `failed`, it keeps its old state too. The feed tries again by itself after 1, 2, 4 and 8 seconds, and then once in 15 seconds. It waits the same times while a window does not read. When the connection has sent its waiting data, the window gets the full state at once.
-- **See what changed** on a decided Plan Change needs its full list of workouts, which is not in the state. `plan.list` cannot give it safely: over 1 MiB its answer closes the connection, today already. So part E adds a request that reads one Plan Change by its id, and makes `plan.list` lighter.
+- **See what changed** on a decided Plan Change needs its full list of workouts, which is not in the state. `plan.list` cannot give it safely: over 1 MiB its answer closes the connection, today already. So part E adds the request `plan_change.read`, which reads one Plan Change by its id, and makes `plan.list` lighter with the switch on.
 - `B09` is the Loading state. Text can be typed and sent there: it goes to the outbox.
 - A change is sent after the save, never before. The stores report their own saves: `insert` in the timeline store, `commit` in the queue store and `save` in the workout store. So cards from other writers show at once (FR-028).
 - The feed also looks again at the queue, the workout, the Plan, the day and the waiting cards after each new entry, after each request of any window, when a reply starts or ends, and at each tick. It sends only what differs. So a Plan command, a new key or a new spend limit needs no signal of its own. A tick sends no change when nothing changed.
@@ -585,24 +585,36 @@ Today the `request_plan_change` tool only raises an event, and the window starts
 export interface PlanChangeInReplyPort {
   check(input: {
     readonly turnId: string;
-    readonly text: string;
+    readonly text: string;              // the newest message, empty for a clicked option
+    readonly messages: number;          // how many of the athlete's last messages are the request, 1 to 3
     readonly signal: AbortSignal;       // the reply's own
     readonly budget: TurnBudget;        // the reply's own
   }): Promise<PlanChangeCheckResult>;
 }
 
 export type PlanChangeCheckResult =
-  | { readonly status: "card"; readonly changeId: string; readonly summary: string }
+  | {
+      readonly status: "card";
+      readonly changeId: string;
+      readonly title: string;
+      readonly summary: string;
+    }
   | { readonly status: "unclear"; readonly question: string }
   | { readonly status: "not-possible"; readonly reason: string }
   | { readonly status: "one-at-a-time"; readonly waitingTitle: string }
-  | { readonly status: "paused" | "no-plan" | "failed" };
+  | { readonly status: "paused" | "no-plan" | "no-text" | "too-long" | "failed" };
 ```
 
-- It looks for a waiting Plan Change first and returns `one-at-a-time`. `previewIntent` in `plan-change-operations.ts` would replace the waiting one.
+- It looks for a waiting Plan Change first and returns `one-at-a-time`. `previewIntent` in `plan-change-preview.ts` would replace the waiting one. A typed check that still runs counts as waiting too. Only the old Chat starts typed checks, and Calendar sends a ready change. It looks again in the transaction that saves the card.
+- **The checked text is always the athlete's.** The AI does not write the request. It only gives `messages`: how many of the athlete's last messages belong to the request, from 1 to 3, with 1 as the default. The coach process takes these messages from the saved conversation, word for word, and the Plan Change saves them as the athlete's request. A clicked option counts as a message, with its label as the text. So a request in several messages works after a restart, after a question with no check, and after a click, and a new request after a question is checked alone.
+- **What counts as a message**: what the AI sees as one. A retried message counts once. A message whose reply was stopped before its first word is not in the AI's conversation, so it does not count. Messages that went as one turn count as one. Nothing from before Delete history or a new conversation counts. A file gives no text, and a message with only a file counts with no text. The messages together can have 2,000 characters, or the result is `too-long`. With no typed text at all it is `no-text`.
+- With more than one message, the checker also gets the last 1,000 characters of what the Coach said after each earlier one, marked as the Coach's words. It may use them only to understand a short answer. They are never saved or shown as the athlete's words.
+- A reply makes at most one card. When the Coach calls the tool again after `card`, it gets `one-at-a-time`. After another result it can check again with another number of messages. When the AI fails and the same reply tries again, it gets the same `card`.
+- The check ends with its reply: after Stop, and also when the reply fails or reaches its time limit. `chat()` aborts its signal in every case, so no card comes later.
+- Only the mode `review-card` gets this tool. Telegram and the other chats keep the tool and the text of today (C-008).
 - It calls the translator and `previewIntent` directly. It does not use `runCheck`, which saves a pending check for the old answer box.
 - The translator (`packages/engine/src/intent-translation.ts`) takes the reply's signal and budget. Its own limit of 30 seconds stays as an upper limit. Each of its calls goes through `chargeGenerateCall` and the spend ledger (FR-017, D-018).
-- **It must use the translator of the bundle that runs the reply.** `reconfigurable.intentTranslator` waits while a config change waits, and the config change waits for the reply. Called inside a reply, the two would wait for each other.
+- **It must use the translator of the bundle that runs the reply.** `reconfigurable.intentTranslator` waits while a save of the AI settings waits, and that save waits for the reply. Called inside a reply, the two would wait for each other. Only a save of the same settings waits. A change, for example another AI model, is refused during a reply, so a check always ends with the AI that started the reply.
 - The command id comes from the turn id. Retry keeps the turn id, so it finds the card that exists, also after the athlete decided it. The place of the card comes from the same id (section 2).
 - The result goes back to the Coach as tool output. The Coach answers unclear and impossible requests in words.
 
@@ -734,7 +746,7 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 
 `wire.ts`, `ports.ts` and the new lines of `composition.ts` did not fit in the free lines. So part A also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. This takes out 190 lines. `daemon-rpc-failures.test.ts` checks that every method still gives the same error. The growth after part A is 1,006 lines, with the fixes of its reviews. Of these, 30 are the empty versions of `sender.ts`, `actions.ts` and `start.ts`, which part B replaces, and 42 come from the move of the tool assembly in part C. The moved code makes the tools of every kind, not only the workout tools, so these 42 count.
 
-`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, `plan.ts`, both `chat-rpc.ts` files, and each file that has a few lines of the feed or its connection: `wiring.ts`, `attachment-composer-operations.ts`, `serve.ts`, `local-runner.ts`, `runtime-bundle.ts`, `call-timeouts.ts` and the `index.ts` of the contract. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. The types of the workout card in `desktop-chat.ts` are such work: 115 lines. Part A owns the test and every allowance. Part D changes no file on the list, because part A connects its module. Part E changes a few lines of listed files for the request that reads one Plan Change, and these lines count. Neither part changes the test. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so the total is over the plan: 1,006 now, 1,622 after part B, and 1,636 with part E (`plan.md`).
+`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, `plan.ts`, both `chat-rpc.ts` files, and each file that has a few lines of the feed or its connection: `wiring.ts`, `attachment-composer-operations.ts`, `serve.ts`, `local-runner.ts`, `runtime-bundle.ts`, `call-timeouts.ts` and the `index.ts` of the contract. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. The types of the workout card in `desktop-chat.ts` are such work: 115 lines. Part A owns the test and every allowance. Part D changes no file on the list, because part A connects its module. Part E changes a few lines of listed files for the request that reads one Plan Change, and these lines count. Part D does not change the test. Part E adds the files that the test does not count, each with its reason. Three files that received moved code count in full: `planning-read.ts`, `plan-change-read.ts` and `plan-library-rpc.ts`. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so the total is over the plan: 1,006 after part A, and 1,176 after part E.
 
 **The recheck and Remove** (section 3 and "The outbox") came after the table. They add 30 lines in part B. The size test counts 26 of them:
 
@@ -745,7 +757,7 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 | `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
 | `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
 
-So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The plan then has 1,490 lines in place of 1,484. With the measured size of part A, the total is 1,622, which is 122 over the limit, and 1,636 with the 14 lines of part E. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
+So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The plan then has 1,490 lines in place of 1,484. With the measured size of part A, the total is 1,622, which is 122 over the limit, and 1,792 with the 170 lines of part E as measured. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
 
 The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,390. This is an estimate.
 

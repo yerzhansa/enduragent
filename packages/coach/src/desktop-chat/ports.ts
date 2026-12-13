@@ -3,7 +3,6 @@ import type {
   ChatAttachmentReference,
   ConversationMigrationRpcResult,
   ListPlansResult,
-  PlanChangeRpcOperations,
   RunningReply,
   StoppedReply,
   WorkoutCardView,
@@ -14,6 +13,7 @@ import type { CoachTimelineRepository, SqlStore } from "@enduragent/kernel/store
 import type { CoachCards } from "../coach-timeline/cards.js";
 import type { SqliteConversationStore } from "../coach-timeline/sqlite-conversation-store.js";
 import type { InvocationCoordinator } from "../daemon/invocation-coordinator.js";
+import type { PlanChangePreview } from "../plan-change-preview.js";
 import type { RuntimeBundle } from "../runtime-bundle.js";
 
 export type ChatPart =
@@ -55,7 +55,7 @@ export interface DesktopChatPorts extends DesktopChatHost {
   readonly intervals: () => IntervalsClient | null;
   readonly accountId: () => string;
   readonly plans: () => Promise<ListPlansResult>;
-  readonly planChangeInReply: PlanChangeRpcOperations["plan_change.preview"];
+  readonly planChangeInReply: PlanChangePreview;
   readonly composer: (signal: AbortSignal) => Promise<ChatAttachmentComposerReadModel>;
   readonly attachments: (messageId: string) => Promise<readonly ChatAttachmentReference[]>;
   readonly signals: ChatSignals;
