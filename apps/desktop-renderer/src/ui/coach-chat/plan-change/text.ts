@@ -4,7 +4,9 @@ import {
   PlanChangeIntentSchema,
   PlanChangeRequestSchema,
   type DecidedPlanChange,
+  type PlanChangeApplyResult,
   type PlanChangeIntent,
+  type PlanChangeIntervals,
   type PlanChangeKeptEdit,
   type PlanChangeModel,
   type PlanChangeReceipt,
@@ -67,6 +69,28 @@ export const DECIDED_LINES = {
   superseded: "coachChat.planChange.decided.superseded",
   stale: "coachChat.planChange.decided.stale",
 } satisfies Record<DecidedPlanChange["status"], CatalogKey>;
+
+export const SENT_LINES = {
+  written: "coachChat.planChange.sent.written",
+  "written-later-weeks": "coachChat.planChange.sent.writtenLaterWeeks",
+  "later-weeks": "coachChat.planChange.sent.laterWeeks",
+  waiting: "coachChat.planChange.sent.waiting",
+  "not-connected": "coachChat.planChange.sent.notConnected",
+  unchanged: "coachChat.planChange.sent.unchanged",
+} satisfies Record<PlanChangeIntervals, CatalogKey>;
+
+export const REFUSED_LINES = {
+  "stale-version": "coachChat.planChange.refused.stale",
+  "event-source-changed": "coachChat.planChange.refused.eventChanged",
+  "ftp-sources-changed": "coachChat.planChange.refused.ftpChanged",
+  "race-window": "coachChat.planChange.refused.raceWindow",
+  "not-pending": "coachChat.planChange.refused.notPending",
+  "day-changed": "coachChat.planChange.refused.dayChanged",
+  "not-eligible": "coachChat.planChange.refused.notEligible",
+} satisfies Partial<
+  Record<Extract<PlanChangeApplyResult, { status: "rejected" }>["reason"], CatalogKey>
+>;
+export type Refusal = keyof typeof REFUSED_LINES;
 
 export interface OneWorkoutChange {
   readonly name: string;

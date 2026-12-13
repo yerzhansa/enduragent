@@ -6,10 +6,19 @@ import { calendarPlanChange } from "../../../calendar/life-happened";
 import { useEnduragentStore } from "../../../state/store";
 import { usePlanDate } from "../../plan-date";
 import { CardLine } from "../cards/CardShell";
-import { usePlanChangeCommands } from "./commands";
+import type { PlanChangeCommands } from "./commands";
 import { Difference } from "./Difference";
 import { OneWorkoutLine } from "./OneWorkoutCard";
-import { DECIDED_LINES, oneWorkoutChange, receiptLines, receiptText } from "./text";
+import {
+  DECIDED_LINES,
+  oneWorkoutChange,
+  receiptLines,
+  receiptText,
+  REFUSED_LINES,
+  SENT_LINES,
+} from "./text";
+
+const UNDER_LINE = "m-0 basis-full pl-3.75 text-xs";
 
 function Receipts({ change }: { readonly change: DecidedPlanChange }): ReactElement | null {
   const { say } = usePhrasebook();
@@ -67,13 +76,22 @@ function WhatChanged({ changeId }: { readonly changeId: string }): ReactElement 
   );
 }
 
+function SentNote(props: { readonly said: (typeof SENT_LINES)[keyof typeof SENT_LINES] }) {
+  const { say } = usePhrasebook();
+  return (
+    <p role="status" className={`${UNDER_LINE} text-ink-2`}>
+      {say(props.said)}
+    </p>
+  );
+}
+
 export function DecidedChange(props: {
   readonly change: DecidedPlanChange;
   readonly plan: ChatPlan;
+  readonly commands: PlanChangeCommands;
 }): ReactElement | null {
   const { say } = usePhrasebook();
-  const { change, plan } = props;
-  const commands = usePlanChangeCommands(plan);
+  const { change, plan, commands } = props;
   if (calendarPlanChange(change)) return <Receipts change={change} />;
   const canUndo = change.status === "applied" && change.undo?.eligible === true;
   const undo = canUndo ? (
@@ -88,15 +106,26 @@ export function DecidedChange(props: {
   ) : null;
   const failed =
     commands.outcome === "failed" ? (
-      <p role="alert" className="m-0 basis-full text-xs text-danger">
-        {say("coachChat.actionFailed")}
+      <p role="alert" className={`${UNDER_LINE} text-danger`}>
+        {say(
+          commands.refused === null ? "coachChat.actionFailed" : REFUSED_LINES[commands.refused],
+        )}
       </p>
     ) : null;
+  const { sent } = commands;
   const one = oneWorkoutChange(change);
   if (one !== null && (change.status === "applied" || change.status === "cancelled")) {
+    const written = sent === "written" || sent === "written-later-weeks";
     return (
       <div className="grid gap-1">
-        <OneWorkoutLine change={change} one={one} plan={plan} undo={undo} />
+        <OneWorkoutLine
+          change={change}
+          one={one}
+          plan={plan}
+          undo={undo}
+          written={sent === null ? null : written}
+        />
+        {sent === null || written ? null : <SentNote said={SENT_LINES[sent]} />}
         {failed}
       </div>
     );
@@ -119,6 +148,7 @@ export function DecidedChange(props: {
           <>
             <WhatChanged changeId={change.changeId} />
             {undo}
+            {sent === null ? null : <SentNote said={SENT_LINES[sent]} />}
             {failed}
           </>
         ) : null
