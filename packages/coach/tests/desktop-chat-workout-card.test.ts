@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { WorkoutCardViewSchema } from "@enduragent/coach-contract";
+import { WorkoutCardViewSchema, type UsageEvent } from "@enduragent/coach-contract";
+import { withUsageTurnRecorder } from "@enduragent/core";
 import type { PreparedChange } from "@enduragent/engine";
 import { COACH_EVENT_TAG } from "@enduragent/engine/sport";
 import {
@@ -281,6 +282,20 @@ describe("the workout card in the desktop Chat", () => {
         { change: "delete", before: { name: "Tempo" }, after: null, mismatch: null },
       ]);
     });
+  });
+
+  it("its usage events go to the sender of the app, with no workout content", async () => {
+    const events: UsageEvent[] = [];
+    const recorder = { record: (event: UsageEvent) => void events.push(event) };
+    Object.assign(chat.ports(), {
+      recorded: <T extends object>(target: T) => withUsageTurnRecorder(target, recorder),
+    });
+    await chat.reply("turn-1", [ride()]);
+    await chat.press("send");
+    expect(events).toEqual([
+      { name: "workout_review_shown", properties: { workout_count: 1 } },
+      { name: "workout_review_sent", properties: { workout_count: 1 } },
+    ]);
   });
 
   describe("one card at a time", () => {
