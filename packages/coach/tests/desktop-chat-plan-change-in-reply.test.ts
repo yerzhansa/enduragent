@@ -424,14 +424,29 @@ describe("the check of a Plan change in a reply", () => {
       request: { kind: "text", text: "Rides under half an hour" },
     } as const;
     const started = held();
-    const calendar = t.changes["plan_change.preview"](request, () => started.entered());
+    const oldChat = t.changes["plan_change.preview"](request, () => started.entered());
     await started.reached;
 
     const busy = { status: "one-at-a-time", waitingTitle: "Rides under half an hour" };
     expect(await t.check("turn-1")).toEqual(busy);
     answer.release();
-    expect(await calendar).toMatchObject({ status: "checked", pendingCheck: { state: "ready" } });
+    expect(await oldChat).toMatchObject({ status: "checked", pendingCheck: { state: "ready" } });
     expect(await t.changeIds()).toEqual([]);
+  });
+
+  it("a check of the old Chat that waits for the athlete's confirmation is cleared by the card of the reply", async () => {
+    const t = await replies([SHORTER], Promise.resolve(SHORTER));
+    await t.changes["plan_change.preview"]({
+      commandId: "old-chat-check",
+      planId: t.planId,
+      expectedVersion: await t.version(),
+      request: { kind: "text", text: "Rides under half an hour" },
+    });
+    const waiting = async () => (await t.creation["plan.list"]({})).pendingChangeCheck;
+    expect(await waiting()).toMatchObject({ state: "ready" });
+
+    expect(await t.check("turn-1")).toMatchObject({ status: "card" });
+    expect(await waiting()).toBeNull();
   });
 
   it("a check that the old Chat starts during the check of the reply also gets its own answer", async () => {
@@ -441,9 +456,9 @@ describe("the check of a Plan change in a reply", () => {
       answer.released.then(() => SHORTER),
     );
     const started = held();
-    let calendar: Promise<unknown> | undefined;
+    let oldChat: Promise<unknown> | undefined;
     t.beforeAnswer.run = async () => {
-      calendar = t.changes["plan_change.preview"](
+      oldChat = t.changes["plan_change.preview"](
         {
           commandId: "old-chat-check",
           planId: t.planId,
@@ -457,7 +472,7 @@ describe("the check of a Plan change in a reply", () => {
 
     expect(await t.check("turn-1")).toMatchObject({ status: "one-at-a-time" });
     answer.release();
-    expect(await calendar).toMatchObject({ status: "checked", pendingCheck: { state: "ready" } });
+    expect(await oldChat).toMatchObject({ status: "checked", pendingCheck: { state: "ready" } });
     expect(await t.changeIds()).toEqual([]);
   });
 
