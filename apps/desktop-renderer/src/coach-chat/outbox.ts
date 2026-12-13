@@ -80,7 +80,13 @@ export function createOutbox(input: {
     input.show(items);
     const notAccepted = next
       .filter(({ accepted }) => accepted === undefined)
-      .map(({ shown: _, ...item }) => item);
+      .map(({ submissionId, text, attachmentIds, seenQuestionId, removed }) => ({
+        submissionId,
+        text,
+        attachmentIds,
+        seenQuestionId,
+        removed,
+      }));
     try {
       input.storage.setItem(OUTBOX_KEY, JSON.stringify(notAccepted));
       return true;
