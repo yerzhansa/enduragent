@@ -87,7 +87,7 @@ describe("the sender, in the real coach process", () => {
     await expect.poll(() => live.ai.asked).toHaveLength(1);
   });
 
-  it.each(OLD_DESKTOP_HOMES)("every saved message of %s reaches the engine", async (name) => {
+  it.each(OLD_DESKTOP_HOMES)("every saved message reaches the engine: %s", async (name) => {
     live = await liveChat(name, { llm: NO_AI });
     const before = await live.state();
     const texts = [...(before.stopped?.messages.map(({ text }) => text) ?? []), ...textsOf(before)];
@@ -128,13 +128,16 @@ describe("the sender, in the real coach process", () => {
         () =>
           live.coach.spendMeter.setDailySpendCap(CAP_USD, "warn").then(() => live.waits(TICK_MS)),
       ],
-    ])("in stop mode holds, and %s sends", async (_name, change) => {
-      await reached();
-      await change();
-      await live.asked(["One", "Two"]);
-    });
+    ])(
+      "the limit in stop mode holds, and the next day, a higher cap or warn mode sends: %s",
+      async (_name, change) => {
+        await reached();
+        await change();
+        await live.asked(["One", "Two"]);
+      },
+    );
 
-    it("is checked before the claim, never inside a reply", async () => {
+    it("the limit is checked before the claim, never inside a reply", async () => {
       const first = gate();
       live = await liveChat("plan-check", { reply: () => first.opened.then(steady) });
       await live.send("One");
@@ -173,13 +176,22 @@ describe("the sender, in the real coach process", () => {
 
     it.each([
       [
-        "goes after recheck-ai when only the credit changed",
+        "a message that the AI refused goes after recheck-ai when only the credit changed",
         () => live.act({ kind: "recheck-ai" }),
       ],
-      ["goes after 30 minutes with no window and no change", () => live.waits(RECHECK_MS)],
-      ["goes at the next start", () => live.restart()],
-      ["goes after a sign-in with the same account", () => live.useKey("recorded-key")],
-    ])("a message %s", async (_name, change) => {
+      [
+        "with no window and no change in the app it goes after 30 minutes",
+        () => live.waits(RECHECK_MS),
+      ],
+      [
+        "it goes at the next start, and after a sign-in with the same account: start",
+        () => live.restart(),
+      ],
+      [
+        "it goes at the next start, and after a sign-in with the same account: sign-in",
+        () => live.useKey("recorded-key"),
+      ],
+    ])("%s", async (_name, change) => {
       await refused();
       live.ai.reply = steady;
       await change();
@@ -187,7 +199,7 @@ describe("the sender, in the real coach process", () => {
       expect(await live.quiet()).toMatchObject({ waiting: [], sending: { kind: "ready" } });
     });
 
-    it("a recheck while the AI still refuses makes one try and waits again, with no new usage event", async () => {
+    it("a recheck while the AI still refuses makes one try and waits again, and a recheck that is refused again records no new usage event", async () => {
       await refused();
       const before = [...live.events];
       expect(await live.act({ kind: "recheck-ai" })).toEqual({ status: "accepted" });

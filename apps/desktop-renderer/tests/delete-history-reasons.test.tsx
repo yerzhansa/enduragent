@@ -41,7 +41,7 @@ const REASONS = [
 const button = () => screen.getByRole("button", { name: "Delete history…" });
 const row = () => screen.getByText("Conversation history").closest("[data-conversation-history]")!;
 
-describe("why Delete history refuses", () => {
+describe("the Settings row and the dialog name the reason", () => {
   let refusal: ConversationHistoryRpcResult["refusal"];
   let shown = true;
   const read = vi.fn(async () => ({

@@ -288,7 +288,7 @@ What the athlete sees:
 
 `seq` in `waitingCards` is where **Review** goes: the entry of the workout card, or `afterSeq` of the Plan Change. For `0` it is the first entry. It is `null` for a card at the end, for Plan creation, which is always at the end, and for an empty conversation.
 
-The sender tells the workout card module when a turn is stored or discarded, before it closes the claim. New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends, by the same rule.
+The sender tells the workout card module when a turn is stored or discarded, before it closes the claim. If that fails, the sender logs the error and closes the claim, so that a card never stops the messages. The card module posts the card later. New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends, by the same rule.
 
 Older messages use today's `getTimelinePage` with the `before` and `around` anchors (FR-036). They are not part of the feed.
 
@@ -468,6 +468,7 @@ The order is: a turn that goes again, then an option, then the oldest waiting me
 | Discard | The items of the claim go. The written part stays in the conversation. | FR-006 |
 | No AI | Items wait. Retry is off. Remove, Discard and Skip work. | `cards-never-block` |
 | Key, credit or model refused before any answer | The claim goes to `waiting`, keeps its turn id, and the hold names the cause. It also does this after Retry, which is new: today a refused Retry needs another Retry. | `check-the-ai-again` |
+| Remove of one message of a refused turn | Only this message goes. The others keep the turn id and wait. When it was the last one, the turn is discarded. | FR-003 |
 | Daily limit, mode "stop" | Checked before the claim. Items wait, and the sender wakes at `opensAt`. | `read-the-limit-again` |
 | Rate limit, lost network, sign-in ended | Stopped, with Retry and Discard (B12). Nothing else starts a reply until then. | `stopped-holds-the-queue`, `stopped-waits-for-retry` |
 
@@ -626,7 +627,7 @@ stateDiagram-v2
 - An open question does not block the sender. The check for an open decision in `chat()` (`coach-agent.ts`) goes for `desktop`.
 - **A typed answer.** `send` carries `seenQuestionId`, the question that was on the screen. If it is still open and nothing answers it yet, the item gets `answersQuestionId`. When the item is claimed, a `decision-answered` record with the new answer kind `message` and the message id is saved before the AI call. It starts no continuation. The message itself is the next turn, so there is one reply. It has no length limit of its own and keeps its files.
 - A message that was sent before the question showed has no `seenQuestionId` or an older one. It goes as a normal message and the question stays open.
-- **An option.** The click adds an `option` item. Its turn is today's continuation (`continueCoachDecision`), started by the sender. No AI: the options are off.
+- **An option.** The click adds an `option` item. When the sender starts it, it saves the `decision-answered` record with the turn id, and the reply is an ordinary turn with no text of the athlete. So Stop, Retry, a refused AI and the spend ledger work as for a message. `continueCoachDecision` stays for the other chats. No AI: the options are off.
 - One question at a time. The question tool refuses while a question is open or its option waits. The reply to an option can ask the next question.
 - The first answer counts. An option click after a typed answer, and the reverse, gets `gone` or becomes a normal message.
 - The model sees the question and then the athlete's message. The question tool call gets a short result, "answered in the next message", so the history stays valid for the provider.

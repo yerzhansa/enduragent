@@ -68,7 +68,7 @@ describe("the start of the coach process with data from the old version", () => 
       "error",
       `json_remove(json_set(${readyCheck}, '$.state', 'error', '$.reason', 'unavailable'), '$.result')`,
     ],
-  ])("the saved check is cleared in its %s state", async (_state, value) => {
+  ])("the saved check is cleared in its busy, error and ready state: %s", async (_state, value) => {
     live = await liveChat("plan-check", {
       prepare: (home) =>
         sql(
@@ -110,7 +110,7 @@ describe("the start of the coach process with data from the old version", () => 
   });
 
   it.each(OLD_DESKTOP_HOMES)(
-    "the old folder %s opens with all its items, and a second start changes nothing",
+    "the old folders open with all their items, and a second start changes nothing: %s",
     async (name) => {
       live = await liveChat(name, { llm: NO_AI });
       const first = await live.state();

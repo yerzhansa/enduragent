@@ -12,6 +12,7 @@ import {
 import { availableParallelism, homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkFacts, FACT_COUNT } from "./facts.ts";
 
 const modelDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "model", "chat");
 const MODULE = "DesktopChat";
@@ -104,19 +105,22 @@ interface TlcRun {
 function parseOptions(argv: readonly string[]): {
   readonly only: string | undefined;
   readonly trace: boolean;
+  readonly facts: boolean;
 } {
   let only: string | undefined;
   let trace = false;
+  let facts = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--only") only = argv[++index];
     else if (argument === "--trace") trace = true;
+    else if (argument === "--facts") facts = true;
     else
       throw new Error(
-        `unknown argument ${argument}; use --only design|faults|<config>|<rule> or --trace`,
+        `unknown argument ${argument}; use --only design|faults|<config>|<rule>, --trace or --facts`,
       );
   }
-  return { only, trace };
+  return { only, trace, facts };
 }
 
 async function tlaTools(): Promise<string> {
@@ -229,8 +233,16 @@ function report(ok: boolean, name: string, expected: string, run: TlcRun): void 
   );
 }
 
+function reportFacts(): void {
+  const changed = checkFacts(FAULTS.map(({ ruleOff }) => ruleOff));
+  for (const line of changed) process.stdout.write(`CHANGED   ${line}\n`);
+  if (changed.length > 0) process.exitCode = 1;
+  else process.stdout.write(`ok        all ${FACT_COUNT} functions are as they were read.\n`);
+}
+
 async function main(): Promise<void> {
-  const { only, trace } = parseOptions(process.argv.slice(2));
+  const { only, trace, facts } = parseOptions(process.argv.slice(2));
+  if (facts) return reportFacts();
   const java = javaBinary();
   const jar = await tlaTools();
   const workDir = mkdtempSync(join(tmpdir(), "desktop-chat-"));
