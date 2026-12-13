@@ -18,7 +18,20 @@ const REPLY: ChatState["reply"] = {
 
 const withFile = (status: "preprocessing" | "ready"): ChatState["composer"] =>
   ({
-    draft: { text: "", attachments: [{ attachmentId: "file", displayName: "ride.fit", status }] },
+    draft: {
+      text: "",
+      attachments: [
+        {
+          attachmentId: "file",
+          displayName: "notes.txt",
+          kind: "document",
+          extension: "txt",
+          byteSize: 1_024,
+          status,
+          preview: { kind: "document", extractedTextChars: 10, visualPageCount: 0 },
+        },
+      ],
+    },
   }) as unknown as ChatState["composer"];
 
 const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message your coach" });

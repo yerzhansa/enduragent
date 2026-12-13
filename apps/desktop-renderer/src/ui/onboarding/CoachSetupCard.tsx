@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactElement } from "react";
 import type { CoachSetupCardView } from "../../onboarding/coach-setup";
 import { repairRequiredCredential } from "../../settings/credential-controller";
 import { useEnduragentStore } from "../../state/store";
-import { CoachCardFrame } from "../chat/coach-card-shell";
+import { CardShell } from "../coach-chat/cards/CardShell";
 import { CredentialSettingsFeedback } from "../settings/CredentialsSection";
 import { SETUP_USAGE_COPY, SETUP_USAGE_LINK_CLASS, USAGE_PRIVACY_HREF } from "../usage/copy";
 import { AiRow } from "./AiRow";
@@ -28,7 +28,6 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
   const repairShown = useEnduragentStore(
     (state) => repairRequiredCredential(state.settings.credentials) !== null,
   );
-  const heading = useRef<HTMLHeadingElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const interacted = useRef(false);
   const focused = useRef(surface.focusSeq);
@@ -39,7 +38,8 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
     if (!interacted.current) return;
     const active = document.activeElement;
     const focusLost = active === null || active === document.body;
-    if (focusLost || container.current?.contains(active) === true) heading.current?.focus();
+    if (focusLost || container.current?.contains(active) === true)
+      document.getElementById(COACH_SETUP_TITLE_ID)?.focus();
   }, [surface.focusSeq]);
 
   const unavailable = props.view.status === "unavailable";
@@ -55,12 +55,11 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
         interacted.current = true;
       }}
     >
-      <CoachCardFrame
-        cardType="setup"
+      <CardShell
+        card="setup"
         eyebrow={say(COACH_SETUP_COPY.eyebrow)}
         title={say(COACH_SETUP_COPY.title)}
         titleId={COACH_SETUP_TITLE_ID}
-        headingRef={heading}
         busy={surface.loading}
       >
         {retryShown ? (
@@ -122,7 +121,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
         </div>
         <SetupImportStatus surface={surface} />
         <SetupErrorAnnouncer surface={surface} />
-      </CoachCardFrame>
+      </CardShell>
     </div>
   );
 }
