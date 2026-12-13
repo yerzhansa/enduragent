@@ -147,7 +147,6 @@ export interface TranscriptDecisionAnsweredRecord {
   readonly answer: CoachDecisionAnswer;
   readonly consequence: string;
   readonly continuationId: string;
-  readonly turnId?: string;
   readonly answeredAt: string;
 }
 

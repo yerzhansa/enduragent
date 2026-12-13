@@ -11,7 +11,7 @@ import {
   UNKNOWN_PROVENANCE,
   type ChatLineage,
 } from "@enduragent/engine";
-import type { TranscriptDecisionRecord } from "@enduragent/core";
+import type { TimelineDecisionRecord } from "./records.js";
 
 export type SessionLine = {
   readonly role: "user" | "assistant" | "system" | "tool";
@@ -130,7 +130,7 @@ function answeredLine(
 }
 
 export function decisionModelLines(
-  record: TranscriptDecisionRecord,
+  record: TimelineDecisionRecord,
   decision: CoachDecisionReadModel | null,
 ): SessionLine[] | null {
   if (record.kind === "decision-requested") {

@@ -43,6 +43,7 @@ import {
   turnAttempts,
   turnEntryId,
   type TimelineContentRecord,
+  type TimelineDecisionRecord,
 } from "./records.js";
 import {
   assertCardRecord,
@@ -234,7 +235,7 @@ export class SqliteConversationStore {
     if (answer.kind === "option" && !current.options.some((o) => o.id === answer.optionId)) {
       throw new TypeError("Decision answer references an unknown option.");
     }
-    const record: TranscriptDecisionRecord = {
+    const record: TimelineDecisionRecord = {
       version: 1,
       kind: "decision-answered",
       chatId: input.chatId,

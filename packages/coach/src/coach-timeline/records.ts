@@ -30,7 +30,8 @@ export interface TimelineBoundaryRecord {
   readonly reason: "explicit-reset" | "stale-reset";
 }
 
-export type TimelineContentRecord = TranscriptTurnRecord | TranscriptDecisionRecord;
+export type TimelineDecisionRecord = TranscriptDecisionRecord & { readonly turnId?: string };
+export type TimelineContentRecord = TranscriptTurnRecord | TimelineDecisionRecord;
 export type TimelineRecord = TimelineContentRecord | TimelineBoundaryRecord;
 
 function isIsoTimestamp(value: string): boolean {
@@ -317,7 +318,7 @@ function unansweredDecision(
 }
 
 export function foldDecision(
-  records: readonly TranscriptDecisionRecord[],
+  records: readonly TimelineDecisionRecord[],
 ): CoachDecisionReadModel | null {
   let decision: CoachDecisionReadModel | null = null;
   let unanswered: CoachDecisionReadModel | null = null;
