@@ -2103,6 +2103,8 @@
       "free": {
         "body": "Start with {{provider}}’s free model now, or add credits for stronger replies.",
         "eyebrow": "Coach AI · {{provider}}",
+        "info": "{{provider}} allows a limited number of free requests a day, and one reply can use several.",
+        "infoTitle": "About {{provider}}’s free model",
         "titleNeverPaid": "Your {{provider}} account has no credits yet",
         "titleRanOut": "Your {{provider}} credits ran out",
         "use": "Use the free model"
