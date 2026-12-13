@@ -6,6 +6,13 @@ import { installMatchMedia } from "./matchmedia";
 
 installDialog();
 
+// jsdom has no ResizeObserver, and the Chat on the main view watches its own size.
+globalThis.ResizeObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
+
 beforeEach(() => {
   installMatchMedia();
 });

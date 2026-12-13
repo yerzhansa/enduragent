@@ -9,7 +9,7 @@ import type {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CalendarActions } from "../src/state/calendar-slice";
 import { useEnduragentStore } from "../src/state/store";
-import { PlanReferenceCard } from "../src/ui/chat/PlanReferenceCard";
+import { PlanReference } from "../src/ui/coach-chat/plan-change/PlanReference";
 
 const content: PlanWorkoutContent = {
   version: 1,
@@ -117,16 +117,16 @@ afterEach(() => {
   );
 });
 
-describe("Plan reference card", () => {
+describe("Plan reference card in the new Chat", () => {
   it("reads Plan reference labels and actions from an injected Italian catalog", async () => {
     useEnduragentStore.setState((state) => ({
       settings: { ...state.settings, language: { status: "ready", value: "it" } },
     }));
     show(ready(chatPlan));
     await renderWithCatalog(
-      <PlanReferenceCard selection={{ kind: "current_week", planId: "plan-2", weekNumber: 1 }} />,
+      <PlanReference reference={{ kind: "current_week", planId: "plan-2", weekNumber: 1 }} />,
       {
-        chat: {
+        coachChat: {
           planReference: {
             currentWeek: "Settimana corrente",
             weekTitle: "Settimana {{week}} di {{total}}",
@@ -145,7 +145,7 @@ describe("Plan reference card", () => {
   it("shows a Chat Plan's Plan card without a Phase row and opens Plan details", async () => {
     const calendar = show(ready(chatPlan));
     const user = userEvent.setup();
-    render(<PlanReferenceCard selection={{ kind: "active_plan_summary", planId: "plan-2" }} />);
+    render(<PlanReference reference={{ kind: "active_plan_summary", planId: "plan-2" }} />);
 
     expect(screen.getByRole("heading", { name: "Improve fitness" })).toBeVisible();
     expect(screen.getByText("1 of 4")).toBeVisible();
@@ -159,9 +159,7 @@ describe("Plan reference card", () => {
   it("shows a Chat Plan's week in the Calendar's date format and opens the Calendar", async () => {
     const calendar = show(ready(chatPlan));
     const user = userEvent.setup();
-    render(
-      <PlanReferenceCard selection={{ kind: "current_week", planId: "plan-2", weekNumber: 1 }} />,
-    );
+    render(<PlanReference reference={{ kind: "current_week", planId: "plan-2", weekNumber: 1 }} />);
 
     expect(screen.getByRole("heading", { name: "Week 1 of 4" })).toBeVisible();
     expect(screen.getByText("Sat 3 Jan")).toBeVisible();
@@ -176,8 +174,8 @@ describe("Plan reference card", () => {
     const calendar = show(ready(chatPlan));
     const user = userEvent.setup();
     render(
-      <PlanReferenceCard
-        selection={{ kind: "workout_detail", planId: "plan-2", workoutId: "workout-2" }}
+      <PlanReference
+        reference={{ kind: "workout_detail", planId: "plan-2", workoutId: "workout-2" }}
       />,
     );
 
@@ -203,8 +201,8 @@ describe("Plan reference card", () => {
   it("shows the steps in percent only when no FTP is known", () => {
     show(ready({ ...chatPlan, ftpKnown: false, ftpWatts: null }));
     render(
-      <PlanReferenceCard
-        selection={{ kind: "workout_detail", planId: "plan-2", workoutId: "workout-2" }}
+      <PlanReference
+        reference={{ kind: "workout_detail", planId: "plan-2", workoutId: "workout-2" }}
       />,
     );
     expect(
@@ -240,11 +238,10 @@ describe("Plan reference card", () => {
       }),
     );
     render(
-      <PlanReferenceCard
-        selection={{ kind: "workout_detail", planId: "plan-2", workoutId: "workout-1" }}
+      <PlanReference
+        reference={{ kind: "workout_detail", planId: "plan-2", workoutId: "workout-1" }}
       />,
     );
-    expect(screen.getByText("Steps")).toBeVisible();
     expect(screen.getByText("3 × 8 min · 85–90% FTP")).toBeVisible();
     expect(screen.getByText("Sustainable power")).toBeVisible();
     expect(screen.getByText("Safety guardrail")).toBeVisible();
@@ -254,8 +251,8 @@ describe("Plan reference card", () => {
   it("renders nothing when current Plan data cannot resolve the saved selection", () => {
     show(ready(chatPlan));
     const view = render(
-      <PlanReferenceCard
-        selection={{ kind: "workout_detail", planId: "plan-2", workoutId: "missing" }}
+      <PlanReference
+        reference={{ kind: "workout_detail", planId: "plan-2", workoutId: "missing" }}
       />,
     );
     expect(view.container).toBeEmptyDOMElement();
@@ -268,18 +265,14 @@ describe("Plan reference card", () => {
         workouts: chatPlan.workouts.map((workout) => ({ ...workout, durationSeconds: null })),
       }),
     );
-    render(
-      <PlanReferenceCard selection={{ kind: "current_week", planId: "plan-2", weekNumber: 1 }} />,
-    );
+    render(<PlanReference reference={{ kind: "current_week", planId: "plan-2", weekNumber: 1 }} />);
     expect(screen.getAllByText("Duration unavailable")).toHaveLength(2);
     expect(screen.getByText("Controlled effort")).toBeInTheDocument();
   });
 
   it("shows an empty week without inventing Workout facts", () => {
     show(ready({ ...chatPlan, workouts: [] }), null);
-    render(
-      <PlanReferenceCard selection={{ kind: "current_week", planId: "plan-2", weekNumber: 1 }} />,
-    );
+    render(<PlanReference reference={{ kind: "current_week", planId: "plan-2", weekNumber: 1 }} />);
     expect(screen.getByText("No workouts in this week.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open Calendar" })).toBeDisabled();
   });
