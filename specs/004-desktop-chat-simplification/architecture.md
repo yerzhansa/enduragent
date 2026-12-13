@@ -744,7 +744,7 @@ The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in th
 | `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
 | `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
 
-So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The total is then 1,622, which is 122 over the limit, and 1,636 with the 14 lines of part E. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
+So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The plan then has 1,490 lines in place of 1,484. With the measured size of part A, the total is 1,622, which is 122 over the limit, and 1,636 with the 14 lines of part E. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
 
 The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,390. This is an estimate.
 
