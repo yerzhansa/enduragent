@@ -203,7 +203,7 @@ export async function desktopChatPorts(path = ":memory:") {
     intervals: unused,
     accountId: unused,
     plans: async () => now.plan,
-    planChangeInReply: unused,
+    planChangeInReply: {} as DesktopChatPorts["planChangeInReply"],
     composer: async () => now.composer,
     attachments: async (messageId) => now.attachments[messageId] ?? [],
     signals,

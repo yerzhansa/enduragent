@@ -22,6 +22,8 @@ export const supportedChangeKinds = [
   "choose-workout",
 ] satisfies Exclude<PlanChangeIntent["kind"], "inverse">[];
 
+export type TranslationReply = Parameters<IntentTranslationPort["translateIntent"]>[3];
+
 export interface ChangeTranslationContext {
   allowedKinds: readonly Exclude<PlanChangeIntent["kind"], "inverse">[];
   eligibleWorkouts: readonly { workoutId: string }[];
@@ -30,6 +32,7 @@ export interface ChangeTranslationContext {
   today: string;
   language?: string;
   athleteNotes?: Parameters<IntentTranslationPort["translateIntent"]>[2]["athleteNotes"];
+  reply?: TranslationReply;
 }
 
 const ATHLETE_NOTES_EXPECTATION =
@@ -120,16 +123,21 @@ export async function translateChangeRequest(
     const references = translationReferences(context);
     const athleteNotes = context.athleteNotes ?? [];
     const result = schema.safeParse(
-      await context.translator.translateIntent(text, schema, {
-        ...references,
-        field: "change",
-        today: context.today,
-        ...(context.language === undefined ? {} : { language: context.language }),
-        ...(athleteNotes.length === 0 ? {} : { athleteNotes }),
-        expectations:
-          "Check one supported Plan change. Ask when the request is unclear, unsupported, or contains multiple changes. Skip when the athlete wants to cancel the request. Return understood only with one complete allowed intent. Do not guess missing amounts or dates. Choose only eligible candidate and event tokens supplied by the host. A new FTP is never a Plan change: ask, and say the FTP lives in intervals.icu, where the athlete sets it under Settings → Ride → FTP and the app reads it at the next sync, and that the coach's proposed FTP is under FTP history on Activity review, where Use sets it in intervals.icu after a confirm." +
-          (athleteNotes.length === 0 ? "" : ATHLETE_NOTES_EXPECTATION),
-      }),
+      await context.translator.translateIntent(
+        text,
+        schema,
+        {
+          ...references,
+          field: "change",
+          today: context.today,
+          ...(context.language === undefined ? {} : { language: context.language }),
+          ...(athleteNotes.length === 0 ? {} : { athleteNotes }),
+          expectations:
+            "Check one supported Plan change. Ask when the request is unclear, unsupported, or contains multiple changes. Skip when the athlete wants to cancel the request. Return understood only with one complete allowed intent. Do not guess missing amounts or dates. Choose only eligible candidate and event tokens supplied by the host. A new FTP is never a Plan change: ask, and say the FTP lives in intervals.icu, where the athlete sets it under Settings → Ride → FTP and the app reads it at the next sync, and that the coach's proposed FTP is under FTP history on Activity review, where Use sets it in intervals.icu after a confirm." +
+            (athleteNotes.length === 0 ? "" : ATHLETE_NOTES_EXPECTATION),
+        },
+        context.reply,
+      ),
     );
     if (!result.success) return null;
     if (result.data.outcome !== "understood") return result.data;
@@ -150,6 +158,7 @@ export async function translateChangeRequest(
     }
     return result.data;
   } catch {
+    context.reply?.signal.throwIfAborted();
     return null;
   }
 }

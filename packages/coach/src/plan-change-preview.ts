@@ -41,7 +41,11 @@ import {
 import { dayStartInTZ, type PlanFtpAdapter } from "@enduragent/engine/sport";
 import { z } from "zod";
 import type { IntentTranslationPort } from "@enduragent/engine";
-import { changeTranslationFacts, translateChangeRequest } from "./plan-change-translator.js";
+import {
+  changeTranslationFacts,
+  translateChangeRequest,
+  type TranslationReply,
+} from "./plan-change-translator.js";
 import { eventTitles, titles } from "./plan-change-titles.js";
 import type { ReproposeRequest } from "./plan-change-kept-edits.js";
 
@@ -128,6 +132,17 @@ async function eventNeedsSource(
       (event) => event.id === intent.eventId && event.source.kind === "synced",
     ),
   );
+}
+
+export function insideTransaction(store: SqlStore & Pick<MigratorStore, "transaction">) {
+  return {
+    exec: store.exec.bind(store),
+    get: store.get.bind(store),
+    all: store.all.bind(store),
+    run: store.run.bind(store),
+    close: store.close.bind(store),
+    transaction: <T>(run: () => Promise<T>): Promise<T> => run(),
+  };
 }
 
 export interface PlanChangePreviewInput {
@@ -438,12 +453,14 @@ export function createPlanChangePreview(input: PlanChangePreviewInput) {
     expectedChangeSequence,
     text,
     translator,
+    reply,
   }: {
     planId: string;
     expectedVersion: number;
     expectedChangeSequence: number;
     text: string;
     translator?: IntentTranslationPort;
+    reply?: TranslationReply;
   }) => {
     const current = await repository.readUndoContext(planId);
     if (current === null) throw new PlanCreationStoreError("stale-version");
@@ -470,8 +487,11 @@ export function createPlanChangePreview(input: PlanChangePreviewInput) {
       eligibleWorkouts: (choice?.eligible ?? []).map(({ workoutId }) => ({ workoutId })),
       supportingEvents: draft.supportingEvents.map(({ id }) => ({ id })),
       translator,
+      reply,
       ...(await changeTranslationFacts(input.store, planId, today, language)),
     });
   };
-  return { sha256, repository, stamp, admit, previewIntent, translate };
+  return { store: input.store, sha256, repository, stamp, admit, previewIntent, translate };
 }
+
+export type PlanChangePreview = ReturnType<typeof createPlanChangePreview>;

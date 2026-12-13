@@ -128,6 +128,7 @@ import {
 import { isIntervalsCredentialUsable } from "./intervals-credential-usable.js";
 import { createCoachEngineAdapter } from "./coach-engine-adapter.js";
 import { createPlanChangeOperations } from "./plan-change-operations.js";
+import { createPlanChangePreview } from "./plan-change-preview.js";
 import { createPlanChangeEventSourceReader } from "./plan-change-event-source-reader.js";
 import {
   composePlanCreation,
@@ -1492,22 +1493,23 @@ export async function createLocalCoachComposition(
       readLatest: () => readReferenceState(input.home.root).latest,
       refreshIntervals: () => coachOperations.sync({}).then(() => undefined),
     });
-    const planChangesWith = (translator: IntentTranslationPort) =>
-      createPlanChangeOperations({
-        language: (text) => planningLanguage(text),
-        translator,
-        ftp,
-        eventSources,
-        logger,
-        store: input.context.store,
-        identity: planningIdentity,
-        crypto: globalThis.crypto,
-        todayDateKey: planningDateKey,
-        timezone: () => planningTimezone,
-        now,
-        calendarConnected: async () => intervalsConfigured(),
-      });
-    const planChangeOperations = planChangesWith(reconfigurable.intentTranslator);
+    const planChangeInput = {
+      language: (text: string) => planningLanguage(text),
+      ftp,
+      eventSources,
+      logger,
+      store: input.context.store,
+      identity: planningIdentity,
+      crypto: globalThis.crypto,
+      todayDateKey: planningDateKey,
+      timezone: () => planningTimezone,
+      now,
+      calendarConnected: async () => intervalsConfigured(),
+    };
+    const planChangeOperations = createPlanChangeOperations({
+      ...planChangeInput,
+      translator: reconfigurable.intentTranslator,
+    });
     await planChangeOperations.ready();
     const intervalsClient = () => {
       const intervals = approvedConfig().intervals;
@@ -1626,12 +1628,7 @@ export async function createLocalCoachComposition(
                 intervals: intervalsClient,
                 accountId: () => approvedConfig().intervals.athleteId,
                 plans: () => planCreationOperations["plan.list"]({}),
-                planChangeInReply: planChangesWith({
-                  translateIntent: async (...request) =>
-                    (await reconfigurable
-                      .current()
-                      .intentTranslator?.translateIntent(...request)) ?? null,
-                })["plan_change.preview"],
+                planChangeInReply: createPlanChangePreview(planChangeInput),
                 composer: (signal) => attachmentComposerOperations.read("desktop", signal),
                 attachments: (id) => attachmentsOfMessage(attachmentRepository, id),
                 signals: newChat.signals,

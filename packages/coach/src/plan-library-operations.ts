@@ -36,6 +36,7 @@ import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
 import { projectPendingChangeCheck } from "./plan-change-operations.js";
 import {
+  insideTransaction,
   readPlanChangesPaused,
   projectTodayChoice,
   readClosedPlanOccupiesToday,
@@ -144,14 +145,7 @@ export function createPlanLibraryOperations(input: {
       const legacy = await legacyPlan();
       const sources = intervalsConfigured() ? await input.eventSources.read() : [];
       return input.store.transaction(async () => {
-        const transactionStore = {
-          exec: (sql: string) => input.store.exec(sql),
-          get: input.store.get.bind(input.store),
-          all: input.store.all.bind(input.store),
-          run: input.store.run.bind(input.store),
-          close: () => input.store.close(),
-          transaction: async <T>(run: () => Promise<T>): Promise<T> => run(),
-        };
+        const transactionStore = insideTransaction(input.store);
         await createPlanLifecycleRepository(transactionStore, {
           newId: () => input.identity.newUlid(),
         }).completeExpired({ todayDateKey: todayDateKey(), nowMs: now() });
