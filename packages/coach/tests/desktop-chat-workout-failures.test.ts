@@ -121,9 +121,10 @@ describe("a workout is never written without a press, never twice, and never to 
     await chat.reply("turn-1", [ride()]);
     chat.calendar.nextWrites("never-arrives");
     await chat.press("send");
+    const seen = await chat.view();
     chat.calendar.looks.length = 0;
     chat.calendar.now.account = SECOND_ACCOUNT;
-    await chat.press("check-again");
+    expect(await chat.press("check-again", seen)).toEqual(ACCEPTED);
     expect(chat.calendar.looks).toEqual([]);
     expect(chat.calendar.tried).toHaveLength(1);
     expect(await stateOf()).toEqual({ kind: "expired", cause: "account-changed" });

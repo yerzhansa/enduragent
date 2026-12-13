@@ -594,7 +594,6 @@ export async function openDesktopWorkoutSet(
         const postedAtMs = current()?.card?.postedAtMs;
         return postedAtMs !== undefined && postedAtMs < beforeMs;
       };
-      if (busy && inRange()) return "sending";
       return serial(async () => {
         if (!inRange()) return "closed";
         if (busy) return "sending";

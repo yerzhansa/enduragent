@@ -150,6 +150,17 @@ describe("the workout card in the desktop Chat", () => {
       },
     );
 
+    it("a result that could not be saved comes at the next start", async () => {
+      await chat.reply("turn-1", [ride()]);
+      const { cards } = chat.ports();
+      Object.assign(chat.ports(), { cards: { ...cards, resolve: async () => undefined } });
+      await chat.press("send");
+      expect(await chat.entries()).toEqual(IN_ORDER);
+      chat.restart();
+      expect(await chat.card().view()).toBeNull();
+      await expect.poll(() => chat.entries()).toEqual([...IN_ORDER, "workout-sent"]);
+    });
+
     it("a result that was not posted before the next card still comes", async () => {
       await chat.prepared("turn-1", complete(ride()));
       chat.stopTurn("turn-1");
