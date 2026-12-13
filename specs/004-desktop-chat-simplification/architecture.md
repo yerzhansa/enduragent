@@ -806,23 +806,19 @@ The parts, their order, their files and their tests are in [plan.md](plan.md#bui
 
 ## 12. What the model proves, and what tests must add
 
-The model has the rules above in one state machine, from a start with old data, with a quit or crash at any point. It extends the ADR-0096 model. Its [`SKILL.md`](../../verification/models/verify-desktop-chat/SKILL.md) has one table: each property, the spec rule that it checks, and the design rules that were taken out to show that it can break. A property that is not in that table is not checked.
+The model has the rules above in three small state machines, from a start with old data, with a quit or crash at any point: `ChatQueue` for messages, replies and Coach Questions, `ChatWorkout` for the workout card, and `ChatFeed` for the window feed, Plan Changes, the Draft Plan and Delete history. Each one has the parts of the others that it reads in a short form, and the model that owns a part proves that it moves only as the short form allows. `ChatWorkout` extends the ADR-0096 model. The [`SKILL.md`](../../verification/models/verify-desktop-chat/SKILL.md) has one table: each property, its model, the spec rule that it checks, and the design rules that were taken out to show that it can break. A property that is not in that table is not checked.
 
 Two reviews found mistakes that earlier versions of the model hid: the app noticed every fix of the AI, the account could not change while a set was being sent, one **Remove** took out a whole refused turn, and a message that vanished passed every check. All of these can now happen in the model, and the design has a rule for each.
 
-Results with no rule taken out, TLC 1.7.4:
+Results with no rule taken out, TLC 1.7.4, with what must always be true, what must be true of every step and what must happen in the end:
 
 ```text
-DesktopChatQuestions.cfg: no violation; 690268496 states generated, 78043557 distinct, depth 43
-DesktopChatProgress.cfg: no violation; 38638443 states generated, 4968861 distinct, depth 34
-DesktopChatCardProgress.cfg: no violation; 34505914 states generated, 4502170 distinct, depth 31
-DesktopChatMixedProgress.cfg: no violation; 1015734 states generated, 158568 distinct, depth 29
-ReplySaving.cfg: no violation; 10212 states generated, 3598 distinct, depth 26
-DesktopChat.cfg: not finished yet
+ChatQueue: no violation; 17282754 states generated, 2718767 distinct, depth 40, 204 s
+ChatWorkout: no violation; 197651 states generated, 34821 distinct, depth 24, 1 s
+ChatFeed: no violation; 490186 states generated, 61644 distinct, depth 21, 2 s
+ReplySaving: no violation; 10212 states generated, 3598 distinct, depth 26, 1 s
 ```
 
-The three with "Progress" in the name check what must happen in the end, so they have smaller bounds. `ReplySaving.cfg` is a small model of its own, for a finished reply that cannot be saved.
-
-Then each of the 64 rules was taken out alone, and each time the property in the table broke.
+Then one rule at a time was taken out, in 73 runs, and each time the property in the table broke. The whole run takes about 5 minutes. An earlier single model of the whole Chat did not finish in hours. It was removed when the three small models covered every one of its properties and planted faults.
 
 Tests must cover what the model leaves out: the text box (FR-001), how fast the app sees that the AI works again, the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. A live duplicate check tests both cases before part D is merged ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
