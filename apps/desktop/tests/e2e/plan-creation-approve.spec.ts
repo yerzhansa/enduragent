@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { draftCard, launchFlow, startCreation, stepCard } from "../helpers/plan-creation-flow.js";
+import { draftCard, stepCard } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 test("takes a synced race to Weeks 1 and 2 on intervals.icu through the Calendar's Approve", async ({
   playwright,
 }, testInfo) => {
   test.setTimeout(150_000);
-  const scenario = await launchFlow(
+  const scenario = await launchNewChatFlow(
     playwright,
     testInfo,
     async (backend) => {
@@ -23,7 +24,7 @@ test("takes a synced race to Weeks 1 and 2 on intervals.icu through the Calendar
   );
   try {
     const { page, backend, calendar } = scenario;
-    await startCreation(page);
+    await startCreationFromCalendar(page);
     await backend.seedUsualWeekHistory();
 
     await stepCard(page, "goal")
@@ -33,7 +34,7 @@ test("takes a synced race to Weeks 1 and 2 on intervals.icu through the Calendar
     await stepCard(page, "week").getByRole("button", { name: "Looks right", exact: true }).click();
     await stepCard(page, "limits").getByRole("button", { name: "Skip", exact: true }).click();
     const draft = draftCard(page);
-    await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
+    await expect(draft.getByRole("heading", { level: 3 })).toHaveText(
       "8 weeks to Valley Gran Fondo",
     );
     await expect(draft).toContainText("Weeks 1 and 2 go to intervals.icu after you approve them.");

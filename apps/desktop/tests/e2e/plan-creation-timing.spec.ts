@@ -4,11 +4,10 @@ import {
   acceptHistoryWeek,
   activate,
   draftCard,
-  launchFlow,
   skipLimits,
-  startCreation,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 const BUDGET_MS = 30_000;
 
@@ -16,7 +15,7 @@ test("takes an athlete with intervals.icu history from opening Plan creation to 
   playwright,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+  const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
     await backend.syncFtp();
     await backend.landIcuEstimates([19980104], 276);
     backend.setSyncedEventCandidate({
@@ -29,7 +28,7 @@ test("takes an athlete with intervals.icu history from opening Plan creation to 
   try {
     const { page, backend } = scenario;
     const opened = performance.now();
-    await startCreation(page);
+    await startCreationFromCalendar(page);
     const seeding = performance.now();
     await backend.seedUsualWeekHistory();
     const seeded = performance.now() - seeding;

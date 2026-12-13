@@ -6,12 +6,11 @@ import {
   coachPage,
   draftCard,
   draftChip,
-  launchFlow,
   pickFocus,
   skipLimits,
-  startCreation,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 const CHANGED =
   "This Draft changed since you last saw it, for example after a sync. Check it, then activate again.";
@@ -20,13 +19,13 @@ test("shows the rebuilt Draft with one line when a sync changes it before Activa
   playwright,
 }, testInfo) => {
   test.setTimeout(150_000);
-  const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+  const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
     await backend.syncFtp();
     await backend.landIcuEstimates([19980104], 276);
   });
   try {
     const { page, backend } = scenario;
-    await startCreation(page);
+    await startCreationFromCalendar(page);
     await backend.seedUsualWeekHistory();
     await pickFocus(page, "Raise FTP");
     await acceptHistoryWeek(page);
@@ -62,7 +61,7 @@ test("rebuilds the Draft on a picked race's new date when intervals.icu moves th
   playwright,
 }, testInfo) => {
   test.setTimeout(150_000);
-  const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+  const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
     backend.setSyncedEventCandidate({
       id: 41,
       name: "Valley Gran Fondo",
@@ -72,7 +71,7 @@ test("rebuilds the Draft on a picked race's new date when intervals.icu moves th
   });
   try {
     const { page, backend } = scenario;
-    await startCreation(page);
+    await startCreationFromCalendar(page);
     await backend.seedUsualWeekHistory();
     await stepCard(page, "goal")
       .getByRole("radiogroup", { name: "Races" })
