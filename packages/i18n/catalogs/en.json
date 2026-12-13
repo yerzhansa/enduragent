@@ -1489,6 +1489,7 @@
       "settings": "Open Settings",
       "tooBig": "This file is too big to add.",
       "unsupported": "This file type isn’t supported",
+      "workoutDetail": "Send asks the coach to analyze it.",
       "workoutOption": "{{title}} · {{duration}}"
     },
     "card": {

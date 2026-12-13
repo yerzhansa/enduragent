@@ -1315,6 +1315,7 @@ export type CatalogKey =
   | "coachChat.attachment.settings"
   | "coachChat.attachment.tooBig"
   | "coachChat.attachment.unsupported"
+  | "coachChat.attachment.workoutDetail"
   | "coachChat.attachment.workoutOption"
   | "coachChat.card.answerFailed"
   | "coachChat.card.dayWorkout"

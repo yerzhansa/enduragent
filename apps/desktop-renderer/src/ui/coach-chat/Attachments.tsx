@@ -160,46 +160,53 @@ function WorkoutPick(props: { readonly file: Ready }): ReactElement | null {
   if (file.preview.kind !== "workout") return null;
   const { workouts, selectedWorkoutId } = file.preview;
   return (
-    <fieldset className="m-0 mr-3 mb-1 ml-13 grid gap-0.5 rounded-ctl border border-line p-1">
-      <legend className="sr-only">{text.say("coachChat.attachment.selectWorkout")}</legend>
-      {workouts.map((workout) => {
-        const picked = workout.workoutId === selectedWorkoutId;
-        return (
-          <button
-            key={workout.workoutId}
-            type="button"
-            aria-pressed={picked}
-            onClick={() =>
-              void actions?.ask(`file:${file.attachmentId}`, (client) =>
-                client.call("selectChatAttachmentWorkout", {
-                  chatId: "desktop",
-                  attachmentId: file.attachmentId,
-                  workoutId: workout.workoutId,
-                }),
-              )
-            }
-            className={cn(
-              "flex min-h-8 items-center gap-2 rounded-chip px-2 text-left text-sm wrap-anywhere transition-colors hover:bg-sunk focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none",
-              picked && "bg-brand-soft",
-            )}
-          >
-            <span
-              aria-hidden="true"
+    <>
+      <fieldset className="m-0 mr-3 mb-1 ml-13 grid gap-0.5 rounded-ctl border border-line p-1">
+        <legend className="sr-only">{text.say("coachChat.attachment.selectWorkout")}</legend>
+        {workouts.map((workout) => {
+          const picked = workout.workoutId === selectedWorkoutId;
+          return (
+            <button
+              key={workout.workoutId}
+              type="button"
+              aria-pressed={picked}
+              onClick={() =>
+                void actions?.ask(`file:${file.attachmentId}`, (client) =>
+                  client.call("selectChatAttachmentWorkout", {
+                    chatId: "desktop",
+                    attachmentId: file.attachmentId,
+                    workoutId: workout.workoutId,
+                  }),
+                )
+              }
               className={cn(
-                "grid size-3.5 shrink-0 place-items-center rounded-full border",
-                picked ? "border-brand" : "border-ink-3",
+                "flex min-h-8 items-center gap-2 rounded-chip px-2 text-left text-sm wrap-anywhere transition-colors hover:bg-sunk focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none",
+                picked && "bg-brand-soft",
               )}
             >
-              {picked ? <span className="size-1.5 rounded-full bg-brand" /> : null}
-            </span>
-            {text.say("coachChat.attachment.workoutOption", {
-              title: workout.title,
-              duration: text.duration(workout.durationSeconds),
-            })}
-          </button>
-        );
-      })}
-    </fieldset>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "grid size-3.5 shrink-0 place-items-center rounded-full border",
+                  picked ? "border-brand" : "border-ink-3",
+                )}
+              >
+                {picked ? <span className="size-1.5 rounded-full bg-brand" /> : null}
+              </span>
+              {text.say("coachChat.attachment.workoutOption", {
+                title: workout.title,
+                duration: text.duration(workout.durationSeconds),
+              })}
+            </button>
+          );
+        })}
+      </fieldset>
+      {selectedWorkoutId === null ? null : (
+        <p className="m-0 mr-3 mb-1 ml-13 text-xs text-ink-2">
+          {text.say("coachChat.attachment.workoutDetail")}
+        </p>
+      )}
+    </>
   );
 }
 
