@@ -18,11 +18,13 @@ import { addDays } from "../../calendar/dates";
 import {
   chatRows,
   dateKeyOf,
+  keepRows,
   PLAN_CREATION_ROW,
   rowOfCard,
   rowSource,
   type ChatRow,
   type ChatWeek,
+  type ShownRows,
 } from "../../coach-chat/rows";
 import { rendererPlatformProjection } from "../../platform-copy";
 import { coachSetup } from "../../state/onboarding-slice";
@@ -31,7 +33,7 @@ import { useCalendarText } from "../calendar/calendar-text";
 import { FloatingPillButton, TimelineDivider, TimelineStatus } from "../kit-next/timeline";
 import { CoachSetupReceipt } from "../onboarding/CoachSetupTimeline";
 import { usePlanDate } from "../plan-date";
-import { Entry, NextMessage, TurnRow } from "./Messages";
+import { Entry, Exchange, savedExchange } from "./Messages";
 import { FlowCard } from "./plan-creation/FlowCard";
 import { PlanChangeCard } from "./plan-change/PlanChangeCard";
 import { keepScroll, type ConversationScroll } from "./scroll";
@@ -92,17 +94,16 @@ function RowContent({ row }: { readonly row: ChatRow }): ReactElement | null {
     case "day":
       return <DayDivider day={row.day} />;
     case "entry":
-      return row.item.entry.kind === "turn" ? (
-        <TurnRow turn={row.item.entry} live={null} />
-      ) : (
+      return savedExchange(row.item) === null ? (
         <Entry item={row.item} />
+      ) : (
+        <Exchange item={row.item} live={null} />
       );
     case "stopped":
-      return <TurnRow turn={row.turn} live="stopped" />;
     case "reply":
-      return <TurnRow turn={null} live="reply" />;
+      return <Exchange item={row.item} live={row.kind} />;
     case "waiting":
-      return <NextMessage />;
+      return <Exchange item={null} live="waiting" />;
     case "workout":
       return <WorkoutCard />;
     case "plan-change":
@@ -114,12 +115,12 @@ function RowContent({ row }: { readonly row: ChatRow }): ReactElement | null {
 
 const ROW = "grid min-w-0 gap-7 not-empty:pt-7";
 
-const Rows = memo(function Rows(props: { readonly rows: readonly ChatRow[] }): ReactElement {
+const Rows = memo(function Rows({ rows, keys }: ShownRows): ReactElement {
   return (
     <>
-      {props.rows.map((row) => (
+      {rows.map((row, index) => (
         <div
-          key={row.key}
+          key={keys[index]}
           data-row={row.key}
           data-divider={row.kind === "week" || row.kind === "day" ? "" : undefined}
           className={ROW}
@@ -229,13 +230,18 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
   const [jump, setJump] = useState(false);
   const source = useEnduragentStore(useShallow((state) => rowSource(state.coachChat)));
   const receipts = useEnduragentStore((state) => coachSetup(state).receipts);
-  const rows = useMemo(
+  const kept = useRef<ReadonlyMap<string, string>>(new Map());
+  const shown = useMemo(
     () =>
-      source === null
-        ? NO_ROWS
-        : chatRows(source, rendererPlatformProjection().firstDayOfWeek, receipts),
+      keepRows(
+        source === null
+          ? NO_ROWS
+          : chatRows(source, rendererPlatformProjection().firstDayOfWeek, receipts),
+        kept.current,
+      ),
     [source, receipts],
   );
+  const { rows } = shown;
   const anythingSent = rows.some(({ kind }) => kind !== "setup");
 
   useEffect(() => {
@@ -258,6 +264,10 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
 
   const rowNamed = (name: string): Element | null =>
     content.current?.querySelector(`[data-row="${CSS.escape(name)}"]`) ?? null;
+
+  useEffect(() => {
+    kept.current = shown.names;
+  }, [shown]);
 
   useEffect(() => {
     const before = shownRows.current;
@@ -321,7 +331,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
             ) : (
               <>
                 <Top firstDay={source.items[0]?.localDay} />
-                <Rows rows={rows} />
+                <Rows {...shown} />
                 <div data-row={PLAN_CREATION_ROW} className={ROW}>
                   <FlowCard />
                 </div>

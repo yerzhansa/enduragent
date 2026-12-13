@@ -212,6 +212,30 @@ describe("the feed of the desktop Chat", () => {
     expect(order).toEqual([stored, `place ${stored}`, next]);
   });
 
+  it("sends a stored turn before the end of its reply, also when a reply change already waits", async () => {
+    const window = open();
+    await settle();
+    h.now.reply = REPLY;
+    signal("reply");
+    await settle();
+    window.events.length = 0;
+    signal("rest");
+    h.now.reply = { ...REPLY, text: "Ride easy" };
+    signal("reply");
+    const stored = await h.turn("turn-1", "1998-03-03T09:00:00Z");
+    h.now.reply = null;
+    signal("reply");
+    await settle();
+    const order = changesOf(window.events).flatMap((sent) =>
+      sent.kind === "items"
+        ? sent.upsert.map(({ seq }) => `items ${seq}`)
+        : sent.kind === "reply" && sent.reply === null
+          ? ["reply ended"]
+          : [],
+    );
+    expect(order).toEqual([`items ${stored}`, "reply ended"]);
+  });
+
   it("sends a stopped attempt again as retried when its turn is stored", async () => {
     const stopped = await h.turn("turn-1", "1998-03-03T09:00:00Z", "turn-interrupted");
     const window = open();

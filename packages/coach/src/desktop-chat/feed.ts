@@ -66,7 +66,10 @@ function openWatch(
   const hold = (part: ChatPart) => {
     if (part.kind === "items") held.push(part);
     const kind = part.kind === "items" ? "rest" : part.kind;
-    if (!held.some((waiting) => waiting.kind === kind)) held.push({ kind });
+    const index = held.findIndex((waiting) => waiting.kind === kind);
+    if (kind === "reply" && index !== -1) held.splice(index, 1);
+    else if (index !== -1) return;
+    held.push({ kind });
   };
 
   const show = (event: ChatWatchEvent, state: ChatState) => {

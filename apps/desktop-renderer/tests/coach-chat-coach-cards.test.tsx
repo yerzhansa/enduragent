@@ -3,7 +3,7 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEnduragentStore } from "../src/state/store";
-import { Entry } from "../src/ui/coach-chat/Messages";
+import { Entry, Exchange, savedExchange } from "../src/ui/coach-chat/Messages";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 
@@ -110,7 +110,9 @@ describe("Coach cards in the new Chat", () => {
 
   const show = async (item: TimelinePageItem, values: Partial<ChatState> = {}) => {
     await act(() => chat.show(chatState({ items: [item], ...values })));
-    return renderLocalized(<Entry item={item} />);
+    return renderLocalized(
+      savedExchange(item) === null ? <Entry item={item} /> : <Exchange item={item} live={null} />,
+    );
   };
 
   it("every card that asks uses one style with the main action first", async () => {

@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { createNewChatFeed, readyFile } from "../helpers/new-chat-feed.js";
-import { newChatPage } from "../helpers/new-chat-page.js";
+import { newChatPage, watchAdded } from "../helpers/new-chat-page.js";
 import { openFakeCoachChat } from "../helpers/hidden-chat-app.js";
 import { realCoachAppTest, type StubReply } from "../helpers/real-coach-app.js";
 
@@ -77,6 +77,21 @@ test("a message shows once while the Coach works on it", async ({ app }) => {
     () => (globalThis as unknown as { most: { messages: number } }).most.messages,
   );
   expect(most).toBe(1);
+});
+
+test("a sent message is added to the log once while the Coach replies (WCAG 4.1.3)", async ({
+  app,
+}) => {
+  await app.onboard();
+  const chat = newChatPage(app.page);
+  const finish = holdTheFirstReply();
+  const added = await watchAdded(app.page, FIRST);
+  await chat.say(FIRST);
+  await expect(chat.coachMessages).toContainText(WRITTEN);
+  finish();
+  await expect(chat.coachMessages).toContainText(REST.trim());
+  await expect(chat.log.locator("[data-chat-reply]")).toHaveCount(0);
+  expect(await added()).toBe(1);
 });
 
 test("a finished reply keeps the message, a selection in it and the focus on a link (FR-028)", async ({

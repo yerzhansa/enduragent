@@ -93,6 +93,26 @@ describe("the order of the conversation", () => {
     expect(keysOf({ items: [turnItem(1), asks] })).toEqual(["turn:turn-1", "entry:2"]);
   });
 
+  it("the AI setup line stands where its time puts it, above or below the messages (FR-028)", () => {
+    const at = (time: string) => ({
+      kind: "ai" as const,
+      provider: "DeepSeek",
+      occurredAtMs: Date.parse(time),
+      state: "connected" as const,
+    });
+    const source = rowSource({
+      ...EMPTY_CHAT,
+      link: "open",
+      state: chatState({ items: [turnItem(1), turnItem(2)] }),
+    });
+    const keys = (time: string) =>
+      chatRows(source!, MONDAY, [at(time)])
+        .filter(({ kind }) => kind !== "week" && kind !== "day")
+        .map(({ key }) => key);
+    expect(keys("2031-05-14T07:00:00.000Z")).toEqual(["setup:ai", "turn:turn-1", "turn:turn-2"]);
+    expect(keys("2031-05-14T09:00:00.000Z")).toEqual(["turn:turn-1", "turn:turn-2", "setup:ai"]);
+  });
+
   it("a day and a week start once, and a new day starts with the first message of it", () => {
     const yesterday = { ...turnItem(1), localDay: "2031-05-11" };
     const waiting: ChatState["waiting"] = [
@@ -244,6 +264,115 @@ describe("the window", () => {
     expect(within(log).getByText(/^Today/u)).toBe(today);
     expect(document.activeElement).toBe(link);
     expect(added).toEqual([]);
+  });
+
+  const watchLog = () => {
+    const log = screen.getByRole("log");
+    const added: string[] = [];
+    const watcher = new MutationObserver((records) => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes) added.push(node.textContent ?? "");
+    });
+    watcher.observe(log, { childList: true, subtree: true });
+    return {
+      added: () => {
+        for (const { addedNodes } of watcher.takeRecords())
+          for (const node of addedNodes) added.push(node.textContent ?? "");
+        return added;
+      },
+    };
+  };
+  const asked = () => within(screen.getByRole("log")).getByText("How far?");
+  const waitsAgain: ChatState["waiting"] = [
+    {
+      kind: "message",
+      submissionId: "one",
+      text: "How far?",
+      attachments: [],
+      answersQuestionId: null,
+    },
+  ];
+  const savedReply = (seq: number, values: object = {}): TimelinePageItem => {
+    const item = turnItem(seq, { athleteText: "How far?", coachText: "Two hours." });
+    return {
+      ...item,
+      entry: { ...item.entry, turnId: REPLY.turnId, ...values } as TimelinePageItem["entry"],
+    };
+  };
+
+  it("a sent message stays the same message while the Coach replies and when the reply is saved (WCAG 4.1.3)", async () => {
+    await show({ items: [turnItem(1)], waiting: waitsAgain });
+    const message = asked();
+    const log = watchLog();
+    await show({ items: [turnItem(1)], reply: REPLY });
+    expect(asked()).toBe(message);
+    await show({ items: [turnItem(1), savedReply(2)] });
+    expect(asked()).toBe(message);
+    expect(log.added().filter((text) => text.includes("How far?"))).toEqual([]);
+  });
+
+  it("Retry keeps the message and its day in place and takes the stopped part away (FR-006)", async () => {
+    const interrupted = savedReply(2, { coachText: "Partly", delivery: "interrupted" });
+    await show({ items: [turnItem(1), interrupted], stopped: STOPPED });
+    const message = asked();
+    const today = within(screen.getByRole("log")).getByText(/^Today/u);
+    const log = watchLog();
+    await show({ items: [turnItem(1), interrupted], waiting: waitsAgain });
+    expect(asked()).toBe(message);
+    expect(screen.getByRole("log").textContent).not.toContain("Partly");
+    expect(screen.getByRole("log").textContent).toContain("Sent");
+    await show({ items: [turnItem(1), interrupted], reply: REPLY });
+    expect(asked()).toBe(message);
+    const retried = savedReply(2, { coachText: "Partly", delivery: "retried" });
+    await show({ items: [turnItem(1), retried, savedReply(3)] });
+    expect(asked()).toBe(message);
+    expect(within(screen.getByRole("log")).getByText(/^Today/u)).toBe(today);
+    expect(log.added().filter((text) => /How far\?|Today|Partly/u.test(text))).toEqual([]);
+  });
+
+  it("a reply that asks a question keeps the message in place when the question shows", async () => {
+    const asks = {
+      seq: 2,
+      localDay: "2031-05-14",
+      entry: {
+        kind: "decision-requested",
+        recordedAt: "2031-05-14T08:01:00.000Z",
+        athleteText: "How far?",
+        decision: {
+          status: "unanswered",
+          decisionId: "q1",
+          chatId: "desktop",
+          messageId: "one",
+          question: "Which ride?",
+          options: [
+            {
+              id: "a",
+              label: "Long",
+              description: "Long.",
+              recommended: true,
+              consequence: "Long.",
+            },
+            {
+              id: "b",
+              label: "Short",
+              description: "Short.",
+              recommended: false,
+              consequence: "Short.",
+            },
+          ],
+        },
+      },
+    } as TimelinePageItem;
+    await show({ items: [turnItem(1), asks], reply: REPLY });
+    const message = asked();
+    const log = watchLog();
+    await show({
+      items: [turnItem(1), asks],
+      question: { questionId: "q1", entrySeq: 2, answer: "open", optionId: null },
+    });
+    expect(screen.getByRole("region", { name: "Which ride?" })).toBeTruthy();
+    expect(asked()).toBe(message);
+    expect(log.added().filter((text) => text.includes("How far?"))).toEqual([]);
   });
 
   it("an ended sign-in with a provider that is not read yet shows no sentence with a gap", async () => {
