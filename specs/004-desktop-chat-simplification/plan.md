@@ -226,7 +226,7 @@ Part M starts as soon as the agents' work of part L is done. That is every task 
 - Release 2 has its own epic branch, `epic/desktop-calendar-workouts`. It is cut from `epic/desktop-chat-simplification`. Parts M, N and O branch from it and merge into it.
 - Its umbrella pull request is a draft from the start. Its base is `epic/desktop-chat-simplification`, so it shows only the changes of Release 2, and the CI runs.
 - A fix to Release 1 goes to the Release 1 branch first. The coordinator then merges that branch into the Release 2 branch.
-- When #1511 is merged, the base of the Release 2 umbrella changes to `main`. GitHub deletes a merged branch by itself in this repository, so the coordinator checks at once that the umbrella is still open and has the base `main`. Then the coordinator merges `origin/main` into the Release 2 branch.
+- Right before #1511 is merged, the coordinator changes the base of the Release 2 umbrella to `main`, and then merges #1511. GitHub deletes a merged branch by itself in this repository, so in this order it cannot close the Release 2 umbrella. After that, the coordinator merges `origin/main` into the Release 2 branch.
 - Release 2 cannot get into Release 1, because nothing is merged from the Release 2 branch into the Release 1 branch.
 - The maintainer still approves each merge to `main` and each release by itself.
 
