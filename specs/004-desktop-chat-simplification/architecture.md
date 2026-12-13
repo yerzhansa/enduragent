@@ -834,11 +834,12 @@ DesktopChatQuestions.cfg: no violation; 690268496 states generated, 78043557 dis
 DesktopChatProgress.cfg: no violation; 38638443 states generated, 4968861 distinct, depth 34
 DesktopChatCardProgress.cfg: no violation; 34505914 states generated, 4502170 distinct, depth 31
 DesktopChatMixedProgress.cfg: no violation; 1015734 states generated, 158568 distinct, depth 29
+ReplySaving.cfg: no violation; 10212 states generated, 3598 distinct, depth 26
 DesktopChat.cfg: not finished yet
 ```
 
-The three with "Progress" in the name check what must happen in the end, so they have smaller bounds.
+The three with "Progress" in the name check what must happen in the end, so they have smaller bounds. `ReplySaving.cfg` is a small model of its own, for a finished reply that cannot be saved.
 
-Then each of the 54 rules was taken out alone, and each time the property in the table broke.
+Then each of the 64 rules was taken out alone, and each time the property in the table broke.
 
 Tests must cover what the model leaves out: the text box (FR-001), how fast the app sees that the AI works again, the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. A live duplicate check tests both cases before part D is merged ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
