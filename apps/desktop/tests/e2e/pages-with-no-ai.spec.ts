@@ -121,6 +121,7 @@ async function addRecentRide(
   openOnCoach: { dropRecentRide(): Promise<void> },
 ): Promise<void> {
   await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "app");
+  await expect(setupCard(page).locator('[data-setup-row="ai"]')).toBeVisible();
   await openOnCoach.dropRecentRide();
   await expect(setupCard(page).locator('[data-setup-row="training"]')).toHaveCount(0, {
     timeout: 30_000,
