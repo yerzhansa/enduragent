@@ -88,7 +88,7 @@ packages/coach-contract/src/desktop-chat.ts, chat-rpc.ts
 packages/coach/src/desktop-chat/
 ├── wire.ts  ports.ts  engine-ports.ts  new-chat-switch.ts (until part I)
 ├── feed.ts  state.ts  waiting.ts
-├── sender.ts  actions.ts  start.ts
+├── sender.ts  actions.ts  start.ts  history-guard.ts
 └── workout-card.ts  plan-change-in-reply.ts
 apps/desktop-renderer/src/
 ├── coach-chat/            control code

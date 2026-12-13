@@ -11,19 +11,19 @@ import type { ChatAttachmentRepository } from "@enduragent/kernel/store";
 import type { ActivityAttachmentOperations } from "../activity-attachment-operations.js";
 import type { AttachmentComposerOperations } from "../attachment-composer-operations.js";
 import type { AttachmentObservation } from "../attachment-observability.js";
-import type { ChatHistoryGuard } from "../coach-timeline/delete-history.js";
 import { TIMELINE_CHAT_ID } from "../coach-timeline/records.js";
 import type { DocumentMediaAttachmentOperations } from "../document-media-attachment-operations.js";
 import type { WorkoutAttachmentOperations } from "../workout-attachment-operations.js";
 import { createChatActions } from "./actions.js";
 import { joinEnginePorts, type ChatEnginePorts } from "./engine-ports.js";
 import { createChatFeed, type ChatFeed } from "./feed.js";
+import { createChatHistoryGuard } from "./history-guard.js";
 import { newChatOn } from "./new-chat-switch.js";
 import { createPlanChangeInReply } from "./plan-change-in-reply.js";
 import type { ChatPart, ChatSignals, DesktopChatPorts } from "./ports.js";
 import { createChatSender, type ChatSender } from "./sender.js";
 import { startDesktopChat } from "./start.js";
-import { chatQueue, createChatStateReader } from "./state.js";
+import { createChatStateReader } from "./state.js";
 import { createWorkoutCard, type WorkoutCard } from "./workout-card.js";
 
 export async function attachmentsOfMessage(
@@ -203,26 +203,6 @@ export function createDesktopChat(
     },
     act: createChatActions(ports, sender, workouts, failed),
     changed: (kind) => ports.signals.changed({ kind }),
-  };
-}
-
-export function createChatHistoryGuard(
-  ports: () => DesktopChatPorts,
-  sender: ChatSender,
-  workouts: WorkoutCard,
-): ChatHistoryGuard {
-  return {
-    hold: (work) => sender.hold(() => sender.settled().then(work)),
-    refusal() {
-      if (sender.running() !== null) return "reply-running";
-      const record = chatQueue(ports());
-      if (record.claim !== undefined && record.claim.status !== "waiting") return "reply-stopped";
-      const [first] = record.items;
-      if (first === undefined) return null;
-      return first.kind === "option" ? "option-waiting" : "message-waiting";
-    },
-    workoutSending: async () => (await workouts.view())?.state.kind === "sending",
-    closePostedBefore: (beforeMs) => workouts.closePostedBefore(beforeMs),
   };
 }
 

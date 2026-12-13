@@ -180,6 +180,14 @@ describe("a finished reply that could not be saved", () => {
     expect(turnsOf(state).filter((turn) => turn.turnId === turnId)).toHaveLength(1);
   });
 
+  it("Retry after Discard is refused, because the reply is gone", async () => {
+    const turnId = await unsaved();
+    await live.act({ kind: "remove", submissionId: "sent-2" });
+    await live.act({ kind: "discard", turnId });
+    const gone = { status: "refused", reason: "gone" };
+    expect(await live.act({ kind: "retry", turnId })).toEqual(gone);
+  });
+
   it("Discard lets the next message go", async () => {
     const turnId = await unsaved();
     expect(textsOf(await live.state())).toEqual(["Two"]);
