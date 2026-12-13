@@ -10,7 +10,7 @@ import {
   type PlanChangeModel,
 } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
-import { askForChangeInChat } from "../helpers/plan-change-ask.js";
+import { askForChangeInChat, expectSentNote } from "../helpers/plan-change-ask.js";
 import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
@@ -222,7 +222,8 @@ async function applyDurationChange(scenario: Scenario) {
   const pending = changeCard(scenario, changeTitle, "Pending");
   await expect(pending.getByRole("heading")).toBeFocused();
   await pending.getByRole("button", { name: "Apply to Plan", exact: true }).click();
-  await expect(decidedLine(scenario, "Applied").getByRole("status")).toHaveText(
+  await expectSentNote(
+    decidedLine(scenario, "Applied"),
     "intervals.icu isn’t connected, so nothing was sent.",
   );
   const applied = (await scenario.backend.library()).decided?.find(
@@ -302,7 +303,8 @@ async function previewUndo(
 }
 
 async function assertRestored(scenario: Scenario, initial: Stored, inverse: PlanChangeModel) {
-  await expect(decidedLine(scenario, "Undone").getByRole("status")).toHaveText(
+  await expectSentNote(
+    decidedLine(scenario, "Undone"),
     "intervals.icu isn’t connected, so nothing was sent.",
   );
   await expect(changeCard(scenario, inverseTitle, "Pending")).toHaveCount(0);

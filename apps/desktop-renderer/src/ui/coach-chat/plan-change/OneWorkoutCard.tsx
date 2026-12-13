@@ -1,5 +1,5 @@
 import type { ChatPlan, DecidedPlanChange, PlanChangeModel } from "@enduragent/coach-contract";
-import { useRef, type ReactElement } from "react";
+import { useId, useRef, type ReactElement } from "react";
 import { daysBetween } from "../../../calendar/dates";
 import { dateKeyOf } from "../../../coach-chat/rows";
 import { useEnduragentStore } from "../../../state/store";
@@ -33,6 +33,7 @@ export function OneWorkoutCard(props: {
   const { change, plan, commands } = props;
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(change.changeId, heading);
+  const pauseId = useId();
   const one = oneWorkoutChange(change);
   const toIntervals = useGoesToIntervals(plan, one?.date ?? "");
   const notNowFailed = useEnduragentStore((store) => {
@@ -68,7 +69,9 @@ export function OneWorkoutCard(props: {
           label: text.say("coachChat.planChange.oneWorkout.approve"),
           emphasis: "primary",
           disabled: commands.busy || paused,
-          onClick: () => void commands.apply(change),
+          describedBy: paused ? pauseId : undefined,
+          onClick: () =>
+            void commands.apply(change).then((outcome) => outcome === "done" && focusTextBox()),
         },
         {
           id: "not-now",
@@ -97,7 +100,7 @@ export function OneWorkoutCard(props: {
       {toIntervals ? (
         <p className="m-0 text-sm">{text.say("coachChat.planChange.oneWorkout.intervals")}</p>
       ) : null}
-      <PausedNote paused={paused} outcome={commands.outcome} />
+      <PausedNote id={pauseId} paused={paused} outcome={commands.outcome} />
     </CardShell>
   );
 }

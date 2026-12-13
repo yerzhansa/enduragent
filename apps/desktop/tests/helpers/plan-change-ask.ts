@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { PlanChangeIntent } from "@enduragent/coach-contract";
 import { askCoachToChange } from "./calendar-app.js";
 import { newChatPage } from "./new-chat-page.js";
@@ -14,4 +14,14 @@ export async function askForChangeInChat(
   const { box, send } = newChatPage(scenario.page);
   await box.fill(text);
   await send.click();
+}
+
+export async function expectSentNote(line: Locator, said: string): Promise<void> {
+  await expect(line).toContainText(said);
+  const announced = line
+    .page()
+    .getByRole("log", { name: "Coach conversation" })
+    .getByRole("status")
+    .filter({ hasText: said });
+  await expect(announced.last()).toHaveText(said);
 }

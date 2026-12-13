@@ -1,6 +1,6 @@
 import type { ChatPlan, PlanChangeModel } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { useRef, useState, type ReactElement } from "react";
+import { useId, useRef, useState, type ReactElement } from "react";
 import { useEnduragentStore } from "../../../state/store";
 import { useCalendarText } from "../../calendar/calendar-text";
 import type { CardAction } from "../../kit-next/card-rows";
@@ -8,12 +8,19 @@ import { usePlanDate } from "../../plan-date";
 import { CardShell } from "../cards/CardShell";
 import { FactRow, FactTable } from "../cards/PlanCards";
 import { PausedNote } from "./ChangeNote";
-import { usePlanChangeCommands, type PlanChangeCommands } from "./commands";
-import { DecidedChange } from "./decided";
+import { usePlanChangeCommands, type Outcome, type PlanChangeCommands } from "./commands";
+import { DecidedChange, SentAnnouncement } from "./decided";
 import { ChangeFacts, Difference } from "./Difference";
 import { focusTextBox, useArrivalFocus } from "./focus";
 import { OneWorkoutCard } from "./OneWorkoutCard";
-import { keptDay, markedRows, oneWorkoutChange, premiseValue, REFUSED_LINES } from "./text";
+import {
+  keptDay,
+  markedRows,
+  oneWorkoutChange,
+  premiseValue,
+  REFUSED_LINES,
+  sentLine,
+} from "./text";
 import { TodayChoice } from "./TodayChoice";
 
 function Evidence({ change }: { readonly change: PlanChangeModel }): ReactElement {
@@ -62,6 +69,9 @@ function WaitingChange(props: {
   useArrivalFocus(change.changeId, heading);
   const [evidence, setEvidence] = useState(false);
   const paused = plan.changesPaused !== null;
+  const pauseId = useId();
+  const describedBy = paused ? pauseId : undefined;
+  const closed = (outcome: Outcome) => outcome === "done" && focusTextBox();
   const marked = markedRows(change);
   const undoing = change.intent.kind === "inverse";
   const off = commands.busy;
@@ -75,8 +85,7 @@ function WaitingChange(props: {
     id: "cancel",
     label: say("coachChat.planChange.cancel"),
     disabled: off,
-    onClick: () =>
-      void commands.cancel(change).then((outcome) => outcome === "done" && focusTextBox()),
+    onClick: () => void commands.cancel(change).then(closed),
   };
   const first = marked[0];
   const approve: readonly CardAction[] =
@@ -89,7 +98,8 @@ function WaitingChange(props: {
               label: say("coachChat.planChange.apply"),
               emphasis: "primary",
               disabled: off || paused,
-              onClick: () => void commands.apply(change),
+              describedBy,
+              onClick: () => void commands.apply(change).then(closed),
             },
           ]
         : [
@@ -98,7 +108,8 @@ function WaitingChange(props: {
               label: say("coachChat.planChange.keptEdit.approve", { count: change.diff.length }),
               emphasis: "primary",
               disabled: off || paused,
-              onClick: () => void commands.approveKept(change, "replace-edits"),
+              describedBy,
+              onClick: () => void commands.approveKept(change, "replace-edits").then(closed),
             },
             ...(marked.length < change.diff.length
               ? [
@@ -111,7 +122,8 @@ function WaitingChange(props: {
                           })
                         : say("coachChat.planChange.keptEdit.keepEdits", { count: marked.length }),
                     disabled: off || paused,
-                    onClick: () => void commands.approveKept(change, "keep-edits"),
+                    describedBy,
+                    onClick: () => void commands.approveKept(change, "keep-edits").then(closed),
                   },
                 ]
               : []),
@@ -150,7 +162,7 @@ function WaitingChange(props: {
       {change.intent.kind === "ftp" ? (
         <p className="m-0 text-xs text-ink-2">{say("coachChat.planChange.ftpElsewhere")}</p>
       ) : null}
-      <PausedNote paused={paused} outcome={commands.outcome} />
+      <PausedNote id={pauseId} paused={paused} outcome={commands.outcome} />
     </CardShell>
   );
 }
@@ -162,16 +174,24 @@ function PlacedChange(props: {
   const { changeId, plan } = props;
   const commands = usePlanChangeCommands(plan);
   const waiting = plan.pending.find((change) => change.changeId === changeId);
-  if (waiting !== undefined) {
-    return oneWorkoutChange(waiting) === null ? (
-      <WaitingChange change={waiting} plan={plan} commands={commands} />
-    ) : (
-      <OneWorkoutCard change={waiting} plan={plan} commands={commands} />
-    );
-  }
   const decided = plan.decided.find((change) => change.changeId === changeId);
-  return decided === undefined ? null : (
-    <DecidedChange change={decided} plan={plan} commands={commands} />
+  const [waited, setWaited] = useState(false);
+  if (waiting !== undefined && !waited) setWaited(true);
+  const shown = waiting ?? decided;
+  if (shown === undefined) return null;
+  return (
+    <>
+      {waiting !== undefined ? (
+        oneWorkoutChange(waiting) === null ? (
+          <WaitingChange change={waiting} plan={plan} commands={commands} />
+        ) : (
+          <OneWorkoutCard change={waiting} plan={plan} commands={commands} />
+        )
+      ) : decided !== undefined ? (
+        <DecidedChange change={decided} plan={plan} commands={commands} />
+      ) : null}
+      {waited ? <SentAnnouncement said={sentLine(shown, commands.sent)} /> : null}
+    </>
   );
 }
 

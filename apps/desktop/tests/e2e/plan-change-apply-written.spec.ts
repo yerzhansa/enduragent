@@ -3,6 +3,7 @@ import type { PlanMirrorEvent } from "@enduragent/engine";
 import { cell, close, isoDay, openCalendar, snap, type Scenario } from "../helpers/calendar-app.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 import { launchPlanChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
+import { expectSentNote } from "../helpers/plan-change-ask.js";
 
 const MONDAY = 19980105;
 const TITLE = "Limit weekday duration";
@@ -124,7 +125,8 @@ test.describe("Apply to Plan says what intervals.icu has", () => {
       const limit = await previewLimit(scenario, chat, event);
       expect(updatesTo(scenario, event.id)).toEqual([]);
       const line = await applyAndRead(scenario);
-      await expect(line.getByRole("status")).toHaveText(
+      await expectSentNote(
+        line,
         "intervals.icu has the weeks already sent; later weeks get it when they go out.",
       );
       expect(updatesTo(scenario, event.id)).toEqual([
@@ -149,7 +151,7 @@ test.describe("Apply to Plan says what intervals.icu has", () => {
       await previewLimit(scenario, chat, event);
       scenario.calendar.failNextUpdate = true;
       const line = await applyAndRead(scenario);
-      await expect(line.getByRole("status")).toHaveText("It isn’t on intervals.icu yet.");
+      await expectSentNote(line, "It isn’t on intervals.icu yet.");
       expect(scenario.backend.changeApplyResponses.at(-1)?.result).toMatchObject({
         status: "applied",
         intervals: "waiting",

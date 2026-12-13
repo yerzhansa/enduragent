@@ -16,7 +16,7 @@ import { canonicalJson } from "@enduragent/kernel/archive";
 import { workoutContent } from "@enduragent/sport-cycling";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
-import { askForChangeInChat } from "../helpers/plan-change-ask.js";
+import { askForChangeInChat, expectSentNote } from "../helpers/plan-change-ask.js";
 import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -448,9 +448,7 @@ function training(stored: Stored) {
 async function assertApplied(scenario: Scenario, pending: PlanChangeModel, before: Stored) {
   const line = changeCard(scenario, pending.title, "Applied");
   await expect(line).toBeVisible();
-  await expect(line.getByRole("status")).toHaveText(
-    "intervals.icu isn’t connected, so nothing was sent.",
-  );
+  await expectSentNote(line, "intervals.icu isn’t connected, so nothing was sent.");
   await expect(changeCard(scenario, pending.title, "Pending")).toHaveCount(0);
   const after = await scenario.backend.inspectActivation();
   expect(after.planningPlans).toHaveLength(1);

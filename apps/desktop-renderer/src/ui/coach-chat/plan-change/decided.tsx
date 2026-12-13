@@ -1,7 +1,7 @@
 import type { ChatPlan, DecidedPlanChange, PlanChangeModel } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
-import { useState, type ReactElement } from "react";
+import { useId, useState, type ReactElement } from "react";
 import { calendarPlanChange } from "../../../calendar/life-happened";
 import { useEnduragentStore } from "../../../state/store";
 import { usePlanDate } from "../../plan-date";
@@ -16,7 +16,9 @@ import {
   receiptLines,
   receiptText,
   REFUSED_LINES,
-  SENT_LINES,
+  sentLine,
+  written,
+  type SentLine,
 } from "./text";
 
 const UNDER_LINE = "m-0 basis-full pl-3.75 text-xs";
@@ -77,11 +79,20 @@ function WhatChanged({ changeId }: { readonly changeId: string }): ReactElement 
   );
 }
 
-function SentNote(props: { readonly said: (typeof SENT_LINES)[keyof typeof SENT_LINES] }) {
+function SentNote({ said }: { readonly said: SentLine | null }): ReactElement | null {
+  const { say } = usePhrasebook();
+  return said === null ? null : (
+    <p aria-hidden="true" className={`${UNDER_LINE} text-ink-2`}>
+      {say(said)}
+    </p>
+  );
+}
+
+export function SentAnnouncement({ said }: { readonly said: SentLine | null }): ReactElement {
   const { say } = usePhrasebook();
   return (
-    <p role="status" className={`${UNDER_LINE} text-ink-2`}>
-      {say(props.said)}
+    <p role="status" className="sr-only">
+      {said === null ? null : say(said)}
     </p>
   );
 }
@@ -93,13 +104,16 @@ export function DecidedChange(props: {
 }): ReactElement | null {
   const { say } = usePhrasebook();
   const { change, plan, commands } = props;
+  const pauseId = useId();
   if (calendarPlanChange(change)) return <Receipts change={change} />;
   const canUndo = change.status === "applied" && change.undo?.eligible === true;
+  const paused = plan.changesPaused !== null;
   const undo = canUndo ? (
     <Button
       variant="ghost"
       size="xs"
-      disabled={commands.busy || plan.changesPaused !== null || plan.pending.length > 0}
+      disabled={commands.busy || paused || plan.pending.length > 0}
+      aria-describedby={paused ? pauseId : undefined}
       onClick={() => void commands.preview({ kind: "inverse", changeId: change.changeId })}
     >
       {say("coachChat.planChange.undo")}
@@ -112,15 +126,15 @@ export function DecidedChange(props: {
           commands.refused === null ? "coachChat.actionFailed" : REFUSED_LINES[commands.refused],
         )}
       </p>
-    ) : commands.outcome === "paused" ? (
-      <div className={UNDER_LINE}>
-        <PausedNote paused outcome="paused" />
+    ) : commands.outcome === "paused" || (canUndo && paused) ? (
+      <div className={UNDER_LINE} hidden={commands.outcome !== "paused"}>
+        <PausedNote id={pauseId} paused outcome="paused" />
       </div>
     ) : null;
   const { sent } = commands;
+  const said = sentLine(change, sent);
   const one = oneWorkoutChange(change);
   if (one !== null && (change.status === "applied" || change.status === "cancelled")) {
-    const written = sent === "written" || sent === "written-later-weeks";
     return (
       <div className="grid gap-1">
         <OneWorkoutLine
@@ -128,9 +142,9 @@ export function DecidedChange(props: {
           one={one}
           plan={plan}
           undo={undo}
-          written={sent === null ? null : written}
+          written={sent === null ? null : written(sent)}
         />
-        {sent === null || written ? null : <SentNote said={SENT_LINES[sent]} />}
+        <SentNote said={said} />
         {failed}
       </div>
     );
@@ -153,7 +167,7 @@ export function DecidedChange(props: {
           <>
             <WhatChanged changeId={change.changeId} />
             {undo}
-            {sent === null ? null : <SentNote said={SENT_LINES[sent]} />}
+            <SentNote said={said} />
             {failed}
           </>
         ) : (

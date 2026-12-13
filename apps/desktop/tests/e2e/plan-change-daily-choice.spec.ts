@@ -11,6 +11,7 @@ import {
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
+import { expectSentNote } from "../helpers/plan-change-ask.js";
 
 const token = "d".repeat(43);
 const previews = fileURLToPath(new URL("./previews/plan-change-daily-choice/", import.meta.url));
@@ -254,9 +255,7 @@ for (const appearance of appearances) {
       await capture(scenario, "pending-choice");
       await pending.getByRole("button", { name: "Apply to Plan", exact: true }).click();
       const appliedLine = decidedLine(scenario, `Applied · ${choiceTitle}`);
-      await expect(appliedLine.getByRole("status")).toHaveText(
-        "intervals.icu isn’t connected, so nothing was sent.",
-      );
+      await expectSentNote(appliedLine, "intervals.icu isn’t connected, so nothing was sent.");
       const applied = await scenario.backend.inspectActivation();
       const afterDraft = PlanCreationDraftSchema.parse(
         JSON.parse(String(applied.revisions[1]?.snapshot_json)),

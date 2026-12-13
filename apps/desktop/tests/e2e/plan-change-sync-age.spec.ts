@@ -15,6 +15,8 @@ const lastSyncAtMs = Date.parse("1998-01-01T00:00:00.000Z");
 const staleAtMs = lastSyncAtMs + 25 * 60 * 60 * 1_000;
 const pausedCard =
   "Not applied: your synced training is more than 24 hours old.Sync your training data, then apply this change here.";
+const pausedReason =
+  "Not applied: your synced training is more than 24 hours old. Sync your training data, then apply this change here.";
 const resumedCard = "Your training data is up to date, so you can apply this now.";
 
 const token = "d".repeat(43);
@@ -229,6 +231,7 @@ async function assertPaused(scenario: Scenario) {
     pendingCard(scenario).getByRole("button", { name: "Apply to Plan", exact: true }),
   ]) {
     await expect(button).toBeDisabled();
+    await expect(button).toHaveAccessibleDescription(pausedReason);
   }
   await expect(
     pendingCard(scenario).getByRole("button", { name: "Cancel", exact: true }),

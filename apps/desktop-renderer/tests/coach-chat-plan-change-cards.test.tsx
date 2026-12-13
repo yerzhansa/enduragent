@@ -259,6 +259,35 @@ describe("Plan Change cards in the new Chat", () => {
     );
   });
 
+  it("each button the pause turns off says why as its description", async () => {
+    const paused = { reason: "sync-stale", lastSuccessfulSyncAtMs: 0 } as const;
+    const reason =
+      "Not applied: your synced training is more than 24 hours old. Sync your training data, then apply this change here.";
+    for (const [change, buttons] of [
+      [FULL, ["Apply to Plan"]],
+      [KEPT, ["Approve 2 changes", "Approve, keep my Sat 17"]],
+      [ONE, ["Approve"]],
+    ] as const) {
+      const { unmount } = await show(planWith({ pending: [change], changesPaused: paused }));
+      for (const name of buttons) {
+        expect(within(card()).getByRole("button", { name })).toHaveAccessibleDescription(reason);
+      }
+      expect(
+        within(card()).getByRole("button", { name: /^(Cancel|Not now)$/u }),
+      ).not.toHaveAccessibleDescription();
+      unmount();
+    }
+    const { unmount } = await show(planWith({ decided: [decided({})], changesPaused: paused }));
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveAccessibleDescription(reason);
+    expect(screen.getByText(/24 hours old/u)).not.toBeVisible();
+    unmount();
+    const other = { ...FULL, changeId: "01J00000000000000000000NXT" };
+    await show(planWith({ decided: [decided({})], pending: [other] }));
+    const undo = screen.getByRole("button", { name: "Undo" });
+    expect(undo).toBeDisabled();
+    expect(undo).not.toHaveAccessibleDescription();
+  });
+
   it("a kept intervals.icu edit is marked, and each button says its step", async () => {
     await show(planWith({ pending: [KEPT] }));
     expect(card().textContent).toContain("Replaces your intervals.icu edit");
@@ -426,6 +455,21 @@ describe("Plan Change results in the new Chat", () => {
     }
   });
 
+  it("the intervals.icu note lands in a live region that was there before Apply", async () => {
+    chat.coach.answer = (method) =>
+      method === "plan_change.apply" ? applied("written-later-weeks") : {};
+    await showPlan(planWith({ pending: [FULL] }));
+    renderLocalized(<PlanChangeCard changeId={CHANGE_ID} />);
+    const region = screen.getByRole("status");
+    expect(region.textContent).toBe("");
+    await userEvent.click(screen.getByRole("button", { name: "Apply to Plan" }));
+    await showPlan(planWith({ decided: [decided({})] }));
+    const said = "intervals.icu has the weeks already sent; later weeks get it when they go out.";
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region.textContent).toBe(said);
+    expect(screen.getByText(said, { ignore: "[role=status]" })).toBeVisible();
+  });
+
   it("a decided line shown later, or after a relaunch, says nothing about intervals.icu", async () => {
     await showPlan(planWith({ decided: [decided({})] }));
     renderLocalized(<PlanChangeCard changeId={CHANGE_ID} />);
@@ -564,21 +608,42 @@ describe("Plan Change focus in the new Chat", () => {
     box.remove();
   });
 
-  it("Cancel and Not now give focus back to the text box", async () => {
+  it("each button that closes the card gives focus back to the text box", async () => {
     const box = textBox();
-    chat.coach.answer = (method) =>
-      method === "plan_change.apply"
+    let decision = "";
+    chat.coach.answer = (method, params) => {
+      if (method === "plan.calendar") return { status: "change-approved" };
+      if (method !== "plan_change.apply") return {};
+      decision = String((params as { decision: string }).decision);
+      return decision === "cancel"
         ? { status: "cancelled", changeId: CHANGE_ID, version: 4 }
-        : {};
+        : {
+            status: "applied",
+            changeId: CHANGE_ID,
+            revisionNumber: 2,
+            version: 4,
+            intervals: "not-connected",
+          };
+    };
     for (const [change, button] of [
       [FULL, "Cancel"],
       [ONE, "Not now"],
+      [FULL, "Apply to Plan"],
+      [ONE, "Approve"],
+      [KEPT, "Approve 2 changes"],
+      [KEPT, "Approve, keep my Sat 17"],
     ] as const) {
       await showPlan(planWith({ pending: [change] }));
       const { unmount } = renderLocalized(<PlanChangeCard changeId={CHANGE_ID} />);
       await userEvent.click(screen.getByRole("button", { name: button }));
-      expect(document.activeElement).toBe(box);
+      await showPlan(
+        planWith({
+          decided: [decided({ status: decision === "cancel" ? "cancelled" : "applied" })],
+        }),
+      );
+      expect(document.activeElement, button).toBe(box);
       unmount();
+      box.blur();
     }
     box.remove();
   });

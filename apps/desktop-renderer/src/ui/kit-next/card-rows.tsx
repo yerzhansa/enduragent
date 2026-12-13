@@ -51,6 +51,7 @@ export type CardAction = {
   readonly emphasis?: "primary" | "secondary";
   readonly disabled?: boolean;
   readonly expanded?: boolean;
+  readonly describedBy?: string;
 };
 
 const actionEmphasis = {
@@ -77,6 +78,7 @@ export function ActionRow({
           type="button"
           disabled={action.disabled}
           aria-expanded={action.expanded}
+          aria-describedby={action.describedBy}
           onClick={action.onClick}
           data-emphasis={action.emphasis ?? "secondary"}
           className={`inline-flex h-ctl shrink-0 items-center justify-center rounded-ctl border px-ctl-px text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-64 motion-reduce:transition-none ${actionEmphasis[action.emphasis ?? "secondary"]}`}

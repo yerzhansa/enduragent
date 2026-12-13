@@ -106,6 +106,20 @@ interface ShortRow {
   readonly keptEdit?: unknown;
 }
 
+export type SentLine = (typeof SENT_LINES)[PlanChangeIntervals];
+
+export function written(sent: PlanChangeIntervals | null): boolean {
+  return sent === "written" || sent === "written-later-weeks";
+}
+
+export function sentLine(
+  change: Parameters<typeof oneWorkoutChange>[0],
+  sent: PlanChangeIntervals | null,
+): SentLine | null {
+  if (sent === null || (written(sent) && oneWorkoutChange(change) !== null)) return null;
+  return SENT_LINES[sent];
+}
+
 export function oneWorkoutChange(change: {
   readonly intent: PlanChangeModel["intent"];
   readonly diff?: readonly Row[];
