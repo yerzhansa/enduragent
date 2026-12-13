@@ -95,7 +95,7 @@ Each row names the property and the rules that were taken out to show that it ca
 - **A new card after an expired one.** The model checks when a request may close the old card. That the request then makes the new card needs a test (T061).
 - **The look in the calendar takes no time.** A quit during the look of **Dismiss** leaves the card unsure.
 - **A Send with no connection.** It saves no account, so in the model nothing happens.
-- **A very late write.** After a lost answer, the model assumes that the write landed or never will before the athlete presses **Check and try again**. The fixed `uid` is for that case, and the live duplicate check tests it. In the same way, a write that was already on its way when the account changed counts as sent before the change.
+- **A very late write.** After a lost answer, the model assumes that the write landed or never will before the app trusts a look that finds nothing. This is so for **Check and try again**, for the look of **Dismiss** and for the look at a start. The wait of 60 seconds after a write with no answer, also after a restart, must make it true. The model has no clock, so tests must check the wait. A write that lands after more than 60 seconds is not covered. In the same way, a write that was already on its way when the account changed counts as sent before the change.
 - **Time.** "Within 2 seconds" (FR-028) needs a test.
 - **Replace of a Plan ride.** FR-043 is Release 2.
 
