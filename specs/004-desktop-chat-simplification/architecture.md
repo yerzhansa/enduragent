@@ -693,37 +693,36 @@ Model: `NothingErasedUnanswered`, `DeleteIsNeverStuck`, `NoHiddenWorkout`, `Plan
 
 Model: the start state has all of these. `OldCheckIsGone`.
 
-## 7. Files and limits
+## 7. Files
 
-The window has a limit: the numbers below are the most lines that a file may have. The coach process has none. Its code follows the spec ("Quality of the coach process").
+The code follows the spec ([Quality of the code](spec.md#quality-of-the-code)). It has no limit for its total size. A file has at most 800 lines.
 
 ### Window, `apps/desktop-renderer/src`
 
 The old and the new Chat live side by side on the epic branch, so the new files need other paths. `ui/chat/ChatView.tsx`, `ui/chat/Composer.tsx`, `chat/markdown.ts`, `state/chat-slice.ts` and all of `ui/chat/plan-creation/` exist today. The new code goes in `coach-chat/` and `ui/coach-chat/`, and it keeps these names after the old code is gone.
 
-| Row | Files with their limits | Sum | Spec |
-| --- | --- | ---: | ---: |
-| Control | `coach-chat/feed.ts` 230, `coach-chat/state.ts` 220, `coach-chat/actions.ts` 250, `coach-chat/outbox.ts` 120, `coach-chat/draft.ts` 150, `coach-chat/older.ts` 110, `coach-chat/notice.ts` 140, `state/coach-chat-slice.ts` 180 | 1,400 | 1,400 |
-| Plan creation | `ui/coach-chat/plan-creation/`: `chip-popovers.tsx` 420, `WeekStep.tsx` 420, `GoalStep.tsx` 230, `LimitsStep.tsx` 200, `DraftCard.tsx` 230, `DraftWeeks.tsx` 200, `DraftChips.tsx` 140, `FlowCard.tsx` 140, `confirm.tsx` 150, `parts.tsx` 110, `draft-text.ts` 190, `text.ts` 130, `week-form.ts` 120, `limit-text.ts` 60; `coach-chat/plan-creation.ts` 160 | 2,900 | 2,900 |
-| Conversation, text box, layout | `ui/coach-chat/`: `ChatView.tsx` 220, `Conversation.tsx` 230, `Composer.tsx` 260, `WaitingMessages.tsx` 90, `Messages.tsx` 130, `WaitingLine.tsx` 50, `StarterPrompts.tsx` 50, `copy.ts` 120; `coach-chat/rows.ts` 100 | 1,250 | 1,250 |
-| Plan Change cards | `ui/coach-chat/plan-change/`: `PlanChangeCard.tsx` 260, `OneWorkoutCard.tsx` 110, `TodayChoice.tsx` 100, `PlanReference.tsx` 140, `decided.tsx` 70, `text.ts` 100 | 780 | 780 |
-| Notices, AI-needed, free model | `ui/coach-chat/NoticePlace.tsx` 170, `ui/coach-chat/SetupCard.tsx` 300 | 470 | 470 |
-| Coach cards | `ui/coach-chat/cards/`: `CardShell.tsx` 110, `CoachCards.tsx` 190, `PlanCards.tsx` 190, `text.ts` 70 | 560 | 560 |
-| Attachments | `ui/coach-chat/Attachments.tsx` 330 | 330 | 330 |
-| Markdown | `coach-chat/markdown.ts` 490 | 490 | 490 |
-| Coach Question | `ui/coach-chat/QuestionCard.tsx` 180 | 180 | 180 |
-| Workout card | `ui/coach-chat/workout/`: `WorkoutCard.tsx` 260, `PowerChart.tsx` 140, `steps.tsx` 110, `text.ts` 70 | 580 | 640 |
-| **Total** | | **8,940** | **9,000** |
+| What | Files |
+| --- | --- |
+| Control | `coach-chat/feed.ts`, `coach-chat/state.ts`, `coach-chat/actions.ts`, `coach-chat/outbox.ts`, `coach-chat/draft.ts`, `coach-chat/older.ts`, `coach-chat/notice.ts`, `state/coach-chat-slice.ts` |
+| Plan creation | `ui/coach-chat/plan-creation/`: `chip-popovers.tsx`, `WeekStep.tsx`, `GoalStep.tsx`, `LimitsStep.tsx`, `DraftCard.tsx`, `DraftWeeks.tsx`, `DraftChips.tsx`, `FlowCard.tsx`, `confirm.tsx`, `parts.tsx`, `draft-text.ts`, `text.ts`, `week-form.ts`, `limit-text.ts`; `coach-chat/plan-creation.ts` |
+| Conversation, text box, layout | `ui/coach-chat/`: `ChatView.tsx`, `Conversation.tsx`, `Composer.tsx`, `WaitingMessages.tsx`, `Messages.tsx`, `WaitingLine.tsx`, `StarterPrompts.tsx`, `copy.ts`; `coach-chat/rows.ts` |
+| Plan Change cards | `ui/coach-chat/plan-change/`: `PlanChangeCard.tsx`, `OneWorkoutCard.tsx`, `TodayChoice.tsx`, `PlanReference.tsx`, `decided.tsx`, `text.ts` |
+| Notices, AI-needed, free model | `ui/coach-chat/NoticePlace.tsx`, `ui/coach-chat/SetupCard.tsx` |
+| Coach cards | `ui/coach-chat/cards/`: `CardShell.tsx`, `CoachCards.tsx`, `PlanCards.tsx`, `text.ts` |
+| Attachments | `ui/coach-chat/Attachments.tsx` |
+| Markdown | `coach-chat/markdown.ts` |
+| Coach Question | `ui/coach-chat/QuestionCard.tsx` |
+| Workout card | `ui/coach-chat/workout/`: `WorkoutCard.tsx`, `PowerChart.tsx`, `steps.tsx`, `text.ts` |
 
-**Plan creation took lines from the other rows.** The first split gave it 2,600, which is out of reach without changing the approved ADR-0094 design. The old row has 3,711 lines. Of these, 614 are the flow, and most of it goes, because the state comes through the feed. Another 160 go with the header and one of the two Discard buttons. The other 2,900 lines draw the three steps and the Draft, and D-005 keeps them. The spec's table now has these rows. The total holds, with 60 lines to spare. They are in the workout card row, because Release 2 adds the same-day choice and the Calendar link there. So Release 1 has no spare lines at all.
+A part can split a file or join two, when the code gets clearer by it.
 
-Two more notes:
+Three notes:
 
-- The "today" numbers of the spec leave out 390 lines: `state/chat-stream.ts`, `state/coach-card-slice.ts`, `state/conversation-history-slice.ts` and `plan/chat-card.ts`. What replaces the first, second and fourth counts in the table above. `conversation-history-slice.ts` belongs to Settings and stays there.
-- Notices fit only because `AiNeededCard.tsx` (507 lines) loses its waiting messages, focus rescue and draft restore to shared parts.
+- `state/chat-stream.ts`, `state/coach-card-slice.ts` and `plan/chat-card.ts` also belong to the old Chat and go with it. `state/conversation-history-slice.ts` belongs to Settings and stays there.
+- `AiNeededCard.tsx` (507 lines today) gives its waiting messages, focus rescue and draft restore to the shared parts.
 - Today Calendar, Activity review, the Plan store and the setup card import from the old Chat files (`planChangePendingCheck`, `planChangeAppliedCopy`, `plan-change-rpc.ts`, `coach-card-shell.tsx`). The new Chat must give them another place to import from before the old files go.
 
-The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
+The Feedback form (US 9) is not Chat. It goes in `ui/feedback/`.
 
 ### Coach process
 
