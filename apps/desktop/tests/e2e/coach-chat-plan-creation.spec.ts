@@ -44,6 +44,13 @@ test("every step and the Draft have exactly one Discard, inside the card", async
     await backend.seedUsualWeekHistory();
     await expect(page.locator("[data-page-header]")).toHaveText("Coach");
     await oneDiscardIn(page, stepCard(page, "goal"), "Goal step");
+    await expect(page.getByText("1 waiting", { exact: true })).toBeVisible();
+    await chat.box.focus();
+    await page.getByRole("button", { name: "Review the oldest of 1 waiting" }).click();
+    await expect(
+      stepCard(page, "goal").getByRole("heading", { name: /What are you training for\?/u }),
+      "Review opens Plan creation on its step",
+    ).toBeFocused();
     await chat.say("Does a Plan fit around my holidays?");
     await expect.poll(() => feed.actions.filter(({ kind }) => kind === "send").length).toBe(1);
 

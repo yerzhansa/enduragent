@@ -119,7 +119,7 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
   const show = (change: Partial<PlanCreationScreen>): void => screen.setState(change);
   const now = (): PlanCreationScreen => screen.getState();
   let live = true;
-  let shownOnScreen: { readonly card: Card; readonly done: () => void } | null = null;
+  let shownOnScreen: { readonly card: Card; readonly done: (shown: boolean) => void } | null = null;
   let editorToken = 0;
   let previewToken = 0;
   let attempt: PlanCreationActivateRpcParams | null = null;
@@ -135,10 +135,11 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
   const settle = (card: Card | null): void => {
     const waiting = shownOnScreen;
     if (waiting === null) return;
+    const unread = reads.active() === undefined;
     const same = card?.creationId === waiting.card.creationId;
-    if (same && card.version < waiting.card.version) return;
+    if (!unread && same && card.version < waiting.card.version) return;
     shownOnScreen = null;
-    waiting.done();
+    waiting.done(!unread);
   };
 
   const preview = async (): Promise<void> => {
@@ -211,13 +212,14 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
     if (!live) return;
     if (result?.status === "set") {
       show({ draftChanged: false });
-      await new Promise<void>((done) => {
+      const shown = await new Promise<boolean>((done) => {
         shownOnScreen = { card: result.planCreation, done };
         settle(reads.creation());
       });
       if (!live) return;
-      if (command.kind === "set" && command.input.key === now().editing) show({ editing: null });
-      show({ saving: false });
+      if (shown && command.kind === "set" && command.input.key === now().editing)
+        show({ editing: null });
+      show({ saving: false, error: shown ? null : FAILED });
       followEditor(reads.creation());
     } else {
       show({ saving: false, error: FAILED });

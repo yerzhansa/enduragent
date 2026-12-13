@@ -195,7 +195,10 @@ export function FlowCard(): ReactElement {
       actions: () => useEnduragentStore.getState().coachChatActions,
     }),
   );
-  useEffect(() => flow.follow(model), [flow, model]);
+  const planUnread = useEnduragentStore(
+    (state) => state.coachChat.state?.unread.includes("plan") === true,
+  );
+  useEffect(() => flow.follow(model), [flow, model, planUnread]);
   useEffect(() => () => flow.dispose(), [flow]);
   return (
     <PlanCreationContext value={flow}>

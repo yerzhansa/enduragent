@@ -224,6 +224,23 @@ describe("Plan creation in the new Chat", () => {
     await waitFor(() => expect(sent("plan_creation.set")).toHaveLength(2));
     expect(sent("plan_creation.set")[1]).toMatchObject({ expectedVersion: 4, key: "week" });
   });
+  it("an answer that the feed cannot show leaves Plan creation usable, with the failure", async () => {
+    answers["plan_creation.set"] = () => ({
+      status: "set",
+      planCreation: { ...planCreationCard("week"), version: 4 },
+    });
+    const user = await open(planCreationCard("goal"));
+    await user.click(screen.getByRole("button", { name: /^General fitness/u }));
+    await waitFor(() => expect(sent("plan_creation.set")).toHaveLength(1));
+    await act(async () => {
+      seq += 1;
+      chat.send({ kind: "change", epoch: "a", seq, change: { kind: "unread", unread: ["plan"] } });
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe("That didn’t work. Please try again."),
+    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Discard" }).disabled).toBe(false);
+  });
 });
 
 describe("the six Plan creation timing cases (#1445)", () => {
