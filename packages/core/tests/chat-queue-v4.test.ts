@@ -1,0 +1,194 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  acceptMessage,
+  addOption,
+  claimNext,
+  removeMessage,
+  waitAgain,
+  withoutClaim,
+  type ChatQueueRecord,
+} from "../src/agent/chat-queue-record.js";
+import { ChatQueueStore } from "../src/agent/chat-queue-store.js";
+
+const CHAT = "desktop";
+const REFUSED = {
+  kind: "ai-failed",
+  errorKind: "billing",
+  provider: "anthropic",
+  access: "key-1",
+} as const;
+
+describe("the queue file, version 4", () => {
+  const roots: string[] = [];
+
+  afterEach(() => {
+    roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
+  });
+
+  function newRoot() {
+    const root = mkdtempSync(join(tmpdir(), "chat-queue-v4-"));
+    roots.push(root);
+    return root;
+  }
+
+  function fileOf(root: string) {
+    return join(root, "chat-queues", `${createHash("sha256").update(CHAT).digest("hex")}.json`);
+  }
+
+  const saved = (root: string) => JSON.parse(readFileSync(fileOf(root), "utf8"));
+
+  function send(store: ChatQueueStore, submissionId: string, text = submissionId) {
+    store.update(CHAT, (record) =>
+      acceptMessage(record, { submissionId, text, attachmentIds: [], answersQuestionId: null }),
+    );
+  }
+
+  const texts = (record: ChatQueueRecord) => record.items.map((item) => item.text);
+
+  it("a version 3 file with a / item opens with that item unchanged, and stays at version 3", () => {
+    const root = newRoot();
+    const old = new ChatQueueStore(root);
+    old.enqueue(CHAT, "submission-1", "/status", "queued-1", "message-1");
+    const before = saved(root);
+
+    const opened = new ChatQueueStore(root);
+    expect(opened.record(CHAT).items).toEqual(before.items);
+    expect(before.items[0]).toMatchObject({ kind: "slash-command", text: "/status" });
+
+    opened.enqueue(CHAT, "submission-2", "Second", "queued-2", "message-2");
+    opened.claim(CHAT, { claimId: "claim-1", turnId: "turn-1", queuedMessageIds: ["queued-1"] });
+    opened.requireRetry(CHAT, "claim-1");
+    opened.complete(CHAT, "claim-1");
+    expect(saved(root)).toMatchObject({ schemaVersion: 3, items: [{ text: "Second" }] });
+    expect(saved(root)).not.toHaveProperty("accepted");
+  });
+
+  it("a repeated submission id is accepted once, also after the queue is empty", () => {
+    const root = newRoot();
+    const store = new ChatQueueStore(root);
+    send(store, "submission-1", "First");
+    send(store, "submission-1", "First");
+    expect(texts(store.record(CHAT))).toEqual(["First"]);
+
+    store.update(CHAT, (record) => withoutClaim(claimNext(record, "turn-1")));
+    send(new ChatQueueStore(root), "submission-1", "First");
+    expect(store.record(CHAT).items).toEqual([]);
+
+    store.clear(CHAT);
+    send(store, "submission-1", "First");
+    expect(store.record(CHAT).items).toEqual([]);
+    expect(saved(root).schemaVersion).toBe(4);
+  });
+
+  it("keeps the last 200 accepted ids", () => {
+    const store = new ChatQueueStore(newRoot());
+    for (let n = 0; n < 203; n += 1) {
+      store.update(CHAT, (record) => removeMessage(record, `submission-${n}`) ?? record);
+    }
+    const accepted = store.record(CHAT).accepted ?? [];
+    expect(accepted).toHaveLength(200);
+    expect(accepted[0]).toEqual({ submissionId: "submission-3", removed: true });
+  });
+
+  it("a send that arrives after its remove is accepted and puts nothing in the queue, also after a restart", () => {
+    const root = newRoot();
+    const store = new ChatQueueStore(root);
+    store.update(CHAT, (record) => removeMessage(record, "submission-1") ?? record);
+    send(store, "submission-1");
+    expect(store.record(CHAT).items).toEqual([]);
+
+    const restarted = new ChatQueueStore(root);
+    send(restarted, "submission-1");
+    expect(restarted.record(CHAT).items).toEqual([]);
+  });
+
+  it("remove is refused when the reply started, and can be repeated when it was removed", () => {
+    const store = new ChatQueueStore(newRoot());
+    send(store, "submission-1");
+    const waiting = store.record(CHAT);
+    const running = claimNext(waiting, "turn-1");
+    expect(removeMessage(running, "submission-1")).toBeNull();
+    expect(removeMessage(withoutClaim(running), "submission-1")).toBeNull();
+
+    const removed = removeMessage(waiting, "submission-1") ?? waiting;
+    expect(removed.items).toEqual([]);
+    expect(removeMessage(removed, "submission-1")).toBe(removed);
+  });
+
+  it("a refused turn keeps its turn id and its other messages when one is removed", () => {
+    const store = new ChatQueueStore(newRoot());
+    send(store, "submission-1");
+    send(store, "submission-2");
+    store.update(CHAT, (record) => waitAgain(claimNext(record, "turn-1"), REFUSED));
+    store.update(CHAT, (record) => removeMessage(record, "submission-1") ?? record);
+    expect(store.record(CHAT)).toMatchObject({
+      items: [{ submissionId: "submission-2" }],
+      claim: { turnId: "turn-1", status: "waiting", queuedMessageIds: ["submission-2"] },
+      hold: REFUSED,
+    });
+    store.update(CHAT, (record) => removeMessage(record, "submission-2") ?? record);
+    expect(store.record(CHAT)).not.toHaveProperty("claim");
+    expect(store.record(CHAT)).not.toHaveProperty("hold");
+  });
+
+  it("an option goes before waiting messages and after a claimed turn, and stays out of the old snapshot", () => {
+    const store = new ChatQueueStore(newRoot());
+    const option = { questionId: "question-1", optionId: "option-1", text: "Saturday" };
+    send(store, "submission-1");
+    store.update(CHAT, (record) => claimNext(record, "turn-1"));
+    send(store, "submission-2");
+    store.update(CHAT, (record) => addOption(record, option));
+    expect(texts(store.record(CHAT))).toEqual(["submission-1", "Saturday", "submission-2"]);
+    expect(store.get(CHAT).items.map((item) => [item.text, item.position])).toEqual([
+      ["submission-1", 0],
+      ["submission-2", 1],
+    ]);
+
+    store.update(CHAT, (record) => claimNext(withoutClaim(record), "turn-2"));
+    expect(store.record(CHAT).claim?.queuedMessageIds).toEqual(["option:question-1"]);
+    store.requireRetry(CHAT, "turn-2");
+    expect(store.get(CHAT).retryRequired).toBeUndefined();
+  });
+
+  it("a quit while the file is written leaves the old or the new file, never a part", () => {
+    const root = newRoot();
+    new ChatQueueStore(root).enqueue(CHAT, "submission-1", "First", "queued-1", "message-1");
+    const before = readFileSync(fileOf(root), "utf8");
+
+    const unreadable = new ChatQueueStore(root, process.platform, {
+      afterFileRead: () => {
+        if (readFileSync(fileOf(root), "utf8") !== before) throw new Error("The disk failed.");
+      },
+    });
+    expect(() => send(unreadable, "submission-2")).toThrow("The disk failed.");
+    expect(readFileSync(fileOf(root), "utf8")).toBe(before);
+
+    const copies: boolean[] = [];
+    const store = new ChatQueueStore(root, process.platform, {
+      afterFileRead: () => copies.push(existsSync(`${fileOf(root)}.v3`)),
+    });
+    send(store, "submission-2");
+    expect(copies).toEqual([false, true]);
+    expect(texts(new ChatQueueStore(root).record(CHAT))).toEqual(["First", "submission-2"]);
+    expect(readdirSync(join(root, "chat-queues"))).toHaveLength(1);
+  });
+
+  it("a copy that a crash left does not change the new file", () => {
+    const root = newRoot();
+    const store = new ChatQueueStore(root);
+    store.enqueue(CHAT, "submission-1", "First", "queued-1", "message-1");
+    const old = readFileSync(fileOf(root));
+    send(store, "submission-2");
+    writeFileSync(`${fileOf(root)}.v3`, old, { mode: 0o600 });
+
+    const restarted = new ChatQueueStore(root);
+    expect(texts(restarted.record(CHAT))).toEqual(["First", "submission-2"]);
+    send(restarted, "submission-3");
+    expect(existsSync(`${fileOf(root)}.v3`)).toBe(false);
+    expect(restarted.record(CHAT).items).toHaveLength(3);
+  });
+});

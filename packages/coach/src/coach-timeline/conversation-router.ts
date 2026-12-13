@@ -94,6 +94,8 @@ export function routeConversationStore(jsonl: Port, timeline: SqliteConversation
     markChatQueueSent: (chatId, claimId) => jsonl.markChatQueueSent(chatId, claimId),
     getCompletedChatQueueClaim: (chatId) => jsonl.getCompletedChatQueueClaim(chatId),
     reconcileChatQueue: (chatId) => jsonl.reconcileChatQueue(chatId),
+    readChatQueue: (chatId) => jsonl.readChatQueue(chatId),
+    updateChatQueue: (chatId, change) => jsonl.updateChatQueue(chatId, change),
   };
   return Object.assign(routed, { legacy: jsonl });
 }
