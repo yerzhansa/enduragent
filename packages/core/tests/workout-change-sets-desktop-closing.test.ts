@@ -283,6 +283,41 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
       expect((await ask("turn-9")).kind).toBe("prepared");
     });
 
+    it("changes nothing of a set that was sent in part and is ready again", async () => {
+      await chat.commit(THREE);
+      chat.calendar.nextWrites(null, "refuse");
+      await chat.press("send");
+      chat.calendar.add({
+        category: "WORKOUT",
+        name: "Was not there",
+        startDateLocal: "1998-03-06T00:00:00",
+        movingTime: 3_600,
+      });
+      expect(await chat.press("retry-remaining")).toMatchObject({ note: "day-changed" });
+      const before = chat.view();
+      expect(before.changes.map(({ delivery }) => delivery)).toEqual([
+        "sent",
+        "not-tried",
+        "not-tried",
+      ]);
+      const base = { setId: before.setId, revision: before.revision };
+      const replacements = [{ id: before.changes[1]!.change.id, change: NEW_DAY }];
+      for (const change of [
+        { kind: "replace", base, changes: THREE },
+        { kind: "complete", changes: THREE },
+        { kind: "revise", base, replacements },
+      ] as const)
+        expect(await chat.prepare(change, `turn-${change.kind}`)).toMatchObject({
+          kind: "refused",
+          message: expect.stringContaining("or Cancel"),
+        });
+      expect(await coachReads()).toMatchObject({ kind: "unavailable" });
+      expect(chat.view()).toEqual(before);
+      await chat.press("cancel");
+      expect(closed()).toEqual([["canceled", "sent", "not-tried", "not-tried"]]);
+      expect((await ask("turn-9")).kind).toBe("prepared");
+    });
+
     it("a change of a set that can only be closed does not close it", async () => {
       const { setId, revision } = await chat.commit([ride()]);
       laterOn("1998-03-06");

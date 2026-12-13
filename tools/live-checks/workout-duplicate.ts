@@ -23,13 +23,14 @@ import type { Change } from "../../packages/core/src/workout-change-sets/record.
 
 const HELP = `Does intervals.icu keep one workout when the app writes it two times with one uid?
 
-  INTERVALS_API_KEY=<key> pnpm exec tsx tools/live-checks/workout-duplicate.ts --write
+  INTERVALS_API_KEY=<key> node --import tsx tools/live-checks/workout-duplicate.ts --write
 
 It makes one test workout 300 days from today, two times: first one write after the other, then both
 writes at the same moment. Then it makes one more and changes its steps. It passes only if
 intervals.icu confirms every write, and if each workout is there once, keeps its uid and its external
 id, is found by the look of the app, reads the same two times, and is "not found" after it is deleted.
-It deletes each test workout, also after Ctrl+C. It prints no key and no account.
+It deletes each test workout, also after Ctrl+C or when the terminal closes. It prints no key and no
+account.
 Without --write it sends nothing.`;
 
 const NAME = "Enduragent test workout, safe to delete";
@@ -238,15 +239,18 @@ export async function checkWorkoutDuplicate(input: {
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const stop = new AbortController();
-  process.on("SIGINT", () => {
-    process.stdout.write("Stopping. The test workout is deleted first.\n");
-    stop.abort();
-  });
+  const print = (line: string) => void process.stdout.write(`${line}\n`);
+  process.stdout.on("error", () => stop.abort());
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
+    process.on(signal, () => {
+      print("Stopping. The test workout is deleted first.");
+      stop.abort();
+    });
   process.exitCode = await checkWorkoutDuplicate({
     args: process.argv.slice(2),
     apiKey: process.env.INTERVALS_API_KEY,
     today: new Date().toISOString().slice(0, 10),
-    print: (line) => process.stdout.write(`${line}\n`),
+    print,
     signal: stop.signal,
   });
 }

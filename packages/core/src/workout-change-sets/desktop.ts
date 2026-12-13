@@ -101,7 +101,7 @@ const BLOCKED: { readonly [reason in WorkoutChangeError["reason"]]: Expiry } = {
 const STILL_SENDING =
   "The waiting workout card is busy with intervals.icu. Ask the athlete to wait until it is done.";
 const CLOSE_FIRST =
-  "The athlete must press Dismiss on the waiting workout card before you can prepare this. Tell them so.";
+  "The athlete must press Dismiss or Cancel on the waiting workout card before you can prepare this. Tell them so.";
 const NEW_SET_CLOSES =
   "The waiting workout card can no longer be sent, and nothing of it was sent. Prepare a new complete set, which closes it.";
 
@@ -488,8 +488,8 @@ export async function openDesktopWorkoutSet(
     const shown = read()?.state;
     const state = current()?.state;
     if (state === undefined || shown === undefined) return undefined;
-    if (shown.kind === "ready" || shown.kind === "updating") return undefined;
     if (state.finished.length > 0 || state.kind === "uncertain") return CLOSE_FIRST;
+    if (shown.kind === "ready" || shown.kind === "updating") return undefined;
     const isOver =
       shown.kind === "expired" && (shown.cause === "past" || shown.cause === "account-changed");
     return isOver || hasPassedDay(state) ? NEW_SET_CLOSES : CLOSE_FIRST;
