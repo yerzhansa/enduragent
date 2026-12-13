@@ -1,6 +1,6 @@
 import { MAX_TIMELINE_PAGE_ENTRIES } from "@enduragent/coach-contract";
-import { chatPlan } from "../../../../packages/coach/src/desktop-chat/plan.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
+import { chatPlanOf } from "./plan-change-chat.js";
 import type { PlanCreationBackend } from "./plan-creation-backend.js";
 
 export interface BackendChatFeed extends NewChatFeed {
@@ -20,16 +20,11 @@ export function backendChatFeed(): BackendChatFeed {
     const latest = { anchor: { kind: "latest" }, limit: MAX_TIMELINE_PAGE_ENTRIES };
     const page = await backend.timelinePage(latest);
     if (page.status !== "page") throw new Error("The fake backend did not read the newest page");
-    const plan = chatPlan(await backend.library());
     feed.show({
       today: backend.today(),
       items: page.items,
       reachedStart: page.reachedStart,
-      plan,
-      planPlaces: [...plan.decided, ...plan.pending].map(({ changeId }) => ({
-        changeId,
-        afterSeq: null,
-      })),
+      ...(await chatPlanOf(backend)),
     });
   };
   const refresh = (): Promise<void> => (reading = reading.then(read, read));
