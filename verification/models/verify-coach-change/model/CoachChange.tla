@@ -182,8 +182,8 @@ ReplyStops ==     \* the aborted turn unwinds (coach-agent.ts stopChat aborted i
                    aborted, deadlineFired, clientGaveUp, barrier, readParts, coachParts,
                    desktop, windowParts>>
 
-\* chat/controller.ts requestStop sends stopChat only once the turn is bound
-\* (its first turn event); a Stop pressed earlier is held until then.
+\* Composer.tsx sends Stop as a chat.act for the running reply's turn id, so it
+\* names a turn that the coach process already started.
 StopArrives ==
     /\ Settled /\ stop = "absent" /\ reply = "streaming"
     /\ stop' = "admitting"
@@ -192,7 +192,7 @@ StopArrives ==
                    deadlineFired, clientGaveUp, barrier, readParts, coachParts,
                    desktop, windowParts>>
 
-StopTimesOut ==   \* 10 s client timeout; chat/controller.ts never resends Stop
+StopTimesOut ==   \* 10 s client timeout; the window never resends Stop by itself
     \* Settled with stop "admitting" means Stop waits behind the barrier. Only
     \* the drain holds the barrier long enough for a 10 s timer.
     /\ Settled /\ stop = "admitting" /\ change = "draining"

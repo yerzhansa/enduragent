@@ -94,11 +94,13 @@ export interface ModelSpec {
 }
 
 export const PAGE_WIRING = "apps/desktop-renderer/src/page-wiring.ts";
-export const BOOT = "apps/desktop-renderer/src/boot.ts";
-export const CHAT_CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
-export const PLAN_CREATION_FLOW = "apps/desktop-renderer/src/chat/plan-creation-flow.ts";
-export const DRAFT_CHIPS = "apps/desktop-renderer/src/ui/chat/plan-creation/DraftChips.tsx";
-export const CHIP_POPOVERS = "apps/desktop-renderer/src/ui/chat/plan-creation/chip-popovers.tsx";
+export const RPC_SERVER = "packages/coach/src/daemon/rpc-server.ts";
+export const CHAT_PLAN = "packages/coach/src/desktop-chat/plan.ts";
+export const PLAN_CREATION = "apps/desktop-renderer/src/coach-chat/plan-creation.ts";
+export const FLOW_CARD = "apps/desktop-renderer/src/ui/coach-chat/plan-creation/FlowCard.tsx";
+export const DRAFT_CHIPS = "apps/desktop-renderer/src/ui/coach-chat/plan-creation/DraftChips.tsx";
+export const CHIP_POPOVERS =
+  "apps/desktop-renderer/src/ui/coach-chat/plan-creation/chip-popovers.tsx";
 export const FTP_CONTROLLER = "apps/desktop-renderer/src/activity-review/ftp-controller.ts";
 export const FTP_SHEET = "apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx";
 export const RIDE_DETAIL_CONTROLLER =
@@ -123,33 +125,31 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "RefreshOnSyncWithCard",
-        says: "a sync runs refreshPlanCreationAfterSync, which reloads Plan creation while a card is open",
-        read: (s) => {
-          const body = s.code(
-            s.block(PAGE_WIRING, "export function refreshPlanCreationAfterSync("),
-          );
-          const boot = s.code(s.block(BOOT, "refreshTrainingContext: async () =>"));
-          return (
-            /\bchat\.planCreation\b/.test(body) &&
-            /\brefresh\(\)/.test(body) &&
-            /\brefreshPlanCreationAfterSync\(/.test(boot)
-          );
-        },
+        says: "every coach request, sync too, ends with desktopChat.changed, and the feed's Plan part carries plan.list's creation card",
+        read: (s) =>
+          /finally\s*\{[^}]*input\.desktopChat\?\.changed\("rest"\)/.test(
+            s.code(s.read(RPC_SERVER)),
+          ) &&
+          /\bcreation\b/.test(
+            s.code(s.block(CHAT_PLAN, "const { calendarConnected, changesPaused, creation")),
+          ),
       },
       {
         name: "RefreshGuardsNoPlan",
-        says: "refreshPlanCreationAfterSync calls refresh() only when chat.planCreation !== null",
+        says: "the window makes no Plan creation request of its own after a sync: it only reads the card the feed sends",
         read: (s) =>
-          /\bif\s*\(.*\bplanCreation\s*!==?\s*null\)\s*refresh\(\)/.test(
-            s.code(s.block(PAGE_WIRING, "export function refreshPlanCreationAfterSync(")),
+          ![PLAN_CREATION, FLOW_CARD].some((file) =>
+            /listPlanningRequests|plan_creation\.read\b|refreshPlanCreation/.test(
+              s.code(s.read(file)),
+            ),
           ),
       },
       {
         name: "InstallAcceptsSameVersion",
-        says: "install keeps a reloaded card whose version equals the shown one (next.version >= previous.version)",
+        says: "the window reads the creation card straight from the latest feed state, with no version check that could keep an older card",
         read: (s) =>
-          /\bnext\.version\s*>=\s*previous\.version\b/.test(
-            s.code(s.block(PLAN_CREATION_FLOW, "const install = (")),
+          /creation:\s*\(\)\s*=>\s*useEnduragentStore\.getState\(\)\.coachChat\.state\?\.plan\?\.creation\s*\?\?\s*null/.test(
+            s.code(s.read(FLOW_CARD)),
           ),
       },
       {
@@ -173,12 +173,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.RefreshOnSyncWithCard,
             fixedWith: { RefreshOnSyncWithCard: true },
-            because: "a sync no longer reloads an open Plan creation",
+            because: "a sync no longer makes the feed send the Plan creation card again",
           },
           {
             when: (f) => !f.InstallAcceptsSameVersion,
             fixedWith: { InstallAcceptsSameVersion: true },
-            because: "install drops a reloaded card with the same version, which a sync reload has",
+            because: "the window keeps an older card when the new one has the same version",
           },
           {
             when: (f) => !f.ChipReadsCard,
@@ -201,12 +201,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.RefreshOnSyncWithCard,
             fixedWith: { RefreshOnSyncWithCard: true },
-            because: "a sync no longer reloads an open Plan creation",
+            because: "a sync no longer makes the feed send the Plan creation card again",
           },
           {
             when: (f) => !f.InstallAcceptsSameVersion,
             fixedWith: { InstallAcceptsSameVersion: true },
-            because: "install drops a reloaded card with the same version, which a sync reload has",
+            because: "the window keeps an older card when the new one has the same version",
           },
         ],
         breakWith: [{ RefreshOnSyncWithCard: false }, { InstallAcceptsSameVersion: false }],
@@ -214,13 +214,13 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "NoSpuriousRefreshWithoutPlan",
-        says: "A sync while no Plan creation is open never calls refreshPlanCreation().",
-        harm: "Every background sync triggers unnecessary listPlanningRequests RPCs even when no Plan creation is running.",
+        says: "A sync while no Plan creation is open makes no Plan creation request from the window.",
+        harm: "Every background sync sends the coach process an extra Plan creation request even when no Plan creation is running.",
         breaksWhen: [
           {
             when: (f) => !f.RefreshGuardsNoPlan,
             fixedWith: { RefreshGuardsNoPlan: true },
-            because: "refreshPlanCreationAfterSync calls refresh() even with no open Plan creation",
+            because: "the window asks for Plan creation itself after a sync, also with none open",
           },
         ],
         breakWith: [{ RefreshGuardsNoPlan: false }],
@@ -234,9 +234,10 @@ export const MODELS: readonly ModelSpec[] = [
       CloseFtpChip: "Athlete closes the FTP chip's popover",
       PickFtpInPopover: "Athlete picks an FTP in the popover (plan_creation.set overrides)",
       CloseCreation: "Athlete discards or activates",
-      SyncUpdatesFtp: "Sync updates coach FTP and runs page-wiring.ts refreshPlanCreationAfterSync",
+      SyncUpdatesFtp:
+        "Sync updates coach FTP; rpc-server.ts tells the desktop Chat feed that something changed",
       RefreshLoadResolves:
-        "chatController.refreshPlanCreation() resolves; plan-creation-flow.ts receive installs the card",
+        "The feed reads plan.list again and sends the creation card; the window shows it",
     },
   },
   {
@@ -871,38 +872,26 @@ export const COVERED: readonly Covered[] = [
   {
     file: PAGE_WIRING,
     kind: "block",
-    needle: "export function refreshPlanCreationAfterSync(",
-    models: "PlanFtpWiring: SyncUpdatesFtp",
-  },
-  {
-    file: PAGE_WIRING,
-    kind: "block",
     needle: "export function refreshOpenCalendarPage(",
     models: "RideDetailWiring / CalendarSheetsWiring: sync refresh",
   },
   {
-    file: BOOT,
-    kind: "block",
-    needle: "refreshTrainingContext: async () =>",
+    file: RPC_SERVER,
+    kind: "call",
+    needle: 'input.desktopChat?.changed("rest")',
     models: "PlanFtpWiring: SyncUpdatesFtp",
   },
   {
-    file: CHAT_CONTROLLER,
+    file: CHAT_PLAN,
     kind: "block",
-    needle: "refreshPlanCreation() {",
+    needle: "const { calendarConnected, changesPaused, creation",
     models: "PlanFtpWiring: RefreshLoadResolves",
   },
   {
-    file: PLAN_CREATION_FLOW,
+    file: FLOW_CARD,
     kind: "block",
-    needle: "const install = (",
+    needle: "createPlanCreation({",
     models: "PlanFtpWiring: RefreshLoadResolves, ReachDraft, PickFtpInPopover",
-  },
-  {
-    file: PLAN_CREATION_FLOW,
-    kind: "block",
-    needle: "receive(next) {",
-    models: "PlanFtpWiring: RefreshLoadResolves",
   },
   {
     file: DRAFT_CHIPS,
