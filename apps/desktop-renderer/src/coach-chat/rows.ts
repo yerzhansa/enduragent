@@ -5,7 +5,13 @@ import type {
   TimelinePageItem,
   WaitingCard,
 } from "@enduragent/coach-contract";
-import { addDays, daysBetween, rowStart, type FirstDayOfWeek } from "../calendar/dates";
+import {
+  addDays,
+  daysBetween,
+  localDayOfTime,
+  rowStart,
+  type FirstDayOfWeek,
+} from "../calendar/dates";
 import type { CoachReceipt } from "../onboarding/coach-setup";
 import { waitingMessages, type ChatSurface } from "./state";
 
@@ -24,7 +30,12 @@ export type ChatRow =
   | { readonly kind: "reply" | "stopped"; readonly key: string; readonly turn: Turn | null }
   | { readonly kind: "waiting" | "workout"; readonly key: string }
   | { readonly kind: "plan-change"; readonly key: string; readonly changeId: string | null }
-  | { readonly kind: "setup"; readonly key: string; readonly receipt: CoachReceipt };
+  | {
+      readonly kind: "setup";
+      readonly key: string;
+      readonly day: string;
+      readonly receipt: CoachReceipt;
+    };
 
 type PlacedParts = "items" | "reachedStart" | "today" | "workout" | "plan" | "planPlaces";
 
@@ -116,8 +127,10 @@ function placedCards(source: RowSource, receipts: readonly CoachReceipt[]) {
   }
   for (const receipt of receipts) {
     const after = setupPlace(source, receipt);
-    if (after !== null)
-      cards.push({ after, row: { kind: "setup", key: `setup:${receipt.kind}`, receipt } });
+    if (after === null) continue;
+    const { occurredAtMs } = receipt;
+    const day = occurredAtMs === null ? source.today : localDayOfTime(occurredAtMs);
+    cards.push({ after, row: { kind: "setup", key: `setup:${receipt.kind}`, day, receipt } });
   }
   return cards.sort((left, right) => (left.after === right.after ? 0 : left.after - right.after));
 }
@@ -141,9 +154,12 @@ export function chatRows(
     day = next;
     week = nextWeek.start;
   };
+  const place = (row: ChatRow): void => {
+    if (row.kind === "setup" && day !== "") startDay(row.day, row.key);
+    rows.push(row);
+  };
   const cardsBefore = (seq: number): void => {
-    while ((cards[0]?.after ?? Infinity) < seq)
-      rows.push(...cards.splice(0, 1).map(({ row }) => row));
+    while ((cards[0]?.after ?? Infinity) < seq) cards.splice(0, 1).forEach(({ row }) => place(row));
   };
   let stoppedShown = stopped === null || stopped.turnId === replyId;
   for (const item of items) {
@@ -174,7 +190,7 @@ export function chatRows(
     startDay(today, "today");
   if (!stoppedShown) rows.push({ kind: "stopped", key: `turn:${stopped?.turnId}`, turn: null });
   if (replyId !== undefined) rows.push({ kind: "reply", key: `turn:${replyId}`, turn: null });
-  rows.push(...cards.map(({ row }) => row));
+  cards.forEach(({ row }) => place(row));
   if (waitingId !== undefined) rows.push({ kind: "waiting", key: `message:${waitingId}` });
   return rows;
 }

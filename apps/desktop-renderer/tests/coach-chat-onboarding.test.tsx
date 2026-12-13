@@ -60,6 +60,18 @@ describe("where the setup lines stand (ADR-0095, EC-11)", () => {
     expect(keysOf({ waiting: WAITING }, [aiReceipt(null)])).toEqual(["setup:ai", "message:m1"]);
   });
 
+  it("a setup line made today after yesterday's last entry stands under Today", () => {
+    const yesterday = { ...turnAt(1, "2031-05-13T07:00:00.000Z"), localDay: "2031-05-13" };
+    const source = rowSource({
+      ...EMPTY_CHAT,
+      link: "open",
+      state: chatState({ items: [yesterday], today: "2031-05-14" }),
+    });
+    const rows = source === null ? [] : chatRows(source, MONDAY, [aiReceipt(null)]);
+    expect(rows.map(({ kind }) => kind)).toEqual(["week", "day", "entry", "day", "setup"]);
+    expect(rows.at(-2)).toMatchObject({ kind: "day", day: "2031-05-14" });
+  });
+
   it("a setup line older than the loaded entries waits until the start is loaded", () => {
     const items = [turnAt(5, "2031-05-14T09:00:00.000Z")];
     expect(keysOf({ items, reachedStart: false }, [aiReceipt(AT_8)])).toEqual(["turn:turn-5"]);
