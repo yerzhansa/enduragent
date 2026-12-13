@@ -127,7 +127,7 @@ export function OneWorkoutLine(props: {
   }
   const values = { day, workout: one.name, duration: text.minutes(one.afterMinutes) };
   return (
-    <CardLine card="plan-change" action={props.undo}>
+    <CardLine card="plan-change" tone="success" action={props.undo}>
       {toIntervals
         ? text.say("coachChat.planChange.oneWorkout.approved", values)
         : text.say("coachChat.planChange.oneWorkout.approvedLocal", values)}

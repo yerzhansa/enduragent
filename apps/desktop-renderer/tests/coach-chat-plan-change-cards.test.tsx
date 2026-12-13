@@ -364,6 +364,7 @@ describe("Plan Change cards in the new Chat", () => {
     });
     const { container } = await show(planWith({ decided: [one] }));
     expect(container.textContent).toBe("Approved · Friday’s Easy ride is 30 minUndo");
+    expect(container.querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("success");
   });
 
   it("a Life happened change shows its receipt", async () => {
