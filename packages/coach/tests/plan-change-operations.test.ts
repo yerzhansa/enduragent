@@ -1746,6 +1746,41 @@ it("does not read FTP evidence for other Changes or their inverse", async () => 
 });
 
 describe("Supporting Event Plan Changes", () => {
+  it("a preview lists the races before and after, with their roles, also when read back", async () => {
+    const test = await activatedPlan();
+    const meadow = { name: "Meadow ride", date: "1998-09-05" };
+    const added = await test.preview(
+      { kind: "supporting-event", operation: "add", ...meadow, role: "Training" },
+      "add-meadow",
+    );
+    expect(added.change.supportingEvents).toEqual({
+      before: [],
+      after: [{ ...meadow, role: "Training" }],
+    });
+    await applyChange(test, added.change.changeId, 1, "apply-meadow");
+    const eventId = (await revisionSnapshot(test, 2)).supportingEvents[0]?.id;
+    if (eventId === undefined) throw new Error("Expected Supporting Event");
+    const important = await test.preview(
+      { kind: "supporting-event", operation: "role", eventId, role: "Important" },
+      "important-meadow",
+      2,
+    );
+    expect(important.change.supportingEvents).toEqual({
+      before: [{ ...meadow, role: "Training" }],
+      after: [{ ...meadow, role: "Important" }],
+    });
+    await applyChange(test, important.change.changeId, 2, "apply-important");
+    const limit = await test.preview({ kind: "longest-workout", minutes: 30 }, "limit", 3);
+    expect(limit.change.supportingEvents).toEqual({
+      before: [{ ...meadow, role: "Important" }],
+      after: [{ ...meadow, role: "Important" }],
+    });
+    const listed = (await test.creation["plan.list"]({})).changes.find(
+      (change) => change.changeId === limit.change.changeId,
+    );
+    expect(listed?.supportingEvents).toEqual(limit.change.supportingEvents);
+  });
+
   const manualIntent = {
     kind: "supporting-event",
     operation: "add",

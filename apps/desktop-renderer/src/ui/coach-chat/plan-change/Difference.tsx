@@ -1,4 +1,4 @@
-import type { PlanChangeModel, PlanChangeWorkout } from "@enduragent/coach-contract";
+import type { PlanChangeModel } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import { useCalendarText } from "../../calendar/calendar-text";
@@ -6,9 +6,7 @@ import { usePlanDate } from "../../plan-date";
 import { FactRow, FactTable } from "../cards/PlanCards";
 import { differenceText, keptEditLine, markedRows, splitWeeks } from "./text";
 
-function races(workouts: readonly (PlanChangeWorkout | null)[]): readonly PlanChangeWorkout[] {
-  return workouts.filter((workout) => workout?.kind === "event") as PlanChangeWorkout[];
-}
+type Race = NonNullable<PlanChangeModel["supportingEvents"]>["before"][number];
 
 export function ChangeFacts(props: {
   readonly change: PlanChangeModel;
@@ -17,25 +15,32 @@ export function ChangeFacts(props: {
   const { say } = usePhrasebook();
   const planDate = usePlanDate();
   const { change } = props;
-  const raceList = (workouts: readonly PlanChangeWorkout[]) =>
-    workouts
+  const races = change.supportingEvents;
+  const raceList = (list: readonly Race[]) =>
+    list
       .map((race) =>
         say("coachChat.planChange.eventValue", {
           name: race.name,
-          date: race.date === null ? say("coachChat.planChange.undated") : planDate(race.date),
-          role: say("coachChat.planChange.eventImportant"),
+          date: planDate(race.date),
+          role: say(
+            race.role === "Important"
+              ? "coachChat.planChange.eventImportant"
+              : "coachChat.planChange.eventTraining",
+          ),
         }),
       )
       .join("; ") || say("coachChat.planChange.none");
   return (
     <FactTable label={say("coachChat.planChange.facts")}>
       <FactRow label={say("coachChat.planChange.mainGoal")}>{props.goal}</FactRow>
-      <FactRow label={say("coachChat.planChange.eventsBefore")}>
-        {raceList(races(change.diff.map(({ before }) => before)))}
-      </FactRow>
-      <FactRow label={say("coachChat.planChange.eventsAfter")}>
-        {raceList(races(change.diff.map(({ after }) => after)))}
-      </FactRow>
+      {races === undefined ? null : (
+        <>
+          <FactRow label={say("coachChat.planChange.eventsBefore")}>
+            {raceList(races.before)}
+          </FactRow>
+          <FactRow label={say("coachChat.planChange.eventsAfter")}>{raceList(races.after)}</FactRow>
+        </>
+      )}
       <FactRow label={say("coachChat.planChange.confidence")}>{change.confidence}</FactRow>
     </FactTable>
   );
