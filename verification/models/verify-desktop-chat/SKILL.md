@@ -69,7 +69,7 @@ Each row names the property and the rules that were taken out to show that it ca
 | `NoDuplicateWrite` | No workout is written twice | FR-012, SC-002 | `probe-before-writing-again`, `look-checks-the-account` |
 | `SentIsTrue` | The card never says sent for a workout that is not there | FR-014 | `sent-needs-an-answer` |
 | `NotSentIsTrue` | Neither a card nor its result says "not sent" for a workout that is there. When the app does not know, it says so. | FR-014 | `dismiss-looks-first` |
-| `CardWaitsForTheAthlete` | A new request closes a waiting card only when its day passed, or when nothing of it went to the other account | FR-013, edge cases | `request-keeps-the-card` |
+| `CardWaitsForTheAthlete` | A new request closes a waiting card only when the card is expired and nothing of it was sent or is unknown | FR-013, edge cases | `request-keeps-the-card` |
 | `ExpiredIsNeverSent` | A card for a passed day or another account never starts to send | FR-030, edge cases | `expired-is-never-sent` |
 | `OnlyTheRightAccount` | Every write goes to the account that the card had before the write. This holds when the account changes between two writes, and when it changes while the card has no account. | Edge case, US 2.9 | `each-write-checks-the-account`, `send-takes-the-account` |
 | `NoDeadEndCard` | Every open card can be closed | FR-014 | `unsure-can-close` |

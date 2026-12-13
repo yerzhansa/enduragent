@@ -437,11 +437,11 @@ PrepareWorkout ==
   /\ Tell
   /\ UNCHANGED <<up, talk, reply, access, asked, plan, rev, okRev, delivery, cards, conn, past, create, events>>
 
-\* A request for a new workout first closes a card that can only be dismissed. But
-\* when something was sent, or may be, to another account, the athlete does it.
+\* A request for a new workout first closes an expired card of which nothing was
+\* sent. When something was sent, or may be, the athlete must press Dismiss.
 RequestClosesCard ==
   /\ Answering /\ ~check /\ ws \in OpenCard /\ rev < MaxRev /\ May("workout")
-  /\ On("request-keeps-the-card") => (past \/ (OtherAccount /\ known = {} /\ ws # "unsure"))
+  /\ On("request-keeps-the-card") => (Expired /\ known = {} /\ ws # "unsure")
   /\ CloseCard
   /\ Tell
   /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, writes, entry, create, events>>
@@ -988,10 +988,10 @@ ExpiredIsNeverSent == [][ Expired => ws' # "sending" ]_vars
 OnlyTheRightAccount == [][ (\E i \in Items : writes'[i] > writes[i]) => account = conn ]_vars
 
 \* FR-013, "the day passes", "the account changes": the Coach closes a waiting card
-\* only when its day passed, or when nothing of it went to the other account.
+\* only when it is expired and nothing of it was sent or is unknown.
 CardWaitsForTheAthlete ==
   [][ (ws \in OpenCard /\ ws' = "canceled") =>
-        CancelOrDismiss \/ past \/ (OtherAccount /\ known = {} /\ ws # "unsure") ]_vars
+        CancelOrDismiss \/ (Expired /\ known = {} /\ ws # "unsure") ]_vars
 
 \* US 2.1, FR-015: message, reply, card. The entry comes after the turn is stored,
 \* or after the athlete took the last message of its turn out.
