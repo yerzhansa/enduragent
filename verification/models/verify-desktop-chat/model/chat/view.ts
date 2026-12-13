@@ -18,7 +18,6 @@ const WORKOUT: Record<string, string> = {
   sending: "a workout is being sent",
   partial: "some workouts were not sent",
   unsure: "the app does not know if the workout arrived",
-  expired: "the workout can no longer be sent",
 };
 
 export const state = (v: any) => {
@@ -36,7 +35,11 @@ export const state = (v: any) => {
     v.change === "pending" ? "a Plan Change waits" : "",
     v.change === "paused" ? "a Plan Change waits for a sync" : "",
     WORKOUT[v.ws] ?? "",
-    v.account === "other" ? "another intervals.icu account is connected" : "",
+    WORKOUT[v.ws] !== undefined && v.past ? "the day of the workout passed" : "",
+    WORKOUT[v.ws] !== undefined && v.account === "unknown" ? "the workout has no account yet" : "",
+    v.account !== "unknown" && v.account !== v.conn
+      ? "another intervals.icu account is connected"
+      : "",
     v.held ? "the AI refused the last try" : "",
     v.draft === "v1" || v.draft === "v2" ? "a Draft Plan is open" : "",
     v.link === "missed" ? "the window missed a change" : "",
@@ -59,6 +62,7 @@ const STEP: Record<string, string | null> = {
   CheckEnds: "the check ends",
   CoachApplies: "the Coach applies the Plan Change itself",
   PrepareWorkout: "the Coach prepares a workout",
+  RequestClosesCard: "a new request closes the old workout card",
   ReviseWorkout: "the Coach changes the workout",
   StopOrFail: "the reply stops or fails",
   SaveCards: "the workout is saved",
@@ -71,6 +75,7 @@ const STEP: Record<string, string | null> = {
   PressOption: "you press an option",
   PressSkip: "you press Skip",
   SendWorkout: "you press Send to intervals.icu",
+  LookForLostAnswer: "the app looks for the workout in intervals.icu",
   Write: "intervals.icu answers, or the answer is lost",
   CheckAndTryAgain: "you press Check and try again",
   CancelOrDismiss: "you press Cancel or Dismiss",
