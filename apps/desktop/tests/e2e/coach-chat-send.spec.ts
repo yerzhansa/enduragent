@@ -79,6 +79,57 @@ test("a message shows once while the Coach works on it", async ({ app }) => {
   expect(most).toBe(1);
 });
 
+test("a finished reply keeps the message, a selection in it and the focus on a link (FR-028)", async ({
+  app,
+}) => {
+  await app.onboard();
+  const chat = newChatPage(app.page);
+  let finish: () => void = () => undefined;
+  const rest = new Promise<string>((resolve) => {
+    finish = () => resolve(" easy for an hour.");
+  });
+  answer = () => ({ stallAfter: "Ride [the guide](https://example.test/guide)", rest });
+  await chat.say(FIRST);
+  const link = chat.coachMessages.getByRole("link", { name: "the guide" });
+  await link.focus();
+  await app.page.evaluate((asked) => {
+    const log = document.querySelector('[role="log"]');
+    const message = [...(log?.querySelectorAll("article") ?? [])].find((row) =>
+      row.textContent?.includes(asked),
+    );
+    if (log === null || message === undefined) throw new Error("the sent message is missing");
+    message.setAttribute("data-before-finish", "");
+    const range = document.createRange();
+    range.selectNodeContents(message);
+    getSelection()?.removeAllRanges();
+    getSelection()?.addRange(range);
+    const added: string[] = [];
+    Object.assign(globalThis, { added });
+    new MutationObserver((records) => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes) added.push(node.textContent ?? "");
+    }).observe(log, { childList: true, subtree: true });
+  }, FIRST);
+  finish();
+  await expect(chat.coachMessages).toContainText("easy for an hour.");
+  await expect(chat.log.locator("[data-chat-reply]")).toHaveCount(0);
+  expect({
+    sameMessage: await chat.log.locator("[data-before-finish]").count(),
+    selection: await app.page.evaluate(() => getSelection()?.toString() ?? ""),
+    focusOnLink: await link.evaluate((element) => document.activeElement === element),
+    messageAddedAgain: await app.page.evaluate(
+      (asked) =>
+        (globalThis as unknown as { added: string[] }).added.some((text) => text.includes(asked)),
+      FIRST,
+    ),
+  }).toEqual({
+    sameMessage: 1,
+    selection: expect.stringContaining(FIRST),
+    focusOnLink: true,
+    messageAddedAgain: false,
+  });
+});
+
 test("a reply finished while the window was closed shows when it opens", async ({ app }) => {
   await app.onboard();
   const finish = holdTheFirstReply();
