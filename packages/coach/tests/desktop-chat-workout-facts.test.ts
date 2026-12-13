@@ -137,13 +137,17 @@ describe("the athlete sees everything that Send writes", () => {
       expect(facts?.description).toBeNull();
     });
 
-    it("a name that reads like a target does not empty the steps", async () => {
-      for (const label of ["keep the heart rate under 140 bpm", "60-70% HR easy"]) {
+    it.each([
+      ["keep the heart rate under 140 bpm", null],
+      ["60-70% HR easy", "Main set\n- 45m 60-70% HR easy"],
+    ])(
+      "a name that reads like a target does not empty the steps, and shows as written: %s",
+      async (label, description) => {
         const facts = await cycling([{ type: "steady", duration: minutes(45), label }]);
         expect(facts?.steps).toMatchObject([{ seconds: 2_700, label, target: { kind: "free" } }]);
-        await chat.press("cancel");
-      }
-    });
+        expect(facts?.description).toBe(description);
+      },
+    );
 
     it("come from a sent workout too", async () => {
       const description = "Main set\n- 10m ramp 90-100w Warm-up\n- 45m 105w Endurance";

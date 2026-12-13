@@ -137,11 +137,12 @@ function readWorkout(
   authored: unknown,
 ): Pick<WorkoutFacts, "steps" | "description"> {
   const reviewed = authoredWorkoutSchema.safeParse(authored);
-  if (reviewed.success) return { steps: authoredSteps(reviewed.data), description: null };
   const text = description?.trim() ?? "";
   const written = stepsWrittenByChat(text);
   const saved = attempt(() => stepsOf(intervalsWorkoutDocToExecutable(structure, "Workout")));
-  const steps = saved ?? written ?? stepsInText(text);
+  const steps = reviewed.success
+    ? authoredSteps(reviewed.data)
+    : (saved ?? written ?? stepsInText(text));
   const saysNoMore = written !== null && withoutIntent(written) === withoutIntent(steps);
   return { steps, description: saysNoMore ? null : text || null };
 }
