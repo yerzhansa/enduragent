@@ -83,6 +83,7 @@ export interface ModelSpec {
 }
 
 export const SERVICE = "packages/core/src/workout-change-sets/service.ts";
+export const EXECUTE = "packages/core/src/workout-change-sets/execute.ts";
 export const WORKOUT_APPROVAL = "packages/core/src/channels/workout-approval.ts";
 export const TELEGRAM = "packages/core/src/channels/telegram.ts";
 export const RUN_BINARY = "packages/core/src/run-binary.ts";
@@ -108,7 +109,7 @@ export const MODELS: readonly ModelSpec[] = [
         name: "RecoverDeleteAbsentResolves",
         says: "service.ts recoverRecords() resolves a delete confirmed NotFound (sets found or transitions to completed/retry-ready) instead of keeping kind: 'uncertain'",
         read: (s) => {
-          const delBlock = s.code(s.block(SERVICE, 'if (change.kind === "delete") {'));
+          const delBlock = s.code(s.block(EXECUTE, 'if (change.kind === "delete") {'));
           return (
             /\bfound\s*=/.test(delBlock) || /kind:\s*"(?:completed|retry-ready)"/.test(delBlock)
           );
@@ -138,7 +139,7 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const prepare = s.code(s.statement(SERVICE, "prepare: (request) =>"));
           const settle = s.code(s.statement(SERVICE, "settleTurn: (request) =>"));
-          const recover = s.code(s.block(SERVICE, "async function recoverRecords("));
+          const recover = s.code(s.block(EXECUTE, "async function recoverRecords("));
           const priorRe = /\b(?:previousState|priorState|prior|fallback|rollback)\b/;
           return priorRe.test(prepare) && priorRe.test(settle) && priorRe.test(recover);
         },
@@ -163,8 +164,8 @@ export const MODELS: readonly ModelSpec[] = [
         name: "RecoverPreflightingEmptyCompletes",
         says: "service.ts recoverRecords() (or execute()) recovers a crash after the last write (preflighting with pending = []) as completed instead of 0-item retry-ready",
         read: (s) => {
-          const preBranch = s.code(s.block(SERVICE, 'else if (state.kind === "preflighting") {'));
-          const execBody = s.code(s.block(SERVICE, "async function execute("));
+          const preBranch = s.code(s.block(EXECUTE, 'else if (state.kind === "preflighting") {'));
+          const execBody = s.code(s.block(EXECUTE, "async function execute("));
           return (
             (/pending\.length\s*===\s*0/.test(preBranch) &&
               /kind:\s*"completed"/.test(preBranch)) ||
@@ -676,13 +677,13 @@ export const COVERED: readonly Covered[] = [
     models: "change-set (AccountChangeBlocksExecution, RetryPreflightDriftPreservesRetryMode)",
   },
   {
-    file: SERVICE,
+    file: EXECUTE,
     kind: "block",
     needle: "async function execute(",
     models: "change-set (UncertainStateAlwaysRecoverable, CrashAfterLastWriteRecoversCompleted)",
   },
   {
-    file: SERVICE,
+    file: EXECUTE,
     kind: "block",
     needle: "async function recoverRecords(",
     models:
@@ -701,7 +702,7 @@ export const COVERED: readonly Covered[] = [
     models: "change-set (UncertainStateAlwaysRecoverable, FailedRevisionPreservesPriorProposal)",
   },
   {
-    file: SERVICE,
+    file: EXECUTE,
     kind: "block",
     needle: "function rollback(",
     models: "change-set (FailedRevisionPreservesPriorProposal)",
