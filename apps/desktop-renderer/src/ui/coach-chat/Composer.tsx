@@ -49,6 +49,9 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
   const chat = useEnduragentStore((state) => state.coachChat);
   const actions = useEnduragentStore((state) => state.coachChatActions);
   useAddedText(box, props.onNewest);
+  useEffect(() => {
+    if (useEnduragentStore.getState().activeView === "chat") box.current?.focus();
+  }, []);
 
   const { text, state } = chat;
   const reply = state?.reply ?? null;

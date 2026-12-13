@@ -4,6 +4,7 @@ import { act, cleanup, createEvent, fireEvent, screen } from "@testing-library/r
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEnduragentStore } from "../src/state/store";
+import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { Composer } from "../src/ui/coach-chat/Composer";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
@@ -138,6 +139,7 @@ describe("the text box", () => {
     cleanup();
     act(() => chat.close());
     renderLocalized(<Composer onNewest={newest} />);
+    box().blur();
     expect(document.activeElement).not.toBe(box());
     act(() => void (chat = startChatOnScreen(chat.storage)));
     expect(document.activeElement).toBe(box());
@@ -151,5 +153,37 @@ describe("the text box", () => {
     await userEvent.type(box(), "Keep me{Enter}");
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(box().value).toBe("Keep me");
+  });
+});
+
+describe("the text box when Chat opens", () => {
+  let chat: ReturnType<typeof startChatOnScreen>;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    chat = startChatOnScreen();
+  });
+  afterEach(() => {
+    chat.close();
+    vi.unstubAllGlobals();
+  });
+
+  it("takes the focus when Chat opens on screen", async () => {
+    await act(() => chat.show(chatState()));
+    renderLocalized(<ChatView />);
+    expect(screen.getByRole("textbox", { name: "Message your coach" })).toHaveFocus();
+  });
+
+  it("stays unfocused when the app opens on another page", async () => {
+    useEnduragentStore.setState({ activeView: "calendar" });
+    await act(() => chat.show(chatState()));
+    renderLocalized(<ChatView />);
+    expect(screen.getByRole("textbox", { name: "Message your coach" })).not.toHaveFocus();
   });
 });

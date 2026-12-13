@@ -42,6 +42,7 @@ import {
 } from "../onboarding/OpenRouterPanel";
 import { SetupError, setupErrorId } from "../onboarding/SetupRow";
 import { CardShell } from "./cards/CardShell";
+import { messageBox } from "./message-box";
 
 const OPENROUTER = "OpenRouter";
 
@@ -160,8 +161,10 @@ function AiChoice(): ReactElement {
   useEffect(() => {
     if (lastShown.current === shown) return;
     lastShown.current = shown;
-    if (focusLost())
-      container.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    if (!focusLost()) return;
+    (
+      container.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? messageBox()
+    )?.focus();
   }, [shown]);
 
   useEffect(() => {
@@ -182,6 +185,7 @@ function AiChoice(): ReactElement {
     () => () => {
       const { onboarding } = useEnduragentStore.getState();
       if (!onboarding.readiness.provider && !onboarding.wizard.busy) restoreOnLeave.current?.();
+      if (focusLost()) messageBox()?.focus();
     },
     [],
   );
