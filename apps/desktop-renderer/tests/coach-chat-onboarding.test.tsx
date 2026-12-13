@@ -176,6 +176,19 @@ describe("the setup lines, the rides chip and the starters of the new Chat", () 
     expect(starters()).toBeNull();
   });
 
+  it("a starter pressed with the keyboard sends once and leaves the message box focused (WCAG 2.4.3)", async () => {
+    await show(true);
+    screen.getByRole("button", { name: "Review my latest ride" }).focus();
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(chat.coach.actions.filter(({ kind }) => kind === "send")).toEqual([
+      expect.objectContaining({ text: "Review my latest ride" }),
+    ]);
+    expect(starters()).toBeNull();
+    expect(document.activeElement?.id).toBe("message");
+  });
+
   it("a key that stopped working says so on its line, and no chip or starters show", async () => {
     await show(false, {
       waiting: WAITING,

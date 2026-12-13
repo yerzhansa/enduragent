@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import type { CoachStarters } from "../../onboarding/coach-setup";
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
+import { messageBox } from "./message-box";
 
 const STARTERS: Readonly<Record<CoachStarters, readonly Message[]>> = {
   "with-rides": [
@@ -25,7 +26,8 @@ export function StarterPrompts(): ReactElement | null {
   const actions = useEnduragentStore((state) => state.coachChatActions);
   if (starters === null) return null;
   const sendWhileStillOffered = (text: string): void => {
-    if (coachSetup(useEnduragentStore.getState()).starters !== null) actions?.send(text, []);
+    if (coachSetup(useEnduragentStore.getState()).starters === null) return;
+    if (actions?.send(text, []) === true) messageBox()?.focus();
   };
   return (
     <div className="grid gap-2" data-starter-prompts={starters}>

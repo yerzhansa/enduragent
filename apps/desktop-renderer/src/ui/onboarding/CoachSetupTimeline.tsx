@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { ONBOARDING_LLM_PROVIDER_LABELS } from "../../onboarding/constants";
 import type { CoachAiReceiptState, CoachReceipt } from "../../onboarding/coach-setup";
 import { useEnduragentStore } from "../../state/store";
+import { messageBox } from "../coach-chat/message-box";
 import { ReceiptRow, type ReceiptTone } from "../kit-next/timeline";
 import { providerLabelMessage } from "../settings/copy";
 import { COACH_RECEIPT_COPY, COACH_SETUP_COPY } from "./copy";
@@ -92,7 +93,7 @@ export function RidesChip(): ReactElement {
           aria-label={say(COACH_SETUP_COPY.dismissRides)}
           onClick={() => {
             dismiss();
-            document.querySelector<HTMLElement>("#message")?.focus();
+            messageBox()?.focus();
           }}
         >
           <X aria-hidden="true" />

@@ -42,6 +42,7 @@ import {
 } from "../onboarding/OpenRouterPanel";
 import { SetupError, setupErrorId } from "../onboarding/SetupRow";
 import { CardShell } from "./cards/CardShell";
+import { messageBox } from "./message-box";
 
 const OPENROUTER = "OpenRouter";
 
@@ -129,10 +130,6 @@ function keyTarget(providers: ReturnType<typeof apiKeyProviders>, current: strin
 function focusLost(): boolean {
   const active = document.activeElement;
   return active === null || active === document.body;
-}
-
-function messageBox(): HTMLElement | null {
-  return document.querySelector<HTMLElement>("#message");
 }
 
 function AiChoice(): ReactElement {
