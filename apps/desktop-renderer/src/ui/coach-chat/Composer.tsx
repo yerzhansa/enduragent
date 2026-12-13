@@ -94,7 +94,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
 
   return (
     <div className="composer-shell grid min-h-0 grid-cols-[minmax(0,1fr)] rounded-card border border-line-2 bg-surface shadow-elev-2 transition-[border-color,box-shadow] duration-120 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20 motion-reduce:transition-none">
-      <div className="composer-adjacent divide-y divide-line border-b border-line empty:hidden">
+      <div className="composer-adjacent max-h-[min(40vh,320px)] min-h-0 divide-y divide-line overflow-y-auto overscroll-contain border-b border-line empty:hidden">
         <Attachments />
         <WaitingMessages />
       </div>
