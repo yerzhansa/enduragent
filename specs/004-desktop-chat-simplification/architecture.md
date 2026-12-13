@@ -843,11 +843,17 @@ The model has the rules above in one state machine, from a start with old data, 
 
 Two reviews found mistakes that earlier versions of the model hid: the app noticed every fix of the AI, the account could not change while a set was being sent, one **Remove** took out a whole refused turn, and a message that vanished passed every check. All of these can now happen in the model, and the design has a rule for each.
 
-Results with no rule taken out, TLC 1.7.4. These runs are still going:
+Results with no rule taken out, TLC 1.7.4:
 
 ```text
-not finished yet
+DesktopChatQuestions.cfg: no violation; 690268496 states generated, 78043557 distinct, depth 43
+DesktopChatProgress.cfg: no violation; 38638443 states generated, 4968861 distinct, depth 34
+DesktopChatCardProgress.cfg: no violation; 34505914 states generated, 4502170 distinct, depth 31
+DesktopChatMixedProgress.cfg: no violation; 1015734 states generated, 158568 distinct, depth 29
+DesktopChat.cfg: not finished yet
 ```
+
+The three with "Progress" in the name check what must happen in the end, so they have smaller bounds.
 
 Then each of the 54 rules was taken out alone, and each time the property in the table broke.
 
