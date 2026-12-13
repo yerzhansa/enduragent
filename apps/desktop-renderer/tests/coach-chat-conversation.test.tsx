@@ -219,6 +219,33 @@ describe("the window", () => {
     expect(screen.getByRole("log").textContent).toContain("Coach is replying…");
   });
 
+  it("a finished reply keeps its message, its text, its day and the focus in place (FR-028)", async () => {
+    const coachText = "Ride [the guide](https://example.test/guide) easy.";
+    const yesterday = { ...turnItem(1), localDay: "2031-05-13" };
+    await show({ items: [yesterday], reply: { ...REPLY, text: coachText } });
+    const log = screen.getByRole("log");
+    const asked = within(log).getByText("How far?");
+    const link = within(log).getByRole("link", { name: "the guide" });
+    const today = within(log).getByText(/^Today/u);
+    link.focus();
+    const added: string[] = [];
+    const watcher = new MutationObserver((records) => {
+      for (const { addedNodes } of records)
+        for (const node of addedNodes) added.push(node.textContent ?? "");
+    });
+    watcher.observe(log, { childList: true, subtree: true });
+    const saved = turnItem(2, { athleteText: "How far?", coachText });
+    const entry = { ...saved.entry, turnId: REPLY.turnId } as TimelinePageItem["entry"];
+    await show({ items: [yesterday, { ...saved, entry }] });
+    watcher.disconnect();
+    expect(log.querySelector("[data-chat-reply]")).toBeNull();
+    expect(within(log).getByText("How far?")).toBe(asked);
+    expect(within(log).getByRole("link", { name: "the guide" })).toBe(link);
+    expect(within(log).getByText(/^Today/u)).toBe(today);
+    expect(document.activeElement).toBe(link);
+    expect(added).toEqual([]);
+  });
+
   it("an ended sign-in with a provider that is not read yet shows no sentence with a gap", async () => {
     await show({ stopped: { ...STOPPED, reason: "subscription-signed-out" } });
     expect(screen.getByText("The coach couldn’t respond.")).toBeTruthy();

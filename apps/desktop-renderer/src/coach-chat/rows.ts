@@ -146,11 +146,14 @@ export function chatRows(
   const rows: ChatRow[] = [];
   let day = "";
   let week = 0;
+  let todayStarted = false;
   const startDay = (next: string, id: string | number): void => {
     if (next === day) return;
+    const name = next === today && !todayStarted ? "today" : id;
+    todayStarted ||= next === today;
     const nextWeek = weekOf(dateKeyOf(next), plan, firstDay);
-    if (nextWeek.start !== week) rows.push({ kind: "week", key: `week:${id}`, week: nextWeek });
-    rows.push({ kind: "day", key: `day:${id}`, day: next });
+    if (nextWeek.start !== week) rows.push({ kind: "week", key: `week:${name}`, week: nextWeek });
+    rows.push({ kind: "day", key: `day:${name}`, day: next });
     day = next;
     week = nextWeek.start;
   };
@@ -187,7 +190,7 @@ export function chatRows(
   }
   cardsBefore(Infinity);
   if (day !== "" && (!stoppedShown || replyId !== undefined || waitingId !== undefined))
-    startDay(today, "today");
+    startDay(today, "now");
   if (!stoppedShown) rows.push({ kind: "stopped", key: `turn:${stopped?.turnId}`, turn: null });
   if (replyId !== undefined) rows.push({ kind: "reply", key: `turn:${replyId}`, turn: null });
   cards.forEach(({ row }) => place(row));
