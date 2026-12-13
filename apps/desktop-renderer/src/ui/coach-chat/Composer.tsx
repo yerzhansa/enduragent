@@ -24,6 +24,9 @@ function useAddedText(input: { readonly current: HTMLTextAreaElement | null }, a
   const addText = useEnduragentStore((state) => state.coachChatActions?.addText);
   const [waits, setWaits] = useState(false);
   useEffect(() => {
+    if (addText !== undefined) setWaits(useEnduragentStore.getState().coachChat.text !== "");
+  }, [addText]);
+  useEffect(() => {
     if (prefill === null || addText === undefined) return;
     clear(prefill.revision);
     addText(prefill.text);

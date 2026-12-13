@@ -1,6 +1,6 @@
 import type { ChatState } from "@enduragent/coach-contract";
 import { MAX_CHAT_TURN_TEXT_BYTES } from "@enduragent/coach-contract";
-import { act, createEvent, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEnduragentStore } from "../src/state/store";
@@ -119,6 +119,18 @@ describe("the text box", () => {
     expect(box().value).toBe("Unsent\n\nAbout Friday: ");
     expect(box().selectionStart).toBe(box().value.length);
     expect(document.activeElement).toBe(box());
+  });
+
+  it("after a restart of the window, the cursor is after the unsent text", async () => {
+    await userEvent.type(box(), "How was my");
+    cleanup();
+    act(() => chat.close());
+    renderLocalized(<Composer onNewest={newest} />);
+    expect(document.activeElement).not.toBe(box());
+    act(() => void (chat = startChatOnScreen(chat.storage)));
+    expect(document.activeElement).toBe(box());
+    await userEvent.keyboard(" ride?");
+    expect(box().value).toBe("How was my ride?");
   });
 
   it("a message that the coach process refuses comes back into the text box with an error", async () => {

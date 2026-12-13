@@ -94,15 +94,12 @@ function TurnEntry({ turn }: { readonly turn: Turn }): ReactElement {
 
 function MessagesOf({ messages }: Pick<RunningReply, "messages">): ReactElement {
   return (
-    <>
-      {messages.map(({ messageId, text, attachments }) => (
-        <AthleteMessage
-          key={messageId}
-          text={text}
-          files={attachments.map(({ displayName }) => displayName)}
-        />
-      ))}
-    </>
+    <AthleteMessage
+      text={messages.map(({ text }) => text).join("\n\n")}
+      files={messages.flatMap(({ attachments }) =>
+        attachments.map(({ displayName }) => displayName),
+      )}
+    />
   );
 }
 
@@ -149,16 +146,23 @@ export function RunningTurn(): ReactElement | null {
   );
 }
 
-const CAPTIONS = { "no-ai": "noAi", "free-offer": "choice", "ai-failed": "aiRefused" } as const;
-
 export function NextMessage(): ReactElement | null {
   const { say } = usePhrasebook();
   const chat = useEnduragentStore((state) => state.coachChat);
-  const waitsFor = useEnduragentStore((state) => coachSetup(state).waitingMessage);
+  const choosing = useEnduragentStore((state) => coachSetup(state).freeOffer !== null);
   const actions = useEnduragentStore((state) => state.coachChatActions);
   const { head } = waitingMessages(chat);
   if (head === null) return null;
   const { submissionId, text, files } = head;
+  const sending = chat.state?.sending.kind;
+  const waitsFor =
+    sending === "no-ai"
+      ? "noAi"
+      : sending === "ai-refused"
+        ? choosing
+          ? "choice"
+          : "aiRefused"
+        : null;
   const removeFailed = chat.actions[`remove:${submissionId}`] !== undefined;
   return (
     <div className="grid justify-items-end gap-1">
@@ -166,7 +170,7 @@ export function NextMessage(): ReactElement | null {
       <div className="flex min-h-4 max-w-full flex-wrap items-center justify-end gap-x-1 gap-y-1">
         <p role="status" className="m-0 flex items-center gap-1 text-xs text-ink-2">
           {waitsFor === null ? null : <Clock aria-hidden="true" className="size-3 shrink-0" />}
-          {say(`coachChat.message.${waitsFor === null ? "sent" : CAPTIONS[waitsFor]}`)}
+          {say(`coachChat.message.${waitsFor ?? "sent"}`)}
         </p>
         {waitsFor === null ? null : (
           <Button variant="ghost" size="xs" onClick={() => actions?.remove(submissionId)}>
