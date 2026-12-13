@@ -134,7 +134,9 @@ function configOf(home: AthleteHome, intervalsKey = "", llm = RECORDED_LLM): Con
   };
 }
 
-function offlineRuntime(): LocalStoreRuntime {
+function offlineRuntime(
+  athleteData: Partial<LocalStoreRuntime["athleteData"]> = {},
+): LocalStoreRuntime {
   const ledger = createPhysicalRequestLedger({ storeLimit: 64, legacyLimit: 15, totalLimit: 79 });
   const missing = async () => ({ ok: false, error: "not_found", message: "synthetic" }) as const;
   const empty = async () => ({ ok: true as const, value: [] });
@@ -155,6 +157,7 @@ function offlineRuntime(): LocalStoreRuntime {
       getStreams: missing,
       listCalendar: empty,
       freshness: () => undefined,
+      ...athleteData,
     },
     currentDroppedActivities: () => EMPTY_DROPPED_ACTIVITIES,
     attemptLedgerForRun: () => ledger,
@@ -200,6 +203,7 @@ export async function openCoach(
     readonly backgroundJobs?: boolean;
     readonly intervalsKey?: string;
     readonly llm?: Config["llm"];
+    readonly athleteData?: Partial<LocalStoreRuntime["athleteData"]>;
     readonly onPorts?: (ports: EngineHostPorts) => void;
   } = {},
 ) {
@@ -223,7 +227,7 @@ export async function openCoach(
         scheduler: { stop: () => undefined },
         runScheduledOnce: async () => ({ kind: "skipped", reason: "cooldown" }),
       }),
-      createRuntime: () => offlineRuntime(),
+      createRuntime: () => offlineRuntime(options.athleteData),
       createBackend: (backend) => {
         options.onPorts?.(backend.ports);
         return createCoachEngine(backend);

@@ -262,7 +262,7 @@ describe("the places and the count of the cards that wait", () => {
       { kind: "ready", note: "not-connected" },
       { kind: "sending", done: 0 },
       { kind: "partial", done: 1 },
-      { kind: "unsure", cause: "answer-lost" },
+      { kind: "unsure", cause: "answer-lost", checking: null },
       { kind: "expired", cause: "day-passed" },
     ] as const) {
       h.now.workout = workoutIn(state);

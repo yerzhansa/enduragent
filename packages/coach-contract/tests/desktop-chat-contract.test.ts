@@ -18,6 +18,7 @@ import {
 
 const REST = {
   kind: "step",
+  label: null,
   seconds: 600,
   intent: "recovery",
   target: { kind: "steady", unit: "watts", low: 100, high: 100 },
@@ -37,9 +38,16 @@ const WORKOUT: WorkoutCardView = {
         name: "Four by ten",
         date: "1998-03-04",
         durationSeconds: 5_400,
-        power: { low: 90, high: 120 },
+        trainingLoad: 70,
+        description: "Stop if your knee hurts",
+        power: { unit: "watts", low: 90, high: 120 },
         steps: [
-          { ...REST, intent: "warmup", target: { kind: "ramp", unit: "watts", from: 90, to: 100 } },
+          {
+            ...REST,
+            label: "Warm-up",
+            intent: "warmup",
+            target: { kind: "ramp", unit: "watts", from: 90, to: 100 },
+          },
           {
             kind: "repeat",
             times: 4,
@@ -56,8 +64,9 @@ const WORKOUT: WorkoutCardView = {
           },
         ],
       },
+      sport: "cycling",
       mismatch: { askedSeconds: 3_000, stepsSeconds: 5_400 },
-      sent: false,
+      delivery: "not-tried",
     },
   ],
   state: { kind: "ready", note: "none" },
@@ -278,7 +287,9 @@ describe("desktop Chat contract", () => {
       },
       { kind: "sending", done: 1 },
       { kind: "partial", done: 1 },
-      { kind: "unsure", cause: "answer-lost" },
+      { kind: "unsure", cause: "answer-lost", checking: null },
+      { kind: "unsure", cause: "answer-lost", checking: "dismiss" },
+      { kind: "unsure", cause: "app-closed", checking: "check-again" },
       { kind: "expired", cause: "account-changed" },
     ];
     const states: Partial<ChatState>[] = [

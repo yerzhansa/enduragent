@@ -117,6 +117,16 @@ describe("the asked duration (FR-011, C-008)", () => {
     ).rejects.toThrow(/askedDurationMinutes/u);
   });
 
+  it("takes new steps only as authored steps, because a card cannot show a platform document", async () => {
+    const structure = { steps: [{ duration: 600, hr: { value: 70, units: "%hr" } }] };
+    const change = { kind: "edit", eventId: 7, patch: { structure } };
+    const card = workoutTool({ askedDuration: true });
+    expect((await card.check(change)).success).toBe(false);
+    expect((await card.check({ ...change, patch: {} })).success).toBe(false);
+    expect(card.registration.description).not.toContain("platform");
+    expect((await workoutTool().check(change)).success).toBe(true);
+  });
+
   it("tells the Coach when to fill the field", async () => {
     const card = workoutTool({ askedDuration: true });
     expect(card.registration.description).toMatch(/names a total time/u);

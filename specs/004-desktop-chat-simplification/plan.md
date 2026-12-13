@@ -21,7 +21,7 @@ The work has 12 parts for Release 1 and 3 parts for Release 2. Each part is one 
 **Platforms**: macOS and Windows. The Linux CI jobs run the same app.
 **Speed**: a new card shows within 2 seconds. With 10,000 messages, the newest show within 1 second after the coach process is ready.
 **Limits**: 800 lines for each file. The total has no limit. The code follows the rules of the spec ([Quality of the code](spec.md#quality-of-the-code)).
-**Unknown until tested**: what intervals.icu does when two writes with one `uid` arrive at the same moment. See [answer 1](#1-can-intervalsicu-stop-a-duplicate).
+**Measured**: intervals.icu does not stop a second copy of a workout, so the app waits before it writes again. See [answer 1](#1-can-intervalsicu-stop-a-duplicate).
 
 ## Rules check
 
@@ -103,16 +103,24 @@ apps/desktop-renderer/src/
 
 ### 1. Can intervals.icu stop a duplicate?
 
-**Yes for a late write, as far as its API documentation says. The live test must confirm it.**
+**No. The app must wait before it writes again.** A live check on a maintainer's account measured this on 13 December 2026, on an empty day. The check is done, so its script is not in the repository any more.
 
-- `POST /api/v1/athlete/{id}/events` has the option `upsertOnUid`: "Update event with matching uid instead of creating a new one". Sources: the API documentation at <https://intervals.icu/api/v1/docs>, and the same text in the types of `intervals-icu-api` 0.4.0, which this repository uses.
-- The app does not use it today. `write()` in `packages/core/src/workout-change-sets/calendar.ts` creates an event with an `externalId` and no `uid`.
-- Part D gives each new workout a fixed `uid` and creates it with `upsertOnUid: true`. If the first write arrives after the second one, intervals.icu updates the same event.
-- A change and a delete name an event id, so they cannot make a second workout.
-- The documentation does not say three things: that a `uid` from the app is stored, what happens when two requests arrive at the same moment, and what happens after the athlete deleted the event. So the app still looks first before it writes again, and still waits for the first request to end or time out.
-- Looking first has a bug today. `recoverRecords()` in `packages/core/src/workout-change-sets/service.ts` finds the event by its external id, and then also wants the same duration, load and steps. intervals.icu may fill these in, so a workout that was sent looks lost. Part D changes the rule for Chat: one event with the external id or the `uid` means sent. The fakes return what they got, so no test shows this bug today. The new fakes of part D fill in these fields. The terminal and the npm bot keep their rule (C-008).
-- A late first write can also undo an edit that the athlete made in intervals.icu in those seconds, or bring back a deleted workout. It cannot make two.
-- The live duplicate check (`tools/live-checks/workout-duplicate.ts`) writes one `uid` two times, first in turn and then at the same moment, and expects one event. **It runs before part D is merged**, and it needs the maintainer's yes. If it fails, part D is not merged until the maintainer decides if the small risk is acceptable for FR-012.
+| | Two writes in turn | Two writes at the same moment | One write, then new steps |
+| --- | --- | --- | --- |
+| Events on the day | 2 | 2 | 1 |
+| Keeps the `uid` of the app | no | no | no |
+| Keeps the external id of the app | yes | yes | yes |
+| Found by the app's own look | yes | yes | yes |
+| Fields that intervals.icu filled in | load, steps | load, steps | load, steps |
+| Same on a second read, and "not found" after a delete | yes | yes | yes |
+
+- `POST /api/v1/athlete/{id}/events` has the option `upsertOnUid`: "Update event with matching uid instead of creating a new one". But intervals.icu gives each event a `uid` of its own, so the option finds nothing. The app sends no `uid`.
+- The app finds its workout by the external id. After a write with no answer it looks for that id, and it trusts a look that finds nothing only when 60 seconds have passed since the write ended. Then it may write again. The rule is in [architecture.md](architecture.md), section 4, point 3.
+- 60 seconds are enough, because a request of the app ends after 30 seconds and is not repeated (`makeChatClient` in `packages/core/src/reference/sync/intervals-client-factory.ts`). So a lost write has twice that time to arrive, and the code counts the wait from that limit.
+- A change and a delete name an event id, so they cannot make a second workout. They wait too, because a late change could undo a newer edit.
+- What is left: a write that arrives after more than 60 seconds, a computer clock that is moved forward during the wait, and a workout that somebody moved to another day in intervals.icu before the app looked for it. If the app sees two events with one external id, the workout counts as sent, the app deletes nothing, and the Coach is told, so that it can tell the athlete.
+- **Decided on 13 December 2026**: the maintainer accepts the small risk that is left for FR-012. A workout that reaches intervals.icu after the wait can be there twice.
+- `recoverRecords()` in `packages/core/src/workout-change-sets/service.ts` also wants the same duration, load and steps. intervals.icu fills these in, so a workout that was sent can look lost. Chat does not use that rule. The terminal and the npm bot keep it (C-008).
 
 ### 2. Which CI checks run on the epic branch?
 
@@ -301,9 +309,9 @@ The coordinator merges `origin/main` into the epic branch before each group star
 ### Part D: workout set in the coach process
 
 - **Goal**: the Coach prepares a workout for a card, and only a press on Send writes it.
-- **Owns**: `packages/core/src/workout-change-sets/`, `packages/engine/src/agent/workout-preparation.ts`, the attempt id in `packages/engine/src/workout-change-sets.ts` (after part C), the new calendar fake in `packages/core/tests/helpers/`, `tools/live-checks/`, `packages/coach/src/desktop-chat/workout-card.ts`, `packages/coach-contract/src/usage-events.ts`, the event rows in `guides/privacy.md`.
+- **Owns**: `packages/core/src/workout-change-sets/`, `packages/engine/src/agent/workout-preparation.ts`, the attempt id in `packages/engine/src/workout-change-sets.ts` (after part C), the new calendar fake in `packages/core/tests/helpers/`, `packages/coach/src/desktop-chat/workout-card.ts`, `packages/coach-contract/src/usage-events.ts`, the event rows in `guides/privacy.md`.
 - **Deletes**: nothing. Telegram and the terminal keep their way to approve.
-- **Boards**: none. It gives the data for `B20` to `B24`.
+- **Boards**: none. It gives the data for `B20` to `B27`.
 - **Model rules**: `NoHalfCard`, `StoredReplyHasItsCard`, `CardComesAfterItsReply`, `OneWorkoutCard`, `NoUnreviewedWrite`, `NoDuplicateWrite`, `SentIsTrue`, `ExpiredIsNeverSent`, `OnlyTheRightAccount`, `NoDeadEndCard`, `EverySendEnds`, `NoHiddenWorkout`.
 - **Events**: the coach process sends its own events through `createDesktopDaemonUsage` (`packages/core/src/usage-events/desktop.ts`). The list in `apps/desktop/src/main/usage-events-contract.ts` is only for events that the window records, so it does not change.
 - **Watch out**: the desktop coach process has no workout set at all today. `openWorkoutChangeSets` is used only by the npm package (`packages/core/src/run-binary.ts`). In the desktop Chat of today, the Coach writes workouts with no question. This part is the first wiring.
@@ -311,8 +319,8 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Fills in the state**: the note `day-changed` names the workouts that are new on that day in `newOnDay` (board B23, 3f). Each workout of a result has its `change`, so a deleted workout is not told as sent.
 - **Signals** (architecture section 2): after each save of the set give `rest`. The card entry gives its own signal. When `everything` comes, read `ports.migration()`, because the signal also comes at each start and after Delete history. Act on the end of the move only when the state is `done` or `empty`.
 - **Spec ids**: US2.1, US2.2, US2.3, US2.4, US2.6, US2.7, US2.8, US2.9, US2.10, US5.4, EC-04, EC-06, EC-07, EC-12, EC-13, EC-14, EC-15, FR-010, FR-011, FR-012, FR-013, FR-014, FR-015, FR-019, FR-030, FR-046, SC-002, D-017, C-008.
-- **Tests**: `packages/core/tests/`: `workout-change-sets-desktop.test.ts`, `usage-events-workout-review.test.ts`; `packages/coach/tests/`: `desktop-chat-workout-card.test.ts`, `desktop-chat-workout-failures.test.ts`, `desktop-chat-tools.test.ts`, `desktop-chat-workout-close.test.ts`; `tools/live-checks/`: `workout-duplicate.ts`. The names of the tests are in the [map](#coverage-map).
-- **How a reviewer checks it**: `desktop-chat-workout-failures.test.ts` has one test for each failure of SC-002, and counts the writes in a fake calendar that fills in steps, load and duration. The result of the live duplicate check is in the pull request. Without it, D is not merged.
+- **Tests**: `packages/core/tests/`: `workout-change-sets-desktop.test.ts`, `workout-change-sets-desktop-closing.test.ts`, `workout-change-sets-desktop-late-write.test.ts`, `usage-events-workout-review.test.ts`; `packages/coach/tests/`: `desktop-chat-workout-card.test.ts`, `desktop-chat-workout-facts.test.ts`, `desktop-chat-workout-failures.test.ts`, `desktop-chat-tools.test.ts`, `desktop-chat-workout-close.test.ts`. The names of the tests are in the [map](#coverage-map).
+- **How a reviewer checks it**: `desktop-chat-workout-failures.test.ts` has one test for each failure of SC-002, and counts the writes in a fake calendar that acts like the real one: it fills in steps, load and duration, and gives each event its own `uid`. `workout-change-sets-desktop-late-write.test.ts` tests every look before and after the 60 seconds.
 
 ### Part E: Plan Change check in the reply
 
@@ -381,11 +389,11 @@ The coordinator merges `origin/main` into the epic branch before each group star
 - **Goal**: the athlete reviews, sends, retries and cancels a workout.
 - **Owns**: `apps/desktop-renderer/src/ui/coach-chat/workout/`, `apps/desktop/tests/helpers/workout-calendar-fake.ts`.
 - **Deletes**: nothing.
-- **Boards**: `B20` to `B24`, `D02`, `D04`, `N03`.
+- **Boards**: `B20` to `B27`, `D02`, `D04`, `N03`.
 - **Model rules**: shows every state of `NoDeadEndCard`.
 - **Spec ids**: US2.1, US2.3, US2.4, US2.5, US2.6, US2.7, US2.9, EC-07, EC-12, FR-011, FR-012, FR-014, FR-015, FR-016, SC-002.
 - **Tests**: `apps/desktop-renderer/tests/`: `coach-chat-workout-card.test.tsx`; `apps/desktop/tests/e2e/`: `coach-chat-workout.spec.ts`, `coach-chat-workout-failures.spec.ts`. The names of the tests are in the [map](#coverage-map).
-- **How a reviewer checks it**: run `coach-chat-workout-failures.spec.ts` and compare each state with `B23` and `B24`.
+- **How a reviewer checks it**: run `coach-chat-workout-failures.spec.ts` and compare each state with `B23`, `B24`, `B25` and `B27`.
 
 ### Part H: Plan creation in the window
 
@@ -544,13 +552,12 @@ Part L does these for Release 1, and part O for Release 2.
 | Model | `node verification/models/verify-desktop-chat/scripts/check.ts`, all rules on. It needs Java 11 or newer and about 5 minutes. | Agent |
 | Translations | 16 languages, after the English text is final. Then the flag `new-chat` goes, and `pnpm check:catalogs` must pass without it. | Agent |
 | Paid coach eval (SC-008) | `desktop-run.ts`: 20 requests for each model that the eval tests, with its own limit. At least 19 of 20 right for each model. | **Maintainer sets the limit and approves the run first** |
-| Live duplicate check, before part D is merged | `tools/live-checks/workout-duplicate.ts` on the maintainer's account: one test workout, the same `uid` two times, one event, and then delete it | **Maintainer says yes first** |
 | Live intervals.icu test | On the maintainer's account, on a day with no Plan ride: ask for a test workout, check that nothing is there, press Send, check it there, delete it. | **Maintainer says when, and checks the calendar** |
 | Usage events Worker | The new events are in the Worker and live before the release pull request is merged. See [The usage events Worker](#the-usage-events-worker). | Agent. **Maintainer says yes to the deploy** |
 | Website privacy page | The events and the Feedback form, in the website repository. It must be live with the release. | **Maintainer publishes** |
 | Approval | The release, the merge of its umbrella pull request (#1511 for Release 1), and then the release pull request by its number | **Maintainer** |
 
-The live duplicate check is separate and earlier: it runs before part D is merged. See [answer 1](#1-can-intervalsicu-stop-a-duplicate).
+The live duplicate check ran on 13 December 2026, before part D was merged. See [answer 1](#1-can-intervalsicu-stop-a-duplicate).
 
 ### The usage events Worker
 
@@ -584,8 +591,8 @@ All of this is done before the release pull request is merged, and before the ap
 | A rate limit, a lost network or another AI failure | The reply is stopped with Retry and Discard | `coach-chat-notices.spec.ts` |
 | The daily limit is reached | Messages wait until the next day or a higher limit. Cards work. | `desktop-chat-sender.test.ts` |
 | The AI settings change during a reply | The reply ends with its own settings. The window can open in this time. | `desktop-chat-state.test.ts` |
-| The answer from intervals.icu is lost | The card says that it is not sure. The app looks before it writes again. | `desktop-chat-workout-failures.test.ts` |
-| intervals.icu filled in the steps, load or duration of a sent workout | The app finds it by its external id or `uid` and shows it as sent | `workout-change-sets-desktop.test.ts` |
+| The answer from intervals.icu is lost | The card says that it is not sure. The app looks before it writes again, and waits until 60 seconds have passed since the lost answer. | `desktop-chat-workout-failures.test.ts` |
+| intervals.icu filled in the steps, load or duration of a sent workout | The app finds it by its external id and shows it as sent | `workout-change-sets-desktop.test.ts` |
 | The window and the coach process have different switches (only until part I) | The coach process refuses the request, and no message is sent | `new-chat-switch.test.ts` |
 | intervals.icu refuses a workout | The card shows what was sent and offers the rest | `coach-chat-workout-failures.spec.ts` |
 | The account or the day changes before Send | The card cannot be sent | `desktop-chat-workout-card.test.ts` |
@@ -605,8 +612,7 @@ All of this is done before the release pull request is merged, and before the ap
 | Part I checks about 75 end-to-end tests | F, G and H move theirs first. I moves the rest before it deletes anything. |
 | The engine also serves Telegram and the npm package | With no policy, every chat works as today. Their prompt and tool tests must not change, except the `/plan` sentence. |
 | The Coach picks the wrong tool with the new rules text | The cases run in tests for free. The paid run comes before the release. If a model gets fewer than 19 of 20, change the text and run only that model again. |
-| A late write to intervals.icu | A fixed `uid`, `upsertOnUid`, look first by id, and the live duplicate check before part D is merged |
-| The maintainer's yes for that check comes late | Only D, K and then I wait. B, E, F, G and H go on. |
+| A late write to intervals.icu | The app waits 60 seconds after a write with no answer, looks by the external id, and only then writes. A later write can still make a second workout. The maintainer accepted this ([answer 1](#1-can-intervalsicu-stop-a-duplicate)) |
 | Chat grows more than it needs to, because the total has no limit | The review of each part checks the rules of the spec ([Quality of the code](spec.md#quality-of-the-code)). `check:code-quality` still holds the size of each file. |
 | The usage events Worker does not know the new events | T193 and T194, before each release |
 | Usage events stop, because the sender does not run through the recorder | The test in part B counts `message_sent` and `coach_reply_finished` |
@@ -617,11 +623,10 @@ All of this is done before the release pull request is merged, and before the ap
 
 1. Say if a default marked *(Assumed)* in the spec must change.
 2. Set the spend limit for the paid coach eval, and approve the run.
-3. Say yes to the live duplicate check, before part D is merged.
-4. Say when the live intervals.icu test can run, and check the calendar.
-5. Say yes to the deploy of the usage events Worker, before the release pull request is merged.
-6. Publish the website privacy page with the release.
-7. Approve Release 1, the merge of #1511 and the release pull request. Later, steps 4 to 7 come again for Release 2, with its own umbrella pull request.
+3. Say when the live intervals.icu test can run, and check the calendar.
+4. Say yes to the deploy of the usage events Worker, before the release pull request is merged.
+5. Publish the website privacy page with the release.
+6. Approve Release 1, the merge of #1511 and the release pull request. Later, steps 3 to 6 come again for Release 2, with its own umbrella pull request.
 
 ## Coverage map
 
@@ -644,7 +649,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | US2.1 | C, D, K | desktop-chat-card-entries.test.ts: a workout card posted for a turn is the next entry after it, also when the turn took long; desktop-chat-workout-card.test.ts: the order is message, reply, card, also after a restart; a quit between the commit and the turn, then Retry, keeps that order; coach-chat-workout.spec.ts: the card stands below the reply that made it; desktop-chat-workout-card.test.ts: 50 min asked and 90 min of steps go from the tool input to a card with both times, also after a restart; coach-chat-workout.spec.ts: the 4 x 10 request shows one card that says the steps add up to 1h 30m |
 | US2.2 | D | coach-chat-workout-failures.spec.ts: the card is ready and the calendar is empty until Send, and then it has the workout; desktop-chat-workout-failures.test.ts: the card is ready and the calendar got no write; Send then writes it exactly once |
 | US2.3 | D, K | coach-chat-workout.spec.ts: make it 50 min changes the same card |
-| US2.4 | D, K | coach-chat-workout-failures.spec.ts: a quit or a lost answer during a send writes no workout twice; desktop-chat-workout-failures.test.ts: a lost answer is looked up before another write; workout-change-sets-desktop.test.ts: a sent workout is found by its external id or its uid, also when intervals.icu filled in steps, load and duration; workout-change-sets-desktop.test.ts: a change counts as sent only when every sent field is the same, tested one field at a time; desktop-chat-workout-failures.test.ts: a change of only the duration or only the load that never arrived stays unsure, and Check and try again writes it; workout-change-sets-desktop.test.ts: Check and try again writes nothing when the event is not as reviewed and not as sent |
+| US2.4 | D, K | coach-chat-workout-failures.spec.ts: a quit or a lost answer during a send writes no workout twice; desktop-chat-workout-failures.test.ts: a lost answer is looked up before another write; workout-change-sets-desktop.test.ts: a sent workout is found by its external id, also when intervals.icu filled in steps, load and duration; workout-change-sets-desktop.test.ts: a change counts as sent only when every sent field is the same, tested one field at a time; desktop-chat-workout-failures.test.ts: a change of only the duration or only the load that never arrived stays unsure, and Check and try again writes it; workout-change-sets-desktop.test.ts: Check and try again writes nothing when the event is not as reviewed and not as sent |
 | US2.5 | K | coach-chat-workout.spec.ts: Send with no intervals.icu says so and offers Connect |
 | US2.6 | D, K | coach-chat-workout-failures.spec.ts: one refused workout of three leaves two sent and offers a retry |
 | US2.7 | D, K | coach-chat-workout-failures.spec.ts: a card that changes at the click is not sent; workout-change-sets-desktop.test.ts: a press that names an old revision gets changed |
@@ -730,9 +735,9 @@ Every id has a part that builds it and a test. A name after the file is the name
 | FR-009 | F | coach-chat-ask.spec.ts: Ask the coach adds its text below unsent text with the cursor after it |
 | FR-010 | C, D | desktop-chat-tools.test.ts: the desktop Chat has the review tool and no direct write tool, with and without a key; desktop-chat-workout-failures.test.ts: the card is ready and the calendar got no write; Send then writes it exactly once |
 | FR-011 | C, D, K | requested-duration.test.ts: the review-card tool keeps the asked duration, and the tool of the terminal and the npm bot has the same schema as before; desktop-chat-workout-card.test.ts: 50 min asked and 90 min of steps go from the tool input to a card with both times, also after a restart; desktop-chat-workout-card.test.ts: a change of a sent workout with new steps also shows both times, and a strength workout shows no mismatch; coach-chat-workout-card.test.tsx: the card shows date, duration, power, chart and steps, and the mismatch |
-| FR-012 | D, K | workout-duplicate.ts: one event after two writes with one uid; workout-change-sets-desktop.test.ts: a sent workout is found by its external id or its uid, also when intervals.icu filled in steps, load and duration; desktop-chat-workout-failures.test.ts: two presses write once; workout-change-sets-desktop.test.ts: a press that names an old revision gets changed |
+| FR-012 | D, K | workout-change-sets-desktop-late-write.test.ts: a late write inside the waiting time makes no second workout; workout-change-sets-desktop.test.ts: a sent workout is found by its external id, also when intervals.icu filled in steps, load and duration; desktop-chat-workout-failures.test.ts: two presses write once; workout-change-sets-desktop.test.ts: a press that names an old revision gets changed |
 | FR-013 | C, D | desktop-chat-workout-card.test.ts: a change updates the one card; desktop-chat-workout-card.test.ts: a different workout does not change the waiting card without replace |
-| FR-014 | D, K | coach-chat-workout-card.test.tsx: every state of B23 and B24 has its text and its buttons |
+| FR-014 | D, K | coach-chat-workout-card.test.tsx: every state of B23, B24, B25 and B27 has its text and its buttons |
 | FR-015 | A, D, K | desktop-chat-workout-card.test.ts: Send or Cancel before the card entry exists posts the result together with the entry; desktop-chat-card-entries.test.ts: a workout card and its sent and canceled results are saved, read back in order, and told to the Coach; coach-chat-workout.spec.ts: the card is there after a restart with no AI call |
 | FR-016 | K | coach-chat-workout-card.test.tsx: steps that repeat look different from steps that do not |
 | FR-017 | C, E | turn-context-reply.test.ts: a tool gets the turn id, the stop signal and the budget of its own reply; desktop-chat-plan-change-in-reply.test.ts: a save of the AI settings that waits for the reply does not block its check; desktop-chat-plan-change-in-reply.test.ts: takes as many of the athlete's last messages as the AI says, word for word; intent-translation-in-reply.test.ts: each call counts in the reply budget and in the spend ledger |
@@ -772,7 +777,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | Id | Built in | Proved by |
 | --- | --- | --- |
 | SC-001 | B | coach-chat-every-state.spec.ts: every typed message arrives once |
-| SC-002 | D, K | workout-duplicate.ts: one event after two writes with one uid; desktop-chat-workout-failures.test.ts: for each failure in the list: the write was tried, the calendar has the workout at most once, and a set without Send has none |
+| SC-002 | D, K | workout-change-sets-desktop-late-write.test.ts: a late write inside the waiting time makes no second workout; desktop-chat-workout-failures.test.ts: for each failure in the list: the write was tried, the calendar has the workout at most once, and a set without Send has none |
 | SC-003 | F | coach-chat-calm-screen.spec.ts: at most five rows are outside the conversation |
 | SC-004 | A, B | coach-chat-old-data.spec.ts: every message, card, waiting item and Plan of the old folders is there; desktop-chat-start.test.ts: the old folders open with all their items |
 | SC-005 | F, G, H, I | carry-over.md: each Keep row has a green test, and a saved run that fails without the behavior |

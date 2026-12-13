@@ -37,7 +37,7 @@ describe("chat.watch in the server of the coach process", () => {
       (error) => {
         if (!closed) throw error;
       },
-      createWorkoutCard(() => h.ports),
+      createWorkoutCard(() => h.ports, h.dataDir),
     );
     const desktopChat: DesktopChat = {
       ...chat,

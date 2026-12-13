@@ -157,6 +157,38 @@ describe("workout cards in the conversation", () => {
     }
   });
 
+  it("tells the Coach to look in the calendar when it is unknown if a workout was sent", async () => {
+    const h = await harness();
+    await h.turn("turn-1", "07:00:00", "completed");
+    await h.cards.postAfterTurn("turn-1", workoutCardId(SET_ID), CARD);
+    await h.cards.resolve(workoutCardId(SET_ID), {
+      answer: "workout-canceled",
+      workouts: CARD.workouts.map((workout) => ({ ...workout, sent: "unknown" as const })),
+    });
+    const { messages } = await h.conversation.load();
+    expect(messages.at(-1)?.content).toContain(
+      "Sent: nothing. Not sent: nothing. Unknown, because intervals.icu gave no answer: new Four by ten (1 h 30 min) on Thu 12 Mar; delete Easy spin (45 min) on Fri 13 Mar. It can be in the calendar, so look there before you prepare it again. In the first minute after the send, an empty calendar proves nothing, because the workout can still arrive.",
+    );
+  });
+
+  it("tells the Coach that a sent workout is in the calendar two times", async () => {
+    const h = await harness();
+    await h.turn("turn-1", "07:00:00", "completed");
+    await h.cards.postAfterTurn("turn-1", workoutCardId(SET_ID), CARD);
+    const [first, second] = SENT;
+    await h.cards.resolve(workoutCardId(SET_ID), {
+      answer: "workout-sent",
+      workouts: [
+        { ...first!, isTwice: true },
+        { ...second!, sent: true },
+      ],
+    });
+    const { messages } = await h.conversation.load();
+    expect(messages.at(-1)?.content).toContain(
+      "Not sent: nothing. In the calendar two times, because a late write arrived: new Four by ten (1 h 30 min) on Thu 12 Mar. Tell the athlete, who can delete one of them in intervals.icu.",
+    );
+  });
+
   it("leaves the other cards as they are", async () => {
     const h = await harness();
     expect(await h.cards.find(morningCheckCardId("1998-03-11"))).toBeNull();

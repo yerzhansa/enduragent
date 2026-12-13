@@ -41,6 +41,7 @@ function fixture(
     finishReason?: GenerateResult["finishReason"];
     finishReasons?: readonly GenerateResult["finishReason"][];
     hostOptIn?: boolean;
+    namesAttempts?: true;
     sportOptIn?: boolean;
     confirmations?: EngineHostPorts["toolConfirmations"];
     replacedTools?: readonly string[];
@@ -133,7 +134,14 @@ function fixture(
     ...(input.now === undefined ? {} : { now: input.now }),
     ...(input.hostOptIn === false
       ? {}
-      : { workoutPreparation: { prepare, settleTurn, readPending } }),
+      : {
+          workoutPreparation: {
+            prepare,
+            settleTurn,
+            readPending,
+            ...(input.namesAttempts === true ? { namesAttempts: true } : {}),
+          },
+        }),
     toolConfirmations: input.confirmations,
     onToolsAssembled: (value) => {
       names = value;
@@ -666,6 +674,25 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.captured()?.system).toContain("# Workout Set Review");
     expect(value.captured()?.system).not.toContain("Propose at most one mutation");
     expect(value.captured()?.system).not.toContain("create the workouts a few at a time");
+  });
+
+  it("gives each run of a turn its own attempt id, only to a host that asks for it", async () => {
+    const run = async (options: GenerateOptions) => void (await call(options));
+    const ask = (value: ReturnType<typeof fixture>) =>
+      value.agent.chat("trusted-chat", "Ride", undefined, undefined, undefined, "same-turn");
+    const value = fixture({ namesAttempts: true, run });
+    await ask(value);
+    await ask(value);
+    const prepared = value.prepare.mock.calls.map(([{ turnId, attemptId }]) => [turnId, attemptId]);
+    const settled = value.settleTurn.mock.calls.map(([{ attemptId }]) => attemptId);
+    expect(prepared.map(([turnId]) => turnId)).toEqual(["same-turn", "same-turn"]);
+    expect(new Set(settled).size).toBe(2);
+    expect(prepared.map(([, attemptId]) => attemptId)).toEqual(settled);
+
+    const other = fixture({ run });
+    await ask(other);
+    expect(other.prepare.mock.calls[0]?.[0]).not.toHaveProperty("attemptId");
+    expect(other.settleTurn.mock.calls[0]?.[0]).not.toHaveProperty("attemptId");
   });
 
   it("keeps deferred Plan confirmation executable after the workout turn settles", async () => {

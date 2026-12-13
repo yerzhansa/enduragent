@@ -64,10 +64,13 @@ const askedDuration = { askedDurationMinutes: z.number().int().positive().option
 const cardChangeSchema = z.discriminatedUnion("kind", [
   addCyclingSchema.extend(askedDuration),
   addStrengthSchema,
-  editSchema.extend(askedDuration),
+  editSchema.extend({
+    ...askedDuration,
+    patch: editPatchSchema.safeExtend({ structure: intervalsWorkoutStepsSchema.optional() }),
+  }),
   deleteSchema,
 ]);
-type CardChange = z.infer<typeof cardChangeSchema>;
+type CardChange = z.infer<typeof changeSchema> & { askedDurationMinutes?: number | undefined };
 
 const referenceSchema = z.strictObject({
   setId: z.string().min(1),
@@ -93,7 +96,7 @@ function changeSetSchema<Change extends z.ZodType>(change: Change) {
 
 export const workoutChangeSetInputSchema = changeSetSchema(changeSchema);
 const cardChangeSetInputSchema = changeSetSchema(cardChangeSchema);
-type ChangeSetInput = z.infer<typeof cardChangeSetInputSchema>;
+type ChangeSetInput = z.infer<ReturnType<typeof changeSetSchema<z.ZodType<CardChange>>>>;
 
 const toolInputSchema = z.strictObject({ preparation: workoutChangeSetInputSchema });
 const cardToolInputSchema = z.strictObject({ preparation: cardChangeSetInputSchema });
@@ -296,7 +299,8 @@ export const cyclingWorkoutPreparation: WorkoutPreparationCapability = {
       "Preserve unspecified fields in selected items. Keep each item's action kind and existing calendar event ID; use replace for an explicitly requested whole-set replacement. " +
       "Use complete only without a pending set. Pending item IDs differ from calendar event IDs. " +
       "Cycling additions use structured steps converted to native workout text. Strength additions require explicit durationMinutes and effort. " +
-      "Edit patches accept date, name, durationSeconds, description, trainingLoad, and structure. Structure may be a platform workout document or authored cycling steps; authored steps become the saved native description and duration. " +
+      "Edit patches accept date, name, durationSeconds, description, trainingLoad, and structure. " +
+      `Structure ${askedDuration ? "takes" : "may be a platform workout document or"} authored cycling steps; authored steps become the saved native description and duration. ` +
       "Today and future dates only; edits and deletions require coach-created workouts. Existing same-date workouts are preserved." +
       (askedDuration ? ASKED_DURATION_TEXT : "");
     return {
