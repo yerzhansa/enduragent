@@ -8,6 +8,14 @@ import {
 } from "../helpers/new-chat-plan-creation.js";
 import { draftCard, draftChip, pickFocus, stepCard } from "../helpers/plan-creation-flow.js";
 
+async function isInViewport(locator: Locator): Promise<boolean> {
+  return locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const view = element.closest('[role="log"]')?.getBoundingClientRect();
+    return view !== undefined && box.bottom > view.top && box.top < view.bottom;
+  });
+}
+
 const discards = (page: Page): Locator =>
   page.getByRole("button", { name: "Discard", exact: true });
 
@@ -121,6 +129,24 @@ test("the Coach changes the open Draft in place", async ({ playwright }, testInf
     await expect(draftChip(page, /^Longest 4 h$/u)).toBeVisible();
     await expect(draftCard(page), "the same Draft card, changed in place").toHaveCount(1);
     await expect(page.locator('[data-parity="draft.answer.week"]')).toContainText("longest 4 h");
+
+    const reply = chat.coachMessages.filter({ hasText: "Your longest ride is now 4 hours." });
+    await chat.log.focus();
+    for (let press = 0; press < 20 && !(await isInViewport(reply)); press += 1)
+      await page.keyboard.press("PageUp");
+    await expect(
+      reply,
+      "the reply above the Draft is reachable with the keyboard",
+    ).toBeInViewport();
+    await page.keyboard.press("End");
+    await expect(draftCard(page).getByRole("button", { name: "Activate Plan" })).toBeInViewport();
+    await reply.scrollIntoViewIfNeeded();
+    await expect(reply, "the reply above the Draft is reachable by scrolling").toBeInViewport();
+    const [said, draft] = await Promise.all([reply.boundingBox(), draftCard(page).boundingBox()]);
+    expect(said !== null && draft !== null && said.y + said.height <= draft.y, "no overlap").toBe(
+      true,
+    );
+    await page.screenshot({ path: testInfo.outputPath("reply-above-draft.png") });
   } finally {
     await scenario.finish();
   }
