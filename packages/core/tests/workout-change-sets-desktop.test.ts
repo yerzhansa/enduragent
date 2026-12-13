@@ -294,6 +294,19 @@ describe("the workout set of the desktop Chat", () => {
       expect(chat.calendar.tried.map(({ account }) => account)).toEqual([FIRST_ACCOUNT]);
     });
 
+    it("a card that was made with no account takes the account of its next change", async () => {
+      chat.calendar.now.account = null;
+      const { setId, revision } = await chat.commit([ride()]);
+      chat.calendar.now.account = FIRST_ACCOUNT;
+      const change = { kind: "replace", base: { setId, revision } } as const;
+      await chat.prepare({ ...change, changes: [ride({ name: "Other" })] }, "turn-change");
+      await chat.settle("turn-change", "commit");
+      chat.calendar.now.account = SECOND_ACCOUNT;
+      await chat.press("send");
+      expect(chat.view().state).toEqual({ kind: "expired", cause: "account-changed" });
+      expect(chat.calendar.tried).toEqual([]);
+    });
+
     it("the account is read before each write, from the client that writes", async () => {
       await chat.commit([ride(), ride({ date: "1998-03-06" }), ride({ date: "1998-03-07" })]);
       chat.calendar.log.length = 0;

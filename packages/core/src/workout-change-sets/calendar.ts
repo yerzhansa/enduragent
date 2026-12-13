@@ -156,15 +156,6 @@ export function updateInput(change: Extract<Change, { kind: "edit" }>): EventInp
     ...(patch.structure === undefined ? {} : structureInput(patch.structure)),
   };
 }
-export function isWriteOf(
-  change: Change,
-  event: Pick<CalendarEvent, "externalId" | "uid">,
-): boolean {
-  return (
-    change.kind === "add" &&
-    (event.externalId === change.recoveryIdentity || event.uid === change.recoveryIdentity)
-  );
-}
 function hasEverySentField(event: CalendarEvent, sent: EventInput): boolean {
   const day = (value: CalendarEvent | EventInput) => ({
     ...value,
@@ -185,8 +176,9 @@ export async function lookForWrite(
   change: Change,
 ): Promise<{ kind: "found"; eventId: number } | { kind: "missing" | "something-else" }> {
   if (change.kind === "add") {
-    const event = (await readDay(client, change.prepared.date)).find((found) =>
-      isWriteOf(change, found),
+    const event = (await readDay(client, change.prepared.date)).find(
+      ({ externalId, uid }) =>
+        externalId === change.recoveryIdentity || uid === change.recoveryIdentity,
     );
     return event === undefined ? { kind: "missing" } : { kind: "found", eventId: event.id };
   }

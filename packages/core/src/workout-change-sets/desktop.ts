@@ -7,7 +7,6 @@ import {
   desired,
   eligible,
   findEvent,
-  isWriteOf,
   lookForWrite,
   readDay,
   sameSnapshot,
@@ -17,7 +16,7 @@ import {
 } from "./calendar.js";
 import { WorkoutChangeError } from "./error.js";
 import { rollback } from "./execute.js";
-import type { CardNote, Change, DecidedSet, Notice, Payload, Record } from "./record.js";
+import type { CardNote, Change, DecidedSet, Notice, Payload, Record, Snapshot } from "./record.js";
 import { contextFor, createPreparation, dayOf } from "./service.js";
 import { DESKTOP_CHAT_ID, openDesktopStore } from "./store.js";
 
@@ -243,10 +242,7 @@ export async function openDesktopWorkoutSet(
   }
 
   /** Nothing of this payload was written, so the athlete can press again. */
-  async function giveBack(
-    payload: Payload,
-    reason: Exclude<Link["kind"], "open"> | "expired",
-  ): Promise<void> {
+  async function giveBack(payload: Payload, reason: Exclude<Link["kind"], "open">): Promise<void> {
     const ready = { ...payload, notice: { kind: "none" } as const, delivery: randomUUID() };
     if (payload.finished.length > 0) return fail("partial", { kind: "retry-ready", ...ready });
     const noted = reason === "not-connected" || reason === "unreachable";
@@ -271,22 +267,16 @@ export async function openDesktopWorkoutSet(
     }));
   }
 
-  async function newOnDays(client: CalendarClient, { pending, finished, ...before }: Payload) {
-    const ours = [...pending, ...finished.map(({ change }) => change)];
+  async function newOnDays(client: CalendarClient, payload: Payload): Promise<Snapshot[]> {
+    const { pending, finished, context, daysRead = [] } = payload;
     const known = new Set([
-      ...before.context.map(({ eventId }) => eventId),
-      ...finished.map(({ eventId }) => eventId),
-      ...ours.map((change) => (change.kind === "add" ? null : change.reviewed.eventId)),
+      ...[...context, ...finished].map(({ eventId }) => eventId),
+      ...pending.map((change) => (change.kind === "add" ? null : change.reviewed.eventId)),
     ]);
-    const days = new Set(pending.map(dayOf).filter((day) => before.daysRead?.includes(day)));
-    const found = (await Promise.all([...days].map((day) => readDay(client, day)))).flat();
+    const days = [...new Set(pending.map(dayOf))].filter((day) => daysRead.includes(day));
+    const found = (await Promise.all(days.map((day) => readDay(client, day)))).flat();
     return found
-      .filter(
-        (event) =>
-          event.category === "WORKOUT" &&
-          !known.has(event.id) &&
-          !ours.some((change) => isWriteOf(change, event)),
-      )
+      .filter((event) => event.category === "WORKOUT" && !known.has(event.id))
       .map(snapshot);
   }
 
@@ -380,11 +370,8 @@ export async function openDesktopWorkoutSet(
   }
 
   async function sendAll(asReviewed: Payload): Promise<void> {
-    const record = current();
-    const link = await connect(record);
+    const link = await connect(current());
     if (link.kind !== "open") return giveBack(asReviewed, link.kind);
-    if (record !== undefined && expiry(record) !== undefined)
-      return giveBack(asReviewed, "expired");
     await update((latest) => ({ ...latest, account: link.account }));
     let payload: Payload | null;
     try {
@@ -534,12 +521,10 @@ export async function openDesktopWorkoutSet(
 
     press: ({ setId, revision, press }) =>
       serial(async () => {
-        if (busy || current()?.setId !== setId) return refused("gone");
         const shown = read();
-        if (shown === null) return refused("gone");
+        if (shown?.setId !== setId || shown.state.kind === "sending") return refused("gone");
         if (shown.state.kind === "updating" || shown.revision !== revision)
           return refused("changed");
-        if (shown.state.kind === "sending") return refused("gone");
         if (!FITTING[shown.state.kind].includes(press))
           return refused(shown.state.kind === "expired" ? "changed" : "gone");
         await recover();
