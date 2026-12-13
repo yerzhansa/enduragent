@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished } from "vitest";
-import { ChatPlanSchema, type PlanChangeModel } from "@enduragent/coach-contract";
+import { type ChatChange, ChatPlanSchema, type PlanChangeModel } from "@enduragent/coach-contract";
 import { chatWatchNotification } from "../src/daemon/chat-rpc.js";
 import { chatPlan } from "../src/desktop-chat/plan.js";
 import { changeIdAt, changeOfEveryWorkout, NO_PLAN } from "./helpers/desktop-chat-ports.js";
@@ -17,7 +17,7 @@ const decidedOf = async (content: Partial<PlanChangeModel>) => {
   const changeId = await t.seedCanceled(content);
   const plan = chatPlan(await t.creation["plan.list"]({}));
   expect(ChatPlanSchema.parse(plan)).toEqual(plan);
-  const change = { kind: "plan", plan, planPlaces: [] } as const;
+  const change: ChatChange = { kind: "plan", plan, planPlaces: [] };
   const sent = chatWatchNotification(1, { kind: "change", epoch: "e", seq: 1, change });
   expect(JSON.parse(sent).params.event.change).toStrictEqual(change);
   expect(plan.decided).toMatchObject([{ changeId, status: "cancelled" }]);
