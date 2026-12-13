@@ -150,6 +150,8 @@ async function expectSignInChoice(page: Page, text: string): Promise<void> {
 }
 
 test.describe("The sign-in from a waiting message", () => {
+  test.use({ newChat: true });
+
   test("a sign-in started from the reply replaces its AI buttons until cancelled", async ({
     openOnCoach,
   }) => {
