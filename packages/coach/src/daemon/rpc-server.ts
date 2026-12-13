@@ -736,6 +736,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
   const restoreAfterDrainRefusal = (fence: AdmissionFence): boolean => {
     if (!fence.reopen()) return false;
     input.healthState?.setHealthy(true);
+    input.desktopChat?.changed("rest");
     void Promise.allSettled([Promise.resolve().then(() => input.afterInvocationDrainRefusal?.())]);
     return true;
   };

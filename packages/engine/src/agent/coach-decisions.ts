@@ -1,6 +1,5 @@
 import { stepCountIs } from "ai";
-import type { ModelMessage, Tool, ToolSet } from "ai";
-import type { LanguageResolution } from "@enduragent/i18n";
+import type { ModelMessage } from "ai";
 import type {
   AnswerCoachDecisionRpcParams,
   AnswerCoachDecisionRpcResult,
@@ -17,20 +16,17 @@ import type {
   TurnEventHandler,
 } from "@enduragent/coach-contract";
 import { PlanIntakePatchSchema, RequestUserDecisionResultSchema } from "@enduragent/coach-contract";
-import type { EngineHostPorts, TranscriptCompletedTurnInput } from "../host-ports.js";
-import type { LLM } from "../llm.js";
-import type { Sport } from "../sport.js";
 import { messageText } from "../sport/model-message.js";
-import type { TurnFailure } from "./coach-agent-copy.js";
+import type { CoachAgent } from "./coach-agent.js";
 import {
   COACH_DECISION_TOOL_NAME,
   decisionConsequence,
   decisionContinuationMessage,
   decisionRequestInput,
 } from "./coach-decision-tool.js";
-import { toolsForChat, type CoachToolModes } from "./coach-tool-sets.js";
+import { toolsForChat } from "./coach-tool-sets.js";
 import { withConversationTurn } from "./continuous-conversation.js";
-import { readConversationRequest, type ConversationContextPort } from "./conversation-context.js";
+import { readConversationRequest } from "./conversation-context.js";
 import { assertPlanCoachReplyAuthority } from "./plan-coach-authority.js";
 import {
   computeAssembledHash,
@@ -39,7 +35,7 @@ import {
   sha256_16,
 } from "./prompt-lineage.js";
 import { withSessionLock } from "./session-lock.js";
-import { staticRuleBlocks, type WorkoutRuleOptions } from "./system-prompt.js";
+import { staticRuleBlocks } from "./system-prompt.js";
 import { withToolResultsAdjacent } from "./tool-result-order.js";
 import { createTurnContext } from "./turn-context.js";
 import { traceTurn } from "./turn-trace.js";
@@ -49,27 +45,8 @@ export interface ActiveChatTurn {
   readonly controller: AbortController;
 }
 
-export interface DecisionAgent {
-  readonly sport: Sport;
-  readonly ports: EngineHostPorts;
-  readonly llm: LLM;
-  readonly toolSets: CoachToolModes;
-  readonly decisionTool: Tool | undefined;
-  readonly activeChatTurns: Map<string, ActiveChatTurn>;
-  continuousConversation(chatId: string): ConversationContextPort | undefined;
-  templateHashForChat(chatId: string, tools: ToolSet, rules: WorkoutRuleOptions): string;
-  buildChatSystemPrompt(
-    chatId: string,
-    language: LanguageResolution | undefined,
-    rules: WorkoutRuleOptions,
-  ): Promise<{ readonly systemPrompt: string }>;
-  historyTokenBudget(systemPrompt: string): number;
-  classifyTurnFailure(error: unknown): TurnFailure;
-  recordTurn(operation: "turn-interrupted", input: TranscriptCompletedTurnInput): Promise<void>;
-}
-
 export class CoachDecisions {
-  constructor(private readonly agent: DecisionAgent) {}
+  constructor(private readonly agent: CoachAgent) {}
 
   async settleBefore(chatId: string): Promise<void> {
     const decision = await this.agent.ports.coachDecisions?.getDecision(chatId);

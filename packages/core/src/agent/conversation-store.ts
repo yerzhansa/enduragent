@@ -317,7 +317,7 @@ export class ConversationStore implements ConversationStorePort {
 
   readChatQueue(chatId: string): ChatQueueRecord {
     this.recoverBeforeAccess(chatId);
-    return this.queueStore().record(chatId);
+    return this.queueStore().read(chatId);
   }
 
   updateChatQueue(chatId: string, change: (record: ChatQueueRecord) => ChatQueueRecord): void {

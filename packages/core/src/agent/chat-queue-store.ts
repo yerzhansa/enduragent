@@ -103,10 +103,6 @@ export class ChatQueueStore {
     return this.snapshot(this.read(chatId));
   }
 
-  record(chatId: string): ChatQueueRecord {
-    return this.read(chatId);
-  }
-
   update(chatId: string, change: (record: ChatQueueRecord) => ChatQueueRecord): void {
     const state = this.read(chatId);
     const next = change(state);
@@ -304,7 +300,7 @@ export class ChatQueueStore {
     });
   }
 
-  private read(chatId: string): ChatQueueRecord {
+  read(chatId: string): ChatQueueRecord {
     const path = join(this.directory, safeName(chatId));
     if (this.platform === "win32") {
       assertWindowsPrivateDirectoryStable(this.windowsBinding());

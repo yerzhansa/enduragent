@@ -155,6 +155,23 @@ describe("the sender, in the real coach process", () => {
     });
   });
 
+  it("a limit that is reached after the claim puts the message back to waiting", async () => {
+    const other = gate();
+    live = await liveChat("plan-check");
+    void live.invocations.invoke({ key: "desktop" }, () => other.opened);
+    await live.send("One");
+    const { reply } = await live.until((state) => state.reply?.activity, "thinking");
+    await live.spendsMoreThan(CAP_USD);
+    other.open();
+    const state = await live.quiet();
+    expect(state).toMatchObject({ stopped: null, sending: { kind: "spend-cap" } });
+    expect(textsOf(state)).toEqual(["One"]);
+    expect(live.ai.asked).toEqual([]);
+    await live.waits(DAY_MS);
+    await live.asked(["One"]);
+    expect((await live.quiet()).items.at(-1)?.entry).toMatchObject({ turnId: reply?.turnId });
+  });
+
   describe("when the AI refuses", () => {
     const REFUSED = { kind: "ai-refused", failure: "auth", provider: "anthropic" } as const;
     const refused = async (reply = refuses, failure: "auth" | "billing" = "auth") => {
@@ -293,7 +310,11 @@ describe("the sender, in the real coach process", () => {
     expect((await live.state()).reply).toMatchObject({ turnId, stopError: true });
     other.open();
     await live.asked(["One"]);
-    expect(await live.act({ kind: "stop", turnId })).toEqual({ status: "accepted" });
+    const stop = () => live.act({ kind: "stop", turnId });
+    expect(await Promise.all([stop(), stop()])).toEqual([
+      { status: "accepted" },
+      { status: "accepted" },
+    ]);
     expect(await live.quiet()).toMatchObject({ stopped: { turnId, reason: "stopped" } });
     expect(await live.act({ kind: "stop", turnId })).toEqual({ status: "refused", reason: "gone" });
   });

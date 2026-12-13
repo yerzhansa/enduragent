@@ -56,7 +56,7 @@ describe("the queue file, version 4", () => {
     const before = saved(root);
 
     const opened = new ChatQueueStore(root);
-    expect(opened.record(CHAT).items).toEqual(before.items);
+    expect(opened.read(CHAT).items).toEqual(before.items);
     expect(before.items[0]).toMatchObject({ kind: "slash-command", text: "/status" });
 
     opened.enqueue(CHAT, "submission-2", "Second", "queued-2", "message-2");
@@ -72,15 +72,15 @@ describe("the queue file, version 4", () => {
     const store = new ChatQueueStore(root);
     send(store, "submission-1", "First");
     send(store, "submission-1", "First");
-    expect(texts(store.record(CHAT))).toEqual(["First"]);
+    expect(texts(store.read(CHAT))).toEqual(["First"]);
 
     store.update(CHAT, (record) => withoutClaim(claimNext(record, "turn-1")));
     send(new ChatQueueStore(root), "submission-1", "First");
-    expect(store.record(CHAT).items).toEqual([]);
+    expect(store.read(CHAT).items).toEqual([]);
 
     store.clear(CHAT);
     send(store, "submission-1", "First");
-    expect(store.record(CHAT).items).toEqual([]);
+    expect(store.read(CHAT).items).toEqual([]);
     expect(saved(root).schemaVersion).toBe(4);
   });
 
@@ -90,7 +90,7 @@ describe("the queue file, version 4", () => {
     store.update(CHAT, (record) =>
       ids.reduce((next, id) => removeMessage(next, id) ?? next, record),
     );
-    const accepted = store.record(CHAT).accepted ?? [];
+    const accepted = store.read(CHAT).accepted ?? [];
     expect(accepted).toHaveLength(200);
     expect(accepted[0]).toEqual({ submissionId: "submission-3", removed: true });
   });
@@ -100,17 +100,17 @@ describe("the queue file, version 4", () => {
     const store = new ChatQueueStore(root);
     store.update(CHAT, (record) => removeMessage(record, "submission-1") ?? record);
     send(store, "submission-1");
-    expect(store.record(CHAT).items).toEqual([]);
+    expect(store.read(CHAT).items).toEqual([]);
 
     const restarted = new ChatQueueStore(root);
     send(restarted, "submission-1");
-    expect(restarted.record(CHAT).items).toEqual([]);
+    expect(restarted.read(CHAT).items).toEqual([]);
   });
 
   it("remove is refused when the reply started, and can be repeated when it was removed", () => {
     const store = new ChatQueueStore(newRoot());
     send(store, "submission-1");
-    const waiting = store.record(CHAT);
+    const waiting = store.read(CHAT);
     const running = claimNext(waiting, "turn-1");
     expect(removeMessage(running, "submission-1")).toBeNull();
     expect(removeMessage(withoutClaim(running), "submission-1")).toBeNull();
@@ -126,14 +126,33 @@ describe("the queue file, version 4", () => {
     send(store, "submission-2");
     store.update(CHAT, (record) => waitAgain(claimNext(record, "turn-1"), REFUSED));
     store.update(CHAT, (record) => removeMessage(record, "submission-1") ?? record);
-    expect(store.record(CHAT)).toMatchObject({
+    expect(store.read(CHAT)).toMatchObject({
       items: [{ submissionId: "submission-2" }],
       claim: { turnId: "turn-1", status: "waiting", queuedMessageIds: ["submission-2"] },
       hold: REFUSED,
     });
     store.update(CHAT, (record) => removeMessage(record, "submission-2") ?? record);
-    expect(store.record(CHAT)).not.toHaveProperty("claim");
-    expect(store.record(CHAT)).not.toHaveProperty("hold");
+    expect(store.read(CHAT)).not.toHaveProperty("claim");
+    expect(store.read(CHAT)).not.toHaveProperty("hold");
+  });
+
+  it("a claim takes the leading messages with at most 5 files, and a first message that is too large alone", () => {
+    const store = new ChatQueueStore(newRoot());
+    for (const id of ["1", "2", "3", "4"]) send(store, `submission-${id}`);
+    const claimed = (files: readonly number[], text = "Ride") => {
+      const record = store.read(CHAT);
+      const items = record.items.map((item, at) => ({
+        ...item,
+        text: at === 0 ? text : item.text,
+        attachmentIds: Array.from({ length: files[at] ?? 0 }, (_, file) => `file-${at}-${file}`),
+      }));
+      return claimNext({ ...record, items }, "turn-1").claim?.queuedMessageIds;
+    };
+    const all = ["submission-1", "submission-2", "submission-3", "submission-4"];
+    expect(claimed([3, 2, 0, 0])).toEqual(all);
+    expect(claimed([3, 2, 1, 0])).toEqual(all.slice(0, 2));
+    expect(claimed([6, 0])).toEqual(all.slice(0, 1));
+    expect(claimed([], "a".repeat(70_000))).toEqual(all.slice(0, 1));
   });
 
   it("an option goes before waiting messages and after a claimed turn, and stays out of the old snapshot", () => {
@@ -143,14 +162,14 @@ describe("the queue file, version 4", () => {
     store.update(CHAT, (record) => claimNext(record, "turn-1"));
     send(store, "submission-2");
     store.update(CHAT, (record) => addOption(record, option));
-    expect(texts(store.record(CHAT))).toEqual(["submission-1", "Saturday", "submission-2"]);
+    expect(texts(store.read(CHAT))).toEqual(["submission-1", "Saturday", "submission-2"]);
     expect(store.get(CHAT).items.map((item) => [item.text, item.position])).toEqual([
       ["submission-1", 0],
       ["submission-2", 1],
     ]);
 
     store.update(CHAT, (record) => claimNext(withoutClaim(record), "turn-2"));
-    expect(store.record(CHAT).claim?.queuedMessageIds).toEqual(["option:question-1"]);
+    expect(store.read(CHAT).claim?.queuedMessageIds).toEqual(["option:question-1"]);
     store.requireRetry(CHAT, "turn-2");
     expect(store.get(CHAT).retryRequired).toBeUndefined();
   });
@@ -174,7 +193,7 @@ describe("the queue file, version 4", () => {
     });
     send(store, "submission-2");
     expect(copies).toEqual([false, true]);
-    expect(texts(new ChatQueueStore(root).record(CHAT))).toEqual(["First", "submission-2"]);
+    expect(texts(new ChatQueueStore(root).read(CHAT))).toEqual(["First", "submission-2"]);
     expect(readdirSync(join(root, "chat-queues"))).toHaveLength(1);
   });
 
@@ -187,9 +206,9 @@ describe("the queue file, version 4", () => {
     writeFileSync(`${fileOf(root)}.v3`, old, { mode: 0o600 });
 
     const restarted = new ChatQueueStore(root);
-    expect(texts(restarted.record(CHAT))).toEqual(["First", "submission-2"]);
+    expect(texts(restarted.read(CHAT))).toEqual(["First", "submission-2"]);
     send(restarted, "submission-3");
     expect(existsSync(`${fileOf(root)}.v3`)).toBe(false);
-    expect(restarted.record(CHAT).items).toHaveLength(3);
+    expect(restarted.read(CHAT).items).toHaveLength(3);
   });
 });

@@ -56,6 +56,27 @@ describe("Coach questions, in the real coach process", () => {
     expect(await answer("Saturday")).toEqual(GONE);
   });
 
+  it("a click on an option does not count as a message, as in the app of today, and a typed answer does", async () => {
+    const { questionId, optionId } = await open();
+    live.events.length = 0;
+    live.ai.reply = live.asksWhichDay;
+    await live.act({ kind: "answer-option", questionId, optionId: optionId("Sunday") });
+    const second = await live.until((state) => state.question?.questionId !== questionId, true);
+    await live.quiet();
+    expect(live.ai.asked).toHaveLength(1);
+    expect(live.events.map(({ name }) => name)).toEqual(["coach_reply_finished"]);
+    live.events.length = 0;
+    live.ai.reply = steady;
+    const seenQuestionId = second.question?.questionId ?? "";
+    await live.send("Friday is better.", { seenQuestionId });
+    await expect.poll(() => live.ai.asked).toHaveLength(2);
+    expect((await live.quiet()).question).toBeNull();
+    expect(live.events.map(({ name }) => name).sort()).toEqual([
+      "coach_reply_finished",
+      "message_sent",
+    ]);
+  });
+
   it("an option that waits can be skipped, and it gets no reply", async () => {
     const { questionId, optionId } = await open();
     live.ai.reply = refuses;

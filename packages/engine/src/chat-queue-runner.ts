@@ -183,7 +183,7 @@ export function createChatQueueRunner(
           event.type !== "interrupted"
         ) {
           run.accepted = true;
-          recordSent(chatId, turn.claimId);
+          if (!turn.isOption) recordSent(chatId, turn.claimId);
         }
       },
       (requested) => {

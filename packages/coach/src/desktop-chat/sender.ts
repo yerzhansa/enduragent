@@ -44,6 +44,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
   let started: ClaimedTurn["started"] = "new";
   let ended: Pick<StoppedReply, "turnId" | "reason"> | null = null;
   let tail: Promise<unknown> = Promise.resolve();
+  let stopping = false;
   let waking = false;
   let closed = false;
   let failed: (error: unknown) => void = () => undefined;
@@ -144,6 +145,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     if (closed || !chat.invocations.canAdmit()) return;
     started = claim === undefined ? "new" : claim.refused === true ? "after-refusal" : "again";
     ended = null;
+    stopping = false;
     update(() => next);
     show({ turnId, messages, text: "", activity: "thinking", stopError: false });
     void run(turnId, items).catch(failed);
@@ -181,15 +183,16 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     async stop(turnId) {
       if (reply?.turnId !== turnId) return { status: "refused", reason: "gone" };
       const { engine } = ports().bundle();
-      let stopError = true;
+      let stopped = false;
       try {
-        stopError = (await engine.stopChat?.({ ...CHAT, turnId }))?.stopped !== true;
+        stopped = (await engine.stopChat?.({ ...CHAT, turnId }))?.stopped === true;
       } catch (error) {
         failed(error);
       }
       if (reply?.turnId !== turnId) return { status: "refused", reason: "gone" };
-      show({ ...reply, stopError });
-      return stopError ? { status: "refused", reason: "stop-failed" } : { status: "accepted" };
+      stopping ||= stopped;
+      show({ ...reply, stopError: !stopping });
+      return stopping ? { status: "accepted" } : { status: "refused", reason: "stop-failed" };
     },
     open(report) {
       failed = report;

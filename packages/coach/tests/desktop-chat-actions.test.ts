@@ -165,6 +165,28 @@ describe("the actions of the window, in the real coach process", () => {
     expect(live.ai.asked).toEqual(["One"]);
   });
 
+  it("Retry and Discard with another turn id, or of a running reply, change nothing", async () => {
+    live = await liveChat("plan-check", { reply: fails });
+    const bothGone = async (turnId: string) => {
+      expect(await live.act({ kind: "retry", turnId })).toEqual(GONE);
+      expect(await live.act({ kind: "discard", turnId })).toEqual(GONE);
+    };
+    await live.send("One");
+    const stopped = await live.until((state) => state.stopped?.reason, "unknown");
+    await bothGone("another-turn");
+    expect((await live.state()).stopped).toEqual(stopped.stopped);
+    const first = gate();
+    live.ai.reply = () => first.opened.then(steady);
+    const turnId = stopped.stopped?.turnId ?? "";
+    expect(await live.act({ kind: "retry", turnId })).toEqual(ACCEPTED);
+    await live.asked(["One", "One"]);
+    await bothGone(turnId);
+    expect((await live.state()).reply).toMatchObject({ turnId, messages: [{ text: "One" }] });
+    first.open();
+    await live.quiet();
+    expect(live.ai.asked).toEqual(["One", "One"]);
+  });
+
   it("without an AI a message waits, Retry is refused, and Remove and Discard work", async () => {
     live = await liveChat("reply-running", { llm: NO_AI });
     const { stopped, waiting } = await live.state();

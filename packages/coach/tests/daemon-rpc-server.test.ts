@@ -52,6 +52,7 @@ import {
 } from "../src/daemon/rpc-server.js";
 import { createDaemonHealthState } from "../src/daemon/healthz-server.js";
 import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
+import type { DesktopChat } from "../src/desktop-chat/wire.js";
 import type { MonotonicTimer, ScheduledMonotonicTimer } from "../src/daemon/upgrade-fence.js";
 import type { DesktopTelegramController } from "../src/desktop-telegram-controller.js";
 import { createDesktopTelegramRuntimeFactory } from "../src/desktop-telegram-runtime.js";
@@ -3744,6 +3745,7 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     const beforeInvocationDrain = vi.fn(() => telegramDrain.promise);
     const recovery = deferred<void>();
     const afterInvocationDrainRefusal = vi.fn(() => recovery.promise);
+    const changed = vi.fn(() => expect(healthState.healthy).toBe(true));
     const rpc = createCoachRpcServer({
       token,
       owner: "service-managed",
@@ -3752,6 +3754,7 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
       engine: engine({ chat }),
       beforeInvocationDrain,
       afterInvocationDrainRefusal,
+      desktopChat: { changed, close: () => undefined } as unknown as DesktopChat,
     });
     const client = await openSocket(rpc);
     client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
@@ -3785,6 +3788,7 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     );
     await vi.waitFor(() => expect(healthState.healthy).toBe(false));
     expect(beforeInvocationDrain).toHaveBeenCalledOnce();
+    changed.mockClear();
     timer.advance(30_000);
     expect(JSON.parse(await client.frames.next())).toMatchObject({
       id: "shutdown",
@@ -3792,6 +3796,7 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     });
     expect(healthState.healthy).toBe(true);
     expect(afterInvocationDrainRefusal).toHaveBeenCalledOnce();
+    expect(changed.mock.calls).toEqual([["rest"]]);
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",
