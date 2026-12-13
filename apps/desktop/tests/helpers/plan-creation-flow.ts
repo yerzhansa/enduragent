@@ -46,16 +46,6 @@ export function coachPage(page: Page): Locator {
     .getByRole("button", { name: "Coach", exact: true });
 }
 
-export async function startCreation(page: Page): Promise<void> {
-  await coachPage(page).click();
-  await page.locator("#message").fill("/plan");
-  await page.locator("#message").press("Enter");
-  await expect(
-    stepCard(page, "goal").getByRole("heading", { name: /What are you training for\?/u }),
-    "Plan creation opens on the three-input Goal step",
-  ).toBeVisible();
-}
-
 export function stepCard(page: Page, step: "goal" | "week" | "limits"): Locator {
   return page.locator(`[data-parity="step.${step}"]`);
 }
