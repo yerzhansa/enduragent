@@ -5,6 +5,7 @@ import type { ChatQueueRecord } from "@enduragent/core";
 import { chatQueuePath } from "../src/coach-timeline/legacy-files.js";
 import type { WorkoutCard } from "../src/desktop-chat/workout-card.js";
 import {
+  AI,
   fails,
   gate,
   hangs,
@@ -64,18 +65,54 @@ describe("the actions of the window, in the real coach process", () => {
     await live.quiet();
   });
 
-  it("remove takes out a message that the AI refused, and the others keep waiting", async () => {
-    live = await liveChat("plan-check", { llm: NO_AI, reply: refuses });
-    const one = await live.send("One");
-    await live.send("Two");
-    await live.useKey("first-key");
-    await live.until(({ sending }) => sending.kind, "ai-refused");
-    expect(await remove(one)).toEqual(ACCEPTED);
-    expect(textsOf(await live.state())).toEqual(["Two"]);
-    live.ai.reply = steady;
-    await live.act({ kind: "recheck-ai" });
-    await live.asked(["One\n\nTwo", "Two"]);
-    await live.quiet();
+  describe("one Remove takes out one message of a turn that the AI refused", () => {
+    const cases = [
+      { sent: ["One", "Two"], removed: ["One"], left: ["Two"] },
+      { sent: ["One", "Two"], removed: ["Two"], left: ["One"] },
+      { sent: ["One", "Two"], removed: ["One", "Two"], left: [] },
+      { sent: ["One", "Two", "Three"], removed: ["One"], left: ["Two", "Three"] },
+      { sent: ["One", "Two", "Three"], removed: ["Two"], left: ["One", "Three"] },
+      { sent: ["One", "Two", "Three"], removed: ["Three"], left: ["One", "Two"] },
+      { sent: ["One", "Two", "Three"], removed: ["Two", "One", "Three"], left: [] },
+    ].flatMap((given) => [
+      { ...given, restarts: false },
+      { ...given, restarts: true },
+    ]);
+
+    it.each(cases)(
+      "of $sent without $removed, $left goes once and keeps the turn id (restart: $restarts)",
+      async ({ sent, removed, left, restarts }) => {
+        live = await liveChat("plan-check", { llm: NO_AI, reply: refuses });
+        const heard: [string, string][] = [];
+        card.turnEnded = async (...ended) => void heard.push(ended);
+        const ids = new Map<string, string>();
+        for (const text of sent) ids.set(text, await live.send(text));
+        await live.useKey("first-key");
+        await live.until(({ sending }) => sending.kind, "ai-refused");
+        await live.send("Later");
+        const file = JSON.parse(readFileSync(chatQueuePath(live.home.root), "utf8"));
+        const { turnId } = (file as ChatQueueRecord).claim ?? { turnId: "" };
+        for (const text of removed) {
+          await remove(ids.get(text) ?? "");
+          if (restarts) await live.restart({ ...AI, apiKey: "first-key" });
+          await live.until(({ sending }) => sending.kind, "ai-refused");
+          expect(await remove(ids.get(text) ?? "")).toEqual(ACCEPTED);
+        }
+        expect(textsOf(await live.state())).toEqual([...left, "Later"]);
+        expect(heard).toEqual(left.length === 0 ? [[turnId, "discarded"]] : []);
+        live.ai.asked.length = 0;
+        live.ai.reply = steady;
+        await live.act({ kind: "recheck-ai" });
+        const turns = left.length === 0 ? ["Later"] : [left.join("\n\n"), "Later"];
+        await live.asked(turns);
+        const { items } = await live.quiet();
+        const replies = items.flatMap(({ entry }) => (entry.kind === "turn" ? [entry] : []));
+        expect(replies.slice(-turns.length).map(({ athleteText }) => athleteText)).toEqual(turns);
+        expect(replies.filter((reply) => reply.turnId === turnId)).toHaveLength(
+          left.length === 0 ? 0 : 1,
+        );
+      },
+    );
   });
 
   it("remove names the submission id, and for an id that never arrived it is accepted and the id is remembered", async () => {
