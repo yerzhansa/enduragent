@@ -42,7 +42,7 @@ function fakeIntervals(options: {
     requests.push(`${request.method} ${url.pathname}${url.search}`);
     if (request.method === "POST") {
       const body = (await request.json()) as Record<string, unknown>;
-      writes += 1;
+      const isSecond = ++writes % 2 === 0;
       options.onWrite?.(writes);
       onTheirWay += 1;
       mostAtOnce = Math.max(mostAtOnce, onTheirWay);
@@ -58,8 +58,8 @@ function fakeIntervals(options: {
         writtenAs.set(body.uid, id);
         return save(id, body);
       };
-      if (writes % 2 === 0 && options.secondWrite === "refused") return json({}, 403);
-      if (writes % 2 === 0 && options.secondWrite === "late") {
+      if (isSecond && options.secondWrite === "refused") return json({}, 403);
+      if (isSecond && options.secondWrite === "late") {
         late.push(arrive);
         throw new TypeError("The answer was lost.");
       }

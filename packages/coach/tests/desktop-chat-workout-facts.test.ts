@@ -123,7 +123,7 @@ describe("the athlete sees everything that Send writes", () => {
     it("come from the saved steps, also on a ramp", async () => {
       const facts = await cycling(GROUP_RIDE);
       expect(facts?.steps).toMatchObject([
-        { label: "Warm-up", target: { kind: "ramp", from: 90, to: 100 } },
+        { label: "Warm-up", intent: "steady", target: { kind: "ramp", from: 90, to: 100 } },
         {
           times: 5,
           steps: [
@@ -161,6 +161,8 @@ describe("the athlete sees everything that Send writes", () => {
       expect(await cycling([ramp, ride, ramp])).toEqual(intents(["warmup", "steady", "steady"]));
       await chat.press("cancel");
       expect(await cycling([ramp])).toEqual(intents(["steady"]));
+      await chat.press("cancel");
+      expect(await cycling([ride, ramp])).toEqual(intents(["steady", "steady"]));
       await chat.press("cancel");
       const description = "Main set\n- 10m ramp 90-100w\n- 45m 105w";
       const { before } = await edited({ name: "Easy" }, { description, workoutDoc: { steps: [] } });

@@ -105,6 +105,11 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
       const result = await chat.set().press({ ...seen, press: "dismiss" });
       expect(chat.view().state).toEqual({ ...UNSURE, checking: true });
       expect(await chat.press("check-again", seen)).toBe("gone");
+      laterOn("1998-03-06");
+      expect(await ask("turn-2")).toMatchObject({
+        kind: "refused",
+        message: expect.stringContaining("wait until it is done"),
+      });
       expect(await chat.press("dismiss", seen)).toBe("gone");
       if (result.status === "accepted") await result.run();
       expect(closed()).toEqual([["sent", "sent"]]);
