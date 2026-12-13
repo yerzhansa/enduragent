@@ -169,8 +169,12 @@ async function physicalWorkoutIds(backend: PlanCreationBackend, planId: string) 
 
 async function replacementDraft(scenario: Scenario, mode: "fixed" | "flexible" = "fixed") {
   const page = scenario.page;
-  await page.locator("#message").fill("/plan");
-  await page.locator("#message").press("Enter");
+  await navigate(scenario, "Calendar");
+  await page.getByRole("button", { name: "Plan details", exact: true }).click();
+  await page
+    .locator("[data-plan-details]")
+    .getByRole("button", { name: "Replace Plan", exact: true })
+    .click();
   const goal = page.locator('[data-parity="step.goal"]');
   await expect(goal).toBeVisible();
   await expect.poll(async () => (await scenario.backend.card())?.status).toBe("in-progress");

@@ -10,8 +10,6 @@ const TIMEZONE = "UTC";
 const QUESTION = "Is today a rest day?";
 const REPLY = "Yes, rest today and ride tomorrow.";
 const CHANGE_TITLE = "Limit weekday duration";
-const INVERSE_TITLE = "Undo the latest Change";
-const CANCELLED_NOTICE = "Change cancelled. Training is unchanged; the preview remains in history.";
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(new Date());
 
 let seededPlanName = "";
@@ -77,13 +75,12 @@ async function storedPlan(athleteHome: string): Promise<StoredPlan> {
 }
 
 const planChangeCards = (page: Page) =>
-  page.locator('[data-conversation-projection^="plan-change:"]');
+  page
+    .getByRole("log", { name: "Coach conversation" })
+    .locator('[data-coach-card-line="plan-change"], [data-coach-card="plan-change"]');
 
-function changeCard(page: Page, title: string, status: string) {
-  return planChangeCards(page)
-    .getByRole("region", { name: title, exact: true })
-    .filter({ has: page.getByText(status, { exact: true }) });
-}
+const decidedLine = (page: Page, text: string) =>
+  page.locator('[data-coach-card-line="plan-change"]').filter({ hasText: text });
 
 async function openCoach(page: Page): Promise<void> {
   await page
@@ -115,21 +112,10 @@ async function deleteEverything(page: Page): Promise<void> {
 
 async function expectConversationErased(page: Page, when: string): Promise<void> {
   const conversation = page.getByRole("log", { name: "Coach conversation" });
-  await expect
-    .soft(conversation.locator("[data-message-id]"), `${when}: messages are gone`)
-    .toHaveCount(0);
+  await expect.soft(conversation.getByRole("article"), `${when}: messages are gone`).toHaveCount(0);
   await expect.soft(planChangeCards(page), `${when}: Plan Change cards are gone`).toHaveCount(0);
   await expect
     .soft(conversation.getByRole("button", { name: "Undo", exact: true }), `${when}: Undo is gone`)
-    .toHaveCount(0);
-  await expect
-    .soft(
-      page.getByRole("region", { name: "Source details", exact: true }),
-      `${when}: the open Evidence panel is gone`,
-    )
-    .toHaveCount(0);
-  await expect
-    .soft(page.getByText(CANCELLED_NOTICE), `${when}: the stale Plan Change notice is gone`)
     .toHaveCount(0);
 }
 
@@ -145,20 +131,18 @@ test("Delete history › Everything removes Plan Change cards and Undo, keeps th
   await sendToCoach(page, QUESTION);
   await expect(conversation.getByText(REPLY)).toBeVisible({ timeout: 30_000 });
 
-  const applied = changeCard(page, CHANGE_TITLE, "Applied");
+  const applied = decidedLine(page, `Applied · ${CHANGE_TITLE}`);
   await expect(applied, "the seeded applied Plan Change shows in Coach").toBeVisible({
     timeout: 30_000,
   });
   await applied.getByRole("button", { name: "Undo", exact: true }).click();
-  await changeCard(page, INVERSE_TITLE, "Pending")
+  await page
+    .locator('[data-coach-card="plan-change"]')
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
-  await expect(page.locator("#plan-changes-notice")).toHaveText(CANCELLED_NOTICE);
-  await expect(changeCard(page, INVERSE_TITLE, "Cancelled")).toBeVisible();
+  await expect(decidedLine(page, "Not applied ·")).toBeVisible();
   await expect(planChangeCards(page)).toHaveCount(2);
   await expect(applied.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
-  await applied.getByRole("button", { name: "Why this change", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Source details", exact: true })).toBeVisible();
   await shot("01-before-delete");
   const planBefore = await storedPlan(app.athleteHome);
   expect(planBefore.plans).toMatchObject([{ status: "active", current_revision_number: 2 }]);

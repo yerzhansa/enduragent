@@ -153,10 +153,13 @@ async function activePlanId(scenario: Scenario) {
 
 async function replace(scenario: Scenario): Promise<{ planId: string; draft: Draft }> {
   const before = await activePlanId(scenario);
-  await navigate(scenario, "Coach");
   const page = scenario.page;
-  await page.locator("#message").fill("/plan");
-  await page.locator("#message").press("Enter");
+  await navigate(scenario, "Calendar");
+  await page.getByRole("button", { name: "Plan details", exact: true }).click();
+  await page
+    .locator("[data-plan-details]")
+    .getByRole("button", { name: "Replace Plan", exact: true })
+    .click();
   const goal = page.locator('[data-parity="step.goal"]');
   await expect(goal).toBeVisible();
   await expect.poll(async () => (await scenario.backend.card())?.status).toBe("in-progress");

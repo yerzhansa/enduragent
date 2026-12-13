@@ -203,7 +203,7 @@ test.describe("Life happened on today's workout", () => {
       await expect(todayCard(scenario, WEDNESDAY)).toContainText("1h 40m");
 
       await openCoach(scenario);
-      const receipts = scenario.page.locator('[data-parity="plan-change-receipt"]');
+      const receipts = scenario.page.locator('[data-coach-card-line="plan-change-receipt"]');
       await expect(receipts).toHaveText([
         "Life happened · Wed 7 Jan is now a 45 min ride",
         "Life happened · Wed 7 Jan is now a rest day",
@@ -617,7 +617,9 @@ test.describe("Life happened on today's workout", () => {
       expect(writes(scenario)).toEqual(beforeEnd);
 
       await openCoach(scenario);
-      await expect(scenario.page.locator('[data-parity="plan-change-receipt"]')).toHaveText([
+      await expect(
+        scenario.page.locator('[data-coach-card-line="plan-change-receipt"]'),
+      ).toHaveText([
         "Life happened · Wed 7 Jan is now a rest day",
         "Keep it easy until Wed 14 Jan; hard workouts are easy rides",
         "You feel better; hard workouts are back from Thu 8 Jan",
@@ -674,7 +676,9 @@ test.describe("Life happened on today's workout", () => {
       await snap(scenario, "life-happened-feel-better-not-now-light");
 
       await openCoach(scenario);
-      await expect(scenario.page.locator('[data-parity="plan-change-receipt"]')).toHaveText([
+      await expect(
+        scenario.page.locator('[data-coach-card-line="plan-change-receipt"]'),
+      ).toHaveText([
         "Life happened · Wed 7 Jan is now a rest day",
         "Keep it easy until Wed 14 Jan; hard workouts are easy rides",
       ]);
