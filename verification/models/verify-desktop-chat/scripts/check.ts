@@ -24,7 +24,14 @@ const TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e05
 const QUESTIONS = "DesktopChatQuestions.cfg";
 const PROGRESS = "DesktopChatProgress.cfg";
 const CARD_PROGRESS = "DesktopChatCardProgress.cfg";
-const DESIGN_CONFIGS = ["DesktopChat.cfg", QUESTIONS, PROGRESS, CARD_PROGRESS] as const;
+const MIXED_PROGRESS = "DesktopChatMixedProgress.cfg";
+const DESIGN_CONFIGS = [
+  "DesktopChat.cfg",
+  QUESTIONS,
+  PROGRESS,
+  CARD_PROGRESS,
+  MIXED_PROGRESS,
+] as const;
 /** At most 16 GB. The safety runs keep their states outside the Java heap. */
 const SAFETY_MEMORY = [
   "-Xmx5g",
@@ -43,6 +50,14 @@ interface Fault {
 const FAULTS: readonly Fault[] = [
   { ruleOff: "accept-once", caughtBy: "RepliedAtMostOnce" },
   { ruleOff: "removed-stays-removed", caughtBy: "RemovedStaysRemoved" },
+  { ruleOff: "remove-takes-one", caughtBy: "OneRemoveTakesOne" },
+  {
+    ruleOff: "retried-turn-goes-first",
+    caughtBy: "TurnKeepsItsCards",
+    config: QUESTIONS,
+  },
+  { ruleOff: "remove-keeps-the-turn", caughtBy: "TurnKeepsItsCards" },
+  { ruleOff: "keep-what-waits", caughtBy: "NothingIsLost" },
   { ruleOff: "window-keeps-the-remove", caughtBy: "RemoveArrives", config: PROGRESS },
   { ruleOff: "answer-names-the-question", caughtBy: "AnswerHadSeenTheQuestion" },
   {
@@ -76,6 +91,10 @@ const FAULTS: readonly Fault[] = [
   { ruleOff: "one-workout-card", caughtBy: "OneWorkoutCard" },
   { ruleOff: "card-only-writes", caughtBy: "NoUnreviewedWrite" },
   { ruleOff: "send-names-the-version", caughtBy: "NoUnreviewedWrite" },
+  { ruleOff: "send-takes-the-account", caughtBy: "OnlyTheRightAccount" },
+  { ruleOff: "look-checks-the-account", caughtBy: "NoDuplicateWrite" },
+  { ruleOff: "dismiss-looks-first", caughtBy: "NotSentIsTrue" },
+  { ruleOff: "request-keeps-the-card", caughtBy: "CardWaitsForTheAthlete" },
   { ruleOff: "each-write-checks-the-account", caughtBy: "OnlyTheRightAccount" },
   { ruleOff: "probe-before-writing-again", caughtBy: "NoDuplicateWrite" },
   { ruleOff: "sent-needs-an-answer", caughtBy: "SentIsTrue" },
@@ -87,6 +106,7 @@ const FAULTS: readonly Fault[] = [
   { ruleOff: "delete-closes-workouts", caughtBy: "NoHiddenWorkout" },
   { ruleOff: "delete-keeps-plan-change", caughtBy: "PlanChangeWaitsForTheAthlete" },
   { ruleOff: "close-old-check", caughtBy: "OldCheckIsGone" },
+  { ruleOff: "tell-every-change", caughtBy: "EveryChangeIsTold" },
   { ruleOff: "count-the-changes", caughtBy: "WindowShowsTheTruth" },
   { ruleOff: "tick-shows-a-gap", caughtBy: "WindowCatchesUp", config: PROGRESS },
   { ruleOff: "approve-names-the-draft", caughtBy: "ApprovedDraftWasShown" },
@@ -182,7 +202,7 @@ function runTlc(
   mkdirSync(dir, { recursive: true });
   copyFileSync(join(modelDir, `${MODULE}.tla`), join(dir, `${MODULE}.tla`));
   writeFileSync(join(dir, `${MODULE}.cfg`), config);
-  const workers = String(Math.min(8, availableParallelism()));
+  const workers = String(Math.min(6, availableParallelism()));
   const result = spawnSync(
     java,
     [
@@ -262,7 +282,7 @@ async function main(): Promise<void> {
       join(workDir, name),
       readFileSync(join(modelDir, name), "utf8"),
       "final",
-      name === PROGRESS || name === CARD_PROGRESS ? LIVENESS_MEMORY : SAFETY_MEMORY,
+      name === "DesktopChat.cfg" || name === QUESTIONS ? SAFETY_MEMORY : LIVENESS_MEMORY,
     );
     const ok = run.outcome === "holds";
     if (!ok) mismatches += 1;

@@ -21,13 +21,15 @@ CONSTANTS
   Items,      \* workouts in one Workout Change Set
   MaxRev,     \* how many versions of the workout card there can be
   MaxAsk,     \* how many questions the Coach can ask
+  Plans,      \* FALSE leaves out Plan Changes and Plan creation
   MaxEvents,  \* how many outside events one run can have
   Without     \* the design rules that are taken out
 
 AllRules == {
-  "accept-once", "removed-stays-removed", "window-keeps-the-remove",
+  "accept-once", "removed-stays-removed", "window-keeps-the-remove", "remove-takes-one",
+  "remove-keeps-the-turn", "keep-what-waits",
   "answer-names-the-question", "answer-names-which-question",
-  "one-reply-at-a-time", "go-in-order", "close-stored-turns", "quit-means-stopped",
+  "one-reply-at-a-time", "go-in-order", "retried-turn-goes-first", "close-stored-turns", "quit-means-stopped",
   "stopped-holds-the-queue", "stopped-waits-for-retry",
   "check-the-ai-again", "read-the-limit-again", "coach-process-sends", "cards-never-block",
   "only-the-answer-closes", "first-answer-counts", "waiting-option-can-go", "one-card-per-turn",
@@ -35,10 +37,13 @@ AllRules == {
   "stop-removes-half-cards", "commit-before-store", "card-after-the-turn",
   "post-before-close", "start-posts-the-card", "leaving-posts-the-card",
   "one-workout-card", "card-only-writes", "send-names-the-version",
-  "each-write-checks-the-account", "probe-before-writing-again", "sent-needs-an-answer",
+  "send-takes-the-account", "each-write-checks-the-account", "look-checks-the-account",
+  "probe-before-writing-again", "sent-needs-an-answer", "dismiss-looks-first",
+  "request-keeps-the-card",
   "send-needs-no-window", "expired-is-never-sent", "unsure-can-close",
   "delete-waits-for-messages", "delete-waits-for-options", "delete-closes-workouts",
-  "delete-keeps-plan-change", "close-old-check", "count-the-changes", "tick-shows-a-gap",
+  "delete-keeps-plan-change", "close-old-check", "tell-every-change",
+  "count-the-changes", "tick-shows-a-gap",
   "approve-names-the-draft" }
 
 ASSUME Without \subseteq AllRules
@@ -72,9 +77,12 @@ VARIABLES
   rev,       \* version of the workout card
   okRev,     \* the version that was on the screen when the athlete pressed Send
   known,     \* workouts that the app knows are on intervals.icu
+  unclear,   \* workouts that a closed card shows as unknown
   writes,    \* how often each workout really was written to intervals.icu
   cards,     \* open workout cards
-  account,   \* the account of the card: unknown, same or other than the connected one
+  account,   \* the account that is saved in the card: first, second, or unknown
+  conn,      \* the connected intervals.icu account: first or second
+  past,      \* the day of the workout passed
   entry,     \* the conversation has the entry of the workout card, or its result
   draft,     \* Plan creation: none v1 v2 active, or wrong: a draft became the
              \* Plan that was not the one on the screen
@@ -87,7 +95,9 @@ reply   == <<run, stage, made>>
 access  == <<ai, cap, held>>
 asked   == <<ask, question, choice>>
 plan    == <<check, change, oldCheck>>
-workout == <<ws, prior, rev, okRev, known, writes, cards, account, entry>>
+delivery == <<known, unclear, writes>>
+holder  == <<account, conn, past>>
+workout == <<ws, prior, rev, okRev, delivery, cards, holder, entry>>
 create  == <<draft>>
 window  == <<link, shown>>
 vars    == <<up, talk, reply, access, asked, plan, workout, create, window, events>>
@@ -99,13 +109,12 @@ WorkoutStates == {
   "sending",   \* saved as sending, writes go out one by one
   "partial",   \* some were not sent, Retry remaining
   "unsure",    \* an answer was lost, Check and try again
-  "expired",   \* the day passed, Dismiss only
   "sent", "canceled",
   "closed" }   \* Delete history closed it
 
 Waits     == {"waiting", "again"}
 NotDone   == Waits \cup {"running", "stopped"}
-OpenCard  == {"ready", "partial", "unsure", "expired"}
+OpenCard  == {"ready", "partial", "unsure"}
 Nothing   == [plan |-> 0, workout |-> 0, question |-> 0]
 NoWindow  == [rev |-> 0, question |-> 0, draft |-> "none"]
 
@@ -130,9 +139,11 @@ TypeOK ==
   /\ prior \in BOOLEAN
   /\ rev \in 0..MaxRev /\ okRev \in 0..MaxRev
   /\ known \subseteq Items
+  /\ unclear \subseteq Items
   /\ writes \in [Items -> 0..2]
   /\ cards \in 0..2
-  /\ account \in {"unknown", "same", "other"}
+  /\ account \in {"unknown", "first", "second"} /\ conn \in {"first", "second"}
+  /\ past \in BOOLEAN
   /\ entry \in BOOLEAN
   /\ draft \in {"none", "v1", "v2", "active", "wrong"}
   /\ link \in {"closed", "current", "lagging", "missed"}
@@ -154,12 +165,14 @@ QuestionOpen == question = "open" /\ ~AnswerWaits  \* the options can be pressed
 CardsWait == question = "open" \/ change \in {"pending", "paused"} \/ ws \in OpenCard
                \/ draft \in {"v1", "v2"}
 
-\* The card is not for the connected account. It is not saved: it ends when the
-\* athlete connects the old account again.
-WrongAccount == account = "other" /\ ws \in {"ready", "partial", "unsure"}
-Expired      == ws = "expired" \/ WrongAccount
+\* The card is not for the connected account, or its day passed. Neither is saved
+\* as a state: a card for another account works again when the athlete connects
+\* the old account. A card with no account is for every account.
+OtherAccount == account \notin {"unknown", conn}
+Expired      == ws \in OpenCard /\ (past \/ OtherAccount)
 
-Truth == [ rev      |-> IF ws = "ready" /\ ~WrongAccount THEN rev ELSE 0,
+\* What a button of the window sends back.
+Truth == [ rev      |-> IF ws = "ready" /\ ~Expired THEN rev ELSE 0,
            question |-> IF QuestionOpen THEN ask ELSE 0,
            draft    |-> IF draft \in {"v1", "v2"} THEN draft ELSE "none" ]
 
@@ -167,6 +180,12 @@ Truth == [ rev      |-> IF ws = "ready" /\ ~WrongAccount THEN rev ELSE 0,
 Tell == link' = (IF link = "current" THEN "lagging" ELSE link) /\ UNCHANGED shown
 
 MissingEntry == ~entry /\ ws \in OpenCard \cup {"sending", "sent", "canceled"}
+
+\* Everything from the coach process that the window draws. A message that the
+\* coach process does not have yet comes from the window itself.
+Visible == << [m \in Msgs |-> IF msg[m] \in {"new", "outbox"} THEN "none" ELSE msg[m]],
+              answered, run, choice, ask, question, check, change,
+              ws, rev, known, unclear, Expired, entry, draft, ai = "none", cap, held >>
 
 -----------------------------------------------------------------------------
 (* The data that the old version can leave behind *)
@@ -182,17 +201,18 @@ Init ==
   /\ made = Nothing
   /\ ai \in {"none", "ok", "bad"} /\ cap = "no" /\ held = FALSE
   /\ \/ ask = 0 /\ question = "none" /\ choice = [q \in Asks |-> "none"]
-     \/ ask = 1 /\ question = "open" /\ choice = [q \in Asks |-> "none"]
-     \/ ask = 1 /\ question = "option" /\ run = "none" /\ msg[1] = "new"
+     \/ MaxAsk > 0 /\ ask = 1 /\ question = "open" /\ choice = [q \in Asks |-> "none"]
+     \/ MaxAsk > 0 /\ ask = 1 /\ question = "option" /\ run = "none" /\ msg[1] = "new"
         /\ choice = [q \in Asks |-> IF q = 1 THEN "waiting" ELSE "none"]
   /\ check = FALSE
   /\ change \in {"none", "pending"}
   /\ oldCheck \in BOOLEAN
   /\ oldCheck => change = "none"
   /\ ws = "none" /\ prior = FALSE /\ rev = 0 /\ okRev = 0
-  /\ known = {} /\ writes = [i \in Items |-> 0]
-  /\ cards = 0 /\ account = "same" /\ entry = FALSE
+  /\ known = {} /\ unclear = {} /\ writes = [i \in Items |-> 0]
+  /\ cards = 0 /\ account = "first" /\ conn = "first" /\ past = FALSE /\ entry = FALSE
   /\ draft \in {"none", "v1"}
+  /\ ~Plans => (change = "none" /\ ~oldCheck /\ draft = "none")
   /\ link = "closed" /\ shown = NoWindow
   /\ events = 0
 
@@ -239,27 +259,34 @@ SendAgain(m) ==
 
 \* A turn that was stopped or refused and then left has no reply to wait for,
 \* so its workout card gets its entry now.
-PostMissing == entry' = (entry \/ (MissingEntry /\ On("leaving-posts-the-card")))
+LeaveTurn ==
+  /\ entry' = (entry \/ (MissingEntry /\ On("leaving-posts-the-card")))
+  /\ made' = Nothing
 
-\* Takes a message out of the queue. An answer that is removed opens the question
-\* again, because the question closes only when the answer goes.
+\* Takes one message out of the queue. An answer that is removed opens the question
+\* again, because the question closes only when the answer goes. A refused turn
+\* keeps its other messages and its turn id, until the last one leaves.
 TakeOut(m) ==
   IF msg[m] = "again"
-  THEN /\ msg' = [x \in Msgs |-> IF msg[x] = "again" THEN "gone" ELSE msg[x]]
-       /\ PostMissing /\ UNCHANGED <<saw, stamp>>
+  THEN /\ msg' = [x \in Msgs |-> IF x = m \/ (msg[x] = "again" /\ ~On("remove-takes-one"))
+                                 THEN "gone" ELSE msg[x]]
+       /\ IF \E x \in Msgs : msg'[x] = "again"
+          THEN made' = (IF On("remove-keeps-the-turn") THEN made ELSE Nothing) /\ UNCHANGED entry
+          ELSE LeaveTurn
+       /\ UNCHANGED <<saw, stamp>>
   ELSE /\ msg' = [msg EXCEPT ![m] = IF @ \in {"outbox", "waiting"} THEN "gone" ELSE @]
        /\ IF msg[m] \in {"outbox", "waiting"}
           THEN saw' = [saw EXCEPT ![m] = 0] /\ stamp' = [stamp EXCEPT ![m] = 0]
           ELSE UNCHANGED <<saw, stamp>>
-       /\ UNCHANGED entry
+       /\ UNCHANGED <<entry, made>>
 
 \* Remove works until the message goes. For a message that the window still
 \* holds, the window keeps the Remove until the coach process confirms it.
 Remove(m) ==
   \/ /\ Open /\ msg[m] \in Waits /\ m \notin unacked \cup removing
      /\ TakeOut(m) /\ Tell
-     /\ UNCHANGED <<up, unacked, removing, answered, reply, access, asked, plan,
-                    ws, prior, rev, okRev, known, writes, cards, account, create, events>>
+     /\ UNCHANGED <<up, unacked, removing, answered, run, stage, access, asked, plan,
+                    ws, prior, rev, okRev, delivery, cards, holder, create, events>>
   \/ /\ up /\ (msg[m] = "outbox" \/ m \in unacked) /\ m \notin removing
      /\ removing' = removing \cup {m} /\ unacked' = unacked \ {m}
      /\ UNCHANGED <<up, msg, saw, stamp, answered, reply, access, asked, plan, workout, create, window, events>>
@@ -270,8 +297,8 @@ RemoveLands(m) ==
   /\ Open /\ m \in removing /\ On("window-keeps-the-remove")
   /\ removing' = removing \ {m}
   /\ TakeOut(m) /\ Tell
-  /\ UNCHANGED <<up, unacked, answered, reply, access, asked, plan,
-                 ws, prior, rev, okRev, known, writes, cards, account, create, events>>
+  /\ UNCHANGED <<up, unacked, answered, run, stage, access, asked, plan,
+                 ws, prior, rev, okRev, delivery, cards, holder, create, events>>
 
 -----------------------------------------------------------------------------
 (* The one sender, in the coach process *)
@@ -305,11 +332,14 @@ StartQueue ==
   /\ UNCHANGED <<up, saw, stamp, unacked, removing, answered, access, ask, choice, plan, workout, create, events>>
 
 \* The answer to an option is a queue item too, so it uses the same slot. It goes
-\* before waiting messages, because it continues the reply that asked.
+\* before waiting messages, because it continues the reply that asked. A turn that
+\* goes again is first, because the queue knows only one turn and its cards.
 StartChoice ==
   /\ SenderMay /\ ~Again
   /\ \E q \in Asks :
        /\ choice[q] \in Waits
+       /\ On("retried-turn-goes-first") =>
+            (choice[q] = "again" \/ \A other \in Asks : choice[other] # "again")
        /\ made' = (IF choice[q] = "again" THEN made ELSE Nothing)
        /\ choice' = [choice EXCEPT ![q] = "running"]
   /\ run' = "choice" /\ stage' = "talk"
@@ -355,7 +385,7 @@ CoachAsks ==
 \* The check runs inside the reply. While a Plan Change waits there is no check:
 \* the Coach says so in words.
 StartCheck ==
-  /\ Answering /\ ~check /\ change \notin {"pending", "paused"} /\ ws # "staged" /\ May("plan")
+  /\ Plans /\ Answering /\ ~check /\ change \notin {"pending", "paused"} /\ ws # "staged" /\ May("plan")
   /\ check' = TRUE
   /\ Tell
   /\ UNCHANGED <<up, talk, reply, access, asked, change, oldCheck, workout, create, events>>
@@ -364,7 +394,7 @@ CheckEnds ==
   /\ up /\ check /\ check' = FALSE /\ On("check-has-a-limit")
   /\ \/ change' = "pending" /\ Made("plan")     \* a card
      \/ UNCHANGED <<change, made>>              \* the Coach explains in words
-  /\ Tell
+  /\ IF On("tell-every-change") THEN Tell ELSE UNCHANGED window
   /\ UNCHANGED <<up, talk, run, stage, access, asked, oldCheck, workout, create, events>>
 
 CoachApplies ==
@@ -379,44 +409,73 @@ CoachChangesDraft ==
   /\ Tell
   /\ UNCHANGED <<up, talk, reply, access, asked, plan, workout, events>>
 
+\* Nothing reads the account and the day of a card that is closed, so the model
+\* forgets them to stay small.
+CardIsOver == account' = "first" /\ conn' = "first" /\ past' = FALSE
+
+Next1 == CHOOSE i \in Items \ known : \A j \in Items \ known : i <= j
+IsThere == ~OtherAccount /\ writes[Next1] > 0
+
+\* Every card closes in this way. After a lost answer the app looks once. A look
+\* with no answer, or with another account connected, leaves the workout unknown.
+CloseCard ==
+  /\ cards' = cards - 1 /\ CardIsOver
+  /\ IF ws = "unsure" /\ On("dismiss-looks-first")
+     THEN \/ /\ On("look-checks-the-account") => ~OtherAccount
+             /\ known' = (IF IsThere THEN known \cup {Next1} ELSE known)
+             /\ ws' = (IF known' = Items THEN "sent" ELSE "canceled")
+             /\ UNCHANGED unclear
+          \/ unclear' = {Next1} /\ ws' = "canceled" /\ UNCHANGED known
+     ELSE ws' = "canceled" /\ UNCHANGED <<known, unclear>>
+
 \* A new set takes the connected account, or none when intervals.icu did not answer.
 PrepareWorkout ==
   /\ Answering /\ ~check /\ ws \in {"none", "sent", "canceled", "closed"}
   /\ rev < MaxRev /\ May("workout")
   /\ ws' = "staged" /\ prior' = FALSE /\ entry' = FALSE
-  /\ account' \in {"unknown", "same"}
+  /\ account' \in {"unknown", conn}
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, rev, okRev, known, writes, cards, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, rev, okRev, delivery, cards, conn, past, create, events>>
+
+\* A request for a new workout first closes an expired card of which nothing was
+\* sent. When something was sent, or may be, the athlete must press Dismiss.
+RequestClosesCard ==
+  /\ Answering /\ ~check /\ ws \in OpenCard /\ rev < MaxRev /\ May("workout")
+  /\ On("request-keeps-the-card") => (Expired /\ known = {} /\ ws # "unsure")
+  /\ CloseCard
+  /\ Tell
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, writes, entry, create, events>>
 
 ReviseWorkout ==
-  /\ Answering /\ ~check /\ ws = "ready" /\ ~WrongAccount /\ rev < MaxRev /\ May("workout")
+  /\ Answering /\ ~check /\ ws = "ready" /\ ~Expired /\ rev < MaxRev /\ May("workout")
   /\ ws' = "staged" /\ prior' = TRUE
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, rev, okRev, known, writes, cards, account, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, rev, okRev, delivery, cards, holder, entry, create, events>>
 
 SecondCard ==
   /\ ~On("one-workout-card")
   /\ Answering /\ ws \in OpenCard /\ cards < 2
   /\ cards' = cards + 1
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, ws, prior, rev, okRev, known, writes, account, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, ws, prior, rev, okRev, delivery, holder, entry, create, events>>
 
 DirectWrite ==
   /\ ~On("card-only-writes")
   /\ Answering
   /\ \E i \in Items : writes[i] < 2 /\ writes' = [writes EXCEPT ![i] = @ + 1]
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, ws, prior, rev, okRev, known, cards, account, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, ws, prior, rev, okRev, known, unclear, cards, holder, entry, create, events>>
 
 \* The reply ends in four saved steps: the set, the turn, the card entry, the claim.
 Commit ==
   IF ws = "staged"
   THEN /\ ws' = "ready" /\ prior' = FALSE /\ rev' = rev + 1 /\ okRev' = 0
-       /\ known' = {} /\ writes' = [i \in Items |-> 0]
+       /\ known' = {} /\ unclear' = {} /\ writes' = [i \in Items |-> 0]
        /\ cards' = (IF prior THEN cards ELSE cards + 1)
        /\ entry' = (entry \/ ~On("card-after-the-turn"))
        /\ Made("workout")
-       /\ UNCHANGED account
+       /\ account' \in (IF prior /\ account = "unknown" THEN {"unknown", conn} ELSE {account})
+       /\ UNCHANGED <<conn, past>>
   ELSE UNCHANGED <<workout, made>>
 
 SaveCards ==
@@ -440,12 +499,12 @@ PostCard ==
   /\ stage' = "posted" /\ entry' = (entry \/ MissingEntry)
   /\ Tell
   /\ UNCHANGED <<up, talk, run, made, access, asked, plan,
-                 ws, prior, rev, okRev, known, writes, cards, account, create, events>>
+                 ws, prior, rev, okRev, delivery, cards, holder, create, events>>
 
 CloseTurn ==
   /\ up /\ run # "none"
   /\ stage = "posted" \/ (stage = "stored" /\ ~On("post-before-close"))
-  /\ IF On("commit-before-store") THEN UNCHANGED <<workout, made>> ELSE Commit
+  /\ IF On("commit-before-store") THEN made' = Nothing /\ UNCHANGED workout ELSE Commit
   /\ RunningBecomes("replied")
   /\ run' = "none" /\ stage' = "talk"
   /\ Tell
@@ -454,8 +513,9 @@ CloseTurn ==
 \* A half-made card goes back to the version that the athlete reviewed.
 Rollback ==
   IF ws = "staged" /\ On("stop-removes-half-cards")
-  THEN ws' = (IF prior THEN "ready" ELSE "none") /\ prior' = FALSE
-  ELSE UNCHANGED <<ws, prior>>
+  THEN /\ ws' = (IF prior THEN "ready" ELSE "none") /\ prior' = FALSE
+       /\ IF prior THEN UNCHANGED holder ELSE CardIsOver
+  ELSE UNCHANGED <<ws, prior, holder>>
 
 \* Stop, or any failure that is not a refusal. A Stop that fails changes nothing.
 StopOrFail ==
@@ -466,7 +526,7 @@ StopOrFail ==
   /\ Rollback
   /\ Tell
   /\ UNCHANGED <<up, saw, stamp, unacked, removing, answered, stage, made, access, ask, question, change, oldCheck,
-                 rev, okRev, known, writes, cards, account, entry, create, events>>
+                 rev, okRev, delivery, cards, entry, create, events>>
 
 StoppedBecomes(state) ==
   /\ msg' = [m \in Msgs |-> IF msg[m] = "stopped" THEN state ELSE msg[m]]
@@ -487,10 +547,10 @@ RetryByItself ==
 
 Discard ==
   /\ Open /\ Stopped
-  /\ StoppedBecomes("gone") /\ PostMissing
+  /\ StoppedBecomes("gone") /\ LeaveTurn
   /\ Tell
-  /\ UNCHANGED <<up, saw, stamp, unacked, removing, answered, reply, access, ask, question, plan,
-                 ws, prior, rev, okRev, known, writes, cards, account, create, events>>
+  /\ UNCHANGED <<up, saw, stamp, unacked, removing, answered, run, stage, access, ask, question, plan,
+                 ws, prior, rev, okRev, delivery, cards, holder, create, events>>
 
 -----------------------------------------------------------------------------
 (* Coach Question. The window may be behind, so the coach process checks again. *)
@@ -508,15 +568,15 @@ PressOption ==
 PressSkip ==
   /\ Open
   /\ \/ shown.question # 0 /\ shown.question = ask /\ QuestionOpen
-        /\ question' = "skip" /\ UNCHANGED <<choice, entry>>
+        /\ question' = "skip" /\ UNCHANGED <<choice, entry, made>>
      \/ \E q \in Asks :
           /\ On("waiting-option-can-go") /\ choice[q] \in Waits
           /\ choice' = [choice EXCEPT ![q] = "gone"]
           /\ question' = (IF q = ask THEN "skip" ELSE question)
-          /\ IF choice[q] = "again" THEN PostMissing ELSE UNCHANGED entry
+          /\ IF choice[q] = "again" THEN LeaveTurn ELSE UNCHANGED <<entry, made>>
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, ask, plan,
-                 ws, prior, rev, okRev, known, writes, cards, account, create, events>>
+  /\ UNCHANGED <<up, talk, run, stage, access, ask, plan,
+                 ws, prior, rev, okRev, delivery, cards, holder, create, events>>
 
 -----------------------------------------------------------------------------
 (* Plan Change and Plan creation *)
@@ -538,7 +598,7 @@ SyncResumesChange ==
 
 \* The three steps are one step here: they save fields and read nothing from Chat.
 CreateOrDiscardDraft ==
-  /\ Open
+  /\ Plans /\ Open
   /\ \/ draft = "none" /\ draft' = "v1"
      \/ draft \in {"v1", "v2"} /\ draft' = "none"
   /\ Tell
@@ -557,16 +617,16 @@ ApproveDraft ==
 NotExpired == On("expired-is-never-sent") => ~Expired
 
 \* The click carries the version on the screen. A second click, or a click on an
-\* old version, changes nothing. A card that was made with no connection takes the
-\* connected account now, before the first write.
+\* old version, changes nothing. A card with no account takes the one that is
+\* connected now, also when another one was connected before. With no connection
+\* the press saves nothing.
 SendWorkout ==
-  /\ Open /\ shown.rev # 0 /\ NotExpired
-  /\ \/ ws = "ready" /\ (On("send-names-the-version") => shown.rev = rev) /\ okRev' = shown.rev
-     \/ ws = "expired" /\ okRev' = 0
-  /\ ws' = "sending"
-  /\ account' = (IF account = "unknown" THEN "same" ELSE account)
+  /\ Open /\ shown.rev # 0 /\ NotExpired /\ ws = "ready"
+  /\ On("send-names-the-version") => shown.rev = rev
+  /\ okRev' = shown.rev /\ ws' = "sending"
+  /\ account' = (IF account = "unknown" /\ On("send-takes-the-account") THEN conn ELSE account)
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, known, writes, cards, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, delivery, cards, conn, past, entry, create, events>>
 
 \* Before the first write the app reads the day again.
 Preflight ==
@@ -575,52 +635,56 @@ Preflight ==
      \/ UNCHANGED rev                         \* no key or no network, nothing was sent
   /\ ws' = "ready" /\ okRev' = 0
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, known, writes, cards, account, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, delivery, cards, holder, entry, create, events>>
 
-Next1 == CHOOSE i \in Items \ known : \A j \in Items \ known : i <= j
 Wrote(i) == writes' = [writes EXCEPT ![i] = IF @ < 2 THEN @ + 1 ELSE @]
-Confirmed ==
+Confirmed(rest) ==
   /\ known' = known \cup {Next1}
-  /\ IF known' = Items THEN ws' = "sent" /\ cards' = cards - 1 ELSE UNCHANGED <<ws, cards>>
+  /\ IF known' = Items THEN ws' = "sent" /\ cards' = cards - 1 /\ CardIsOver
+                       ELSE ws' = rest /\ UNCHANGED <<cards, holder>>
+Becomes(state) == ws' = state /\ UNCHANGED <<known, cards, holder>>
 
 \* One client reads its account and then writes. So an account that changes
 \* between two writes ends the send, and the rest stays on the card.
 Write ==
   /\ up /\ ws = "sending" /\ known # Items
   /\ On("send-needs-no-window") \/ link = "current"
-  /\ IF account # "same" /\ On("each-write-checks-the-account")
-     THEN ws' = "partial" /\ UNCHANGED <<known, writes, cards>>
-     ELSE \/ Wrote(Next1) /\ Confirmed
-          \/ ws' = "partial" /\ UNCHANGED <<known, writes, cards>>        \* refused
-          \/ Wrote(Next1) /\ ws' = "unsure" /\ UNCHANGED <<known, cards>> \* landed, answer lost
-          \/ IF On("sent-needs-an-answer")                                \* never landed
-             THEN ws' = "unsure" /\ UNCHANGED <<known, writes, cards>>
-             ELSE Confirmed /\ UNCHANGED writes
+  /\ IF OtherAccount /\ On("each-write-checks-the-account")
+     THEN Becomes("partial") /\ UNCHANGED writes
+     ELSE \/ Wrote(Next1) /\ Confirmed("sending")
+          \/ Becomes("partial") /\ UNCHANGED writes      \* refused
+          \/ Wrote(Next1) /\ Becomes("unsure")           \* landed, answer lost
+          \/ IF On("sent-needs-an-answer")               \* never landed
+             THEN Becomes("unsure") /\ UNCHANGED writes
+             ELSE Confirmed("sending") /\ UNCHANGED writes
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, account, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, unclear, entry, create, events>>
 
 RetryRemaining ==
   /\ Open /\ ws = "partial" /\ NotExpired /\ ws' = "sending"
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, known, writes, cards, account, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, delivery, cards, holder, entry, create, events>>
 
 CheckAndTryAgain ==
   /\ Open /\ ws = "unsure" /\ NotExpired
-  /\ IF On("probe-before-writing-again") /\ writes[Next1] > 0
-     THEN /\ known' = known \cup {Next1}
-          /\ IF known' = Items THEN ws' = "sent" /\ cards' = cards - 1
-                               ELSE ws' = "sending" /\ UNCHANGED cards
-     ELSE ws' = "sending" /\ UNCHANGED <<known, cards>>
+  /\ IF On("probe-before-writing-again") /\ IsThere THEN Confirmed("sending") ELSE Becomes("sending")
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, writes, account, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, unclear, writes, entry, create, events>>
+
+\* The coach process also looks by itself, for example after a start. It never
+\* writes. When the workout is not there, the card can stay unsure, or offer the rest.
+LookForLostAnswer ==
+  /\ up /\ ws = "unsure" /\ (On("look-checks-the-account") => ~OtherAccount)
+  /\ IF IsThere THEN Confirmed("partial") ELSE Becomes("partial")
+  /\ Tell
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, unclear, writes, entry, create, events>>
 
 CanDismiss == ws \in OpenCard /\ (ws = "unsure" => On("unsure-can-close"))
 
 CancelOrDismiss ==
-  /\ Open /\ CanDismiss
-  /\ ws' = "canceled" /\ cards' = cards - 1
+  /\ Open /\ CanDismiss /\ CloseCard
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, known, writes, account, entry, create, events>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, writes, entry, create, events>>
 
 -----------------------------------------------------------------------------
 (* Delete history. The model deletes the range that has everything in it. *)
@@ -639,12 +703,12 @@ DeleteHistory ==
   /\ question' = "none"
   /\ entry' = FALSE
   /\ IF ws \in OpenCard /\ On("delete-closes-workouts")
-     THEN ws' = "closed" /\ cards' = cards - 1
-     ELSE ws' = (IF ws \in {"sent", "canceled"} THEN "closed" ELSE ws) /\ UNCHANGED cards
+     THEN ws' = "closed" /\ cards' = cards - 1 /\ CardIsOver
+     ELSE ws' = (IF ws \in {"sent", "canceled"} THEN "closed" ELSE ws) /\ UNCHANGED <<cards, holder>>
   /\ change' = (IF change \in {"pending", "paused"} /\ ~On("delete-keeps-plan-change") THEN "none" ELSE change)
   /\ Tell
   /\ UNCHANGED <<up, unacked, removing, answered, reply, access, ask, check, oldCheck,
-                 prior, rev, okRev, known, writes, account, create>>
+                 prior, rev, okRev, delivery, create>>
 
 -----------------------------------------------------------------------------
 (* Outside events. What only repairs something does not count as an event. *)
@@ -680,19 +744,20 @@ LimitLifts ==
   /\ Tell
   /\ UNCHANGED <<up, talk, reply, ai, held, asked, plan, workout, create, events>>
 
-DayPasses ==
-  /\ up /\ Event /\ ws \in {"ready", "partial", "unsure"}
-  /\ ws' = "expired"
-  /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, prior, rev, okRev, known, writes, cards, account, entry, create>>
+\* Also while the Coach makes the card, and while it is being sent.
+CardLives == ws \in OpenCard \cup {"staged", "sending"}
 
-\* Another intervals.icu account, or the first one again. Also between two writes.
-AccountChanges ==
-  /\ up /\ Event /\ ws \in {"staged", "ready", "sending", "partial", "unsure"}
-  /\ \/ account = "same" /\ account' = "other"
-     \/ account = "other" /\ account' = "same"
+DayPasses ==
+  /\ up /\ Event /\ CardLives /\ ~past /\ past' = TRUE
   /\ Tell
-  /\ UNCHANGED <<up, talk, reply, access, asked, plan, ws, prior, rev, okRev, known, writes, cards, entry, create>>
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, ws, prior, rev, okRev, delivery, cards, account, conn, entry, create>>
+
+\* Another intervals.icu account, or the first one again. Also between two writes,
+\* and while the card has no account.
+AccountChanges ==
+  /\ up /\ Event /\ CardLives /\ conn' = (IF conn = "first" THEN "second" ELSE "first")
+  /\ Tell
+  /\ UNCHANGED <<up, talk, reply, access, asked, plan, ws, prior, rev, okRev, delivery, cards, account, past, entry, create>>
 
 \* The app quits or crashes at any point. A write that was on its way can land.
 Quit ==
@@ -700,8 +765,8 @@ Quit ==
   /\ up' = FALSE /\ check' = FALSE
   /\ link' = "closed" /\ shown' = NoWindow
   /\ \/ UNCHANGED writes
-     \/ ws = "sending" /\ known # Items /\ account = "same" /\ Wrote(Next1)
-  /\ UNCHANGED <<talk, reply, access, asked, change, oldCheck, ws, prior, rev, okRev, known, cards, account, entry, create>>
+     \/ ws = "sending" /\ known # Items /\ ~OtherAccount /\ Wrote(Next1)
+  /\ UNCHANGED <<talk, reply, access, asked, change, oldCheck, ws, prior, rev, okRev, known, unclear, cards, holder, entry, create>>
 
 \* What the coach process repairs before it answers the window.
 Start ==
@@ -709,7 +774,10 @@ Start ==
   /\ LET stored == stage \in {"stored", "posted"}
          after  == IF stored /\ On("close-stored-turns") THEN "replied"
                    ELSE IF On("quit-means-stopped") THEN "stopped" ELSE "again"
-     IN /\ msg' = [m \in Msgs |-> IF msg[m] = "running" THEN after ELSE msg[m]]
+     IN /\ msg' = [m \in Msgs |-> IF msg[m] = "running" THEN after
+                                  ELSE IF msg[m] = "waiting" /\ ~On("keep-what-waits") THEN "gone"
+                                  ELSE msg[m]]
+        /\ made' = (IF stored /\ after = "replied" THEN Nothing ELSE made)
         /\ choice' = [q \in Asks |-> IF choice[q] = "running" THEN after
                                      ELSE IF choice[q] = "waiting" /\ events = 0 THEN "stopped"
                                      ELSE choice[q]]
@@ -717,9 +785,9 @@ Start ==
   /\ run' = "none" /\ stage' = "talk"
   /\ held' = (held /\ ~On("check-the-ai-again"))
   /\ oldCheck' = (oldCheck /\ ~On("close-old-check"))
-  /\ IF ws = "sending" THEN ws' = "unsure" /\ UNCHANGED prior ELSE Rollback
-  /\ UNCHANGED <<saw, stamp, unacked, removing, answered, made, ai, cap, ask, question, check, change,
-                 rev, okRev, known, writes, cards, account, create, window, events>>
+  /\ IF ws = "sending" THEN ws' = "unsure" /\ UNCHANGED <<prior, holder>> ELSE Rollback
+  /\ UNCHANGED <<saw, stamp, unacked, removing, answered, ai, cap, ask, question, check, change,
+                 rev, okRev, delivery, cards, create, window, events>>
 
 -----------------------------------------------------------------------------
 (* The window *)
@@ -758,11 +826,12 @@ Next ==
   \/ \E m \in Msgs : Send(m) \/ Accept(m) \/ SendAgain(m) \/ Remove(m) \/ RemoveLands(m)
   \/ SenderStarts \/ ReplyEnds \/ CheckAiAgain
   \/ CoachAsks \/ StartCheck \/ CoachApplies \/ CoachChangesDraft
-  \/ PrepareWorkout \/ ReviseWorkout \/ SecondCard \/ DirectWrite
+  \/ PrepareWorkout \/ RequestClosesCard \/ ReviseWorkout \/ SecondCard \/ DirectWrite
   \/ StopOrFail \/ Retry \/ RetryByItself \/ Discard
   \/ PressOption \/ PressSkip
   \/ DecideChange \/ SyncResumesChange \/ CreateOrDiscardDraft \/ ApproveDraft
-  \/ SendWorkout \/ Preflight \/ Write \/ RetryRemaining \/ CheckAndTryAgain \/ CancelOrDismiss
+  \/ SendWorkout \/ Preflight \/ Write \/ RetryRemaining \/ CheckAndTryAgain
+  \/ LookForLostAnswer \/ CancelOrDismiss
   \/ DeleteHistory
   \/ AiChanges \/ ProviderStops \/ ProviderWorksAgain \/ LimitReached \/ LimitLifts
   \/ DayPasses \/ AccountChanges \/ Quit \/ Start
@@ -830,6 +899,11 @@ NoDuplicateWrite == \A i \in Items : writes[i] <= 1
 \* FR-014, FR-015: a card never says "sent" for a workout that is not there.
 SentIsTrue == \A i \in known : writes[i] > 0
 
+\* FR-014: neither a card nor its result says "not sent" for a workout that is
+\* there. When the app does not know it, it says so.
+NotSentIsTrue == ws \in {"partial", "canceled"} =>
+  \A i \in Items \ (known \cup unclear) : writes[i] = 0
+
 \* FR-014, ADR-0096: every open card can be closed.
 NoDeadEndCard == ws \in OpenCard => CanDismiss
 
@@ -853,7 +927,8 @@ OldCheckIsGone == up => ~oldCheck
 \* FR-032, US 7.3: the Plan is the draft that the athlete saw.
 ApprovedDraftWasShown == draft # "wrong"
 
-\* C-003, C-004: a window that thinks it is current shows the truth.
+\* C-003, C-004: a window that thinks it is current has the versions and ids that its
+\* buttons send back: the workout, the question and the draft.
 WindowShowsTheTruth == link = "current" => shown = Truth
 
 (* What must be true of every step *)
@@ -872,6 +947,31 @@ OnlyRetryRestarts    == [][ Restarts("stopped", {"running"} \cup Waits) => Retry
 \* FR-003: a message that was removed or discarded never goes.
 RemovedStaysRemoved == [][ \A m \in Msgs : msg[m] = "gone" => msg'[m] = "gone" ]_vars
 
+\* FR-003: one Remove takes out one message, also when the AI refused a turn of two.
+OneRemoveTakesOne ==
+  [][ Cardinality({m \in Msgs : msg[m] # "gone" /\ msg'[m] = "gone"}) > 1 => Discard ]_vars
+
+\* "Retry does not make a second one": a turn that stops, is refused or loses one
+\* message is still the same turn, so it knows the cards that it made.
+Claimed == Some({"running", "stopped", "again"})
+TurnKeepsItsCards ==
+  [][ (Claimed /\ Claimed') => \A card \in DOMAIN made : made'[card] >= made[card] ]_vars
+
+\* FR-004, SC-001: what the athlete sent leaves the queue only with a stored reply,
+\* or because the athlete took it out.
+NothingIsLost ==
+  [][ /\ \A m \in Msgs :
+           (msg[m] \in NotDone \cup {"outbox"} /\ msg'[m] \notin NotDone \cup {"outbox"}) =>
+             \/ msg'[m] = "replied" /\ answered[m] > 0
+             \/ Remove(m) \/ RemoveLands(m) \/ Discard
+      /\ \A q \in Asks :
+           (choice[q] \in NotDone /\ choice'[q] \notin NotDone) =>
+             \/ choice'[q] = "replied" /\ stage \in {"stored", "posted"}
+             \/ PressSkip \/ Discard ]_vars
+
+\* C-003, C-004, FR-028: the window hears of every change that it draws.
+EveryChangeIsTold == [][ (link = "current" /\ Visible' # Visible) => link' # "current" ]_vars
+
 \* FR-018, FR-037: a Plan Change that waits ends only with a press, or when a sync
 \* finds another Plan.
 PlanChangeWaitsForTheAthlete ==
@@ -883,12 +983,21 @@ OnlyAPressApplies == [][ (change # "applied" /\ change' = "applied") => DecideCh
 \* "The day of a waiting workout passes", "the account changes".
 ExpiredIsNeverSent == [][ Expired => ws' # "sending" ]_vars
 
-\* "The account changes", also while a set is being sent.
-OnlyTheRightAccount == [][ (\E i \in Items : writes'[i] > writes[i]) => account = "same" ]_vars
+\* "The account changes", also while a set is being sent. Each write goes to the
+\* account that the card had before the write.
+OnlyTheRightAccount == [][ (\E i \in Items : writes'[i] > writes[i]) => account = conn ]_vars
+
+\* FR-013, "the day passes", "the account changes": the Coach closes a waiting card
+\* only when it is expired and nothing of it was sent or is unknown.
+CardWaitsForTheAthlete ==
+  [][ (ws \in OpenCard /\ ws' = "canceled") =>
+        CancelOrDismiss \/ (Expired /\ known = {} /\ ws # "unsure") ]_vars
 
 \* US 2.1, FR-015: message, reply, card. The entry comes after the turn is stored,
-\* or after the athlete leaves a stopped turn.
-CardComesAfterItsReply == [][ (~entry /\ entry') => (stage = "stored" \/ run = "none") ]_vars
+\* or after the athlete took the last message of its turn out.
+CardComesAfterItsReply ==
+  [][ (~entry /\ entry') =>
+        stage = "stored" \/ (run = "none" /\ ~(Some({"stopped", "again"}))') ]_vars
 
 (* What must happen in the end *)
 
