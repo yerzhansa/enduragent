@@ -158,7 +158,6 @@ const operations: CoachOperations &
     changes: [],
     decided: [],
     changesPaused: null,
-    pendingChangeCheck: null,
   }),
   "plan.close": async () => ({ status: "rejected", reason: "no-active-plan" }),
   "plan_change.preview": async () => ({ status: "rejected", reason: "no-active-plan" }),
@@ -819,7 +818,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
             changes: [],
             decided: [],
             changesPaused: null,
-            pendingChangeCheck: null,
           };
         },
         "plan.close": async () => {
@@ -2059,7 +2057,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       changes: [],
       decided: [],
       changesPaused: null,
-      pendingChangeCheck: null,
     }));
     const closePlan = vi.fn<PlanCreationOperations["plan.close"]>(async () => ({
       status: "closed",
@@ -2204,8 +2201,8 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           active: null,
           closed: [],
           changes: [],
+          decided: [],
           changesPaused: null,
-          pendingChangeCheck: null,
         },
       },
       {
@@ -2248,7 +2245,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     expect(activatePlanCreation).toHaveBeenCalledWith(activateParams);
     expect(listPlans).toHaveBeenCalledWith({});
     expect(closePlan).toHaveBeenCalledWith(closeParams);
-    expect(previewPlanChange).toHaveBeenCalledWith(changePreviewParams, expect.any(Function));
+    expect(previewPlanChange).toHaveBeenCalledWith(changePreviewParams);
     expect(applyPlanChange).toHaveBeenCalledWith(changeApplyParams);
 
     for (const request of [

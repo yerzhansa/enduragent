@@ -40,7 +40,6 @@ function library(overrides: Partial<ListPlansResult> = {}): ListPlansResult {
     creation,
     active,
     closed,
-    pendingChangeCheck: null,
     changesPaused: null,
     changes: [],
     decided: [],

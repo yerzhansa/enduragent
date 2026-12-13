@@ -9,7 +9,6 @@ export * from "./lifecycle-repository.js";
 export * from "./change-repository.js";
 export { PlanChangeEnvelopeSchema, type PlanChangeEnvelope } from "./change-envelope.js";
 export * from "./writer-fence.js";
-export * from "./pending-check-repository.js";
 export * from "./calendar-mirror-repository.js";
 export * from "./cleanup-hold-repository.js";
 export * from "./activity-review-repository.js";

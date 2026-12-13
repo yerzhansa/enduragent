@@ -677,9 +677,9 @@ export async function launchDesktopFixture(input: {
     async "plan.list"(request) {
       return ListPlansResultSchema.parse(finalFrame(await invoke("plan.list", request)));
     },
-    async "plan_change.preview"(request, onEvent) {
+    async "plan_change.preview"(request) {
       return PlanChangePreviewResultSchema.parse(
-        await scriptedStream(input.script, "plan_change.preview", request, onEvent, 0),
+        await scriptedStream(input.script, "plan_change.preview", request, undefined, 0),
       );
     },
     async "plan_change.read"(request) {

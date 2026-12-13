@@ -325,7 +325,6 @@ export class PlanCreationBackend {
           return JSON.stringify(
             await this.changes["plan_change.preview"](
               PlanChangePreviewRpcParamsSchema.parse(request.params),
-              (event) => emitFrame(JSON.stringify({ event })),
             ),
           );
         }
@@ -616,7 +615,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       refreshIntervals: async () => {},
     });
     this.changes = createPlanChangeOperations({
-      translator: this.checker,
       ftp,
       eventSources: { read: () => this.readSyncedEventCandidates() },
       logger: { warn: () => {} },
@@ -655,7 +653,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
       now: () => this.instant,
     });
-    await this.changes.ready();
     if (this.options.calendar !== undefined) {
       const drain = createPlanCalendarDrain({
         store: this.store,
@@ -1196,9 +1193,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
       },
     });
     if (preview.status !== "previewed")
-      throw new TypeError(
-        `Event seed was rejected: ${preview.status === "rejected" ? preview.reason : preview.status}`,
-      );
+      throw new TypeError(`Event seed was rejected: ${preview.reason}`);
     const applied = await this.applyChange({
       commandId: "seed-manual-event-apply",
       planId: active.planId,

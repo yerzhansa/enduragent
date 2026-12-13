@@ -2,7 +2,6 @@ import { z } from "zod";
 import {
   PlanChangeEventSourceSchema,
   PlanChangeModelSchema,
-  PlanChangePendingCheckSchema,
   PlanChangesPausedSchema,
   PlanChangeWorkoutSchema,
 } from "./plan-change.js";
@@ -299,7 +298,6 @@ export const ListPlansResultSchema = z
     changes: z.array(PlanChangeModelSchema),
     decided: z.array(DecidedPlanChangeSchema),
     changesPaused: PlanChangesPausedSchema,
-    pendingChangeCheck: PlanChangePendingCheckSchema.nullable().default(null),
     conversationErasedChangeIds: z.array(PlanChangeModelSchema.shape.changeId).optional(),
   })
   .strict();

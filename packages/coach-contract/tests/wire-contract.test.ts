@@ -1076,7 +1076,6 @@ describe("coach request and event projection", () => {
         changes: [],
         decided: [],
         changesPaused: null,
-        pendingChangeCheck: null,
       }),
       "plan.close": async () => ({ status: "rejected", reason: "no-active-plan" }),
       "plan.calendar": async () => ({ status: "settings", weekDelivery: "send-each-week" }),

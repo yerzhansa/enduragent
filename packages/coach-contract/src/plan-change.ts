@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  AnswerCheckActionSchema,
-  AnswerCheckTextSchema,
-  answerCheckResultSchema,
-  pendingAnswerCheckSchema,
-} from "./answer-check.js";
+import { AnswerCheckTextSchema, answerCheckResultSchema } from "./answer-check.js";
 import { LifeHappenedIntentSchema, PlanChangeReceiptSchema } from "./life-happened.js";
 import { PlanChangeIntervalsSchema } from "./plan-change-intervals.js";
 import { TrainingExportCivilDateSchema } from "./training-export.js";
@@ -309,20 +304,6 @@ export function isCalendarPlanChangeIntent(intent: StoredPlanChangeIntent): bool
 }
 
 export const PlanChangeCheckResultSchema = answerCheckResultSchema(PlanChangeIntentSchema);
-export const PlanChangePendingCheckSchema = pendingAnswerCheckSchema(
-  z.object({ field: z.literal("change"), text: AnswerCheckTextSchema }).strict(),
-  PlanChangeCheckResultSchema,
-);
-export type PlanChangePendingCheck = z.infer<typeof PlanChangePendingCheckSchema>;
-export const PlanChangeCheckProgressSchema = z
-  .object({
-    type: z.literal("answer-check"),
-    planId: z.string().min(1),
-    pendingCheck: PlanChangePendingCheckSchema,
-  })
-  .strict();
-export type PlanChangeCheckProgress = z.infer<typeof PlanChangeCheckProgressSchema>;
-
 export const PlanChangesPausedSchema = z
   .object({
     reason: z.literal("sync-stale"),
@@ -423,30 +404,17 @@ export const PlanChangeModelSchema = z
   });
 export type PlanChangeModel = z.infer<typeof PlanChangeModelSchema>;
 
-export const PlanChangeRequestSchema = z.discriminatedUnion("kind", [
-  AnswerCheckActionSchema,
-  z.object({ kind: z.literal("intent"), intent: PlanChangeIntentSchema }).strict(),
-  z.object({ kind: z.literal("text"), text: AnswerCheckTextSchema }).strict(),
-]);
-export type PlanChangeRequest = z.infer<typeof PlanChangeRequestSchema>;
+/** The athlete's own words, saved as the "request" premise of a Plan Change made in a reply. */
+export const PlanChangeRequestPremiseSchema = z
+  .object({ kind: z.literal("text"), text: AnswerCheckTextSchema })
+  .strict();
 
-export const PlanChangePreviewRpcParamsSchema = z.union([
-  PlanCloseRpcParamsSchema.extend({
-    request: PlanChangeRequestSchema,
-    intent: z.never().optional(),
-  }),
-  PlanCloseRpcParamsSchema.extend({ intent: PlanChangeIntentSchema }),
-]);
+export const PlanChangePreviewRpcParamsSchema = PlanCloseRpcParamsSchema.extend({
+  intent: PlanChangeIntentSchema,
+});
 export type PlanChangePreviewRpcParams = z.infer<typeof PlanChangePreviewRpcParamsSchema>;
 
 export const PlanChangePreviewResultSchema = z.discriminatedUnion("status", [
-  z
-    .object({
-      status: z.literal("checked"),
-      planId: z.string().min(1),
-      pendingCheck: PlanChangePendingCheckSchema.nullable(),
-    })
-    .strict(),
   z
     .object({
       status: z.literal("previewed"),
@@ -467,13 +435,6 @@ export const PlanChangePreviewResultSchema = z.discriminatedUnion("status", [
         reason: z.literal("invalid-intent"),
         message: z.string().min(1).optional(),
         explanation: z.string().min(1).optional(),
-      })
-      .strict(),
-    z
-      .object({
-        status: z.literal("rejected"),
-        reason: z.literal("unsupported-request"),
-        explanation: z.string().min(1),
       })
       .strict(),
     z
@@ -547,10 +508,7 @@ export const PlanChangeApplyRpcResultSchema = z.discriminatedUnion("status", [
 export type PlanChangeApplyRpcResult = z.infer<typeof PlanChangeApplyRpcResultSchema>;
 
 export interface PlanChangeOperations {
-  "plan_change.preview"(
-    request: PlanChangePreviewRpcParams,
-    onEvent?: (event: PlanChangeCheckProgress) => void,
-  ): Promise<PlanChangePreviewResult>;
+  "plan_change.preview"(request: PlanChangePreviewRpcParams): Promise<PlanChangePreviewResult>;
   "plan_change.apply"(request: PlanChangeApplyRpcParams): Promise<PlanChangeApplyResult>;
 }
 

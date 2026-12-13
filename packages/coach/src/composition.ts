@@ -1493,11 +1493,7 @@ export async function createLocalCoachComposition(
       now,
       calendarConnected: async () => intervalsConfigured(),
     };
-    const planChangeOperations = createPlanChangeOperations({
-      ...planChangeInput,
-      translator: reconfigurable.intentTranslator,
-    });
-    await planChangeOperations.ready();
+    const planChangeOperations = createPlanChangeOperations(planChangeInput);
     const intervalsClient = () => {
       const intervals = approvedConfig().intervals;
       return intervals.apiKey.length === 0

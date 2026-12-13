@@ -38,7 +38,6 @@ import {
 } from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
-import { projectPendingChangeCheck } from "./plan-change-operations.js";
 import {
   insideTransaction,
   readPlanChangesPaused,
@@ -250,10 +249,6 @@ export function createPlanLibraryOperations(input: {
                     createPlanWorkoutMatchRepository(transactionStore).readSyncStatus(),
                   now,
                 }),
-          pendingChangeCheck:
-            active === null
-              ? null
-              : await projectPendingChangeCheck(transactionStore, active.planId),
           ...(await changesOf(transactionStore, active?.planId ?? null)),
           closed: summaries.filter((plan) => plan.status === "closed"),
         });

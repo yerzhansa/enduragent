@@ -133,7 +133,6 @@ import {
 import {
   PlanChangePreviewRpcParamsSchema,
   PlanChangePreviewResultSchema,
-  PlanChangeCheckProgressSchema,
   PlanChangeApplyRpcParamsSchema,
   PlanChangeApplyRpcResultSchema,
   type PlanChangeRpcOperations,
@@ -1346,22 +1345,13 @@ export const CoachOperationProgressNotificationEnvelopeSchema = z
   .object({
     jsonrpc: z.literal("2.0"),
     method: z.literal(COACH_OPERATION_PROGRESS_NOTIFICATION_METHOD),
-    params: z.discriminatedUnion("requestMethod", [
-      z
-        .object({
-          requestId: JsonRpcIdSchema,
-          requestMethod: z.enum(["importFiles", "sync", "selfTest"]),
-          event: OperationProgressEventSchema,
-        })
-        .strict(),
-      z
-        .object({
-          requestId: JsonRpcIdSchema,
-          requestMethod: z.literal("plan_change.preview"),
-          event: PlanChangeCheckProgressSchema,
-        })
-        .strict(),
-    ]),
+    params: z
+      .object({
+        requestId: JsonRpcIdSchema,
+        requestMethod: z.enum(["importFiles", "sync", "selfTest"]),
+        event: OperationProgressEventSchema,
+      })
+      .strict(),
   })
   .strict();
 export type CoachOperationProgressNotificationEnvelope = z.infer<
@@ -1775,7 +1765,7 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "plan_change.preview",
     requestSchema: PlanChangePreviewRpcParamsSchema,
     responseSchema: PlanChangePreviewResultSchema,
-    eventSchema: PlanChangeCheckProgressSchema,
+    eventSchema: NoRpcEventSchema,
   },
   "plan_change.apply": {
     wireName: "plan_change.apply",
@@ -1802,7 +1792,7 @@ export type CoachRpcNotification<K extends CoachRpcMethodName> = K extends
   ? CoachTurnEventNotificationEnvelope
   : K extends "chat.watch"
     ? ChatWatchNotificationEnvelope
-    : K extends "importFiles" | "sync" | "selfTest" | "plan_change.preview"
+    : K extends "importFiles" | "sync" | "selfTest"
       ? Omit<CoachOperationProgressNotificationEnvelope, "params"> & {
           params: {
             requestId: CoachOperationProgressNotificationEnvelope["params"]["requestId"];

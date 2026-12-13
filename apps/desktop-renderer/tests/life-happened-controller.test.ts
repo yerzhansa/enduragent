@@ -89,7 +89,6 @@ function library(changes: readonly PlanChangeModel[]): ListPlansResult {
     active: null,
     creation: null,
     closed: [],
-    pendingChangeCheck: null,
     changesPaused: null,
     changes: [...changes],
     decided: [],

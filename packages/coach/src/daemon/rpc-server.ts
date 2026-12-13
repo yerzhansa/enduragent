@@ -958,7 +958,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
         }
       };
       const forwardProgress = (
-        requestMethod: "importFiles" | "sync" | "selfTest" | "plan_change.preview",
+        requestMethod: "importFiles" | "sync" | "selfTest",
         event: unknown,
       ) => {
         if (eventFailure !== undefined) return;
@@ -1057,9 +1057,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               if (input.operations["plan_change.preview"] === undefined) {
                 throw new TypeError("Plan Change preview operation is unavailable.");
               }
-              result = await input.operations["plan_change.preview"](request, (event) =>
-                forwardProgress("plan_change.preview", event),
-              );
+              result = await input.operations["plan_change.preview"](request);
               break;
             }
             case "exportTrainingFile": {

@@ -36,7 +36,6 @@ export const NO_PLAN: ListPlansResult = {
   changes: [],
   decided: [],
   changesPaused: null,
-  pendingChangeCheck: null,
 };
 
 const COMPOSER: ChatAttachmentComposerReadModel = {

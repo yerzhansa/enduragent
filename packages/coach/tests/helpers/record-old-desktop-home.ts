@@ -480,30 +480,6 @@ async function makePlan(coach: Coach): Promise<string> {
   return planId;
 }
 
-async function recordPlanCheck(home: AthleteHome, advance: (ms: number) => void): Promise<void> {
-  const understood = {
-    outcome: "understood",
-    title: "Did I read this right?",
-    body: "No ride is longer than half an hour.",
-    value: { kind: "longest-workout", minutes: 30 },
-  };
-  const coach = await openCoach(home, async (request) =>
-    request.options.caller === "chat" ? steady(request) : JSON.stringify(understood),
-  );
-  await talk(coach, advance);
-  const planId = await makePlan(coach);
-  const active = (await required(coach.operations["plan.list"])({})).active;
-  const checked = await coach.operations["plan_change.preview"]({
-    commandId: "recorded-plan-check",
-    planId,
-    expectedVersion: active?.version ?? 0,
-    request: { kind: "text", text: "Please keep every ride under half an hour." },
-  });
-  if (checked.status !== "checked" || checked.pendingCheck?.state !== "ready")
-    throw new Error(`The check was not saved: ${JSON.stringify(checked)}`);
-  await coach.shut();
-}
-
 async function recordWaiting(home: AthleteHome, advance: (ms: number) => void): Promise<void> {
   const first = await openCoach(home, steady);
   await talk(first, advance);
@@ -578,7 +554,7 @@ function copyHome(from: string, to: string): void {
   cpSync(from, to, { recursive: true });
 }
 
-async function record(out: string, only?: string): Promise<void> {
+async function record(out: string): Promise<void> {
   const advance = installClock(FIRST_DAY_MS);
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), "record-old-desktop-home-")));
   const freshHome = (name: string): AthleteHome => {
@@ -587,11 +563,7 @@ async function record(out: string, only?: string): Promise<void> {
     return home;
   };
   try {
-    const planCheck = freshHome("plan-check");
-    await recordPlanCheck(planCheck, advance);
-    copyHome(planCheck.root, join(out, "plan-check"));
-    if (only === "plan-check") return;
-
+    // The folder plan-check stays as recorded: the answer-box request that made it is gone (T149).
     const waiting = freshHome("waiting");
     await recordWaiting(waiting, advance);
     copyHome(waiting.root, join(out, "waiting"));
@@ -629,5 +601,5 @@ async function record(out: string, only?: string): Promise<void> {
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await record(resolve(process.argv[2] ?? FIXTURE_DIR), process.argv[3]);
+  await record(resolve(process.argv[2] ?? FIXTURE_DIR));
 }
