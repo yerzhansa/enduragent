@@ -15,7 +15,7 @@ export interface NewChatFlow extends FlowScenario {
 }
 
 function chatPlan(list: ListPlansResult): Pick<ChatState, "plan" | "planPlaces" | "waitingCards"> {
-  const { active, calendarConnected, changesPaused, creation, changes } = list;
+  const { active, calendarConnected, changesPaused, creation, changes, decided } = list;
   const pending = changes.filter(({ status }) => status === "pending");
   let shown: ChatPlan["active"] = null;
   if (active !== null) {
@@ -23,7 +23,7 @@ function chatPlan(list: ListPlansResult): Pick<ChatState, "plan" | "planPlaces" 
     shown = plan;
   }
   return {
-    plan: { calendarConnected, changesPaused, creation, active: shown, pending, decided: [] },
+    plan: { calendarConnected, changesPaused, creation, active: shown, pending, decided },
     planPlaces: pending.map(({ changeId }) => ({ changeId, afterSeq: null })),
     waitingCards: creation === null ? [] : [{ seq: null, card: "plan-creation" }],
   };

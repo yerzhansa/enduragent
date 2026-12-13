@@ -84,7 +84,8 @@ function everything(): Partial<ChatState> {
 }
 
 const workoutCard = (page: Page) => page.locator('[data-coach-card="workout"]');
-const sends = (feed: NewChatFeed) => feed.actions.filter(({ kind }) => kind === "send");
+const sends = (feed: NewChatFeed) =>
+  feed.actions.flatMap((action) => (action.kind === "send" ? [action] : []));
 
 test("US1.1 FR-001 SC-001: every typed message goes to the Coach once while a Plan Change, a question and a workout wait", async ({
   playwright,

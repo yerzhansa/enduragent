@@ -11,6 +11,8 @@ import {
 } from "../helpers/desktop-fixture.js";
 import { createMemoryPlanCalendar } from "../helpers/plan-calendar-fake.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 
 const TOKEN = "r".repeat(43);
 const TODAY = 19980115;
@@ -35,77 +37,47 @@ function text(value: unknown, name: string): string {
   return found;
 }
 
-function response(value: unknown): readonly string[] {
-  return [JSON.stringify(value)];
+function replying(page: Page) {
+  return newChatPage(page).stop;
 }
 
 class HoldingCoach {
   readonly calls: string[] = [];
   readonly syncRelease = deferred<void>();
   readonly detailRelease = deferred<void>();
-  readonly chatFinish = deferred<string>();
   readonly chatAttached = deferred<void>();
+  readonly feed = createNewChatFeed();
   readonly detailRequested = deferred<void>();
   readonly syncRequested = deferred<void>();
-  private emit: ((frame: string) => void) | undefined;
-  private queueRevision = 0;
-  private queueItems: unknown[] = [];
 
   constructor(private readonly backend: DesktopFixtureScript) {
     this.detailRelease.promise.catch(() => undefined);
-  }
-
-  emitChat(event: unknown): void {
-    this.emit?.(JSON.stringify(event));
+    this.feed.answer((action) => {
+      if (action.kind !== "send") return undefined;
+      const message = { messageId: action.submissionId, text: action.text, attachments: [] };
+      this.feed.startReply([message], "Your ride looked ");
+      this.chatAttached.resolve();
+      return { status: "accepted" };
+    });
   }
 
   release(): void {
     this.syncRelease.resolve();
     this.detailRelease.reject(new Error("fixture closed"));
-    this.chatFinish.resolve("Closed.");
-  }
-
-  private snapshot() {
-    return { schemaVersion: 1, revision: this.queueRevision, items: this.queueItems };
   }
 
   readonly script: DesktopFixtureScript = {
     onStreamRequest: async (value, emitFrame) => {
       const method = text(value, "method");
       this.calls.push(method);
-      if (method !== "resumeChatQueue") {
-        const stream = this.backend.onStreamRequest;
-        if (stream === undefined) throw new TypeError("The backend fake has no streamed requests");
-        return stream(value, emitFrame);
-      }
-      this.emit = emitFrame;
-      this.chatAttached.resolve();
-      const reply = await this.chatFinish.promise;
-      this.queueItems = [];
-      this.queueRevision += 1;
-      return JSON.stringify({ snapshot: this.snapshot(), response: { text: reply } });
+      const stream = this.backend.onStreamRequest;
+      if (stream === undefined) throw new TypeError("The backend fake has no streamed requests");
+      return stream(value, emitFrame);
     },
     onRequest: async (value) => {
       const method = text(value, "method");
       this.calls.push(method);
       const params = field(value, "params");
-      if (method === "getChatQueue") return response(this.snapshot());
-      if (method === "enqueueChatMessage") {
-        this.queueRevision += 1;
-        this.queueItems = [
-          {
-            queuedMessageId: `queued-${this.queueRevision}`,
-            messageId: `message-${this.queueRevision}`,
-            submissionId: text(params, "submissionId"),
-            attachmentIds: [],
-            text: text(params, "text"),
-            kind: "ordinary",
-            position: 0,
-            restored: false,
-          },
-        ];
-        return response(this.snapshot());
-      }
       if (method === "sync") {
         this.syncRequested.resolve();
         await this.syncRelease.promise;
@@ -172,6 +144,7 @@ const test = base.extend<{ desktop: Desktop }>({
       await backend.recordSuccessfulSync(Date.parse(`${isoDay(TODAY)}T06:00:00Z`));
       fixture = await launchDesktopFixture({
         script: coach.script,
+        chatFeed: coach.feed,
         token: TOKEN,
         width: 1180,
         height: 820,
@@ -237,9 +210,7 @@ async function streamingReplySyncAndLoadingReview(desktop: Desktop): Promise<voi
   await composer.fill("How did my ride go?");
   await composer.press("Enter");
   await coach.chatAttached.promise;
-  coach.emitChat({ type: "turn-start", turnId: "turn-repro", chatId: "desktop" });
-  coach.emitChat({ type: "text_delta", turnId: "turn-repro", delta: "Your ride looked " });
-  await expect(page.locator("[data-chat-status]")).toHaveAttribute("data-chat-status", "streaming");
+  await expect(replying(page)).toBeVisible();
   await page.locator("button.sync-chip").click();
   await coach.syncRequested.promise;
   await expect(page.locator("[data-sync-chip]")).toHaveAttribute("data-status", "syncing");
@@ -276,10 +247,10 @@ test("moving to another ride while its detail loads keeps the sync and the coach
   await page.screenshot({ path: testInfo.outputPath("chat-after.png") });
   await expect
     .soft(
-      page.locator("[data-chat-status]"),
+      replying(page),
       "The coach reply that was streaming was cut off when the athlete changed rides",
     )
-    .toHaveAttribute("data-chat-status", "streaming", { timeout: 2_000 });
+    .toBeVisible({ timeout: 2_000 });
 });
 
 test("path B: a sync that finishes while a ride's detail and file load does not cut off the coach reply", async ({
@@ -299,9 +270,9 @@ test("path B: a sync that finishes while a ride's detail and file load does not 
   await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("bad-state.png") });
   await expect(
-    page.locator("[data-chat-status]"),
+    replying(page),
     "The coach reply that was streaming was cut off when the sync finished",
-  ).toHaveAttribute("data-chat-status", "streaming", { timeout: 2_000 });
+  ).toBeVisible({ timeout: 2_000 });
 });
 
 test("control: with the detail left loading and nothing else happening, the sync and the reply keep going", async ({
@@ -315,10 +286,10 @@ test("control: with the detail left loading and nothing else happening, the sync
 
   await expect(chip).toHaveAttribute("data-status", "syncing");
   await navigation.getByRole("button", { name: "Coach", exact: true }).click();
-  await expect(page.locator("[data-chat-status]")).toHaveAttribute("data-chat-status", "streaming");
-  coach.emitChat({ type: "final-text", turnId: "turn-repro", text: "Your ride looked steady." });
-  coach.chatFinish.resolve("Your ride looked steady.");
-  await expect(page.locator(".conversation")).toContainText("Your ride looked steady.");
+  await expect(replying(page)).toBeVisible();
+  coach.feed.write("steady.");
+  coach.feed.finishReply();
+  await expect(newChatPage(page).coachMessages.last()).toContainText("Your ride looked steady.");
   coach.syncRelease.resolve();
   await expect(chip).toHaveAttribute("data-status", "synced");
 });
