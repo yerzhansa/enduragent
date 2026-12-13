@@ -2,8 +2,7 @@ import type { WorkoutPreparationSession } from "./workout-preparation.js";
 import { resolveTurnReply } from "./workout-reply.js";
 import { transcriptWriteFailureReason } from "./turn-write-outcomes.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
-import { stepCountIs } from "ai";
-import type { ModelMessage, Tool, ToolSet } from "ai";
+import { stepCountIs, type ModelMessage, type Tool, type ToolSet } from "ai";
 import { retryWithBackoff } from "@enduragent/kernel/concurrency";
 import type { ResolvedCs } from "@enduragent/kernel/reference/cs-resolution";
 import type { LanguageResolution } from "@enduragent/i18n";
@@ -1200,6 +1199,7 @@ export class CoachAgent {
           throw terminalErr;
         }
       } finally {
+        abortController.abort();
         try {
           await workoutSession?.close();
         } finally {

@@ -87,9 +87,7 @@ const PLAN: ChatState["plan"] = {
       undo: { eligible: true },
       receipt: { kind: "life-happened-undone", date: "1998-03-03" },
       changedWorkouts: 3,
-      shortDiff: [
-        { before: null, after: { ...RACE, supportingEventId: "event-1" }, keptEdit: false },
-      ],
+      shortDiff: [{ before: null, after: { ...RACE, supportingEventId: "event-1" } }],
       eventSource: {
         providerId: "provider-1",
         sourceRevision: "a".repeat(64),

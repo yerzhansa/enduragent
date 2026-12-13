@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PLAN_CHANGE_TRANSLATION_BUDGET_MS } from "@enduragent/coach-contract";
+import type { TurnBudget } from "./agent/turn-budget.js";
 import type { LanguageModelPort, GenerateResult } from "./sport.js";
 
 export interface IntentTranslationContext {
@@ -15,6 +16,16 @@ export interface IntentTranslationContext {
     readonly text: string;
     readonly savedAt: string;
   }[];
+  readonly conversation?: readonly {
+    readonly from: "athlete" | "coach";
+    readonly text: string;
+  }[];
+}
+
+export interface TranslationReply {
+  readonly turnId: string;
+  readonly signal: AbortSignal;
+  readonly budget: TurnBudget;
 }
 
 export interface IntentTranslationPort {
@@ -22,6 +33,7 @@ export interface IntentTranslationPort {
     text: string,
     schema: z.ZodType<T>,
     context: IntentTranslationContext,
+    reply?: TranslationReply,
   ): Promise<T | null>;
 }
 
@@ -42,8 +54,14 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
       text: string,
       schema: z.ZodType<T>,
       context: IntentTranslationContext,
+      reply?: TranslationReply,
     ) {
-      const deadline = performance.now() + PLAN_CHANGE_TRANSLATION_BUDGET_MS;
+      reply?.signal.throwIfAborted();
+      const limitMs = Math.min(
+        PLAN_CHANGE_TRANSLATION_BUDGET_MS,
+        reply?.budget.remainingMs() ?? PLAN_CHANGE_TRANSLATION_BUDGET_MS,
+      );
+      const deadline = performance.now() + limitMs;
       const remainingBudget = () => Math.max(0, Math.floor(deadline - performance.now()));
       const controller = new AbortController();
       const system = [
@@ -88,6 +106,7 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
           today: context.today,
           language: context.language,
           athleteNotes: context.athleteNotes,
+          conversation: context.conversation,
         },
       });
       const options = {
@@ -96,6 +115,7 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
         maxSteps: 1,
         maxOutputTokens: 2_048,
         signal: controller.signal,
+        ...(reply === undefined ? {} : { turnId: reply.turnId }),
       };
       let timer: ReturnType<typeof setTimeout> | undefined;
       const expired = new Promise<null>((resolve) => {
@@ -104,15 +124,25 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
           resolve(null);
         }, remainingBudget());
       });
+      let stop = (): void => undefined;
+      const stopped = new Promise<never>((_resolve, reject) => {
+        stop = () => {
+          controller.abort();
+          reject(reply?.signal.reason);
+        };
+      });
+      reply?.signal.addEventListener("abort", stop, { once: true });
       const translate = async (): Promise<T | null> => {
         const firstBudget = remainingBudget();
         if (firstBudget === 0 || controller.signal.aborted) return null;
+        reply?.budget.chargeGenerateCall();
         const first = await model.generate({ ...options, prompt, deadlineMs: firstBudget });
         if (remainingBudget() === 0 || controller.signal.aborted) return null;
         const translated = parseTranslation(first, schema);
         if (translated !== null) return translated;
         const repairBudget = remainingBudget();
         if (repairBudget === 0 || controller.signal.aborted) return null;
+        reply?.budget.chargeGenerateCall();
         const repaired = await model.generate({
           ...options,
           deadlineMs: repairBudget,
@@ -131,11 +161,13 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
           : parseTranslation(repaired, schema);
       };
       try {
-        return await Promise.race([translate(), expired]);
+        return await Promise.race([translate(), expired, stopped]);
       } catch {
+        reply?.signal.throwIfAborted();
         return null;
       } finally {
         clearTimeout(timer);
+        reply?.signal.removeEventListener("abort", stop);
       }
     },
   };

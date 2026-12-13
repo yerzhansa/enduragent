@@ -52,7 +52,6 @@ import {
 } from "../src/daemon/rpc-server.js";
 import { createDaemonHealthState } from "../src/daemon/healthz-server.js";
 import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
-import type { DesktopChat } from "../src/desktop-chat/wire.js";
 import type { MonotonicTimer, ScheduledMonotonicTimer } from "../src/daemon/upgrade-fence.js";
 import type { DesktopTelegramController } from "../src/desktop-telegram-controller.js";
 import { createDesktopTelegramRuntimeFactory } from "../src/desktop-telegram-runtime.js";
@@ -825,6 +824,10 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           calls.push("plan.close");
           return { status: "rejected", reason: "no-active-plan" };
         },
+        "plan_change.read": async () => {
+          calls.push("plan_change.read");
+          return { status: "gone" };
+        },
         "plan_change.preview": async () => {
           calls.push("plan_change.preview");
           return { status: "rejected", reason: "no-active-plan" };
@@ -927,6 +930,11 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         params: { commandId: "close-1", planId: "01ARZ3NDEKTSV4RRFFQ69G5FAV", expectedVersion: 1 },
       },
       {
+        id: 47,
+        method: "plan_change.read",
+        params: { changeId: "01ARZ3NDEKTSV4RRFFQ69G5FAW" },
+      },
+      {
         id: 45,
         method: "plan_change.preview",
         params: {
@@ -982,6 +990,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       "getPlanningReadModel",
       "plan.list",
       "plan.close",
+      "plan_change.read",
       "plan_change.preview",
       "plan_change.apply",
       "exportTrainingFile",
@@ -3745,7 +3754,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     const beforeInvocationDrain = vi.fn(() => telegramDrain.promise);
     const recovery = deferred<void>();
     const afterInvocationDrainRefusal = vi.fn(() => recovery.promise);
-    const changed = vi.fn(() => expect(healthState.healthy).toBe(true));
     const rpc = createCoachRpcServer({
       token,
       owner: "service-managed",
@@ -3754,7 +3762,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
       engine: engine({ chat }),
       beforeInvocationDrain,
       afterInvocationDrainRefusal,
-      desktopChat: { changed, close: () => undefined } as unknown as DesktopChat,
     });
     const client = await openSocket(rpc);
     client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
@@ -3788,7 +3795,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     );
     await vi.waitFor(() => expect(healthState.healthy).toBe(false));
     expect(beforeInvocationDrain).toHaveBeenCalledOnce();
-    changed.mockClear();
     timer.advance(30_000);
     expect(JSON.parse(await client.frames.next())).toMatchObject({
       id: "shutdown",
@@ -3796,7 +3802,6 @@ describe.skipIf(!hasLoopback)("authenticated upgrade control", () => {
     });
     expect(healthState.healthy).toBe(true);
     expect(afterInvocationDrainRefusal).toHaveBeenCalledOnce();
-    expect(changed.mock.calls).toEqual([["rest"]]);
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",

@@ -8,6 +8,7 @@ const LIMIT = 1_500;
 const LINES_BEFORE: Readonly<Record<string, number>> = {
   "packages/coach-contract/src/desktop-chat.ts": 0,
   "packages/coach-contract/src/chat-rpc.ts": 0,
+  "packages/coach-contract/src/planning-read.ts": 275,
   "packages/coach-contract/src/rpc.ts": 1_940,
   "packages/coach-contract/src/index.ts": 42,
   "packages/coach-client/src/client.ts": 732,
@@ -23,7 +24,9 @@ const LINES_BEFORE: Readonly<Record<string, number>> = {
   "packages/coach/src/desktop-chat/ports.ts": 0,
   "packages/coach/src/desktop-chat/engine-ports.ts": 0,
   "packages/coach/src/desktop-chat/new-chat-switch.ts": 0,
+  "packages/coach/src/plan-change-read.ts": 0,
   "packages/coach/src/daemon/chat-rpc.ts": 0,
+  "packages/coach/src/daemon/plan-library-rpc.ts": 34,
   "packages/coach/src/daemon/rpc-server.ts": 2_038,
   "packages/coach/src/composition.ts": 1_701,
   "packages/coach/src/serve.ts": 224,
@@ -86,6 +89,28 @@ const ADR_0096_ALLOWANCES = [
   },
 ];
 
+const CHECK = "the Plan Change check, which is ADR-0096 work";
+const LIST = "Calendar and the Plan pages use plan.list too, not only the new Chat";
+const NOT_COUNTED_IN_PART_E: Readonly<Record<string, string>> = {
+  "packages/coach/src/desktop-chat/plan-change-in-reply.ts": CHECK,
+  "packages/coach/src/desktop-chat/plan-change-request.ts": CHECK,
+  "packages/coach/src/plan-change-preview.ts": CHECK,
+  "packages/coach/src/plan-change-operations.ts": CHECK,
+  "packages/coach/src/plan-change-translator.ts": CHECK,
+  "packages/engine/src/host-ports.ts": CHECK,
+  "packages/engine/src/intent-translation.ts": CHECK,
+  "packages/engine/src/agent/turn-budget.ts": CHECK,
+  "packages/engine/src/agent/plan-change-request-tool.ts": CHECK,
+  "packages/engine/src/agent/coach-tool-sets.ts": CHECK,
+  "packages/engine/src/agent/workout-reply.ts": CHECK,
+  "packages/coach/src/plan-library-operations.ts": `It answers plan.list. ${LIST}`,
+  "packages/coach/src/plan-change-undo.ts": `Undo in plan.list. ${LIST}`,
+  "packages/coach/src/plan-change-receipts.ts": `The receipts in plan.list. ${LIST}`,
+  "packages/coach/src/plan-change-kept-edits.ts": `The kept edits in plan.list. ${LIST}`,
+  "packages/coach/src/plan-creation-composition.ts": "It only passes on which form plan.list has",
+  "packages/coach/src/plan-creation-operations.ts": "It only passes on which form plan.list has",
+};
+
 function linesOf(file: string): number {
   const path = join(ROOT, file);
   return existsSync(path) ? readFileSync(path, "utf8").split("\n").length - 1 : 0;
@@ -115,5 +140,12 @@ describe("the size of the new Chat in the coach process", () => {
 
   it("gives an allowance only to a listed file", () => {
     for (const { file } of ADR_0096_ALLOWANCES) expect(LINES_BEFORE).toHaveProperty([file]);
+  });
+
+  it("names each file that part E changed and that does not count", () => {
+    for (const file of Object.keys(NOT_COUNTED_IN_PART_E)) {
+      expect(LINES_BEFORE).not.toHaveProperty([file]);
+      expect(linesOf(file), file).toBeGreaterThan(0);
+    }
   });
 });

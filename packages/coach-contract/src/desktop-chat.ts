@@ -11,12 +11,8 @@ import {
   TimelinePageItemSchema,
 } from "./coach-timeline.js";
 import { LlmProviderSchema } from "./llm-provider.js";
-import {
-  PlanChangeEventSourceSchema,
-  PlanChangeModelSchema,
-  PlanChangeWorkoutSchema,
-} from "./plan-change.js";
-import { ListPlansResultSchema } from "./planning-read.js";
+import { PlanChangeModelSchema } from "./plan-change.js";
+import { DecidedPlanChangeSchema, ListPlansResultSchema } from "./planning-read.js";
 import { AgentErrorKindSchema, HeldTurnFailureKindSchema } from "./turn-event.js";
 
 const Id = z.string().min(1).max(512);
@@ -235,35 +231,6 @@ export const WorkoutCardViewSchema = z
   })
   .strict();
 export type WorkoutCardView = z.infer<typeof WorkoutCardViewSchema>;
-
-const { changeId, status, title, intent, resultRevisionNumber, undo, receipt } =
-  PlanChangeModelSchema.shape;
-const { name, kind, date, minutes, supportingEventId } = PlanChangeWorkoutSchema.shape;
-const ShortWorkoutSchema = z.object({ name, kind, date, minutes, supportingEventId }).strict();
-
-export const DecidedPlanChangeSchema = z
-  .object({
-    changeId,
-    status: status.exclude(["pending"]),
-    title,
-    intent,
-    resultRevisionNumber,
-    undo,
-    receipt,
-    changedWorkouts: Count,
-    shortDiff: z.array(
-      z
-        .object({
-          before: ShortWorkoutSchema.nullable(),
-          after: ShortWorkoutSchema.nullable(),
-          keptEdit: z.boolean(),
-        })
-        .strict(),
-    ),
-    eventSource: PlanChangeEventSourceSchema.nullable(),
-  })
-  .strict();
-export type DecidedPlanChange = z.infer<typeof DecidedPlanChangeSchema>;
 
 const { calendarConnected, changesPaused, creation, active } = ListPlansResultSchema.shape;
 

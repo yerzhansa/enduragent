@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectTodayChoice } from "../src/plan-change-operations.js";
+import { projectTodayChoice } from "../src/plan-change-preview.js";
 import { startChoiceOf } from "../src/plan-start-ftp.js";
 import { LEGACY_PLAN_SCENARIOS, loadLegacyPlan } from "./helpers/legacy-plan-drafts.js";
 

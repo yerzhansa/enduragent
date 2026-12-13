@@ -1,13 +1,16 @@
-import type {
-  ChatAttachmentComposerReadModel,
-  ChatAttachmentReference,
-  ChatWatchEvent,
-  ListPlansResult,
-  PlanChangeModel,
-  RunningReply,
-  SpendSummary,
-  StoppedReply,
-  WorkoutCardView,
+import {
+  PlanChangeEventSourceSchema,
+  type ChatAttachmentComposerReadModel,
+  type ChatAttachmentReference,
+  type ChatWatchEvent,
+  type DecidedPlanChange,
+  type ListPlansResult,
+  type PlanChangeModel,
+  type PlanChangeWorkout,
+  type RunningReply,
+  type SpendSummary,
+  type StoppedReply,
+  type WorkoutCardView,
 } from "@enduragent/coach-contract";
 import type { ChatQueueRecord } from "@enduragent/core";
 import { ConversationCompactionScheduler } from "@enduragent/engine";
@@ -152,6 +155,50 @@ export function changeOfEveryWorkout(
   };
 }
 
+function short(workout: PlanChangeWorkout | null) {
+  if (workout === null) return null;
+  const { name, kind, date, minutes, supportingEventId } = workout;
+  return {
+    name,
+    kind,
+    date,
+    minutes,
+    ...(supportingEventId === undefined ? {} : { supportingEventId }),
+  };
+}
+
+function decidedOf(
+  { changeId, title, intent, resultRevisionNumber, undo, receipt, diff, premises }: PlanChangeModel,
+  status: DecidedPlanChange["status"],
+): DecidedPlanChange {
+  const isShort = ({ before, after }: PlanChangeModel["diff"][number]) =>
+    diff.length === 1 || Boolean(before?.supportingEventId ?? after?.supportingEventId);
+  const source = premises.find(({ id }) => id === "event-source")?.value;
+  return {
+    changeId,
+    status,
+    title,
+    intent,
+    resultRevisionNumber,
+    undo,
+    ...(receipt === undefined ? {} : { receipt }),
+    changedWorkouts: diff.length,
+    shortDiff: diff.filter(isShort).map(({ before, after }) => ({
+      before: short(before),
+      after: short(after),
+    })),
+    eventSource: PlanChangeEventSourceSchema.safeParse(source).data ?? null,
+  };
+}
+
+export function withShortDecided({ changes, ...list }: ListPlansResult): ListPlansResult {
+  const waiting = changes.filter(({ status }) => status === "pending");
+  const decided = changes.flatMap((change) =>
+    change.status === "pending" ? [] : [decidedOf(change, change.status)],
+  );
+  return { ...list, changes: waiting, decided };
+}
+
 export async function desktopChatPorts(path = ":memory:") {
   const store = openSqliteStorage(path);
   await runMigrations(store, MIGRATIONS);
@@ -210,8 +257,8 @@ export async function desktopChatPorts(path = ":memory:") {
     aiAccess: () => ({ configured: () => now.ai !== null, identity: () => now.ai }),
     intervals: unused,
     accountId: unused,
-    plans: async () => now.plan,
-    planChangeInReply: unused,
+    plans: async () => withShortDecided(now.plan),
+    planChangeInReply: {} as DesktopChatPorts["planChangeInReply"],
     composer: async () => now.composer,
     attachments: async (messageId) => now.attachments[messageId] ?? [],
     linkAttachments: async () => undefined,
