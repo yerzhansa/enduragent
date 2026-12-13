@@ -31,7 +31,7 @@ import { useCalendarText } from "../calendar/calendar-text";
 import { FloatingPillButton, TimelineDivider, TimelineStatus } from "../kit-next/timeline";
 import { CoachSetupReceipt } from "../onboarding/CoachSetupTimeline";
 import { usePlanDate } from "../plan-date";
-import { Entry, NextMessage, RunningTurn, StoppedTurn } from "./Messages";
+import { Entry, NextMessage, TurnRow } from "./Messages";
 import { FlowCard } from "./plan-creation/FlowCard";
 import { PlanChangeCard } from "./plan-change/PlanChangeCard";
 import { keepScroll, type ConversationScroll } from "./scroll";
@@ -92,11 +92,15 @@ function RowContent({ row }: { readonly row: ChatRow }): ReactElement | null {
     case "day":
       return <DayDivider day={row.day} />;
     case "entry":
-      return <Entry item={row.item} />;
+      return row.item.entry.kind === "turn" ? (
+        <TurnRow turn={row.item.entry} live={null} />
+      ) : (
+        <Entry item={row.item} />
+      );
     case "stopped":
-      return <StoppedTurn turn={row.turn} />;
+      return <TurnRow turn={row.turn} live="stopped" />;
     case "reply":
-      return <RunningTurn />;
+      return <TurnRow turn={null} live="reply" />;
     case "waiting":
       return <NextMessage />;
     case "workout":

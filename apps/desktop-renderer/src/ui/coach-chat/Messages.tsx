@@ -1,4 +1,4 @@
-import type { RunningReply, TimelinePageItem } from "@enduragent/coach-contract";
+import type { TimelinePageItem } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, ChatTurn, MessageContent } from "@enduragent/ui";
 import { Clock, LoaderCircle } from "lucide-react";
@@ -62,7 +62,7 @@ export const Entry = memo(function Entry(props: {
   const { entry } = props.item;
   switch (entry.kind) {
     case "turn":
-      return <TurnEntry turn={entry} />;
+      return <TurnRow turn={entry} live={null} />;
     case "decision-requested":
       return (
         <>
@@ -80,54 +80,41 @@ export const Entry = memo(function Entry(props: {
   }
 });
 
-function TurnEntry({ turn }: { readonly turn: Turn }): ReactElement {
-  const files = turn.attachments?.map(({ displayName }) => displayName);
-  return (
-    <>
-      <AthleteMessage text={turn.athleteText} files={files ?? []} />
-      <CoachMessage text={turn.coachText} />
-      {turn.planReference === undefined ? null : <PlanReference reference={turn.planReference} />}
-      {turn.planHandoff === undefined ? null : <PlanHandoff handoff={turn.planHandoff} />}
-    </>
-  );
-}
-
-function MessagesOf({ messages }: Pick<RunningReply, "messages">): ReactElement {
-  return (
-    <AthleteMessage
-      text={messages.map(({ text }) => text).join("\n\n")}
-      files={messages.flatMap(({ attachments }) =>
-        attachments.map(({ displayName }) => displayName),
-      )}
-    />
-  );
-}
-
-export function StoppedTurn({ turn }: { readonly turn: Turn | null }): ReactElement | null {
-  const stopped = useEnduragentStore((state) => state.coachChat.state?.stopped ?? null);
-  if (turn !== null) return <TurnEntry turn={turn} />;
-  if (stopped === null) return null;
-  return (
-    <>
-      <MessagesOf messages={stopped.messages} />
-      <CoachMessage text={stopped.text} />
-    </>
-  );
-}
-
-export function RunningTurn(): ReactElement | null {
+export const TurnRow = memo(function TurnRow({
+  turn,
+  live,
+}: {
+  readonly turn: Turn | null;
+  readonly live: "reply" | "stopped" | null;
+}): ReactElement | null {
   const { say } = usePhrasebook();
-  const reply = useEnduragentStore((state) => state.coachChat.state?.reply ?? null);
-  if (reply === null) return null;
-  const { messages, activity, stopError } = reply;
-  const text = withoutUnfinishedBlock(reply.text);
-  const doing = activity === "reading-data" ? "readingData" : "thinking";
+  const running = useEnduragentStore((state) =>
+    turn === null && live === "reply" ? (state.coachChat.state?.reply ?? null) : null,
+  );
+  const stopped = useEnduragentStore((state) =>
+    turn === null && live === "stopped" ? (state.coachChat.state?.stopped ?? null) : null,
+  );
+  const unsaved = running ?? stopped;
+  if (turn === null && unsaved === null) return null;
+  const athleteText = turn?.athleteText ?? unsaved?.messages.map(({ text }) => text).join("\n\n");
+  const files =
+    turn?.attachments?.map(({ displayName }) => displayName) ??
+    unsaved?.messages.flatMap(({ attachments }) =>
+      attachments.map(({ displayName }) => displayName),
+    );
+  const text = turn?.coachText ?? unsaved?.text ?? "";
+  const coachText = running === null ? text : withoutUnfinishedBlock(text);
+  const doing = running?.activity === "reading-data" ? "readingData" : "thinking";
   return (
     <>
-      <MessagesOf messages={messages} />
-      <div aria-busy="true" className="grid gap-2" data-chat-reply="">
-        {/\S/u.test(text) ? (
-          <CoachMessage text={text} />
+      <AthleteMessage text={athleteText ?? ""} files={files ?? []} />
+      <div
+        aria-busy={running === null ? undefined : true}
+        className={running === null ? "contents" : "grid gap-2"}
+        data-chat-reply={running === null ? undefined : ""}
+      >
+        {running === null || /\S/u.test(coachText) ? (
+          <CoachMessage text={coachText} />
         ) : (
           <p role="status" className="m-0 flex items-center gap-2 text-sm text-ink-2">
             <LoaderCircle
@@ -137,15 +124,17 @@ export function RunningTurn(): ReactElement | null {
             {say(`coachChat.reply.${doing}`)}
           </p>
         )}
-        {stopError ? (
+        {running?.stopError ? (
           <p role="alert" className="m-0 text-xs text-danger">
             {say("coachChat.reply.stopFailed")}
           </p>
         ) : null}
       </div>
+      {turn?.planReference === undefined ? null : <PlanReference reference={turn.planReference} />}
+      {turn?.planHandoff === undefined ? null : <PlanHandoff handoff={turn.planHandoff} />}
     </>
   );
-}
+});
 
 export function NextMessage(): ReactElement | null {
   const { say } = usePhrasebook();
