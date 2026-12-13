@@ -219,7 +219,6 @@ describe.skipIf(!runsDesktop)("Chat attachment production lifecycle", () => {
       sendEnabled: true,
     });
 
-    // The coach process reads the text box again after a model change (changesComposer).
     const { preview: _, ...file } = image;
     const blocked = { ...file, status: "blocked", reason: "model_incompatible" } as const;
     feed.show(composer(IMAGE_TEXT, [blocked], TEXT_ONLY));

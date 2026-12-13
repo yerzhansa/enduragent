@@ -159,12 +159,9 @@ describe.skipIf(!runsDesktop)("Chat durable recovery relaunch", () => {
       questionInConversation: 1,
       attachmentInComposer: 1,
       selectedWorkout: 1,
-      // The new Chat shows the first waiting message as the next message (FR-004). An open
-      // question does not hold it back (spec edge case "a message that was already waiting").
       waitingInFrame: 0,
       planRequestCount: 0,
       draft: DRAFT,
-      // FR-001, D-002: an open question no longer turns Send off.
       sendEnabled: true,
       boxEnabled: true,
       transcript: {

@@ -212,7 +212,6 @@ describe.skipIf(!runsDesktop)("Chat decision continuation relaunch", () => {
     await reopened.retry.click();
     const completed = await readCompleted(reopened);
     expect(completed).toEqual({
-      // FR-006, #1473: Retry replaces the stopped reply.
       partialCount: 0,
       completedCount: 1,
       athlete: [expect.stringContaining(ATHLETE_TEXT)],
@@ -271,7 +270,6 @@ describe.skipIf(!runsDesktop)("Chat decision continuation relaunch", () => {
       choice: await chat.log.getByText(`Answered · ${QUESTION}`).count(),
     }).toEqual({ failed: 1, retryCount: 1, choice: 0 });
 
-    // FR-037: Delete history now waits for Retry or Discard and says so.
     expect(await deleteOlderHistory(chat.page)).toBe(
       "Choose Retry or Discard in Chat, then try again.",
     );

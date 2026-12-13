@@ -71,7 +71,6 @@ export function newChatWindows(): NewChatWindows {
         ?.pages()
         .find((entry) => entry.url().startsWith("enduragent://app/"));
       if (page === undefined) throw new Error("the app window is missing");
-      // Playwright resets the emulated media of a page that it joins.
       await page.emulateMedia(media.get(fixture) ?? {});
       const chat = newChatPage(page);
       await chat.box.waitFor();

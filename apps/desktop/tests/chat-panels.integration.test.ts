@@ -617,7 +617,6 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
     await expect.poll(() => savesOf(calls)).toEqual(["test"]);
     expect({
       draft: await chat.box.inputValue(),
-      // FR-026: a failed save shows no notice; the text stays in the box and is saved again.
       alerts: await chat.page.getByRole("alert").count(),
       files: await chat.page.locator("[data-chat-attachment]").count(),
     }).toEqual({ draft: "test", alerts: 0, files: 0 });
@@ -640,7 +639,6 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
     await chat.log.getByText("Loading chat…").waitFor();
     await chat.box.fill("test");
     expect({
-      // FR-001: Send is off only when there is nothing to send.
       sendEnabled: await chat.send.isEnabled(),
       draft: await chat.box.inputValue(),
       alerts: await chat.page.getByRole("alert").count(),
@@ -798,11 +796,7 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
     expect(sendsOf(feed).map(({ text }) => text)).toEqual([streamQuestion]);
   }, 150_000);
 
-  // Finding for the coordinator: when a reply finishes, the new Chat replaces the rows of that
-  // turn (Conversation row kind "reply" becomes "entry"). The old Chat kept them. The athlete
-  // loses a selection in the message and focus in the reply, and the polite log gets the athlete
-  // message as new text again. it.fails turns red once the product keeps the rows.
-  it.fails("keeps the message and the reply in place when the reply finishes", async () => {
+  it.fails("known gap, rows remount: a finished reply keeps its rows, the selection and the focus", async () => {
     const feed = createNewChatFeed();
     feed.answer((action) => {
       if (action.kind !== "send") return undefined;
@@ -1725,7 +1719,6 @@ describe.skipIf(!runsDesktop)("desktop chat panels", () => {
 
     await fixture.setViewport(760, 820);
     expect(await stackedComposerGeometry(page)).toEqual(STACKED);
-    // The board hides the disclaimer below 768 px wide.
     expect(await look()).toEqual({ ...wide, disclaimerShown: false });
     expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
   }, 90_000);
