@@ -199,7 +199,7 @@ export async function checkWorkoutDuplicate(input: {
   readonly print: (line: string) => void;
   readonly fetch?: typeof globalThis.fetch;
   readonly settleMs?: number;
-  readonly signal: AbortSignal;
+  readonly signal?: AbortSignal;
 }): Promise<number> {
   if (!input.args.includes("--write")) {
     input.print(HELP);
@@ -220,7 +220,7 @@ export async function checkWorkoutDuplicate(input: {
   const rounds = ["in turn", "at the same moment", "then changed"] as const;
   let good = 0;
   for (const round of rounds) {
-    if (input.signal.aborted) break;
+    if (input.signal?.aborted) break;
     try {
       const result = await tryRound(client, round, date, settle);
       input.print(JSON.stringify(result));
