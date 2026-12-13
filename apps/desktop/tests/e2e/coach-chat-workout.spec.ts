@@ -59,13 +59,14 @@ test("US2.1: the 4 x 10 request shows one card below its reply, and it says that
   await expect(card.getByRole("heading")).toHaveText(FOUR_BY_TEN);
   await expect(card).toContainText("You asked for 50m; these steps add up to 1h 30m.");
   await expect(chat.coachMessages.last()).toContainText(AS_WRITTEN);
-  const below = await card.evaluate((element, said) => {
-    const reply = [...document.querySelectorAll('[role="log"] article')].find((article) =>
-      article.textContent?.includes(said),
-    );
-    return reply !== undefined && Boolean(reply.compareDocumentPosition(element) & 4);
-  }, AS_WRITTEN);
-  expect(below, "the card stands below the reply that made it").toBe(true);
+  const below = () =>
+    card.evaluate((element, said) => {
+      const reply = [...document.querySelectorAll('[role="log"] article')].find((article) =>
+        article.textContent?.includes(said),
+      );
+      return reply !== undefined && Boolean(reply.compareDocumentPosition(element) & 4);
+    }, AS_WRITTEN);
+  await expect.poll(below, "the card stands below the reply that made it").toBe(true);
   await app.page.screenshot({ path: testInfo.outputPath("card.png") });
   expect(calendar.writes, "nothing is written before Send").toEqual([]);
 });

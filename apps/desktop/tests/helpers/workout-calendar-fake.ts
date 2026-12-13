@@ -189,7 +189,7 @@ export class WorkoutCalendarFake {
       return event;
     };
     const fate = this.fates.shift() ?? "lands";
-    if (fate === "refuse") return json(response, 422, { error: "refused by the fake" });
+    if (fate === "refuse") return json(response, 400, { error: "refused by the fake" });
     if (fate === "hold") {
       this.held.push(() => {
         const landed = land();
@@ -278,6 +278,7 @@ export async function signInToIntervals(page: Page, calendar: WorkoutCalendarFak
     await navigation.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("button", { name: "Connect Intervals.icu" }).click();
   }
+  await writeFile(calendar.authorizeLog, "");
   await signIn.click();
   await approveIntervalsSignIn(calendar.authorizeLog);
   await expect(page.locator('[data-setup-panel="training"]')).toHaveCount(0);
