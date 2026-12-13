@@ -1659,7 +1659,6 @@
     },
     "openCalendar": "Open Calendar",
     "planChange": {
-      "affectedWorkouts": "Affected Workouts",
       "apply": "Apply to Plan",
       "applyFailed": "Couldn’t apply this change, so your Plan stays the same.",
       "cancel": "Cancel",

@@ -64,7 +64,7 @@ function Row(props: {
       role={props.problem === true ? "alert" : undefined}
       className="flex flex-col gap-2 py-2 pr-1 pl-4"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
           aria-hidden="true"
           className={cn(
@@ -74,7 +74,7 @@ function Row(props: {
         >
           <Icon className="size-4" />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 flex-1 basis-40 flex-col">
           <span className="truncate text-sm font-medium" title={props.name}>
             {props.name}
           </span>
@@ -87,7 +87,7 @@ function Row(props: {
             {props.detail}
           </span>
         </span>
-        <span className="flex shrink-0 gap-1">{props.actions}</span>
+        <span className="ml-auto flex shrink-0 gap-1">{props.actions}</span>
       </div>
       {props.children}
     </div>

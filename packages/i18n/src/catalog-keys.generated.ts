@@ -1457,7 +1457,6 @@ export type CatalogKey =
   | "coachChat.notice.signInEnded"
   | "coachChat.notice.stopped"
   | "coachChat.openCalendar"
-  | "coachChat.planChange.affectedWorkouts"
   | "coachChat.planChange.apply"
   | "coachChat.planChange.applyFailed"
   | "coachChat.planChange.cancel"

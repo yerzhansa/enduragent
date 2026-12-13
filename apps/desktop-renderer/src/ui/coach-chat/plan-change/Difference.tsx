@@ -60,33 +60,30 @@ export function Difference({ change }: { readonly change: PlanChangeModel }): Re
     <>
       {change.diff.length === 0 ? (
         <p className="m-0 text-sm text-ink-2">{say("coachChat.planChange.noChanges")}</p>
-      ) : (
-        <FactTable label={say("coachChat.planChange.affectedWorkouts")}>
-          {change.diff.map((row) => (
-            <FactRow
-              key={row.workoutId}
-              label={row.before?.name ?? row.after?.name ?? ""}
-              className={row.keptEdit === undefined ? undefined : "-mx-2 bg-warn/10 px-2"}
-            >
-              {differenceText(change, row, phrasebook, formatDate)}
-              {row.keptEdit === undefined ? null : (
-                <span
-                  data-kept-edit-mark={row.keptEdit.updated ? "updated" : "replaces"}
-                  className="mt-1 ml-auto flex w-fit items-center gap-1.5 rounded-full bg-warn/10 px-2 text-xs font-semibold text-ink max-md:ml-0"
-                >
-                  <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warn" />
-                  {say(
-                    row.keptEdit.updated
-                      ? "coachChat.planChange.keptEdit.markUpdated"
-                      : "coachChat.planChange.keptEdit.mark",
-                  )}
-                </span>
-              )}
-            </FactRow>
-          ))}
-        </FactTable>
-      )}
+      ) : null}
       <FactTable label={say("coachChat.planChange.totals")}>
+        {change.diff.map((row) => (
+          <FactRow
+            key={row.workoutId}
+            label={row.before?.name ?? row.after?.name ?? ""}
+            className={row.keptEdit === undefined ? undefined : "-mx-2 bg-warn/10 px-2"}
+          >
+            {differenceText(change, row, phrasebook, formatDate)}
+            {row.keptEdit === undefined ? null : (
+              <span
+                data-kept-edit-mark={row.keptEdit.updated ? "updated" : "replaces"}
+                className="mt-1 ml-auto flex w-fit items-center gap-1.5 rounded-full bg-warn/10 px-2 text-xs font-semibold text-ink max-md:ml-0"
+              >
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warn" />
+                {say(
+                  row.keptEdit.updated
+                    ? "coachChat.planChange.keptEdit.markUpdated"
+                    : "coachChat.planChange.keptEdit.mark",
+                )}
+              </span>
+            )}
+          </FactRow>
+        ))}
         <FactRow label={say("coachChat.planChange.planTotals")}>
           {say("coachChat.planChange.minuteDifference", {
             before: number(change.totals.before.plan),
