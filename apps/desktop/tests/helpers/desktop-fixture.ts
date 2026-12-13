@@ -400,19 +400,9 @@ export async function launchDesktopFixture(input: {
         ReturnType<NonNullable<CoachEngine["stopChat"]>>
       >;
     },
-    async enqueueChatMessage(request) {
-      return finalFrame(await invoke("enqueueChatMessage", request)) as Awaited<
-        ReturnType<NonNullable<CoachEngine["enqueueChatMessage"]>>
-      >;
-    },
     async getChatQueue(request) {
       return finalFrame(await invoke("getChatQueue", request)) as Awaited<
         ReturnType<NonNullable<CoachEngine["getChatQueue"]>>
-      >;
-    },
-    async removeQueuedChatMessage(request) {
-      return finalFrame(await invoke("removeQueuedChatMessage", request)) as Awaited<
-        ReturnType<NonNullable<CoachEngine["removeQueuedChatMessage"]>>
       >;
     },
     async resumeChatQueue(request, onEvent) {
@@ -423,29 +413,6 @@ export async function launchDesktopFixture(input: {
         onEvent,
         40,
       )) as Awaited<ReturnType<NonNullable<CoachEngine["resumeChatQueue"]>>>;
-    },
-    async runQueuedCommand(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "runQueuedCommand",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<NonNullable<CoachEngine["runQueuedCommand"]>>>;
-    },
-    async retryQueuedTurn(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "retryQueuedTurn",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<NonNullable<CoachEngine["retryQueuedTurn"]>>>;
-    },
-    async discardQueuedTurn(request) {
-      return finalFrame(await invoke("discardQueuedTurn", request)) as Awaited<
-        ReturnType<NonNullable<CoachEngine["discardQueuedTurn"]>>
-      >;
     },
     async getCoachDecision(request) {
       return finalFrame(await invoke("getCoachDecision", request)) as Awaited<

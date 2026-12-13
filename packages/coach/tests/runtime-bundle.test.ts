@@ -33,8 +33,6 @@ function fakeBundle(name: string, hold: Promise<void>): RuntimeBundle {
       stopChat: async () => ({ stopped: true, from: name }),
       getChatQueue: async () => ({ schemaVersion: 1, revision: 0, items: [], from: name }),
       resumeChatQueue: () => held({ from: name }),
-      runQueuedCommand: () => held({ from: name }),
-      retryQueuedTurn: () => held({ from: name }),
       answerCoachDecision: () => held({ from: name }),
       resumeCoachDecision: () => held({ from: name }),
       hasSession: () => held({ hasSession: name === "old" }),
@@ -47,8 +45,6 @@ function fakeBundle(name: string, hold: Promise<void>): RuntimeBundle {
 const TURNS: readonly [string, (runtime: Runtime) => Promise<unknown>][] = [
   ["chat", (runtime) => runtime.engine.chat({ chatId: "desktop", message: "Plan my week." })],
   ["resumeChatQueue", (runtime) => runtime.engine.resumeChatQueue!({ chatId: "desktop" } as never)],
-  ["runQueuedCommand", (runtime) => runtime.engine.runQueuedCommand!({} as never)],
-  ["retryQueuedTurn", (runtime) => runtime.engine.retryQueuedTurn!({} as never)],
   ["answerCoachDecision", (runtime) => runtime.engine.answerCoachDecision({} as never)],
   ["resumeCoachDecision", (runtime) => runtime.engine.resumeCoachDecision({} as never)],
   [

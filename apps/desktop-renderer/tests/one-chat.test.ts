@@ -74,6 +74,16 @@ describe("one Chat (D-015, C-006)", () => {
     expect(OLD_REQUESTS.filter((name) => methods.includes(name))).toEqual([]);
   });
 
+  it("the coach engine keeps only the queue requests the new Chat sender uses", () => {
+    const kept = new Set(["getChatQueue", "resumeChatQueue"]);
+    const gone = OLD_REQUESTS.filter((name) => !kept.has(name));
+    expect(
+      filesNaming(new RegExp(`\\b(${gone.join("|")})\\b`, "u"), [
+        "packages/coach-contract/src/engine.ts",
+      ]),
+    ).toEqual([]);
+  });
+
   it("the window calls no old queue, question or search request", () => {
     const old = [...OLD_REQUESTS, "CoachDecision", "searchTimeline", "listTimelineDays"];
     expect(filesNaming(new RegExp(`\\b(${old.join("|")})\\b`, "u"), WINDOW_CODE)).toEqual([]);

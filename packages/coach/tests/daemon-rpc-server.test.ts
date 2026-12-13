@@ -772,32 +772,12 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           calls.push(`resumeCoachDecision:${chatId}`);
           return { decision: { ...completedDecision, chatId }, resumed: true };
         },
-        enqueueChatMessage: async ({ chatId }) => {
-          calls.push(`enqueueChatMessage:${chatId}`);
-          return { schemaVersion: 1, revision: 1, items: [] };
-        },
         getChatQueue: async ({ chatId }) => {
           calls.push(`getChatQueue:${chatId}`);
           return { schemaVersion: 1, revision: 1, items: [] };
         },
-        removeQueuedChatMessage: async ({ chatId }) => {
-          calls.push(`removeQueuedChatMessage:${chatId}`);
-          return { schemaVersion: 1, revision: 2, items: [] };
-        },
         resumeChatQueue: async ({ chatId }) => {
           calls.push(`resumeChatQueue:${chatId}`);
-          return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
-        },
-        runQueuedCommand: async ({ chatId }) => {
-          calls.push(`runQueuedCommand:${chatId}`);
-          return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
-        },
-        discardQueuedTurn: async ({ chatId, claimId }) => {
-          calls.push(`discardQueuedTurn:${chatId}:${claimId}`);
-          return { schemaVersion: 1, revision: 3, items: [] };
-        },
-        retryQueuedTurn: async ({ chatId }) => {
-          calls.push(`retryQueuedTurn:${chatId}`);
           return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
         },
         getAthleteState: async () => {

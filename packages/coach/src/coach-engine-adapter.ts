@@ -7,7 +7,6 @@ import {
   ChatRequestSchema,
   ChatQueueRunResultSchema,
   ChatQueueSnapshotSchema,
-  EnqueueChatMessageRequestSchema,
   GetChatQueueRequestSchema,
   ChatResponseSchema,
   GetCoachDecisionRpcParamsSchema,
@@ -18,11 +17,7 @@ import {
   ResetSessionResponseSchema,
   ResumeCoachDecisionRpcParamsSchema,
   ResumeCoachDecisionRpcResultSchema,
-  RemoveQueuedChatMessageRequestSchema,
   ResumeChatQueueRequestSchema,
-  RetryQueuedTurnRequestSchema,
-  DiscardQueuedTurnRequestSchema,
-  RunQueuedCommandRequestSchema,
   SkipCoachDecisionRpcParamsSchema,
   SkipCoachDecisionRpcResultSchema,
   StopChatRequestSchema,
@@ -152,13 +147,6 @@ export function createCoachEngineAdapter(input: CoachEngineAdapterInput): CoachE
     GetCoachDecisionRpcResultSchema.parse(
       await input.backend.getCoachDecision({ chatId, decisionId }),
     ).decision;
-  const queueBackend = <K extends "resumeChatQueue" | "runQueuedCommand" | "retryQueuedTurn">(
-    name: K,
-  ): NonNullable<CoachEngine[K]> => {
-    const operation = input.backend[name];
-    if (operation === undefined) throw new Error("Durable chat queue is unavailable.");
-    return operation.bind(input.backend) as NonNullable<CoachEngine[K]>;
-  };
   const unchangedQueue = async (chatId: string): Promise<ChatQueueSnapshot> => {
     const getChatQueue = input.backend.getChatQueue;
     if (getChatQueue === undefined) throw new Error("Durable chat queue is unavailable.");
@@ -217,48 +205,17 @@ export function createCoachEngineAdapter(input: CoachEngineAdapterInput): CoachE
         await input.backend.stopChat?.(parsed).then((value) => value ?? { stopped: false }),
       );
     },
-    async enqueueChatMessage(request) {
-      const parsed = EnqueueChatMessageRequestSchema.parse(request);
-      if (input.backend.enqueueChatMessage === undefined)
-        throw new Error("Durable chat queue is unavailable.");
-      return ChatQueueSnapshotSchema.parse(await input.backend.enqueueChatMessage(parsed));
-    },
     async getChatQueue(request) {
       const parsed = GetChatQueueRequestSchema.parse(request);
       return unchangedQueue(parsed.chatId);
     },
-    async removeQueuedChatMessage(request) {
-      const parsed = RemoveQueuedChatMessageRequestSchema.parse(request);
-      if (input.backend.removeQueuedChatMessage === undefined)
-        throw new Error("Durable chat queue is unavailable.");
-      return ChatQueueSnapshotSchema.parse(await input.backend.removeQueuedChatMessage(parsed));
-    },
     async resumeChatQueue(request, onEvent) {
       const parsed = ResumeChatQueueRequestSchema.parse(request);
-      const resume = queueBackend("resumeChatQueue");
+      const resume = input.backend.resumeChatQueue;
+      if (resume === undefined) throw new Error("Durable chat queue is unavailable.");
       const refused = await refusal(parsed.chatId);
       if (refused !== undefined) return refuseQueue(parsed.chatId, refused);
-      return queueStream((emit) => resume(parsed, emit), onEvent);
-    },
-    async runQueuedCommand(request, onEvent) {
-      const parsed = RunQueuedCommandRequestSchema.parse(request);
-      const run = queueBackend("runQueuedCommand");
-      const refused = await refusal(parsed.chatId);
-      if (refused !== undefined) return refuseQueue(parsed.chatId, refused);
-      return queueStream((emit) => run(parsed, emit), onEvent);
-    },
-    async retryQueuedTurn(request, onEvent) {
-      const parsed = RetryQueuedTurnRequestSchema.parse(request);
-      const retry = queueBackend("retryQueuedTurn");
-      const refused = await refusal(parsed.chatId);
-      if (refused !== undefined) return refuseQueue(parsed.chatId, refused);
-      return queueStream((emit) => retry(parsed, emit), onEvent);
-    },
-    async discardQueuedTurn(request) {
-      const parsed = DiscardQueuedTurnRequestSchema.parse(request);
-      const discard = input.backend.discardQueuedTurn;
-      if (discard === undefined) throw new Error("Durable chat queue is unavailable.");
-      return ChatQueueSnapshotSchema.parse(await discard.call(input.backend, parsed));
+      return queueStream((emit) => resume.call(input.backend, parsed, emit), onEvent);
     },
     async resetSession(request) {
       const parsed = ResetSessionRequestSchema.parse(request);
