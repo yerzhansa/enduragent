@@ -192,6 +192,7 @@ const unansweredWriteSchema = z.strictObject({
   days: z.array(dateSchema).min(1),
   atMs: z.number(),
   externalId: z.string().optional(),
+  shownIn: z.string().optional(),
 });
 export type UnansweredWrite = z.infer<typeof unansweredWriteSchema>;
 export const recordSchema = z.strictObject({

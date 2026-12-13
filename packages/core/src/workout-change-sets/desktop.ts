@@ -25,7 +25,6 @@ import type {
   Payload,
   Record,
   RecordInput,
-  Snapshot,
 } from "./record.js";
 import { contextFor, createPreparation, dayOf } from "./service.js";
 import { DESKTOP_CHAT_ID, openDesktopStore } from "./store.js";
@@ -314,13 +313,14 @@ export async function openDesktopWorkoutSet(
     }));
   }
 
-  async function newOnDays(client: CalendarClient, payload: Payload): Promise<Snapshot[]> {
+  async function newOnDays(client: CalendarClient, payload: Payload) {
     const { pending, finished, context, daysRead = [] } = payload;
     const known = new Set([
       ...[...context, ...finished].map(({ eventId }) => eventId),
       ...pending.map((change) => (change.kind === "add" ? null : change.reviewed.eventId)),
     ]);
-    const late = unansweredOn(current(), pending);
+    const record = current();
+    const late = unansweredOn(record, pending).filter(({ shownIn }) => shownIn !== record?.setId);
     const lateIds = new Set(late.flatMap(({ externalId }) => externalId ?? []));
     const compared = pending.map(dayOf).filter((day) => daysRead.includes(day));
     const days = [...new Set([...compared, ...late.flatMap((write) => write.days)])];
@@ -330,16 +330,19 @@ export async function openDesktopWorkoutSet(
           category === "WORKOUT" &&
           (lateIds.has(externalId ?? "") || (compared.includes(day) && !known.has(id))),
       );
-    return (await Promise.all(days.map(read))).flat().map(snapshot);
+    const found = (await Promise.all(days.map(read))).flat();
+    const shown = new Set(found.flatMap(({ externalId }) => externalId ?? []));
+    return { added: found.map(snapshot), shown: [...lateIds].filter((id) => shown.has(id)) };
   }
 
-  async function forgetUnanswered(pending: readonly Change[]): Promise<void> {
-    if (unansweredOn(current(), pending).length === 0) return;
-    await update((record) => {
-      const settled = unansweredOn(record, pending);
-      const unanswered = record.unanswered?.filter((write) => !settled.includes(write));
-      return { ...record, unanswered };
-    });
+  async function markShown(externalIds: readonly string[]): Promise<void> {
+    if (externalIds.length === 0) return;
+    await update((record) => ({
+      ...record,
+      unanswered: record.unanswered?.map((write) =>
+        externalIds.includes(write.externalId ?? "") ? { ...write, shownIn: record.setId } : write,
+      ),
+    }));
   }
 
   async function reviewed(client: CalendarClient, payload: Payload): Promise<Payload | null> {
@@ -373,11 +376,8 @@ export async function openDesktopWorkoutSet(
       await reviewAgain(next, { note: "changed" });
       return null;
     }
-    const added = await newOnDays(client, next);
-    if (added.length === 0) {
-      await forgetUnanswered(pending);
-      return next;
-    }
+    const { added, shown } = await newOnDays(client, next);
+    if (added.length === 0) return next;
     await reviewAgain(
       { ...next, context: [...next.context, ...added] },
       {
@@ -389,7 +389,7 @@ export async function openDesktopWorkoutSet(
         })),
       },
     );
-    await forgetUnanswered(pending);
+    await markShown(shown);
     return null;
   }
 

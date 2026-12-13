@@ -484,6 +484,27 @@ describe("a write that intervals.icu may still get", () => {
       expect(await chat.plannedLook()).toMatchObject(LATE_IS_THERE);
     });
 
+    it.each(["Cancel", "Delete history"])(
+      "a card that showed the late workout and was closed by %s does not let the next card write it again",
+      async (close) => {
+        await dismissed();
+        await ask();
+        expect(await chat.press("send")).toEqual(WAITING);
+        chat.calendar.deliverLateWrites();
+        expect(await chat.plannedLook()).toMatchObject(LATE_IS_THERE);
+        if (close === "Cancel") expect(await chat.press("cancel")).toBe("decided");
+        else {
+          await chat.set().posted(chat.view().setId, chat.now.ms, null);
+          await chat.set().closePostedBefore(Number.MAX_SAFE_INTEGER);
+        }
+        await ask();
+        expect(await chat.press("send")).toMatchObject(LATE_IS_THERE);
+        expect(chat.calendar.tried).toHaveLength(1);
+        expect(await chat.press("send")).toBe("decided");
+        expect(chat.calendar.events()).toHaveLength(2);
+      },
+    );
+
     it("waits also for the rest of a set that had its own lost answer", async () => {
       await dismissed("never-arrives");
       const turnId = "turn-two";
