@@ -3,7 +3,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, ChatTurn, MessageContent } from "@enduragent/ui";
 import { Clock, LoaderCircle } from "lucide-react";
 import { memo, useMemo, type ReactElement } from "react";
-import { coachMarkdown } from "../../coach-chat/markdown";
+import { coachMarkdown, withoutUnfinishedBlock } from "../../coach-chat/markdown";
 import { waitingMessages } from "../../coach-chat/state";
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
@@ -119,7 +119,8 @@ export function RunningTurn(): ReactElement | null {
   const { say } = usePhrasebook();
   const reply = useEnduragentStore((state) => state.coachChat.state?.reply ?? null);
   if (reply === null) return null;
-  const { messages, text, activity, stopError } = reply;
+  const { messages, activity, stopError } = reply;
+  const text = withoutUnfinishedBlock(reply.text);
   const doing = activity === "reading-data" ? "readingData" : "thinking";
   return (
     <>

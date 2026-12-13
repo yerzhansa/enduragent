@@ -18,6 +18,7 @@ const HEADING = /^ {0,3}(#{1,6})[ \t]+(.+)$/u;
 const UNORDERED_ITEM = /^ {0,3}[-+*][ \t]+(.+)$/u;
 const ORDERED_ITEM = /^ {0,3}(\d+)[.)][ \t]+(.+)$/u;
 const TABLE_SEPARATOR = /^:?-{3,}:?$/u;
+const BLOCK_WITHOUT_TEXT = /(?:^|\n) {0,3}(?:#{1,6}|[-+*]|\d{1,9}[.)])[ \t]*$/u;
 
 class Budget {
   constructor(
@@ -363,6 +364,10 @@ function blocks(budget: Budget, source: string): ReactNode[] {
     result.push(element(budget, "p", inline(budget, [line, ...more].join("\n"))));
   }
   return result;
+}
+
+export function withoutUnfinishedBlock(text: string): string {
+  return text.replace(BLOCK_WITHOUT_TEXT, "");
 }
 
 export function coachMarkdown(source: string, limits = MARKDOWN_LIMITS): ReactNode {

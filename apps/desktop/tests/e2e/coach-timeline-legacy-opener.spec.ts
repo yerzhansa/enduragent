@@ -12,6 +12,7 @@ const REPLY = "Keep today easy then.";
 
 const test = realCoachAppTest({
   timezone: "Europe/Madrid",
+  newChat: true,
   reply: () => "null",
   prepareHome: async (athleteHome) => {
     await seedThreeConversations(athleteHome);
@@ -42,7 +43,7 @@ test("a moved reply that opened a fresh session shows without the old opener", a
 
   await app.onboard();
 
-  const reply = conversation.locator("[data-message-id]").filter({ hasText: REPLY });
+  const reply = conversation.getByRole("article").filter({ hasText: REPLY });
   await expect(reply).toBeVisible({ timeout: 30_000 });
   await reply.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("legacy-opener.png") });

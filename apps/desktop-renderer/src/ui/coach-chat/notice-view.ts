@@ -91,8 +91,11 @@ function stoppedView(reason: StoppedReply["reason"], names: NoticeNames): Notice
     case "provider-down":
       return { text: msg("coachChat.notice.providerDown"), danger: true, buttons };
     case "subscription-signed-out": {
-      const provider = names.provider(names.activeProvider ?? "");
-      const text = msg("coachChat.notice.signInEnded", { provider });
+      const { activeProvider, provider } = names;
+      const text =
+        activeProvider === null
+          ? msg("coachChat.notice.failed")
+          : msg("coachChat.notice.signInEnded", { provider: provider(activeProvider) });
       return { text, danger: true, buttons: ["signInAgain", ...buttons] };
     }
     case "openrouter-free-data-policy":

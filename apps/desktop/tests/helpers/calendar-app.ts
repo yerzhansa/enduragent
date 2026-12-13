@@ -49,6 +49,17 @@ export function rideKey(index: number): string {
   return String(index).padStart(2, "0").repeat(32);
 }
 
+export async function showPlan(backend: PlanCreationBackend, feed: NewChatFeed): Promise<void> {
+  const { active, calendarConnected, changesPaused, creation, changes } = await backend.library();
+  if (active === null) throw new TypeError("No Plan is active");
+  const { supportingEventCandidates: _candidates, ...plan } = active;
+  const pending = changes.filter(({ status }) => status === "pending");
+  feed.show({
+    plan: { calendarConnected, changesPaused, creation, active: plan, pending, decided: [] },
+    planPlaces: pending.map(({ changeId }) => ({ changeId, afterSeq: null })),
+  });
+}
+
 export async function launch(
   playwright: Playwright,
   prepare: (

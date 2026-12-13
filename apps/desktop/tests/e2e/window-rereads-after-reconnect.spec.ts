@@ -5,6 +5,8 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 import { TRAINING_CURRENT_ATHLETE_STATE } from "../helpers/training-current-athlete-state.js";
 
 const TOKEN = "w".repeat(43);
@@ -234,6 +236,7 @@ const test = base.extend<{ desktop: Desktop }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
+        newChat: createNewChatFeed(),
         token: TOKEN,
         width: 1180,
         height: 820,
@@ -290,7 +293,7 @@ test("after the window's connection drops during a sync, the sidebar catches up 
 }, testInfo) => {
   const { page, coach } = desktop;
   const chip = page.locator("[data-sync-chip]");
-  await expect(page.locator("textarea#message")).toBeEnabled({ timeout: 15_000 });
+  await expect(newChatPage(page).log).toContainText("Try asking", { timeout: 15_000 });
   await page.evaluate(recordSyncDetails);
 
   await page.locator("button.sync-chip").click();

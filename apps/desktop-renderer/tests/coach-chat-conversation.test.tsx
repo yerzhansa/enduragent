@@ -210,4 +210,17 @@ describe("the window", () => {
     expect(screen.getByText("All").tagName).toBe("STRONG");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Retry" }).disabled).toBe(false);
   });
+
+  it("a list marker with no text yet does not show in a running reply", async () => {
+    await show({ reply: { ...REPLY, text: "- Coffee stop\n-" } });
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("list").parentElement?.textContent).toBe("Coffee stop");
+    await show({ reply: { ...REPLY, text: "-" } });
+    expect(screen.getByRole("log").textContent).toContain("Coach is replying…");
+  });
+
+  it("an ended sign-in with a provider that is not read yet shows no sentence with a gap", async () => {
+    await show({ stopped: { ...STOPPED, reason: "subscription-signed-out" } });
+    expect(screen.getByText("The coach couldn’t respond.")).toBeTruthy();
+  });
 });

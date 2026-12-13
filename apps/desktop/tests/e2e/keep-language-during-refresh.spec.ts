@@ -5,6 +5,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { TRAINING_CURRENT_ATHLETE_STATE } from "../helpers/training-current-athlete-state.js";
 
@@ -183,6 +184,7 @@ const test = base.extend<{ desktop: Desktop }>({
     try {
       fixture = await launchDesktopFixture({
         script: coach.script,
+        newChat: createNewChatFeed(),
         token: TOKEN,
         width: 1180,
         height: 820,
