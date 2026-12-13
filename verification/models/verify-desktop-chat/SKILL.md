@@ -56,7 +56,7 @@ Each row names the property and the rules that were taken out to show that it ca
 | `AnswerHadSeenTheQuestion` | A message is the answer only if this question was on the screen, not none and not an older one | FR-022, edge case | `answer-names-the-question`, `answer-names-which-question` |
 | `OneAnswer` | A question has one answer and one reply | FR-021, FR-022, edge case | `first-answer-counts` |
 | `OneCardPerTurn` | Retry makes no second card or question | Edge case | `one-card-per-turn` |
-| `TurnKeepsItsCards` | A turn that stops, is refused or loses one message stays the same turn, so it knows the cards that it made | Edge case | `remove-keeps-the-turn` |
+| `TurnKeepsItsCards` | A turn that stops, is refused or loses one message stays the same turn, so it knows the cards that it made | Edge case | `remove-keeps-the-turn`, `retried-turn-goes-first` |
 | `CheckLivesInsideTheReply` | Stop ends the Plan Change check, and no card comes later | FR-017, edge case | `stop-ends-the-check` |
 | `PlanChangeWaitsForTheAthlete` | A waiting Plan Change ends only with a press, or when a sync finds another Plan | FR-018, FR-037 | `delete-keeps-plan-change` |
 | `OnlyAPressApplies` | The Coach never applies a Plan Change itself | FR-018 | `only-a-press-applies` |
@@ -69,7 +69,7 @@ Each row names the property and the rules that were taken out to show that it ca
 | `NoDuplicateWrite` | No workout is written twice | FR-012, SC-002 | `probe-before-writing-again`, `look-checks-the-account` |
 | `SentIsTrue` | The card never says sent for a workout that is not there | FR-014 | `sent-needs-an-answer` |
 | `NotSentIsTrue` | Neither a card nor its result says "not sent" for a workout that is there. When the app does not know, it says so. | FR-014 | `dismiss-looks-first` |
-| `CardWaitsForTheAthlete` | A new request closes a waiting card only when its day passed, or when nothing of it went to the other account | FR-013, edge cases | `request-keeps-the-card` |
+| `CardWaitsForTheAthlete` | A new request closes a waiting card only when the card is expired and nothing of it was sent or is unknown | FR-013, edge cases | `request-keeps-the-card` |
 | `ExpiredIsNeverSent` | A card for a passed day or another account never starts to send | FR-030, edge cases | `expired-is-never-sent` |
 | `OnlyTheRightAccount` | Every write goes to the account that the card had before the write. This holds when the account changes between two writes, and when it changes while the card has no account. | Edge case, US 2.9 | `each-write-checks-the-account`, `send-takes-the-account` |
 | `NoDeadEndCard` | Every open card can be closed | FR-014 | `unsure-can-close` |
