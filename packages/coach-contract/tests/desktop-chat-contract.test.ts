@@ -64,6 +64,7 @@ const WORKOUT: WorkoutCardView = {
           },
         ],
       },
+      sport: "cycling",
       mismatch: { askedSeconds: 3_000, stepsSeconds: 5_400 },
       delivery: "not-tried",
     },

@@ -207,6 +207,7 @@ export interface WorkoutCardView {
 export interface WorkoutCardItem {
   readonly id: string;
   readonly change: "create" | "change" | "delete";                     // B24
+  readonly sport: "cycling" | "strength" | null;                       // the type that Send gives a new workout. null: Send leaves the type alone
   readonly before: WorkoutFacts | null;
   readonly after: WorkoutFacts | null;
   readonly mismatch: { readonly askedSeconds: number; readonly stepsSeconds: number } | null; // FR-011
@@ -216,7 +217,7 @@ export interface WorkoutCardItem {
 /** refused: intervals.icu said no. unreachable: no network or no answer before the write. unknown: the answer of the write was lost. */
 export type WorkoutDelivery = "not-tried" | "sent" | "refused" | "not-connected" | "unreachable" | "unknown";
 
-/** Everything that Send writes, except the tag and the ids that the app adds. */
+/** With `sport`, everything that Send writes, except the tag and the ids that the app adds. */
 export interface WorkoutFacts {
   readonly name: string;
   readonly date: string;
@@ -571,8 +572,8 @@ stateDiagram-v2
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
 7. `expired` is not saved. The card view computes it from the day and the account each time, so a revision that is rolled back after midnight is also expired. Send checks the same thing again. The feed sends the card again at midnight and after an account change. A set that is being sent finishes.
-8. Closing a card never hides what was sent. **Dismiss** on an unsure card looks once in the calendar before it closes. A workout that is there is saved as sent, and one that is not there as not sent. With no answer, or with another account connected, it is saved as unknown, never as "not sent". A new request for a workout closes an expired card in the same way and then makes the new one, if the day passed, or if the account changed and nothing was sent. If something was sent, or an answer was lost, and the account changed, the request closes nothing: the athlete must press **Dismiss** first. If the reply is then stopped, the old card stays closed. If something was sent, or is unknown, the first try of the Coach closes nothing yet. It only tells the Coach what was sent, so that the same workout is not prepared again, and the next try closes the card. When the Coach reads the waiting set first, it learns the same thing there.
-9. The card shows everything that Send writes. It reads the steps that the Coach made, with their names, and not the text that is made from them. For a workout that is already in intervals.icu it reads the saved steps, and then the text. When the text says more than the steps, such as a note or a heart rate, the card also gets the text. The card cannot show a platform workout document, so in Chat the tool refuses one and asks for steps.
+8. Closing a card never hides what was sent. **Dismiss** on an unsure card looks once in the calendar before it closes. A workout that is there is saved as sent. One that is not there is saved as unknown, because the write can still arrive. One that the app cannot look up, with no answer or with another account connected, is also saved as unknown, never as "not sent". If anything on a card was sent or is unknown, a new request for a workout closes nothing: the athlete must press **Dismiss** first, also when the day passed. If nothing was, a new request closes an expired card and then makes the new one, when a day passed or the account changed. If the reply is then stopped, the old card stays closed. A card with a workout that was deleted, or that is not the Coach's any more, also waits for **Dismiss**.
+9. The card shows everything that Send writes. It reads the steps that the Coach made, with their names, and not the text that is made from them. For a workout that is already in intervals.icu it reads the saved steps, and then the text. When the text says more than the steps, such as a note or a heart rate, the card also gets the text. A ramp with no name that starts a workout gets the intent `warmup`, so the card calls it "Warm-up". The card cannot show a platform workout document, so Chat's tool takes new steps only as authored steps.
 
 **Retry of a workout request.** Today `rollback()` in `service.ts` puts the turn id in `settledTurns` after Stop, a failure or a quit, and `prepare` then refuses that turn id for ever. Retry keeps the turn id, so for `desktop` the service looks at two things, in this order:
 
@@ -801,9 +802,9 @@ Files over 800 lines are frozen at their size in `tools/code-quality-baseline.js
 
 **SPEC_CONFLICT**: none. The one conflict, the outbox against C-004, is solved: C-004 now names it as its exception.
 
-**DESIGN_DELTA**: the boards have no text for these, so part K must get one for each: a workout of a set that was not sent because there was no answer or no connection (3d has only "refused"), a workout that was deleted in intervals.icu, the line of a closed card with a workout that may have been sent, and the training load and the text of a workout.
+**DESIGN_DELTA**: no board shows the type of a new workout, a ride or strength. Part K must get a text for it.
 
-The boards now answer the five that this file had before:
+The boards now answer the gaps that this file had before:
 
 | Gap | Answer |
 | --- | --- |
@@ -812,6 +813,8 @@ The boards now answer the five that this file had before:
 | One failure, `model_unavailable`, with two texts | B12 has one text: "The chosen model isn't available." |
 | When an **Undo** counts | B13 counts it only while it waits for approval |
 | A set that was sent in part when another account is connected, or when the day of the rest passed | B25 has both, with only **Dismiss** |
+| Why a workout was not sent, a workout that was deleted in intervals.icu, and the line of a closed card with a workout that may have been sent | B27 |
+| The training load and the text of a workout | B26 |
 
 ## 11. Build parts
 

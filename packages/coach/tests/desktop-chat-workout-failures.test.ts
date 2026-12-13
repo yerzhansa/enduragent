@@ -132,7 +132,7 @@ describe("a workout is never written without a press, never twice, and never to 
 
   it.each([
     ["is there", "lose-the-answer", true, "workout-sent", true],
-    ["is not there", "never-arrives", true, "workout-canceled", false],
+    ["is not there, so it can still arrive", "never-arrives", true, "workout-canceled", "unknown"],
     ["cannot be looked up", "lose-the-answer", false, "workout-canceled", "unknown"],
   ] as const)(
     "Dismiss on an unsure card looks once, writes nothing, and saves what it knows: the workout %s",

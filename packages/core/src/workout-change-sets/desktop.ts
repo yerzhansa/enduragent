@@ -16,7 +16,16 @@ import {
 } from "./calendar.js";
 import { WorkoutChangeError } from "./error.js";
 import { rollback } from "./execute.js";
-import type { CardNote, Change, DecidedSet, Notice, Payload, Record, Snapshot } from "./record.js";
+import type {
+  CardNote,
+  Change,
+  DecidedSet,
+  Notice,
+  Payload,
+  Record,
+  RecordInput,
+  Snapshot,
+} from "./record.js";
 import { contextFor, createPreparation, dayOf } from "./service.js";
 import { DESKTOP_CHAT_ID, openDesktopStore } from "./store.js";
 
@@ -73,6 +82,7 @@ type Link =
   | { readonly kind: "open"; readonly client: CalendarClient; readonly account: string }
   | { readonly kind: "not-connected" | "unreachable" | "other-account" };
 type State = Record["state"];
+type StateInput = RecordInput["state"];
 type Expiry = Extract<WorkoutCardView["state"], { kind: "expired" }>["cause"];
 
 const FITTING: { readonly [kind in "ready" | "partial" | "unsure" | "expired"]: WorkoutPress[] } = {
@@ -92,6 +102,8 @@ const STILL_SENDING =
   "The waiting workout card is busy with intervals.icu. Ask the athlete to wait until it is done.";
 const CLOSE_FIRST =
   "The athlete must press Dismiss on the waiting workout card before you can prepare this. Tell them so.";
+const NEW_SET_CLOSES =
+  "The waiting workout card can no longer be sent, and nothing of it was sent. Prepare a new complete set, which closes it.";
 
 function openChanges(state: State): readonly Change[] {
   if (!("context" in state)) return [];
@@ -119,25 +131,6 @@ function cardWorkouts(state: State): CardWorkout[] {
   ];
 }
 
-function closedText(state: State): string {
-  const workouts = cardWorkouts(state);
-  const list = (fits: (delivery: WorkoutDelivery) => boolean) =>
-    workouts
-      .filter(({ delivery }) => fits(delivery))
-      .map(({ change }) => `${nameOf(change)} (${dayOf(change)})`)
-      .join(", ") || "nothing";
-  const notSent = list((delivery) => delivery !== "sent" && delivery !== "unknown");
-  const unknown = workouts.some(({ delivery }) => delivery === "unknown")
-    ? ` Unknown, look in the calendar first: ${list((delivery) => delivery === "unknown")}.`
-    : "";
-  return `The waiting workout card can no longer be sent. Sent: ${list((delivery) => delivery === "sent")}. Not sent: ${notSent}.${unknown} Do not prepare a sent workout again. A new complete set closes this card.`;
-}
-
-const nameOf = (change: Change) =>
-  (change.kind === "add" ? change.prepared : change.reviewed).name ?? "a workout";
-
-const mayBeSent = (state: State) => state.finished.length > 0 || state.kind === "uncertain";
-
 const attemptKey = (request: { readonly turnId: string; readonly attemptId?: string }) =>
   `${request.turnId} ${request.attemptId ?? ""}`;
 
@@ -150,7 +143,6 @@ export async function openDesktopWorkoutSet(
   const store = await openDesktopStore(input.dataDir);
   const seen: { account?: string; answered: boolean } = { answered: false };
   let busy: "sending" | "checking" | undefined;
-  let toldAboutSet: string | undefined;
   let decisions: Promise<unknown> = Promise.resolve();
   let saves: Promise<unknown> = Promise.resolve();
 
@@ -163,19 +155,17 @@ export async function openDesktopWorkoutSet(
     return next;
   }
 
-  function update(change: (record: Record) => Record): Promise<Record> {
+  function update(change: (record: Record) => RecordInput): Promise<void> {
     const next = saves.then(async () => {
       const record = current();
       if (record === undefined) throw new Error("No workout set is open.");
-      const saved = change(record);
-      await store.save(saved);
+      await store.save(change(record));
       input.changed();
-      return saved;
     });
     saves = next.catch((error: unknown) => error);
     return next;
   }
-  const saveState = (state: State) => update((record) => ({ ...record, state }));
+  const saveState = (state: StateInput) => update((record) => ({ ...record, state }));
 
   async function connect(record: Record | undefined): Promise<Link> {
     const client = input.client();
@@ -254,15 +244,12 @@ export async function openDesktopWorkoutSet(
         ...state,
         kind: "uncertain",
         notice: { kind: "recoveredUncertain" },
-        delivery: null,
-        tokenDigest: null,
       });
     else if (state.kind === "preflighting")
       await saveState({
         ...state,
         kind: "retry-ready",
         notice: { kind: "recoveredStopped" },
-        delivery: randomUUID(),
       });
   }
 
@@ -276,7 +263,7 @@ export async function openDesktopWorkoutSet(
 
   async function fail(
     kind: "partial" | "uncertain" | "blocked",
-    state: Extract<State, { kind: "retry-ready" | "uncertain" | "blocked" }>,
+    state: Extract<StateInput, { kind: "retry-ready" | "uncertain" | "blocked" }>,
   ): Promise<void> {
     await saveState(state);
     input.record({ name: "workout_review_failed", properties: { kind } });
@@ -286,7 +273,6 @@ export async function openDesktopWorkoutSet(
     const ready = {
       ...payload,
       notice: { kind: "none" } as const,
-      delivery: randomUUID(),
       ...(reason === "other-account" ? {} : { card: { note: reason } }),
     };
     if (payload.finished.length > 0) return fail("partial", { kind: "retry-ready", ...ready });
@@ -301,7 +287,6 @@ export async function openDesktopWorkoutSet(
         kind: "review-ready",
         ...payload,
         notice: { kind: "none" },
-        delivery: randomUUID(),
         card,
       },
     }));
@@ -384,8 +369,6 @@ export async function openDesktopWorkoutSet(
         kind: "uncertain",
         ...attempt,
         notice,
-        delivery: null,
-        tokenDigest: null,
       });
       return null;
     }
@@ -395,7 +378,6 @@ export async function openDesktopWorkoutSet(
         kind: "retry-ready",
         ...payload,
         notice,
-        delivery: randomUUID(),
       });
       return null;
     }
@@ -420,8 +402,6 @@ export async function openDesktopWorkoutSet(
         kind: "blocked",
         ...asReviewed,
         notice: { kind: "blocked", reason: error.reason },
-        delivery: null,
-        tokenDigest: null,
       });
     }
     while (payload !== null) {
@@ -456,11 +436,10 @@ export async function openDesktopWorkoutSet(
       kind: "retry-ready",
       ...payload,
       notice: { kind: "recoveredObserved" },
-      delivery: randomUUID(),
     });
   }
 
-  async function lookAtStart(): Promise<void> {
+  async function settleFound(): Promise<void> {
     const looked = await lookForLost();
     if (looked?.kind === "found") await saveLooked(looked.payload);
   }
@@ -474,11 +453,6 @@ export async function openDesktopWorkoutSet(
     if (payload.pending.length === 0) return complete(payload.finished);
     await saveState({ kind: "preflighting", ...payload });
     return sendAll(payload);
-  }
-
-  async function settleLost(): Promise<void> {
-    const looked = await lookForLost();
-    if (looked !== null && looked.kind !== "unknown") await saveLooked(looked.payload);
   }
 
   function start(doing: "sending" | "checking", work: () => Promise<void>): PressResult {
@@ -509,32 +483,22 @@ export async function openDesktopWorkoutSet(
     input.record({ name: "workout_review_canceled" });
   }
 
-  function givesWay({ state }: Record, cause: Expiry | undefined): boolean {
-    if (cause === "past" || hasPassedDay(state)) return true;
-    return cause === "account-changed" && !mayBeSent(state);
-  }
-
-  async function blocker(): Promise<{ text: string; gives: boolean } | undefined> {
-    if (busy !== undefined) return { text: STILL_SENDING, gives: false };
+  function whyWaiting(): string | undefined {
+    if (busy !== undefined) return STILL_SENDING;
     const shown = read()?.state;
-    const record = current();
-    if (record === undefined || shown === undefined) return undefined;
+    const state = current()?.state;
+    if (state === undefined || shown === undefined) return undefined;
     if (shown.kind === "ready" || shown.kind === "updating") return undefined;
-    if (!givesWay(record, shown.kind === "expired" ? shown.cause : undefined))
-      return { text: CLOSE_FIRST, gives: false };
-    await settleLost();
-    return { text: closedText(current()?.state ?? record.state), gives: true };
+    if (state.finished.length > 0 || state.kind === "uncertain") return CLOSE_FIRST;
+    const isOver =
+      shown.kind === "expired" && (shown.cause === "past" || shown.cause === "account-changed");
+    return isOver || hasPassedDay(state) ? NEW_SET_CLOSES : CLOSE_FIRST;
   }
 
   async function makeRoom(preparation: Preparation): Promise<string | undefined> {
     if (busy === undefined && read() !== null) await connect(current());
-    const found = await blocker();
-    const record = current();
-    if (found === undefined || record === undefined) return undefined;
-    if (!found.gives) return found.text;
-    const mustTell = mayBeSent(record.state) && toldAboutSet !== record.setId;
-    toldAboutSet = record.setId;
-    if (preparation.kind !== "complete" || mustTell) return found.text;
+    const reason = whyWaiting();
+    if (reason !== NEW_SET_CLOSES || preparation.kind !== "complete") return reason;
     await close();
     return undefined;
   }
@@ -559,11 +523,7 @@ export async function openDesktopWorkoutSet(
         serial,
         today,
         turnKey: attemptKey,
-        beforeRead: async (record) => {
-          const found = await blocker();
-          if (found?.gives === true) toldAboutSet = record?.setId;
-          return found?.text;
-        },
+        beforeRead: async () => whyWaiting(),
         beforePrepare: async ({ turnId, attemptId, preparation }) => {
           const key = attemptKey({ turnId, attemptId });
           const before = current();
@@ -625,7 +585,7 @@ export async function openDesktopWorkoutSet(
         if (state === undefined || !("context" in state)) return refused("gone");
         if (state.kind === "uncertain")
           return press === "dismiss"
-            ? start("checking", () => settleLost().then(close))
+            ? start("checking", () => settleFound().then(close))
             : start("sending", checkAndTryAgain);
         if (press === "cancel" || press === "dismiss") {
           await close();
@@ -648,7 +608,7 @@ export async function openDesktopWorkoutSet(
       if (link.kind !== "open" || !looksForLost) return;
       looksForLost = false;
       await serial(async () => {
-        if (busy === undefined) await lookAtStart();
+        if (busy === undefined) await settleFound();
       });
     },
 

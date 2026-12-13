@@ -478,14 +478,21 @@ describe("the workout card in the desktop Chat", () => {
       expect(chat.calendar.events(FIRST_ACCOUNT)).toEqual([]);
     });
 
-    it.each(["refuse", "lose-the-answer"] as const)(
-      "a new request does not close a card for another account that was sent in part or is unsure: %s",
-      async (fate) => {
+    it.each([
+      ["refuse", "another account"],
+      ["lose-the-answer", "another account"],
+      ["refuse", "a passed day"],
+      ["lose-the-answer", "a passed day"],
+    ] as const)(
+      "a new request closes nothing of a card that was sent in part or is unsure: %s, and then %s",
+      async (fate, then) => {
         await chat.reply("turn-1", [ride(), ride({ name: "Two", date: "1998-03-06" })]);
         chat.calendar.nextWrites(null, fate);
         await chat.press("send");
-        chat.calendar.now.account = SECOND_ACCOUNT;
-        expect(await chat.prepared("turn-2", complete(ride()))).toMatchObject({
+        if (then === "a passed day") chat.h.now.ms = Date.parse("1998-03-07T10:00:00.000Z");
+        else chat.calendar.now.account = SECOND_ACCOUNT;
+        const later = complete(ride({ date: "1998-03-20" }));
+        expect(await chat.prepared("turn-2", later)).toMatchObject({
           kind: "refused",
           message: expect.stringContaining("The athlete must press Dismiss"),
         });

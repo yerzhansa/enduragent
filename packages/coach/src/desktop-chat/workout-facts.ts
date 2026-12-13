@@ -144,7 +144,16 @@ function readWorkout(
     ? authoredSteps(reviewed.data)
     : (saved ?? written ?? stepsInText(text));
   const saysNoMore = written !== null && withoutIntent(written) === withoutIntent(steps);
-  return { steps, description: saysNoMore ? null : text || null };
+  const [first, ...rest] = steps;
+  const isWarmUp =
+    rest.length > 0 &&
+    first?.kind === "step" &&
+    first.label === null &&
+    first.target.kind === "ramp";
+  return {
+    steps: isWarmUp ? [{ ...first, intent: "warmup" }, ...rest] : steps,
+    description: saysNoMore ? null : text || null,
+  };
 }
 
 const singleSteps = (step: WorkoutStepView): SingleStep[] =>
@@ -201,6 +210,7 @@ export function cardItem(workout: CardWorkout): WorkoutCardItem {
   return {
     id: change.id,
     change: CHANGE[change.kind],
+    sport: change.kind === "add" ? change.prepared.sport : null,
     before: change.kind === "add" ? null : factsOf(change.reviewed),
     after,
     mismatch:

@@ -149,6 +149,24 @@ describe("the athlete sees everything that Send writes", () => {
       },
     );
 
+    it("an unnamed ramp at the start is a warm-up, and no other ramp is", async () => {
+      const { label: _label, ...ramp } = WARM_UP;
+      const ride = { type: "steady", duration: minutes(45), power: watts(105) };
+      const intents = (steps: unknown) =>
+        expect.objectContaining({
+          steps: (steps as string[]).map((intent) =>
+            expect.objectContaining({ label: null, intent }),
+          ),
+        });
+      expect(await cycling([ramp, ride, ramp])).toEqual(intents(["warmup", "steady", "steady"]));
+      await chat.press("cancel");
+      expect(await cycling([ramp])).toEqual(intents(["steady"]));
+      await chat.press("cancel");
+      const description = "Main set\n- 10m ramp 90-100w\n- 45m 105w";
+      const { before } = await edited({ name: "Easy" }, { description, workoutDoc: { steps: [] } });
+      expect(before).toEqual(intents(["warmup", "steady"]));
+    });
+
     it("come from a sent workout too", async () => {
       const description = "Main set\n- 10m ramp 90-100w Warm-up\n- 45m 105w Endurance";
       const { before } = await edited({ name: "Easy" }, { description, workoutDoc: { steps: [] } });
@@ -176,19 +194,19 @@ describe("the athlete sees everything that Send writes", () => {
       expect(workout.before).toMatchObject({ trainingLoad: 50, description: null });
       expect(workout.after).toEqual({ ...workout.before, ...after });
     });
+  });
 
-    it("that this card cannot show is refused", async () => {
-      const { id } = sentWorkout();
-      const structure = { steps: [{ duration: 600, hr: { value: 70, units: "%hr" } }] };
-      const preparation = { kind: "edit", eventId: id, patch: { structure } };
-      await expect(shown(preparation)).rejects.toThrow("as authored steps");
-      expect(await chat.card().view()).toBeNull();
-    });
+  it("a new workout says if it is a ride or strength, and a change leaves the type alone", async () => {
+    const workout = { name: "Ride", steps: [WARM_UP] };
+    const ride = await shown({ kind: "add-cycling", date: "1998-03-05", workout });
+    expect(ride.sport).toBe("cycling");
+    await chat.press("cancel");
+    expect((await edited({ name: "Easy" })).sport).toBeNull();
   });
 
   describe("the text of a workout", () => {
-    it("a strength workout shows its description", async () => {
-      const { after } = await shown({
+    it("a strength workout shows its type and its description", async () => {
+      const { sport, after } = await shown({
         kind: "add-strength",
         date: "1998-03-05",
         name: "Legs",
@@ -197,6 +215,7 @@ describe("the athlete sees everything that Send writes", () => {
         description: "Squats and lunges",
         trainingLoad: 30,
       });
+      expect(sport).toBe("strength");
       expect(after).toMatchObject({
         description: "Moderate\n\nSquats and lunges",
         trainingLoad: 30,

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 export const dateSchema = z.iso.date();
@@ -123,7 +124,7 @@ const payload = {
   daysRead: z.array(dateSchema).optional(),
   notice: noticeSchema,
 };
-const ready = { ...payload, delivery: z.string() };
+const ready = { ...payload, delivery: z.string().default(() => randomUUID()) };
 const cardNoteSchema = z.discriminatedUnion("note", [
   z.strictObject({ note: z.enum(["changed", "not-connected", "unreachable"]) }),
   z.strictObject({
@@ -231,6 +232,7 @@ export const recordSchema = z.strictObject({
   ]),
 });
 export type Record = z.infer<typeof recordSchema>;
+export type RecordInput = z.input<typeof recordSchema>;
 export type Payload = Pick<
   Extract<Record["state"], { kind: "review-ready" }>,
   "pending" | "finished" | "context" | "daysRead" | "notice"

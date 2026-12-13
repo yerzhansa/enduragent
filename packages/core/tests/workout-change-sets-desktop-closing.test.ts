@@ -32,6 +32,7 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
       .map(({ result, changes }) => [result, ...changes.map(({ delivery }) => delivery)]);
   const ask = (turnId: string, changes: readonly PreparedChange[] = [NEW_DAY]) =>
     chat.prepare({ kind: "complete", changes }, turnId);
+  const coachReads = () => chat.set().preparation.readPending({ chatId: "desktop" });
   const laterOn = (day: string) => void (chat.now.ms = Date.parse(`${day}T10:00:00.000Z`));
   const connect = async (account: string) => {
     chat.calendar.now.account = account;
@@ -49,7 +50,7 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
   describe("Dismiss on an unsure set looks once and writes nothing", () => {
     it.each([
       ["it is there", "lose-the-answer", ["sent"]],
-      ["it is not there", "never-arrives", ["canceled", "not-tried"]],
+      ["it is not there, so it can still arrive", "never-arrives", ["canceled", "unknown"]],
     ] as const)("%s", async (_name, fate, result) => {
       await chat.commit([ride()]);
       chat.calendar.nextWrites(fate);
@@ -170,6 +171,10 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
     it("closes a set whose day passed, and makes a new one", async () => {
       await chat.commit([ride()]);
       laterOn("1998-03-06");
+      expect(await coachReads()).toMatchObject({
+        kind: "unavailable",
+        reason: expect.stringContaining("new complete set"),
+      });
       expect(await ask("turn-2")).toEqual({ kind: "prepared", changeCount: 1 });
       await chat.settle("turn-2", "commit");
       expect(closed()).toEqual([["canceled", "not-tried"]]);
@@ -189,62 +194,6 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
       ]);
     });
 
-    it("first tells the Coach what was sent of a set whose other days passed", async () => {
-      await chat.commit(THREE);
-      chat.calendar.nextWrites(null, "refuse");
-      await chat.press("send");
-      laterOn("1998-03-08");
-      const told = await ask("turn-2");
-      expect(told).toMatchObject({ kind: "refused" });
-      expect("message" in told && told.message).toContain(
-        "Sent: One (1998-03-05). Not sent: Two (1998-03-06), Three (1998-03-07).",
-      );
-      expect(chat.view().state).toEqual({ kind: "expired", cause: "day-passed" });
-      expect((await ask("turn-2")).kind).toBe("prepared");
-      expect(closed()).toEqual([["canceled", "sent", "not-tried", "not-tried"]]);
-    });
-
-    it("needs no second try when the Coach read the old set first", async () => {
-      await chat.commit(THREE);
-      chat.calendar.nextWrites(null, "refuse");
-      await chat.press("send");
-      laterOn("1998-03-08");
-      const pending = await chat.set().preparation.readPending({ chatId: "desktop" });
-      expect(pending).toMatchObject({ kind: "unavailable" });
-      expect("reason" in pending && pending.reason).toContain("Sent: One (1998-03-05).");
-      expect((await ask("turn-2")).kind).toBe("prepared");
-    });
-
-    it("looks for a lost answer before it closes a set whose day passed", async () => {
-      await chat.commit([ride()]);
-      chat.calendar.nextWrites("lose-the-answer");
-      await chat.press("send");
-      laterOn("1998-03-06");
-      const told = await ask("turn-2");
-      expect("message" in told && told.message).toContain("Sent: Steady 50 (1998-03-05).");
-      expect((await ask("turn-2")).kind).toBe("prepared");
-      expect(closed()).toEqual([["sent", "sent"]]);
-      expect(chat.calendar.tried).toHaveLength(1);
-    });
-
-    it.each([
-      ["intervals.icu does not answer", () => void (chat.calendar.now.readable = false)],
-      ["another account is connected", () => void (chat.calendar.now.account = SECOND_ACCOUNT)],
-    ])("closes a set whose day passed as unknown when %s", async (_name, happens) => {
-      await chat.commit(THREE);
-      chat.calendar.nextWrites(null, "lose-the-answer");
-      await chat.press("send");
-      laterOn("1998-03-08");
-      happens();
-      const told = await ask("turn-2");
-      expect("message" in told && told.message).toContain(
-        "Sent: One (1998-03-05). Not sent: Three (1998-03-07). Unknown, look in the calendar first: Two (1998-03-06).",
-      );
-      expect((await ask("turn-2")).kind).toBe("prepared");
-      expect(closed()).toEqual([["canceled", "sent", "unknown", "not-tried"]]);
-      expect(chat.calendar.tried).toHaveLength(2);
-    });
-
     it("closes a set with a workout that somebody moved to a past day", async () => {
       const { id } = sentRide();
       await chat.commit([{ kind: "edit", eventId: id, patch: { date: "1998-03-09" } }]);
@@ -255,6 +204,23 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
     });
 
     it.each([
+      [
+        "a set that was sent in part and whose day passed",
+        async () => {
+          chat.calendar.nextWrites(null, "refuse");
+          await chat.press("send");
+          laterOn("1998-03-08");
+        },
+      ],
+      [
+        "an unsure set whose day passed, also when another account is connected",
+        async () => {
+          chat.calendar.nextWrites("lose-the-answer");
+          await chat.press("send");
+          laterOn("1998-03-08");
+          await connect(SECOND_ACCOUNT);
+        },
+      ],
       [
         "a set that was sent in part, when another account is connected",
         async () => {
@@ -303,6 +269,10 @@ describe("a workout set of the desktop Chat that cannot go on", () => {
         const refused = await ask(turnId);
         expect("message" in refused && refused.message).toContain("press Dismiss");
       }
+      expect(await coachReads()).toMatchObject({
+        kind: "unavailable",
+        reason: expect.stringContaining("press Dismiss"),
+      });
       expect(chat.view()).toEqual(before);
       await chat.press("dismiss");
       expect((await ask("turn-9")).kind).toBe("prepared");

@@ -11,8 +11,10 @@ import { makeChatClient } from "../../packages/core/src/reference/sync/intervals
 import {
   creationInput,
   desired,
+  findEvent,
   lookForWrite,
   readEvent,
+  sameSnapshot,
   snapshot,
   updateInput,
   write,
@@ -24,9 +26,10 @@ const HELP = `Does intervals.icu keep one workout when the app writes it two tim
   INTERVALS_API_KEY=<key> pnpm exec tsx tools/live-checks/workout-duplicate.ts --write
 
 It makes one test workout 300 days from today, two times: first one write after the other, then both
-writes at the same moment. Then it makes one more and changes its steps. It passes only if each
-workout is there once, keeps its uid and its external id, and is found by the look of the app.
-It deletes each test workout. It prints no key and no account.
+writes at the same moment. Then it makes one more and changes its steps. It passes only if
+intervals.icu confirms every write, and if each workout is there once, keeps its uid and its external
+id, is found by the look of the app, reads the same two times, and is "not found" after it is deleted.
+It deletes each test workout, also after Ctrl+C. It prints no key and no account.
 Without --write it sends nothing.`;
 
 const NAME = "Enduragent test workout, safe to delete";
@@ -43,7 +46,9 @@ export interface RoundResult {
   readonly keptExternalId: boolean;
   readonly filledIn: readonly string[];
   readonly changed: readonly string[];
+  readonly staysTheSame: boolean;
   readonly deleted: boolean;
+  readonly readsAsNotFound: boolean;
 }
 
 function steps(hard: number, times: number): IntervalsWorkoutSteps {
@@ -99,9 +104,12 @@ async function eventsOf(client: IntervalsClient, change: Addition) {
   );
 }
 
-async function removeAll(client: IntervalsClient, change: Addition): Promise<boolean> {
-  for (const { id } of await eventsOf(client, change)) await client.events.delete(id);
-  return (await eventsOf(client, change)).length === 0;
+async function removeAll(client: IntervalsClient, change: Addition) {
+  const events = await eventsOf(client, change);
+  for (const { id } of events) await client.events.delete(id);
+  const deleted = (await eventsOf(client, change)).length === 0;
+  const left = await Promise.all(events.map(({ id }) => findEvent(client, id)));
+  return { deleted, readsAsNotFound: left.every((event) => event === undefined) };
 }
 
 async function changeSteps(client: IntervalsClient, change: Addition): Promise<Edit> {
@@ -118,7 +126,7 @@ async function tryRound(
   client: IntervalsClient,
   round: Round,
   date: string,
-  settleMs: number,
+  settle: () => Promise<void>,
 ): Promise<RoundResult> {
   const change = testWorkout(date);
   const send = async (what: Change = change) =>
@@ -127,22 +135,29 @@ async function tryRound(
   let found: Awaited<ReturnType<typeof eventsOf>> = [];
   let writes: string[] = [];
   let foundByTheApp = false;
-  let deleted = false;
+  let staysTheSame = false;
+  let removed = { deleted: false, readsAsNotFound: false };
   try {
     if (round === "at the same moment") writes = await Promise.all([send(), send()]);
     else {
       writes = [await send()];
       if (round === "then changed") {
-        await wait(settleMs);
+        await settle();
         last = await changeSteps(client, change);
       }
       writes.push(await send(last));
     }
-    await wait(settleMs);
+    await settle();
     foundByTheApp = (await lookForWrite(client, last)).kind === "found";
     found = await eventsOf(client, change);
+    const read = async (id: number) => snapshot(await readEvent(client, id));
+    if (found[0] !== undefined) {
+      const before = await read(found[0].id);
+      await settle();
+      staysTheSame = sameSnapshot(before, await read(found[0].id));
+    }
   } finally {
-    deleted = await removeAll(client, change).catch(() => false);
+    removed = await removeAll(client, change).catch(() => removed);
   }
   const [event] = found;
   const sent: Readonly<Record<string, unknown>> = {
@@ -163,15 +178,18 @@ async function tryRound(
     changed: Object.keys(sent).filter(
       (field) => event !== undefined && JSON.stringify(got[field]) !== JSON.stringify(sent[field]),
     ),
-    deleted,
+    staysTheSame,
+    ...removed,
   };
 }
 
+const isClean = ({ writes, deleted }: RoundResult) =>
+  deleted && writes.every((write) => write === "confirmed");
+
 function isGood(result: RoundResult): boolean {
-  const { round, writes, events, keptUid, keptExternalId, foundByTheApp, deleted } = result;
-  const isWritten =
-    writes[0] === "confirmed" && (round !== "then changed" || writes[1] === writes[0]);
-  return isWritten && events === 1 && keptUid && keptExternalId && foundByTheApp && deleted;
+  const { events, keptUid, keptExternalId, foundByTheApp, staysTheSame, readsAsNotFound } = result;
+  const isRight = events === 1 && keptUid && keptExternalId && foundByTheApp && staysTheSame;
+  return isRight && readsAsNotFound && isClean(result);
 }
 
 export async function checkWorkoutDuplicate(input: {
@@ -181,6 +199,7 @@ export async function checkWorkoutDuplicate(input: {
   readonly print: (line: string) => void;
   readonly fetch?: typeof globalThis.fetch;
   readonly settleMs?: number;
+  readonly signal: AbortSignal;
 }): Promise<number> {
   if (!input.args.includes("--write")) {
     input.print(HELP);
@@ -196,28 +215,38 @@ export async function checkWorkoutDuplicate(input: {
     ...(input.fetch === undefined ? {} : { fetch: input.fetch }),
   });
   const date = addCivilDays(input.today, 300);
-  let passed = true;
-  for (const round of ["in turn", "at the same moment", "then changed"] as const) {
+  const byHand = `Look for "${NAME}" on ${date}, and delete it by hand.`;
+  const settle = () => wait(input.settleMs ?? 5_000, undefined, { signal: input.signal });
+  const rounds = ["in turn", "at the same moment", "then changed"] as const;
+  let good = 0;
+  for (const round of rounds) {
+    if (input.signal.aborted) break;
     try {
-      const result = await tryRound(client, round, date, input.settleMs ?? 5_000);
+      const result = await tryRound(client, round, date, settle);
       input.print(JSON.stringify(result));
-      if (!result.deleted) input.print(`Delete "${NAME}" on ${date} by hand.`);
-      passed &&= isGood(result);
+      if (!isClean(result)) input.print(byHand);
+      if (isGood(result)) good += 1;
     } catch (error) {
       input.print(`${round}: ${error instanceof Error ? error.message : "failed"}`);
-      input.print(`Look for "${NAME}" on ${date}, and delete it by hand.`);
-      passed = false;
+      input.print(byHand);
     }
   }
+  const passed = good === rounds.length;
   input.print(passed ? "PASS: one workout after two writes, with its ids and its change." : "FAIL");
   return passed ? 0 : 1;
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const stop = new AbortController();
+  process.on("SIGINT", () => {
+    process.stdout.write("Stopping. The test workout is deleted first.\n");
+    stop.abort();
+  });
   process.exitCode = await checkWorkoutDuplicate({
     args: process.argv.slice(2),
     apiKey: process.env.INTERVALS_API_KEY,
     today: new Date().toISOString().slice(0, 10),
     print: (line) => process.stdout.write(`${line}\n`),
+    signal: stop.signal,
   });
 }

@@ -622,6 +622,7 @@ describe("the feed of the desktop Chat", () => {
             change: "create",
             before: null,
             after: null,
+            sport: null,
             mismatch: null,
             delivery: "not-tried",
           },

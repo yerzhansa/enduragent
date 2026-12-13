@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { acquireInterprocessFileLock } from "../io/interprocess-file-lock-sync.js";
-import { recordSchema, type Record } from "./record.js";
+import { recordSchema, type Record, type RecordInput } from "./record.js";
 
 export const DESKTOP_CHAT_ID = "desktop";
 
@@ -40,7 +40,7 @@ async function openRecords(root: string, folder: string, belongs: (record: Recor
   }
   return {
     records,
-    async save(record: Record) {
+    async save(record: RecordInput) {
       const validated = recordSchema.parse(record);
       const temporary = join(dir, `${randomUUID()}.tmp`);
       const file = await open(temporary, "wx", 0o600);

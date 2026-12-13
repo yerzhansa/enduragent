@@ -194,6 +194,7 @@ export const WorkoutCardItemSchema = z
   .object({
     id: Id,
     change: z.enum(["create", "change", "delete"]),
+    sport: z.enum(["cycling", "strength"]).nullable(),
     before: WorkoutFactsSchema.nullable(),
     after: WorkoutFactsSchema.nullable(),
     mismatch: z.object({ askedSeconds: Seconds, stepsSeconds: Seconds }).strict().nullable(),
