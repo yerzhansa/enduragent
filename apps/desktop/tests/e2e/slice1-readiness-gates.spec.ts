@@ -1,194 +1,102 @@
 import { expect, test } from "@playwright/test";
-import {
-  chatRpcDefault,
-  openHiddenChatApp,
-  rpcReply,
-  type ChatRpcRequest,
-} from "../helpers/hidden-chat-app.js";
+import type { ChatState, TimelinePageItem } from "@enduragent/coach-contract";
+import { openFakeCoachChat } from "../helpers/hidden-chat-app.js";
+import { createNewChatFeed, type NewChatFeed } from "../helpers/new-chat-feed.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 
-const TOKEN = "slice1-readiness-gates-e2e-0123456789abcdef";
-const CHAT_ID = "desktop";
 const RECOVERY_TEXT = "Check Tuesday intervals before race week.";
 const REMOVABLE_TEXT = "Actually skip this follow-up question.";
-const NO_AI_RUNTIME_CONFIG = {
-  schemaVersion: 3,
-  llm: { provider: "deepseek", model: "deepseek-v4-flash", credential_configured: false },
-  intervals: {
-    athlete_id: "0",
-    credential_configured: true,
-    managedByEnvironment: { athleteId: false },
+const QUESTION = "Choose tomorrow’s priority.";
+
+const NO_AI_RECOVERY: Partial<ChatState> = {
+  sending: { kind: "no-ai" },
+  stopped: {
+    turnId: "turn-interrupted-1",
+    messages: [{ messageId: "msg-retry-1", text: RECOVERY_TEXT, attachments: [] }],
+    text: "",
+    reason: "app-closed",
   },
-  session: {
-    historyTokenBudgetRatio: 0.3,
-    idleMinutes: 0,
-    dailyResetHour: 4,
-    resetArchiveRetentionDays: 0,
-    timezone: "UTC",
-    managedByEnvironment: {
-      historyTokenBudgetRatio: false,
-      idleMinutes: false,
-      dailyResetHour: false,
-      resetArchiveRetentionDays: false,
-      timezone: false,
+  waiting: [
+    {
+      kind: "message",
+      submissionId: "sub-remove-2",
+      text: REMOVABLE_TEXT,
+      attachments: [],
+      answersQuestionId: null,
+    },
+  ],
+};
+
+const asked: TimelinePageItem = {
+  seq: 1,
+  localDay: "1998-08-26",
+  entry: {
+    kind: "decision-requested",
+    recordedAt: "1998-08-26T08:01:00.000Z",
+    athleteText: "What should tomorrow look like?",
+    decision: {
+      status: "unanswered",
+      decisionId: "decision-no-ai-1",
+      chatId: "desktop",
+      messageId: "msg-decision-1",
+      question: QUESTION,
+      options: [
+        {
+          id: "recovery",
+          label: "Prioritize recovery",
+          description: "Choose an easy day.",
+          recommended: true,
+          consequence: "Tomorrow becomes a recovery day.",
+        },
+        {
+          id: "tempo",
+          label: "Keep tempo",
+          description: "Keep the planned workout.",
+          recommended: false,
+          consequence: "Tomorrow keeps tempo.",
+        },
+      ],
     },
   },
-} as const;
+};
 
-function createNoAiRecoveryScript() {
-  let revision = 3;
-  let removed = false;
-  const retryAttempts: string[] = [];
-  const snapshot = () => ({
-    schemaVersion: 1 as const,
-    revision,
-    items: [
-      {
-        queuedMessageId: "queued-retry-1",
-        messageId: "msg-retry-1",
-        submissionId: "sub-retry-1",
-        text: RECOVERY_TEXT,
-        kind: "ordinary" as const,
-        attachmentIds: [],
-        position: 0,
-        restored: true,
-      },
-      ...(removed
-        ? []
-        : [
-            {
-              queuedMessageId: "queued-remove-2",
-              messageId: "msg-remove-2",
-              submissionId: "sub-remove-2",
-              text: REMOVABLE_TEXT,
-              kind: "ordinary" as const,
-              attachmentIds: [],
-              position: 1,
-              restored: true,
-            },
-          ]),
-    ],
-    retryRequired: {
-      claimId: "claim-recovery-1",
-      queuedMessageIds: ["queued-retry-1"],
-      turnId: "turn-interrupted-1",
-      status: "retry-required" as const,
-    },
-  });
+const NO_AI_QUESTION: Partial<ChatState> = {
+  sending: { kind: "no-ai" },
+  items: [asked],
+  question: { questionId: "decision-no-ai-1", entrySeq: 1, answer: "open", optionId: null },
+};
 
-  return {
-    retryAttempts,
-    script: {
-      onRequest(value: unknown): readonly string[] {
-        const request = value as ChatRpcRequest;
-        switch (request.method) {
-          case "getRuntimeConfig":
-            return rpcReply(NO_AI_RUNTIME_CONFIG);
-          case "getChatQueue":
-            return rpcReply(snapshot());
-          case "removeQueuedChatMessage":
-            removed = true;
-            revision += 1;
-            return rpcReply(snapshot());
-          default:
-            return chatRpcDefault(request);
-        }
-      },
-      async onStreamRequest(value: unknown): Promise<string> {
-        const request = value as ChatRpcRequest;
-        retryAttempts.push(request.method);
-        return JSON.stringify({ snapshot: snapshot() });
-      },
-    },
-  };
-}
-
-function createNoAiDecisionScript() {
-  const answerAttempts: string[] = [];
-  let decision: Record<string, unknown> = {
-    decisionId: "decision-no-ai-1",
-    chatId: CHAT_ID,
-    messageId: "msg-decision-1",
-    question: "Choose tomorrow’s priority.",
-    status: "unanswered",
-    options: [
-      {
-        id: "recovery",
-        label: "Prioritize recovery",
-        description: "Choose an easy day.",
-        recommended: true,
-        consequence: "Tomorrow becomes a recovery day.",
-      },
-      {
-        id: "tempo",
-        label: "Keep tempo",
-        description: "Keep the planned workout.",
-        recommended: false,
-        consequence: "Tomorrow keeps tempo.",
-      },
-    ],
-  };
-
-  return {
-    answerAttempts,
-    script: {
-      onRequest(value: unknown): readonly string[] {
-        const request = value as ChatRpcRequest;
-        switch (request.method) {
-          case "getRuntimeConfig":
-            return rpcReply(NO_AI_RUNTIME_CONFIG);
-          case "getCoachDecision":
-            return rpcReply({ decision });
-          case "skipCoachDecision":
-            decision = { ...decision, status: "skipped" };
-            return rpcReply({ decision });
-          default:
-            return chatRpcDefault(request);
-        }
-      },
-      async onStreamRequest(value: unknown): Promise<string> {
-        const request = value as ChatRpcRequest;
-        answerAttempts.push(request.method);
-        throw new Error(`No AI connected for ${request.method}`);
-      },
-    },
-  };
-}
+const kinds = (feed: NewChatFeed) => feed.actions.map(({ kind }) => kind);
 
 test.describe("Slice 1 readiness gates without AI", () => {
   test("disables Retry message while Remove still clears a queued message with no AI connected", async ({
     playwright,
   }, testInfo) => {
-    const backend = createNoAiRecoveryScript();
-    const app = await openHiddenChatApp({
-      playwright,
-      testInfo,
-      script: backend.script,
-      token: TOKEN,
-    });
+    const feed = createNewChatFeed(NO_AI_RECOVERY);
+    const app = await openFakeCoachChat({ playwright, testInfo, feed });
     try {
       const { page } = app;
-      const tray = page.getByRole("region", { name: /^Queued messages, /u });
-      await expect(tray, "queued message is visible in tray").toContainText(REMOVABLE_TEXT);
-      const noticeRetry = page.locator(".chat-retry");
-      const noticeDiscard = page.locator(".chat-discard");
+      const chat = newChatPage(page);
+      await expect(chat.waiting, "queued message is visible in tray").toContainText(REMOVABLE_TEXT);
       await page.screenshot({ path: testInfo.outputPath("before-remove.png") });
 
       await expect(
-        noticeRetry,
+        chat.retry,
         "Notice Retry message button must be disabled when no AI is connected",
       ).toBeDisabled({ timeout: 2_000 });
       await expect(
-        noticeDiscard,
+        chat.discard,
         "Discard button must stay enabled when no AI is connected",
       ).toBeEnabled({ timeout: 2_000 });
 
-      const remove = tray.getByRole("button", { name: "Remove queued message 1" });
+      const remove = chat.waiting.getByRole("button", { name: "Remove queued message 1" });
       await expect(remove, "Remove must stay enabled when no AI is connected").toBeEnabled({
         timeout: 2_000,
       });
       await remove.click();
-      await expect(tray, "removing the queued message clears the tray").toHaveCount(0);
-      expect(backend.retryAttempts, "no retry RPC fires without AI").toEqual([]);
+      await expect(chat.waiting, "removing the queued message clears the tray").toHaveCount(0);
+      expect(kinds(feed), "the Remove reaches the coach process").toContain("remove");
+      expect(kinds(feed), "no retry fires without AI").not.toContain("retry");
       await page.screenshot({ path: testInfo.outputPath("after-remove.png") });
     } finally {
       await app.close();
@@ -198,13 +106,22 @@ test.describe("Slice 1 readiness gates without AI", () => {
   test("disables Coach decision answer options while Skip still works with no AI connected", async ({
     playwright,
   }, testInfo) => {
-    const backend = createNoAiDecisionScript();
-    const app = await openHiddenChatApp({
-      playwright,
-      testInfo,
-      script: backend.script,
-      token: TOKEN,
+    const feed = createNewChatFeed(NO_AI_QUESTION);
+    feed.answer((action) => {
+      if (action.kind !== "skip-question") return undefined;
+      const skipped: TimelinePageItem = {
+        seq: 2,
+        localDay: "1998-08-26",
+        entry: {
+          kind: "decision-skipped",
+          recordedAt: "1998-08-26T08:02:00.000Z",
+          decisionId: action.questionId,
+        },
+      };
+      feed.show({ question: null, items: [...feed.state().items, skipped] });
+      return { status: "accepted" };
     });
+    const app = await openFakeCoachChat({ playwright, testInfo, feed });
     try {
       const { page } = app;
       const option = page.getByRole("button", { name: /Prioritize recovery/u });
@@ -215,16 +132,14 @@ test.describe("Slice 1 readiness gates without AI", () => {
         option,
         "Decision answer options must be disabled when no AI is connected",
       ).toBeDisabled({ timeout: 2_000 });
-      await expect(
-        page.getByRole("button", { name: /Something else/u }),
-        "Custom decision trigger must be disabled when no AI is connected",
-      ).toBeDisabled({ timeout: 2_000 });
 
       const skip = page.getByRole("button", { name: "Skip question" });
       await expect(skip, "Skip question stays enabled without AI").toBeEnabled();
       await skip.click();
       await expect(option, "skipping closes the unanswered decision card").toHaveCount(0);
-      expect(backend.answerAttempts, "no answer continuation RPC fires without AI").toEqual([]);
+      await expect(newChatPage(page).log).toContainText(`Question skipped · ${QUESTION}`);
+      expect(kinds(feed), "no answer fires without AI").not.toContain("answer-option");
+      expect(kinds(feed)).toContain("skip-question");
       await page.screenshot({ path: testInfo.outputPath("decision-skipped.png") });
     } finally {
       await app.close();

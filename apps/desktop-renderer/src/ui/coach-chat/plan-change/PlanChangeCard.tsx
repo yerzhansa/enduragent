@@ -1,6 +1,6 @@
 import type { ChatPlan, PlanChangeModel } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { useState, type ReactElement } from "react";
+import { useId, useRef, useState, type ReactElement } from "react";
 import { useEnduragentStore } from "../../../state/store";
 import { useCalendarText } from "../../calendar/calendar-text";
 import type { CardAction } from "../../kit-next/card-rows";
@@ -8,11 +8,19 @@ import { usePlanDate } from "../../plan-date";
 import { CardShell } from "../cards/CardShell";
 import { FactRow, FactTable } from "../cards/PlanCards";
 import { PausedNote } from "./ChangeNote";
-import { usePlanChangeCommands } from "./commands";
-import { DecidedChange } from "./decided";
+import { usePlanChangeCommands, type Outcome, type PlanChangeCommands } from "./commands";
+import { DecidedChange, SentAnnouncement } from "./decided";
 import { ChangeFacts, Difference } from "./Difference";
+import { focusTextBox, useArrivalFocus } from "./focus";
 import { OneWorkoutCard } from "./OneWorkoutCard";
-import { keptDay, markedRows, oneWorkoutChange, premiseValue } from "./text";
+import {
+  keptDay,
+  markedRows,
+  oneWorkoutChange,
+  premiseValue,
+  REFUSED_LINES,
+  sentLine,
+} from "./text";
 import { TodayChoice } from "./TodayChoice";
 
 function Evidence({ change }: { readonly change: PlanChangeModel }): ReactElement {
@@ -20,7 +28,7 @@ function Evidence({ change }: { readonly change: PlanChangeModel }): ReactElemen
   const planDate = usePlanDate();
   const { say } = phrasebook;
   return (
-    <div className="grid gap-2">
+    <section aria-label={say("coachChat.planChange.sourceDetails")} className="grid gap-2">
       <h4 className="m-0 text-sm font-semibold">{say("coachChat.planChange.sourceDetails")}</h4>
       <FactTable label={say("coachChat.planChange.sourceDetails")}>
         {change.premises.map((premise) => {
@@ -38,7 +46,7 @@ function Evidence({ change }: { readonly change: PlanChangeModel }): ReactElemen
           );
         })}
       </FactTable>
-    </div>
+    </section>
   );
 }
 
@@ -52,26 +60,32 @@ function undoneTitle(change: PlanChangeModel): string | null {
 function WaitingChange(props: {
   readonly change: PlanChangeModel;
   readonly plan: ChatPlan;
+  readonly commands: PlanChangeCommands;
 }): ReactElement {
   const { say } = usePhrasebook();
   const text = useCalendarText();
-  const { change, plan } = props;
-  const commands = usePlanChangeCommands(plan);
+  const { change, plan, commands } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(change.changeId, heading);
   const [evidence, setEvidence] = useState(false);
   const paused = plan.changesPaused !== null;
+  const pauseId = useId();
+  const describedBy = paused ? pauseId : undefined;
+  const closed = (outcome: Outcome) => outcome === "done" && focusTextBox();
   const marked = markedRows(change);
   const undoing = change.intent.kind === "inverse";
   const off = commands.busy;
   const evidenceAction: CardAction = {
     id: "evidence",
     label: say("coachChat.planChange.viewEvidence"),
+    expanded: evidence,
     onClick: () => setEvidence((open) => !open),
   };
   const cancel: CardAction = {
     id: "cancel",
     label: say("coachChat.planChange.cancel"),
     disabled: off,
-    onClick: () => void commands.cancel(change),
+    onClick: () => void commands.cancel(change).then(closed),
   };
   const first = marked[0];
   const approve: readonly CardAction[] =
@@ -84,7 +98,8 @@ function WaitingChange(props: {
               label: say("coachChat.planChange.apply"),
               emphasis: "primary",
               disabled: off || paused,
-              onClick: () => void commands.apply(change),
+              describedBy,
+              onClick: () => void commands.apply(change).then(closed),
             },
           ]
         : [
@@ -93,7 +108,8 @@ function WaitingChange(props: {
               label: say("coachChat.planChange.keptEdit.approve", { count: change.diff.length }),
               emphasis: "primary",
               disabled: off || paused,
-              onClick: () => void commands.approveKept(change, "replace-edits"),
+              describedBy,
+              onClick: () => void commands.approveKept(change, "replace-edits").then(closed),
             },
             ...(marked.length < change.diff.length
               ? [
@@ -106,7 +122,8 @@ function WaitingChange(props: {
                           })
                         : say("coachChat.planChange.keptEdit.keepEdits", { count: marked.length }),
                     disabled: off || paused,
-                    onClick: () => void commands.approveKept(change, "keep-edits"),
+                    describedBy,
+                    onClick: () => void commands.approveKept(change, "keep-edits").then(closed),
                   },
                 ]
               : []),
@@ -120,9 +137,18 @@ function WaitingChange(props: {
           ? say("coachChat.planChange.undoTitle", { title: undoneTitle(change) ?? change.title })
           : change.title
       }
+      titleRef={heading}
       busy={off}
       actions={[...approve, cancel, evidenceAction]}
-      error={commands.outcome === "failed" ? say("coachChat.planChange.applyFailed") : null}
+      error={
+        commands.outcome !== "failed"
+          ? null
+          : say(
+              commands.refused === null
+                ? "coachChat.planChange.applyFailed"
+                : REFUSED_LINES[commands.refused],
+            )
+      }
     >
       <p className="m-0 text-sm text-ink-2">
         {say(undoing ? "coachChat.planChange.undoSummary" : "coachChat.planChange.reviewSummary")}
@@ -136,8 +162,36 @@ function WaitingChange(props: {
       {change.intent.kind === "ftp" ? (
         <p className="m-0 text-xs text-ink-2">{say("coachChat.planChange.ftpElsewhere")}</p>
       ) : null}
-      <PausedNote paused={paused} outcome={commands.outcome} />
+      <PausedNote id={pauseId} paused={paused} outcome={commands.outcome} />
     </CardShell>
+  );
+}
+
+function PlacedChange(props: {
+  readonly changeId: string;
+  readonly plan: ChatPlan;
+}): ReactElement | null {
+  const { changeId, plan } = props;
+  const commands = usePlanChangeCommands(plan);
+  const waiting = plan.pending.find((change) => change.changeId === changeId);
+  const decided = plan.decided.find((change) => change.changeId === changeId);
+  const [waited, setWaited] = useState(false);
+  if (waiting !== undefined && !waited) setWaited(true);
+  const shown = waiting ?? decided;
+  if (shown === undefined) return null;
+  return (
+    <>
+      {waiting !== undefined ? (
+        oneWorkoutChange(waiting) === null ? (
+          <WaitingChange change={waiting} plan={plan} commands={commands} />
+        ) : (
+          <OneWorkoutCard change={waiting} plan={plan} commands={commands} />
+        )
+      ) : decided !== undefined ? (
+        <DecidedChange change={decided} plan={plan} commands={commands} />
+      ) : null}
+      {waited ? <SentAnnouncement said={sentLine(shown, commands.sent)} /> : null}
+    </>
   );
 }
 
@@ -145,14 +199,5 @@ export function PlanChangeCard(props: { readonly changeId: string | null }): Rea
   const plan = useEnduragentStore((store) => store.coachChat.state?.plan ?? null);
   if (plan?.active == null) return null;
   if (props.changeId === null) return <TodayChoice plan={plan} />;
-  const waiting = plan.pending.find(({ changeId }) => changeId === props.changeId);
-  if (waiting !== undefined) {
-    return oneWorkoutChange(waiting) === null ? (
-      <WaitingChange change={waiting} plan={plan} />
-    ) : (
-      <OneWorkoutCard change={waiting} plan={plan} />
-    );
-  }
-  const decided = plan.decided.find(({ changeId }) => changeId === props.changeId);
-  return decided === undefined ? null : <DecidedChange change={decided} plan={plan} />;
+  return <PlacedChange changeId={props.changeId} plan={plan} />;
 }

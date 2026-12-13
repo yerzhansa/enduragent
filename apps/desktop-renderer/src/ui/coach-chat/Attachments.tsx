@@ -6,7 +6,7 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, cn } from "@enduragent/ui";
 import { Activity, AlertTriangle, CalendarDays, FileText, Image } from "lucide-react";
-import type { ReactElement, ReactNode } from "react";
+import { useEffect, useRef, type ReactElement, type ReactNode, type Ref } from "react";
 import { draftFiles } from "../../coach-chat/state";
 import { useEnduragentStore } from "../../state/store";
 
@@ -50,7 +50,9 @@ function useFileText() {
 }
 
 function Row(props: {
+  readonly ref?: Ref<HTMLDivElement>;
   readonly name: string;
+  readonly label?: string;
   readonly kind: ChatAttachmentComposerItem["kind"] | "problem";
   readonly detail: ReactNode;
   readonly problem?: boolean;
@@ -60,8 +62,10 @@ function Row(props: {
   const Icon = props.kind === "problem" ? AlertTriangle : ICONS[props.kind];
   return (
     <div
+      ref={props.ref}
       data-chat-attachment={props.name}
-      role={props.problem === true ? "alert" : undefined}
+      role={props.problem === true ? "alert" : "region"}
+      aria-label={props.label}
       className="flex flex-col gap-2 py-2 pr-1 pl-4"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -104,7 +108,9 @@ function readyDetail(file: Ready, text: ReturnType<typeof useFileText>): string 
     case "activity": {
       const [session] = preview.sessions;
       return [
-        session === undefined ? null : text.duration(session.durationSeconds),
+        session === undefined || session.durationSeconds < 60
+          ? null
+          : text.duration(session.durationSeconds),
         session?.distanceMeters == null ? null : text.distance(session.distanceMeters),
         text.say("coachChat.attachment.imported"),
       ]
@@ -274,7 +280,13 @@ function FileRow({ file }: { readonly file: ChatAttachmentComposerItem }): React
       ? `${facts} · ${readyDetail(file, text)}`
       : `${facts} · ${text.say("coachChat.attachment.processing")}`;
   return (
-    <Row name={file.displayName} kind={file.kind} detail={detail} actions={remove}>
+    <Row
+      name={file.displayName}
+      label={text.say("coachChat.attachment.label", { name: file.displayName })}
+      kind={file.kind}
+      detail={detail}
+      actions={remove}
+    >
       {file.status === "ready" ? <WorkoutPick file={file} /> : null}
     </Row>
   );
@@ -299,9 +311,18 @@ function NotAddedRow({ file }: { readonly file: NotAdded }): ReactElement {
   const { say } = usePhrasebook();
   const actions = useEnduragentStore((state) => state.coachChatActions);
   const dismiss = () => actions?.dismissFile(file.selectionId);
+  const shown = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = shown.current;
+    const tray = row?.parentElement;
+    if (row == null || tray == null) return;
+    const below = row.getBoundingClientRect().bottom - tray.getBoundingClientRect().bottom;
+    if (below > 0) tray.scrollTop += below;
+  }, []);
   if (file.status === "rejected" && file.reason === "message_limit") {
     return (
       <Row
+        ref={shown}
         name={say("coachChat.attachment.limit")}
         kind="problem"
         problem
@@ -316,6 +337,7 @@ function NotAddedRow({ file }: { readonly file: NotAdded }): ReactElement {
   }
   return (
     <Row
+      ref={shown}
       name={file.displayName}
       kind="problem"
       problem

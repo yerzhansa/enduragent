@@ -18,6 +18,12 @@ export function localTodayDateKey(now = new Date()): number {
   return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 
+export function localDayOfTime(ms: number): string {
+  const date = new Date(ms);
+  const two = (value: number): string => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
+}
+
 export function addDays(dateKey: number, days: number): number {
   return fromEpochDay(epochDay(dateKey) + days);
 }

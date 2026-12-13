@@ -8,6 +8,7 @@ import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 
 const DAY = "2031-05-14";
+const YESTERDAY = "2031-05-13";
 const WORKOUT = {
   planWorkoutId: "01J0000000000000000000000A",
   name: "Controlled effort",
@@ -57,7 +58,7 @@ const morning = cardItem(1, {
 
 const missed = cardItem(2, {
   cardType: "missed-workout",
-  localDay: DAY,
+  localDay: YESTERDAY,
   workouts: [WORKOUT],
   week: { done: 0, counted: 1 },
   next: { localDay: "2031-05-15", name: "Endurance ride", durationS: 6000 },
@@ -153,6 +154,11 @@ describe("Coach cards in the new Chat", () => {
     expect(renderLocalized(<Entry item={answered} />).container.textContent).toBe("");
   });
 
+  it("a missed workout card posted today asks, although its workout was yesterday", async () => {
+    await show(missed, { today: DAY });
+    expect(within(region(/Yesterday/u)).getByRole("button", { name: "Move it" })).toBeTruthy();
+  });
+
   it("a card whose day passed is one line, and it changes when the day changes", async () => {
     const { container } = await show(missed);
     expect(region(/Yesterday/u)).toBeTruthy();
@@ -219,6 +225,16 @@ describe("Coach cards in the new Chat", () => {
       workouts: [{ change: "create", name: "2 × 10", date: DAY, durationS: 3000 }],
     });
     expect((await show(workout)).container.textContent).toBe("");
+  });
+
+  it("3b: a decided workout card draws the workout line", async () => {
+    const sent = resolvedItem(7, 6, {
+      answer: "workout-sent",
+      workouts: [{ change: "create", name: "2 × 10", date: DAY, durationS: 3000, sent: true }],
+    });
+    expect((await show(sent)).container.textContent).toBe(
+      "Sent 2 × 10 (Wed 14 May) to intervals.icu.",
+    );
   });
 
   it("a Plan request from an old version only informs", async () => {

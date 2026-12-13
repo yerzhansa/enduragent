@@ -6,6 +6,7 @@ import type { PlaywrightWorkerArgs } from "@playwright/test";
 import {
   ChatAttachmentComposerReadModelSchema,
   type ChatAttachmentComposerItem,
+  type ChatAttachmentComposerReadModel,
 } from "@enduragent/coach-contract";
 import { askForChange, close, launch, showPlan } from "../helpers/calendar-app.js";
 import { fakeCoachTest, type FakeCoachChat } from "../helpers/fake-coach-test.js";
@@ -288,7 +289,7 @@ deleteTest(
   },
 );
 
-function draftWithFiles(): unknown {
+function draftWithFiles(): ChatAttachmentComposerReadModel {
   const empty = JSON.parse(
     chatRpcDefault({ method: "getChatAttachmentComposer", params: {} })[0] ?? "null",
   ) as Record<string, unknown>;
@@ -350,14 +351,8 @@ function openWithFiles(playwright: Playwright, testInfo: TestInfo): Promise<Hidd
     playwright,
     testInfo,
     token: TOKEN,
-    script: {
-      onRequest(value) {
-        const request = value as ChatRpcRequest;
-        return request.method === "getChatAttachmentComposer"
-          ? rpcReply(draftWithFiles())
-          : chatRpcDefault(request);
-      },
-    },
+    newChat: createNewChatFeed({ composer: draftWithFiles() }),
+    script: { onRequest: (value) => chatRpcDefault(value as ChatRpcRequest) },
   });
 }
 
@@ -418,6 +413,7 @@ test("several attached files scroll in their own tray instead of covering the co
   const app = await openWithFiles(playwright, testInfo);
   try {
     const { page } = app;
+    await resize(app, 1180, 560);
     const tray = page.locator(".composer-adjacent");
     await expect(page.getByText("saturday-ride-1.fit")).toBeVisible();
     await expect(page.getByText("training-notes-5.txt")).toBeVisible();
@@ -427,7 +423,10 @@ test("several attached files scroll in their own tray instead of covering the co
       scrollHeight: element.scrollHeight,
       clientHeight: element.clientHeight,
       cap: Math.min(innerHeight * 0.4, 320),
-      conversation: document.querySelector(".conversation")?.getBoundingClientRect().height ?? 0,
+      conversation:
+        document
+          .querySelector('[role="log"][aria-label="Coach conversation"]')
+          ?.getBoundingClientRect().height ?? 0,
     }));
     testInfo.annotations.push({ type: "tray", description: JSON.stringify(measured) });
     await page.screenshot({ path: testInfo.outputPath("five-files.png") });

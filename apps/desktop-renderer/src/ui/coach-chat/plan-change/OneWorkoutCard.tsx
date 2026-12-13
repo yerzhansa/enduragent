@@ -1,13 +1,14 @@
 import type { ChatPlan, DecidedPlanChange, PlanChangeModel } from "@enduragent/coach-contract";
-import type { ReactElement } from "react";
+import { useId, useRef, type ReactElement } from "react";
 import { daysBetween } from "../../../calendar/dates";
 import { dateKeyOf } from "../../../coach-chat/rows";
 import { useEnduragentStore } from "../../../state/store";
 import { CardLine, CardShell } from "../cards/CardShell";
 import { useCardText } from "../cards/text";
 import { PausedNote } from "./ChangeNote";
-import { usePlanChangeCommands } from "./commands";
-import { oneWorkoutChange, type OneWorkoutChange } from "./text";
+import type { PlanChangeCommands } from "./commands";
+import { focusTextBox, useArrivalFocus } from "./focus";
+import { oneWorkoutChange, REFUSED_LINES, type OneWorkoutChange } from "./text";
 
 function useGoesToIntervals(plan: ChatPlan, date: string): boolean {
   const today = useEnduragentStore((store) => store.coachChat.state?.today ?? null);
@@ -26,10 +27,13 @@ function useGoesToIntervals(plan: ChatPlan, date: string): boolean {
 export function OneWorkoutCard(props: {
   readonly change: PlanChangeModel;
   readonly plan: ChatPlan;
+  readonly commands: PlanChangeCommands;
 }): ReactElement | null {
   const text = useCardText();
-  const { change, plan } = props;
-  const commands = usePlanChangeCommands(plan);
+  const { change, plan, commands } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(change.changeId, heading);
+  const pauseId = useId();
   const one = oneWorkoutChange(change);
   const toIntervals = useGoesToIntervals(plan, one?.date ?? "");
   const notNowFailed = useEnduragentStore((store) => {
@@ -40,7 +44,11 @@ export function OneWorkoutCard(props: {
   const paused = plan.changesPaused !== null;
   const error =
     commands.outcome === "failed"
-      ? text.say("coachChat.planChange.applyFailed")
+      ? text.say(
+          commands.refused === null
+            ? "coachChat.planChange.applyFailed"
+            : REFUSED_LINES[commands.refused],
+        )
       : notNowFailed
         ? text.say("coachChat.card.answerFailed")
         : null;
@@ -53,6 +61,7 @@ export function OneWorkoutCard(props: {
         workout: one.name,
         duration: text.minutes(one.afterMinutes),
       })}
+      titleRef={heading}
       busy={commands.busy}
       actions={[
         {
@@ -60,13 +69,16 @@ export function OneWorkoutCard(props: {
           label: text.say("coachChat.planChange.oneWorkout.approve"),
           emphasis: "primary",
           disabled: commands.busy || paused,
-          onClick: () => void commands.apply(change),
+          describedBy: paused ? pauseId : undefined,
+          onClick: () =>
+            void commands.apply(change).then((outcome) => outcome === "done" && focusTextBox()),
         },
         {
           id: "not-now",
           label: text.say("coachChat.planChange.oneWorkout.notNow"),
           disabled: commands.busy,
-          onClick: () => void commands.notNow(change),
+          onClick: () =>
+            void commands.notNow(change).then((outcome) => outcome === "done" && focusTextBox()),
         },
       ]}
       error={error}
@@ -88,7 +100,7 @@ export function OneWorkoutCard(props: {
       {toIntervals ? (
         <p className="m-0 text-sm">{text.say("coachChat.planChange.oneWorkout.intervals")}</p>
       ) : null}
-      <PausedNote paused={paused} outcome={commands.outcome} />
+      <PausedNote id={pauseId} paused={paused} outcome={commands.outcome} />
     </CardShell>
   );
 }
@@ -98,10 +110,12 @@ export function OneWorkoutLine(props: {
   readonly one: OneWorkoutChange;
   readonly plan: ChatPlan;
   readonly undo: ReactElement | null;
+  readonly written: boolean | null;
 }): ReactElement {
   const text = useCardText();
   const { change, one, plan } = props;
-  const toIntervals = useGoesToIntervals(plan, one.date);
+  const expected = useGoesToIntervals(plan, one.date);
+  const toIntervals = props.written ?? expected;
   const day = text.weekday(one.date);
   if (change.status === "cancelled") {
     return (
@@ -116,7 +130,7 @@ export function OneWorkoutLine(props: {
   }
   const values = { day, workout: one.name, duration: text.minutes(one.afterMinutes) };
   return (
-    <CardLine card="plan-change" action={props.undo}>
+    <CardLine card="plan-change" tone="success" action={props.undo}>
       {toIntervals
         ? text.say("coachChat.planChange.oneWorkout.approved", values)
         : text.say("coachChat.planChange.oneWorkout.approvedLocal", values)}

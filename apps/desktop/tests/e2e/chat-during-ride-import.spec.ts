@@ -17,8 +17,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import { onboardWithApiKeyAndRide } from "../helpers/coach-setup.js";
+import { connectApiKeyInCoach, expectOpenOnCoach } from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
@@ -153,6 +154,7 @@ function isolatedEnvironment(athleteHome: string, userData: string): Record<stri
     ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1",
     ENDURAGENT_ACCEPTANCE_HIDDEN: "1",
     ENDURAGENT_NO_USAGE_PING: "1",
+    ENDURAGENT_NEW_CHAT: "1",
     LANG: "en_US.UTF-8",
     TZ: "UTC",
   };
@@ -275,22 +277,29 @@ test("the coach keeps answering while a long ride import reads its files", async
   const shell = page.locator("[data-shell]");
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 
-  await onboardWithApiKeyAndRide(
-    page,
-    { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY },
-    firstRide,
+  await expectOpenOnCoach(page);
+  await connectApiKeyInCoach(page, { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY });
+  await navigate(page, "Settings");
+  await dropRideFile(page, firstRide);
+  const imported = page.getByText(
+    "1 ride file imported and 0 ride files set aside. The coach can use your rides.",
   );
+  await expect(imported, "the first ride gives Coach its training data").toBeVisible({
+    timeout: 30_000,
+  });
   await expect(shell).toHaveAttribute("data-shell", "app");
 
-  await navigate(page, "Settings");
   await dropRideFile(page, slowRide.path);
   await expect(page.getByText("Importing ride files…")).toBeVisible();
+  await expect(imported, "the first import's result gives way to the running import").toHaveCount(
+    0,
+  );
   await page.getByText("Importing ride files…").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1_500);
   await shot("01-import-running");
 
   await navigate(page, "Coach");
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const { box, notice, log } = newChatPage(page);
   await box.click();
   await box.pressSequentially(QUESTION, { delay: 40 });
   await page.waitForTimeout(CALL_TIMEOUT_MS + 6_000);
@@ -299,10 +308,11 @@ test("the coach keeps answering while a long ride import reads its files", async
     page.getByText(DRAFT_SAVE_FAILURE),
     "36 s after typing during a long ride import, the chat says the coach can't be reached",
   ).toHaveCount(0);
+  await expect(notice, "no notice says the coach can't be reached").toHaveCount(0);
 
   await box.press("Enter");
   await expect(
-    page.getByRole("log", { name: "Coach conversation" }).getByText(REPLY, { exact: true }),
+    log.getByText(REPLY, { exact: true }),
     "the coach answers a message sent while the ride import still reads its files",
   ).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1_500);
