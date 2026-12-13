@@ -51,6 +51,7 @@ function useFileText() {
 
 function Row(props: {
   readonly name: string;
+  readonly label?: string;
   readonly kind: ChatAttachmentComposerItem["kind"] | "problem";
   readonly detail: ReactNode;
   readonly problem?: boolean;
@@ -61,7 +62,8 @@ function Row(props: {
   return (
     <div
       data-chat-attachment={props.name}
-      role={props.problem === true ? "alert" : undefined}
+      role={props.problem === true ? "alert" : "region"}
+      aria-label={props.label}
       className="flex flex-col gap-2 py-2 pr-1 pl-4"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -281,7 +283,13 @@ function FileRow({ file }: { readonly file: ChatAttachmentComposerItem }): React
       ? `${facts} · ${readyDetail(file, text)}`
       : `${facts} · ${text.say("coachChat.attachment.processing")}`;
   return (
-    <Row name={file.displayName} kind={file.kind} detail={detail} actions={remove}>
+    <Row
+      name={file.displayName}
+      label={text.say("coachChat.attachment.label", { name: file.displayName })}
+      kind={file.kind}
+      detail={detail}
+      actions={remove}
+    >
       {file.status === "ready" ? <WorkoutPick file={file} /> : null}
     </Row>
   );
