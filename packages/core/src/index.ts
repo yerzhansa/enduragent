@@ -164,6 +164,21 @@ export {
   type ConversationStorePort,
 } from "./agent/conversation-store.js";
 export {
+  acceptMessage,
+  addOption,
+  claimedItems,
+  claimNext,
+  isAccepted,
+  removeMessage,
+  waitAgain,
+  waitingItems,
+  withoutClaim,
+  withoutHold,
+  withoutItem,
+  type ChatQueueItem,
+  type ChatQueueRecord,
+} from "./agent/chat-queue-record.js";
+export {
   MAX_TRANSCRIPT_RECORD_BYTES,
   UnsafeTranscriptTargetError,
 } from "./agent/transcript-store.js";

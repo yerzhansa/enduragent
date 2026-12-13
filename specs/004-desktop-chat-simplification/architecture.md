@@ -139,7 +139,8 @@ export interface RunningReply {
 export interface StoppedReply {
   readonly turnId: string;
   readonly messages: readonly ReplyMessage[];
-  readonly reason: "stopped" | "app-closed" | AgentErrorKind;   // picks the notice text (B12)
+  readonly text: string;         // the reply as it will be saved while the reason is `not-saved`, else "": the written part is in `items`
+  readonly reason: "stopped" | "app-closed" | "not-saved" | AgentErrorKind;   // picks the notice text (B12)
 }
 
 /** Why waiting items do not go now. "ready" also covers "a reply runs". */
@@ -288,7 +289,7 @@ What the athlete sees:
 
 `seq` in `waitingCards` is where **Review** goes: the entry of the workout card, or `afterSeq` of the Plan Change. For `0` it is the first entry. It is `null` for a card at the end, for Plan creation, which is always at the end, and for an empty conversation.
 
-The sender tells the workout card module when a turn is stored or discarded, before it closes the claim. New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends, by the same rule.
+The sender tells the workout card module when a turn is stored or discarded, before it closes the claim. If that fails, the sender logs the error and closes the claim, so that a card never stops the messages. The card module posts it after the next reply or at the next start. New cards are not saved while old conversations still move (`writeOnceMoved` in `wiring.ts`). The workout card is posted when the move ends, by the same rule.
 
 Older messages use today's `getTimelinePage` with the `before` and `around` anchors (FR-036). They are not part of the feed.
 
@@ -325,6 +326,7 @@ export type ChatRefusal =
   | "changed"       // a newer version is on the way: "This workout just changed, so it was not sent."
   | "no-ai"
   | "stop-failed"
+  | "too-long"      // the text of a `send` is over `MAX_CHAT_TURN_TEXT_BYTES`, and nothing was saved
   | "failed";       // nothing was saved, the same press can be tried again
 ```
 
@@ -440,7 +442,7 @@ stateDiagram-v2
 3. there is a waiting item;
 4. an AI is set, the hold of a refused try is gone, and the daily limit does not stop the Coach.
 
-It is called after: a saved action, the end of a reply, the start of the coach process, a change of the AI or its access, the end of a sign-in, a change of the spend limit, and local midnight. It does not ask whether a window is open.
+It is called after: a saved action, the end of a reply, the start of the coach process, a change of the AI or its access, the end of a sign-in, a change of the spend limit, a refused update after which the app takes work again, and local midnight. It does not ask whether a window is open.
 
 **When the AI works again.** A refusal sets a hold, and no message goes while it is there. Today it clears only when the provider, model, address or key changes (`accessFingerprint` in `packages/coach/src/runtime-credential-configured.ts`). Many fixes change none of these:
 
@@ -457,14 +459,18 @@ A sign-in that ended is not in this list: it stops the reply, and the athlete pr
 2. at the start of the coach process and at the end of a sign-in;
 3. every 30 minutes, while an item waits for this hold. This one needs no window, so the message goes also when nobody comes back (edge case "Window closed").
 
+**A turn must fit into the history.** The history stores at most 262,144 bytes for each turn, with its reply. So one turn takes only the leading messages with together at most 5 files and 65,536 bytes of text (`MAX_CHAT_TURN_TEXT_BYTES`, counted by `chatTextBytes` as JSON, so a Chinese character is 3 bytes and a line break is 2). The others go as the next turn. A stopped turn of an older version can have more files, and the history keeps them all. `send` refuses one message over that size with `too-long`. A reply that is still too long is stored from its start, about 160 KB, and ends with "…".
+
+**A reply that cannot be saved.** The conversation store alone keeps the finished reply in memory, and the reason `not-saved` comes from there. The coach process tries to save it again at each wake-up, which is at least every 15 seconds. Until then the turn is stopped with the reason `not-saved`, and `stopped.text` has the reply as it will be saved, also for a window that connects later. A very long reply is already shortened there. Retry only tries to save and never asks the AI again: `accepted` when this press saves the reply, `failed` when it cannot, and `gone` when the reply was saved or dropped before. When the reply is in the history, the turn is not stopped any more, also while the queue file cannot be written yet. Until it can, every press is `failed`. Discard and Delete history drop the reply. If the app quits first, the reply is lost, and the turn is stopped with `app-closed`.
+
 These conditions cover everything that `canDrain` (`setupReady` in `state/onboarding-slice.ts`) checks today: an AI is the `no-ai` hold, and a broken key is the `ai-refused` hold. The language question needs no check, because the window has no text box before it is answered.
 
-The order is: a turn that goes again, then an option, then the oldest waiting messages. Messages that wait together go as one turn, as today. Each reply runs through `invocations.invoke({ key: "desktop" })`, so an update or shutdown waits for it, as today.
+The order is: a turn that goes again, then an option, then the oldest waiting messages. Messages that wait together go as one turn, as today, while the history can store that turn (see below). Each reply runs through `invocations.invoke({ key: "desktop" })`, so an update or shutdown waits for it, as today.
 
 | Event | What happens | Rule |
 | --- | --- | --- |
 | Restart | A claim whose turn is stored is closed. Any other claim becomes stopped. Waiting items stay. | `close-stored-turns`, `quit-means-stopped` |
-| Stop | Aborts the turn, its Plan Change check and its workout preparation. If it fails, `stopError` shows and the next press tries again. Too late: the reply is complete. | `stop-ends-the-check` |
+| Stop | Aborts the turn, its Plan Change check and its workout preparation. If it fails, `stopError` shows and the next press tries again. A second press on a reply that already stops is accepted. Too late: the reply is complete. | `stop-ends-the-check` |
 | Retry | The claim goes to `waiting` with the same turn id. If the AI or the limit blocks it, it waits and goes by itself. | FR-004, FR-006 |
 | Discard | The items of the claim go. The written part stays in the conversation. | FR-006 |
 | No AI | Items wait. Retry is off. Remove, Discard and Skip work. | `cards-never-block` |
@@ -640,7 +646,7 @@ stateDiagram-v2
 - An open question does not block the sender. The check for an open decision in `chat()` (`coach-agent.ts`) goes for `desktop`.
 - **A typed answer.** `send` carries `seenQuestionId`, the question that was on the screen. If it is still open and nothing answers it yet, the item gets `answersQuestionId`. When the item is claimed, a `decision-answered` record with the new answer kind `message` and the message id is saved before the AI call. It starts no continuation. The message itself is the next turn, so there is one reply. It has no length limit of its own and keeps its files.
 - A message that was sent before the question showed has no `seenQuestionId` or an older one. It goes as a normal message and the question stays open.
-- **An option.** The click adds an `option` item. Its turn is today's continuation (`continueCoachDecision`), started by the sender. No AI: the options are off.
+- **An option.** The click adds an `option` item. When the sender starts it, it saves the `decision-answered` record with the turn id, and the reply is an ordinary turn with no text of the athlete. So Stop, Retry, a refused AI and the spend ledger work as for a message. `continueCoachDecision` stays for the other chats. No AI: the options are off.
 - One question at a time. The question tool refuses while a question is open or its option waits. The reply to an option can ask the next question.
 - The first answer counts. An option click after a typed answer, and the reverse, gets `gone` or becomes a normal message.
 - The model sees the question and then the athlete's message. The question tool call gets a short result, "answered in the next message", so the history stays valid for the provider.
@@ -689,7 +695,7 @@ Model: the start state has all of these. `OldCheckIsGone`.
 
 ## 7. Files and limits
 
-Limits are the most lines that a file may have. The largest window file is 420.
+The window has a limit: the numbers below are the most lines that a file may have. The coach process has none. Its code follows the spec ("Quality of the coach process").
 
 ### Window, `apps/desktop-renderer/src`
 
@@ -719,51 +725,29 @@ Two more notes:
 
 The Feedback form (US 9) is not Chat and has no row. It goes in `ui/feedback/`.
 
-### Coach process, C-001 to C-003
+### Coach process
 
-| File | New lines, at most |
-| --- | ---: |
-| `packages/coach-contract/src/desktop-chat.ts` | 310 |
-| `packages/coach/src/desktop-chat/feed.ts` | 180 |
-| `packages/coach/src/desktop-chat/state.ts` | 200 |
-| `packages/coach/src/desktop-chat/sender.ts` | 130 |
-| `packages/coach/src/desktop-chat/actions.ts` | 190 |
-| `packages/coach/src/desktop-chat/waiting.ts` | 85 |
-| `packages/coach/src/coach-timeline/sqlite-conversation-store.ts`: the two searches for the place of a Plan Change | +25 |
-| `packages/coach/src/desktop-chat/start.ts` | 80 |
-| `packages/core/src/agent/chat-queue-store.ts`, now 606: move the schemas to `chat-queue-record.ts` | +110 |
-| `packages/engine/src/index.ts`, `coach-agent.ts`, `coach-decision-tool.ts` | +90 |
-| `rpc.ts`, `rpc-server.ts`, `client.ts`, `composition.ts`, `delete-history.ts` | +120 |
-| Saved in part A: one case for the requests that send reply events | −50 |
-| `rpc.ts`, `rpc-server.ts`, `call-timeouts.ts`, `composition.ts`: the request that reads one Plan Change, part E | +14 |
-| **Total** | **1,484** of 1,500 |
+| File | Its one job |
+| --- | --- |
+| `packages/coach-contract/src/desktop-chat.ts` | The state, the changes and the actions of the Chat |
+| `packages/coach/src/desktop-chat/feed.ts` | Sends the state, and then each change in order |
+| `packages/coach/src/desktop-chat/state.ts` | Reads the state from its owners |
+| `packages/coach/src/desktop-chat/plan.ts` | The Plan as the Chat shows it |
+| `packages/coach/src/desktop-chat/waiting.ts` | The places of cards and Plan Changes in the conversation |
+| `packages/coach/src/desktop-chat/sender.ts` | Runs one reply at a time |
+| `packages/coach/src/desktop-chat/actions.ts` | Does what the athlete pressed |
+| `packages/coach/src/desktop-chat/start.ts` | Repairs what a quit or the old version left |
+| `packages/coach/src/desktop-chat/history-guard.ts` | Says why history cannot be deleted now |
+| `packages/coach/src/desktop-chat/workout-card.ts` | The workout set and its card |
+| `packages/coach/src/desktop-chat/plan-change-in-reply.ts`, `plan-change-request.ts` | Checks a Plan Change during a reply, and finds the athlete's words for it |
+| `packages/coach/src/desktop-chat/wire.ts`, `ports.ts`, `engine-ports.ts` | Connect these modules to the coach process and to the engine |
+| `packages/core/src/agent/chat-queue-record.ts` | The queue file and each change of it, as pure functions |
+| `packages/core/src/agent/chat-queue-store.ts` | Reads and writes the queue file |
+| `packages/engine/src/chat-queue-runner.ts` | Runs the claimed turn |
 
-These are the numbers of the plan. The measured size is larger, see below.
+`rpc-server.ts` had the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeated the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` share. Part A joined them in `chat-rpc.ts`. It also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. `daemon-rpc-failures.test.ts` checks that every method still gives the same error.
 
-The place of a Plan Change takes 60 of these lines: 10 in the contract, 10 in the feed, 15 in `waiting.ts` and 25 in the timeline store. It is part of the order of the conversation (C-003), so it counts. Without the saving the total would be 1,534.
-
-**The saving.** `rpc-server.ts` has the same code three times: the cases `answerCoachDecision` and `resumeCoachDecision` repeat the case that `resumeChatQueue`, `runQueuedCommand` and `retryQueuedTurn` already share. When part A moves them to `chat-rpc.ts`, the two requests join that case. This takes out 56 lines; the plan counts 50. Part I removes these requests later, so it gives back less.
-
-`wire.ts`, `ports.ts` and the new lines of `composition.ts` did not fit in the free lines. So part A also gave `rpc-server.ts` one failure path in place of 46 equal catch blocks, and one progress path in place of four. This takes out 190 lines. `daemon-rpc-failures.test.ts` checks that every method still gives the same error. The growth after part A is 1,006 lines, with the fixes of its reviews. Of these, 30 are the empty versions of `sender.ts`, `actions.ts` and `start.ts`, which part B replaces, and 42 come from the move of the tool assembly in part C. The moved code makes the tools of every kind, not only the workout tools, so these 42 count.
-
-`packages/coach/tests/desktop-chat-growth.test.ts` checks the 1,500. It has a fixed list: the files of this table, with the timeline store, `wire.ts`, `ports.ts`, `engine-ports.ts`, `plan.ts`, both `chat-rpc.ts` files, and each file that has a few lines of the feed or its connection: `wiring.ts`, `attachment-composer-operations.ts`, `serve.ts`, `local-runner.ts`, `runtime-bundle.ts`, `call-timeouts.ts` and the `index.ts` of the contract. A new file counts in full. A file that gives code to a new file is compared together with it, against their size before part A. Files with only ADR-0096 work are not on the list. A listed file that also holds ADR-0096 work gets a named allowance in the test, with its number of lines and the reason. The types of the workout card in `desktop-chat.ts` are such work: 115 lines. Part A owns the test and every allowance. Part D changes no file on the list, because part A connects its module. Part E changes a few lines of listed files for the request that reads one Plan Change, and these lines count. Part D does not change the test. Part E adds the files that the test does not count, each with its reason. Three files that received moved code count in full: `planning-read.ts`, `plan-change-read.ts` and `plan-library-rpc.ts`. `wire.ts`, `ports.ts` and `engine-ports.ts` have no row above, so the total is over the plan: 1,006 after part A, and 1,176 after part E.
-
-**The recheck and Remove** (section 3 and "The outbox") came after the table. They add 30 lines in part B. The size test counts 26 of them:
-
-| File | Lines |
-| --- | ---: |
-| `sender.ts`: `recheck()` with its timer, and its calls at the start and after a sign-in | 14 |
-| `actions.ts`: `recheck-ai`, and Remove by submission id | 5 |
-| `chat-queue-store.ts`: remember the id of a Remove that found no message | 7 |
-| `chat-queue-hold.ts` and its port: clear the hold. Not on the list of the test. | 4 |
-
-So part B first takes out 20 lines that are there twice ([plan.md](plan.md#part-b-queue-sender-questions-and-delete-history)). The plan then has 1,490 lines in place of 1,484. With the measured size of part A, the total is 1,622, which is 122 over the limit, and 1,792 with the 170 lines of part E as measured. The account check is ADR-0096 work, in `packages/core/src/workout-change-sets/`: about 20 lines.
-
-The removed requests and `runCheck` should give back about 250 more lines, so the real growth should be near 1,390. This is an estimate.
-
-ADR-0096 work, not counted there (spec, Size limits): the workout entries in `coach-card.ts` and `coach-timeline/` 60, the asked duration 30, `desktop-chat/workout-card.ts` 240, `desktop-chat/plan-change-in-reply.ts` 150, the service changes about 230, and the tool policy about 120.
-
-Files over 800 lines are frozen at their size in `tools/code-quality-baseline.json`. `coach-agent.ts` (1,996), `rpc-server.ts` (2,038) and `plan-change-operations.ts` (868) are at their limit. `rpc.ts` (1,940 of 1,939) and `composition.ts` (1,701 of 1,681) are already over it on `main`. So the "+" lines above cannot go into these files. Each one first gives up at least as many lines to a new file. A changed file must also lose its other entries in that baseline, such as comments and non-null assertions.
+Files over 800 lines are frozen at their size in `tools/code-quality-baseline.json`. `coach-agent.ts` (1,996), `rpc-server.ts` (2,038) and `plan-change-operations.ts` (868) are at their limit. `rpc.ts` (1,940 of 1,939) and `composition.ts` (1,701 of 1,681) are already over it on `main`. So before one of these files gets new lines, it gives up at least as many to a new file. A changed file must also lose its other entries in that baseline, such as comments and non-null assertions.
 
 ## 8. Rejected
 

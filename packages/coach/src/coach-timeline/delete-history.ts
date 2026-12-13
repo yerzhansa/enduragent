@@ -1,6 +1,7 @@
 import type {
   ConversationHistoryScope,
   DeleteConversationHistoryRpcResult,
+  DeleteHistoryRefusal,
 } from "@enduragent/coach-contract";
 import { removeCompactionSummaries } from "@enduragent/core";
 import { dayStartInTZ, todayInTZ } from "@enduragent/engine/sport";
@@ -22,10 +23,20 @@ const DECISION_SETTLING_KINDS = [
   "decision-abandoned",
   "decision-continuation-completed",
 ] as const;
+const refused = (reason: DeleteHistoryRefusal) =>
+  ({ schemaVersion: 2, status: "refused", reason }) as const;
 const BUSY = { schemaVersion: 1, status: "busy" } as const;
 const MIGRATION_INCOMPLETE = { schemaVersion: 1, status: "migration-incomplete" } as const;
 
+export interface ChatHistoryGuard {
+  hold<T>(work: () => Promise<T>): Promise<T>;
+  refusal(): DeleteHistoryRefusal | null;
+  workoutSending(): Promise<boolean>;
+  closePostedBefore(beforeMs: number): Promise<"closed" | "sending">;
+}
+
 export interface DeleteHistoryDependencies {
+  readonly chat?: ChatHistoryGuard | undefined;
   readonly root: string;
   readonly platform: NodeJS.Platform;
   readonly repository: CoachTimelineRepository;
@@ -159,6 +170,22 @@ export async function completeErasure(
   return result.deletedEntries;
 }
 
+async function eraseHistory(
+  deps: DeleteHistoryDependencies,
+  scope: ConversationHistoryScope,
+): Promise<DeleteConversationHistoryRpcResult> {
+  await finishUnfinishedErasure(deps);
+  const nowMs = deps.now();
+  const cutoffMs = erasureCutoffMs(scope, nowMs, deps.timezone());
+  const beforeMs = await cutBeforeSplitPairs(deps.repository, cutoffMs);
+  if ((await deps.chat?.closePostedBefore(beforeMs)) === "sending") {
+    return refused("workout-sending");
+  }
+  const erasure = await deps.repository.recordErasure({ beforeMs, scope, erasedAtMs: nowMs });
+  const deletedEntries = await completeErasure(deps, erasure);
+  return { schemaVersion: 1, status: "deleted", deletedEntries };
+}
+
 export async function deleteConversationHistory(
   deps: DeleteHistoryDependencies,
   scope: ConversationHistoryScope,
@@ -167,22 +194,17 @@ export async function deleteConversationHistory(
   if (scope !== "everything" && migration.status !== "done" && migration.status !== "empty") {
     return MIGRATION_INCOMPLETE;
   }
-  if (deps.turnRunning()) return BUSY;
-  return deps.withLock(async () => {
-    if ((await deps.queuedMessages()) > 0) return BUSY;
-    await finishUnfinishedErasure(deps);
-    const nowMs = deps.now();
-    const erasure = await deps.repository.recordErasure({
-      beforeMs: await cutBeforeSplitPairs(
-        deps.repository,
-        erasureCutoffMs(scope, nowMs, deps.timezone()),
-      ),
-      scope,
-      erasedAtMs: nowMs,
+  const { chat } = deps;
+  if (chat !== undefined) {
+    return chat.hold(async () => {
+      const reason = chat.refusal();
+      return reason === null ? deps.withLock(() => eraseHistory(deps, scope)) : refused(reason);
     });
-    const deletedEntries = await completeErasure(deps, erasure);
-    return { schemaVersion: 1, status: "deleted", deletedEntries };
-  });
+  }
+  if (deps.turnRunning()) return BUSY;
+  return deps.withLock(async () =>
+    (await deps.queuedMessages()) > 0 ? BUSY : eraseHistory(deps, scope),
+  );
 }
 
 export async function unfinishedErasure(

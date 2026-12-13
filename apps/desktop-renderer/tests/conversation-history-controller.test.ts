@@ -10,6 +10,7 @@ function subject(input: {
   readonly read?: () => Promise<ConversationHistoryRpcResult>;
   readonly erase?: () => Promise<DeleteConversationHistoryRpcResult>;
   readonly afterErase?: () => Promise<void>;
+  readonly shown?: boolean;
 }) {
   const states: ConversationHistoryState[] = [];
   const read = vi.fn(
@@ -26,6 +27,7 @@ function subject(input: {
     erase,
     afterErase,
     publish: (next) => states.push(next),
+    shown: () => input.shown ?? true,
   });
   return { controller, states, read, erase, afterErase, last: () => states.at(-1)! };
 }

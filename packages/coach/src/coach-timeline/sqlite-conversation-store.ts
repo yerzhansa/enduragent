@@ -39,10 +39,12 @@ import {
   foldDecision,
   MAX_RECORD_BYTES,
   occurredAtOf,
+  shortened,
   TIMELINE_CHAT_ID,
   turnAttempts,
   turnEntryId,
   type TimelineContentRecord,
+  type TimelineDecisionRecord,
 } from "./records.js";
 import {
   assertCardRecord,
@@ -73,6 +75,14 @@ function isActive(decision: CoachDecisionReadModel | null): boolean {
   );
 }
 
+function answeredWithNoReply(decision: CoachDecisionReadModel): boolean {
+  return (
+    decision.status === "answered" &&
+    decision.continuation.status === "completed" &&
+    decision.continuation.coachText === ""
+  );
+}
+
 function recordOf<T extends TimelineContentRecord>(entry: CoachTimelineEntry): T {
   return JSON.parse(entry.displayJson) as T;
 }
@@ -81,6 +91,10 @@ export class SqliteConversationStore {
   private terminalTurnIds = new Set<string>();
   private visibleEntries = 0;
   private pendingModel: { readonly turnId: string; readonly lines: SessionLine[] } | null = null;
+  private unsaved: {
+    readonly record: TranscriptTurnRecord;
+    readonly lines: readonly SessionLine[] | null;
+  } | null = null;
   readonly context: ConversationContextPort;
 
   private constructor(private readonly options: SqliteConversationStoreOptions) {
@@ -164,8 +178,31 @@ export class SqliteConversationStore {
     ) {
       return;
     }
-    await this.insert(record, pending?.turnId === input.turnId ? pending.lines : null);
+    const lines = pending?.turnId === input.turnId ? pending.lines : null;
+    try {
+      await this.insert(record, lines);
+    } catch (error) {
+      if (kind === "turn-completed") this.unsaved = { record: shortened(record), lines };
+      throw error;
+    }
     if (kind === "turn-completed") this.terminalTurnIds.add(input.turnId);
+  }
+
+  unsavedReply(turnId: string): string | null {
+    return this.unsaved?.record.turnId === turnId ? this.unsaved.record.coachText : null;
+  }
+
+  dropUnsavedReply(): void {
+    this.unsaved = null;
+  }
+
+  async saveAgain(turnId: string): Promise<boolean> {
+    const { unsaved } = this;
+    if (unsaved?.record.turnId !== turnId) return false;
+    await this.insert(unsaved.record, unsaved.lines);
+    this.terminalTurnIds.add(turnId);
+    this.dropUnsavedReply();
+    return true;
   }
 
   async appendDecisionRequested(
@@ -204,7 +241,9 @@ export class SqliteConversationStore {
     return parsed;
   }
 
-  async answerDecision(input: TranscriptDecisionAnsweredInput): Promise<CoachDecisionReadModel> {
+  async answerDecision(
+    input: TranscriptDecisionAnsweredInput & { readonly turnId?: string },
+  ): Promise<CoachDecisionReadModel> {
     if (!CoachDecisionAnswerSchema.safeParse(input.answer).success || input.consequence === "") {
       throw new TypeError("Decision answer is invalid.");
     }
@@ -224,26 +263,26 @@ export class SqliteConversationStore {
     if (answer.kind === "option" && !current.options.some((o) => o.id === answer.optionId)) {
       throw new TypeError("Decision answer references an unknown option.");
     }
-    await this.insert(
-      {
-        version: 1,
-        kind: "decision-answered",
-        chatId: input.chatId,
-        decisionId: input.decisionId,
-        answer: input.answer,
-        consequence: input.consequence,
-        continuationId: input.continuationId,
-        answeredAt: input.answeredAt,
-      },
-      null,
-    );
+    const record: TimelineDecisionRecord = {
+      version: 1,
+      kind: "decision-answered",
+      chatId: input.chatId,
+      decisionId: input.decisionId,
+      answer: input.answer,
+      consequence: input.consequence,
+      continuationId: input.continuationId,
+      ...(input.turnId === undefined ? {} : { turnId: input.turnId }),
+      answeredAt: input.answeredAt,
+    };
+    await this.insert(record, decisionModelLines(record, null));
     return this.requireDecision(input.decisionId);
   }
 
   async skipDecision(input: TranscriptDecisionSkippedInput): Promise<CoachDecisionReadModel> {
     const current = await this.requireDecision(input.decisionId);
     if (current.status === "skipped") return current;
-    if (current.status !== "unanswered") throw new Error("Decision is already terminal.");
+    if (current.status !== "unanswered" && !answeredWithNoReply(current))
+      throw new Error("Decision is already terminal.");
     const record: TranscriptDecisionRecord = {
       version: 1,
       kind: "decision-skipped",
@@ -256,12 +295,13 @@ export class SqliteConversationStore {
   }
 
   async completeDecisionContinuation(
-    input: TranscriptDecisionContinuationCompletedInput,
+    input: Omit<TranscriptDecisionContinuationCompletedInput, "lineage"> &
+      Partial<Pick<TranscriptDecisionContinuationCompletedInput, "lineage">>,
   ): Promise<CoachDecisionReadModel> {
     if (
       input.turnId === "" ||
-      input.coachText === "" ||
-      !CoachDecisionContinuationLineageSchema.safeParse(input.lineage).success
+      (input.coachText === "") !== (input.lineage === undefined) ||
+      !CoachDecisionContinuationLineageSchema.optional().safeParse(input.lineage).success
     ) {
       throw new TypeError("Decision continuation completion is invalid.");
     }
@@ -288,7 +328,7 @@ export class SqliteConversationStore {
       continuationId: input.continuationId,
       turnId: input.turnId,
       coachText: input.coachText,
-      lineage: input.lineage,
+      ...(input.lineage === undefined ? {} : { lineage: input.lineage }),
       completedAt: input.completedAt,
     };
     await this.insert(record, decisionModelLines(record, current));

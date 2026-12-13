@@ -23,6 +23,7 @@ import {
 import type { CoachDecisionReadModel, PlanIntakePatch } from "@enduragent/coach-contract";
 import type { AiFailedHold, ChatQueueHold, ChatQueueSnapshot } from "@enduragent/coach-contract";
 import { WindowsPrivatePathPolicyError } from "../io/windows-private-path-policy.js";
+import type { ChatQueueRecord } from "./chat-queue-record.js";
 import { ChatQueueStore, type ChatQueueStoreHooks } from "./chat-queue-store.js";
 
 export interface ConversationStorePort extends ChatStorePort, TranscriptWriterPort {
@@ -70,6 +71,8 @@ export interface ConversationStorePort extends ChatStorePort, TranscriptWriterPo
   ): MaybePromise<PlanIntakePatch | null>;
   readCurrentConversation(chatId: string): MaybePromise<TranscriptTurnRecord[]>;
   reconcileChatQueue(chatId: string): ChatQueueSnapshot;
+  readChatQueue(chatId: string): ChatQueueRecord;
+  updateChatQueue(chatId: string, change: (record: ChatQueueRecord) => ChatQueueRecord): void;
 }
 
 export interface ConversationStoreOptions {
@@ -310,6 +313,16 @@ export class ConversationStore implements ConversationStorePort {
   getCompletedChatQueueClaim(chatId: string) {
     this.recoverBeforeAccess(chatId);
     return this.queueStore().getCompletedClaim(chatId, this.terminalTurnIds(chatId));
+  }
+
+  readChatQueue(chatId: string): ChatQueueRecord {
+    this.recoverBeforeAccess(chatId);
+    return this.queueStore().read(chatId);
+  }
+
+  updateChatQueue(chatId: string, change: (record: ChatQueueRecord) => ChatQueueRecord): void {
+    this.recoverBeforeAccess(chatId);
+    this.queueStore().update(chatId, change);
   }
 
   private terminalTurnIds(chatId: string): ReadonlySet<string> {

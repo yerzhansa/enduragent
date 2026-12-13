@@ -17,6 +17,7 @@ import type {
   WriterProtocolListener,
 } from "@enduragent/kernel-node/lock";
 import { runCoachServe, type CoachServeDependencies } from "../src/serve.js";
+import type { DesktopChat } from "../src/desktop-chat/wire.js";
 import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import type { CoachRpcServerInput } from "../src/daemon/rpc-server.js";
 import type { LocalCoachLifecycle } from "../src/local-runner.js";
@@ -482,7 +483,11 @@ describe("runCoachServe", () => {
   it("wires the invocation-drain callbacks to stop, drain, and resume Telegram", async () => {
     const controller = new AbortController();
     const test = harness();
-    const result = runCoachServe({ ...test.input, signal: controller.signal }, test.dependencies);
+    const changed = vi.fn();
+    const desktopChat = { changed } as unknown as DesktopChat;
+    const lifecycle = { ...test.lifecycle, desktopChat: () => desktopChat };
+    const input = { ...test.input, lifecycle, signal: controller.signal };
+    const result = runCoachServe(input, test.dependencies);
     await vi.waitFor(() => expect(test.rpcInput()).toBeDefined());
     const rpcInput = test.rpcInput();
     expect(rpcInput?.beforeInvocationDrain).toEqual(expect.any(Function));
@@ -504,7 +509,9 @@ describe("runCoachServe", () => {
     await draining;
     expect(test.trace).toEqual(["telegram-stop", "telegram-stopped", "telegram-drain"]);
 
+    expect(changed).not.toHaveBeenCalled();
     await rpcInput?.afterInvocationDrainRefusal?.();
+    expect(changed.mock.calls).toEqual([["rest"]]);
     expect(test.trace).toEqual([
       "telegram-stop",
       "telegram-stopped",
