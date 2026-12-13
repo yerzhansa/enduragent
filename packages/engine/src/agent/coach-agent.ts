@@ -1245,6 +1245,7 @@ export class CoachAgent {
           throw terminalErr;
         }
       } finally {
+        abortController.abort();
         try {
           await workoutSession?.close();
         } finally {

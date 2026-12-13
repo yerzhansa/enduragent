@@ -18,6 +18,8 @@ export interface TurnBudget {
   chargeGenerateCall(): void;
   /** Charge one outer generate attempt. Throws "generate_attempts" past the attempt cap. */
   chargeAttempt(): void;
+  /** The number of outer generate attempts charged so far. */
+  attempts(): number;
   /** Between-attempt deadline check (never mid-attempt). Throws "wall_clock" on overrun. */
   checkDeadline(): void;
   /** Milliseconds left in the turn's wall-clock budget (never negative). Lets a per-call LLM deadline be bounded by the budget the next attempt still has. */
@@ -47,6 +49,7 @@ export function createTurnBudget(now: () => number): TurnBudget {
         );
       }
     },
+    attempts: () => attempts,
     checkDeadline() {
       if (now() - turnStart >= TURN_WALL_CLOCK_MS) {
         throw new TurnBudgetExceededError(

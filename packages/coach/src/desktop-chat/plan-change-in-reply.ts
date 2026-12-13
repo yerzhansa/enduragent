@@ -1,4 +1,4 @@
-import type { PlanChangePreviewResult } from "@enduragent/coach-contract";
+import { AnswerCheckTextSchema, type PlanChangePreviewResult } from "@enduragent/coach-contract";
 import type {
   EngineHostPorts,
   PlanChangeCheckResult,
@@ -13,6 +13,7 @@ import type { DesktopChatPorts } from "./ports.js";
 import { replyCommandId } from "./waiting.js";
 
 type Reply = Parameters<PlanChangeInReplyPort["check"]>[0];
+type Asked = { readonly turnId: string; readonly text: string };
 type Change = Pick<z.infer<typeof PlanChangeEnvelopeSchema>, "title" | "diff">;
 
 export interface PlanChangeInReply {
@@ -68,7 +69,12 @@ async function cardOf(store: SqlStore, commandId: string): Promise<PlanChangeChe
   if (row === undefined) return null;
   const { id, status, diff_json } = CardRowSchema.parse(row);
   const change = PlanChangeEnvelopeSchema.parse(JSON.parse(diff_json));
-  return { status: "card", changeId: id, summary: summaryOf(change, DECIDED[status]) };
+  return {
+    status: "card",
+    changeId: id,
+    title: change.title,
+    summary: summaryOf(change, DECIDED[status]),
+  };
 }
 
 async function waitingOf(store: SqlStore, planId: string): Promise<PlanChangeCheckResult | null> {
@@ -89,6 +95,7 @@ function resultOf(preview: PlanChangePreviewResult): PlanChangeCheckResult {
     return {
       status: "card",
       changeId: change.changeId,
+      title: change.title,
       summary: summaryOf(change, DECIDED.preview),
     };
   }
@@ -118,9 +125,27 @@ function resultOf(preview: PlanChangePreviewResult): PlanChangeCheckResult {
   }
 }
 
-async function checkInReply(ports: DesktopChatPorts, reply: Reply): Promise<PlanChangeCheckResult> {
+async function requestOf(
+  { conversation }: DesktopChatPorts,
+  { turnId, text }: Reply,
+  asked: Asked | null,
+): Promise<string> {
+  if (asked === null) return text;
+  if (asked.turnId === turnId) return asked.text;
+  const turns = await conversation.readCurrentConversation();
+  const before = turns.filter((turn) => turn.turnId !== turnId).at(-1);
+  return before?.kind === "turn-completed" && before.turnId === asked.turnId
+    ? `${asked.text}\n${text}`
+    : text;
+}
+
+async function checkInReply(
+  ports: DesktopChatPorts,
+  reply: Reply,
+  last: { asked: Asked | null },
+): Promise<PlanChangeCheckResult> {
   const { store, repository, admit, stamp, translate, previewIntent } = ports.planChangeInReply;
-  const { turnId, text, signal } = reply;
+  const { turnId, signal } = reply;
   const commandId = replyCommandId(turnId);
   const made = await cardOf(store, commandId);
   if (made !== null) return made;
@@ -132,6 +157,8 @@ async function checkInReply(ports: DesktopChatPorts, reply: Reply): Promise<Plan
   if (waiting !== null) return waiting;
   if ((await admit(store)) !== null) return { status: "paused" };
 
+  const text = await requestOf(ports, reply, last.asked);
+  if (!AnswerCheckTextSchema.safeParse(text).success) return { status: "too-long" };
   const expectedChangeSequence = await repository.captureChangeSequence(planId);
   const current = { planId, expectedVersion, expectedChangeSequence };
   const translator = ports.bundle().intentTranslator;
@@ -141,7 +168,10 @@ async function checkInReply(ports: DesktopChatPorts, reply: Reply): Promise<Plan
   });
   signal.throwIfAborted();
   if (read === null) return (await waitingOf(store, planId)) ?? { status: "failed" };
-  if (read.outcome !== "understood") return { status: "unclear", question: read.body };
+  if (read.outcome !== "understood") {
+    last.asked = { turnId, text };
+    return { status: "unclear", question: read.body };
+  }
 
   const command = await stamp({ commandId });
   const result = await store.transaction(async () => {
@@ -164,5 +194,8 @@ async function checkInReply(ports: DesktopChatPorts, reply: Reply): Promise<Plan
 }
 
 export function createPlanChangeInReply(ports: () => DesktopChatPorts): PlanChangeInReply {
-  return { enginePorts: { planChangeInReply: { check: (reply) => checkInReply(ports(), reply) } } };
+  const last: { asked: Asked | null } = { asked: null };
+  return {
+    enginePorts: { planChangeInReply: { check: (reply) => checkInReply(ports(), reply, last) } },
+  };
 }

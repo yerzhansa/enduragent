@@ -6,7 +6,7 @@ import {
   type PlanCreationDraft,
 } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
-import type { PlanChangeRepository } from "@enduragent/kernel/planning";
+import type { PlanChangeRepository, PlanChangeUndoContext } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
 import { applyScheduleIntent } from "@enduragent/sport-cycling";
 import { z } from "zod";
@@ -37,22 +37,16 @@ export async function readCompletedWorkoutIds(
   );
 }
 
-export interface PlanChangeUndoFacts {
-  readonly currentRevisionNumber: number;
-  readonly snapshotJson: string;
-  readonly previousSnapshotJson: string | null;
-  readonly newestAppliedId: string | undefined;
-}
-
 export function undoOf(
   change: Pick<PlanChangeModel, "changeId" | "status" | "intent" | "resultRevisionNumber">,
-  context: PlanChangeUndoFacts | null,
+  context: PlanChangeUndoContext | null,
   completedWorkoutIds: ReadonlySet<string>,
   todayDateKey: number,
 ): PlanChangeModel["undo"] {
   if (change.status !== "applied") return null;
   if (context === null) return { eligible: false, reason: "plan-changed" };
-  if (context.newestAppliedId !== change.changeId) return { eligible: false, reason: "not-newest" };
+  if (context.newestApplied?.changeId !== change.changeId)
+    return { eligible: false, reason: "not-newest" };
   if (change.intent.kind === "inverse") return { eligible: false, reason: "inverse" };
   if (isCalendarPlanChangeIntent(change.intent))
     return { eligible: false, reason: "athlete-change" };
@@ -83,8 +77,7 @@ export async function projectPlanChanges(input: {
   const changes = await input.repository.listChanges(input.planId);
   if (!changes.some((change) => change.status === "applied"))
     return changes.map((change) => PlanChangeModelSchema.parse({ ...change, undo: null }));
-  const read = await input.repository.readUndoContext(input.planId);
-  const context = read === null ? null : { ...read, newestAppliedId: read.newestApplied?.changeId };
+  const context = await input.repository.readUndoContext(input.planId);
   const completedWorkoutIds = await readCompletedWorkoutIds(input.store, input.planId);
   return changes.map((change) => {
     const intent = PlanChangeModelSchema.shape.intent.parse(change.intent);

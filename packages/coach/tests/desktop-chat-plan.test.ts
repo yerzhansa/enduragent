@@ -50,7 +50,6 @@ describe("the Plan that the desktop Chat gets", () => {
       {
         before: { name, kind, date, minutes: 60 },
         after: { name, kind, date, minutes: 45 },
-        keptEdit: false,
       },
     ]);
   });
@@ -71,7 +70,7 @@ describe("the Plan that the desktop Chat gets", () => {
     });
     expect(decided).toMatchObject({
       changedWorkouts: 73,
-      shortDiff: [{ before: null, after: { supportingEventId: "event-1" }, keptEdit: false }],
+      shortDiff: [{ before: null, after: { supportingEventId: "event-1" } }],
       eventSource,
     });
   });

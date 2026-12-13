@@ -147,21 +147,8 @@ export function createPlanLibraryOperations(input: {
         sourceLabel: "Intervals.icu event",
       }));
   };
-  const changesOf = async (
-    store: ReturnType<typeof insideTransaction>,
-    planId: string | null,
-  ): Promise<Pick<ListPlansResult, "decided"> & { readonly changes: readonly unknown[] }> => {
-    if (input.lightPlanList) {
-      const listed = planId === null ? [] : await readPlanChanges(store, planId);
-      return {
-        changes: listed.filter(({ status }) => status === "pending"),
-        decided: listed.flatMap((change) =>
-          "changedWorkouts" in change ? [decidedPlanChange(change)] : [],
-        ),
-      };
-    }
-    if (planId === null) return { changes: [] };
-    const repository = createPlanChangeRepository(store, {
+  const changesIn = (store: ReturnType<typeof insideTransaction>) =>
+    createPlanChangeRepository(store, {
       newId: () => input.identity.newUlid(),
       sha256: async (text) => {
         const digest = await input.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -170,8 +157,27 @@ export function createPlanLibraryOperations(input: {
           .join("");
       },
     });
+  const changesOf = async (
+    store: ReturnType<typeof insideTransaction>,
+    planId: string | null,
+  ): Promise<Pick<ListPlansResult, "decided"> & { readonly changes: readonly unknown[] }> => {
+    if (input.lightPlanList) {
+      const listed = planId === null ? [] : await readPlanChanges(store, changesIn(store), planId);
+      return {
+        changes: listed.filter(({ status }) => status === "pending"),
+        decided: listed.flatMap((change) =>
+          "changedWorkouts" in change ? [decidedPlanChange(change)] : [],
+        ),
+      };
+    }
+    if (planId === null) return { changes: [] };
     const day = { todayDateKey: todayDateKey(), timezone: timezone() };
-    const changes = await projectPlanChanges({ repository, store, planId, ...day });
+    const changes = await projectPlanChanges({
+      repository: changesIn(store),
+      store,
+      planId,
+      ...day,
+    });
     return { changes: withReceipts(await markKeptEdits(store, planId, changes), day) };
   };
   return {
@@ -280,7 +286,7 @@ export function createPlanLibraryOperations(input: {
         const erased =
           planId === null ? undefined : await readConversationErasedChangeIds(store, planId);
         if (planId === null || erased?.includes(changeId) === true) return { status: "gone" };
-        const listed = await readPlanChanges(store, planId, changeId);
+        const listed = await readPlanChanges(store, changesIn(store), planId, changeId);
         const change = listed.find((candidate) => candidate.changeId === changeId);
         return ReadPlanChangeResultSchema.parse(
           change === undefined ? { status: "gone" } : { status: "found", change },

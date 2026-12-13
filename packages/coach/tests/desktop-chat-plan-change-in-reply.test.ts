@@ -4,6 +4,7 @@ import type { IntentTranslationPort, PlanChangeCheckResult } from "@enduragent/e
 import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import { createPlanChangeInReply } from "../src/desktop-chat/plan-change-in-reply.js";
 import { createPlanChangePreview } from "../src/plan-change-preview.js";
+import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { desktopChatPorts } from "./helpers/desktop-chat-ports.js";
 import { firstState, openOldDesktopHome } from "./helpers/old-desktop-homes.js";
 import { planWithChanges } from "./helpers/plan-with-changes.js";
@@ -33,13 +34,20 @@ async function checkPlanChange({ options }: Request): Promise<PlanChangeCheckRes
   )) as PlanChangeCheckResult;
 }
 
-async function coachWithPlan(answer: (request: Request) => Promise<unknown>, newChat = "1") {
+async function coachWithPlan(
+  answer: (request: Request) => Promise<unknown>,
+  newChat = "1",
+  runCheck: (check: () => Promise<PlanChangeCheckResult>) => Promise<PlanChangeCheckResult> = (
+    check,
+  ) => check(),
+) {
   const results: PlanChangeCheckResult[] = [];
   const old = await openOldDesktopHome("plan-check", newChat, {
     reply: async (request) => {
       if (request.options.caller === "intent-translation")
         return JSON.stringify(await answer(request));
-      if (request.options.tools !== undefined) results.push(await checkPlanChange(request));
+      if (request.options.tools !== undefined)
+        results.push(await runCheck(() => checkPlanChange(request)));
       return "I looked at your Plan.";
     },
   });
@@ -115,30 +123,71 @@ describe("a Plan change that the athlete asks for in Chat, in the real coach pro
     expect(entryAfterPlace(later)).toEqual(later.items.at(-1)?.entry);
   });
 
-  it("the check runs inside the reply: a save of the AI settings waits for it, and both end", async () => {
-    const check = held();
-    const coach = await coachWithPlan(async () => {
-      check.entered();
-      await check.released;
-      return SHORTER;
-    });
+  it("a save of the AI settings that waits for the reply does not block its check", async () => {
+    const beforeCheck = held();
+    const coach = await coachWithPlan(
+      async () => SHORTER,
+      "1",
+      async (check) => {
+        beforeCheck.entered();
+        await beforeCheck.released;
+        return check();
+      },
+    );
     const save = (model: string) => coach.coach.operations.configureRuntime({ llm: { model } });
     await save("claude-sonnet-5");
     const turn = coach.talk("Keep every ride under half an hour");
-    await check.reached;
+    await beforeCheck.reached;
 
     expect(await save("claude-opus-5")).toMatchObject({ reason: "busy-replying" });
     const order: string[] = [];
     const sameModel = save("claude-sonnet-5").finally(() => order.push("settings"));
     const ended = turn.reply.finally(() => order.push("reply"));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(order).toEqual([]);
-    check.release();
+    beforeCheck.release();
     await Promise.all([ended, sameModel]);
 
     expect(order).toEqual(["reply", "settings"]);
     expect(coach.results).toMatchObject([{ status: "card" }]);
     expect(await save("claude-opus-5")).toMatchObject({ status: "applied" });
+  });
+
+  it("a reply that fails during the check makes no card later", async () => {
+    const check = held();
+    const coach = await coachWithPlan(
+      async () => {
+        check.entered();
+        await check.released;
+        return SHORTER;
+      },
+      "1",
+      async (run) => {
+        run().catch(() => undefined);
+        await check.reached;
+        throw new Error("the stream broke");
+      },
+    );
+
+    await expect(coach.talk("Keep every ride under half an hour").reply).rejects.toThrow();
+    check.release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect((await coach.state()).plan?.pending).toEqual([]);
+  });
+
+  it("the answer to the Coach's question is checked together with the request, in the athlete's words", async () => {
+    const answers = [UNCLEAR, SHORTER];
+    const coach = await coachWithPlan(async () => answers.shift());
+    await coach.talk("Make my rides shorter").reply;
+    await coach.talk("Half an hour at most").reply;
+
+    expect(coach.results).toMatchObject([{ status: "unclear" }, { status: "card" }]);
+    const [change] = (await coach.state()).plan?.pending ?? [];
+    expect(change?.premises.find(({ id }) => id === "request")?.value).toEqual({
+      kind: "text",
+      text: "Make my rides shorter\nHalf an hour at most",
+    });
   });
 
   it("the check starts, Stop ends it with no card, and the next request makes one", async () => {
@@ -181,6 +230,7 @@ describe("the check of a Plan change in a reply", () => {
   async function replies(
     answers: readonly unknown[] = [SHORTER],
     calendarAnswer?: Promise<unknown>,
+    paused = false,
   ) {
     const h = await desktopChatPorts();
     onTestFinished(() => h.close());
@@ -203,23 +253,31 @@ describe("the check of a Plan change in a reply", () => {
     h.ports.signals.listen(({ kind }) => signalled.push(kind));
     const port = createPlanChangeInReply(() => ({
       ...h.ports,
-      planChangeInReply: createPlanChangePreview(plan.changeInput),
+      planChangeInReply: createPlanChangePreview({
+        ...plan.changeInput,
+        calendarConnected: async () => paused,
+      }),
       bundle: () => ({ ...h.ports.bundle(), intentTranslator }),
     })).enginePorts.planChangeInReply;
     if (port === undefined) throw new Error("The reply has no check.");
     const budget = {
       chargeGenerateCall: () => undefined,
       chargeAttempt: () => undefined,
+      attempts: () => 1,
       checkDeadline: () => undefined,
       remainingMs: () => 60_000,
     };
     return {
       ...plan,
+      ended: (turnId: string, kind?: "turn-completed" | "turn-interrupted") =>
+        h.turn(turnId, new Date((h.now.ms += 60_000)).toISOString(), kind),
       beforeAnswer,
       aiCalls,
       signalled,
       check: (turnId: string, stop = new AbortController()) =>
         port.check({ turnId, text: "Shorter rides", signal: stop.signal, budget }),
+      say: (turnId: string, text: string) =>
+        port.check({ turnId, text, signal: new AbortController().signal, budget }),
       changeIds: async () =>
         (await plan.creation["plan.list"]({})).changes.map(({ changeId, status }) => [
           changeId,
@@ -251,6 +309,70 @@ describe("the check of a Plan change in a reply", () => {
     });
     expect(await t.changeIds()).toEqual([]);
     expect(t.signalled).toEqual([]);
+  });
+
+  describe("a message after the Coach's question", () => {
+    it("is joined again after a second question, and after Retry", async () => {
+      const t = await replies([UNCLEAR, UNCLEAR, UNCLEAR, SHORTER]);
+      await t.say("turn-1", "Make my ride shorter");
+      await t.ended("turn-1");
+      await t.say("turn-2", "The long one");
+      await t.ended("turn-2", "turn-interrupted");
+      await t.say("turn-2", "The long one");
+      await t.ended("turn-2");
+      await t.say("turn-3", "One hour");
+
+      expect(t.aiCalls.mock.calls.map(([text]) => text)).toEqual([
+        "Make my ride shorter",
+        "Make my ride shorter\nThe long one",
+        "Make my ride shorter\nThe long one",
+        "Make my ride shorter\nThe long one\nOne hour",
+      ]);
+    });
+
+    it("is joined when the first check of the answer was stopped", async () => {
+      const t = await replies([UNCLEAR, null, SHORTER]);
+      await t.say("turn-1", "Make my ride shorter");
+      await t.ended("turn-1");
+      await t.say("turn-2", "The long one");
+      await t.ended("turn-2", "turn-interrupted");
+      await t.say("turn-2", "The long one");
+
+      expect(t.aiCalls).toHaveBeenLastCalledWith("Make my ride shorter\nThe long one");
+    });
+
+    it.each([
+      ["another message came between", ["turn-1", "turn-2"], undefined],
+      ["the reply with the question was stopped", ["turn-1"], "turn-interrupted"],
+      ["the question was deleted or never saved", [], undefined],
+    ] as const)("stands alone when %s", async (_name, ended, kind) => {
+      const t = await replies([UNCLEAR, SHORTER]);
+      await t.say("turn-1", "Make my ride shorter");
+      for (const turnId of ended) await t.ended(turnId, kind);
+      await t.say("turn-3", "Make Friday easy");
+
+      expect(t.aiCalls).toHaveBeenLastCalledWith("Make Friday easy");
+    });
+
+    it("asks for a shorter message when both together are too long", async () => {
+      const t = await replies([UNCLEAR, SHORTER]);
+      await t.say("turn-1", "a".repeat(1_500));
+      await t.ended("turn-1");
+
+      expect(await t.say("turn-2", "b".repeat(1_500))).toEqual({ status: "too-long" });
+      await t.ended("turn-2");
+      expect(await t.say("turn-3", "Shorter rides")).toMatchObject({ status: "card" });
+      expect(t.aiCalls).toHaveBeenLastCalledWith("Shorter rides");
+    });
+  });
+
+  it("with old training data it says paused, with no call of the AI", async () => {
+    const t = await replies([SHORTER], undefined, true);
+    await recordSuccessfulIntervalsSync(t.store, t.clock.ms - 25 * 60 * 60 * 1_000);
+
+    expect(await t.check("turn-1")).toEqual({ status: "paused" });
+    expect(t.aiCalls).not.toHaveBeenCalled();
+    expect(await t.changeIds()).toEqual([]);
   });
 
   it("a change that the Plan cannot make returns the reason", async () => {
@@ -289,14 +411,14 @@ describe("the check of a Plan change in a reply", () => {
     expect(await t.changeIds()).toEqual([[calendar, "pending"]]);
   });
 
-  it("a check that Calendar started keeps running and gets its own answer", async () => {
+  it("a check that the old Chat started keeps running and gets its own answer", async () => {
     const answer = held();
     const t = await replies(
       [SHORTER, SHORTER],
       answer.released.then(() => SHORTER),
     );
     const request = {
-      commandId: "calendar-check",
+      commandId: "old-chat-check",
       planId: t.planId,
       expectedVersion: await t.version(),
       request: { kind: "text", text: "Rides under half an hour" },
@@ -312,7 +434,7 @@ describe("the check of a Plan change in a reply", () => {
     expect(await t.changeIds()).toEqual([]);
   });
 
-  it("a check that Calendar starts during the check of the reply also gets its own answer", async () => {
+  it("a check that the old Chat starts during the check of the reply also gets its own answer", async () => {
     const answer = held();
     const t = await replies(
       [SHORTER],
@@ -323,7 +445,7 @@ describe("the check of a Plan change in a reply", () => {
     t.beforeAnswer.run = async () => {
       calendar = t.changes["plan_change.preview"](
         {
-          commandId: "calendar-check",
+          commandId: "old-chat-check",
           planId: t.planId,
           expectedVersion: 1,
           request: { kind: "text", text: "Rides under half an hour" },

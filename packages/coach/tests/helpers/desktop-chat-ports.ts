@@ -181,10 +181,9 @@ function decidedOf(
     undo,
     ...(receipt === undefined ? {} : { receipt }),
     changedWorkouts: diff.length,
-    shortDiff: diff.filter(isShort).map(({ before, after, keptEdit }) => ({
+    shortDiff: diff.filter(isShort).map(({ before, after }) => ({
       before: short(before),
       after: short(after),
-      keptEdit: keptEdit !== undefined,
     })),
     eventSource: PlanChangeEventSourceSchema.safeParse(source).data ?? null,
   };

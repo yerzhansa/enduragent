@@ -67,7 +67,7 @@ describe("the work of one look at the Plan", () => {
     }
   });
 
-  it("a look after a save of the draft reads no Plan Change again", async () => {
+  it("a look after a save of the draft reads only the waiting Plan Change again", async () => {
     const chat = await chatWith(3);
     const waiting = await chat.preview();
     const spy = vi.mocked(chat.h.store.get);
@@ -81,7 +81,7 @@ describe("the work of one look at the Plan", () => {
     const { state } = await chat.look();
     expect(state.plan?.pending).toEqual([waiting]);
     expect(state.plan?.decided).toHaveLength(3);
-    expect(contentReads()).toEqual([]);
+    expect(contentReads().map(([, parameters]) => parameters)).toEqual([[waiting.changeId]]);
   });
 
   it("300 large Plan Changes stay under 1 MiB and keep the connection", async () => {

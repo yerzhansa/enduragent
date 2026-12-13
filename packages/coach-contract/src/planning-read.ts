@@ -263,7 +263,6 @@ export const DecidedPlanChangeSchema = z
         .object({
           before: ShortWorkoutSchema.nullable(),
           after: ShortWorkoutSchema.nullable(),
-          keptEdit: z.boolean(),
         })
         .strict(),
     ),

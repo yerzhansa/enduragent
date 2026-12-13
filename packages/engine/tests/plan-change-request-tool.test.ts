@@ -1,3 +1,4 @@
+import { asSchema } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createPlanChangeRequestTool,
@@ -18,6 +19,13 @@ const activePlan = {
       plan: { lifecycle: "active" },
     }) as never,
 };
+
+const CARD = {
+  status: "card",
+  changeId: "change-1",
+  title: "An easier ride",
+  summary: "Easy Monday",
+} as const;
 
 async function request(athleteText: string) {
   const context = createTurnContext({
@@ -58,6 +66,7 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     readonly message?: string;
     readonly calls?: readonly object[];
     readonly coachText?: string;
+    readonly afterCalls?: () => void;
   }) {
     const result = input.result ?? { status: "failed" };
     const check = vi.fn<PlanChangeInReplyPort["check"]>(async () => result);
@@ -73,6 +82,7 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
             (input.calls ?? [{}]).map((args) => callTool(options, "request_plan_change", args)),
           )),
         );
+        input.afterCalls?.();
       },
     });
     await chat.agent.chat(
@@ -83,17 +93,28 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
       undefined,
       "turn-1",
     );
-    return { outputs, events, check, checks: chat.checks };
+    const offered = chat.coachCalls[0]?.tools?.request_plan_change;
+    const inputOf = (): object =>
+      (asSchema(offered?.inputSchema).jsonSchema as { properties?: object }).properties ?? {};
+    return {
+      outputs,
+      events,
+      check,
+      checks: chat.checks,
+      text: offered?.description,
+      inputOf,
+    };
   }
 
   it.each<PlanChangeCheckResult>([
-    { status: "card", changeId: "change-1", summary: "Easy Monday" },
+    CARD,
     { status: "unclear", question: "Which Monday?" },
     { status: "not-possible", reason: "The event is too close." },
     { status: "one-at-a-time", waitingTitle: "A shorter long ride" },
     { status: "paused" },
     { status: "no-plan" },
     { status: "failed" },
+    { status: "too-long" },
   ])("gives the Coach the result $status, and the window starts no check", async (result) => {
     const reply = await replyWith({ result });
 
@@ -107,26 +128,80 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     });
   });
 
-  it("checks once in a reply, also when the Coach asks twice", async () => {
-    const result = { status: "card", changeId: "change-1", summary: "Easy Monday" } as const;
-    const reply = await replyWith({ result, calls: [{}, { request: "Make Tuesday easy" }] });
+  it("a second request in one reply says that the first card waits", async () => {
+    const reply = await replyWith({ result: CARD, calls: [{}, {}] });
+
+    expect(reply.outputs).toEqual([
+      CARD,
+      { status: "one-at-a-time", waitingTitle: "An easier ride" },
+    ]);
+    expect(reply.check).toHaveBeenCalledOnce();
+  });
+
+  it("a second request with no card before it gets the answer for the same message", async () => {
+    const result = { status: "unclear", question: "Which Monday?" } as const;
+    const reply = await replyWith({ result, calls: [{}, {}] });
 
     expect(reply.outputs).toEqual([result, result]);
     expect(reply.check).toHaveBeenCalledOnce();
   });
 
-  it("checks the whole change when the message only answers the Coach's question", async () => {
+  it("when the AI fails after the card, its next try in the same reply gets the same card", async () => {
+    let fails = 1;
     const reply = await replyWith({
-      message: "45 minutes",
-      calls: [{ request: "Make my Monday rides shorter, 45 minutes" }],
+      result: CARD,
+      afterCalls: () => {
+        if (fails-- > 0) throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
+      },
     });
 
-    expect(reply.check.mock.calls[0]?.[0].text).toBe("Make my Monday rides shorter, 45 minutes");
+    expect(reply.outputs).toEqual([CARD, CARD]);
+    expect(reply.check).toHaveBeenCalledOnce();
+  });
+
+  it("checks the athlete's own message, whatever the AI writes", async () => {
+    const reply = await replyWith({
+      message: "45 minutes",
+      calls: [{ request: "Make every ride 45 minutes" }],
+    });
+
+    expect(reply.check.mock.calls[0]?.[0].text).toBe("45 minutes");
+    expect(Object.keys(reply.inputOf())).toEqual([]);
+  });
+
+  it("only the review-card chat gets this tool; the Telegram bot keeps the tool of today (C-008)", async () => {
+    const today = createPlanChangeRequestTool({ planning: activePlan }).description;
+    const texts = await Promise.all(
+      ["desktop", "telegram:73", "cli"].map(async (chatId) => (await replyWith({ chatId })).text),
+    );
+
+    expect(texts[0]).toContain("The check runs now");
+    expect(texts.slice(1)).toEqual([today, today]);
+  });
+
+  it("the check ends with a reply that fails, so no card can come later", async () => {
+    let signal: AbortSignal | undefined;
+    const check: PlanChangeInReplyPort["check"] = (reply) => {
+      signal = reply.signal;
+      return new Promise(() => undefined);
+    };
+    const chat = modeChat({
+      policy: desktopPolicy,
+      ports: { planChangeInReply: { check } },
+      onCoachCall: async (options) => {
+        void callTool(options, "request_plan_change", {});
+        await vi.waitFor(() => expect(signal).toBeDefined());
+        throw new Error("the stream broke");
+      },
+    });
+
+    await expect(chat.agent.chat("desktop", "Make Monday easy")).rejects.toThrow();
+    expect(signal?.aborted).toBe(true);
   });
 
   it("takes a reply about the card as it is, with no check for a workout card", async () => {
     const reply = await replyWith({
-      result: { status: "card", changeId: "change-1", summary: "Easy Monday" },
+      result: CARD,
       coachText: "The card below makes Monday easy.",
     });
 

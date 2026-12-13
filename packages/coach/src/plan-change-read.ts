@@ -5,7 +5,11 @@ import {
   type DecidedPlanChange,
   type PlanChangeModel,
 } from "@enduragent/coach-contract";
-import { PlanChangeEnvelopeSchema, type PlanChangeEnvelope } from "@enduragent/kernel/planning";
+import {
+  PlanChangeEnvelopeSchema,
+  type PlanChangeEnvelope,
+  type PlanChangeRepository,
+} from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
 import { markKeptEdits } from "./plan-change-kept-edits.js";
@@ -71,19 +75,6 @@ const SHORT_FACTS_SQL = `SELECT rationale AS title,premises_json AS premises,cre
    FROM json_each(diff_json,'$.diff') workout) AS diff
   FROM plan_change WHERE id=?`;
 
-const UNDO_SQL = `SELECT plan.current_revision_number AS currentRevisionNumber,now.snapshot_json AS snapshotJson,
-  before.snapshot_json AS previousSnapshotJson
-  FROM planning_plan plan
-  JOIN plan_revision now ON now.plan_id=plan.plan_id AND now.revision_number=plan.current_revision_number
-  LEFT JOIN plan_revision before ON before.plan_id=plan.plan_id AND before.revision_number=?
-  WHERE plan.plan_id=?`;
-
-const UndoRowSchema = z.object({
-  currentRevisionNumber: z.number(),
-  snapshotJson: z.string(),
-  previousSnapshotJson: z.string().nullable(),
-});
-
 function statusOf(
   stored: z.infer<typeof ChangeRowSchema>["status"],
   supersededBy: string | null,
@@ -111,7 +102,7 @@ export function decidedPlanChange(change: ShortPlanChange): DecidedPlanChange {
     changedWorkouts,
     shortDiff: change.diff
       .filter((row) => isShort(change, row))
-      .map(({ before, after }) => ({ before, after, keptEdit: false })),
+      .map(({ before, after }) => ({ before, after })),
     eventSource: PlanChangeEventSourceSchema.safeParse(source).data ?? null,
   };
 }
@@ -121,7 +112,6 @@ export function createPlanChangeReader(context: {
   readonly timezone: () => string;
 }) {
   const known = new Map<string, ShortFacts>();
-  let waiting: { readonly id: string; readonly envelope: PlanChangeEnvelope } | undefined;
 
   const shortFacts = async (store: SqlStore, id: string): Promise<ShortFacts> => {
     const before = known.get(id);
@@ -134,30 +124,20 @@ export function createPlanChangeReader(context: {
     const row = await store.get("SELECT diff_json FROM plan_change WHERE id=?", [id]);
     return JsonSchema.pipe(PlanChangeEnvelopeSchema).parse(row?.diff_json);
   };
-  const waitingEnvelope = async (store: SqlStore, id: string): Promise<PlanChangeEnvelope> => {
-    if (waiting?.id !== id) waiting = { id, envelope: await readEnvelope(store, id) };
-    return waiting.envelope;
-  };
-
   const readUndo = async (
     store: SqlStore,
+    repository: Pick<PlanChangeRepository, "readUndoContext">,
     planId: string,
-    rows: readonly z.infer<typeof ChangeRowSchema>[],
   ) => {
-    const applied = rows.filter(({ status }) => status === "applied");
-    if (applied.length === 0) return () => null;
-    const newest = applied.reduce((a, b) =>
-      Number(a.result_revision_number) > Number(b.result_revision_number) ? a : b,
-    );
-    const row = await store.get(UNDO_SQL, [newest.base_revision_number, planId]);
-    const facts = { ...UndoRowSchema.parse(row), newestAppliedId: newest.id };
+    const undo = await repository.readUndoContext(planId);
     const completed = await readCompletedWorkoutIds(store, planId);
     return (change: Parameters<typeof undoOf>[0]) =>
-      undoOf(change, facts, completed, context.todayDateKey());
+      undoOf(change, undo, completed, context.todayDateKey());
   };
 
   return async (
     store: SqlStore,
+    repository: Pick<PlanChangeRepository, "readUndoContext">,
     planId: string,
     inFull?: string,
   ): Promise<readonly ListedPlanChange[]> => {
@@ -177,7 +157,9 @@ export function createPlanChangeReader(context: {
         (a.row.id < b.row.id ? -1 : 1),
     );
     const replacedBy = new Map(changes.map(({ row, facts }) => [facts.supersedes, row.id]));
-    const undo = await readUndo(store, planId, rows);
+    const undo = rows.some(({ status }) => status === "applied")
+      ? await readUndo(store, repository, planId)
+      : () => null;
     const listed = await Promise.all(
       changes.map(async ({ row, facts }): Promise<ListedPlanChange> => {
         const supersededBy = replacedBy.get(row.id) ?? null;
@@ -190,10 +172,7 @@ export function createPlanChangeReader(context: {
         } as const;
         const state = { ...decided, undo: undo(decided) };
         if (status !== "pending" && row.id !== inFull) return { ...facts, ...state, status };
-        const envelope = await (status === "pending" ? waitingEnvelope : readEnvelope)(
-          store,
-          row.id,
-        );
+        const envelope = await readEnvelope(store, row.id);
         return PlanChangeModelSchema.parse({
           ...envelope,
           ...state,
