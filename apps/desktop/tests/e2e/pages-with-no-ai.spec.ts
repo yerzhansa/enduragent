@@ -119,7 +119,6 @@ async function addRecentRide(
 }
 
 test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
-
   test("Activity review asks for an AI only in the verdict, and Choose AI opens the Coach picker", async ({
     openOnCoach,
   }) => {
@@ -196,7 +195,6 @@ test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
 });
 
 test.describe("Pages with no AI: Plan creation (ADR-0095 Slice 6)", () => {
-
   test("Calendar works with no AI, and Start a Plan in Chat reaches an active Plan", async ({
     openOnCoach,
   }) => {
@@ -250,7 +248,6 @@ test.describe("Pages with no AI: Plan creation (ADR-0095 Slice 6)", () => {
 });
 
 test.describe("Pages with no AI: starters (ADR-0095 Slice 6)", () => {
-
   test("starter prompts follow training data and send once through the chat queue", async ({
     openOnCoach,
   }) => {

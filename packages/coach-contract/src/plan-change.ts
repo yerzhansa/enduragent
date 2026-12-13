@@ -404,7 +404,6 @@ export const PlanChangeModelSchema = z
   });
 export type PlanChangeModel = z.infer<typeof PlanChangeModelSchema>;
 
-/** The athlete's own words, saved as the "request" premise of a Plan Change made in a reply. */
 export const PlanChangeRequestPremiseSchema = z
   .object({ kind: z.literal("text"), text: AnswerCheckTextSchema })
   .strict();

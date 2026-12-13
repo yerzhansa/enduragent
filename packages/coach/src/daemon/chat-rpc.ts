@@ -40,7 +40,6 @@ const DESKTOP_CHAT_OWNED: ReadonlySet<string> = new Set([
   ...CHAT_DECISION_RPC_METHOD_NAMES,
 ]);
 
-// C-001: the Chat module owns the desktop conversation, so only chat.watch and chat.act reach it.
 export function refusedForDesktopChat(method: string, params: object): boolean {
   return "chatId" in params && params.chatId === "desktop" && DESKTOP_CHAT_OWNED.has(method);
 }

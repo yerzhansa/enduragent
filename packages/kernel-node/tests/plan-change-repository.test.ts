@@ -23,7 +23,6 @@ const id = (value: string) => value.padStart(26, "0");
 const nowMs = 883_612_800_000;
 const planId = id("11");
 
-/** The Plan Changes as stored; coach plan_change.read derives cancelled and superseded from them. */
 async function storedChanges(
   store: { all(sql: string, params: unknown[]): Promise<Record<string, unknown>[]> },
   plan: string,

@@ -35,7 +35,6 @@ function repliesTo(requests: readonly ModelRequest[], text: string): number {
 }
 
 test.describe("Coach opens with no setup gate", () => {
-
   test("first launch lands in Coach with no gate", async ({ openOnCoach }) => {
     const { page } = openOnCoach;
     const shell = page.locator("[data-shell]");
@@ -128,7 +127,6 @@ test.describe("Coach opens with no setup gate", () => {
 });
 
 test.describe("Coach opens with no setup gate: rides chip", () => {
-
   test("disconnecting in Settings brings back only the missing row", async ({ openOnCoach }) => {
     const { page } = openOnCoach;
     const shell = page.locator("[data-shell]");

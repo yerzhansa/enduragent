@@ -22,7 +22,6 @@ vi.mock("@enduragent/coach-contract", async (original) => {
 
 const TOKEN = "a".repeat(43);
 const CHAT_FEED = new Set(["chat.watch", "chat.act"]);
-// C-001: the desktop Chat module answers these for "desktop", so they fail here for another chat.
 const DESKTOP_CHAT_OWNED = new Set([
   "chat",
   "getCoachDecision",

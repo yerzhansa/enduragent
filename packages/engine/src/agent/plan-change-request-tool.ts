@@ -5,7 +5,6 @@ import { getTurnContext, type TurnContext } from "./turn-context.js";
 
 export const PLAN_CHANGE_REQUEST_TOOL_NAME = "request_plan_change";
 
-// C-008: chats other than the desktop Chat keep this tool's text; Plan changes happen in the desktop Chat.
 export function createPlanChangeRequestTool() {
   return tool({
     description:

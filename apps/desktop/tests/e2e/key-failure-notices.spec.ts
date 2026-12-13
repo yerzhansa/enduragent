@@ -97,7 +97,6 @@ async function openApiKeySettings(page: Page): Promise<Locator> {
 }
 
 test.describe("Key failure notices (ADR-0095 Slice 4)", () => {
-
   test("a rejected key keeps the message waiting across a coach restart and sends it once after Edit key", async ({
     openOnCoach,
   }) => {
@@ -258,7 +257,6 @@ test.describe("Key failure notices: OpenRouter billing with an unreadable credit
 });
 
 test.describe("The sign-in from the key notice", () => {
-
   test("a sign-in started from the key notice shows its progress in the reply", async ({
     openOnCoach,
   }) => {

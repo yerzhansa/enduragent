@@ -13,7 +13,6 @@ import { openSqliteStorage } from "../../kernel-node/src/sqlite/index.js";
 const id = (value: number) => String(value).padStart(26, "0");
 const planId = id(11);
 
-/** The Plan Changes as stored; coach plan_change.read derives cancelled and superseded from them. */
 async function storedChanges(
   store: { all(sql: string, params: unknown[]): Promise<Record<string, unknown>[]> },
   plan: string,

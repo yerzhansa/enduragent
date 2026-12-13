@@ -10,7 +10,6 @@ interface PlanReads {
   "plan_change.read"(request: ReadPlanChangeParams): Promise<ReadPlanChangeResult>;
 }
 
-/** plan.list with each decided change read in full, the way a test needs to look at it. */
 export async function listWithEveryChange(
   reads: PlanReads,
 ): Promise<ListPlansResult & { readonly changes: readonly PlanChangeModel[] }> {

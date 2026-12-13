@@ -563,7 +563,6 @@ async function record(out: string): Promise<void> {
     return home;
   };
   try {
-    // The folder plan-check stays as recorded: the answer-box request that made it is gone (T149).
     const waiting = freshHome("waiting");
     await recordWaiting(waiting, advance);
     copyHome(waiting.root, join(out, "waiting"));
