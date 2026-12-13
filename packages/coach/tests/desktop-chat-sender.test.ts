@@ -318,6 +318,25 @@ describe("the sender, in the real coach process", () => {
     expect(await live.act({ kind: "stop", turnId })).toEqual({ status: "refused", reason: "gone" });
   });
 
+  it("a Stop that fails says so, also when the same turn was stopped before", async () => {
+    live = await liveChat("plan-check", { reply: hangs });
+    await live.send("One");
+    await live.asked(["One"]);
+    const turnId = (await live.state()).reply?.turnId ?? "";
+    const stop = () => live.act({ kind: "stop", turnId });
+    expect(await stop()).toEqual({ status: "accepted" });
+    await live.quiet();
+    const other = gate();
+    void live.invocations.invoke({ key: "desktop" }, () => other.opened);
+    await live.act({ kind: "retry", turnId });
+    await live.until(({ reply }) => reply?.turnId, turnId);
+    expect(await stop()).toEqual({ status: "refused", reason: "stop-failed" });
+    other.open();
+    await live.asked(["One", "One"]);
+    expect(await stop()).toEqual({ status: "accepted" });
+    await live.quiet();
+  });
+
   it("waiting messages go in order, once, after a restart and a lost answer", async () => {
     const submissionId = randomUUID();
     live = await liveChat("plan-check", { reply: hangs });

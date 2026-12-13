@@ -72,7 +72,6 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     const { claim } = chatQueue(ports());
     if (claim === undefined) return;
     const saved = await conversation.saveAgain(claim.turnId).catch((error: unknown) => {
-      ended = { turnId: claim.turnId, reason: "not-saved" };
       failed(error);
       return false;
     });

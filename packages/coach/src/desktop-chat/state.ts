@@ -6,6 +6,7 @@ import {
   type OpenQuestion,
   type ReplyMessage,
   type SendingState,
+  type StoppedReply,
   type TimelinePageItem,
   type WaitingItem,
 } from "@enduragent/coach-contract";
@@ -108,6 +109,19 @@ export function createChatStateReader(
     return { questionId, entrySeq: entry.seq, answer, optionId: option?.optionId ?? null };
   };
 
+  const stoppedReply = async (record: ChatQueueRecord): Promise<StoppedReply | null> => {
+    const { claim } = record;
+    if (claim === undefined || claim.status === "waiting") return null;
+    const { turnId } = claim;
+    const isSaved = conversation.terminalTurnIdSet().has(turnId);
+    if (isSaved || turnId === replies.running()?.turnId) return null;
+    const messages = await messagesOfReply(ports, claimedItems(record));
+    const unsaved = conversation.unsavedReply(turnId);
+    return unsaved === null
+      ? { turnId, messages, text: "", reason: replies.stopReason(turnId) }
+      : { turnId, messages, text: unsaved, reason: "not-saved" };
+  };
+
   const parts = {
     day: async () => ({ today: todayInTZ(ports.timezone(), new Date(ports.now())) }),
     workout: async () => ({ workout: await workouts.view() }),
@@ -120,7 +134,7 @@ export function createChatStateReader(
 
     async queue() {
       const record = chatQueue(ports);
-      const { claim, hold } = record;
+      const { hold } = record;
       const items = waitingItems(record);
       const waiting = await Promise.all(
         items.map(async (item): Promise<WaitingItem> => {
@@ -130,20 +144,9 @@ export function createChatStateReader(
           return { kind: "message", submissionId, text, attachments, answersQuestionId };
         }),
       );
-      const stopped =
-        claim === undefined ||
-        claim.status === "waiting" ||
-        claim.turnId === replies.running()?.turnId
-          ? null
-          : {
-              turnId: claim.turnId,
-              messages: await messagesOfReply(ports, claimedItems(record)),
-              text: conversation.unsavedReply(claim.turnId),
-              reason: replies.stopReason(claim.turnId),
-            };
       return {
         waiting,
-        stopped,
+        stopped: await stoppedReply(record),
         sending: await sendingState(ports, hold),
         question: await question(record, items),
       };

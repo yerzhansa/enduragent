@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  CHAT_ATTACHMENT_LIMITS,
   ChatAttachmentReferenceSchema,
   chatTextBytes,
   MAX_CHAT_TURN_TEXT_BYTES,
@@ -55,7 +54,7 @@ const TurnSchema = z
     completedAt: Iso,
     athleteText: z.string(),
     coachText: z.string(),
-    attachments: ChatAttachmentReferenceSchema.array().max(5).optional(),
+    attachments: ChatAttachmentReferenceSchema.array().optional(),
     planReference: PlanReferenceSelectionSchema.optional(),
     planHandoff: PlanHandoffSuggestionSchema.optional(),
   })
@@ -171,9 +170,6 @@ export function shortened(record: TranscriptTurnRecord): TranscriptTurnRecord {
     ...record,
     athleteText: startOf(record.athleteText, MAX_CHAT_TURN_TEXT_BYTES),
     coachText: startOf(record.coachText, coachBytes),
-    ...(record.attachments === undefined
-      ? {}
-      : { attachments: record.attachments.slice(0, CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage) }),
   };
 }
 
