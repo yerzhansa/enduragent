@@ -343,7 +343,7 @@ test("deleting the active AI key while the coach replies keeps the key and never
   await expect(coachSetupCard(page)).toHaveCount(0);
   await expect(shell).toHaveAttribute("data-shell", "app");
 
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const box = page.getByRole("textbox", { name: "Message your coach" });
   await box.fill("Build me a training plan for next month.");
   await box.press("Enter");
   await expect(page.getByText("Here is your plan for", { exact: true })).toBeVisible();

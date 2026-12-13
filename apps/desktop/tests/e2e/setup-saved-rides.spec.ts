@@ -65,7 +65,7 @@ for (const width of [1180, 760]) {
   }, info) => {
     const { page } = chatDesktop;
     await page.setViewportSize({ width, height: 820 });
-    await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
+    await expect(page.getByRole("textbox", { name: "Message your coach" })).toBeEnabled();
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     await navigation.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();

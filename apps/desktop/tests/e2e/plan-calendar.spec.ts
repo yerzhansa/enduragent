@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
 import { planMirrorExternalId, planMirrorExternalIdPrefix } from "@enduragent/engine";
 import { addCivilDays } from "@enduragent/kernel/planning";
+import { backendChatFeed } from "../helpers/backend-chat-feed.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { createMemoryPlanCalendar } from "../helpers/plan-calendar-fake.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
@@ -76,6 +77,8 @@ async function launch(
     }
     const seed = await backend.seedActiveTraining({ goal: options.seedGoal ?? "fitness" });
     if (calendar.delayMs === 0) await backend.calendarIdle();
+    const feed = backendChatFeed();
+    await feed.follow(backend);
     fixture = await launchDesktopFixture({
       script: backend.script,
       token,
@@ -85,6 +88,7 @@ async function launch(
       reducedMotion: true,
       hidden: true,
       routeChatAttachmentComposer: true,
+      chatFeed: feed,
     });
     await fixture.setViewport(1180, 820);
     return { backend, calendar, fixture, scratch, seed, ...(await connect(playwright, fixture)) };

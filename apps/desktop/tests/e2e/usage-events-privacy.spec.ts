@@ -372,7 +372,7 @@ test.describe("usage events on configured desktop", () => {
     expect(recorder.bodies.map((body) => body.properties)).toEqual([{}, { page: "chat" }]);
 
     const prompt = "Synthetic usage check message.";
-    await page.getByRole("combobox", { name: "Message your coach" }).fill(prompt);
+    await page.getByRole("textbox", { name: "Message your coach" }).fill(prompt);
     await page.getByRole("button", { name: "Send message" }).click();
     await coach.waitForPrompt(prompt);
     coach.emitText("Synthetic reply.");

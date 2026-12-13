@@ -226,7 +226,7 @@ const test = base.extend<{ unitsApp: UnitsApp }>({
         const shell = page.locator("[data-shell]");
         await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
         await expect(shell).toHaveAttribute("data-shell", "app");
-        await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
+        await expect(page.getByRole("textbox", { name: "Message your coach" })).toBeEnabled();
         await use({ page, coach });
       } finally {
         const failed = testInfo.status !== testInfo.expectedStatus;
@@ -255,7 +255,7 @@ const test = base.extend<{ unitsApp: UnitsApp }>({
 test("saved imperial units show after a chat turn when the launch read failed", async ({
   unitsApp: { page, coach },
 }, testInfo) => {
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const box = page.getByRole("textbox", { name: "Message your coach" });
   await box.fill("What should I ride today?");
   await box.press("Enter");
   await expect(page.getByText("Ride easy today.", { exact: true })).toBeVisible();

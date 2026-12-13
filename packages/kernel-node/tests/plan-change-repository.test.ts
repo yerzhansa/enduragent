@@ -23,10 +23,7 @@ const id = (value: string) => value.padStart(26, "0");
 const nowMs = 883_612_800_000;
 const planId = id("11");
 
-async function storedChanges(
-  store: { all(sql: string, params: unknown[]): Promise<Record<string, unknown>[]> },
-  plan: string,
-) {
+async function storedChanges(store: Pick<SqlStore, "all">, plan: string) {
   const rows = await store.all(
     "SELECT id,status,result_revision_number,diff_json FROM plan_change WHERE plan_id=? ORDER BY status='preview',created_at_ms,id",
     [plan],

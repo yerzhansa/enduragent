@@ -318,7 +318,7 @@ test("after chat says the ChatGPT sign-in is no longer valid, Setup offers to si
   await expect(shell).toHaveAttribute("data-shell", "app");
   await expect(page.locator('[data-coach-card="setup"]')).toHaveCount(0);
 
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const box = page.getByRole("textbox", { name: "Message your coach" });
   await box.fill("How should I ride today?");
   await box.press("Enter");
   await expect(page.getByText(REAUTH_COPY).first()).toBeVisible();

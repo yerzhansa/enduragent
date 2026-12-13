@@ -79,7 +79,7 @@ async function openCoach(page: Page): Promise<void> {
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: "Coach", exact: true })
     .click();
-  await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message your coach" })).toBeVisible();
 }
 
 test("Delete history removes old entries, their files and summaries, then everything, and the next message still reaches the coach", async ({

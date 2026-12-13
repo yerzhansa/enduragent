@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
+import { backendChatFeed, type BackendChatFeed } from "../helpers/backend-chat-feed.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -9,6 +10,7 @@ const token = "d".repeat(43);
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly feed: BackendChatFeed;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly colorScheme: "light" | "dark";
@@ -63,6 +65,8 @@ async function launch(
   try {
     await backend.open();
     await backend.seedLibrary(presence);
+    const feed = backendChatFeed();
+    await feed.follow(backend);
     fixture = await launchDesktopFixture({
       script: backend.script,
       token,
@@ -72,12 +76,13 @@ async function launch(
       reducedMotion: true,
       hidden: true,
       routeChatAttachmentComposer: true,
+      chatFeed: feed,
     });
     await fixture.setViewport(appearance.width, 820);
     const connected = await connect(playwright, fixture, appearance.colorScheme, true);
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
     await expect.poll(() => backend.planListRequests.length).toBe(2);
-    return { backend, fixture, scratch, ...appearance, ...connected };
+    return { backend, feed, fixture, scratch, ...appearance, ...connected };
   } catch (error) {
     try {
       await fixture?.close();
@@ -231,7 +236,18 @@ for (const appearance of [appearances[0], appearances[3]]) {
     });
     try {
       const reply = "Plan creation is open. Its first question is below.";
-      scenario.backend.replyNext({ text: reply, opensPlanCreation: true });
+      scenario.feed.answer((action) => {
+        if (action.kind !== "send") return undefined;
+        return (async () => {
+          const turnId = scenario.feed.startReply([
+            { messageId: action.submissionId, text: action.text, attachments: [] },
+          ]);
+          expect(await scenario.backend.coachOpensPlanCreation(turnId)).toBe(true);
+          await scenario.feed.refresh();
+          scenario.feed.finishReply(reply);
+          return { status: "accepted" } as const;
+        })();
+      });
       await expect(goalQuestion(scenario)).toHaveCount(0);
       const composer = scenario.page.locator("#message");
       await composer.fill("Could you build me a training plan for the spring?");

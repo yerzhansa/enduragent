@@ -923,6 +923,11 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     await this.calendarDrain?.idle();
   }
 
+  async coachOpensPlanCreation(turnId: string): Promise<boolean> {
+    const port = planCreationPort(this.requireHost(), () => `coach-${turnId}`);
+    return (await port.open()).status === "opened";
+  }
+
   replyNext(reply: CoachReply): void {
     this.nextReply = reply;
   }
