@@ -13,6 +13,7 @@ import { createSyncProblems } from "../src/proactive-cards/sync-problem.js";
 import {
   changeIdAt,
   desktopChatPorts,
+  NO_QUEUE,
   planChange,
   seqsOf,
   type DesktopChatPortsHarness,
@@ -145,7 +146,7 @@ describe("the feed of the desktop Chat", () => {
     await settle();
     h.now.reply = REPLY;
     signal("reply");
-    h.now.queue = { schemaVersion: 1, revision: 1, items: [] };
+    h.now.queue = { ...NO_QUEUE, revision: 1 };
     h.now.spend = { ...h.now.spend, capStatus: "reached", capMode: "warn" };
     signal("rest");
     finishRead();

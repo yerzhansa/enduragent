@@ -22,7 +22,7 @@ export const TranscriptPageTurnSchema = z
     athleteText: z.string(),
     coachText: z.string(),
     delivery: z.enum(["interrupted", "retried"]).optional(),
-    attachments: z.array(ChatAttachmentReferenceSchema).max(5).optional(),
+    attachments: z.array(ChatAttachmentReferenceSchema).optional(),
     planReference: PlanReferenceSelectionSchema.optional(),
     planHandoff: PlanHandoffSuggestionSchema.optional(),
   })

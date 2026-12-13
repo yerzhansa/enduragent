@@ -7,6 +7,7 @@ import {
   CHAT_DRAFT_PLACEHOLDER_COPY,
   CHAT_MESSAGE_PLACEHOLDER_COPY,
   CHAT_SEND_CONNECTING_COPY,
+  answerLabel,
   type ChatView,
   type ChatViewControls,
   type PlanCreationDiscardEvent,
@@ -261,10 +262,7 @@ function choiceFromDecision(
   }
   if (decision.status !== "answered" || decision.continuation.status !== "completed") return null;
   const answer = decision.answer;
-  const label =
-    answer.kind === "custom"
-      ? answer.text
-      : (decision.options.find((option) => option.id === answer.optionId)?.label ?? "Saved choice");
+  const label = answerLabel(decision, answer);
   return {
     id: decision.decisionId,
     label,
@@ -429,11 +427,7 @@ function historicalTimeline(
       if (savedAnswer !== undefined) {
         const source = requested.get(entry.decisionId);
         const answer = savedAnswer.answer;
-        const label =
-          answer.kind === "custom"
-            ? answer.text
-            : (source?.options.find((option) => option.id === answer.optionId)?.label ??
-              "Saved choice");
+        const label = answerLabel(source, answer);
         timeline.push({
           kind: "choice",
           choice: {

@@ -251,6 +251,26 @@ describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
     expect((await timeline.conversation.load()).messages).toEqual([]);
   });
 
+  it("forgets a reply that could not be saved", async () => {
+    const { store, timeline } = await prepare();
+    await store.run(
+      "CREATE TRIGGER no_turns BEFORE INSERT ON coach_timeline_entry WHEN NEW.kind = 'turn' BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    );
+    const turn = {
+      chatId: "desktop",
+      turnId: "turn-unsaved",
+      completedAt: "1998-06-05T11:59:00.000Z",
+      athleteText: "How far on Sunday?",
+      coachText: "Ride 40 km.",
+    };
+    await expect(timeline.conversation.appendTurnRecord("turn-completed", turn)).rejects.toThrow();
+    expect(timeline.conversation.unsavedReply("turn-unsaved")).toBe("Ride 40 km.");
+
+    await timeline.operations.deleteConversationHistory({ scope: "everything" });
+
+    expect(timeline.conversation.unsavedReply("turn-unsaved")).toBeNull();
+  });
+
   it("refuses while a desktop turn holds the session lock", async () => {
     const { timeline } = await prepare();
     let release!: () => void;

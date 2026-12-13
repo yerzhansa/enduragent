@@ -628,10 +628,30 @@ export interface LanguageResolverPort {
   }): Promise<LanguageResolution>;
 }
 
+export interface ClaimedTurn {
+  readonly claimId: string;
+  readonly turnId: string;
+  readonly started: "new" | "again" | "after-refusal";
+  readonly messages: readonly {
+    readonly messageId: string;
+    readonly text: string;
+    readonly attachmentIds: readonly string[];
+  }[];
+  readonly isOption: boolean;
+}
+
+export interface ChatSenderPort {
+  readonly chatId: string;
+  claimed(): ClaimedTurn | null;
+  refused(claimId: string, hold: AiFailedHold): void;
+  turnStored(turnId: string): Promise<void>;
+}
+
 export interface EngineHostPorts {
   readonly workoutPreparation?: WorkoutPreparationPort;
   readonly workoutToolPolicy?: WorkoutToolPolicyPort;
   readonly planChangeInReply?: PlanChangeInReplyPort;
+  readonly chatSender?: ChatSenderPort;
   readonly config: EngineConfig;
   readonly language: LanguageResolverPort;
   readonly memory: MemoryStorePort;

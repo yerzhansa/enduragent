@@ -11,6 +11,7 @@ import {
   changeIdAt,
   changeOfEveryWorkout,
   desktopChatPorts,
+  NO_QUEUE,
   seqsOf,
   type DesktopChatPortsHarness,
 } from "./helpers/desktop-chat-ports.js";
@@ -99,7 +100,7 @@ describe("chat.watch in the server of the coach process", () => {
 
   it("looks again at the other parts after each request, so a change by a button shows at once", async () => {
     const { client, events } = await watch();
-    h.now.queue = { schemaVersion: 1, revision: 1, items: [] };
+    h.now.queue = { ...NO_QUEUE, revision: 1 };
     h.now.spend = { ...h.now.spend, capStatus: "reached", capMode: "warn" };
     await client.call("chat.act", {
       chatId,

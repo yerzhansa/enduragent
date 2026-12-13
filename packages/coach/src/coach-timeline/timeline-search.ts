@@ -61,6 +61,7 @@ function spokenTextOf(record: TimelineContentRecord): SpokenText[] {
         { speaker: "coach", text: record.question },
       ];
     case "decision-answered":
+      if (record.answer.kind === "message") return [];
       return [
         ...(record.answer.kind === "custom"
           ? [{ speaker: "athlete" as const, text: record.answer.text }]

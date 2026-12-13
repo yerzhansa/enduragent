@@ -80,6 +80,15 @@ export const ConversationHistoryScopeSchema = z.enum([
 ]);
 export type ConversationHistoryScope = z.infer<typeof ConversationHistoryScopeSchema>;
 
+export const DeleteHistoryRefusalSchema = z.enum([
+  "reply-running",
+  "message-waiting",
+  "reply-stopped",
+  "option-waiting",
+  "workout-sending",
+]);
+export type DeleteHistoryRefusal = z.infer<typeof DeleteHistoryRefusalSchema>;
+
 export const DeleteConversationHistoryRpcParamsSchema = z
   .object({ scope: ConversationHistoryScopeSchema })
   .strict();
@@ -97,6 +106,13 @@ export const DeleteConversationHistoryRpcResultSchema = z.discriminatedUnion("st
     .strict(),
   z.object({ schemaVersion: z.literal(1), status: z.literal("busy") }).strict(),
   z.object({ schemaVersion: z.literal(1), status: z.literal("migration-incomplete") }).strict(),
+  z
+    .object({
+      schemaVersion: z.literal(2),
+      status: z.literal("refused"),
+      reason: DeleteHistoryRefusalSchema,
+    })
+    .strict(),
 ]);
 export type DeleteConversationHistoryRpcResult = z.infer<
   typeof DeleteConversationHistoryRpcResultSchema
@@ -176,6 +192,7 @@ export const ConversationHistoryRpcResultSchema = z
     schemaVersion: z.literal(1),
     messages: z.number().int().min(0),
     firstLocalDay: TimelineLocalDaySchema.nullable(),
+    refusal: DeleteHistoryRefusalSchema.nullable().optional(),
   })
   .strict();
 export type ConversationHistoryRpcResult = z.infer<typeof ConversationHistoryRpcResultSchema>;

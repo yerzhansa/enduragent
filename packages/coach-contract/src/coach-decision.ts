@@ -38,6 +38,7 @@ export type CoachDecisionOption = z.infer<typeof CoachDecisionOptionSchema>;
 export const CoachDecisionAnswerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("option"), optionId: DecisionIdSchema }).strict(),
   z.object({ kind: z.literal("custom"), text: z.string().min(1).max(2_000) }).strict(),
+  z.object({ kind: z.literal("message"), messageId: DecisionIdSchema }).strict(),
 ]);
 export type CoachDecisionAnswer = z.infer<typeof CoachDecisionAnswerSchema>;
 
@@ -76,7 +77,7 @@ export const CoachDecisionContinuationSchema = z.discriminatedUnion("status", [
       continuationId: DecisionIdSchema,
       status: z.literal("completed"),
       turnId: DecisionIdSchema,
-      coachText: z.string().min(1),
+      coachText: z.string(),
       lineage: CoachDecisionContinuationLineageSchema.optional(),
     })
     .strict(),
@@ -143,7 +144,7 @@ export const AnswerCoachDecisionRpcParamsSchema = z
   .object({
     chatId: DecisionIdSchema,
     decisionId: DecisionIdSchema,
-    answer: CoachDecisionAnswerSchema,
+    answer: CoachDecisionAnswerSchema.refine(({ kind }) => kind !== "message"),
   })
   .strict();
 export type AnswerCoachDecisionRpcParams = z.infer<typeof AnswerCoachDecisionRpcParamsSchema>;

@@ -168,13 +168,12 @@ export function spendCapRefusalCopy(refusal: SpendCapRefusal): string {
 }
 
 export function answerLabel(
-  currentDecision: CoachDecisionReadModel,
+  currentDecision: CoachDecisionReadModel | undefined,
   answer: CoachDecisionAnswer,
 ): string {
   if (answer.kind === "custom") return answer.text;
-  return (
-    currentDecision.options.find((option) => option.id === answer.optionId)?.label ?? "Saved choice"
-  );
+  const optionId = answer.kind === "option" ? answer.optionId : null;
+  return currentDecision?.options.find((option) => option.id === optionId)?.label ?? "Saved choice";
 }
 
 export function savedChoicePending(

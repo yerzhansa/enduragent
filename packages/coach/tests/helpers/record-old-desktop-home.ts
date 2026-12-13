@@ -13,7 +13,11 @@ import {
   type CoachDecisionReadModel,
 } from "@enduragent/coach-contract";
 import { bundledAcceptedCatalog, createConversationStore, type Config } from "@enduragent/core";
-import type { ModelTransportRequest } from "@enduragent/engine";
+import {
+  createCoachEngine,
+  type EngineHostPorts,
+  type ModelTransportRequest,
+} from "@enduragent/engine";
 import type { GenerateResult } from "@enduragent/engine/sport";
 import {
   LATEST_SCHEMA_VERSION,
@@ -200,6 +204,7 @@ export async function openCoach(
     readonly intervalsKey?: string;
     readonly llm?: Config["llm"];
     readonly athleteData?: Partial<LocalStoreRuntime["athleteData"]>;
+    readonly onPorts?: (ports: EngineHostPorts) => void;
   } = {},
 ) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
@@ -223,6 +228,10 @@ export async function openCoach(
         runScheduledOnce: async () => ({ kind: "skipped", reason: "cooldown" }),
       }),
       createRuntime: () => offlineRuntime(options.athleteData),
+      createBackend: (backend) => {
+        options.onPorts?.(backend.ports);
+        return createCoachEngine(backend);
+      },
       ...(options.now === undefined ? {} : { now: options.now }),
       modelTransportDecorator: () => ({
         generate: async (request) =>
@@ -245,7 +254,7 @@ export async function openCoach(
 
 type Coach = Awaited<ReturnType<typeof openCoach>>;
 
-function required<T>(operation: T | undefined): T {
+export function required<T>(operation: T | undefined): T {
   if (operation === undefined) throw new Error("The coach has no such operation.");
   return operation;
 }
@@ -265,7 +274,7 @@ async function queue(
   });
 }
 
-async function addFile(coach: Coach, name: string, text: string): Promise<string> {
+export async function addFile(coach: Coach, name: string, text: string): Promise<string> {
   const admitted = await required(coach.operations.admitPastedChatAttachment)({
     chatId: CHAT,
     selectionId: `recorded-selection-${name}`,
