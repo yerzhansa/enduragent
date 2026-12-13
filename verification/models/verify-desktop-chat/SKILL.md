@@ -56,7 +56,7 @@ Each row names the property and the rules that were taken out to show that it ca
 | `AnswerHadSeenTheQuestion` | A message is the answer only if this question was on the screen, not none and not an older one | FR-022, edge case | `answer-names-the-question`, `answer-names-which-question` |
 | `OneAnswer` | A question has one answer and one reply | FR-021, FR-022, edge case | `first-answer-counts` |
 | `OneCardPerTurn` | Retry makes no second card or question | Edge case | `one-card-per-turn` |
-| `TurnKeepsItsCards` | A turn that stops, is refused or loses one message stays the same turn, so it knows the cards that it made | Edge case | `remove-keeps-the-turn` |
+| `TurnKeepsItsCards` | A turn that stops, is refused or loses one message stays the same turn, so it knows the cards that it made | Edge case | `remove-keeps-the-turn`, `retried-turn-goes-first` |
 | `CheckLivesInsideTheReply` | Stop ends the Plan Change check, and no card comes later | FR-017, edge case | `stop-ends-the-check` |
 | `PlanChangeWaitsForTheAthlete` | A waiting Plan Change ends only with a press, or when a sync finds another Plan | FR-018, FR-037 | `delete-keeps-plan-change` |
 | `OnlyAPressApplies` | The Coach never applies a Plan Change itself | FR-018 | `only-a-press-applies` |

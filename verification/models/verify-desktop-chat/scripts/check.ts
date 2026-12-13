@@ -50,6 +50,11 @@ const FAULTS: readonly Fault[] = [
   { ruleOff: "accept-once", caughtBy: "RepliedAtMostOnce" },
   { ruleOff: "removed-stays-removed", caughtBy: "RemovedStaysRemoved" },
   { ruleOff: "remove-takes-one", caughtBy: "OneRemoveTakesOne" },
+  {
+    ruleOff: "retried-turn-goes-first",
+    caughtBy: "TurnKeepsItsCards",
+    config: QUESTIONS,
+  },
   { ruleOff: "remove-keeps-the-turn", caughtBy: "TurnKeepsItsCards" },
   { ruleOff: "keep-what-waits", caughtBy: "NothingIsLost" },
   { ruleOff: "window-keeps-the-remove", caughtBy: "RemoveArrives", config: PROGRESS },

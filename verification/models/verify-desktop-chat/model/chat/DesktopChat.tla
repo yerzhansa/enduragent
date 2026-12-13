@@ -29,7 +29,7 @@ AllRules == {
   "accept-once", "removed-stays-removed", "window-keeps-the-remove", "remove-takes-one",
   "remove-keeps-the-turn", "keep-what-waits",
   "answer-names-the-question", "answer-names-which-question",
-  "one-reply-at-a-time", "go-in-order", "close-stored-turns", "quit-means-stopped",
+  "one-reply-at-a-time", "go-in-order", "retried-turn-goes-first", "close-stored-turns", "quit-means-stopped",
   "stopped-holds-the-queue", "stopped-waits-for-retry",
   "check-the-ai-again", "read-the-limit-again", "coach-process-sends", "cards-never-block",
   "only-the-answer-closes", "first-answer-counts", "waiting-option-can-go", "one-card-per-turn",
@@ -332,11 +332,14 @@ StartQueue ==
   /\ UNCHANGED <<up, saw, stamp, unacked, removing, answered, access, ask, choice, plan, workout, create, events>>
 
 \* The answer to an option is a queue item too, so it uses the same slot. It goes
-\* before waiting messages, because it continues the reply that asked.
+\* before waiting messages, because it continues the reply that asked. A turn that
+\* goes again is first, because the queue knows only one turn and its cards.
 StartChoice ==
   /\ SenderMay /\ ~Again
   /\ \E q \in Asks :
        /\ choice[q] \in Waits
+       /\ On("retried-turn-goes-first") =>
+            (choice[q] = "again" \/ \A other \in Asks : choice[other] # "again")
        /\ made' = (IF choice[q] = "again" THEN made ELSE Nothing)
        /\ choice' = [choice EXCEPT ![q] = "running"]
   /\ run' = "choice" /\ stage' = "talk"
