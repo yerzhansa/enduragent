@@ -387,6 +387,7 @@ Model: `WindowShowsTheTruth`, `WindowCatchesUp`.
 | What the coach process has | What it does | Answer |
 | --- | --- | --- |
 | The message waits | Takes it out of the queue | `accepted` |
+| The message is part of a turn that the AI refused, and the turn waits to go again | Takes out only this message. The claim keeps the other messages and its turn id, and they still go by themselves. When the last message leaves, a workout card that has no entry yet gets it, and then the claim closes. | `accepted` |
 | It never got the message | Puts the id in the list of accepted ids. A `send` that arrives later is answered `accepted` and puts nothing in the queue. | `accepted` |
 | Its reply already started | Nothing | `gone`. The window shows the message again, with its reply. |
 
@@ -423,7 +424,7 @@ stateDiagram-v2
   Waiting --> Removed: Remove
   Running --> Answered: the turn is stored
   Running --> Again: key, credit or model refused
-  Again --> Running: by itself, when the AI changes
+  Again --> Running: by itself, when the AI changes or at a recheck
   Again --> Removed: Remove
   Running --> Stopped: Stop, any other failure, or the app quit
   Stopped --> Again: Retry
@@ -468,7 +469,6 @@ The order is: a turn that goes again, then an option, then the oldest waiting me
 | Discard | The items of the claim go. The written part stays in the conversation. | FR-006 |
 | No AI | Items wait. Retry is off. Remove, Discard and Skip work. | `cards-never-block` |
 | Key, credit or model refused before any answer | The claim goes to `waiting`, keeps its turn id, and the hold names the cause. It also does this after Retry, which is new: today a refused Retry needs another Retry. | `check-the-ai-again` |
-| Remove of one message of a refused turn | Only this message goes. The others keep the turn id and wait. When it was the last one, the turn is discarded. | FR-003 |
 | Daily limit, mode "stop" | Checked before the claim. Items wait, and the sender wakes at `opensAt`. | `read-the-limit-again` |
 | Rate limit, lost network, sign-in ended | Stopped, with Retry and Discard (B12). Nothing else starts a reply until then. | `stopped-holds-the-queue`, `stopped-waits-for-retry` |
 
@@ -511,7 +511,7 @@ The service and its record stay. `desktop` gets its own folder, `workout-change-
 
 | Change | Why |
 | --- | --- |
-| The account is in the record. `prepare` saves it when intervals.icu answers. If it does not, the record has no account, and the first Send saves the one that is connected then, before the first write. Today the store path has the account id, and opening it needs intervals.icu. | FR-010, US 2.9: prepare with no key and no network. A card that was made for one account and never sent must not go to another one (edge case). |
+| The account is in the record. `prepare` saves it when intervals.icu answers. If it does not, the record has no account, and the first Send saves the one that is connected when the athlete presses it, before the first write, also if another one was connected before. Today the store path has the account id, and opening it needs intervals.icu. | FR-010, US 2.9: prepare with no key and no network. A card that was made for one account and never sent must not go to another one (edge case). |
 | The record stays when the account changes. The card shows as `expired`, not hidden. | Board 3h |
 | The account is checked before each write, not only at Send. See "Saving and not writing twice". | Edge case: the account changes between two writes |
 | `resolve` takes `{setId, revision, press}`. The click names the version, so Chat needs no button token. Telegram and the terminal keep theirs. | FR-012 |
@@ -547,8 +547,8 @@ stateDiagram-v2
   Unsure --> Expired
   Ready --> Canceled: Cancel
   Partial --> Canceled: Dismiss
-  Unsure --> Canceled: Dismiss
-  Expired --> Canceled: Dismiss
+  Unsure --> Canceled: Dismiss, look once first
+  Expired --> Canceled: Dismiss, or a new request (point 8)
 ```
 
 **Saving and not writing twice.**
@@ -560,6 +560,7 @@ stateDiagram-v2
 5. A second click finds another state or another version and gets `gone` or `changed`.
 6. Send runs outside the reply slot, under its own invocation key. Stop does not touch it, and shutdown waits for the write that is on its way.
 7. `expired` is not saved. The card view computes it from the day and the account each time, so a revision that is rolled back after midnight is also expired. Send checks the same thing again. The feed sends the card again at midnight and after an account change. A set that is being sent finishes.
+8. Closing a card never hides what was sent. **Dismiss** on an unsure card looks once in the calendar before it closes. A workout that is there is saved as sent, and one that is not there as not sent. With no answer, or with another account connected, it is saved as unknown, never as "not sent". A new request for a workout closes an expired card in the same way and then makes the new one, if the day passed, or if the account changed and nothing was sent. If something was sent, or an answer was lost, and the account changed, the request closes nothing: the athlete must press **Dismiss** first. If the reply is then stopped, the old card stays closed.
 
 **Retry of a workout request.** Today `rollback()` in `service.ts` puts the turn id in `settledTurns` after Stop, a failure or a quit, and `prepare` then refuses that turn id for ever. Retry keeps the turn id, so for `desktop` the service looks at two things, in this order:
 
@@ -775,7 +776,7 @@ Files over 800 lines are frozen at their size in `tools/code-quality-baseline.js
 | --- | --- |
 | A refused key after Retry | Waits and goes by itself, like the first try. FR-004 makes no difference between them. |
 | Retry while the daily limit blocks | Is accepted and waits |
-| Remove of a message that answers a question | The question opens again |
+| Remove of a message that answers a question | The question opens again. If the AI already refused its reply, the question stays answered, because it closes when the reply starts. |
 | Discard of a stopped reply to a typed answer | The question stays answered. The Coach saw the answer. |
 | An option that waits for an AI or the limit | **Skip** takes it back. Without this, the athlete could never clear it, and Delete history would stay refused. |
 | An option and waiting messages at the same time | The option goes first, because it continues the reply that asked |
