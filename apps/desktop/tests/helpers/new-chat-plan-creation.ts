@@ -24,7 +24,7 @@ function chatPlan(list: ListPlansResult): Pick<ChatState, "plan" | "planPlaces" 
   }
   return {
     plan: { calendarConnected, changesPaused, creation, active: shown, pending, decided },
-    planPlaces: pending.map(({ changeId }) => ({ changeId, afterSeq: null })),
+    planPlaces: [...decided, ...pending].map(({ changeId }) => ({ changeId, afterSeq: null })),
     waitingCards: creation === null ? [] : [{ seq: null, card: "plan-creation" }],
   };
 }

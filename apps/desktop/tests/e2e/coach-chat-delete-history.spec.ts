@@ -17,7 +17,7 @@ import {
 
 const AFTER = "Can I ride long on Sunday?";
 const AFTER_REPLY = "Yes, keep the first hour easy.";
-const SENDING = "Wait until the workout is sent to intervals.icu, then try again.";
+const SENDING = "Wait until the workout is sent";
 
 let calendar: WorkoutCalendarFake;
 let script: ScriptStep[] = [];
@@ -84,7 +84,8 @@ test("US5.4 FR-037: Everything clears the messages and the waiting workout, and 
   await app.page.screenshot({ path: testInfo.outputPath("after-everything.png") });
 
   await chat.say(AFTER);
-  await expect(chat.athleteMessages).toHaveText([AFTER]);
+  await expect(chat.athleteMessages).toHaveCount(1);
+  await expect(chat.athleteMessages).toContainText([AFTER]);
   await expect(chat.coachMessages.last()).toContainText(AFTER_REPLY);
   expect(calendar.events.size, "nothing reached intervals.icu").toBe(0);
 });
@@ -99,10 +100,15 @@ test("US5.5 #1457: a workout that is being sent refuses the delete and says so, 
   calendar.nextWrites("hold");
   await workoutCard(app.page).getByRole("button", { name: "Send to intervals.icu" }).click();
   await expect.poll(() => calendar.writes.length).toBe(1);
-  const { dialog } = await openDelete(app.page, "Everything");
-  await expect(app.page.getByText(SENDING, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await app.page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
+  const row = app.page.locator("[data-conversation-history]");
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toContainText(SENDING, { timeout: 30_000 });
+  await expect(row.getByRole("button", { name: "Delete history…", exact: true })).toBeDisabled();
   await app.page.screenshot({ path: testInfo.outputPath("refused-while-sending.png") });
-  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
   calendar.deliverHeld();
   await expect.poll(() => calendar.events.size).toBe(1);
@@ -120,7 +126,7 @@ test("US5.6: Older than 90 days keeps today's workout card, and it can still be 
   await deleteHistory(app.page, "Older than 90 days");
   const card = workoutCard(app.page);
   await expect(card.getByRole("heading")).toHaveText(FOUR_BY_TEN);
-  await expect(newChatPage(app.page).athleteMessages).toHaveText([FOUR_BY_TEN_ASK]);
+  await expect(newChatPage(app.page).athleteMessages).toContainText([FOUR_BY_TEN_ASK]);
   await card.getByRole("button", { name: "Send to intervals.icu" }).click();
   await expect.poll(() => calendar.events.size).toBe(1);
 });

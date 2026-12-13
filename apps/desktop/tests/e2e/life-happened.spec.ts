@@ -207,7 +207,7 @@ test.describe("Life happened on today's workout", () => {
       await expect(receipts).toHaveText([
         "Life happened · Wed 7 Jan is now a 45 min ride",
         "Life happened · Wed 7 Jan is now a rest day",
-        "Life happened undone · Wed 7 Jan is back to the Plan's workout",
+        "Life happened undone · Wed 7 Jan is back to the Plan’s workout",
       ]);
       await expect(receipts.getByRole("button")).toHaveCount(0);
       await snap(scenario, "life-happened-receipts-light");

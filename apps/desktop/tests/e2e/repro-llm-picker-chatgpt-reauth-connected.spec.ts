@@ -276,7 +276,7 @@ test("after chat says the ChatGPT sign-in is no longer valid, Setup offers to si
   await expect(page.getByText(REAUTH_COPY).first()).toBeVisible();
 
   await navigate(page, "Settings");
-  const aiRow = page.locator('[data-setup-row="ai"]');
+  const aiRow = page.locator('[data-setup-card] [data-setup-row="ai"]');
   await expect(aiRow).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: testInfo.outputPath("setup-after-reauth-error.png") });

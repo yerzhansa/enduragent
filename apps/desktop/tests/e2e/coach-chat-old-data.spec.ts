@@ -1,4 +1,4 @@
-import { cp } from "node:fs/promises";
+import { chmod, cp, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect } from "@playwright/test";
 import { newChatPage } from "../helpers/new-chat-page.js";
@@ -12,6 +12,14 @@ const REPLY = "Ninety easy minutes is a good start.";
 const NEW_QUESTION = "Is an easy spin fine tomorrow?";
 const NEW_REPLY = "Yes, keep it short and easy.";
 
+async function makePrivate(path: string): Promise<void> {
+  await chmod(path, 0o700);
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    if (entry.isDirectory()) await makePrivate(join(path, entry.name));
+    else await chmod(join(path, entry.name), 0o600);
+  }
+}
+
 function oldVersionTest(folder: "waiting" | "plan-check") {
   return realCoachAppTest({
     timezone: "UTC",
@@ -19,6 +27,7 @@ function oldVersionTest(folder: "waiting" | "plan-check") {
     prepareHome: async (home) => {
       for (const part of ["store", "chat-queues", "archive", "data"]) {
         await cp(join(OLD_HOMES, folder, part), join(home, part), { recursive: true });
+        await makePrivate(join(home, part));
       }
     },
   });

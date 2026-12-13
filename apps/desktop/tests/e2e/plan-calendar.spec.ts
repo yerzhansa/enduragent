@@ -233,7 +233,7 @@ async function confirmReplacement(scenario: Scenario, connected = true) {
   );
   await expect(
     scenario.page
-      .locator(".chat-surface > header")
+      .locator('section[aria-label="Coach"] > header')
       .getByRole("button", { name: "Open Calendar", exact: true }),
   ).toBeEnabled();
   await showCalendar(scenario);
