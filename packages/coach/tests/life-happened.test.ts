@@ -7,6 +7,7 @@ import { addCivilDays } from "@enduragent/kernel/planning";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { RIDE_FILE_SUMMARY } from "./helpers/intervals-activity-record.js";
+import { chatPlan, withoutCalendarConfirms } from "../src/desktop-chat/plan.js";
 import { lifeHappenedToday } from "../src/life-happened-today.js";
 import { choose, harness } from "./helpers/calendar-drain-harness.js";
 
@@ -758,5 +759,29 @@ describe("which Life happened options today's workout gets", () => {
     expect(view((await todayDraft({ kind: "event" })).draft)).toBeNull();
     const { draft, today } = await todayDraft({ kind: "endurance" });
     expect(view(draft, [today.id])).toBeNull();
+  });
+});
+
+describe("the desktop Chat beside a confirm that waits in Calendar", () => {
+  const chatPending = async (test: Harness) =>
+    chatPlan(withoutCalendarConfirms(await test.planInBothForms())).pending;
+
+  it("leaves out a tap's confirm over an intervals.icu edit", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    test.calendar.editByAthlete(sent.event.id, { durationS: 5_400 });
+    await test.drain.kick();
+    expect(await tap(test, sent, "cant-ride")).toMatchObject({ status: "life-happened-confirm" });
+    expect(await pendingKinds(test)).toEqual(["life-happened"]);
+    expect(await chatPending(test)).toEqual([]);
+  });
+
+  it("leaves out the Keep it easy confirm", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    await tap(test, sent, "tired-or-sick");
+    await propose(test, sent.planId, { kind: "no-hard-training", ...KEEP_EASY });
+    expect(await pendingKinds(test)).toEqual(["no-hard-training"]);
+    expect(await chatPending(test)).toEqual([]);
   });
 });
