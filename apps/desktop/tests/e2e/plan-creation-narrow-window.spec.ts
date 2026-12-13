@@ -3,7 +3,8 @@ import type { LanguageTag } from "@enduragent/coach-contract";
 import { describeLanguage } from "@enduragent/i18n";
 import { createPhrasebook } from "@enduragent/i18n/messages";
 import { syncRaces } from "../helpers/plan-creation-sources.js";
-import { draftCard, launchFlow, stepCard } from "../helpers/plan-creation-flow.js";
+import { draftCard, stepCard } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow } from "../helpers/new-chat-plan-creation.js";
 
 const WIDTH = 760;
 const HEIGHT = 860;
@@ -129,7 +130,7 @@ for (const tag of ["en", "pl"] as const) {
     playwright,
   }, testInfo) => {
     test.setTimeout(240_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       await backend.syncFtp();
       await backend.landIcuEstimates([19980104], 276);
       backend.setSyncedEventCandidate({
@@ -146,29 +147,30 @@ for (const tag of ["en", "pl"] as const) {
       const say = (await speak(page, tag)).say;
       await page
         .getByRole("navigation", { name: say("sidebar.navigation") })
-        .getByRole("button", { name: say("sidebar.views.chat"), exact: true })
+        .getByRole("button", { name: say("sidebar.views.calendar"), exact: true })
         .click();
-      await page.locator("#message").fill("/plan");
-      await page.locator("#message").press("Enter");
+      await page
+        .getByRole("button", { name: say("plan.calendar.noPlan.start"), exact: true })
+        .click();
 
       const goal = stepCard(page, "goal");
       await expect(
-        goal.getByRole("heading", { name: say("chat.planCreation.goal.title") }),
+        goal.getByRole("heading", { name: say("coachChat.planCreation.goal.title") }),
       ).toBeVisible();
       await expectFits(goal, "the Goal step");
       await snap(page, `goal-${tag}`);
-      await goal.getByRole("radio", { name: say("chat.planCreation.goal.another") }).click();
-      await goal.getByLabel(say("chat.planCreation.goal.eventName")).fill("Hill Climb");
-      await goal.getByLabel(say("chat.planCreation.goal.eventDate")).fill("1998-04-19");
+      await goal.getByRole("radio", { name: say("coachChat.planCreation.goal.another") }).click();
+      await goal.getByLabel(say("coachChat.planCreation.goal.eventName")).fill("Hill Climb");
+      await goal.getByLabel(say("coachChat.planCreation.goal.eventDate")).fill("1998-04-19");
       await expectFits(goal, "the Goal step with Another event open");
       await expectReachable(
-        goal.getByRole("button", { name: say("chat.planCreation.goal.useEvent") }),
+        goal.getByRole("button", { name: say("coachChat.planCreation.goal.useEvent") }),
         "Use this event",
       );
 
       await backend.seedUsualWeekHistory();
       await goal
-        .getByRole("radiogroup", { name: say("chat.planCreation.goal.races") })
+        .getByRole("radiogroup", { name: say("coachChat.planCreation.goal.races") })
         .getByRole("radio", { name: /Valley Gran Fondo/u })
         .click();
       const week = stepCard(page, "week");
@@ -195,11 +197,14 @@ for (const tag of ["en", "pl"] as const) {
       ).toEqual([]);
       await snap(page, `week-${tag}`);
       await expectReachable(
-        week.getByRole("button", { name: say("chat.planCreation.week.looksRight"), exact: true }),
+        week.getByRole("button", {
+          name: say("coachChat.planCreation.week.looksRight"),
+          exact: true,
+        }),
         "Looks right",
       );
       await week
-        .getByRole("button", { name: say("chat.planCreation.week.looksRight"), exact: true })
+        .getByRole("button", { name: say("coachChat.planCreation.week.looksRight"), exact: true })
         .click();
 
       const limits = stepCard(page, "limits");
@@ -207,14 +212,14 @@ for (const tag of ["en", "pl"] as const) {
         rules: [{ kind: "weekday-unavailable", day: 5 }],
         unmatched: [],
       });
-      const field = limits.getByLabel(say("chat.planCreation.limits.field"));
+      const field = limits.getByLabel(say("coachChat.planCreation.limits.field"));
       await field.fill(LIMIT);
       await field.press("Enter");
       await expect(limits.getByRole("listitem")).toHaveCount(1);
       await expectFits(limits, "the Limits step with one limit");
       await snap(page, `limits-${tag}`);
       const next = limits.getByRole("button", {
-        name: say("chat.planCreation.continue"),
+        name: say("coachChat.planCreation.continue"),
         exact: true,
       });
       await expectReachable(next, "Continue on the Limits step");
@@ -222,12 +227,12 @@ for (const tag of ["en", "pl"] as const) {
 
       const draft = draftCard(page);
       await expect(
-        draft.getByRole("group", { name: say("chat.planCreation.chip.group") }),
+        draft.getByRole("group", { name: say("coachChat.planCreation.chip.group") }),
       ).toBeVisible();
       await expectFits(draft, "the Draft");
       await snap(page, `draft-${tag}`);
       await draft
-        .getByRole("group", { name: say("chat.planCreation.chip.group") })
+        .getByRole("group", { name: say("coachChat.planCreation.chip.group") })
         .getByRole("button")
         .first()
         .click();
@@ -238,7 +243,7 @@ for (const tag of ["en", "pl"] as const) {
       await expect(popover).toHaveCount(0);
 
       const activatePlan = draft.getByRole("button", {
-        name: say("chat.planCreation.activate"),
+        name: say("coachChat.planCreation.activate"),
         exact: true,
       });
       await expectReachable(activatePlan, "Activate Plan");
@@ -247,7 +252,10 @@ for (const tag of ["en", "pl"] as const) {
       await snap(page, `activate-${tag}`);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expectReachable(page.locator("#message"), "the composer");
+      await expectReachable(
+        page.getByRole("textbox", { name: say("coachChat.composer.label") }),
+        "the composer",
+      );
     } finally {
       await scenario.finish();
     }
@@ -259,7 +267,7 @@ for (const tag of ["en", "pl"] as const) {
     playwright,
   }, testInfo) => {
     test.setTimeout(240_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       await backend.syncFtp();
       await backend.landIcuEstimates([19980104], 276);
       syncRaces(backend, [
@@ -290,10 +298,11 @@ for (const tag of ["en", "pl"] as const) {
       const say = (await speak(page, tag)).say;
       await page
         .getByRole("navigation", { name: say("sidebar.navigation") })
-        .getByRole("button", { name: say("sidebar.views.chat"), exact: true })
+        .getByRole("button", { name: say("sidebar.views.calendar"), exact: true })
         .click();
-      await page.locator("#message").fill("/plan");
-      await page.locator("#message").press("Enter");
+      await page
+        .getByRole("button", { name: say("plan.calendar.noPlan.start"), exact: true })
+        .click();
 
       const goal = stepCard(page, "goal");
       await expect(goal.locator('[data-parity="goal.race"]')).toHaveCount(3);
@@ -302,23 +311,25 @@ for (const tag of ["en", "pl"] as const) {
       await backend.seedUsualWeekHistory();
       await goal
         .getByRole("button", {
-          name: new RegExp(`^${say("chat.planCreation.focus.general")}`, "u"),
+          name: new RegExp(`^${say("coachChat.planCreation.focus.general")}`, "u"),
         })
         .click();
 
       const week = stepCard(page, "week");
-      const flexible = week.getByRole("checkbox", { name: say("chat.planCreation.week.flexible") });
+      const flexible = week.getByRole("checkbox", {
+        name: say("coachChat.planCreation.week.flexible"),
+      });
       await flexible.check();
       await expect(week.locator('[data-parity="week.days"]')).toHaveCount(0);
       await expectFits(week, "the Week step set to flexible");
       await snap(page, `week-flexible-${tag}`);
       await flexible.uncheck();
       await week
-        .getByRole("button", { name: say("chat.planCreation.week.looksRight"), exact: true })
+        .getByRole("button", { name: say("coachChat.planCreation.week.looksRight"), exact: true })
         .click();
 
       const limits = stepCard(page, "limits");
-      const field = limits.getByLabel(say("chat.planCreation.limits.field"));
+      const field = limits.getByLabel(say("coachChat.planCreation.limits.field"));
       backend.checker.understandLimits("No riding at all for now", {
         rules: [{ kind: "no-training" }],
         unmatched: [],
@@ -330,26 +341,28 @@ for (const tag of ["en", "pl"] as const) {
       await expectFits(limits, "the Limits step with a read failure");
       await snap(page, `limits-read-failed-${tag}`);
       await limits
-        .getByRole("button", { name: say("chat.planCreation.limits.add"), exact: true })
+        .getByRole("button", { name: say("coachChat.planCreation.limits.add"), exact: true })
         .click();
       await expect(limits.getByRole("listitem")).toHaveCount(1);
       const summary = page.locator('[data-parity="limits.draft-summary"]');
-      await expect(summary).toContainText(say("chat.planCreation.feedback.workoutsUnavailable"));
+      await expect(summary).toContainText(
+        say("coachChat.planCreation.feedback.workoutsUnavailable"),
+      );
       await expectFits(summary, "the Limits summary with no workouts");
       await limits
-        .getByRole("button", { name: say("chat.planCreation.continue"), exact: true })
+        .getByRole("button", { name: say("coachChat.planCreation.continue"), exact: true })
         .click();
 
       const draft = draftCard(page);
-      await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
-        say("chat.planCreation.draft.noWorkoutsTitle"),
+      await expect(draft.getByRole("heading", { level: 3 })).toHaveText(
+        say("coachChat.planCreation.draft.noWorkoutsTitle"),
       );
       await expectFits(draft, "a Draft with no workouts");
       await snap(page, `draft-no-workouts-${tag}`);
 
       await page
         .locator('[data-parity="draft.answer.limits"]')
-        .getByRole("button", { name: say("chat.planCreation.rows.change"), exact: true })
+        .getByRole("button", { name: say("coachChat.planCreation.rows.change"), exact: true })
         .click();
       await limits.locator('[data-parity="limits.chip"]').getByRole("button").click();
       const restrictions =
@@ -368,16 +381,20 @@ for (const tag of ["en", "pl"] as const) {
       await expectFits(limits, "the Limits step with three Training Restrictions");
       await snap(page, `limits-restrictions-${tag}`);
       await limits
-        .getByRole("button", { name: say("chat.planCreation.continue"), exact: true })
+        .getByRole("button", { name: say("coachChat.planCreation.continue"), exact: true })
         .click();
 
       await expect(
-        draft.getByRole("group", { name: say("chat.planCreation.chip.group") }),
+        draft.getByRole("group", { name: say("coachChat.planCreation.chip.group") }),
       ).toBeVisible();
       await draft.locator('[data-parity="draft.chip.ftp"]').click();
       const popover = page.getByRole("dialog");
-      await popover.getByRole("radio", { name: say("chat.planCreation.chip.ftpTyped") }).click();
-      const watts = popover.getByRole("textbox", { name: say("chat.planCreation.chip.ftpWatts") });
+      await popover
+        .getByRole("radio", { name: say("coachChat.planCreation.chip.ftpTyped") })
+        .click();
+      const watts = popover.getByRole("textbox", {
+        name: say("coachChat.planCreation.chip.ftpWatts"),
+      });
       await watts.fill("40");
       await watts.press("Enter");
       await expect(popover.getByRole("alert")).toBeVisible();
@@ -388,7 +405,7 @@ for (const tag of ["en", "pl"] as const) {
 
       await draft
         .getByRole("button", {
-          name: say("chat.planCreation.weeks.showAll", { count: 8, weeks: "8" }),
+          name: say("coachChat.planCreation.weeks.showAll", { count: 8, weeks: "8" }),
         })
         .click();
       await expect(draft.locator('[data-parity="draft.week"]')).toHaveCount(8);

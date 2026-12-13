@@ -723,7 +723,7 @@ The old and the new Chat live side by side on the epic branch, so the new files 
 | What | Files |
 | --- | --- |
 | Control | `coach-chat/feed.ts`, `coach-chat/state.ts`, `coach-chat/actions.ts`, `coach-chat/outbox.ts`, `coach-chat/draft.ts`, `coach-chat/older.ts`, `coach-chat/notice.ts`, `state/coach-chat-slice.ts` |
-| Plan creation | `ui/coach-chat/plan-creation/`: `chip-popovers.tsx`, `WeekStep.tsx`, `GoalStep.tsx`, `LimitsStep.tsx`, `DraftCard.tsx`, `DraftWeeks.tsx`, `DraftChips.tsx`, `FlowCard.tsx`, `confirm.tsx`, `parts.tsx`, `draft-text.ts`, `text.ts`, `week-form.ts`, `limit-text.ts`; `coach-chat/plan-creation.ts` |
+| Plan creation | `ui/coach-chat/plan-creation/`: `chip-popovers.tsx`, `WeekStep.tsx`, `GoalStep.tsx`, `LimitsStep.tsx`, `DraftCard.tsx`, `DraftWeeks.tsx`, `DraftChips.tsx`, `FlowCard.tsx`, `confirm.tsx`, `parts.tsx`, `week-controls.tsx`, `draft-text.ts`, `text.ts`, `week-form.ts`, `limit-text.ts`; `coach-chat/plan-creation.ts` |
 | Conversation, text box, layout | `ui/coach-chat/`: `ChatView.tsx`, `Conversation.tsx`, `Composer.tsx`, `WaitingMessages.tsx`, `Messages.tsx`, `WaitingLine.tsx`, `StarterPrompts.tsx`, `copy.ts`; `coach-chat/rows.ts` |
 | Plan Change cards | `ui/coach-chat/plan-change/`: `PlanChangeCard.tsx`, `OneWorkoutCard.tsx`, `TodayChoice.tsx`, `PlanReference.tsx`, `decided.tsx`, `text.ts` |
 | Notices, AI-needed, free model | `ui/coach-chat/NoticePlace.tsx`, `ui/coach-chat/SetupCard.tsx` |

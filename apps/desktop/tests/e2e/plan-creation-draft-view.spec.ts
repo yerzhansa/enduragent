@@ -4,13 +4,12 @@ import {
   closePopover,
   draftCard,
   draftChip,
-  launchFlow,
   openChip,
   pickFocus,
   skipLimits,
-  startCreation,
   type FlowScenario,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 function shownWeeks(page: Page): Locator {
   return draftCard(page).locator('[data-parity="draft.weeks"]').getByRole("region");
@@ -23,7 +22,7 @@ function week(page: Page, number: number): Locator {
 }
 
 async function reachDraft(scenario: FlowScenario): Promise<void> {
-  await startCreation(scenario.page);
+  await startCreationFromCalendar(scenario.page);
   await scenario.backend.seedUsualWeekHistory();
   await pickFocus(scenario.page, "General fitness");
   await acceptHistoryWeek(scenario.page);
@@ -44,12 +43,12 @@ test.describe("Plan creation's Draft as it renders", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, estimatedFtp);
+    const scenario = await launchNewChatFlow(playwright, testInfo, estimatedFtp);
     try {
       const { page } = scenario;
       await reachDraft(scenario);
       const draft = draftCard(page);
-      await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
+      await expect(draft.getByRole("heading", { level: 3 })).toHaveText(
         "8 weeks · General fitness",
       );
       const phases = draft.locator('[data-parity="draft.phases"]');
@@ -89,7 +88,7 @@ test.describe("Plan creation's Draft as it renders", () => {
 
   test("moves workouts, dates and watts with each chip edit", async ({ playwright }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo, estimatedFtp);
+    const scenario = await launchNewChatFlow(playwright, testInfo, estimatedFtp);
     try {
       const { page } = scenario;
       await reachDraft(scenario);
