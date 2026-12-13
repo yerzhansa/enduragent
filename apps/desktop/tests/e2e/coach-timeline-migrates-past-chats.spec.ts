@@ -99,11 +99,11 @@ test("past chats move into one coach timeline with only the current segment in c
   expect(separators.slice(0, migratedSeparators.length)).toEqual(migratedSeparators);
   await shot("01-migrated-timeline");
 
-  const notes = conversation
-    .getByRole("article")
-    .filter({ hasText: ATHLETE_LINES[0] })
-    .filter({ hasText: "notes-1.txt" });
-  await expect(notes, "the 1998 turn still shows its sent attachment").toContainText("TXT");
+  const notes = conversation.getByRole("article").filter({ hasText: ATHLETE_LINES[0] });
+  await expect(
+    notes.getByRole("listitem").filter({ hasText: "notes-1.txt" }),
+    "the 1998 turn still shows its sent attachment",
+  ).toBeVisible();
   await notes.scrollIntoViewIfNeeded();
   await shot("02-old-attachment");
   expect(existsSync(attachmentBytesPath(athleteHome, "att-a01")), "its bytes are kept").toBe(true);
