@@ -91,6 +91,7 @@ export async function launch(
     syncKicksCalendar: options.syncKicksCalendar ?? false,
     turnStartDelayMs: options.turnStartDelayMs ?? 0,
     proactiveCards: options.proactiveCards ?? false,
+    newChat: options.newChat !== undefined,
   });
   let fixture: RunningDesktopFixture | undefined;
   try {

@@ -312,6 +312,7 @@ export class PlanCreationBackend {
       readonly syncKicksCalendar?: boolean;
       readonly turnStartDelayMs?: number;
       readonly proactiveCards?: boolean;
+      readonly newChat?: boolean;
     } = {},
   ) {
     const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
@@ -338,12 +339,7 @@ export class PlanCreationBackend {
         const request = value as ScriptRequest;
         this.requestedMethods.push(request.method);
         if (this.options.proactiveCards === true && request.method === "getTimelinePage") {
-          return response(
-            await readTimelinePage(
-              this.requireTimeline().repository,
-              GetTimelinePageRpcParamsSchema.parse(request.params),
-            ),
-          );
+          return response(await this.timelinePage(request.params));
         }
         if (request.method === "answerCoachCard") {
           return response(
@@ -422,7 +418,7 @@ export class PlanCreationBackend {
           return this.runScriptedCoach();
         }
         if (!coexistence && request.method === "getTimelinePage") {
-          return response(timelinePageOf(timelineItemsOf(this.transcript), request.params));
+          return response(await this.timelinePage(request.params));
         }
         if (request.method === "listPlanningRequests") {
           if (this.planningRequestsReadFails) {
@@ -659,6 +655,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       today: () => this.civilDate,
       todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
       now: () => this.instant,
+      lightPlanList: this.options.newChat === true,
     });
     await this.changes.ready();
     if (this.options.calendar !== undefined) {
@@ -956,6 +953,17 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       timezone: "UTC",
       now: () => Date.parse(`${this.civilDate}T12:00:00.000Z`),
     }).getPlanningReadModel({});
+  }
+
+  today(): string {
+    return this.civilDate;
+  }
+
+  async timelinePage(params: unknown) {
+    if (this.options.proactiveCards !== true)
+      return timelinePageOf(timelineItemsOf(this.transcript), params);
+    const { repository } = this.requireTimeline();
+    return readTimelinePage(repository, GetTimelinePageRpcParamsSchema.parse(params));
   }
 
   setCivilDate(date: string): void {
