@@ -22,7 +22,11 @@ const textsOf = ({ waiting }: ChatState) =>
   waiting.map((item) => (item.kind === "message" ? item.text : item.kind));
 
 const card = vi.hoisted(
-  () => ({ turnEnded: async () => undefined }) as Pick<WorkoutCard, "turnEnded">,
+  () =>
+    ({
+      turnEnded: async () => undefined,
+      press: async () => ({ status: "refused", reason: "failed" }),
+    }) as Pick<WorkoutCard, "turnEnded" | "press">,
 );
 
 vi.mock("../src/desktop-chat/workout-card.js", async (original) => {
@@ -31,6 +35,7 @@ vi.mock("../src/desktop-chat/workout-card.js", async (original) => {
     createWorkoutCard: (...given: Parameters<typeof real.createWorkoutCard>): WorkoutCard => ({
       ...real.createWorkoutCard(...given),
       turnEnded: (...ended) => card.turnEnded(...ended),
+      press: (request) => card.press(request),
     }),
   };
 });
@@ -154,6 +159,20 @@ describe("the actions of the window, in the real coach process", () => {
     await live.send("See my file", { submissionId, ...first });
     expect(names(await live.state())).toEqual(["next.txt"]);
     expect(live.ai.asked).toHaveLength(1);
+  });
+
+  it("a press on the workout card goes to its module, also while a reply runs", async () => {
+    live = await liveChat("plan-check", { reply: hangs });
+    const pressed: unknown[] = [];
+    card.press = async (request) => {
+      pressed.push(request);
+      return { status: "refused", reason: "changed" };
+    };
+    await live.send("One");
+    await live.asked(["One"]);
+    const press = { kind: "workout", setId: "set-1", revision: 3, press: "send" } as const;
+    expect(await live.act(press)).toEqual({ status: "refused", reason: "changed" });
+    expect(pressed).toEqual([press]);
   });
 
   it("the workout card hears that a turn was stored or discarded, before its claim closes", async () => {

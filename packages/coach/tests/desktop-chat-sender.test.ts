@@ -9,13 +9,16 @@ import {
   fails,
   gate,
   hangs,
+  hasNoCredit,
   liveChat,
   NO_AI,
   refuses,
+  signsOut,
   steady,
   type LiveChat,
 } from "./helpers/live-chat.js";
 import { OLD_DESKTOP_HOMES } from "./helpers/old-desktop-homes.js";
+import type { Reply } from "./helpers/record-old-desktop-home.js";
 
 const DAY_MS = 24 * 60 * 60_000;
 const TICK_MS = 15_000;
@@ -154,10 +157,10 @@ describe("the sender, in the real coach process", () => {
 
   describe("when the AI refuses", () => {
     const REFUSED = { kind: "ai-refused", failure: "auth", provider: "anthropic" } as const;
-    const refused = async () => {
-      live = await liveChat("plan-check", { reply: refuses });
+    const refused = async (reply = refuses, failure: "auth" | "billing" = "auth") => {
+      live = await liveChat("plan-check", { reply });
       await live.send("One");
-      await live.until(({ sending }) => sending, REFUSED);
+      await live.until(({ sending }) => sending, { ...REFUSED, failure });
       await live.asked(["One"]);
     };
 
@@ -174,25 +177,33 @@ describe("the sender, in the real coach process", () => {
       expect(repliesOf(await live.quiet())).toContain("One");
     });
 
-    it.each([
+    it.each<[string, () => Promise<unknown>, Reply, "auth" | "billing"]>([
       [
         "a message that the AI refused goes after recheck-ai when only the credit changed",
         () => live.act({ kind: "recheck-ai" }),
+        hasNoCredit,
+        "billing",
       ],
       [
         "with no window and no change in the app it goes after 30 minutes",
         () => live.waits(RECHECK_MS),
+        hasNoCredit,
+        "billing",
       ],
       [
         "it goes at the next start, and after a sign-in with the same account: start",
         () => live.restart(),
+        refuses,
+        "auth",
       ],
       [
         "it goes at the next start, and after a sign-in with the same account: sign-in",
         () => live.useKey("recorded-key"),
+        refuses,
+        "auth",
       ],
-    ])("%s", async (_name, change) => {
-      await refused();
+    ])("%s", async (_name, change, reply, failure) => {
+      await refused(reply, failure);
       live.ai.reply = steady;
       await change();
       await live.asked(["One", "One"]);
@@ -240,6 +251,21 @@ describe("the sender, in the real coach process", () => {
     expect(state.stopped?.messages).toMatchObject([{ text: "One" }]);
     expect(textsOf(state)).toEqual(["Two"]);
     expect(live.ai.asked).toEqual(["One"]);
+  });
+
+  it("a reply whose sign-in ended waits for Retry, also after the athlete signed in again", async () => {
+    live = await liveChat("plan-check", { reply: signsOut });
+    await live.send("One");
+    await live.until(({ stopped }) => stopped?.reason, "subscription-signed-out");
+    live.ai.reply = steady;
+    await live.useKey("recorded-key");
+    await live.waits(RECHECK_MS);
+    const { stopped } = await live.state();
+    expect(stopped).toMatchObject({ messages: [{ text: "One" }] });
+    expect(live.ai.asked).toEqual(["One"]);
+    await live.act({ kind: "retry", turnId: stopped?.turnId ?? "" });
+    await live.asked(["One", "One"]);
+    expect(repliesOf(await live.quiet())).toContain("One");
   });
 
   it("a failed reply that was discarded lets the queue go on", async () => {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, vi } from "vitest";
 import type { ChatAction, ChatActResult, ChatState, UsageEvent } from "@enduragent/coach-contract";
-import { withUsageTurnRecorder, type Config } from "@enduragent/core";
+import { RefreshTokenReusedError, withUsageTurnRecorder, type Config } from "@enduragent/core";
 import type { EngineHostPorts, ModelTransportRequest } from "@enduragent/engine";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { createInvocationCoordinator } from "../../src/daemon/invocation-coordinator.js";
@@ -32,6 +32,9 @@ const apiError = (statusCode: number) =>
 
 export const steady = async () => "Ride easy.";
 export const refuses: Reply = async () => Promise.reject(apiError(401));
+export const hasNoCredit: Reply = async () => Promise.reject(apiError(402));
+export const signsOut: Reply = async () =>
+  Promise.reject(new RefreshTokenReusedError("openai-codex", null));
 export const fails: Reply = async () => Promise.reject(new Error("The model broke."));
 
 export const hangs: Reply = ({ options }) =>
