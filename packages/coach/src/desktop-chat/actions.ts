@@ -108,18 +108,21 @@ export function createChatActions(
   const isStopped = ({ claim }: ChatQueueRecord, turnId: string) =>
     claim?.turnId === turnId && claim.status === "retry-required";
 
-  const retry = async (turnId: string, record: ChatQueueRecord): Promise<ChatActResult> => {
-    const unsaved = conversation.unsavedReply(turnId) !== "";
-    if (!isStopped(record, turnId)) {
-      const savedByNow = !unsaved && sender.stopReason(turnId) === "not-saved";
-      return savedByNow ? ACCEPTED : GONE;
-    }
-    if (unsaved) return FAILED;
+  const retry = async (turnId: string): Promise<ChatActResult> => {
+    const wasUnsaved = conversation.unsavedReply(turnId) !== null;
+    const record = await sender.settled();
+    if (conversation.unsavedReply(turnId) !== null) return FAILED;
+    if (wasUnsaved) return ACCEPTED;
+    if (!isStopped(record, turnId)) return GONE;
     return ports.aiAccess().configured() ? save((current) => waitAgain(current)) : NO_AI;
   };
 
-  const discard = async (turnId: string, record: ChatQueueRecord): Promise<ChatActResult> =>
-    isStopped(record, turnId) ? save(withoutClaim) : GONE;
+  const discard = async (turnId: string, record: ChatQueueRecord): Promise<ChatActResult> => {
+    if (!isStopped(record, turnId)) return GONE;
+    const discarded = await save(withoutClaim);
+    conversation.dropUnsavedReply();
+    return discarded;
+  };
 
   const held = (work: (record: ChatQueueRecord) => Promise<ChatActResult>) =>
     sender.hold(async () => work(await sender.settled()));
@@ -135,7 +138,7 @@ export function createChatActions(
       case "skip-question":
         return held((record) => skip(action, record));
       case "retry":
-        return held((record) => retry(action.turnId, record));
+        return sender.hold(() => retry(action.turnId));
       case "discard":
         return held((record) => discard(action.turnId, record));
       case "stop":

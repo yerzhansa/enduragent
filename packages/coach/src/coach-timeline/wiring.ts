@@ -255,7 +255,10 @@ export async function openCoachTimeline(
       await cleanup(TIMELINE_CHAT_ID, target);
     },
     cleanupAttachments: (attachmentIds) => input.attachmentCleanup(TIMELINE_CHAT_ID, attachmentIds),
-    afterErase: () => conversation.refresh(),
+    afterErase: () => {
+      conversation.dropUnsavedReply();
+      return conversation.refresh();
+    },
   };
   const runImport = async () => {
     const state = await lockPausingWriters(async () => {

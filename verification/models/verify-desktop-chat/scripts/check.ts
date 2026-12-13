@@ -15,7 +15,6 @@ import { fileURLToPath } from "node:url";
 import { checkFacts, FACT_COUNT } from "./facts.ts";
 
 const modelDir = resolve(dirname(fileURLToPath(import.meta.url)), "..", "model", "chat");
-const MODULE = "DesktopChat";
 
 const TLC_VERSION = "1.7.4";
 const TLC_URL = `https://github.com/tlaplus/tlaplus/releases/download/v${TLC_VERSION}/tla2tools.jar`;
@@ -25,12 +24,14 @@ const QUESTIONS = "DesktopChatQuestions.cfg";
 const PROGRESS = "DesktopChatProgress.cfg";
 const CARD_PROGRESS = "DesktopChatCardProgress.cfg";
 const MIXED_PROGRESS = "DesktopChatMixedProgress.cfg";
+const SAVING = "ReplySaving.cfg";
 const DESIGN_CONFIGS = [
   "DesktopChat.cfg",
   QUESTIONS,
   PROGRESS,
   CARD_PROGRESS,
   MIXED_PROGRESS,
+  SAVING,
 ] as const;
 /** At most 16 GB. The safety runs keep their states outside the Java heap. */
 const SAFETY_MEMORY = [
@@ -39,7 +40,16 @@ const SAFETY_MEMORY = [
   "-Dtlc2.tool.fp.FPSet.impl=tlc2.tool.fp.OffHeapDiskFPSet",
 ] as const;
 const LIVENESS_MEMORY = ["-Xmx16g"] as const;
+const SAVING_MEMORY = ["-Xmx1g"] as const;
 type DesignConfig = (typeof DESIGN_CONFIGS)[number];
+
+const moduleOf = (config: DesignConfig): string =>
+  config === SAVING ? "ReplySaving" : "DesktopChat";
+
+function memoryOf(config: DesignConfig): readonly string[] {
+  if (config === SAVING) return SAVING_MEMORY;
+  return config === "DesktopChat.cfg" || config === QUESTIONS ? SAFETY_MEMORY : LIVENESS_MEMORY;
+}
 
 interface Fault {
   readonly ruleOff: string;
@@ -110,6 +120,16 @@ const FAULTS: readonly Fault[] = [
   { ruleOff: "count-the-changes", caughtBy: "WindowShowsTheTruth" },
   { ruleOff: "tick-shows-a-gap", caughtBy: "WindowCatchesUp", config: PROGRESS },
   { ruleOff: "approve-names-the-draft", caughtBy: "ApprovedDraftWasShown" },
+  { ruleOff: "keep-the-reply", caughtBy: "FinishedIsNotAskedAgain", config: SAVING },
+  { ruleOff: "retry-only-saves", caughtBy: "FinishedIsNotAskedAgain", config: SAVING },
+  { ruleOff: "forget-after-saving", caughtBy: "SavedAtMostOnce", config: SAVING },
+  { ruleOff: "close-saved-turns", caughtBy: "SavedAtMostOnce", config: SAVING },
+  { ruleOff: "one-save-at-a-time", caughtBy: "DiscardedIsNeverSaved", config: SAVING },
+  { ruleOff: "save-only-this-turn", caughtBy: "DiscardedIsNeverSaved", config: SAVING },
+  { ruleOff: "send-in-order", caughtBy: "LaterMessagesWait", config: SAVING },
+  { ruleOff: "unsaved-holds-the-queue", caughtBy: "LaterMessagesWait", config: SAVING },
+  { ruleOff: "save-again-without-a-press", caughtBy: "KeptReplyEnds", config: SAVING },
+  { ruleOff: "saving-wakes-the-queue", caughtBy: "NextMessageGoes", config: SAVING },
 ];
 
 type Outcome = "holds" | "breaks";
@@ -195,13 +215,14 @@ function runTlc(
   java: string,
   jar: string,
   dir: string,
+  module: string,
   config: string,
   livenessCheck: "default" | "final",
   memory: readonly string[],
 ): TlcRun {
   mkdirSync(dir, { recursive: true });
-  copyFileSync(join(modelDir, `${MODULE}.tla`), join(dir, `${MODULE}.tla`));
-  writeFileSync(join(dir, `${MODULE}.cfg`), config);
+  copyFileSync(join(modelDir, `${module}.tla`), join(dir, `${module}.tla`));
+  writeFileSync(join(dir, `${module}.cfg`), config);
   const workers = String(Math.min(6, availableParallelism()));
   const result = spawnSync(
     java,
@@ -219,8 +240,8 @@ function runTlc(
       "-metadir",
       join(dir, "states"),
       "-config",
-      `${MODULE}.cfg`,
-      `${MODULE}.tla`,
+      `${module}.cfg`,
+      `${module}.tla`,
     ],
     { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
@@ -280,9 +301,10 @@ async function main(): Promise<void> {
       java,
       jar,
       join(workDir, name),
+      moduleOf(name),
       readFileSync(join(modelDir, name), "utf8"),
       "final",
-      name === "DesktopChat.cfg" || name === QUESTIONS ? SAFETY_MEMORY : LIVENESS_MEMORY,
+      memoryOf(name),
     );
     const ok = run.outcome === "holds";
     if (!ok) mismatches += 1;
@@ -295,9 +317,10 @@ async function main(): Promise<void> {
       java,
       jar,
       join(workDir, name),
+      moduleOf(fault.config ?? "DesktopChat.cfg"),
       faultConfig(fault),
       "default",
-      LIVENESS_MEMORY,
+      fault.config === SAVING ? SAVING_MEMORY : LIVENESS_MEMORY,
     );
     const ok = run.outcome === "breaks";
     if (!ok) mismatches += 1;

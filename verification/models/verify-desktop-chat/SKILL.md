@@ -1,13 +1,13 @@
 ---
 name: verify-desktop-chat
-description: Formally verify the design of the rebuilt Desktop Chat (spec 004) with one TLC TLA+ model - sending and waiting messages, replies, Coach Questions, Plan Changes, the workout card, Plan creation, Delete history, restart and the window feed. Use before or after changing the coach process chat module, the chat queue, Workout Change Sets in Chat, the Plan Change check inside a reply, Delete history, or the window's chat feed.
+description: Formally verify the design of the rebuilt Desktop Chat (spec 004) with TLC TLA+ models - sending and waiting messages, replies, Coach Questions, Plan Changes, the workout card, Plan creation, Delete history, restart and the window feed. Use before or after changing the coach process chat module, the chat queue, Workout Change Sets in Chat, the Plan Change check inside a reply, Delete history, or the window's chat feed.
 ---
 
 # Verify Desktop Chat (formal verification)
 
-One model of the whole new Chat, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in [`architecture.md`](../../../specs/004-desktop-chat-simplification/architecture.md) before the product code exists. It extends the workout card model of ADR-0096 to the conversation around the card.
+One model of the whole new Chat, and a small one for a reply that cannot be saved, checked with **TLC (`tla2tools@1.7.4`)**. They prove the design in [`architecture.md`](../../../specs/004-desktop-chat-simplification/architecture.md) before the product code exists. The first one, `DesktopChat.tla`, extends the workout card model of ADR-0096 to the conversation around the card. The small one is `ReplySaving.tla`.
 
-The model describes a design, not code. It has no source fingerprints yet. The build part that adds the coach process chat module must add them, in the way that `verify-desktop-chat-turn-queue` does it.
+The models describe a design, not code. They have no source fingerprints yet. The build part that adds the coach process chat module must add them, in the way that `verify-desktop-chat-turn-queue` does it.
 
 Read a broken rule with the pstack `/statechart` skill. `model/chat/view.ts` has the words for it.
 
@@ -35,6 +35,7 @@ Every configuration has every rule on (`Without = {}`).
 - `DesktopChatProgress.cfg` checks what must happen in the end, for two messages and no workout.
 - `DesktopChatCardProgress.cfg` has the same checks for one message and a workout.
 - `DesktopChatMixedProgress.cfg` has them for two messages together with a workout. It leaves out questions, Plan Changes and Plan creation.
+- `ReplySaving.cfg` checks `ReplySaving.tla`: the AI finished a reply, and the history cannot take it.
 
 Each row names the property and the rules that were taken out to show that it can break. `scripts/check.ts` takes out one rule, runs TLC with only that property, and expects it to break. A property that is not in this table is not checked.
 
@@ -82,6 +83,19 @@ Each row names the property and the rules that were taken out to show that it ca
 | `EveryChangeIsTold` | The window hears of every change of what it draws: messages, the reply, questions, the check, Plan Changes, the workout card, the Draft and the AI | C-003, C-004, FR-028 | `tell-every-change` |
 | `WindowCatchesUp` | The window catches up, also after a missed change | C-003, FR-028 | `tick-shows-a-gap` |
 
+### A reply that cannot be saved
+
+`DesktopChat.tla` has slow saves, but no failed save. `ReplySaving.tla` has the steps that this adds: the coach process keeps the reply (`not-saved`), saves it again by itself, and Retry only saves. From a saved reply on, the steps are the same as in `DesktopChat.tla`, so this model has no cards and no questions.
+
+| Property | Plain meaning | Spec 004 | Breaks without |
+| --- | --- | --- | --- |
+| `SavedAtMostOnce` | The history has a reply at most once, also when the app quits right after the save | FR-004, SC-001 | `forget-after-saving`, `close-saved-turns` |
+| `DiscardedIsNeverSaved` | After Discard the reply never comes into the history, and a saved reply cannot be discarded | FR-006 | `one-save-at-a-time`, `save-only-this-turn` |
+| `FinishedIsNotAskedAgain` | The AI is not asked again for a reply that it finished. Only a quit loses the reply. | FR-006 | `keep-the-reply`, `retry-only-saves` |
+| `LaterMessagesWait` | A later message goes only after the earlier ones are saved or discarded | FR-004 | `unsaved-holds-the-queue`, `send-in-order` |
+| `KeptReplyEnds` | A kept reply does not stay for ever. It is saved without a press when the disk has room again. | FR-004 | `save-again-without-a-press` |
+| `NextMessageGoes` | When the kept reply is saved or discarded, the next message goes by itself | FR-004 | `saving-wakes-the-queue` |
+
 ## What the model leaves out
 
 - **The text box.** The model has no text box, so it does not check that it stays on (FR-001, FR-002, C-005). It checks only that a card never stops the queue. `coach-chat-composer.test.tsx` checks the text box.
@@ -95,7 +109,7 @@ Each row names the property and the rules that were taken out to show that it ca
 - **A new card after an expired one.** The model checks when a request may close the old card. That the request then makes the new card needs a test (T061).
 - **The look in the calendar takes no time.** A quit during the look of **Dismiss** leaves the card unsure.
 - **A Send with no connection.** It saves no account, so in the model nothing happens.
-- **A very late write.** After a lost answer, the model assumes that the write landed or never will before the athlete presses **Check and try again**. The fixed `uid` is for that case, and the live duplicate check tests it. In the same way, a write that was already on its way when the account changed counts as sent before the change.
+- **A very late write.** After a lost answer, the model assumes that the write landed or never will before the app trusts a look that finds nothing. This is so for **Check and try again**, for the look of **Dismiss** and for the look at a start. The wait of 60 seconds after a write with no answer, also after a restart, must make it true. The model has no clock, so tests must check the wait. A write that lands after more than 60 seconds is not covered. In the same way, a write that was already on its way when the account changed counts as sent before the change.
 - **Time.** "Within 2 seconds" (FR-028) needs a test.
 - **Replace of a Plan ride.** FR-043 is Release 2.
 
@@ -108,8 +122,9 @@ Each row names the property and the rules that were taken out to show that it ca
 | `DesktopChatProgress.cfg` | 2 | – | 0 | 1 | 1 |
 | `DesktopChatCardProgress.cfg` | 1 | 1 | 1 | 1 | 1 |
 | `DesktopChatMixedProgress.cfg` | 2 | 1 | 1 | 0 | 2 |
+| `ReplySaving.cfg` | 3 | – | 0 | 0 | 4 |
 
-An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. An event that only repairs does not count: an AI that works again, and a limit that lifts. So one run of `DesktopChatProgress.cfg` can reach the limit and lift it again.
+An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. In `ReplySaving.cfg` it is a quit or a disk that fills. An event that only repairs does not count: an AI that works again, a limit that lifts, and a disk that has room again. So one run of `DesktopChatProgress.cfg` can reach the limit and lift it again.
 
 What must happen in the end is not checked for two messages together with a workout and a question, a Plan Change or a Draft. The other properties are: `DesktopChat.cfg` has all of them at once.
 

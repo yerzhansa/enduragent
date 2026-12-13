@@ -459,9 +459,9 @@ A sign-in that ended is not in this list: it stops the reply, and the athlete pr
 2. at the start of the coach process and at the end of a sign-in;
 3. every 30 minutes, while an item waits for this hold. This one needs no window, so the message goes also when nobody comes back (edge case "Window closed").
 
-**A turn must fit into the history.** The history stores at most 5 files and 262,144 bytes for each turn, with its reply. So one turn takes only the leading messages with together at most 5 files and 65,536 bytes of text (`MAX_CHAT_TURN_TEXT_BYTES`, counted by `chatTextBytes` as JSON, so a Chinese character is 3 bytes and a line break is 2). The others go as the next turn. `send` refuses one message over that size with `too-long`. A reply that is still too long is stored from its start, about 160 KB, and ends with "…".
+**A turn must fit into the history.** The history stores at most 262,144 bytes for each turn, with its reply. So one turn takes only the leading messages with together at most 5 files and 65,536 bytes of text (`MAX_CHAT_TURN_TEXT_BYTES`, counted by `chatTextBytes` as JSON, so a Chinese character is 3 bytes and a line break is 2). The others go as the next turn. A stopped turn of an older version can have more files, and the history keeps them all. `send` refuses one message over that size with `too-long`. A reply that is still too long is stored from its start, about 160 KB, and ends with "…".
 
-**A reply that cannot be saved.** The coach process keeps the finished reply in memory and tries again at each wake-up, which is at least every 15 seconds. Until then the turn is stopped with the reason `not-saved`, and `stopped.text` has the whole reply, also for a window that connects later. Retry only tries to save and never asks the AI again: `accepted` when the reply is saved, else `failed`. Discard drops the reply. If the app quits first, the reply is lost, and the turn is stopped with `app-closed`.
+**A reply that cannot be saved.** The conversation store alone keeps the finished reply in memory, and the reason `not-saved` comes from there. The coach process tries to save it again at each wake-up, which is at least every 15 seconds. Until then the turn is stopped with the reason `not-saved`, and `stopped.text` has the reply as it will be saved, also for a window that connects later. A very long reply is already shortened there. Retry only tries to save and never asks the AI again: `accepted` when the reply is saved, else `failed`. When the reply is in the history, the turn is not stopped any more, also while the queue file cannot be written yet. Until it can, every press is `failed`. Discard and Delete history drop the reply. If the app quits first, the reply is lost, and the turn is stopped with `app-closed`.
 
 These conditions cover everything that `canDrain` (`setupReady` in `state/onboarding-slice.ts`) checks today: an AI is the `no-ai` hold, and a broken key is the `ai-refused` hold. The language question needs no check, because the window has no text box before it is answered.
 
@@ -818,11 +818,12 @@ DesktopChatQuestions.cfg: no violation; 690268496 states generated, 78043557 dis
 DesktopChatProgress.cfg: no violation; 38638443 states generated, 4968861 distinct, depth 34
 DesktopChatCardProgress.cfg: no violation; 34505914 states generated, 4502170 distinct, depth 31
 DesktopChatMixedProgress.cfg: no violation; 1015734 states generated, 158568 distinct, depth 29
+ReplySaving.cfg: no violation; 10212 states generated, 3598 distinct, depth 26
 DesktopChat.cfg: not finished yet
 ```
 
-The three with "Progress" in the name check what must happen in the end, so they have smaller bounds.
+The three with "Progress" in the name check what must happen in the end, so they have smaller bounds. `ReplySaving.cfg` is a small model of its own, for a finished reply that cannot be saved.
 
-Then each of the 54 rules was taken out alone, and each time the property in the table broke.
+Then each of the 64 rules was taken out alone, and each time the property in the table broke.
 
 Tests must cover what the model leaves out: the text box (FR-001), how fast the app sees that the AI works again, the time limits of FR-028 and SC-006, Delete history ranges that do not reach a card, the choice between "same workout" and "different workout", the config change during a reply with a check, and a write that arrives in intervals.icu after the app looked for it. For the last one, the app does two things. It waits for the request to end or time out before it offers **Check and try again**. It also creates each workout with a fixed `uid` and `upsertOnUid`, so intervals.icu should update the workout and not make a second one. The API says so, but not what happens when two requests arrive at the same moment. A live duplicate check tests both cases before part D is merged ([plan.md](plan.md#1-can-intervalsicu-stop-a-duplicate)).
