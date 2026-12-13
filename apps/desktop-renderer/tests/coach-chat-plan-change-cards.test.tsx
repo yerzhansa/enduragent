@@ -546,6 +546,13 @@ describe("Plan Change focus in the new Chat", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it("a card that comes with a Plan sent after the first state leaves focus alone", async () => {
+    await act(() => chat.show(chatState({ plan: null } as Partial<ChatState>)));
+    await showPlan(planWith({ pending: [FULL] }));
+    renderLocalized(<PlanChangeCard changeId={CHANGE_ID} />);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("a card does not take focus from a text box with words in it", async () => {
     const box = textBox();
     box.value = "and also";

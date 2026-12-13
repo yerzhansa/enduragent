@@ -6,13 +6,13 @@ const TEXT_BOX_ID = "message";
 let pendingAtOpen: ReadonlySet<string> | null = null;
 const focused = new Set<string>();
 
-useEnduragentStore.subscribe((store, before) => {
+useEnduragentStore.subscribe((store) => {
   const state = store.coachChat.state;
   if (state === null) {
     pendingAtOpen = null;
     focused.clear();
-  } else if (before.coachChat.state === null) {
-    pendingAtOpen = new Set(state.plan?.pending.map(({ changeId }) => changeId));
+  } else if (pendingAtOpen === null && state.plan !== null) {
+    pendingAtOpen = new Set(state.plan.pending.map(({ changeId }) => changeId));
   }
 });
 
