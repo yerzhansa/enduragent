@@ -543,7 +543,7 @@ Part L does these for Release 1, and part O for Release 2.
 | Every acceptance scenario in the real app, light and dark | The end-to-end tests with one picture or video for each scenario | Agent |
 | Design match | `render-boards.ts`, `dom-sampler.ts` and `audit-parity.ts` in `verification/models/verify-design-parity/scripts/` for each board of the release, light, dark and 760 px wide. They compare styles and contrast. Side-by-side pictures go in #1511, with every difference and its reason. | Agent |
 | Videos | Before (the old version) and after, for: send during a reply, stop and retry, a workout from request to sent, a Plan change, a question, Plan creation. Attached to #1511 with `gh pr comment --attach`. | Agent |
-| Model | `node verification/models/verify-desktop-chat/scripts/check.ts`, all rules on. It needs Java 11 or newer and about half an hour. | Agent |
+| Model | `node verification/models/verify-desktop-chat/scripts/check.ts`, all rules on. It needs Java 11 or newer and about 5 minutes. | Agent |
 | Translations | 16 languages, after the English text is final. Then the flag `new-chat` goes, and `pnpm check:catalogs` must pass without it. | Agent |
 | Paid coach eval (SC-008) | `desktop-run.ts`: 20 requests for each model that the eval tests, with its own limit. At least 19 of 20 right for each model. | **Maintainer sets the limit and approves the run first** |
 | Live duplicate check, before part D is merged | `tools/live-checks/workout-duplicate.ts` on the maintainer's account: one test workout, the same `uid` two times, one event, and then delete it | **Maintainer says yes first** |
