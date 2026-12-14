@@ -625,7 +625,6 @@
     "attachment": {
       "chooseFile": "Choose another file",
       "dismiss": "Dismiss",
-      "drop": "Drop files to add them",
       "empty": "This file is empty.",
       "facts": "{{format}} · {{size}}",
       "failed": "Couldn’t read this file: it may be damaged or incomplete.",
@@ -947,7 +946,6 @@
       "staleNext": "Sync your training data, then apply this change here.",
       "synced": "Your training data is up to date, so you can apply this now.",
       "todayEyebrow": "Today · needs your choice",
-      "tooLong": "Too long for today’s limit of {{minutes}} min.",
       "totals": "Before and after totals",
       "unchangedWeeks_one": "Week {{weeks}} stays the same.",
       "unchangedWeeks_other": "Weeks {{weeks}} stay the same.",
@@ -966,7 +964,6 @@
       "activateDetail": "The new Plan activates now.",
       "activateNew": "Activate new Plan",
       "activateTitle": "Activate Plan?",
-      "activePlanRunning": " {{name}} keeps running.",
       "backToDraft": "Back to Draft",
       "cancel": "Cancel",
       "chip": {
@@ -1005,7 +1002,6 @@
       },
       "continue": "Continue",
       "discard": "Discard",
-      "discardConsequence": "No Plan was created. Your active Plan, Schedule, training restrictions, saved preferences, and chat history are unchanged.",
       "discardCreation": "Discard creation",
       "discardDetail": "Your answers are discarded. Your active Plan, Schedule, restrictions, saved preferences, and history stay unchanged.",
       "discarded": "Plan creation discarded",
@@ -1027,7 +1023,6 @@
         "totals_one": "{{workouts}} workout, {{hours}} h in all.",
         "totals_other": "{{workouts}} workouts, {{hours}} h in all."
       },
-      "draftReady": "Draft ready.",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} week",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} weeks",
@@ -1125,7 +1120,6 @@
         "updated_other": "Updated for your {{limits}} limits"
       },
       "newPlan": "New Plan",
-      "noActivePlan": " No Plan is active.",
       "noWorkouts": "No Workouts this week.",
       "phases": {
         "base": "Base",
@@ -1173,7 +1167,6 @@
         "week": "Week"
       },
       "stepPrefix": "Step {{step}} of 3: ",
-      "stepStatus": "Step {{step}} of 3.",
       "syncToday": "Nothing goes to intervals.icu until you approve. The Calendar opens next with your first two Training Weeks.",
       "syncTomorrow": "Nothing changes on intervals.icu until you approve the calendar changes on the next screen.",
       "syncWait": "Calendar updates wait until {{service}} is connected.",
@@ -1242,7 +1235,6 @@
       "durationUnavailable": "Duration unavailable",
       "emptyWeek": "No workouts in this week.",
       "minutes": "{{minutes}} min",
-      "noGoal": "No goal recorded",
       "openCalendar": "Open Calendar",
       "openDetails": "Open Plan details",
       "openWorkout": "Open workout",
@@ -1250,7 +1242,6 @@
       "purpose": "Purpose",
       "safetyGuardrail": "Safety guardrail",
       "status": "Status",
-      "unavailable": "Unavailable",
       "weekProgress": "{{week}} of {{total}}",
       "weekTitle": "Week {{week}} of {{total}}",
       "workout": "Workout"
@@ -1450,7 +1441,6 @@
       "sendMany_one": "Send {{count}} workout",
       "sendMany_other": "Send {{count}} workouts",
       "separate": "Goes to your intervals.icu calendar, separate from your Plan.",
-      "showWorkout": "Show workout",
       "steps": "Steps",
       "stepsSame": "The steps stay the same.",
       "stillToSend": "Still to send",
