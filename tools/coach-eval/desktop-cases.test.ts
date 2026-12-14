@@ -1,4 +1,4 @@
-import { asSchema } from "ai";
+import { asSchema, type Tool } from "ai";
 import { describe, expect, it } from "vitest";
 import type { ModelTransport, ModelTransportRequest } from "@enduragent/engine";
 import type { GenerateResult } from "@enduragent/engine/sport";
@@ -14,6 +14,10 @@ import {
   type DesktopCase,
 } from "./desktop-cases.js";
 import { parseDesktopRunArgs, runDesktopEval } from "./desktop-eval.js";
+import {
+  createPlanChangeCheckTool,
+  createPlanChangeRequestTool,
+} from "../../packages/engine/src/agent/plan-change-request-tool.js";
 
 const PRICED = {
   inputTokens: 900,
@@ -91,13 +95,19 @@ async function call(request: ModelTransportRequest, { tool, input }: Call): Prom
   });
 }
 
-function coach(answer: (message: string) => Answer, systems: string[] = []): ModelTransport {
+function coach(
+  answer: (message: string) => Answer,
+  systems: string[] = [],
+  offered: Tool[] = [],
+): ModelTransport {
   const answered = new Map<string, Answer>();
   return {
     generate: async (request): Promise<GenerateResult> => {
       let text = "no_preparation_required";
       if (request.options.caller === "chat" && request.options.tools !== undefined) {
         systems.push(request.options.system ?? "");
+        const planChange = request.options.tools.request_plan_change;
+        if (planChange !== undefined) offered.push(planChange);
         const message = JSON.stringify(request.options.messages?.at(-1)?.content ?? "");
         const next = answered.get(message) ?? answer(message);
         answered.set(message, next);
@@ -261,6 +271,26 @@ describe("desktop Chat eval cases (SC-008, US2.8)", () => {
     );
     expect(systems[0]).toContain("# Workout Card");
     expect(systems[0]).not.toContain("No plan saved yet.");
+  });
+
+  it("offers the desktop Plan change check and its text, not the stub that Telegram gets", async () => {
+    const offered: Tool[] = [];
+    const [first] = PLAN_CHANGE_CASES;
+    if (first === undefined) throw new Error("no Plan change case");
+    const { report } = await run(
+      [first],
+      coach(() => PLAN_CHANGE, [], offered),
+    );
+    const desktopCheck = createPlanChangeCheckTool({
+      inReply: { check: async () => ({ status: "failed" }) },
+    });
+    expect(offered[0]?.description).toBe(desktopCheck.description);
+    expect(offered[0]?.description).not.toBe(createPlanChangeRequestTool().description);
+    expect(report.cases[0]?.runs[0]?.turns[0]?.results).toContainEqual({
+      tool: "request_plan_change",
+      output: expect.objectContaining({ status: "card" }),
+    });
+    expect(report.cases[0]?.status).toBe("pass");
   });
 
   it("passes at 19 of 20 and not at 18", async () => {
