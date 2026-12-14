@@ -169,6 +169,8 @@ export function chatRows(
     while ((cards[0]?.after ?? Infinity) < seq) cards.splice(0, 1).forEach(({ row }) => place(row));
   };
   const replyLinks = messageNames(replyMessages);
+  const reply = { kind: "reply", key: `turn:${replyId}`, item: null, links: replyLinks } as const;
+  let replyShown = replyId === undefined;
   let stoppedShown = stopped === null || stopped.turnId === replyId;
   for (const item of items) {
     const { seq, localDay, entry } = item;
@@ -179,9 +181,16 @@ export function chatRows(
       continue;
     }
     if (turn !== null && attempts.get(turn.turnId) !== item) continue;
-    const retrying = turn !== null && turn.turnId === replyId;
+    const running = turn !== null && turn.turnId === replyId;
+    const storedAsItEnds = running && turn.delivery === undefined;
+    const retrying = running && !storedAsItEnds;
     if (!retrying || localDay === today) startDay(localDay, seq);
     if (retrying) continue;
+    if (storedAsItEnds) {
+      rows.push(reply);
+      replyShown = true;
+      continue;
+    }
     if (turn !== null && turn.turnId === stopped?.turnId) {
       const links = messageNames(stopped.messages);
       rows.push({ kind: "stopped", key: `turn:${turn.turnId}`, item, links });
@@ -195,14 +204,13 @@ export function chatRows(
     }
   }
   cardsBefore(Infinity);
-  if (day !== "" && (!stoppedShown || replyId !== undefined || waitingId !== undefined))
+  if (day !== "" && (!stoppedShown || !replyShown || waitingId !== undefined))
     startDay(today, "now");
   if (!stoppedShown) {
     const links = messageNames(stopped?.messages);
     rows.push({ kind: "stopped", key: `turn:${stopped?.turnId}`, item: null, links });
   }
-  if (replyId !== undefined)
-    rows.push({ kind: "reply", key: `turn:${replyId}`, item: null, links: replyLinks });
+  if (!replyShown) rows.push(reply);
   cards.forEach(({ row }) => place(row));
   if (waitingId !== undefined)
     rows.push({ kind: "waiting", key: `message:${waitingId}`, links: [] });

@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { newChatPage } from "../helpers/new-chat-page.js";
 import { realCoachAppTest } from "../helpers/real-coach-app.js";
 import {
@@ -68,6 +68,80 @@ test("US2.1: the 4 x 10 request shows one card below its reply, and it says that
   await expect.poll(below, "the card stands below the reply that made it").toBe(true);
   await app.page.screenshot({ path: testInfo.outputPath("card.png") });
   expect(calendar.writes, "nothing is written before Send").toEqual([]);
+});
+
+async function recordRows(page: Page): Promise<() => Promise<readonly Frame[]>> {
+  await page.evaluate(() => {
+    const page = window as unknown as { frames: Frame[] };
+    page.frames = [];
+    let last = "";
+    let sent = false;
+    new MutationObserver(() => {
+      const running = document.querySelector("[data-chat-reply]") !== null;
+      const rows = [...document.querySelectorAll('[role="log"] [data-row]')].map(
+        (row) => `${row.getAttribute("data-row")} ${row.textContent ?? ""}`,
+      );
+      const send = [...document.querySelectorAll('[data-coach-card="workout"] button')].find(
+        (button) => button.textContent?.trim() === "Send to intervals.icu",
+      );
+      if (!sent && running && send instanceof HTMLButtonElement && !send.disabled) {
+        sent = true;
+        send.click();
+        page.frames.push({ running, rows, pressed: true });
+      }
+      const order = `${running} ${rows.join("\n")}`;
+      if (order !== last) page.frames.push({ running, rows, pressed: false });
+      last = order;
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { frames: Frame[] }).frames);
+}
+
+interface Frame {
+  readonly running: boolean;
+  readonly rows: readonly string[];
+  readonly pressed: boolean;
+}
+
+const SENT = `Sent ${FOUR_BY_TEN} (`;
+
+test("FR-028: the card, and its Sent line after Send during the reply, show below the request and the reply in every frame", async ({
+  app,
+}) => {
+  await app.onboard();
+  await signInToIntervals(app.page, calendar);
+  const frames = await recordRows(app.page);
+  script = preparing(complete(fourByTen()), AS_WRITTEN);
+  await newChatPage(app.page).say(FOUR_BY_TEN_ASK);
+  await expect(app.page.getByRole("log")).toContainText(SENT);
+  await expect(app.page.locator("[data-chat-reply]")).toHaveCount(0);
+
+  const recorded = await frames();
+  const at = (rows: readonly string[], shown: (row: string) => boolean) => rows.findIndex(shown);
+  const card = (row: string) => row.startsWith("workout:");
+  const sent = (row: string) => row.includes(SENT);
+  for (const { rows } of recorded) {
+    const above = Math.max(
+      at(rows, (row) => row.includes(FOUR_BY_TEN_ASK)),
+      at(rows, (row) => row.includes(AS_WRITTEN)),
+    );
+    for (const below of [card, sent]) {
+      const index = at(rows, below);
+      if (index >= 0) expect(index, rows.join("\n")).toBeGreaterThan(above);
+    }
+  }
+  const whileRunning = recorded.filter(({ running }) => running);
+  expect(
+    whileRunning.some(({ rows }) => rows.some(card)),
+    "the card showed while the reply ran",
+  ).toBe(true);
+  expect(
+    whileRunning.some(({ pressed }) => pressed),
+    "Send was pressed while the reply ran",
+  ).toBe(true);
+  expect(calendar.writes.filter(({ method }) => method === "POST")).toEqual([
+    { method: "POST", name: FOUR_BY_TEN },
+  ]);
 });
 
 test("US2.3: make it 50 min changes the same card, and no second card appears", async ({
