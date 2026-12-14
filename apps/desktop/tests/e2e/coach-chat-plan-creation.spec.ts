@@ -121,7 +121,23 @@ test("a question sent at the Draft and its reply come into view", async ({
     for (const width of [1280, 760]) {
       await fixture.setViewport(width, 820);
       await page.setViewportSize({ width, height: 820 });
+      await expect
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+              return window.innerWidth;
+            }),
+          { message: `${width} px: the Chat has laid out the new width before End` },
+        )
+        .toBe(width);
       await chat.log.press("End");
+      await expect
+        .poll(
+          () => chat.log.evaluate((log) => log.scrollHeight - log.scrollTop - log.clientHeight),
+          { message: `${width} px: the smooth End scroll has reached the end` },
+        )
+        .toBeLessThanOrEqual(2);
       await expect(draftCard(page).getByRole("button", { name: "Activate Plan" })).toBeInViewport();
 
       const question = `Does a Plan fit around my holidays at ${width} px?`;
