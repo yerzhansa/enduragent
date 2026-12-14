@@ -68,7 +68,7 @@ export function createRideImportController(transport: RideImportTransport): Ride
   let state = IDLE_STATE;
   let attempt = 0;
   let importedFileCount = 0;
-  let held: { readonly owner: RideImportOwner; readonly paths: readonly string[] } | null = null;
+  const held: { readonly owner: RideImportOwner; readonly paths: readonly string[] }[] = [];
   const listeners = new Set<(state: RideImportState) => void>();
 
   const publish = (next: RideImportState): void => {
@@ -90,15 +90,15 @@ export function createRideImportController(transport: RideImportTransport): Ride
   };
 
   const holdPaths = (owner: RideImportOwner, paths: readonly string[]): void => {
-    held = { owner, paths: [...new Set([...(held?.paths ?? []), ...paths])] };
+    held.push({ owner, paths: [...new Set(paths)] });
   };
 
   const importHeld = async (): Promise<RideImportAttempt> => {
     await Promise.resolve();
-    if (held === null) return "cancelled";
+    const next = held[0];
+    if (next === undefined) return "cancelled";
     if (state.status === "running") return "held";
-    const next = held;
-    held = null;
+    held.shift();
     return importPaths(next.owner, next.paths);
   };
 

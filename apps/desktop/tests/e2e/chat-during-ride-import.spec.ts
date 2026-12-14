@@ -164,6 +164,7 @@ interface Desktop {
   readonly firstRide: string;
   readonly slowRide: SlowRideFile;
   readonly brokenRide: string;
+  readonly notes: string;
 }
 
 const test = base.extend<{ desktop: Desktop }>({
@@ -181,6 +182,8 @@ const test = base.extend<{ desktop: Desktop }>({
     const slowRide = await slowRideFile(rides);
     const brokenRide = join(rides, "broken-ride.gpx");
     await writeFile(brokenRide, "not a ride");
+    const notes = join(rides, "notes.txt");
+    await writeFile(notes, "synthetic chat attachment");
     const provider = new StubModelProvider();
     const providerUrl = await provider.start();
     await writeFile(
@@ -228,7 +231,7 @@ const test = base.extend<{ desktop: Desktop }>({
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       stopScreencast = await recordScreencast(page.context(), page, { testInfo });
-      await use({ page, firstRide, slowRide, brokenRide });
+      await use({ page, firstRide, slowRide, brokenRide, notes });
     } finally {
       await slowRide.finishArriving().catch(() => undefined);
       await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
@@ -386,5 +389,26 @@ test("a ride dropped while another ride import runs is imported right after it",
   await expect(
     settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
     "the ride dropped during the first import is imported after it",
+  ).toBeVisible({ timeout: 30_000 });
+});
+
+test("rides dropped around a non-ride file during an import are still imported", async ({
+  desktop,
+}) => {
+  const { page, firstRide, slowRide, brokenRide, notes } = desktop;
+  const settings = page.getByRole("region", { name: "Settings" });
+
+  await expectOpenOnCoach(page);
+  await navigate(page, "Settings");
+  await dropRideFile(page, slowRide.path);
+  await expect(settings.getByText("Importing ride files…")).toBeVisible();
+  await dropRideFile(page, firstRide);
+  await dropRideFile(page, notes);
+  await dropRideFile(page, brokenRide);
+  await slowRide.finishArriving();
+
+  await expect(
+    settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
+    "the ride dropped after the non-ride file is imported",
   ).toBeVisible({ timeout: 30_000 });
 });
