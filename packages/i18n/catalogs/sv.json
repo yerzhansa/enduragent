@@ -2561,7 +2561,6 @@
     "attachment": {
       "chooseFile": "Välj en annan fil",
       "dismiss": "Stäng",
-      "drop": "Släpp filer här för att lägga till dem",
       "empty": "Filen är tom.",
       "facts": "{{format}} · {{size}}",
       "failed": "Det gick inte att läsa filen: den kan vara skadad eller ofullständig.",
@@ -2883,7 +2882,6 @@
       "staleNext": "Synka dina träningsdata och genomför sedan ändringen här.",
       "synced": "Dina träningsdata är uppdaterade, så du kan genomföra detta nu.",
       "todayEyebrow": "I dag · behöver ditt val",
-      "tooLong": "För långt för dagens gräns på {{minutes}} min.",
       "totals": "Totalsummor före och efter",
       "unchangedWeeks_one": "Vecka {{weeks}} är oförändrad.",
       "unchangedWeeks_other": "Veckorna {{weeks}} är oförändrade.",
@@ -2902,7 +2900,6 @@
       "activateDetail": "Den nya planen aktiveras nu.",
       "activateNew": "Aktivera ny plan",
       "activateTitle": "Aktivera planen?",
-      "activePlanRunning": " {{name}} fortsätter att gälla.",
       "backToDraft": "Tillbaka till utkastet",
       "cancel": "Avbryt",
       "chip": {
@@ -2941,7 +2938,6 @@
       },
       "continue": "Fortsätt",
       "discard": "Kasta",
-      "discardConsequence": "Ingen plan skapades. Din aktiva plan, ditt schema, dina träningsbegränsningar, sparade inställningar och din chatthistorik är oförändrade.",
       "discardCreation": "Kasta den påbörjade planen",
       "discardDetail": "Dina svar kastas. Din aktiva plan, ditt schema, dina begränsningar, sparade inställningar och din historik är oförändrade.",
       "discarded": "Den påbörjade planen har kastats",
@@ -2963,7 +2959,6 @@
         "totals_one": "{{workouts}} träningspass, totalt {{hours}} h.",
         "totals_other": "{{workouts}} träningspass, totalt {{hours}} h."
       },
-      "draftReady": "Utkastet är klart.",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} vecka",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} veckor",
@@ -3061,7 +3056,6 @@
         "updated_other": "Uppdaterad för {{limits}} gränser"
       },
       "newPlan": "Ny plan",
-      "noActivePlan": " Ingen plan är aktiv.",
       "noWorkouts": "Inga träningspass den här veckan.",
       "phases": {
         "base": "Bas",
@@ -3109,7 +3103,6 @@
         "week": "Vecka"
       },
       "stepPrefix": "Steg {{step}} av 3: ",
-      "stepStatus": "Steg {{step}} av 3.",
       "syncToday": "Inget skickas till intervals.icu förrän du godkänner. Sedan öppnas Kalender med dina två första träningsveckor.",
       "syncTomorrow": "Inget ändras i intervals.icu förrän du godkänner kalenderändringarna på nästa skärm.",
       "syncWait": "Kalendern uppdateras först när {{service}} är anslutet.",
@@ -3178,7 +3171,6 @@
       "durationUnavailable": "Varaktighet saknas",
       "emptyWeek": "Inga träningspass den här veckan.",
       "minutes": "{{minutes}} min",
-      "noGoal": "Inget mål registrerat",
       "openCalendar": "Öppna Kalender",
       "openDetails": "Öppna plandetaljer",
       "openWorkout": "Öppna träningspass",
@@ -3186,7 +3178,6 @@
       "purpose": "Syfte",
       "safetyGuardrail": "Säkerhetsgräns",
       "status": "Status",
-      "unavailable": "Otillgänglig",
       "weekProgress": "{{week}} av {{total}}",
       "weekTitle": "Vecka {{week}} av {{total}}",
       "workout": "Träningspass"
@@ -3386,7 +3377,6 @@
       "sendMany_one": "Skicka {{count}} pass",
       "sendMany_other": "Skicka {{count}} pass",
       "separate": "Hamnar i din intervals.icu-kalender, skilt från din plan.",
-      "showWorkout": "Visa pass",
       "steps": "Steg",
       "stepsSame": "Stegen är desamma.",
       "stillToSend": "Kvar att skicka",

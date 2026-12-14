@@ -2497,7 +2497,6 @@
     "attachment": {
       "chooseFile": "別のファイルを選択",
       "dismiss": "閉じる",
-      "drop": "ファイルをドロップして追加",
       "empty": "このファイルは空です。",
       "facts": "{{format}} · {{size}}",
       "failed": "このファイルを読み込めませんでした。破損しているか、不完全な可能性があります。",
@@ -2816,7 +2815,6 @@
       "staleNext": "トレーニングデータを同期してから、ここでこの変更を反映してください。",
       "synced": "トレーニングデータは最新です。今すぐ反映できます。",
       "todayEyebrow": "今日 · 選択が必要です",
-      "tooLong": "今日の上限 {{minutes}} 分を超えています。",
       "totals": "変更前と変更後の合計",
       "unchangedWeeks_other": "第{{weeks}}週は変わりません。",
       "undated": "日付未定",
@@ -2834,7 +2832,6 @@
       "activateDetail": "新しいプランが今すぐ有効になります。",
       "activateNew": "新しいプランを有効にする",
       "activateTitle": "プランを有効にしますか？",
-      "activePlanRunning": " {{name}}は継続します。",
       "backToDraft": "下書きに戻る",
       "cancel": "キャンセル",
       "chip": {
@@ -2873,7 +2870,6 @@
       },
       "continue": "続ける",
       "discard": "破棄",
-      "discardConsequence": "プランは作成されませんでした。有効なプラン、スケジュール、トレーニングの制限、保存済みの環境設定、チャット履歴は変更されていません。",
       "discardCreation": "作成内容を破棄",
       "discardDetail": "回答を破棄します。有効なプラン、スケジュール、制限、保存済みの環境設定、履歴は変更されません。",
       "discarded": "プランの作成内容を破棄しました",
@@ -2891,7 +2887,6 @@
         "titleFocus_other": "{{focus}}の{{weeks}}週間",
         "totals_other": "ワークアウト{{workouts}}件、合計{{hours}}時間です。"
       },
-      "draftReady": "下書きができました。",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}}週間",
       "feedback": {
@@ -2982,7 +2977,6 @@
         "updated_other": "{{limits}}件の制限を反映して更新"
       },
       "newPlan": "新しいプラン",
-      "noActivePlan": " 有効なプランはありません。",
       "noWorkouts": "今週のワークアウトはありません。",
       "phases": {
         "base": "ベース",
@@ -3028,7 +3022,6 @@
         "week": "いつもの週"
       },
       "stepPrefix": "ステップ{{step}}/3：",
-      "stepStatus": "ステップ{{step}}/3。",
       "syncToday": "承認するまで、intervals.icuには何も送信されません。次に、最初の2つのトレーニング週が入ったカレンダーが開きます。",
       "syncTomorrow": "次の画面でカレンダーの変更を承認するまで、intervals.icuでは何も変わりません。",
       "syncWait": "{{service}}に接続するまで、カレンダーの更新は保留されます。",
@@ -3094,7 +3087,6 @@
       "durationUnavailable": "時間を取得できません",
       "emptyWeek": "この週のワークアウトはありません。",
       "minutes": "{{minutes}}分",
-      "noGoal": "目標の記録なし",
       "openCalendar": "カレンダーを開く",
       "openDetails": "プランの詳細を開く",
       "openWorkout": "ワークアウトを開く",
@@ -3102,7 +3094,6 @@
       "purpose": "目的",
       "safetyGuardrail": "安全のための制限",
       "status": "状態",
-      "unavailable": "利用できません",
       "weekProgress": "全{{total}}週中{{week}}週目",
       "weekTitle": "全{{total}}週中{{week}}週目",
       "workout": "ワークアウト"
@@ -3294,7 +3285,6 @@
       "sendingInfoLabel": "送信のしくみ",
       "sendMany_other": "{{count}}件のワークアウトを送信",
       "separate": "プランとは別に、intervals.icuのカレンダーに追加されます。",
-      "showWorkout": "ワークアウトを表示",
       "steps": "ステップ",
       "stepsSame": "ステップは変わりません。",
       "stillToSend": "未送信",

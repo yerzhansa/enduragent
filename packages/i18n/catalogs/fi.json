@@ -2561,7 +2561,6 @@
     "attachment": {
       "chooseFile": "Valitse toinen tiedosto",
       "dismiss": "Sulje",
-      "drop": "Pudota tiedostot tähän lisätäksesi ne",
       "empty": "Tämä tiedosto on tyhjä.",
       "facts": "{{format}} · {{size}}",
       "failed": "Tiedostoa ei voitu lukea: se voi olla vioittunut tai keskeneräinen.",
@@ -2883,7 +2882,6 @@
       "staleNext": "Synkronoi harjoitustietosi ja ota sitten tämä muutos käyttöön täällä.",
       "synced": "Harjoitustietosi ovat ajan tasalla, joten voit ottaa tämän käyttöön nyt.",
       "todayEyebrow": "Tänään · tarvitsee valintasi",
-      "tooLong": "Liian pitkä tämän päivän {{minutes}} min rajaan.",
       "totals": "Kokonaismäärät ennen ja jälkeen",
       "unchangedWeeks_one": "Viikko {{weeks}} pysyy samana.",
       "unchangedWeeks_other": "Viikot {{weeks}} pysyvät samoina.",
@@ -2902,7 +2900,6 @@
       "activateDetail": "Uusi suunnitelma aktivoituu nyt.",
       "activateNew": "Aktivoi uusi suunnitelma",
       "activateTitle": "Aktivoidaanko suunnitelma?",
-      "activePlanRunning": " {{name}} jatkuu.",
       "backToDraft": "Takaisin luonnokseen",
       "cancel": "Peruuta",
       "chip": {
@@ -2941,7 +2938,6 @@
       },
       "continue": "Jatka",
       "discard": "Hylkää",
-      "discardConsequence": "Suunnitelmaa ei luotu. Aktiivinen suunnitelmasi, aikataulusi, harjoitusrajoituksesi, tallennetut asetuksesi ja keskusteluhistoriasi säilyvät ennallaan.",
       "discardCreation": "Hylkää luonti",
       "discardDetail": "Vastauksesi hylätään. Aktiivinen suunnitelmasi, aikataulusi, rajoituksesi, tallennetut asetuksesi ja historiasi säilyvät ennallaan.",
       "discarded": "Suunnitelman luonti hylätty",
@@ -2963,7 +2959,6 @@
         "totals_one": "{{workouts}} harjoitus, yhteensä {{hours}} h.",
         "totals_other": "{{workouts}} harjoitusta, yhteensä {{hours}} h."
       },
-      "draftReady": "Luonnos valmis.",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} viikko",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} viikkoa",
@@ -3061,7 +3056,6 @@
         "updated_other": "Päivitetty {{limits}} rajasi mukaan"
       },
       "newPlan": "Uusi suunnitelma",
-      "noActivePlan": " Aktiivista suunnitelmaa ei ole.",
       "noWorkouts": "Ei harjoituksia tällä viikolla.",
       "phases": {
         "base": "Peruskunto",
@@ -3109,7 +3103,6 @@
         "week": "Viikko"
       },
       "stepPrefix": "Vaihe {{step}}/3: ",
-      "stepStatus": "Vaihe {{step}}/3.",
       "syncToday": "Mitään ei lähetetä intervals.icu-palveluun ennen kuin hyväksyt. Seuraavaksi avautuu kalenteri, jossa ovat kaksi ensimmäistä harjoitusviikkoasi.",
       "syncTomorrow": "intervals.icu-palvelussa ei muutu mitään ennen kuin hyväksyt kalenterin muutokset seuraavassa näkymässä.",
       "syncWait": "Kalenterin päivitykset odottavat, kunnes {{service}} on yhdistetty.",
@@ -3178,7 +3171,6 @@
       "durationUnavailable": "Kesto ei ole saatavilla",
       "emptyWeek": "Tällä viikolla ei ole harjoituksia.",
       "minutes": "{{minutes}} min",
-      "noGoal": "Tavoitetta ei ole kirjattu",
       "openCalendar": "Avaa kalenteri",
       "openDetails": "Avaa suunnitelman tiedot",
       "openWorkout": "Avaa harjoitus",
@@ -3186,7 +3178,6 @@
       "purpose": "Tarkoitus",
       "safetyGuardrail": "Turvaraja",
       "status": "Tila",
-      "unavailable": "Ei käytettävissä",
       "weekProgress": "{{week}}/{{total}}",
       "weekTitle": "Viikko {{week}}/{{total}}",
       "workout": "Harjoitus"
@@ -3386,7 +3377,6 @@
       "sendMany_one": "Lähetä {{count}} harjoitus",
       "sendMany_other": "Lähetä {{count}} harjoitusta",
       "separate": "Menee intervals.icu-kalenteriisi, erillään suunnitelmastasi.",
-      "showWorkout": "Näytä harjoitus",
       "steps": "Vaiheet",
       "stepsSame": "Vaiheet pysyvät samoina.",
       "stillToSend": "Vielä lähettämättä",

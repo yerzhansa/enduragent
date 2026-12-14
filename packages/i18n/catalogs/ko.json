@@ -2497,7 +2497,6 @@
     "attachment": {
       "chooseFile": "다른 파일 선택",
       "dismiss": "닫기",
-      "drop": "파일을 놓아 추가하기",
       "empty": "이 파일은 비어 있습니다.",
       "facts": "{{format}} · {{size}}",
       "failed": "이 파일을 읽을 수 없습니다. 손상되었거나 불완전할 수 있습니다.",
@@ -2816,7 +2815,6 @@
       "staleNext": "훈련 데이터를 동기화한 뒤 여기서 이 변경을 적용하세요.",
       "synced": "훈련 데이터가 최신이므로 지금 적용할 수 있습니다.",
       "todayEyebrow": "오늘 · 선택이 필요합니다",
-      "tooLong": "오늘의 한도 {{minutes}}분보다 깁니다.",
       "totals": "변경 전후 합계",
       "unchangedWeeks_other": "{{weeks}}주 차는 그대로 유지됩니다.",
       "undated": "날짜 미지정",
@@ -2834,7 +2832,6 @@
       "activateDetail": "새 계획이 지금 활성화됩니다.",
       "activateNew": "새 계획 활성화",
       "activateTitle": "계획을 활성화할까요?",
-      "activePlanRunning": " {{name}} 계획은 계속 진행됩니다.",
       "backToDraft": "초안으로 돌아가기",
       "cancel": "취소",
       "chip": {
@@ -2873,7 +2870,6 @@
       },
       "continue": "계속",
       "discard": "버리기",
-      "discardConsequence": "계획이 생성되지 않았습니다. 활성 계획, 일정, 훈련 제한, 저장된 환경설정 및 채팅 기록은 변경되지 않았습니다.",
       "discardCreation": "계획 생성 취소",
       "discardDetail": "답변이 삭제됩니다. 활성 계획, 일정, 제한, 저장된 환경설정 및 기록은 변경되지 않습니다.",
       "discarded": "계획 생성이 취소되었습니다",
@@ -2891,7 +2887,6 @@
         "titleFocus_other": "{{weeks}}주 {{focus}} 계획",
         "totals_other": "워크아웃 {{workouts}}개, 총 {{hours}}시간입니다."
       },
-      "draftReady": "초안이 준비되었습니다.",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}}주",
       "feedback": {
@@ -2982,7 +2977,6 @@
         "updated_other": "제한 {{limits}}개를 반영해 업데이트됨"
       },
       "newPlan": "새 계획",
-      "noActivePlan": " 활성 계획이 없습니다.",
       "noWorkouts": "이번 주에는 워크아웃이 없습니다.",
       "phases": {
         "base": "베이스",
@@ -3028,7 +3022,6 @@
         "week": "평소 주간"
       },
       "stepPrefix": "3단계 중 {{step}}단계: ",
-      "stepStatus": "3단계 중 {{step}}단계.",
       "syncToday": "승인하기 전에는 intervals.icu로 아무것도 전송되지 않습니다. 다음으로 처음 두 훈련 주차가 담긴 캘린더가 열립니다.",
       "syncTomorrow": "다음 화면에서 캘린더 변경 사항을 승인하기 전에는 intervals.icu에서 아무것도 바뀌지 않습니다.",
       "syncWait": "{{service}}에 연결할 때까지 캘린더 업데이트가 대기합니다.",
@@ -3094,7 +3087,6 @@
       "durationUnavailable": "시간 확인 불가",
       "emptyWeek": "이 주에는 워크아웃이 없습니다.",
       "minutes": "{{minutes}}분",
-      "noGoal": "기록된 목표 없음",
       "openCalendar": "캘린더 열기",
       "openDetails": "계획 세부 정보 열기",
       "openWorkout": "워크아웃 열기",
@@ -3102,7 +3094,6 @@
       "purpose": "목적",
       "safetyGuardrail": "안전 제한",
       "status": "상태",
-      "unavailable": "사용 불가",
       "weekProgress": "{{total}}주 중 {{week}}주차",
       "weekTitle": "{{total}}주 중 {{week}}주차",
       "workout": "워크아웃"
@@ -3294,7 +3285,6 @@
       "sendingInfoLabel": "전송 방식",
       "sendMany_other": "워크아웃 {{count}}개 보내기",
       "separate": "계획과 별도로 intervals.icu 캘린더에 들어갑니다.",
-      "showWorkout": "워크아웃 보기",
       "steps": "단계",
       "stepsSame": "단계는 그대로입니다.",
       "stillToSend": "아직 보내지 않음",

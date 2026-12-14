@@ -2561,7 +2561,6 @@
     "attachment": {
       "chooseFile": "Scegli un altro file",
       "dismiss": "Chiudi",
-      "drop": "Rilascia i file per aggiungerli",
       "empty": "Questo file è vuoto.",
       "facts": "{{format}} · {{size}}",
       "failed": "Impossibile leggere questo file: potrebbe essere danneggiato o incompleto.",
@@ -2883,7 +2882,6 @@
       "staleNext": "Sincronizza i tuoi dati di allenamento, poi applica qui questa modifica.",
       "synced": "I tuoi dati di allenamento sono aggiornati, quindi puoi applicarla ora.",
       "todayEyebrow": "Oggi · serve la tua scelta",
-      "tooLong": "Troppo lungo per il limite di oggi di {{minutes}} min.",
       "totals": "Totali prima e dopo",
       "unchangedWeeks_one": "La settimana {{weeks}} resta invariata.",
       "unchangedWeeks_other": "Le settimane {{weeks}} restano invariate.",
@@ -2902,7 +2900,6 @@
       "activateDetail": "Il nuovo piano si attiva ora.",
       "activateNew": "Attiva nuovo piano",
       "activateTitle": "Attivare il piano?",
-      "activePlanRunning": " {{name}} resta attivo.",
       "backToDraft": "Torna alla bozza",
       "cancel": "Annulla",
       "chip": {
@@ -2941,7 +2938,6 @@
       },
       "continue": "Continua",
       "discard": "Elimina",
-      "discardConsequence": "Nessun piano è stato creato. Il piano attivo, la programmazione, le restrizioni di allenamento, le preferenze salvate e la cronologia della chat restano invariati.",
       "discardCreation": "Elimina creazione",
       "discardDetail": "Le tue risposte verranno eliminate. Il piano attivo, la programmazione, le restrizioni, le preferenze salvate e la cronologia restano invariati.",
       "discarded": "Creazione del piano eliminata",
@@ -2963,7 +2959,6 @@
         "totals_one": "{{workouts}} allenamento, {{hours}} h in totale.",
         "totals_other": "{{workouts}} allenamenti, {{hours}} h in totale."
       },
-      "draftReady": "Bozza pronta.",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} settimana",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} settimane",
@@ -3061,7 +3056,6 @@
         "updated_other": "Aggiornata con {{limits}} limiti"
       },
       "newPlan": "Nuovo piano",
-      "noActivePlan": " Nessun piano è attivo.",
       "noWorkouts": "Nessun allenamento questa settimana.",
       "phases": {
         "base": "Base",
@@ -3109,7 +3103,6 @@
         "week": "Settimana"
       },
       "stepPrefix": "Passo {{step}} di 3: ",
-      "stepStatus": "Passo {{step}} di 3.",
       "syncToday": "Non viene inviato nulla a intervals.icu finché non approvi. Poi si apre il calendario con le tue prime due settimane di allenamento.",
       "syncTomorrow": "Su intervals.icu non cambia nulla finché non approvi le modifiche al calendario nella schermata successiva.",
       "syncWait": "Il calendario verrà aggiornato quando {{service}} sarà connesso.",
@@ -3178,7 +3171,6 @@
       "durationUnavailable": "Durata non disponibile",
       "emptyWeek": "Nessun allenamento in questa settimana.",
       "minutes": "{{minutes}} min",
-      "noGoal": "Nessun obiettivo registrato",
       "openCalendar": "Apri calendario",
       "openDetails": "Apri dettagli del piano",
       "openWorkout": "Apri allenamento",
@@ -3186,7 +3178,6 @@
       "purpose": "Scopo",
       "safetyGuardrail": "Limite di sicurezza",
       "status": "Stato",
-      "unavailable": "Non disponibile",
       "weekProgress": "{{week}} di {{total}}",
       "weekTitle": "Settimana {{week}} di {{total}}",
       "workout": "Allenamento"
@@ -3386,7 +3377,6 @@
       "sendMany_one": "Invia {{count}} allenamento",
       "sendMany_other": "Invia {{count}} allenamenti",
       "separate": "Va nel tuo calendario intervals.icu, separato dal tuo piano.",
-      "showWorkout": "Mostra allenamento",
       "steps": "Fasi",
       "stepsSame": "I passaggi restano uguali.",
       "stillToSend": "Ancora da inviare",

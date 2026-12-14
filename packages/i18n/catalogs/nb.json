@@ -2561,7 +2561,6 @@
     "attachment": {
       "chooseFile": "Velg en annen fil",
       "dismiss": "Lukk",
-      "drop": "Slipp filer her for å legge dem til",
       "empty": "Denne filen er tom.",
       "facts": "{{format}} · {{size}}",
       "failed": "Kunne ikke lese filen: den kan være skadet eller ufullstendig.",
@@ -2883,7 +2882,6 @@
       "staleNext": "Synkroniser treningsdataene dine, og ta så i bruk endringen her.",
       "synced": "Treningsdataene dine er oppdatert, så du kan ta dette i bruk nå.",
       "todayEyebrow": "I dag · trenger valget ditt",
-      "tooLong": "For lang for dagens grense på {{minutes}} min.",
       "totals": "Totaler før og etter",
       "unchangedWeeks_one": "Uke {{weeks}} forblir den samme.",
       "unchangedWeeks_other": "Ukene {{weeks}} forblir de samme.",
@@ -2902,7 +2900,6 @@
       "activateDetail": "Den nye planen aktiveres nå.",
       "activateNew": "Aktiver ny plan",
       "activateTitle": "Aktivere planen?",
-      "activePlanRunning": " {{name}} fortsetter.",
       "backToDraft": "Tilbake til utkastet",
       "cancel": "Avbryt",
       "chip": {
@@ -2941,7 +2938,6 @@
       },
       "continue": "Fortsett",
       "discard": "Forkast",
-      "discardConsequence": "Ingen plan ble opprettet. Den aktive planen, timeplanen, treningsbegrensninger, lagrede innstillinger og chatthistorikken din er uendret.",
       "discardCreation": "Forkast opprettingen",
       "discardDetail": "Svarene dine forkastes. Den aktive planen, timeplanen, begrensninger, lagrede innstillinger og historikken din forblir uendret.",
       "discarded": "Planopprettingen er forkastet",
@@ -2963,7 +2959,6 @@
         "totals_one": "{{workouts}} treningsøkt, {{hours}} t totalt.",
         "totals_other": "{{workouts}} treningsøkter, {{hours}} t totalt."
       },
-      "draftReady": "Utkastet er klart.",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} uke",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} uker",
@@ -3061,7 +3056,6 @@
         "updated_other": "Oppdatert for de {{limits}} grensene dine"
       },
       "newPlan": "Ny plan",
-      "noActivePlan": " Ingen plan er aktiv.",
       "noWorkouts": "Ingen treningsøkter denne uken.",
       "phases": {
         "base": "Base",
@@ -3109,7 +3103,6 @@
         "week": "Uke"
       },
       "stepPrefix": "Trinn {{step}} av 3: ",
-      "stepStatus": "Trinn {{step}} av 3.",
       "syncToday": "Ingenting sendes til intervals.icu før du godkjenner. Deretter åpnes Kalender med de to første treningsukene dine.",
       "syncTomorrow": "Ingenting endres i intervals.icu før du godkjenner kalenderendringene på neste skjermbilde.",
       "syncWait": "Kalenderoppdateringer venter til {{service}} er tilkoblet.",
@@ -3178,7 +3171,6 @@
       "durationUnavailable": "Varighet utilgjengelig",
       "emptyWeek": "Ingen treningsøkter denne uken.",
       "minutes": "{{minutes}} min",
-      "noGoal": "Ingen mål registrert",
       "openCalendar": "Åpne Kalender",
       "openDetails": "Åpne plandetaljer",
       "openWorkout": "Åpne treningsøkt",
@@ -3186,7 +3178,6 @@
       "purpose": "Formål",
       "safetyGuardrail": "Sikkerhetsgrense",
       "status": "Status",
-      "unavailable": "Utilgjengelig",
       "weekProgress": "{{week}} av {{total}}",
       "weekTitle": "Uke {{week}} av {{total}}",
       "workout": "Treningsøkt"
@@ -3386,7 +3377,6 @@
       "sendMany_one": "Send {{count}} økt",
       "sendMany_other": "Send {{count}} økter",
       "separate": "Havner i intervals.icu-kalenderen din, atskilt fra planen din.",
-      "showWorkout": "Vis økt",
       "steps": "Trinn",
       "stepsSame": "Trinnene er de samme.",
       "stillToSend": "Gjenstår å sende",

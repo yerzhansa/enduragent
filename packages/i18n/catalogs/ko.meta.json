@@ -7824,10 +7824,6 @@
       "sourceHash": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "translatedBy": "model"
     },
-    "coachChat.attachment.drop": {
-      "sourceHash": "3b24f0eb074467b459379a0c9e5c28a8d7ce2094cc9528e07e7bfc4369cbd2ac",
-      "translatedBy": "model"
-    },
     "coachChat.attachment.empty": {
       "sourceHash": "8512ea458ab7ecb4e6eafe961ab8c040dd15a5da595c04a7787fce0400796aa1",
       "translatedBy": "model"
@@ -8924,10 +8920,6 @@
       "sourceHash": "af9a4cb3fe1abdc6a2f6f1e711fe5a1f29ab15ec8525f37376215d1af9a53e3b",
       "translatedBy": "model"
     },
-    "coachChat.planChange.tooLong": {
-      "sourceHash": "c7131d10b60190ea8985566fecce80eb23c725e8a3f51641c115002040ed5175",
-      "translatedBy": "model"
-    },
     "coachChat.planChange.totals": {
       "sourceHash": "e248e7cd18613b65992397f4087e4f1957970f862b3c0ed58a7f9dab9e51ffd3",
       "translatedBy": "model"
@@ -8986,10 +8978,6 @@
     },
     "coachChat.planCreation.activateTitle": {
       "sourceHash": "d8ebdcee30b4c2a7abfee091684efe029239f6c7666716689351dc6451287a0f",
-      "translatedBy": "model"
-    },
-    "coachChat.planCreation.activePlanRunning": {
-      "sourceHash": "985df9a61097cda47ed98af50e5c9e8eaa10704ff04c08d2edf91a428c3741d6",
       "translatedBy": "model"
     },
     "coachChat.planCreation.backToDraft": {
@@ -9136,10 +9124,6 @@
       "sourceHash": "eb1a70e39274bb762b5d7c1adb5debeea2b05e12af28207f21a375b596853273",
       "translatedBy": "model"
     },
-    "coachChat.planCreation.discardConsequence": {
-      "sourceHash": "491430075d2b996cd168a550858255602e539b7e6863212923359dab3d7b78e5",
-      "translatedBy": "model"
-    },
     "coachChat.planCreation.discardCreation": {
       "sourceHash": "90f394afb54a8513530583da9c446f7ac4dd6924e982f8911ec213fbc4f9c926",
       "translatedBy": "model"
@@ -9198,10 +9182,6 @@
     },
     "coachChat.planCreation.draft.totals_other": {
       "sourceHash": "b63142e9901219511a5decacf7ea5012a2757cf81365b0f20ebe5822a0dabf3d",
-      "translatedBy": "model"
-    },
-    "coachChat.planCreation.draftReady": {
-      "sourceHash": "61942e6d89d0977771cfe869b6644ce06fa7b9982d89fe8ae492908fd1cfaad7",
       "translatedBy": "model"
     },
     "coachChat.planCreation.eventDate": {
@@ -9524,10 +9504,6 @@
       "sourceHash": "d7ae8fafab41a7cc4d15c05317ebc67c8500dca612ac8750a643ecaab2d60392",
       "translatedBy": "model"
     },
-    "coachChat.planCreation.noActivePlan": {
-      "sourceHash": "d5a4c7d42573065384af9e191dd1d0ae70b8387702da160b6e4675dcefbc5805",
-      "translatedBy": "model"
-    },
     "coachChat.planCreation.noWorkouts": {
       "sourceHash": "94337ccef13000f3fde50d82f27a58272903812536b0491c9d8e0820a108676f",
       "translatedBy": "model"
@@ -9674,10 +9650,6 @@
     },
     "coachChat.planCreation.stepPrefix": {
       "sourceHash": "5573ecfe53fa4ff36926f1f3ad970f984f4dc2a85275e9477d176f1333b4c881",
-      "translatedBy": "model"
-    },
-    "coachChat.planCreation.stepStatus": {
-      "sourceHash": "502b997096728905d3fd8775084b7333673b946f109c5ee5b04a1561dc09d4f8",
       "translatedBy": "model"
     },
     "coachChat.planCreation.syncToday": {
@@ -9908,10 +9880,6 @@
       "sourceHash": "9eb5ba9710ffea0dca32d871b917a69b779b927d8d55bb50b89b1e858d94b009",
       "translatedBy": "model"
     },
-    "coachChat.planReference.noGoal": {
-      "sourceHash": "48f46aa73122f5fe0b902798344fb4742be7e61985cc5d28ed6662401d83ac4b",
-      "translatedBy": "model"
-    },
     "coachChat.planReference.openCalendar": {
       "sourceHash": "35cdec8709fb1e0e2503839e35e0a20a8814db0ed14402b63c6c9a851b8e63a4",
       "translatedBy": "model"
@@ -9938,10 +9906,6 @@
     },
     "coachChat.planReference.status": {
       "sourceHash": "920e413c7d411b61ef3e8c63b1cb6ad058d5f95f8b481dbafe60248387d8c355",
-      "translatedBy": "model"
-    },
-    "coachChat.planReference.unavailable": {
-      "sourceHash": "ca184496974204a0bd3fd4925e0540bc4b0df6fcc232994d29754272b7183812",
       "translatedBy": "model"
     },
     "coachChat.planReference.weekProgress": {
@@ -10602,10 +10566,6 @@
     },
     "coachChat.workout.separate": {
       "sourceHash": "e7aff2f9c61f29901633e739ad94280cbb2c9f7df943f6d32f159eabedea4125",
-      "translatedBy": "model"
-    },
-    "coachChat.workout.showWorkout": {
-      "sourceHash": "33afaace8b7e8686aa8333c5a276dd4858228ca0e092a77b9f34397918f7e722",
       "translatedBy": "model"
     },
     "coachChat.workout.steps": {

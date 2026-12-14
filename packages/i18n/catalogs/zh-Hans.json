@@ -2497,7 +2497,6 @@
     "attachment": {
       "chooseFile": "选择其他文件",
       "dismiss": "关闭",
-      "drop": "拖放文件以添加",
       "empty": "此文件为空。",
       "facts": "{{format}} · {{size}}",
       "failed": "无法读取此文件：文件可能已损坏或不完整。",
@@ -2816,7 +2815,6 @@
       "staleNext": "请先同步训练数据，然后在这里应用此更改。",
       "synced": "训练数据已是最新，现在可以应用。",
       "todayEyebrow": "今天 · 需要你选择",
-      "tooLong": "超过了今天 {{minutes}} 分钟的上限。",
       "totals": "更改前后总计",
       "unchangedWeeks_other": "第 {{weeks}} 周保持不变。",
       "undated": "未定日期",
@@ -2834,7 +2832,6 @@
       "activateDetail": "新计划将立即启用。",
       "activateNew": "启用新计划",
       "activateTitle": "启用计划？",
-      "activePlanRunning": " {{name}} 将继续执行。",
       "backToDraft": "返回草稿",
       "cancel": "取消",
       "chip": {
@@ -2873,7 +2870,6 @@
       },
       "continue": "继续",
       "discard": "放弃",
-      "discardConsequence": "未创建计划。当前启用的计划、日程、训练限制、已保存的偏好和聊天历史均未改变。",
       "discardCreation": "放弃创建",
       "discardDetail": "回答将被丢弃。当前启用的计划、日程、限制、已保存的偏好和历史记录保持不变。",
       "discarded": "已放弃创建计划",
@@ -2891,7 +2887,6 @@
         "titleFocus_other": "{{weeks}} 周计划：{{focus}}",
         "totals_other": "共 {{workouts}} 个训练课程，总计 {{hours}} 小时。"
       },
-      "draftReady": "草稿已就绪。",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} 周",
       "feedback": {
@@ -2982,7 +2977,6 @@
         "updated_other": "已按 {{limits}} 项限制更新"
       },
       "newPlan": "新计划",
-      "noActivePlan": " 当前没有启用的计划。",
       "noWorkouts": "本周没有训练课程。",
       "phases": {
         "base": "基础期",
@@ -3028,7 +3022,6 @@
         "week": "训练周"
       },
       "stepPrefix": "第 {{step}} 步，共 3 步：",
-      "stepStatus": "第 {{step}} 步，共 3 步。",
       "syncToday": "批准之前，不会向 intervals.icu 发送任何内容。接下来会打开日历，显示前两个训练周。",
       "syncTomorrow": "在下一个界面批准日历变更之前，intervals.icu 上不会有任何变化。",
       "syncWait": "连接 {{service}} 后才会更新日历。",
@@ -3094,7 +3087,6 @@
       "durationUnavailable": "时长不可用",
       "emptyWeek": "本周没有训练课程。",
       "minutes": "{{minutes}}分钟",
-      "noGoal": "尚未记录目标",
       "openCalendar": "打开日历",
       "openDetails": "打开计划详情",
       "openWorkout": "打开训练课程",
@@ -3102,7 +3094,6 @@
       "purpose": "目的",
       "safetyGuardrail": "安全限制",
       "status": "状态",
-      "unavailable": "不可用",
       "weekProgress": "第 {{week}} 周，共 {{total}} 周",
       "weekTitle": "第 {{week}} 周，共 {{total}} 周",
       "workout": "训练课程"
@@ -3294,7 +3285,6 @@
       "sendingInfoLabel": "发送方式说明",
       "sendMany_other": "发送 {{count}} 个训练",
       "separate": "将添加到你的 intervals.icu 日历，与计划分开。",
-      "showWorkout": "显示训练",
       "steps": "步骤",
       "stepsSame": "步骤保持不变。",
       "stillToSend": "尚待发送",

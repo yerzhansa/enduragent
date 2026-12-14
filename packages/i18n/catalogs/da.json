@@ -2561,7 +2561,6 @@
     "attachment": {
       "chooseFile": "Vælg en anden fil",
       "dismiss": "Luk",
-      "drop": "Slip filer her for at tilføje dem",
       "empty": "Denne fil er tom.",
       "facts": "{{format}} · {{size}}",
       "failed": "Kunne ikke læse filen: den er måske beskadiget eller ufuldstændig.",
@@ -2883,7 +2882,6 @@
       "staleNext": "Synkroniser dine træningsdata, og gennemfør så ændringen her.",
       "synced": "Dine træningsdata er opdaterede, så du kan gennemføre dette nu.",
       "todayEyebrow": "I dag · kræver dit valg",
-      "tooLong": "For lang til dagens grænse på {{minutes}} min.",
       "totals": "Totaler før og efter",
       "unchangedWeeks_one": "Uge {{weeks}} forbliver den samme.",
       "unchangedWeeks_other": "Ugerne {{weeks}} forbliver de samme.",
@@ -2902,7 +2900,6 @@
       "activateDetail": "Den nye træningsplan bliver aktiv nu.",
       "activateNew": "Aktivér ny træningsplan",
       "activateTitle": "Aktivér træningsplanen?",
-      "activePlanRunning": " {{name}} fortsætter.",
       "backToDraft": "Tilbage til kladde",
       "cancel": "Annuller",
       "chip": {
@@ -2941,7 +2938,6 @@
       },
       "continue": "Fortsæt",
       "discard": "Kassér",
-      "discardConsequence": "Ingen træningsplan blev oprettet. Din aktive træningsplan, tidsplan, træningsbegrænsninger, gemte præferencer og chathistorik er uændrede.",
       "discardCreation": "Kassér oprettelsen",
       "discardDetail": "Dine svar bliver kasseret. Din aktive træningsplan, tidsplan, begrænsninger, gemte præferencer og historik forbliver uændrede.",
       "discarded": "Oprettelsen af træningsplanen er kasseret",
@@ -2963,7 +2959,6 @@
         "totals_one": "{{workouts}} træning, {{hours}} t i alt.",
         "totals_other": "{{workouts}} træninger, {{hours}} t i alt."
       },
-      "draftReady": "Kladden er klar.",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} uge",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} uger",
@@ -3061,7 +3056,6 @@
         "updated_other": "Opdateret efter {{limits}} grænser"
       },
       "newPlan": "Ny træningsplan",
-      "noActivePlan": " Ingen træningsplan er aktiv.",
       "noWorkouts": "Ingen træninger denne uge.",
       "phases": {
         "base": "Basis",
@@ -3109,7 +3103,6 @@
         "week": "Uge"
       },
       "stepPrefix": "Trin {{step}} af 3: ",
-      "stepStatus": "Trin {{step}} af 3.",
       "syncToday": "Intet sendes til intervals.icu, før du godkender. Derefter åbner Kalender med dine første to træningsuger.",
       "syncTomorrow": "Intet ændres i intervals.icu, før du godkender kalenderændringerne på næste skærm.",
       "syncWait": "Kalenderopdateringer afventer, at {{service}} er forbundet.",
@@ -3178,7 +3171,6 @@
       "durationUnavailable": "Varighed er utilgængelig",
       "emptyWeek": "Ingen træninger i denne uge.",
       "minutes": "{{minutes}} min",
-      "noGoal": "Intet mål registreret",
       "openCalendar": "Åbn Kalender",
       "openDetails": "Åbn detaljer om træningsplanen",
       "openWorkout": "Åbn træning",
@@ -3186,7 +3178,6 @@
       "purpose": "Formål",
       "safetyGuardrail": "Sikkerhedsgrænse",
       "status": "Status",
-      "unavailable": "Utilgængelig",
       "weekProgress": "{{week}} af {{total}}",
       "weekTitle": "Uge {{week}} af {{total}}",
       "workout": "Træning"
@@ -3386,7 +3377,6 @@
       "sendMany_one": "Send {{count}} træning",
       "sendMany_other": "Send {{count}} træninger",
       "separate": "Kommer i din intervals.icu-kalender, adskilt fra din træningsplan.",
-      "showWorkout": "Vis træning",
       "steps": "Trin",
       "stepsSame": "Trinene er de samme.",
       "stillToSend": "Mangler at blive sendt",

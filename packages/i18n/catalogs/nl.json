@@ -2561,7 +2561,6 @@
     "attachment": {
       "chooseFile": "Ander bestand kiezen",
       "dismiss": "Sluiten",
-      "drop": "Sleep bestanden hierheen om toe te voegen",
       "empty": "Dit bestand is leeg.",
       "facts": "{{format}} · {{size}}",
       "failed": "Kan dit bestand niet lezen: het is misschien beschadigd of onvolledig.",
@@ -2883,7 +2882,6 @@
       "staleNext": "Synchroniseer je trainingsgegevens en pas deze wijziging dan hier toe.",
       "synced": "Je trainingsgegevens zijn actueel, dus je kunt dit nu toepassen.",
       "todayEyebrow": "Vandaag · wacht op je keuze",
-      "tooLong": "Te lang voor de limiet van vandaag van {{minutes}} min.",
       "totals": "Totalen vóór en na de wijziging",
       "unchangedWeeks_one": "Week {{weeks}} blijft hetzelfde.",
       "unchangedWeeks_other": "Weken {{weeks}} blijven hetzelfde.",
@@ -2902,7 +2900,6 @@
       "activateDetail": "Het nieuwe trainingsschema wordt nu actief.",
       "activateNew": "Nieuw trainingsschema activeren",
       "activateTitle": "Trainingsschema activeren?",
-      "activePlanRunning": " {{name}} blijft actief.",
       "backToDraft": "Terug naar concept",
       "cancel": "Annuleren",
       "chip": {
@@ -2941,7 +2938,6 @@
       },
       "continue": "Doorgaan",
       "discard": "Verwerpen",
-      "discardConsequence": "Er is geen trainingsschema gemaakt. Je actieve trainingsschema, planning, trainingsbeperkingen, opgeslagen voorkeuren en chatgeschiedenis blijven ongewijzigd.",
       "discardCreation": "Trainingsschema in aanmaak verwerpen",
       "discardDetail": "Je antwoorden worden verworpen. Je actieve trainingsschema, planning, beperkingen, opgeslagen voorkeuren en geschiedenis blijven ongewijzigd.",
       "discarded": "Trainingsschema in aanmaak verworpen",
@@ -2963,7 +2959,6 @@
         "totals_one": "{{workouts}} training, in totaal {{hours}} u.",
         "totals_other": "{{workouts}} trainingen, in totaal {{hours}} u."
       },
-      "draftReady": "Concept klaar.",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_one": "{{name}} · {{date}} · {{weeks}} week",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} weken",
@@ -3061,7 +3056,6 @@
         "updated_other": "Bijgewerkt voor {{limits}} limieten"
       },
       "newPlan": "Nieuw trainingsschema",
-      "noActivePlan": " Er is geen trainingsschema actief.",
       "noWorkouts": "Geen trainingen deze week.",
       "phases": {
         "base": "Basis",
@@ -3109,7 +3103,6 @@
         "week": "Week"
       },
       "stepPrefix": "Stap {{step}} van 3: ",
-      "stepStatus": "Stap {{step}} van 3.",
       "syncToday": "Er gaat niets naar intervals.icu totdat je goedkeurt. Daarna opent de Kalender met je eerste twee trainingsweken.",
       "syncTomorrow": "Er verandert niets in intervals.icu totdat je de kalenderwijzigingen op het volgende scherm goedkeurt.",
       "syncWait": "Kalenderupdates wachten totdat {{service}} is verbonden.",
@@ -3178,7 +3171,6 @@
       "durationUnavailable": "Duur niet beschikbaar",
       "emptyWeek": "Geen trainingen in deze week.",
       "minutes": "{{minutes}} min",
-      "noGoal": "Geen doel vastgelegd",
       "openCalendar": "Kalender openen",
       "openDetails": "Details van het trainingsschema openen",
       "openWorkout": "Training openen",
@@ -3186,7 +3178,6 @@
       "purpose": "Doel",
       "safetyGuardrail": "Veiligheidsgrens",
       "status": "Status",
-      "unavailable": "Niet beschikbaar",
       "weekProgress": "{{week}} van {{total}}",
       "weekTitle": "Week {{week}} van {{total}}",
       "workout": "Training"
@@ -3386,7 +3377,6 @@
       "sendMany_one": "{{count}} training versturen",
       "sendMany_other": "{{count}} trainingen versturen",
       "separate": "Komt in je intervals.icu-kalender, los van je trainingsschema.",
-      "showWorkout": "Training tonen",
       "steps": "Stappen",
       "stepsSame": "De stappen blijven hetzelfde.",
       "stillToSend": "Nog te versturen",

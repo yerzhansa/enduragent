@@ -2497,7 +2497,6 @@
     "attachment": {
       "chooseFile": "選擇其他檔案",
       "dismiss": "關閉",
-      "drop": "拖放檔案以加入",
       "empty": "此檔案是空的。",
       "facts": "{{format}} · {{size}}",
       "failed": "無法讀取此檔案：檔案可能已損毀或不完整。",
@@ -2816,7 +2815,6 @@
       "staleNext": "請先同步訓練資料，再於此處套用此變更。",
       "synced": "訓練資料已是最新，現在可以套用。",
       "todayEyebrow": "今天 · 需要你選擇",
-      "tooLong": "超過今天 {{minutes}} 分鐘的上限。",
       "totals": "變更前後總計",
       "unchangedWeeks_other": "第 {{weeks}} 週維持不變。",
       "undated": "未定日期",
@@ -2834,7 +2832,6 @@
       "activateDetail": "新計畫將立即啟用。",
       "activateNew": "啟用新計畫",
       "activateTitle": "要啟用計畫嗎？",
-      "activePlanRunning": " {{name}} 將繼續執行。",
       "backToDraft": "返回草稿",
       "cancel": "取消",
       "chip": {
@@ -2873,7 +2870,6 @@
       },
       "continue": "繼續",
       "discard": "捨棄",
-      "discardConsequence": "未建立計畫。目前啟用的計畫、日程、訓練限制、已儲存的偏好與聊天記錄均未變更。",
       "discardCreation": "捨棄建立",
       "discardDetail": "回答將被捨棄。目前啟用的計畫、日程、限制、已儲存的偏好與歷史記錄維持不變。",
       "discarded": "已捨棄建立計畫",
@@ -2891,7 +2887,6 @@
         "titleFocus_other": "{{weeks}} 週計畫：{{focus}}",
         "totals_other": "共 {{workouts}} 個訓練課表，總計 {{hours}} 小時。"
       },
-      "draftReady": "草稿已就緒。",
       "eventDate": "{{name}} · {{date}}",
       "eventSummary_other": "{{name}} · {{date}} · {{weeks}} 週",
       "feedback": {
@@ -2982,7 +2977,6 @@
         "updated_other": "已依 {{limits}} 項限制更新"
       },
       "newPlan": "新計畫",
-      "noActivePlan": " 目前沒有啟用的計畫。",
       "noWorkouts": "本週沒有訓練課表。",
       "phases": {
         "base": "基礎期",
@@ -3028,7 +3022,6 @@
         "week": "訓練週"
       },
       "stepPrefix": "第 {{step}} 步，共 3 步：",
-      "stepStatus": "第 {{step}} 步，共 3 步。",
       "syncToday": "核准前，不會傳送任何內容到 intervals.icu。接下來會開啟行事曆，顯示前兩個訓練週。",
       "syncTomorrow": "在下一個畫面核准行事曆變更之前，intervals.icu 上不會有任何變化。",
       "syncWait": "連結 {{service}} 後才會更新行事曆。",
@@ -3094,7 +3087,6 @@
       "durationUnavailable": "無法取得時間長度",
       "emptyWeek": "本週沒有訓練課表。",
       "minutes": "{{minutes}} 分鐘",
-      "noGoal": "尚未記錄目標",
       "openCalendar": "開啟行事曆",
       "openDetails": "開啟計畫詳情",
       "openWorkout": "開啟訓練課表",
@@ -3102,7 +3094,6 @@
       "purpose": "目的",
       "safetyGuardrail": "安全限制",
       "status": "狀態",
-      "unavailable": "無法使用",
       "weekProgress": "第 {{week}} 週，共 {{total}} 週",
       "weekTitle": "第 {{week}} 週，共 {{total}} 週",
       "workout": "訓練課表"
@@ -3294,7 +3285,6 @@
       "sendingInfoLabel": "傳送方式說明",
       "sendMany_other": "傳送 {{count}} 個訓練",
       "separate": "會加入你的 intervals.icu 行事曆，與計畫分開。",
-      "showWorkout": "顯示訓練",
       "steps": "步驟",
       "stepsSame": "步驟維持不變。",
       "stillToSend": "尚待傳送",
