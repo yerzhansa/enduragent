@@ -843,7 +843,7 @@ Every id has a part that builds it and a test. A name after the file is the name
 | #1458 | B | desktop-chat-question.test.ts: a saved option continues after Delete history |
 | #1459 | F | coach-chat-scroll.spec.ts: older messages load during a change of the feed |
 | #1460 | I | coach-timeline-erase-recovery.test.ts: the whole file |
-| #1461 | I | coach-timeline-erase-recovery.test.ts: the whole file; memory-flush-outcome.test.ts: the whole file |
+| #1461 | I | coach-timeline-context-port.test.ts: migrated history is flushed once, also after a Try again; coach-timeline-erase-recovery.test.ts: the whole file; memory-flush-outcome.test.ts: the whole file |
 | #1462 | G, I | coach-chat-coach-cards.test.tsx: the sync card offers Sign in again or Sync now; coach-timeline-legacy-opener.test.ts: the whole file |
 | #1465 | F | coach-chat-send.spec.ts: text that starts with / goes to the Coach, with and without a file, and no menu opens; session.test.ts: the whole file |
 | #1469 | F | coach-chat-scroll.spec.ts: Chat follows the newest item after a visit to another page |
