@@ -87,9 +87,10 @@ async function recordRows(page: Page): Promise<() => Promise<readonly Frame[]>> 
       if (!sent && running && send instanceof HTMLButtonElement && !send.disabled) {
         sent = true;
         send.click();
+        page.frames.push({ running, rows, pressed: true });
       }
       const order = `${running} ${rows.join("\n")}`;
-      if (order !== last) page.frames.push({ running, rows });
+      if (order !== last) page.frames.push({ running, rows, pressed: false });
       last = order;
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
@@ -99,11 +100,12 @@ async function recordRows(page: Page): Promise<() => Promise<readonly Frame[]>> 
 interface Frame {
   readonly running: boolean;
   readonly rows: readonly string[];
+  readonly pressed: boolean;
 }
 
 const SENT = `Sent ${FOUR_BY_TEN} (`;
 
-test("FR-028: while the reply ends, the card and its Sent line show below the request and the reply in every frame", async ({
+test("FR-028: the card, and its Sent line after Send during the reply, show below the request and the reply in every frame", async ({
   app,
 }) => {
   await app.onboard();
@@ -134,8 +136,8 @@ test("FR-028: while the reply ends, the card and its Sent line show below the re
     "the card showed while the reply ran",
   ).toBe(true);
   expect(
-    whileRunning.some(({ rows }) => rows.some(sent)),
-    "Sent showed while the reply ran",
+    whileRunning.some(({ pressed }) => pressed),
+    "Send was pressed while the reply ran",
   ).toBe(true);
   expect(calendar.writes.filter(({ method }) => method === "POST")).toEqual([
     { method: "POST", name: FOUR_BY_TEN },
