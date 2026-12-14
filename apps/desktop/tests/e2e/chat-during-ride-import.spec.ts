@@ -268,8 +268,6 @@ async function dragEventsSeen(page: Page): Promise<DragEvents> {
   });
 }
 
-// A synthetic CDP drag sometimes never reaches the page on a loaded Linux runner. Send it again
-// only when the page saw no drop, so the app never gets the same ride twice.
 async function dropRideFile(page: Page, path: string): Promise<void> {
   const before = await dragEventsSeen(page);
   for (const attempt of [1, 2]) {
