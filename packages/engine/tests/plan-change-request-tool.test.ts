@@ -14,6 +14,12 @@ const CARD = {
   summary: "Easy Monday",
 } as const;
 
+const CALL_AT_ONCE =
+  "Call it in the same reply. Do not offer options or ask the athlete to confirm the change first";
+
+const TOOL_OF_TODAY =
+  "Send the athlete's message to Plan Change on the Coach page of the Enduragent desktop app, where it is checked against the active Plan and shown as a change the athlete confirms. Call it with no arguments whenever the athlete asks, in any words, to change the active Plan's training: one ride, a day, a week, or a limit. While a Plan is active, never change its planned workouts with intervals.icu tools, and never say the Plan changed. After status requested, say in one short sentence that the change is being checked below. After status no-plan, say there is no active Plan to change and offer to start Plan creation. After status too-long, ask for the change in a shorter message. After status no-text, ask the athlete to type the change. After status unavailable, say Plan changes are made on the Coach page of the Enduragent desktop app.";
+
 describe("request_plan_change outside the desktop Chat (C-008)", () => {
   it("says Plan changes are made in the desktop Chat", async () => {
     const context = createTurnContext({
@@ -170,14 +176,22 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     expect(reply.check.mock.calls.map(([{ messages }]) => messages)).toEqual([1, 2]);
   });
 
-  it("only the review-card chat gets this tool; the Telegram bot keeps the tool of today (C-008)", async () => {
-    const today = createPlanChangeRequestTool().description;
+  it("the desktop check says to call at once, because the athlete confirms on the card (SC-008)", async () => {
+    const { text } = await replyWith({ chatId: "desktop" });
+
+    expect(text).toContain("The check runs now");
+    expect(text).toContain(CALL_AT_ONCE);
+  });
+
+  it("only the review-card chat gets the check; the Telegram bot and CLI keep the tool of today (C-008)", async () => {
     const texts = await Promise.all(
-      ["desktop", "telegram:73", "cli"].map(async (chatId) => (await replyWith({ chatId })).text),
+      ["telegram:73", "cli"].map(async (chatId) => (await replyWith({ chatId })).text),
     );
 
-    expect(texts[0]).toContain("The check runs now");
-    expect(texts.slice(1)).toEqual([today, today]);
+    for (const text of texts) {
+      expect(text).toBe(TOOL_OF_TODAY);
+      expect(text).not.toContain(CALL_AT_ONCE);
+    }
   });
 
   it("the check ends with a reply that fails, so no card can come later", async () => {

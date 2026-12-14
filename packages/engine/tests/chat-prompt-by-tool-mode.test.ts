@@ -65,6 +65,13 @@ describe("what the Coach reads in each chat", () => {
     expect(rules).toMatch(/never put it on the workout card/u);
   });
 
+  it("sends a Plan change to the card at once, without asking first (FR-017, SC-008)", async () => {
+    const rules = cardRules(await coachCall({ policy: desktopPolicy }, "desktop"));
+    expect(rules).toMatch(/Call request_plan_change in the same reply/u);
+    expect(rules).toMatch(/do not offer options or ask the athlete to confirm the change first/u);
+    expect(rules).toMatch(/the check says when the request is unclear/u);
+  });
+
   it("keeps one card and asks before it replaces that card (FR-013, US2.8)", async () => {
     const rules = cardRules(await coachCall({ policy: desktopPolicy }, "desktop"));
     expect(rules).toMatch(/one workout card waits at a time/u);
