@@ -107,8 +107,15 @@ export function isPullRequestMergeRef(env: NodeJS.ProcessEnv = process.env): boo
   );
 }
 
+export function isEpicSubPullRequest(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.GITHUB_EVENT_NAME !== "pull_request") return false;
+  const baseRef = env.BASE_REF ?? env.GITHUB_BASE_REF ?? "";
+  return baseRef.startsWith("epic/");
+}
+
 interface ScopeOptions {
   readonly pullRequestMergeRef?: boolean;
+  readonly epicSubPullRequest?: boolean;
 }
 
 function changedPaths(
@@ -145,6 +152,7 @@ export function detectNativeScope(
   base: string | undefined,
   options?: ScopeOptions,
 ): boolean {
+  if (options?.epicSubPullRequest === true) return false;
   return changedPaths(repository, base, options)?.some(requiresNative) ?? true;
 }
 
@@ -162,7 +170,10 @@ export function detectTestScope(
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const repository = resolve(import.meta.dirname, "../..");
   const base = process.env.BASE_SHA;
-  const options = { pullRequestMergeRef: isPullRequestMergeRef(process.env) };
+  const options = {
+    pullRequestMergeRef: isPullRequestMergeRef(process.env),
+    epicSubPullRequest: isEpicSubPullRequest(process.env),
+  };
   const native = detectNativeScope(repository, base, options);
   const tests = detectTestScope(repository, base, options);
   const output = `native=${native}\ntests=${tests}\n`;
