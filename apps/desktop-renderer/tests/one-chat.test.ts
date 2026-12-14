@@ -69,9 +69,10 @@ describe("one Chat (D-015, C-006)", () => {
     expect(filesNaming(/ENDURAGENT_NEW_CHAT|enduragent-new-chat/u)).toEqual([THIS_TEST]);
   });
 
-  it("the coach process offers none of the old window's queue requests", () => {
+  it("the coach process offers none of the old window's queue or search requests", () => {
     const methods = Object.keys(COACH_RPC_METHOD_REGISTRY);
-    expect(OLD_REQUESTS.filter((name) => methods.includes(name))).toEqual([]);
+    const old = [...OLD_REQUESTS, "searchTimeline", "listTimelineDays"];
+    expect(old.filter((name) => methods.includes(name))).toEqual([]);
   });
 
   it("the coach engine keeps only the queue requests the new Chat sender uses", () => {

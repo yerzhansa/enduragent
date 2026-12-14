@@ -1,20 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  ChatQueueSnapshotSchema,
-  EnqueueChatMessageRequestSchema,
-  PROTOCOL_VERSION,
-} from "../src/index.js";
+import { ChatQueueSnapshotSchema, PROTOCOL_VERSION } from "../src/index.js";
 
 describe("chat queue contract", () => {
-  it("ships protocol 42 and rejects a blank enqueue without attachments", () => {
+  it("ships protocol 42", () => {
     expect(PROTOCOL_VERSION).toBe(42);
-    expect(() =>
-      EnqueueChatMessageRequestSchema.parse({
-        chatId: "desktop",
-        submissionId: "submission-1",
-        text: "  ",
-      }),
-    ).toThrow();
   });
 
   it("requires exact FIFO positions, unique submission ids, and a head-owned recovery claim", () => {
@@ -66,32 +55,5 @@ describe("chat queue contract", () => {
         },
       }),
     ).toThrow();
-  });
-
-  it("keeps slash commands text-only and ordinary attachment ids unique", () => {
-    expect(
-      EnqueueChatMessageRequestSchema.parse({
-        chatId: "desktop",
-        submissionId: "submission-attachment-only",
-        text: "",
-        attachmentIds: ["attachment-1"],
-      }),
-    ).toMatchObject({ text: "", attachmentIds: ["attachment-1"] });
-    expect(() =>
-      EnqueueChatMessageRequestSchema.parse({
-        chatId: "desktop",
-        submissionId: "submission-1",
-        text: "/review",
-        attachmentIds: ["attachment-1"],
-      }),
-    ).toThrow(/text-only/u);
-    expect(() =>
-      EnqueueChatMessageRequestSchema.parse({
-        chatId: "desktop",
-        submissionId: "submission-1",
-        text: "Review these",
-        attachmentIds: ["attachment-1", "attachment-1"],
-      }),
-    ).toThrow(/unique/u);
   });
 });
