@@ -22,7 +22,7 @@ export function HeaderSubtitle(props: {
       <span
         id={props.id}
         className={cn(
-          "block truncate text-xs text-ink-3 @max-[7rem]/page-subtitle:sr-only",
+          "block truncate text-xs text-ink-2 @max-[7rem]/page-subtitle:sr-only",
           props.textClassName,
         )}
         title={props.title}

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { DesktopFixtureScript } from "../helpers/desktop-fixture.js";
 import { close, launch, snap, type Scenario } from "../helpers/calendar-app.js";
-import { textContrast } from "../helpers/text-contrast.js";
+import { textContrast, watchFleetingText } from "../helpers/text-contrast.js";
 
 const TODAY = "1998-01-05";
 const TYPE_SCALE = ["12px", "14px", "16px", "20px", "24px"];
@@ -83,7 +83,7 @@ class StravaSync {
   });
 }
 
-test("the sidebar Sync label and Settings headings meet WCAG AA in light and dark", async ({
+test("the sidebar Sync label and every Settings heading meet WCAG AA in light and dark", async ({
   playwright,
 }) => {
   const scenario = await launch(playwright, async (backend) => {
@@ -98,14 +98,90 @@ test("the sidebar Sync label and Settings headings meet WCAG AA in light and dar
       expectReadable(`Sidebar Sync label in ${scheme}`, syncLabel),
     );
     await nav(page, "Settings").click();
-    const heading = page.locator(".settings-heading").first();
-    await inEachView(scenario, "settings", (scheme) =>
-      expectReadable(`Settings heading in ${scheme}`, heading),
-    );
+    const headings = page
+      .getByRole("region", { name: "Settings", exact: true })
+      .getByRole("heading", { level: 2 });
+    await expect(headings.getByText("Channels", { exact: true })).toBeVisible();
+    await inEachView(scenario, "settings", async (scheme) => {
+      for (const heading of await headings.all()) {
+        await heading.scrollIntoViewIfNeeded();
+        await expectReadable(
+          `Settings heading "${await heading.innerText()}" in ${scheme}`,
+          heading,
+        );
+      }
+      await headings.getByText("Channels", { exact: true }).scrollIntoViewIfNeeded();
+    });
   } finally {
     await close(scenario);
   }
 });
+
+class HeldSave {
+  private release: () => void = () => undefined;
+
+  readonly wrap = (script: DesktopFixtureScript): DesktopFixtureScript => ({
+    ...script,
+    onRequest: async (request) => {
+      if ((request as { method?: string }).method === "configureRuntime") {
+        await new Promise<void>((resolve) => {
+          this.release = resolve;
+        });
+      }
+      return script.onRequest(request);
+    },
+  });
+
+  free(): void {
+    this.release();
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`the Settings loading and saving texts meet WCAG AA in ${scheme}`, async ({
+    playwright,
+  }) => {
+    const save = new HeldSave();
+    const scenario = await launch(
+      playwright,
+      async (backend) => {
+        await backend.seedActiveTraining();
+        await backend.calendarIdle();
+        return TODAY;
+      },
+      scheme,
+      { wrapScript: save.wrap },
+    );
+    try {
+      const { page } = scenario;
+      await applyScheme(page, scheme);
+      const loading = await watchFleetingText(page, "Loading settings…");
+      await nav(page, "Settings").click();
+      await expect.poll(loading, { message: "Loading settings… was shown" }).not.toBeNull();
+      const shown = await loading();
+      test.info().annotations.push({
+        type: `Loading settings… in ${scheme}`,
+        description: `${shown?.fontSize}, ${shown?.ratio.toFixed(2)}:1`,
+      });
+      expect
+        .soft(TYPE_SCALE, "Loading settings… font size is on the type scale")
+        .toContain(shown?.fontSize);
+      expect
+        .soft(shown?.ratio, "Loading settings… is under WCAG AA 4.5:1")
+        .toBeGreaterThanOrEqual(4.5);
+      const timezone = page.getByLabel("Timezone", { exact: true });
+      await timezone.fill("Europe/Berlin");
+      await timezone.press("Enter");
+      const saving = page.locator("[data-page-subtitle-text]");
+      await expect(saving).toHaveText("Saving…");
+      await expectReadable(`Settings Saving… in ${scheme}`, saving);
+      await snap(scenario, `settings-saving-${scheme}-1280`);
+    } finally {
+      save.free();
+      await close(scenario);
+    }
+  });
+}
 
 test("the sidebar sync detail and Strava label meet WCAG AA at rest and on hover", async ({
   playwright,

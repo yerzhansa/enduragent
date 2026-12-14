@@ -1,9 +1,8 @@
 {
   "font-size": {
     "apps/desktop-renderer/src/ui/onboarding/LanguageGate.tsx": 1,
-    "apps/desktop-renderer/src/ui/settings/PalettePicker.tsx": 1,
-    "apps/desktop-renderer/src/ui/settings/TelegramSection.tsx": 18,
-    "apps/desktop-renderer/src/ui/settings/TrainingRestrictionCard.tsx": 6,
+    "apps/desktop-renderer/src/ui/settings/TelegramSection.tsx": 16,
+    "apps/desktop-renderer/src/ui/settings/TrainingRestrictionCard.tsx": 4,
     "apps/desktop-renderer/src/ui/settings/styles.ts": 12
   },
   "corner-radius": {

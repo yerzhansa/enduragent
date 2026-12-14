@@ -65,7 +65,7 @@ export function Shell(props: { readonly onReady: () => void }): ReactElement {
                 return (
                   <Suspense
                     key={view.id}
-                    fallback={<p className="px-8 py-7 text-ink-3">{say(view.loading)}</p>}
+                    fallback={<p className="px-8 py-7 text-ink-2">{say(view.loading)}</p>}
                   >
                     <Page />
                   </Suspense>
