@@ -64,7 +64,7 @@ What is left out: the engine's own claim path in `chat-queue-runner.ts` `runQueu
 
 - Files: `packages/core/src/agent/chat-queue-record.ts` (`acceptMessage`, `removeMessage`, `withoutItem`, `addOption`, `claimNext`, `waitAgain`, `withoutHold`, `withoutClaim`, `claimedItems`, `waitingItems`, `ChatQueueRecordSchema`), `packages/core/src/agent/chat-queue-store.ts` (`update`, `complete`, `requireRetry`, `reconcile`, `getCompletedClaim`, `markSent`, `commit`, `read`), `packages/core/src/agent/conversation-store.ts` (the queue methods), `packages/coach/src/desktop-chat/actions.ts`, `sender.ts` (`startNext`, `closeClaim`, `settled`, `run`, `enginePort`, `recheck`), `start.ts`, `state.ts` (`stoppedReply`, the queue part), `wire.ts` (`createDesktopChat`), and `packages/coach/src/coach-timeline/sqlite-conversation-store.ts` (`appendTurnRecord`, `terminalTurnIdSet`).
 - Tests: `packages/core/tests/fv-chat-queue-model.test.ts`, `packages/coach/tests/fv-chat-crash.test.ts`.
-- Sync commit: `e7380053b` (branch fix/fv-invariants, into epic/desktop-chat-simplification). Move it forward only after you confirm that the command table and the stand-in engine above still describe the code at the new commit.
+- Sync commit: `570194004` (branch fix/fv-invariants, into epic/desktop-chat-simplification). Move it forward only after you confirm that the command table and the stand-in engine above still describe the code at the new commit.
 
 ## Proven able to fail (at the sync commit)
 

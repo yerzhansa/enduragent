@@ -39,7 +39,7 @@ Covered: `createChatSender` (`wake`, `startNext`, `settled`, `closeClaim`, `run`
 
 - Files: `packages/coach/src/desktop-chat/sender.ts` (`hold`, `wake`, `startNext`, `settled`, `closeClaim`, `run`, `recheck`, `enginePort`), `packages/coach/src/desktop-chat/actions.ts` (`held`, `send`, `save`), `packages/coach/src/desktop-chat/wire.ts` (`start`), `packages/coach/src/desktop-chat/start.ts`, `packages/coach/src/desktop-chat/history-guard.ts` (`hold`).
 - Test: `packages/coach/tests/fv-sender-race.test.ts`.
-- Sync commit: `e7380053b` (branch fix/fv-invariants, into epic/desktop-chat-simplification). Move it forward only after you confirm, with `rg -n "updateChatQueue|sender\.save|\bsave\(" packages/coach/src/desktop-chat packages/coach/src/coach-timeline`, that every queue writer is still inside `sender.hold` or runs only while a reply runs.
+- Sync commit: `570194004` (branch fix/fv-invariants, into epic/desktop-chat-simplification). Move it forward only after you confirm, with `rg -n "updateChatQueue|sender\.save|\bsave\(" packages/coach/src/desktop-chat packages/coach/src/coach-timeline`, that every queue writer is still inside `sender.hold` or runs only while a reply runs.
 
 ## Proven able to fail (at the sync commit)
 
