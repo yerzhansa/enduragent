@@ -235,7 +235,8 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
         fc.scheduler(),
         fc.array(step, { minLength: 1, maxLength: 8 }),
         fc.array(answer, { minLength: 8, maxLength: 8 }),
-        async (s, steps, answers) => {
+        fc.boolean(),
+        async (s, steps, answers, drainsOnEveryChange) => {
           const imported: string[] = [];
           const imports = createRideImportController({
             chooseImportFiles: () => s.schedule(Promise.resolve([]), "chooser closed"),
@@ -257,6 +258,8 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
           imports.subscribe((state) => {
             if (state.status === "failed") failures.push(state);
           });
+          // onboarding/controller.ts calls importHeld on every change it publishes.
+          if (drainsOnEveryChange) imports.subscribe(() => void imports.importHeld());
           const draw = () => drawn.push(imports.state());
           const accepted: string[] = [];
           const pending: Promise<unknown>[] = [];

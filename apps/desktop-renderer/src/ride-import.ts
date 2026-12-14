@@ -103,11 +103,10 @@ export function createRideImportController(transport: RideImportTransport): Ride
     return importPaths(next.owner, next.paths);
   };
 
-  // A held batch starts right after the batch before it ends. If that batch failed, show its
-  // failure again once the held batches are done, so that the athlete sees it.
+  // When batches are held, the next one starts right after this one ends. If this one failed,
+  // show its failure again once the held batches are done, so that the athlete sees it.
   const thenImportHeld = (outcome: RideImportAttempt): RideImportAttempt => {
-    if (outcome === "failed") hiddenFailure = held.length > 0 ? state : null;
-    else if (held.length === 0 && hiddenFailure !== null) {
+    if (outcome !== "failed" && held.length === 0 && hiddenFailure !== null) {
       publish(hiddenFailure);
       hiddenFailure = null;
     }
@@ -128,7 +127,9 @@ export function createRideImportController(transport: RideImportTransport): Ride
   };
 
   const fail = (owner: RideImportOwner, result: RideImportResult | null): RideImportAttempt => {
-    publish({ status: "failed", owner, progress: null, result });
+    const failed = { status: "failed", owner, progress: null, result } as const;
+    hiddenFailure = held.length > 0 ? failed : null;
+    publish(failed);
     return "failed";
   };
 
