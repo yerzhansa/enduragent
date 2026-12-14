@@ -26,7 +26,13 @@ export interface RunContext {
   readonly meter: SpendMeter;
   readonly judge: Judge | undefined;
   readonly transport?: ModelTransport;
-  readonly adaptPorts?: (ports: EngineHostPorts, recorder: CaseRecorder) => EngineHostPorts;
+  readonly sport?: typeof cyclingSport;
+  readonly openPorts?: (ports: EngineHostPorts, recorder: CaseRecorder) => Promise<OpenedPorts>;
+}
+
+export interface OpenedPorts {
+  readonly ports: EngineHostPorts;
+  readonly close: () => Promise<void>;
 }
 
 async function runTurns(
@@ -47,17 +53,23 @@ async function runTurns(
   });
   const chatId = CHAT_IDS[evalCase.channel];
   try {
-    const ports = context.adaptPorts?.(harness.ports, recorder) ?? harness.ports;
-    const engine = createCoachEngine({ sport: cyclingSport, ports });
+    const { ports, close } =
+      (await context.openPorts?.(harness.ports, recorder)) ??
+      ({ ports: harness.ports, close: async () => undefined } satisfies OpenedPorts);
     try {
-      for (const turn of evalCase.turns) {
-        recorder.startTurn();
-        const response = await engine.chat({ chatId, message: turn.message });
-        const observation = recorder.finishTurn(response.text, harness.gate.peek(chatId));
-        turns.push({ message: turn.message, ...observation, checks: evaluateTurn(turn.expect, observation) });
+      const engine = createCoachEngine({ sport: context.sport ?? cyclingSport, ports });
+      try {
+        for (const turn of evalCase.turns) {
+          recorder.startTurn();
+          const response = await engine.chat({ chatId, message: turn.message });
+          const observation = recorder.finishTurn(response.text, harness.gate.peek(chatId));
+          turns.push({ message: turn.message, ...observation, checks: evaluateTurn(turn.expect, observation) });
+        }
+      } finally {
+        await engine.settle?.();
       }
     } finally {
-      await engine.settle?.();
+      await close();
     }
   } finally {
     harness.dispose();

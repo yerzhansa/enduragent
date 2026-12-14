@@ -5,7 +5,10 @@ import type {
   WorkoutPreparationPort,
 } from "@enduragent/engine/sport";
 import type { ChatEnginePorts } from "../../packages/coach/src/desktop-chat/engine-ports.js";
-import { legacyPlanGates } from "../../packages/coach/src/desktop-plan-creation-rules.js";
+import {
+  desktopSport,
+  legacyPlanGates,
+} from "../../packages/coach/src/desktop-plan-creation-rules.js";
 import {
   DESKTOP_CASES,
   PLAN_CHANGE_CASES,
@@ -15,7 +18,8 @@ import {
 } from "./desktop-cases.js";
 import type { CaseRecorder } from "./ports.js";
 import { summarize, type CaseReport, type EvalReport } from "./report.js";
-import { runCase } from "./runner.js";
+import { openDesktopConversation } from "./desktop-conversation.js";
+import { runCase, type OpenedPorts } from "./runner.js";
 import { SpendMeter, parseRunArgs } from "./spend.js";
 
 export const DESKTOP_RUN_USAGE =
@@ -99,34 +103,39 @@ const planChangeCard: PlanChangeInReplyPort = {
   }),
 };
 
-function desktopPorts(
+async function desktopPorts(
   ports: EngineHostPorts,
   evalCase: DesktopCase,
   recorder: CaseRecorder,
-): EngineHostPorts {
+): Promise<OpenedPorts> {
   const today = new Date();
+  const conversation = await openDesktopConversation(ports);
   const { planReadGate } = legacyPlanGates({
     read: async () => ({ chatAuthoritySinceMs: 0 }),
     fenced: async () => true,
   });
   return {
-    ...ports,
-    memory: new Proxy(ports.memory, {
-      get: (memory, property, receiver) =>
-        property === "refreshPlanReadGate" ? planReadGate : Reflect.get(memory, property, receiver),
-    }),
-    planningRead: { getPlanningReadModel: async () => activePlan(today) },
-    planCreation: {
-      open: async () => ({ status: "opened", outcome: "created" }),
-      change: async () => ({ status: "no-creation" }),
+    close: conversation.close,
+    ports: {
+      ...ports,
+      ...conversation.ports,
+      memory: new Proxy(ports.memory, {
+        get: (memory, property, receiver) =>
+          property === "refreshPlanReadGate"
+            ? planReadGate
+            : Reflect.get(memory, property, receiver),
+      }),
+      planningRead: { getPlanningReadModel: async () => activePlan(today) },
+      planCreation: {
+        open: async () => ({ status: "opened", outcome: "created" }),
+        change: async () => ({ status: "no-creation" }),
+      },
+      ...({
+        workoutPreparation: workoutCard(evalCase.pending?.(today), recorder),
+        workoutToolPolicy: { modeFor: () => "review-card" },
+        planChangeInReply: planChangeCard,
+      } satisfies Required<Omit<ChatEnginePorts, "chatSender">>),
     },
-    conversationSearch: { search: async () => ({ snippets: [], more: false }) },
-    // SC-008: every port the desktop Chat wiring adds; chatSender is its queue, and the eval calls engine.chat.
-    ...({
-      workoutPreparation: workoutCard(evalCase.pending?.(today), recorder),
-      workoutToolPolicy: { modeFor: () => "review-card" },
-      planChangeInReply: planChangeCard,
-    } satisfies Required<Omit<ChatEnginePorts, "chatSender">>),
   };
 }
 
@@ -158,7 +167,8 @@ export async function runDesktopEval(input: DesktopEvalInput): Promise<DesktopEv
       apiKey: input.apiKey,
       meter,
       judge: undefined,
-      adaptPorts: (ports, recorder) => desktopPorts(ports, evalCase, recorder),
+      sport: desktopSport,
+      openPorts: (ports, recorder) => desktopPorts(ports, evalCase, recorder),
       ...(input.transport === undefined ? {} : { transport: input.transport }),
     });
     cases.push(report);
