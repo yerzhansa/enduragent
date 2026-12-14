@@ -109,6 +109,7 @@ describe.skipIf(
 
     await fixture.relaunch(() => feed.show(STOPPED));
     const restored = await open(fixture);
+    await restored.waiting.waitFor();
     await expect.poll(restored.waitingTexts).toEqual(WAITING);
     expect(await restored.athleteMessages.allInnerTexts()).toEqual([
       expect.stringContaining(ASKED),
@@ -162,6 +163,7 @@ describe.skipIf(
     );
     try {
       const chat = await open(fixture);
+      await chat.waiting.waitFor();
       await expect.poll(chat.waitingTexts).toEqual(WAITING);
       await chat.remove.click();
       await expect.poll(chat.waitingTexts).toEqual([LATER, COMMAND]);
