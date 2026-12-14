@@ -307,7 +307,11 @@ function notAddedText(file: NotAdded, say: Say): string {
   }
 }
 
-function NotAddedRow({ file }: { readonly file: NotAdded }): ReactElement {
+function NotAddedRow(props: {
+  readonly file: NotAdded;
+  readonly filesAbove: number;
+}): ReactElement {
+  const { file, filesAbove } = props;
   const { say } = usePhrasebook();
   const actions = useEnduragentStore((state) => state.coachChatActions);
   const dismiss = () => actions?.dismissFile(file.selectionId);
@@ -318,7 +322,7 @@ function NotAddedRow({ file }: { readonly file: NotAdded }): ReactElement {
     if (row == null || tray == null) return;
     const below = row.getBoundingClientRect().bottom - tray.getBoundingClientRect().bottom;
     if (below > 0) tray.scrollTop += below;
-  }, []);
+  }, [filesAbove]);
   if (file.status === "rejected" && file.reason === "message_limit") {
     return (
       <Row
@@ -382,7 +386,7 @@ export function Attachments(): ReactElement {
         <FileRow key={file.attachmentId} file={file} />
       ))}
       {notAdded.map((file) => (
-        <NotAddedRow key={file.selectionId} file={file} />
+        <NotAddedRow key={file.selectionId} file={file} filesAbove={files.length} />
       ))}
     </>
   );

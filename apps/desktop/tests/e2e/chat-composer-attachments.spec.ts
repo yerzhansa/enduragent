@@ -36,6 +36,7 @@ interface Scenario {
 async function launch(
   playwright: Parameters<typeof openHiddenChatApp>[0]["playwright"],
   testInfo: Parameters<typeof openHiddenChatApp>[0]["testInfo"],
+  filesShown?: Promise<void>,
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-composer-attachments-"));
   const backend = new ChatAttachmentBackend({
@@ -58,7 +59,7 @@ async function launch(
       playwright,
       testInfo,
       chatFeed: feed,
-      script: await feedComposer(backend, feed),
+      script: await feedComposer(backend, feed, filesShown),
       token: TOKEN,
       launch: { inspectMain: true, routeChatAttachmentOperations: true },
     });
@@ -209,7 +210,11 @@ test("a 6th dropped file says the 5-file limit and leaves Send on", async ({
 test("files the picker cannot add past 5 show the same limit row", async ({
   playwright,
 }, testInfo) => {
-  const scenario = await launch(playwright, testInfo);
+  let showFiles = (): void => undefined;
+  const filesShown = new Promise<void>((resolve) => {
+    showFiles = resolve;
+  });
+  const scenario = await launch(playwright, testInfo, filesShown);
   try {
     const { page } = scenario;
     const names = ["p1.txt", "p2.txt", "p3.txt", "p4.txt", "p5.txt", "p6.txt", "p7.txt"];
@@ -225,9 +230,13 @@ test("files the picker cannot add past 5 show the same limit row", async ({
       return true;
     `);
     await page.getByRole("button", { name: "Attach files" }).click();
-    await expect(attachmentCards(page)).toHaveCount(5);
     const limitRows = page.getByRole("alert").filter({ hasText: "Up to 5 files per message" });
     await expect(limitRows, "each file the picker left out gets a row").toHaveCount(2);
+    showFiles();
+    await expect(
+      attachmentCards(page),
+      "the 5 added files arrive after the limit rows",
+    ).toHaveCount(5);
     await expect(limitRows.nth(0)).toContainText("Send these first, then add p6.txt.");
     await expect(limitRows.nth(1)).toContainText("Send these first, then add p7.txt.");
     await expect(sendButton(page), "the 5 picked files can be sent on their own").toBeEnabled();
