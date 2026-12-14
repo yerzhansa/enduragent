@@ -4,7 +4,7 @@ import {
   ChatAttachmentComposerReadModelSchema,
   ChatAttachmentReferenceSchema,
 } from "./chat-attachment.js";
-import { EnqueueChatMessageRequestSchema } from "./chat-queue.js";
+import { AttachmentIdsSchema } from "./chat-queue.js";
 import {
   MAX_TIMELINE_PAGE_ENTRIES,
   TimelineLocalDaySchema,
@@ -345,7 +345,7 @@ export const ChatActionSchema = z.discriminatedUnion("kind", [
       kind: z.literal("send"),
       submissionId: Id,
       text: z.string(),
-      attachmentIds: EnqueueChatMessageRequestSchema.shape.attachmentIds.unwrap(),
+      attachmentIds: AttachmentIdsSchema,
       seenQuestionId: Id.nullable(),
     })
     .strict()

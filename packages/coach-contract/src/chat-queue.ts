@@ -5,7 +5,7 @@ import { CHAT_ATTACHMENT_LIMITS } from "./chat-attachment.js";
 import { LlmProviderSchema } from "./llm-provider.js";
 import { HeldTurnFailureKindSchema } from "./turn-event.js";
 
-const AttachmentIdsSchema = z
+export const AttachmentIdsSchema = z
   .array(z.string().min(1))
   .max(CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage)
   .refine((value) => new Set(value).size === value.length, "attachment ids must be unique");
@@ -139,32 +139,6 @@ export const ChatQueueSnapshotSchema = z
     }
   });
 export type ChatQueueSnapshot = z.infer<typeof ChatQueueSnapshotSchema>;
-
-export const EnqueueChatMessageRequestSchema = z
-  .object({
-    chatId: z.string().min(1),
-    submissionId: z.string().min(1),
-    text: z.string(),
-    attachmentIds: AttachmentIdsSchema.optional(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    if (!/\S/u.test(value.text) && (value.attachmentIds?.length ?? 0) === 0) {
-      context.addIssue({
-        code: "custom",
-        path: ["text"],
-        message: "Chat Send cannot be empty",
-      });
-    }
-    if (/^\s*\//u.test(value.text) && (value.attachmentIds?.length ?? 0) !== 0) {
-      context.addIssue({
-        code: "custom",
-        path: ["attachmentIds"],
-        message: "slash commands are text-only",
-      });
-    }
-  });
-export type EnqueueChatMessageRequest = z.infer<typeof EnqueueChatMessageRequestSchema>;
 
 export const GetChatQueueRequestSchema = z.object({ chatId: z.string().min(1) }).strict();
 export type GetChatQueueRequest = z.infer<typeof GetChatQueueRequestSchema>;

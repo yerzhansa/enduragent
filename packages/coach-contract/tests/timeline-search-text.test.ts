@@ -5,8 +5,8 @@ import {
   timelineSearchTerms,
 } from "../src/index.js";
 
-const marked = (text: string, query: string, mode: "phrase" | "all-terms" = "phrase") =>
-  findTimelineSearchMatches(text, timelineSearchTerms(query), mode).map(({ start, end }) =>
+const marked = (text: string, query: string) =>
+  findTimelineSearchMatches(text, timelineSearchTerms(query)).map(({ start, end }) =>
     text.slice(start, end),
   );
 
@@ -26,20 +26,8 @@ describe("timeline search text", () => {
     expect(foldTimelineSearchText("Café NAÏVE Øresund")).toBe("cafe naive øresund");
   });
 
-  it("marks a phrase at word starts with the last word as a prefix", () => {
-    expect(marked("Done the long ride, then a long-ride plan.", "long rid")).toEqual([
-      "long ride",
-      "long-ride",
-    ]);
-    expect(marked("I override the plan; the ride was long", "ride")).toEqual(["ride"]);
+  it("marks every word that starts with any term, folding case and diacritics", () => {
+    expect(marked("Sore knees after the long rides", "knee ride")).toEqual(["knees", "rides"]);
     expect(marked("Coffee at the Café", "CAFE")).toEqual(["Café"]);
-    expect(marked("ride long ride", "long ride ride")).toEqual([]);
-  });
-
-  it("marks every word that starts with any term in all-terms mode", () => {
-    expect(marked("Sore knees after the long rides", "knee ride", "all-terms")).toEqual([
-      "knees",
-      "rides",
-    ]);
   });
 });

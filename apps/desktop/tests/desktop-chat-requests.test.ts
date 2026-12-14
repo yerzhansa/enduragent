@@ -71,6 +71,7 @@ describe("the desktop Chat takes requests only through chat.watch and chat.act (
     const { client } = newCoach;
     for (const request of [
       () => client.call("chat", { chatId, message: "Shorten my ride" }),
+      () => client.call("stopChat", { chatId, turnId: "turn-1" }),
       () => client.call("getCoachDecision", { chatId }),
       () => client.call("skipCoachDecision", decision),
       () => client.call("resumeCoachDecision", decision),

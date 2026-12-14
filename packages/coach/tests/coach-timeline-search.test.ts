@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { SearchTimelineRpcResultSchema } from "@enduragent/coach-contract";
 import {
   createCoachTimelineRepository,
   runMigrations,
@@ -42,88 +41,16 @@ function turn(
   };
 }
 
-async function searchWith(drafts: CoachTimelineEntryDraft[], now = 0, timezone = "UTC") {
+async function searchWith(drafts: CoachTimelineEntryDraft[]) {
   const store = openSqliteStorage(":memory:");
   stores.push(store);
   await runMigrations(store, MIGRATIONS);
   const timeline = createCoachTimelineRepository(store);
   await timeline.insertEntries(drafts);
-  return createTimelineSearch({ store, timeline, timezone: () => timezone, now: () => now });
+  return createTimelineSearch({ store, timeline });
 }
 
 describe("searching the coach timeline", () => {
-  it("pages the athlete's matches from the newest and says where each page sits", async () => {
-    const search = await searchWith([
-      turn(1, "1998-01-05", "Tempo on the hill"),
-      turn(2, "1998-01-06", "Easy spin"),
-      turn(3, "1998-01-07", "tempo again"),
-      turn(4, "1998-01-08", "More TEMPO"),
-      turn(5, "1998-01-09", "Rest", "Tempo tomorrow"),
-    ]);
-    const page = async (cursor?: Parameters<typeof search.searchTimeline>[0]["cursor"]) => {
-      const result = await search.searchTimeline({
-        query: "tempo",
-        limit: 2,
-        ...(cursor === undefined ? {} : { cursor }),
-      });
-      expect(SearchTimelineRpcResultSchema.parse(result)).toEqual(result);
-      return result;
-    };
-
-    expect(await page()).toEqual({
-      schemaVersion: 1,
-      status: "results",
-      total: 4,
-      firstIndex: 2,
-      matches: [
-        { seq: 4, localDay: "1998-01-08" },
-        { seq: 5, localDay: "1998-01-09" },
-      ],
-    });
-    expect(await page({ kind: "before", seq: 4 })).toMatchObject({
-      firstIndex: 0,
-      matches: [{ seq: 1 }, { seq: 3 }],
-    });
-    expect(await page({ kind: "earliest" })).toMatchObject({
-      firstIndex: 0,
-      matches: [{ seq: 1 }, { seq: 3 }],
-    });
-    expect(await page({ kind: "after", seq: 3 })).toMatchObject({
-      firstIndex: 2,
-      matches: [{ seq: 4 }, { seq: 5 }],
-    });
-    expect(await page({ kind: "after", seq: 5 })).toMatchObject({
-      total: 4,
-      firstIndex: 4,
-      matches: [],
-    });
-    expect(await page({ kind: "before", seq: 1 })).toMatchObject({ firstIndex: 0, matches: [] });
-    expect(await page({ kind: "before", seq: 99 })).toEqual({
-      schemaVersion: 1,
-      status: "restart-required",
-    });
-    expect(await search.searchTimeline({ query: " !? ", limit: 5 })).toMatchObject({
-      total: 0,
-      matches: [],
-    });
-  });
-
-  it("lists the days of a month that have entries, across the year end", async () => {
-    const search = await searchWith(
-      [turn(1, "1998-12-30", "One"), turn(2, "1998-12-31", "Two"), turn(3, "1999-01-01", "Three")],
-      Date.UTC(1999, 0, 1, 20),
-      "Asia/Tokyo",
-    );
-    expect(await search.listTimelineDays({ month: "1998-12" })).toEqual({
-      schemaVersion: 1,
-      month: "1998-12",
-      days: ["1998-12-30", "1998-12-31"],
-      firstDay: "1998-12-30",
-      today: "1999-01-02",
-    });
-    expect(await search.listTimelineDays({ month: "1999-02" })).toMatchObject({ days: [] });
-  });
-
   it("gives the coach the newest snippets first, cut around the first match", async () => {
     const filler = "Steady endurance work keeps the base strong and the legs fresh. ".repeat(6);
     const search = await searchWith([
@@ -153,6 +80,10 @@ describe("searching the coach timeline", () => {
     });
     expect(ranged).toEqual({
       snippets: [{ localDay: "1998-02-01", speaker: "athlete", text: "Threshold test went well" }],
+      more: false,
+    });
+    expect(await search.conversationSearch.search({ query: " !? ", limit: 5 })).toEqual({
+      snippets: [],
       more: false,
     });
   });

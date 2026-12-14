@@ -2,22 +2,14 @@ import type { Row, SqlReadStore, SqlValue } from "../store/ports.js";
 import { CoachTimelineInvariantError } from "./repository.js";
 import { COACH_TIMELINE_CHAT_ID, type CoachTimelinePosition } from "./types.js";
 
-export type CoachTimelineSearchMode = "phrase" | "all-terms";
 export type CoachTimelineSearchEngine = "fts" | "like";
 
 export interface CoachTimelineSearchQuery {
   readonly terms: readonly string[];
-  readonly mode: CoachTimelineSearchMode;
   readonly engine: CoachTimelineSearchEngine;
   readonly fromDay?: string;
   readonly toDay?: string;
 }
-
-export type CoachTimelineSearchWindow =
-  | { readonly kind: "latest" }
-  | { readonly kind: "earliest" }
-  | { readonly kind: "before"; readonly position: CoachTimelinePosition }
-  | { readonly kind: "after"; readonly position: CoachTimelinePosition };
 
 export interface CoachTimelineSearchHit extends CoachTimelinePosition {
   readonly localDay: string;
@@ -36,15 +28,8 @@ export interface CoachTimelineSearchSupport {
 
 export interface CoachTimelineSearchRepository {
   readSupport(): Promise<CoachTimelineSearchSupport>;
-  countHits(query: CoachTimelineSearchQuery, before?: CoachTimelinePosition): Promise<number>;
-  readHits(
-    query: CoachTimelineSearchQuery,
-    window: CoachTimelineSearchWindow,
-    limit: number,
-  ): Promise<CoachTimelineSearchHit[]>;
+  readHits(query: CoachTimelineSearchQuery, limit: number): Promise<CoachTimelineSearchHit[]>;
   readTexts(seqs: readonly number[]): Promise<CoachTimelineSearchText[]>;
-  readDays(fromDay: string, beforeDay: string): Promise<string[]>;
-  readFirstDay(): Promise<string | undefined>;
 }
 
 const TERM = /^[\p{L}\p{N}]+$/u;
@@ -95,16 +80,11 @@ function matching(query: CoachTimelineSearchQuery): {
   if (query.engine === "fts") {
     from = "coach_timeline_fts AS fts JOIN coach_timeline_entry AS entry ON entry.seq = fts.rowid";
     where.unshift("coach_timeline_fts MATCH ?");
-    params.push(
-      query.mode === "phrase"
-        ? `"${terms.join(" ")}"*`
-        : terms.map((term) => `"${term}"*`).join(" AND "),
-    );
+    params.push(terms.map((term) => `"${term}"*`).join(" AND "));
   } else {
     from =
       "coach_timeline_search_text AS search JOIN coach_timeline_entry AS entry ON entry.seq = search.seq";
-    const patterns =
-      query.mode === "phrase" ? [`%${terms.join("%")}%`] : terms.map((term) => `%${term}%`);
+    const patterns = terms.map((term) => `%${term}%`);
     where.unshift(...patterns.map(() => "search.text LIKE ?"));
     params.push(...patterns);
   }
@@ -139,35 +119,13 @@ export function createCoachTimelineSearchRepository(
       };
     },
 
-    async countHits(query, before) {
+    async readHits(query, limit) {
       const { from, where, params } = matching(query);
-      if (before !== undefined) {
-        where.push("(entry.occurred_at_ms, entry.seq) < (?, ?)");
-        params.push(before.occurredAtMs, before.seq);
-      }
-      const row = await store.get(
-        `SELECT COUNT(*) AS count FROM ${from} WHERE ${where.join(" AND ")}`,
-        params,
-      );
-      return count(row, "count");
-    },
-
-    async readHits(query, window, limit) {
-      const { from, where, params } = matching(query);
-      const descending = window.kind === "latest" || window.kind === "before";
-      if (window.kind === "before" || window.kind === "after") {
-        where.push(
-          `(entry.occurred_at_ms, entry.seq) ${window.kind === "before" ? "<" : ">"} (?, ?)`,
-        );
-        params.push(window.position.occurredAtMs, window.position.seq);
-      }
-      const order = descending ? "DESC" : "ASC";
       const rows = await store.all(
-        `SELECT entry.seq AS seq, entry.occurred_at_ms AS occurred_at_ms, entry.local_day AS local_day FROM ${from} WHERE ${where.join(" AND ")} ORDER BY entry.occurred_at_ms ${order}, entry.seq ${order} LIMIT ?`,
+        `SELECT entry.seq AS seq, entry.occurred_at_ms AS occurred_at_ms, entry.local_day AS local_day FROM ${from} WHERE ${where.join(" AND ")} ORDER BY entry.occurred_at_ms DESC, entry.seq DESC LIMIT ?`,
         [...params, limit],
       );
-      const hits = rows.map(hitOf);
-      return descending ? hits.reverse() : hits;
+      return rows.map(hitOf).reverse();
     },
 
     async readTexts(seqs) {
@@ -183,22 +141,6 @@ export function createCoachTimelineSearchRepository(
         }
         return { seq: count(row, "seq"), localDay, displayJson };
       });
-    },
-
-    async readDays(fromDay, beforeDay) {
-      const rows = await store.all(
-        "SELECT DISTINCT local_day FROM coach_timeline_entry WHERE chat_id = ? AND kind <> 'legacy-boundary' AND local_day >= ? AND local_day < ? ORDER BY local_day",
-        [COACH_TIMELINE_CHAT_ID, fromDay, beforeDay],
-      );
-      return rows.flatMap((row) => (typeof row.local_day === "string" ? [row.local_day] : []));
-    },
-
-    async readFirstDay() {
-      const row = await store.get(
-        "SELECT MIN(local_day) AS local_day FROM coach_timeline_entry WHERE chat_id = ? AND kind <> 'legacy-boundary'",
-        [COACH_TIMELINE_CHAT_ID],
-      );
-      return typeof row?.local_day === "string" ? row.local_day : undefined;
     },
   };
 }

@@ -37,6 +37,7 @@ export type ChatTurnForwarder = (method: ChatTurnRpcMethod, event: TurnEvent) =>
 
 const DESKTOP_CHAT_OWNED: ReadonlySet<string> = new Set([
   "chat",
+  "stopChat",
   ...CHAT_DECISION_RPC_METHOD_NAMES,
 ]);
 
