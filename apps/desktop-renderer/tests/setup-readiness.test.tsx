@@ -372,6 +372,29 @@ describe("authoritative setup readiness", () => {
     }
   });
 
+  it("counts the saved AI as ready when its first read fails during a cold start", async () => {
+    vi.useFakeTimers();
+    try {
+      const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
+      bridge.llmConfiguration.mockRejectedValueOnce(new TypeError());
+      const wizard = mountWizard({ bridge, placement: "coach" });
+
+      await act(async () => {
+        const opening = wizard.controller.open();
+        await vi.advanceTimersByTimeAsync(COLD_START_WINDOW_MS);
+        await opening;
+      });
+
+      expect(bridge.llmConfiguration).toHaveBeenCalledTimes(2);
+      expect(setupStatus(useEnduragentStore.getState())).toBe("loaded");
+      expect(useEnduragentStore.getState().onboarding.readiness.provider).toBe(true);
+      expect(coachSetupCard()).toBeNull();
+      wizard.controller.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("retains unsaved provider drafts across an unavailable refresh and retry", async () => {
     const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
     bridge.getSetupStatus = vi.fn(async () => ({

@@ -355,15 +355,15 @@ async function llmConfiguration(
   catalog: LocalModelCatalogSnapshot,
 ): Promise<OnboardingLlmConfiguration> {
   const providers = publicLlmProviderConfiguration(catalog);
-  let active: OnboardingLlmConfiguration["active"] = null;
+  let snapshot: RuntimeConfigSnapshot;
   try {
-    const snapshot = await getRuntimeConfig();
-    if (snapshot.llm.credential_configured) {
-      active = savedModel(providers, snapshot.llm.provider, snapshot.llm.model);
-    }
+    snapshot = await getRuntimeConfig();
   } catch {
-    active = null;
+    throw new TypeError();
   }
+  const active = snapshot.llm.credential_configured
+    ? savedModel(providers, snapshot.llm.provider, snapshot.llm.model)
+    : null;
   return { schemaVersion: 1, catalogRevision: catalog.revision, providers, active };
 }
 
