@@ -205,7 +205,12 @@ class FailCmd implements fc.Command<HoldModelState, HoldRealSystem> {
     return true;
   }
   run(m: HoldModelState, r: HoldRealSystem): void {
-    const out = r.holds.fail("desktop", "claim-1", { kind: this.kind, accepted: this.accepted });
+    const hold = r.holds.refusal({
+      interrupted: false,
+      accepted: this.accepted,
+      failedKind: this.kind,
+    });
+    const out = r.holds.fail("desktop", "claim-1", hold);
     const heldKind = this.accepted ? null : heldTurnFailureKind(this.kind);
     if (heldKind !== null && m.access !== null) {
       m.releaseCount += 1;

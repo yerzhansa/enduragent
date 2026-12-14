@@ -16,6 +16,16 @@ const FALLBACK_PREFIXES: Readonly<Record<string, readonly string[]>> = {
     "apps/desktop-renderer/src/calendar/",
     "apps/desktop-renderer/src/state/calendar-",
   ],
+  "verify-desktop-chat": [
+    "packages/coach/src/desktop-chat/",
+    "packages/coach/src/coach-timeline/delete-history.ts",
+    "packages/core/src/agent/chat-queue-record.ts",
+    "packages/core/src/agent/chat-queue-store.ts",
+    "packages/core/src/workout-change-sets/desktop.ts",
+    "packages/engine/src/agent/coach-decision-tool.ts",
+    "packages/engine/src/chat-queue-runner.ts",
+    "apps/desktop-renderer/src/coach-chat/",
+  ],
   "verify-setup-operations": [
     "apps/desktop-renderer/src/state/onboarding-slice.ts",
     "apps/desktop-renderer/src/onboarding/",
