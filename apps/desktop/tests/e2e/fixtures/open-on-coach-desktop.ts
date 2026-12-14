@@ -7,6 +7,7 @@ import { expect, type ElectronApplication, type Page } from "@playwright/test";
 import { guardedLaunchOptions } from "../../helpers/network-guard.js";
 import { test as base } from "../../helpers/network-guarded-test.js";
 import { killCoach, waitForNewCoach } from "../../helpers/coach-process.js";
+import { seedOpenRouterModelMetadata } from "../../helpers/openrouter-model-metadata-seed.js";
 import { desktopFixtureLaunchArgs } from "../../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../../helpers/screencast.js";
 import { resolveElectronBinary } from "../../../scripts/electron-binary.js";
@@ -341,6 +342,10 @@ export const test = base.extend<{
       ].join("\n"),
       { mode: 0o600 },
     );
+    await seedOpenRouterModelMetadata(join(athleteHome, "config"), [
+      ...(coachLlm.provider === "openrouter" ? [coachLlm.model] : []),
+      "openrouter/free",
+    ]);
     const worker = await startWorker();
     const authorizeLog = join(scratch, "openrouter-authorize.log");
     const environment = isolatedEnvironment(athleteHome, userData, {

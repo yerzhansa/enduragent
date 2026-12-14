@@ -61,9 +61,10 @@ describe("network guard", () => {
     expect(stdout).toContain("fetch-host ECONNREFUSED");
     expect(stdout).toContain("fetch-invalid ENOTFOUND");
     expect(stdout).toContain("loopback 200");
-    await expect(guard!.verify()).rejects.toThrow(
-      /node 192\.0\.2\.1:443[\s\S]*node probe\.example:443/u,
-    );
+    const failure = guard!.verify();
+    await expect(failure).rejects.toThrow(/node 192\.0\.2\.1:443/u);
+    await expect(failure).rejects.toThrow(/node probe\.example:443/u);
+    await expect(failure).rejects.toThrow(/node fetch https:\/\/probe\.example\//u);
   });
 
   it("passes itself on to child processes such as the coach utility process", async () => {

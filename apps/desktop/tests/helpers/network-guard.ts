@@ -22,10 +22,17 @@ export interface NetworkGuard {
 }
 
 interface LogEntry {
-  readonly kind: "loaded" | "blocked";
+  readonly kind: "loaded" | "blocked" | "request";
   readonly processType?: string;
   readonly host?: string;
   readonly port?: number;
+  readonly url?: string;
+}
+
+function describe(entry: LogEntry): string | undefined {
+  if (entry.kind === "blocked") return `${entry.processType} ${entry.host}:${entry.port}`;
+  if (entry.kind === "request") return `${entry.processType} fetch ${entry.url}`;
+  return undefined;
 }
 
 function refuseEverything(attempts: string[]): Server {
@@ -80,12 +87,7 @@ export async function startNetworkGuard(directory: string): Promise<NetworkGuard
     arguments: [`--proxy-server=http://127.0.0.1:${port}`],
     async verify() {
       const entries = await readLog(logPath);
-      const reached = [
-        ...entries
-          .filter((entry) => entry.kind === "blocked")
-          .map((entry) => `${entry.processType ?? "node"} ${entry.host}:${entry.port}`),
-        ...chromiumAttempts,
-      ];
+      const reached = [...entries.flatMap((entry) => describe(entry) ?? []), ...chromiumAttempts];
       if (reached.length > 0) {
         throw new Error(`The app tried to reach real hosts:\n${[...new Set(reached)].join("\n")}`);
       }

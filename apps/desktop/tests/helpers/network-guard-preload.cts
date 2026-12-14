@@ -49,6 +49,15 @@ if (log !== undefined && log !== "" && globals[installed] !== true) {
   const requireSelf = `--require ${JSON.stringify(__filename)}`;
   process.env.NODE_OPTIONS = [requireSelf, process.env.NODE_OPTIONS ?? ""].join(" ").trim();
   record({ kind: "loaded" });
+  // Sockets cannot see the path; fetch can, so it names the request before the socket refuses it.
+  const fetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = URL.parse(input instanceof Request ? input.url : String(input));
+    if (url !== null && !isLoopback(url.hostname) && !url.hostname.endsWith(".invalid")) {
+      record({ kind: "request", url: `${url.origin}${url.pathname}` });
+    }
+    return fetch(input, init);
+  };
   const connect = net.Socket.prototype.connect as (
     this: import("node:net").Socket,
     ...args: unknown[]
@@ -60,7 +69,10 @@ if (log !== undefined && log !== "" && globals[installed] !== true) {
     const target = destination(args);
     if (target === undefined || isLoopback(target.host)) return connect.apply(this, args);
     const reserved = target.host.toLowerCase().endsWith(".invalid");
-    if (!reserved) record({ kind: "blocked", host: target.host, port: Number(target.port) });
+    if (!reserved) {
+      const caller = new Error().stack?.split("\n").slice(2, 14).join("\n");
+      record({ kind: "blocked", host: target.host, port: Number(target.port), caller });
+    }
     const error = Object.assign(new Error(`network guard refused ${target.host}`), {
       code: reserved ? "ENOTFOUND" : "ECONNREFUSED",
     });
