@@ -1,9 +1,10 @@
-import type { EngineHostPorts, ModelTransport } from "@enduragent/engine";
+import type { EngineHostPorts, ModelTransport, PlanChangeInReplyPort } from "@enduragent/engine";
 import type {
   PendingWorkoutSet,
   PreparedChange,
   WorkoutPreparationPort,
 } from "@enduragent/engine/sport";
+import type { ChatEnginePorts } from "../../packages/coach/src/desktop-chat/engine-ports.js";
 import { legacyPlanGates } from "../../packages/coach/src/desktop-plan-creation-rules.js";
 import {
   DESKTOP_CASES,
@@ -89,6 +90,15 @@ function workoutCard(
   };
 }
 
+const planChangeCard: PlanChangeInReplyPort = {
+  check: async () => ({
+    status: "card",
+    changeId: "eval-change",
+    title: "Plan change",
+    summary: "Plan change. Workouts that change: 1. The card waits for the athlete.",
+  }),
+};
+
 function desktopPorts(
   ports: EngineHostPorts,
   evalCase: DesktopCase,
@@ -111,8 +121,12 @@ function desktopPorts(
       change: async () => ({ status: "no-creation" }),
     },
     conversationSearch: { search: async () => ({ snippets: [], more: false }) },
-    workoutPreparation: workoutCard(evalCase.pending?.(today), recorder),
-    workoutToolPolicy: { modeFor: () => "review-card" },
+    // SC-008: every port the desktop Chat wiring adds; chatSender is its queue, and the eval calls engine.chat.
+    ...({
+      workoutPreparation: workoutCard(evalCase.pending?.(today), recorder),
+      workoutToolPolicy: { modeFor: () => "review-card" },
+      planChangeInReply: planChangeCard,
+    } satisfies Required<Omit<ChatEnginePorts, "chatSender">>),
   };
 }
 
