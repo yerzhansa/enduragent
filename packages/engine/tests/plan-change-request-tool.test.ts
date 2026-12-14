@@ -170,6 +170,18 @@ describe("request_plan_change with the check in the reply (FR-017)", () => {
     expect(reply.check.mock.calls.map(([{ messages }]) => messages)).toEqual([1, 2]);
   });
 
+  it("both tools say to call at once, because the athlete confirms on the card (SC-008)", async () => {
+    const texts = await Promise.all(
+      ["desktop", "telegram:73"].map(async (chatId) => (await replyWith({ chatId })).text),
+    );
+
+    for (const text of texts) {
+      expect(text).toMatch(
+        /Call it in the same reply\. Do not offer options or ask the athlete to confirm the change first/u,
+      );
+    }
+  });
+
   it("only the review-card chat gets this tool; the Telegram bot keeps the tool of today (C-008)", async () => {
     const today = createPlanChangeRequestTool().description;
     const texts = await Promise.all(

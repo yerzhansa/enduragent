@@ -78,7 +78,7 @@ Only one workout card waits at a time. Before you prepare a workout, call get_pe
 
 If the athlete names no day, use today, and say the date in your reply. The athlete can change it before Send.
 
-The card is only for custom workouts. To change, move, skip or remove a workout of the active Plan, or a day or week of the Plan, call request_plan_change and never put it on the workout card.`;
+The card is only for custom workouts. To change, move, skip or remove a workout of the active Plan, or a day or week of the Plan, call request_plan_change and never put it on the workout card. Call request_plan_change in the same reply, after you read the Plan if you need to, and do not offer options or ask the athlete to confirm the change first: the athlete confirms it on the Plan Change card, and the check says when the request is unclear.`;
 
 export const NO_CALENDAR_WORKOUT_RULES = `# Calendar Workouts
 
