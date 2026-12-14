@@ -1430,7 +1430,7 @@ describe("mounted onboarding", () => {
     wizard.controller.dispose();
   });
 
-  it("does not start a dropped import while the Intervals sign-in is in flight", async () => {
+  it("imports a ride dropped during the Intervals sign-in once the sign-in ends", async () => {
     const user = userEvent.setup();
     const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
     const pendingConnection = deferred<IntervalsCredentialMutationResult>();
@@ -1453,8 +1453,10 @@ describe("mounted onboarding", () => {
       current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
     });
     await waitFor(() => {
-      expect(wizard.controller.state().busy).toBe(false);
+      expect(bridge.importFiles).toHaveBeenCalledOnce();
     });
+    expect(bridge.importFiles.mock.calls[0]?.[0]).toEqual(["/synthetic/during-submit.fit"]);
+    expect(wizard.controller.state().busy).toBe(false);
     expect(bridge.writeCredential).not.toHaveBeenCalled();
     wizard.controller.dispose();
   });

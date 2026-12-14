@@ -163,6 +163,7 @@ interface Desktop {
   readonly page: Page;
   readonly firstRide: string;
   readonly slowRide: SlowRideFile;
+  readonly brokenRide: string;
 }
 
 const test = base.extend<{ desktop: Desktop }>({
@@ -178,6 +179,8 @@ const test = base.extend<{ desktop: Desktop }>({
     const firstRide = join(rides, "first-ride.gpx");
     await copyFile(join(FIXTURES, "fallback-cycling.gpx"), firstRide);
     const slowRide = await slowRideFile(rides);
+    const brokenRide = join(rides, "broken-ride.gpx");
+    await writeFile(brokenRide, "not a ride");
     const provider = new StubModelProvider();
     const providerUrl = await provider.start();
     await writeFile(
@@ -225,7 +228,7 @@ const test = base.extend<{ desktop: Desktop }>({
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       stopScreencast = await recordScreencast(page.context(), page, { testInfo });
-      await use({ page, firstRide, slowRide });
+      await use({ page, firstRide, slowRide, brokenRide });
     } finally {
       await slowRide.finishArriving().catch(() => undefined);
       await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
@@ -332,4 +335,23 @@ test("the coach keeps answering while a long ride import reads its files", async
   ).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1_500);
   await shot("04-import-finished");
+});
+
+test("a ride dropped while another ride import runs is imported right after it", async ({
+  desktop,
+}) => {
+  const { page, slowRide, brokenRide } = desktop;
+  const settings = page.getByRole("region", { name: "Settings" });
+
+  await expectOpenOnCoach(page);
+  await navigate(page, "Settings");
+  await dropRideFile(page, slowRide.path);
+  await expect(settings.getByText("Importing ride files…")).toBeVisible();
+  await dropRideFile(page, brokenRide);
+  await slowRide.finishArriving();
+
+  await expect(
+    settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
+    "the ride dropped during the first import is imported after it",
+  ).toBeVisible({ timeout: 30_000 });
 });
