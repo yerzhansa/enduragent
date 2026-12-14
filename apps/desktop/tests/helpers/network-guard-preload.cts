@@ -49,6 +49,13 @@ if (log !== undefined && log !== "" && globals[installed] !== true) {
   const requireSelf = `--require ${JSON.stringify(__filename)}`;
   process.env.NODE_OPTIONS = [requireSelf, process.env.NODE_OPTIONS ?? ""].join(" ").trim();
   record({ kind: "loaded" });
+  if (processType === "browser") {
+    // Chromium on Linux downloads spellcheck dictionaries from Google; send it to a closed local port.
+    const { app } = require("electron") as typeof import("electron");
+    app.on("session-created", (session) =>
+      session.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"),
+    );
+  }
   // Sockets cannot see the path; fetch can, so it names the request before the socket refuses it.
   const fetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
