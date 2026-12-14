@@ -36,3 +36,4 @@ apps/desktop-renderer/debug-storybook.log
 apps/desktop/tests/e2e/previews/*
 !apps/desktop/tests/e2e/previews/baselines/
 !apps/desktop/tests/e2e/previews/baseline.json
+.stryker-tmp/
