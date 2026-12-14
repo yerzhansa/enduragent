@@ -2655,6 +2655,47 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     await client.close();
   });
 
+  it("offers the window none of the old Chat's requests (D-015, D-016)", async () => {
+    const rpc = createCoachRpcServer({
+      engine: engine(),
+      token: "x".repeat(43),
+      owner: "app-supervised",
+    });
+    const client = await openSocket(rpc);
+    client.ws.send(
+      JSON.stringify(
+        createClientHandshakeFrame(TEST_RENDERER_CAPABILITY_BYTES.toString("base64url")),
+      ),
+    );
+    await client.frames.next();
+
+    const oldWindowRequests = [
+      "chat",
+      "stopChat",
+      "getCoachDecision",
+      "answerCoachDecision",
+      "skipCoachDecision",
+      "resumeCoachDecision",
+      "enqueueChatMessage",
+      "getChatQueue",
+      "removeQueuedChatMessage",
+      "resumeChatQueue",
+      "runQueuedCommand",
+      "retryQueuedTurn",
+      "discardQueuedTurn",
+      "searchTimeline",
+      "listTimelineDays",
+    ];
+    for (const [id, method] of oldWindowRequests.entries()) {
+      client.ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params: {} }));
+      expect({ method, reply: parseCoachRpcEnvelope(await client.frames.next()) }).toMatchObject({
+        method,
+        reply: { id, error: { code: -32601 } },
+      });
+    }
+    await client.close();
+  });
+
   it("denies Telegram sessions to every network authority", async () => {
     const token = "x".repeat(43);
     const chat = vi.fn(async () => ({ text: "ok" }));

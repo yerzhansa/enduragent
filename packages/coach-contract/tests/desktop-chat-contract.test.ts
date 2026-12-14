@@ -338,10 +338,12 @@ describe("desktop Chat contract", () => {
         .success,
     ).toBe(false);
     const empty = { ...ACTIONS.send, text: " \n", attachmentIds: [] };
-    expect(
-      ChatActParamsSchema.safeParse({ chatId: "desktop", actionId: "action-1", action: empty })
-        .success,
-    ).toBe(false);
+    const twice = { ...ACTIONS.send, attachmentIds: ["attachment-1", "attachment-1"] };
+    for (const action of [empty, twice]) {
+      expect(
+        ChatActParamsSchema.safeParse({ chatId: "desktop", actionId: "action-1", action }).success,
+      ).toBe(false);
+    }
     for (const reason of ["gone", "changed", "no-ai", "stop-failed", "failed"]) {
       expect(ChatActResultSchema.safeParse({ status: "refused", reason }).success).toBe(true);
     }

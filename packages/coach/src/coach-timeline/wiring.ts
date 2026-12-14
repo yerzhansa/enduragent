@@ -165,12 +165,7 @@ export async function openCoachTimeline(
     compaction,
     changed: input.changed,
   });
-  const search = createTimelineSearch({
-    store: input.store,
-    timeline: repository,
-    timezone: input.timezone,
-    now: input.now,
-  });
+  const search = createTimelineSearch({ store: input.store, timeline: repository });
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
   const coachCards = createCoachCards({ ...input, conversation });
   const cardWrites = createWriteHold();
@@ -337,8 +332,6 @@ export async function openCoachTimeline(
       getConversationMigration: async () => migrationResult(await migrationState()),
       retryConversationMigration: async () => migrationResult(await runImport()),
       answerCoachCard: (request) => cards.answer(request),
-      searchTimeline: search.searchTimeline,
-      listTimelineDays: search.listTimelineDays,
     },
     conversationSearch: search.conversationSearch,
   };
