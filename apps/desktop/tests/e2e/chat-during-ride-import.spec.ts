@@ -250,16 +250,49 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function dropRideFile(page: Page, path: string): Promise<void> {
-  const session = await page.context().newCDPSession(page);
-  const data = { items: [], files: [path], dragOperationsMask: 1 };
-  try {
-    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
-      await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
+type DragEvents = { readonly dragenter: number; readonly drop: number };
+
+async function dragEventsSeen(page: Page): Promise<DragEvents> {
+  return page.evaluate(() => {
+    const probe = window as unknown as { rideDragEvents?: { dragenter: number; drop: number } };
+    if (probe.rideDragEvents === undefined) {
+      const seen = { dragenter: 0, drop: 0 };
+      probe.rideDragEvents = seen;
+      window.addEventListener("dragenter", () => (seen.dragenter += 1), true);
+      window.addEventListener("drop", () => (seen.drop += 1), true);
     }
-  } finally {
-    await session.detach();
+    return { ...probe.rideDragEvents };
+  });
+}
+
+// A synthetic CDP drag sometimes never reaches the page on a loaded Linux runner. Send it again
+// only when the page saw no drop, so the app never gets the same ride twice.
+async function dropRideFile(page: Page, path: string): Promise<void> {
+  const before = await dragEventsSeen(page);
+  for (const attempt of [1, 2]) {
+    const session = await page.context().newCDPSession(page);
+    const data = { items: [], files: [path], dragOperationsMask: 1 };
+    try {
+      for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+        await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
+      }
+    } finally {
+      await session.detach();
+    }
+    const delivered = await expect
+      .poll(async () => (await dragEventsSeen(page)).drop, { timeout: 5_000 })
+      .toBeGreaterThan(before.drop)
+      .then(
+        () => true,
+        () => false,
+      );
+    if (delivered) return;
+    const seen = await dragEventsSeen(page);
+    const note = `attempt ${attempt}: dragenter ${seen.dragenter - before.dragenter}, drop 0`;
+    test.info().annotations.push({ type: "synthetic drop lost", description: note });
+    console.warn(`synthetic drop lost (${note})`);
   }
+  throw new Error("the page never received the dropped ride");
 }
 
 async function navigate(page: Page, name: "Coach" | "Settings") {
