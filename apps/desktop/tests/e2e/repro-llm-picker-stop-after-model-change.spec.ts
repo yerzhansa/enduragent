@@ -3,7 +3,9 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { expect, type ElectronApplication, type Page } from "@playwright/test";
+import { guardedLaunchOptions } from "../helpers/network-guard.js";
+import { test as base } from "../helpers/network-guarded-test.js";
 import { connectApiKeyForNewChat, openView } from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
@@ -148,7 +150,7 @@ interface Desktop {
 }
 
 const test = base.extend<{ desktop: Desktop }>({
-  desktop: async ({ playwright }, use, testInfo) => {
+  desktop: async ({ playwright, networkGuard }, use, testInfo) => {
     const scratch = await mkdtemp(join(await realpath(tmpdir()), "enduragent-stop-"));
     const athleteHome = join(scratch, "h");
     const userData = join(scratch, "u");
@@ -180,16 +182,18 @@ const test = base.extend<{ desktop: Desktop }>({
     let page: Page | undefined;
     let stopScreencast: ((path: string) => Promise<void>) | undefined;
     try {
-      application = await playwright._electron.launch({
-        executablePath: resolveElectronBinary(),
-        args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
-        cwd: desktopRoot,
-        env: isolatedEnvironment(athleteHome, userData),
-        colorScheme: "light",
-        locale: "en-US",
-        timezoneId: "UTC",
-        timeout: 45_000,
-      });
+      application = await playwright._electron.launch(
+        guardedLaunchOptions(networkGuard, {
+          executablePath: resolveElectronBinary(),
+          args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
+          cwd: desktopRoot,
+          env: isolatedEnvironment(athleteHome, userData),
+          colorScheme: "light",
+          locale: "en-US",
+          timezoneId: "UTC",
+          timeout: 45_000,
+        }),
+      );
       application.process().stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
       page = await application.firstWindow({ timeout: 45_000 });
       page.on("console", (message) =>

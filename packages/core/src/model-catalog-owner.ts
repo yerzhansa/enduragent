@@ -105,6 +105,8 @@ export interface ModelCatalogDiagnostics {
 
 export interface ModelCatalogOpenInput {
   readonly cacheDirectory: string;
+  /** Test runs point this at a local or closed address; product callers leave it unset. */
+  readonly endpoint?: string | undefined;
   readonly installationRoot: string;
 }
 
@@ -682,7 +684,10 @@ export function readAcceptedInstallationCatalog(
 }
 
 export function openModelCatalog(input: ModelCatalogOpenInput): ModelCatalog {
-  return new InstallationModelCatalog(input, defaultDependencies());
+  return new InstallationModelCatalog(
+    input,
+    defaultDependencies(input.endpoint === undefined ? {} : { endpoint: input.endpoint }),
+  );
 }
 
 export function __openModelCatalogForTesting(
