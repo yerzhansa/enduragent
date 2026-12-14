@@ -527,7 +527,6 @@ function sameToken(received: string, expected: string): boolean {
 
 const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   ...CHAT_FEED_RPC_METHOD_NAMES,
-  "stopChat",
   "getChatAttachmentComposer",
   "saveChatAttachmentDraftText",
   "removeChatAttachment",
@@ -1018,8 +1017,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
             case "deleteConversationHistory":
             case "getConversationMigration":
             case "retryConversationMigration":
-            case "searchTimeline":
-            case "listTimelineDays":
             case "answerCoachCard": {
               const method = registry.wireName;
               result = await callConversationMethod(method, generic.data.params, input.operations);
