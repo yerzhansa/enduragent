@@ -45,7 +45,6 @@ const BASELINE: readonly Usage[] = [
   { file: "ui/settings/styles.ts", className: "text-[13px]" },
   { file: "ui/settings/styles.ts", className: "tracking-[0.07em]" },
   { file: "ui/sidebar/SyncChip.tsx", className: "size-[7px]" },
-  { file: "ui/sidebar/SyncChip.tsx", className: "text-[11px]" },
   { file: "ui/settings/TrainingRestrictionCard.tsx", className: "size-[18px]" },
   { file: "ui/settings/TrainingRestrictionCard.tsx", className: "text-[10px]" },
   { file: "ui/settings/TrainingRestrictionCard.tsx", className: "text-[12.5px]" },

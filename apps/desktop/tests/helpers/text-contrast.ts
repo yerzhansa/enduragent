@@ -1,6 +1,5 @@
 import type { Locator } from "@playwright/test";
 
-/** WCAG contrast of the text's painted colour against the nearest opaque background behind it. */
 export async function textContrast(text: Locator): Promise<number> {
   return text.evaluate((element) => {
     const canvas = document.createElement("canvas");
@@ -19,11 +18,11 @@ export async function textContrast(text: Locator): Promise<number> {
       });
       return 0.2126 * (lr ?? 0) + 0.7152 * (lg ?? 0) + 0.0722 * (lb ?? 0);
     };
-    let back: Element | null = element;
-    while (back !== null && getComputedStyle(back).backgroundColor === "rgba(0, 0, 0, 0)") {
-      back = back.parentElement;
-    }
-    if (back === null) throw new TypeError("No background behind the text");
+    const box = element.getBoundingClientRect();
+    const back = document
+      .elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      .find((under) => getComputedStyle(under).backgroundColor !== "rgba(0, 0, 0, 0)");
+    if (back === undefined) throw new TypeError("No background behind the text");
     const fore = luminance(getComputedStyle(element).color);
     const behind = luminance(getComputedStyle(back).backgroundColor);
     return (Math.max(fore, behind) + 0.05) / (Math.min(fore, behind) + 0.05);
