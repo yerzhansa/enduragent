@@ -4,6 +4,7 @@ import type {
   RunningReply,
   StoppedReply,
   TimelinePageItem,
+  WorkoutCardView,
 } from "@enduragent/coach-contract";
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -50,6 +51,45 @@ describe("the order of the conversation", () => {
       "turn:turn-9",
       "plan-change:now",
     ]);
+  });
+
+  it("a workout card stands below the reply that made it, while the reply runs and while its turn is stored (FR-028)", () => {
+    const workout = (entrySeq: number | null): WorkoutCardView => ({
+      setId: "set-1",
+      revision: 1,
+      entrySeq,
+      workouts: [],
+      state: { kind: "ready", note: "none" },
+    });
+    expect(keysOf({ items: [turnItem(1)], reply: REPLY, workout: workout(null) })).toEqual([
+      "turn:turn-1",
+      "turn:turn-9",
+      "workout:set-1",
+    ]);
+    const stored = turnItem(2, { athleteText: "How far?" });
+    const entry = (seq: number) =>
+      ({
+        seq,
+        localDay: stored.localDay,
+        entry: { kind: "card", recordedAt: "2031-05-14T08:00:01.000Z" },
+      }) as unknown as TimelinePageItem;
+    const items = [
+      turnItem(1),
+      { ...stored, entry: { ...stored.entry, turnId: REPLY.turnId } },
+      entry(3),
+      entry(4),
+    ];
+    expect(keysOf({ items, reply: REPLY, workout: workout(3) })).toEqual([
+      "turn:turn-1",
+      "turn:turn-9",
+      "entry:3",
+      "workout:set-1",
+      "entry:4",
+    ]);
+    const interrupted = { ...items[1]!, entry: { ...items[1]!.entry, delivery: "interrupted" } };
+    expect(
+      keysOf({ items: [items[0]!, interrupted as TimelinePageItem, entry(3)], reply: REPLY }),
+    ).toEqual(["turn:turn-1", "entry:3", "turn:turn-9"]);
   });
 
   it("a card whose entry is not loaded waits for it, but a card that asks shows at the top", () => {
