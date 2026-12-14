@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "plugins": ["./node_modules/@stryker-mutator/vitest-runner/dist/src/index.js"],
+  "testRunner": "vitest",
+  "disableTypeChecks": false,
+  "coverageAnalysis": "perTest",
+  "ignoreStatic": true,
+  "incremental": true,
+  "incrementalFile": ".stryker-tmp/incremental.json",
+  "tempDirName": ".stryker-tmp/sandbox",
+  "ignorePatterns": [
+    "!packages/*/dist/**",
+    "!apps/*/dist/**",
+    ".stryker-tmp",
+    ".worktrees",
+    "docs",
+    "verification",
+    "apps/desktop/tests/e2e"
+  ],
+  "concurrency": 4,
+  "reporters": ["clear-text", "progress", "json"],
+  "jsonReporter": {
+    "fileName": ".stryker-tmp/mutation-report.json"
+  },
+  "vitest": {
+    "configFile": "vitest.config.ts",
+    "related": true,
+    "pool": "forks"
+  },
+  "mutate": [
+    "packages/*/src/**/*.ts",
+    "apps/*/src/**/*.ts",
+    "!packages/*/src/**/*.test.ts",
+    "!packages/*/src/**/*.spec.ts",
+    "!packages/*/src/**/*.generated.ts",
+    "!packages/*/src/**/*.d.ts",
+    "!apps/*/src/**/*.test.ts",
+    "!apps/*/src/**/*.test.tsx",
+    "!apps/*/src/**/*.spec.ts",
+    "!apps/*/src/**/*.generated.ts",
+    "!apps/*/src/**/*.d.ts"
+  ],
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": null
+  }
+}
