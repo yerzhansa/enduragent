@@ -69,6 +69,8 @@ export function createRideImportController(transport: RideImportTransport): Ride
   let attempt = 0;
   let importedFileCount = 0;
   const held: { readonly owner: RideImportOwner; readonly paths: readonly string[] }[] = [];
+  // Batches that run back to back share the one status line, so their results add up in it.
+  let chain: RideImportState | null = null;
   const listeners = new Set<(state: RideImportState) => void>();
 
   const publish = (next: RideImportState): void => {
@@ -107,6 +109,12 @@ export function createRideImportController(transport: RideImportTransport): Ride
     return outcome;
   };
 
+  const finish = (own: RideImportState): void => {
+    const shown = chain === null ? own : combine(chain, own);
+    chain = held.length > 0 ? shown : null;
+    publish(shown);
+  };
+
   const importPaths = async (
     owner: RideImportOwner,
     paths: readonly string[],
@@ -120,7 +128,7 @@ export function createRideImportController(transport: RideImportTransport): Ride
   };
 
   const fail = (owner: RideImportOwner, result: RideImportResult | null): RideImportAttempt => {
-    publish({ status: "failed", owner, progress: null, result });
+    finish({ status: "failed", owner, progress: null, result });
     return "failed";
   };
 
@@ -129,8 +137,15 @@ export function createRideImportController(transport: RideImportTransport): Ride
     paths: readonly string[],
     currentAttempt: number,
   ): Promise<RideImportAttempt> => {
+    let validatedPaths: readonly string[];
     try {
-      const validatedPaths = validateImportPaths(paths);
+      validatedPaths = validateImportPaths(paths);
+    } catch {
+      // Alone, a non-ride drop keeps its own line; among other batches it adds to "set aside".
+      const alone = chain === null && held.length === 0;
+      return fail(owner, alone ? null : setAside(new Set(paths).size));
+    }
+    try {
       publish({
         status: "running",
         owner,
@@ -155,12 +170,7 @@ export function createRideImportController(transport: RideImportTransport): Ride
         return fail(owner, result);
       }
       importedFileCount += result.files.imported;
-      publish({
-        status: "succeeded",
-        owner,
-        progress: null,
-        result,
-      });
+      finish({ status: "succeeded", owner, progress: null, result });
       return "succeeded";
     } catch {
       return fail(owner, null);
@@ -182,7 +192,7 @@ export function createRideImportController(transport: RideImportTransport): Ride
       try {
         const paths = await transport.chooseImportFiles();
         if (paths.length === 0) {
-          publish(IDLE_STATE);
+          finish(IDLE_STATE);
           return thenImportHeld("cancelled");
         }
         return thenImportHeld(await execute(owner, paths, currentAttempt));
@@ -194,6 +204,56 @@ export function createRideImportController(transport: RideImportTransport): Ride
     holdPaths,
     importHeld,
   };
+}
+
+function setAside(count: number): RideImportResult {
+  return {
+    schemaVersion: 2,
+    files: { total: count, imported: 0, quarantined: count },
+    changes: {
+      rawFilesInserted: 0,
+      sourceRecordsInserted: 0,
+      sourceRecordsUpdated: 0,
+      relinkedSourceRecords: 0,
+    },
+    publication: { scope: "activities-and-streams", status: "retryable-failure" },
+  };
+}
+
+// The line for two batches in a row: an unknown result keeps the unconfirmed line, so it never
+// hides behind a later success. Otherwise counts add up, and coach access comes from the last
+// batch that succeeded.
+function combine(before: RideImportState, after: RideImportState): RideImportState {
+  if (before.status === "idle" || before.status === "running") return after;
+  if (after.status === "idle" || after.status === "running") return before;
+  if (before.result === null || after.result === null) {
+    return { status: "failed", owner: after.owner, progress: null, result: null };
+  }
+  const [left, right] = [before.result, after.result];
+  const succeeded = before.status === "succeeded" || after.status === "succeeded";
+  const result: RideImportResult = {
+    schemaVersion: 2,
+    files: {
+      total: left.files.total + right.files.total,
+      imported: left.files.imported + right.files.imported,
+      quarantined: left.files.quarantined + right.files.quarantined,
+    },
+    changes: {
+      rawFilesInserted: left.changes.rawFilesInserted + right.changes.rawFilesInserted,
+      sourceRecordsInserted:
+        left.changes.sourceRecordsInserted + right.changes.sourceRecordsInserted,
+      sourceRecordsUpdated: left.changes.sourceRecordsUpdated + right.changes.sourceRecordsUpdated,
+      relinkedSourceRecords:
+        left.changes.relinkedSourceRecords + right.changes.relinkedSourceRecords,
+    },
+    publication:
+      before.status === "succeeded" && after.status === "failed"
+        ? left.publication
+        : right.publication,
+  };
+  return succeeded
+    ? { status: "succeeded", owner: after.owner, progress: null, result }
+    : { status: "failed", owner: after.owner, progress: null, result };
 }
 
 function rideFileCount(count: number): string {

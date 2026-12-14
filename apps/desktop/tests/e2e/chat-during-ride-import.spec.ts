@@ -385,8 +385,32 @@ test("a ride dropped while another ride import runs is imported right after it",
   await slowRide.finishArriving();
 
   await expect(
-    settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
-    "the ride dropped during the first import is imported after it",
+    settings.getByText(
+      "1 ride file imported and 1 ride file set aside. The coach can use your rides.",
+    ),
+    "the ride dropped during the first import is imported after it, in the same line",
+  ).toBeVisible({ timeout: 30_000 });
+});
+
+test("a ride import that fails while another drop waits is shown with the next import", async ({
+  desktop,
+}) => {
+  const { page, firstRide, slowRide, brokenRide } = desktop;
+  const settings = page.getByRole("region", { name: "Settings" });
+
+  await expectOpenOnCoach(page);
+  await navigate(page, "Settings");
+  await dropRideFile(page, slowRide.path);
+  await expect(settings.getByText("Importing ride files…")).toBeVisible();
+  await dropRideFile(page, brokenRide);
+  await dropRideFile(page, firstRide);
+  await slowRide.finishArriving();
+
+  await expect(
+    settings.getByText(
+      "2 ride files imported and 1 ride file set aside. The coach can use your rides.",
+    ),
+    "one line shows the broken ride set aside and the rides imported before and after it",
   ).toBeVisible({ timeout: 30_000 });
 });
 
@@ -406,7 +430,9 @@ test("rides dropped around a non-ride file during an import are still imported",
   await slowRide.finishArriving();
 
   await expect(
-    settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
-    "the ride dropped after the non-ride file is imported",
+    settings.getByText(
+      "2 ride files imported and 2 ride files set aside. The coach can use your rides.",
+    ),
+    "the rides around the non-ride file are imported, and both other files are set aside",
   ).toBeVisible({ timeout: 30_000 });
 });
