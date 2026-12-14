@@ -24,6 +24,7 @@ const TOKEN = "a".repeat(43);
 const CHAT_FEED = new Set(["chat.watch", "chat.act"]);
 const DESKTOP_CHAT_OWNED = new Set([
   "chat",
+  "stopChat",
   "getCoachDecision",
   "answerCoachDecision",
   "skipCoachDecision",
