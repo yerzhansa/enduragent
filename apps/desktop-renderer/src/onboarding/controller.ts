@@ -235,7 +235,7 @@ export function createOnboardingController(
       intervalsSignIn,
       openRouter: openRouter.view(),
     });
-    if (!setupLocked() && !credentialMutationsBlocked()) void rideImports.importQueued();
+    if (!setupLocked("ride-import") && !credentialMutationsBlocked()) void rideImports.importHeld();
   };
 
   const clearProgressDetailTimer = (): void => {
@@ -794,11 +794,8 @@ export function createOnboardingController(
       !credentialMutationsBlocked() &&
       (options.ownsDroppedImportFiles?.() ?? true),
     importDroppedFiles(paths) {
-      if (setupLocked("ride-import") || credentialMutationsBlocked()) {
-        rideImports.queuePaths("onboarding", paths);
-      } else {
-        void rideImports.importPaths("onboarding", paths);
-      }
+      rideImports.holdPaths("onboarding", paths);
+      publish();
     },
     saveModelKey(): void {
       void saveModelKey();
