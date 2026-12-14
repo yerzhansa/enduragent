@@ -107,12 +107,16 @@ export function isPullRequestMergeRef(env: NodeJS.ProcessEnv = process.env): boo
   );
 }
 
-export function detectNativeScope(
+interface ScopeOptions {
+  readonly pullRequestMergeRef?: boolean;
+}
+
+function changedPaths(
   repository: string,
   base: string | undefined,
-  options?: { readonly pullRequestMergeRef?: boolean },
-): boolean {
-  if (base === undefined || !/^[a-f\d]{40}$/u.test(base) || /^0+$/u.test(base)) return true;
+  options?: ScopeOptions,
+): readonly string[] | undefined {
+  if (base === undefined || !/^[a-f\d]{40}$/u.test(base) || /^0+$/u.test(base)) return undefined;
   try {
     const comparisonBase =
       options?.pullRequestMergeRef === true &&
@@ -130,18 +134,38 @@ export function detectNativeScope(
       },
     )
       .split("\0")
-      .filter(Boolean)
-      .some(requiresNative);
+      .filter(Boolean);
   } catch {
-    return true;
+    return undefined;
   }
+}
+
+export function detectNativeScope(
+  repository: string,
+  base: string | undefined,
+  options?: ScopeOptions,
+): boolean {
+  return changedPaths(repository, base, options)?.some(requiresNative) ?? true;
+}
+
+export function detectTestScope(
+  repository: string,
+  base: string | undefined,
+  options?: ScopeOptions,
+): boolean {
+  if (options?.pullRequestMergeRef !== true) return true;
+  const paths = changedPaths(repository, base, options);
+  if (paths === undefined || paths.length === 0) return true;
+  return !paths.every((path) => path.startsWith("specs/"));
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const repository = resolve(import.meta.dirname, "../..");
-  const output = `native=${detectNativeScope(repository, process.env.BASE_SHA, {
-    pullRequestMergeRef: isPullRequestMergeRef(process.env),
-  })}\n`;
+  const base = process.env.BASE_SHA;
+  const options = { pullRequestMergeRef: isPullRequestMergeRef(process.env) };
+  const native = detectNativeScope(repository, base, options);
+  const tests = detectTestScope(repository, base, options);
+  const output = `native=${native}\ntests=${tests}\n`;
   if (process.env.GITHUB_OUTPUT !== undefined) appendFileSync(process.env.GITHUB_OUTPUT, output);
   process.stdout.write(output);
 }

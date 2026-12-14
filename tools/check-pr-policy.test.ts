@@ -675,15 +675,22 @@ describe("ci.yml policy-gate workflow wiring", () => {
     const script = gateStep?.run ?? "";
     expect(script.length).toBeGreaterThan(0);
 
-    const runShell = (eventName: string, policyGateResult: string) =>
+    const runShell = (
+      eventName: string,
+      policyGateResult: string,
+      scope: Readonly<Record<string, string>> = {},
+    ) =>
       spawnSync("sh", ["-eu", "-c", script], {
         encoding: "utf8",
         env: {
           PATH: process.env.PATH,
           EVENT_NAME: eventName,
           CHECK_RESULT: "success",
+          SCOPE_RESULT: "success",
+          TESTS_SCOPE: "true",
           TEST_LINUX_RESULT: "success",
           POLICY_GATE_RESULT: policyGateResult,
+          ...scope,
         },
       }).status;
 
@@ -694,5 +701,14 @@ describe("ci.yml policy-gate workflow wiring", () => {
     expect(runShell("workflow_dispatch", "skipped")).toBe(0);
     expect(runShell("push", "success")).toBe(0);
     expect(runShell("push", "failure")).toBe(1);
+
+    const gate = (scope: Readonly<Record<string, string>>) =>
+      runShell("pull_request", "success", scope);
+    expect(gate({ TESTS_SCOPE: "false", TEST_LINUX_RESULT: "skipped" })).toBe(0);
+    expect(gate({ TESTS_SCOPE: "false", TEST_LINUX_RESULT: "failure" })).toBe(1);
+    expect(gate({ TESTS_SCOPE: "true", TEST_LINUX_RESULT: "skipped" })).toBe(1);
+    expect(gate({ TESTS_SCOPE: "", TEST_LINUX_RESULT: "skipped" })).toBe(1);
+    expect(gate({ TESTS_SCOPE: "true", TEST_LINUX_RESULT: "failure" })).toBe(1);
+    expect(gate({ SCOPE_RESULT: "failure" })).toBe(1);
   });
 });
