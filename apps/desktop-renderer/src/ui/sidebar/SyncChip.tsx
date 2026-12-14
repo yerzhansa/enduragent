@@ -255,7 +255,7 @@ export function SyncChip(): ReactElement {
           </button>
         ) : action === null ? null : (
           <span
-            className="mt-px block whitespace-normal text-xs text-ink-3"
+            className="mt-px block whitespace-normal text-xs text-ink-2"
             data-sync-action=""
             aria-hidden="true"
           >

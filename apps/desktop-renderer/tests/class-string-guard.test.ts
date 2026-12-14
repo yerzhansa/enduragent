@@ -40,7 +40,6 @@ const BASELINE: readonly Usage[] = [
   { file: "ui/settings/styles.ts", className: "[&_a]:text-[13px]" },
   { file: "ui/settings/styles.ts", className: "[&_h2]:text-[15px]" },
   { file: "ui/settings/styles.ts", className: "h-[3px]" },
-  { file: "ui/settings/styles.ts", className: "text-[11px]" },
   { file: "ui/settings/styles.ts", className: "text-[12.5px]" },
   { file: "ui/settings/styles.ts", className: "text-[13.5px]" },
   { file: "ui/settings/styles.ts", className: "text-[13px]" },
