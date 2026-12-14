@@ -21,9 +21,8 @@ import { PLATFORM_COPY, platformCredentialRecoveryAction } from "../../platform-
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
 import { InlineConfirmation } from "@enduragent/ui";
+import { settingsStyles } from "./styles";
 
-const HEADING_CLASS =
-  "mx-1 mt-[26px] mb-2 text-[11px] font-normal tracking-[0.07em] text-ink-3 uppercase first:mt-0";
 const GROUP_CLASS = "rounded-xl border border-line bg-surface shadow-elev-1";
 const ROW_CLASS = "flex items-center gap-4 border-b border-line px-4 py-[13px] last:border-b-0";
 const ROW_TITLE_CLASS = "text-sm font-[560]";
@@ -285,7 +284,7 @@ export function TelegramSection(): ReactElement {
 
   return (
     <>
-      <h2 className={HEADING_CLASS}>{say("settings.telegram.title")}</h2>
+      <h2 className={settingsStyles.heading}>{say("settings.telegram.title")}</h2>
       <section className={GROUP_CLASS} aria-label="Telegram">
         <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-[15px]">
           <div>
@@ -606,7 +605,7 @@ export function TelegramSection(): ReactElement {
             >
               {telegram.pairing.code}
             </output>
-            <p className="col-start-1 m-0 text-[11.5px] text-ink-2">
+            <p className="col-start-1 m-0 text-xs text-ink-2">
               {say("settings.telegram.pairing.expires", {
                 time: format.date(new Date(telegram.pairing.expiresAt), {
                   hour: "numeric",

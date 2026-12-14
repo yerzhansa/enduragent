@@ -83,7 +83,7 @@ class StravaSync {
   });
 }
 
-test("the sidebar Sync label and Settings headings meet WCAG AA in light and dark", async ({
+test("the sidebar Sync label and every Settings heading meet WCAG AA in light and dark", async ({
   playwright,
 }) => {
   const scenario = await launch(playwright, async (backend) => {
@@ -98,10 +98,20 @@ test("the sidebar Sync label and Settings headings meet WCAG AA in light and dar
       expectReadable(`Sidebar Sync label in ${scheme}`, syncLabel),
     );
     await nav(page, "Settings").click();
-    const heading = page.locator(".settings-heading").first();
-    await inEachView(scenario, "settings", (scheme) =>
-      expectReadable(`Settings heading in ${scheme}`, heading),
-    );
+    const headings = page
+      .getByRole("region", { name: "Settings", exact: true })
+      .getByRole("heading", { level: 2 });
+    await expect(headings.getByText("Channels", { exact: true })).toBeVisible();
+    await inEachView(scenario, "settings", async (scheme) => {
+      for (const heading of await headings.all()) {
+        await heading.scrollIntoViewIfNeeded();
+        await expectReadable(
+          `Settings heading "${await heading.innerText()}" in ${scheme}`,
+          heading,
+        );
+      }
+      await headings.getByText("Channels", { exact: true }).scrollIntoViewIfNeeded();
+    });
   } finally {
     await close(scenario);
   }

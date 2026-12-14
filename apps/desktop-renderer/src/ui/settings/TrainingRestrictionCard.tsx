@@ -61,7 +61,7 @@ export function TrainingRestrictionCard(props: {
           </div>
           <div className="mt-3 grid gap-2.5 border-t border-line pt-3">
             <div className="flex items-start gap-2.5">
-              <span className="flex size-[18px] flex-none items-center justify-center rounded-full bg-brand/15 text-[10px] font-semibold text-brand">
+              <span className="flex size-[18px] flex-none items-center justify-center rounded-full bg-brand/15 text-xs font-semibold text-brand">
                 {format.number(1)}
               </span>
               <p className="m-0 text-[12.5px] leading-relaxed text-ink-2">
@@ -75,7 +75,7 @@ export function TrainingRestrictionCard(props: {
               </p>
             </div>
             <div className="flex items-start gap-2.5">
-              <span className="flex size-[18px] flex-none items-center justify-center rounded-full bg-brand/15 text-[10px] font-semibold text-brand">
+              <span className="flex size-[18px] flex-none items-center justify-center rounded-full bg-brand/15 text-xs font-semibold text-brand">
                 {format.number(2)}
               </span>
               <p className="m-0 text-[12.5px] leading-relaxed text-ink-2">
