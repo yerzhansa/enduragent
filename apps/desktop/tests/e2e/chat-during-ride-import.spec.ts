@@ -385,12 +385,14 @@ test("a ride dropped while another ride import runs is imported right after it",
   await slowRide.finishArriving();
 
   await expect(
-    settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
-    "the ride dropped during the first import is imported after it",
+    settings.getByText(
+      "1 ride file imported and 1 ride file set aside. The coach can use your rides.",
+    ),
+    "the ride dropped during the first import is imported after it, in the same line",
   ).toBeVisible({ timeout: 30_000 });
 });
 
-test("a ride import that fails while another drop waits is still shown after the next import", async ({
+test("a ride import that fails while another drop waits is shown with the next import", async ({
   desktop,
 }) => {
   const { page, firstRide, slowRide, brokenRide } = desktop;
@@ -405,10 +407,10 @@ test("a ride import that fails while another drop waits is still shown after the
   await slowRide.finishArriving();
 
   await expect(
-    settings.getByText("Import failed: 0 ride files imported and 1 ride file set aside", {
-      exact: false,
-    }),
-    "the failure of the broken ride stays on the screen after the next ride imports",
+    settings.getByText(
+      "2 ride files imported and 1 ride file set aside. The coach can use your rides.",
+    ),
+    "one line shows the broken ride set aside and the rides imported before and after it",
   ).toBeVisible({ timeout: 30_000 });
 });
 
@@ -428,7 +430,9 @@ test("rides dropped around a non-ride file during an import are still imported",
   await slowRide.finishArriving();
 
   await expect(
-    settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
-    "the ride dropped after the non-ride file is imported",
+    settings.getByText(
+      "2 ride files imported and 2 ride files set aside. The coach can use your rides.",
+    ),
+    "the rides around the non-ride file are imported, and both other files are set aside",
   ).toBeVisible({ timeout: 30_000 });
 });

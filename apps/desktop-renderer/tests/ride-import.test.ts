@@ -183,7 +183,13 @@ describe("ride import controller", () => {
 
     finish(result(1, 0));
     await first;
-    await vi.waitFor(() => expect(imports.state().status).toBe("failed"));
+    // The three drops ran back to back, so one line counts them all.
+    await vi.waitFor(() =>
+      expect(imports.state()).toMatchObject({
+        status: "succeeded",
+        result: { files: { total: 3, imported: 2, quarantined: 1 } },
+      }),
+    );
     expect(bridge.importFiles.mock.calls.map(([paths]) => paths)).toEqual([
       ["/synthetic/first.fit"],
       ["/synthetic/r1.fit"],
@@ -210,9 +216,12 @@ describe("ride import controller", () => {
     finish(result(1, 0));
     await first;
     await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(3));
-    // F-2: the non-ride drop failed while a ride waited, so its failure shows again at the end.
+    // F-2: the non-ride drop is counted as set aside in the line for all four drops.
     await vi.waitFor(() =>
-      expect(imports.state()).toMatchObject({ status: "failed", result: null }),
+      expect(imports.state()).toMatchObject({
+        status: "succeeded",
+        result: { files: { total: 4, imported: 3, quarantined: 1 } },
+      }),
     );
     expect(bridge.importFiles.mock.calls.map(([paths]) => paths)).toEqual([
       ["/synthetic/first.fit"],
@@ -234,7 +243,10 @@ describe("ride import controller", () => {
     await expect(imports.importHeld()).resolves.toBe("succeeded");
     await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(2));
     await vi.waitFor(() =>
-      expect(imports.state()).toMatchObject({ status: "failed", result: null }),
+      expect(imports.state()).toMatchObject({
+        status: "succeeded",
+        result: { files: { total: 3, imported: 2, quarantined: 1 } },
+      }),
     );
     expect(bridge.importFiles.mock.calls.map(([paths]) => paths)).toEqual([
       ["/synthetic/r1.fit"],

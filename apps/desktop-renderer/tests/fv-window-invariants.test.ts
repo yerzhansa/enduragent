@@ -2,7 +2,8 @@
 // I-R1 keepRows gives every shown row its own React key, in every frame.
 // I-R4 a key shown for one turn is never later shown for another turn.
 // I-R2 every batch of ride files that the controller accepts is imported exactly once.
-// I-R3 every failed batch is on the screen at some moment the window draws, or a later failure is.
+// I-R3 every batch's result is in the next status line the window draws: batches that run back to
+//      back add up in one line, and a batch whose result is unknown shows the unconfirmed line.
 import fc from "fast-check";
 import type {
   ChatState,
@@ -204,7 +205,11 @@ describe("fv: I-R1 on the real row path (F-1)", () => {
 });
 
 describe("fv: I-R2 and I-R3 held ride imports", () => {
-  const result = (imported: number): ImportFilesRpcResult => ({
+  type Answer = "imported" | "unavailable" | "nothing" | "error";
+  const result = (
+    imported: number,
+    publication: "available" | "retryable-failure" = "available",
+  ): ImportFilesRpcResult => ({
     schemaVersion: 2,
     files: { total: 1, imported, quarantined: 1 - imported },
     changes: {
@@ -213,8 +218,36 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
       sourceRecordsUpdated: 0,
       relinkedSourceRecords: 0,
     },
-    publication: { scope: "activities-and-streams", status: "available" },
+    publication: { scope: "activities-and-streams", status: publication },
   });
+  const answered = (given: Exclude<Answer, "error">): ImportFilesRpcResult =>
+    given === "nothing"
+      ? result(0)
+      : result(1, given === "imported" ? "available" : "retryable-failure");
+  // What the status line must say for batches that finished between two drawn lines.
+  const expectedLine = (batches: readonly Answer[]) => {
+    if (batches.includes("error")) return { status: "failed", result: null };
+    const imported = batches.filter((given) => given !== "nothing");
+    const last = imported.at(-1);
+    return last === undefined
+      ? { status: "failed", imported: 0, setAside: batches.length }
+      : {
+          status: "succeeded",
+          imported: imported.length,
+          setAside: batches.length - imported.length,
+          publication: last === "imported" ? "available" : "retryable-failure",
+        };
+  };
+  const shownLine = (state: RideImportState) => {
+    if (state.result === null) return { status: state.status, result: null };
+    const { files, publication } = state.result;
+    return {
+      status: state.status,
+      imported: files.imported,
+      setAside: files.quarantined,
+      ...(state.status === "succeeded" ? { publication: publication.status } : {}),
+    };
+  };
   type Step =
     | { readonly kind: "drop"; readonly via: "importPaths" | "holdPaths" }
     | { readonly kind: "choose" }
@@ -227,9 +260,9 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
     fc.constant({ kind: "choose" as const }),
     fc.constant({ kind: "drain" as const }),
   );
-  const answer = fc.constantFrom("imported" as const, "nothing" as const, "error" as const);
+  const answer = fc.constantFrom<Answer>("imported", "unavailable", "nothing", "error");
 
-  it("every accepted batch is imported once, and every failure is shown", async () => {
+  it("every accepted batch is imported once, and every batch's result is shown", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.scheduler(),
@@ -238,6 +271,9 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
         fc.boolean(),
         async (s, steps, answers, drainsOnEveryChange) => {
           const imported: string[] = [];
+          // What the window draws: the state between two outside events.
+          const drawn: RideImportState[] = [];
+          const finished: { readonly at: number; readonly given: Answer }[] = [];
           const imports = createRideImportController({
             chooseImportFiles: () => s.schedule(Promise.resolve([]), "chooser closed"),
             importFiles: (
@@ -247,16 +283,11 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
               const given = answers[imported.length] ?? "imported";
               imported.push(paths.join(","));
               return s.schedule(Promise.resolve(`import ${paths.join(",")}`)).then(() => {
+                finished.push({ at: drawn.length, given });
                 if (given === "error") throw new Error("offline");
-                return result(given === "imported" ? 1 : 0);
+                return answered(given);
               });
             },
-          });
-          // What the window draws: the state between two outside events.
-          const failures: RideImportState[] = [];
-          const drawn: RideImportState[] = [];
-          imports.subscribe((state) => {
-            if (state.status === "failed") failures.push(state);
           });
           // onboarding/controller.ts calls importHeld on every change it publishes.
           if (drainsOnEveryChange) imports.subscribe(() => void imports.importHeld());
@@ -296,43 +327,60 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
           // I-R2. Order is not promised: a drop while importHeld waits one microtask can go first.
           expect([...imported].sort()).toEqual([...accepted].sort());
           expect(imports.isBusy()).toBe(false);
-          // I-R3
-          for (const failure of failures) {
-            const after = drawn.slice(drawn.lastIndexOf(failure) + 1);
-            const shown =
-              drawn.includes(failure) || after.some(({ status }) => status === "failed");
-            expect({ shown, drawn: drawn.map(({ status }) => status) }).toMatchObject({
-              shown: true,
+          // I-R3: group each finished batch with the first result line drawn after it.
+          const lines = new Map<number, Answer[]>();
+          for (const { at, given } of finished) {
+            const line = drawn.findIndex(
+              (state, index) =>
+                index >= at && (state.status === "succeeded" || state.status === "failed"),
+            );
+            expect(line, "a finished batch's result is drawn").toBeGreaterThanOrEqual(0);
+            lines.set(line, [...(lines.get(line) ?? []), given]);
+          }
+          for (const [line, batches] of lines) {
+            expect({ batches, shown: shownLine(drawn[line]!) }).toEqual({
+              batches,
+              shown: expectedLine(batches),
             });
           }
+          // An unknown result never hides behind a later batch, and that batch's rides still import.
+          expect(imports.importedFileCount()).toBe(
+            finished.filter(({ given }) => given === "imported" || given === "unavailable").length,
+          );
         },
       ),
       { numRuns: Math.min(RUNS, 500) },
     );
   }, 300_000);
 
-  it("F-2: batch A fails while batch B is held; after B, A's failure is shown", async () => {
-    let failA: (error: Error) => void = () => undefined;
+  // F-2: A ends while B is held, then B imports. One line must show both results.
+  const afterHeld = async (
+    answerA: () => Promise<ImportFilesRpcResult>,
+    resultB: ImportFilesRpcResult,
+  ) => {
     const calls: string[] = [];
     const imports = createRideImportController({
       chooseImportFiles: async () => [],
       importFiles: (paths: readonly string[]) => {
         calls.push(paths.join(","));
-        if (calls.length === 1)
-          return new Promise((_resolve, reject) => {
-            failA = reject;
-          });
-        return Promise.resolve(result(1));
+        return calls.length === 1 ? answerA() : Promise.resolve(resultB);
       },
     });
-    const seen: string[] = [];
-    imports.subscribe((state) => seen.push(state.status));
+    const seen: RideImportState[] = [];
+    imports.subscribe((state) => seen.push(state));
     const a = imports.importPaths("resident", ["/synthetic/a.fit"]);
     imports.holdPaths("onboarding", ["/synthetic/b.fit"]);
-    failA(new Error("offline"));
     await a;
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(calls).toEqual(["/synthetic/a.fit", "/synthetic/b.fit"]);
+    return { imports, seen: seen.map((state) => state.status) };
+  };
+
+  it("F-2: A sets its ride aside and B imports but cannot reach the coach; the line says both", async () => {
+    const { imports, seen } = await afterHeld(
+      async () => result(0),
+      result(1, "retryable-failure"),
+    );
     expect(seen).toEqual([
       "idle",
       "running",
@@ -341,8 +389,23 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
       "running",
       "running",
       "succeeded",
-      "failed",
     ]);
+    expect(imports.state()).toMatchObject({
+      status: "succeeded",
+      result: {
+        files: { total: 2, imported: 1, quarantined: 1 },
+        publication: { status: "retryable-failure" },
+      },
+    });
+    expect(imports.importedFileCount()).toBe(1);
+  });
+
+  it("F-2: A's result is unknown and B imports; the unconfirmed line stays and B is imported", async () => {
+    const { imports, seen } = await afterHeld(
+      () => Promise.reject(new Error("offline")),
+      result(1),
+    );
+    expect(seen).toEqual(["idle", "running", "running", "failed", "running", "running", "failed"]);
     expect(imports.state()).toMatchObject({ status: "failed", result: null });
     expect(imports.importedFileCount()).toBe(1);
   });
