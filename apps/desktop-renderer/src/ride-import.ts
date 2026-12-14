@@ -69,6 +69,7 @@ export function createRideImportController(transport: RideImportTransport): Ride
   let attempt = 0;
   let importedFileCount = 0;
   const held: { readonly owner: RideImportOwner; readonly paths: readonly string[] }[] = [];
+  let hiddenFailure: RideImportState | null = null;
   const listeners = new Set<(state: RideImportState) => void>();
 
   const publish = (next: RideImportState): void => {
@@ -102,7 +103,14 @@ export function createRideImportController(transport: RideImportTransport): Ride
     return importPaths(next.owner, next.paths);
   };
 
+  // A held batch starts right after the batch before it ends. If that batch failed, show its
+  // failure again once the held batches are done, so that the athlete sees it.
   const thenImportHeld = (outcome: RideImportAttempt): RideImportAttempt => {
+    if (outcome === "failed") hiddenFailure = held.length > 0 ? state : null;
+    else if (held.length === 0 && hiddenFailure !== null) {
+      publish(hiddenFailure);
+      hiddenFailure = null;
+    }
     void importHeld();
     return outcome;
   };

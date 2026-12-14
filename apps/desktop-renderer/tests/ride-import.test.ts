@@ -210,7 +210,10 @@ describe("ride import controller", () => {
     finish(result(1, 0));
     await first;
     await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(3));
-    await vi.waitFor(() => expect(imports.state().status).toBe("succeeded"));
+    // F-2: the non-ride drop failed while a ride waited, so its failure shows again at the end.
+    await vi.waitFor(() =>
+      expect(imports.state()).toMatchObject({ status: "failed", result: null }),
+    );
     expect(bridge.importFiles.mock.calls.map(([paths]) => paths)).toEqual([
       ["/synthetic/first.fit"],
       ["/synthetic/r1.fit"],
@@ -230,7 +233,9 @@ describe("ride import controller", () => {
 
     await expect(imports.importHeld()).resolves.toBe("succeeded");
     await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(2));
-    await vi.waitFor(() => expect(imports.state().status).toBe("succeeded"));
+    await vi.waitFor(() =>
+      expect(imports.state()).toMatchObject({ status: "failed", result: null }),
+    );
     expect(bridge.importFiles.mock.calls.map(([paths]) => paths)).toEqual([
       ["/synthetic/r1.fit"],
       ["/synthetic/r2.tcx"],

@@ -13,7 +13,7 @@ import {
   type StoppedReply,
   type WorkoutCardView,
 } from "@enduragent/coach-contract";
-import type { ChatQueueRecord } from "@enduragent/core";
+import { createConversationStore, type ChatQueueRecord } from "@enduragent/core";
 import { ConversationCompactionScheduler } from "@enduragent/engine";
 import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
@@ -191,7 +191,9 @@ export function withShortDecided({ changes, ...list }: ListPlansResult): ListPla
   return { ...list, changes: waiting, decided };
 }
 
-export async function desktopChatPorts(path = ":memory:") {
+// With `dataDir`, the queue is the real queue file in that folder, and `close` keeps the folder,
+// so a test can open the same SQLite `path` and folder again as after a crash.
+export async function desktopChatPorts(path = ":memory:", dataDir?: string) {
   const store = openSqliteStorage(path);
   await runMigrations(store, MIGRATIONS);
   const timeline = createCoachTimelineRepository(store);
@@ -226,13 +228,22 @@ export async function desktopChatPorts(path = ":memory:") {
   const unused = () => {
     throw new Error("This test does not use this port.");
   };
+  const chatStore =
+    dataDir === undefined
+      ? {
+          readChatQueue: () => now.queue,
+          updateChatQueue: (
+            _chatId: string,
+            change: (record: ChatQueueRecord) => ChatQueueRecord,
+          ) => {
+            now.queue = change(now.queue);
+          },
+        }
+      : createConversationStore(dataDir, 0, {
+          terminalTurnIds: () => conversation.terminalTurnIdSet(),
+        });
   const bundle = {
-    chatStore: {
-      readChatQueue: () => now.queue,
-      updateChatQueue: (_chatId: string, change: (record: ChatQueueRecord) => ChatQueueRecord) => {
-        now.queue = change(now.queue);
-      },
-    },
+    chatStore,
     engine: {},
     spendMeter: { getSpendSummary: async () => now.spend },
   } as unknown as RuntimeBundle;
@@ -264,10 +275,10 @@ export async function desktopChatPorts(path = ":memory:") {
   };
   const workouts: ChatWorkouts = { view: async () => now.workout };
   const failures: unknown[] = [];
-  const dataDir = mkdtempSync(join(tmpdir(), "desktop-chat-"));
+  const folder = dataDir ?? mkdtempSync(join(tmpdir(), "desktop-chat-"));
   return {
     now,
-    dataDir,
+    dataDir: folder,
     store,
     ports,
     replies,
@@ -300,7 +311,7 @@ export async function desktopChatPorts(path = ":memory:") {
     },
     async close() {
       await store.close();
-      rmSync(dataDir, { recursive: true, force: true });
+      if (dataDir === undefined) rmSync(folder, { recursive: true, force: true });
     },
   };
 }
