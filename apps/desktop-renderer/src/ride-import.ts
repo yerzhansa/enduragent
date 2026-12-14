@@ -36,7 +36,7 @@ export type RideImportState =
       readonly result: RideImportResult | null;
     };
 
-export type RideImportAttempt = "busy" | "cancelled" | "failed" | "succeeded";
+export type RideImportAttempt = "busy" | "cancelled" | "failed" | "held" | "succeeded";
 
 export interface RideImportTransport {
   chooseImportFiles(): Promise<readonly string[]>;
@@ -53,6 +53,8 @@ export interface RideImportController {
   subscribe(listener: (state: RideImportState) => void): () => void;
   chooseAndImport(owner: RideImportOwner): Promise<RideImportAttempt>;
   importPaths(owner: RideImportOwner, paths: readonly string[]): Promise<RideImportAttempt>;
+  holdPaths(owner: RideImportOwner, paths: readonly string[]): void;
+  importHeld(): Promise<RideImportAttempt>;
 }
 
 const IDLE_STATE: RideImportState = {
@@ -66,6 +68,7 @@ export function createRideImportController(transport: RideImportTransport): Ride
   let state = IDLE_STATE;
   let attempt = 0;
   let importedFileCount = 0;
+  const held: { readonly owner: RideImportOwner; readonly paths: readonly string[] }[] = [];
   const listeners = new Set<(state: RideImportState) => void>();
 
   const publish = (next: RideImportState): void => {
@@ -84,6 +87,36 @@ export function createRideImportController(transport: RideImportTransport): Ride
       result: null,
     });
     return currentAttempt;
+  };
+
+  const holdPaths = (owner: RideImportOwner, paths: readonly string[]): void => {
+    held.push({ owner, paths: [...new Set(paths)] });
+  };
+
+  const importHeld = async (): Promise<RideImportAttempt> => {
+    await Promise.resolve();
+    const next = held[0];
+    if (next === undefined) return "cancelled";
+    if (state.status === "running") return "held";
+    held.shift();
+    return importPaths(next.owner, next.paths);
+  };
+
+  const thenImportHeld = (outcome: RideImportAttempt): RideImportAttempt => {
+    void importHeld();
+    return outcome;
+  };
+
+  const importPaths = async (
+    owner: RideImportOwner,
+    paths: readonly string[],
+  ): Promise<RideImportAttempt> => {
+    const currentAttempt = begin(owner, "importing");
+    if (currentAttempt === null) {
+      holdPaths(owner, paths);
+      return "held";
+    }
+    return thenImportHeld(await execute(owner, paths, currentAttempt));
   };
 
   const fail = (owner: RideImportOwner, result: RideImportResult | null): RideImportAttempt => {
@@ -150,18 +183,16 @@ export function createRideImportController(transport: RideImportTransport): Ride
         const paths = await transport.chooseImportFiles();
         if (paths.length === 0) {
           publish(IDLE_STATE);
-          return "cancelled";
+          return thenImportHeld("cancelled");
         }
-        return execute(owner, paths, currentAttempt);
+        return thenImportHeld(await execute(owner, paths, currentAttempt));
       } catch {
-        return fail(owner, null);
+        return thenImportHeld(fail(owner, null));
       }
     },
-    async importPaths(owner, paths) {
-      const currentAttempt = begin(owner, "importing");
-      if (currentAttempt === null) return "busy";
-      return execute(owner, paths, currentAttempt);
-    },
+    importPaths,
+    holdPaths,
+    importHeld,
   };
 }
 

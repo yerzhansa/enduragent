@@ -110,13 +110,173 @@ describe("ride import controller", () => {
     const first = imports.importPaths("resident", ["/synthetic/first.fit"]);
     await expect(imports.chooseAndImport("resident")).resolves.toBe("busy");
     await expect(imports.importPaths("onboarding", ["/synthetic/dropped.fit"])).resolves.toBe(
-      "busy",
+      "held",
     );
 
     expect(bridge.chooseImportFiles).not.toHaveBeenCalled();
     expect(bridge.importFiles).toHaveBeenCalledOnce();
     finish(result(1, 0));
     await expect(first).resolves.toBe("succeeded");
+  });
+
+  it("imports each drop made during a running import as its own batch, in order", async () => {
+    const pending: ((value: ImportFilesRpcResult) => void)[] = [];
+    const bridge = transport({
+      importFiles: vi.fn<RideImportTransport["importFiles"]>(
+        () => new Promise<ImportFilesRpcResult>((resolve) => pending.push(resolve)),
+      ),
+    });
+    const imports = createRideImportController(bridge);
+    const states: RideImportState["status"][] = [];
+    imports.subscribe((state) => states.push(state.status));
+
+    const first = imports.importPaths("resident", ["/synthetic/first.fit"]);
+    await expect(imports.importPaths("onboarding", ["/synthetic/second.fit"])).resolves.toBe(
+      "held",
+    );
+    await expect(
+      imports.importPaths("onboarding", ["/synthetic/third.gpx", "/synthetic/third.gpx"]),
+    ).resolves.toBe("held");
+    expect(bridge.importFiles).toHaveBeenCalledOnce();
+
+    pending[0]?.(result(1, 0));
+    await expect(first).resolves.toBe("succeeded");
+    await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(2));
+    expect(bridge.importFiles.mock.calls[1]?.[0]).toEqual(["/synthetic/second.fit"]);
+    expect(imports.state()).toMatchObject({ status: "running", owner: "onboarding" });
+
+    pending[1]?.(result(1, 0));
+    await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(3));
+    expect(bridge.importFiles.mock.calls[2]?.[0]).toEqual(["/synthetic/third.gpx"]);
+
+    pending[2]?.(result(1, 0));
+    await vi.waitFor(() => expect(imports.state().status).toBe("succeeded"));
+    expect(imports.importedFileCount()).toBe(3);
+    expect(states).toEqual([
+      "idle",
+      "running",
+      "running",
+      "succeeded",
+      "running",
+      "running",
+      "succeeded",
+      "running",
+      "running",
+      "succeeded",
+    ]);
+  });
+
+  it("imports a held ride even when a non-ride file is dropped later in a separate drop", async () => {
+    let finish!: (value: ImportFilesRpcResult) => void;
+    const bridge = transport();
+    bridge.importFiles.mockImplementationOnce(
+      () =>
+        new Promise<ImportFilesRpcResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const imports = createRideImportController(bridge);
+
+    const first = imports.importPaths("resident", ["/synthetic/first.fit"]);
+    await expect(imports.importPaths("resident", ["/synthetic/r1.fit"])).resolves.toBe("held");
+    await expect(imports.importPaths("resident", ["/synthetic/notes.pdf"])).resolves.toBe("held");
+
+    finish(result(1, 0));
+    await first;
+    await vi.waitFor(() => expect(imports.state().status).toBe("failed"));
+    expect(bridge.importFiles.mock.calls.map(([paths]) => paths)).toEqual([
+      ["/synthetic/first.fit"],
+      ["/synthetic/r1.fit"],
+    ]);
+    expect(imports.importedFileCount()).toBe(2);
+  });
+
+  it("imports both rides around a non-ride drop held during an import", async () => {
+    let finish!: (value: ImportFilesRpcResult) => void;
+    const bridge = transport();
+    bridge.importFiles.mockImplementationOnce(
+      () =>
+        new Promise<ImportFilesRpcResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const imports = createRideImportController(bridge);
+
+    const first = imports.importPaths("resident", ["/synthetic/first.fit"]);
+    await imports.importPaths("resident", ["/synthetic/r1.fit"]);
+    await imports.importPaths("resident", ["/synthetic/notes.pdf"]);
+    await imports.importPaths("resident", ["/synthetic/r2.gpx"]);
+
+    finish(result(1, 0));
+    await first;
+    await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(imports.state().status).toBe("succeeded"));
+    expect(bridge.importFiles.mock.calls.map(([paths]) => paths)).toEqual([
+      ["/synthetic/first.fit"],
+      ["/synthetic/r1.fit"],
+      ["/synthetic/r2.gpx"],
+    ]);
+    expect(imports.importedFileCount()).toBe(3);
+  });
+
+  it("releases rides held around a non-ride drop while setup is busy", async () => {
+    const bridge = transport();
+    const imports = createRideImportController(bridge);
+
+    imports.holdPaths("onboarding", ["/synthetic/r1.fit"]);
+    imports.holdPaths("onboarding", ["/synthetic/notes.pdf"]);
+    imports.holdPaths("onboarding", ["/synthetic/r2.tcx"]);
+    expect(bridge.importFiles).not.toHaveBeenCalled();
+
+    await expect(imports.importHeld()).resolves.toBe("succeeded");
+    await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(imports.state().status).toBe("succeeded"));
+    expect(bridge.importFiles.mock.calls.map(([paths]) => paths)).toEqual([
+      ["/synthetic/r1.fit"],
+      ["/synthetic/r2.tcx"],
+    ]);
+    expect(imports.importedFileCount()).toBe(2);
+  });
+
+  it("lets every listener see a finished import before a release starts the held one", async () => {
+    let finish!: (value: ImportFilesRpcResult) => void;
+    const bridge = transport({
+      importFiles: vi.fn<RideImportTransport["importFiles"]>(
+        () =>
+          new Promise<ImportFilesRpcResult>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    });
+    const imports = createRideImportController(bridge);
+    imports.subscribe((state) => {
+      if (state.status === "succeeded") void imports.importHeld();
+    });
+    const seen: RideImportState["status"][] = [];
+    imports.subscribe((state) => seen.push(state.status));
+
+    const first = imports.importPaths("resident", ["/synthetic/first.fit"]);
+    imports.holdPaths("onboarding", ["/synthetic/held.fit"]);
+    finish(result(1, 0));
+    await first;
+
+    await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(2));
+    expect(seen).toEqual(["idle", "running", "running", "succeeded", "running", "running"]);
+  });
+
+  it("holds rides while setup is busy until they are released", async () => {
+    const bridge = transport();
+    const imports = createRideImportController(bridge);
+
+    imports.holdPaths("onboarding", ["/synthetic/held.fit"]);
+    expect(bridge.importFiles).not.toHaveBeenCalled();
+    expect(imports.state().status).toBe("idle");
+
+    await expect(imports.importHeld()).resolves.toBe("succeeded");
+    expect(bridge.importFiles).toHaveBeenCalledOnce();
+    expect(bridge.importFiles.mock.calls[0]?.[0]).toEqual(["/synthetic/held.fit"]);
+    await expect(imports.importHeld()).resolves.toBe("cancelled");
+    expect(bridge.importFiles).toHaveBeenCalledOnce();
   });
 
   it("uses returned partial and zero-import counts, retaining prior success without stale state", async () => {

@@ -163,6 +163,8 @@ interface Desktop {
   readonly page: Page;
   readonly firstRide: string;
   readonly slowRide: SlowRideFile;
+  readonly brokenRide: string;
+  readonly notes: string;
 }
 
 const test = base.extend<{ desktop: Desktop }>({
@@ -178,6 +180,10 @@ const test = base.extend<{ desktop: Desktop }>({
     const firstRide = join(rides, "first-ride.gpx");
     await copyFile(join(FIXTURES, "fallback-cycling.gpx"), firstRide);
     const slowRide = await slowRideFile(rides);
+    const brokenRide = join(rides, "broken-ride.gpx");
+    await writeFile(brokenRide, "not a ride");
+    const notes = join(rides, "notes.txt");
+    await writeFile(notes, "synthetic chat attachment");
     const provider = new StubModelProvider();
     const providerUrl = await provider.start();
     await writeFile(
@@ -225,7 +231,7 @@ const test = base.extend<{ desktop: Desktop }>({
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       stopScreencast = await recordScreencast(page.context(), page, { testInfo });
-      await use({ page, firstRide, slowRide });
+      await use({ page, firstRide, slowRide, brokenRide, notes });
     } finally {
       await slowRide.finishArriving().catch(() => undefined);
       await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
@@ -247,16 +253,47 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function dropRideFile(page: Page, path: string): Promise<void> {
-  const session = await page.context().newCDPSession(page);
-  const data = { items: [], files: [path], dragOperationsMask: 1 };
-  try {
-    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
-      await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
+type DragEvents = { readonly dragenter: number; readonly drop: number };
+
+async function dragEventsSeen(page: Page): Promise<DragEvents> {
+  return page.evaluate(() => {
+    const probe = window as unknown as { rideDragEvents?: { dragenter: number; drop: number } };
+    if (probe.rideDragEvents === undefined) {
+      const seen = { dragenter: 0, drop: 0 };
+      probe.rideDragEvents = seen;
+      window.addEventListener("dragenter", () => (seen.dragenter += 1), true);
+      window.addEventListener("drop", () => (seen.drop += 1), true);
     }
-  } finally {
-    await session.detach();
+    return { ...probe.rideDragEvents };
+  });
+}
+
+async function dropRideFile(page: Page, path: string): Promise<void> {
+  const before = await dragEventsSeen(page);
+  for (const attempt of [1, 2]) {
+    const session = await page.context().newCDPSession(page);
+    const data = { items: [], files: [path], dragOperationsMask: 1 };
+    try {
+      for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+        await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
+      }
+    } finally {
+      await session.detach();
+    }
+    const delivered = await expect
+      .poll(async () => (await dragEventsSeen(page)).drop, { timeout: 5_000 })
+      .toBeGreaterThan(before.drop)
+      .then(
+        () => true,
+        () => false,
+      );
+    if (delivered) return;
+    const seen = await dragEventsSeen(page);
+    const note = `attempt ${attempt}: dragenter ${seen.dragenter - before.dragenter}, drop 0`;
+    test.info().annotations.push({ type: "synthetic drop lost", description: note });
+    console.warn(`synthetic drop lost (${note})`);
   }
+  throw new Error("the page never received the dropped ride");
 }
 
 async function navigate(page: Page, name: "Coach" | "Settings") {
@@ -332,4 +369,44 @@ test("the coach keeps answering while a long ride import reads its files", async
   ).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1_500);
   await shot("04-import-finished");
+});
+
+test("a ride dropped while another ride import runs is imported right after it", async ({
+  desktop,
+}) => {
+  const { page, slowRide, brokenRide } = desktop;
+  const settings = page.getByRole("region", { name: "Settings" });
+
+  await expectOpenOnCoach(page);
+  await navigate(page, "Settings");
+  await dropRideFile(page, slowRide.path);
+  await expect(settings.getByText("Importing ride files…")).toBeVisible();
+  await dropRideFile(page, brokenRide);
+  await slowRide.finishArriving();
+
+  await expect(
+    settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
+    "the ride dropped during the first import is imported after it",
+  ).toBeVisible({ timeout: 30_000 });
+});
+
+test("rides dropped around a non-ride file during an import are still imported", async ({
+  desktop,
+}) => {
+  const { page, firstRide, slowRide, brokenRide, notes } = desktop;
+  const settings = page.getByRole("region", { name: "Settings" });
+
+  await expectOpenOnCoach(page);
+  await navigate(page, "Settings");
+  await dropRideFile(page, slowRide.path);
+  await expect(settings.getByText("Importing ride files…")).toBeVisible();
+  await dropRideFile(page, firstRide);
+  await dropRideFile(page, notes);
+  await dropRideFile(page, brokenRide);
+  await slowRide.finishArriving();
+
+  await expect(
+    settings.getByText("0 ride files imported and 1 ride file set aside", { exact: false }),
+    "the ride dropped after the non-ride file is imported",
+  ).toBeVisible({ timeout: 30_000 });
 });
