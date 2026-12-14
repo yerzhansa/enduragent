@@ -82,7 +82,7 @@ async function openApp(path: string, dataDir: string, oracle: Oracle) {
     if (done !== null) await sender.enginePort.turnStored(done.turnId);
     return queue.reconcileChatQueue(CHAT);
   };
-  const engine = h.ports.bundle().engine as Record<string, unknown>;
+  const engine = h.ports.bundle().engine as unknown as Record<string, unknown>;
   engine.getChatQueue = snapshot;
   // chat-queue-runner.ts `runClaimed`, with the agent's turn record in between
   engine.resumeChatQueue = async (_request: unknown, onEvent: (event: TurnEvent) => void) => {

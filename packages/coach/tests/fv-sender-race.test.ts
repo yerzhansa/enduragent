@@ -63,7 +63,7 @@ describe("fv: the sender never loses an accepted message", () => {
         s.schedule(Promise.resolve("wake")).then(() => sender.wake());
         for (const sid of sent) {
           s.schedule(Promise.resolve(`send ${sid}`)).then(() => {
-            results.push(act({ action: send(sid) }));
+            results.push(act({ chatId: "desktop", actionId: sid, action: send(sid) }));
           });
         }
         await s.waitFor(
