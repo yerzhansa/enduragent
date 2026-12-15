@@ -147,6 +147,33 @@ describe("a new ride on a day that already has a Plan ride", () => {
     expect(shown.sameDay?.choice).toBe("alongside");
   });
 
+  it("marks each Plan ride by the workout on its own day", async () => {
+    const days = ["1998-03-04", "1998-03-05", "1998-03-06", "1998-03-07", "1998-03-08"];
+    const planRides = [];
+    for (const date of days) {
+      const found = await plan.rideOn(date).catch(() => undefined);
+      if (found !== undefined) planRides.push({ date, ...found });
+    }
+    const [first, second] = planRides;
+    if (first === undefined || second === undefined) throw new Error("Expected two Plan rides");
+    await chat.reply("turn-1", [
+      ride({ date: first.date, name: "First new" }),
+      ride({ date: second.date, name: "Second new" }),
+    ]);
+    await send("replace");
+
+    const { custom_workouts } = createCustomWorkouts({
+      dataDir: chat.h.dataDir,
+      calendar: chat.calendar.client,
+    });
+    const read = await custom_workouts({ action: "read", oldest: first.date, newest: second.date });
+    if (read.status !== "read") throw new Error(`Expected the custom workouts: ${read.status}`);
+    expect(read.workouts.map(({ facts, replaces }) => [facts.date, replaces])).toEqual([
+      [first.date, { planWorkoutId: first.id, name: first.name }],
+      [second.date, { planWorkoutId: second.id, name: second.name }],
+    ]);
+  });
+
   it("marks the Plan ride when the card posts while the second ride is being written", async () => {
     await chat.reply("turn-1", [
       ride({ date: "1998-03-07", name: "First ride" }),

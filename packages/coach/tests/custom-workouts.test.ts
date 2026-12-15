@@ -174,6 +174,32 @@ describe("custom workouts in the coach process", () => {
       expect(plan.planEvents()).toEqual(planEvents);
     });
 
+    it("keeps the other workout's Replaced mark and its changed version", async () => {
+      await plan.activate();
+      chat.h.now.plan = await plan.list();
+      const planRide = await plan.rideOn(DAY);
+      await chat.reply("turn-1", [
+        ride({ date: DAY, name: "Replaces the Plan ride" }),
+        ride({ date: "1998-03-07", name: "Removed later" }),
+      ]);
+      const { setId, revision } = await chat.view();
+      await chat
+        .card()
+        .press({ kind: "workout", setId, revision, press: "send", sameDay: "replace" });
+      await chat.settled();
+      const [kept, removed] = await read();
+      if (kept === undefined || removed === undefined) throw new Error("Expected two workouts");
+      expect(kept.replaces).toEqual({ planWorkoutId: planRide.id, name: planRide.name });
+      chat.calendar.edit(kept.eventId, { movingTime: 40 * 60, description: "- 40m 120w" });
+      const changed = (await read())[0];
+      expect(changed?.changed).not.toBeNull();
+
+      expect(await call({ action: "remove", eventId: removed.eventId })).toEqual({
+        status: "removed",
+      });
+      expect(await read()).toEqual([changed]);
+    });
+
     it("refuses a Plan workout and a workout that is gone", async () => {
       await plan.activate();
       const [planEvent] = plan.planEvents();
