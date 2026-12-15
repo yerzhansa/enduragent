@@ -1963,6 +1963,33 @@
         "todayMain": "Vandaag · {{main}}",
         "undo": "Ongedaan maken",
         "was": "Was {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "De coach vragen",
+        "askDraft": "Over mijn eigen training “{{name}}” op {{date}}:",
+        "cancel": "Annuleren",
+        "changedLead": "Gewijzigd in intervals.icu.",
+        "changedNow": "Hij duurt nu {{duration}}.",
+        "customBadge": "Eigen",
+        "keep": "{{duration}} houden",
+        "keepFailed": "Kon deze versie niet houden, dus er is niets veranderd.",
+        "keeping": "Bezig met opslaan…",
+        "kept": "Je versie van {{duration}} uit intervals.icu is behouden.",
+        "kind": "Eigen training",
+        "loadFailed": "Eigen trainingen uit intervals.icu konden niet worden geladen.",
+        "madeInCoach": "Gemaakt door de coach",
+        "notOnIntervals": "Niet op intervals.icu",
+        "remove": "Verwijderen…",
+        "removeConfirm": "Verwijderen",
+        "removeFailed": "Kon het niet van intervals.icu verwijderen. Probeer het opnieuw.",
+        "removeQuestion": "Deze training van intervals.icu verwijderen? Je trainingsschema verandert niet.",
+        "removing": "Bezig met verwijderen…",
+        "replacedBy": "Vervangen door {{name}}",
+        "restore": "{{duration}} herstellen",
+        "restored": "Hersteld naar {{duration}} op intervals.icu.",
+        "restoreFailed": "Kon intervals.icu niet bereiken, dus er is niets veranderd.",
+        "restoring": "Bezig met herstellen…",
+        "weekTotal": "Eigen {{duration}}"
       }
     },
     "view": {
@@ -3398,7 +3425,20 @@
       "workoutsTitle": "{{number}} trainingen, {{dates}}",
       "zone": "Zone {{zone}}",
       "zoneRamp": "Zone {{from}} → {{to}}",
-      "zoneRange": "Zone {{low}}–{{high}}"
+      "zoneRange": "Zone {{low}}–{{high}}",
+      "openCalendar": "Kalender openen",
+      "sameDay": {
+        "addAlongside": "Ernaast toevoegen",
+        "addAlongsideHelp": "Beide ritten blijven in je kalender.",
+        "notConnectedStays": "intervals.icu is niet verbonden, dus {{name}} blijft in je trainingsschema.",
+        "planHas": "Je trainingsschema heeft die dag {{rides}}.",
+        "refusedStays": "intervals.icu weigerde deze dag, dus {{name}} blijft in je trainingsschema.",
+        "replaceAndSend": "Vervangen en versturen",
+        "replacePlanRide": "{{name}} vervangen",
+        "replacePlanRideHelp": "De rit uit het trainingsschema wordt gemarkeerd als Vervangen, niet verwijderd.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "Kon intervals.icu niet bereiken, dus {{name}} blijft in je trainingsschema."
+      }
     },
     "wrongVersion": "De chat kon niet starten. Sluit {{product}} af en open het opnieuw."
   },

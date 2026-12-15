@@ -2067,6 +2067,33 @@
         "todayMain": "Dzisiaj · {{main}}",
         "undo": "Cofnij",
         "was": "Było: {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "Zapytaj trenera",
+        "askDraft": "O moim własnym treningu „{{name}}” z {{date}}:",
+        "cancel": "Anuluj",
+        "changedLead": "Zmieniony w intervals.icu.",
+        "changedNow": "Teraz trwa {{duration}}.",
+        "customBadge": "Własny",
+        "keep": "Zachowaj {{duration}}",
+        "keepFailed": "Nie udało się zachować tej wersji, więc nic się nie zmieniło.",
+        "keeping": "Zachowywanie…",
+        "kept": "Zachowano twoją wersję {{duration}} z intervals.icu.",
+        "kind": "Własny trening",
+        "loadFailed": "Nie udało się wczytać własnych treningów z intervals.icu.",
+        "madeInCoach": "Utworzony przez trenera",
+        "notOnIntervals": "Nie ma w intervals.icu",
+        "remove": "Usuń…",
+        "removeConfirm": "Usuń",
+        "removeFailed": "Nie udało się usunąć go z intervals.icu. Spróbuj ponownie.",
+        "removeQuestion": "Usunąć ten trening z intervals.icu? Twój plan się nie zmieni.",
+        "removing": "Usuwanie…",
+        "replacedBy": "Zastąpiony przez: {{name}}",
+        "restore": "Przywróć {{duration}}",
+        "restored": "Przywrócono {{duration}} w intervals.icu.",
+        "restoreFailed": "Nie udało się połączyć z intervals.icu, więc nic się nie zmieniło.",
+        "restoring": "Przywracanie…",
+        "weekTotal": "Własne {{duration}}"
       }
     },
     "view": {
@@ -3586,7 +3613,20 @@
       "workoutsTitle": "Treningi ({{number}}), {{dates}}",
       "zone": "Strefa {{zone}}",
       "zoneRamp": "Strefa {{from}} → {{to}}",
-      "zoneRange": "Strefa {{low}}–{{high}}"
+      "zoneRange": "Strefa {{low}}–{{high}}",
+      "openCalendar": "Otwórz kalendarz",
+      "sameDay": {
+        "addAlongside": "Dodaj obok",
+        "addAlongsideHelp": "Oba przejazdy zostają w kalendarzu.",
+        "notConnectedStays": "intervals.icu nie jest połączony, więc {{name}} zostaje w planie.",
+        "planHas": "Twój plan ma tego dnia: {{rides}}.",
+        "refusedStays": "intervals.icu odrzucił ten dzień, więc {{name}} zostaje w planie.",
+        "replaceAndSend": "Zastąp i wyślij",
+        "replacePlanRide": "Zastąp: {{name}}",
+        "replacePlanRideHelp": "Przejazd z planu zostaje oznaczony jako Zastąpiony, a nie usunięty.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "Nie udało się połączyć z intervals.icu, więc {{name}} zostaje w planie."
+      }
     },
     "wrongVersion": "Nie udało się uruchomić czatu. Zamknij {{product}} i otwórz ponownie."
   },
