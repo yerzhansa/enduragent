@@ -47,6 +47,9 @@ D-001 to D-012 are from ADR-0098. *(Assumed)* marks a default that the maintaine
 | D-013 | The out-of-credits surface (B3) is a notice in Chat's single notice place, with **Buy credits** and **Choose another AI**. It is not a separate card in the conversation. *(Assumed)* | FR-043. |
 | D-014 | Connecting another AI clears the Free Coach key only after the new AI connects. A canceled or failed switch keeps Free Coach. *(Assumed)* | FR-065. |
 | D-015 | Desktop resets the "low" and "out of credits" event markers only when a sign-in returns a new grant (`granted`). A rotation keeps them. *(Assumed)* | FR-046. |
+| D-016 | The Buy credits message is one sentence: "Credit packs aren't ready yet, so connect your own AI to keep coaching." This differs from ADR-0098's two-sentence text. The maintainer's UI copy rule allows two sentences only for destructive or safety-critical confirmations. | FR-052. |
+| D-017 | This spec changes the notice order of spec 004 FR-026, which says that nothing else uses the notice place. Free Coach adds three notices to that order. | FR-047. |
+| D-018 | A `noCredits` answer keeps Free Coach as the selected AI with no key, in the out-of-credits state. Messages wait until the athlete picks another AI or signs in again. *(Assumed)* | FR-013. |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -209,19 +212,20 @@ Athletes who use OpenRouter, ChatGPT, Claude Code or an API key keep their setup
 
 Each rule below is *(Assumed)* unless it names a decision or a behavior.
 
-- **Browser does not open:** Desktop shows the sign-in link with **Copy link** and **Cancel**, as the loopback sign-in does today.
+- **Browser does not open:** the sign-in stops, as the OpenRouter sign-in does today. Desktop shows that sign-in was not finished in the browser, and the athlete can try again.
 - **Two clicks on Continue with Google:** only one sign-in runs. The second click brings the waiting sign-in to the front.
 - **Sign-in fails at the Credits service** (`google_auth_failed`, `invalid_request`, `rate_limited` or `unavailable`): Desktop shows one short failure line with **Try again**, and the athlete can pick another lane. Desktop stores nothing.
 - **Google says the email is not verified:** the Credits service answers `google_auth_failed`, and Desktop shows the same failure line.
 - **Catalog not reachable before sign-in:** the button still shows. Its subtitle uses the last catalog read, or "50 free credits included" if Desktop never read one.
 - **Balance read fails** (network or OpenRouter down): Settings shows the last known balance with a "not updated" hint. No low or out-of-credits notice starts or ends because of a failed read.
 - **Balance read and a reply at the same moment:** the lower of the two balances wins until the next read.
-- **Key refused with `401` or `403`:** Desktop treats it as "Signed in on another device" (B2). The message waits, and the notice offers **Sign in again**. Desktop cannot tell a rotation from an erase on another computer, so it uses one notice for both.
+- **Key refused with `401`:** Desktop treats it as "Signed in on another device" (B2). The message waits, and the notice offers **Sign in again**. Desktop cannot tell a rotation from an erase on another computer, so it uses one notice for both.
+- **`403` from OpenRouter:** a `403` for the key's own spend limit means out of credits (FR-043). Any other `403`, such as a guardrail block, is a normal failed reply with **Retry**. It never shows "Signed in on another device".
 - **Daily spend limit:** Free Coach turns count toward the existing daily spend limit, as other paid lanes do.
-- **Telegram bot run by Desktop:** it uses Free Coach when Free Coach is the selected AI, with the same balance and notices.
+- **Telegram bot run by Desktop:** it uses Free Coach when Free Coach is the selected AI, with the same balance. Its replies start a balance read, like Chat replies. Telegram has no notice place. Out of credits, the bot answers "Your free credits are used up. Open Enduragent on your computer to choose another AI." When the key moved, it answers "Free Coach is signed in on another device. Open Enduragent on your computer to sign in again."
 - **Credential store reset** (the existing repair of the encrypted store): the Free Coach key is lost like every other key. Free Coach shows as signed out, and the account and its credits stay on the server.
 - **Desktop has no "delete everything" action.** Account erase covers only the Enduragent account. The existing Delete history action stays separate.
-- **Model changed by the operator:** Desktop reads the catalog at start and uses its model for the next turn. If the read fails, Desktop uses the last stored model.
+- **Model changed by the operator:** Desktop reads the catalog when it starts with Free Coach as the AI. The next turn uses the catalog model. If the read fails, Desktop uses the last stored model.
 - **Low and out of credits at the same time:** only the out-of-credits notice shows.
 
 ## Requirements *(mandatory)*
@@ -230,20 +234,23 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 
 **AI choice and sign-in**
 
-- **FR-001**: Every first-run AI choice MUST show **Continue with Google (Free Coach)** first, with the subtitle "50 free credits included". This covers the Setup card's quick choice and the full AI picker. It holds with or without Claude Code installed (D-010, B6).
+- **FR-001**: Every first-run AI choice MUST show **Continue with Google (Free Coach)** first, with the subtitle "50 free credits included" (D-010, B6). This covers the Setup card's quick choice and the full AI picker, with or without Claude Code. FR-007 gives the one exception.
 - **FR-002**: The Free Coach button and subtitle MUST NOT name OpenRouter, DeepSeek, a model, an API or a key (D-010).
-- **FR-003**: OpenRouter, ChatGPT, Claude Code (only when found) and API key MUST show under the heading **Or use your own AI**, below Free Coach. Inside that group, the lanes keep today's order and today's "found" rules. No lane in the group has the "recommended" badge *(Assumed)*.
-- **FR-004**: The Settings **Change** menu for the AI MUST offer Free Coach as one more lane. Its other lanes keep today's order.
+- **FR-003**: The other lanes MUST show under the heading **Or use your own AI**, below Free Coach. The full AI picker keeps today's order. Claude Code is first, only when found, with its "Found on this computer" badge. OpenRouter, ChatGPT and the **API key instead** link follow. OpenRouter loses its "Recommended" badge *(Assumed)*. In the Setup card's quick choice, Free Coach is the one main button. OpenRouter and ChatGPT follow as outline buttons, then **More options** *(Assumed)*.
+- **FR-004**: The Settings **Change** menu for the AI MUST offer Free Coach first. The other lanes follow in today's order *(Assumed)*.
 - **FR-005**: An athlete who already has a working AI MUST NOT see a new first-run choice after the update.
 - **FR-006**: The subtitle number MUST come from the catalog's `starterCredits` when Desktop read it. Otherwise it is 50 (D-001).
+- **FR-007**: When the catalog says `freeGrants: "paused"`, the Free Coach subtitle MUST say "Free credits are paused this month" (B4). The button stays first and still signs in, because an account that already has credits keeps them.
+- **FR-008**: Desktop MUST read the catalog at most once per app launch *(Assumed)*. It reads it only while an AI choice shows, or when it starts with Free Coach as the AI. An athlete who uses another lane and never opens an AI choice causes no catalog read.
 - **FR-010**: Free Coach sign-in MUST use Desktop's existing loopback PKCE sign-in on `127.0.0.1` with scope `openid email` (D-006). Desktop holds only the public Google client ID.
 - **FR-011**: After the browser returns, Desktop MUST send only `code`, `codeVerifier` and `redirectUri` to `POST /desktop/google-grant`. Desktop MUST NOT read, store or log the Google email, name, picture or ID token.
 - **FR-012**: On `status: "granted"` or `status: "rotated"`, Desktop MUST store the key, select Free Coach with the returned model, show `remainingCredits`, and emit `provider_connected` with `provider: "enduragent-free"`.
-- **FR-013**: On `status: "noCredits"`, Desktop MUST store no key and MUST show the out-of-credits state (B3, B5).
+- **FR-013**: On `status: "noCredits"`, Desktop MUST store no key (B3, B5). Free Coach stays the selected AI in the out-of-credits state (D-018). Chat shows the out-of-credits notice, and Settings shows 0 credits.
 - **FR-014**: Only one Free Coach sign-in MUST run at a time.
 - **FR-015**: Cancel, a closed browser or a timeout MUST end the sign-in with no stored key and no error notice.
 - **FR-016**: On `503 grants_paused`, Desktop MUST store no key, show the paused message, open **Or use your own AI**, and emit `free_grants_paused_shown` (B4). On any other failure, Desktop MUST show one failure line with **Try again**.
-- **FR-017**: When OpenRouter refuses the key with `401` or `403`, the message MUST wait (B2, D-007). Chat MUST show "Signed in on another device" with **Sign in again**, which runs the same Google sign-in.
+- **FR-017**: When OpenRouter refuses the key with `401`, the message MUST wait (B2, D-007). Chat MUST show "Signed in on another device" with **Sign in again**, which runs the same Google sign-in.
+- **FR-018**: A `403` MUST NOT show "Signed in on another device". A `403` for the key's own spend limit (`limit_source: openrouter_key_limit`) MUST count as out of credits. Any other `403` MUST show as a failed reply with **Retry**.
 
 **Key and model on this computer**
 
@@ -257,25 +264,31 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **FR-030**: Desktop MUST send coach turns and balance reads for Free Coach only to OpenRouter (D-005).
 - **FR-031**: Desktop MUST call `credits.enduragent.icu` only for the catalog, the Google grant and the erase. These calls MUST NOT carry chat text, training data, the usage install ID or any usage event.
 - **FR-032**: Usage events about Free Coach MUST NOT carry a Google identifier, an email, a key, a key digest or a balance.
-- **FR-033**: `guides/privacy.md` MUST describe the optional Google account. It names what the Credits service stores (hashes only) and the 24-month erase record. It says where the key lives and that chats go straight to OpenRouter. It MUST remove the sentence that says Enduragent has no account. Its Desktop events table MUST list the new events.
+- **FR-033**: `guides/privacy.md` MUST describe the optional Google account. It names what the Credits service stores (hashes only) and the 24-month erase record. It lists the catalog read and when it happens (FR-008). It says where the key lives and that chats go straight to OpenRouter. It MUST remove the sentence that says Enduragent has no account. Its Desktop events table MUST list the new events.
 - **FR-034**: A public release that offers Free Coach MUST wait for the website privacy page update (see [Release dependencies](#release-dependencies-and-human-gates)).
 
 **Balance and notices**
 
 - **FR-040**: Desktop MUST read the balance from OpenRouter's key status (`limit_remaining`) at app start, on window focus and after each Free Coach reply. Focus reads MUST happen at most once a minute *(Assumed)*.
-- **FR-041**: Desktop MUST show the balance as whole credits, rounded down, with `creditsPerUsd` from the Credits service. It MUST NOT show dollars or a percentage (D-011).
+- **FR-041**: Desktop MUST show the balance as whole credits, rounded down, with `creditsPerUsd` from the Credits service. It MUST NOT show dollars or a percentage (D-011). The rounding MUST be exact for whole cents: `$0.29` shows 29 credits, and `$0.087` shows 8.
 - **FR-042**: Chat MUST show the low-credits notice when 1 to 10 credits are left (D-011, B8). Chat MUST show no credit notice when more than 10 are left (B7).
-- **FR-043**: Chat MUST show the out-of-credits notice when 0 credits are left, or when a Free Coach turn fails with `402` (D-011, D-013, B3). The notice has **Buy credits** and **Choose another AI**.
+- **FR-043**: Chat MUST show the out-of-credits notice when 0 credits are left (D-011, D-013, B3). It MUST also show it when a Free Coach turn fails with `402` or a key-limit `403`. The notice has **Buy credits** and **Choose another AI**. At a known 0 balance, a new message waits and Desktop sends no request.
 - **FR-044**: A Free Coach `402` MUST NOT show the OpenRouter "Add credits" notice. Free Coach MUST NOT reach the shared free-model offer or its free route (D-004, D-005).
 - **FR-045**: Messages that wait because of a Free Coach credit or key problem MUST go by themselves when an AI works again. This follows the existing waiting rules.
 - **FR-046**: `free_credits_low` and `free_credits_exhausted` MUST each fire at most once per grant on this computer. A `granted` answer resets both markers. A `rotated` answer and a sign-out keep them (D-015).
-- **FR-047**: The notice order MUST be: Free Coach out of credits and "Signed in on another device" with the existing key notices, first. Then spend limit, stopped reply, Free Coach low credits, and connection lost.
+- **FR-047**: The notice order MUST be (D-017):
+  1. AI key problem, which now includes Free Coach out of credits first and then "Signed in on another device".
+  2. Daily spend limit.
+  3. Retry or Discard.
+  4. Free model (OpenRouter lane only).
+  5. Free Coach low credits.
+  6. Still connecting.
 
 **Buy credits**
 
 - **FR-050**: **Buy credits** MUST show in the Settings Free Coach row, in the low-credits notice and in the out-of-credits notice (D-012).
 - **FR-051**: Each press MUST emit `buy_credits_clicked` with `placement` set to `settings`, `low_credits_notice` or `exhausted_card`, when usage data is on (B9).
-- **FR-052**: Each press MUST show the unavailable message in place, with **Choose another AI** (B9). The English text is ADR-0098's: "Desktop credit packs aren't available yet. Connect OpenRouter, ChatGPT, or an API key to keep coaching." (see [Open questions](#open-questions)).
+- **FR-052**: Each press MUST show the unavailable message in place, with **Choose another AI** (B9). The English text is "Credit packs aren't ready yet, so connect your own AI to keep coaching." (D-016).
 - **FR-053**: **Choose another AI** MUST open the AI choice on **Or use your own AI**.
 - **FR-054**: **Buy credits** MUST NOT open a payment page, a web page or a price question (D-012).
 - **FR-055**: The click event MUST NOT be linked to the Google account. It carries only the usual anonymous fields and `placement`.
@@ -299,7 +312,7 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 **Usage events (ADR-0091)**
 
 - **FR-070**: The provider value `enduragent-free` MUST be valid in `provider_connected` and `coach_reply_finished`.
-- **FR-071**: The catalog MUST add `free_credits_low`, `free_credits_exhausted`, `free_grants_paused_shown` and `enduragent_account_erased` with no properties, and `buy_credits_clicked` with only `placement` (D-012).
+- **FR-071**: The catalog MUST add `free_credits_low`, `free_credits_exhausted`, `free_grants_paused_shown` and `enduragent_account_erased` with no properties, and `buy_credits_clicked` with only `placement` (D-012). All five MUST be in `USAGE_EVENT_SURFACE_ONLY` as `desktop`.
 - **FR-072**: `free_credits_low` and `free_credits_exhausted` MUST be app events, because a balance read starts them on any page. `buy_credits_clicked`, `free_grants_paused_shown` and `enduragent_account_erased` MUST be listed on the pages where their buttons show: Chat and Settings *(Assumed)*.
 - **FR-073**: `free_grants_paused_shown` MUST fire at most once per app launch *(Assumed)*.
 - **FR-074**: All new events MUST obey the existing usage data switch, `ENDURAGENT_TELEMETRY` and `DO_NOT_TRACK`, and MUST be off on CI.
@@ -330,6 +343,7 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **SC-006**: All 5 new events and the new provider value reach the usage events service and are accepted, in one end-to-end check against `usage-events`.
 - **SC-007**: Every existing onboarding, Settings and Chat test for the four lanes passes unchanged. Each lane has one new test that connects it from **Or use your own AI**.
 - **SC-008**: The design check finds 0 real P0 or P1 differences and 0 WCAG AA contrast failures that are not fixed.
+- **SC-009**: With a fake OpenRouter that returns a key-limit `403` and a guardrail `403`, "Signed in on another device" shows 0 times. The key-limit `403` shows the out-of-credits notice.
 
 ### Release checks
 
@@ -347,13 +361,13 @@ This section names code on purpose, because ADR-0098 names places that differ fr
 
 ### Where the code changes
 
-- **C-001**: The provider list is in more than one place. Add `enduragent-free` to `LlmProviderSchema`, `LLM_PROVIDERS` in `packages/core/src/runtime-config.ts`, `LLM_PROVIDER_ORDER` in the preload, the renderer lanes, and the engine model switch in `packages/engine/src/ai-sdk-model.ts`. `laneForProvider()` maps an unknown provider to `api-key`, so it MUST map `enduragent-free` to its own lane.
+- **C-001**: The provider list is in more than one place. Add `enduragent-free` to `LlmProviderSchema` in `packages/coach-contract/src/llm-provider.ts`, `LLM_PROVIDERS` in `packages/core/src/runtime-config.ts`, `LLM_PROVIDER_ORDER` in the preload, the renderer lanes, and the engine model switch in `packages/engine/src/ai-sdk-model.ts`. `laneForProvider()` maps an unknown provider to `api-key`, so it MUST map `enduragent-free` to its own lane. `LlmProviderSchema` also shapes the saved chat queue hold and the usage events, so both contracts change. Old saved data stays readable.
 - **C-002**: ADR-0098 says "Keychain profile". The auth profile file (`auth-profiles.json`) is plain JSON and MUST NOT hold the key. Add an `enduragent-free` slot to `DESKTOP_CREDENTIAL_SLOTS` in `apps/desktop/src/main/credential-vault.ts` and to its copy in the renderer.
 - **C-003**: `readOpenRouterCreditStatus()` reads only `is_free_tier`. Free Coach needs a read of `limit_remaining`. The OpenRouter lane's credit check stays as it is.
-- **C-004**: Today a billing failure on OpenRouter maps to the "Add credits" notice. For `enduragent-free`, billing maps to the out-of-credits notice, and `401` or `403` maps to "Signed in on another device".
+- **C-004**: Today `isAuthError()` treats `401` and `403` as one auth failure, and a billing failure on OpenRouter maps to the "Add credits" notice. For `enduragent-free`, `402` and a key-limit `403` map to the out-of-credits notice. Only `401` maps to "Signed in on another device". Any other `403` is a failed reply (FR-018).
 - **C-005**: `decideOpenRouterFreeRoute()` and the free-model card MUST never run for `enduragent-free`.
 - **C-006**: The notices go through the existing `chatNotice()` and `NoticePlace`. There is no second notice place.
-- **C-007**: The sign-in reuses `runLoopbackSignIn()` with redirect host `127.0.0.1`. Its `exchange` step calls the Credits service.
+- **C-007**: The sign-in reuses `runLoopbackSignIn()` with redirect host `127.0.0.1`. Its `exchange` step calls the Credits service. Today `exchange(code, verifier)` gets no redirect URI, so the builder keeps the URI from `authorizeUrl` or adds it to `exchange`.
 - **C-008**: The Credits service address and the Google client ID are build settings. Tests use a fake Credits service through an acceptance setting, as the OpenRouter acceptance settings do today. No test calls the real Google or spends real credits.
 
 ### Free Coach state machine
@@ -378,15 +392,23 @@ stateDiagram-v2
   Connected --> SignedOut: sign out or switch done
   Low --> SignedOut: sign out or switch done
   OutOfCredits --> SignedOut: sign out or switch done
-  OtherDevice --> SignedOut: switch done
+  OtherDevice --> SignedOut: sign out or switch done
   Connected --> Deleting: confirm delete
   Low --> Deleting: confirm delete
   OutOfCredits --> Deleting: confirm delete
+  OtherDevice --> Deleting: confirm delete
+  SignedOut --> Deleting: delete from Privacy, used before
+  state Deleting {
+    [*] --> EraseWithKey: key stored
+    [*] --> GoogleForErase: no key
+    EraseWithKey --> GoogleForErase: 401
+    GoogleForErase --> EraseWithCode: sign-in done
+  }
   Deleting --> SignedOut: erased
-  Deleting --> Connected: erase failed, key kept
+  Deleting --> Before: erase failed, sign-in canceled or failed
 ```
 
-"Deleting --> Connected" means the state before the delete, with its balance. Deleting with no key goes through a Google sign-in (FR-064).
+`Before` is the state the athlete was in before the delete, with its key and balance. `OutOfCredits` after `noCredits` has no key and keeps Free Coach as the AI (D-018).
 
 ### Model checks before building
 
@@ -397,6 +419,7 @@ stateDiagram-v2
   - The shared free-model offer never shows while Free Coach is the AI.
   - At most one sign-in runs at a time.
   - A failed or canceled switch keeps Free Coach connected.
+  - A `403` never leads to "Signed in on another device".
   - No chat message goes to the Credits service.
 - **C-011**: Each rule MUST fail on a broken copy of the model.
 
@@ -404,7 +427,7 @@ stateDiagram-v2
 
 - **C-020**: Claude Design boards MUST exist before the build. They are made from `@enduragent/ui` and screenshots of the current app. They use only the guarded scales: font sizes 12, 14, 16, 20 and 24 px. Corner radii are 3, 6, 12 and 9999 px, and colors are `--*` tokens. Each board has light and dark.
   1. First-run AI choice: Free Coach first, with and without Claude Code. Grants paused.
-  2. Sign-in waiting, browser not opened, and sign-in failed.
+  2. Sign-in waiting and sign-in failed. A browser that does not open uses today's "not finished" text.
   3. Settings Free Coach row: more than 10 credits, low, 0 credits, balance not updated, and the Buy credits message.
   4. Chat notices: low credits, out of credits, signed in on another device, and the Buy credits message inside a notice.
   5. Delete account: confirmation, deleting, not deleted with **Try again**, and the Google sign-in step.
@@ -458,10 +481,6 @@ The maintainer does each of these. No agent does them.
 - Two computers with Free Coach at the same time.
 - Local models, and any change to the iPhone app.
 - A Desktop action that deletes all local data.
-
-## Open questions
-
-- **Q1. Buy credits message length.** ADR-0098's message has two sentences. The copy rule allows one sentence for helper copy. Recommended: "Credit packs aren't ready yet, so connect your own AI to keep coaching." (13 words). Until the maintainer answers, FR-052 uses the ADR text.
 
 ## Assumptions
 
