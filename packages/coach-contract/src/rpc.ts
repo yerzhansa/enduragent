@@ -77,16 +77,7 @@ import {
   TelegramControlMutationResultSchema,
   TelegramControlSnapshotSchema,
   TelegramCredentialInspectionSchema,
-  type ConfigureTelegramRpcParams,
-  type DeleteTelegramWebhookRpcParams,
-  type InspectTelegramCredentialRpcParams,
-  type ReplaceTelegramRpcParams,
-  type TelegramAllowedSenderRpcParams,
-  type TelegramAllowedSendersMutationResult,
-  type TelegramAllowedSendersResult,
-  type TelegramControlMutationResult,
-  type TelegramControlSnapshot,
-  type TelegramCredentialInspection,
+  type TelegramControlOperations,
 } from "./telegram-control.js";
 import {
   CHAT_DECISION_RPC_METHOD_NAMES,
@@ -880,35 +871,6 @@ export interface CoachOperations extends ChatDecisionOperations {
 
 export interface CoachSelfTestOperations {
   selfTest(onEvent?: (event: OperationProgressEvent) => void): Promise<SelfTestRpcResult>;
-}
-
-export interface TelegramControlOperations {
-  configureTelegram(request: ConfigureTelegramRpcParams): Promise<TelegramControlMutationResult>;
-  enableTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  disableTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  suspendTelegramPolling(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  resumeTelegramPolling(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  drainTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  replaceTelegram(request: ReplaceTelegramRpcParams): Promise<TelegramControlMutationResult>;
-  getTelegramStatus(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  reconcileTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  inspectTelegramCredential(
-    request: InspectTelegramCredentialRpcParams,
-  ): Promise<TelegramCredentialInspection>;
-  deleteTelegramWebhook(
-    request: DeleteTelegramWebhookRpcParams,
-  ): Promise<TelegramCredentialInspection>;
-  forgetTelegramCredential(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  resetTelegramAccess(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  beginTelegramPairing(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  cancelTelegramPairing(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  listTelegramAllowedSenders(request: EmptyRpcParams): Promise<TelegramAllowedSendersResult>;
-  addTelegramAllowedSender(
-    request: TelegramAllowedSenderRpcParams,
-  ): Promise<TelegramAllowedSendersMutationResult>;
-  removeTelegramAllowedSender(
-    request: TelegramAllowedSenderRpcParams,
-  ): Promise<TelegramAllowedSendersMutationResult>;
 }
 
 export type CoachRpcService = CoachEngine &

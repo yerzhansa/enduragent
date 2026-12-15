@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { EmptyRpcParams } from "./rpc.js";
 
 export const TelegramCredentialSchema = z
   .string()
@@ -270,3 +271,32 @@ export const TelegramAllowedSenderRpcParamsSchema = z
   .object({ senderId: TelegramSenderIdSchema })
   .strict();
 export type TelegramAllowedSenderRpcParams = z.infer<typeof TelegramAllowedSenderRpcParamsSchema>;
+
+export interface TelegramControlOperations {
+  configureTelegram(request: ConfigureTelegramRpcParams): Promise<TelegramControlMutationResult>;
+  enableTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  disableTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  suspendTelegramPolling(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  resumeTelegramPolling(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  drainTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  replaceTelegram(request: ReplaceTelegramRpcParams): Promise<TelegramControlMutationResult>;
+  getTelegramStatus(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  reconcileTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  inspectTelegramCredential(
+    request: InspectTelegramCredentialRpcParams,
+  ): Promise<TelegramCredentialInspection>;
+  deleteTelegramWebhook(
+    request: DeleteTelegramWebhookRpcParams,
+  ): Promise<TelegramCredentialInspection>;
+  forgetTelegramCredential(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  resetTelegramAccess(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  beginTelegramPairing(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  cancelTelegramPairing(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
+  listTelegramAllowedSenders(request: EmptyRpcParams): Promise<TelegramAllowedSendersResult>;
+  addTelegramAllowedSender(
+    request: TelegramAllowedSenderRpcParams,
+  ): Promise<TelegramAllowedSendersMutationResult>;
+  removeTelegramAllowedSender(
+    request: TelegramAllowedSenderRpcParams,
+  ): Promise<TelegramAllowedSendersMutationResult>;
+}
