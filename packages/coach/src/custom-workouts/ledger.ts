@@ -32,7 +32,13 @@ export type SentCustomWorkout = z.infer<typeof sentSchema>;
 const ledgerSchema = z.strictObject({
   version: z.literal(1),
   sent: z.array(sentSchema),
-  replacing: z.array(z.strictObject({ setId: z.string(), planRides: z.array(planRideSchema) })),
+  replacing: z.array(
+    z.strictObject({
+      setId: z.string(),
+      revision: z.number().int().positive(),
+      planRides: z.array(planRideSchema),
+    }),
+  ),
 });
 type Ledger = z.infer<typeof ledgerSchema>;
 
@@ -45,8 +51,8 @@ export interface CalendarWorkout {
 
 export interface CustomWorkoutLedger {
   sentAs(workout: CalendarWorkout): Promise<Pick<SentCustomWorkout, "version" | "replaces"> | null>;
-  replacing(setId: string): Promise<readonly PlanRideOnDay[]>;
-  choose(setId: string, planRides: readonly PlanRideOnDay[]): Promise<void>;
+  replacing(setId: string): Promise<Ledger["replacing"][number] | undefined>;
+  choose(setId: string, revision: number, planRides: readonly PlanRideOnDay[]): Promise<void>;
   sent(setId: string, workouts: readonly CardWorkout[], decided: boolean): Promise<void>;
   keep(workout: CalendarWorkout, version: CustomWorkoutVersion): Promise<void>;
   forget(workout: CalendarWorkout): Promise<void>;
@@ -137,12 +143,13 @@ export function customWorkoutLedger(dataDir: string): CustomWorkoutLedger {
     },
     async replacing(setId) {
       await saves;
-      return (await load()).replacing.find((choice) => choice.setId === setId)?.planRides ?? [];
+      return (await load()).replacing.find((choice) => choice.setId === setId);
     },
-    choose: (setId, planRides) =>
+    choose: (setId, revision, planRides) =>
       update((ledger) => {
         const others = ledger.replacing.filter((choice) => choice.setId !== setId);
-        const chosen = planRides.length === 0 ? [] : [{ setId, planRides: [...planRides] }];
+        const chosen =
+          planRides.length === 0 ? [] : [{ setId, revision, planRides: [...planRides] }];
         return { ...ledger, replacing: [...others, ...chosen] };
       }),
     sent: (setId, workouts, decided) =>

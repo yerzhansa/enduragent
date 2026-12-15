@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { ListPlansResult } from "@enduragent/coach-contract";
-import type { CardWorkout, DesktopWorkoutSet } from "@enduragent/core";
+import type { CardWorkout } from "@enduragent/core";
 import { icuEventType } from "@enduragent/engine/calendar";
 import type { SqlStore } from "@enduragent/kernel/store";
-import type { CustomWorkoutLedger, PlanRideOnDay } from "./ledger.js";
+import type { PlanRideOnDay } from "./ledger.js";
 
 const planRideRows = z.array(
   z.object({
@@ -52,11 +52,4 @@ export async function planRidesOn(
       name: row.name,
       durationSeconds: row.duration_s,
     }));
-}
-
-export async function rememberSent(set: DesktopWorkoutSet, ledger: CustomWorkoutLedger) {
-  for (const owed of set.unposted())
-    await ledger.sent(owed.setId, owed.changes, owed.result !== null);
-  const open = set.read();
-  if (open !== null) await ledger.sent(open.setId, open.changes, false);
 }

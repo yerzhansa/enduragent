@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkoutCardViewSchema } from "@enduragent/coach-contract";
+import { customWorkoutLedger } from "../src/custom-workouts/ledger.js";
 import { createCustomWorkouts } from "../src/custom-workouts/operations.js";
 import {
   desktopWorkoutCard,
@@ -120,6 +121,70 @@ describe("a new ride on a day that already has a Plan ride", () => {
     const view = await chat.view();
     expect(view.state).toEqual({ kind: "ready", note: "none" });
     expect(view.sameDay).toBeUndefined();
+  });
+
+  it("shows Add alongside on the Coach's new version after a Replace click on the old one", async () => {
+    await chat.reply("turn-1", [ride({ date: DAY })]);
+    const old = await chat.view();
+    const revise = chat.attempt("turn-2");
+    await revise.prepare({
+      kind: "replace",
+      base: { setId: old.setId, revision: old.revision },
+      changes: [ride({ date: DAY, name: "Revised 50" })],
+    });
+    await revise.settle("commit");
+    await chat.storeTurn("turn-2");
+
+    const stale = { ...old, kind: "workout", press: "send", sameDay: "replace" } as const;
+    const { setId, revision, press, sameDay } = stale;
+    expect(await chat.card().press({ kind: "workout", setId, revision, press, sameDay })).toEqual({
+      status: "refused",
+      reason: "changed",
+    });
+    await chat.settled();
+    const shown = await chat.view();
+    expect(shown.revision).toBeGreaterThan(old.revision);
+    expect(shown.sameDay?.choice).toBe("alongside");
+  });
+
+  it("marks the Plan ride when the card posts while the second ride is being written", async () => {
+    await chat.reply("turn-1", [
+      ride({ date: "1998-03-07", name: "First ride" }),
+      ride({ date: DAY, name: "Second ride" }),
+    ]);
+    const { setId, revision } = await chat.view();
+    let releaseSecondWrite = () => undefined as void;
+    const secondWriteHeld = new Promise<void>((reached) => {
+      const writesBefore = chat.calendar.tried.length;
+      chat.calendar.now.beforeWrite = () => {
+        if (chat.calendar.tried.length !== writesBefore + 1) return;
+        reached();
+        return new Promise<void>((release) => (releaseSecondWrite = release));
+      };
+    });
+    const ledger = customWorkoutLedger(chat.h.dataDir);
+    const remember = ledger.sent;
+    Object.assign(ledger, {
+      sent: async (...args: Parameters<typeof remember>) => {
+        await remember(...args);
+        Object.assign(ledger, { sent: remember });
+        releaseSecondWrite();
+        await vi.waitFor(async () => expect(await chat.card().view()).toBeNull());
+      },
+    });
+
+    await chat
+      .card()
+      .press({ kind: "workout", setId, revision, press: "send", sameDay: "replace" });
+    await secondWriteHeld;
+    await chat.card().turnEnded("turn-other", "stored");
+    await chat.settled();
+    expect((await chat.results()).at(-1)?.answer).toBe("workout-sent");
+    expect(await replaced()).toEqual([{ planWorkoutId: planRide.id, name: planRide.name }]);
+
+    chat.restart();
+    await chat.card().view();
+    expect(await replaced()).toEqual([{ planWorkoutId: planRide.id, name: planRide.name }]);
   });
 
   it("marks the Plan ride after a restart, when the app quit between the send and the mark", async () => {

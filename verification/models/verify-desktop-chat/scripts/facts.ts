@@ -10,7 +10,6 @@ const QUEUE = "packages/core/src/agent";
 const ENGINE = "packages/engine/src";
 const SETS = "packages/core/src/workout-change-sets";
 const WINDOW = "apps/desktop-renderer/src/coach-chat";
-const CUSTOM = "packages/coach/src/custom-workouts";
 
 interface Fact {
   readonly file: string;
@@ -274,19 +273,13 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/workout-card.ts`,
     code: "createWorkoutCard.postOwed",
     rules: ["start-posts-the-card", "leaving-posts-the-card", "mark-after-send"],
-    sha: "ba367cc3c6e9",
+    sha: "1cf0683aca27",
   },
   {
     file: `${CHAT}/workout-card.ts`,
     code: "createWorkoutCard.press",
     rules: ["mark-after-send"],
-    sha: "360b8ff52b9b",
-  },
-  {
-    file: `${CUSTOM}/same-day.ts`,
-    code: "rememberSent",
-    rules: ["mark-after-send"],
-    sha: "74c5e4d36a88",
+    sha: "731e299627d0",
   },
   {
     file: `${CHAT}/workout-card.ts`,

@@ -9,7 +9,7 @@ export const TelegramCredentialSchema = z
     (value) =>
       value === value.trim() &&
       Array.from(value).every((character) => {
-        const codePoint = character.codePointAt(0)!;
+        const codePoint = character.codePointAt(0) ?? 0;
         return codePoint > 0x20 && codePoint !== 0x7f;
       }),
     { message: "invalid Telegram credential" },
