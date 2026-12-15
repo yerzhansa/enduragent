@@ -3,14 +3,19 @@ EXTENDS Naturals
 
 \* Renderer controller/store wiring for Calendar sheets, workout opener,
 \* workout note pairing, in-flight mutation protection, and Chat -> Calendar auto-open.
+\* The custom workout sheet (Release 2) is one more sheet; its Remove is an
+\* intervals.icu delete that runs like a Change, a Move or an End Plan.
 \*
-\* Code anchors (sync commit 1cb676d6b):
+\* Code anchors (see references/coverage.json for the sync commit):
 \*   - apps/desktop-renderer/src/calendar/wiring.ts:
-\*       leavePlanChange, startCalendar (clearFor, opener, details ended,
-\*       detailsActions.replace, workoutActions, calendarActions,
-\*       store.subscribe view transitions & opensCalendarAfterActivate)
+\*       leavePlanChange, startCalendar (clearSheets, clearFor, opener, details ended,
+\*       detailsActions.replace, workoutActions, customWorkoutActions (open,
+\*       showInCalendar), calendarActions, store.subscribe view transitions &
+\*       opensCalendarAfterActivate)
 \*   - apps/desktop-renderer/src/calendar/workout-opener.ts:
 \*       createWorkoutOpener (request, cancel, observe)
+\*   - apps/desktop-renderer/src/calendar/custom-workout-controller.ts:
+\*       open, close, confirmRemove
 \*   - apps/desktop-renderer/src/page-wiring.ts:
 \*       refreshOpenCalendarPage
 
@@ -21,7 +26,9 @@ CONSTANTS
   AutoOpenRechecksChat,        \* calendar/wiring.ts:266,269 checks activeView === "chat" in microtask
   OpenerCancelledOnOtherSheet, \* calendar/wiring.ts: details/change/move/workout/approve open cancels pending opener
                                \* (the Approve sheet has no variable here; its open shares this flag)
-  OpenerCancelledOnNavOrLeave  \* calendar/wiring.ts: leaving Calendar or paging weeks (Previous/Next/Today/Season strip) cancels pending opener
+  OpenerCancelledOnNavOrLeave, \* calendar/wiring.ts: leaving Calendar or paging weeks (Previous/Next/Today/Season strip) cancels pending opener
+  ShowInCalendarGuardsInFlight, \* calendar/wiring.ts showInCalendar asks for the custom sheet only when clearSheets() cleared
+  CustomOpenRefusesRemoving    \* custom-workout-controller.ts open() does nothing while a Remove runs
 
 Workouts == {"wA", "wB"}
 Weeks == {"w1", "w2"}
@@ -37,8 +44,9 @@ VARIABLES
   detailsSheet,            \* "closed" | "open" | "ending"
   changeSheet,             \* "closed" | "open" | "working"
   moveSheet,               \* "closed" | "open" | "moving"
+  customSheet,             \* "closed" | "open" | "removing"
   openerPending,           \* BOOLEAN: workout-opener.ts has a pending request
-  openerWorkout,           \* "none" | "wA" | "wB"
+  openerWorkout,           \* "none" | "wA" | "wB" | "custom" (the Sent line's custom workout)
   openerWeek,              \* "w1" | "w2"
   openerShow,              \* "sheet" | "week"
   activateMicrotask,       \* BOOLEAN: queueMicrotask scheduled by opensCalendarAfterActivate
@@ -50,7 +58,7 @@ VARIABLES
 
 vars == <<
   view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet, noteSheet,
-  detailsSheet, changeSheet, moveSheet, openerPending, openerWorkout,
+  detailsSheet, changeSheet, moveSheet, customSheet, openerPending, openerWorkout,
   openerWeek, openerShow, activateMicrotask, userPaged,
   inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
   autoOpenedFromChat
@@ -61,11 +69,20 @@ BusyMutation ==
   \/ moveSheet = "moving"
   \/ detailsSheet = "ending"
 
+CustomRemoving == customSheet = "removing"
+
+\* clearSheets() refuses while any of these runs (calendar/wiring.ts, CalendarView.tsx).
+Busy == BusyMutation \/ CustomRemoving
+
+\* custom.close() does nothing while a Remove runs.
+CustomClosed == IF CustomRemoving THEN "removing" ELSE "closed"
+
 OpenSheetCount ==
   (IF workoutSheet /= "closed" THEN 1 ELSE 0) +
   (IF detailsSheet /= "closed" THEN 1 ELSE 0) +
   (IF changeSheet /= "closed" THEN 1 ELSE 0) +
-  (IF moveSheet /= "closed" THEN 1 ELSE 0)
+  (IF moveSheet /= "closed" THEN 1 ELSE 0) +
+  (IF customSheet /= "closed" THEN 1 ELSE 0)
 
 TypeOK ==
   /\ view \in {"chat", "calendar", "other"}
@@ -78,8 +95,9 @@ TypeOK ==
   /\ detailsSheet \in {"closed", "open", "ending"}
   /\ changeSheet \in {"closed", "open", "working"}
   /\ moveSheet \in {"closed", "open", "moving"}
+  /\ customSheet \in {"closed", "open", "removing"}
   /\ openerPending \in BOOLEAN
-  /\ openerWorkout \in {"none"} \cup Workouts
+  /\ openerWorkout \in {"none", "custom"} \cup Workouts
   /\ openerWeek \in Weeks
   /\ openerShow \in {"sheet", "week"}
   /\ activateMicrotask \in BOOLEAN
@@ -100,6 +118,7 @@ Init ==
   /\ detailsSheet = "closed"
   /\ changeSheet = "closed"
   /\ moveSheet = "closed"
+  /\ customSheet = "closed"
   /\ openerPending = FALSE
   /\ openerWorkout = "none"
   /\ openerWeek = "w1"
@@ -129,7 +148,7 @@ SwitchView ==
             ELSE
               UNCHANGED <<openerPending, openerWorkout, userPaged>>
     /\ UNCHANGED <<
-         calState, calWeek, workoutSheet, noteSheet, detailsSheet, changeSheet,
+         customSheet, calState, calWeek, workoutSheet, noteSheet, detailsSheet, changeSheet,
          moveSheet, openerWeek, openerShow, activateMicrotask,
          inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
          autoOpenedFromChat
@@ -141,7 +160,7 @@ ActivatePlanInChat ==
   /\ ~activateMicrotask
   /\ activateMicrotask' = TRUE
   /\ UNCHANGED <<
-       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       customSheet, view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
        noteSheet, detailsSheet, changeSheet, moveSheet, openerPending,
        openerWorkout, openerWeek, openerShow, userPaged,
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
@@ -168,7 +187,7 @@ RunActivateMicrotask ==
        /\ autoOpenHijackedView' = (autoOpenHijackedView \/ view = "other")
        /\ autoOpenedFromChat' = (autoOpenedFromChat \/ view = "chat")
   /\ UNCHANGED <<
-       calState, calWeek, workoutSheet, noteSheet, detailsSheet, changeSheet,
+       customSheet, calState, calWeek, workoutSheet, noteSheet, detailsSheet, changeSheet,
        moveSheet, openerPending, openerWorkout, openerWeek, openerShow,
        userPaged, inFlightClosedViolation, openerHijackedNav
      >>
@@ -179,8 +198,9 @@ OpenThisWeek ==
   /\ openerWorkout' = "none"
   /\ userPaged' = FALSE
   /\ workoutSheet' = "closed"
+  /\ customSheet' = CustomClosed
   /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
-  /\ IF ClearForGuardsInFlight /\ BusyMutation THEN
+  /\ IF ClearForGuardsInFlight /\ Busy THEN
        UNCHANGED <<detailsSheet, changeSheet, moveSheet, inFlightClosedViolation>>
      ELSE
        /\ inFlightClosedViolation' = (inFlightClosedViolation \/ BusyMutation)
@@ -201,8 +221,9 @@ OpenDetailsFromNav ==
   /\ openerWorkout' = "none"
   /\ userPaged' = FALSE
   /\ workoutSheet' = "closed"
+  /\ customSheet' = CustomClosed
   /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
-  /\ IF ClearForGuardsInFlight /\ BusyMutation THEN
+  /\ IF ClearForGuardsInFlight /\ Busy THEN
        UNCHANGED <<detailsSheet, changeSheet, moveSheet, inFlightClosedViolation>>
      ELSE
        /\ inFlightClosedViolation' = (inFlightClosedViolation \/ BusyMutation)
@@ -223,8 +244,9 @@ OpenDetailsFromNav ==
 \* Calendar action openWorkout(w, wk) from Chat or Activity review (calendar/wiring.ts:244-248).
 OpenWorkoutFromNav ==
   \E w \in Workouts, wk \in Weeks :
-    /\ LET cleared == ~(ClearForGuardsInFlight /\ BusyMutation) IN
+    /\ LET cleared == ~(ClearForGuardsInFlight /\ Busy) IN
          /\ workoutSheet' = "closed"
+         /\ customSheet' = CustomClosed
          /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
          /\ IF cleared THEN
               /\ inFlightClosedViolation' = (inFlightClosedViolation \/ BusyMutation)
@@ -260,32 +282,45 @@ CalendarReadResolves ==
        /\ calRefresh' = "idle"
        /\ UNCHANGED <<
             calTargetWeek, workoutSheet, noteSheet, openerPending,
-            openerWorkout, userPaged, openerHijackedNav
+            openerWorkout, userPaged, openerHijackedNav, customSheet,
+            inFlightClosedViolation
           >>
      ELSE IF openerWeek /= calTargetWeek THEN
        \* Off-range: workout-opener.ts:39-43 re-arms opening and calls showWeekOf(openerWeek).
        /\ calRefresh' = "refreshing"
        /\ calTargetWeek' = openerWeek
        /\ openerHijackedNav' = (openerHijackedNav \/ view /= "calendar" \/ userPaged)
-       /\ UNCHANGED <<workoutSheet, noteSheet, openerPending, openerWorkout, userPaged>>
+       /\ UNCHANGED <<
+            workoutSheet, noteSheet, openerPending, openerWorkout, userPaged,
+            customSheet, inFlightClosedViolation
+          >>
      ELSE
        \* In-range: consumes opening; if show = "sheet", calls openCard (does not close other sheets!).
        /\ calRefresh' = "idle"
        /\ openerPending' = FALSE
        /\ openerWorkout' = "none"
        /\ userPaged' = FALSE
-       /\ IF openerShow = "sheet" THEN
+       /\ IF openerShow = "sheet" /\ openerWorkout = "custom" THEN
+            \* workout-opener.ts calls custom.open, which closes no other sheet.
+            /\ openerHijackedNav' = (openerHijackedNav \/ view /= "calendar" \/ userPaged)
+            /\ IF CustomOpenRefusesRemoving /\ CustomRemoving THEN
+                 UNCHANGED <<customSheet, inFlightClosedViolation>>
+               ELSE
+                 /\ customSheet' = "open"
+                 /\ inFlightClosedViolation' = (inFlightClosedViolation \/ CustomRemoving)
+            /\ UNCHANGED <<workoutSheet, noteSheet>>
+          ELSE IF openerShow = "sheet" THEN
             /\ openerHijackedNav' = (openerHijackedNav \/ view /= "calendar" \/ userPaged)
             /\ workoutSheet' = openerWorkout
             /\ noteSheet' = IF WorkoutActionsPairNote THEN openerWorkout ELSE noteSheet
+            /\ UNCHANGED <<customSheet, inFlightClosedViolation>>
           ELSE
             /\ openerHijackedNav' = (openerHijackedNav \/ view /= "calendar" \/ userPaged)
-            /\ UNCHANGED <<workoutSheet, noteSheet>>
+            /\ UNCHANGED <<workoutSheet, noteSheet, customSheet, inFlightClosedViolation>>
        /\ UNCHANGED calTargetWeek
   /\ UNCHANGED <<
        view, detailsSheet, changeSheet, moveSheet, openerWeek, openerShow,
-       activateMicrotask, inFlightClosedViolation, autoOpenHijackedView,
-       autoOpenedFromChat
+       activateMicrotask, autoOpenHijackedView, autoOpenedFromChat
      >>
 
 \* Athlete clicks Previous / Next / Today or a Season strip week on Calendar (calendar/wiring.ts bindCalendarActions).
@@ -304,7 +339,7 @@ ClickPageWeek ==
          /\ userPaged' = (userPaged \/ openerPending)
          /\ UNCHANGED <<openerPending, openerWorkout>>
     /\ UNCHANGED <<
-         view, calState, calWeek, workoutSheet, noteSheet, detailsSheet,
+         customSheet, view, calState, calWeek, workoutSheet, noteSheet, detailsSheet,
          changeSheet, moveSheet, openerWeek, openerShow, activateMicrotask,
          inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
          autoOpenedFromChat
@@ -314,8 +349,9 @@ ClickPageWeek ==
 ClickOpenDetails ==
   /\ view = "calendar"
   /\ calState = "ready"
-  /\ ~BusyMutation
+  /\ ~Busy
   /\ detailsSheet = "closed"
+  /\ customSheet' = "closed"
   /\ workoutSheet' = "closed"
   /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
   /\ changeSheet' = "closed"
@@ -338,10 +374,11 @@ ClickOpenWorkout ==
   \E w \in Workouts :
     /\ view = "calendar"
     /\ calState = "ready"
-    /\ ~BusyMutation
+    /\ ~Busy
     /\ detailsSheet' = "closed"
     /\ changeSheet' = "closed"
     /\ moveSheet' = "closed"
+    /\ customSheet' = "closed"
     /\ workoutSheet' = w
     /\ noteSheet' = IF WorkoutActionsPairNote THEN w ELSE noteSheet
     /\ IF OpenerCancelledOnOtherSheet THEN
@@ -362,7 +399,7 @@ CloseWorkoutSheet ==
   /\ workoutSheet' = "closed"
   /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
   /\ UNCHANGED <<
-       view, calState, calRefresh, calWeek, calTargetWeek, detailsSheet,
+       customSheet, view, calState, calRefresh, calWeek, calTargetWeek, detailsSheet,
        changeSheet, moveSheet, openerPending, openerWorkout, openerWeek,
        openerShow, activateMicrotask, userPaged, inFlightClosedViolation,
        autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
@@ -374,7 +411,7 @@ StartDetailsEnd ==
   /\ detailsSheet = "open"
   /\ detailsSheet' = "ending"
   /\ UNCHANGED <<
-       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       customSheet, view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
        noteSheet, changeSheet, moveSheet, openerPending, openerWorkout,
        openerWeek, openerShow, activateMicrotask, userPaged,
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
@@ -386,7 +423,7 @@ FinishDetailsEnd ==
   /\ detailsSheet = "ending"
   /\ detailsSheet' = "closed"
   /\ UNCHANGED <<
-       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       customSheet, view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
        noteSheet, changeSheet, moveSheet, openerPending, openerWorkout,
        openerWeek, openerShow, activateMicrotask, userPaged,
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
@@ -414,7 +451,7 @@ PressReplacePlan ==
           ELSE
             UNCHANGED <<openerPending, openerWorkout, userPaged>>
   /\ UNCHANGED <<
-       calState, calRefresh, calWeek, calTargetWeek, workoutSheet, noteSheet,
+       customSheet, calState, calRefresh, calWeek, calTargetWeek, workoutSheet, noteSheet,
        changeSheet, moveSheet, openerWeek, openerShow, activateMicrotask,
        autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
      >>
@@ -423,8 +460,9 @@ PressReplacePlan ==
 OpenChangeWorking ==
   /\ view = "calendar"
   /\ calState = "ready"
-  /\ ~BusyMutation
+  /\ ~Busy
   /\ changeSheet = "closed"
+  /\ customSheet' = "closed"
   /\ workoutSheet' = "closed"
   /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
   /\ detailsSheet' = "closed"
@@ -446,7 +484,7 @@ FinishChangeWorking ==
   /\ changeSheet = "working"
   /\ changeSheet' = "closed"
   /\ UNCHANGED <<
-       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       customSheet, view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
        noteSheet, detailsSheet, moveSheet, openerPending, openerWorkout,
        openerWeek, openerShow, activateMicrotask, userPaged,
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
@@ -457,8 +495,9 @@ FinishChangeWorking ==
 OpenMoveWorking ==
   /\ view = "calendar"
   /\ calState = "ready"
-  /\ ~BusyMutation
+  /\ ~Busy
   /\ moveSheet = "closed"
+  /\ customSheet' = "closed"
   /\ workoutSheet' = "closed"
   /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
   /\ detailsSheet' = "closed"
@@ -480,7 +519,7 @@ FinishMoveWorking ==
   /\ moveSheet = "moving"
   /\ moveSheet' = "closed"
   /\ UNCHANGED <<
-       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       customSheet, view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
        noteSheet, detailsSheet, changeSheet, openerPending, openerWorkout,
        openerWeek, openerShow, activateMicrotask, userPaged,
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
@@ -502,11 +541,101 @@ AskCoachToChange ==
      ELSE
        UNCHANGED <<openerPending, openerWorkout, userPaged>>
   /\ UNCHANGED <<
-       calState, calRefresh, calWeek, calTargetWeek, detailsSheet, changeSheet,
+       customSheet, calState, calRefresh, calWeek, calTargetWeek, detailsSheet, changeSheet,
        moveSheet, openerWeek, openerShow, activateMicrotask,
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
        autoOpenedFromChat
      >>
+
+\* Athlete clicks a custom workout on the Calendar grid (calendar/wiring.ts
+\* customWorkoutActions.open: opener.cancel, then clearSheets, then custom.open).
+ClickOpenCustom ==
+  /\ view = "calendar"
+  /\ calState = "ready"
+  /\ ~Busy
+  /\ workoutSheet' = "closed"
+  /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
+  /\ detailsSheet' = "closed"
+  /\ changeSheet' = "closed"
+  /\ moveSheet' = "closed"
+  /\ customSheet' = "open"
+  /\ IF OpenerCancelledOnOtherSheet THEN
+       /\ openerPending' = FALSE
+       /\ openerWorkout' = "none"
+       /\ userPaged' = FALSE
+     ELSE
+       UNCHANGED <<openerPending, openerWorkout, userPaged>>
+  /\ UNCHANGED <<
+       view, calState, calRefresh, calWeek, calTargetWeek, openerWeek,
+       openerShow, activateMicrotask, inFlightClosedViolation,
+       autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
+     >>
+
+\* Athlete confirms Remove in the custom workout sheet (custom-workout-controller.ts confirmRemove).
+StartCustomRemove ==
+  /\ view = "calendar"
+  /\ customSheet = "open"
+  /\ customSheet' = "removing"
+  /\ UNCHANGED <<
+       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       noteSheet, detailsSheet, changeSheet, moveSheet, openerPending,
+       openerWorkout, openerWeek, openerShow, activateMicrotask, userPaged,
+       inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
+       autoOpenedFromChat
+     >>
+
+\* The Remove ends: removed (the sheet closes) or failed (the sheet says so).
+FinishCustomRemove ==
+  /\ customSheet = "removing"
+  /\ customSheet' \in {"closed", "open"}
+  /\ UNCHANGED <<
+       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       noteSheet, detailsSheet, changeSheet, moveSheet, openerPending,
+       openerWorkout, openerWeek, openerShow, activateMicrotask, userPaged,
+       inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
+       autoOpenedFromChat
+     >>
+
+\* Athlete closes the custom workout sheet.
+CloseCustomSheet ==
+  /\ customSheet = "open"
+  /\ customSheet' = "closed"
+  /\ UNCHANGED <<
+       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       noteSheet, detailsSheet, changeSheet, moveSheet, openerPending,
+       openerWorkout, openerWeek, openerShow, activateMicrotask, userPaged,
+       inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
+       autoOpenedFromChat
+     >>
+
+\* Athlete presses Open Calendar on a Sent line in Chat (calendar/wiring.ts
+\* customWorkoutActions.showInCalendar): clearSheets, then the opener asks for the
+\* custom sheet, or for the week only when a change still runs.
+ShowCustomInCalendar ==
+  \E wk \in Weeks :
+    /\ LET cleared == ~(ClearForGuardsInFlight /\ Busy) IN
+         /\ workoutSheet' = "closed"
+         /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
+         /\ customSheet' = CustomClosed
+         /\ IF cleared THEN
+              /\ inFlightClosedViolation' = (inFlightClosedViolation \/ BusyMutation)
+              /\ detailsSheet' = "closed"
+              /\ changeSheet' = "closed"
+              /\ moveSheet' = "closed"
+            ELSE
+              UNCHANGED <<detailsSheet, changeSheet, moveSheet, inFlightClosedViolation>>
+         /\ openerPending' = TRUE
+         /\ openerWorkout' = "custom"
+         /\ openerWeek' = wk
+         /\ openerShow' = IF ShowInCalendarGuardsInFlight /\ ~cleared THEN "week" ELSE "sheet"
+         /\ userPaged' = FALSE
+         /\ view' = "calendar"
+         /\ calRefresh' = "refreshing"
+         /\ calTargetWeek' = IF view = "calendar" THEN calWeek ELSE "w1"
+    /\ UNCHANGED <<
+         calState, calWeek, activateMicrotask, autoOpenHijackedView,
+         openerHijackedNav, autoOpenedFromChat
+       >>
 
 Next ==
   \/ SwitchView
@@ -528,13 +657,19 @@ Next ==
   \/ OpenMoveWorking
   \/ FinishMoveWorking
   \/ AskCoachToChange
+  \/ ClickOpenCustom
+  \/ StartCustomRemove
+  \/ FinishCustomRemove
+  \/ CloseCustomSheet
+  \/ ShowCustomInCalendar
 
 Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
 \* Rule 1:
-\* clearFor() and replace() never close an already in-flight Change, Move, or End Plan mutation.
+\* clearFor() and replace() never close an already in-flight Change, Move, or End Plan mutation,
+\* and the Sent line never opens a custom sheet over a custom Remove that runs.
 InFlightMutationProtectedByClearFor ==
   ~inFlightClosedViolation
 
@@ -550,7 +685,7 @@ AutoOpenCalendarOnlyInChat ==
   ~autoOpenHijackedView
 
 \* Rule 4 (Finding F6 on 96031cc80, fixed: opener was not cancelled on sheet opens):
-\* At most one of Workout, Details, Change, or Move sheets is open in the store at once.
+\* At most one of Workout, Details, Change, Move, or custom workout sheets is open in the store at once.
 AtMostOneCalendarSheetOpen ==
   OpenSheetCount <= 1
 
