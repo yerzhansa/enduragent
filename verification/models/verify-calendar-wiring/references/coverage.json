@@ -1,5 +1,5 @@
 {
-  "syncCommit": "f87cceff3",
+  "syncCommit": "08e74cc94",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "39c2b347791c",
     "packages/coach/src/daemon/rpc-server.ts :: input.desktopChat?.changed(\"rest\")": "58a00702e636",
@@ -35,7 +35,7 @@
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: export function heldWorkout(": "c982770c4e2f",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: askCoach(draft) {": "0dad843beee4",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: export function sheetWorkout(": "ab96585946d8",
-    "apps/desktop-renderer/src/ui/calendar/CalendarView.tsx :: function CustomLayer(": "319e8e80a31a",
+    "apps/desktop-renderer/src/ui/calendar/CalendarView.tsx :: function CustomLayer(": "a010a2848c85",
     "apps/desktop-renderer/src/ui/calendar/CalendarView.tsx :: const locked =": "58f5d8ebd84d",
     "apps/desktop-renderer/src/calendar/wiring.ts :: function chatSending(": "f2b563da4930",
     "apps/desktop-renderer/src/calendar/wiring.ts :: replace: () =>": "1632e10717ce",
