@@ -321,6 +321,7 @@ test.describe("custom workouts in Calendar", () => {
       await openCalendar(run.scenario);
       await notNow(page);
       await expect(page.getByText(`Replaced by ${LONG_NAME}`)).toBeVisible();
+      await snap(run.scenario, "custom-long-name-closed");
       expect(await outside(), "with the details closed").toEqual([]);
       const widthBefore = await tile(page, event).evaluate((node) => node.clientWidth);
       await tile(page, event).click();
