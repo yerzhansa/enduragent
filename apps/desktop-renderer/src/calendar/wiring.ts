@@ -189,7 +189,7 @@ export function startCalendar(
     call: async (request) => (await clients.getClient()).call("custom_workouts", request),
     find: (eventId) => {
       const shown = store.getState().calendar;
-      return shown.kind === "ready" && shown.custom?.kind === "read"
+      return shown.kind === "ready" && shown.custom !== undefined && shown.custom.kind !== "loading"
         ? shown.custom.workouts.find((workout) => workout.eventId === eventId)
         : undefined;
     },

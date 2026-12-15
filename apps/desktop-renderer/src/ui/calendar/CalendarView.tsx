@@ -222,7 +222,7 @@ function DetailsLayer(props: { readonly read: PlanCalendarRead }): ReactElement 
 }
 
 function customList(custom: CustomWorkoutsShown | undefined) {
-  return custom?.kind === "read" ? custom.workouts : [];
+  return custom === undefined || custom.kind === "loading" ? [] : custom.workouts;
 }
 
 function CustomFailed(props: { readonly onRetry: () => void }): ReactElement {
@@ -252,10 +252,25 @@ function CustomLayer(props: {
     open === null
       ? undefined
       : customList(props.custom).find((entry) => entry.eventId === open.eventId);
-  const gone = open !== null && workout === undefined && open.remove.kind !== "removing";
+  const gone =
+    open !== null &&
+    props.custom?.kind === "read" &&
+    workout === undefined &&
+    open.remove.kind !== "removing";
   useEffect(() => {
     if (gone) actions?.close();
   }, [gone, actions]);
+  const shownId = useRef<number | null>(null);
+  const openId = open?.eventId ?? null;
+  useEffect(() => {
+    const closedId = openId === null ? shownId.current : null;
+    shownId.current = openId;
+    if (closedId === null || document.activeElement !== document.body) return;
+    (
+      document.querySelector<HTMLElement>(`[data-custom-event-id="${closedId}"]`) ??
+      document.querySelector<HTMLElement>("[data-calendar-grid]")
+    )?.focus();
+  }, [openId]);
   if (open === null || workout === undefined) return null;
   return (
     <CustomWorkoutSheet
@@ -263,19 +278,7 @@ function CustomLayer(props: {
       workout={workout}
       state={open}
       todayDateKey={props.read.todayDateKey}
-      actions={
-        actions === null
-          ? null
-          : {
-              ...actions,
-              close: () => {
-                actions.close();
-                document
-                  .querySelector<HTMLElement>(`[data-custom-event-id="${workout.eventId}"]`)
-                  ?.focus();
-              },
-            }
-      }
+      actions={actions}
     />
   );
 }
@@ -692,9 +695,7 @@ export function CalendarView(): ReactElement {
           }}
         />
       ) : null}
-      {state.kind === "ready" ? (
-        <CustomLayer read={state.read} custom={state.custom} />
-      ) : null}
+      {state.kind === "ready" ? <CustomLayer read={state.read} custom={state.custom} /> : null}
       {state.kind === "ready" ? <DetailsLayer read={state.read} /> : null}
       {state.kind === "ready" ? <ChangeLayer read={state.read} /> : null}
     </Page>

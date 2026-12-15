@@ -71,8 +71,8 @@ export function SameDayChoices(props: {
       : say("coachChat.workout.sameDay.ride", { name, duration: text.duration(durationSeconds) }),
   );
   return (
-    <div role="radiogroup" aria-labelledby={id} className="grid gap-2" data-same-day={props.choice}>
-      <p id={id} className="m-0 text-sm text-ink">
+    <div role="radiogroup" aria-labelledby={id} className="grid" data-same-day={props.choice}>
+      <p id={id} className="m-0 pb-2 text-sm font-medium text-ink">
         {say("coachChat.workout.sameDay.planHas", { rides: list(said) })}
       </p>
       <div className="flex flex-wrap gap-2">

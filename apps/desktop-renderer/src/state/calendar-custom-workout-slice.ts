@@ -1,8 +1,5 @@
 import type { StateCreator } from "zustand";
-import {
-  CUSTOM_SHEET_CLOSED,
-  type CustomSheetState,
-} from "../calendar/custom-workout-controller";
+import { CUSTOM_SHEET_CLOSED, type CustomSheetState } from "../calendar/custom-workout-controller";
 import type { EnduragentState } from "./store";
 
 export interface CalendarCustomWorkoutActions {

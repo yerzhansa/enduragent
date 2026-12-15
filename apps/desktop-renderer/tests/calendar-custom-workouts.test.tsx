@@ -8,7 +8,11 @@ import type {
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CALENDAR_START } from "../src/calendar/controller";
+import {
+  CALENDAR_START,
+  createCalendarController,
+  type CalendarViewState,
+} from "../src/calendar/controller";
 import { startCalendar } from "../src/calendar/wiring";
 import type { PlanLibraryActions } from "../src/state/plan-slice";
 import { useEnduragentStore } from "../src/state/store";
@@ -86,7 +90,11 @@ const changedToForty = custom({
 const state = () => useEnduragentStore.getState();
 const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-function connected(workouts: () => readonly CustomWorkout[], withPlan = true) {
+function connected(
+  workouts: () => readonly CustomWorkout[],
+  withPlan = true,
+  readCustom?: () => Promise<CustomWorkoutsResult>,
+) {
   const read = calendarRead(
     19980114,
     !withPlan
@@ -107,7 +115,8 @@ function connected(workouts: () => readonly CustomWorkout[], withPlan = true) {
     if (method === "custom_workouts") {
       const request = params as CustomWorkoutsParams;
       asked.push(request);
-      if (request.action === "read") return { status: "read", workouts: workouts() };
+      if (request.action === "read")
+        return readCustom === undefined ? { status: "read", workouts: workouts() } : readCustom();
       const answer = answers.get(request.action);
       if (answer !== undefined) return answer;
       if (request.action === "open") {
@@ -261,6 +270,96 @@ describe("custom workouts in Calendar", () => {
     await user.click(screen.getByRole("button", { name: "Ask the coach" }));
     expect(state().activeView).toBe("chat");
     expect(state().composerPrefill?.text).toContain("“2 × 10 min at 120 W”");
+    test.dispose();
+  });
+});
+
+describe("a slow custom workout read", () => {
+  it("shows the Plan at once, then the custom workouts, and keeps them through a refresh", async () => {
+    const pending: ((result: CustomWorkoutsResult) => void)[] = [];
+    const states: CalendarViewState[] = [];
+    const controller = createCalendarController({
+      read: async () => calendarRead(19980114, null),
+      readCustom: () => new Promise((resolve) => pending.push(resolve)),
+      firstDayOfWeek: () => 1,
+      localTodayDateKey: () => 19980114,
+      publish: (next) => states.push(next),
+    });
+    void controller.open();
+    await vi.waitFor(() =>
+      expect(states.at(-1)).toMatchObject({
+        kind: "ready",
+        refresh: "idle",
+        custom: { kind: "loading" },
+      }),
+    );
+    pending[0]?.({ status: "read", workouts: [custom()] });
+    await vi.waitFor(() =>
+      expect(states.at(-1)).toMatchObject({
+        custom: { kind: "read", workouts: [{ eventId: EVENT }] },
+      }),
+    );
+    void controller.refresh();
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ refresh: "idle" }));
+    expect(states.at(-1)).toMatchObject({
+      custom: { kind: "read", workouts: [{ eventId: EVENT }] },
+    });
+  });
+
+  it("keeps the open sheet while the workouts are read again", async () => {
+    const user = userEvent.setup();
+    let answer = true;
+    const test = connected(
+      () => [custom()],
+      true,
+      () =>
+        answer
+          ? Promise.resolve({ status: "read", workouts: [custom()] })
+          : new Promise<CustomWorkoutsResult>(() => undefined),
+    );
+    render(<CalendarView />);
+    await openCalendar();
+    await user.click(document.querySelector(`[data-custom-event-id="${EVENT}"]`) as HTMLElement);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    answer = false;
+    act(() => state().calendarActions?.refresh());
+    await settled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    test.dispose();
+  });
+});
+
+describe("keyboard focus in the custom workout sheet", () => {
+  const focused = () => document.activeElement;
+
+  it("never drops to the page through Remove…, Cancel, Keep and a confirmed Remove", async () => {
+    const user = userEvent.setup();
+    let shown = changedToForty;
+    const test = connected(() => [shown]);
+    render(<CalendarView />);
+    await openCalendar();
+    await user.click(document.querySelector(`[data-custom-event-id="${EVENT}"]`) as HTMLElement);
+    const sheet = screen.getByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: "Remove…" }));
+    expect(focused()).not.toBe(document.body);
+    expect(sheet.contains(focused())).toBe(true);
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(focused()).toBe(within(sheet).getByRole("button", { name: "Remove…" }));
+    shown = { ...changedToForty, changed: null };
+    await user.click(within(sheet).getByRole("button", { name: "Keep 40m" }));
+    await settled();
+    expect(focused()).not.toBe(document.body);
+    expect(sheet.contains(focused())).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(document.querySelector(`[data-custom-event-id="${EVENT}"]`) as HTMLElement);
+    const again = screen.getByRole("dialog");
+    await user.click(within(again).getByRole("button", { name: "Remove…" }));
+    await user.click(within(again).getByRole("button", { name: "Remove" }));
+    await settled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(focused()).not.toBe(document.body);
     test.dispose();
   });
 });

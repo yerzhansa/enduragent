@@ -31,8 +31,15 @@ function Waiting(props: { readonly children: ReactNode }): ReactElement {
 }
 
 function Done(props: { readonly children: ReactNode }): ReactElement {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => line.current?.focus(), []);
   return (
-    <p className="m-0 flex items-center gap-2 text-sm text-ink-2" role="status">
+    <p
+      ref={line}
+      tabIndex={-1}
+      className="m-0 flex items-center gap-2 text-sm text-ink-2 focus:outline-none"
+      role="status"
+    >
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-ok" />
       {props.children}
     </p>
@@ -58,6 +65,26 @@ function ChangedPanel(props: {
     );
   }
   if (workout.changed === null) return null;
+  return <ChangedChoice workout={workout} step={step} actions={actions} />;
+}
+
+function ChangedChoice(props: {
+  readonly workout: CustomWorkout;
+  readonly step: Exclude<ChangedStep, { kind: "done" }>;
+  readonly actions: CalendarCustomWorkoutActions | null;
+}): ReactElement | null {
+  const { say } = usePhrasebook();
+  const text = useWorkoutText();
+  const { workout, step, actions } = props;
+  const lead = useRef<HTMLParagraphElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const restore = useRef<HTMLButtonElement>(null);
+  const action = step.kind === "ask" ? null : step.action;
+  useEffect(() => {
+    if (step.kind === "working") lead.current?.focus();
+    if (step.kind === "failed") (action === "keep" ? keep : restore).current?.focus();
+  }, [step.kind, action]);
+  if (workout.changed === null) return null;
   const now = text.duration(workout.facts.durationSeconds);
   const yours = text.duration(workout.changed.yours.durationSeconds);
   const working = step.kind === "working" ? step.action : null;
@@ -67,12 +94,13 @@ function ChangedPanel(props: {
       data-custom-changed=""
       aria-busy={working !== null}
     >
-      <p className="m-0 text-sm text-ink">
+      <p ref={lead} tabIndex={-1} className="m-0 text-sm text-ink focus:outline-none">
         <strong>{say("plan.calendar.custom.changedLead")}</strong>{" "}
         {say("plan.calendar.custom.changedNow", { duration: now })}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
+          ref={keep}
           type="button"
           variant="outline"
           disabled={working !== null}
@@ -85,6 +113,7 @@ function ChangedPanel(props: {
           )}
         </Button>
         <Button
+          ref={restore}
           type="button"
           variant="outline"
           disabled={working !== null}
@@ -114,7 +143,13 @@ function RemoveConfirm(props: {
 }): ReactElement {
   const { say } = usePhrasebook();
   const questionId = useId();
+  const question = useRef<HTMLParagraphElement>(null);
+  const confirm = useRef<HTMLButtonElement>(null);
   const removing = props.step.kind === "removing";
+  const failed = props.step.kind === "failed";
+  useEffect(() => {
+    (failed ? confirm : question).current?.focus();
+  }, [failed, removing]);
   return (
     <section
       aria-labelledby={questionId}
@@ -122,7 +157,12 @@ function RemoveConfirm(props: {
       className="flex flex-col gap-2 rounded-ctl border border-line p-3"
       data-custom-remove={props.step.kind}
     >
-      <p id={questionId} className="m-0 text-sm text-ink">
+      <p
+        ref={question}
+        id={questionId}
+        tabIndex={-1}
+        className="m-0 text-sm text-ink focus:outline-none"
+      >
         {say("plan.calendar.custom.removeQuestion")}
       </p>
       {props.step.kind === "failed" ? (
@@ -132,6 +172,7 @@ function RemoveConfirm(props: {
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
+          ref={confirm}
           type="button"
           className="border-danger bg-danger text-surface hover:bg-danger/90"
           disabled={removing}
@@ -167,11 +208,18 @@ export function CustomWorkoutSheet(props: {
   const text = useWorkoutText();
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
+  const removeButton = useRef<HTMLButtonElement>(null);
   const { workout, state, actions } = props;
   const { facts } = workout;
+  const asking = state.remove.kind !== "none";
+  const wasAsking = useRef(asking);
   useEffect(() => {
     heading.current?.focus();
   }, []);
+  useEffect(() => {
+    if (wasAsking.current && !asking) removeButton.current?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
   const dateKey = customDateKey(workout);
   const caption = [
     calendar.weekdayDayMonth(dateKey),
@@ -195,8 +243,8 @@ export function CustomWorkoutSheet(props: {
         }
       }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="pt-1.5 text-xs text-ink-2">{caption}</span>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-ink-2">{caption}</span>
         <Button type="button" variant="outline" onClick={close}>
           {say("plan.calendar.workout.close")}
         </Button>
@@ -251,7 +299,12 @@ export function CustomWorkoutSheet(props: {
           >
             {say("plan.calendar.custom.ask")}
           </Button>
-          <Button type="button" variant="outline" onClick={() => actions?.startRemove()}>
+          <Button
+            ref={removeButton}
+            type="button"
+            variant="outline"
+            onClick={() => actions?.startRemove()}
+          >
             {say("plan.calendar.custom.remove")}
           </Button>
         </div>

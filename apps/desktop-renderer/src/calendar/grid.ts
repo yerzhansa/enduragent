@@ -69,8 +69,9 @@ export function shownWorkout(workout: PlanCalendarWorkout): boolean {
 }
 
 export type CustomWorkoutsShown =
+  | { readonly kind: "loading" }
   | { readonly kind: "read"; readonly workouts: readonly CustomWorkout[] }
-  | { readonly kind: "failed" };
+  | { readonly kind: "failed"; readonly workouts: readonly CustomWorkout[] };
 
 export function customDateKey(workout: CustomWorkout): number {
   return Number(workout.facts.date.replaceAll("-", ""));

@@ -31,11 +31,15 @@ function isoDay(dateKey: number): string {
   return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
 }
 
+function sameRange(left: CalendarRange, right: CalendarRange): boolean {
+  return left.firstRowStart === right.firstRowStart && left.rowCount === right.rowCount;
+}
+
 function customShown(result: CustomWorkoutsResult): CustomWorkoutsShown {
   if (result.status === "read") return { kind: "read", workouts: result.workouts };
   if (result.status === "refused" && result.reason === "not-connected")
     return { kind: "read", workouts: [] };
-  return { kind: "failed" };
+  return { kind: "failed", workouts: [] };
 }
 
 export const CALENDAR_START: CalendarViewState = Object.freeze({ kind: "loading", range: null });
@@ -60,7 +64,10 @@ export interface CalendarReadRequest {
 
 export interface CalendarControllerDeps {
   read(request: CalendarReadRequest): Promise<PlanCalendarRpcResult>;
-  readCustom(days: { readonly oldest: string; readonly newest: string }): Promise<CustomWorkoutsResult>;
+  readCustom(days: {
+    readonly oldest: string;
+    readonly newest: string;
+  }): Promise<CustomWorkoutsResult>;
   firstDayOfWeek(): FirstDayOfWeek;
   localTodayDateKey(): number;
   publish(state: CalendarViewState): void;
@@ -100,12 +107,10 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     const dates = rangeDates(range);
     const customRead = deps
       .readCustom({ oldest: isoDay(dates.startDateKey), newest: isoDay(dates.endDateKey) })
-      .then(customShown, (): CustomWorkoutsShown => ({ kind: "failed" }));
+      .then(customShown, (): CustomWorkoutsShown => ({ kind: "failed", workouts: [] }));
     let result: PlanCalendarRpcResult;
-    let custom: CustomWorkoutsShown;
     try {
       result = await deps.read(afterSync ? { ...dates, afterSync: true } : dates);
-      custom = await customRead;
     } catch {
       if (mine === generation) failed(range);
       return;
@@ -115,12 +120,21 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
       failed(range);
       return;
     }
+    const shownBefore =
+      state.kind === "ready" && sameRange(state.range, range) ? state.custom : undefined;
     publish({
       kind: "ready",
       read: edits.reduce((read, edit) => edit(read), result),
-      custom,
+      custom: shownBefore ?? { kind: "loading" },
       range,
       refresh: "idle",
+    });
+    const custom = await customRead;
+    if (mine !== generation || state.kind !== "ready") return;
+    const known = state.custom?.kind === "loading" ? [] : (state.custom?.workouts ?? []);
+    publish({
+      ...state,
+      custom: custom.kind === "failed" ? { ...custom, workouts: known } : custom,
     });
   };
 

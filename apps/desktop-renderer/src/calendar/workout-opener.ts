@@ -48,6 +48,10 @@ export function createWorkoutOpener(deps: {
         return;
       }
       if ("customName" in request) {
+        if (state.custom?.kind === "loading") {
+          opening = request;
+          return;
+        }
         const custom = state.custom?.kind === "read" ? state.custom.workouts : [];
         const found = custom.find(
           (entry) => customDateKey(entry) === dateKey && entry.facts.name === request.customName,
