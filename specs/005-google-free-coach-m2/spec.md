@@ -48,9 +48,9 @@ D-001 to D-012 are from ADR-0098. *(Assumed)* marks a default that the maintaine
 | D-014 | Connecting another AI clears the Free Coach key only after the new AI connects. A canceled or failed switch keeps Free Coach. *(Assumed)* | FR-065. |
 | D-015 | Desktop resets the "low" and "out of credits" event markers only when a sign-in returns a new grant (`granted`). A rotation keeps them. *(Assumed)* | FR-046. |
 | D-016 | The Buy credits message is one sentence: "Credit packs aren't ready yet, so connect your own AI to keep coaching." This differs from ADR-0098's two-sentence text. The maintainer's UI copy rule allows two sentences only for destructive or safety-critical confirmations. The coordinator approved this change for the maintainer during the spec review. | FR-052. |
-| D-017 | This spec changes the notice order of spec 004 FR-026, which says that nothing else uses the notice place. Free Coach adds three notices to that order. | FR-047. |
+| D-017 | This spec changes the notice order of spec 004 FR-026, which says that nothing else uses the notice place. Free Coach adds four notices to that order. | FR-047. |
 | D-018 | A `noCredits` answer keeps Free Coach as the selected AI with no key, in the out-of-credits state. Messages wait until the athlete picks another AI or signs in again. *(Assumed)* | FR-013. |
-| D-019 | Desktop and iPhone keys share one OpenRouter account, so a `402` can also mean that Enduragent's account is empty. On a Free Coach `402` or key-limit `403`, Desktop reads the key's `limit_remaining` first. Only 0 or less means out of credits. Above 0, or a failed read, shows "Free Coach is unavailable right now" (M1 key table). *(Assumed)* | FR-048, User Story 4. |
+| D-019 | Desktop and iPhone keys share one OpenRouter account, so a `402` can also mean that Enduragent's account is empty. On a Free Coach `402` or key-limit `403`, Desktop reads the key's `limit_remaining` first, in whole credits (FR-041). OpenRouter also answers `402` when a key has a little left but less than one reply may cost. So 2 credits or fewer means out of credits. More than 2, or a failed read, shows "Free Coach is unavailable right now" (M1 key table). That reply is a failed reply under spec 004 FR-004, second case, not a waiting message. *(Assumed)* | FR-048, User Story 4. |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -118,11 +118,11 @@ The free credits run out. Chat tells the athlete in one notice, with **Buy credi
 **Acceptance Scenarios**:
 
 1. **Given** the balance reads 0 credits, **When** the athlete opens Chat, **Then** the out-of-credits notice shows with **Buy credits** and **Choose another AI** (B3).
-2. **Given** a `402` and a key read of 0, **When** Desktop handles the failure, **Then** the message waits and the out-of-credits notice shows (D-019). Desktop does not show the OpenRouter "Add credits" notice or the shared free-model offer (FR-044).
+2. **Given** a `402` and a key read of 2 credits or fewer, **When** Desktop handles the failure, **Then** the out-of-credits notice shows and the message waits (D-019). Desktop does not show the OpenRouter "Add credits" notice. It does not show the shared free-model offer (FR-044).
 3. **Given** a Google account with no credits left, **When** the Credits service answers `noCredits`, **Then** Desktop stores no key (B3). It shows the out-of-credits state with **Buy credits** and **Choose another AI**.
 4. **Given** credits ran out, **When** the athlete connects another lane through **Choose another AI**, **Then** the waiting message goes to the new AI. The chat history and Plan do not change.
 5. **Given** credits ran out, **When** the balance is read many times, **Then** `free_credits_exhausted` fires once for this grant (B3).
-6. **Given** a `402` and a key read of 30 credits or a failed read, **When** Desktop handles the failure, **Then** the reply fails (D-019). Chat shows "Free Coach is unavailable right now" with **Retry** and **Choose another AI**. No out-of-credits notice shows, and `free_credits_exhausted` does not fire.
+6. **Given** a `402` and a key read of 30 credits or a failed read, **When** Desktop handles the failure, **Then** the reply fails (D-019). Chat shows "Free Coach is unavailable right now" with **Retry**, **Discard** and **Choose another AI**. No out-of-credits notice shows, and `free_credits_exhausted` does not fire.
 
 ---
 
@@ -223,9 +223,9 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **Balance read fails** (network or OpenRouter down): Settings shows the last known balance with a "not updated" hint. No low or out-of-credits notice starts or ends because of a failed read.
 - **Balance read and a reply at the same moment:** the lower of the two balances wins until the next read. The reply's balance is the last balance minus the reply cost that OpenRouter reports.
 - **Key refused with `401`:** Desktop treats it as "Signed in on another device" (B2). The message waits, and the notice offers **Sign in again**. Desktop cannot tell a rotation from an erase on another computer, so it uses one notice for both.
-- **`403` from OpenRouter:** a `403` for the key's own spend limit means out of credits when the key read confirms it (FR-048). Any other `403`, such as a guardrail block, is a model failure (FR-024). It never shows "Signed in on another device".
+- **`403` from OpenRouter:** a `403` for the key's own spend limit goes through the key read in FR-048. Any other `403`, such as a guardrail block, is a model failure (FR-024). It never shows "Signed in on another device".
 - **Daily spend limit:** Free Coach turns count toward the existing daily spend limit, as other paid lanes do.
-- **Telegram bot run by Desktop:** it uses Free Coach when Free Coach is the selected AI, with the same balance. Its replies start a balance read, like Chat replies. Telegram has no notice place. Out of credits, the bot answers "Your free credits are used up. Open Enduragent on your computer to choose another AI." When the key moved, it answers "Free Coach is signed in on another device. Open Enduragent on your computer to sign in again."
+- **Telegram bot run by Desktop:** it uses Free Coach when Free Coach is the selected AI, with the same balance. Its replies start a balance read, like Chat replies. Telegram has no notice place. Out of credits, the bot answers "Your free credits are used up. Open Enduragent on your computer to choose another AI." When the key moved, it answers "Free Coach is signed in on another device. Open Enduragent on your computer to sign in again." When Free Coach is unavailable (FR-048), the bot gives its usual failed-reply answer.
 - **Credential store reset** (the existing repair of the encrypted store): the Free Coach key is lost like every other key. Free Coach shows as signed out, and the account and its credits stay on the server.
 - **Desktop has no "delete everything" action.** Account erase covers only the Enduragent account. The existing Delete history action stays separate.
 - **Model changed by the operator:** Desktop reads the catalog when it starts with Free Coach as the AI. The next turn uses the catalog model. If the read fails, Desktop uses the last stored model.
@@ -279,13 +279,13 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **FR-042**: Chat MUST show the low-credits notice when 1 to 10 credits are left (D-011, B8). Chat MUST show no credit notice when more than 10 are left (B7).
 - **FR-043**: Chat MUST show the out-of-credits notice when 0 credits are left (D-011, D-013, B3). It MUST also show it when a Free Coach turn fails with `402` or a key-limit `403` and the check in FR-048 confirms it. The notice has **Buy credits** and **Choose another AI**. At a known 0 balance, a new message waits and Desktop sends no request.
 - **FR-044**: A Free Coach `402` MUST NOT show the OpenRouter "Add credits" notice. Free Coach MUST NOT reach the shared free-model offer or its free route (D-004, D-005).
-- **FR-045**: Messages that wait because of a Free Coach credit or key problem MUST go by themselves when an AI works again. This follows the existing waiting rules.
+- **FR-045**: Messages that wait because of a Free Coach credit or key problem MUST go by themselves when an AI works again. This follows the existing waiting rules. The unavailable reply in FR-048 is a failed reply, so later messages wait until the athlete picks Retry or Discard.
 - **FR-046**: `free_credits_low` and `free_credits_exhausted` MUST each fire at most once per grant on this computer. A `granted` answer resets both markers. A `rotated` answer and a sign-out keep them (D-015).
-- **FR-048**: On a Free Coach `402` or key-limit `403`, Desktop MUST read `limit_remaining` before it picks a notice (D-019). If it is 0 or less, the out-of-credits notice shows. If it is above 0, or the read fails, the reply fails. Chat then shows "Free Coach is unavailable right now" with **Retry** and **Choose another AI**. `coach_reply_finished` reports the failure with the existing `billing` kind, and `free_credits_exhausted` does not fire.
+- **FR-048**: On a Free Coach `402` or key-limit `403`, Desktop MUST read `limit_remaining` before it picks a notice (D-019). Desktop counts it in whole credits, as FR-041 says. At 2 credits or fewer, the out-of-credits notice shows *(Assumed: one reply can reserve up to about 1 credit)*. The notice text MUST stay true with 1 or 2 credits left, for example "Not enough free credits left for a reply". Above 2 credits, or when the read fails, the reply fails. Chat then shows "Free Coach is unavailable right now" with **Retry**, **Discard** and **Choose another AI**. `coach_reply_finished` reports the failure with the existing `billing` kind, and `free_credits_exhausted` does not fire.
 - **FR-047**: The notice order MUST be (D-017):
   1. AI key problem, which now includes Free Coach out of credits first and then "Signed in on another device".
   2. Daily spend limit.
-  3. Retry or Discard.
+  3. Retry or Discard, which includes "Free Coach is unavailable right now" with its extra **Choose another AI** button.
   4. Free model (OpenRouter lane only).
   5. Free Coach low credits.
   6. Still connecting.
@@ -349,8 +349,8 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **SC-006**: All 5 new events and the new provider value reach the usage events service and are accepted, in one end-to-end check against `usage-events`.
 - **SC-007**: Every existing onboarding, Settings and Chat test for the four lanes passes unchanged. Each lane has one new test that connects it from **Or use your own AI**.
 - **SC-008**: The design check finds 0 real P0 or P1 differences and 0 WCAG AA contrast failures that are not fixed.
-- **SC-009**: With a fake OpenRouter that returns a key-limit `403` and a guardrail `403`, "Signed in on another device" shows 0 times. The key-limit `403` shows the out-of-credits notice when the key read shows 0.
-- **SC-010**: A fake OpenRouter returns `402` twice: once while the key read shows 30 credits, and once while the key read fails. The out-of-credits notice shows 0 times. "Free Coach is unavailable right now" shows both times.
+- **SC-009**: With a fake OpenRouter that returns a key-limit `403` and a guardrail `403`, "Signed in on another device" shows 0 times. The key-limit `403` shows the out-of-credits notice when the key read shows 2 credits or fewer.
+- **SC-010**: A fake OpenRouter returns `402` three times. The key read shows 30 credits, then fails, then shows 1 credit. "Free Coach is unavailable right now" shows the first two times. The out-of-credits notice shows only the third time.
 
 ### Release checks
 
@@ -372,7 +372,7 @@ This section names code on purpose, because ADR-0098 names places that differ fr
 - **C-001a**: The engine has many `provider === "openrouter"` branches. `enduragent-free` MUST also take these: `usage: { include: true }`, the reply cost from OpenRouter (so the daily spend limit counts Free Coach), the context window and the attachment model data. Free Coach accepts images only when OpenRouter's model data says the model does *(Assumed)*. `enduragent-free` MUST NOT take these: fallback models, the free route, and the OpenRouter "Add credits" copy.
 - **C-002**: ADR-0098 says "Keychain profile". The auth profile file (`auth-profiles.json`) is plain JSON and MUST NOT hold the key. Add an `enduragent-free` slot to `DESKTOP_CREDENTIAL_SLOTS` in `apps/desktop/src/main/credential-vault.ts` and to its copy in the renderer. The Settings credentials list and its delete button MUST NOT show this slot. The Free Coach row (FR-056) is its only control, and a test checks this.
 - **C-003**: `readOpenRouterCreditStatus()` reads only `is_free_tier`. Free Coach needs a read of `limit_remaining`. The OpenRouter lane's credit check stays as it is.
-- **C-004**: Today `isAuthError()` treats `401` and `403` as one auth failure, and a billing failure on OpenRouter maps to the "Add credits" notice. For `enduragent-free`, `402` and a key-limit `403` start the key read in FR-048. Only a confirmed 0 maps to the out-of-credits notice. Only `401` maps to "Signed in on another device". Any other `403` is a model failure (FR-018, FR-024).
+- **C-004**: Today `isAuthError()` treats `401` and `403` as one auth failure, and a billing failure on OpenRouter maps to the "Add credits" notice. For `enduragent-free`, `402` and a key-limit `403` start the key read in FR-048. Only a key read of 2 credits or fewer maps to the out-of-credits notice. Only `401` maps to "Signed in on another device". Any other `403` is a model failure (FR-018, FR-024).
 - **C-005**: `decideOpenRouterFreeRoute()` and the free-model card MUST never run for `enduragent-free`.
 - **C-006**: The notices go through the existing `chatNotice()` and `NoticePlace`. There is no second notice place.
 - **C-007**: The sign-in reuses `runLoopbackSignIn()` with redirect host `127.0.0.1`. Its `exchange` step calls the Credits service. Today `exchange(code, verifier)` gets no redirect URI, so the builder keeps the URI from `authorizeUrl` or adds it to `exchange`.
@@ -395,10 +395,10 @@ stateDiagram-v2
   SigningIn --> Low: granted or rotated, 1 to 10 credits
   SigningIn --> OutOfCredits: noCredits, or 0 credits
   Connected --> Low: balance 1 to 10
-  Low --> OutOfCredits: balance 0, or 402 or key-limit 403 with key read 0
-  Connected --> OutOfCredits: 402 or key-limit 403 with key read 0
-  Connected --> Connected: 402 or key-limit 403, key read above 0 or failed
-  Low --> Low: 402 or key-limit 403, key read above 0 or failed
+  Low --> OutOfCredits: balance 0, or 402 or key-limit 403 with key read of 2 or fewer
+  Connected --> OutOfCredits: 402 or key-limit 403 with key read of 2 or fewer
+  Connected --> Connected: 402 or key-limit 403, key read above 2 or failed
+  Low --> Low: 402 or key-limit 403, key read above 2 or failed
   Connected --> OtherDevice: 401 on a turn or a balance read
   Low --> OtherDevice: 401 on a turn or a balance read
   Connected --> Switching: connect another lane
@@ -439,7 +439,7 @@ stateDiagram-v2
   - At most one sign-in runs at a time.
   - A failed or canceled switch keeps Free Coach connected.
   - A `403` never leads to "Signed in on another device".
-  - Out of credits never starts from a `402` or `403` unless the key read shows 0 or less.
+  - Out of credits never starts from a `402` or `403` unless the key read shows 2 credits or fewer.
   - No chat message goes to the Credits service.
 - **C-011**: Each rule MUST fail on a broken copy of the model.
 
@@ -449,7 +449,7 @@ stateDiagram-v2
   1. First-run AI choice: Free Coach first, with and without Claude Code. Grants paused.
   2. Sign-in waiting and sign-in failed. A browser that does not open uses today's "not finished" text.
   3. Settings Free Coach row: more than 10 credits, low, 0 credits, balance not updated, and the Buy credits message.
-  4. Chat notices: low credits, out of credits, signed in on another device, and the Buy credits message inside a notice.
+  4. Chat notices: low credits, out of credits, signed in on another device, Free Coach unavailable, and the Buy credits message inside a notice.
   5. Delete account: confirmation, deleting, not deleted with **Try again**, and the Google sign-in step.
 
 ## Parts and how they talk
