@@ -1937,6 +1937,7 @@
         "restored": "已在 intervals.icu 上恢复为 {{duration}}。",
         "restoreFailed": "无法连接 intervals.icu，因此没有任何更改。",
         "restoring": "正在恢复…",
+        "showWeekOf": "显示 {{date}} 所在的一周",
         "weekTotal": "自定义 {{duration}}"
       }
     },

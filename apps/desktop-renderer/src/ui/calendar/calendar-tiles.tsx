@@ -87,6 +87,7 @@ export function KeptCard(props: {
 export function CustomCard(props: {
   readonly workout: CustomWorkout;
   readonly selected: boolean;
+  readonly marked: boolean;
   readonly onOpen: (eventId: number) => void;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -99,9 +100,11 @@ export function CustomCard(props: {
         CARD,
         FRAME.sent,
         OPENS,
+        props.marked && "border-brand",
         props.selected && "outline-2 outline-offset-1 outline-brand",
       )}
       data-custom-event-id={workout.eventId}
+      data-highlighted={props.marked ? "" : undefined}
       aria-haspopup="dialog"
       aria-expanded={props.selected}
       onClick={() => props.onOpen(workout.eventId)}

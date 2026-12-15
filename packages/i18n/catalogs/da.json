@@ -1989,6 +1989,7 @@
         "restored": "Gendannet til {{duration}} på intervals.icu.",
         "restoreFailed": "Kunne ikke nå intervals.icu, så intet blev ændret.",
         "restoring": "Gendanner…",
+        "showWeekOf": "Vis ugen med {{date}}",
         "weekTotal": "Egen {{duration}}"
       }
     },

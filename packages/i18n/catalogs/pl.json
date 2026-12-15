@@ -2093,6 +2093,7 @@
         "restored": "Przywrócono {{duration}} w intervals.icu.",
         "restoreFailed": "Nie udało się połączyć z intervals.icu, więc nic się nie zmieniło.",
         "restoring": "Przywracanie…",
+        "showWeekOf": "Pokaż tydzień z dniem {{date}}",
         "weekTotal": "Własne {{duration}}"
       }
     },

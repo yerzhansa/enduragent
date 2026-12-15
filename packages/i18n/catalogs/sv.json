@@ -2019,6 +2019,7 @@
         "restored": "Återställt till {{duration}} på intervals.icu.",
         "restoreFailed": "Kunde inte nå intervals.icu, så inget ändrades.",
         "restoring": "Återställer…",
+        "showWeekOf": "Visa veckan med {{date}}",
         "weekTotal": "Eget {{duration}}"
       }
     },

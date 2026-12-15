@@ -1797,6 +1797,7 @@
         "restored": "Restored to {{duration}} on intervals.icu.",
         "restoreFailed": "Couldn’t reach intervals.icu, so nothing changed.",
         "restoring": "Restoring…",
+        "showWeekOf": "Show the week of {{date}}",
         "weekTotal": "Custom {{duration}}"
       },
       "day": {

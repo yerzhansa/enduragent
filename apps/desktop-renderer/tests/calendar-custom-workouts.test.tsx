@@ -94,7 +94,7 @@ const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0))
 function connected(
   workouts: () => readonly CustomWorkout[],
   withPlan = true,
-  readCustom?: () => Promise<CustomWorkoutsResult>,
+  readCustom?: (request: CustomWorkoutsParams) => Promise<CustomWorkoutsResult>,
 ) {
   const read = calendarRead(
     19980114,
@@ -119,7 +119,9 @@ function connected(
       const request = params as CustomWorkoutsParams;
       asked.push(request);
       if (request.action === "read")
-        return readCustom === undefined ? { status: "read", workouts: shown() } : readCustom();
+        return readCustom === undefined
+          ? { status: "read", workouts: shown() }
+          : readCustom(request);
       const answer = answers.get(request.action);
       if (answer !== undefined) return await answer;
       if (request.action === "open") {
@@ -435,6 +437,286 @@ describe("FR-044: Open Calendar on the Sent line while a Remove runs", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("FR-041 FR-042: a sheet action whose result lands after the Calendar moves", () => {
+  const FAR = 9_003;
+  const farRide = custom({
+    eventId: FAR,
+    facts: { ...fiftyMinutes, name: "Far tempo", date: "1998-02-18" },
+  });
+  const FAILED = {
+    remove: "Couldn’t remove it from intervals.icu. Try again.",
+    restore: "Couldn’t reach intervals.icu, so nothing changed.",
+    keep: "Couldn’t keep this version, so nothing changed.",
+  } as const;
+  const failure = FAILED.remove;
+  const tile = (eventId: number) => document.querySelector(`[data-custom-event-id="${eventId}"]`);
+  const sheetOf = () => screen.getByRole("dialog", { name: fiftyMinutes.name });
+
+  async function started(action: keyof typeof FAILED = "remove") {
+    const user = userEvent.setup();
+    const first = action === "remove" ? custom() : changedToForty;
+    const test = connected(
+      () => [first, farRide],
+      true,
+      async (read) => {
+        const inRange = ({ facts }: CustomWorkout) =>
+          read.action === "read" && facts.date >= read.oldest && facts.date <= read.newest;
+        return { status: "read", workouts: [first, farRide].filter(inRange) };
+      },
+    );
+    let answer: (result: CustomWorkoutsResult) => void = () => undefined;
+    test.answers.set(action, new Promise((resolve) => (answer = resolve)));
+    const fail = () => answer({ status: "refused", reason: "unreachable" });
+    const succeed = () => answer({ status: action === "keep" ? "kept" : "restored" });
+    const view = render(<CalendarView />);
+    await openCalendar();
+    await user.click(tile(EVENT) as HTMLElement);
+    const sheet = screen.getByRole("dialog");
+    if (action === "remove") {
+      await user.click(within(sheet).getByRole("button", { name: "Remove…" }));
+      await user.click(within(sheet).getByRole("button", { name: "Remove" }));
+    } else {
+      await user.click(
+        within(sheet).getByRole("button", { name: action === "keep" ? "Keep 40m" : "Restore 50m" }),
+      );
+    }
+    await settled();
+    return { user, test, view, fail: () => act(() => fail()), succeed: () => act(() => succeed()) };
+  }
+  const removing = () => started("remove");
+
+  async function nextUntilFar(user: ReturnType<typeof userEvent.setup>) {
+    for (let page = 0; page < 6 && tile(FAR) === null; page += 1) {
+      await user.click(screen.getByRole("button", { name: "Next week" }));
+      await settled();
+    }
+    expect(tile(EVENT)).toBeNull();
+    expect(tile(FAR)).not.toBeNull();
+  }
+
+  async function openFarFromChat(view: { unmount(): void }) {
+    act(() => state().setActiveView("chat"));
+    view.unmount();
+    act(() =>
+      state().calendarCustomWorkoutActions?.showInCalendar(farRide.facts.date, farRide.facts.name),
+    );
+    render(<CalendarView />);
+    await settled();
+    await settled();
+    await settled();
+  }
+
+  it("Open Calendar for a workout on another week keeps the Removing sheet and shows the failure", async () => {
+    const { test, view, fail } = await removing();
+    await openFarFromChat(view);
+    expect(tile(FAR)).not.toBeNull();
+    expect(tile(EVENT)).toBeNull();
+    expect(within(sheetOf()).getByRole("button", { name: /Removing/u })).toBeDisabled();
+    fail();
+    await settled();
+    expect(sheetOf()).toHaveTextContent(failure);
+    expect(document.activeElement).not.toBe(document.body);
+    test.dispose();
+  });
+
+  it("Next week during the Remove keeps the sheet, shows the failure, and the athlete can open another workout", async () => {
+    const { user, test, fail } = await removing();
+    await nextUntilFar(user);
+    fail();
+    await settled();
+    expect(sheetOf()).toHaveTextContent(failure);
+    await user.click(tile(FAR) as HTMLElement);
+    await settled();
+    expect(screen.getByRole("dialog", { name: farRide.facts.name })).toBeInTheDocument();
+    test.dispose();
+  });
+
+  it("a failure that lands while the athlete is in Chat survives Open Calendar for another workout", async () => {
+    const { test, view, fail } = await removing();
+    act(() => state().setActiveView("chat"));
+    fail();
+    await settled();
+    await openFarFromChat(view);
+    expect(tile(FAR)).not.toBeNull();
+    expect(sheetOf()).toHaveTextContent(failure);
+    test.dispose();
+  });
+
+  it("Next week during a Restore keeps the sheet and shows the failure", async () => {
+    const { user, test, fail } = await started("restore");
+    await nextUntilFar(user);
+    expect(within(sheetOf()).getByRole("button", { name: /Restoring/u })).toBeDisabled();
+    fail();
+    await settled();
+    expect(sheetOf()).toHaveTextContent(FAILED.restore);
+    test.dispose();
+  });
+
+  it("Open Calendar for a workout on another week keeps a running Keep and shows the failure", async () => {
+    const { test, view, fail } = await started("keep");
+    await openFarFromChat(view);
+    expect(tile(FAR)).not.toBeNull();
+    expect(within(sheetOf()).getByRole("button", { name: /Keeping/u })).toBeDisabled();
+    fail();
+    await settled();
+    expect(sheetOf()).toHaveTextContent(FAILED.keep);
+    test.dispose();
+  });
+
+  it("a Restore that succeeds after Next week says so, with the restored time", async () => {
+    const { user, test, succeed } = await started("restore");
+    await nextUntilFar(user);
+    succeed();
+    await settled();
+    expect(sheetOf()).toHaveTextContent("Restored to 50m on intervals.icu.");
+    expect(sheetOf()).not.toHaveTextContent("Changed in intervals.icu");
+    test.dispose();
+  });
+
+  it("a Keep that succeeds after Open Calendar for another week says so", async () => {
+    const { test, view, succeed } = await started("keep");
+    await openFarFromChat(view);
+    succeed();
+    await settled();
+    expect(sheetOf()).toHaveTextContent("Kept your 40m version from intervals.icu.");
+    test.dispose();
+  });
+
+  it("off-week, the date in the caption goes back to the workout's week and focuses the heading", async () => {
+    const { user, test, fail } = await removing();
+    expect(
+      within(sheetOf()).queryByRole("button", { name: "Show the week of Wed 14 Jan" }),
+    ).toBeNull();
+    await nextUntilFar(user);
+    fail();
+    await settled();
+    const go = within(sheetOf()).getByRole("button", { name: "Show the week of Wed 14 Jan" });
+    expect(go).toHaveTextContent("Wed 14 Jan");
+    await user.click(go);
+    await settled();
+    expect(tile(EVENT)).not.toBeNull();
+    expect(
+      within(sheetOf()).queryByRole("button", { name: "Show the week of Wed 14 Jan" }),
+    ).toBeNull();
+    expect(sheetOf()).toHaveTextContent("Wed 14 Jan · Today · Custom workout");
+    expect(document.activeElement).toBe(within(sheetOf()).getByRole("heading", { level: 2 }));
+    expect(sheetOf()).toHaveTextContent(failure);
+    test.dispose();
+  });
+
+  it("a failure that lands while focus is on Next week leaves focus there", async () => {
+    const { user, test, fail } = await removing();
+    await nextUntilFar(user);
+    const next = screen.getByRole("button", { name: "Next week" });
+    expect(document.activeElement).toBe(next);
+    fail();
+    await settled();
+    expect(sheetOf()).toHaveTextContent(failure);
+    expect(document.activeElement).toBe(next);
+    test.dispose();
+  });
+
+  it("a failure that lands while focus is in the sheet moves focus to the failure line, not the Remove button", async () => {
+    const { test, fail } = await removing();
+    fail();
+    await settled();
+    expect(document.activeElement).toBe(within(sheetOf()).getByRole("alert"));
+    expect(document.activeElement).toHaveTextContent(failure);
+    test.dispose();
+  });
+
+  it("a Restore failure moves focus to its failure line, and Close is off while it runs", async () => {
+    const { test, fail } = await started("restore");
+    expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeDisabled();
+    fail();
+    await settled();
+    expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeEnabled();
+    expect(document.activeElement).toBe(within(sheetOf()).getByRole("alert"));
+    expect(document.activeElement).toHaveTextContent(FAILED.restore);
+    test.dispose();
+  });
+
+  it("Close is off while a Remove runs", async () => {
+    const { test, fail } = await removing();
+    expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeDisabled();
+    fail();
+    await settled();
+    expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeEnabled();
+    test.dispose();
+  });
+
+  it("Open Calendar for another workout while a Remove runs marks that tile until the athlete pages", async () => {
+    const { user, test, view, fail } = await removing();
+    await openFarFromChat(view);
+    const marked = () => tile(FAR)?.hasAttribute("data-highlighted") ?? false;
+    expect(marked()).toBe(true);
+    expect(tile(FAR)).toHaveClass("border-brand");
+    expect(sheetOf()).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    await settled();
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await settled();
+    expect(tile(FAR)).not.toBeNull();
+    expect(marked()).toBe(false);
+    fail();
+    await settled();
+    test.dispose();
+  });
+
+  it("the marked tile loses its mark when its sheet opens", async () => {
+    const { user, test, view, fail } = await removing();
+    await openFarFromChat(view);
+    fail();
+    await settled();
+    expect(tile(FAR)).toHaveAttribute("data-highlighted");
+    await user.click(tile(FAR) as HTMLElement);
+    await settled();
+    expect(screen.getByRole("dialog", { name: farRide.facts.name })).toBeInTheDocument();
+    expect(tile(FAR)).not.toHaveAttribute("data-highlighted");
+    test.dispose();
+  });
+
+  it("Close, Escape, Ask the coach and another workout wait while a Restore runs", async () => {
+    const { user, test, fail } = await started("restore");
+    await user.click(within(sheetOf()).getByRole("button", { name: "Close" }));
+    await user.keyboard("{Escape}");
+    await user.click(within(sheetOf()).getByRole("button", { name: "Ask the coach" }));
+    await user.click(document.querySelector(`[data-workout-id="${workoutId(1)}"]`) as HTMLElement);
+    expect(state().activeView).toBe("calendar");
+    expect(state().calendarWorkout.kind).toBe("closed");
+    fail();
+    await settled();
+    expect(sheetOf()).toHaveTextContent(FAILED.restore);
+    test.dispose();
+  });
+});
+
+describe("FR-044: a Chat send that lands while Calendar is shown", () => {
+  const chatWith = (kind: "sending" | null) =>
+    ({
+      ...state().coachChat,
+      state: { workout: kind === null ? null : { state: { kind, done: 0 } } },
+    }) as never;
+
+  it("reads the Calendar again so the sent workout and its mark show", async () => {
+    const test = connected(() => [custom()]);
+    act(() => state().showCoachChat(chatWith("sending")));
+    render(<CalendarView />);
+    await openCalendar();
+    const before = test.actions("read").length;
+    act(() => state().showCoachChat(chatWith(null)));
+    await settled();
+    expect(test.actions("read").length).toBe(before + 1);
+    act(() => state().setActiveView("chat"));
+    act(() => state().showCoachChat(chatWith("sending")));
+    act(() => state().showCoachChat(chatWith(null)));
+    await settled();
+    expect(test.actions("read").length).toBe(before + 1);
+    act(() => state().showCoachChat({ state: null }));
+    test.dispose();
   });
 });
 

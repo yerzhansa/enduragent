@@ -235,6 +235,88 @@ test.describe("custom workouts in Calendar", () => {
     }
   });
 
+  for (const outcome of ["fails", "lands"] as const) {
+    test(`FR-042: a Restore that ${outcome === "fails" ? "fails" : "succeeds"} after the Calendar pages away still says so`, async ({
+      playwright,
+    }) => {
+      const run = await launchWith(playwright, {
+        withPlan: false,
+        seed: async (custom) => {
+          const restore = await fifty(custom);
+          custom.editInIntervals(restore.id, { movingTime: 2_400 });
+          return [restore, await fifty(custom, "1998-02-11", "Far tempo")];
+        },
+      });
+      try {
+        const [restore, far] = run.events;
+        if (restore === undefined || far === undefined) throw new TypeError("Missing seed");
+        const page = run.scenario.page;
+        await openCalendar(run.scenario);
+        let release: () => void = () => undefined;
+        run.custom.holdNextUpdate(new Promise((resolve) => (release = resolve)), outcome);
+        await tile(page, restore).click();
+        const sheet = page.getByRole("dialog", { name: INTERVALS });
+        await sheet.getByRole("button", { name: "Restore 50m" }).click();
+        await expect(sheet.getByRole("button", { name: /Restoring/u })).toBeDisabled();
+        await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeDisabled();
+        const next = page.getByRole("button", { name: "Next week", exact: true });
+        for (let week = 0; week < 8 && (await tile(page, far).count()) === 0; week += 1) {
+          await next.click();
+          await expect(page.locator("[data-calendar-state=ready]")).toBeVisible();
+        }
+        await expect(tile(page, far)).toBeVisible();
+        await expect(tile(page, restore)).toHaveCount(0);
+        release();
+        await expect(sheet).toContainText(
+          outcome === "fails"
+            ? "Couldn’t reach intervals.icu, so nothing changed."
+            : "Restored to 50m on intervals.icu.",
+        );
+        expect(run.custom.events.get(restore.id)?.movingTime).toBe(
+          outcome === "fails" ? 2_400 : 3_000,
+        );
+        await expect(next).toBeFocused();
+        await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeEnabled();
+        await snap(run.scenario, `custom-restore-${outcome}-away`);
+        await sheet.getByRole("button", { name: "Show the week of Wed 7 Jan" }).click();
+        await expect(tile(page, restore)).toBeVisible();
+        await expect(sheet.getByRole("button", { name: "Show the week of Wed 7 Jan" })).toHaveCount(
+          0,
+        );
+        await expect(sheet.getByRole("heading", { name: INTERVALS })).toBeFocused();
+        for (let week = 0; week < 8 && (await tile(page, far).count()) === 0; week += 1) {
+          await next.click();
+          await expect(page.locator("[data-calendar-state=ready]")).toBeVisible();
+        }
+        await sheet.getByRole("button", { name: "Close", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        const grid = page.locator("[data-calendar-grid]");
+        await expect(grid).toBeFocused();
+        const ring = () =>
+          grid.evaluate((element) => {
+            const style = getComputedStyle(element);
+            const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+            const probe = document.createElement("span");
+            probe.style.color = ink;
+            document.body.append(probe);
+            const inkColor = getComputedStyle(probe).color;
+            probe.remove();
+            return {
+              width: style.outlineWidth,
+              offset: style.outlineOffset,
+              style: style.outlineStyle,
+              ink: style.outlineColor === inkColor,
+            };
+          });
+        await expect
+          .poll(ring)
+          .toEqual({ width: "2px", offset: "-2px", style: "solid", ink: true });
+      } finally {
+        await close(run.scenario);
+      }
+    });
+  }
+
   test("US10.4 FR-041: Remove asks first, then removes the workout from intervals.icu and Calendar, and the Plan stays", async ({
     playwright,
   }) => {

@@ -1937,6 +1937,7 @@
         "restored": "intervals.icuで{{duration}}に戻しました。",
         "restoreFailed": "intervals.icuに接続できなかったため、何も変更されていません。",
         "restoring": "戻しています…",
+        "showWeekOf": "{{date}} の週を表示",
         "weekTotal": "カスタム {{duration}}"
       }
     },

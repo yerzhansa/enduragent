@@ -8,15 +8,20 @@ export type ChangedAction = "keep" | "restore";
 
 export type ChangedStep =
   | { readonly kind: "ask" }
-  | { readonly kind: "working"; readonly action: ChangedAction }
-  | { readonly kind: "failed"; readonly action: ChangedAction }
-  | { readonly kind: "done"; readonly action: ChangedAction; readonly seconds: number };
+  | { readonly kind: "working"; readonly action: ChangedAction; readonly workout: CustomWorkout }
+  | { readonly kind: "failed"; readonly action: ChangedAction; readonly workout: CustomWorkout }
+  | {
+      readonly kind: "done";
+      readonly action: ChangedAction;
+      readonly seconds: number;
+      readonly workout: CustomWorkout;
+    };
 
 export type RemoveStep =
   | { readonly kind: "none" }
   | { readonly kind: "asking" }
-  | { readonly kind: "removing" }
-  | { readonly kind: "failed" };
+  | { readonly kind: "removing"; readonly workout: CustomWorkout }
+  | { readonly kind: "failed"; readonly workout: CustomWorkout };
 
 export type CustomSheetState =
   | { readonly kind: "closed" }
@@ -32,6 +37,23 @@ export const CUSTOM_SHEET_CLOSED: CustomSheetState = Object.freeze({ kind: "clos
 
 export function customRemoving(state: CustomSheetState): boolean {
   return state.kind === "open" && state.remove.kind === "removing";
+}
+
+export function customBusy(state: CustomSheetState): boolean {
+  return customRemoving(state) || (state.kind === "open" && state.changed.kind === "working");
+}
+
+export function heldWorkout(state: CustomSheetState): CustomWorkout | undefined {
+  if (state.kind !== "open") return undefined;
+  const { remove, changed } = state;
+  if (remove.kind === "removing" || remove.kind === "failed") return remove.workout;
+  return changed.kind === "working" || changed.kind === "failed" ? changed.workout : undefined;
+}
+
+export function sheetWorkout(state: CustomSheetState): CustomWorkout | undefined {
+  const held = heldWorkout(state);
+  if (held !== undefined || state.kind !== "open") return held;
+  return state.changed.kind === "done" ? state.changed.workout : undefined;
 }
 
 export interface CustomWorkoutController {
@@ -79,25 +101,29 @@ export function createCustomWorkoutController(deps: {
     if (state.kind !== "open" || state.changed.kind === "working" || state.remove.kind !== "none")
       return;
     const { eventId } = state;
-    const workout = deps.find(eventId);
+    const workout = deps.find(eventId) ?? sheetWorkout(state);
     if (workout?.changed == null) return;
     const seconds =
       action === "keep" ? workout.facts.durationSeconds : workout.changed.yours.durationSeconds;
-    change(eventId, { changed: { kind: "working", action } });
+    change(eventId, { changed: { kind: "working", action, workout } });
     const result = await ask(eventId, action);
     if (result?.status === "kept" || result?.status === "restored") {
-      change(eventId, { changed: { kind: "done", action, seconds } });
+      const after =
+        action === "keep"
+          ? { ...workout, changed: null }
+          : { ...workout, facts: workout.changed.yours, changed: null };
+      change(eventId, { changed: { kind: "done", action, seconds, workout: after } });
       deps.refresh();
     } else if (result?.status === "refused" && result.reason === "gone") {
       change(eventId, { gone: true, changed: { kind: "ask" } });
     } else {
-      change(eventId, { changed: { kind: "failed", action } });
+      change(eventId, { changed: { kind: "failed", action, workout } });
     }
   };
 
   return {
     open(eventId) {
-      if (current(eventId) !== null || customRemoving(state)) return;
+      if (current(eventId) !== null || customBusy(state)) return;
       publish({
         kind: "open",
         eventId,
@@ -114,7 +140,7 @@ export function createCustomWorkoutController(deps: {
       });
     },
     close() {
-      if (customRemoving(state)) return;
+      if (customBusy(state)) return;
       if (state.kind !== "closed") publish(CUSTOM_SHEET_CLOSED);
     },
     keep: () => void decideChanged("keep"),
@@ -132,7 +158,9 @@ export function createCustomWorkoutController(deps: {
       if (state.kind !== "open") return;
       if (state.remove.kind !== "asking" && state.remove.kind !== "failed") return;
       const { eventId } = state;
-      change(eventId, { remove: { kind: "removing" } });
+      const workout = deps.find(eventId) ?? sheetWorkout(state);
+      if (workout === undefined) return;
+      change(eventId, { remove: { kind: "removing", workout } });
       void ask(eventId, "remove").then((result) => {
         if (
           result?.status === "removed" ||
@@ -142,11 +170,11 @@ export function createCustomWorkoutController(deps: {
           deps.refresh();
           return;
         }
-        change(eventId, { remove: { kind: "failed" } });
+        change(eventId, { remove: { kind: "failed", workout } });
       });
     },
     askCoach(draft) {
-      if (state.kind !== "open" || customRemoving(state)) return;
+      if (state.kind !== "open" || customBusy(state)) return;
       publish(CUSTOM_SHEET_CLOSED);
       deps.askInChat(draft);
     },

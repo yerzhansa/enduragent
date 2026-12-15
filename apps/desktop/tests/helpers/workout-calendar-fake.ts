@@ -8,7 +8,7 @@ import type { StubReply } from "./real-coach-app.js";
 
 export const ACCOUNT = "i1001";
 
-export type Fate = "lands" | "refuse" | "lose-the-answer" | "hold";
+export type Fate = "lands" | "refuse" | "lose-the-answer" | "hold" | "hold-then-fail";
 
 export interface CalendarEvent {
   readonly id: number;
@@ -177,6 +177,12 @@ export class WorkoutCalendarFake {
     };
     const fate = this.fates.shift() ?? "lands";
     if (fate === "refuse") return json(response, 400, { error: "refused by the fake" });
+    if (fate === "hold-then-fail") {
+      this.held.push(() => {
+        if (!response.destroyed) json(response, 500, { error: "failed in the fake" });
+      });
+      return;
+    }
     if (fate === "hold") {
       this.held.push(() => {
         const landed = land();

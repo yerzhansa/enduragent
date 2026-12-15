@@ -1605,6 +1605,7 @@ export type CatalogKey =
   | "plan.calendar.custom.restoreFailed"
   | "plan.calendar.custom.restored"
   | "plan.calendar.custom.restoring"
+  | "plan.calendar.custom.showWeekOf"
   | "plan.calendar.custom.weekTotal"
   | "plan.calendar.day.beforePlan"
   | "plan.calendar.day.rest"

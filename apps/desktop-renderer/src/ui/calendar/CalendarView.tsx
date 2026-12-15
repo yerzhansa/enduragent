@@ -15,17 +15,20 @@ import {
   currentWeek,
   intervalsChanges,
   customDateKey,
+  rangeDates,
+  type CalendarRange,
   type CustomWorkoutsShown,
   type PlanCalendarRead,
 } from "../../calendar/grid";
 import type { WorkoutCardState } from "../../calendar/workout-card-controller";
 import { rendererPlatformProjection } from "../../platform-copy";
+import type { CustomTileMark } from "../../state/calendar-custom-workout-slice";
 import { useEnduragentStore } from "../../state/store";
 import { firstApproval, replaceWaiting, weekApprovals } from "../../calendar/approval";
 import { FtpSheet } from "../activity-review/FtpSheet";
 import { ApproveSheet } from "./ApproveSheet";
 import { beingApproved, sheetView, type SheetView } from "./approve-view";
-import type { PlanCalendarWorkout } from "@enduragent/coach-contract";
+import type { CustomWorkout, PlanCalendarWorkout } from "@enduragent/coach-contract";
 import { CalendarGrid } from "./CalendarGrid";
 import { ChangeSheet } from "./ChangeSheet";
 import { CleanupBanner } from "./CleanupBanner";
@@ -33,7 +36,7 @@ import { NoPlanText } from "./NoPlanText";
 import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { firstDropDay, movePreview } from "../../calendar/move";
 import { detailsEnding } from "../../calendar/details-controller";
-import { customRemoving } from "../../calendar/custom-workout-controller";
+import { customBusy, sheetWorkout } from "../../calendar/custom-workout-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
 import { KeepingEasyBanner } from "./KeepingEasyBanner";
 import { SeasonStrip } from "./SeasonStrip";
@@ -242,22 +245,38 @@ function CustomFailed(props: { readonly onRetry: () => void }): ReactElement {
   );
 }
 
+function markedEventId(
+  custom: CustomWorkoutsShown | undefined,
+  mark: CustomTileMark | null,
+): number | null {
+  if (mark === null) return null;
+  const found = customList(custom).find(
+    (workout) => customDateKey(workout) === mark.dateKey && workout.facts.name === mark.name,
+  );
+  return found?.eventId ?? null;
+}
+
+function offWeek(range: CalendarRange, workout: CustomWorkout): boolean {
+  const { startDateKey, endDateKey } = rangeDates(range);
+  const dateKey = customDateKey(workout);
+  return dateKey < startDateKey || dateKey > endDateKey;
+}
+
 function CustomLayer(props: {
   readonly read: PlanCalendarRead;
+  readonly range: CalendarRange;
   readonly custom: CustomWorkoutsShown | undefined;
 }): ReactElement | null {
+  const calendarActions = useEnduragentStore((store) => store.calendarActions);
   const state = useEnduragentStore((store) => store.calendarCustomWorkout);
   const actions = useEnduragentStore((store) => store.calendarCustomWorkoutActions);
   const open = state.kind === "open" ? state : null;
   const workout =
     open === null
       ? undefined
-      : customList(props.custom).find((entry) => entry.eventId === open.eventId);
-  const gone =
-    open !== null &&
-    props.custom?.kind === "read" &&
-    workout === undefined &&
-    open.remove.kind !== "removing";
+      : (customList(props.custom).find((entry) => entry.eventId === open.eventId) ??
+        sheetWorkout(open));
+  const gone = open !== null && props.custom?.kind === "read" && workout === undefined;
   useEffect(() => {
     if (gone) actions?.close();
   }, [gone, actions]);
@@ -290,6 +309,8 @@ function CustomLayer(props: {
       workout={workout}
       state={open}
       todayDateKey={props.read.todayDateKey}
+      offWeek={offWeek(props.range, workout)}
+      onGoToDay={(dateKey) => calendarActions?.showWeekOf(dateKey)}
       actions={actions}
     />
   );
@@ -479,6 +500,7 @@ export function CalendarView(): ReactElement {
   const ftpOpen = useEnduragentStore((store) => store.ftpPanel.open);
   const customSheet = useEnduragentStore((store) => store.calendarCustomWorkout);
   const customActions = useEnduragentStore((store) => store.calendarCustomWorkoutActions);
+  const customMark = useEnduragentStore((store) => store.calendarCustomMark);
   const read = state.kind === "ready" ? state.read : null;
   const sheetsClosed =
     change.kind === "closed" &&
@@ -497,7 +519,7 @@ export function CalendarView(): ReactElement {
     change.kind === "working" ||
     detailsEnding(details) ||
     move.kind === "moving" ||
-    customRemoving(customSheet);
+    customBusy(customSheet);
   const clearSheets = (keep: "card" | "move" | "change" | "details" | "approve"): boolean => {
     if (locked) return false;
     customActions?.close();
@@ -649,6 +671,7 @@ export function CalendarView(): ReactElement {
               highlighted={beingApproved(state.read, approval)}
               selected={workoutCard.kind === "open" ? workoutCard.workoutId : changeWorkoutId}
               selectedCustom={customSheet.kind === "open" ? customSheet.eventId : null}
+              markedCustom={markedEventId(state.custom, customMark)}
               onOpenCustom={(eventId) => customActions?.open(eventId)}
               onOpen={(planWorkoutId) => {
                 const planId = state.read.plan?.planId;
@@ -707,7 +730,9 @@ export function CalendarView(): ReactElement {
           }}
         />
       ) : null}
-      {state.kind === "ready" ? <CustomLayer read={state.read} custom={state.custom} /> : null}
+      {state.kind === "ready" ? (
+        <CustomLayer read={state.read} range={state.range} custom={state.custom} />
+      ) : null}
       {state.kind === "ready" ? <DetailsLayer read={state.read} /> : null}
       {state.kind === "ready" ? <ChangeLayer read={state.read} /> : null}
     </Page>

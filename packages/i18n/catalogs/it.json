@@ -1989,6 +1989,7 @@
         "restored": "Ripristinato a {{duration}} su intervals.icu.",
         "restoreFailed": "Impossibile raggiungere intervals.icu, quindi non è cambiato nulla.",
         "restoring": "Ripristino…",
+        "showWeekOf": "Mostra la settimana del {{date}}",
         "weekTotal": "Personale {{duration}}"
       }
     },
