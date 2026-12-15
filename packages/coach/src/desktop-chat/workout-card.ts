@@ -185,7 +185,7 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
       const { setId, revision, state, changes } = card;
       const { conversation, plans, store } = ports();
       const entry = await conversation.readCardEntry(workoutCardId(setId));
-      const planRides = await planRidesOn(newRideDays(changes), plans, store);
+      const planRides = await planRidesOn(newRideDays(changes), plans, store).catch(() => []);
       const replacing = await ledger.replacing(setId);
       const sameDay = {
         planRides: planRides.map(({ date, name, durationSeconds }) => ({
@@ -208,13 +208,13 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
     press: ({ setId, revision, press, sameDay }) =>
       carryOut(async () => {
         const set = await opened();
-        const result = await set.press({ setId, revision, press });
-        if (result.status === "accepted" && press === "send") {
+        const card = set.read();
+        if (press === "send" && card?.setId === setId) {
           const { plans, store } = ports();
-          const rides = await planRidesOn(newRideDays(set.read()?.changes ?? []), plans, store);
+          const rides = await planRidesOn(newRideDays(card.changes), plans, store);
           await ledger.choose(setId, sameDay === "replace" ? rides : []);
         }
-        return result;
+        return set.press({ setId, revision, press });
       }),
 
     turnEnded: (turnId) => postOwed(turnId),

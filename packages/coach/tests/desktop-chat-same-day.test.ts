@@ -90,6 +90,38 @@ describe("a new ride on a day that already has a Plan ride", () => {
     expect(await replaced()).toEqual([{ planWorkoutId: planRide.id, name: planRide.name }]);
   });
 
+  const planFailsOnce = () => {
+    const ports = chat.ports();
+    const { plans } = ports;
+    Object.assign(ports, {
+      plans: () => {
+        Object.assign(ports, { plans });
+        return Promise.reject(new Error("The Plan store did not answer."));
+      },
+    });
+  };
+
+  it("a Plan that cannot be read at Send refuses the Send, and the next Send works", async () => {
+    await chat.reply("turn-1", [ride({ date: DAY })]);
+    const { setId, revision } = await chat.view();
+    planFailsOnce();
+    const press = { kind: "workout", setId, revision, press: "send", sameDay: "replace" } as const;
+    expect(await chat.card().press(press)).toEqual({ status: "refused", reason: "failed" });
+    await chat.settled();
+    expect((await chat.view()).state).toEqual({ kind: "ready", note: "none" });
+
+    expect(await send("replace")).toEqual({ status: "accepted" });
+    expect(await replaced()).toEqual([{ planWorkoutId: planRide.id, name: planRide.name }]);
+  });
+
+  it("still shows the card when the Plan cannot be read, with no same-day choice", async () => {
+    await chat.reply("turn-1", [ride({ date: DAY })]);
+    planFailsOnce();
+    const view = await chat.view();
+    expect(view.state).toEqual({ kind: "ready", note: "none" });
+    expect(view.sameDay).toBeUndefined();
+  });
+
   it("marks the Plan ride after a restart, when the app quit between the send and the mark", async () => {
     await chat.reply("turn-1", [ride({ date: DAY })]);
     chat.calendar.nextWrites("the-app-quits-after");

@@ -277,6 +277,12 @@ const FACTS: readonly Fact[] = [
     sha: "ba367cc3c6e9",
   },
   {
+    file: `${CHAT}/workout-card.ts`,
+    code: "createWorkoutCard.press",
+    rules: ["mark-after-send"],
+    sha: "360b8ff52b9b",
+  },
+  {
     file: `${CUSTOM}/same-day.ts`,
     code: "rememberSent",
     rules: ["mark-after-send"],
