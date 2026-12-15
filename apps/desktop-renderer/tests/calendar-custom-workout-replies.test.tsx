@@ -81,7 +81,8 @@ function intervals(start: { readonly now: number; readonly yours: number }) {
       return server.deleted
         ? { status: "refused", reason: "gone" }
         : { status: "opened", workout: request.eventId === FAR ? farRide : changed() };
-    if (request.action === "remove") return { status: "refused", reason: "unreachable" };
+    if (request.action !== "keep" && request.action !== "restore")
+      return { status: "refused", reason: "unreachable" };
     return new Promise<CustomWorkoutsResult>((resolve, reject) => {
       land = (landing) => {
         const answer = serve(request);
