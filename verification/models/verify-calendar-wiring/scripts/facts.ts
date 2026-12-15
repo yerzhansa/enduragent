@@ -732,7 +732,9 @@ export const MODELS: readonly ModelSpec[] = [
           const actions = s.code(s.call(CALENDAR_WIRING, "bindCalendarCustomWorkoutActions("));
           const opener = s.code(s.block(WORKOUT_OPENER, "export function createWorkoutOpener("));
           return (
-            /show:\s*clearSheets\(\)\s*\?\s*"sheet"\s*:\s*"week"/.test(actions) &&
+            /const\s+cleared\s*=\s*clearSheets\(\);[\s\S]*?show:\s*cleared\s*\?\s*"sheet"\s*:\s*"week"/.test(
+              actions,
+            ) &&
             /"customName"\s+in\s+request\)\s*\{\s*if\s*\(request\.show\s*===\s*"week"\)\s*return;/.test(
               opener,
             )
