@@ -1,5 +1,5 @@
 {
-  "syncCommit": "dbd501449",
+  "syncCommit": "7abadbccc",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "39c2b347791c",
     "packages/coach/src/daemon/rpc-server.ts :: input.desktopChat?.changed(\"rest\")": "58a00702e636",
@@ -27,12 +27,12 @@
     "apps/desktop-renderer/src/calendar/wiring.ts :: const clearFor =": "7ef09838dc1c",
     "apps/desktop-renderer/src/calendar/wiring.ts :: const clearSheets =": "587c0b8b28f9",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarCustomWorkoutActions(": "5fd548fb8ca8",
-    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: open(eventId) {": "9ed0365050d7",
+    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: open(eventId) {": "ec3605c4bd40",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: close() {": "b082cd9e47cb",
-    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: confirmRemove() {": "d50581ab5b3a",
-    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: const decideChanged =": "be1a9965586f",
+    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: confirmRemove() {": "1f44f9f5f588",
+    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: const decideChanged =": "64e05b5812e4",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: export function customBusy(": "c63ee3eea613",
-    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: export function heldWorkout(": "c982770c4e2f",
+    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: export function heldWorkout(": "a07fb4705521",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: askCoach(draft) {": "0dad843beee4",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: export function sheetWorkout(": "ab96585946d8",
     "apps/desktop-renderer/src/ui/calendar/CalendarView.tsx :: function CustomLayer(": "a010a2848c85",
