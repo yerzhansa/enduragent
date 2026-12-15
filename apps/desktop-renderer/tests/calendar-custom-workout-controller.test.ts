@@ -17,6 +17,7 @@ describe("the custom workout sheet", () => {
           ? new Promise((resolve) => (fail = resolve))
           : { status: "opened", workout: workout(eventId) },
       find: (eventId) => workout(eventId),
+      customSeq: () => 0,
       opened: vi.fn(),
       refresh: vi.fn(),
       askInChat: vi.fn(),

@@ -50,7 +50,8 @@ type Act = Exclude<CustomWorkoutsParams["action"], "read">;
 export function createCustomWorkoutController(deps: {
   call(request: CustomWorkoutsParams): Promise<CustomWorkoutsResult>;
   find(eventId: number): CustomWorkout | undefined;
-  opened(workout: CustomWorkout): void;
+  customSeq(): number;
+  opened(workout: CustomWorkout, seenSeq: number): void;
   refresh(): void;
   askInChat(draft: string): void;
   publish(state: CustomSheetState): void;
@@ -104,9 +105,10 @@ export function createCustomWorkoutController(deps: {
         changed: { kind: "ask" },
         remove: { kind: "none" },
       });
+      const seenSeq = deps.customSeq();
       void ask(eventId, "open").then((result) => {
         if (current(eventId) === null) return;
-        if (result?.status === "opened") deps.opened(result.workout);
+        if (result?.status === "opened") deps.opened(result.workout, seenSeq);
         if (result?.status === "refused" && result.reason === "gone")
           change(eventId, { gone: true });
       });
