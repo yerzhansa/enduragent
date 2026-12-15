@@ -18,7 +18,6 @@ import {
   startDesktopDaemonInitialRefresh,
 } from "@enduragent/coach/enduragent";
 import { AthleteHomeIdentitySchema, type ModelCatalogSnapshot } from "@enduragent/coach-contract";
-import { openModelCatalog } from "@enduragent/core";
 import {
   app,
   autoUpdater,
@@ -75,6 +74,7 @@ import {
   installDesktopIntervalsIpc,
 } from "./intervals-ipc.js";
 import { intervalsRevokePort, intervalsSignInPorts } from "./intervals-sign-in-ports.js";
+import { openDesktopModelCatalog } from "./desktop-model-catalog.js";
 import { openRouterFreeRouteWiring } from "./openrouter-free-route.js";
 import { openRouterAuthDependencies } from "./openrouter-sign-in-ports.js";
 import { disableChromiumMediaSessionIntegration } from "./chromium-features.js";
@@ -317,10 +317,7 @@ async function runDesktop(): Promise<void> {
     process.stderr.write("desktop-first-run-config-failure seed\n");
   }
   const modelCatalogRoot = resolveDesktopAthleteHome(environment);
-  const modelCatalog = openModelCatalog({
-    installationRoot: modelCatalogRoot,
-    cacheDirectory: join(app.getPath("userData"), "model-catalog", "desktop-main"),
-  });
+  const modelCatalog = openDesktopModelCatalog(app, environment, modelCatalogRoot);
   await modelCatalog.start();
   const onModelCatalogResume = (): void => modelCatalog.notifyResumed();
   powerMonitor.on("resume", onModelCatalogResume);

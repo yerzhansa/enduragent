@@ -3,7 +3,9 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { type ElectronApplication, type Page } from "@playwright/test";
+import { guardedLaunchOptions } from "./network-guard.js";
+import { test as base } from "./network-guarded-test.js";
 import { connectApiKeyForNewChat, type ApiKeyEntry } from "./coach-setup.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
 import { recordScreencast } from "./screencast.js";
@@ -205,7 +207,7 @@ export async function sendToCoach(page: Page, text: string): Promise<void> {
 
 export function realCoachAppTest(options: RealCoachAppOptions) {
   return base.extend<{ app: RealCoachApp }>({
-    app: async ({ playwright }, use, testInfo) => {
+    app: async ({ playwright, networkGuard }, use, testInfo) => {
       const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
       const scratch = await mkdtemp(join(temporaryRoot, "enduragent-timeline-"));
       const athleteHome = join(scratch, "h");
@@ -245,23 +247,25 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       const launch = async (): Promise<Page> => {
         launches += 1;
         const extra = options.launch?.();
-        application = await playwright._electron.launch({
-          executablePath: resolveElectronBinary(),
-          args: [
-            ...(extra?.nodeArguments ?? []),
-            desktopRoot,
-            ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
-          ],
-          cwd: desktopRoot,
-          env: {
-            ...isolatedEnvironment(athleteHome, userData, options.timezone),
-            ...extra?.environment,
-          },
-          colorScheme: "light",
-          locale: "en-US",
-          timezoneId: options.timezone,
-          timeout: 45_000,
-        });
+        application = await playwright._electron.launch(
+          guardedLaunchOptions(networkGuard, {
+            executablePath: resolveElectronBinary(),
+            args: [
+              ...(extra?.nodeArguments ?? []),
+              desktopRoot,
+              ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
+            ],
+            cwd: desktopRoot,
+            env: {
+              ...isolatedEnvironment(athleteHome, userData, options.timezone),
+              ...extra?.environment,
+            },
+            colorScheme: "light",
+            locale: "en-US",
+            timezoneId: options.timezone,
+            timeout: 45_000,
+          }),
+        );
         applicationProcess = application.process();
         applicationProcess.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
         const window = await application.firstWindow({ timeout: 45_000 });
