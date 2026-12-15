@@ -1971,6 +1971,7 @@
         "changedLead": "Ændret i intervals.icu.",
         "changedNow": "Den varer nu {{duration}}.",
         "customBadge": "Egen",
+        "goToDay": "Gå til {{date}}",
         "keep": "Behold {{duration}}",
         "keepFailed": "Kunne ikke beholde denne version, så intet blev ændret.",
         "keeping": "Beholder…",

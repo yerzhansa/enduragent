@@ -15,6 +15,8 @@ import {
   currentWeek,
   intervalsChanges,
   customDateKey,
+  rangeDates,
+  type CalendarRange,
   type CustomWorkoutsShown,
   type PlanCalendarRead,
 } from "../../calendar/grid";
@@ -25,7 +27,7 @@ import { firstApproval, replaceWaiting, weekApprovals } from "../../calendar/app
 import { FtpSheet } from "../activity-review/FtpSheet";
 import { ApproveSheet } from "./ApproveSheet";
 import { beingApproved, sheetView, type SheetView } from "./approve-view";
-import type { PlanCalendarWorkout } from "@enduragent/coach-contract";
+import type { CustomWorkout, PlanCalendarWorkout } from "@enduragent/coach-contract";
 import { CalendarGrid } from "./CalendarGrid";
 import { ChangeSheet } from "./ChangeSheet";
 import { CleanupBanner } from "./CleanupBanner";
@@ -242,10 +244,18 @@ function CustomFailed(props: { readonly onRetry: () => void }): ReactElement {
   );
 }
 
+function offWeek(range: CalendarRange, workout: CustomWorkout): boolean {
+  const { startDateKey, endDateKey } = rangeDates(range);
+  const dateKey = customDateKey(workout);
+  return dateKey < startDateKey || dateKey > endDateKey;
+}
+
 function CustomLayer(props: {
   readonly read: PlanCalendarRead;
+  readonly range: CalendarRange;
   readonly custom: CustomWorkoutsShown | undefined;
 }): ReactElement | null {
+  const calendarActions = useEnduragentStore((store) => store.calendarActions);
   const state = useEnduragentStore((store) => store.calendarCustomWorkout);
   const actions = useEnduragentStore((store) => store.calendarCustomWorkoutActions);
   const open = state.kind === "open" ? state : null;
@@ -287,6 +297,8 @@ function CustomLayer(props: {
       workout={workout}
       state={open}
       todayDateKey={props.read.todayDateKey}
+      offWeek={offWeek(props.range, workout)}
+      onGoToDay={(dateKey) => calendarActions?.showWeekOf(dateKey)}
       actions={actions}
     />
   );
@@ -704,7 +716,9 @@ export function CalendarView(): ReactElement {
           }}
         />
       ) : null}
-      {state.kind === "ready" ? <CustomLayer read={state.read} custom={state.custom} /> : null}
+      {state.kind === "ready" ? (
+        <CustomLayer read={state.read} range={state.range} custom={state.custom} />
+      ) : null}
       {state.kind === "ready" ? <DetailsLayer read={state.read} /> : null}
       {state.kind === "ready" ? <ChangeLayer read={state.read} /> : null}
     </Page>

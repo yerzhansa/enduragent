@@ -258,6 +258,7 @@ test.describe("custom workouts in Calendar", () => {
         const sheet = page.getByRole("dialog", { name: INTERVALS });
         await sheet.getByRole("button", { name: "Restore 50m" }).click();
         await expect(sheet.getByRole("button", { name: /Restoring/u })).toBeDisabled();
+        await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeDisabled();
         const next = page.getByRole("button", { name: "Next week", exact: true });
         for (let week = 0; week < 8 && (await tile(page, far).count()) === 0; week += 1) {
           await next.click();
@@ -274,7 +275,13 @@ test.describe("custom workouts in Calendar", () => {
         expect(run.custom.events.get(restore.id)?.movingTime).toBe(
           outcome === "fails" ? 2_400 : 3_000,
         );
+        await expect(next).toBeFocused();
+        await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeEnabled();
         await snap(run.scenario, `custom-restore-${outcome}-away`);
+        await sheet.getByRole("button", { name: "Go to Wed 7 Jan" }).click();
+        await expect(tile(page, restore)).toBeVisible();
+        await expect(sheet.getByRole("button", { name: "Go to Wed 7 Jan" })).toHaveCount(0);
+        await expect(sheet.getByRole("heading", { name: INTERVALS })).toBeFocused();
       } finally {
         await close(run.scenario);
       }

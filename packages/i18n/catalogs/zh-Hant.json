@@ -1919,6 +1919,7 @@
         "changedLead": "已在 intervals.icu 中變更。",
         "changedNow": "現在時長為 {{duration}}。",
         "customBadge": "自訂",
+        "goToDay": "跳至 {{date}}",
         "keep": "保留 {{duration}}",
         "keepFailed": "無法保留此版本，因此沒有任何變更。",
         "keeping": "正在保留…",

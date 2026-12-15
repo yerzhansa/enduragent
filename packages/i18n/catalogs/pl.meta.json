@@ -12007,6 +12007,10 @@
     "plan.calendar.custom.weekTotal": {
       "sourceHash": "a6d999c65804f2f7173904eacac6e4e5aa3fcb2c8d0d7831cfda0709c8be3732",
       "translatedBy": "model"
+    },
+    "plan.calendar.custom.goToDay": {
+      "sourceHash": "ce281dc24c4c552487ca50bde174cb5db76438f5f87220c19a80a13901e7c782",
+      "translatedBy": "model"
     }
   }
 }

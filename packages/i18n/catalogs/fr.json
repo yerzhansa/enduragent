@@ -1971,6 +1971,7 @@
         "changedLead": "Modifié dans intervals.icu.",
         "changedNow": "Il dure maintenant {{duration}}.",
         "customBadge": "Perso",
+        "goToDay": "Aller au {{date}}",
         "keep": "Garder {{duration}}",
         "keepFailed": "Impossible de garder cette version, rien n’a changé.",
         "keeping": "Conservation…",

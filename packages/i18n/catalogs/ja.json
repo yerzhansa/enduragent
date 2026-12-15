@@ -1919,6 +1919,7 @@
         "changedLead": "intervals.icuで変更されました。",
         "changedNow": "現在は{{duration}}です。",
         "customBadge": "カスタム",
+        "goToDay": "{{date}}へ移動",
         "keep": "{{duration}}を維持",
         "keepFailed": "このバージョンを維持できなかったため、何も変更されていません。",
         "keeping": "維持しています…",

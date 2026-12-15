@@ -2075,6 +2075,7 @@
         "changedLead": "Zmieniony w intervals.icu.",
         "changedNow": "Teraz trwa {{duration}}.",
         "customBadge": "Własny",
+        "goToDay": "Przejdź do {{date}}",
         "keep": "Zachowaj {{duration}}",
         "keepFailed": "Nie udało się zachować tej wersji, więc nic się nie zmieniło.",
         "keeping": "Zachowywanie…",

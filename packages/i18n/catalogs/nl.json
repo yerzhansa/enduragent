@@ -1971,6 +1971,7 @@
         "changedLead": "Gewijzigd in intervals.icu.",
         "changedNow": "Hij duurt nu {{duration}}.",
         "customBadge": "Eigen",
+        "goToDay": "Ga naar {{date}}",
         "keep": "{{duration}} houden",
         "keepFailed": "Kon deze versie niet houden, dus er is niets veranderd.",
         "keeping": "Bezig met opslaan…",

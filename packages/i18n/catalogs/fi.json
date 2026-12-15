@@ -1971,6 +1971,7 @@
         "changedLead": "Muutettu intervals.icu-palvelussa.",
         "changedNow": "Nyt se kestää {{duration}}.",
         "customBadge": "Oma",
+        "goToDay": "Siirry päivään {{date}}",
         "keep": "Pidä {{duration}}",
         "keepFailed": "Tätä versiota ei voitu pitää, joten mikään ei muuttunut.",
         "keeping": "Pidetään…",

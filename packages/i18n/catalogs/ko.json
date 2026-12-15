@@ -1919,6 +1919,7 @@
         "changedLead": "intervals.icu에서 변경되었습니다.",
         "changedNow": "지금은 {{duration}}입니다.",
         "customBadge": "맞춤",
+        "goToDay": "{{date}}(으)로 이동",
         "keep": "{{duration}} 유지",
         "keepFailed": "이 버전을 유지하지 못해 아무것도 바뀌지 않았습니다.",
         "keeping": "유지하는 중…",

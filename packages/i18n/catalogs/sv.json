@@ -2001,6 +2001,7 @@
         "changedLead": "Ändrat i intervals.icu.",
         "changedNow": "Det är nu {{duration}}.",
         "customBadge": "Eget",
+        "goToDay": "Gå till {{date}}",
         "keep": "Behåll {{duration}}",
         "keepFailed": "Kunde inte behålla den här versionen, så inget ändrades.",
         "keeping": "Behåller…",

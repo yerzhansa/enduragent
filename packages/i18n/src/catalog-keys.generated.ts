@@ -1587,6 +1587,7 @@ export type CatalogKey =
   | "plan.calendar.custom.changedLead"
   | "plan.calendar.custom.changedNow"
   | "plan.calendar.custom.customBadge"
+  | "plan.calendar.custom.goToDay"
   | "plan.calendar.custom.keep"
   | "plan.calendar.custom.keepFailed"
   | "plan.calendar.custom.keeping"

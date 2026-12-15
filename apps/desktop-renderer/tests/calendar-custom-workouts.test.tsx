@@ -585,6 +585,65 @@ describe("FR-041 FR-042: a sheet action whose result lands after the Calendar mo
     test.dispose();
   });
 
+  it("off-week, the date in the caption goes back to the workout's week and focuses the heading", async () => {
+    const { user, test, fail } = await removing();
+    expect(within(sheetOf()).queryByRole("button", { name: "Go to Wed 14 Jan" })).toBeNull();
+    await nextUntilFar(user);
+    fail();
+    await settled();
+    const go = within(sheetOf()).getByRole("button", { name: "Go to Wed 14 Jan" });
+    expect(go).toHaveTextContent("Wed 14 Jan");
+    await user.click(go);
+    await settled();
+    expect(tile(EVENT)).not.toBeNull();
+    expect(within(sheetOf()).queryByRole("button", { name: "Go to Wed 14 Jan" })).toBeNull();
+    expect(sheetOf()).toHaveTextContent("Wed 14 Jan · Today · Custom workout");
+    expect(document.activeElement).toBe(within(sheetOf()).getByRole("heading", { level: 2 }));
+    expect(sheetOf()).toHaveTextContent(failure);
+    test.dispose();
+  });
+
+  it("a failure that lands while focus is on Next week leaves focus there", async () => {
+    const { user, test, fail } = await removing();
+    await nextUntilFar(user);
+    const next = screen.getByRole("button", { name: "Next week" });
+    expect(document.activeElement).toBe(next);
+    fail();
+    await settled();
+    expect(sheetOf()).toHaveTextContent(failure);
+    expect(document.activeElement).toBe(next);
+    test.dispose();
+  });
+
+  it("a failure that lands while focus is in the sheet moves focus to the failure line, not the Remove button", async () => {
+    const { test, fail } = await removing();
+    fail();
+    await settled();
+    expect(document.activeElement).toBe(within(sheetOf()).getByRole("alert"));
+    expect(document.activeElement).toHaveTextContent(failure);
+    test.dispose();
+  });
+
+  it("a Restore failure moves focus to its failure line, and Close is off while it runs", async () => {
+    const { test, fail } = await started("restore");
+    expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeDisabled();
+    fail();
+    await settled();
+    expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeEnabled();
+    expect(document.activeElement).toBe(within(sheetOf()).getByRole("alert"));
+    expect(document.activeElement).toHaveTextContent(FAILED.restore);
+    test.dispose();
+  });
+
+  it("Close is off while a Remove runs", async () => {
+    const { test, fail } = await removing();
+    expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeDisabled();
+    fail();
+    await settled();
+    expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeEnabled();
+    test.dispose();
+  });
+
   it("Close, Escape, Ask the coach and another workout wait while a Restore runs", async () => {
     const { user, test, fail } = await started("restore");
     await user.click(within(sheetOf()).getByRole("button", { name: "Close" }));

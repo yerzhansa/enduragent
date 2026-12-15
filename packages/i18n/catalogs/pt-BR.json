@@ -1971,6 +1971,7 @@
         "changedLead": "Alterado no intervals.icu.",
         "changedNow": "Agora dura {{duration}}.",
         "customBadge": "Personalizado",
+        "goToDay": "Ir para {{date}}",
         "keep": "Manter {{duration}}",
         "keepFailed": "Não foi possível manter esta versão, então nada mudou.",
         "keeping": "Mantendo…",
