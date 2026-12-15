@@ -473,3 +473,33 @@ describe("keyboard focus in the custom workout sheet", () => {
     test.dispose();
   });
 });
+
+describe("a slow open reply after a newer read", () => {
+  it("keeps the newer read's version", async () => {
+    const user = userEvent.setup();
+    let shown = changedToForty;
+    const test = connected(() => [shown]);
+    let reply: (result: CustomWorkoutsResult) => void = () => undefined;
+    test.answers.set("open", new Promise((resolve) => (reply = resolve)));
+    render(<CalendarView />);
+    await openCalendar();
+    await user.click(document.querySelector(`[data-custom-event-id="${EVENT}"]`) as HTMLElement);
+    shown = { ...changedToForty, changed: null };
+    act(() => state().calendarActions?.refresh());
+    await settled();
+    await settled();
+    const listed = () => {
+      const calendar = state().calendar;
+      return calendar.kind === "ready" && calendar.custom?.kind === "read"
+        ? calendar.custom.workouts[0]?.changed
+        : "no list";
+    };
+    expect(listed()).toBeNull();
+
+    act(() => reply({ status: "opened", workout: changedToForty }));
+    await settled();
+    await settled();
+    expect(listed()).toBeNull();
+    test.dispose();
+  });
+});

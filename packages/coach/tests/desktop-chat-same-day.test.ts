@@ -46,6 +46,18 @@ describe("a new ride on a day that already has a Plan ride", () => {
     return result;
   };
 
+  const twoPlanRides = async () => {
+    const days = ["1998-03-04", "1998-03-05", "1998-03-06", "1998-03-07", "1998-03-08"];
+    const planRides = [];
+    for (const date of days) {
+      const found = await plan.rideOn(date).catch(() => undefined);
+      if (found !== undefined) planRides.push({ date, ...found });
+    }
+    const [first, second] = planRides;
+    if (first === undefined || second === undefined) throw new Error("Expected two Plan rides");
+    return [first, second] as const;
+  };
+
   it("offers Add alongside first, and names the Plan ride", async () => {
     await chat.reply("turn-1", [ride({ date: DAY })]);
     const view = await chat.view();
@@ -156,6 +168,7 @@ describe("a new ride on a day that already has a Plan ride", () => {
     const again = await chat.view();
     expect(again.revision).toBeGreaterThan(before);
     expect(again.state).toMatchObject({ kind: "ready", note: "day-changed" });
+    expect(again.sameDay?.choice).toBe("alongside");
 
     await send("alongside");
     const { custom_workouts } = createCustomWorkouts({
@@ -169,6 +182,57 @@ describe("a new ride on a day that already has a Plan ride", () => {
       ["Later ride", null],
     ]);
   });
+
+  it.each(["alongside", "replace"] as const)(
+    "marks by the new version's %s choice when saving it fails once after the day changed",
+    async (choice) => {
+      const [first, second] = await twoPlanRides();
+      await chat.reply("turn-1", [
+        ride({ date: first.date, name: "First new" }),
+        ride({ date: second.date, name: "Second new" }),
+      ]);
+      chat.calendar.nextWrites(null, "refuse");
+      await send("replace");
+      expect((await chat.view()).state).toEqual({ kind: "partial", done: 1 });
+      chat.calendar.add({
+        category: "WORKOUT",
+        name: "Was not there",
+        startDateLocal: `${second.date}T00:00:00`,
+        movingTime: 3_600,
+      });
+      await chat.press("retry-remaining");
+      expect((await chat.view()).state).toMatchObject({ kind: "ready", note: "day-changed" });
+
+      const ledger = customWorkoutLedger(chat.h.dataDir);
+      const choose = ledger.choose;
+      Object.assign(ledger, {
+        choose: () => {
+          Object.assign(ledger, { choose });
+          return Promise.reject(new Error("The disk is full."));
+        },
+      });
+      expect(await send(choice)).toEqual({ status: "accepted" });
+      await expect(chat.card().view()).rejects.toThrow("The disk is full.");
+
+      const { custom_workouts } = createCustomWorkouts({
+        dataDir: chat.h.dataDir,
+        calendar: chat.calendar.client,
+      });
+      const read = await custom_workouts({
+        action: "read",
+        oldest: first.date,
+        newest: second.date,
+      });
+      if (read.status !== "read") throw new Error(`Expected the custom workouts: ${read.status}`);
+      expect(read.workouts.map(({ facts, replaces }) => [facts.name, replaces])).toEqual([
+        ["First new", { planWorkoutId: first.id, name: first.name }],
+        [
+          "Second new",
+          choice === "replace" ? { planWorkoutId: second.id, name: second.name } : null,
+        ],
+      ]);
+    },
+  );
 
   const planFailsOnce = () => {
     const ports = chat.ports();
@@ -227,14 +291,7 @@ describe("a new ride on a day that already has a Plan ride", () => {
   });
 
   it("marks each Plan ride by the workout on its own day", async () => {
-    const days = ["1998-03-04", "1998-03-05", "1998-03-06", "1998-03-07", "1998-03-08"];
-    const planRides = [];
-    for (const date of days) {
-      const found = await plan.rideOn(date).catch(() => undefined);
-      if (found !== undefined) planRides.push({ date, ...found });
-    }
-    const [first, second] = planRides;
-    if (first === undefined || second === undefined) throw new Error("Expected two Plan rides");
+    const [first, second] = await twoPlanRides();
     await chat.reply("turn-1", [
       ride({ date: first.date, name: "First new" }),
       ride({ date: second.date, name: "Second new" }),
