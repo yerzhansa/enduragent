@@ -1,5 +1,13 @@
 # @enduragent/desktop
 
+## 0.14.1
+
+### Patch Changes
+
+- 4366fc1: User-facing: Sync now recovers by itself when intervals.icu updates your sport settings or ride streams in place, instead of stopping with "Sync needs attention".
+  - @enduragent/coach@0.5.1
+  - @enduragent/core@0.4.2
+
 ## 0.14.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @enduragent/kernel-node
 
+## 0.1.13
+
+### Patch Changes
+
+- Updated dependencies [4366fc1]
+  - @enduragent/kernel@0.3.6
+
 ## 0.1.12
 
 ### Patch Changes

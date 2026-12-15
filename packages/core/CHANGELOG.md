@@ -1,5 +1,13 @@
 # @enduragent/core
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [4366fc1]
+  - @enduragent/kernel@0.3.6
+  - @enduragent/engine@0.4.2
+
 ## 0.4.1
 
 ### Patch Changes
