@@ -1,0 +1,214 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  buildUsageEventBody,
+  CustomWorkoutsResultSchema,
+  type CustomWorkoutsParams,
+  type UsageEvent,
+} from "@enduragent/coach-contract";
+import { withUsageTurnRecorder } from "@enduragent/core";
+import { createCustomWorkouts } from "../src/custom-workouts/operations.js";
+import {
+  desktopWorkoutCard,
+  ride,
+  type DesktopWorkoutCardHarness,
+} from "./helpers/desktop-workout-card.js";
+import { planOnCalendar, type PlanOnCalendar } from "./helpers/plan-on-calendar.js";
+
+const DAY = "1998-03-05";
+const WEEK = { action: "read", oldest: "1998-03-02", newest: "1998-03-15" } as const;
+const IDENTITY = {
+  installId: "a".repeat(64),
+  surface: "desktop",
+  appVersion: "1.0.0",
+  os: "macos",
+} as const;
+
+describe("custom workouts in the coach process", () => {
+  let chat: DesktopWorkoutCardHarness;
+  let plan: PlanOnCalendar;
+  let recorded: UsageEvent[];
+
+  beforeEach(async () => {
+    chat = await desktopWorkoutCard();
+    plan = planOnCalendar(chat.h.store, chat.calendar);
+    recorded = [];
+  });
+  afterEach(async () => {
+    await plan.close();
+    await chat.close();
+  });
+
+  const call = async (request: CustomWorkoutsParams) => {
+    const operations = createCustomWorkouts({
+      dataDir: chat.h.dataDir,
+      calendar: chat.calendar.client,
+    });
+    const recorder = { record: (event: UsageEvent) => void recorded.push(event) };
+    const result = await withUsageTurnRecorder(operations, recorder).custom_workouts(request);
+    return CustomWorkoutsResultSchema.parse(result);
+  };
+  const read = async () => {
+    const result = await call(WEEK);
+    if (result.status !== "read") throw new Error(`Expected the custom workouts: ${result.status}`);
+    return result.workouts;
+  };
+  const sendFromChat = async (name = "Steady 50") => {
+    await chat.reply("turn-1", [ride({ date: DAY, name })]);
+    await chat.press("send");
+    const [workout] = await read();
+    if (workout === undefined) throw new Error("The workout was not sent.");
+    return workout;
+  };
+  const named = async () => (await read()).map(({ facts }) => `${facts.date} ${facts.name}`);
+
+  describe("with or without a Plan", () => {
+    it("reads a sent workout with no Plan, and not the Plan's own workouts", async () => {
+      const sent = await sendFromChat();
+      expect(sent).toMatchObject({
+        sport: "cycling",
+        facts: { date: DAY, name: "Steady 50", durationSeconds: 3_000 },
+        changed: null,
+        replaces: null,
+      });
+
+      await plan.activate();
+      expect(plan.planEvents().length).toBeGreaterThan(0);
+      expect(await named()).toEqual([`${DAY} Steady 50`]);
+    });
+
+    it("keeps custom workouts when the Plan is changed", async () => {
+      await plan.activate();
+      await sendFromChat();
+      const planRide = await plan.rideOn(DAY);
+      const planDays = () =>
+        plan.planEvents().map(({ startDateLocal }) => startDateLocal?.slice(0, 10));
+      expect(planDays()).toContain(DAY);
+
+      await plan.move(planRide.id, "1998-03-07");
+      expect(planDays()).not.toContain(DAY);
+      expect(planDays()).toContain("1998-03-07");
+      expect(await named()).toEqual([`${DAY} Steady 50`]);
+    });
+
+    it("keeps custom workouts when the Plan is ended", async () => {
+      await plan.activate();
+      await sendFromChat();
+      expect(plan.planEvents("later").length).toBeGreaterThan(0);
+
+      await plan.end();
+      expect(plan.planEvents("later")).toEqual([]);
+      expect(await named()).toEqual([`${DAY} Steady 50`]);
+    });
+
+    it("keeps custom workouts when the Plan is replaced", async () => {
+      const first = await plan.activate();
+      await sendFromChat();
+      const ofFirst = () =>
+        plan.planEvents("later").filter(({ externalId }) => externalId?.includes(first));
+      expect(ofFirst().length).toBeGreaterThan(0);
+
+      await plan.activate();
+      expect(ofFirst()).toEqual([]);
+      expect(plan.planEvents("later").length).toBeGreaterThan(0);
+      expect(await named()).toEqual([`${DAY} Steady 50`]);
+    });
+  });
+
+  describe("a custom workout changed in intervals.icu", () => {
+    const changeInIntervals = (eventId: number, minutes: number) =>
+      chat.calendar.edit(eventId, { movingTime: minutes * 60, description: `- ${minutes}m 120w` });
+
+    it("shows both versions, and keeps the one from intervals.icu", async () => {
+      const { eventId } = await sendFromChat();
+      changeInIntervals(eventId, 40);
+
+      const [changed] = await read();
+      expect(changed?.facts.durationSeconds).toBe(2_400);
+      expect(changed?.changed?.yours.durationSeconds).toBe(3_000);
+
+      expect(await call({ action: "keep", eventId })).toEqual({ status: "kept" });
+      expect(await read()).toEqual([{ ...changed, changed: null }]);
+      expect(chat.calendar.events().find(({ id }) => id === eventId)?.movingTime).toBe(2_400);
+
+      changeInIntervals(eventId, 30);
+      expect((await read())[0]?.changed?.yours.durationSeconds).toBe(2_400);
+    });
+
+    it("restores the athlete's version on intervals.icu", async () => {
+      const { eventId, facts } = await sendFromChat();
+      changeInIntervals(eventId, 40);
+      expect((await read())[0]?.changed).not.toBeNull();
+
+      expect(await call({ action: "restore", eventId })).toEqual({ status: "restored" });
+      const restored = chat.calendar.events().find(({ id }) => id === eventId);
+      expect(restored).toMatchObject({ movingTime: 3_000, startDateLocal: `${DAY}T00:00:00` });
+      const [after] = await read();
+      expect(after).toMatchObject({
+        changed: null,
+        facts: { durationSeconds: facts.durationSeconds },
+      });
+    });
+
+    it("changes nothing when intervals.icu cannot be reached", async () => {
+      const { eventId } = await sendFromChat();
+      changeInIntervals(eventId, 40);
+      chat.calendar.now.online = false;
+      expect(await call({ action: "restore", eventId })).toEqual({
+        status: "refused",
+        reason: "unreachable",
+      });
+      chat.calendar.now.online = true;
+      expect((await read())[0]?.changed?.yours.durationSeconds).toBe(3_000);
+    });
+  });
+
+  describe("Remove", () => {
+    it("removes it from intervals.icu, and the Plan does not change", async () => {
+      await plan.activate();
+      const { eventId } = await sendFromChat();
+      const planEvents = plan.planEvents();
+
+      expect(await call({ action: "remove", eventId })).toEqual({ status: "removed" });
+      expect(await read()).toEqual([]);
+      expect(chat.calendar.events().some(({ id }) => id === eventId)).toBe(false);
+      expect(plan.planEvents()).toEqual(planEvents);
+    });
+
+    it("refuses a Plan workout and a workout that is gone", async () => {
+      await plan.activate();
+      const [planEvent] = plan.planEvents();
+      if (planEvent === undefined) throw new Error("Expected a Plan workout");
+      expect(await call({ action: "remove", eventId: planEvent.id })).toEqual({
+        status: "refused",
+        reason: "gone",
+      });
+      expect(await call({ action: "open", eventId: 999_999 })).toEqual({
+        status: "refused",
+        reason: "gone",
+      });
+      expect(plan.planEvents()).toContainEqual(planEvent);
+    });
+  });
+
+  it("reads nothing without intervals.icu", async () => {
+    chat.calendar.now.account = null;
+    expect(await call(WEEK)).toEqual({ status: "refused", reason: "not-connected" });
+  });
+
+  it("the two Calendar events carry no workout content", async () => {
+    const { eventId } = await sendFromChat("Secret tempo");
+    expect(await call({ action: "open", eventId })).toMatchObject({
+      status: "opened",
+      workout: { facts: { name: "Secret tempo" } },
+    });
+    expect(await call({ action: "remove", eventId })).toEqual({ status: "removed" });
+
+    expect(recorded).toEqual([
+      { name: "calendar_custom_opened" },
+      { name: "calendar_custom_removed" },
+    ]);
+    const bodies = recorded.map((event) => buildUsageEventBody(IDENTITY, event));
+    expect(bodies.map((body) => body?.properties)).toEqual([{}, {}]);
+    expect(JSON.stringify(bodies)).not.toMatch(/Secret|tempo|120w|1998/u);
+  });
+});

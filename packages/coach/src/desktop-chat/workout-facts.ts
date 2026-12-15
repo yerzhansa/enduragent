@@ -170,7 +170,7 @@ function powerOf(steps: readonly WorkoutStepView[]): WorkoutFacts["power"] {
   return { unit, low: Math.min(...amounts), high: Math.max(...amounts) };
 }
 
-function factsOf(workout: Omit<Snapshot, "eventId">, authored?: unknown): WorkoutFacts {
+export function factsOf(workout: Omit<Snapshot, "eventId">, authored?: unknown): WorkoutFacts {
   const { steps, description } = readWorkout(workout, authored);
   return {
     name: workout.name?.slice(0, 512) || "–",

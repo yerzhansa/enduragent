@@ -272,8 +272,25 @@ const FACTS: readonly Fact[] = [
   {
     file: `${CHAT}/workout-card.ts`,
     code: "createWorkoutCard.postOwed",
-    rules: ["start-posts-the-card", "leaving-posts-the-card"],
-    sha: "b248fbf85f46",
+    rules: [
+      "start-posts-the-card",
+      "leaving-posts-the-card",
+      "mark-after-send",
+      "record-what-is-posted",
+    ],
+    sha: "1cf0683aca27",
+  },
+  {
+    file: `${CHAT}/workout-card.ts`,
+    code: "createWorkoutCard.view",
+    rules: ["choice-names-the-version"],
+    sha: "59ca69d9a453",
+  },
+  {
+    file: `${CHAT}/workout-card.ts`,
+    code: "createWorkoutCard.press",
+    rules: ["mark-after-send", "choice-names-the-version"],
+    sha: "731e299627d0",
   },
   {
     file: `${CHAT}/workout-card.ts`,

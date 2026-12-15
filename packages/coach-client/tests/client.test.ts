@@ -107,6 +107,7 @@ const rpcDeadlineCases = [
   ["getPlanningReadModel", {}, 30_000],
   ["plan.list", {}, 30_000],
   ["plan.calendar", { action: "read-settings" }, 30_000],
+  ["custom_workouts", { action: "open", eventId: 901 }, 30_000],
   ["plan_change.read", { changeId: "01ARZ3NDEKTSV4RRFFQ69G5FAW" }, 30_000],
   [
     "plan.close",
@@ -971,6 +972,7 @@ describe("RPC receive and observers", () => {
         "plan_change.preview": { status: "rejected", reason: "no-active-plan" },
         "plan_change.apply": { status: "rejected", reason: "no-active-plan" },
         "plan.calendar": { status: "settings", weekDelivery: "send-each-week" },
+        custom_workouts: { status: "refused", reason: "not-connected" },
         getPlanningReadModel: {
           schemaVersion: 1,
           status: "no-plan",
