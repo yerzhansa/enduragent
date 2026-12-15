@@ -9,7 +9,7 @@ const workout = (eventId: number) => ({ eventId }) as unknown as CustomWorkout;
 
 describe("the custom workout sheet", () => {
   it("does not open another workout while a Remove runs, and shows its failure", async () => {
-    let fail = (_: CustomWorkoutsResult) => undefined as void;
+    let fail: (result: CustomWorkoutsResult) => void = () => undefined;
     const shown: CustomSheetState[] = [];
     const sheet = createCustomWorkoutController({
       call: async ({ action, eventId }) =>

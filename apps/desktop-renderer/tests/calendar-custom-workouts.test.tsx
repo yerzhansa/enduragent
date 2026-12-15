@@ -371,7 +371,7 @@ describe("FR-044: Open Calendar on the Sent line while a Remove runs", () => {
     try {
       const user = userEvent.setup();
       const test = connected(() => [custom(), groupRide]);
-      let fail = (_: CustomWorkoutsResult) => undefined as void;
+      let fail: (result: CustomWorkoutsResult) => void = () => undefined;
       test.answers.set("remove", new Promise((resolve) => (fail = resolve)));
       render(<CalendarView />);
       await openCalendar();
