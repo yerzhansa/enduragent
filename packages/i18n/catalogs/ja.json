@@ -1911,6 +1911,33 @@
         "todayMain": "今日 · {{main}}",
         "undo": "元に戻す",
         "was": "元は{{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "コーチに聞く",
+        "askDraft": "{{date}}のカスタムワークアウト「{{name}}」について：",
+        "cancel": "キャンセル",
+        "changedLead": "intervals.icuで変更されました。",
+        "changedNow": "現在は{{duration}}です。",
+        "customBadge": "カスタム",
+        "keep": "{{duration}}を維持",
+        "keepFailed": "このバージョンを維持できなかったため、何も変更されていません。",
+        "keeping": "維持しています…",
+        "kept": "intervals.icuの{{duration}}のバージョンを維持しました。",
+        "kind": "カスタムワークアウト",
+        "loadFailed": "intervals.icuからカスタムワークアウトを読み込めませんでした。",
+        "madeInCoach": "コーチが作成",
+        "notOnIntervals": "intervals.icuにありません",
+        "remove": "削除…",
+        "removeConfirm": "削除",
+        "removeFailed": "intervals.icuから削除できませんでした。もう一度お試しください。",
+        "removeQuestion": "このワークアウトをintervals.icuから削除しますか？プランには影響しません。",
+        "removing": "削除しています…",
+        "replacedBy": "{{name}}に置き換え済み",
+        "restore": "{{duration}}に戻す",
+        "restored": "intervals.icuで{{duration}}に戻しました。",
+        "restoreFailed": "intervals.icuに接続できなかったため、何も変更されていません。",
+        "restoring": "戻しています…",
+        "weekTotal": "カスタム {{duration}}"
       }
     },
     "view": {
@@ -3304,7 +3331,20 @@
       "workoutsTitle": "{{number}}件のワークアウト、{{dates}}",
       "zone": "ゾーン{{zone}}",
       "zoneRamp": "ゾーン{{from}} → {{to}}",
-      "zoneRange": "ゾーン{{low}}–{{high}}"
+      "zoneRange": "ゾーン{{low}}–{{high}}",
+      "openCalendar": "カレンダーを開く",
+      "sameDay": {
+        "addAlongside": "並べて追加",
+        "addAlongsideHelp": "両方のライドがカレンダーに残ります。",
+        "notConnectedStays": "intervals.icuが接続されていないため、{{name}}はプランに残ります。",
+        "planHas": "その日のプランには{{rides}}があります。",
+        "refusedStays": "intervals.icuがこの日を拒否したため、{{name}}はプランに残ります。",
+        "replaceAndSend": "置き換えて送信",
+        "replacePlanRide": "{{name}}を置き換え",
+        "replacePlanRideHelp": "プランのライドは削除されず、置き換え済みとして表示されます。",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "intervals.icuに接続できなかったため、{{name}}はプランに残ります。"
+      }
     },
     "wrongVersion": "チャットを開始できませんでした。{{product}}を終了して、もう一度開いてください。"
   },
