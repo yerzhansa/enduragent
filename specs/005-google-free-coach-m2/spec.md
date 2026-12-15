@@ -51,6 +51,7 @@ D-001 to D-012 are from ADR-0098. *(Assumed)* marks a default that the maintaine
 | D-017 | This spec changes the notice order of spec 004 FR-026, which says that nothing else uses the notice place. Free Coach adds four notices to that order. | FR-047. |
 | D-018 | A `noCredits` answer keeps Free Coach as the selected AI with no key, in the out-of-credits state. Messages wait until the athlete picks another AI or signs in again. *(Assumed)* | FR-013. |
 | D-019 | Desktop and iPhone keys share one OpenRouter account, so a `402` can also mean that Enduragent's account is empty. On a Free Coach `402` or key-limit `403`, Desktop reads the key's `limit_remaining` first, in whole credits (FR-041). OpenRouter also answers `402` when a key has a little left but less than one reply may cost. So 2 credits or fewer means out of credits. More than 2, or a failed read, shows "Free Coach is unavailable right now" (M1 key table). That reply is a failed reply under spec 004 FR-004, second case, not a waiting message. The plan derives the threshold from the cost of the selected model's largest reply. So it stays correct when the model or price changes. 2 credits is the default. *(Assumed)* | FR-048, User Story 4. |
+| D-020 | A Google sign-in that gets `429 rate_limited` or `503 unavailable` keeps the state and key that Desktop had before it started. Desktop shows today's "not finished" line with a short reason (M1 FR-019a, FR-006). `401 google_auth_failed` now means only a bad code or token. *(Assumed)* | FR-016a, User Story 3. |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -104,6 +105,7 @@ An athlete who used Free Coach before signs in on a reinstalled or second comput
 1. **Given** the Google account has 32 credits left, **When** the athlete signs in on computer B, **Then** B shows Free Coach connected with 32 credits.
 2. **Given** computer A still holds the old key, **When** the athlete sends a message on A, **Then** the message waits (B2). Chat shows "Signed in on another device" with **Sign in again**.
 3. **Given** that notice on A, **When** the athlete signs in again on A, **Then** A connects with the remaining balance. The waiting message goes by itself. Computer B then gets the same notice on its next turn.
+4. **Given** the account already moved its key 5 times this UTC day, **When** the athlete signs in again, **Then** the Credits service answers `429` (D-020). Desktop keeps its current state and key, and shows the "not finished" line with the reason.
 
 ---
 
@@ -216,7 +218,8 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 
 - **Browser does not open:** the sign-in stops, as the OpenRouter sign-in does today. Desktop shows that sign-in was not finished in the browser, and the athlete can try again.
 - **Two clicks on Continue with Google:** only one sign-in runs. The second click brings the waiting sign-in to the front.
-- **Sign-in fails at the Credits service** (`google_auth_failed`, `invalid_request`, `rate_limited` or `unavailable`): Desktop shows one short failure line with **Try again**, and the athlete can pick another lane. Desktop stores nothing.
+- **Sign-in fails at the Credits service** with `google_auth_failed` (a bad code or token) or `invalid_request`: Desktop shows one short failure line with **Try again**. The athlete can pick another lane, and Desktop stores nothing.
+- **Sign-in gets `429` or `503`:** Desktop keeps its state and shows the "not finished" line with a reason (FR-016a).
 - **Google says the email is not verified:** the Credits service answers `google_auth_failed`, and Desktop shows the same failure line.
 - **Catalog not reachable before sign-in:** the button still shows. Its subtitle uses the last catalog read, or "50 free credits included" if Desktop never read one.
 - **Balance read gets `401`:** Free Coach moves to "Signed in on another device" before any turn is sent (FR-019).
@@ -251,7 +254,8 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **FR-013**: On `status: "noCredits"`, Desktop MUST store no key (B3, B5). Free Coach stays the selected AI in the out-of-credits state (D-018). Chat shows the out-of-credits notice in place of the Setup card's AI choice, and Settings shows 0 credits.
 - **FR-014**: Only one Free Coach sign-in MUST run at a time.
 - **FR-015**: Cancel in Desktop MUST end the sign-in with no stored key and no error notice. A Google `access_denied` answer or the existing loopback sign-in timeout MUST end it with no stored key and today's "not finished" line with **Try again**. A sign-in that started from "Signed in on another device" or out of credits MUST go back to that state.
-- **FR-016**: On `503 grants_paused`, Desktop MUST store no key, show the paused message, open **Or use your own AI**, and emit `free_grants_paused_shown` (B4). On any other failure, Desktop MUST show one failure line with **Try again**.
+- **FR-016**: On `503 grants_paused`, Desktop MUST store no key, show the paused message, open **Or use your own AI**, and emit `free_grants_paused_shown` (B4). On `401 google_auth_failed` or `400 invalid_request`, Desktop MUST show one failure line with **Try again**.
+- **FR-016a**: On `429 rate_limited` or `503 unavailable`, Desktop MUST keep the Free Coach state and key that it had before the sign-in started (D-020). It MUST show today's "not finished" line with **Try again** and a reason of at most 18 words. For `429` the reason is "Too many sign-ins, so try again later." For `503` it is "Free Coach can't be reached, so try again later." *(Assumed: one `429` text, because the answer does not say which limit was hit.)*
 - **FR-017**: When OpenRouter refuses the key with `401`, the message MUST wait (B2, D-007). Chat MUST show "Signed in on another device" with **Sign in again**, which runs the same Google sign-in.
 - **FR-018**: A `403` MUST NOT show "Signed in on another device". A `403` for the key's own spend limit (`limit_source: openrouter_key_limit`) MUST go through the check in FR-048. Any other `403` is a model failure for FR-024.
 - **FR-019**: A balance read that gets `401` MUST move Free Coach to "Signed in on another device", with no turn sent.
@@ -275,7 +279,7 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 **Balance and notices**
 
 - **FR-040**: Desktop MUST read the balance from OpenRouter's key status (`limit_remaining`) at app start, on window focus and after each Free Coach reply. Focus reads MUST happen at most once a minute *(Assumed)*.
-- **FR-041**: Desktop MUST show the balance as whole credits, rounded down, with `creditsPerUsd` from the Credits service. It MUST NOT show dollars or a percentage (D-011). The rounding MUST be exact for whole cents: `$0.29` shows 29 credits, and `$0.087` shows 8.
+- **FR-041**: Desktop MUST show the balance as whole credits, rounded down, with `creditsPerUsd` from the Credits service. One credit is `$0.01` (`creditsPerUsd` 100, M1). It MUST NOT show dollars or a percentage (D-011). The rounding MUST be exact for whole cents: `$0.29` shows 29 credits, and `$0.087` shows 8.
 - **FR-042**: Chat MUST show the low-credits notice when 1 to 10 credits are left (D-011, B8). Chat MUST show no credit notice when more than 10 are left (B7).
 - **FR-043**: Chat MUST show the out-of-credits notice when 0 credits are left (D-011, D-013, B3). It MUST also show it when a Free Coach turn fails with `402` or a key-limit `403` and the check in FR-048 confirms it. The notice has **Buy credits** and **Choose another AI**. At a known 0 balance, a new message waits and Desktop sends no request.
 - **FR-044**: A Free Coach `402` MUST NOT show the OpenRouter "Add credits" notice. Free Coach MUST NOT reach the shared free-model offer or its free route (D-004, D-005).
@@ -324,6 +328,7 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **FR-074**: All new events MUST obey the existing usage data switch, `ENDURAGENT_TELEMETRY` and `DO_NOT_TRACK`, and MUST be off on CI.
 - **FR-075**: The privacy test that refuses forbidden fields MUST cover every new event.
 - **FR-076**: The usage page test MUST still pass for every view in `apps/desktop-renderer/src/app/views.ts`. This feature adds no page.
+- **FR-077**: A sign-in that ends with `401`, `400`, `429` or `503` MUST send no usage event. `provider_connected` fires only on `granted` or `rotated`.
 
 **Copy and languages**
 
@@ -384,8 +389,8 @@ This section names code on purpose, because ADR-0098 names places that differ fr
 stateDiagram-v2
   [*] --> SignedOut
   SignedOut --> SigningIn: Continue with Google
-  SigningIn --> SignedOut: cancel, timeout, failure, from SignedOut
-  SigningIn --> Before: cancel, timeout, failure, from OtherDevice or OutOfCredits
+  SigningIn --> SignedOut: cancel, timeout, failure, 429 or 503, from SignedOut
+  SigningIn --> Before: cancel, timeout, failure, 429 or 503, from OtherDevice or OutOfCredits
   OutOfCredits --> SigningIn: Continue with Google in the AI choice
   OutOfCredits --> OtherDevice: 401 on a balance read, key stored
   SigningIn --> Paused: grants_paused
@@ -481,7 +486,9 @@ M1 owns this contract. The M1 spec is in the backend repository and is not merge
 - **Depends on M1:** `503 grants_paused` goes only to an account with no grant. An account with a grant gets `rotated` or `noCredits`.
 - **Depends on M1:** a key's spend cap comes only from its own limit, so a spent key gets `402` or `403` with `limit_source: openrouter_key_limit`. A rotated or erased key gets `401`. A guardrail block is a `403` without that source. The guardrail has no spend budget (M1 FR-054, FR-055).
 - **Depends on M1:** Desktop and iPhone keys share one OpenRouter account. When that account is empty, a key with balance left also gets `402` (M1 key table, row "The OpenRouter account has no credits").
-- **Depends on M1:** errors are `503 grants_paused`, `401 google_auth_failed`, `400 invalid_request`, `429 rate_limited` and `503 unavailable`.
+- **Depends on M1:** errors are `503 grants_paused`, `401 google_auth_failed`, `400 invalid_request`, `429 rate_limited` and `503 unavailable`. `google_auth_failed` is only for a bad code or token. `503 unavailable` also means that Google or the Credits service is down (M1 FR-006).
+- **Depends on M1:** an account can move its key at most 5 times in one UTC day. Above that the grant answers `429 rate_limited`, and the current key keeps working (M1 FR-019a).
+- **Depends on M1:** one credit is `$0.01` of the key's limit, and both sides round down to whole credits.
 - **Depends on M1:** `POST /desktop/erase` takes `{ key }` or `{ code, codeVerifier, redirectUri }`, and answers `200` `status: "erased"`, also when it repeats. A key that is not the current key answers `401 unauthorized`.
 - **Depends on M1:** a sign-in on another computer disables the old key, so OpenRouter refuses it.
 - **Depends on M1:** the usage events service accepts the five new events from the `desktop` surface, `placement` values `settings`, `low_credits_notice` and `exhausted_card`, and the provider value `enduragent-free`.
