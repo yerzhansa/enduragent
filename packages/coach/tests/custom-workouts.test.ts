@@ -7,7 +7,11 @@ import {
 } from "@enduragent/coach-contract";
 import { withUsageTurnRecorder } from "@enduragent/core";
 import { createCustomWorkouts } from "../src/custom-workouts/operations.js";
-import { desktopWorkoutCard, ride, type DesktopWorkoutCardHarness } from "./helpers/desktop-workout-card.js";
+import {
+  desktopWorkoutCard,
+  ride,
+  type DesktopWorkoutCardHarness,
+} from "./helpers/desktop-workout-card.js";
 import { planOnCalendar, type PlanOnCalendar } from "./helpers/plan-on-calendar.js";
 
 const DAY = "1998-03-05";
@@ -35,7 +39,10 @@ describe("custom workouts in the coach process", () => {
   });
 
   const call = async (request: CustomWorkoutsParams) => {
-    const operations = createCustomWorkouts({ dataDir: chat.h.dataDir, calendar: chat.calendar.client });
+    const operations = createCustomWorkouts({
+      dataDir: chat.h.dataDir,
+      calendar: chat.calendar.client,
+    });
     const recorder = { record: (event: UsageEvent) => void recorded.push(event) };
     const result = await withUsageTurnRecorder(operations, recorder).custom_workouts(request);
     return CustomWorkoutsResultSchema.parse(result);
@@ -73,7 +80,8 @@ describe("custom workouts in the coach process", () => {
       await plan.activate();
       await sendFromChat();
       const planRide = await plan.rideOn(DAY);
-      const planDays = () => plan.planEvents().map(({ startDateLocal }) => startDateLocal?.slice(0, 10));
+      const planDays = () =>
+        plan.planEvents().map(({ startDateLocal }) => startDateLocal?.slice(0, 10));
       expect(planDays()).toContain(DAY);
 
       await plan.move(planRide.id, "1998-03-07");
@@ -135,7 +143,10 @@ describe("custom workouts in the coach process", () => {
       const restored = chat.calendar.events().find(({ id }) => id === eventId);
       expect(restored).toMatchObject({ movingTime: 3_000, startDateLocal: `${DAY}T00:00:00` });
       const [after] = await read();
-      expect(after).toMatchObject({ changed: null, facts: { durationSeconds: facts.durationSeconds } });
+      expect(after).toMatchObject({
+        changed: null,
+        facts: { durationSeconds: facts.durationSeconds },
+      });
     });
 
     it("changes nothing when intervals.icu cannot be reached", async () => {
@@ -192,7 +203,10 @@ describe("custom workouts in the coach process", () => {
     });
     expect(await call({ action: "remove", eventId })).toEqual({ status: "removed" });
 
-    expect(recorded).toEqual([{ name: "calendar_custom_opened" }, { name: "calendar_custom_removed" }]);
+    expect(recorded).toEqual([
+      { name: "calendar_custom_opened" },
+      { name: "calendar_custom_removed" },
+    ]);
     const bodies = recorded.map((event) => buildUsageEventBody(IDENTITY, event));
     expect(bodies.map((body) => body?.properties)).toEqual([{}, {}]);
     expect(JSON.stringify(bodies)).not.toMatch(/Secret|tempo|120w|1998/u);

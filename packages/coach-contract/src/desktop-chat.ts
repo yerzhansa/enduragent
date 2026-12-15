@@ -204,7 +204,11 @@ export const SameDayChoiceSchema = z.enum(["alongside", "replace"]);
 export type SameDayChoice = z.infer<typeof SameDayChoiceSchema>;
 
 const PlanRideOnDaySchema = z
-  .object({ date: TimelineLocalDaySchema, name: z.string().min(1), durationSeconds: Seconds.nullable() })
+  .object({
+    date: TimelineLocalDaySchema,
+    name: z.string().min(1),
+    durationSeconds: Seconds.nullable(),
+  })
   .strict();
 
 export const WorkoutCardViewSchema = z

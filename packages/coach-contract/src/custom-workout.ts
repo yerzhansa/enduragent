@@ -20,12 +20,14 @@ export type CustomWorkout = z.infer<typeof CustomWorkoutSchema>;
 
 export const CustomWorkoutsParamsSchema = z.discriminatedUnion("action", [
   z
-    .object({ action: z.literal("read"), oldest: TimelineLocalDaySchema, newest: TimelineLocalDaySchema })
+    .object({
+      action: z.literal("read"),
+      oldest: TimelineLocalDaySchema,
+      newest: TimelineLocalDaySchema,
+    })
     .strict()
     .refine(({ oldest, newest }) => oldest <= newest),
-  z
-    .object({ action: z.enum(["open", "keep", "restore", "remove"]), eventId: EventId })
-    .strict(),
+  z.object({ action: z.enum(["open", "keep", "restore", "remove"]), eventId: EventId }).strict(),
 ]);
 export type CustomWorkoutsParams = z.infer<typeof CustomWorkoutsParamsSchema>;
 
@@ -41,6 +43,17 @@ export const CustomWorkoutsResultSchema = z.discriminatedUnion("status", [
     .strict(),
 ]);
 export type CustomWorkoutsResult = z.infer<typeof CustomWorkoutsResultSchema>;
+
+export function customWorkoutsRpcRegistry<None extends z.ZodType>(noEvent: None) {
+  return {
+    custom_workouts: {
+      wireName: "custom_workouts",
+      requestSchema: CustomWorkoutsParamsSchema,
+      responseSchema: CustomWorkoutsResultSchema,
+      eventSchema: noEvent,
+    },
+  } as const;
+}
 
 export interface CustomWorkoutsOperations {
   custom_workouts(request: CustomWorkoutsParams): Promise<CustomWorkoutsResult>;

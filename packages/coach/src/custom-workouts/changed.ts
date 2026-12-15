@@ -6,7 +6,6 @@ import {
   type CustomWorkoutCalendar,
 } from "./read.js";
 
-/** A custom workout changed in intervals.icu: keep that version, or restore the athlete's. */
 export type ChangedOutcome = "kept" | "restored" | "gone";
 
 export async function keepChanged(
@@ -27,7 +26,9 @@ export async function restoreChanged(
 ): Promise<ChangedOutcome> {
   const event = await findCustomWorkout(calendar, eventId);
   const sent =
-    event === null ? null : await ledger.sentAs({ id: eventId, externalId: event.externalId ?? null });
+    event === null
+      ? null
+      : await ledger.sentAs({ id: eventId, externalId: event.externalId ?? null });
   if (sent === null) return "gone";
   const { date, name, durationSeconds, description } = sent.version;
   const response = await calendar.events.update(eventId, {

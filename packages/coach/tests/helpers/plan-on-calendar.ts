@@ -1,5 +1,5 @@
 import { createPlanCreationRepository } from "@enduragent/kernel/planning";
-import type { SqlStore } from "@enduragent/kernel/store";
+import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { PLAN_MIRROR_EXTERNAL_ID_PREFIX } from "@enduragent/engine";
 import type { FilledCalendar } from "../../../core/tests/helpers/filled-calendar.js";
 import { createPlanMirrorCalendarAdapter } from "../../src/planning-calendar.js";
@@ -12,8 +12,7 @@ import { activatePlanCreation, FITNESS_INPUTS, FIXED_WEEK } from "./plan-creatio
 
 const TODAY = "1998-03-03";
 
-/** A real Plan in `store`, which the real drain sends to the fake intervals.icu calendar. */
-export function planOnCalendar(store: SqlStore, calendar: FilledCalendar) {
+export function planOnCalendar(store: SqlStore & MigratorStore, calendar: FilledCalendar) {
   let sequence = 100;
   const nowMs = Date.parse(`${TODAY}T10:00:00.000Z`);
   const todayDateKey = () => Number(TODAY.replaceAll("-", ""));
@@ -72,25 +71,25 @@ export function planOnCalendar(store: SqlStore, calendar: FilledCalendar) {
     identity,
     changes,
   });
-  /** The Plan's workouts on intervals.icu. With `later`, only those after today. */
   const planEvents = (later?: "later") =>
     calendar
       .events()
       .filter(({ externalId }) => externalId?.startsWith(PLAN_MIRROR_EXTERNAL_ID_PREFIX))
-      .filter(({ startDateLocal = "" }) => later === undefined || startDateLocal.slice(0, 10) > TODAY);
+      .filter(
+        ({ startDateLocal = "" }) => later === undefined || startDateLocal.slice(0, 10) > TODAY,
+      );
 
   return {
     creation,
     operations,
     planEvents,
     list: () => creation["plan.list"]({}),
-    /** Activates a Plan that rides every day, or replaces the active one, and sends its first weeks. */
     async activate(): Promise<string> {
       const { planId } = await activatePlanCreation(
         creation,
         {
           ...FITNESS_INPUTS,
-          week: { ...FIXED_WEEK, usableWeekdays: [1, 2, 3, 4, 5, 6, 7] },
+          week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [1, 2, 3, 4, 5, 6, 7] },
           overrides: { start: TODAY },
         },
         nextId,

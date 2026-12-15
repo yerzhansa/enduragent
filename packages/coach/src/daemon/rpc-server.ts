@@ -35,7 +35,6 @@ import {
   serializeCoachRpcEnvelope,
   type CoachEngine,
   type CoachOperations,
-  type CustomWorkoutsOperations,
   type PlanningReadOperations,
   type PlanCreationOperations,
   type PlanChangeRpcOperations,
@@ -63,6 +62,7 @@ import {
 import { HANDOFF_CAPABILITY_BYTES, type MonotonicTimer } from "./upgrade-fence.js";
 import { serializeBoundaryError } from "./error-boundary.js";
 import { callPlanLibraryMethod, type PlanLibraryOperations } from "./plan-library-rpc.js";
+import { callCustomWorkouts, type CustomWorkoutsRpcOperations } from "./custom-workouts-rpc.js";
 import {
   callChatMethod,
   changesComposer,
@@ -319,7 +319,7 @@ export interface CoachRpcServerInput {
     PlanCreationOperations &
     PlanChangeRpcOperations &
     PlanLibraryOperations &
-    Partial<CustomWorkoutsOperations> &
+    CustomWorkoutsRpcOperations &
     ConversationRpcOperations;
   readonly spend: SpendRpcHandlers;
   readonly selfTestOperations: CoachSelfTestOperations;
@@ -1050,16 +1050,9 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 input.operations,
               );
               break;
-            case "custom_workouts": {
-              const request = COACH_RPC_METHOD_REGISTRY.custom_workouts.requestSchema.parse(
-                generic.data.params,
-              );
-              if (input.operations.custom_workouts === undefined) {
-                throw new TypeError("Custom workouts operation is unavailable.");
-              }
-              result = await input.operations.custom_workouts(request);
+            case "custom_workouts":
+              result = await callCustomWorkouts(generic.data.params, input.operations);
               break;
-            }
             case "plan_change.preview": {
               const request = COACH_RPC_METHOD_REGISTRY["plan_change.preview"].requestSchema.parse(
                 generic.data.params,

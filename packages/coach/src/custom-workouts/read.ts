@@ -5,7 +5,6 @@ import type { EventInput, Result } from "intervals-icu-api";
 import { factsOf } from "../desktop-chat/workout-facts.js";
 import type { CustomWorkoutLedger, CustomWorkoutVersion } from "./ledger.js";
 
-/** The intervals.icu calendar of the connected account. */
 export interface CustomWorkoutCalendar {
   readonly events: {
     list(input: { oldest: string; newest: string }): Promise<Result<unknown>>;
@@ -15,7 +14,6 @@ export interface CustomWorkoutCalendar {
   };
 }
 
-/** intervals.icu did not answer, or refused to. */
 export class CalendarUnreachable extends Error {}
 
 const eventSchema = z.object({
@@ -83,7 +81,6 @@ async function customWorkout(
   };
 }
 
-/** Custom workouts on these days, with or without a Plan. Plan workouts are not custom. */
 export async function readCustomWorkouts(
   calendar: CustomWorkoutCalendar,
   ledger: CustomWorkoutLedger,
@@ -92,11 +89,13 @@ export async function readCustomWorkouts(
   const listed = z.array(eventSchema).parse(answered(await calendar.events.list(days)));
   const custom = listed
     .filter(isCustom)
-    .sort((left, right) => left.startDateLocal.localeCompare(right.startDateLocal) || left.id - right.id);
+    .sort(
+      (left, right) =>
+        left.startDateLocal.localeCompare(right.startDateLocal) || left.id - right.id,
+    );
   return Promise.all(custom.map((event) => customWorkout(event, ledger)));
 }
 
-/** The custom workout with this id, or null when it is gone or is not a custom workout. */
 export async function findCustomWorkout(
   calendar: CustomWorkoutCalendar,
   eventId: number,

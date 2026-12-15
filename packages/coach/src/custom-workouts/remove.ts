@@ -2,7 +2,6 @@ import { recordUsageEvent } from "@enduragent/core";
 import type { CustomWorkoutLedger } from "./ledger.js";
 import { CalendarUnreachable, findCustomWorkout, type CustomWorkoutCalendar } from "./read.js";
 
-/** Removes a custom workout from intervals.icu. The Plan does not change. */
 export async function removeCustomWorkout(
   calendar: CustomWorkoutCalendar,
   ledger: CustomWorkoutLedger,

@@ -16,7 +16,6 @@ import { removeCustomWorkout } from "./remove.js";
 
 const GONE = { status: "refused", reason: "gone" } as const;
 
-/** The custom_workouts call of the window: read, open, keep, restore and remove. */
 export function createCustomWorkouts(input: {
   readonly dataDir: string;
   readonly calendar: () => CustomWorkoutCalendar | null;
@@ -29,7 +28,10 @@ export function createCustomWorkouts(input: {
   ): Promise<CustomWorkoutsResult> {
     if (request.action === "read") {
       const { oldest, newest } = request;
-      return { status: "read", workouts: await readCustomWorkouts(calendar, ledger, { oldest, newest }) };
+      return {
+        status: "read",
+        workouts: await readCustomWorkouts(calendar, ledger, { oldest, newest }),
+      };
     }
     const { eventId } = request;
     if (request.action === "open") {

@@ -38,19 +38,15 @@ type Ledger = z.infer<typeof ledgerSchema>;
 
 const EMPTY: Ledger = { version: 1, sent: [], replacing: [] };
 
-/** A workout on intervals.icu, as far as the ledger needs to know it. */
 export interface CalendarWorkout {
   readonly id: number;
   readonly externalId: string | null;
 }
 
 export interface CustomWorkoutLedger {
-  /** The newest version that the athlete sent or kept, and the Plan ride it replaces. */
   sentAs(workout: CalendarWorkout): Promise<Pick<SentCustomWorkout, "version" | "replaces"> | null>;
   replacing(setId: string): Promise<readonly PlanRideOnDay[]>;
-  /** Replace with these Plan rides, or Add alongside with none. Saved before the send. */
   choose(setId: string, planRides: readonly PlanRideOnDay[]): Promise<void>;
-  /** Remembers each sent workout, and marks the Plan ride it replaces. Safe to call again. */
   sent(setId: string, workouts: readonly CardWorkout[], decided: boolean): Promise<void>;
   keep(workout: CalendarWorkout, version: CustomWorkoutVersion): Promise<void>;
   forget(workout: CalendarWorkout): Promise<void>;
@@ -65,7 +61,8 @@ function remembered(
   { change, delivery }: CardWorkout,
   planRides: readonly PlanRideOnDay[],
 ): Ledger {
-  if (delivery !== "sent" || ledger.sent.some((entry) => entry.changeId === change.id)) return ledger;
+  if (delivery !== "sent" || ledger.sent.some((entry) => entry.changeId === change.id))
+    return ledger;
   if (change.kind === "delete") {
     const { eventId } = change.reviewed;
     return { ...ledger, sent: ledger.sent.filter((entry) => entry.eventId !== eventId) };
@@ -83,9 +80,7 @@ function remembered(
       : { version: change.desired, externalId: null, eventId: change.reviewed.eventId };
   const { date, name, durationSeconds, description } = version;
   const replaces =
-    replaced === undefined
-      ? null
-      : { planWorkoutId: replaced.planWorkoutId, name: replaced.name };
+    replaced === undefined ? null : { planWorkoutId: replaced.planWorkoutId, name: replaced.name };
   const entry = {
     changeId: change.id,
     externalId,
@@ -98,7 +93,6 @@ function remembered(
 
 const ledgers = new Map<string, CustomWorkoutLedger>();
 
-/** What the coach process remembers of the custom workouts it sent. One per data folder. */
 export function customWorkoutLedger(dataDir: string): CustomWorkoutLedger {
   const path = join(dataDir, "custom-workouts.json");
   const opened = ledgers.get(path);
@@ -135,7 +129,10 @@ export function customWorkoutLedger(dataDir: string): CustomWorkoutLedger {
       const matches = (await load()).sent.filter((entry) => sameWorkout(entry, workout));
       const newest = matches.at(-1);
       if (newest === undefined) return null;
-      const replaces = matches.findLast((entry) => entry.replaces !== null)?.replaces ?? null;
+      const replaces = matches.reduce<SentCustomWorkout["replaces"]>(
+        (found, entry) => entry.replaces ?? found,
+        null,
+      );
       return { version: newest.version, replaces };
     },
     async replacing(setId) {
@@ -156,7 +153,10 @@ export function customWorkoutLedger(dataDir: string): CustomWorkoutLedger {
           before,
         );
         if (decided && planRides !== undefined)
-          after = { ...after, replacing: after.replacing.filter((choice) => choice.setId !== setId) };
+          after = {
+            ...after,
+            replacing: after.replacing.filter((choice) => choice.setId !== setId),
+          };
         return after;
       }),
     keep: (workout, version) =>

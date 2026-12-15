@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WorkoutCardViewSchema } from "@enduragent/coach-contract";
 import { createCustomWorkouts } from "../src/custom-workouts/operations.js";
-import { desktopWorkoutCard, ride, type DesktopWorkoutCardHarness } from "./helpers/desktop-workout-card.js";
+import {
+  desktopWorkoutCard,
+  ride,
+  type DesktopWorkoutCardHarness,
+} from "./helpers/desktop-workout-card.js";
 import { planOnCalendar, type PlanOnCalendar } from "./helpers/plan-on-calendar.js";
 
 const DAY = "1998-03-05";
@@ -34,7 +38,9 @@ describe("a new ride on a day that already has a Plan ride", () => {
   };
   const send = async (sameDay: "alongside" | "replace") => {
     const { setId, revision } = await chat.view();
-    const result = await chat.card().press({ kind: "workout", setId, revision, press: "send", sameDay });
+    const result = await chat
+      .card()
+      .press({ kind: "workout", setId, revision, press: "send", sameDay });
     await chat.settled();
     return result;
   };
@@ -60,7 +66,9 @@ describe("a new ride on a day that already has a Plan ride", () => {
 
     expect(await replaced()).toEqual([{ planWorkoutId: planRide.id, name: planRide.name }]);
     expect(await plan.rideOn(DAY)).toEqual(planRide);
-    expect(plan.planEvents().map(({ startDateLocal }) => startDateLocal?.slice(0, 10))).toContain(DAY);
+    expect(plan.planEvents().map(({ startDateLocal }) => startDateLocal?.slice(0, 10))).toContain(
+      DAY,
+    );
   });
 
   it("marks nothing with Add alongside", async () => {
@@ -87,7 +95,9 @@ describe("a new ride on a day that already has a Plan ride", () => {
     chat.calendar.nextWrites("the-app-quits-after");
     const { setId, revision } = await chat.view();
     const writes = chat.calendar.tried.length;
-    await chat.card().press({ kind: "workout", setId, revision, press: "send", sameDay: "replace" });
+    await chat
+      .card()
+      .press({ kind: "workout", setId, revision, press: "send", sameDay: "replace" });
     await expect.poll(() => chat.calendar.tried.length).toBe(writes + 1);
     expect(await replaced()).toEqual([null]);
 

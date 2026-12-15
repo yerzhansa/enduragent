@@ -188,7 +188,11 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
       const planRides = await planRidesOn(newRideDays(changes), plans, store);
       const replacing = await ledger.replacing(setId);
       const sameDay = {
-        planRides: planRides.map(({ date, name, durationSeconds }) => ({ date, name, durationSeconds })),
+        planRides: planRides.map(({ date, name, durationSeconds }) => ({
+          date,
+          name,
+          durationSeconds,
+        })),
         choice: replacing.length > 0 ? ("replace" as const) : ("alongside" as const),
       };
       return {
