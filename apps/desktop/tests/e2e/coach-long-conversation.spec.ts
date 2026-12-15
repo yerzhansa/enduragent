@@ -5,7 +5,9 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { expect, type ElectronApplication, type Page } from "@playwright/test";
+import { guardedLaunchOptions } from "../helpers/network-guard.js";
+import { test as base } from "../helpers/network-guarded-test.js";
 import { connectApiKeyForNewChat } from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
@@ -227,7 +229,7 @@ interface Desktop {
 }
 
 const test = base.extend<{ desktop: Desktop }>({
-  desktop: async ({ playwright }, use, testInfo) => {
+  desktop: async ({ playwright, networkGuard }, use, testInfo) => {
     const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
     const scratch = await mkdtemp(join(temporaryRoot, "enduragent-long-chat-"));
     const athleteHome = join(scratch, "h");
@@ -261,16 +263,18 @@ const test = base.extend<{ desktop: Desktop }>({
     let applicationProcess: ReturnType<ElectronApplication["process"]> | undefined;
     let stopScreencast: ((path: string) => Promise<void>) | undefined;
     try {
-      application = await playwright._electron.launch({
-        executablePath: resolveElectronBinary(),
-        args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
-        cwd: desktopRoot,
-        env: isolatedEnvironment(athleteHome, userData),
-        colorScheme: "light",
-        locale: "en-US",
-        timezoneId: "UTC",
-        timeout: 45_000,
-      });
+      application = await playwright._electron.launch(
+        guardedLaunchOptions(networkGuard, {
+          executablePath: resolveElectronBinary(),
+          args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
+          cwd: desktopRoot,
+          env: isolatedEnvironment(athleteHome, userData),
+          colorScheme: "light",
+          locale: "en-US",
+          timezoneId: "UTC",
+          timeout: 45_000,
+        }),
+      );
       applicationProcess = application.process();
       applicationProcess.stderr?.on("data", (chunk: Buffer) => messages.push(chunk.toString()));
       const page = await application.firstWindow({ timeout: 45_000 });

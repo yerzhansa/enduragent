@@ -4,11 +4,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 import { connectCdp, reservePort } from "../../scripts/support/desktop-cdp.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { processAlive } from "../helpers/desktop-fixture.js";
+import { test } from "../helpers/network-guarded-test.js";
 
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const repoRoot = resolve(desktopRoot, "../..");
@@ -58,7 +59,9 @@ async function waitForProcessExit(pid: number, timeoutMs: number): Promise<boole
 test.describe("desktop main stdio resilience and fixture process cleanup", () => {
   test.describe.configure({ timeout: 60_000 });
 
-  test("ignores EPIPE on closed stdout and stderr pipes without uncaught main-process exceptions", async () => {
+  test("ignores EPIPE on closed stdout and stderr pipes without uncaught main-process exceptions", async ({
+    networkGuard,
+  }) => {
     const scratch = await mkdtemp(join(tmpdir(), "eap-epipe-test-"));
     const inspectPort = await reservePort();
     const cdpPort = await reservePort();
@@ -71,18 +74,19 @@ test.describe("desktop main stdio resilience and fixture process cleanup", () =>
       ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1",
     };
     delete env.ELECTRON_RUN_AS_NODE;
-
     const child = spawn(
       resolveElectronBinary(),
       [
+        ...networkGuard.nodeArguments,
         `--inspect=${inspectPort}`,
         desktopRoot,
         ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
         `--remote-debugging-port=${cdpPort}`,
         `--user-data-dir=${join(scratch, "u")}`,
+        ...networkGuard.arguments,
       ],
       {
-        env,
+        env: { ...env, ...networkGuard.environment },
         stdio: ["pipe", "pipe", "pipe"],
       },
     );

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MODEL_CATALOG_REFRESH_INTERVAL_MS,
   MODEL_CATALOG_RESPONSE_LIMIT_BYTES,
+  openModelCatalog,
 } from "../src/model-catalog-owner.js";
 import {
   baseTime,
@@ -275,6 +276,23 @@ describe("model catalog request transport", () => {
       reason: "request-failed",
       revision: BUNDLED_REVISION,
     });
+    expect(server.requests).toHaveLength(1);
+  });
+
+  it("requests the endpoint the caller opened it with", async () => {
+    const server = await serverFor(() => ({ status: 503 }));
+    const catalog = openModelCatalog({
+      installationRoot: tempDirectory("catalog-installation-"),
+      cacheDirectory: tempDirectory("catalog-cache-"),
+      endpoint: server.url,
+    });
+    try {
+      await own(catalog);
+      await catalog.refresh();
+    } finally {
+      await catalog.shutdown();
+    }
+
     expect(server.requests).toHaveLength(1);
   });
 });

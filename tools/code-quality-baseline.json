@@ -361,7 +361,6 @@
     "packages/engine/src/agent/prompt-lineage.ts": 1,
     "packages/kernel/src/ingest/source-ledger.ts": 2,
     "packages/kernel/src/store/anchor-repository.ts": 1,
-    "packages/kernel/src/store/source-repository.ts": 4,
     "tools/check-fixture-privacy.ts": 4,
     "tools/shift-to-synthetic-epoch.ts": 3
   },
@@ -579,7 +578,6 @@
     "packages/kernel/src/reference/metrics/load-management.ts": 1,
     "packages/kernel/src/reference/metrics/power-model.ts": 1,
     "packages/kernel/src/store/canonical-activity-reader.ts": 4,
-    "packages/kernel/src/store/source-repository.ts": 8,
     "packages/kernel/src/store/sync-failure-repository.ts": 5,
     "packages/kernel/src/store/training-history-coverage.ts": 5,
     "packages/kernel/src/store/trusted-activity-source-resolver.ts": 2,
