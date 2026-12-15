@@ -193,7 +193,8 @@ export function startCalendar(
         ? shown.custom.workouts.find((workout) => workout.eventId === eventId)
         : undefined;
     },
-    opened: (workout) => controller.opened(workout),
+    customSeq: () => controller.customSeq(),
+    opened: (workout, seenSeq) => controller.opened(workout, seenSeq),
     refresh: () => void controller.refresh(),
     askInChat: (draft) => {
       store.getState().requestComposerPrefill(draft);
@@ -206,8 +207,8 @@ export function startCalendar(
       opener.request({
         customName: name,
         dateKey: Number(date.replaceAll("-", "")),
+        show: clearSheets() ? "sheet" : "week",
       });
-      clearSheets();
       if (store.getState().activeView === "calendar") void controller.refresh();
       else store.getState().setActiveView("calendar");
     },

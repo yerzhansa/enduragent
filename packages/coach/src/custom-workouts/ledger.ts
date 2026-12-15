@@ -99,6 +99,10 @@ function remembered(
 
 const ledgers = new Map<string, CustomWorkoutLedger>();
 
+export function forgetLedgers(): void {
+  ledgers.clear();
+}
+
 export function customWorkoutLedger(dataDir: string): CustomWorkoutLedger {
   const path = join(dataDir, "custom-workouts.json");
   const opened = ledgers.get(path);

@@ -91,6 +91,7 @@ Each row names the property and the rules that were taken out to show that it ca
 | `ReplacedAfterSend` | ChatWorkout | Replace marks the Plan ride only after the workout that replaces it was sent. Nothing deletes the Plan ride. | US 11.3, FR-043 | `mark-after-send` |
 | `ReplacedWhenPosted` | ChatWorkout | When the result of a sent Replace card is posted, its Plan ride is marked. A post that runs while the last workout is written does not lose the mark. | US 11.2, FR-043 | `record-what-is-posted` |
 | `ReplaceWasClickedOnThisVersion` | ChatWorkout | A ready card shows Replace only when the athlete clicked it on this version. A refused click on an older version does not carry over. | US 11.1 | `choice-names-the-version` |
+| `OnlyASendChangesTheChoice` | ChatWorkout | The same-day choice changes only with an accepted Send or a new version. A Send that is refused while the card sends, or was sent in part, changes neither the choice nor the mark. | US 11.1, US 11.2, FR-043 | `refused-send-keeps-the-choice` |
 | `NothingErasedUnanswered` | ChatQueue | Delete history never erases a message or an option that waits | FR-037 | `delete-waits-for-messages`, `delete-waits-for-options` |
 | `DeleteIsNeverStuck` | ChatQueue | While a message or an option blocks Delete history, the athlete can clear it | FR-003, FR-006, FR-037 | `waiting-option-can-go` |
 | `OldCheckIsGone` | ChatFeed | The old answer-box check is closed after the first start | FR-035 | `close-old-check` |

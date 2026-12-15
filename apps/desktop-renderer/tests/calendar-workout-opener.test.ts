@@ -150,7 +150,11 @@ describe("opening a sent custom workout from Chat", () => {
     changed: null,
     replaces: null,
   } as unknown as CustomWorkout;
-  const request: WorkoutOpenRequest = { customName: "4 × 10 min", dateKey: 19980107 };
+  const request: WorkoutOpenRequest = {
+    customName: "4 × 10 min",
+    dateKey: 19980107,
+    show: "sheet",
+  };
   const withCustom = (custom: CustomWorkoutsShown): CalendarViewState => ({
     kind: "ready",
     read,
@@ -175,6 +179,13 @@ describe("opening a sent custom workout from Chat", () => {
     subject.request(request);
     subject.observe(withCustom({ kind: "read", workouts: [sent], readingAgain: true }));
     expect(deps.openCustom).toHaveBeenCalledWith(9_001);
+  });
+
+  it("shows only the week when another sheet's change was still running", () => {
+    const { deps, opener: subject } = opener();
+    subject.request({ ...request, show: "week" });
+    subject.observe(withCustom({ kind: "read", workouts: [sent] }));
+    expect(deps.openCustom).not.toHaveBeenCalled();
   });
 
   it("drops the request when the new read does not have the workout", () => {

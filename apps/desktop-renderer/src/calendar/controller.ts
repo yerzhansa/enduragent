@@ -53,7 +53,8 @@ export interface CalendarController {
   today(): Promise<void>;
   showWeekOf(dateKey: number): Promise<void>;
   update(edit: (read: PlanCalendarRead) => PlanCalendarRead): void;
-  opened(workout: CustomWorkout): void;
+  customSeq(): number;
+  opened(workout: CustomWorkout, seenSeq: number): void;
 }
 
 export interface CalendarReadRequest {
@@ -77,6 +78,7 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
   let state: CalendarViewState = CALENDAR_START;
   let target: CalendarRange | null = null;
   let generation = 0;
+  let customSeq = 0;
   let edits: ((read: PlanCalendarRead) => PlanCalendarRead)[] = [];
 
   const publish = (next: CalendarViewState): void => {
@@ -136,6 +138,7 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     if (mine !== generation || state.kind !== "ready") return;
     const known =
       state.custom === undefined || state.custom.kind === "loading" ? [] : state.custom.workouts;
+    customSeq += 1;
     publish({
       ...state,
       custom: custom.kind === "failed" ? { ...custom, workouts: known } : custom,
@@ -154,8 +157,9 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
       edits.push(edit);
       if (state.kind === "ready") publish({ ...state, read: edit(state.read) });
     },
-    opened(workout) {
-      if (state.kind !== "ready" || state.custom?.kind !== "read") return;
+    customSeq: () => customSeq,
+    opened(workout, seenSeq) {
+      if (seenSeq !== customSeq || state.kind !== "ready" || state.custom?.kind !== "read") return;
       const workouts = state.custom.workouts.map((shown) =>
         shown.eventId === workout.eventId ? workout : shown,
       );

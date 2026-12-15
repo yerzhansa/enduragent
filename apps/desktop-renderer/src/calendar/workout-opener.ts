@@ -7,7 +7,11 @@ export type WorkoutOpenRequest =
       readonly dateKey: number;
       readonly show: "sheet" | "week";
     }
-  | { readonly customName: string; readonly dateKey: number };
+  | {
+      readonly customName: string;
+      readonly dateKey: number;
+      readonly show: "sheet" | "week";
+    };
 
 export interface WorkoutOpener {
   request(request: WorkoutOpenRequest): void;
@@ -48,6 +52,7 @@ export function createWorkoutOpener(deps: {
         return;
       }
       if ("customName" in request) {
+        if (request.show === "week") return;
         const custom = state.custom?.kind === "read" ? state.custom.workouts : [];
         const found = custom.find(
           (entry) => customDateKey(entry) === dateKey && entry.facts.name === request.customName,

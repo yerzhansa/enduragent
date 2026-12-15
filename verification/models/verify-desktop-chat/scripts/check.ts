@@ -90,6 +90,7 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["mark-after-send", "ReplacedAfterSend"],
     ["record-what-is-posted", "ReplacedWhenPosted"],
     ["choice-names-the-version", "ReplaceWasClickedOnThisVersion"],
+    ["refused-send-keeps-the-choice", "OnlyASendChangesTheChoice"],
     ["one-workout-card", "WorkoutTakesItsSteps"],
     ["tell-every-change", "EveryChangeIsTold"],
     ["count-the-changes", "WindowShowsTheTruth"],

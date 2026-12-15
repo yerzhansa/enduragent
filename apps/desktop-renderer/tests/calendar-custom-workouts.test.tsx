@@ -113,7 +113,7 @@ function connected(
   const asked: CustomWorkoutsParams[] = [];
   const removed = new Set<number>();
   const shown = () => workouts().filter(({ eventId }) => !removed.has(eventId));
-  const answers = new Map<string, CustomWorkoutsResult>();
+  const answers = new Map<string, CustomWorkoutsResult | Promise<CustomWorkoutsResult>>();
   const call = vi.fn(async (method: string, params: Record<string, unknown>) => {
     if (method === "custom_workouts") {
       const request = params as CustomWorkoutsParams;
@@ -121,7 +121,7 @@ function connected(
       if (request.action === "read")
         return readCustom === undefined ? { status: "read", workouts: shown() } : readCustom();
       const answer = answers.get(request.action);
-      if (answer !== undefined) return answer;
+      if (answer !== undefined) return await answer;
       if (request.action === "open") {
         const found = shown().find(({ eventId }) => eventId === request.eventId);
         return found === undefined
@@ -279,6 +279,36 @@ describe("custom workouts in Calendar", () => {
   });
 });
 
+describe("FR-045: long names", () => {
+  const LONG_NAME = "Overunderoverunderoverunderoverunder threshold builder";
+
+  it("lets every line of a Plan tile and a custom tile wrap inside the tile", async () => {
+    const test = connected(() => [
+      custom(),
+      { ...groupRide, facts: { ...groupRide.facts, name: LONG_NAME } },
+    ]);
+    render(<CalendarView />);
+    await openCalendar();
+    const tiles = [...document.querySelectorAll("[data-custom-event-id], [data-workout-id]")];
+    expect(tiles.some((tile) => tile.textContent?.includes(`Replaced by ${LONG_NAME}`))).toBe(true);
+    const lines = tiles.flatMap((tile) =>
+      [...tile.querySelectorAll("span")].filter(
+        (line) =>
+          !line.classList.contains("rounded-chip") &&
+          [...line.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
+      ),
+    );
+    expect(lines.length).toBeGreaterThan(0);
+    const unwrapped = lines
+      .filter(
+        (line) => !line.classList.contains("min-w-0") || !line.classList.contains("wrap-anywhere"),
+      )
+      .map((line) => line.textContent);
+    expect(unwrapped).toEqual([]);
+    test.dispose();
+  });
+});
+
 describe("a slow custom workout read", () => {
   it("shows the Plan at once, then the custom workouts, and keeps them through a refresh", async () => {
     const pending: ((result: CustomWorkoutsResult) => void)[] = [];
@@ -358,6 +388,49 @@ describe("FR-044: Open Calendar on the Sent line", () => {
       await settled();
       const sheet = screen.getByRole("dialog", { name: fiftyMinutes.name });
       expect(document.activeElement).toBe(within(sheet).getByRole("heading", { level: 2 }));
+      test.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("FR-044: Open Calendar on the Sent line while a Remove runs", () => {
+  it("keeps the Removing sheet and its failure, and shows only the week", async () => {
+    vi.useFakeTimers({ now: new Date("1998-01-14T12:00:00"), toFake: ["Date"] });
+    try {
+      const user = userEvent.setup();
+      const test = connected(() => [custom(), groupRide]);
+      let fail: (result: CustomWorkoutsResult) => void = () => undefined;
+      test.answers.set("remove", new Promise((resolve) => (fail = resolve)));
+      render(<CalendarView />);
+      await openCalendar();
+      await user.click(document.querySelector(`[data-custom-event-id="${EVENT}"]`) as HTMLElement);
+      const sheet = screen.getByRole("dialog");
+      await user.click(within(sheet).getByRole("button", { name: "Remove…" }));
+      await user.click(within(sheet).getByRole("button", { name: "Remove" }));
+      await settled();
+
+      act(() => state().setActiveView("chat"));
+      act(() =>
+        state().calendarCustomWorkoutActions?.showInCalendar(
+          groupRide.facts.date,
+          groupRide.facts.name,
+        ),
+      );
+      await settled();
+      await settled();
+      const shown = state().calendarCustomWorkout;
+      expect(shown).toMatchObject({ kind: "open", eventId: EVENT, remove: { kind: "removing" } });
+      expect(
+        test.actions("open").map((request) => "eventId" in request && request.eventId),
+      ).toEqual([EVENT]);
+
+      act(() => fail({ status: "refused", reason: "unreachable" }));
+      await settled();
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        "Couldn’t remove it from intervals.icu. Try again.",
+      );
       test.dispose();
     } finally {
       vi.useRealTimers();

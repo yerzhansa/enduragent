@@ -21,7 +21,7 @@ Rules == {
   "probe-before-writing-again", "sent-needs-an-answer", "dismiss-looks-first",
   "request-keeps-the-card", "send-needs-no-window", "expired-is-never-sent",
   "unsure-can-close", "delete-closes-workouts", "mark-after-send",
-  "record-what-is-posted", "choice-names-the-version",
+  "record-what-is-posted", "choice-names-the-version", "refused-send-keeps-the-choice",
   "tell-every-change", "count-the-changes" }
 
 ASSUME Without \subseteq Rules
@@ -341,6 +341,18 @@ StaleReplaceClick ==
   /\ Tell
   /\ UNCHANGED <<events, turn, made, ws, rev, says, writes, account, past, entry, told>>
 
+\* Without refused-send-keeps-the-choice, a Send that the coach process refuses,
+\* because the card is already sending or was sent in part, still saves its same-day
+\* choice. The writes that follow then mark by the refused choice.
+RefusedSendClick ==
+  /\ ~On("refused-send-keeps-the-choice")
+  /\ Open /\ shown # 0 /\ ws \in {"sending", "partial", "unsure"}
+  /\ ride \in {"alongside", "replace"}
+  /\ ride' \in {"alongside", "replace"} \ {ride}
+  /\ chosenAt' = (IF ride' = "replace" THEN rev ELSE chosenAt)
+  /\ Tell
+  /\ UNCHANGED <<events, turn, made, ws, rev, says, writes, account, past, entry, told>>
+
 -----------------------------------------------------------------------------
 (* Outside events *)
 
@@ -392,6 +404,7 @@ Next ==
   \/ TurnMoves
   \/ SendWorkout \/ Preflight \/ Write \/ RetryRemaining \/ CheckAndTryAgain
   \/ LookForLostAnswer \/ CancelOrDismiss \/ DeleteHistory \/ MarkReplaced \/ PostResult \/ StaleReplaceClick
+  \/ RefusedSendClick
   \/ DayPasses \/ AccountChanges \/ Quit \/ Start \/ Window
 
 \* Fair: what the app does by itself.
@@ -471,6 +484,12 @@ CardComesAfterItsReply ==
 
 \* C-003, C-004, FR-028: the window hears of every change that it draws.
 EveryChangeIsTold == [][ (link = "current" /\ Visible' # Visible) => link' # "current" ]_vars
+
+\* US11.1, US11.2: the same-day choice changes only with an accepted Send, or with
+\* a new version of the card. A refused click changes neither the choice nor the mark.
+OnlyASendChangesTheChoice ==
+  [][ (ride \in {"alongside", "replace"} /\ ride' \in {"alongside", "replace"} /\ ride' # ride) =>
+        (ws = "ready" /\ ws' = "sending") \/ rev' # rev ]_vars
 
 (* The border: what ChatFeed.tla uses from this model *)
 

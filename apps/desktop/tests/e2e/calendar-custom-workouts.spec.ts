@@ -276,19 +276,53 @@ test.describe("custom workouts in Calendar", () => {
     }
   });
 
-  test("FR-045: workout names stay inside their tiles while the details are open", async ({
+  test("FR-045: every line of every tile stays inside it, with the details closed and open", async ({
     playwright,
   }) => {
     const run = await launchWith(playwright, {
       withPlan: true,
-      seed: async (custom) => [await fifty(custom, WEDNESDAY, LONG_NAME)],
+      seed: async (custom, rides) => {
+        const saturday = rides.find(({ date }) => date === SATURDAY);
+        if (saturday === undefined) throw new TypeError("The Plan has no Saturday ride");
+        return [
+          await fifty(custom, WEDNESDAY, LONG_NAME),
+          await custom.add({
+            name: LONG_NAME,
+            date: SATURDAY,
+            movingTime: 7_200,
+            replaces: { planWorkoutId: saturday.id, name: saturday.name },
+          }),
+        ];
+      },
     });
     try {
       const [event] = run.events;
       if (event === undefined) throw new TypeError("Missing seed");
       const page = run.scenario.page;
+      const outside = () =>
+        page.locator("[data-calendar-grid]").evaluate((grid) =>
+          [...grid.querySelectorAll("[data-custom-event-id], [data-workout-id]")].flatMap(
+            (card) => {
+              const box = card.getBoundingClientRect();
+              const lines: string[] = [];
+              const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+              for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+                if ((node.textContent ?? "").trim() === "") continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const text = range.getBoundingClientRect();
+                if (text.left < box.left - 0.5 || text.right > box.right + 0.5)
+                  lines.push(node.textContent ?? "");
+              }
+              return lines;
+            },
+          ),
+        );
       await openCalendar(run.scenario);
       await notNow(page);
+      await expect(page.getByText(`Replaced by ${LONG_NAME}`)).toBeVisible();
+      await snap(run.scenario, "custom-long-name-closed");
+      expect(await outside(), "with the details closed").toEqual([]);
       const widthBefore = await tile(page, event).evaluate((node) => node.clientWidth);
       await tile(page, event).click();
       await expect(page.getByRole("dialog", { name: LONG_NAME })).toBeVisible();
@@ -298,18 +332,7 @@ test.describe("custom workouts in Calendar", () => {
         })
         .toBeLessThan(widthBefore);
       await snap(run.scenario, "custom-long-name-open");
-      const outside = await page.locator("[data-calendar-grid]").evaluate((grid) =>
-        [...grid.querySelectorAll("[data-custom-event-id], [data-workout-id]")].flatMap((card) => {
-          const box = card.getBoundingClientRect();
-          const name = card.querySelector(".font-semibold:not(.rounded-chip)");
-          if (name === null) return [];
-          const text = name.getBoundingClientRect();
-          return text.right > box.right + 0.5 || name.scrollWidth > name.clientWidth + 0.5
-            ? [name.textContent ?? ""]
-            : [];
-        }),
-      );
-      expect(outside).toEqual([]);
+      expect(await outside(), "with the details open").toEqual([]);
     } finally {
       await close(run.scenario);
     }

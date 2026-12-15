@@ -211,12 +211,23 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
       carryOut(async () => {
         const set = await opened();
         const card = set.read();
-        if (press === "send" && card?.setId === setId) {
-          const { plans, store } = ports();
-          const rides = await planRidesOn(newRideDays(card.changes), plans, store);
-          await ledger.choose(setId, revision, sameDay === "replace" ? rides : []);
-        }
-        return set.press({ setId, revision, press });
+        if (press !== "send" || card?.setId !== setId) return set.press({ setId, revision, press });
+        const { plans, store } = ports();
+        const rides = await planRidesOn(newRideDays(card.changes), plans, store);
+        const result = await set.press({ setId, revision, press });
+        if (result.status === "refused") return result;
+        return {
+          status: "accepted",
+          run: async () => {
+            await ledger
+              .choose(setId, revision, sameDay === "replace" ? rides : [])
+              .catch((error: unknown) => {
+                failure = { error };
+                ports().signals.changed({ kind: "rest" });
+              });
+            return result.run();
+          },
+        };
       }),
 
     turnEnded: (turnId) => postOwed(turnId),
