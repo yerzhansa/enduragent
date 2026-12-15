@@ -1,5 +1,36 @@
 # @enduragent/desktop-renderer
 
+## 0.11.0
+
+### Minor Changes
+
+- d86d67a: User-facing: Chat is rebuilt. Send messages at any time, even while the coach replies; they wait in view and go in order.
+  User-facing: Workouts, Plan changes and questions now appear as cards in the conversation, and nothing changes until you press a button.
+  User-facing: Search, jump to a date and the / menu are gone from Chat.
+
+  Release 1 of spec 004 (desktop Chat simplification). Removes the old Chat window, its queue and answer-box requests, the switch between the two Chats, the short-lived full form of `plan.list`, and the old Chat's texts from every catalog.
+
+### Patch Changes
+
+- d86d67a: User-facing: A new workout card, and its "Sent" line when you press Send, no longer show above your message for a moment while the Coach finishes its reply.
+- d86d67a: User-facing: A ride you drop while another import or a sign-in is still running is now imported right after it, instead of being ignored.
+- d86d67a: User-facing: Ride files dropped one after another now share one import line that counts every file, so a set-aside file no longer hides behind the next import, nor the next import behind it.
+- d86d67a: User-facing: The Channels heading and a few small labels in Settings are now larger and easier to read.
+  User-facing: The "Saving…" text in Settings and the text shown while a page loads are now darker and easier to read.
+
+  The Telegram section's Channels heading now uses the shared Settings heading style (12 px, `--ink-2`, WCAG AA) instead of its own 11 px `--ink-3` copy. The palette names, the Telegram pairing expiry note and the restriction step numbers move from 10–11.5 px to 12 px. The page subtitle ("Saving…" in Settings) and the lazy-page loading text move from `--ink-3` to `--ink-2`.
+
+- d86d67a: User-facing: The sidebar Sync label, the sync status line and the Settings section headings are darker and easier to read.
+  User-facing: The sidebar note about blocked Strava rides is larger and easier to read.
+
+  The sidebar Sync action, the sync detail line and Settings headings now use the `--ink-2` token (WCAG AA in light and dark), and the headings move from 11 px to the 12 px scale size. The Strava restriction label moves from 11 px to 12 px and from `--warn` to the app's AA amber text colour (`warn-ink`).
+
+- Updated dependencies [d86d67a]
+- Updated dependencies [d86d67a]
+  - @enduragent/coach-contract@0.6.0
+  - @enduragent/coach-client@0.1.16
+  - @enduragent/i18n@0.5.7
+
 ## 0.10.0
 
 ### Minor Changes
