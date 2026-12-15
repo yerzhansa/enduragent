@@ -1,5 +1,5 @@
 {
-  "syncCommit": "08e74cc94",
+  "syncCommit": "dbd501449",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "39c2b347791c",
     "packages/coach/src/daemon/rpc-server.ts :: input.desktopChat?.changed(\"rest\")": "58a00702e636",
@@ -26,7 +26,7 @@
     "apps/desktop-renderer/src/activity-review/controller.ts :: const load = async (": "d495a7fbd0df",
     "apps/desktop-renderer/src/calendar/wiring.ts :: const clearFor =": "7ef09838dc1c",
     "apps/desktop-renderer/src/calendar/wiring.ts :: const clearSheets =": "587c0b8b28f9",
-    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarCustomWorkoutActions(": "bb85de3b9d43",
+    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarCustomWorkoutActions(": "5fd548fb8ca8",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: open(eventId) {": "9ed0365050d7",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: close() {": "b082cd9e47cb",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: confirmRemove() {": "d50581ab5b3a",
@@ -46,8 +46,8 @@
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarChangeActions(": "338f0e04ebca",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarMoveActions(": "34ffa490067f",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarApproveActions(": "f5fe989f91e4",
-    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarActions(": "33823da12bc5",
-    "apps/desktop-renderer/src/calendar/wiring.ts :: const dispose = store.subscribe(": "a39f221ab1cc",
+    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarActions(": "8a854071f40c",
+    "apps/desktop-renderer/src/calendar/wiring.ts :: const dispose = store.subscribe(": "44ac3fe8302f",
     "apps/desktop-renderer/src/calendar/workout-opener.ts :: export function createWorkoutOpener(": "de77a199bd9b"
   }
 }
