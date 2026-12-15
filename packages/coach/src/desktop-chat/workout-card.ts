@@ -211,12 +211,27 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
       carryOut(async () => {
         const set = await opened();
         const card = set.read();
-        if (press === "send" && card?.setId === setId) {
-          const { plans, store } = ports();
-          const rides = await planRidesOn(newRideDays(card.changes), plans, store);
-          await ledger.choose(setId, revision, sameDay === "replace" ? rides : []);
-        }
-        return set.press({ setId, revision, press });
+        if (press !== "send" || card?.setId !== setId) return set.press({ setId, revision, press });
+        const { plans, store } = ports();
+        const rides = await planRidesOn(newRideDays(card.changes), plans, store);
+        const result = await set.press({ setId, revision, press });
+        if (result.status === "refused") return result;
+        // Only an accepted Send records its same-day choice, before its first write.
+        // A failed save still sends: the set is already sending.
+        return {
+          status: "accepted",
+          run: async () => {
+            const failed = await ledger
+              .choose(setId, revision, sameDay === "replace" ? rides : [])
+              .then(
+                () => undefined,
+                (error: unknown) => ({ error }),
+              );
+            const look = await result.run();
+            if (failed !== undefined) throw failed.error;
+            return look;
+          },
+        };
       }),
 
     turnEnded: (turnId) => postOwed(turnId),

@@ -91,6 +91,85 @@ describe("a new ride on a day that already has a Plan ride", () => {
     expect(await replaced()).toEqual([{ planWorkoutId: planRide.id, name: planRide.name }]);
   });
 
+  describe("a refused Send changes nothing", () => {
+    const stalePress = async (sameDay: "alongside" | "replace") => {
+      const { setId, revision } = await chat.view();
+      const press = { kind: "workout", setId, revision, press: "send", sameDay } as const;
+      expect(await chat.card().press(press)).toEqual({ status: "refused", reason: "gone" });
+      await chat.settled();
+    };
+
+    it("keeps Replace after a refused Add alongside, and Retry marks the Plan ride", async () => {
+      await chat.reply("turn-1", [ride({ date: DAY })]);
+      chat.calendar.nextWrites("refuse");
+      await send("replace");
+      await stalePress("alongside");
+
+      expect((await chat.view()).sameDay?.choice).toBe("replace");
+      await chat.press("retry-remaining");
+      expect(await replaced()).toEqual([{ planWorkoutId: planRide.id, name: planRide.name }]);
+    });
+
+    it("keeps Add alongside after a refused Replace, and Retry marks nothing", async () => {
+      await chat.reply("turn-1", [ride({ date: DAY })]);
+      chat.calendar.nextWrites("refuse");
+      await send("alongside");
+      await stalePress("replace");
+
+      expect((await chat.view()).sameDay?.choice).toBe("alongside");
+      await chat.press("retry-remaining");
+      expect(await replaced()).toEqual([null]);
+    });
+  });
+
+  it("still sends, and shows the error, when the choice cannot be saved", async () => {
+    await chat.reply("turn-1", [ride({ date: DAY })]);
+    const ledger = customWorkoutLedger(chat.h.dataDir);
+    const choose = ledger.choose;
+    Object.assign(ledger, {
+      choose: () => {
+        Object.assign(ledger, { choose });
+        return Promise.reject(new Error("The disk is full."));
+      },
+    });
+
+    expect(await send("replace")).toEqual({ status: "accepted" });
+    await expect(chat.card().view()).rejects.toThrow("The disk is full.");
+    expect(await chat.card().view()).toBeNull();
+    expect(chat.calendar.events().some(({ name }) => name === ride().name)).toBe(true);
+  });
+
+  it("keeps the mark of a Replace sent before the day changed and the card was sent again", async () => {
+    const later = "1998-03-07";
+    await chat.reply("turn-1", [ride({ date: DAY }), ride({ date: later, name: "Later ride" })]);
+    chat.calendar.nextWrites(null, "refuse");
+    await send("replace");
+    expect((await chat.view()).state).toEqual({ kind: "partial", done: 1 });
+    const before = (await chat.view()).revision;
+    chat.calendar.add({
+      category: "WORKOUT",
+      name: "Was not there",
+      startDateLocal: `${later}T00:00:00`,
+      movingTime: 3_600,
+    });
+    await chat.press("retry-remaining");
+    const again = await chat.view();
+    expect(again.revision).toBeGreaterThan(before);
+    expect(again.state).toMatchObject({ kind: "ready", note: "day-changed" });
+
+    await send("alongside");
+    const { custom_workouts } = createCustomWorkouts({
+      dataDir: chat.h.dataDir,
+      calendar: chat.calendar.client,
+    });
+    const read = await custom_workouts({ action: "read", oldest: DAY, newest: later });
+    if (read.status !== "read") throw new Error(`Expected the custom workouts: ${read.status}`);
+    expect(read.workouts.map(({ facts, replaces }) => [facts.name, replaces])).toEqual([
+      [expect.any(String), { planWorkoutId: planRide.id, name: planRide.name }],
+      ["Later ride", null],
+    ]);
+  });
+
   const planFailsOnce = () => {
     const ports = chat.ports();
     const { plans } = ports;
