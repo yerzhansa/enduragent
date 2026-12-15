@@ -279,6 +279,36 @@ describe("custom workouts in Calendar", () => {
   });
 });
 
+describe("FR-045: long names", () => {
+  const LONG_NAME = "Overunderoverunderoverunderoverunder threshold builder";
+
+  it("lets every line of a Plan tile and a custom tile wrap inside the tile", async () => {
+    const test = connected(() => [
+      custom(),
+      { ...groupRide, facts: { ...groupRide.facts, name: LONG_NAME } },
+    ]);
+    render(<CalendarView />);
+    await openCalendar();
+    const tiles = [...document.querySelectorAll("[data-custom-event-id], [data-workout-id]")];
+    expect(tiles.some((tile) => tile.textContent?.includes(`Replaced by ${LONG_NAME}`))).toBe(true);
+    const lines = tiles.flatMap((tile) =>
+      [...tile.querySelectorAll("span")].filter(
+        (line) =>
+          !line.classList.contains("rounded-chip") &&
+          [...line.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
+      ),
+    );
+    expect(lines.length).toBeGreaterThan(0);
+    const unwrapped = lines
+      .filter(
+        (line) => !line.classList.contains("min-w-0") || !line.classList.contains("wrap-anywhere"),
+      )
+      .map((line) => line.textContent);
+    expect(unwrapped).toEqual([]);
+    test.dispose();
+  });
+});
+
 describe("a slow custom workout read", () => {
   it("shows the Plan at once, then the custom workouts, and keeps them through a refresh", async () => {
     const pending: ((result: CustomWorkoutsResult) => void)[] = [];
