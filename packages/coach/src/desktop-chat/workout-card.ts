@@ -219,15 +219,13 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
         return {
           status: "accepted",
           run: async () => {
-            const failed = await ledger
+            await ledger
               .choose(setId, revision, sameDay === "replace" ? rides : [])
-              .then(
-                () => undefined,
-                (error: unknown) => ({ error }),
-              );
-            const look = await result.run();
-            if (failed !== undefined) throw failed.error;
-            return look;
+              .catch((error: unknown) => {
+                failure = { error };
+                ports().signals.changed({ kind: "rest" });
+              });
+            return result.run();
           },
         };
       }),
