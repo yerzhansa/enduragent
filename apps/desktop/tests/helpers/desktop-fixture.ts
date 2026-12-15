@@ -41,6 +41,7 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
+import { startNetworkGuard } from "./network-guard.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
@@ -327,6 +328,7 @@ export async function launchDesktopFixture(input: {
     input.scratchRoot ?? (process.platform === "darwin" ? "/tmp" : tmpdir()),
   );
   const scratch = await mkdtemp(join(base, "eap-"));
+  const networkGuard = await startNetworkGuard(scratch);
   let child: ChildProcess | undefined;
   installFixtureProcessCleanup();
   const activeCleanup: ActiveFixtureCleanup = {
@@ -821,14 +823,16 @@ export async function launchDesktopFixture(input: {
     const nextChild = spawn(
       executable,
       [
+        ...networkGuard.nodeArguments,
         ...(mainDebuggerPort === undefined ? [] : [`--inspect=${mainDebuggerPort}`]),
         ...applicationArgs,
         ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
         `--remote-debugging-port=${debuggerPort}`,
         `--user-data-dir=${userData}`,
+        ...networkGuard.arguments,
       ],
       {
-        env,
+        env: { ...env, ...networkGuard.environment },
         stdio: [exitOnParentStdinEof ? "pipe" : "ignore", "pipe", "pipe"],
       },
     );
@@ -933,7 +937,13 @@ export async function launchDesktopFixture(input: {
       await binding.close().catch(() => {});
       await rpc.close().catch(() => {});
       await lock.release().catch(() => {});
+      await networkGuard.close();
+      const reachedRealHost = await networkGuard.verify().then(
+        () => undefined,
+        (error: unknown) => error,
+      );
       await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      if (reachedRealHost !== undefined) throw reachedRealHost;
     } finally {
       activeFixtures.delete(activeCleanup);
     }

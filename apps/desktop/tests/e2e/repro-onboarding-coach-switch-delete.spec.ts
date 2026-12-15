@@ -178,7 +178,15 @@ const test = base.extend<{ desktop: Desktop }>({
         height: 820,
         colorScheme: "light",
         reducedMotion: true,
-        extraEnv: { LANG: "en_US.UTF-8", TZ: "UTC" },
+        extraEnv: {
+          LANG: "en_US.UTF-8",
+          TZ: "UTC",
+          // The key check after saving an OpenRouter key answers locally, as openrouter.ai does for a fake key.
+          ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: testInfo.outputPath(
+            "openrouter-authorize.log",
+          ),
+          ENDURAGENT_ACCEPTANCE_OPENROUTER_CREDIT: "unknown",
+        },
       });
       browser = await playwright.chromium.connectOverCDP(fixture.remoteDebuggingUrl);
       const context = browser.contexts()[0];

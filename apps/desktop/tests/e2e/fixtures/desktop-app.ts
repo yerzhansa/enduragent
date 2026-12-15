@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { expect, type ElectronApplication, type Page } from "@playwright/test";
+import { guardedLaunchOptions } from "../../helpers/network-guard.js";
+import { test as base } from "../../helpers/network-guarded-test.js";
 import {
   desktopFixtureLaunchArgs,
   desktopFixtureWindowHidden,
@@ -60,7 +62,7 @@ function isolatedEnvironment(paths: DesktopPaths): Record<string, string> {
 export const test = base.extend<DesktopFixtures & DesktopOptions>({
   savedConfig: [undefined, { option: true }],
   recordDesktopVideo: [false, { option: true }],
-  desktop: async ({ playwright, savedConfig, recordDesktopVideo }, use, testInfo) => {
+  desktop: async ({ playwright, networkGuard, savedConfig, recordDesktopVideo }, use, testInfo) => {
     const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
     const scratch = await mkdtemp(join(temporaryRoot, "enduragent-e2e-"));
     const paths = {
@@ -80,24 +82,26 @@ export const test = base.extend<DesktopFixtures & DesktopOptions>({
     let application: ElectronApplication | undefined;
     let page: Page | undefined;
     try {
-      application = await playwright._electron.launch({
-        executablePath: resolveElectronBinary(),
-        args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
-        cwd: desktopRoot,
-        env: isolatedEnvironment(paths),
-        colorScheme: "light",
-        locale: "en-US",
-        timezoneId: "UTC",
-        timeout: launchTimeoutMs,
-        ...(recordDesktopVideo
-          ? {
-              recordVideo: {
-                dir: testInfo.outputPath("video"),
-                size: { width: 1180, height: 820 },
-              },
-            }
-          : {}),
-      });
+      application = await playwright._electron.launch(
+        guardedLaunchOptions(networkGuard, {
+          executablePath: resolveElectronBinary(),
+          args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
+          cwd: desktopRoot,
+          env: isolatedEnvironment(paths),
+          colorScheme: "light",
+          locale: "en-US",
+          timezoneId: "UTC",
+          timeout: launchTimeoutMs,
+          ...(recordDesktopVideo
+            ? {
+                recordVideo: {
+                  dir: testInfo.outputPath("video"),
+                  size: { width: 1180, height: 820 },
+                },
+              }
+            : {}),
+        }),
+      );
       application.process().stderr?.on("data", (chunk: Buffer) => {
         messages.push(chunk.toString());
       });

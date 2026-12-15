@@ -3,8 +3,11 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { expect, type ElectronApplication, type Page } from "@playwright/test";
+import { guardedLaunchOptions } from "../../helpers/network-guard.js";
+import { test as base } from "../../helpers/network-guarded-test.js";
 import { killCoach, waitForNewCoach } from "../../helpers/coach-process.js";
+import { seedOpenRouterModelMetadata } from "../../helpers/openrouter-model-metadata-seed.js";
 import { desktopFixtureLaunchArgs } from "../../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../../helpers/screencast.js";
 import { resolveElectronBinary } from "../../../scripts/electron-binary.js";
@@ -306,7 +309,7 @@ export const test = base.extend<{
 }>({
   coachLlm: [{ provider: "deepseek", model: "deepseek-v4-flash" }, { option: true }],
   openRouterCredit: ["paid", { option: true }],
-  openOnCoach: async ({ playwright, coachLlm, openRouterCredit }, use, testInfo) => {
+  openOnCoach: async ({ playwright, networkGuard, coachLlm, openRouterCredit }, use, testInfo) => {
     const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
     const scratch = await mkdtemp(join(temporaryRoot, "enduragent-open-on-coach-"));
     const athleteHome = join(scratch, "h");
@@ -339,6 +342,10 @@ export const test = base.extend<{
       ].join("\n"),
       { mode: 0o600 },
     );
+    await seedOpenRouterModelMetadata(join(athleteHome, "config"), [
+      ...(coachLlm.provider === "openrouter" ? [coachLlm.model] : []),
+      "openrouter/free",
+    ]);
     const worker = await startWorker();
     const authorizeLog = join(scratch, "openrouter-authorize.log");
     const environment = isolatedEnvironment(athleteHome, userData, {
@@ -356,16 +363,18 @@ export const test = base.extend<{
     let launches = 0;
     const launch = async (): Promise<Page> => {
       launches += 1;
-      application = await playwright._electron.launch({
-        executablePath: resolveElectronBinary(),
-        args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
-        cwd: desktopRoot,
-        env: environment,
-        colorScheme: "light",
-        locale: "en-US",
-        timezoneId: "UTC",
-        timeout: 45_000,
-      });
+      application = await playwright._electron.launch(
+        guardedLaunchOptions(networkGuard, {
+          executablePath: resolveElectronBinary(),
+          args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
+          cwd: desktopRoot,
+          env: environment,
+          colorScheme: "light",
+          locale: "en-US",
+          timezoneId: "UTC",
+          timeout: 45_000,
+        }),
+      );
       applicationProcess = application.process();
       await application.evaluate(({ shell }) => {
         const opened: string[] = [];
