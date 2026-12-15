@@ -294,7 +294,7 @@ Release 2 is a separate piece of work. It gets a new epic branch from `origin/ma
 
 ### Part O: Release 2 checks
 
-- [ ] T183 CHECK Run every acceptance scenario of user stories 10 and 11 in the real app, light and dark, and compare every Release 2 board. Videos go in the Release 2 umbrella pull request → D-007
+- [x] T183 CHECK Run every acceptance scenario of user stories 10 and 11 in the real app, light and dark, and compare every Release 2 board. Videos go in the Release 2 umbrella pull request → D-007 (videos and boards: https://github.com/yerzhansa/enduragent/pull/1562#issuecomment-7736748685)
 - [x] T184 BUILD Translate the Release 2 text, run the release checks for Release 2, and add its changeset in `.changeset/` → D-007 D-008 (proof: T183)
 - [ ] T185 CHECK **Operator:** run the live test for Release 2: replace a Plan ride, remove a custom workout → D-008
 - [ ] T194 CHECK **Operator:** say yes to the deploy. The agent does the same as in T193 for `calendar_custom_opened` and `calendar_custom_removed`. Do this before T186 and before the Release 2 pull request is merged → FR-046
