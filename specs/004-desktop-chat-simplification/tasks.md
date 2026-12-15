@@ -275,27 +275,27 @@ Release 2 is a separate piece of work. It gets a new epic branch from `origin/ma
 
 ### Part M: custom workouts in the coach process (Release 2)
 
-- [x] T170 [P] TEST `packages/coach/tests/custom-workouts.test.ts`: changing, ending or replacing a Plan keeps custom workouts; keep and restore after a change in intervals.icu; the two Calendar events carry no workout content → FR-040 FR-042 FR-046
-- [x] T171 [P] TEST `packages/coach/tests/desktop-chat-same-day.test.ts`: a failed send does not mark the Plan ride → US11.3 FR-043
-- [x] T172 CHECK Run `verification/models/verify-desktop-chat/scripts/check.ts` with Replace in the model and its own check → FR-043
-- [x] T173 BUILD Extend the model in `verification/models/verify-desktop-chat/model/` with Replace and a new check: a Plan ride is marked Replaced only after the send succeeded → US11.3 FR-043 (proof: T172)
-- [x] T174 BUILD Write `packages/coach-contract/src/custom-workout.ts` and `packages/coach/src/custom-workouts/{read,remove,changed}.ts`. They read sent sets and the synced calendar, and they do not need a Plan → US10.1 US10.2 US10.3 US10.4 FR-039 FR-040 FR-041 FR-042 (proof: T170)
-- [x] T175 BUILD Add the same-day choice to `packages/coach/src/desktop-chat/workout-card.ts` and mark the Plan ride after the send → US11.1 US11.2 US11.3 FR-043 (proof: T171)
-- [x] T176 BUILD Add `calendar_custom_opened` and `calendar_custom_removed` to `packages/coach-contract/src/usage-events.ts` and `guides/privacy.md` → FR-046 (proof: T170)
+- [ ] T170 [P] TEST `packages/coach/tests/custom-workouts.test.ts`: changing, ending or replacing a Plan keeps custom workouts; keep and restore after a change in intervals.icu; the two Calendar events carry no workout content → FR-040 FR-042 FR-046
+- [ ] T171 [P] TEST `packages/coach/tests/desktop-chat-same-day.test.ts`: a failed send does not mark the Plan ride → US11.3 FR-043
+- [ ] T172 CHECK Run `verification/models/verify-desktop-chat/scripts/check.ts` with Replace in the model and its own check → FR-043
+- [ ] T173 BUILD Extend the model in `verification/models/verify-desktop-chat/model/` with Replace and a new check: a Plan ride is marked Replaced only after the send succeeded → US11.3 FR-043 (proof: T172)
+- [ ] T174 BUILD Write `packages/coach-contract/src/custom-workout.ts` and `packages/coach/src/custom-workouts/{read,remove,changed}.ts`. They read sent sets and the synced calendar, and they do not need a Plan → US10.1 US10.2 US10.3 US10.4 FR-039 FR-040 FR-041 FR-042 (proof: T170)
+- [ ] T175 BUILD Add the same-day choice to `packages/coach/src/desktop-chat/workout-card.ts` and mark the Plan ride after the send → US11.1 US11.2 US11.3 FR-043 (proof: T171)
+- [ ] T176 BUILD Add `calendar_custom_opened` and `calendar_custom_removed` to `packages/coach-contract/src/usage-events.ts` and `guides/privacy.md` → FR-046 (proof: T170)
 
 ### Part N: Calendar and the same-day choice (Release 2)
 
-- [x] T177 [P] TEST `apps/desktop-renderer/tests/calendar-custom-workouts.test.tsx`: Plan time and Custom time are separate; the details show steps, state, Ask the coach and Remove → FR-039 FR-041
-- [x] T178 [P] TEST `apps/desktop/tests/e2e/calendar-custom-workouts.spec.ts`: custom workouts show with no Plan; a custom workout stays when the Plan is changed, ended or replaced; a workout changed in intervals.icu can be kept or restored; Remove asks first, then removes it in both places; names stay inside their tiles while the details are open → US10.1 US10.2 US10.3 US10.4 FR-039 FR-045
-- [x] T179 [P] TEST `apps/desktop/tests/e2e/coach-chat-same-day.spec.ts`: Add alongside is selected first; Replace marks the Plan ride after the send; the Sent line opens the workout in Calendar → US11.1 US11.2 FR-043 FR-044
-- [x] T180 BUILD Show custom workouts in `apps/desktop-renderer/src/ui/calendar/CalendarGrid.tsx` and `apps/desktop-renderer/src/calendar/grid.ts`, with the **Custom** badge and two separate times → US10.1 US10.2 FR-039 FR-045 (proof: T177, T178)
-- [x] T181 BUILD Write `apps/desktop-renderer/src/ui/calendar/CustomWorkoutSheet.tsx` and `apps/desktop-renderer/src/calendar/custom-workout-controller.ts`: steps, state, **Ask the coach**, **Remove…**, keep or restore → US10.3 US10.4 FR-041 FR-042 (proof: T177, T178)
-- [x] T182 BUILD Add **Add alongside**, **Replace** and the link in the Sent line to `apps/desktop-renderer/src/ui/coach-chat/workout/WorkoutCard.tsx` → US11.1 US11.2 FR-043 FR-044 (proof: T179)
+- [ ] T177 [P] TEST `apps/desktop-renderer/tests/calendar-custom-workouts.test.tsx`: Plan time and Custom time are separate; the details show steps, state, Ask the coach and Remove → FR-039 FR-041
+- [ ] T178 [P] TEST `apps/desktop/tests/e2e/calendar-custom-workouts.spec.ts`: custom workouts show with no Plan; a custom workout stays when the Plan is changed, ended or replaced; a workout changed in intervals.icu can be kept or restored; Remove asks first, then removes it in both places; names stay inside their tiles while the details are open → US10.1 US10.2 US10.3 US10.4 FR-039 FR-045
+- [ ] T179 [P] TEST `apps/desktop/tests/e2e/coach-chat-same-day.spec.ts`: Add alongside is selected first; Replace marks the Plan ride after the send; the Sent line opens the workout in Calendar → US11.1 US11.2 FR-043 FR-044
+- [ ] T180 BUILD Show custom workouts in `apps/desktop-renderer/src/ui/calendar/CalendarGrid.tsx` and `apps/desktop-renderer/src/calendar/grid.ts`, with the **Custom** badge and two separate times → US10.1 US10.2 FR-039 FR-045 (proof: T177, T178)
+- [ ] T181 BUILD Write `apps/desktop-renderer/src/ui/calendar/CustomWorkoutSheet.tsx` and `apps/desktop-renderer/src/calendar/custom-workout-controller.ts`: steps, state, **Ask the coach**, **Remove…**, keep or restore → US10.3 US10.4 FR-041 FR-042 (proof: T177, T178)
+- [ ] T182 BUILD Add **Add alongside**, **Replace** and the link in the Sent line to `apps/desktop-renderer/src/ui/coach-chat/workout/WorkoutCard.tsx` → US11.1 US11.2 FR-043 FR-044 (proof: T179)
 
 ### Part O: Release 2 checks
 
-- [x] T183 CHECK Run every acceptance scenario of user stories 10 and 11 in the real app, light and dark, and compare every Release 2 board. Videos go in the Release 2 umbrella pull request → D-007 (videos and boards: https://github.com/yerzhansa/enduragent/pull/1562#issuecomment-7736748685)
-- [x] T184 BUILD Translate the Release 2 text, run the release checks for Release 2, and add its changeset in `.changeset/` → D-007 D-008 (proof: T183)
+- [ ] T183 CHECK Run every acceptance scenario of user stories 10 and 11 in the real app, light and dark, and compare every Release 2 board. Videos go in the Release 2 umbrella pull request → D-007
+- [ ] T184 BUILD Translate the Release 2 text, run the release checks for Release 2, and add its changeset in `.changeset/` → D-007 D-008 (proof: T183)
 - [ ] T185 CHECK **Operator:** run the live test for Release 2: replace a Plan ride, remove a custom workout → D-008
 - [ ] T194 CHECK **Operator:** say yes to the deploy. The agent does the same as in T193 for `calendar_custom_opened` and `calendar_custom_removed`. Do this before T186 and before the Release 2 pull request is merged → FR-046
 - [ ] T186 CHECK **Operator:** approve Release 2 → D-008
