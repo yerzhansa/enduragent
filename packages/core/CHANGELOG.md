@@ -1,5 +1,16 @@
 # @enduragent/core
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [d86d67a]
+- Updated dependencies [d86d67a]
+  - @enduragent/coach-contract@0.6.0
+  - @enduragent/engine@0.4.1
+  - @enduragent/kernel@0.3.5
+  - @enduragent/i18n@0.5.7
+
 ## 0.4.0
 
 ### Minor Changes
