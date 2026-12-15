@@ -1,5 +1,11 @@
 # @enduragent/kernel
 
+## 0.3.6
+
+### Patch Changes
+
+- 4366fc1: User-facing: Sync now recovers by itself when intervals.icu updates your sport settings or ride streams in place, instead of stopping with "Sync needs attention".
+
 ## 0.3.5
 
 ### Patch Changes
