@@ -49,7 +49,7 @@ const STEP: Record<string, string> = {
   ClickOpenCustom: "you click a custom workout on the Calendar grid",
   StartCustomAction: "you start Remove, Keep or Restore in the custom workout sheet",
   FinishCustomAction: "the Remove, Keep or Restore ends",
-  SeeCustomResult: "you see the failed or done custom workout sheet",
+  SeeCustomResult: "you see the failed, done or outdated custom workout sheet",
   CloseCustomSheet: "you close the custom workout sheet",
   CustomSheetGone: "the shown week does not list the custom workout, so its sheet closes",
   ShowCustomInCalendar: "you press Open Calendar on a Sent line in Chat",

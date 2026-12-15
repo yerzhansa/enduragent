@@ -3,13 +3,14 @@ import { TimelineLocalDaySchema } from "./coach-timeline.js";
 import { WorkoutFactsSchema } from "./desktop-chat.js";
 
 const EventId = z.number().int().positive();
+const Seen = z.string().min(1).max(128);
 
 export const CustomWorkoutSchema = z
   .object({
     eventId: EventId,
     sport: z.enum(["cycling", "strength"]),
     facts: WorkoutFactsSchema,
-    changed: z.object({ yours: WorkoutFactsSchema }).strict().nullable(),
+    changed: z.object({ yours: WorkoutFactsSchema, seen: Seen }).strict().nullable(),
     replaces: z
       .object({ planWorkoutId: z.string().min(1).max(64), name: z.string().min(1).max(512) })
       .strict()
@@ -27,14 +28,18 @@ export const CustomWorkoutsParamsSchema = z.discriminatedUnion("action", [
     })
     .strict()
     .refine(({ oldest, newest }) => oldest <= newest),
-  z.object({ action: z.enum(["open", "keep", "restore", "remove"]), eventId: EventId }).strict(),
+  z.object({ action: z.enum(["open", "remove"]), eventId: EventId }).strict(),
+  z.object({ action: z.enum(["keep", "restore"]), eventId: EventId, seen: Seen }).strict(),
 ]);
 export type CustomWorkoutsParams = z.infer<typeof CustomWorkoutsParamsSchema>;
 
 export const CustomWorkoutsResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("read"), workouts: z.array(CustomWorkoutSchema) }).strict(),
   z.object({ status: z.literal("opened"), workout: CustomWorkoutSchema }).strict(),
-  z.object({ status: z.enum(["kept", "restored", "removed"]) }).strict(),
+  z
+    .object({ status: z.enum(["kept", "restored", "changed"]), workout: CustomWorkoutSchema })
+    .strict(),
+  z.object({ status: z.literal("removed") }).strict(),
   z
     .object({
       status: z.literal("refused"),

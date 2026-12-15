@@ -40,6 +40,7 @@ export type CalendarSheetsFlag =
   | "ShowInCalendarGuardsInFlight"
   | "CustomOpenRefusesBusy"
   | "SheetHoldsWorkout"
+  | "OutdatedHoldsWorkout"
   | "ClearSheetsKeepsHeld"
   | "CustomBusyGuardsKeep"
   | "RefreshOnChatSendLanded";
@@ -763,13 +764,33 @@ export const MODELS: readonly ModelSpec[] = [
             /kind:\s*"failed",\s*workout\s*\}/.test(remove) &&
             /kind:\s*"working",\s*action,\s*workout\s*\}/.test(changed) &&
             /kind:\s*"failed",\s*action,\s*workout\s*\}/.test(changed) &&
-            /kind:\s*"done",\s*action,\s*seconds,\s*workout:\s*after\s*\}/.test(changed) &&
+            /kind:\s*"done",\s*action,\s*workout:\s*result\.workout\s*\}/.test(changed) &&
             /state\.changed\.kind\s*===\s*"done"\s*\?\s*state\.changed\.workout/.test(shown) &&
             /return\s+remove\.workout/.test(held) &&
-            /\?\s*changed\.workout/.test(held) &&
+            /\?\s*undefined\s*:\s*changed\.workout/.test(held) &&
+            !/changed\.kind\s*===\s*"(?:working|failed)"/.test(held) &&
             /\?\?\s*sheetWorkout\(open\)\)/.test(layer) &&
             /const\s+gone\s*=\s*open\s*!==\s*null\s*&&\s*props\.custom\?\.kind\s*===\s*"read"\s*&&\s*workout\s*===\s*undefined;/.test(
               layer,
+            )
+          );
+        },
+      },
+      {
+        name: "OutdatedHoldsWorkout",
+        says: "a Keep or Restore the coach answers gone or changed ends in an outdated step that holds its workout, so the sheet stays on any week until the athlete has seen it",
+        read: (s) => {
+          const changed = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "const decideChanged ="));
+          const held = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "export function heldWorkout("));
+          return (
+            /result\?\.status\s*===\s*"changed"\)\s*\{[^}]*kind:\s*"outdated",\s*action,\s*workout:\s*result\.workout\s*\}/.test(
+              changed,
+            ) &&
+            /reason\s*===\s*"gone"\)\s*\{\s*change\(eventId,\s*\{\s*gone:\s*true,\s*changed:\s*\{\s*kind:\s*"outdated",\s*action,\s*workout\s*\}/.test(
+              changed,
+            ) &&
+            /changed\.kind\s*===\s*"ask"\s*\|\|\s*changed\.kind\s*===\s*"done"\s*\?\s*undefined\s*:\s*changed\.workout/.test(
+              held,
             )
           );
         },
@@ -914,14 +935,20 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "NoResultLostOnNavigation",
-        says: "No in-flight action's result is lost or misapplied on navigation: a running Remove, Keep or Restore keeps its sheet, a failure stays until the athlete has had it on screen, a Keep or Restore success stays when Calendar pages, and a Chat send that lands while Calendar shows is read again.",
-        harm: "Paging weeks, Open Calendar, another sheet, or a view switch while intervals.icu is slow hides the sheet, so a failed Remove, Keep or Restore is never shown, or Calendar keeps showing the week from before the send.",
+        says: "No in-flight action's result is lost or misapplied on navigation: a running Remove, Keep or Restore keeps its sheet, a failure or a Keep or Restore answered gone or changed stays until the athlete has had it on screen, a Keep or Restore success stays when Calendar pages, and a Chat send that lands while Calendar shows is read again.",
+        harm: "Paging weeks, Open Calendar, another sheet, or a view switch while intervals.icu is slow hides the sheet, so a failed Remove, Keep or Restore, or one that did nothing because the workout was gone or changed, is never shown, or Calendar keeps showing the week from before the send.",
         breaksWhen: [
           {
             when: (f) => !f.SheetHoldsWorkout,
             fixedWith: { SheetHoldsWorkout: true },
             because:
               "the Remove/Keep/Restore step no longer holds its workout, so CustomLayer closes a failed sheet whose week is not shown",
+          },
+          {
+            when: (f) => !f.OutdatedHoldsWorkout,
+            fixedWith: { OutdatedHoldsWorkout: true },
+            because:
+              "a Keep or Restore answered gone or changed drops its workout, so CustomLayer closes the sheet before the athlete sees that nothing changed",
           },
           {
             when: (f) => !f.ClearSheetsKeepsHeld,
@@ -944,6 +971,7 @@ export const MODELS: readonly ModelSpec[] = [
         ],
         breakWith: [
           { SheetHoldsWorkout: false },
+          { OutdatedHoldsWorkout: false },
           { ClearSheetsKeepsHeld: false },
           { CustomBusyGuardsKeep: false },
           { RefreshOnChatSendLanded: false },
@@ -955,8 +983,9 @@ export const MODELS: readonly ModelSpec[] = [
       SwitchView: "Athlete switches activeView in sidebar",
       StartCustomAction:
         "Athlete starts Remove, Keep or Restore in the custom workout sheet (or tries a failed one again)",
-      FinishCustomAction: "The Remove, Keep or Restore ends: done, or failed and the sheet says so",
-      SeeCustomResult: "The athlete has the failed or done custom sheet on screen",
+      FinishCustomAction:
+        "The Remove, Keep or Restore ends: done, failed, or outdated (gone or changed in intervals.icu) and the sheet says so",
+      SeeCustomResult: "The athlete has the failed, done or outdated custom sheet on screen",
       CustomSheetGone: "The shown week does not list the custom workout, so its sheet closes",
       StartChatSend: "Athlete presses Send on a workout card in Chat",
       LandChatSend: "The Chat send lands on intervals.icu",

@@ -317,6 +317,79 @@ test.describe("custom workouts in Calendar", () => {
     });
   }
 
+  test("FR-042: a Restore whose workout is deleted in intervals.icu while the Calendar pages away says so", async ({
+    playwright,
+  }) => {
+    const run = await launchWith(playwright, {
+      withPlan: false,
+      seed: async (custom) => {
+        const restore = await fifty(custom);
+        custom.editInIntervals(restore.id, { movingTime: 2_400 });
+        return [restore, await fifty(custom, "1998-02-11", "Far tempo")];
+      },
+    });
+    try {
+      const [restore, far] = run.events;
+      if (restore === undefined || far === undefined) throw new TypeError("Missing seed");
+      const page = run.scenario.page;
+      await openCalendar(run.scenario);
+      let release: () => void = () => undefined;
+      run.custom.holdNextUpdate(new Promise((resolve) => (release = resolve)), "lands");
+      await tile(page, restore).click();
+      const sheet = page.getByRole("dialog", { name: INTERVALS });
+      await sheet.getByRole("button", { name: "Restore 50m" }).click();
+      await expect(sheet.getByRole("button", { name: /Restoring/u })).toBeDisabled();
+      const next = page.getByRole("button", { name: "Next week", exact: true });
+      for (let week = 0; week < 8 && (await tile(page, far).count()) === 0; week += 1) {
+        await next.click();
+        await expect(page.locator("[data-calendar-state=ready]")).toBeVisible();
+      }
+      await expect(tile(page, far)).toBeVisible();
+      run.custom.events.delete(restore.id);
+      release();
+      await expect(sheet.locator('[data-custom-copy="gone"]')).toHaveText("Not on intervals.icu");
+      await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeEnabled();
+      await snap(run.scenario, "custom-restore-gone-away");
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+    } finally {
+      await close(run.scenario);
+    }
+  });
+
+  test("FR-042: Keep after another change in intervals.icu keeps nothing and shows the new version", async ({
+    playwright,
+  }) => {
+    const run = await launchWith(playwright, {
+      withPlan: false,
+      seed: async (custom) => {
+        const keep = await fifty(custom);
+        custom.editInIntervals(keep.id, { movingTime: 2_400 });
+        return [keep];
+      },
+    });
+    try {
+      const [keep] = run.events;
+      if (keep === undefined) throw new TypeError("Missing seed");
+      const page = run.scenario.page;
+      await openCalendar(run.scenario);
+      await tile(page, keep).click();
+      const sheet = page.getByRole("dialog", { name: INTERVALS });
+      await expect(sheet).toContainText("Changed in intervals.icu. It’s now 40m.");
+      run.custom.editInIntervals(keep.id, { movingTime: 1_800 });
+      await sheet.getByRole("button", { name: "Keep 40m" }).click();
+      await expect(sheet).toContainText("Changed in intervals.icu. It’s now 30m.");
+      await expect(sheet).not.toContainText("Kept your");
+      await expect(sheet.getByRole("button", { name: "Keep 30m" })).toBeEnabled();
+      await snap(run.scenario, "custom-keep-changed-again");
+      await sheet.getByRole("button", { name: "Restore 50m" }).click();
+      await expect(sheet).toContainText("Restored to 50m on intervals.icu.");
+      expect(run.custom.events.get(keep.id)?.movingTime).toBe(3_000);
+    } finally {
+      await close(run.scenario);
+    }
+  });
+
   test("US10.4 FR-041: Remove asks first, then removes the workout from intervals.icu and Calendar, and the Plan stays", async ({
     playwright,
   }) => {
