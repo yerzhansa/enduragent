@@ -1,6 +1,7 @@
+import type { CustomWorkout } from "@enduragent/coach-contract";
 import { describe, expect, it, vi } from "vitest";
 import type { CalendarViewState } from "../src/calendar/controller";
-import { defaultRange } from "../src/calendar/grid";
+import { defaultRange, type CustomWorkoutsShown } from "../src/calendar/grid";
 import { createWorkoutOpener, type WorkoutOpenRequest } from "../src/calendar/workout-opener";
 import { calendarRead, PLAN_ID, plan, week, workout, workoutId } from "./calendar-fixture";
 
@@ -138,5 +139,50 @@ describe("opening a Plan workout's sheet from outside the Calendar", () => {
     const { deps, opener: subject } = opener();
     subject.observe(ready(TODAY));
     expect(opened(deps)).toEqual([]);
+  });
+});
+
+describe("opening a sent custom workout from Chat", () => {
+  const sent = {
+    eventId: 9_001,
+    sport: "cycling",
+    facts: { name: "4 × 10 min", date: "1998-01-07" },
+    changed: null,
+    replaces: null,
+  } as unknown as CustomWorkout;
+  const request: WorkoutOpenRequest = { customName: "4 × 10 min", dateKey: 19980107 };
+  const withCustom = (custom: CustomWorkoutsShown): CalendarViewState => ({
+    kind: "ready",
+    read,
+    range: defaultRange(TODAY, 1),
+    refresh: "idle",
+    custom,
+  });
+
+  it("waits past the last read's list for the new read, then opens the workout once", () => {
+    const { deps, opener: subject } = opener();
+    subject.request(request);
+    subject.observe(withCustom({ kind: "read", workouts: [], readingAgain: true }));
+    expect(deps.openCustom).not.toHaveBeenCalled();
+    subject.observe(withCustom({ kind: "read", workouts: [sent] }));
+    subject.observe(withCustom({ kind: "read", workouts: [sent] }));
+    expect(deps.openCustom).toHaveBeenCalledTimes(1);
+    expect(deps.openCustom).toHaveBeenCalledWith(9_001);
+  });
+
+  it("opens at once a workout the last read already shows", () => {
+    const { deps, opener: subject } = opener();
+    subject.request(request);
+    subject.observe(withCustom({ kind: "read", workouts: [sent], readingAgain: true }));
+    expect(deps.openCustom).toHaveBeenCalledWith(9_001);
+  });
+
+  it("drops the request when the new read does not have the workout", () => {
+    const { deps, opener: subject } = opener();
+    subject.request(request);
+    subject.observe(withCustom({ kind: "loading" }));
+    subject.observe(withCustom({ kind: "read", workouts: [] }));
+    subject.observe(withCustom({ kind: "read", workouts: [sent] }));
+    expect(deps.openCustom).not.toHaveBeenCalled();
   });
 });

@@ -125,13 +125,17 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     publish({
       kind: "ready",
       read: edits.reduce((read, edit) => edit(read), result),
-      custom: shownBefore ?? { kind: "loading" },
+      custom:
+        shownBefore === undefined || shownBefore.kind === "loading"
+          ? { kind: "loading" }
+          : { ...shownBefore, readingAgain: true },
       range,
       refresh: "idle",
     });
     const custom = await customRead;
     if (mine !== generation || state.kind !== "ready") return;
-    const known = state.custom?.kind === "loading" ? [] : (state.custom?.workouts ?? []);
+    const known =
+      state.custom === undefined || state.custom.kind === "loading" ? [] : state.custom.workouts;
     publish({
       ...state,
       custom: custom.kind === "failed" ? { ...custom, workouts: known } : custom,
@@ -155,7 +159,7 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
       const workouts = state.custom.workouts.map((shown) =>
         shown.eventId === workout.eventId ? workout : shown,
       );
-      publish({ ...state, custom: { kind: "read", workouts } });
+      publish({ ...state, custom: { ...state.custom, workouts } });
     },
   };
 }
