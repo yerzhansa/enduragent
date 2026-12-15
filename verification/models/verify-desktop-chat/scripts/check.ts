@@ -88,6 +88,8 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["expired-is-never-sent", "ExpiredIsNeverSent"],
     ["unsure-can-close", "NoDeadEndCard"],
     ["mark-after-send", "ReplacedAfterSend"],
+    ["record-what-is-posted", "ReplacedWhenPosted"],
+    ["choice-names-the-version", "ReplaceWasClickedOnThisVersion"],
     ["one-workout-card", "WorkoutTakesItsSteps"],
     ["tell-every-change", "EveryChangeIsTold"],
     ["count-the-changes", "WindowShowsTheTruth"],

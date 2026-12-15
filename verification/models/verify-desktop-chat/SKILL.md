@@ -89,6 +89,8 @@ Each row names the property and the rules that were taken out to show that it ca
 | `NoDeadEndCard` | ChatWorkout | Every open card can be closed | FR-014 | `unsure-can-close` |
 | `EverySendEnds` | ChatWorkout | "Sending…" always ends | FR-014 | `send-needs-no-window` |
 | `ReplacedAfterSend` | ChatWorkout | Replace marks the Plan ride only after the workout that replaces it was sent. Nothing deletes the Plan ride. | US 11.3, FR-043 | `mark-after-send` |
+| `ReplacedWhenPosted` | ChatWorkout | When the result of a sent Replace card is posted, its Plan ride is marked. A post that runs while the last workout is written does not lose the mark. | US 11.2, FR-043 | `record-what-is-posted` |
+| `ReplaceWasClickedOnThisVersion` | ChatWorkout | A ready card shows Replace only when the athlete clicked it on this version. A refused click on an older version does not carry over. | US 11.1 | `choice-names-the-version` |
 | `NothingErasedUnanswered` | ChatQueue | Delete history never erases a message or an option that waits | FR-037 | `delete-waits-for-messages`, `delete-waits-for-options` |
 | `DeleteIsNeverStuck` | ChatQueue | While a message or an option blocks Delete history, the athlete can clear it | FR-003, FR-006, FR-037 | `waiting-option-can-go` |
 | `OldCheckIsGone` | ChatFeed | The old answer-box check is closed after the first start | FR-035 | `close-old-check` |
@@ -142,7 +144,7 @@ Each row names the property and the rules that were taken out to show that it ca
 
 An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. In `ReplySaving.cfg` it is a quit or a disk that fills. An event that only repairs does not count: an AI that works again, a limit that lifts, and a disk that has room again. So one run of `ChatQueue.cfg` can reach the limit and lift it again. A short form in ChatWorkout and ChatFeed moves without an event.
 
-No model has more than 13 variables or 3 million states. `ChatWorkout.tla` has 13: the same-day choice (`ride`) is the thirteenth. `architecture.md` section 12 has the results.
+No model has more than 15 variables or 3 million states. `ChatWorkout.tla` has 15: the same-day choice (`ride`), the posted result (`told`) and the version of the Replace click (`chosenAt`) are the last three. `architecture.md` section 12 has the results.
 
 ## What it keeps from the ADR-0096 model
 
