@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   detectNativeScope,
   detectTestScope,
+  isEpicSubPullRequest,
   isPullRequestMergeRef,
   requiresNative,
 } from "./desktop-scope";
@@ -378,6 +379,59 @@ describe("native desktop CI scope", () => {
     expect(detectTestScope(root, "f".repeat(40), { pullRequestMergeRef: true })).toBe(true);
   });
 
+  it("recognizes pull requests targeting epic/* branches only", () => {
+    expect(
+      isEpicSubPullRequest({
+        GITHUB_EVENT_NAME: "pull_request",
+        BASE_REF: "epic/desktop-chat-simplification",
+      }),
+    ).toBe(true);
+    expect(
+      isEpicSubPullRequest({
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_BASE_REF: "epic/release-2",
+      }),
+    ).toBe(true);
+    expect(
+      isEpicSubPullRequest({
+        GITHUB_EVENT_NAME: "pull_request",
+        BASE_REF: "main",
+      }),
+    ).toBe(false);
+    expect(
+      isEpicSubPullRequest({
+        GITHUB_EVENT_NAME: "push",
+        BASE_REF: "epic/desktop-chat-simplification",
+      }),
+    ).toBe(false);
+    expect(isEpicSubPullRequest({})).toBe(false);
+  });
+
+  it("skips heavy native packaging on epic/* sub-PRs while keeping Linux workspace tests", () => {
+    const root = fixture();
+    const base = commit(root);
+    write(root, "apps/desktop/src/main/index.ts", "changed\n");
+    commit(root);
+    expect(
+      detectNativeScope(root, base, {
+        pullRequestMergeRef: true,
+        epicSubPullRequest: true,
+      }),
+    ).toBe(false);
+    expect(
+      detectTestScope(root, base, {
+        pullRequestMergeRef: true,
+        epicSubPullRequest: true,
+      }),
+    ).toBe(true);
+    expect(
+      detectNativeScope(root, base, {
+        pullRequestMergeRef: true,
+        epicSubPullRequest: false,
+      }),
+    ).toBe(true);
+  });
+
   it("writes the native and tests outputs with Node's built-in TypeScript support", () => {
     const root = fixture();
     const output = join(root, "github-output");
@@ -388,5 +442,19 @@ describe("native desktop CI scope", () => {
     });
     expect(stdout).toBe("native=true\ntests=true\n");
     expect(readFileSync(output, "utf8")).toBe(stdout);
+
+    const epicOutput = join(root, "github-output-epic");
+    const epicStdout = execFileSync(process.execPath, [script], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        GITHUB_EVENT_NAME: "pull_request",
+        BASE_REF: "epic/desktop-chat-simplification",
+        BASE_SHA: "",
+        GITHUB_OUTPUT: epicOutput,
+      },
+    });
+    expect(epicStdout).toBe("native=false\ntests=true\n");
+    expect(readFileSync(epicOutput, "utf8")).toBe(epicStdout);
   });
 });
