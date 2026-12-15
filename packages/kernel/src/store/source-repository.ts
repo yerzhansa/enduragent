@@ -418,20 +418,28 @@ WHERE c.source_record_id = ?`,
     )
       return false;
     const known = await store.get(
-      `SELECT revision_id, artifact_key
+      `SELECT revision_id
 FROM source_record_revision
-WHERE source_record_id = ? AND raw_sha256 = ? AND quality_rank = ? AND payload_json = ?
+WHERE source_record_id = ? AND artifact_key = ? AND raw_sha256 = ? AND quality_rank = ?
+  AND payload_json = ?
 ORDER BY revision_id COLLATE BINARY ASC
 LIMIT 1`,
-      [row.id, row.raw_sha256, row.quality_rank, row.payload_json],
+      [row.id, artifactKey, row.raw_sha256, row.quality_rank, row.payload_json],
     );
-    if (known !== undefined && known.artifact_key !== artifactKey) {
-      throw new Error("generic landing disagrees with payload hash");
-    }
     const revisionId =
-      known === undefined ? await appendRevision(row, artifactKey) : String(known.revision_id);
+      known === undefined
+        ? await appendGenericRevision(row, artifactKey)
+        : String(known.revision_id);
     await selectRevision(row.id, revisionId, String(current.revision_id));
     return true;
+  }
+
+  async function appendGenericRevision(row: SourceRecordRow, artifactKey: string): Promise<string> {
+    const taken = await store.get(
+      "SELECT 1 AS taken FROM source_record_revision WHERE revision_id = ?",
+      [await revisionIdOf(row)],
+    );
+    return appendRevision(row, artifactKey, taken === undefined ? [] : [artifactKey]);
   }
 
   async function applyActivityRevision(
@@ -533,15 +541,27 @@ LIMIT 1`,
     return { kind: "appended-current", revisionId, selectorChanged: true };
   }
 
-  async function appendRevision(row: SourceRecordRow, artifactKey: string): Promise<string> {
+  function revisionIdOf(
+    row: SourceRecordRow,
+    artifactKeys: readonly string[] = [],
+  ): Promise<string> {
     address(row.raw_sha256, "source record raw address");
-    const revisionId = await hashKey([
+    return hashKey([
       "source_record_revision",
       row.id,
       row.raw_sha256,
       QUALITY_RANK.PLATFORM_API,
       row.payload_json,
+      ...artifactKeys,
     ]);
+  }
+
+  async function appendRevision(
+    row: SourceRecordRow,
+    artifactKey: string,
+    idArtifactKeys: readonly string[] = [],
+  ): Promise<string> {
+    const revisionId = await revisionIdOf(row, idArtifactKeys);
     address(revisionId, "source record revision id");
     await store.run(
       `INSERT INTO source_record_revision (
