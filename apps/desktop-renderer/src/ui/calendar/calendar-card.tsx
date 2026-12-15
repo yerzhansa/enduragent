@@ -42,7 +42,11 @@ export function CardBody(props: {
   const ghost = look.frame === "ghost" || look.frame === "ghost-alert";
   return (
     <>
-      <span className={cn("font-semibold", ghost ? "line-through" : "text-ink")}>{props.name}</span>
+      <span
+        className={cn("min-w-0 font-semibold wrap-anywhere", ghost ? "line-through" : "text-ink")}
+      >
+        {props.name}
+      </span>
       {look.detail === null ? null : (
         <span className={look.frame === "ghost-alert" ? undefined : "text-ink-2"}>
           {look.detail}

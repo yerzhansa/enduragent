@@ -22,6 +22,7 @@ function harness() {
       requests.push(range);
       return new Promise((resolve, reject) => replies.push({ resolve, reject }));
     },
+    readCustom: async () => ({ status: "read", workouts: [] }),
     firstDayOfWeek: () => 1,
     localTodayDateKey: () => TODAY,
     publish: (state) => states.push(state),

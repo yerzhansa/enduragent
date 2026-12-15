@@ -42,7 +42,12 @@ function sheet(index: number, dateKey: number): WorkoutOpenRequest {
 }
 
 function opener() {
-  const deps = { showWeekOf: vi.fn(), openCard: vi.fn(), openChange: vi.fn() };
+  const deps = {
+    showWeekOf: vi.fn(),
+    openCard: vi.fn(),
+    openChange: vi.fn(),
+    openCustom: vi.fn(),
+  };
   return { deps, opener: createWorkoutOpener(deps) };
 }
 

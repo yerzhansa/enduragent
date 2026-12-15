@@ -10,6 +10,7 @@ import { startLifeHappened } from "./life-happened-wiring";
 import { createMoveController } from "./move-controller";
 import { createCalendarController } from "./controller";
 import { createCalendarSettingsController } from "./settings-controller";
+import { createCustomWorkoutController, customRemoving } from "./custom-workout-controller";
 import { localTodayDateKey } from "./dates";
 import {
   createWorkoutNoteController,
@@ -26,6 +27,8 @@ export function startCalendar(
   const controller = createCalendarController({
     read: async (request) =>
       (await clients.getClient()).call("plan.calendar", { action: "read", ...request }),
+    readCustom: async (days) =>
+      (await clients.getClient()).call("custom_workouts", { action: "read", ...days }),
     firstDayOfWeek: () => rendererPlatformProjection().firstDayOfWeek,
     localTodayDateKey: () => localTodayDateKey(),
     publish: (next) => {
@@ -182,9 +185,48 @@ export function startCalendar(
     retry: () => note.retry(),
     flush: () => note.flush(),
   });
+  const custom = createCustomWorkoutController({
+    call: async (request) => (await clients.getClient()).call("custom_workouts", request),
+    find: (eventId) => {
+      const shown = store.getState().calendar;
+      return shown.kind === "ready" && shown.custom !== undefined && shown.custom.kind !== "loading"
+        ? shown.custom.workouts.find((workout) => workout.eventId === eventId)
+        : undefined;
+    },
+    opened: (workout) => controller.opened(workout),
+    refresh: () => void controller.refresh(),
+    askInChat: (draft) => {
+      store.getState().requestComposerPrefill(draft);
+      store.getState().setActiveView("chat");
+    },
+    publish: (next) => store.getState().setCalendarCustomWorkout(next),
+  });
+  store.getState().bindCalendarCustomWorkoutActions({
+    showInCalendar: (date, name) => {
+      opener.request({
+        customName: name,
+        dateKey: Number(date.replaceAll("-", "")),
+      });
+      clearSheets();
+      if (store.getState().activeView === "calendar") void controller.refresh();
+      else store.getState().setActiveView("calendar");
+    },
+    open: (eventId) => {
+      opener.cancel();
+      if (clearSheets()) custom.open(eventId);
+    },
+    close: () => custom.close(),
+    keep: () => custom.keep(),
+    restore: () => custom.restore(),
+    startRemove: () => custom.startRemove(),
+    cancelRemove: () => custom.cancelRemove(),
+    confirmRemove: () => custom.confirmRemove(),
+    askCoach: (draft) => custom.askCoach(draft),
+  });
   store.getState().bindCalendarWorkoutActions({
     open: (planId, workoutId) => {
       opener.cancel();
+      custom.close();
       note.sheetOpen(workoutId);
       workout.open(planId, workoutId);
     },
@@ -204,13 +246,15 @@ export function startCalendar(
       workout.open(planId, planWorkoutId);
     },
     openChange: (planId, planWorkoutId) => void change.open(planId, planWorkoutId),
+    openCustom: (eventId) => custom.open(eventId),
   });
-  const clearFor = (keep: "details" | null): boolean => {
-    opener.cancel();
+  const clearSheets = (keep: "details" | null = null): boolean => {
     note.sheetOpen(null);
     workout.close();
+    custom.close();
     const state = store.getState();
     if (
+      customRemoving(state.calendarCustomWorkout) ||
       state.calendarChange.kind === "working" ||
       state.calendarMove.kind === "moving" ||
       detailsEnding(state.calendarDetails)
@@ -221,6 +265,10 @@ export function startCalendar(
     change.close();
     move.cancel();
     return true;
+  };
+  const clearFor = (keep: "details" | null): boolean => {
+    opener.cancel();
+    return clearSheets(keep);
   };
   store.getState().bindCalendarSettingsActions({
     load: () => void settings.load(),
@@ -300,5 +348,6 @@ export function startCalendar(
     store.getState().bindCalendarDetailsActions(null);
     store.getState().bindCalendarWorkoutActions(null);
     store.getState().bindCalendarWorkoutNoteActions(null);
+    store.getState().bindCalendarCustomWorkoutActions(null);
   };
 }
