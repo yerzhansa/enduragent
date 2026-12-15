@@ -68,7 +68,7 @@ A new athlete opens Desktop. The first AI choice is **Continue with Google (Free
 3. **Given** the athlete clicked the button, **When** Google sign-in finishes, **Then** Desktop shows Free Coach as connected. The key stays on this computer only (FR-020).
 4. **Given** a message waits because no AI was connected, **When** Free Coach connects, **Then** the message goes to OpenRouter by itself (B1).
 5. **Given** Free Coach is connected, **When** the Coach replies, **Then** no request with chat text or training data goes to `credits.enduragent.icu` (D-005).
-6. **Given** the athlete closes the browser or presses Cancel, **When** the sign-in stops, **Then** the AI choice shows again with no error. The athlete can pick any lane.
+6. **Given** the athlete presses Cancel in Desktop, **When** the sign-in stops, **Then** the AI choice shows again with no error. The athlete can pick any lane. A timeout or a Google cancel shows the "not finished" line (FR-015).
 
 ---
 
@@ -221,7 +221,7 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **Balance read fails** (network or OpenRouter down): Settings shows the last known balance with a "not updated" hint. No low or out-of-credits notice starts or ends because of a failed read.
 - **Balance read and a reply at the same moment:** the lower of the two balances wins until the next read. The reply's balance is the last balance minus the reply cost that OpenRouter reports.
 - **Key refused with `401`:** Desktop treats it as "Signed in on another device" (B2). The message waits, and the notice offers **Sign in again**. Desktop cannot tell a rotation from an erase on another computer, so it uses one notice for both.
-- **`403` from OpenRouter:** a `403` for the key's own spend limit means out of credits (FR-043). Any other `403`, such as a guardrail block, is a normal failed reply with **Retry**. It never shows "Signed in on another device".
+- **`403` from OpenRouter:** a `403` for the key's own spend limit means out of credits (FR-043). Any other `403`, such as a guardrail block, is a model failure (FR-024). It never shows "Signed in on another device".
 - **Daily spend limit:** Free Coach turns count toward the existing daily spend limit, as other paid lanes do.
 - **Telegram bot run by Desktop:** it uses Free Coach when Free Coach is the selected AI, with the same balance. Its replies start a balance read, like Chat replies. Telegram has no notice place. Out of credits, the bot answers "Your free credits are used up. Open Enduragent on your computer to choose another AI." When the key moved, it answers "Free Coach is signed in on another device. Open Enduragent on your computer to sign in again."
 - **Credential store reset** (the existing repair of the encrypted store): the Free Coach key is lost like every other key. Free Coach shows as signed out, and the account and its credits stay on the server.
@@ -242,16 +242,16 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **FR-005**: An athlete who already has a working AI MUST NOT see a new first-run choice after the update.
 - **FR-006**: The subtitle number MUST come from the catalog's `starterCredits` when Desktop read it. Otherwise it is 50 (D-001).
 - **FR-007**: When the catalog says `freeGrants: "paused"`, the Free Coach subtitle MUST say "Free credits are paused this month" (B4). The button stays first and still signs in, because an account that already has credits keeps them.
-- **FR-008**: Desktop MUST read the catalog at most once per app launch *(Assumed)*. It reads it only while an AI choice shows, or when it starts with Free Coach as the AI. An athlete who uses another lane and never opens an AI choice causes no catalog read.
+- **FR-008**: Desktop MUST read the catalog at most once per app launch *(Assumed)*. It reads it only while an AI choice shows, or when it starts with Free Coach as the AI. FR-024 adds at most one more read for each model failure. An athlete who uses another lane and never opens an AI choice causes no catalog read.
 - **FR-010**: Free Coach sign-in MUST use Desktop's existing loopback PKCE sign-in on `127.0.0.1` with scope `openid email` (D-006). Desktop holds only the public Google client ID.
 - **FR-011**: After the browser returns, Desktop MUST send only `code`, `codeVerifier` and `redirectUri` to `POST /desktop/google-grant`. Desktop MUST NOT read, store or log the Google email, name, picture or ID token.
 - **FR-012**: On `status: "granted"` or `status: "rotated"`, Desktop MUST store the key, select Free Coach with the returned model, show `remainingCredits`, and emit `provider_connected` with `provider: "enduragent-free"`.
 - **FR-013**: On `status: "noCredits"`, Desktop MUST store no key (B3, B5). Free Coach stays the selected AI in the out-of-credits state (D-018). Chat shows the out-of-credits notice in place of the Setup card's AI choice, and Settings shows 0 credits.
 - **FR-014**: Only one Free Coach sign-in MUST run at a time.
-- **FR-015**: Cancel in Desktop, a Google `access_denied` answer, or the existing loopback sign-in timeout MUST end the sign-in with no stored key and no error notice. A sign-in that started from "Signed in on another device" or out of credits MUST go back to that state.
+- **FR-015**: Cancel in Desktop MUST end the sign-in with no stored key and no error notice. A Google `access_denied` answer or the existing loopback sign-in timeout MUST end it with no stored key and today's "not finished" line with **Try again**. A sign-in that started from "Signed in on another device" or out of credits MUST go back to that state.
 - **FR-016**: On `503 grants_paused`, Desktop MUST store no key, show the paused message, open **Or use your own AI**, and emit `free_grants_paused_shown` (B4). On any other failure, Desktop MUST show one failure line with **Try again**.
 - **FR-017**: When OpenRouter refuses the key with `401`, the message MUST wait (B2, D-007). Chat MUST show "Signed in on another device" with **Sign in again**, which runs the same Google sign-in.
-- **FR-018**: A `403` MUST NOT show "Signed in on another device". A `403` for the key's own spend limit (`limit_source: openrouter_key_limit`) MUST count as out of credits. Any other `403` MUST show as a failed reply with **Retry**.
+- **FR-018**: A `403` MUST NOT show "Signed in on another device". A `403` for the key's own spend limit (`limit_source: openrouter_key_limit`) MUST count as out of credits. Any other `403` is a model failure for FR-024.
 - **FR-019**: A balance read that gets `401` MUST move Free Coach to "Signed in on another device", with no turn sent.
 
 **Key and model on this computer**
@@ -260,14 +260,14 @@ Each rule below is *(Assumed)* unless it names a decision or a behavior.
 - **FR-021**: Each Free Coach turn MUST go to OpenRouter with the provider preferences `zdr: true`, `data_collection: "deny"` and `sort: "price"` (D-004). Turns of the OpenRouter lane MUST NOT change.
 - **FR-022**: Desktop MUST use the model that the Credits service returned at sign-in or in the latest catalog read. Desktop MUST NOT show a model picker for Free Coach (D-003).
 - **FR-023**: Free Coach MUST NOT fall back to another model or to a shared free model.
-- **FR-024**: When a Free Coach turn fails because the model is not available, Desktop MUST read the catalog again. If the model changed, the turn MUST retry once with the new model. Otherwise Chat MUST show a failed reply with **Retry** and no model picker.
+- **FR-024**: For Free Coach, a model failure is a "model not found" or "no endpoints" `404`, a data-policy `404`, or a `403` without the key-limit source. On a model failure, Desktop MUST read the catalog again, once for that failure. If the model changed, the turn MUST retry once with the new model. Otherwise Chat MUST show a failed reply with **Retry** and no model picker.
 
 **Privacy boundary**
 
 - **FR-030**: Desktop MUST send coach turns and balance reads for Free Coach only to OpenRouter (D-005).
 - **FR-031**: Desktop MUST call `credits.enduragent.icu` only for the catalog, the Google grant and the erase. These calls MUST NOT carry chat text, training data, the usage install ID or any usage event.
 - **FR-032**: Usage events about Free Coach MUST NOT carry a Google identifier, an email, a key, a key digest or a balance.
-- **FR-033**: `guides/privacy.md` MUST describe the optional Google account. It names what the Credits service stores (hashes only) and the 24-month erase record. It lists the catalog read and when it happens (FR-008). It says where the key lives and that chats go straight to OpenRouter. It MUST remove the sentence that says Enduragent has no account. Its Desktop events table MUST list the new events.
+- **FR-033**: `guides/privacy.md` MUST describe the optional Google account. It names what the Credits service stores (hashes only) and the 24-month erase record. It lists the catalog reads and when they happen (FR-008, FR-024). It says where the key lives and that chats go straight to OpenRouter. It MUST remove the sentence that says Enduragent has no account. Its Desktop events table MUST list the new events.
 - **FR-034**: A public release that offers Free Coach MUST wait for the website privacy page update (see [Release dependencies](#release-dependencies-and-human-gates)).
 
 **Balance and notices**
@@ -368,7 +368,7 @@ This section names code on purpose, because ADR-0098 names places that differ fr
 - **C-001a**: The engine has many `provider === "openrouter"` branches. `enduragent-free` MUST also take these: `usage: { include: true }`, the reply cost from OpenRouter (so the daily spend limit counts Free Coach), the context window and the attachment model data. Free Coach accepts images only when OpenRouter's model data says the model does *(Assumed)*. `enduragent-free` MUST NOT take these: fallback models, the free route, and the OpenRouter "Add credits" copy.
 - **C-002**: ADR-0098 says "Keychain profile". The auth profile file (`auth-profiles.json`) is plain JSON and MUST NOT hold the key. Add an `enduragent-free` slot to `DESKTOP_CREDENTIAL_SLOTS` in `apps/desktop/src/main/credential-vault.ts` and to its copy in the renderer. The Settings credentials list and its delete button MUST NOT show this slot. The Free Coach row (FR-056) is its only control, and a test checks this.
 - **C-003**: `readOpenRouterCreditStatus()` reads only `is_free_tier`. Free Coach needs a read of `limit_remaining`. The OpenRouter lane's credit check stays as it is.
-- **C-004**: Today `isAuthError()` treats `401` and `403` as one auth failure, and a billing failure on OpenRouter maps to the "Add credits" notice. For `enduragent-free`, `402` and a key-limit `403` map to the out-of-credits notice. Only `401` maps to "Signed in on another device". Any other `403` is a failed reply (FR-018).
+- **C-004**: Today `isAuthError()` treats `401` and `403` as one auth failure, and a billing failure on OpenRouter maps to the "Add credits" notice. For `enduragent-free`, `402` and a key-limit `403` map to the out-of-credits notice. Only `401` maps to "Signed in on another device". Any other `403` is a model failure (FR-018, FR-024).
 - **C-005**: `decideOpenRouterFreeRoute()` and the free-model card MUST never run for `enduragent-free`.
 - **C-006**: The notices go through the existing `chatNotice()` and `NoticePlace`. There is no second notice place.
 - **C-007**: The sign-in reuses `runLoopbackSignIn()` with redirect host `127.0.0.1`. Its `exchange` step calls the Credits service. Today `exchange(code, verifier)` gets no redirect URI, so the builder keeps the URI from `authorizeUrl` or adds it to `exchange`.
@@ -382,7 +382,8 @@ stateDiagram-v2
   SignedOut --> SigningIn: Continue with Google
   SigningIn --> SignedOut: cancel, timeout, failure, from SignedOut
   SigningIn --> Before: cancel, timeout, failure, from OtherDevice or OutOfCredits
-  OutOfCredits --> SigningIn: sign in again
+  OutOfCredits --> SigningIn: Continue with Google in the AI choice
+  OutOfCredits --> OtherDevice: 401 on a balance read, key stored
   SigningIn --> Paused: grants_paused
   Paused --> SigningIn: try again
   Paused --> SignedOut: use your own AI
@@ -401,10 +402,10 @@ stateDiagram-v2
   Switching --> SignedOut: new lane connected
   Switching --> Before: canceled or failed
   OtherDevice --> SigningIn: Sign in again
-  Connected --> SignedOut: sign out or switch done
-  Low --> SignedOut: sign out or switch done
-  OutOfCredits --> SignedOut: sign out or switch done
-  OtherDevice --> SignedOut: sign out or switch done
+  Connected --> SignedOut: sign out
+  Low --> SignedOut: sign out
+  OutOfCredits --> SignedOut: sign out
+  OtherDevice --> SignedOut: sign out
   Connected --> Deleting: confirm delete
   Low --> Deleting: confirm delete
   OutOfCredits --> Deleting: confirm delete
