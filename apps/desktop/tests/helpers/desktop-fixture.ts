@@ -40,6 +40,7 @@ import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/lo
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
 import { disabledTelegram } from "./disabled-telegram.js";
+import { customWorkoutsRoute } from "./fixture-custom-workouts.js";
 import { startNetworkGuard } from "./network-guard.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
@@ -426,6 +427,7 @@ export async function launchDesktopFixture(input: {
     PlanCreationOperations &
     PlanChangeRpcOperations &
     PlanCalendarRpcService = {
+    ...customWorkoutsRoute(invoke, finalFrame),
     async importFiles(request, onEvent) {
       const frames = await invoke("importFiles", request);
       for (const event of eventFrames(frames)) onEvent?.(event as OperationProgressEvent);

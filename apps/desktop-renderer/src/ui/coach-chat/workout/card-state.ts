@@ -49,6 +49,7 @@ export function notes(
   text: WorkoutText,
   view: WorkoutCardView,
   changed: boolean,
+  replacing: boolean,
 ): [Tone, string][] {
   const { say } = text;
   const { state, workouts } = view;
@@ -88,6 +89,11 @@ export function notes(
     const [tone, key] = NOT_SENT_ONE[one.delivery];
     said.push([tone, say(key)]);
   }
+  const rides = view.sameDay?.planRides ?? [];
+  if (replacing && (state.kind === "partial" || state.kind === "expired") && rides.length > 0) {
+    const name = text.list(rides.map((ride) => ride.name));
+    said.push(["plain", say("coachChat.workout.sameDay.staysInPlan", { name })]);
+  }
   if (state.kind === "expired") {
     const anyGone = workouts.some(({ delivery }) => delivery === "sent" || delivery === "unknown");
     const sentence =
@@ -109,6 +115,7 @@ export function buttons(
   view: WorkoutCardView,
   press: (press: Press) => void,
   connect: () => void,
+  replacing: boolean,
 ): CardAction[] {
   const { say } = text;
   const { state, workouts } = view;
@@ -126,8 +133,9 @@ export function buttons(
     ...on(say("coachChat.workout.dismiss"), () => press("dismiss")),
     emphasis: "secondary",
   };
-  const send =
-    one === undefined
+  const send = replacing
+    ? say("coachChat.workout.sameDay.replaceAndSend")
+    : one === undefined
       ? say("coachChat.workout.sendMany", {
           count: workouts.filter(({ delivery }) => delivery !== "sent").length,
         })

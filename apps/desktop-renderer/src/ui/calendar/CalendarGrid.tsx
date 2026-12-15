@@ -1,6 +1,5 @@
 import type {
   PlanCalendarActivity,
-  PlanCalendarKeptWorkout,
   PlanCalendarWasPlanned,
   PlanCalendarWorkout,
 } from "@enduragent/coach-contract";
@@ -26,6 +25,7 @@ import { restCards } from "../../calendar/life-happened";
 import { canDropOn } from "../../calendar/move";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { CARD, CardBody, FRAME, OPEN_TODAY, OPENS, type WorkoutLook } from "./calendar-card";
+import { ActivityCard, CustomCard, KeptCard } from "./calendar-tiles";
 import { LifeHappenedCard } from "./LifeHappenedCard";
 import { OffTodayCard, wasProps, withWas, type TodayTrigger } from "./LifeHappenedCells";
 import { raceRoleText } from "./race-text";
@@ -252,10 +252,19 @@ function WorkoutCard(props: {
   readonly preview?: boolean;
   readonly was?: PlanCalendarWasPlanned;
   readonly today?: TodayTrigger;
+  readonly replacedBy?: string;
 }): ReactElement {
   const { say } = usePhrasebook();
+  const looked = useWorkoutLook()(props.workout, props.activities, props.text);
   const shown = withWas(
-    useWorkoutLook()(props.workout, props.activities, props.text),
+    props.replacedBy === undefined
+      ? looked
+      : {
+          frame: "ghost",
+          detail: say("plan.calendar.custom.replacedBy", { name: props.replacedBy }),
+          status: null,
+          opens: false,
+        },
     props.workout,
     props.was,
     say,
@@ -287,6 +296,7 @@ function WorkoutCard(props: {
     "data-move-landed": landed ? workout.id : undefined,
     "data-outcome": workout.outcome.kind,
     "data-copy": workout.copy.kind,
+    "data-replaced-by": props.replacedBy,
     "data-highlighted": props.highlighted ? "" : undefined,
     "aria-label": beingMoved
       ? say("plan.calendar.move.beingMoved", { name: workout.name })
@@ -370,87 +380,15 @@ function MovedInCard(props: {
   );
 }
 
-function ActivityCard(props: {
-  readonly activity: PlanCalendarActivity;
-  readonly withPlan: boolean;
-  readonly reviewable: boolean;
-  readonly text: CalendarText;
-  readonly onOpen: (activityId: string) => void;
-}): ReactElement {
-  const { say } = usePhrasebook();
-  const { activity, text } = props;
-  const name = activity.name ?? say("plan.calendar.activity.untitled");
-  const parts = [
-    activity.durationS === null ? null : text.duration(activity.durationS),
-    activity.distanceM === null || activity.distanceM < 500
-      ? null
-      : text.kilometres(activity.distanceM),
-  ].filter((part): part is string => part !== null);
-  const className = cn(
-    CARD,
-    "border",
-    props.withPlan ? "border-line-2 bg-sunk" : "border-sunk bg-sunk",
-    props.reviewable && OPENS,
-  );
-  const body = (
-    <>
-      <span className="font-semibold text-ink">{name}</span>
-      {parts.length === 0 ? null : (
-        <span className="text-ink-2">{parts.join(say("plan.calendar.separator"))}</span>
-      )}
-      {props.withPlan ? (
-        <span className="text-ink-2">{say("plan.calendar.activity.extra")}</span>
-      ) : null}
-    </>
-  );
-  return props.reviewable ? (
-    <button
-      type="button"
-      className={className}
-      data-activity-id={activity.activityId}
-      aria-label={say("plan.calendar.activity.open", {
-        name,
-        day: text.weekdayDayMonth(activity.dateKey),
-      })}
-      onClick={() => props.onOpen(activity.activityId)}
-    >
-      {body}
-    </button>
-  ) : (
-    <div className={className} data-activity-id={activity.activityId}>
-      {body}
-    </div>
-  );
-}
-
-function KeptCard(props: {
-  readonly workout: PlanCalendarKeptWorkout;
-  readonly text: CalendarText;
-}): ReactElement {
-  const { say } = usePhrasebook();
-  const { workout, text } = props;
-  return (
-    <div className={cn(CARD, FRAME.sent)} data-kept-workout-id={workout.planWorkoutId}>
-      <CardBody
-        name={workout.name}
-        look={{
-          frame: "sent",
-          detail: workout.durationS === null ? null : text.duration(workout.durationS),
-          status: { tone: "muted", text: say("plan.calendar.copy.keptAsYours") },
-          opens: false,
-        }}
-      />
-    </div>
-  );
-}
-
 function DayCell(props: {
   readonly day: CalendarDay;
   readonly read: PlanCalendarRead;
   readonly highlighted: ReadonlySet<string>;
   readonly selected: string | null;
+  readonly selectedCustom: number | null;
   readonly text: CalendarText;
   readonly onOpen: (planWorkoutId: string) => void;
+  readonly onOpenCustom: (eventId: number) => void;
   readonly onOpenActivity: (activityId: string) => void;
   readonly drag: Dragging;
 }): ReactElement {
@@ -492,6 +430,7 @@ function DayCell(props: {
     day.movedIn.length === 0 &&
     day.activities.length === 0 &&
     day.kept.length === 0 &&
+    day.custom.length === 0 &&
     incoming.length === 0 &&
     !offToday &&
     rested.length === 0;
@@ -546,6 +485,9 @@ function DayCell(props: {
           onOpen={props.onOpen}
           drag={drag}
           {...wasProps(read, workout, today)}
+          {...(day.replacedBy.has(workout.id)
+            ? { replacedBy: day.replacedBy.get(workout.id) }
+            : {})}
         />
       ))}
       {incoming.map((workout) => (
@@ -568,6 +510,14 @@ function DayCell(props: {
           selected={props.selected === workout.id}
           text={text}
           onOpen={props.onOpen}
+        />
+      ))}
+      {day.custom.map((workout) => (
+        <CustomCard
+          key={`custom-${workout.eventId}`}
+          workout={workout}
+          selected={props.selectedCustom === workout.eventId}
+          onOpen={props.onOpenCustom}
         />
       ))}
       {rested.map((entry) => (
@@ -612,12 +562,13 @@ function DayCell(props: {
 
 function GridScroller(props: {
   readonly selected: string | null;
+  readonly selectedCustom: number | null;
   readonly children: ReactNode;
 }): ReactElement {
   const scroller = useRef<HTMLDivElement>(null);
   const openedFrom = useRef<"data-workout-id" | "data-moved-in">("data-workout-id");
   const [more, setMore] = useState(false);
-  const { selected } = props;
+  const { selected, selectedCustom } = props;
   useLayoutEffect(() => {
     const node = scroller.current;
     if (node === null || typeof ResizeObserver === "undefined") return;
@@ -638,6 +589,11 @@ function GridScroller(props: {
           node.querySelector(`[data-workout-id="${selected}"], [data-moved-in="${selected}"]`)
         )?.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
+      if (selectedCustom !== null && node.clientWidth !== width) {
+        node
+          .querySelector(`[data-custom-event-id="${selectedCustom}"]`)
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
       width = node.clientWidth;
       fade();
     });
@@ -649,7 +605,7 @@ function GridScroller(props: {
       node.removeEventListener("scroll", fade);
       node.removeEventListener("click", clicked, { capture: true });
     };
-  }, [selected]);
+  }, [selected, selectedCustom]);
   return (
     <div className="relative">
       <div
@@ -676,7 +632,9 @@ export function CalendarGrid(props: {
   readonly firstDay: FirstDayOfWeek;
   readonly highlighted: ReadonlySet<string>;
   readonly selected: string | null;
+  readonly selectedCustom: number | null;
   readonly onOpen: (planWorkoutId: string) => void;
+  readonly onOpenCustom: (eventId: number) => void;
   readonly onOpenActivity: (activityId: string) => void;
   readonly moving: Dragging["moving"];
   readonly onMove: (workoutId: string, toDateKey: number) => void;
@@ -702,7 +660,7 @@ export function CalendarGrid(props: {
     },
   };
   return (
-    <GridScroller selected={props.selected}>
+    <GridScroller selected={props.selected} selectedCustom={props.selectedCustom}>
       <div
         className="grid min-w-205 grid-cols-[128px_repeat(7,minmax(0,1fr))] overflow-clip rounded-card border border-line bg-surface"
         role="table"
@@ -743,8 +701,10 @@ export function CalendarGrid(props: {
                 read={props.read}
                 highlighted={props.highlighted}
                 selected={props.selected}
+                selectedCustom={props.selectedCustom}
                 text={text}
                 onOpen={props.onOpen}
+                onOpenCustom={props.onOpenCustom}
                 onOpenActivity={props.onOpenActivity}
                 drag={drag}
               />

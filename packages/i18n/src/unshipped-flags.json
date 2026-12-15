@@ -1,3 +1,13 @@
 {
-  "flags": {}
+  "flags": {
+    "calendar-custom-workouts": {
+      "prefixes": [
+        "coachChat.workout.openCalendar",
+        "coachChat.workout.sameDay",
+        "plan.calendar.custom"
+      ],
+      "epic": "epic/calendar-custom-workouts",
+      "enabled": false
+    }
+  }
 }

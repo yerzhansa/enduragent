@@ -1,11 +1,13 @@
 import type { CalendarViewState } from "./controller";
-import { rangeDates, shownWorkout } from "./grid";
+import { customDateKey, rangeDates, shownWorkout } from "./grid";
 
-export interface WorkoutOpenRequest {
-  readonly planWorkoutId: string;
-  readonly dateKey: number;
-  readonly show: "sheet" | "week";
-}
+export type WorkoutOpenRequest =
+  | {
+      readonly planWorkoutId: string;
+      readonly dateKey: number;
+      readonly show: "sheet" | "week";
+    }
+  | { readonly customName: string; readonly dateKey: number };
 
 export interface WorkoutOpener {
   request(request: WorkoutOpenRequest): void;
@@ -17,6 +19,7 @@ export function createWorkoutOpener(deps: {
   showWeekOf(dateKey: number): void;
   openCard(planId: string, planWorkoutId: string): void;
   openChange(planId: string, planWorkoutId: string): void;
+  openCustom(eventId: number): void;
 }): WorkoutOpener {
   let opening: WorkoutOpenRequest | null = null;
   return {
@@ -33,12 +36,23 @@ export function createWorkoutOpener(deps: {
       opening = null;
       if (state.kind !== "ready" || state.refresh !== "idle") return;
       const plan = state.read.plan;
-      const workout = plan?.workouts.find((entry) => entry.id === request.planWorkoutId);
+      const workout =
+        "planWorkoutId" in request
+          ? plan?.workouts.find((entry) => entry.id === request.planWorkoutId)
+          : undefined;
       const dateKey = workout?.dateKey ?? request.dateKey;
       const shown = rangeDates(state.range);
       if (dateKey < shown.startDateKey || dateKey > shown.endDateKey) {
         opening = request;
         deps.showWeekOf(dateKey);
+        return;
+      }
+      if ("customName" in request) {
+        const custom = state.custom?.kind === "read" ? state.custom.workouts : [];
+        const found = custom.find(
+          (entry) => customDateKey(entry) === dateKey && entry.facts.name === request.customName,
+        );
+        if (found !== undefined) deps.openCustom(found.eventId);
         return;
       }
       if (plan == null || workout === undefined || request.show === "week") return;

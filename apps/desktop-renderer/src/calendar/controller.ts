@@ -1,10 +1,15 @@
-import type { PlanCalendarRpcResult } from "@enduragent/coach-contract";
+import type {
+  CustomWorkout,
+  CustomWorkoutsResult,
+  PlanCalendarRpcResult,
+} from "@enduragent/coach-contract";
 import type { FirstDayOfWeek } from "./dates";
 import {
   defaultRange,
   rangeDates,
   shiftRange,
   type CalendarRange,
+  type CustomWorkoutsShown,
   type PlanCalendarRead,
 } from "./grid";
 
@@ -15,10 +20,23 @@ export type CalendarViewState =
   | {
       readonly kind: "ready";
       readonly read: PlanCalendarRead;
+      readonly custom?: CustomWorkoutsShown;
       readonly range: CalendarRange;
       readonly refresh: CalendarRefresh;
     }
   | { readonly kind: "unavailable"; readonly range: CalendarRange | null };
+
+function isoDay(dateKey: number): string {
+  const text = String(dateKey);
+  return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
+}
+
+function customShown(result: CustomWorkoutsResult): CustomWorkoutsShown {
+  if (result.status === "read") return { kind: "read", workouts: result.workouts };
+  if (result.status === "refused" && result.reason === "not-connected")
+    return { kind: "read", workouts: [] };
+  return { kind: "failed" };
+}
 
 export const CALENDAR_START: CalendarViewState = Object.freeze({ kind: "loading", range: null });
 
@@ -31,6 +49,7 @@ export interface CalendarController {
   today(): Promise<void>;
   showWeekOf(dateKey: number): Promise<void>;
   update(edit: (read: PlanCalendarRead) => PlanCalendarRead): void;
+  opened(workout: CustomWorkout): void;
 }
 
 export interface CalendarReadRequest {
@@ -41,6 +60,7 @@ export interface CalendarReadRequest {
 
 export interface CalendarControllerDeps {
   read(request: CalendarReadRequest): Promise<PlanCalendarRpcResult>;
+  readCustom(days: { readonly oldest: string; readonly newest: string }): Promise<CustomWorkoutsResult>;
   firstDayOfWeek(): FirstDayOfWeek;
   localTodayDateKey(): number;
   publish(state: CalendarViewState): void;
@@ -77,11 +97,15 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     publish(
       state.kind === "ready" ? { ...state, refresh: "refreshing" } : { kind: "loading", range },
     );
+    const dates = rangeDates(range);
+    const customRead = deps
+      .readCustom({ oldest: isoDay(dates.startDateKey), newest: isoDay(dates.endDateKey) })
+      .then(customShown, (): CustomWorkoutsShown => ({ kind: "failed" }));
     let result: PlanCalendarRpcResult;
+    let custom: CustomWorkoutsShown;
     try {
-      result = await deps.read(
-        afterSync ? { ...rangeDates(range), afterSync: true } : rangeDates(range),
-      );
+      result = await deps.read(afterSync ? { ...dates, afterSync: true } : dates);
+      custom = await customRead;
     } catch {
       if (mine === generation) failed(range);
       return;
@@ -94,6 +118,7 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     publish({
       kind: "ready",
       read: edits.reduce((read, edit) => edit(read), result),
+      custom,
       range,
       refresh: "idle",
     });
@@ -110,6 +135,13 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     update(edit) {
       edits.push(edit);
       if (state.kind === "ready") publish({ ...state, read: edit(state.read) });
+    },
+    opened(workout) {
+      if (state.kind !== "ready" || state.custom?.kind !== "read") return;
+      const workouts = state.custom.workouts.map((shown) =>
+        shown.eventId === workout.eventId ? workout : shown,
+      );
+      publish({ ...state, custom: { kind: "read", workouts } });
     },
   };
 }

@@ -14,28 +14,25 @@ import {
   calendarRows,
   currentWeek,
   intervalsChanges,
-  rangeDates,
-  type CalendarRange,
+  type CustomWorkoutsShown,
   type PlanCalendarRead,
 } from "../../calendar/grid";
-import type { MoveDialogState } from "../../calendar/move-controller";
 import type { WorkoutCardState } from "../../calendar/workout-card-controller";
 import { rendererPlatformProjection } from "../../platform-copy";
 import { useEnduragentStore } from "../../state/store";
-import type { CalendarActions } from "../../state/calendar-slice";
 import { firstApproval, replaceWaiting, weekApprovals } from "../../calendar/approval";
 import { FtpSheet } from "../activity-review/FtpSheet";
 import { ApproveSheet } from "./ApproveSheet";
 import { beingApproved, sheetView, type SheetView } from "./approve-view";
 import type { PlanCalendarWorkout } from "@enduragent/coach-contract";
-import { CalendarGrid, type CalendarMoving } from "./CalendarGrid";
+import { CalendarGrid } from "./CalendarGrid";
 import { ChangeSheet } from "./ChangeSheet";
 import { CleanupBanner } from "./CleanupBanner";
-import { MoveDialog } from "./MoveDialog";
 import { NoPlanText } from "./NoPlanText";
 import { PlanDetailsSheet } from "./PlanDetailsSheet";
-import { dropDayFrom, firstDropDay, movePreview } from "../../calendar/move";
+import { firstDropDay, movePreview } from "../../calendar/move";
 import { detailsEnding } from "../../calendar/details-controller";
+import { customRemoving } from "../../calendar/custom-workout-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
 import { KeepingEasyBanner } from "./KeepingEasyBanner";
 import { SeasonStrip } from "./SeasonStrip";
@@ -48,6 +45,8 @@ import {
   type DockedSheet,
 } from "./sheet-frame";
 import { WorkoutSheet } from "./WorkoutSheet";
+import { CustomWorkoutSheet } from "./CustomWorkoutSheet";
+import { MoveLayer, movingView, useLandingMove, useMovePaging } from "./move-layer";
 import { useCalendarText } from "./calendar-text";
 
 function useSubtitle(read: PlanCalendarRead | null): string | undefined {
@@ -222,137 +221,63 @@ function DetailsLayer(props: { readonly read: PlanCalendarRead }): ReactElement 
   );
 }
 
-interface MovePaging {
-  takePaged(): boolean;
-  retry(): boolean;
-  athleteNavigates(): void;
+function customList(custom: CustomWorkoutsShown | undefined) {
+  return custom?.kind === "read" ? custom.workouts : [];
 }
 
-function useMovePaging(
-  range: CalendarRange | null,
-  move: MoveDialogState,
-  calendar: CalendarActions | null,
-): MovePaging {
-  const paged = useRef(false);
-  const handled = useRef<number | null>(null);
-  const pending = useRef<number | null>(null);
-  const shown = useRef(range);
-  const target = move.kind === "closed" ? null : move.toDateKey;
-  useEffect(() => {
-    const moved = shown.current !== range;
-    shown.current = range;
-    if (target === null || range === null) {
-      paged.current = false;
-      handled.current = null;
-      pending.current = null;
-      return;
-    }
-    const landed = moved && pending.current !== null && inRange(range, pending.current);
-    if (moved) pending.current = null;
-    if (handled.current === target && !landed) return;
-    handled.current = target;
-    if (inRange(range, target)) return;
-    paged.current = true;
-    pending.current = target;
-    calendar?.showWeekOf(target);
-  }, [target, range, calendar]);
-  return {
-    takePaged() {
-      const was = paged.current;
-      paged.current = false;
-      return was;
-    },
-    retry() {
-      if (pending.current === null || target === null) return false;
-      pending.current = target;
-      calendar?.showWeekOf(target);
-      return true;
-    },
-    athleteNavigates() {
-      pending.current = null;
-    },
-  };
-}
-
-function MoveLayer(props: {
-  readonly read: PlanCalendarRead;
-  readonly takePaged: () => boolean;
-  readonly onPageBack: (workoutId: string, dateKey: number) => void;
-}): ReactElement | null {
-  const state = useEnduragentStore((store) => store.calendarMove);
-  const actions = useEnduragentStore((store) => store.calendarMoveActions);
-  const preview =
-    state.kind === "closed"
-      ? null
-      : movePreview(props.read, state.workoutId, state.toDateKey, state.swap);
-  useEffect(() => {
-    if (state.kind !== "closed" && state.kind !== "moving" && preview === null) actions?.cancel();
-  }, [state.kind, preview, actions]);
-  if (state.kind === "closed" || preview === null) return null;
+function CustomFailed(props: { readonly onRetry: () => void }): ReactElement {
+  const { say } = usePhrasebook();
   return (
-    <MoveDialog
-      state={state}
-      preview={preview}
-      revision={props.read}
-      earlier={dropDayFrom(props.read, preview.workout, state.toDateKey, -1)}
-      later={dropDayFrom(props.read, preview.workout, state.toDateKey, 1)}
-      onDay={(toDateKey) =>
-        actions?.request(
-          state.planId,
-          state.workoutId,
-          toDateKey,
-          movePreview(props.read, state.workoutId, toDateKey, true)?.canSwap === true,
-        )
+    <div
+      className="flex flex-wrap items-center gap-2.5 text-sm text-ink-2"
+      role="status"
+      data-custom-failed=""
+    >
+      <span>{say("plan.calendar.custom.loadFailed")}</span>
+      <Button type="button" variant="outline" size="sm" onClick={props.onRetry}>
+        {say("plan.calendar.retry")}
+      </Button>
+    </div>
+  );
+}
+
+function CustomLayer(props: {
+  readonly read: PlanCalendarRead;
+  readonly custom: CustomWorkoutsShown | undefined;
+}): ReactElement | null {
+  const state = useEnduragentStore((store) => store.calendarCustomWorkout);
+  const actions = useEnduragentStore((store) => store.calendarCustomWorkoutActions);
+  const open = state.kind === "open" ? state : null;
+  const workout =
+    open === null
+      ? undefined
+      : customList(props.custom).find((entry) => entry.eventId === open.eventId);
+  const gone = open !== null && workout === undefined && open.remove.kind !== "removing";
+  useEffect(() => {
+    if (gone) actions?.close();
+  }, [gone, actions]);
+  if (open === null || workout === undefined) return null;
+  return (
+    <CustomWorkoutSheet
+      key={workout.eventId}
+      workout={workout}
+      state={open}
+      todayDateKey={props.read.todayDateKey}
+      actions={
+        actions === null
+          ? null
+          : {
+              ...actions,
+              close: () => {
+                actions.close();
+                document
+                  .querySelector<HTMLElement>(`[data-custom-event-id="${workout.eventId}"]`)
+                  ?.focus();
+              },
+            }
       }
-      onSwap={(swap) => actions?.setSwap(swap)}
-      onMove={() => actions?.confirm(preview.canSwap)}
-      onCancel={() => {
-        if (state.kind === "moving") return;
-        const pageBack = props.takePaged();
-        actions?.cancel();
-        if (pageBack) props.onPageBack(preview.workout.id, preview.workout.dateKey);
-      }}
     />
   );
-}
-
-function inRange(range: CalendarRange, dateKey: number): boolean {
-  const { startDateKey, endDateKey } = rangeDates(range);
-  return dateKey >= startDateKey && dateKey <= endDateKey;
-}
-
-function movingView(read: PlanCalendarRead, move: MoveDialogState): CalendarMoving | null {
-  if (move.kind === "closed") return null;
-  const preview = movePreview(read, move.workoutId, move.toDateKey, move.swap);
-  return {
-    workoutId: move.workoutId,
-    toDateKey: move.toDateKey,
-    fromDateKey: preview?.workout.dateKey ?? move.toDateKey,
-    swapIds:
-      preview !== null && move.swap && preview.canSwap
-        ? preview.clash.map((workout) => workout.id)
-        : [],
-    landed: false,
-  };
-}
-
-function useLandingMove(
-  read: PlanCalendarRead | null,
-  move: MoveDialogState,
-): CalendarMoving | null {
-  const saving = useRef<{ readonly read: PlanCalendarRead; readonly view: CalendarMoving } | null>(
-    null,
-  );
-  useEffect(() => {
-    if (move.kind === "moving" && read !== null) {
-      const view = movingView(read, move);
-      saving.current = view === null ? null : { read, view: { ...view, landed: true } };
-      return;
-    }
-    if (move.kind !== "closed" || saving.current?.read !== read) saving.current = null;
-  });
-  const landing = saving.current;
-  return move.kind === "closed" && landing !== null && landing.read === read ? landing.view : null;
 }
 
 function FtpLayer(): ReactElement {
@@ -477,12 +402,12 @@ function WeekReady(props: {
   );
 }
 
-const SHEET: Readonly<Record<DockedSheet, string>> = {
-  approve: "[data-approve-sheet]",
-  workout: "[data-workout-sheet]",
-  change: "[data-change-sheet]",
-  details: "[data-plan-details]",
-  ftp: "[data-ftp-sheet]",
+const SHEET: Readonly<Record<DockedSheet, readonly string[]>> = {
+  approve: ["[data-approve-sheet]"],
+  workout: ["[data-workout-sheet]", "[data-custom-workout-sheet]"],
+  change: ["[data-change-sheet]"],
+  details: ["[data-plan-details]"],
+  ftp: ["[data-ftp-sheet]"],
 };
 
 const DOCK_STEPS = Object.values(DOCK_BREAKPOINT);
@@ -516,7 +441,8 @@ function usePausedStepper(
   useLayoutEffect(() => {
     if (!paused || docked === null) return;
     if (stepper.current?.contains(document.activeElement) !== true) return;
-    page.current?.querySelector<HTMLElement>(`${SHEET[docked]} h2[tabindex="-1"]`)?.focus();
+    const heading = SHEET[docked].map((sheet) => `${sheet} h2[tabindex="-1"]`).join(", ");
+    page.current?.querySelector<HTMLElement>(heading)?.focus();
   }, [page, docked, paused]);
   return stepper;
 }
@@ -536,12 +462,15 @@ export function CalendarView(): ReactElement {
   const workoutCard = useEnduragentStore((store) => store.calendarWorkout);
   const workoutActions = useEnduragentStore((store) => store.calendarWorkoutActions);
   const ftpOpen = useEnduragentStore((store) => store.ftpPanel.open);
+  const customSheet = useEnduragentStore((store) => store.calendarCustomWorkout);
+  const customActions = useEnduragentStore((store) => store.calendarCustomWorkoutActions);
   const read = state.kind === "ready" ? state.read : null;
   const sheetsClosed =
     change.kind === "closed" &&
     move.kind === "closed" &&
     details.kind === "closed" &&
-    workoutCard.kind === "closed";
+    workoutCard.kind === "closed" &&
+    customSheet.kind === "closed";
   const returnFocus = useReturnFocus(
     read,
     !sheetsClosed || approval.kind !== "closed",
@@ -549,9 +478,14 @@ export function CalendarView(): ReactElement {
   );
   const landing = useLandingMove(read, move);
   const paging = useMovePaging(state.kind === "ready" ? state.range : null, move, actions);
-  const locked = change.kind === "working" || detailsEnding(details) || move.kind === "moving";
+  const locked =
+    change.kind === "working" ||
+    detailsEnding(details) ||
+    move.kind === "moving" ||
+    customRemoving(customSheet);
   const clearSheets = (keep: "card" | "move" | "change" | "details" | "approve"): boolean => {
     if (locked) return false;
+    customActions?.close();
     if (keep !== "card") workoutActions?.close();
     if (keep !== "move") moveActions?.cancel();
     if (keep !== "change") changeActions?.close();
@@ -569,6 +503,7 @@ export function CalendarView(): ReactElement {
   const docked = dockedSheet({
     approve: approveView !== null,
     workout: shownWorkout !== null,
+    custom: customSheet.kind === "open",
     ftp: ftpOpen,
     change: read !== null && change.kind !== "closed",
     details: read !== null && details.kind !== "closed",
@@ -689,12 +624,17 @@ export function CalendarView(): ReactElement {
                 }}
               />
             )}
+            {state.custom?.kind === "failed" ? (
+              <CustomFailed onRetry={() => actions?.refresh()} />
+            ) : null}
             <CalendarGrid
               read={state.read}
-              rows={calendarRows(state.read, state.range)}
+              rows={calendarRows(state.read, state.range, customList(state.custom))}
               firstDay={firstDay}
               highlighted={beingApproved(state.read, approval)}
               selected={workoutCard.kind === "open" ? workoutCard.workoutId : changeWorkoutId}
+              selectedCustom={customSheet.kind === "open" ? customSheet.eventId : null}
+              onOpenCustom={(eventId) => customActions?.open(eventId)}
               onOpen={(planWorkoutId) => {
                 const planId = state.read.plan?.planId;
                 const opened = state.read.plan?.workouts.find(
@@ -751,6 +691,9 @@ export function CalendarView(): ReactElement {
             actions?.showWeekOf(dateKey);
           }}
         />
+      ) : null}
+      {state.kind === "ready" ? (
+        <CustomLayer read={state.read} custom={state.custom} />
       ) : null}
       {state.kind === "ready" ? <DetailsLayer read={state.read} /> : null}
       {state.kind === "ready" ? <ChangeLayer read={state.read} /> : null}

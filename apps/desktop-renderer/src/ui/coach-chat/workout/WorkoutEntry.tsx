@@ -5,6 +5,7 @@ import {
 } from "@enduragent/coach-contract";
 import type { CatalogKey } from "@enduragent/i18n";
 import type { ReactElement } from "react";
+import { useEnduragentStore } from "../../../state/store";
 import { useCalendarText } from "../../calendar/calendar-text";
 import type { ReceiptTone } from "../../kit-next/timeline";
 import { CardLine } from "../cards/CardShell";
@@ -81,11 +82,35 @@ function useLines(workouts: readonly Decision[]): [ReceiptTone, string][] {
   return lines;
 }
 
+function OpenCalendar(props: { readonly workout: Decision }): ReactElement {
+  const { say } = useWorkoutText();
+  const actions = useEnduragentStore((store) => store.calendarCustomWorkoutActions);
+  const { date, name } = props.workout;
+  return (
+    <button
+      type="button"
+      className="cursor-pointer border-0 bg-transparent p-0 text-sm text-brand underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      data-open-calendar={date}
+      onClick={() => actions?.showInCalendar(date, name)}
+    >
+      {say("coachChat.workout.openCalendar")}
+    </button>
+  );
+}
+
 function Lines(props: { readonly workouts: readonly Decision[] }): ReactElement {
+  const shown = props.workouts.find(
+    (workout) => workout.sent === true && workout.change !== "delete",
+  );
   return (
     <div className="grid gap-1">
-      {useLines(props.workouts).map(([tone, line]) => (
-        <CardLine key={line} card="workout" tone={tone}>
+      {useLines(props.workouts).map(([tone, line], index) => (
+        <CardLine
+          key={line}
+          card="workout"
+          tone={tone}
+          action={index === 0 && shown !== undefined ? <OpenCalendar workout={shown} /> : null}
+        >
           {line}
         </CardLine>
       ))}
