@@ -183,6 +183,13 @@ describe("streams landed again after the activity start moved upstream", () => {
       expect((await land(after)).landed).toBe(false);
       expect(await dumpStore(store)).toBe(settled);
       expect(await revisionCount(legacy.sourceRecordId)).toBe(2);
+      expect((await pinCurrent(after)).revisionId).toBe(newPin.revisionId);
+
+      expect((await land(before)).landed).toBe(true);
+      expect((await pinCurrent(before)).revisionId).toBe(legacy.sourceRecordId);
+      expect((await land(after)).landed).toBe(true);
+      expect((await pinCurrent(after)).revisionId).toBe(newPin.revisionId);
+      expect(await revisionCount(legacy.sourceRecordId)).toBe(2);
     },
   );
 
