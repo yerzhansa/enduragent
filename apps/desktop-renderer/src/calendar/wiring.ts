@@ -206,8 +206,8 @@ export function startCalendar(
       opener.request({
         customName: name,
         dateKey: Number(date.replaceAll("-", "")),
+        show: clearSheets() ? "sheet" : "week",
       });
-      clearSheets();
       if (store.getState().activeView === "calendar") void controller.refresh();
       else store.getState().setActiveView("calendar");
     },

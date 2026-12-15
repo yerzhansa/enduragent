@@ -113,7 +113,7 @@ function connected(
   const asked: CustomWorkoutsParams[] = [];
   const removed = new Set<number>();
   const shown = () => workouts().filter(({ eventId }) => !removed.has(eventId));
-  const answers = new Map<string, CustomWorkoutsResult>();
+  const answers = new Map<string, CustomWorkoutsResult | Promise<CustomWorkoutsResult>>();
   const call = vi.fn(async (method: string, params: Record<string, unknown>) => {
     if (method === "custom_workouts") {
       const request = params as CustomWorkoutsParams;
@@ -121,7 +121,7 @@ function connected(
       if (request.action === "read")
         return readCustom === undefined ? { status: "read", workouts: shown() } : readCustom();
       const answer = answers.get(request.action);
-      if (answer !== undefined) return answer;
+      if (answer !== undefined) return await answer;
       if (request.action === "open") {
         const found = shown().find(({ eventId }) => eventId === request.eventId);
         return found === undefined
@@ -358,6 +358,47 @@ describe("FR-044: Open Calendar on the Sent line", () => {
       await settled();
       const sheet = screen.getByRole("dialog", { name: fiftyMinutes.name });
       expect(document.activeElement).toBe(within(sheet).getByRole("heading", { level: 2 }));
+      test.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("FR-044: Open Calendar on the Sent line while a Remove runs", () => {
+  it("keeps the Removing sheet and its failure, and shows only the week", async () => {
+    vi.useFakeTimers({ now: new Date("1998-01-14T12:00:00"), toFake: ["Date"] });
+    try {
+      const user = userEvent.setup();
+      const test = connected(() => [custom(), groupRide]);
+      let fail = (_: CustomWorkoutsResult) => undefined as void;
+      test.answers.set("remove", new Promise((resolve) => (fail = resolve)));
+      render(<CalendarView />);
+      await openCalendar();
+      await user.click(document.querySelector(`[data-custom-event-id="${EVENT}"]`) as HTMLElement);
+      const sheet = screen.getByRole("dialog");
+      await user.click(within(sheet).getByRole("button", { name: "Remove…" }));
+      await user.click(within(sheet).getByRole("button", { name: "Remove" }));
+      await settled();
+
+      act(() => state().setActiveView("chat"));
+      act(() =>
+        state().calendarCustomWorkoutActions?.showInCalendar(
+          groupRide.facts.date,
+          groupRide.facts.name,
+        ),
+      );
+      await settled();
+      await settled();
+      const shown = state().calendarCustomWorkout;
+      expect(shown).toMatchObject({ kind: "open", eventId: EVENT, remove: { kind: "removing" } });
+      expect(test.actions("open").map(({ eventId }) => eventId)).toEqual([EVENT]);
+
+      act(() => fail({ status: "refused", reason: "unreachable" }));
+      await settled();
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        "Couldn’t remove it from intervals.icu. Try again.",
+      );
       test.dispose();
     } finally {
       vi.useRealTimers();

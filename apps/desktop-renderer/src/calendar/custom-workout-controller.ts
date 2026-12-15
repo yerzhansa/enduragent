@@ -96,7 +96,7 @@ export function createCustomWorkoutController(deps: {
 
   return {
     open(eventId) {
-      if (current(eventId) !== null) return;
+      if (current(eventId) !== null || customRemoving(state)) return;
       publish({
         kind: "open",
         eventId,
