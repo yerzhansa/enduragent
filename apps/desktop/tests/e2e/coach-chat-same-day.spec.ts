@@ -211,6 +211,10 @@ test("FR-041: Open Calendar for a workout on another week keeps a running Remove
   await expect(log).toContainText(`Sent ${THREE_BY_TEN} (`);
   await log.getByRole("button", { name: "Open Calendar" }).last().click();
   await expect(page.locator("[data-custom-event-id]", { hasText: THREE_BY_TEN })).toBeVisible();
+  await expect(
+    page.locator("[data-custom-event-id]", { hasText: THREE_BY_TEN }),
+    "the requested workout's tile is marked",
+  ).toHaveAttribute("data-highlighted", "");
   await expect(page.locator(`[data-workout-id="${ride.id}"]`)).toHaveCount(0);
   await expect(sheet.locator("[data-custom-remove]")).toHaveAttribute(
     "data-custom-remove",

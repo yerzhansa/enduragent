@@ -1971,7 +1971,6 @@
         "changedLead": "Gewijzigd in intervals.icu.",
         "changedNow": "Hij duurt nu {{duration}}.",
         "customBadge": "Eigen",
-        "goToDay": "Ga naar {{date}}",
         "keep": "{{duration}} houden",
         "keepFailed": "Kon deze versie niet houden, dus er is niets veranderd.",
         "keeping": "Bezig met opslaan…",
@@ -1990,6 +1989,7 @@
         "restored": "Hersteld naar {{duration}} op intervals.icu.",
         "restoreFailed": "Kon intervals.icu niet bereiken, dus er is niets veranderd.",
         "restoring": "Bezig met herstellen…",
+        "showWeekOf": "Toon de week van {{date}}",
         "weekTotal": "Eigen {{duration}}"
       }
     },

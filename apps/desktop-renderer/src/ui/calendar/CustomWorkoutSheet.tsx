@@ -268,7 +268,7 @@ export function CustomWorkoutSheet(props: {
           {props.offWeek ? (
             <button
               type="button"
-              aria-label={say("plan.calendar.custom.goToDay", { date })}
+              aria-label={say("plan.calendar.custom.showWeekOf", { date })}
               className="m-0 cursor-pointer border-0 bg-transparent p-0 font-sans text-xs text-brand underline underline-offset-2"
               onClick={() => {
                 props.onGoToDay(dateKey);

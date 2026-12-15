@@ -1971,7 +1971,6 @@
         "changedLead": "Ændret i intervals.icu.",
         "changedNow": "Den varer nu {{duration}}.",
         "customBadge": "Egen",
-        "goToDay": "Gå til {{date}}",
         "keep": "Behold {{duration}}",
         "keepFailed": "Kunne ikke beholde denne version, så intet blev ændret.",
         "keeping": "Beholder…",
@@ -1990,6 +1989,7 @@
         "restored": "Gendannet til {{duration}} på intervals.icu.",
         "restoreFailed": "Kunne ikke nå intervals.icu, så intet blev ændret.",
         "restoring": "Gendanner…",
+        "showWeekOf": "Vis ugen med {{date}}",
         "weekTotal": "Egen {{duration}}"
       }
     },

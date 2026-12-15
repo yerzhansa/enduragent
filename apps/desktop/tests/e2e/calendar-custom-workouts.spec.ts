@@ -278,10 +278,36 @@ test.describe("custom workouts in Calendar", () => {
         await expect(next).toBeFocused();
         await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeEnabled();
         await snap(run.scenario, `custom-restore-${outcome}-away`);
-        await sheet.getByRole("button", { name: "Go to Wed 7 Jan" }).click();
+        await sheet.getByRole("button", { name: "Show the week of Wed 7 Jan" }).click();
         await expect(tile(page, restore)).toBeVisible();
-        await expect(sheet.getByRole("button", { name: "Go to Wed 7 Jan" })).toHaveCount(0);
+        await expect(sheet.getByRole("button", { name: "Show the week of Wed 7 Jan" })).toHaveCount(
+          0,
+        );
         await expect(sheet.getByRole("heading", { name: INTERVALS })).toBeFocused();
+        for (let week = 0; week < 8 && (await tile(page, far).count()) === 0; week += 1) {
+          await next.click();
+          await expect(page.locator("[data-calendar-state=ready]")).toBeVisible();
+        }
+        await sheet.getByRole("button", { name: "Close", exact: true }).focus();
+        await page.keyboard.press("Enter");
+        const grid = page.locator("[data-calendar-grid]");
+        await expect(grid).toBeFocused();
+        const ring = await grid.evaluate((element) => {
+          const style = getComputedStyle(element);
+          const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+          const probe = document.createElement("span");
+          probe.style.color = ink;
+          document.body.append(probe);
+          const inkColor = getComputedStyle(probe).color;
+          probe.remove();
+          return {
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            style: style.outlineStyle,
+            ink: style.outlineColor === inkColor,
+          };
+        });
+        expect(ring).toEqual({ width: "2px", offset: "-2px", style: "solid", ink: true });
       } finally {
         await close(run.scenario);
       }

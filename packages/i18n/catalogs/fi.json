@@ -1971,7 +1971,6 @@
         "changedLead": "Muutettu intervals.icu-palvelussa.",
         "changedNow": "Nyt se kestää {{duration}}.",
         "customBadge": "Oma",
-        "goToDay": "Siirry päivään {{date}}",
         "keep": "Pidä {{duration}}",
         "keepFailed": "Tätä versiota ei voitu pitää, joten mikään ei muuttunut.",
         "keeping": "Pidetään…",
@@ -1990,6 +1989,7 @@
         "restored": "Palautettiin {{duration}} intervals.icu-palvelussa.",
         "restoreFailed": "intervals.icu-palveluun ei saatu yhteyttä, joten mikään ei muuttunut.",
         "restoring": "Palautetaan…",
+        "showWeekOf": "Näytä viikko, jolla on {{date}}",
         "weekTotal": "Oma {{duration}}"
       }
     },

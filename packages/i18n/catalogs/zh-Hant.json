@@ -1919,7 +1919,6 @@
         "changedLead": "已在 intervals.icu 中變更。",
         "changedNow": "現在時長為 {{duration}}。",
         "customBadge": "自訂",
-        "goToDay": "跳至 {{date}}",
         "keep": "保留 {{duration}}",
         "keepFailed": "無法保留此版本，因此沒有任何變更。",
         "keeping": "正在保留…",
@@ -1938,6 +1937,7 @@
         "restored": "已在 intervals.icu 上還原為 {{duration}}。",
         "restoreFailed": "無法連線到 intervals.icu，因此沒有任何變更。",
         "restoring": "正在還原…",
+        "showWeekOf": "顯示 {{date}} 所在的一週",
         "weekTotal": "自訂 {{duration}}"
       }
     },

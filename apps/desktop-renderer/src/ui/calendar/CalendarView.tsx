@@ -22,6 +22,7 @@ import {
 } from "../../calendar/grid";
 import type { WorkoutCardState } from "../../calendar/workout-card-controller";
 import { rendererPlatformProjection } from "../../platform-copy";
+import type { CustomTileMark } from "../../state/calendar-custom-workout-slice";
 import { useEnduragentStore } from "../../state/store";
 import { firstApproval, replaceWaiting, weekApprovals } from "../../calendar/approval";
 import { FtpSheet } from "../activity-review/FtpSheet";
@@ -242,6 +243,17 @@ function CustomFailed(props: { readonly onRetry: () => void }): ReactElement {
       </Button>
     </div>
   );
+}
+
+function markedEventId(
+  custom: CustomWorkoutsShown | undefined,
+  mark: CustomTileMark | null,
+): number | null {
+  if (mark === null) return null;
+  const found = customList(custom).find(
+    (workout) => customDateKey(workout) === mark.dateKey && workout.facts.name === mark.name,
+  );
+  return found?.eventId ?? null;
 }
 
 function offWeek(range: CalendarRange, workout: CustomWorkout): boolean {
@@ -488,6 +500,7 @@ export function CalendarView(): ReactElement {
   const ftpOpen = useEnduragentStore((store) => store.ftpPanel.open);
   const customSheet = useEnduragentStore((store) => store.calendarCustomWorkout);
   const customActions = useEnduragentStore((store) => store.calendarCustomWorkoutActions);
+  const customMark = useEnduragentStore((store) => store.calendarCustomMark);
   const read = state.kind === "ready" ? state.read : null;
   const sheetsClosed =
     change.kind === "closed" &&
@@ -658,6 +671,7 @@ export function CalendarView(): ReactElement {
               highlighted={beingApproved(state.read, approval)}
               selected={workoutCard.kind === "open" ? workoutCard.workoutId : changeWorkoutId}
               selectedCustom={customSheet.kind === "open" ? customSheet.eventId : null}
+              markedCustom={markedEventId(state.custom, customMark)}
               onOpenCustom={(eventId) => customActions?.open(eventId)}
               onOpen={(planWorkoutId) => {
                 const planId = state.read.plan?.planId;

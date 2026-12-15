@@ -24,6 +24,19 @@ function chatSending(state: ReturnType<typeof useEnduragentStore.getState>): boo
   return state.coachChat.state?.workout?.state.kind === "sending";
 }
 
+function sheetOpened(
+  state: ReturnType<typeof useEnduragentStore.getState>,
+  previous: ReturnType<typeof useEnduragentStore.getState>,
+): boolean {
+  const custom = state.calendarCustomWorkout;
+  const before = previous.calendarCustomWorkout;
+  if (custom.kind === "open" && (before.kind !== "open" || before.eventId !== custom.eventId))
+    return true;
+  return (["calendarWorkout", "calendarDetails", "calendarChange", "calendarMove"] as const).some(
+    (sheet) => previous[sheet].kind === "closed" && state[sheet].kind !== "closed",
+  );
+}
+
 export function startCalendar(
   store: typeof useEnduragentStore,
   clients: DesktopCoachClientProvider,
@@ -208,11 +221,11 @@ export function startCalendar(
   });
   store.getState().bindCalendarCustomWorkoutActions({
     showInCalendar: (date, name) => {
-      opener.request({
-        customName: name,
-        dateKey: Number(date.replaceAll("-", "")),
-        show: clearSheets() ? "sheet" : "week",
-      });
+      const dateKey = Number(date.replaceAll("-", ""));
+      const cleared = clearSheets();
+      const held = heldWorkout(store.getState().calendarCustomWorkout) !== undefined;
+      store.getState().setCalendarCustomMark(!cleared && held ? { name, dateKey } : null);
+      opener.request({ customName: name, dateKey, show: cleared ? "sheet" : "week" });
       if (store.getState().activeView === "calendar") void controller.refresh();
       else store.getState().setActiveView("calendar");
     },
@@ -272,6 +285,7 @@ export function startCalendar(
     move.cancel();
     return true;
   };
+  const unmark = (): void => store.getState().setCalendarCustomMark(null);
   const clearFor = (keep: "details" | null): boolean => {
     opener.cancel();
     return clearSheets(keep);
@@ -286,22 +300,27 @@ export function startCalendar(
     refreshAfterSync: () => void controller.refreshAfterSync(),
     previous: () => {
       opener.cancel();
+      unmark();
       void controller.previous();
     },
     next: () => {
       opener.cancel();
+      unmark();
       void controller.next();
     },
     today: () => {
       opener.cancel();
+      unmark();
       void controller.today();
     },
     showWeekOf: (dateKey) => {
       opener.cancel();
+      unmark();
       void controller.showWeekOf(dateKey);
     },
     openThisWeek: () => {
       clearFor(null);
+      unmark();
       if (store.getState().activeView === "calendar") void controller.today();
       else store.getState().setActiveView("calendar");
     },
@@ -326,6 +345,7 @@ export function startCalendar(
       opener.cancel();
       cleanup.pageClosed();
     }
+    if (state.calendarCustomMark !== null && sheetOpened(state, previousState)) unmark();
     if (
       state.activeView === "calendar" &&
       previousState.activeView === "calendar" &&

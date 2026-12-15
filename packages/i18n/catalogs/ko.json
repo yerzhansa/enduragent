@@ -1919,7 +1919,6 @@
         "changedLead": "intervals.icu에서 변경되었습니다.",
         "changedNow": "지금은 {{duration}}입니다.",
         "customBadge": "맞춤",
-        "goToDay": "{{date}}(으)로 이동",
         "keep": "{{duration}} 유지",
         "keepFailed": "이 버전을 유지하지 못해 아무것도 바뀌지 않았습니다.",
         "keeping": "유지하는 중…",
@@ -1938,6 +1937,7 @@
         "restored": "intervals.icu에서 {{duration}}(으)로 복원했습니다.",
         "restoreFailed": "intervals.icu에 연결할 수 없어 아무것도 바뀌지 않았습니다.",
         "restoring": "복원하는 중…",
+        "showWeekOf": "{{date}}이(가) 있는 주 보기",
         "weekTotal": "맞춤 {{duration}}"
       }
     },

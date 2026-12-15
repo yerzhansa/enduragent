@@ -1971,7 +1971,6 @@
         "changedLead": "In intervals.icu geändert.",
         "changedNow": "Es dauert jetzt {{duration}}.",
         "customBadge": "Eigenes",
-        "goToDay": "Zu {{date}} wechseln",
         "keep": "{{duration}} behalten",
         "keepFailed": "Diese Version konnte nicht behalten werden, daher hat sich nichts geändert.",
         "keeping": "Wird behalten…",
@@ -1990,6 +1989,7 @@
         "restored": "In intervals.icu auf {{duration}} zurückgesetzt.",
         "restoreFailed": "intervals.icu war nicht erreichbar, daher hat sich nichts geändert.",
         "restoring": "Wird wiederhergestellt…",
+        "showWeekOf": "Woche mit {{date}} anzeigen",
         "weekTotal": "Eigenes {{duration}}"
       }
     },

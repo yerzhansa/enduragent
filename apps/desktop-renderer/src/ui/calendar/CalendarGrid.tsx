@@ -386,6 +386,7 @@ function DayCell(props: {
   readonly highlighted: ReadonlySet<string>;
   readonly selected: string | null;
   readonly selectedCustom: number | null;
+  readonly markedCustom: number | null;
   readonly text: CalendarText;
   readonly onOpen: (planWorkoutId: string) => void;
   readonly onOpenCustom: (eventId: number) => void;
@@ -518,6 +519,7 @@ function DayCell(props: {
           key={`custom-${workout.eventId}`}
           workout={workout}
           selected={props.selectedCustom === workout.eventId}
+          marked={props.markedCustom === workout.eventId}
           onOpen={props.onOpenCustom}
         />
       ))}
@@ -634,6 +636,7 @@ export function CalendarGrid(props: {
   readonly highlighted: ReadonlySet<string>;
   readonly selected: string | null;
   readonly selectedCustom: number | null;
+  readonly markedCustom: number | null;
   readonly onOpen: (planWorkoutId: string) => void;
   readonly onOpenCustom: (eventId: number) => void;
   readonly onOpenActivity: (activityId: string) => void;
@@ -663,7 +666,7 @@ export function CalendarGrid(props: {
   return (
     <GridScroller selected={props.selected} selectedCustom={props.selectedCustom}>
       <div
-        className="grid min-w-205 grid-cols-[128px_repeat(7,minmax(0,1fr))] overflow-clip rounded-card border border-line bg-surface"
+        className="grid min-w-205 grid-cols-[128px_repeat(7,minmax(0,1fr))] overflow-clip rounded-card border border-line bg-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
         role="table"
         aria-label={say("sidebar.views.calendar")}
         tabIndex={-1}
@@ -703,6 +706,7 @@ export function CalendarGrid(props: {
                 highlighted={props.highlighted}
                 selected={props.selected}
                 selectedCustom={props.selectedCustom}
+                markedCustom={props.markedCustom}
                 text={text}
                 onOpen={props.onOpen}
                 onOpenCustom={props.onOpenCustom}

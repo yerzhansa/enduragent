@@ -2001,7 +2001,6 @@
         "changedLead": "Ändrat i intervals.icu.",
         "changedNow": "Det är nu {{duration}}.",
         "customBadge": "Eget",
-        "goToDay": "Gå till {{date}}",
         "keep": "Behåll {{duration}}",
         "keepFailed": "Kunde inte behålla den här versionen, så inget ändrades.",
         "keeping": "Behåller…",
@@ -2020,6 +2019,7 @@
         "restored": "Återställt till {{duration}} på intervals.icu.",
         "restoreFailed": "Kunde inte nå intervals.icu, så inget ändrades.",
         "restoring": "Återställer…",
+        "showWeekOf": "Visa veckan med {{date}}",
         "weekTotal": "Eget {{duration}}"
       }
     },

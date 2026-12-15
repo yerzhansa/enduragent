@@ -587,16 +587,20 @@ describe("FR-041 FR-042: a sheet action whose result lands after the Calendar mo
 
   it("off-week, the date in the caption goes back to the workout's week and focuses the heading", async () => {
     const { user, test, fail } = await removing();
-    expect(within(sheetOf()).queryByRole("button", { name: "Go to Wed 14 Jan" })).toBeNull();
+    expect(
+      within(sheetOf()).queryByRole("button", { name: "Show the week of Wed 14 Jan" }),
+    ).toBeNull();
     await nextUntilFar(user);
     fail();
     await settled();
-    const go = within(sheetOf()).getByRole("button", { name: "Go to Wed 14 Jan" });
+    const go = within(sheetOf()).getByRole("button", { name: "Show the week of Wed 14 Jan" });
     expect(go).toHaveTextContent("Wed 14 Jan");
     await user.click(go);
     await settled();
     expect(tile(EVENT)).not.toBeNull();
-    expect(within(sheetOf()).queryByRole("button", { name: "Go to Wed 14 Jan" })).toBeNull();
+    expect(
+      within(sheetOf()).queryByRole("button", { name: "Show the week of Wed 14 Jan" }),
+    ).toBeNull();
     expect(sheetOf()).toHaveTextContent("Wed 14 Jan · Today · Custom workout");
     expect(document.activeElement).toBe(within(sheetOf()).getByRole("heading", { level: 2 }));
     expect(sheetOf()).toHaveTextContent(failure);
@@ -641,6 +645,37 @@ describe("FR-041 FR-042: a sheet action whose result lands after the Calendar mo
     fail();
     await settled();
     expect(within(sheetOf()).getByRole("button", { name: "Close" })).toBeEnabled();
+    test.dispose();
+  });
+
+  it("Open Calendar for another workout while a Remove runs marks that tile until the athlete pages", async () => {
+    const { user, test, view, fail } = await removing();
+    await openFarFromChat(view);
+    const marked = () => tile(FAR)?.hasAttribute("data-highlighted") ?? false;
+    expect(marked()).toBe(true);
+    expect(tile(FAR)).toHaveClass("border-brand");
+    expect(sheetOf()).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    await settled();
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await settled();
+    expect(tile(FAR)).not.toBeNull();
+    expect(marked()).toBe(false);
+    fail();
+    await settled();
+    test.dispose();
+  });
+
+  it("the marked tile loses its mark when its sheet opens", async () => {
+    const { user, test, view, fail } = await removing();
+    await openFarFromChat(view);
+    fail();
+    await settled();
+    expect(tile(FAR)).toHaveAttribute("data-highlighted");
+    await user.click(tile(FAR) as HTMLElement);
+    await settled();
+    expect(screen.getByRole("dialog", { name: farRide.facts.name })).toBeInTheDocument();
+    expect(tile(FAR)).not.toHaveAttribute("data-highlighted");
     test.dispose();
   });
 

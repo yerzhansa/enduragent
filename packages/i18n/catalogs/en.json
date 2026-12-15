@@ -1779,7 +1779,6 @@
         "changedLead": "Changed in intervals.icu.",
         "changedNow": "It’s now {{duration}}.",
         "customBadge": "Custom",
-        "goToDay": "Go to {{date}}",
         "keep": "Keep {{duration}}",
         "keepFailed": "Couldn’t keep this version, so nothing changed.",
         "keeping": "Keeping…",
@@ -1798,6 +1797,7 @@
         "restored": "Restored to {{duration}} on intervals.icu.",
         "restoreFailed": "Couldn’t reach intervals.icu, so nothing changed.",
         "restoring": "Restoring…",
+        "showWeekOf": "Show the week of {{date}}",
         "weekTotal": "Custom {{duration}}"
       },
       "day": {
