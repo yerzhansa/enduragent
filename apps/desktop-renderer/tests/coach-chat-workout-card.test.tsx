@@ -618,7 +618,7 @@ describe("FR-014: the line of a decided workout card", () => {
 
   it("3b, 3c: one workout sent or not sent", () => {
     expect(lines(resolved("workout-sent", [{ name: "Ride", sent: true }]))).toEqual([
-      "Sent Ride (Tue 15 Dec) to intervals.icu.",
+      "Sent Ride (Tue 15 Dec) to intervals.icu. Open Calendar",
     ]);
     expect(lines(resolved("workout-canceled", [{ name: "Ride", sent: false }]))).toEqual([
       "Not sent: Ride.",
@@ -628,7 +628,7 @@ describe("FR-014: the line of a decided workout card", () => {
   it("B24: a change and a delete", () => {
     expect(
       lines(resolved("workout-sent", [{ name: "Sim", sent: true, change: "change" }])),
-    ).toEqual(["Changed Sim (Tue 15 Dec) on intervals.icu."]);
+    ).toEqual(["Changed Sim (Tue 15 Dec) on intervals.icu. Open Calendar"]);
     expect(
       lines(resolved("workout-canceled", [{ name: "Sim", sent: false, change: "delete" }])),
     ).toEqual(["Not deleted: Sim (Tue 15 Dec)."]);
@@ -641,7 +641,7 @@ describe("FR-014: the line of a decided workout card", () => {
       { name: "Easy spin", sent: false },
     ]);
     expect(lines(item)).toEqual([
-      "Sent 2 of 3 workouts to intervals.icu. Not sent: Easy spin (Thu 17 Dec).",
+      "Sent 2 of 3 workouts to intervals.icu. Not sent: Easy spin (Thu 17 Dec). Open Calendar",
     ]);
   });
 
@@ -655,14 +655,14 @@ describe("FR-014: the line of a decided workout card", () => {
       { name: "Easy spin", sent: false },
     ]);
     expect(lines(several)).toEqual([
-      "Sent 1 of 3 workouts to intervals.icu. Not sent: Easy spin (Thu 17 Dec).",
+      "Sent 1 of 3 workouts to intervals.icu. Not sent: Easy spin (Thu 17 Dec). Open Calendar",
       "No answer from intervals.icu for Hard (Wed 16 Dec); look there before you ask again.",
     ]);
   });
 
   it("3o: a workout that is in intervals.icu twice gets its own line", () => {
     expect(lines(resolved("workout-sent", [{ name: "Ride", sent: true, isTwice: true }]))).toEqual([
-      "Sent Ride (Tue 15 Dec) to intervals.icu.",
+      "Sent Ride (Tue 15 Dec) to intervals.icu. Open Calendar",
       "Ride (Tue 15 Dec) may be in intervals.icu twice; you can delete one copy there.",
     ]);
   });

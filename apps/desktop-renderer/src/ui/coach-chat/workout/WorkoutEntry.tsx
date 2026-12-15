@@ -105,13 +105,14 @@ function Lines(props: { readonly workouts: readonly Decision[] }): ReactElement 
   return (
     <div className="grid gap-1">
       {useLines(props.workouts).map(([tone, line], index) => (
-        <CardLine
-          key={line}
-          card="workout"
-          tone={tone}
-          action={index === 0 && shown !== undefined ? <OpenCalendar workout={shown} /> : null}
-        >
+        <CardLine key={line} card="workout" tone={tone}>
           {line}
+          {index === 0 && shown !== undefined ? (
+            <>
+              {" "}
+              <OpenCalendar workout={shown} />
+            </>
+          ) : null}
         </CardLine>
       ))}
     </div>

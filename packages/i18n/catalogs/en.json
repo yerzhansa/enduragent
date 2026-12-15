@@ -1438,12 +1438,14 @@
       "sameDay": {
         "addAlongside": "Add alongside",
         "addAlongsideHelp": "Both rides stay on your Calendar.",
+        "notConnectedStays": "intervals.icu isn’t connected, so {{name}} stays in your Plan.",
         "planHas": "Your Plan has {{rides}} that day.",
+        "refusedStays": "intervals.icu refused this day, so {{name}} stays in your Plan.",
         "replaceAndSend": "Replace and send",
         "replacePlanRide": "Replace {{name}}",
         "replacePlanRideHelp": "The Plan ride is marked Replaced, not deleted.",
         "ride": "{{name}} · {{duration}}",
-        "staysInPlan": "{{name}} stays in your Plan."
+        "unreachableStays": "Couldn’t reach intervals.icu, so {{name}} stays in your Plan."
       },
       "send": "Send to intervals.icu",
       "sending": "Sending to intervals.icu…",

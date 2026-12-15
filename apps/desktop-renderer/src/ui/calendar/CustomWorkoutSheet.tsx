@@ -63,7 +63,7 @@ function ChangedPanel(props: {
   const working = step.kind === "working" ? step.action : null;
   return (
     <section
-      className="flex flex-col gap-2 rounded-ctl border border-warn bg-warn/10 p-3"
+      className="flex flex-col gap-2 rounded-ctl border border-warn bg-[color-mix(in_srgb,var(--warn)_10%,var(--surface))] p-3"
       data-custom-changed=""
       aria-busy={working !== null}
     >

@@ -235,7 +235,7 @@ describe("Coach cards in the new Chat", () => {
       workouts: [{ change: "create", name: "2 × 10", date: DAY, durationS: 3000, sent: true }],
     });
     expect((await show(sent)).container.textContent).toBe(
-      "Sent 2 × 10 (Wed 14 May) to intervals.icu.Open Calendar",
+      "Sent 2 × 10 (Wed 14 May) to intervals.icu. Open Calendar",
     );
   });
 

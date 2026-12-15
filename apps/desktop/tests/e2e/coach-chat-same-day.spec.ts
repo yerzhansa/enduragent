@@ -110,3 +110,18 @@ test("FR-044: the Sent line opens the workout in Calendar", async ({ app }, test
   );
   await app.page.screenshot({ path: testInfo.outputPath("opened-from-chat.png") });
 });
+
+test("US11.3: a refused Replace says in one line that the Plan ride stays", async ({ app }) => {
+  await app.onboard();
+  const card = await cardOnTheRideDay(app.page);
+  await card.getByRole("radio", { name: /^Replace /u }).check();
+  calendar.nextWrites("refuse");
+  await card.getByRole("button", { name: "Replace and send" }).click();
+  await expect(card.locator("[data-tone]")).toHaveText([
+    `intervals.icu refused this day, so ${ride.name} stays in your Plan.`,
+  ]);
+  await openCalendar(app.page);
+  await expect(app.page.locator(`[data-workout-id="${ride.id}"]`)).not.toHaveAttribute(
+    "data-replaced-by",
+  );
+});

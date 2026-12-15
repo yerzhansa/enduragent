@@ -25,6 +25,12 @@ const NOT_SENT_ONE: Readonly<Record<Delivery, readonly [Tone, CatalogKey]>> = {
   unknown: ["neutral", "coachChat.workout.one.notSent"],
 };
 
+const STAYS_IN_PLAN: Readonly<Partial<Record<Delivery, CatalogKey>>> = {
+  refused: "coachChat.workout.sameDay.refusedStays",
+  unreachable: "coachChat.workout.sameDay.unreachableStays",
+  "not-connected": "coachChat.workout.sameDay.notConnectedStays",
+};
+
 const EXPIRED: Readonly<
   Record<Exclude<Extract<State, { kind: "expired" }>["cause"], "day-passed">, CatalogKey>
 > = {
@@ -86,13 +92,14 @@ export function notes(
     said.push(["warn", say(`coachChat.workout.${key}`)]);
   }
   if (state.kind === "partial" && one !== undefined) {
+    const rides = view.sameDay?.planRides ?? [];
+    const stays = replacing && rides.length > 0 ? STAYS_IN_PLAN[one.delivery] : undefined;
     const [tone, key] = NOT_SENT_ONE[one.delivery];
-    said.push([tone, say(key)]);
-  }
-  const rides = view.sameDay?.planRides ?? [];
-  if (replacing && (state.kind === "partial" || state.kind === "expired") && rides.length > 0) {
-    const name = text.list(rides.map((ride) => ride.name));
-    said.push(["plain", say("coachChat.workout.sameDay.staysInPlan", { name })]);
+    said.push(
+      stays === undefined
+        ? [tone, say(key)]
+        : [tone, say(stays, { name: text.list(rides.map((ride) => ride.name)) })],
+    );
   }
   if (state.kind === "expired") {
     const anyGone = workouts.some(({ delivery }) => delivery === "sent" || delivery === "unknown");
