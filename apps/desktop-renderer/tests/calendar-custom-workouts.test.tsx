@@ -13,6 +13,7 @@ import {
   createCalendarController,
   type CalendarViewState,
 } from "../src/calendar/controller";
+import { CUSTOM_SHEET_CLOSED } from "../src/calendar/custom-workout-controller";
 import { startCalendar } from "../src/calendar/wiring";
 import type { PlanLibraryActions } from "../src/state/plan-slice";
 import { useEnduragentStore } from "../src/state/store";
@@ -168,6 +169,7 @@ afterEach(() => {
       activeView: "chat",
       planLibraryActions: null,
       composerPrefill: null,
+      calendarCustomWorkout: CUSTOM_SHEET_CLOSED,
     });
   });
 });

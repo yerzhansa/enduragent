@@ -292,8 +292,11 @@ test.describe("custom workouts in Calendar", () => {
       const widthBefore = await tile(page, event).evaluate((node) => node.clientWidth);
       await tile(page, event).click();
       await expect(page.getByRole("dialog", { name: LONG_NAME })).toBeVisible();
-      const widthOpen = await tile(page, event).evaluate((node) => node.clientWidth);
-      expect(widthOpen, "the open details narrow the tiles").toBeLessThan(widthBefore);
+      await expect
+        .poll(() => tile(page, event).evaluate((node) => node.clientWidth), {
+          message: "the open details narrow the tiles",
+        })
+        .toBeLessThan(widthBefore);
       await snap(run.scenario, "custom-long-name-open");
       const outside = await page.locator("[data-calendar-grid]").evaluate((grid) =>
         [...grid.querySelectorAll("[data-custom-event-id], [data-workout-id]")].flatMap((card) => {
