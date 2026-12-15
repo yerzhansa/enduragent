@@ -7,6 +7,7 @@ import {
 } from "../../../core/tests/helpers/filled-calendar.js";
 import { createInvocationCoordinator } from "../../src/daemon/invocation-coordinator.js";
 import { createWorkoutCard, type WorkoutCard } from "../../src/desktop-chat/workout-card.js";
+import { forgetLedgers } from "../../src/custom-workouts/ledger.js";
 import { createChatSignals } from "../../src/desktop-chat/wire.js";
 import type { DesktopChatPorts } from "../../src/desktop-chat/ports.js";
 import { desktopChatPorts, NO_QUEUE } from "./desktop-chat-ports.js";
@@ -128,7 +129,10 @@ export async function desktopWorkoutCard(calendar: FilledCalendar = filledCalend
     async settled() {
       await ports.invocations.invoke({ key: "desktop-workout" }, async () => undefined);
     },
-    restart: open,
+    restart: () => {
+      forgetLedgers();
+      open();
+    },
     async entries() {
       const rows = await h.ports.timeline.readVisibleAfter({ occurredAtMs: 0, seq: 0 }, 100);
       return rows.map(({ kind, displayJson }) => {
