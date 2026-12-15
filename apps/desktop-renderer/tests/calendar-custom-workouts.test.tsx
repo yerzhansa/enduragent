@@ -110,21 +110,24 @@ function connected(
         ),
   );
   const asked: CustomWorkoutsParams[] = [];
+  const removed = new Set<number>();
+  const shown = () => workouts().filter(({ eventId }) => !removed.has(eventId));
   const answers = new Map<string, CustomWorkoutsResult>();
   const call = vi.fn(async (method: string, params: Record<string, unknown>) => {
     if (method === "custom_workouts") {
       const request = params as CustomWorkoutsParams;
       asked.push(request);
       if (request.action === "read")
-        return readCustom === undefined ? { status: "read", workouts: workouts() } : readCustom();
+        return readCustom === undefined ? { status: "read", workouts: shown() } : readCustom();
       const answer = answers.get(request.action);
       if (answer !== undefined) return answer;
       if (request.action === "open") {
-        const found = workouts().find(({ eventId }) => eventId === request.eventId);
+        const found = shown().find(({ eventId }) => eventId === request.eventId);
         return found === undefined
           ? { status: "refused", reason: "gone" }
           : { status: "opened", workout: found };
       }
+      if (request.action === "remove") removed.add(request.eventId);
       return { status: request.action === "keep" ? "kept" : `${request.action}d` };
     }
     if (params.action === "read") return read;
@@ -358,8 +361,10 @@ describe("keyboard focus in the custom workout sheet", () => {
     await user.click(within(again).getByRole("button", { name: "Remove…" }));
     await user.click(within(again).getByRole("button", { name: "Remove" }));
     await settled();
+    await settled();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(focused()).not.toBe(document.body);
+    expect(document.querySelector(`[data-custom-event-id="${EVENT}"]`)).toBeNull();
+    expect(focused()).toBe(document.querySelector('[role="cell"][data-date-key="19980114"]'));
     test.dispose();
   });
 });

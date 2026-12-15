@@ -445,6 +445,7 @@ function DayCell(props: {
         accepts && drag.over === day.dateKey && "outline-2 -outline-offset-2 outline-brand",
       )}
       data-date-key={day.dateKey}
+      tabIndex={-1}
       data-drop-target={accepts && drag.over === day.dateKey ? "" : undefined}
       role="cell"
       onDragOver={(event) => {

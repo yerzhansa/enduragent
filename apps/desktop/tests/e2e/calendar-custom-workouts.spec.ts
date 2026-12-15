@@ -268,6 +268,9 @@ test.describe("custom workouts in Calendar", () => {
       expect(run.custom.events.has(event.id)).toBe(false);
       await expect(tile(page, event)).toHaveCount(0);
       await expect(planTiles).toHaveCount(before);
+      await expect(
+        page.locator(`[role="cell"][data-date-key="${WEDNESDAY.replaceAll("-", "")}"]`),
+      ).toBeFocused();
     } finally {
       await close(run.scenario);
     }

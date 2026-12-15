@@ -14,6 +14,7 @@ import {
   calendarRows,
   currentWeek,
   intervalsChanges,
+  customDateKey,
   type CustomWorkoutsShown,
   type PlanCalendarRead,
 } from "../../calendar/grid";
@@ -260,17 +261,28 @@ function CustomLayer(props: {
   useEffect(() => {
     if (gone) actions?.close();
   }, [gone, actions]);
-  const shownId = useRef<number | null>(null);
+  const shown = useRef<{ readonly selector: string; readonly removing: boolean } | null>(null);
   const openId = open?.eventId ?? null;
+  const removing = open?.remove.kind === "removing";
+  const dayKey = workout === undefined ? null : customDateKey(workout);
   useEffect(() => {
-    const closedId = openId === null ? shownId.current : null;
-    shownId.current = openId;
-    if (closedId === null || document.activeElement !== document.body) return;
+    const closed = openId === null ? shown.current : null;
+    if (openId !== null && dayKey !== null) {
+      shown.current = {
+        selector: removing
+          ? `[role="cell"][data-date-key="${dayKey}"]`
+          : `[data-custom-event-id="${openId}"]`,
+        removing,
+      };
+    }
+    if (openId === null) shown.current = null;
+    if (closed === null) return;
+    if (!closed.removing && document.activeElement !== document.body) return;
     (
-      document.querySelector<HTMLElement>(`[data-custom-event-id="${closedId}"]`) ??
+      document.querySelector<HTMLElement>(closed.selector) ??
       document.querySelector<HTMLElement>("[data-calendar-grid]")
     )?.focus();
-  }, [openId]);
+  }, [openId, removing, dayKey]);
   if (open === null || workout === undefined) return null;
   return (
     <CustomWorkoutSheet
