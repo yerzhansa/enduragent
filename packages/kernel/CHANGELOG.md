@@ -1,5 +1,11 @@
 # @enduragent/kernel
 
+## 0.3.7
+
+### Patch Changes
+
+- 8379036: User-facing: Sync no longer stops with "Sync needs attention" after you change an activity's start time in intervals.icu.
+
 ## 0.3.6
 
 ### Patch Changes

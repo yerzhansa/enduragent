@@ -1,5 +1,12 @@
 # running-coach
 
+## 0.0.29
+
+### Patch Changes
+
+- @enduragent/core@0.4.3
+- @enduragent/sport-running@0.1.23
+
 ## 0.0.28
 
 ### Patch Changes

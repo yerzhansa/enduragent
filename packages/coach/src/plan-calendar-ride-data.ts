@@ -81,9 +81,13 @@ async function intervalsRecords(
   providerActivityId: string | null,
 ): Promise<IntervalsRecord[]> {
   const rows = await store.all(
-    `SELECT external_id, json_extract(payload_json, '$.dedup.start_utc') AS start_utc,
-  json_extract(payload_json, '$.activity.source') AS activity_source
-FROM source_record WHERE session_key=? AND source='intervals-icu' ORDER BY external_id`,
+    `SELECT sr.external_id, json_extract(r.payload_json, '$.dedup.start_utc') AS start_utc,
+  json_extract(r.payload_json, '$.activity.source') AS activity_source
+FROM source_record AS sr
+JOIN source_record_current AS c ON c.source_record_id = sr.id
+JOIN source_record_revision AS r
+  ON r.source_record_id = c.source_record_id AND r.revision_id = c.revision_id
+WHERE sr.session_key=? AND sr.source='intervals-icu' ORDER BY sr.external_id`,
     [activityId],
   );
   const records = rows.flatMap((row) =>
