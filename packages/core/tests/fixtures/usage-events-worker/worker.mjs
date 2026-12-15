@@ -95,6 +95,8 @@ const EVENTS = new Map([
   ["life_happened_applied", { surfaces: DESKTOP_ONLY, properties: { option: oneOf(LIFE_HAPPENED_OPTIONS) } }],
   ["life_happened_undone", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["keep_it_easy_decided", { surfaces: DESKTOP_ONLY, properties: { decision: oneOf(KEEP_IT_EASY_DECISIONS) } }],
+  ["calendar_custom_opened", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["calendar_custom_removed", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["free_model_offered", { properties: {} }],
   ["free_model_used", { properties: {} }],
   ["telegram_bot_connected", { surfaces: DESKTOP_ONLY, properties: {} }],
