@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { seedActivePlan, type PlanRide } from "../helpers/custom-workouts-app.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 import { realCoachAppTest } from "../helpers/real-coach-app.js";
@@ -50,6 +50,44 @@ async function openCalendar(page: Page): Promise<void> {
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(`[data-workout-id="${ride.id}"]`)).toBeVisible();
+}
+
+const THREE_BY_TEN = "3 × 10 min at 120 W";
+const REMOVE_FAILED = "Couldn’t remove it from intervals.icu. Try again.";
+
+async function sentAndRemoving(page: Page, open: (log: Locator) => Locator): Promise<Locator> {
+  const card = await cardOnTheRideDay(page);
+  await card.getByRole("button", { name: "Send to intervals.icu" }).click();
+  const log = page.getByRole("log");
+  await expect(log).toContainText(`Sent ${FOUR_BY_TEN} (`);
+  await open(log).click();
+  const sheet = page.getByRole("dialog", { name: FOUR_BY_TEN });
+  await expect(sheet).toBeVisible();
+  calendar.nextWrites("hold-then-fail");
+  await sheet.getByRole("button", { name: "Remove…" }).click();
+  await sheet.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(sheet.locator("[data-custom-remove]")).toHaveAttribute(
+    "data-custom-remove",
+    "removing",
+  );
+  await expect
+    .poll(() => calendar.writes.filter(({ method }) => method === "DELETE").length)
+    .toBe(1);
+  return sheet;
+}
+
+async function failureShown(page: Page, sheet: Locator): Promise<void> {
+  calendar.deliverHeld();
+  await expect(sheet.locator("[data-custom-remove]")).toHaveAttribute(
+    "data-custom-remove",
+    "failed",
+  );
+  await expect(sheet).toContainText(REMOVE_FAILED);
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  expect(
+    [...calendar.events.values()].map(({ name }) => name),
+    "the workout is still on intervals.icu",
+  ).toContain(FOUR_BY_TEN);
 }
 
 test("US11.1: on a day with a Plan ride, Add alongside is selected first", async ({
@@ -150,4 +188,71 @@ test("US11.3: a refused Replace says in one line that the Plan ride stays", asyn
   await expect(app.page.locator(`[data-workout-id="${ride.id}"]`)).not.toHaveAttribute(
     "data-replaced-by",
   );
+});
+
+test("FR-041: Open Calendar for a workout on another week keeps a running Remove and shows its failure", async ({
+  app,
+}, testInfo) => {
+  await app.onboard();
+  const page = app.page;
+  const far = new Date(`${ride.date}T00:00:00Z`);
+  far.setUTCDate(far.getUTCDate() + 35);
+  const sheet = await sentAndRemoving(page, (log) =>
+    log.getByRole("button", { name: "Open Calendar" }).first(),
+  );
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Coach", exact: true })
+    .click();
+  script = preparing(complete(fourByTen(3, far.toISOString().slice(0, 10))), AS_WRITTEN);
+  await newChatPage(page).say(FOUR_BY_TEN_ASK);
+  await workoutCard(page).last().getByRole("button", { name: "Send to intervals.icu" }).click();
+  const log = page.getByRole("log");
+  await expect(log).toContainText(`Sent ${THREE_BY_TEN} (`);
+  await log.getByRole("button", { name: "Open Calendar" }).last().click();
+  await expect(page.locator("[data-custom-event-id]", { hasText: THREE_BY_TEN })).toBeVisible();
+  await expect(page.locator(`[data-workout-id="${ride.id}"]`)).toHaveCount(0);
+  await expect(sheet.locator("[data-custom-remove]")).toHaveAttribute(
+    "data-custom-remove",
+    "removing",
+  );
+  await page.screenshot({ path: testInfo.outputPath("removing-on-far-week.png") });
+  await failureShown(page, sheet);
+  await page.screenshot({ path: testInfo.outputPath("failed-on-far-week.png") });
+});
+
+test("FR-041: a Remove that fails after Next week still shows its failure", async ({
+  app,
+}, testInfo) => {
+  await app.onboard();
+  const page = app.page;
+  const sheet = await sentAndRemoving(page, (log) =>
+    log.getByRole("button", { name: "Open Calendar" }),
+  );
+  const next = page.getByRole("button", { name: "Next week", exact: true });
+  for (let week = 0; week < 5; week += 1) await next.click();
+  await expect(page.locator(`[data-workout-id="${ride.id}"]`)).toHaveCount(0);
+  await expect(page.locator("[data-calendar-state=ready]")).toBeVisible();
+  await failureShown(page, sheet);
+  await page.screenshot({ path: testInfo.outputPath("failed-after-next-week.png") });
+});
+
+test("FR-044: a Replace send that lands while Calendar is open shows there at once", async ({
+  app,
+}, testInfo) => {
+  await app.onboard();
+  const card = await cardOnTheRideDay(app.page);
+  await card.getByRole("radio", { name: /^Replace /u }).check();
+  calendar.nextWrites("hold");
+  await card.getByRole("button", { name: "Replace and send" }).click();
+  await expect.poll(() => calendar.writes.length).toBeGreaterThan(0);
+  await openCalendar(app.page);
+  const planRide = app.page.locator(`[data-workout-id="${ride.id}"]`);
+  await expect(app.page.locator("[data-custom-event-id]")).toHaveCount(0);
+  await app.page.waitForTimeout(8_000);
+  await expect(app.page.locator("[data-custom-event-id]")).toHaveCount(0);
+  calendar.deliverHeld();
+  await expect(app.page.locator("[data-custom-event-id]")).toContainText(`Custom${FOUR_BY_TEN}`);
+  await expect(planRide).toHaveAttribute("data-replaced-by", FOUR_BY_TEN);
+  await app.page.screenshot({ path: testInfo.outputPath("send-landed-on-calendar.png") });
 });

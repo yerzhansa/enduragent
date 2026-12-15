@@ -235,6 +235,52 @@ test.describe("custom workouts in Calendar", () => {
     }
   });
 
+  for (const outcome of ["fails", "lands"] as const) {
+    test(`FR-042: a Restore that ${outcome === "fails" ? "fails" : "succeeds"} after the Calendar pages away still says so`, async ({
+      playwright,
+    }) => {
+      const run = await launchWith(playwright, {
+        withPlan: false,
+        seed: async (custom) => {
+          const restore = await fifty(custom);
+          custom.editInIntervals(restore.id, { movingTime: 2_400 });
+          return [restore, await fifty(custom, "1998-02-11", "Far tempo")];
+        },
+      });
+      try {
+        const [restore, far] = run.events;
+        if (restore === undefined || far === undefined) throw new TypeError("Missing seed");
+        const page = run.scenario.page;
+        await openCalendar(run.scenario);
+        let release: () => void = () => undefined;
+        run.custom.holdNextUpdate(new Promise((resolve) => (release = resolve)), outcome);
+        await tile(page, restore).click();
+        const sheet = page.getByRole("dialog", { name: INTERVALS });
+        await sheet.getByRole("button", { name: "Restore 50m" }).click();
+        await expect(sheet.getByRole("button", { name: /Restoring/u })).toBeDisabled();
+        const next = page.getByRole("button", { name: "Next week", exact: true });
+        for (let week = 0; week < 8 && (await tile(page, far).count()) === 0; week += 1) {
+          await next.click();
+          await expect(page.locator("[data-calendar-state=ready]")).toBeVisible();
+        }
+        await expect(tile(page, far)).toBeVisible();
+        await expect(tile(page, restore)).toHaveCount(0);
+        release();
+        await expect(sheet).toContainText(
+          outcome === "fails"
+            ? "Couldn’t reach intervals.icu, so nothing changed."
+            : "Restored to 50m on intervals.icu.",
+        );
+        expect(run.custom.events.get(restore.id)?.movingTime).toBe(
+          outcome === "fails" ? 2_400 : 3_000,
+        );
+        await snap(run.scenario, `custom-restore-${outcome}-away`);
+      } finally {
+        await close(run.scenario);
+      }
+    });
+  }
+
   test("US10.4 FR-041: Remove asks first, then removes the workout from intervals.icu and Calendar, and the Plan stays", async ({
     playwright,
   }) => {

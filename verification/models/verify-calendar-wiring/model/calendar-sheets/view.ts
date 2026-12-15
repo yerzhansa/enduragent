@@ -9,6 +9,9 @@ export const state = (v: Vars) => {
     v.detailsSheet !== "closed" ? `Details (${String(v.detailsSheet)})` : null,
     v.changeSheet !== "closed" ? `Change (${String(v.changeSheet)})` : null,
     v.moveSheet !== "closed" ? `Move (${String(v.moveSheet)})` : null,
+    v.customSheet !== "closed"
+      ? `Custom (${String(v.customSheet)}, ${String(v.customWeek)})`
+      : null,
   ].filter(Boolean);
   return {
     View: String(v.view),
@@ -43,6 +46,15 @@ const STEP: Record<string, string> = {
   FinishMoveWorking: "Move workout finishes",
   AskCoachToChange:
     "you click Ask the coach to change your Plan (Chat opens with the request in its text box)",
+  ClickOpenCustom: "you click a custom workout on the Calendar grid",
+  StartCustomAction: "you start Remove, Keep or Restore in the custom workout sheet",
+  FinishCustomAction: "the Remove, Keep or Restore ends",
+  SeeCustomResult: "you see the failed or done custom workout sheet",
+  CloseCustomSheet: "you close the custom workout sheet",
+  CustomSheetGone: "the shown week does not list the custom workout, so its sheet closes",
+  ShowCustomInCalendar: "you press Open Calendar on a Sent line in Chat",
+  StartChatSend: "you press Send on a workout card in Chat",
+  LandChatSend: "the Chat send lands on intervals.icu",
 };
 
 export const step = (action: string) => STEP[action] ?? action;

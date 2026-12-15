@@ -72,6 +72,7 @@ export class CustomWorkoutCalendarFake {
   readonly events = new Map<number, CustomEvent>();
   readonly deletes: number[] = [];
   refuseDeletes = false;
+  private heldUpdate: { readonly released: Promise<void>; readonly lands: boolean } | null = null;
   private nextId = 7_001;
   private readonly ledger: { readonly path: string; readonly sent: unknown[] };
   private readonly operations: CustomWorkoutsOperations;
@@ -118,6 +119,10 @@ export class CustomWorkoutCalendarFake {
     return event;
   }
 
+  holdNextUpdate(released: Promise<void>, outcome: "lands" | "fails"): void {
+    this.heldUpdate = { released, lands: outcome === "lands" };
+  }
+
   editInIntervals(id: number, change: Partial<CustomEvent>): void {
     const event = this.events.get(id);
     if (event === undefined) throw new Error(`No custom workout ${id}.`);
@@ -152,6 +157,11 @@ export class CustomWorkoutCalendarFake {
           return event === undefined ? notFound : value(event);
         },
         update: async (id, input) => {
+          const held = this.heldUpdate;
+          this.heldUpdate = null;
+          await held?.released;
+          if (held?.lands === false)
+            return { ok: false, error: { kind: "Http", status: 500, body: null } } as const;
           const event = this.events.get(id);
           if (event === undefined) return notFound;
           const updated = { ...event, ...input } as CustomEvent;

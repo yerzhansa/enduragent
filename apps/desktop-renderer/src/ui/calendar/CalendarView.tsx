@@ -33,7 +33,7 @@ import { NoPlanText } from "./NoPlanText";
 import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { firstDropDay, movePreview } from "../../calendar/move";
 import { detailsEnding } from "../../calendar/details-controller";
-import { customRemoving } from "../../calendar/custom-workout-controller";
+import { customBusy, sheetWorkout } from "../../calendar/custom-workout-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
 import { KeepingEasyBanner } from "./KeepingEasyBanner";
 import { SeasonStrip } from "./SeasonStrip";
@@ -252,12 +252,9 @@ function CustomLayer(props: {
   const workout =
     open === null
       ? undefined
-      : customList(props.custom).find((entry) => entry.eventId === open.eventId);
-  const gone =
-    open !== null &&
-    props.custom?.kind === "read" &&
-    workout === undefined &&
-    open.remove.kind !== "removing";
+      : (customList(props.custom).find((entry) => entry.eventId === open.eventId) ??
+        sheetWorkout(open));
+  const gone = open !== null && props.custom?.kind === "read" && workout === undefined;
   useEffect(() => {
     if (gone) actions?.close();
   }, [gone, actions]);
@@ -497,7 +494,7 @@ export function CalendarView(): ReactElement {
     change.kind === "working" ||
     detailsEnding(details) ||
     move.kind === "moving" ||
-    customRemoving(customSheet);
+    customBusy(customSheet);
   const clearSheets = (keep: "card" | "move" | "change" | "details" | "approve"): boolean => {
     if (locked) return false;
     customActions?.close();
