@@ -118,7 +118,7 @@ The free credits run out. Chat tells the athlete in one notice, with **Buy credi
 **Acceptance Scenarios**:
 
 1. **Given** the balance reads 0 credits, **When** the athlete opens Chat, **Then** the out-of-credits notice shows with **Buy credits** and **Choose another AI** (B3).
-2. **Given** a `402` and a key read of 2 credits or fewer, **When** Desktop handles the failure, **Then** the out-of-credits notice shows and the message waits (D-019). Desktop does not show the OpenRouter "Add credits" notice. It does not show the shared free-model offer (FR-044).
+2. **Given** a `402` and a key read of 2 credits or fewer, **When** Desktop handles it, **Then** the out-of-credits notice shows and the message waits (D-019). Desktop does not show the OpenRouter "Add credits" notice. It does not show the shared free-model offer (FR-044).
 3. **Given** a Google account with no credits left, **When** the Credits service answers `noCredits`, **Then** Desktop stores no key (B3). It shows the out-of-credits state with **Buy credits** and **Choose another AI**.
 4. **Given** credits ran out, **When** the athlete connects another lane through **Choose another AI**, **Then** the waiting message goes to the new AI. The chat history and Plan do not change.
 5. **Given** credits ran out, **When** the balance is read many times, **Then** `free_credits_exhausted` fires once for this grant (B3).
