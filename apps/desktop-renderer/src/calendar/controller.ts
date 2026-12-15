@@ -53,9 +53,7 @@ export interface CalendarController {
   today(): Promise<void>;
   showWeekOf(dateKey: number): Promise<void>;
   update(edit: (read: PlanCalendarRead) => PlanCalendarRead): void;
-  /** Counts the custom workout lists that a read published. */
   customSeq(): number;
-  /** Shows a workout's open reply, unless a newer list came after `seenSeq`. */
   opened(workout: CustomWorkout, seenSeq: number): void;
 }
 

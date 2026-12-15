@@ -216,8 +216,6 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
         const rides = await planRidesOn(newRideDays(card.changes), plans, store);
         const result = await set.press({ setId, revision, press });
         if (result.status === "refused") return result;
-        // Only an accepted Send records its same-day choice, before its first write.
-        // A failed save still sends: the set is already sending.
         return {
           status: "accepted",
           run: async () => {

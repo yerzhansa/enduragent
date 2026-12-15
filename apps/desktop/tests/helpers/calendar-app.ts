@@ -24,7 +24,6 @@ const shots = process.env.CALENDAR_SHOTS_DIR;
 
 export type Playwright = PlaywrightWorkerArgs["playwright"];
 
-/** Calendar reads custom workouts too; with no seeded ones the coach finds none. */
 function noCustomWorkouts(base: DesktopFixtureScript): DesktopFixtureScript {
   return {
     ...base,

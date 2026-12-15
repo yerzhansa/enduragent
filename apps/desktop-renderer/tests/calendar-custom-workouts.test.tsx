@@ -422,7 +422,9 @@ describe("FR-044: Open Calendar on the Sent line while a Remove runs", () => {
       await settled();
       const shown = state().calendarCustomWorkout;
       expect(shown).toMatchObject({ kind: "open", eventId: EVENT, remove: { kind: "removing" } });
-      expect(test.actions("open").map(({ eventId }) => eventId)).toEqual([EVENT]);
+      expect(
+        test.actions("open").map((request) => "eventId" in request && request.eventId),
+      ).toEqual([EVENT]);
 
       act(() => fail({ status: "refused", reason: "unreachable" }));
       await settled();

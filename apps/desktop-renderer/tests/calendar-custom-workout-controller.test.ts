@@ -12,10 +12,11 @@ describe("the custom workout sheet", () => {
     let fail: (result: CustomWorkoutsResult) => void = () => undefined;
     const shown: CustomSheetState[] = [];
     const sheet = createCustomWorkoutController({
-      call: async ({ action, eventId }) =>
-        action === "remove"
-          ? new Promise((resolve) => (fail = resolve))
-          : { status: "opened", workout: workout(eventId) },
+      call: async (request) => {
+        if (request.action === "read") return { status: "read", workouts: [] };
+        if (request.action === "remove") return new Promise((resolve) => (fail = resolve));
+        return { status: "opened", workout: workout(request.eventId) };
+      },
       find: (eventId) => workout(eventId),
       customSeq: () => 0,
       opened: vi.fn(),
