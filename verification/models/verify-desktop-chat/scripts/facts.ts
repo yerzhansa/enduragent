@@ -290,7 +290,7 @@ const FACTS: readonly Fact[] = [
     file: `${CHAT}/workout-card.ts`,
     code: "createWorkoutCard.press",
     rules: ["mark-after-send", "choice-names-the-version", "refused-send-keeps-the-choice"],
-    sha: "ad8bef5c8ff6",
+    sha: "e745d6c691e7",
   },
   {
     file: `${CHAT}/workout-card.ts`,
