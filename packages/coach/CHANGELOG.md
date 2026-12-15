@@ -1,5 +1,17 @@
 # @enduragent/coach
 
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies [8379036]
+  - @enduragent/kernel@0.3.7
+  - @enduragent/core@0.4.3
+  - @enduragent/engine@0.4.3
+  - @enduragent/kernel-node@0.1.14
+  - @enduragent/sport-cycling@0.1.12
+  - @enduragent/sync-intervals-icu@0.1.13
+
 ## 0.5.1
 
 ### Patch Changes
