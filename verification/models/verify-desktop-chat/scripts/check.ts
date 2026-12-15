@@ -87,6 +87,7 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["send-needs-no-window", "EverySendEnds"],
     ["expired-is-never-sent", "ExpiredIsNeverSent"],
     ["unsure-can-close", "NoDeadEndCard"],
+    ["mark-after-send", "ReplacedAfterSend"],
     ["one-workout-card", "WorkoutTakesItsSteps"],
     ["tell-every-change", "EveryChangeIsTold"],
     ["count-the-changes", "WindowShowsTheTruth"],

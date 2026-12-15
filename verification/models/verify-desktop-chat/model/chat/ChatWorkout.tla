@@ -20,7 +20,7 @@ Rules == {
   "send-takes-the-account", "each-write-checks-the-account", "look-checks-the-account",
   "probe-before-writing-again", "sent-needs-an-answer", "dismiss-looks-first",
   "request-keeps-the-card", "send-needs-no-window", "expired-is-never-sent",
-  "unsure-can-close", "delete-closes-workouts",
+  "unsure-can-close", "delete-closes-workouts", "mark-after-send",
   "tell-every-change", "count-the-changes" }
 
 ASSUME Without \subseteq Rules
@@ -35,9 +35,10 @@ VARIABLES
   account,   \* the account that is saved in the card: none yet, or, compared with
              \* the connected one, same or other
   past,      \* the day of the workout passed
-  entry      \* the conversation has the entry of the workout card, or its result
+  entry,     \* the conversation has the entry of the workout card, or its result
+  ride       \* the Plan ride on the day of workout R, see RideStates
 
-card == <<ws, rev, says, writes, account, past, entry>>
+card == <<ws, rev, says, writes, account, past, entry, ride>>
 vars == <<window, events, turn, made, card>>
 
 WorkoutStates == {
@@ -53,6 +54,17 @@ WorkoutStates == {
 
 OpenCard == {"ready", "partial", "unsure"}
 
+\* FR-043: the same-day choice for the Plan ride on the day of workout R.
+RideStates == {
+  "none",       \* the day has no Plan ride
+  "alongside",  \* the card keeps both rides (the default)
+  "replace",    \* the athlete sent the card with Replace
+  "replaced" }  \* the Plan ride is marked Replaced. Nothing deletes it.
+
+\* The workout that replaces the Plan ride. It is written last, so a set can be
+\* sent in part without it.
+R == CHOOSE i \in Items : \A j \in Items : j <= i
+
 TypeOK ==
   /\ WindowTypeOK /\ shown \in 0..MaxRev
   /\ turn \in TurnStates /\ made \in BOOLEAN
@@ -61,6 +73,7 @@ TypeOK ==
   /\ writes \in [Items -> 0..2]
   /\ account \in {"none", "same", "other"}
   /\ past \in BOOLEAN /\ entry \in BOOLEAN
+  /\ ride \in RideStates
 
 -----------------------------------------------------------------------------
 (* What the rules read *)
@@ -84,14 +97,14 @@ Workout ==
     [] ws \in {"sent", "canceled"} -> "over"
     [] OTHER -> "none"
 
-Visible == <<turn, ws, rev, says, Expired, entry>>
+Visible == <<turn, ws, rev, says, Expired, entry, ride>>
 
 Init ==
   /\ link = "off" /\ shown = 0 /\ events = 0
   /\ turn \in {"none", "talk", "paused"} /\ made = FALSE
   /\ ws = "none" /\ rev = 0
   /\ says = [i \in Items |-> "unsent"] /\ writes = [i \in Items |-> 0]
-  /\ account = "same" /\ past = FALSE /\ entry = FALSE
+  /\ account = "same" /\ past = FALSE /\ entry = FALSE /\ ride = "none"
 
 -----------------------------------------------------------------------------
 (* The Coach, inside a reply *)
@@ -123,7 +136,7 @@ PrepareWorkout ==
   /\ ws' = "staged" /\ entry' = FALSE
   /\ account' \in {"none", "same"}
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, rev, says, writes, past>>
+  /\ UNCHANGED <<events, turn, made, rev, says, writes, past, ride>>
 
 \* A request for a new workout first closes an expired card of which nothing was
 \* sent. When something was sent, or may be, the athlete must press Dismiss.
@@ -132,20 +145,20 @@ RequestClosesCard ==
   /\ On("request-keeps-the-card") => (Expired /\ Known = {} /\ ws # "unsure")
   /\ CloseCard
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, rev, writes, entry>>
+  /\ UNCHANGED <<events, turn, made, rev, writes, entry, ride>>
 
 ReviseWorkout ==
   /\ Talking /\ ws = "ready" /\ ~Expired /\ rev < MaxRev
   /\ ws' = "revised"
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, rev, says, writes, account, past, entry>>
+  /\ UNCHANGED <<events, turn, made, rev, says, writes, account, past, entry, ride>>
 
 DirectWrite ==
   /\ ~On("card-only-writes")
   /\ Up /\ turn = "talk"
   /\ \E i \in Items : writes[i] < 2 /\ writes' = [writes EXCEPT ![i] = @ + 1]
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, ws, rev, says, account, past, entry>>
+  /\ UNCHANGED <<events, turn, made, ws, rev, says, account, past, entry, ride>>
 
 -----------------------------------------------------------------------------
 (* The steps of the turn, and what each one does with the card *)
@@ -157,6 +170,8 @@ Commit ==
        /\ entry' = (entry \/ ~On("card-after-the-turn"))
        /\ account' \in (IF ws = "revised" /\ account = "none" THEN {"none", "same"} ELSE {account})
        /\ UNCHANGED past
+       \* US11.1: a new version shows Add alongside first.
+       /\ ride' \in {"none", "alongside"}
        /\ made' = TRUE
   ELSE UNCHANGED <<card, made>>
 
@@ -166,11 +181,11 @@ Rollback ==
      THEN /\ ws' = (IF ws = "revised" THEN "ready" ELSE "none")
           /\ IF ws = "revised" THEN UNCHANGED <<account, past>> ELSE CardIsOver
      ELSE UNCHANGED <<ws, account, past>>
-  /\ UNCHANGED <<rev, says, writes, entry, made>>
+  /\ UNCHANGED <<rev, says, writes, entry, made, ride>>
 
 EntryComes ==
   /\ entry' = (entry \/ MissingEntry)
-  /\ UNCHANGED <<ws, rev, says, writes, account, past>>
+  /\ UNCHANGED <<ws, rev, says, writes, account, past, ride>>
 
 \* Every step that ChatQueue.tla allows, at any moment.
 TurnMoves ==
@@ -204,11 +219,17 @@ NotExpired == On("expired-is-never-sent") => ~Expired
 \* old version, changes nothing. A card with no account takes the one that is
 \* connected now, also when another one was connected before. With no connection
 \* the press saves nothing.
+\* The click also carries the same-day choice. Without mark-after-send, Replace
+\* marks the Plan ride at the click.
 SendWorkout ==
   /\ Open /\ shown # 0 /\ NotExpired /\ ws = "ready"
   /\ On("send-names-the-version") => shown = rev
   /\ ws' = "sending"
   /\ account' = (IF account = "none" /\ On("send-takes-the-account") THEN "same" ELSE account)
+  /\ ride' \in
+       IF ride \in {"alongside", "replace"}
+       THEN {"alongside", IF On("mark-after-send") THEN "replace" ELSE "replaced"}
+       ELSE {ride}
   /\ Tell
   /\ UNCHANGED <<events, turn, made, rev, says, writes, past, entry>>
 
@@ -219,7 +240,7 @@ Preflight ==
      \/ UNCHANGED rev                         \* no key or no network, nothing was sent
   /\ ws' = "ready"
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, says, writes, account, past, entry>>
+  /\ UNCHANGED <<events, turn, made, says, writes, account, past, entry, ride>>
 
 Wrote(i) == writes' = [writes EXCEPT ![i] = IF @ < 2 THEN @ + 1 ELSE @]
 Confirmed(rest) ==
@@ -243,18 +264,18 @@ Write ==
              THEN Becomes("unsure") /\ UNCHANGED writes
              ELSE Confirmed("sending") /\ UNCHANGED writes
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, rev, entry>>
+  /\ UNCHANGED <<events, turn, made, rev, entry, ride>>
 
 RetryRemaining ==
   /\ Open /\ ws = "partial" /\ NotExpired /\ ws' = "sending"
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, rev, says, writes, account, past, entry>>
+  /\ UNCHANGED <<events, turn, made, rev, says, writes, account, past, entry, ride>>
 
 CheckAndTryAgain ==
   /\ Open /\ ws = "unsure" /\ NotExpired
   /\ IF On("probe-before-writing-again") /\ IsThere THEN Confirmed("sending") ELSE Becomes("sending")
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, rev, writes, entry>>
+  /\ UNCHANGED <<events, turn, made, rev, writes, entry, ride>>
 
 \* The coach process also looks by itself, for example after a start. It never
 \* writes. When the workout is not there, the card can stay unsure, or offer the rest.
@@ -262,14 +283,14 @@ LookForLostAnswer ==
   /\ Up /\ ws = "unsure" /\ (On("look-checks-the-account") => account # "other")
   /\ IF IsThere THEN Confirmed("partial") ELSE Becomes("partial")
   /\ TellByRule
-  /\ UNCHANGED <<events, turn, made, rev, writes, entry>>
+  /\ UNCHANGED <<events, turn, made, rev, writes, entry, ride>>
 
 CanDismiss == ws \in OpenCard /\ (ws = "unsure" => On("unsure-can-close"))
 
 CancelOrDismiss ==
   /\ Open /\ CanDismiss /\ CloseCard
   /\ Tell
-  /\ UNCHANGED <<events, turn, made, rev, writes, entry>>
+  /\ UNCHANGED <<events, turn, made, rev, writes, entry, ride>>
 
 \* Delete history, for the workout card. ChatFeed.tla has the whole step.
 DeleteHistory ==
@@ -279,7 +300,15 @@ DeleteHistory ==
      THEN ws' = "closed" /\ CardIsOver
      ELSE ws' = (IF ws \in {"sent", "canceled"} THEN "closed" ELSE ws) /\ UNCHANGED <<account, past>>
   /\ Tell
-  /\ UNCHANGED <<turn, made, rev, says, writes>>
+  /\ UNCHANGED <<turn, made, rev, says, writes, ride>>
+
+\* FR-043: the coach process marks the Plan ride once workout R is there. Also
+\* after a restart, and after the card closed.
+MarkReplaced ==
+  /\ Up /\ ride = "replace" /\ says[R] = "sent"
+  /\ ride' = "replaced"
+  /\ Tell
+  /\ UNCHANGED <<events, turn, made, ws, rev, says, writes, account, past, entry>>
 
 -----------------------------------------------------------------------------
 (* Outside events *)
@@ -290,7 +319,7 @@ CardLives == ws \in OpenCard \cup {"staged", "revised", "sending"}
 DayPasses ==
   /\ Up /\ Event /\ CardLives /\ ~past /\ past' = TRUE
   /\ Tell
-  /\ UNCHANGED <<turn, made, ws, rev, says, writes, account, entry>>
+  /\ UNCHANGED <<turn, made, ws, rev, says, writes, account, entry, ride>>
 
 \* Another intervals.icu account, or the first one again. Also between two writes,
 \* and while the card has no account: then nothing changes for the card.
@@ -298,14 +327,14 @@ AccountChanges ==
   /\ Up /\ Event /\ CardLives
   /\ account' = (CASE account = "same" -> "other" [] account = "other" -> "same" [] OTHER -> "none")
   /\ Tell
-  /\ UNCHANGED <<turn, made, ws, rev, says, writes, past, entry>>
+  /\ UNCHANGED <<turn, made, ws, rev, says, writes, past, entry, ride>>
 
 \* A write that was on its way can land.
 Quit ==
   /\ QuitApp
   /\ \/ UNCHANGED writes
      \/ ws = "sending" /\ account # "other" /\ Wrote(Next1)
-  /\ UNCHANGED <<turn, made, ws, rev, says, account, past, entry>>
+  /\ UNCHANGED <<turn, made, ws, rev, says, account, past, entry, ride>>
 
 \* What the coach process repairs before it answers the window.
 Start ==
@@ -320,6 +349,7 @@ Start ==
      ELSE UNCHANGED <<ws, account, past, rev, says, writes>>
   /\ entry' = (entry \/ (turn \in {"stored", "posted"} /\ MissingEntry /\ On("start-posts-the-card")))
   /\ made' = (made /\ turn' # "none")
+  /\ UNCHANGED ride
 
 -----------------------------------------------------------------------------
 
@@ -330,7 +360,7 @@ Next ==
   \/ PrepareWorkout \/ RequestClosesCard \/ ReviseWorkout \/ DirectWrite
   \/ TurnMoves
   \/ SendWorkout \/ Preflight \/ Write \/ RetryRemaining \/ CheckAndTryAgain
-  \/ LookForLostAnswer \/ CancelOrDismiss \/ DeleteHistory
+  \/ LookForLostAnswer \/ CancelOrDismiss \/ DeleteHistory \/ MarkReplaced
   \/ DayPasses \/ AccountChanges \/ Quit \/ Start \/ Window
 
 \* Fair: what the app does by itself.
@@ -368,6 +398,9 @@ NoHiddenWorkout == (Up /\ turn = "none") => ~MissingEntry
 \* C-003, C-004: a window that thinks it is current has the card version that its
 \* buttons send back.
 WindowShowsTheTruth == link = "current" => shown = Truth
+
+\* US11.3, FR-043: the Plan ride is marked Replaced only after workout R was sent.
+ReplacedAfterSend == ride = "replaced" => says[R] = "sent"
 
 (* What must be true of every step *)
 
