@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
-import { realCoachAppTest, sendToCoach } from "../helpers/real-coach-app.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { realCoachAppTest } from "../helpers/real-coach-app.js";
 
 const QUESTION_BEFORE = "My left knee is sore after Sunday's ride.";
 const REPLY_BEFORE = "Rest the knee today, then ride easy tomorrow.";
@@ -78,7 +79,7 @@ test("the coach conversation continues past the daily reset hour", async ({ app 
   ).toBeVisible({ timeout: 30_000 });
   await shot("01-before-the-reset-hour");
 
-  await sendToCoach(page, QUESTION_AFTER);
+  await newChatPage(page).say(QUESTION_AFTER);
   await expect(conversation.getByText(REPLY_AFTER)).toBeVisible({ timeout: 20_000 });
   expect(
     provider.turnRequest(QUESTION_AFTER),

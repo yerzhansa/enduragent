@@ -14,6 +14,7 @@ import {
   type Scenario,
 } from "../helpers/calendar-app.js";
 import { SETTINGS_READ_ONLY_GRANT } from "../helpers/icu-ftp-fake.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const MONDAY = 19980105;
@@ -54,7 +55,11 @@ async function launchWithEstimatedFtp(
       return isoDay(MONDAY);
     },
     "light",
-    { waitForApprove: true, ...(extraEnv === undefined ? {} : { extraEnv }) },
+    {
+      waitForApprove: true,
+      chatFeed: createNewChatFeed(),
+      ...(extraEnv === undefined ? {} : { extraEnv }),
+    },
   );
 }
 
@@ -341,7 +346,7 @@ test.describe("Opening the Calendar", () => {
         return isoDay(MONDAY);
       },
       "light",
-      { waitForApprove: true },
+      { waitForApprove: true, chatFeed: createNewChatFeed() },
     );
     try {
       await openCalendar(scenario);

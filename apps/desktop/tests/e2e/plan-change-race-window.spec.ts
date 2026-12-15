@@ -7,8 +7,9 @@ import {
   PlanChangePreviewRpcParamsSchema,
   PlanChangeWorkoutSchema,
 } from "@enduragent/coach-contract";
-import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
+import { askForChangeInChat } from "../helpers/plan-change-ask.js";
+import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "d".repeat(43);
@@ -16,6 +17,7 @@ const previews = fileURLToPath(new URL("./previews/plan-change-race-window/", im
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly chat: PlanChangeChat;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly colorScheme: "light" | "dark";
@@ -65,13 +67,16 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-race-window-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"));
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {});
+  const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
     const seed = await backend.seedActiveTraining({ goal: "event" });
+    await chat.showPlan();
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: chat.wrap(backend.script),
+      chatFeed: chat.feed,
       token,
       width: appearance.width,
       height: 820,
@@ -83,7 +88,7 @@ async function launch(
     await fixture.setViewport(appearance.width, 820);
     const connected = await connect(playwright, fixture, appearance.colorScheme, true);
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
-    return { backend, fixture, scratch, seed, ...appearance, ...connected };
+    return { backend, chat, fixture, scratch, seed, ...appearance, ...connected };
   } catch (error) {
     try {
       await fixture?.close();
@@ -157,8 +162,7 @@ const appearances = [
 ] as const;
 const changeTitle = "Monday: Easy ride becomes 30 min";
 const receipt = "Approved · Monday’s Easy ride is 30 min";
-const refusalNotice =
-  "Only training reductions are allowed during this race window. Training is unchanged.";
+const refusal = "Only lighter training is allowed this close to your race, so nothing changed.";
 
 for (const appearance of appearances) {
   test(`allows a race-window reduction and refuses its Undo at ${appearance.width} in ${appearance.colorScheme}`, async ({
@@ -169,12 +173,12 @@ for (const appearance of appearances) {
     try {
       expect(scenario.seed.draft.goal).toMatchObject({ kind: "event", date: "1998-01-07" });
       const initial = await scenario.backend.inspectActivation();
-      await askForChange(scenario, "Keep Monday rides to 30 minutes", {
+      await askForChangeInChat(scenario, "Keep Monday rides to 30 minutes", {
         kind: "weekday-duration",
         day: 1,
         minutes: 30,
       });
-      const changes = scenario.page.locator('[data-conversation-projection^="plan-change"]');
+      const changes = scenario.page.getByRole("log", { name: "Coach conversation" });
       const changeCard = changes.getByRole("region", { name: changeTitle, exact: true });
       await expect(changeCard.getByRole("heading")).toBeFocused();
       await expect(
@@ -197,12 +201,12 @@ for (const appearance of appearances) {
       expect(beforeApply.revisions).toEqual(initial.revisions);
       await capture(scenario, "reducing-preview");
       await changeCard.getByRole("button", { name: "Approve", exact: true }).click();
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-        "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
-      );
       await expect(changes.getByText(receipt, { exact: true })).toBeVisible();
+      await expect(changes.getByRole("status").filter({ hasText: "intervals.icu" })).toHaveText(
+        "intervals.icu isn’t connected, so nothing was sent.",
+      );
       await expect(changeCard).toHaveCount(0);
-      const applied = (await scenario.backend.library()).changes.find(
+      const applied = (await scenario.backend.library()).decided?.find(
         (change) => change.changeId === previewed.changeId,
       );
       expect(applied).toMatchObject({ status: "applied", undo: { eligible: true } });
@@ -218,16 +222,11 @@ for (const appearance of appearances) {
       });
       await capture(scenario, "reduction-applied");
       const requestsBefore = scenario.backend.creationRequests.length;
-      const libraryReadsBefore = scenario.backend.planListRequests.length;
       await changes.getByRole("button", { name: "Undo", exact: true }).click();
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(refusalNotice);
-      await expect(scenario.page.getByRole("alert")).toHaveCount(0);
-      await expect(changes.getByRole("region")).toHaveCount(0);
+      await expect(changes.getByRole("alert")).toHaveText(refusal);
+      await expect(changes.locator('[data-coach-card="plan-change"]')).toHaveCount(0);
       await expect(changes.getByText(receipt, { exact: true })).toBeVisible();
       await expect(changes.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
-      await expect
-        .poll(() => scenario.backend.planListRequests.length)
-        .toBeGreaterThan(libraryReadsBefore);
       const requests = scenario.backend.creationRequests.slice(requestsBefore);
       expect(requests.map((request) => request.method)).toEqual(["plan_change.preview"]);
       expect(PlanChangePreviewRpcParamsSchema.parse(requests[0]?.params)).toEqual({

@@ -6,7 +6,6 @@ import {
   type AnswerCoachCardRpcParams,
 } from "./coach-card.js";
 import { TranscriptPageEntrySchema } from "./transcript-page.js";
-import { TIMELINE_SEARCH_QUERY_MAX_CHARS } from "./timeline-search-text.js";
 
 export const MAX_TIMELINE_PAGE_ENTRIES = 50;
 export const MAX_TIMELINE_PAGE_RESPONSE_BYTES = 266_240;
@@ -80,6 +79,15 @@ export const ConversationHistoryScopeSchema = z.enum([
 ]);
 export type ConversationHistoryScope = z.infer<typeof ConversationHistoryScopeSchema>;
 
+export const DeleteHistoryRefusalSchema = z.enum([
+  "reply-running",
+  "message-waiting",
+  "reply-stopped",
+  "option-waiting",
+  "workout-sending",
+]);
+export type DeleteHistoryRefusal = z.infer<typeof DeleteHistoryRefusalSchema>;
+
 export const DeleteConversationHistoryRpcParamsSchema = z
   .object({ scope: ConversationHistoryScopeSchema })
   .strict();
@@ -95,8 +103,14 @@ export const DeleteConversationHistoryRpcResultSchema = z.discriminatedUnion("st
       deletedEntries: z.number().int().min(0),
     })
     .strict(),
-  z.object({ schemaVersion: z.literal(1), status: z.literal("busy") }).strict(),
   z.object({ schemaVersion: z.literal(1), status: z.literal("migration-incomplete") }).strict(),
+  z
+    .object({
+      schemaVersion: z.literal(2),
+      status: z.literal("refused"),
+      reason: DeleteHistoryRefusalSchema,
+    })
+    .strict(),
 ]);
 export type DeleteConversationHistoryRpcResult = z.infer<
   typeof DeleteConversationHistoryRpcResultSchema
@@ -117,65 +131,12 @@ export const ConversationMigrationRpcResultSchema = z.union([
 ]);
 export type ConversationMigrationRpcResult = z.infer<typeof ConversationMigrationRpcResultSchema>;
 
-export const MAX_TIMELINE_SEARCH_MATCHES = 50;
-
-export const TimelineSearchCursorSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("before"), seq: TimelineSeqSchema }).strict(),
-  z.object({ kind: z.literal("after"), seq: TimelineSeqSchema }).strict(),
-  z.object({ kind: z.literal("earliest") }).strict(),
-]);
-export type TimelineSearchCursor = z.infer<typeof TimelineSearchCursorSchema>;
-
-export const SearchTimelineRpcParamsSchema = z
-  .object({
-    query: z.string().min(1).max(TIMELINE_SEARCH_QUERY_MAX_CHARS),
-    limit: z.number().int().min(1).max(MAX_TIMELINE_SEARCH_MATCHES),
-    cursor: TimelineSearchCursorSchema.optional(),
-  })
-  .strict();
-export type SearchTimelineRpcParams = z.infer<typeof SearchTimelineRpcParamsSchema>;
-
-export const TimelineSearchMatchSchema = z
-  .object({ seq: TimelineSeqSchema, localDay: TimelineLocalDaySchema })
-  .strict();
-export type TimelineSearchMatch = z.infer<typeof TimelineSearchMatchSchema>;
-
-export const SearchTimelineRpcResultSchema = z.union([
-  z
-    .object({
-      schemaVersion: z.literal(1),
-      status: z.literal("results"),
-      total: z.number().int().min(0),
-      firstIndex: z.number().int().min(0),
-      matches: z.array(TimelineSearchMatchSchema).max(MAX_TIMELINE_SEARCH_MATCHES),
-    })
-    .strict()
-    .refine((value) => value.firstIndex + value.matches.length <= value.total),
-  z.object({ schemaVersion: z.literal(1), status: z.literal("restart-required") }).strict(),
-]);
-export type SearchTimelineRpcResult = z.infer<typeof SearchTimelineRpcResultSchema>;
-
-export const TimelineMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/u);
-
-export const ListTimelineDaysRpcParamsSchema = z.object({ month: TimelineMonthSchema }).strict();
-export type ListTimelineDaysRpcParams = z.infer<typeof ListTimelineDaysRpcParamsSchema>;
-
-export const ListTimelineDaysRpcResultSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    month: TimelineMonthSchema,
-    days: z.array(TimelineLocalDaySchema).max(31),
-    firstDay: TimelineLocalDaySchema.nullable(),
-    today: TimelineLocalDaySchema,
-  })
-  .strict();
-export type ListTimelineDaysRpcResult = z.infer<typeof ListTimelineDaysRpcResultSchema>;
-
 export const ConversationHistoryRpcResultSchema = z
   .object({
     schemaVersion: z.literal(1),
     messages: z.number().int().min(0),
     firstLocalDay: TimelineLocalDaySchema.nullable(),
+    refusal: DeleteHistoryRefusalSchema.nullable().optional(),
   })
   .strict();
 export type ConversationHistoryRpcResult = z.infer<typeof ConversationHistoryRpcResultSchema>;
@@ -204,8 +165,6 @@ export const COACH_TIMELINE_RPC_METHOD_NAMES = [
   "deleteConversationHistory",
   "getConversationMigration",
   "retryConversationMigration",
-  "searchTimeline",
-  "listTimelineDays",
   "answerCoachCard",
 ] as const;
 
@@ -223,8 +182,6 @@ export interface CoachTimelineOperations {
   retryConversationMigration(
     request: ConversationMigrationRpcParams,
   ): Promise<ConversationMigrationRpcResult>;
-  searchTimeline(request: SearchTimelineRpcParams): Promise<SearchTimelineRpcResult>;
-  listTimelineDays(request: ListTimelineDaysRpcParams): Promise<ListTimelineDaysRpcResult>;
   answerCoachCard(request: AnswerCoachCardRpcParams): Promise<AnswerCoachCardRpcResult>;
 }
 
@@ -258,18 +215,6 @@ export function coachTimelineRpcRegistry<Event extends z.ZodType>(eventSchema: E
       wireName: "retryConversationMigration",
       requestSchema: ConversationMigrationRpcParamsSchema,
       responseSchema: ConversationMigrationRpcResultSchema,
-      eventSchema,
-    },
-    searchTimeline: {
-      wireName: "searchTimeline",
-      requestSchema: SearchTimelineRpcParamsSchema,
-      responseSchema: SearchTimelineRpcResultSchema,
-      eventSchema,
-    },
-    listTimelineDays: {
-      wireName: "listTimelineDays",
-      requestSchema: ListTimelineDaysRpcParamsSchema,
-      responseSchema: ListTimelineDaysRpcResultSchema,
       eventSchema,
     },
     answerCoachCard: {

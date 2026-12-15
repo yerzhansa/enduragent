@@ -1,9 +1,9 @@
-import { createServer } from "node:net";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ChatAction, ChatWatchEvent, WaitingItem } from "@enduragent/coach-contract";
 import { createPhrasebook } from "@enduragent/i18n/messages";
+import type { Page } from "@playwright/test";
 import { afterEach, describe, expect, it } from "vitest";
 import { preferencesContract } from "../../../tools/ui-verification/contracts.js";
 import {
@@ -13,34 +13,19 @@ import {
 } from "../../../tools/ui-verification/structure.js";
 import { isDesktopRendererUrl } from "../src/main/renderer-navigation.js";
 import { activityReviewReply, reviewRideId } from "./helpers/activity-review-fake.js";
-import {
-  launchDesktopFixture,
-  type DesktopFixtureScript,
-  type RunningDesktopFixture,
-} from "./helpers/desktop-fixture.js";
-import {
-  DONE_CONVERSATION_MIGRATION,
-  EMPTY_TIMELINE_PAGE,
-  timelineItemsOf,
-  timelinePageOf,
-} from "./helpers/timeline-pages.js";
-
-const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
-  const server = createServer();
-  server.once("error", () => resolveAvailability(false));
-  server.listen({ host: "127.0.0.1", port: 0 }, () => {
-    server.close(() => resolveAvailability(true));
-  });
-});
+import type { RunningDesktopFixture } from "./helpers/desktop-fixture.js";
+import { chatRpcDefault, type ChatRpcRequest } from "./helpers/hidden-chat-app.js";
+import { createNewChatFeed, type NewChatFeed } from "./helpers/new-chat-feed.js";
+import type { NewChatPage } from "./helpers/new-chat-page.js";
+import { newChatWindows, runsDesktop } from "./helpers/new-chat-window.js";
+import { timelineItemsOf, timelinePageOf } from "./helpers/timeline-pages.js";
 
 const token = "t".repeat(43);
-const fixtures: RunningDesktopFixture[] = [];
 const scratchPaths: string[] = [];
-const liveTurns: LiveTurnControl[] = [];
-const followLatestThreshold = 80;
+const windows = newChatWindows();
+const AT_END = 2;
 const streamQuestion = "Keep streaming while I compare the earlier notes.";
 const streamDraft = "Keep this draft while I read.";
-const streamTurnId = "turn-scroll-stream";
 const firstStreamDelta = Array.from(
   { length: 28 },
   (_, index) => `Following update ${index + 1}: hold the aerobic effort steady.`,
@@ -53,18 +38,92 @@ const thirdStreamDelta = Array.from(
   { length: 12 },
   (_, index) => `Hidden update ${index + 1}: continue without moving the reader.`,
 ).join("\n\n");
+const firstDelta = "## Today’s ride\n\nHold   **ste";
+const finalText = `${firstDelta}ady**.
 
-async function visibleQaCheckpoint(name: string): Promise<void> {
-  const gateDirectory = process.env.ENDURAGENT_VISIBLE_QA_GATE_DIR;
-  if (gateDirectory === undefined) return;
-  if (!/^[a-z0-9-]+$/.test(name)) throw new TypeError("invalid visible QA checkpoint name");
-  await mkdir(gateDirectory, { recursive: true, mode: 0o700 });
-  await writeFile(join(gateDirectory, `${name}.ready`), "ready\n", { mode: 0o600 });
-  const releasePath = join(gateDirectory, `${name}.release`);
-  while (!existsSync(releasePath)) {
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 50));
-  }
-}
+<script>globalThis.hostile = true</script>
+
+| Segment | Prescription |
+| --- | --- |
+| Endurance | ${"steady".repeat(40)} |
+
+\`\`\`text
+${"nonwrapping".repeat(36)}
+\`\`\`
+
+[Guide](https://example.test/guide)`;
+
+const BRIDGE_KEYS = [
+  "acknowledgeTelegramGapWarning",
+  "addTelegramAllowedSender",
+  "answerCoachCard",
+  "applyLlmSelection",
+  "beginTelegramPairing",
+  "cancelChatgptLogin",
+  "cancelIntervalsSignIn",
+  "cancelOpenRouterSignIn",
+  "cancelTelegramPairing",
+  "changeUsageEvents",
+  "chatgptLogin",
+  "chatgptStatus",
+  "checkForUpdates",
+  "chooseChatAttachments",
+  "chooseImportFiles",
+  "claudeCliRecheck",
+  "claudeCliStatus",
+  "credentialRecoveryStatus",
+  "credentialStatuses",
+  "deleteConversationHistory",
+  "deleteCredential",
+  "disableTelegram",
+  "enableTelegram",
+  "exportTrainingFile",
+  "getConversationHistory",
+  "getConversationMigration",
+  "getDaemonConnection",
+  "getPlanningReadModel",
+  "getTimelinePage",
+  "getUpdateState",
+  "initialSetupStatusSettled",
+  "listTelegramAllowedSenders",
+  "llmConfiguration",
+  "onChatgptLoginProgress",
+  "onDroppedChatAttachments",
+  "onDroppedImportFiles",
+  "onIntervalsSignInProgress",
+  "onOpenRouterSignInProgress",
+  "onOpenSettings",
+  "onUpdateState",
+  "openOpenRouterPage",
+  "openRouterFreeRoute",
+  "openRouterSignIn",
+  "pasteChatAttachment",
+  "pasteTelegramTokenFromClipboard",
+  "platform",
+  "readStartAtLogin",
+  "readUsageEvents",
+  "reconcileTelegram",
+  "recordUsageEvent",
+  "removeTelegram",
+  "removeTelegramAllowedSender",
+  "removeTelegramWebhook",
+  "reopenIntervalsSignIn",
+  "reopenOpenRouterSignIn",
+  "resetAllCredentials",
+  "restartToUpdate",
+  "retryConversationMigration",
+  "retryCredentialRecovery",
+  "retryFailedCredentials",
+  "setAppearance",
+  "setStartAtLogin",
+  "signInWithIntervals",
+  "startOpenRouterCodeSignIn",
+  "submitAthleteFeedback",
+  "telegramStatus",
+  "useCopiedOpenRouterCode",
+  "useOpenRouterFreeModel",
+  "writeCredential",
+];
 
 const trainingContext = {
   performanceProgress: { kind: "unavailable", reason: "not-synced" },
@@ -228,25 +287,6 @@ const readySetupStatus = {
   durableTrainingData: true,
 } as const;
 
-const emptyAttachmentComposer = {
-  schemaVersion: 1,
-  capabilities: {
-    schemaVersion: 1,
-    active: { provider: "test", model: "text-only", transport: "test" },
-    documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-    completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-    plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-    images: {
-      enabled: false,
-      mediaTypes: [],
-      reason: "model_incompatible",
-      source: "maintained_catalogue",
-      checkedAt: "2026-08-26T00:00:00.000Z",
-    },
-  },
-  draft: null,
-} as const;
-
 const tallTurn =
   "Long ride notes that make the newest restored turn taller than the window. ".repeat(52);
 
@@ -292,236 +332,54 @@ function response(value: unknown): readonly string[] {
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+  const promise = new Promise<T>((resolvePromise) => {
     resolve = resolvePromise;
-    reject = rejectPromise;
   });
-  return { promise, resolve, reject };
-}
-
-async function bounded<T>(promise: Promise<T>, milliseconds: number, message: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), milliseconds);
-  });
-  try {
-    return await Promise.race([promise, deadline]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
-interface LiveTurnControl {
-  readonly ready: Promise<void>;
-  attach(emitFrame: (frame: string) => void): void;
-  waitForFinish(): Promise<string>;
-  emit(event: unknown): void;
-  finish(text: string): void;
-  abort(): void;
-}
-
-function createLiveTurnControl(): LiveTurnControl {
-  const entered = deferred<void>();
-  let emitFrame: ((frame: string) => void) | undefined;
-  let outcome: ReturnType<typeof deferred<string>> | undefined;
-  let settled = false;
-  const control: LiveTurnControl = {
-    ready: entered.promise,
-    attach(nextEmitFrame) {
-      if (settled) throw new TypeError("live turn control is already settled");
-      if (emitFrame !== undefined) throw new TypeError("live turn control is already attached");
-      emitFrame = nextEmitFrame;
-      outcome = deferred<string>();
-      entered.resolve(undefined);
-    },
-    waitForFinish() {
-      if (outcome === undefined) throw new TypeError("live turn control is not attached");
-      return outcome.promise;
-    },
-    emit(event) {
-      if (emitFrame === undefined) throw new TypeError("live turn control is not attached");
-      emitFrame(JSON.stringify(event));
-    },
-    finish(text) {
-      if (settled) return;
-      if (outcome === undefined) throw new TypeError("live turn control is not attached");
-      settled = true;
-      outcome.resolve(text);
-    },
-    abort() {
-      if (settled) return;
-      settled = true;
-      outcome?.reject(new Error("live turn fixture closed"));
-    },
-  };
-  liveTurns.push(control);
-  return control;
+  return { promise, resolve };
 }
 
 type SyncOutcome = "no-change" | "partial";
 
+interface ScriptRequest {
+  readonly jsonrpc: "2.0";
+  readonly method: string;
+  readonly params: unknown;
+}
+
 function makeScript(
   calls: ScriptRequest[],
   syncOutcome: SyncOutcome,
-  transcriptHistory: boolean,
-  liveTurn?: LiveTurnControl,
+  pages: Promise<void> | undefined,
   initialDraftSaveFailures = 0,
-  holdCoachDecision?: Promise<void>,
-): DesktopFixtureScript {
+): (request: ChatRpcRequest) => Promise<readonly string[]> {
   let units: "metric" | "imperial" = "metric";
-  let hasSession = false;
   let lastSynced: string = athleteState.lastSynced;
-  let queueRevision = 0;
   let draftSaveFailures = initialDraftSaveFailures;
-  let queueItems: Array<{
-    queuedMessageId: string;
-    messageId: string;
-    submissionId: string;
-    attachmentIds: string[];
-    text: string;
-    kind: "ordinary" | "slash-command";
-    position: number;
-    restored: boolean;
-  }> = [];
-  const queueSnapshot = () => ({
-    schemaVersion: 1 as const,
-    revision: queueRevision,
-    items: queueItems,
-  });
-  return {
-    ...(liveTurn === undefined
-      ? {}
-      : {
-          async onStreamRequest(value: unknown, emitFrame: (frame: string) => void) {
-            const request = value as ScriptRequest;
-            calls.push(request);
-            if (request.method !== "resumeChatQueue") {
-              throw new TypeError(`unexpected live fixture method ${request.method}`);
-            }
-            hasSession = true;
-            liveTurn.attach(emitFrame);
-            const finalText = await liveTurn.waitForFinish();
-            queueItems = [];
-            queueRevision += 1;
-            return JSON.stringify({ snapshot: queueSnapshot(), response: { text: finalText } });
-          },
-        }),
-    onRequest(value) {
-      const request = value as ScriptRequest;
-      calls.push(request);
-      if (request.method === "getAthleteState") {
+  return async (value) => {
+    const request = { jsonrpc: "2.0", ...value } as const;
+    calls.push(request);
+    switch (request.method) {
+      case "getAthleteState":
         return response({ ...athleteState, lastSynced });
-      }
-      if (request.method === "getSetupStatus") {
+      case "getSetupStatus":
         return response(readySetupStatus);
-      }
-      if (request.method === "plan.calendar") return response(activityReviewReply(request.params));
-      if (request.method === "getUnitsPreference") {
+      case "plan.calendar":
+        return response(activityReviewReply(request.params));
+      case "getUnitsPreference":
         return response({ value: units, source: units === "metric" ? "default" : "cycling" });
-      }
-      if (request.method === "setUnitsPreference") {
+      case "setUnitsPreference":
         units = (request.params as { readonly value: "metric" | "imperial" }).value;
         return response({ value: units, source: "cycling" });
-      }
-      if (request.method === "getChatQueue") return response(queueSnapshot());
-      if (request.method === "saveChatAttachmentDraftText") {
+      case "saveChatAttachmentDraftText":
         if (draftSaveFailures > 0) {
           draftSaveFailures -= 1;
           throw new Error("synthetic draft save failure");
         }
-        return response(emptyAttachmentComposer);
-      }
-      if (
-        request.method === "getChatAttachmentComposer" ||
-        request.method === "removeChatAttachment" ||
-        request.method === "retryChatAttachment" ||
-        request.method === "selectChatAttachmentWorkout" ||
-        request.method === "clearChatAttachmentDraft"
-      ) {
-        return response(emptyAttachmentComposer);
-      }
-      if (request.method === "enqueueChatMessage") {
-        const params = request.params as { readonly submissionId: string; readonly text: string };
-        if (!queueItems.some((item) => item.submissionId === params.submissionId)) {
-          queueRevision += 1;
-          queueItems.push({
-            queuedMessageId: `queued-${queueRevision}`,
-            messageId: `message-${queueRevision}`,
-            submissionId: params.submissionId,
-            attachmentIds: [],
-            text: params.text,
-            kind: params.text.trimStart().startsWith("/") ? "slash-command" : "ordinary",
-            position: queueItems.length,
-            restored: false,
-          });
-        }
-        return response(queueSnapshot());
-      }
-      if (request.method === "removeQueuedChatMessage") {
-        const id = (request.params as { readonly queuedMessageId: string }).queuedMessageId;
-        queueItems = queueItems
-          .filter((item) => item.queuedMessageId !== id)
-          .map((item, position) => ({ ...item, position }));
-        queueRevision += 1;
-        return response(queueSnapshot());
-      }
-      if (request.method === "resumeChatQueue") {
-        hasSession = true;
-        const firstDelta = "## Today’s ride\n\nHold   **ste";
-        const finalText = `${firstDelta}ady**.
-
-<script>globalThis.hostile = true</script>
-
-| Segment | Prescription |
-| --- | --- |
-| Endurance | ${"steady".repeat(40)} |
-
-\`\`\`text
-${"nonwrapping".repeat(36)}
-\`\`\`
-
-[Guide](https://example.test/guide)`;
-        return [
-          JSON.stringify({ type: "turn-start", turnId: "turn-fixture", chatId: "desktop" }),
-          JSON.stringify({
-            type: "text_delta",
-            turnId: "turn-fixture",
-            delta: firstDelta,
-          }),
-          JSON.stringify({
-            type: "text_delta",
-            turnId: "turn-fixture",
-            delta: finalText.slice(firstDelta.length),
-          }),
-          JSON.stringify({ type: "final-text", turnId: "turn-fixture", text: finalText }),
-          JSON.stringify(
-            (() => {
-              queueItems = [];
-              queueRevision += 1;
-              return { snapshot: queueSnapshot(), response: { text: finalText } };
-            })(),
-          ),
-        ];
-      }
-      if (request.method === "hasSession") return response({ hasSession });
-      if (request.method === "getCoachDecision") {
-        if (holdCoachDecision !== undefined) {
-          return holdCoachDecision.then(() => response({ decision: null }));
-        }
-        return response({ decision: null });
-      }
-      if (request.method === "getTimelinePage") {
-        return response(
-          transcriptHistory
-            ? timelinePageOf(persistedTimeline, request.params, persistedPageSize)
-            : EMPTY_TIMELINE_PAGE,
-        );
-      }
-      if (request.method === "getConversationMigration") {
-        return response(DONE_CONVERSATION_MIGRATION);
-      }
-      if (request.method === "sync") {
+        return chatRpcDefault(request);
+      case "getTimelinePage":
+        await pages;
+        return response(timelinePageOf(persistedTimeline, request.params, persistedPageSize));
+      case "sync": {
         lastSynced = "2026-07-19T07:55:01.000Z";
         const partial = syncOutcome === "partial";
         return [
@@ -539,34 +397,16 @@ ${"nonwrapping".repeat(36)}
           }),
         ];
       }
-      if (request.method === "importFiles") {
-        return response({
-          schemaVersion: 2,
-          files: { total: 1, imported: 1, quarantined: 0 },
-          changes: {
-            rawFilesInserted: 1,
-            sourceRecordsInserted: 1,
-            sourceRecordsUpdated: 0,
-            relinkedSourceRecords: 0,
-          },
-          publication: { scope: "activities-and-streams", status: "available" },
-        });
-      }
-      if (request.method === "configureRuntime") {
+      case "configureRuntime":
         return response({
           schemaVersion: 3,
           status: "applied",
           applied: { llm: true, intervals: true, session: true },
         });
-      }
-      if (request.method === "getRuntimeConfig") {
+      case "getRuntimeConfig":
         return response({
           schemaVersion: 3,
-          llm: {
-            provider: "codex-agent",
-            model: "synthetic-codex",
-            credential_configured: true,
-          },
+          llm: { provider: "codex-agent", model: "synthetic-codex", credential_configured: true },
           intervals: {
             athlete_id: "0",
             credential_configured: true,
@@ -587,17 +427,31 @@ ${"nonwrapping".repeat(36)}
             },
           },
         });
-      }
-      throw new TypeError(`unexpected fixture method ${request.method}`);
+      default:
+        return chatRpcDefault(request);
+    }
+  };
+}
+
+function heldUntil(feed: NewChatFeed, opened: Promise<void>): NewChatFeed {
+  return {
+    ...feed,
+    chat: {
+      ...feed.chat,
+      watch(listener) {
+        const early: ChatWatchEvent[] = [];
+        let open = false;
+        void opened.then(() => {
+          open = true;
+          early.splice(0).forEach(listener);
+        });
+        return feed.chat.watch((event) => (open ? listener(event) : (early.push(event), true)));
+      },
     },
   };
 }
 
-interface ScriptRequest {
-  readonly jsonrpc: "2.0";
-  readonly method: string;
-  readonly params: unknown;
-}
+type ChatWindow = NewChatPage & { readonly page: Page };
 
 async function launch(input: {
   readonly width: number;
@@ -605,31 +459,34 @@ async function launch(input: {
   readonly reducedMotion: boolean;
   readonly colorScheme?: "light" | "dark";
   readonly syncOutcome?: SyncOutcome;
-  readonly transcriptHistory?: boolean;
-  readonly liveTurn?: LiveTurnControl;
-  readonly hidden?: boolean;
+  readonly feed?: NewChatFeed;
+  readonly pages?: Promise<void>;
   readonly draftSaveFailures?: number;
-  readonly holdCoachDecision?: Promise<void>;
-}): Promise<{ readonly fixture: RunningDesktopFixture; readonly calls: ScriptRequest[] }> {
+  readonly opened?: Promise<void>;
+}): Promise<{
+  readonly fixture: RunningDesktopFixture;
+  readonly calls: ScriptRequest[];
+  readonly feed: NewChatFeed;
+  readonly chat: ChatWindow;
+}> {
   const calls: ScriptRequest[] = [];
-  const fixture = await launchDesktopFixture({
-    script: makeScript(
+  const feed = input.feed ?? createNewChatFeed();
+  const fixture = await windows.launch({
+    feed: input.opened === undefined ? feed : heldUntil(feed, input.opened),
+    token,
+    onRequest: makeScript(
       calls,
       input.syncOutcome ?? "no-change",
-      input.transcriptHistory ?? false,
-      input.liveTurn,
+      input.pages,
       input.draftSaveFailures,
-      input.holdCoachDecision,
     ),
-    token,
-    width: input.width,
-    height: input.height,
-    colorScheme: input.colorScheme ?? "light",
-    reducedMotion: input.reducedMotion,
-    hidden: input.hidden,
-    routeChatAttachmentComposer: true,
+    launch: {
+      width: input.width,
+      height: input.height,
+      colorScheme: input.colorScheme ?? "light",
+      reducedMotion: input.reducedMotion,
+    },
   });
-  fixtures.push(fixture);
   await fixture.evaluate<void>(`
     const deadline = Date.now() + 10000;
     await document.fonts.ready;
@@ -637,773 +494,375 @@ async function launch(input: {
     while ((document.documentElement.dataset.rpc !== "connected" || chipStatus() === undefined || chipStatus() === "loading") && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    const onboardingDeadline = Date.now() + 10000;
     const onboardingState = () =>
       document.querySelector("[data-onboarding]")?.getAttribute("data-onboarding") ?? null;
-    while (onboardingState() !== "settled" && Date.now() < onboardingDeadline) {
+    while (onboardingState() !== "settled" && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     if (onboardingState() !== "settled") {
       throw new Error("onboarding startup decision did not settle");
     }
-    if (document.querySelector("[data-setup-host]") !== null) {
-      throw new Error("ready fixture unexpectedly requires setup");
-    }
-    const composerDeadline = Date.now() + 10000;
-    let composer = document.querySelector("textarea#message");
-    while (
-      (!(composer instanceof HTMLTextAreaElement) || composer.disabled) &&
-      Date.now() < composerDeadline
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      composer = document.querySelector("textarea#message");
-    }
-    if (!(composer instanceof HTMLTextAreaElement) || composer.disabled) {
-      throw new Error(
-        "ready fixture did not enable chat: " + JSON.stringify({
-          composerFound: composer instanceof HTMLTextAreaElement,
-          composerDisabled:
-            composer instanceof HTMLTextAreaElement ? composer.disabled : null,
-          rpc: document.documentElement.dataset.rpc ?? null,
-          alerts: Array.from(document.querySelectorAll('[role="alert"]')).map((node) =>
-            node.textContent?.trim(),
-          ),
-          statuses: Array.from(document.querySelectorAll('[role="status"]')).map((node) =>
-            node.textContent?.trim(),
-          ),
-        }),
-      );
-    }
   `);
-  return { fixture, calls };
+  const chat = await windows.open(fixture);
+  expect(await chat.page.locator("[data-setup-host]").count()).toBe(0);
+  return { fixture, calls, feed, chat };
 }
 
-async function stackedProjectionGeometry(fixture: RunningDesktopFixture): Promise<{
-  readonly attachmentIssue: boolean;
-  readonly planningIssue: boolean;
-  readonly composerWithinViewport: boolean;
-  readonly disclaimerWithinViewport: boolean;
-  readonly adjacentScrollsLocally: boolean;
-  readonly disclaimerStableAfterAdjacentScroll: boolean;
-  readonly footerOrder: boolean;
-  readonly documentVerticalOverflow: boolean;
-}> {
-  return fixture.evaluate(`
+const sendsOf = (feed: NewChatFeed) =>
+  feed.actions.filter(
+    (action): action is Extract<ChatAction, { kind: "send" }> => action.kind === "send",
+  );
+const savesOf = (calls: readonly ScriptRequest[]) =>
+  calls
+    .filter(({ method }) => method === "saveChatAttachmentDraftText")
+    .map(({ params }) => (params as { readonly text: string }).text);
+
+const waiting = (count: number): WaitingItem[] =>
+  Array.from({ length: count }, (_, index) => ({
+    kind: "message",
+    submissionId: `waiting-${index + 1}`,
+    text: `Waiting message ${index + 1} about the long ride.`,
+    attachments: [],
+    answersQuestionId: null,
+  }));
+
+async function bottomGap(chat: ChatWindow): Promise<number> {
+  return chat.log.evaluate((view) => view.scrollHeight - view.scrollTop - view.clientHeight);
+}
+
+async function stackedComposerGeometry(page: Page) {
+  return page.evaluate(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const composerWrap = document.querySelector(".composer-wrap");
-    const shell = composerWrap?.querySelector(":scope > .composer-shell");
-    const adjacent = shell?.querySelector(":scope > .composer-adjacent");
-    const composer = shell?.querySelector(":scope > form");
-    const disclaimer = composerWrap?.querySelector(":scope > p:last-child");
-    if (!(composerWrap instanceof HTMLElement) || !(shell instanceof HTMLElement) ||
-        !(adjacent instanceof HTMLElement) ||
-        !(composer instanceof HTMLFormElement) || !(disclaimer instanceof HTMLElement)) {
+    const shell = document.querySelector(".composer-shell");
+    const frame = shell?.parentElement;
+    const list = shell?.querySelector(":scope > .composer-adjacent ul");
+    const form = shell?.querySelector(":scope > form");
+    const disclaimer = frame?.querySelector(":scope > p:last-child");
+    if (
+      !(shell instanceof HTMLElement) ||
+      !(list instanceof HTMLElement) ||
+      !(form instanceof HTMLFormElement) ||
+      !(disclaimer instanceof HTMLElement)
+    ) {
       throw new Error("stacked composer surface is incomplete");
     }
-    const text = composerWrap.textContent ?? "";
-    const wrapRect = composerWrap.getBoundingClientRect();
+    const inView = (rect: DOMRect) => rect.top >= 0 && rect.bottom <= window.innerHeight;
+    const shown = getComputedStyle(disclaimer).display !== "none";
     const disclaimerBefore = disclaimer.getBoundingClientRect();
-    adjacent.scrollTop = adjacent.scrollHeight;
+    list.scrollTop = list.scrollHeight;
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const disclaimerAfter = disclaimer.getBoundingClientRect();
     return {
-      attachmentIssue: text.includes("We couldn’t update that attachment. Your message draft is preserved."),
-      planningIssue: text.includes("We couldn’t check for an unfinished Plan Creation. Reconnect and try again."),
-      composerWithinViewport: wrapRect.top >= 0 && wrapRect.bottom <= window.innerHeight,
-      disclaimerWithinViewport:
-        disclaimerAfter.top >= 0 && disclaimerAfter.bottom <= window.innerHeight,
-      adjacentScrollsLocally: getComputedStyle(adjacent).overflowY === "auto",
+      composerWithinViewport: inView(shell.getBoundingClientRect()),
+      disclaimerWithinViewport: !shown || inView(disclaimerAfter),
+      adjacentScrollsLocally:
+        getComputedStyle(list).overflowY === "auto" && list.scrollHeight > list.clientHeight,
       disclaimerStableAfterAdjacentScroll:
         Math.abs(disclaimerBefore.top - disclaimerAfter.top) < 1 &&
         Math.abs(disclaimerBefore.bottom - disclaimerAfter.bottom) < 1,
-      footerOrder:
-        shell.nextElementSibling === disclaimer &&
-        adjacent.nextElementSibling === composer,
+      footerOrder: shell.nextElementSibling === disclaimer && list.closest("form") === null,
       documentVerticalOverflow:
         document.documentElement.scrollHeight > document.documentElement.clientHeight,
     };
-  `);
+  });
+}
+
+const STACKED = {
+  composerWithinViewport: true,
+  disclaimerWithinViewport: true,
+  adjacentScrollsLocally: true,
+  disclaimerStableAfterAdjacentScroll: true,
+  footerOrder: true,
+  documentVerticalOverflow: false,
+};
+
+async function readingRoom(chat: ChatWindow) {
+  await chat.log.evaluate((view) => {
+    view.scrollTop = view.scrollHeight;
+  });
+  return chat.page.evaluate(() => {
+    const shell = document.querySelector(".composer-shell");
+    const last = [...document.querySelectorAll('[role="log"] article')].at(-1);
+    if (!(shell instanceof HTMLElement) || !(last instanceof HTMLElement)) {
+      throw new Error("reading room is incomplete");
+    }
+    const composerRect = shell.getBoundingClientRect();
+    return {
+      documentOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      composerHeight: composerRect.height,
+      composerOpaque: getComputedStyle(shell).backgroundColor !== "rgba(0, 0, 0, 0)",
+      finalTranscriptClearsComposer: last.getBoundingClientRect().bottom <= composerRect.top + 1,
+    };
+  });
 }
 
 afterEach(async () => {
-  for (const liveTurn of liveTurns.splice(0)) liveTurn.abort();
-  await Promise.all(fixtures.splice(0).map((fixture) => fixture.close()));
+  await windows.close();
   await Promise.all(
     scratchPaths.splice(0).map((path) => rm(path, { recursive: true, force: true })),
   );
 });
 
-describe.skipIf(
-  (process.platform !== "darwin" && process.env.ENDURAGENT_LINUX_DESKTOP_TESTS !== "1") ||
-    !hasLoopback,
-)("desktop chat panels", () => {
-  it("keeps a draft visible and clears its truthful save warning after recovery", async () => {
-    const evidencePath = process.env.PR1048_DRAFT_EVIDENCE_PATH;
-    const { fixture, calls } = await launch({
+describe.skipIf(!runsDesktop)("desktop chat panels", () => {
+  it("keeps a draft visible and saves it again after a failed save", async () => {
+    const { feed, calls, chat } = await launch({
       width: 1180,
       height: 820,
       reducedMotion: true,
-      hidden: true,
       draftSaveFailures: 1,
     });
-    const failedSave = await fixture.evaluate<{
-      readonly draft: string;
-      readonly alerts: string[];
-      readonly attachmentCards: number;
-    }>(`
-      const textarea = document.querySelector("textarea#message");
-      if (!(textarea instanceof HTMLTextAreaElement)) throw new Error("composer missing");
-      const valueSetter = Object.getOwnPropertyDescriptor(
-        HTMLTextAreaElement.prototype,
-        "value",
-      )?.set;
-      if (valueSetter === undefined) throw new Error("textarea value setter missing");
-      valueSetter.call(textarea, "test");
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      const expected = "Couldn’t reach the coach, so your message is still in the box.";
-      const deadline = Date.now() + 5000;
-      const alerts = () => Array.from(document.querySelectorAll('[role="alert"]')).map(
-        (node) => node.textContent?.trim() ?? "",
-      );
-      while (!alerts().includes(expected) && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      return {
-        draft: textarea.value,
-        alerts: alerts(),
-        attachmentCards: document.querySelectorAll(".chat-attachment-card").length,
-      };
-    `);
-    expect(failedSave.draft).toBe("test");
-    expect(failedSave.attachmentCards).toBe(0);
-    expect(failedSave.alerts).toContain(
-      "Couldn’t reach the coach, so your message is still in the box.",
-    );
-    expect(failedSave.alerts).not.toContain(
-      "We couldn’t update that attachment. Your message draft is preserved.",
-    );
-    if (evidencePath !== undefined) await fixture.screenshot(evidencePath);
+    await chat.box.fill("test");
+    await expect.poll(() => savesOf(calls)).toEqual(["test"]);
+    expect({
+      draft: await chat.box.inputValue(),
+      alerts: await chat.page.getByRole("alert").count(),
+      files: await chat.page.locator("[data-chat-attachment]").count(),
+    }).toEqual({ draft: "test", alerts: 0, files: 0 });
 
-    const recovered = await fixture.evaluate<{
-      readonly draft: string;
-      readonly alerts: string[];
-    }>(`
-      const textarea = document.querySelector("textarea#message");
-      if (!(textarea instanceof HTMLTextAreaElement)) throw new Error("composer missing");
-      const valueSetter = Object.getOwnPropertyDescriptor(
-        HTMLTextAreaElement.prototype,
-        "value",
-      )?.set;
-      if (valueSetter === undefined) throw new Error("textarea value setter missing");
-      valueSetter.call(textarea, "test again");
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      const expected = "Couldn’t reach the coach, so your message is still in the box.";
-      const deadline = Date.now() + 5000;
-      const alerts = () => Array.from(document.querySelectorAll('[role="alert"]')).map(
-        (node) => node.textContent?.trim() ?? "",
-      );
-      while (alerts().includes(expected) && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      return { draft: textarea.value, alerts: alerts() };
-    `);
-    expect(recovered.draft).toBe("test again");
-    expect(recovered.alerts).not.toContain(
-      "Couldn’t reach the coach, so your message is still in the box.",
-    );
-    expect(calls.filter((call) => call.method === "saveChatAttachmentDraftText")).toHaveLength(2);
-    expect(calls.some((call) => call.method === "enqueueChatMessage")).toBe(false);
+    await chat.box.fill("test again");
+    await expect.poll(() => savesOf(calls)).toEqual(["test", "test again"]);
+    expect(await chat.box.inputValue()).toBe("test again");
+    expect(await chat.page.getByRole("alert").count()).toBe(0);
+    expect(sendsOf(feed)).toEqual([]);
   }, 90_000);
 
-  it("explains why Send is off while Chat is still connecting", async () => {
-    const hold = deferred<void>();
-    const { fixture, calls } = await launch({
+  it("keeps Send on while Chat is still connecting, and saves the text once it connects", async () => {
+    const opened = deferred<void>();
+    const { feed, calls, chat } = await launch({
       width: 1180,
       height: 820,
       reducedMotion: true,
-      hidden: true,
-      draftSaveFailures: 1,
-      holdCoachDecision: hold.promise,
+      opened: opened.promise,
     });
-    const held = await fixture.evaluate<{
-      readonly sendDisabled: boolean;
-      readonly connecting: string;
-      readonly draft: string;
-      readonly draftAlert: boolean;
-    }>(`
-      const deadline = Date.now() + 5000;
-      const holdLine = () => document.querySelector(".composer-send-hold");
-      while ((holdLine()?.textContent?.trim() ?? "") === "" && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      const textarea = document.querySelector("textarea#message");
-      if (!(textarea instanceof HTMLTextAreaElement)) throw new Error("composer missing");
-      const valueSetter = Object.getOwnPropertyDescriptor(
-        HTMLTextAreaElement.prototype,
-        "value",
-      )?.set;
-      if (valueSetter === undefined) throw new Error("textarea value setter missing");
-      valueSetter.call(textarea, "test");
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      const send = document.querySelector('button[aria-label="Send message"]');
-      return {
-        sendDisabled: send instanceof HTMLButtonElement ? send.disabled : true,
-        connecting: holdLine()?.textContent?.trim() ?? "",
-        draft: textarea.value,
-        draftAlert: Array.from(document.querySelectorAll('[role="alert"]')).some(
-          (node) => node.textContent?.includes("Couldn’t reach the coach"),
-        ),
-      };
-    `);
-    expect(held).toEqual({
-      sendDisabled: true,
-      connecting: "Chat is still connecting, so Send isn’t ready yet.",
-      draft: "test",
-      draftAlert: false,
-    });
-    expect(calls.filter((call) => call.method === "saveChatAttachmentDraftText")).toHaveLength(0);
-    hold.resolve(undefined);
-    const released = await fixture.evaluate<{
-      readonly sendDisabled: boolean;
-      readonly connecting: string;
-      readonly draftAlert: boolean;
-    }>(`
-      const deadline = Date.now() + 5000;
-      const send = () => document.querySelector('button[aria-label="Send message"]');
-      const holdLine = () => document.querySelector(".composer-send-hold");
-      while (
-        (!(send() instanceof HTMLButtonElement) || send().disabled) &&
-        Date.now() < deadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      return {
-        sendDisabled: send() instanceof HTMLButtonElement ? send().disabled : true,
-        connecting: holdLine()?.textContent?.trim() ?? "",
-        draftAlert: Array.from(document.querySelectorAll('[role="alert"]')).some(
-          (node) => node.textContent?.includes("Couldn’t reach the coach"),
-        ),
-      };
-    `);
-    expect(released).toEqual({ sendDisabled: false, connecting: "", draftAlert: false });
-    expect(calls.filter((call) => call.method === "saveChatAttachmentDraftText")).toHaveLength(0);
+    await chat.log.getByText("Loading chat…").waitFor();
+    await chat.box.fill("test");
+    expect({
+      sendEnabled: await chat.send.isEnabled(),
+      draft: await chat.box.inputValue(),
+      alerts: await chat.page.getByRole("alert").count(),
+      saves: savesOf(calls),
+    }).toEqual({ sendEnabled: true, draft: "test", alerts: 0, saves: [] });
+
+    opened.resolve();
+    await chat.log.getByText("Try asking").waitFor();
+    expect(await chat.log.getByText("Loading chat…").count()).toBe(0);
+    await expect.poll(() => savesOf(calls)).toEqual(["test"]);
+    expect({
+      sendEnabled: await chat.send.isEnabled(),
+      draft: await chat.box.inputValue(),
+      alerts: await chat.page.getByRole("alert").count(),
+    }).toEqual({ sendEnabled: true, draft: "test", alerts: 0 });
+    expect(sendsOf(feed)).toEqual([]);
   }, 90_000);
 
   it("hydrates persisted conversation pages without replay, focus loss, or row churn", async () => {
-    const { fixture, calls } = await launch({
+    const pages = deferred<void>();
+    const feed = createNewChatFeed({ items: persistedTimeline.slice(-2), reachedStart: false });
+    const { calls, chat } = await launch({
       width: 1440,
       height: 900,
       reducedMotion: false,
-      transcriptHistory: true,
+      feed,
+      pages: pages.promise,
     });
-    const hydrated = await fixture.evaluate<{
-      readonly initialRows: number;
-      readonly allRows: number;
-      readonly initialAtNewest: boolean;
-      readonly newerRowsStable: boolean;
-      readonly anchorPreserved: boolean;
-      readonly focusPreserved: boolean;
-      readonly historySilent: boolean;
-      readonly athleteLiteral: boolean;
-      readonly coachMarkdown: boolean;
-      readonly earlierPending: boolean;
-      readonly startShown: boolean;
-      readonly sentAttachmentRestored: boolean;
-    }>(`
-      const conversation = document.querySelector(".conversation");
-      const textarea = document.querySelector("#message");
-      const history = () => document.querySelector('[data-timeline-status="history"]');
-      const deadline = Date.now() + 5000;
-      while (
-        (document.querySelectorAll(".chat-message").length !== 4 ||
-          history()?.dataset.state !== "loading") &&
-        Date.now() < deadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const initialRows = [...document.querySelectorAll(".chat-message")];
-      const initialAtNewest =
-        conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight <= 1;
-      const earlierPending = history()?.hidden === false && history()?.dataset.state === "loading";
-      textarea.focus();
-      conversation.scrollTop = 0;
-      const anchorTop = initialRows[0].getBoundingClientRect().top;
-      conversation.dispatchEvent(new Event("scroll"));
-      while (
-        document.querySelectorAll(".chat-message").length !== 8 &&
-        Date.now() < deadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const allRows = [...document.querySelectorAll(".chat-message")];
-      return {
-        initialRows: initialRows.length,
-        allRows: allRows.length,
-        initialAtNewest,
-        newerRowsStable:
-          allRows[4] === initialRows[0] &&
-          allRows[5] === initialRows[1] &&
-          allRows[6] === initialRows[2] &&
-          allRows[7] === initialRows[3],
-        anchorPreserved: Math.abs(initialRows[0].getBoundingClientRect().top - anchorTop) <= 1,
-        focusPreserved: document.activeElement === textarea,
-        historySilent: allRows.every((row) => row.getAttribute("aria-live") === "off"),
-        athleteLiteral:
-          allRows[4].querySelector(".chat-message__text")?.querySelectorAll("strong").length === 0 &&
-          allRows[4].querySelector(".chat-message__text").textContent === "Persisted athlete 3",
-        coachMarkdown:
-          allRows[5].querySelector("strong")?.textContent === "Persisted coach 3",
-        sentAttachmentRestored:
-          allRows[4].textContent.includes("training-notes.txt") &&
-          allRows[4].textContent.includes("TXT"),
-        earlierPending,
-        startShown: history()?.hidden === false && history()?.dataset.state === "start",
-      };
-    `);
-
-    expect(hydrated).toEqual({
-      initialRows: 4,
-      allRows: 8,
-      initialAtNewest: true,
-      newerRowsStable: true,
+    const rows = chat.log.getByRole("article");
+    await expect.poll(() => rows.count()).toBe(4);
+    expect(await bottomGap(chat)).toBeLessThanOrEqual(AT_END);
+    await rows.evaluateAll((all) =>
+      all.forEach((row, index) => row.setAttribute("data-first-page", String(index))),
+    );
+    await chat.box.focus();
+    await chat.log.evaluate((view) => {
+      view.scrollTop = 0;
+      view.dispatchEvent(new Event("scroll"));
+    });
+    await chat.log.getByText("Loading earlier messages…").waitFor();
+    const anchorTop = (await rows.first().boundingBox())?.y ?? Number.NaN;
+    const liveWhileLoading = await chat.log.getAttribute("aria-live");
+    pages.resolve();
+    await expect.poll(() => rows.count()).toBe(8);
+    await chat.log.getByText("Start of your conversation with your coach").waitFor();
+    const athleteThree = chat.athleteMessages.filter({ hasText: "Persisted athlete 3" });
+    const coachThree = chat.coachMessages.filter({ hasText: "Persisted coach 3" });
+    expect({
+      newerRowsStable: await rows.evaluateAll((all) =>
+        all.map((row) => row.getAttribute("data-first-page")),
+      ),
+      anchorPreserved:
+        Math.abs(
+          ((await chat.log.locator('[data-first-page="0"]').boundingBox())?.y ?? Number.NaN) -
+            anchorTop,
+        ) <= 1,
+      focusPreserved: await chat.box.evaluate((box) => document.activeElement === box),
+      historySilent: liveWhileLoading,
+      athleteLiteral: await athleteThree.locator("strong").count(),
+      coachMarkdown: await coachThree.locator("strong").innerText(),
+      sentAttachmentRestored: await athleteThree.getByText("training-notes.txt").count(),
+      loading: await chat.log.getByText("Loading earlier messages…").count(),
+    }).toEqual({
+      newerRowsStable: [null, null, null, null, "0", "1", "2", "3"],
       anchorPreserved: true,
       focusPreserved: true,
-      historySilent: true,
-      athleteLiteral: true,
-      coachMarkdown: true,
-      sentAttachmentRestored: true,
-      earlierPending: true,
-      startShown: true,
+      historySilent: "off",
+      athleteLiteral: 0,
+      coachMarkdown: "Persisted coach 3",
+      sentAttachmentRestored: 1,
+      loading: 0,
     });
-    expect(calls.filter((call) => call.method === "getTimelinePage")).toEqual([
-      {
-        jsonrpc: "2.0",
-        method: "getTimelinePage",
-        params: { anchor: { kind: "latest" }, limit: 25 },
-      },
-      {
-        jsonrpc: "2.0",
-        method: "getTimelinePage",
-        params: { anchor: { kind: "before", seq: 3 }, limit: 25 },
-      },
-    ]);
+    expect(
+      calls.filter(({ method }) => method === "getTimelinePage").map(({ params }) => params),
+    ).toEqual([{ anchor: { kind: "before", seq: 3 }, limit: 50 }]);
   }, 90_000);
 
   it("follows a live Chat stream only near the bottom and preserves reading position across navigation", async () => {
-    const liveTurn = createLiveTurnControl();
-    const evidenceDirectory = process.env.SCR_02_EVIDENCE_DIR;
-    if (evidenceDirectory !== undefined) {
-      await mkdir(evidenceDirectory, { recursive: true, mode: 0o700 });
-    }
-    const { fixture, calls } = await launch({
-      width: 1180,
-      height: 820,
-      reducedMotion: true,
-      transcriptHistory: true,
-      liveTurn,
-      hidden: process.env.SCR_02_VISIBLE !== "1",
+    const feed = createNewChatFeed({ items: persistedTimeline });
+    feed.answer((action) => {
+      if (action.kind !== "send") return undefined;
+      const { submissionId, text } = action;
+      feed.startReply([{ messageId: submissionId, text, attachments: [] }]);
+      return { status: "accepted" };
     });
-    const beforeStream = await fixture.evaluate<{
-      readonly rows: number;
-      readonly bottomGap: number;
-      readonly draft: string;
-    }>(`
-      const deadline = Date.now() + 5000;
-      while (document.querySelectorAll(".chat-message").length !== 4 && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const conversation = document.querySelector(".conversation");
-      const textarea = document.querySelector("textarea#message");
-      const form = textarea?.closest("form");
-      if (!(conversation instanceof HTMLElement) || !(textarea instanceof HTMLTextAreaElement) ||
-          !(form instanceof HTMLFormElement)) {
-        throw new Error("live Chat fixture did not mount");
-      }
-      conversation.scrollTop = conversation.scrollHeight;
-      conversation.dispatchEvent(new Event("scroll"));
-      textarea.value = ${JSON.stringify(streamQuestion)};
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      form.requestSubmit();
-      return {
-        rows: document.querySelectorAll(".chat-message").length,
-        bottomGap: conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight,
-        draft: textarea.value,
-      };
-    `);
-    await bounded(liveTurn.ready, 5_000, "live Chat stream did not attach");
-    expect(beforeStream.rows).toBe(4);
-    expect(beforeStream.bottomGap).toBeGreaterThanOrEqual(-1);
-    expect(beforeStream.bottomGap).toBeLessThanOrEqual(1);
-    expect(beforeStream.draft).toBe(streamQuestion);
-    liveTurn.emit({ type: "turn-start", turnId: streamTurnId, chatId: "desktop" });
-    const beforeFirstDelta = await fixture.evaluate<{
-      readonly rows: number;
-      readonly scrollTop: number;
-      readonly scrollHeight: number;
-      readonly bottomGap: number;
-      readonly status: string | undefined;
-    }>(`
-      const deadline = Date.now() + 5000;
-      const conversation = document.querySelector(".conversation");
-      while (
-        (document.querySelectorAll(".chat-message").length !== 5 ||
-          conversation?.dataset.chatStatus !== "streaming") &&
-        Date.now() < deadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      if (!(conversation instanceof HTMLElement)) throw new Error("conversation missing");
-      conversation.scrollTop = conversation.scrollHeight;
-      conversation.dispatchEvent(new Event("scroll"));
-      return {
-        rows: document.querySelectorAll(".chat-message").length,
-        scrollTop: conversation.scrollTop,
-        scrollHeight: conversation.scrollHeight,
-        bottomGap: conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight,
-        status: conversation.dataset.chatStatus,
-      };
-    `);
-    expect(beforeFirstDelta.rows).toBe(5);
-    expect(beforeFirstDelta.status).toBe("streaming");
-    expect(beforeFirstDelta.bottomGap).toBeLessThanOrEqual(1);
+    const { chat } = await launch({ width: 1180, height: 820, reducedMotion: true, feed });
+    await expect.poll(() => chat.log.getByRole("article").count()).toBe(8);
+    await chat.say(streamQuestion);
+    await chat.log.locator("[data-chat-reply]").waitFor();
+    expect(await bottomGap(chat)).toBeLessThanOrEqual(AT_END);
+    expect(await chat.box.inputValue()).toBe("");
 
-    liveTurn.emit({ type: "text_delta", turnId: streamTurnId, delta: firstStreamDelta });
-    const following = await fixture.evaluate<{
-      readonly scrollTop: number;
-      readonly scrollHeight: number;
-      readonly bottomGap: number;
-      readonly status: string | undefined;
-    }>(`
-      const deadline = Date.now() + 5000;
-      const conversation = document.querySelector(".conversation");
-      const coachText = () =>
-        Array.from(document.querySelectorAll(".chat-message--coach .chat-message__text")).at(-1)
-          ?.textContent ?? "";
-      while (!coachText().includes("Following update 28") && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      if (!(conversation instanceof HTMLElement)) throw new Error("conversation missing");
-      return {
-        scrollTop: conversation.scrollTop,
-        scrollHeight: conversation.scrollHeight,
-        bottomGap: conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight,
-        status: conversation.dataset.chatStatus,
-      };
-    `);
-    expect(following.scrollHeight).toBeGreaterThan(beforeFirstDelta.scrollHeight);
-    expect(following.scrollTop).toBeGreaterThan(beforeFirstDelta.scrollTop);
-    expect(following.bottomGap).toBeLessThanOrEqual(1);
-    expect(following.status).toBe("streaming");
-    if (evidenceDirectory !== undefined) {
-      await fixture.screenshot(join(evidenceDirectory, "scr-02-following.png"));
-    }
+    const before = await chat.log.evaluate((view) => view.scrollHeight);
+    feed.write(firstStreamDelta);
+    await chat.coachMessages.getByText("Following update 28", { exact: false }).waitFor();
+    await expect.poll(() => bottomGap(chat)).toBeLessThanOrEqual(AT_END);
+    expect(await chat.log.evaluate((view) => view.scrollHeight)).toBeGreaterThan(before);
 
-    const readingPosition = await fixture.evaluate<{
-      readonly anchorIndex: number;
-      readonly anchorTop: number;
-      readonly scrollTop: number;
-      readonly scrollHeight: number;
-      readonly bottomGap: number;
-      readonly draft: string;
-      readonly status: string | undefined;
-    }>(`
-      const conversation = document.querySelector(".conversation");
-      const textarea = document.querySelector("textarea#message");
-      if (!(conversation instanceof HTMLElement) || !(textarea instanceof HTMLTextAreaElement)) {
-        throw new Error("reading surface missing");
-      }
-      textarea.value = ${JSON.stringify(streamDraft)};
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      const maximum = conversation.scrollHeight - conversation.clientHeight;
-      conversation.scrollTop = Math.max(40, maximum - ${followLatestThreshold + 80});
-      conversation.dispatchEvent(new Event("scroll"));
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const conversationRect = conversation.getBoundingClientRect();
-      const rows = Array.from(document.querySelectorAll(".chat-message"));
-      const anchorIndex = rows.findIndex((row) => {
-        const rect = row.getBoundingClientRect();
-        return rect.bottom > conversationRect.top && rect.top < conversationRect.bottom;
-      });
-      const anchor = rows[anchorIndex];
-      if (!(anchor instanceof HTMLElement)) throw new Error("visible reading row missing");
-      return {
-        anchorIndex,
-        anchorTop: anchor.getBoundingClientRect().top - conversationRect.top,
-        scrollTop: conversation.scrollTop,
-        scrollHeight: conversation.scrollHeight,
-        bottomGap: conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight,
-        draft: textarea.value,
-        status: conversation.dataset.chatStatus,
-      };
-    `);
-    expect(readingPosition.scrollTop).toBeGreaterThan(32);
-    expect(readingPosition.bottomGap).toBeGreaterThan(followLatestThreshold);
-    expect(readingPosition.draft).toBe(streamDraft);
-    expect(readingPosition.status).toBe("streaming");
+    await chat.box.fill(streamDraft);
+    const reading = await chat.log.evaluate((view) => {
+      view.scrollTop = view.scrollHeight - view.clientHeight - 160;
+      view.dispatchEvent(new Event("scroll"));
+      return view.scrollTop;
+    });
+    await expect.poll(() => chat.jumpToLatest.count()).toBe(1);
+    const anchor = chat.log.getByText("Following update 10:", { exact: false });
+    const anchorTop = (await anchor.boundingBox())?.y ?? Number.NaN;
 
-    liveTurn.emit({ type: "text_delta", turnId: streamTurnId, delta: secondStreamDelta });
-    const afterReadingDelta = await fixture.evaluate<{
-      readonly anchorTop: number;
-      readonly scrollTop: number;
-      readonly scrollHeight: number;
-      readonly bottomGap: number;
-      readonly draft: string;
-      readonly status: string | undefined;
-    }>(`
-      const deadline = Date.now() + 5000;
-      const coachText = () =>
-        Array.from(document.querySelectorAll(".chat-message--coach .chat-message__text")).at(-1)
-          ?.textContent ?? "";
-      while (!coachText().includes("Reading update 12") && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const conversation = document.querySelector(".conversation");
-      const textarea = document.querySelector("textarea#message");
-      const anchor = document.querySelectorAll(".chat-message")[${readingPosition.anchorIndex}];
-      if (!(conversation instanceof HTMLElement) || !(textarea instanceof HTMLTextAreaElement) ||
-          !(anchor instanceof HTMLElement)) {
-        throw new Error("reading surface changed unexpectedly");
-      }
-      const conversationRect = conversation.getBoundingClientRect();
-      return {
-        anchorTop: anchor.getBoundingClientRect().top - conversationRect.top,
-        scrollTop: conversation.scrollTop,
-        scrollHeight: conversation.scrollHeight,
-        bottomGap: conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight,
-        draft: textarea.value,
-        status: conversation.dataset.chatStatus,
-      };
-    `);
-    expect(afterReadingDelta.scrollHeight).toBeGreaterThan(readingPosition.scrollHeight);
-    expect(Math.abs(afterReadingDelta.scrollTop - readingPosition.scrollTop)).toBeLessThanOrEqual(
+    feed.write(`\n\n${secondStreamDelta}`);
+    await chat.coachMessages.getByText("Reading update 12", { exact: false }).waitFor();
+    const afterReading = {
+      scrollTop: await chat.log.evaluate((view) => view.scrollTop),
+      anchorTop: (await anchor.boundingBox())?.y ?? Number.NaN,
+      gap: await bottomGap(chat),
+      draft: await chat.box.inputValue(),
+      streaming: await chat.log.locator("[data-chat-reply]").count(),
+    };
+    expect(Math.abs(afterReading.scrollTop - reading)).toBeLessThanOrEqual(1);
+    expect(Math.abs(afterReading.anchorTop - anchorTop)).toBeLessThanOrEqual(1);
+    expect(afterReading.gap).toBeGreaterThan(160);
+    expect(afterReading).toMatchObject({ draft: streamDraft, streaming: 1 });
+
+    const navigation = chat.page.getByRole("navigation", { name: "Main navigation" });
+    await navigation.getByRole("button", { name: "Settings" }).click();
+    await chat.page.getByRole("region", { name: "Settings" }).waitFor();
+    feed.write(`\n\n${thirdStreamDelta}`);
+    await expect
+      .poll(() => feed.state().reply?.text.includes("Hidden update 12") ?? false)
+      .toBe(true);
+    await navigation.getByRole("button", { name: "Coach" }).click();
+    await chat.coachMessages.getByText("Hidden update 12", { exact: false }).waitFor();
+    const returned = {
+      scrollTop: await chat.log.evaluate((view) => view.scrollTop),
+      anchorTop: (await anchor.boundingBox())?.y ?? Number.NaN,
+      draft: await chat.box.inputValue(),
+      streaming: await chat.log.locator("[data-chat-reply]").count(),
+    };
+    expect(Math.abs(returned.scrollTop - reading)).toBeLessThanOrEqual(1);
+    expect(Math.abs(returned.anchorTop - anchorTop)).toBeLessThanOrEqual(1);
+    expect(returned).toMatchObject({ draft: streamDraft, streaming: 1 });
+
+    feed.finishReply();
+    await expect.poll(() => chat.log.locator("[data-chat-reply]").count()).toBe(0);
+    expect(
+      Math.abs((await chat.log.evaluate((view) => view.scrollTop)) - reading),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(((await anchor.boundingBox())?.y ?? Number.NaN) - anchorTop),
+    ).toBeLessThanOrEqual(1);
+    expect(await bottomGap(chat)).toBeGreaterThan(160);
+    expect(await chat.box.inputValue()).toBe(streamDraft);
+    expect(await chat.coachMessages.getByText("Hidden update 12", { exact: false }).count()).toBe(
       1,
     );
-    expect(Math.abs(afterReadingDelta.anchorTop - readingPosition.anchorTop)).toBeLessThanOrEqual(
-      1,
-    );
-    expect(afterReadingDelta.bottomGap).toBeGreaterThan(followLatestThreshold);
-    expect(afterReadingDelta.draft).toBe(streamDraft);
-    expect(afterReadingDelta.status).toBe("streaming");
-    if (evidenceDirectory !== undefined) {
-      await fixture.screenshot(join(evidenceDirectory, "scr-02-scrolled-up.png"));
-    }
-    await visibleQaCheckpoint("scr-02-scrolled-up");
-
-    const settingsView = await fixture.evaluate<{
-      readonly view: string | null;
-      readonly title: string;
-    }>(`
-      const navigation = document.querySelector('nav[aria-label="Main navigation"]');
-      const settings = Array.from(navigation?.querySelectorAll("button") ?? []).find(
-        (entry) => entry.textContent?.trim() === "Settings",
-      );
-      if (!(settings instanceof HTMLButtonElement)) {
-        throw new Error("Settings navigation missing");
-      }
-      settings.click();
-      const deadline = Date.now() + 5000;
-      while (!document.querySelector('section[aria-label="Settings"] h1') && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      return {
-        view: document.querySelector("[data-view]")?.getAttribute("data-view") ?? null,
-        title: document.querySelector('section[aria-label="Settings"] h1')?.textContent ?? "",
-      };
-    `);
-    expect(settingsView).toEqual({ view: "settings", title: "Settings" });
-    liveTurn.emit({ type: "text_delta", turnId: streamTurnId, delta: thirdStreamDelta });
-    const hiddenUpdate = await fixture.evaluate<{
-      readonly view: string | null;
-      readonly updated: boolean;
-      readonly clientHeight: number;
-      readonly scrollHeight: number;
-    }>(`
-      const deadline = Date.now() + 5000;
-      const coachText = () =>
-        Array.from(document.querySelectorAll(".chat-message--coach .chat-message__text")).at(-1)
-          ?.textContent ?? "";
-      while (!coachText().includes("Hidden update 12") && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const conversation = document.querySelector(".conversation");
-      if (!(conversation instanceof HTMLElement)) throw new Error("hidden conversation missing");
-      return {
-        view: document.querySelector("[data-view]")?.getAttribute("data-view") ?? null,
-        updated: coachText().includes("Hidden update 12"),
-        clientHeight: conversation.clientHeight,
-        scrollHeight: conversation.scrollHeight,
-      };
-    `);
-    expect(hiddenUpdate).toEqual({
-      view: "settings",
-      updated: true,
-      clientHeight: 0,
-      scrollHeight: 0,
-    });
-
-    const returned = await fixture.evaluate<{
-      readonly anchorTop: number;
-      readonly scrollTop: number;
-      readonly bottomGap: number;
-      readonly draft: string;
-      readonly status: string | undefined;
-      readonly view: string | null;
-    }>(`
-      const navigation = document.querySelector('nav[aria-label="Main navigation"]');
-      const chat = Array.from(navigation?.querySelectorAll("button") ?? []).find(
-        (entry) => entry.textContent?.trim() === "Coach",
-      );
-      if (!(chat instanceof HTMLButtonElement)) throw new Error("Chat navigation missing");
-      chat.click();
-      const deadline = Date.now() + 5000;
-      while (!document.querySelector('[data-view="chat"]') && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const conversation = document.querySelector(".conversation");
-      const textarea = document.querySelector("textarea#message");
-      const anchor = document.querySelectorAll(".chat-message")[${readingPosition.anchorIndex}];
-      if (!(conversation instanceof HTMLElement) || !(textarea instanceof HTMLTextAreaElement) ||
-          !(anchor instanceof HTMLElement)) {
-        throw new Error("returned reading surface missing");
-      }
-      const conversationRect = conversation.getBoundingClientRect();
-      return {
-        anchorTop: anchor.getBoundingClientRect().top - conversationRect.top,
-        scrollTop: conversation.scrollTop,
-        bottomGap: conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight,
-        draft: textarea.value,
-        status: conversation.dataset.chatStatus,
-        view: document.querySelector("[data-view]")?.getAttribute("data-view") ?? null,
-      };
-    `);
-    expect(Math.abs(returned.scrollTop - readingPosition.scrollTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(returned.anchorTop - readingPosition.anchorTop)).toBeLessThanOrEqual(1);
-    expect(returned.bottomGap).toBeGreaterThan(followLatestThreshold);
-    expect(returned.draft).toBe(streamDraft);
-    expect(returned.status).toBe("streaming");
-    expect(returned.view).toBe("chat");
-    if (evidenceDirectory !== undefined) {
-      await fixture.screenshot(join(evidenceDirectory, "scr-02-returned.png"));
-    }
-    await visibleQaCheckpoint("scr-02-returned");
-
-    const finalText = [firstStreamDelta, secondStreamDelta, thirdStreamDelta].join("\n\n");
-    liveTurn.emit({ type: "final-text", turnId: streamTurnId, text: finalText });
-    liveTurn.finish(finalText);
-    const settled = await fixture.evaluate<{
-      readonly anchorTop: number;
-      readonly scrollTop: number;
-      readonly bottomGap: number;
-      readonly draft: string;
-      readonly status: string | undefined;
-      readonly finalTextVisible: boolean;
-    }>(`
-      const deadline = Date.now() + 5000;
-      const conversation = document.querySelector(".conversation");
-      const coachText = () =>
-        Array.from(document.querySelectorAll(".chat-message--coach .chat-message__text")).at(-1)
-          ?.textContent ?? "";
-      while (
-        (conversation?.dataset.chatStatus !== "idle" || !coachText().includes("Hidden update 12")) &&
-        Date.now() < deadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const textarea = document.querySelector("textarea#message");
-      const anchor = document.querySelectorAll(".chat-message")[${readingPosition.anchorIndex}];
-      if (!(conversation instanceof HTMLElement) || !(textarea instanceof HTMLTextAreaElement) ||
-          !(anchor instanceof HTMLElement)) {
-        throw new Error("settled reading surface missing");
-      }
-      const conversationRect = conversation.getBoundingClientRect();
-      return {
-        anchorTop: anchor.getBoundingClientRect().top - conversationRect.top,
-        scrollTop: conversation.scrollTop,
-        bottomGap: conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight,
-        draft: textarea.value,
-        status: conversation.dataset.chatStatus,
-        finalTextVisible: coachText().includes("Hidden update 12"),
-      };
-    `);
-    expect(Math.abs(settled.scrollTop - readingPosition.scrollTop)).toBeLessThanOrEqual(1);
-    expect(Math.abs(settled.anchorTop - readingPosition.anchorTop)).toBeLessThanOrEqual(1);
-    expect(settled.bottomGap).toBeGreaterThan(followLatestThreshold);
-    expect(settled.draft).toBe(streamDraft);
-    expect(settled.status).toBe("idle");
-    expect(settled.finalTextVisible).toBe(true);
-    expect(calls.filter((call) => call.method === "resumeChatQueue")).toEqual([
-      { jsonrpc: "2.0", method: "resumeChatQueue", params: { chatId: "desktop" } },
-    ]);
-    const [hydrate, ...newerOnReturn] = calls.filter((call) => call.method === "getTimelinePage");
-    expect(hydrate).toEqual({
-      jsonrpc: "2.0",
-      method: "getTimelinePage",
-      params: { anchor: { kind: "latest" }, limit: 25 },
-    });
-    expect(newerOnReturn).not.toHaveLength(0);
-    for (const call of newerOnReturn) {
-      expect(call).toEqual({
-        jsonrpc: "2.0",
-        method: "getTimelinePage",
-        params: { anchor: { kind: "after", seq: expect.any(Number) }, limit: 25 },
-      });
-    }
-    expect(calls.filter((call) => call.method === "enqueueChatMessage")).toEqual([
-      {
-        jsonrpc: "2.0",
-        method: "enqueueChatMessage",
-        params: {
-          chatId: "desktop",
-          submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/u),
-          text: streamQuestion,
-        },
-      },
-    ]);
+    expect(sendsOf(feed).map(({ text }) => text)).toEqual([streamQuestion]);
   }, 150_000);
 
+  it("a finished reply keeps its rows, the selection and the focus", async () => {
+    const feed = createNewChatFeed();
+    feed.answer((action) => {
+      if (action.kind !== "send") return undefined;
+      feed.startReply([{ messageId: action.submissionId, text: action.text, attachments: [] }]);
+      return { status: "accepted" };
+    });
+    const { chat } = await launch({ width: 1180, height: 820, reducedMotion: true, feed });
+    await chat.say("What should I ride today?");
+    await chat.log.locator("[data-chat-reply]").waitFor();
+    feed.write("Ride [the guide](https://example.test/guide) easy for an hour.");
+    const link = chat.coachMessages.getByRole("link", { name: "the guide" });
+    await link.focus();
+    await chat.page.evaluate(() => {
+      const log = document.querySelector('[role="log"]');
+      const message = [...(log?.querySelectorAll("article") ?? [])].find((row) =>
+        row.textContent?.includes("What should I ride today?"),
+      );
+      if (log === null || message === undefined) throw new Error("the sent message is missing");
+      message.setAttribute("data-before-finish", "");
+      const range = document.createRange();
+      range.selectNodeContents(message);
+      getSelection()?.removeAllRanges();
+      getSelection()?.addRange(range);
+      const added: string[] = [];
+      (window as unknown as { added: string[] }).added = added;
+      new MutationObserver((records) => {
+        for (const { addedNodes } of records)
+          for (const node of addedNodes) added.push(node.textContent ?? "");
+      }).observe(log, { childList: true, subtree: true });
+    });
+    feed.finishReply();
+    await expect.poll(() => chat.log.locator("[data-chat-reply]").count()).toBe(0);
+    expect({
+      sameRow: await chat.log.locator("[data-before-finish]").count(),
+      selection: await chat.page.evaluate(() => getSelection()?.toString() ?? ""),
+      focusInReply: await link.evaluate((element) => document.activeElement === element),
+      announcedAgain: await chat.page.evaluate(() =>
+        (window as unknown as { added: string[] }).added.some((text) =>
+          text.includes("What should I ride today?"),
+        ),
+      ),
+    }).toEqual({
+      sameRow: 1,
+      selection: expect.stringContaining("What should I ride today?"),
+      focusInReply: true,
+      announcedAgain: false,
+    });
+  }, 90_000);
+
   it("preserves IME composition until committed Enter", async () => {
-    const { fixture, calls } = await launch({ width: 1440, height: 900, reducedMotion: false });
+    const { feed, chat } = await launch({ width: 1440, height: 900, reducedMotion: false });
     const composingDraft = "回復走を";
-    const composingEnter = await fixture.evaluate<{
-      readonly isComposing: boolean;
-      readonly dispatchResult: boolean;
-      readonly defaultPrevented: boolean;
-      readonly text: string;
-      readonly focused: boolean;
-      readonly chatStateUnchanged: boolean;
-      readonly liveRegionUnchanged: boolean;
-      readonly athleteRows: number;
-      readonly quickActionClicks: number;
-    }>(`
+    const composingEnter = await chat.page.evaluate(async (draft) => {
       const textarea = document.querySelector("#message");
-      const submit = document.querySelector('.composer button[type="submit"]');
-      const conversation = document.querySelector(".conversation");
-      const liveRegion = document.querySelector(".chat-announcement");
-      const quickActions = [...document.querySelectorAll(".coaching-shortcut")];
-      let quickActionClicks = 0;
-      const recordQuickActionClick = () => {
-        quickActionClicks += 1;
+      if (!(textarea instanceof HTMLTextAreaElement)) throw new Error("text box missing");
+      const starters = [...document.querySelectorAll("[data-starter-prompts] button")];
+      let starterClicks = 0;
+      const count = () => {
+        starterClicks += 1;
       };
-      for (const quickAction of quickActions) {
-        quickAction.addEventListener("click", recordQuickActionClick);
-      }
-      textarea.value = ${JSON.stringify(composingDraft)};
+      starters.forEach((starter) => starter.addEventListener("click", count));
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        textarea,
+        draft,
+      );
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
       textarea.focus();
-      const chatStateBefore = JSON.stringify({
-        status: conversation.dataset.chatStatus,
-        textareaDisabled: textarea.disabled,
-        submitDisabled: submit.disabled,
-      });
-      const liveRegionBefore = JSON.stringify({
-        html: liveRegion.innerHTML,
-        role: liveRegion.getAttribute("role"),
-        ariaLive: liveRegion.getAttribute("aria-live"),
-      });
       const event = new KeyboardEvent("keydown", {
         key: "Enter",
         isComposing: true,
@@ -1412,414 +871,116 @@ describe.skipIf(
       });
       const dispatchResult = textarea.dispatchEvent(event);
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      for (const quickAction of quickActions) {
-        quickAction.removeEventListener("click", recordQuickActionClick);
-      }
+      starters.forEach((starter) => starter.removeEventListener("click", count));
       return {
         isComposing: event.isComposing,
         dispatchResult,
         defaultPrevented: event.defaultPrevented,
         text: textarea.value,
         focused: document.activeElement === textarea,
-        chatStateUnchanged:
-          JSON.stringify({
-            status: conversation.dataset.chatStatus,
-            textareaDisabled: textarea.disabled,
-            submitDisabled: submit.disabled,
-          }) === chatStateBefore,
-        liveRegionUnchanged:
-          JSON.stringify({
-            html: liveRegion.innerHTML,
-            role: liveRegion.getAttribute("role"),
-            ariaLive: liveRegion.getAttribute("aria-live"),
-          }) === liveRegionBefore,
-        athleteRows: document.querySelectorAll(".chat-message--athlete").length,
-        quickActionClicks,
+        starterClicks,
       };
-    `);
+    }, composingDraft);
     expect(composingEnter).toEqual({
       isComposing: true,
       dispatchResult: true,
       defaultPrevented: false,
       text: composingDraft,
       focused: true,
-      chatStateUnchanged: true,
-      liveRegionUnchanged: true,
-      athleteRows: 0,
-      quickActionClicks: 0,
+      starterClicks: 0,
     });
-    expect(calls.filter((call) => call.method === "enqueueChatMessage")).toHaveLength(0);
+    expect(await chat.athleteMessages.count()).toBe(0);
+    expect(sendsOf(feed)).toEqual([]);
 
     const committedMessage = "回復走を30分します。";
-    const committedEnter = await fixture.evaluate<{
-      readonly isComposing: boolean;
-      readonly dispatchResult: boolean;
-      readonly defaultPrevented: boolean;
-      readonly athleteMessages: readonly string[];
-      readonly quickActionClicks: number;
-    }>(`
-      const textarea = document.querySelector("#message");
-      const quickActions = [...document.querySelectorAll(".coaching-shortcut")];
-      let quickActionClicks = 0;
-      const recordQuickActionClick = () => {
-        quickActionClicks += 1;
-      };
-      for (const quickAction of quickActions) {
-        quickAction.addEventListener("click", recordQuickActionClick);
-      }
-      textarea.value = ${JSON.stringify(committedMessage)};
-      const event = new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        cancelable: true,
-      });
-      const dispatchResult = textarea.dispatchEvent(event);
-      const deadline = Date.now() + 5000;
-      while (
-        document.querySelectorAll(".chat-message--athlete").length === 0 &&
-        Date.now() < deadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      for (const quickAction of quickActions) {
-        quickAction.removeEventListener("click", recordQuickActionClick);
-      }
-      return {
-        isComposing: event.isComposing,
-        dispatchResult,
-        defaultPrevented: event.defaultPrevented,
-        athleteMessages: [...document.querySelectorAll(".chat-message--athlete")].map(
-          (row) => row.querySelector(".chat-message__text")?.textContent ?? "",
-        ),
-        quickActionClicks,
-      };
-    `);
-    expect(committedEnter).toEqual({
-      isComposing: false,
-      dispatchResult: false,
-      defaultPrevented: true,
-      athleteMessages: [committedMessage],
-      quickActionClicks: 0,
-    });
-    expect(calls.filter((call) => call.method === "enqueueChatMessage")).toEqual([
-      {
-        jsonrpc: "2.0",
-        method: "enqueueChatMessage",
-        params: {
-          chatId: "desktop",
-          submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/u),
-          text: committedMessage,
-        },
-      },
+    await chat.box.fill(committedMessage);
+    await chat.box.press("Enter");
+    await chat.athleteMessages.getByText(committedMessage).waitFor();
+    expect(await chat.athleteMessages.allInnerTexts()).toEqual([
+      expect.stringContaining(committedMessage),
     ]);
-    expect(calls.filter((call) => call.method === "resumeChatQueue")).toEqual([
-      { jsonrpc: "2.0", method: "resumeChatQueue", params: { chatId: "desktop" } },
-    ]);
+    expect(sendsOf(feed).map(({ text }) => text)).toEqual([committedMessage]);
   }, 90_000);
 
   it("streams chat, proves no-change sync, preserves focus, and fits desktop geometry", async () => {
-    const { fixture, calls } = await launch({ width: 1440, height: 900, reducedMotion: false });
-    const initial = await fixture.evaluate<{
-      readonly location: string;
-      readonly bridgeKeys: readonly string[];
-      readonly thread: boolean;
-      readonly partial: string;
-      readonly final: string;
-      readonly athleteStable: boolean;
-      readonly coachStable: boolean;
-      readonly busyObserved: boolean;
-      readonly busyCleared: boolean;
-      readonly partialWhiteSpace: string | null;
-      readonly partialFormatted: boolean;
-      readonly streamingInputEnabled: boolean;
-      readonly streamingStopEnabled: boolean;
-      readonly quickActionsAbsent: boolean;
-      readonly streamingEnterHandled: boolean;
-      readonly streamingDraftCleared: boolean;
-      readonly streamingQueued: readonly string[];
-      readonly streamingQueueCleared: boolean;
-      readonly streamingFocusPreserved: boolean;
-      readonly settledSendEnabled: boolean;
-      readonly settledDraftPreserved: boolean;
-      readonly settledFocusPreserved: boolean;
-      readonly heading: string;
-      readonly strong: string;
-      readonly hostileTextVisible: boolean;
-      readonly hostileElementCount: number;
-      readonly link: {
-        readonly href: string | null;
-        readonly target: string | null;
-        readonly rel: string | null;
-        readonly referrerPolicy: string | null;
-      };
-      readonly syncChip: { readonly status: string; readonly text: string };
-      readonly documentOverflow: boolean;
-    }>(`
-      const bridgeKeys = Object.keys(window.enduragentAuth).sort();
-      const thread = document.querySelectorAll(".thread").length === 1;
-      const textarea = document.querySelector("#message");
-      const observed = [];
-      let athleteRow;
-      let coachRow;
-      let athleteStable = true;
-      let coachStable = true;
-      let busyObserved = false;
-      let busyCleared = false;
-      let partialWhiteSpace = null;
-      let partialFormatted = false;
-      const capturePartial = (candidate) => {
-        if (!candidate.includes("Hold   **ste") || candidate.includes("ady**")) return;
-        partialFormatted =
-          candidate.startsWith("Today’s ride") &&
-          document.querySelector(".chat-message--coach .chat-message__text h2")?.textContent ===
-            "Today’s ride";
-        partialWhiteSpace = getComputedStyle(
-          document.querySelector(".chat-message--coach .chat-message__text"),
-        ).whiteSpace;
-      };
-      const observer = new MutationObserver((records) => {
-        for (const record of records) {
-          if (record.type === "characterData" && record.oldValue) {
-            observed.push(record.oldValue);
-            capturePartial(record.oldValue);
-          }
-          if (record.type === "attributes" && record.attributeName === "aria-busy" && record.oldValue === "true") {
-            busyObserved = true;
-          }
-        }
-        const value = document.querySelector(".chat-message--coach .chat-message__text")?.textContent ?? "";
-        if (value.length > 0) {
-          observed.push(value);
-          capturePartial(value);
-        }
-        const currentAthlete = document.querySelector(".chat-message--athlete");
-        const currentCoach = document.querySelector(".chat-message--coach");
-        if (currentAthlete && athleteRow && currentAthlete !== athleteRow) athleteStable = false;
-        if (currentCoach && coachRow && currentCoach !== coachRow) coachStable = false;
-        athleteRow ??= currentAthlete;
-        coachRow ??= currentCoach;
-        if (currentCoach?.getAttribute("aria-busy") === "true") busyObserved = true;
-        if (busyObserved && currentCoach && !currentCoach.hasAttribute("aria-busy")) busyCleared = true;
-      });
-      observer.observe(document.querySelector(".chat-messages"), {
-        attributes: true,
-        attributeOldValue: true,
-        attributeFilter: ["aria-busy"],
-        childList: true,
-        characterData: true,
-        characterDataOldValue: true,
-        subtree: true,
-      });
-      textarea.value = "What should I ride?";
-      textarea.closest("form").requestSubmit();
-      const streamingDeadline = Date.now() + 5000;
-      while (
-        document.querySelector(".conversation").dataset.chatStatus !== "streaming" &&
-        Date.now() < streamingDeadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      textarea.value = "How should I recover?";
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      // A real key press occurs in a later browser task. Let React commit the
-      // controlled draft before exercising Enter so this test observes the
-      // product path instead of racing the synthetic input event.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      textarea.focus();
-      const streamingInputEnabled = !textarea.disabled;
-      const stop = document.querySelector('[aria-label="Stop responding"]');
-      const streamingStopEnabled = stop !== null && !stop.disabled;
-      const quickActionsAbsent = document.querySelector(".coaching-shortcuts") === null;
-      const streamingEnter = new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        cancelable: true,
-      });
-      textarea.dispatchEvent(streamingEnter);
-      const streamingEnterHandled = streamingEnter.defaultPrevented;
-      const streamingFocusPreserved = document.activeElement === textarea;
-      const queueDeadline = Date.now() + 5000;
-      while (
-        (textarea.value !== "" ||
-          document.querySelector(".chat-queue__text")?.textContent !== "How should I recover?") &&
-        Date.now() < queueDeadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const streamingDraftCleared = textarea.value === "";
-      const streamingQueued = [...document.querySelectorAll(".chat-queue__text")].map(
-        (node) => node.textContent,
-      );
-      document.querySelector(".chat-queue__remove")?.click();
-      const removalDeadline = Date.now() + 5000;
-      while (document.querySelector(".chat-queue") && Date.now() < removalDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const streamingQueueCleared = document.querySelector(".chat-queue") === null;
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
-        textarea,
-        "How should I recover?",
-      );
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      textarea.focus();
-      athleteRow ??= document.querySelector(".chat-message--athlete");
-      const finalDeadline = Date.now() + 5000;
-      let final = "";
-      while (Date.now() < finalDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        const currentCoach = document.querySelector(".chat-message--coach");
-        final = currentCoach?.querySelector(".chat-message__text")?.textContent ?? "";
-        if (
-          final.includes("<script>globalThis.hostile = true</script>") &&
-          final.includes("Guide") &&
-          !currentCoach?.hasAttribute("aria-busy")
-        ) break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      observer.disconnect();
-      const settledSend = textarea.closest("form").querySelector('button[type="submit"]');
-      const settledSendEnabled = settledSend !== null && !settledSend.disabled;
-      const settledDraftPreserved = textarea.value === "How should I recover?";
-      const settledFocusPreserved = document.activeElement === textarea;
-      const partial = observed.find(
-        (value) => value.includes("Hold   **ste") && !value.includes("ady**"),
-      ) ?? "";
-      const coach = document.querySelector(".chat-message--coach");
-      const link = coach?.querySelector("a");
-      const syncChip = document.querySelector("[data-sync-chip]");
-      return {
-        location: location.href,
-        bridgeKeys,
-        thread,
-        partial,
-        final,
-        athleteStable: athleteStable && athleteRow === document.querySelector(".chat-message--athlete"),
-        coachStable: coachStable && coachRow === coach,
-        busyObserved,
-        busyCleared,
-        partialWhiteSpace,
-        partialFormatted,
-        streamingInputEnabled,
-        streamingStopEnabled,
-        quickActionsAbsent,
-        streamingEnterHandled,
-        streamingDraftCleared,
-        streamingQueued,
-        streamingQueueCleared,
-        streamingFocusPreserved,
-        settledSendEnabled,
-        settledDraftPreserved,
-        settledFocusPreserved,
-        heading: coach?.querySelector("h2")?.textContent ?? "",
-        strong: coach?.querySelector("strong")?.textContent ?? "",
-        hostileTextVisible: coach?.textContent.includes("<script>globalThis.hostile = true</script>") ?? false,
-        hostileElementCount: coach?.querySelectorAll("script, img").length ?? -1,
-        link: {
-          href: link?.getAttribute("href") ?? null,
-          target: link?.getAttribute("target") ?? null,
-          rel: link?.getAttribute("rel") ?? null,
-          referrerPolicy: link?.getAttribute("referrerpolicy") ?? null,
-        },
-        syncChip: {
-          status: syncChip?.dataset.status ?? "missing",
-          text: syncChip?.textContent ?? "missing",
-        },
-        documentOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      };
-    `);
-    expect(isDesktopRendererUrl(initial.location)).toBe(true);
-    expect(initial).toEqual({
-      location: expect.any(String),
-      bridgeKeys: [
-        "acknowledgeTelegramGapWarning",
-        "addTelegramAllowedSender",
-        "answerCoachCard",
-        "applyLlmSelection",
-        "beginTelegramPairing",
-        "cancelChatgptLogin",
-        "cancelIntervalsSignIn",
-        "cancelOpenRouterSignIn",
-        "cancelTelegramPairing",
-        "changeUsageEvents",
-        "chatgptLogin",
-        "chatgptStatus",
-        "checkForUpdates",
-        "chooseChatAttachments",
-        "chooseImportFiles",
-        "claudeCliRecheck",
-        "claudeCliStatus",
-        "credentialRecoveryStatus",
-        "credentialStatuses",
-        "deleteConversationHistory",
-        "deleteCredential",
-        "disableTelegram",
-        "enableTelegram",
-        "exportTrainingFile",
-        "getConversationHistory",
-        "getConversationMigration",
-        "getDaemonConnection",
-        "getPlanningReadModel",
-        "getTimelinePage",
-        "getUpdateState",
-        "initialSetupStatusSettled",
-        "listTelegramAllowedSenders",
-        "listTimelineDays",
-        "llmConfiguration",
-        "onChatgptLoginProgress",
-        "onDroppedChatAttachments",
-        "onDroppedImportFiles",
-        "onIntervalsSignInProgress",
-        "onOpenRouterSignInProgress",
-        "onOpenSettings",
-        "onUpdateState",
-        "openOpenRouterPage",
-        "openRouterFreeRoute",
-        "openRouterSignIn",
-        "pasteChatAttachment",
-        "pasteTelegramTokenFromClipboard",
-        "platform",
-        "readStartAtLogin",
-        "readUsageEvents",
-        "reconcileTelegram",
-        "recordUsageEvent",
-        "removeTelegram",
-        "removeTelegramAllowedSender",
-        "removeTelegramWebhook",
-        "reopenIntervalsSignIn",
-        "reopenOpenRouterSignIn",
-        "resetAllCredentials",
-        "restartToUpdate",
-        "retryConversationMigration",
-        "retryCredentialRecovery",
-        "retryFailedCredentials",
-        "searchTimeline",
-        "setAppearance",
-        "setStartAtLogin",
-        "signInWithIntervals",
-        "startOpenRouterCodeSignIn",
-        "submitAthleteFeedback",
-        "telegramStatus",
-        "useCopiedOpenRouterCode",
-        "useOpenRouterFreeModel",
-        "writeCredential",
-      ],
-      thread: true,
-      partial: "Today’s rideHold   **ste",
-      final: expect.stringContaining("<script>globalThis.hostile = true</script>"),
-      athleteStable: true,
-      coachStable: true,
-      busyObserved: true,
-      busyCleared: true,
-      partialWhiteSpace: "pre-wrap",
-      partialFormatted: true,
-      streamingInputEnabled: true,
-      streamingStopEnabled: true,
-      quickActionsAbsent: true,
-      streamingEnterHandled: true,
-      streamingDraftCleared: true,
-      streamingQueued: ["How should I recover?"],
-      streamingQueueCleared: true,
-      streamingFocusPreserved: true,
+    const feed = createNewChatFeed();
+    feed.answer((action) => {
+      if (action.kind !== "send" || action.text !== "What should I ride?") return undefined;
+      feed.startReply([{ messageId: action.submissionId, text: action.text, attachments: [] }]);
+      return { status: "accepted" };
+    });
+    const { fixture, calls, chat } = await launch({
+      width: 1440,
+      height: 900,
+      reducedMotion: false,
+      feed,
+    });
+    const { page } = chat;
+    const bridgeKeys = await page.evaluate(() =>
+      Object.keys((window as unknown as { enduragentAuth: object }).enduragentAuth).sort(),
+    );
+    await chat.say("What should I ride?");
+    const running = chat.log.locator("[data-chat-reply]");
+    await running.waitFor();
+    feed.write(firstDelta);
+    await running.getByRole("heading", { name: "Today’s ride" }).waitFor();
+    expect(await running.getAttribute("aria-busy")).toBe("true");
+    await chat.box.fill("How should I recover?");
+    const streaming = {
+      inputEnabled: await chat.box.isEnabled(),
+      stopEnabled: await chat.stop.isEnabled(),
+      startersAbsent: (await page.locator("[data-starter-prompts]").count()) === 0,
+    };
+    await chat.box.press("Enter");
+    await chat.waitingItems.filter({ hasText: "How should I recover?" }).waitFor();
+    const queued = {
+      draftCleared: (await chat.box.inputValue()) === "",
+      focusPreserved: await chat.box.evaluate((box) => document.activeElement === box),
+      waiting: await chat.waitingItems.allInnerTexts(),
+    };
+    await chat.waitingItems.getByRole("button", { name: /^Remove/u }).click();
+    await expect.poll(() => chat.waiting.count()).toBe(0);
+    await chat.box.fill("How should I recover?");
+    await chat.box.focus();
+    feed.write(finalText.slice(firstDelta.length));
+    feed.finishReply();
+    const coach = chat.coachMessages.filter({ hasText: "Guide" });
+    await coach.waitFor();
+    await expect.poll(() => running.count()).toBe(0);
+    const link = coach.getByRole("link", { name: "Guide" });
+    expect(isDesktopRendererUrl(page.url())).toBe(true);
+    expect({
+      ...streaming,
+      ...queued,
+      settledSendEnabled: await chat.send.isEnabled(),
+      settledDraftPreserved: (await chat.box.inputValue()) === "How should I recover?",
+      settledFocusPreserved: await chat.box.evaluate((box) => document.activeElement === box),
+      heading: await coach.getByRole("heading").innerText(),
+      strong: await coach.locator("strong").first().innerText(),
+      hostileTextVisible: (await coach.innerText()).includes(
+        "<script>globalThis.hostile = true</script>",
+      ),
+      hostileElementCount: await coach.locator("script, img").count(),
+      link: {
+        href: await link.getAttribute("href"),
+        target: await link.getAttribute("target"),
+        rel: await link.getAttribute("rel"),
+        referrerPolicy: await link.getAttribute("referrerpolicy"),
+      },
+      syncChip: await page.locator("[data-sync-chip]").evaluate((chip) => ({
+        status: chip.querySelector<HTMLElement>(".sync-chip")?.dataset.status ?? "missing",
+        text: chip.textContent ?? "missing",
+      })),
+      documentOverflow: await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      ),
+    }).toEqual({
+      inputEnabled: true,
+      stopEnabled: true,
+      startersAbsent: true,
+      draftCleared: true,
+      focusPreserved: true,
+      waiting: [expect.stringContaining("How should I recover?")],
       settledSendEnabled: true,
       settledDraftPreserved: true,
       settledFocusPreserved: true,
@@ -1833,152 +994,65 @@ describe.skipIf(
         rel: "noopener noreferrer",
         referrerPolicy: "no-referrer",
       },
-      syncChip: {
-        status: "synced",
-        text: "Training data syncedSync",
-      },
+      syncChip: { status: "synced", text: "Training data syncedSync" },
       documentOverflow: false,
     });
+    expect(bridgeKeys).toEqual(BRIDGE_KEYS);
     expect(calls.filter((call) => call.method === "hasSession")).toEqual([]);
-    const readingRoom = await fixture.evaluate<{
-      readonly heading: string | null;
-      readonly quickActionsAbsent: boolean;
-      readonly contextVisibleBefore: boolean;
-      readonly contextVisibleAfter: boolean;
-      readonly draft: string;
-      readonly documentOverflow: boolean;
-      readonly composerHeight: number;
-      readonly composerOpaque: boolean;
-      readonly finalTranscriptClearsComposer: boolean;
-    }>(`
-      const textarea = document.querySelector("#message");
-      textarea.value = "  keep draft\\n";
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const contextVisibleBefore = document.querySelector(".training-context") !== null;
-      document.querySelector('[aria-label="Hide training context"]')?.click();
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      const contextVisibleAfter = document.querySelector(".training-context") !== null;
-      const conversation = document.querySelector(".conversation");
-      const composer = document.querySelector(".composer-wrap");
-      conversation.scrollTop = conversation.scrollHeight;
-      const composerRect = composer.getBoundingClientRect();
-      const finalTranscriptItem = [...document.querySelectorAll(".chat-message, .chat-notice, .chat-retry")]
-        .filter((node) => !node.hidden)
-        .at(-1);
-      return {
-        heading: document.querySelector(".chat-surface h1")?.textContent ?? null,
-        quickActionsAbsent: document.querySelector(".coaching-shortcuts") === null,
-        contextVisibleBefore,
-        contextVisibleAfter,
-        draft: textarea.value,
-        documentOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        composerHeight: composerRect.height,
-        composerOpaque: getComputedStyle(composer).backgroundColor !== "rgba(0, 0, 0, 0)",
-        finalTranscriptClearsComposer:
-          finalTranscriptItem.getBoundingClientRect().bottom <= composerRect.top + 1,
-      };
-    `);
-    expect(readingRoom).toEqual({
+
+    await chat.box.fill("  keep draft\n");
+    const room = await readingRoom(chat);
+    expect({
+      heading: await page.locator("[data-page-header] h1").innerText(),
+      startersAbsent: (await page.locator("[data-starter-prompts]").count()) === 0,
+      draft: await chat.box.inputValue(),
+      ...room,
+    }).toEqual({
       heading: "Coach",
-      quickActionsAbsent: true,
-      contextVisibleBefore: true,
-      contextVisibleAfter: false,
+      startersAbsent: true,
       draft: "  keep draft\n",
       documentOverflow: false,
       composerHeight: expect.any(Number),
       composerOpaque: true,
       finalTranscriptClearsComposer: true,
     });
-    expect(readingRoom.composerHeight).toBeGreaterThan(0);
+    expect(room.composerHeight).toBeGreaterThan(0);
+    feed.show({ stopped: { turnId: "held", messages: [], text: "", reason: "unknown" } });
+    feed.show({ waiting: waiting(10) });
+    await chat.waitingItems.first().waitFor();
     await fixture.setViewport(1180, 820);
-    expect(await stackedProjectionGeometry(fixture)).toEqual({
-      attachmentIssue: false,
-      planningIssue: true,
-      composerWithinViewport: true,
-      disclaimerWithinViewport: true,
-      adjacentScrollsLocally: true,
-      disclaimerStableAfterAdjacentScroll: true,
-      footerOrder: true,
-      documentVerticalOverflow: false,
-    });
+    expect(await stackedComposerGeometry(page)).toEqual(STACKED);
     await fixture.setViewport(760, 820);
-    expect(await stackedProjectionGeometry(fixture)).toEqual({
-      attachmentIssue: false,
-      planningIssue: true,
-      composerWithinViewport: true,
-      disclaimerWithinViewport: true,
-      adjacentScrollsLocally: true,
-      disclaimerStableAfterAdjacentScroll: true,
-      footerOrder: true,
-      documentVerticalOverflow: false,
-    });
+    expect(await stackedComposerGeometry(page)).toEqual(STACKED);
+    feed.show({ stopped: null, waiting: [] });
+    await expect.poll(() => chat.waiting.count()).toBe(0);
     await fixture.setViewport(720, 800);
-    const compact = await fixture.evaluate<{
-      readonly documentOverflow: boolean;
-      readonly tableScrollsLocally: boolean;
-      readonly codeScrollsLocally: boolean;
-      readonly contextDrawerOpened: boolean;
-      readonly composerOpaque: boolean;
-      readonly composerHeight: number;
-      readonly finalTranscriptClearsComposer: boolean;
-    }>(`
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const tableScroll = document.querySelector(".chat-markdown__table-scroll");
-        const codeBlock = document.querySelector(".chat-message--coach pre");
-        const conversation = document.querySelector(".conversation");
-        const composer = document.querySelector(".composer-wrap");
-        document.querySelector('[aria-label="Show training context"]')?.click();
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-        const contextDrawerOpened = document.querySelector('[data-slot="dialog-content"] .training-context') !== null;
-        conversation.scrollTop = conversation.scrollHeight;
-        const composerRect = composer.getBoundingClientRect();
-        const finalTranscriptItem = [...document.querySelectorAll(".chat-message, .chat-notice, .chat-retry")]
-          .filter((node) => !node.hidden)
-          .at(-1);
-        return {
-          documentOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          tableScrollsLocally: tableScroll.scrollWidth > tableScroll.clientWidth && getComputedStyle(tableScroll).overflowX === "auto",
-          codeScrollsLocally: codeBlock.scrollWidth > codeBlock.clientWidth && getComputedStyle(codeBlock).overflowX === "auto",
-          contextDrawerOpened,
-          composerOpaque: getComputedStyle(composer).backgroundColor !== "rgba(0, 0, 0, 0)",
-          composerHeight: composerRect.height,
-          finalTranscriptClearsComposer:
-            finalTranscriptItem.getBoundingClientRect().bottom <= composerRect.top + 1,
-        };
-      `);
-    expect(compact).toEqual({
-      documentOverflow: false,
+    const compactRoom = await readingRoom(chat);
+    expect({
+      tableScrollsLocally: await coach
+        .locator(".chat-markdown__table-scroll")
+        .evaluate(
+          (scroll) =>
+            scroll.scrollWidth > scroll.clientWidth &&
+            getComputedStyle(scroll).overflowX === "auto",
+        ),
+      codeScrollsLocally: await coach
+        .locator("pre")
+        .evaluate(
+          (code) =>
+            code.scrollWidth > code.clientWidth && getComputedStyle(code).overflowX === "auto",
+        ),
+      ...compactRoom,
+    }).toEqual({
       tableScrollsLocally: true,
       codeScrollsLocally: true,
-      contextDrawerOpened: true,
-      composerOpaque: true,
+      documentOverflow: false,
       composerHeight: expect.any(Number),
+      composerOpaque: true,
       finalTranscriptClearsComposer: true,
     });
-    expect(compact.composerHeight).toBeGreaterThan(0);
-    await fixture.pressKey("Tab");
-    await fixture.pressKey("Tab");
-    await fixture.pressKey("Tab", { shift: true });
-    await fixture.pressKey("Escape");
-    expect(
-      await fixture.evaluate<{
-        readonly drawerClosed: boolean;
-        readonly triggerFocused: boolean;
-      }>(`
-        const closeDeadline = Date.now() + 2000;
-        while (
-          document.querySelector('[data-slot="dialog-content"]') !== null &&
-          Date.now() < closeDeadline
-        ) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-        }
-        const trigger = document.querySelector('[aria-label="Show training context"]');
-        return {
-          drawerClosed: document.querySelector('[data-slot="dialog-content"]') === null,
-          triggerFocused: document.activeElement === trigger,
-        };
-      `),
-    ).toEqual({ drawerClosed: true, triggerFocused: true });
+    expect(compactRoom.composerHeight).toBeGreaterThan(0);
+
     await fixture.setViewport(760, 800);
     const syncCallsBefore = calls.length;
     const activityReview = await fixture.evaluate<{
@@ -2189,29 +1263,11 @@ describe.skipIf(
     expect(
       calls.slice(syncCallIndex + 1).filter((call) => call.method === "getAthleteState"),
     ).toHaveLength(1);
-    expect(calls.filter((call) => call.method === "enqueueChatMessage")).toEqual([
-      {
-        jsonrpc: "2.0",
-        method: "enqueueChatMessage",
-        params: {
-          chatId: "desktop",
-          submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/u),
-          text: "What should I ride?",
-        },
-      },
-      {
-        jsonrpc: "2.0",
-        method: "enqueueChatMessage",
-        params: {
-          chatId: "desktop",
-          submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/u),
-          text: "How should I recover?",
-        },
-      },
+    expect(sendsOf(feed).map(({ text }) => text)).toEqual([
+      "What should I ride?",
+      "How should I recover?",
     ]);
-    expect(calls.filter((call) => call.method === "resumeChatQueue")).toEqual([
-      { jsonrpc: "2.0", method: "resumeChatQueue", params: { chatId: "desktop" } },
-    ]);
+    expect(feed.actions.filter(({ kind }) => kind === "remove")).toHaveLength(1);
     expect(calls.filter((call) => call.method === "setUnitsPreference")).toEqual([
       { jsonrpc: "2.0", method: "setUnitsPreference", params: { value: "imperial" } },
     ]);
@@ -2472,7 +1528,6 @@ describe.skipIf(
       expect(fixture.readCapturedSurface(name)).not.toContain(token);
     }
     expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-    fixtures.splice(fixtures.indexOf(fixture), 1);
   }, 90_000);
 
   it("keeps partial-sync attention reachable without sidebar overflow at 720×800", async () => {
@@ -2613,100 +1668,57 @@ describe.skipIf(
       calls.slice(syncCallIndex + 1).filter((call) => call.method === "getAthleteState"),
     ).toHaveLength(1);
     expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-    fixtures.splice(fixtures.indexOf(fixture), 1);
   }, 90_000);
 
   it("keeps the dark Reading room usable at wide and compact viewports", async () => {
-    const { fixture } = await launch({
+    const feed = createNewChatFeed({
+      items: persistedTimeline,
+      stopped: { turnId: "held", messages: [], text: "", reason: "unknown" },
+      waiting: waiting(10),
+    });
+    const { fixture, chat } = await launch({
       width: 1180,
       height: 820,
       reducedMotion: false,
       colorScheme: "dark",
+      feed,
     });
-    expect(
-      await fixture.evaluate<{
-        readonly theme: string | undefined;
-        readonly colorScheme: string;
-        readonly overflow: boolean;
-        readonly composerOpaque: boolean;
-        readonly disclaimerCentered: boolean;
-        readonly contextVisible: boolean;
-      }>(`
-        const composer = document.querySelector(".composer-wrap");
-        const disclaimer = document.querySelector(".composer-wrap > p:last-child");
+    const { page } = chat;
+    await chat.waitingItems.first().waitFor();
+    const look = () =>
+      page.evaluate(() => {
+        const shell = document.querySelector(".composer-shell");
+        const disclaimer = shell?.parentElement?.querySelector(":scope > p:last-child");
+        if (!(shell instanceof HTMLElement) || !(disclaimer instanceof HTMLElement)) {
+          throw new Error("text box frame is incomplete");
+        }
+        const rect = shell.getBoundingClientRect();
         return {
           theme: document.documentElement.dataset.theme,
           colorScheme: getComputedStyle(document.documentElement).colorScheme,
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          composerOpaque: getComputedStyle(composer).backgroundColor !== "rgba(0, 0, 0, 0)",
+          composerOpaque: getComputedStyle(shell).backgroundColor !== "rgba(0, 0, 0, 0)",
+          composerVisible: rect.top >= 0 && rect.bottom <= window.innerHeight,
           disclaimerCentered: getComputedStyle(disclaimer).textAlign === "center",
-          contextVisible: document.querySelector(".training-context") !== null,
+          disclaimerShown: getComputedStyle(disclaimer).display !== "none",
         };
-      `),
-    ).toEqual({
+      });
+    const wide = {
       theme: "dark",
       colorScheme: "dark",
       overflow: false,
       composerOpaque: true,
-      disclaimerCentered: true,
-      contextVisible: true,
-    });
-    expect(await stackedProjectionGeometry(fixture)).toEqual({
-      attachmentIssue: false,
-      planningIssue: true,
-      composerWithinViewport: true,
-      disclaimerWithinViewport: true,
-      adjacentScrollsLocally: true,
-      disclaimerStableAfterAdjacentScroll: true,
-      footerOrder: true,
-      documentVerticalOverflow: false,
-    });
-
-    await fixture.setViewport(760, 820);
-    expect(await stackedProjectionGeometry(fixture)).toEqual({
-      attachmentIssue: false,
-      planningIssue: true,
-      composerWithinViewport: true,
-      disclaimerWithinViewport: true,
-      adjacentScrollsLocally: true,
-      disclaimerStableAfterAdjacentScroll: true,
-      footerOrder: true,
-      documentVerticalOverflow: false,
-    });
-    expect(
-      await fixture.evaluate<{
-        readonly overflow: boolean;
-        readonly contextDrawerOpened: boolean;
-        readonly composerVisible: boolean;
-        readonly disclaimerCentered: boolean;
-      }>(`
-        const compactDeadline = Date.now() + 5000;
-        while (
-          document.querySelector('[aria-label="Show training context"]') === null &&
-          Date.now() < compactDeadline
-        ) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-        }
-        document.querySelector('[aria-label="Show training context"]')?.click();
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const composer = document.querySelector(".composer-wrap").getBoundingClientRect();
-        const disclaimer = document.querySelector(".composer-wrap > p:last-child");
-        return {
-          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          contextDrawerOpened:
-            document.querySelector('[data-slot="dialog-content"] .training-context') !== null,
-          composerVisible: composer.top >= 0 && composer.bottom <= window.innerHeight,
-          disclaimerCentered: getComputedStyle(disclaimer).textAlign === "center",
-        };
-      `),
-    ).toEqual({
-      overflow: false,
-      contextDrawerOpened: true,
       composerVisible: true,
       disclaimerCentered: true,
-    });
+      disclaimerShown: true,
+    };
+    expect(await look()).toEqual(wide);
+    expect(await stackedComposerGeometry(page)).toEqual(STACKED);
+
+    await fixture.setViewport(760, 820);
+    expect(await stackedComposerGeometry(page)).toEqual(STACKED);
+    expect(await look()).toEqual({ ...wide, disclaimerShown: false });
     expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-    fixtures.splice(fixtures.indexOf(fixture), 1);
   }, 90_000);
 
   it("honors reduced motion at the compact viewport", async () => {
@@ -2725,6 +1737,5 @@ describe.skipIf(
     `),
     ).toEqual({ reduced: true, overflow: false, railWidth: 184 });
     expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-    fixtures.splice(fixtures.indexOf(fixture), 1);
   }, 90_000);
 });

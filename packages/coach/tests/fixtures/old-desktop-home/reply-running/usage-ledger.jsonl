@@ -1,0 +1,4 @@
+{"ts":888918901885,"kind":"generate","caller":"chat","provider":"anthropic","model":"claude-sonnet-5","durationMs":0,"turnId":"52dfa590-9954-42cc-8f75-f04229691013","steps":1,"catalogRevision":12,"stopReason":"stop","outcome":"ok"}
+{"ts":888918901888,"kind":"turn","caller":"chat","provider":"anthropic","model":"claude-sonnet-5","durationMs":4,"turnId":"52dfa590-9954-42cc-8f75-f04229691013","templateHash":"0b7b0d74b1ecf21b","outcome":"ok","steps":1,"catalogRevision":12}
+{"ts":888920101920,"kind":"generate","caller":"chat","provider":"anthropic","model":"claude-sonnet-5","durationMs":0,"turnId":"1010e8ef-f62a-41bb-bd1b-c07622e06000","steps":1,"catalogRevision":12,"stopReason":"stop","outcome":"ok"}
+{"ts":888920101921,"kind":"turn","caller":"chat","provider":"anthropic","model":"claude-sonnet-5","durationMs":2,"turnId":"1010e8ef-f62a-41bb-bd1b-c07622e06000","templateHash":"0b7b0d74b1ecf21b","outcome":"ok","steps":1,"catalogRevision":12}

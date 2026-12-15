@@ -78,6 +78,7 @@ import {
   clearTrainingRestrictionFocusRequest,
   requestTrainingRestrictionFocus,
 } from "../src/ui/settings/restriction-focus";
+import { OPEN_CHAT } from "./coach-chat-harness";
 import { testBridge } from "./onboarding-harness";
 
 interface Deferred<T> {
@@ -590,10 +591,10 @@ beforeEach(() => {
   ] as const;
   useEnduragentStore.setState({
     activeView: "settings",
+    coachChat: OPEN_CHAT,
     settings: EMPTY_SETTINGS_SURFACE,
     settingsPorts: null,
     sync: IDLE_MANUAL_SYNC,
-    chatActions: null,
     onboarding: {
       ...READY_ONBOARDING,
       wizard: createOnboardingState(statuses),

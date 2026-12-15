@@ -1,23 +1,15 @@
-import { copyFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import {
-  coachSetupCard,
-  connectApiKeyInCoach,
-  expectOpenOnCoach,
-  onboardWithApiKeyAndRide,
-  type ApiKeyEntry,
-} from "./coach-setup.js";
+import { test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { connectApiKeyForNewChat, type ApiKeyEntry } from "./coach-setup.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
 import { recordScreencast } from "./screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 const desktopRoot = resolve(import.meta.dirname, "../..");
-const repoRoot = resolve(desktopRoot, "../..");
-const RIDE = join(repoRoot, "packages/kernel-node/tests/fixtures/ingest/fallback-cycling.gpx");
 const DEEPSEEK_KEY = `sk-${"0".repeat(32)}`;
 
 export interface ModelRequest {
@@ -25,7 +17,19 @@ export interface ModelRequest {
   readonly body: string;
 }
 
-export type StubReply = string | { readonly stallAfter: string };
+export interface StubToolCall {
+  readonly name: string;
+  readonly arguments: unknown;
+}
+
+export type StubReply =
+  | string
+  | { readonly toolCalls: readonly StubToolCall[]; readonly after?: Promise<void> }
+  | {
+      readonly stallAfter: string;
+      readonly rest?: Promise<string>;
+      readonly inputTokens?: number;
+    };
 
 export class StubModelProvider {
   readonly requests: ModelRequest[] = [];
@@ -65,24 +69,52 @@ export class StubModelProvider {
           );
           return;
         }
-        const chunk = (delta: object, finishReason: string | null) =>
+        const chunk = (delta: object, finishReason: string | null, usage?: object) =>
           `data: ${JSON.stringify({
             id: "chatcmpl-synthetic",
             object: "chat.completion.chunk",
             created: 902_000_000,
             model,
             choices: [{ index: 0, delta, finish_reason: finishReason }],
+            ...(usage === undefined ? {} : { usage }),
           })}\n\n`;
         response.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
         });
         const answer = reply(body);
+        if (typeof answer !== "string" && "toolCalls" in answer) {
+          const tool_calls = answer.toolCalls.map((call, index) => ({
+            index,
+            id: `call-${String(this.requests.length)}-${String(index)}`,
+            type: "function",
+            function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+          }));
+          void (answer.after ?? Promise.resolve()).then(() => {
+            response.write(chunk({ role: "assistant", content: null, tool_calls }, null));
+            response.write(chunk({}, "tool_calls"));
+            response.end("data: [DONE]\n\n");
+          });
+          return;
+        }
         const content = typeof answer === "string" ? answer : answer.stallAfter;
         response.write(chunk({ role: "assistant", content }, null));
-        if (typeof answer !== "string") return;
-        response.write(chunk({}, "stop"));
-        response.end("data: [DONE]\n\n");
+        const finish = (rest: string): void => {
+          if (rest !== "") response.write(chunk({ content: rest }, null));
+          const tokens = typeof answer === "string" ? undefined : answer.inputTokens;
+          response.write(
+            chunk(
+              {},
+              "stop",
+              tokens === undefined
+                ? undefined
+                : { prompt_tokens: tokens, completion_tokens: 1, total_tokens: tokens + 1 },
+            ),
+          );
+          response.end("data: [DONE]\n\n");
+        };
+        if (typeof answer === "string") finish("");
+        else void answer.rest?.then(finish);
       });
     });
   }
@@ -144,6 +176,7 @@ function isolatedEnvironment(
 }
 
 export interface RealCoachApp {
+  readonly application: ElectronApplication;
   readonly page: Page;
   readonly athleteHome: string;
   readonly provider: StubModelProvider;
@@ -155,31 +188,16 @@ export interface RealCoachAppOptions {
   readonly timezone: string;
   readonly reply: (body: string) => StubReply;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
+  readonly launch?: () => {
+    readonly environment: Record<string, string>;
+    readonly nodeArguments: readonly string[];
+  };
 }
 
 const DEEPSEEK: ApiKeyEntry = { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY };
 
-async function onboard(page: Page, ride: string): Promise<void> {
-  await onboardWithApiKeyAndRide(page, DEEPSEEK, ride);
-}
-
-async function reenterForgottenModelKey(page: Page): Promise<void> {
-  await expectOpenOnCoach(page);
-  const card = coachSetupCard(page);
-  await expect(card.locator('[data-setup-row="ai"]')).toBeVisible({ timeout: 45_000 });
-  await expect(
-    card.locator('[data-setup-row="training"]'),
-    "the saved rides survive the relaunch, so only the AI is asked for",
-  ).toHaveCount(0);
-  await connectApiKeyInCoach(page, DEEPSEEK);
-  await expect(card).toHaveCount(0);
-  const shell = page.locator("[data-shell]");
-  await expect(shell).toHaveAttribute("data-shell", "app");
-  await expect(shell).toHaveAttribute("data-view", "chat");
-}
-
 export async function sendToCoach(page: Page, text: string): Promise<void> {
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const box = page.getByLabel("Message your coach", { exact: true });
   await box.click();
   await box.pressSequentially(text, { delay: 20 });
   await box.press("Enter");
@@ -194,8 +212,6 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       const userData = join(scratch, "u");
       await mkdir(join(athleteHome, "config"), { recursive: true, mode: 0o700 });
       await mkdir(userData, { recursive: true, mode: 0o700 });
-      const ride = join(scratch, "first-ride.gpx");
-      await copyFile(RIDE, ride);
       const provider = new StubModelProvider(options.reply);
       const providerUrl = await provider.start();
       await writeFile(
@@ -228,11 +244,19 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
         testInfo.outputPath(launches === 1 ? "video.webm" : `video-${launches}.webm`);
       const launch = async (): Promise<Page> => {
         launches += 1;
+        const extra = options.launch?.();
         application = await playwright._electron.launch({
           executablePath: resolveElectronBinary(),
-          args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
+          args: [
+            ...(extra?.nodeArguments ?? []),
+            desktopRoot,
+            ...desktopFixtureLaunchArgs(process.platform, process.env.CI),
+          ],
           cwd: desktopRoot,
-          env: isolatedEnvironment(athleteHome, userData, options.timezone),
+          env: {
+            ...isolatedEnvironment(athleteHome, userData, options.timezone),
+            ...extra?.environment,
+          },
           colorScheme: "light",
           locale: "en-US",
           timezoneId: options.timezone,
@@ -264,17 +288,21 @@ export function realCoachAppTest(options: RealCoachAppOptions) {
       try {
         const first = await launch();
         await use({
+          get application() {
+            if (application === undefined) throw new Error("the desktop app is not running");
+            return application;
+          },
           get page() {
             if (page === undefined) throw new Error("the desktop app is not running");
             return page;
           },
           athleteHome,
           provider,
-          onboard: () => onboard(first, ride),
+          onboard: () => connectApiKeyForNewChat(first, DEEPSEEK),
           relaunch: async () => {
             await close();
             const window = await launch();
-            await reenterForgottenModelKey(window);
+            await connectApiKeyForNewChat(window, DEEPSEEK);
             return window;
           },
         });

@@ -325,7 +325,6 @@ export class PlanCreationBackend {
           return JSON.stringify(
             await this.changes["plan_change.preview"](
               PlanChangePreviewRpcParamsSchema.parse(request.params),
-              (event) => emitFrame(JSON.stringify({ event })),
             ),
           );
         }
@@ -338,12 +337,7 @@ export class PlanCreationBackend {
         const request = value as ScriptRequest;
         this.requestedMethods.push(request.method);
         if (this.options.proactiveCards === true && request.method === "getTimelinePage") {
-          return response(
-            await readTimelinePage(
-              this.requireTimeline().repository,
-              GetTimelinePageRpcParamsSchema.parse(request.params),
-            ),
-          );
+          return response(await this.timelinePage(request.params));
         }
         if (request.method === "answerCoachCard") {
           return response(
@@ -422,7 +416,7 @@ export class PlanCreationBackend {
           return this.runScriptedCoach();
         }
         if (!coexistence && request.method === "getTimelinePage") {
-          return response(timelinePageOf(timelineItemsOf(this.transcript), request.params));
+          return response(await this.timelinePage(request.params));
         }
         if (request.method === "listPlanningRequests") {
           if (this.planningRequestsReadFails) {
@@ -621,7 +615,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       refreshIntervals: async () => {},
     });
     this.changes = createPlanChangeOperations({
-      translator: this.checker,
       ftp,
       eventSources: { read: () => this.readSyncedEventCandidates() },
       logger: { warn: () => {} },
@@ -660,7 +653,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
       now: () => this.instant,
     });
-    await this.changes.ready();
     if (this.options.calendar !== undefined) {
       const drain = createPlanCalendarDrain({
         store: this.store,
@@ -931,6 +923,11 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     await this.calendarDrain?.idle();
   }
 
+  async coachOpensPlanCreation(turnId: string): Promise<boolean> {
+    const port = planCreationPort(this.requireHost(), () => `coach-${turnId}`);
+    return (await port.open()).status === "opened";
+  }
+
   replyNext(reply: CoachReply): void {
     this.nextReply = reply;
   }
@@ -956,6 +953,17 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       timezone: "UTC",
       now: () => Date.parse(`${this.civilDate}T12:00:00.000Z`),
     }).getPlanningReadModel({});
+  }
+
+  today(): string {
+    return this.civilDate;
+  }
+
+  async timelinePage(params: unknown) {
+    if (this.options.proactiveCards !== true)
+      return timelinePageOf(timelineItemsOf(this.transcript), params);
+    const { repository } = this.requireTimeline();
+    return readTimelinePage(repository, GetTimelinePageRpcParamsSchema.parse(params));
   }
 
   setCivilDate(date: string): void {
@@ -1190,9 +1198,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
       },
     });
     if (preview.status !== "previewed")
-      throw new TypeError(
-        `Event seed was rejected: ${preview.status === "rejected" ? preview.reason : preview.status}`,
-      );
+      throw new TypeError(`Event seed was rejected: ${preview.reason}`);
     const applied = await this.applyChange({
       commandId: "seed-manual-event-apply",
       planId: active.planId,

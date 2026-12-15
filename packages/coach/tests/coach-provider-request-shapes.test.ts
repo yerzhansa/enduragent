@@ -211,12 +211,14 @@ async function desktopRequests() {
   });
 
   await coach.engine.chat({ chatId: "desktop", message: "How did the week go?" });
-  await coach.engine.enqueueChatMessage!({
-    chatId: "desktop",
-    submissionId: "submission-1",
-    text: "Review the attached plan.",
-    attachmentIds: ["attachment-1"],
-  });
+  coach.chatStore.enqueueChatMessage!(
+    "desktop",
+    "submission-1",
+    "Review the attached plan.",
+    "queued-1",
+    "message-1",
+    ["attachment-1"],
+  );
   await coach.engine.resumeChatQueue!({ chatId: "desktop" });
   await coach.timeline.conversation.appendDecisionRequested({
     decision,

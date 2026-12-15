@@ -7,6 +7,7 @@ import { addCivilDays } from "@enduragent/kernel/planning";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { RIDE_FILE_SUMMARY } from "./helpers/intervals-activity-record.js";
+import { chatPlan, withoutCalendarConfirms } from "../src/desktop-chat/plan.js";
 import { lifeHappenedToday } from "../src/life-happened-today.js";
 import { choose, harness } from "./helpers/calendar-drain-harness.js";
 
@@ -94,7 +95,7 @@ async function changeOf(test: Harness, planId: string, intent: PlanChangeIntent)
 }
 
 async function listed(test: Harness) {
-  return (await test.creation["plan.list"]({})).changes;
+  return (await test.listWithEveryChange()).changes;
 }
 
 async function pendingKinds(test: Harness) {
@@ -322,7 +323,7 @@ describe("Life happened on today's workout", () => {
     const test = await harness();
     const { planId } = await test.activate("flexible", START);
     await test.approve(planId);
-    const choice = (await test.creation["plan.list"]({})).active?.todayChoice?.eligible[0];
+    const choice = (await test.listWithEveryChange()).active?.todayChoice?.eligible[0];
     if (choice === undefined) throw new Error("Expected a pool workout to choose");
     expect(
       await changeOf(test, planId, { kind: "choose-workout", workoutId: choice.workoutId }),
@@ -339,7 +340,7 @@ describe("Life happened on today's workout", () => {
     expect(test.calendar.deletes).toEqual([event.id]);
     expect((await read(test)).lifeHappened?.applied?.now).toEqual({ kind: "pool" });
     expect(
-      (await test.creation["plan.list"]({})).active?.todayChoice?.eligible.map(
+      (await test.listWithEveryChange()).active?.todayChoice?.eligible.map(
         (entry) => entry.workoutId,
       ),
     ).toContain(choice.workoutId);
@@ -352,7 +353,7 @@ describe("Life happened on today's workout", () => {
     const { planId } = await test.activate("flexible", START);
     await test.approve(planId);
     const eligible = async () =>
-      (await test.creation["plan.list"]({})).active?.todayChoice?.eligible ?? [];
+      (await test.listWithEveryChange()).active?.todayChoice?.eligible ?? [];
     const [first] = await eligible();
     if (first === undefined) throw new Error("Expected a pool workout to choose");
     await changeOf(test, planId, { kind: "choose-workout", workoutId: first.workoutId });
@@ -761,5 +762,29 @@ describe("which Life happened options today's workout gets", () => {
     expect(view((await todayDraft({ kind: "event" })).draft)).toBeNull();
     const { draft, today } = await todayDraft({ kind: "endurance" });
     expect(view(draft, [today.id])).toBeNull();
+  });
+});
+
+describe("the desktop Chat beside a confirm that waits in Calendar", () => {
+  const chatPending = async (test: Harness) =>
+    chatPlan(withoutCalendarConfirms(await test.listWithEveryChange())).pending;
+
+  it("leaves out a tap's confirm over an intervals.icu edit", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    test.calendar.editByAthlete(sent.event.id, { durationS: 5_400 });
+    await test.drain.kick();
+    expect(await tap(test, sent, "cant-ride")).toMatchObject({ status: "life-happened-confirm" });
+    expect(await pendingKinds(test)).toEqual(["life-happened"]);
+    expect(await chatPending(test)).toEqual([]);
+  });
+
+  it("leaves out the Keep it easy confirm", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    await tap(test, sent, "tired-or-sick");
+    await propose(test, sent.planId, { kind: "no-hard-training", ...KEEP_EASY });
+    expect(await pendingKinds(test)).toEqual(["no-hard-training"]);
+    expect(await chatPending(test)).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@ import { createOnboardingViewAdapter } from "../src/state/adapters/onboarding";
 import { credentialDrafts } from "../src/state/credential-drafts";
 import { useEnduragentStore } from "../src/state/store";
 import { FOOTER_NOTE } from "../src/ui/onboarding/copy";
+import { OPEN_CHAT } from "./coach-chat-harness";
 import { resetOnboardingStore, testBridge } from "./onboarding-harness";
 
 describe("repro onboarding G: Setup card language", () => {
@@ -18,6 +19,7 @@ describe("repro onboarding G: Setup card language", () => {
   it("marks the Coach Setup card with the app language, not English", async () => {
     const previousSettings = useEnduragentStore.getState().settings;
     useEnduragentStore.setState({
+      coachChat: OPEN_CHAT,
       activeView: "chat",
       settings: { ...previousSettings, language: { status: "ready", value: "de" } },
     });

@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_CHAT_SURFACE, IDLE_FIRST_SYNC, type ChatActions } from "../src/state/chat-slice";
+import { EMPTY_CHAT } from "../src/coach-chat/state";
+import { IDLE_FIRST_SYNC } from "../src/state/sync-slice";
 import { restoreManualSyncFocus, setManualSyncFocusTarget } from "../src/state/manual-sync-focus";
 import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
@@ -17,56 +18,6 @@ import {
 } from "../src/training-context/manual-sync";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { clearTrainingRestrictionFocusRequest } from "../src/ui/settings/restriction-focus";
-
-function stubActions(): ChatActions {
-  return {
-    closePlanChange: vi.fn(),
-    previewPlanChange: vi.fn(),
-    applyPlanChange: vi.fn(),
-    submit: vi.fn(),
-    chooseAttachments: vi.fn(),
-    pasteAttachment: vi.fn(),
-    receiveAttachmentAdmissions: vi.fn(),
-    saveAttachmentDraftText: vi.fn(),
-    removeAttachment: vi.fn(),
-    retryAttachment: vi.fn(),
-    selectAttachmentWorkout: vi.fn(),
-    retryPlanCreationLoad: vi.fn(),
-    startPlanCreation: vi.fn(),
-    setPlanCreation: vi.fn(),
-    quickChangePlanCreation: vi.fn(),
-    editPlanCreationStep: vi.fn(),
-    readPlanCreationLimits: vi.fn(),
-    removePlanCreationLimit: vi.fn(),
-    confirmPlanCreationLimits: vi.fn(),
-    openPlanCreation: vi.fn(),
-    openPlanCreationDiscard: vi.fn(),
-    cancelPlanCreationDiscard: vi.fn(),
-    confirmPlanCreationDiscard: vi.fn(),
-    openPlanCreationActivate: vi.fn(),
-    cancelPlanCreationActivate: vi.fn(),
-    confirmPlanCreationActivate: vi.fn(),
-    stop: vi.fn(),
-    removeQueued: vi.fn(),
-    runQueuedCommand: vi.fn(),
-    retryQueuedTurn: vi.fn(),
-    retry: vi.fn(),
-    discardRetry: vi.fn(),
-    loadEarlier: vi.fn(),
-    loadLater: vi.fn(),
-    loadTimelineWindow: vi.fn(),
-    searchTimeline: vi.fn(),
-    listTimelineDays: vi.fn(),
-    retryHydration: vi.fn(),
-    retryMigration: vi.fn(),
-    retryFirstSync: vi.fn(),
-    openOpenRouterCredits: vi.fn(),
-    recheckHeldAi: vi.fn(),
-    answerDecision: vi.fn(),
-    skipDecision: vi.fn(),
-    retryDecision: vi.fn(),
-  };
-}
 
 function update(patch: Partial<Parameters<typeof useEnduragentStore.setState>[0]>): void {
   act(() => {
@@ -119,8 +70,7 @@ function noDroppedActivities() {
 beforeEach(() => {
   useEnduragentStore.setState({
     activeView: "chat",
-    chat: EMPTY_CHAT_SURFACE,
-    chatActions: stubActions(),
+    coachChat: EMPTY_CHAT,
     training: EMPTY_TRAINING_SURFACE,
     sync: IDLE_MANUAL_SYNC,
     syncActions: null,
@@ -136,8 +86,7 @@ afterEach(() => {
   clearTrainingRestrictionFocusRequest();
   useEnduragentStore.setState({
     firstSync: IDLE_FIRST_SYNC,
-    chat: EMPTY_CHAT_SURFACE,
-    chatActions: null,
+    coachChat: EMPTY_CHAT,
     training: EMPTY_TRAINING_SURFACE,
     sync: IDLE_MANUAL_SYNC,
     syncActions: null,

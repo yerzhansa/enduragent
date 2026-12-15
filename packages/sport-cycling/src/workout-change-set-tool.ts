@@ -31,51 +31,78 @@ const editPatchSchema = z
     message: "At least one workout field must change.",
   });
 
+const addCyclingSchema = z.strictObject({
+  kind: z.literal("add-cycling"),
+  date: dateSchema,
+  workout: intervalsWorkoutInputSchema,
+  trainingLoad: z.number().nonnegative().optional(),
+});
+const addStrengthSchema = z.strictObject({
+  kind: z.literal("add-strength"),
+  date: dateSchema,
+  name: titleSchema,
+  durationMinutes: z.number().positive(),
+  effort: z.string().trim().min(1),
+  description: z.string().min(1).max(4000),
+  trainingLoad: z.number().nonnegative().optional(),
+});
+const editSchema = z.strictObject({
+  kind: z.literal("edit"),
+  eventId: z.number().int(),
+  patch: editPatchSchema,
+});
+const deleteSchema = z.strictObject({ kind: z.literal("delete"), eventId: z.number().int() });
+
 const changeSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("add-cycling"),
-    date: dateSchema,
-    workout: intervalsWorkoutInputSchema,
-    trainingLoad: z.number().nonnegative().optional(),
-  }),
-  z.strictObject({
-    kind: z.literal("add-strength"),
-    date: dateSchema,
-    name: titleSchema,
-    durationMinutes: z.number().positive(),
-    effort: z.string().trim().min(1),
-    description: z.string().min(1).max(4000),
-    trainingLoad: z.number().nonnegative().optional(),
-  }),
-  z.strictObject({
-    kind: z.literal("edit"),
-    eventId: z.number().int(),
-    patch: editPatchSchema,
-  }),
-  z.strictObject({ kind: z.literal("delete"), eventId: z.number().int() }),
+  addCyclingSchema,
+  addStrengthSchema,
+  editSchema,
+  deleteSchema,
 ]);
+
+const askedDuration = { askedDurationMinutes: z.number().int().positive().optional() };
+const cardChangeSchema = z.discriminatedUnion("kind", [
+  addCyclingSchema.extend(askedDuration),
+  addStrengthSchema,
+  editSchema.extend({
+    ...askedDuration,
+    patch: editPatchSchema.safeExtend({ structure: intervalsWorkoutStepsSchema.optional() }),
+  }),
+  deleteSchema,
+]);
+type CardChange = z.infer<typeof changeSchema> & { askedDurationMinutes?: number | undefined };
 
 const referenceSchema = z.strictObject({
   setId: z.string().min(1),
   revision: z.number().int().positive(),
 });
 
-export const workoutChangeSetInputSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("complete"), changes: z.array(changeSchema).min(1) }),
-  z.strictObject({
-    kind: z.literal("replace"),
-    base: referenceSchema,
-    changes: z.array(changeSchema).min(1),
-  }),
-  z.strictObject({
-    kind: z.literal("revise"),
-    base: referenceSchema,
-    replacements: z.array(z.strictObject({ id: z.string().min(1), change: changeSchema })).min(1),
-  }),
-  z.strictObject({ kind: z.literal("incomplete"), reason: z.string().trim().min(1) }),
-]);
+function changeSetSchema<Change extends z.ZodType>(change: Change) {
+  return z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("complete"), changes: z.array(change).min(1) }),
+    z.strictObject({
+      kind: z.literal("replace"),
+      base: referenceSchema,
+      changes: z.array(change).min(1),
+    }),
+    z.strictObject({
+      kind: z.literal("revise"),
+      base: referenceSchema,
+      replacements: z.array(z.strictObject({ id: z.string().min(1), change })).min(1),
+    }),
+    z.strictObject({ kind: z.literal("incomplete"), reason: z.string().trim().min(1) }),
+  ]);
+}
+
+export const workoutChangeSetInputSchema = changeSetSchema(changeSchema);
+const cardChangeSetInputSchema = changeSetSchema(cardChangeSchema);
+type ChangeSetInput = z.infer<ReturnType<typeof changeSetSchema<z.ZodType<CardChange>>>>;
 
 const toolInputSchema = z.strictObject({ preparation: workoutChangeSetInputSchema });
+const cardToolInputSchema = z.strictObject({ preparation: cardChangeSetInputSchema });
+
+const ASKED_DURATION_TEXT =
+  " When the athlete names a total time for a cycling addition, or for an edit with new authored steps, put that time in askedDurationMinutes exactly as the athlete said it, also when the steps add up to another time. Leave it out when the athlete names no total time. Never change the steps or the asked time to make them match.";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -131,7 +158,13 @@ function cyclingEffort(workout: IntervalsWorkoutInput): string {
   return [...efforts].join(", ");
 }
 
-function prepareChange(change: z.infer<typeof changeSchema>): PreparedChange {
+function requestedDuration(change: { readonly askedDurationMinutes?: number | undefined }) {
+  return change.askedDurationMinutes === undefined
+    ? {}
+    : { requestedDurationSeconds: change.askedDurationMinutes * 60 };
+}
+
+function prepareChange(change: CardChange): PreparedChange {
   switch (change.kind) {
     case "add-cycling": {
       const serialized = serializeIntervalsWorkout(change.workout);
@@ -144,6 +177,7 @@ function prepareChange(change: z.infer<typeof changeSchema>): PreparedChange {
         date: change.date,
         name: change.workout.name,
         durationSeconds: serialized.movingTime,
+        ...requestedDuration(change),
         description: serialized.description,
         effort: cyclingEffort(change.workout),
         structure: null,
@@ -170,6 +204,9 @@ function prepareChange(change: z.infer<typeof changeSchema>): PreparedChange {
     }
     case "edit": {
       const structure = change.patch.structure;
+      if (change.askedDurationMinutes !== undefined && !looksLikeAuthoredStructure(structure)) {
+        throw new Error("Use askedDurationMinutes on an edit only with new authored steps.");
+      }
       if (structure === undefined) {
         const { structure: _structure, ...patch } = change.patch;
         return { kind: "edit", eventId: change.eventId, patch };
@@ -195,6 +232,7 @@ function prepareChange(change: z.infer<typeof changeSchema>): PreparedChange {
           durationSeconds: serialized.movingTime,
           description: serialized.description,
         },
+        ...requestedDuration(change),
         reviewStructure,
       };
     }
@@ -208,7 +246,10 @@ function prepareChange(change: z.infer<typeof changeSchema>): PreparedChange {
 }
 
 export function prepareCyclingWorkoutChanges(input: unknown): Preparation {
-  const checked = workoutChangeSetInputSchema.parse(input);
+  return prepareChangeSet(workoutChangeSetInputSchema.parse(input));
+}
+
+function prepareChangeSet(checked: ChangeSetInput): Preparation {
   if (checked.kind === "incomplete") return checked;
   if (checked.kind === "revise") {
     const ids = new Set<string>();
@@ -244,7 +285,11 @@ export const cyclingWorkoutPreparation: WorkoutPreparationCapability = {
     "intervals_delete_workout",
     "intervals_update_workout",
   ],
-  createTool(submit) {
+  createTool(submit, options) {
+    const askedDuration = options?.askedDuration === true;
+    const inputSchema: z.ZodType<{ preparation: ChangeSetInput }> = askedDuration
+      ? cardToolInputSchema
+      : toolInputSchema;
     const description =
       "Prepare the entire requested set of calendar additions, edits, and deletions for one athlete review; replaces intervals_create_workout, intervals_create_strength_workout, intervals_update_workout, and intervals_delete_workout. " +
       "Stage one successful submission per turn, including single workouts; this does not write to the calendar. " +
@@ -254,17 +299,19 @@ export const cyclingWorkoutPreparation: WorkoutPreparationCapability = {
       "Preserve unspecified fields in selected items. Keep each item's action kind and existing calendar event ID; use replace for an explicitly requested whole-set replacement. " +
       "Use complete only without a pending set. Pending item IDs differ from calendar event IDs. " +
       "Cycling additions use structured steps converted to native workout text. Strength additions require explicit durationMinutes and effort. " +
-      "Edit patches accept date, name, durationSeconds, description, trainingLoad, and structure. Structure may be a platform workout document or authored cycling steps; authored steps become the saved native description and duration. " +
-      "Today and future dates only; edits and deletions require coach-created workouts. Existing same-date workouts are preserved.";
+      "Edit patches accept date, name, durationSeconds, description, trainingLoad, and structure. " +
+      `Structure ${askedDuration ? "takes" : "may be a platform workout document or"} authored cycling steps; authored steps become the saved native description and duration. ` +
+      "Today and future dates only; edits and deletions require coach-created workouts. Existing same-date workouts are preserved." +
+      (askedDuration ? ASKED_DURATION_TEXT : "");
     return {
       name: "prepare_workout_changes",
       description,
-      inputSchema: toolInputSchema,
+      inputSchema,
       tool: tool({
         description,
-        inputSchema: zodSchema(toolInputSchema),
+        inputSchema: zodSchema(inputSchema),
         execute: async (input, options) =>
-          submit(prepareCyclingWorkoutChanges(input.preparation), options),
+          submit(prepareChangeSet(inputSchema.parse(input).preparation), options),
       }),
     };
   },

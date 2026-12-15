@@ -80,7 +80,7 @@
         "apps/desktop-renderer/tests/first-sync.test.ts > strictly validates completion and joins one synchronous coordinator flight",
         "apps/desktop-renderer/tests/training-sync.test.ts > queues synchronously, validates the exact progress sequence, and announces only after refresh",
         "apps/desktop-renderer/tests/sidebar-surface.test.tsx > sidebar sync chip > walks the loading, synced, syncing and attention states",
-        "apps/desktop-renderer/tests/chat-surface.test.tsx > first sync status > does not add synchronization status to the conversation"
+        "apps/desktop-renderer/tests/one-chat.test.ts > what the new Chat leaves out (FR-031, D-006, D-009, D-016) > has no search, jump to a date, side panel, / menu or first-sync card"
       ]
     },
     {
@@ -91,7 +91,7 @@
       "tests": [
         "apps/desktop-renderer/tests/first-sync.test.ts > skips provider sync for file-only completion and leaves retry inert",
         "apps/desktop-renderer/tests/first-sync.test.ts > clears a stale first-sync failure when file-only setup completes",
-        "apps/desktop-renderer/tests/chat-surface.test.tsx > first sync status > does not add synchronization status to the conversation"
+        "apps/desktop-renderer/tests/one-chat.test.ts > what the new Chat leaves out (FR-031, D-006, D-009, D-016) > has no search, jump to a date, side panel, / menu or first-sync card"
       ]
     },
     {

@@ -25,6 +25,9 @@ export const PlanChangeEnvelopeSchema = z
       z.object({ id: z.string(), label: z.string(), source: z.string(), value: z.json() }),
     ),
     confidence: z.string(),
+    supportingEvents: z
+      .strictObject({ before: z.array(z.json()), after: z.array(z.json()) })
+      .optional(),
   })
   .strict();
 export type PlanChangeEnvelope = z.infer<typeof PlanChangeEnvelopeSchema>;

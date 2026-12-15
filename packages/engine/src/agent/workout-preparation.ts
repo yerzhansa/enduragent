@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Tool } from "ai";
 import type { GenerateResult } from "../sport.js";
 import type { TurnBudget } from "./turn-budget.js";
@@ -33,6 +34,7 @@ type PreparationPhase =
   | { readonly kind: "tainted" };
 
 type PreparationTurn = {
+  readonly attempt: { readonly attemptId?: string };
   phase: PreparationPhase;
   completion: { kind: "pending" | "failed" } | { kind: "completed"; budget: TurnBudget };
   closed: boolean;
@@ -86,6 +88,7 @@ export class WorkoutPreparationTurns {
 
   begin(context: TurnContext, signal: AbortSignal): WorkoutPreparationSession {
     const turn: PreparationTurn = {
+      attempt: this.port.namesAttempts === true ? { attemptId: randomUUID() } : {},
       phase: { kind: "untouched", pendingProposalObserved: false },
       completion: { kind: "pending" },
       closed: false,
@@ -141,6 +144,7 @@ export class WorkoutPreparationTurns {
       return this.port.prepare({
         chatId: context.chatId,
         turnId: context.turnId,
+        ...turn.attempt,
         preparation,
       });
     }
@@ -148,6 +152,7 @@ export class WorkoutPreparationTurns {
     const result = await this.port.prepare({
       chatId: context.chatId,
       turnId: context.turnId,
+      ...turn.attempt,
       preparation,
     });
     if (turn.phase.kind === "tainted") {
@@ -267,6 +272,7 @@ export class WorkoutPreparationTurns {
       await this.port.prepare({
         chatId: context.chatId,
         turnId: context.turnId,
+        ...turn.attempt,
         preparation: {
           kind: "incomplete",
           reason: "The complete workout proposal could not be prepared.",
@@ -282,6 +288,7 @@ export class WorkoutPreparationTurns {
     await this.port.settleTurn({
       chatId: context.chatId,
       turnId: context.turnId,
+      ...turn.attempt,
       outcome:
         turn.completion.kind === "completed" &&
         turn.completion.budget.remainingMs() > 0 &&

@@ -44,7 +44,7 @@ export function PalettePicker(): ReactElement {
           </span>
           <span
             className={cn(
-              "text-center text-[11.5px] text-ink-2",
+              "text-center text-xs text-ink-2",
               palette.id === paletteId && "font-semibold text-ink",
             )}
           >

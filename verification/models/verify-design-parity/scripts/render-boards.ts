@@ -2,12 +2,54 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   DEFAULT_DESIGN_SELECTORS,
   sampleDesignDocument,
   type DesignBoardSample,
+  type RoleMetrics,
 } from "./dom-sampler.ts";
+
+export interface BoardPage {
+  setViewportSize(size: { width: number; height: number }): Promise<void>;
+  setContent(html: string, options: { waitUntil: "load" }): Promise<void>;
+  screenshot(options: { path: string; fullPage: boolean }): Promise<unknown>;
+  evaluate<R, A>(fn: (arg: A) => R, arg: A): Promise<R>;
+  close(): Promise<void>;
+}
+
+export interface BoardBrowser {
+  newPage(options: { deviceScaleFactor: number }): Promise<BoardPage>;
+}
+
+export interface BoardJob {
+  readonly html: string;
+  readonly width: number;
+  readonly height: number;
+  readonly fullPage: boolean;
+  readonly pngPath: string;
+}
+
+export async function renderBoards(
+  browser: BoardBrowser,
+  jobs: readonly BoardJob[],
+  selectors: Readonly<Record<string, string>>,
+): Promise<Record<string, RoleMetrics>[]> {
+  const roles: Record<string, RoleMetrics>[] = [];
+  for (const job of jobs) {
+    // A page reused across board sizes can paint a later, smaller board as tiles of a stale surface.
+    const page = await browser.newPage({ deviceScaleFactor: 2 });
+    try {
+      await page.setViewportSize({ width: job.width, height: job.height });
+      await page.setContent(job.html, { waitUntil: "load" });
+      await page.screenshot({ path: job.pngPath, fullPage: job.fullPage });
+      roles.push(await page.evaluate(sampleDesignDocument, selectors));
+    } finally {
+      await page.close();
+    }
+  }
+  return roles;
+}
 
 interface CanvasBoardInfo {
   readonly w?: number;
@@ -110,15 +152,10 @@ async function main(): Promise<void> {
   const require = createRequire(desktopPkg);
   const playwright = require("@playwright/test") as {
     readonly chromium: {
-      launch(options: { executablePath?: string; headless: boolean }): Promise<{
-        newPage(options: { deviceScaleFactor: number }): Promise<{
-          setViewportSize(size: { width: number; height: number }): Promise<void>;
-          setContent(html: string, options: { waitUntil: string }): Promise<void>;
-          screenshot(options: { path: string; fullPage: boolean }): Promise<void>;
-          evaluate<R, A>(fn: (arg: A) => R, arg: A): Promise<R>;
-        }>;
-        close(): Promise<void>;
-      }>;
+      launch(options: {
+        executablePath?: string;
+        headless: boolean;
+      }): Promise<BoardBrowser & { close(): Promise<void> }>;
     };
   };
 
@@ -152,50 +189,50 @@ async function main(): Promise<void> {
   const boardsOut = path.join(args.outDir, "boards");
   fs.mkdirSync(boardsOut, { recursive: true });
 
+  const boards = boardFiles.map((name) => {
+    const boardPath = path.join(args.designDir, name);
+    if (!fs.existsSync(boardPath)) {
+      console.error(`Board file not found: ${boardPath}`);
+      process.exit(1);
+    }
+    const info = canvas.boards?.[name] ?? {};
+    const w = info.w ?? 1280;
+    const fullH = info.h ?? 840;
+    const png = name.replace(/\.dc\.html$/u, ".png");
+    const job: BoardJob = {
+      html: wrapDcHtml(fs.readFileSync(boardPath, "utf8")),
+      width: w,
+      height: Math.min(fullH, args.maxHeight),
+      fullPage: fullH <= args.maxHeight,
+      pngPath: path.join(boardsOut, png),
+    };
+    return { name, job, sample: { title: info.title ?? name, w, h: fullH, png } };
+  });
+
   const executablePath = resolveChromeExecutable();
   const browser = await playwright.chromium.launch({
     ...(executablePath ? { executablePath } : {}),
     headless: true,
   });
-
-  const results: Record<string, DesignBoardSample> = {};
+  let roles: Record<string, RoleMetrics>[];
   try {
-    const page = await browser.newPage({ deviceScaleFactor: 2 });
-    for (const name of boardFiles) {
-      const boardPath = path.join(args.designDir, name);
-      if (!fs.existsSync(boardPath)) {
-        console.error(`Board file not found: ${boardPath}`);
-        process.exit(1);
-      }
-      const info = canvas.boards?.[name] ?? {};
-      const w = info.w ?? 1280;
-      const fullH = info.h ?? 840;
-      const h = Math.min(fullH, args.maxHeight);
-      await page.setViewportSize({ width: w, height: h });
-      const raw = fs.readFileSync(boardPath, "utf8");
-      await page.setContent(wrapDcHtml(raw), { waitUntil: "load" });
-      const pngName = name.replace(/\.dc\.html$/u, ".png");
-      await page.screenshot({
-        path: path.join(boardsOut, pngName),
-        fullPage: fullH <= args.maxHeight,
-      });
-
-      const roles = await page.evaluate(sampleDesignDocument, selectors);
-      results[name] = {
-        title: info.title ?? name,
-        w,
-        h: fullH,
-        png: pngName,
-        roles,
-      };
-    }
+    roles = await renderBoards(
+      browser,
+      boards.map((board) => board.job),
+      selectors,
+    );
   } finally {
     await browser.close();
   }
+  const results: Record<string, DesignBoardSample> = Object.fromEntries(
+    boards.map((board, i) => [board.name, { ...board.sample, roles: roles[i] ?? {} }]),
+  );
 
   const outJson = path.join(args.outDir, "design-metrics.json");
   fs.writeFileSync(outJson, `${JSON.stringify(results, null, 2)}\n`);
   console.log(`Rendered and sampled ${Object.keys(results).length} board(s) -> ${outJson}`);
 }
 
-await main();
+const isCli =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isCli) await main();

@@ -22,6 +22,7 @@ import {
   type TranscriptCompletedTurnInput,
 } from "@enduragent/engine";
 import type { CoachTimelineEntry, CoachTimelineRepository } from "@enduragent/kernel/store";
+import type { ChatPart } from "../desktop-chat/ports.js";
 import { createConversationContextPort } from "./context-port.js";
 import {
   localDayFormatter,
@@ -38,9 +39,12 @@ import {
   foldDecision,
   MAX_RECORD_BYTES,
   occurredAtOf,
+  shortened,
   TIMELINE_CHAT_ID,
+  turnAttempts,
   turnEntryId,
   type TimelineContentRecord,
+  type TimelineDecisionRecord,
 } from "./records.js";
 import {
   assertCardRecord,
@@ -57,6 +61,7 @@ export interface SqliteConversationStoreOptions {
   readonly timezone: () => string;
   readonly now: () => number;
   readonly compaction: CompactionControl;
+  readonly changed?: ((part: ChatPart) => void) | undefined;
 }
 
 class TimelineRecordTooLargeError extends Error {
@@ -70,6 +75,14 @@ function isActive(decision: CoachDecisionReadModel | null): boolean {
   );
 }
 
+function answeredWithNoReply(decision: CoachDecisionReadModel): boolean {
+  return (
+    decision.status === "answered" &&
+    decision.continuation.status === "completed" &&
+    decision.continuation.coachText === ""
+  );
+}
+
 function recordOf<T extends TimelineContentRecord>(entry: CoachTimelineEntry): T {
   return JSON.parse(entry.displayJson) as T;
 }
@@ -78,6 +91,10 @@ export class SqliteConversationStore {
   private terminalTurnIds = new Set<string>();
   private visibleEntries = 0;
   private pendingModel: { readonly turnId: string; readonly lines: SessionLine[] } | null = null;
+  private unsaved: {
+    readonly record: TranscriptTurnRecord;
+    readonly lines: readonly SessionLine[] | null;
+  } | null = null;
   readonly context: ConversationContextPort;
 
   private constructor(private readonly options: SqliteConversationStoreOptions) {
@@ -98,6 +115,7 @@ export class SqliteConversationStore {
   async refresh(): Promise<void> {
     this.terminalTurnIds = new Set(await this.options.repository.readTerminalTurnIds());
     this.visibleEntries = await this.options.repository.countVisibleEntries();
+    this.options.changed?.({ kind: "everything" });
   }
 
   terminalTurnIdSet(): ReadonlySet<string> {
@@ -160,8 +178,31 @@ export class SqliteConversationStore {
     ) {
       return;
     }
-    await this.insert(record, pending?.turnId === input.turnId ? pending.lines : null);
+    const lines = pending?.turnId === input.turnId ? pending.lines : null;
+    try {
+      await this.insert(record, lines);
+    } catch (error) {
+      if (kind === "turn-completed") this.unsaved = { record: shortened(record), lines };
+      throw error;
+    }
     if (kind === "turn-completed") this.terminalTurnIds.add(input.turnId);
+  }
+
+  unsavedReply(turnId: string): string | null {
+    return this.unsaved?.record.turnId === turnId ? this.unsaved.record.coachText : null;
+  }
+
+  dropUnsavedReply(): void {
+    this.unsaved = null;
+  }
+
+  async saveAgain(turnId: string): Promise<boolean> {
+    const { unsaved } = this;
+    if (unsaved?.record.turnId !== turnId) return false;
+    await this.insert(unsaved.record, unsaved.lines);
+    this.terminalTurnIds.add(turnId);
+    this.dropUnsavedReply();
+    return true;
   }
 
   async appendDecisionRequested(
@@ -200,7 +241,9 @@ export class SqliteConversationStore {
     return parsed;
   }
 
-  async answerDecision(input: TranscriptDecisionAnsweredInput): Promise<CoachDecisionReadModel> {
+  async answerDecision(
+    input: TranscriptDecisionAnsweredInput & { readonly turnId?: string },
+  ): Promise<CoachDecisionReadModel> {
     if (!CoachDecisionAnswerSchema.safeParse(input.answer).success || input.consequence === "") {
       throw new TypeError("Decision answer is invalid.");
     }
@@ -220,26 +263,26 @@ export class SqliteConversationStore {
     if (answer.kind === "option" && !current.options.some((o) => o.id === answer.optionId)) {
       throw new TypeError("Decision answer references an unknown option.");
     }
-    await this.insert(
-      {
-        version: 1,
-        kind: "decision-answered",
-        chatId: input.chatId,
-        decisionId: input.decisionId,
-        answer: input.answer,
-        consequence: input.consequence,
-        continuationId: input.continuationId,
-        answeredAt: input.answeredAt,
-      },
-      null,
-    );
+    const record: TimelineDecisionRecord = {
+      version: 1,
+      kind: "decision-answered",
+      chatId: input.chatId,
+      decisionId: input.decisionId,
+      answer: input.answer,
+      consequence: input.consequence,
+      continuationId: input.continuationId,
+      ...(input.turnId === undefined ? {} : { turnId: input.turnId }),
+      answeredAt: input.answeredAt,
+    };
+    await this.insert(record, decisionModelLines(record, null));
     return this.requireDecision(input.decisionId);
   }
 
   async skipDecision(input: TranscriptDecisionSkippedInput): Promise<CoachDecisionReadModel> {
     const current = await this.requireDecision(input.decisionId);
     if (current.status === "skipped") return current;
-    if (current.status !== "unanswered") throw new Error("Decision is already terminal.");
+    if (current.status !== "unanswered" && !answeredWithNoReply(current))
+      throw new Error("Decision is already terminal.");
     const record: TranscriptDecisionRecord = {
       version: 1,
       kind: "decision-skipped",
@@ -252,12 +295,13 @@ export class SqliteConversationStore {
   }
 
   async completeDecisionContinuation(
-    input: TranscriptDecisionContinuationCompletedInput,
+    input: Omit<TranscriptDecisionContinuationCompletedInput, "lineage"> &
+      Partial<Pick<TranscriptDecisionContinuationCompletedInput, "lineage">>,
   ): Promise<CoachDecisionReadModel> {
     if (
       input.turnId === "" ||
-      input.coachText === "" ||
-      !CoachDecisionContinuationLineageSchema.safeParse(input.lineage).success
+      (input.coachText === "") !== (input.lineage === undefined) ||
+      !CoachDecisionContinuationLineageSchema.optional().safeParse(input.lineage).success
     ) {
       throw new TypeError("Decision continuation completion is invalid.");
     }
@@ -284,7 +328,7 @@ export class SqliteConversationStore {
       continuationId: input.continuationId,
       turnId: input.turnId,
       coachText: input.coachText,
-      lineage: input.lineage,
+      ...(input.lineage === undefined ? {} : { lineage: input.lineage }),
       completedAt: input.completedAt,
     };
     await this.insert(record, decisionModelLines(record, current));
@@ -335,6 +379,33 @@ export class SqliteConversationStore {
 
   readNewestCardEntry(idPrefix: string): Promise<CoachTimelineEntry | undefined> {
     return this.options.repository.readNewestWithIdPrefix("card", idPrefix);
+  }
+
+  async lastEntriesOfTurns(
+    turnIds: readonly string[],
+  ): Promise<ReadonlyMap<string, CoachTimelineEntry>> {
+    const last = new Map<string, CoachTimelineEntry>();
+    if (turnIds.length === 0) return last;
+    const keep = (turnId: string, entry: CoachTimelineEntry) => {
+      if (entry.seq > (last.get(turnId)?.seq ?? 0)) last.set(turnId, entry);
+    };
+    for (const turnId of turnIds) {
+      for (const entry of await turnAttempts(this.options.repository, turnId)) keep(turnId, entry);
+    }
+    const decisions = await this.options.repository.readEntriesFrom(1, [
+      "decision-requested",
+      "decision-continuation-completed",
+    ]);
+    for (const entry of decisions) {
+      const { turnId } = recordOf<{ readonly turnId: string } & TranscriptDecisionRecord>(entry);
+      if (turnIds.includes(turnId)) keep(turnId, entry);
+    }
+    return last;
+  }
+
+  async lastEntryAt(atMs: number): Promise<CoachTimelineEntry | undefined> {
+    const position = { occurredAtMs: atMs + 1, seq: 0 };
+    return (await this.options.repository.readVisibleBefore(position, 1))[0];
   }
 
   private async newestRequest() {
@@ -392,7 +463,7 @@ export class SqliteConversationStore {
         : record.kind === "turn-completed" || record.kind === "turn-interrupted"
           ? await this.nextTurnEntryId(record.turnId)
           : entryIdOf(record);
-      if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return false;
+      if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return undefined;
       const [seq] = await repository.insertEntries([
         {
           id,
@@ -411,8 +482,10 @@ export class SqliteConversationStore {
           updatedAtMs: this.options.now(),
         });
       }
-      return true;
+      return seq;
     });
-    if (inserted) this.visibleEntries += 1;
+    if (inserted === undefined) return;
+    this.visibleEntries += 1;
+    this.options.changed?.({ kind: "items", seq: inserted });
   }
 }

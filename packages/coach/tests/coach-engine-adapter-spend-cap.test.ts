@@ -101,8 +101,6 @@ function harness(spendCap: SpendCapReader) {
   const turns = {
     chat: vi.fn<CoachEngine["chat"]>(async () => ({ text: "Ride easy." })),
     resumeChatQueue: vi.fn<NonNullable<CoachEngine["resumeChatQueue"]>>(async () => ran),
-    runQueuedCommand: vi.fn<NonNullable<CoachEngine["runQueuedCommand"]>>(async () => ran),
-    retryQueuedTurn: vi.fn<NonNullable<CoachEngine["retryQueuedTurn"]>>(async () => ran),
     answerCoachDecision: vi.fn<CoachEngine["answerCoachDecision"]>(async () => ({
       decision: pending,
     })),
@@ -139,13 +137,7 @@ const reader = (value: SpendSummary): SpendCapReader => ({ getSpendSummary: asyn
 
 const refusal = { kind: "spend-cap-reached", dailyCapUsd: 0.01, knownSpendUsd: 0.02 } as const;
 
-type TurnName =
-  | "chat"
-  | "resumeChatQueue"
-  | "runQueuedCommand"
-  | "retryQueuedTurn"
-  | "answerCoachDecision"
-  | "resumeCoachDecision";
+type TurnName = "chat" | "resumeChatQueue" | "answerCoachDecision" | "resumeCoachDecision";
 
 const calls: ReadonlyArray<{
   readonly name: TurnName;
@@ -164,16 +156,6 @@ const calls: ReadonlyArray<{
   {
     name: "resumeChatQueue",
     run: (engine, chatId) => engine.resumeChatQueue!({ chatId }),
-    refused: { snapshot: emptyQueue, refusal },
-  },
-  {
-    name: "runQueuedCommand",
-    run: (engine, chatId) => engine.runQueuedCommand!({ chatId, queuedMessageId: "queued-1" }),
-    refused: { snapshot: emptyQueue, refusal },
-  },
-  {
-    name: "retryQueuedTurn",
-    run: (engine, chatId) => engine.retryQueuedTurn!({ chatId, claimId: "claim-1" }),
     refused: { snapshot: emptyQueue, refusal },
   },
   {

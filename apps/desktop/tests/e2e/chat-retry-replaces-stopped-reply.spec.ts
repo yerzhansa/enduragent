@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { realCoachAppTest, sendToCoach, type ModelRequest } from "../helpers/real-coach-app.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { realCoachAppTest, type ModelRequest } from "../helpers/real-coach-app.js";
 
 const QUESTION = "Can I swap the tempo ride for hill repeats this week?";
 const STOPPED_PARTIAL = "Hill repeats would load your legs harder than the tempo ride, so";
@@ -64,7 +65,7 @@ async function expectOneRetriedExchange(conversation: Locator, when: string): Pr
 }
 
 async function waitUntilIdle(page: Page): Promise<void> {
-  await expect(page.getByRole("button", { name: "Stop responding" })).toHaveCount(0, {
+  await expect(newChatPage(page).stop).toHaveCount(0, {
     timeout: 30_000,
   });
 }
@@ -76,11 +77,11 @@ test("Retry after Stop replaces the stopped partial reply, live, after a restart
   stopPressed = false;
   const { provider } = app;
   let page = app.page;
-  const conversation = () => page.getByRole("log", { name: "Coach conversation" });
+  const conversation = () => newChatPage(page).log;
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 
   await app.onboard();
-  await sendToCoach(page, QUESTION);
+  await newChatPage(page).say(QUESTION);
   await expect(
     conversation().getByText(STOPPED_PARTIAL),
     "the coach's partial reply streams in before Stop",
@@ -89,10 +90,10 @@ test("Retry after Stop replaces the stopped partial reply, live, after a restart
 
   const beforeRetry = provider.requests.length;
   stopPressed = true;
-  await page.getByRole("button", { name: "Stop responding" }).click();
-  const notice = page.locator(".chat-notice");
+  const { stop, notice, retry } = newChatPage(page);
+  await stop.click();
   await expect(
-    notice.getByText("Response stopped. Your partial response is preserved."),
+    notice.getByText("Response stopped, and the part already written is kept."),
   ).toBeVisible({
     timeout: 20_000,
   });
@@ -102,7 +103,7 @@ test("Retry after Stop replaces the stopped partial reply, live, after a restart
   ).toBeVisible();
   await shot("02-stopped");
 
-  await notice.getByRole("button", { name: "Retry message" }).click();
+  await retry.click();
   await expect(
     conversation().getByText(RETRIED_REPLY),
     "Retry sends the question again and the full reply arrives",
@@ -135,7 +136,7 @@ test("Retry after Stop replaces the stopped partial reply, live, after a restart
   await expectOneRetriedExchange(conversation(), "After a restart");
 
   const beforeFollowUp = provider.requests.length;
-  await sendToCoach(page, FOLLOW_UP);
+  await newChatPage(page).say(FOLLOW_UP);
   await expect(conversation().getByText(FOLLOW_UP_REPLY)).toBeVisible({ timeout: 30_000 });
   await waitUntilIdle(page);
   await shot("05-follow-up");

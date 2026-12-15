@@ -74,7 +74,7 @@ fields listed here:
 | Where | Events |
 | --- | --- |
 | Whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
-| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed, and for a failed reply what kind of failure: auth, billing, model, rate, network, data policy or other); `plan_created`; `plan_creation_step_reached` (the step of making a new Plan you reached: goal, week, limits, or draft); `plan_creation_week_accepted` (you accepted your usual week, and where it came from: history, preference, preset, or athlete); `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
+| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed, and for a failed reply what kind of failure: auth, billing, model, rate, network, data policy or other); `plan_created`; `plan_creation_step_reached` (the step of making a new Plan you reached: goal, week, limits, or draft); `plan_creation_week_accepted` (you accepted your usual week, and where it came from: history, preference, preset, or athlete); `change_set_decided` (approved or rejected, number of workouts); `workout_review_shown` (the Coach showed you a workout card: number of workouts); `workout_review_sent` (the workouts of the card are in your intervals.icu calendar: number of workouts); `workout_review_canceled` (you closed the card without sending it); `workout_review_failed` (the card could not be sent: partial, uncertain or blocked); `free_model_offered`; `free_model_used` |
 | Calendar | `page_opened`; `plan_created`; `change_set_decided`; `life_happened_applied` (the "Life happened" option you used on today's workout: `only-45-min`, `cant-ride` or `tired-or-sick`; never the workout or its duration); `life_happened_undone` (you undid it); `keep_it_easy_decided` (you started or ended-early "Keep it easy until I feel better") |
 | Activity review | `page_opened`; `activity_review_opened` |
 | Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |
@@ -115,15 +115,17 @@ messages, memory, your chat ID, or your training data. Whoever runs the collecto
 on the spans. If the collector cannot be reached, the coach gives up on that batch after about two
 seconds and carries on, with a warning when it runs in a terminal.
 
-### /feedback
+### Feedback
 
-`/feedback` is opt-in. Nothing is sent unless you run the command with a note. Telegram and Desktop
-POST that note to `feedback.enduragent.icu`. The coach model does not receive this path. The stored
-fields are the trimmed note, the channel (`telegram` or `desktop`), a random submission UUID the app
-generated, and the time the mailbox received it. Training data, transcripts, credentials,
-intervals.icu athlete ids, ride files, the installation heartbeat UUID, IP address, and user-agent
-are not stored. Notes are not used to train a model and are not written to the heartbeat dataset.
-The operator deletes a note after reading, and in any case within twelve months.
+Feedback is opt-in. Nothing is sent unless you write a note and send it. In the Desktop app, choose
+**Feedback** in the sidebar, write your note and press **Send**. On Telegram, send `/feedback` with
+a note. Both POST the note to `feedback.enduragent.icu`. The coach model does not receive it, and
+the Desktop form sends no usage event. The stored fields are the trimmed note, the channel
+(`telegram` or `desktop`), a random submission UUID the app generated, and the time the mailbox
+received it. Training data, transcripts, credentials, intervals.icu athlete ids, ride files, the
+installation heartbeat UUID, IP address, and user-agent are not stored. Notes are not used to train
+a model and are not written to the heartbeat dataset. The operator deletes a note after reading, and
+in any case within twelve months.
 
 The heartbeat endpoint stores those four fields, a count, and the time the request was received for
 up to three months so the project can estimate active installations. Like any HTTPS service, its

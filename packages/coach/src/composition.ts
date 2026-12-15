@@ -54,7 +54,6 @@ import {
   type IntentTranslationPort,
   type EngineConfig,
   type EngineHostPorts,
-  type ChatAttachmentTurnPort,
   type ModelTransportDecorator,
 } from "@enduragent/engine";
 import { resolveUserTimezone, todayInTZ } from "@enduragent/engine/sport";
@@ -99,7 +98,6 @@ import {
 import { runtimeConfigUnchanged } from "./runtime-config-unchanged.js";
 import {
   CHAT_ATTACHMENT_LIMITS,
-  type ChatAttachmentReference,
   type CoachEngine,
   type ConfigureRuntimeRpcParams,
   type ConfigureRuntimeRpcRefusalReason,
@@ -130,6 +128,7 @@ import {
 import { isIntervalsCredentialUsable } from "./intervals-credential-usable.js";
 import { createCoachEngineAdapter } from "./coach-engine-adapter.js";
 import { createPlanChangeOperations } from "./plan-change-operations.js";
+import { createPlanChangePreview } from "./plan-change-preview.js";
 import { createPlanChangeEventSourceReader } from "./plan-change-event-source-reader.js";
 import {
   composePlanCreation,
@@ -145,6 +144,15 @@ import {
 } from "./store-runtime.js";
 import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
 import { openCoachTimeline } from "./coach-timeline/wiring.js";
+import type { DesktopChatHost } from "./desktop-chat/ports.js";
+import {
+  attachmentsOfMessage,
+  chatComposerOperations,
+  createChatAttachmentTurns,
+  createChatWiring,
+  signalledPlanCreation,
+  type DesktopChat,
+} from "./desktop-chat/wire.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
 import { createTrainingExportService } from "./training-export.js";
 import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
@@ -176,6 +184,7 @@ export interface LocalCoachComposition {
   readonly engine: CoachEngine;
   readonly operations: LocalCoachOperations;
   readonly spendMeter: SpendMeterService;
+  readonly desktopChat?: ((host: DesktopChatHost) => DesktopChat) | undefined;
   readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   startInitialRefresh(): Promise<void>;
   close(): Promise<void>;
@@ -502,6 +511,7 @@ export async function createLocalCoachComposition(
   });
   let planningTranslator: IntentTranslationPort = { translateIntent: async () => null };
   let planningLanguage: (text: string) => Promise<string> = async () => "en";
+  const chatWiring = createChatWiring(input.home.root);
   const planCreationOperations = composePlanCreation({
     store: input.context.store,
     home: input.home,
@@ -701,7 +711,6 @@ export async function createLocalCoachComposition(
         schedulerStarted = true;
       }
     }
-    const logger = createSubsystemLogger("agent", input.home.root);
     const observeAttachment = (observation: AttachmentObservation): void => {
       observeChatAttachment(logger, observation);
     };
@@ -739,7 +748,7 @@ export async function createLocalCoachComposition(
       now,
     });
     const activityAttachmentOperations = createActivityAttachmentOperations({
-      repository: attachmentRepository,
+      repository: chatWiring.attachmentsOfTurns(attachmentRepository),
       reader: createManagedActivityReader({
         objects: attachmentObjects,
         limits: {
@@ -882,25 +891,38 @@ export async function createLocalCoachComposition(
     const openRouterModelMetadata = createPersistentOpenRouterModelMetadataCache(
       input.home.configDir,
     );
-    const resolveAttachmentCapabilities = () => {
-      const projected = currentEngineConfig;
+    const resolveAttachmentCapabilities = (
+      projected: EngineConfig | undefined,
+      signal?: AbortSignal,
+    ) => {
       if (projected === undefined) throw new Error("runtime bundle has not started");
       return createAttachmentCapabilityResolver({
         openRouterCache: openRouterModelMetadata,
         metadataMaxAgeMs: CHAT_ATTACHMENT_LIMITS.capabilityMetadataMaxAgeMs,
         now,
-      }).resolve({
-        profile: projected.models.chat,
-        transport: transportForProvider(projected.models.chat.provider),
-        ...(projected.llm.apiKey.length === 0 ? {} : { apiKey: projected.llm.apiKey }),
-      });
+      }).resolve(
+        {
+          profile: projected.models.chat,
+          transport: transportForProvider(projected.models.chat.provider),
+          ...(projected.llm.apiKey.length === 0 ? {} : { apiKey: projected.llm.apiKey }),
+        },
+        signal,
+      );
     };
     const attachmentComposerOperations = createAttachmentComposerOperations({
       repository: attachmentRepository,
       attachments: attachmentOperations,
       activities: activityAttachmentOperations,
       workouts: workoutAttachmentOperations,
-      capabilities: resolveAttachmentCapabilities,
+      capabilities: (signal) => resolveAttachmentCapabilities(currentEngineConfig, signal),
+    });
+    const chatAttachmentTurns = createChatAttachmentTurns({
+      repository: attachmentRepository,
+      activities: activityAttachmentOperations,
+      documents: documentMediaAttachmentOperations,
+      workouts: workoutAttachmentOperations,
+      observe: observeAttachment,
+      now,
     });
     const repository = (dependencies.createRepository ?? createAnchorRepository)(
       input.context.store,
@@ -933,6 +955,8 @@ export async function createLocalCoachComposition(
       withChatStore: (work) => reconfigurable.withChatStore(work),
       planningCleanup: () => cleanupPlanningRequestSources,
       onMigrated: () => proactive.start(),
+      changed: chatWiring.signals.changed,
+      chat: chatWiring.history,
       attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
       root: input.home.root,
       platform: dependencies.platform,
@@ -977,11 +1001,6 @@ export async function createLocalCoachComposition(
         projectedConfig.models,
       );
       currentEngineConfig = projectedConfig;
-      const attachmentCapabilityResolver = createAttachmentCapabilityResolver({
-        openRouterCache: openRouterModelMetadata,
-        metadataMaxAgeMs: CHAT_ATTACHMENT_LIMITS.capabilityMetadataMaxAgeMs,
-        now,
-      });
       const legacyClient =
         config.intervals.apiKey.length === 0
           ? null
@@ -990,102 +1009,24 @@ export async function createLocalCoachComposition(
               athleteId: config.intervals.athleteId,
             });
       const confirmations = new ConfirmationGate(now);
-      const chatAttachments: ChatAttachmentTurnPort = {
-        acceptQueuedMessage: async (request) => {
-          await attachmentRepository.linkMessage({
-            conversationId: request.chatId,
-            messageId: request.messageId,
-            attachmentIds: request.attachmentIds,
-            createdAtMs: now(),
-          });
-        },
-        prepareQueuedTurn: async (request) => {
-          const importStartedAt = now();
-          let activity: Awaited<
-            ReturnType<typeof activityAttachmentOperations.turnPort.prepareQueuedTurn>
-          >;
-          try {
-            activity = await activityAttachmentOperations.turnPort.prepareQueuedTurn(request);
-            if (activity.activities.length > 0) {
-              observeAttachment({
-                operation: "import",
-                kind: "activity",
-                result: "succeeded",
-                durationMs: now() - importStartedAt,
-                count: activity.activities.length,
-              });
-            }
-          } catch (error) {
-            observeAttachment({
-              operation: "import",
-              kind: "activity",
-              result: "failed",
-              durationMs: now() - importStartedAt,
-            });
-            throw error;
-          }
-          const documentMedia = await documentMediaAttachmentOperations.prepareLinkedTurn(request);
-          const workout = await workoutAttachmentOperations.prepareLinkedTurn(request);
-          const attachmentContext = [documentMedia.attachmentContext, workout.attachmentContext]
-            .filter((value): value is string => value !== undefined)
-            .join("\n");
-          const untrustedAttachmentText = [
-            documentMedia.untrustedAttachmentText,
-            workout.untrustedAttachmentText,
-          ]
-            .filter((value): value is string => value !== undefined)
-            .join("\n");
-          const attachments: ChatAttachmentReference[] = [];
-          for (const message of request.messages) {
-            for (const attachment of await attachmentRepository.listMessageAttachments(
-              message.messageId,
-            )) {
-              attachments.push({
-                attachmentId: attachment.id,
-                displayName: attachment.display_name,
-                kind: attachment.kind,
-                extension: attachment.extension as ChatAttachmentReference["extension"],
-              });
-            }
-          }
-          return {
-            ...activity,
-            attachments,
-            nativeMedia: documentMedia.nativeMedia,
-            ...(attachmentContext.length === 0 ? {} : { attachmentContext }),
-            ...(untrustedAttachmentText.length === 0 ? {} : { untrustedAttachmentText }),
-          };
-        },
-        completeQueuedTurn: async (request) => {
-          await activityAttachmentOperations.turnPort.completeQueuedTurn(request);
-          await documentMediaAttachmentOperations.completeLinkedTurn(request);
-          await workoutAttachmentOperations.completeLinkedTurn(request);
-        },
-      };
       const ports: EngineHostPorts = {
+        ...chatWiring.enginePorts,
         language: { resolveFor: ({ athleteText }) => coachLanguage.resolveFor({ athleteText }) },
         config: projectedConfig,
         memory,
         chatStore: conversationStore,
-        chatAttachments,
+        chatAttachments: chatAttachmentTurns,
         attachmentCapabilities: {
-          resolve: (signal) =>
-            attachmentCapabilityResolver.resolve(
-              {
-                profile: projectedConfig.models.chat,
-                transport: transportForProvider(projectedConfig.models.chat.provider),
-                ...(projectedConfig.llm.apiKey.length === 0
-                  ? {}
-                  : { apiKey: projectedConfig.llm.apiKey }),
-              },
-              signal,
-            ),
+          resolve: (signal) => resolveAttachmentCapabilities(projectedConfig, signal),
         },
         transcriptWriter: conversationStore,
         coachDecisions: conversationStore,
         planningRead: coachPlanningRead(planningReadService),
         conversationSearch: timeline.conversationSearch,
-        planCreation: desktop.planCreationPort(planCreationOperations, randomUUID),
+        planCreation: signalledPlanCreation(
+          desktop.planCreationPort(planCreationOperations, randomUUID),
+          chatWiring.signals,
+        ),
         secrets: { resolve: resolveSecretRef },
         platform: {
           legacyClient,
@@ -1373,6 +1314,7 @@ export async function createLocalCoachComposition(
         changesNothing ? "wait" : "refuse",
       );
       if (replacement === "busy-replying") return "busy-replying";
+      if (request.llm !== undefined) chatWiring.recheck();
       if (request.intervals !== undefined && candidate.intervals.apiKey.length > 0) {
         if (initialRefreshStarted && initialRefreshConfigCaptured && intervalsOwnerReady) {
           ensureSchedulerStarted();
@@ -1538,9 +1480,8 @@ export async function createLocalCoachComposition(
       readLatest: () => readReferenceState(input.home.root).latest,
       refreshIntervals: () => coachOperations.sync({}).then(() => undefined),
     });
-    const planChangeOperations = createPlanChangeOperations({
-      language: (text) => planningLanguage(text),
-      translator: reconfigurable.intentTranslator,
+    const planChangeInput = {
+      language: (text: string) => planningLanguage(text),
       ftp,
       eventSources,
       logger,
@@ -1551,8 +1492,8 @@ export async function createLocalCoachComposition(
       timezone: () => planningTimezone,
       now,
       calendarConnected: async () => intervalsConfigured(),
-    });
-    await planChangeOperations.ready();
+    };
+    const planChangeOperations = createPlanChangeOperations(planChangeInput);
     const intervalsClient = () => {
       const intervals = approvedConfig().intervals;
       return intervals.apiKey.length === 0
@@ -1627,20 +1568,7 @@ export async function createLocalCoachComposition(
       ...coachOperations,
       ...timeline.operations,
       ...observedAttachmentAdmission(attachmentOperations, observeAttachment, now),
-      getChatAttachmentComposer: (request) => attachmentComposerOperations.read(request.chatId),
-      saveChatAttachmentDraftText: (request) =>
-        attachmentComposerOperations.saveText(request.chatId, request.text),
-      removeChatAttachment: (request) =>
-        attachmentComposerOperations.remove(request.chatId, request.attachmentId),
-      retryChatAttachment: (request) =>
-        attachmentComposerOperations.retry(request.chatId, request.attachmentId),
-      selectChatAttachmentWorkout: (request) =>
-        attachmentComposerOperations.selectWorkout(
-          request.chatId,
-          request.attachmentId,
-          request.workoutId,
-        ),
-      clearChatAttachmentDraft: (request) => attachmentComposerOperations.clear(request.chatId),
+      ...chatComposerOperations(attachmentComposerOperations),
       getPlanningReadModel: (request) =>
         createPlanningReadService({
           store: input.context.store,
@@ -1650,6 +1578,7 @@ export async function createLocalCoachComposition(
       exportTrainingFile: (request, signal) => trainingExport.export(request, signal),
       ...planningRequestOperations,
       "plan.list": planCreationOperations["plan.list"],
+      "plan_change.read": planCreationOperations["plan_change.read"],
       "plan.close": kickAfter(planCreationOperations["plan.close"]),
       "plan.calendar": calendarOperations["plan.calendar"],
       ...planChangeOperations,
@@ -1664,6 +1593,35 @@ export async function createLocalCoachComposition(
       engine: reconfigurable.engine,
       operations,
       spendMeter: reconfigurable.spendMeter,
+      desktopChat: (host) =>
+        chatWiring.open(
+          {
+            ...host,
+            store: input.context.store,
+            timeline: timeline.repository,
+            conversation: timeline.conversation,
+            cards: timeline.cards,
+            migration: () => timeline.operations.getConversationMigration({}),
+            bundle: reconfigurable.current,
+            engine: reconfigurable.engine,
+            aiAccess: () =>
+              runtimeAiAccess(
+                input.home.configDir,
+                routedRuntimeConfig(approvedConfig(), openRouterFreeRoute),
+              ),
+            intervals: intervalsClient,
+            accountId: () => approvedConfig().intervals.athleteId,
+            plans: () => planCreationOperations["plan.list"]({}),
+            planChangeInReply: createPlanChangePreview(planChangeInput),
+            composer: (signal) => attachmentComposerOperations.read("desktop", signal),
+            attachments: (id) => attachmentsOfMessage(attachmentRepository, id),
+            linkAttachments: chatAttachmentTurns.acceptQueuedMessage,
+            signals: chatWiring.signals,
+            timezone: () => activeTimezone,
+            now,
+          },
+          (error) => logger.warn("desktop_chat_read_failed", error),
+        ),
       confirmations: reconfigurable.confirmations,
       startInitialRefresh,
       close() {

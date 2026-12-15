@@ -87,6 +87,7 @@ export async function runCoachServe(
         new Promise<void>((resolve) => resolve(input.lifecycle.startInitialRefresh())),
       ]);
     };
+    const desktopChat = input.lifecycle.desktopChat?.({ invocations, recorded: fromDesktop });
     const rpc = dependencies.createRpcServer({
       engine: fromDesktop(input.lifecycle.engine),
       operations: fromDesktop(input.lifecycle.operations),
@@ -101,11 +102,13 @@ export async function runCoachServe(
       athleteHome: input.lifecycle.home.root,
       healthState,
       invocations,
+      desktopChat,
       beforeInvocationDrain: async () => {
         await telegram.stopPolling();
         await telegram.drainPending();
       },
       afterInvocationDrainRefusal: async () => {
+        desktopChat?.changed("rest");
         await telegram.resumePolling();
       },
       scheduleInitialRefresh,

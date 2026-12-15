@@ -27,6 +27,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
+import { createNewChatFeed } from "./helpers/new-chat-feed.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -270,36 +271,12 @@ function script(calls: ScriptRequest[], initial: "reached" | "complete", live?: 
   let cap = 0.5;
   let complete = initial === "complete";
   let spendAvailable = true;
-  let queueRevision = 0;
-  let queueItems: Array<{
-    queuedMessageId: string;
-    messageId: string;
-    submissionId: string;
-    attachmentIds: string[];
-    text: string;
-    kind: "ordinary" | "slash-command";
-    position: number;
-    restored: boolean;
-  }> = [];
-  const queueSnapshot = () => ({
-    schemaVersion: 1 as const,
-    revision: queueRevision,
-    items: queueItems,
-  });
   const fixture: DesktopFixtureScript = {
     async onRequest(value) {
       const request = value as ScriptRequest;
       calls.push(request);
       if (request.method === "getSpendSummary" && live !== undefined) {
         return response(await live.summary());
-      }
-      if (request.method === "resumeChatQueue" && live !== undefined) {
-        const message = queueItems[0]?.text ?? "";
-        queueItems = [];
-        queueRevision += 1;
-        const frames: string[] = [];
-        const text = await live.chat(message, (event) => frames.push(JSON.stringify(event)));
-        return [...frames, JSON.stringify({ snapshot: queueSnapshot(), response: { text } })];
       }
       if (request.method === "getSpendSummary") {
         if (!spendAvailable) throw new Error("synthetic spend failure");
@@ -334,42 +311,6 @@ function script(calls: ScriptRequest[], initial: "reached" | "complete", live?: 
       if (request.method === "setUnitsPreference") {
         return response({ value: "metric", source: "cycling" });
       }
-      if (request.method === "getChatQueue") return response(queueSnapshot());
-      if (request.method === "enqueueChatMessage") {
-        const params = request.params as { readonly submissionId: string; readonly text: string };
-        if (!queueItems.some((item) => item.submissionId === params.submissionId)) {
-          queueRevision += 1;
-          queueItems.push({
-            queuedMessageId: `queued-${queueRevision}`,
-            messageId: `message-${queueRevision}`,
-            submissionId: params.submissionId,
-            attachmentIds: [],
-            text: params.text,
-            kind: params.text.trimStart().startsWith("/") ? "slash-command" : "ordinary",
-            position: queueItems.length,
-            restored: false,
-          });
-        }
-        return response(queueSnapshot());
-      }
-      if (request.method === "removeQueuedChatMessage") {
-        const id = (request.params as { readonly queuedMessageId: string }).queuedMessageId;
-        queueItems = queueItems
-          .filter((item) => item.queuedMessageId !== id)
-          .map((item, position) => ({ ...item, position }));
-        queueRevision += 1;
-        return response(queueSnapshot());
-      }
-      if (request.method === "resumeChatQueue") {
-        queueItems = [];
-        queueRevision += 1;
-        return [
-          JSON.stringify({ type: "turn-start", turnId: "turn-spend", chatId: "desktop" }),
-          JSON.stringify({ type: "text_delta", turnId: "turn-spend", delta: "Keep " }),
-          JSON.stringify({ type: "final-text", turnId: "turn-spend", text: "Keep riding." }),
-          JSON.stringify({ snapshot: queueSnapshot(), response: { text: "Keep riding." } }),
-        ];
-      }
       if (request.method === "sync") {
         return response({
           schemaVersion: 1,
@@ -382,7 +323,6 @@ function script(calls: ScriptRequest[], initial: "reached" | "complete", live?: 
           },
         });
       }
-      if (request.method === "getCoachDecision") return response({ decision: null });
       if (request.method === "importFiles") {
         return response({
           schemaVersion: 2,
@@ -446,8 +386,16 @@ function script(calls: ScriptRequest[], initial: "reached" | "complete", live?: 
 const NAVIGATE = `
   const readySelector = (label) =>
     label === "Coach"
-      ? '[data-view="chat"] main[aria-label="Coaching conversation"]'
+      ? '[data-view="chat"] main[aria-label="Coach"]'
       : '[data-view="' + label.toLowerCase() + '"] section[aria-label="' + label + '"]';
+  const sendMessage = (text) => {
+    const textarea = document.querySelector("#message");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(textarea, text);
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    textarea.closest("form").requestSubmit();
+  };
+  const lastMessage = () =>
+    [...document.querySelectorAll('[role="log"] article')].at(-1)?.textContent ?? "";
   const navigate = async (label) => {
     const button = Array.from(
       document.querySelectorAll('nav[aria-label="Main navigation"] button'),
@@ -484,8 +432,19 @@ async function launch(
 ) {
   const calls: ScriptRequest[] = [];
   const scripted = script(calls, initial, live);
+  const capReachedUsd = initial === "reached" ? 0.5 : null;
+  const feed = createNewChatFeed({ sending: { kind: "ready", capReachedUsd } });
+  feed.answer((action) => {
+    if (action.kind !== "send") return undefined;
+    const { submissionId: messageId, text } = action;
+    feed.startReply([{ messageId, text, attachments: [] }]);
+    const reply = live?.chat(text, () => {}) ?? Promise.resolve("Keep riding.");
+    void reply.then((written) => feed.finishReply(written));
+    return { status: "accepted" };
+  });
   const fixture = await launchDesktopFixture({
     script: scripted.fixture,
+    chatFeed: feed,
     token,
     width: display.width ?? 1440,
     height: display.height ?? 900,
@@ -524,7 +483,7 @@ async function launch(
       throw new Error("ready fixture did not enable chat");
     }
   `);
-  return { fixture, calls, failSpend: scripted.failSpend };
+  return { fixture, calls, feed, failSpend: scripted.failSpend };
 }
 
 afterEach(async () => {
@@ -551,15 +510,12 @@ describe.skipIf(
       readonly notices: string;
     }>(`
       ${NAVIGATE}
-      const textarea = document.querySelector("#message");
-      textarea.value = "How should I ride tomorrow?";
-      textarea.closest("form").requestSubmit();
+      sendMessage("How should I ride tomorrow?");
       const replyDeadline = Date.now() + 15000;
-      let reply = "";
-      while (reply !== "Keep tomorrow's ride easy." && Date.now() < replyDeadline) {
+      while (!lastMessage().includes("Keep tomorrow's ride easy.") && Date.now() < replyDeadline) {
         await new Promise((resolve) => setTimeout(resolve, 20));
-        reply = document.querySelector(".chat-message--coach .chat-message__text")?.textContent ?? "";
       }
+      const reply = lastMessage();
       await navigate("Settings");
       const spendDeadline = Date.now() + 5000;
       const routeText = () =>
@@ -577,7 +533,7 @@ describe.skipIf(
     `);
 
     expect(live.providerCalls).toHaveLength(3);
-    expect(shown.reply).toBe("Keep tomorrow's ride easy.");
+    expect(shown.reply).toContain("Keep tomorrow's ride easy.");
     expect(shown.route, "every provider call the coach made is counted and priced").toContain(
       "3/3 generations priced",
     );
@@ -598,7 +554,7 @@ describe.skipIf(
   }, 60_000);
 
   it("keeps the spending surface visible at both viewport bands and never blocks reached-cap chat", async () => {
-    const { fixture, calls } = await launch();
+    const { fixture, calls, feed } = await launch();
     const desktop = await fixture.evaluate<{
       readonly visible: boolean;
       readonly trackHeight: number;
@@ -606,7 +562,6 @@ describe.skipIf(
       readonly disclosure: string;
       readonly overflow: boolean;
       readonly composerInputDisabled: boolean;
-      readonly submitDisabled: boolean;
       readonly final: string;
     }>(`
       ${NAVIGATE}
@@ -619,41 +574,27 @@ describe.skipIf(
       };
       await navigate("Coach");
       const textarea = document.querySelector("#message");
-      const submit = textarea.closest("form").querySelector('button[type="submit"]');
-      const warning = document.querySelector("#spend-cap-warning").textContent;
-      const composerInputDisabled = textarea.disabled;
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(
-        textarea,
-        "Can I keep chatting?",
-      );
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      const enabledDeadline = Date.now() + 5000;
-      while (submit.disabled && Date.now() < enabledDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      const submitDisabled = submit.disabled;
-      textarea.closest("form").requestSubmit();
+      const warning = document.querySelector('[data-chat-notice="spend-cap"] span').textContent;
+      const composerInputDisabled = textarea.disabled || textarea.readOnly;
+      sendMessage("Can I keep chatting?");
       const deadline = Date.now() + 5000;
-      let final = "";
-      while (final !== "Keep riding." && Date.now() < deadline) {
+      while (!lastMessage().includes("Keep riding.") && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 10));
-        final = document.querySelector(".chat-message--coach .chat-message__text")?.textContent ?? "";
       }
-      return { ...before, warning, composerInputDisabled, submitDisabled, final };
+      const final = lastMessage();
+      return { ...before, warning, composerInputDisabled, final };
     `);
     expect(desktop.visible).toBe(true);
     expect(desktop.trackHeight).toBe(3);
     expect(desktop.warning).toBe(
-      "You’ve reached today’s $0.50 spend cap. You can keep chatting; this is a warning, not a block.",
+      "You’ve reached today’s $0.50 spend cap, but you can keep chatting.",
     );
     expect(desktop.disclosure).toContain("Some provider costs are unavailable");
     expect(desktop.disclosure).toContain("caching unavailable on this route");
     expect(desktop.overflow).toBe(false);
     expect(desktop.composerInputDisabled).toBe(false);
-    expect(desktop.submitDisabled).toBe(false);
-    expect(desktop.final).toBe("Keep riding.");
-    expect(calls.filter((call) => call.method === "enqueueChatMessage")).toHaveLength(1);
-    expect(calls.filter((call) => call.method === "resumeChatQueue")).toHaveLength(1);
+    expect(desktop.final).toContain("Keep riding.");
+    expect(feed.actions.filter(({ kind }) => kind === "send")).toHaveLength(1);
     await vi.waitFor(() =>
       expect(calls.filter((call) => call.method === "getSpendSummary").length).toBeGreaterThan(1),
     );
@@ -727,7 +668,6 @@ describe.skipIf(
       "getUpdateState",
       "initialSetupStatusSettled",
       "listTelegramAllowedSenders",
-      "listTimelineDays",
       "llmConfiguration",
       "onChatgptLoginProgress",
       "onDroppedChatAttachments",
@@ -756,7 +696,6 @@ describe.skipIf(
       "retryConversationMigration",
       "retryCredentialRecovery",
       "retryFailedCredentials",
-      "searchTimeline",
       "setAppearance",
       "setStartAtLogin",
       "signInWithIntervals",
@@ -792,7 +731,7 @@ describe.skipIf(
   ])(
     "autosaves and restores the cap on reentry in $label mode",
     async ({ width, height, colorScheme }) => {
-      const { fixture, calls, failSpend } = await launch("complete", {
+      const { fixture, calls, feed, failSpend } = await launch("complete", {
         width,
         height,
         colorScheme,
@@ -808,7 +747,7 @@ describe.skipIf(
       return {
         amount: spending.querySelector("strong").textContent,
         status: spending.dataset.capStatus,
-        warningHidden: document.querySelector("#spend-cap-warning")?.hidden ?? true,
+        warningHidden: document.querySelector('[data-chat-notice="spend-cap"]') === null,
         disclosure: spending.textContent,
       };
     `);
@@ -849,7 +788,7 @@ describe.skipIf(
       return {
         amount: current.querySelector("strong").textContent,
         status: current.dataset.capStatus,
-        warningHidden: document.querySelector("#spend-cap-warning")?.hidden ?? true,
+        warningHidden: document.querySelector('[data-chat-notice="spend-cap"]') === null,
         disclosure: current.textContent,
           inputValue: current.querySelector("#daily-spend-cap").value,
           saveButtonMissing: !Array.from(current.querySelectorAll("button")).some(
@@ -877,9 +816,8 @@ describe.skipIf(
 
       failSpend();
       const stale = await fixture.evaluate<string>(`
-      const textarea = document.querySelector("#message");
-      textarea.value = "Refresh the spend display";
-      textarea.closest("form").requestSubmit();
+      ${NAVIGATE}
+      sendMessage("Refresh the spend display");
       const deadline = Date.now() + 5000;
       while (!document.querySelector("[data-spend-meter]").textContent.includes("Spend data may be out of date.") && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 10));
@@ -887,8 +825,7 @@ describe.skipIf(
       return document.querySelector("[data-spend-meter]").textContent;
     `);
       expect(stale).toContain("Spend data may be out of date.");
-      expect(calls.filter((call) => call.method === "enqueueChatMessage")).toHaveLength(1);
-      expect(calls.filter((call) => call.method === "resumeChatQueue")).toHaveLength(1);
+      expect(feed.actions.filter(({ kind }) => kind === "send")).toHaveLength(1);
     },
     60_000,
   );

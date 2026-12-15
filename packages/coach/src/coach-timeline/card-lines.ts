@@ -3,6 +3,7 @@ import type {
   KnownCoachCard,
   KnownCoachCardResolution,
   SyncProblemCard,
+  WorkoutCard,
   WeekReviewCard,
 } from "@enduragent/coach-contract";
 import type { SessionLine } from "./model-lines.js";
@@ -86,6 +87,18 @@ function syncProblemText(card: SyncProblemCard, timezone: string): string {
   }, so new rides and wellness are not arriving.${last}`;
 }
 
+const WORKOUT_CHANGE = { create: "new", change: "change to", delete: "delete" } as const;
+
+function workoutChangeText(workout: WorkoutCard["workouts"][number]): string {
+  return `${WORKOUT_CHANGE[workout.change]} ${workoutText(workout.name, workout.durationS)} on ${dayText(workout.date)}`;
+}
+
+function workoutCardText(card: WorkoutCard): string {
+  return `The app showed the athlete a card with workout changes to send to intervals.icu: ${card.workouts
+    .map(workoutChangeText)
+    .join("; ")}.`;
+}
+
 function cardText(card: KnownCoachCard, timezone: string): string {
   switch (card.cardType) {
     case "ride-debrief": {
@@ -143,6 +156,8 @@ function cardText(card: KnownCoachCard, timezone: string): string {
       return weekReviewText(card);
     case "sync-problem":
       return syncProblemText(card, timezone);
+    case "workout":
+      return workoutCardText(card);
   }
 }
 
@@ -161,6 +176,25 @@ function resolutionText(resolution: KnownCoachCardResolution): string {
     }
     case "synced-again":
       return "Sync problem: intervals.icu is syncing again.";
+    case "workout-sent":
+    case "workout-canceled": {
+      const texts = (workouts: typeof resolution.workouts) =>
+        workouts.map(workoutChangeText).join("; ");
+      const list = (sent: boolean | "unknown") =>
+        texts(resolution.workouts.filter((workout) => workout.sent === sent)) || "nothing";
+      const twice = texts(resolution.workouts.filter(({ isTwice }) => isTwice));
+      return `Workout card: the athlete ${
+        resolution.answer === "workout-sent" ? "sent" : "closed"
+      } it. Sent: ${list(true)}. Not sent: ${list(false)}.${
+        resolution.workouts.some(({ sent }) => sent === "unknown")
+          ? ` Unknown, because intervals.icu gave no answer: ${list("unknown")}. It can be in the calendar, so look there before you prepare it again. In the first minute after the send, an empty calendar proves nothing, because the workout can still arrive.`
+          : ""
+      }${
+        twice === ""
+          ? ""
+          : ` In the calendar two times, because a late write arrived: ${twice}. Tell the athlete, who can delete one of them in intervals.icu.`
+      }`;
+    }
   }
 }
 

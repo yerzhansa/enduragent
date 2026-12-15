@@ -12,12 +12,11 @@ import {
   GetPlanningReadModelRpcResultSchema,
   GetTimelinePageRpcResultSchema,
   ListPlansResultSchema,
-  ListTimelineDaysRpcResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
   PlanChangeApplyRpcResultSchema,
   PlanCalendarRpcResultSchema,
-  SearchTimelineRpcResultSchema,
+  ReadPlanChangeResultSchema,
   type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
 import type {
@@ -42,6 +41,7 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
+import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 export interface DesktopFixtureScript {
@@ -314,6 +314,7 @@ export async function launchDesktopFixture(input: {
   readonly seedConfig?: boolean;
   readonly sessionTimezonePinned?: false | "embedded" | "legacy";
   readonly extraEnv?: Readonly<Record<string, string>>;
+  readonly chatFeed?: NewChatFeed;
   readonly prepareHome?: (athleteHome: string) => Promise<void>;
   readonly invocations?: InvocationCoordinator;
   readonly scratchRoot?: string;
@@ -397,19 +398,9 @@ export async function launchDesktopFixture(input: {
         ReturnType<NonNullable<CoachEngine["stopChat"]>>
       >;
     },
-    async enqueueChatMessage(request) {
-      return finalFrame(await invoke("enqueueChatMessage", request)) as Awaited<
-        ReturnType<NonNullable<CoachEngine["enqueueChatMessage"]>>
-      >;
-    },
     async getChatQueue(request) {
       return finalFrame(await invoke("getChatQueue", request)) as Awaited<
         ReturnType<NonNullable<CoachEngine["getChatQueue"]>>
-      >;
-    },
-    async removeQueuedChatMessage(request) {
-      return finalFrame(await invoke("removeQueuedChatMessage", request)) as Awaited<
-        ReturnType<NonNullable<CoachEngine["removeQueuedChatMessage"]>>
       >;
     },
     async resumeChatQueue(request, onEvent) {
@@ -420,29 +411,6 @@ export async function launchDesktopFixture(input: {
         onEvent,
         40,
       )) as Awaited<ReturnType<NonNullable<CoachEngine["resumeChatQueue"]>>>;
-    },
-    async runQueuedCommand(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "runQueuedCommand",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<NonNullable<CoachEngine["runQueuedCommand"]>>>;
-    },
-    async retryQueuedTurn(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "retryQueuedTurn",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<NonNullable<CoachEngine["retryQueuedTurn"]>>>;
-    },
-    async discardQueuedTurn(request) {
-      return finalFrame(await invoke("discardQueuedTurn", request)) as Awaited<
-        ReturnType<NonNullable<CoachEngine["discardQueuedTurn"]>>
-      >;
     },
     async getCoachDecision(request) {
       return finalFrame(await invoke("getCoachDecision", request)) as Awaited<
@@ -533,16 +501,6 @@ export async function launchDesktopFixture(input: {
     async retryConversationMigration(request) {
       return ConversationMigrationRpcResultSchema.parse(
         finalFrame(await invoke("retryConversationMigration", request)),
-      );
-    },
-    async searchTimeline(request) {
-      return SearchTimelineRpcResultSchema.parse(
-        finalFrame(await invoke("searchTimeline", request)),
-      );
-    },
-    async listTimelineDays(request) {
-      return ListTimelineDaysRpcResultSchema.parse(
-        finalFrame(await invoke("listTimelineDays", request)),
       );
     },
     async answerCoachCard(request) {
@@ -674,9 +632,14 @@ export async function launchDesktopFixture(input: {
     async "plan.list"(request) {
       return ListPlansResultSchema.parse(finalFrame(await invoke("plan.list", request)));
     },
-    async "plan_change.preview"(request, onEvent) {
+    async "plan_change.preview"(request) {
       return PlanChangePreviewResultSchema.parse(
-        await scriptedStream(input.script, "plan_change.preview", request, onEvent, 0),
+        await scriptedStream(input.script, "plan_change.preview", request, undefined, 0),
+      );
+    },
+    async "plan_change.read"(request) {
+      return ReadPlanChangeResultSchema.parse(
+        finalFrame(await invoke("plan_change.read", request)),
       );
     },
     async "plan_change.apply"(request) {
@@ -760,6 +723,7 @@ export async function launchDesktopFixture(input: {
     athleteHome,
     owner: "unmanaged-foreground",
     invocations: input.invocations,
+    desktopChat: (input.chatFeed ?? createNewChatFeed()).chat,
   });
   const binding = await lock.listener.bind({
     request: createHealthzRequestHandler({ appVersion: "0.0.1" }),

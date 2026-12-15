@@ -22,6 +22,23 @@ import { openSqliteStorage } from "../src/sqlite/index.js";
 const id = (value: string) => value.padStart(26, "0");
 const nowMs = 883_612_800_000;
 const planId = id("11");
+
+async function storedChanges(store: Pick<SqlStore, "all">, plan: string) {
+  const rows = await store.all(
+    "SELECT id,status,result_revision_number,diff_json FROM plan_change WHERE plan_id=? ORDER BY status='preview',created_at_ms,id",
+    [plan],
+  );
+  return rows.map((row) => {
+    const envelope = JSON.parse(String(row.diff_json)) as { diff: unknown; supersedes: unknown };
+    return {
+      changeId: row.id,
+      status: row.status,
+      resultRevisionNumber: row.result_revision_number,
+      supersedes: envelope.supersedes,
+      diff: envelope.diff,
+    };
+  });
+}
 const fingerprint = "f".repeat(64);
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const stamp = (commandId: string, offset: number): PlanCreationCommandStamp => ({
@@ -252,8 +269,8 @@ describe("Plan Change repository", () => {
       expect(await store.get("SELECT id FROM plan_workout WHERE id=?", [id("32")])).toEqual({
         id: id("32"),
       });
-      await expect(repository.listChanges(planId)).resolves.toMatchObject([
-        { status: "pending", resultRevisionNumber: null },
+      await expect(storedChanges(store, planId)).resolves.toMatchObject([
+        { status: "preview", resultRevisionNumber: null },
       ]);
     },
   );
@@ -267,7 +284,7 @@ describe("Plan Change repository", () => {
       reason: "stale-version",
     });
     expect(await dumpStore(store)).toBe(before);
-    await expect(repository.listChanges(planId)).resolves.toMatchObject([{ status: "pending" }]);
+    await expect(storedChanges(store, planId)).resolves.toMatchObject([{ status: "preview" }]);
   });
 
   const choiceSnapshot = (workout: { date: string | null; minutes: number }) => ({
@@ -653,13 +670,13 @@ describe("Plan Change repository", () => {
         "SELECT command_name,aggregate_refs_json FROM planning_command WHERE command_id='preview-10'",
       ),
     ).toMatchObject({ command_name: "plan_change.preview" });
-    await expect(repository.listChanges(planId)).resolves.toMatchObject([
-      { changeId: id("90"), status: "pending" },
+    await expect(storedChanges(store, planId)).resolves.toMatchObject([
+      { changeId: id("90"), status: "preview" },
     ]);
-    await expect(repository.listChanges(id("88"))).resolves.toEqual([]);
+    await expect(storedChanges(store, id("88"))).resolves.toEqual([]);
   });
 
-  it("supersedes the previous preview and lists history oldest first with pending last", async () => {
+  it("supersedes the previous preview and stores history oldest first with pending last", async () => {
     await activate();
     await repository.preview(previewInput());
     const original = await store.get("SELECT diff_json FROM plan_change WHERE id=?", [id("90")]);
@@ -671,18 +688,17 @@ describe("Plan Change repository", () => {
       { id: id("90"), status: "discarded", version: 2 },
       { id: id("100"), status: "preview", version: 1 },
     ]);
-    await expect(repository.listChanges(planId)).resolves.toMatchObject([
-      { changeId: id("90"), status: "superseded", supersededBy: id("100") },
-      { changeId: id("100"), status: "pending", supersedes: id("90") },
+    await expect(storedChanges(store, planId)).resolves.toMatchObject([
+      { changeId: id("90"), status: "discarded" },
+      { changeId: id("100"), status: "preview", supersedes: id("90") },
     ]);
     expect(await store.get("SELECT diff_json FROM plan_change WHERE id=?", [id("90")])).toEqual(
       original,
     );
     await repository.apply({ ...applyInput("cancel"), changeId: id("100") });
-    const reopened = createPlanChangeRepository(store, { newId: () => id("200"), sha256 });
-    await expect(reopened.listChanges(planId)).resolves.toMatchObject([
-      { changeId: id("90"), status: "superseded", supersededBy: id("100") },
-      { changeId: id("100"), status: "cancelled", supersedes: id("90"), supersededBy: null },
+    await expect(storedChanges(store, planId)).resolves.toMatchObject([
+      { changeId: id("90"), status: "discarded" },
+      { changeId: id("100"), status: "discarded", supersedes: id("90") },
     ]);
   });
 
@@ -822,7 +838,7 @@ describe("Plan Change repository", () => {
       expect(
         await store.get("SELECT snapshot_json FROM plan_revision WHERE revision_number=2"),
       ).toEqual({ snapshot_json: canonicalJson(next) });
-      await expect(repository.listChanges(planId)).resolves.toMatchObject([
+      await expect(storedChanges(store, planId)).resolves.toMatchObject([
         { status: "applied", diff: [{ workoutId: poolWorkout.id, before: pool, after: null }] },
       ]);
     },
@@ -899,7 +915,7 @@ describe("Plan Change repository", () => {
     expect(await store.get("SELECT updated_at_ms FROM plan")).toEqual({
       updated_at_ms: nowMs + 30,
     });
-    await expect(repository.listChanges(planId)).resolves.toMatchObject([
+    await expect(storedChanges(store, planId)).resolves.toMatchObject([
       { status: "applied", resultRevisionNumber: 2 },
     ]);
     const builder = vi.fn(build);
@@ -1009,7 +1025,7 @@ describe("Plan Change repository", () => {
       source_kind: "plan-change",
       source_id: id("120"),
     });
-    await expect(repository.listChanges(planId)).resolves.toMatchObject([
+    await expect(storedChanges(store, planId)).resolves.toMatchObject([
       { changeId: id("90"), status: "applied", resultRevisionNumber: 2 },
       { changeId: id("120"), status: "applied", resultRevisionNumber: 3 },
     ]);
@@ -1419,8 +1435,8 @@ describe("Plan Change repository", () => {
     expect(await store.all("SELECT * FROM planning_plan")).toEqual(plan);
     expect(await store.all("SELECT * FROM plan_reconciliation_job ORDER BY id")).toEqual(jobs);
     expect(await store.get("SELECT diff_json FROM plan_change")).toEqual(original);
-    await expect(repository.listChanges(planId)).resolves.toMatchObject([
-      { status: "cancelled", resultRevisionNumber: null, supersededBy: null },
+    await expect(storedChanges(store, planId)).resolves.toMatchObject([
+      { status: "discarded", resultRevisionNumber: null },
     ]);
     await expect(repository.apply(applyInput())).resolves.toEqual({
       status: "rejected",
@@ -1532,7 +1548,7 @@ describe("Plan Change repository", () => {
       todayDateKey: 19980103,
       cleanupJobId: id("201"),
     });
-    await expect(repository.listChanges(planId)).resolves.toMatchObject([
+    await expect(storedChanges(store, planId)).resolves.toMatchObject([
       { changeId: id("90"), status: "stale" },
     ]);
     await expect(

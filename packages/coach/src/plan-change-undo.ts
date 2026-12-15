@@ -1,12 +1,11 @@
 import {
-  PlanChangeModelSchema,
   PlanCreationDraftSchema,
   isCalendarPlanChangeIntent,
   type PlanChangeModel,
   type PlanCreationDraft,
 } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
-import type { PlanChangeRepository } from "@enduragent/kernel/planning";
+import type { PlanChangeUndoContext } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
 import { applyScheduleIntent } from "@enduragent/sport-cycling";
 import { z } from "zod";
@@ -37,47 +36,33 @@ export async function readCompletedWorkoutIds(
   );
 }
 
-export async function projectPlanChanges(input: {
-  repository: PlanChangeRepository;
-  store: SqlStore;
-  planId: string;
-  todayDateKey: number;
-}): Promise<PlanChangeModel[]> {
-  const changes = await input.repository.listChanges(input.planId);
-  if (!changes.some((change) => change.status === "applied"))
-    return changes.map((change) => PlanChangeModelSchema.parse({ ...change, undo: null }));
-  const context = await input.repository.readUndoContext(input.planId);
-  const completedWorkoutIds = await readCompletedWorkoutIds(input.store, input.planId);
-  return changes.map((change) => {
-    let undo: PlanChangeModel["undo"] = null;
-    if (change.status === "applied") {
-      if (context === null) undo = { eligible: false, reason: "plan-changed" };
-      else if (context.newestApplied?.changeId !== change.changeId)
-        undo = { eligible: false, reason: "not-newest" };
-      else if (PlanChangeModelSchema.shape.intent.parse(change.intent).kind === "inverse")
-        undo = { eligible: false, reason: "inverse" };
-      else if (isCalendarPlanChangeIntent(PlanChangeModelSchema.shape.intent.parse(change.intent)))
-        undo = { eligible: false, reason: "athlete-change" };
-      else if (
-        change.resultRevisionNumber !== context.currentRevisionNumber ||
-        context.previousSnapshotJson === null
-      )
-        undo = { eligible: false, reason: "plan-changed" };
-      else {
-        const draft = PlanCreationDraftSchema.parse(JSON.parse(context.snapshotJson));
-        const restored = applyScheduleIntent({
-          draft,
-          previousDraft: PlanCreationDraftSchema.parse(JSON.parse(context.previousSnapshotJson)),
-          intent: { kind: "inverse", changeId: change.changeId },
-          completedWorkoutIds,
-          todayDateKey: input.todayDateKey,
-        });
-        undo =
-          restored.diff.length > 0 || metadataChanged(draft, restored.after)
-            ? { eligible: true }
-            : { eligible: false, reason: "nothing-to-restore" };
-      }
-    }
-    return PlanChangeModelSchema.parse({ ...change, undo });
+export function undoOf(
+  change: Pick<PlanChangeModel, "changeId" | "status" | "intent" | "resultRevisionNumber">,
+  context: PlanChangeUndoContext | null,
+  completedWorkoutIds: ReadonlySet<string>,
+  todayDateKey: number,
+): PlanChangeModel["undo"] {
+  if (change.status !== "applied") return null;
+  if (context === null) return { eligible: false, reason: "plan-changed" };
+  if (context.newestApplied?.changeId !== change.changeId)
+    return { eligible: false, reason: "not-newest" };
+  if (change.intent.kind === "inverse") return { eligible: false, reason: "inverse" };
+  if (isCalendarPlanChangeIntent(change.intent))
+    return { eligible: false, reason: "athlete-change" };
+  if (
+    change.resultRevisionNumber !== context.currentRevisionNumber ||
+    context.previousSnapshotJson === null
+  )
+    return { eligible: false, reason: "plan-changed" };
+  const draft = PlanCreationDraftSchema.parse(JSON.parse(context.snapshotJson));
+  const restored = applyScheduleIntent({
+    draft,
+    previousDraft: PlanCreationDraftSchema.parse(JSON.parse(context.previousSnapshotJson)),
+    intent: { kind: "inverse", changeId: change.changeId },
+    completedWorkoutIds,
+    todayDateKey,
   });
+  return restored.diff.length > 0 || metadataChanged(draft, restored.after)
+    ? { eligible: true }
+    : { eligible: false, reason: "nothing-to-restore" };
 }

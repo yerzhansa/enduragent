@@ -238,12 +238,7 @@ describe("a retried turn on the coach timeline", () => {
         source: "live",
       },
     ]);
-    const search = createTimelineSearch({
-      store,
-      timeline: repository,
-      timezone: () => "Europe/Madrid",
-      now: () => NOW,
-    });
+    const search = createTimelineSearch({ store, timeline: repository });
     const searchCoach = async () =>
       (await search.conversationSearch.search({ query: "easy", limit: 10 })).snippets.map(
         ({ text }) => text,

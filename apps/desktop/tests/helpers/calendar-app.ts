@@ -8,12 +8,13 @@ import {
   type Page,
   type PlaywrightWorkerArgs,
 } from "@playwright/test";
-import type { PlanChangeIntent } from "@enduragent/coach-contract";
 import {
   launchDesktopFixture,
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "./desktop-fixture.js";
+import { backendChatFeed } from "./backend-chat-feed.js";
+import type { NewChatFeed } from "./new-chat-feed.js";
 import { createMemoryPlanCalendar } from "./plan-calendar-fake.js";
 import { PlanCreationBackend } from "./plan-creation-backend.js";
 
@@ -48,6 +49,17 @@ export function rideKey(index: number): string {
   return String(index).padStart(2, "0").repeat(32);
 }
 
+export async function showPlan(backend: PlanCreationBackend, feed: NewChatFeed): Promise<void> {
+  const { active, calendarConnected, changesPaused, creation, changes } = await backend.library();
+  if (active === null) throw new TypeError("No Plan is active");
+  const { supportingEventCandidates: _candidates, ...plan } = active;
+  const pending = changes.filter(({ status }) => status === "pending");
+  feed.show({
+    plan: { calendarConnected, changesPaused, creation, active: plan, pending, decided: [] },
+    planPlaces: pending.map(({ changeId }) => ({ changeId, afterSeq: null })),
+  });
+}
+
 export async function launch(
   playwright: Playwright,
   prepare: (
@@ -65,6 +77,7 @@ export async function launch(
     readonly turnStartDelayMs?: number;
     readonly proactiveCards?: boolean;
     readonly calendarConnected?: boolean;
+    readonly chatFeed?: NewChatFeed;
   } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
@@ -84,6 +97,8 @@ export async function launch(
     backend.setCivilDate(seedDay);
     await backend.open();
     const today = await prepare(backend, calendar, databasePath);
+    const followed = options.chatFeed === undefined ? backendChatFeed() : undefined;
+    await followed?.follow(backend);
     fixture = await launchDesktopFixture({
       script: options.wrapScript?.(backend.script) ?? backend.script,
       token,
@@ -94,6 +109,7 @@ export async function launch(
       hidden: true,
       routeChatAttachmentComposer: true,
       ...(options.extraEnv === undefined ? {} : { extraEnv: options.extraEnv }),
+      chatFeed: options.chatFeed ?? followed,
     });
     return {
       calendar,
@@ -195,21 +211,6 @@ export async function askCoachToChange(page: Page) {
   await expect(page.locator("#message")).toHaveValue(
     /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
   );
-}
-
-export async function askForChange(
-  scenario: { readonly page: Page; readonly backend: PlanCreationBackend },
-  text: string,
-  intent: PlanChangeIntent,
-) {
-  scenario.backend.checker.understand(text, intent);
-  await askCoachToChange(scenario.page);
-  await scenario.page.locator("#message").fill(text);
-  await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
-  await scenario.page
-    .getByRole("region", { name: "Did I read this right?", exact: true })
-    .getByRole("button", { name: "See changes", exact: true })
-    .click();
 }
 
 export async function snap(scenario: Scenario, name: string, part?: Locator) {

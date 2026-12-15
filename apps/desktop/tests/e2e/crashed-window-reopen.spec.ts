@@ -5,6 +5,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
 
 const TOKEN = "w".repeat(43);
 const ELECTRON = `const { createRequire } = process.getBuiltinModule("module");
@@ -98,6 +99,7 @@ const test = base.extend<{ crashApp: RunningDesktopFixture }>({
     try {
       fixture = await launchDesktopFixture({
         script,
+        chatFeed: createNewChatFeed(),
         token: TOKEN,
         width: 1180,
         height: 820,

@@ -1,6 +1,6 @@
 export const settingsStyles = {
   heading:
-    "settings-heading mx-1 mt-[26px] mb-2 text-[11px] font-normal tracking-[0.07em] text-ink-3 uppercase first:mt-0",
+    "settings-heading mx-1 mt-[26px] mb-2 text-xs font-normal tracking-[0.07em] text-ink-2 uppercase first:mt-0",
   group:
     "settings-group rounded-card border border-line bg-surface shadow-elev-1 [&>*:last-child]:border-b-0 data-[cap-status=reached]:[&_progress::-webkit-progress-value]:bg-danger",
   row: "settings-row flex items-center gap-4 border-b border-line px-4 py-[13px]",

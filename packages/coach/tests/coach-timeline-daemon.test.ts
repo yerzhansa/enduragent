@@ -24,6 +24,7 @@ import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { inertWriterProtocolListener } from "@enduragent/kernel-node/lock";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createLocalCoachComposition, type LocalStoreRuntime } from "../src/composition.js";
+import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
 import { planWorkout, seedActivePlan } from "./helpers/training-seed.js";
@@ -303,7 +304,13 @@ async function compose(
     },
   );
   cleanups.push(() => lifecycle.close());
-  return lifecycle;
+  const chat = lifecycle.desktopChat?.({
+    invocations: createInvocationCoordinator(),
+    recorded: (target) => target,
+  });
+  if (chat === undefined) throw new Error("The desktop Chat did not open.");
+  cleanups.push(async () => chat.close());
+  return Object.assign(lifecycle, { chat });
 }
 
 beforeEach(() => {
@@ -356,18 +363,35 @@ describe("desktop coach timeline in the daemon", () => {
     const provider = stubProvider();
     const lifecycle = await compose(home, provider.decorator);
     provider.holdNext();
-    const reply = lifecycle.engine
-      .chat({ chatId: "desktop", message: "Plan my weekend." })
-      .catch((error: unknown) => error);
+    expect(
+      await lifecycle.chat.act({
+        chatId: "desktop",
+        actionId: "send-1",
+        action: {
+          kind: "send",
+          submissionId: "submission-1",
+          text: "Plan my weekend.",
+          attachmentIds: [],
+          seenQuestionId: null,
+        },
+      }),
+    ).toEqual({ status: "accepted" });
     await provider.entered;
 
     expect(await lifecycle.operations.deleteConversationHistory!({ scope: "everything" })).toEqual({
-      schemaVersion: 1,
-      status: "busy",
+      schemaVersion: 2,
+      status: "refused",
+      reason: "reply-running",
     });
 
     provider.release();
-    await reply;
+    await vi.waitFor(async () => {
+      const page = await lifecycle.operations.getTimelinePage!({
+        anchor: { kind: "latest" },
+        limit: 50,
+      });
+      if (page.status !== "page" || page.items.length !== 21) throw new Error("reply not saved");
+    });
     expect(await lifecycle.operations.deleteConversationHistory!({ scope: "everything" })).toEqual({
       schemaVersion: 1,
       status: "deleted",
@@ -493,13 +517,11 @@ describe("searching the desktop coach conversation", () => {
       await lifecycle.engine.chat({ chatId: "desktop", message: "Remind me." });
       return provider.searches.at(-1) ?? "";
     };
-    const athleteSearch = (query: string) =>
-      lifecycle.operations.searchTimeline!({ query, limit: 50 });
-    return { lifecycle, store, coachSearch, athleteSearch };
+    return { lifecycle, store, coachSearch };
   }
 
-  it("finds desktop words for the coach and the athlete, never another chat's", async () => {
-    const { lifecycle, coachSearch, athleteSearch } = await searchable();
+  it("finds desktop words for the coach, never another chat's", async () => {
+    const { lifecycle, coachSearch } = await searchable();
     await lifecycle.engine.chat({ chatId: "telegram:1", message: "The knee brace arrived." });
 
     const knee = await coachSearch("knee");
@@ -508,27 +530,16 @@ describe("searching the desktop coach conversation", () => {
     const slept = await coachSearch("slept badly");
     expect(slept).toContain("Morning, slept badly.");
     expect(slept).toMatch(/"day":"1998-03-\d\d"/u);
-
-    const found = await athleteSearch("slept bad");
-    if (found.status !== "results") throw new Error("expected results");
-    expect(found).toMatchObject({ total: 1, firstIndex: 0 });
-    const day = found.matches[0]?.localDay ?? "";
-    expect(day).toMatch(/^1998-03-\d\d$/u);
-    expect(await lifecycle.operations.listTimelineDays!({ month: "1998-03" })).toMatchObject({
-      days: expect.arrayContaining([day]),
-      firstDay: expect.stringMatching(/^1998-0[23]-\d\d$/u),
-    });
   }, 30_000);
 
   it("never returns what Delete history erased or has started to erase", async () => {
-    const { lifecycle, store, coachSearch, athleteSearch } = await searchable();
+    const { lifecycle, store, coachSearch } = await searchable();
     expect(await coachSearch("slept badly")).toContain("Morning, slept badly.");
 
     expect(
       await lifecycle.operations.deleteConversationHistory!({ scope: "older-than-90-days" }),
     ).toMatchObject({ status: "deleted" });
     expect(await coachSearch("slept badly")).not.toContain("slept");
-    expect(await athleteSearch("slept badly")).toMatchObject({ total: 0, matches: [] });
     expect(await coachSearch("knee")).toContain("My left knee aches after the climb.");
 
     await createCoachTimelineRepository(store).recordErasure({
@@ -537,6 +548,5 @@ describe("searching the desktop coach conversation", () => {
       erasedAtMs: Date.now(),
     });
     expect(await coachSearch("knee")).not.toContain("knee");
-    expect(await athleteSearch("knee")).toMatchObject({ total: 0, matches: [] });
   }, 30_000);
 });

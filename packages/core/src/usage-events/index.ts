@@ -52,6 +52,7 @@ export {
 } from "./gate.js";
 export type { UsageEventsEnvironment, UsageEventsGate } from "./gate.js";
 export {
+  recordUsageEvent,
   turnRecordingUsageLedgerPort,
   usagePortWithTurnRecorder,
   withUsageTurnRecorder,

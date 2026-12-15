@@ -6,10 +6,12 @@ import {
   test,
   type ModelRequest,
 } from "./fixtures/open-on-coach-desktop.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 
 const VERDICT_CTA = "Choose an AI to get the coach’s verdict on this ride.";
 const LIMITS_NEED_AI = "Choose an AI below to turn typed limits into chips, or skip this step.";
 const WAITING_TEXT = "How should I train this week?";
+const WAITING_CAPTION = "Not sent yet · sends when you connect an AI";
 const SIGN_IN_OPENROUTER = "Sign in free with OpenRouter";
 const STARTERS_WITHOUT_RIDES = [
   "Build a training plan",
@@ -46,13 +48,11 @@ async function top(locator: Locator): Promise<number> {
   return box.y;
 }
 
-async function sendWaiting(page: Page): Promise<void> {
-  const composer = page.locator("#message");
-  await composer.fill(WAITING_TEXT);
-  await composer.press("Enter");
-  await expect(page.locator("[data-waiting-message]"), "the message waits").toContainText(
-    WAITING_TEXT,
-  );
+async function sendWaitingInNewChat(page: Page): Promise<void> {
+  const chat = newChatPage(page);
+  await chat.say(WAITING_TEXT);
+  await expect(chat.athleteMessages).toContainText([WAITING_TEXT]);
+  await expect(chat.log.getByText(WAITING_CAPTION), "the message waits").toBeVisible();
   await expect(aiNeededCard(page)).toBeVisible();
 }
 
@@ -111,6 +111,7 @@ async function addRecentRide(
   openOnCoach: { dropRecentRide(): Promise<void> },
 ): Promise<void> {
   await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "app");
+  await expect(setupCard(page).locator('[data-setup-row="ai"]')).toBeVisible();
   await openOnCoach.dropRecentRide();
   await expect(setupCard(page).locator('[data-setup-row="training"]')).toHaveCount(0, {
     timeout: 30_000,
@@ -118,6 +119,82 @@ async function addRecentRide(
 }
 
 test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
+  test("Activity review asks for an AI only in the verdict, and Choose AI opens the Coach picker", async ({
+    openOnCoach,
+  }) => {
+    const { page, modelRequests } = openOnCoach;
+    const shell = page.locator("[data-shell]");
+    await addRecentRide(page, openOnCoach);
+
+    await nav(page, "Activity review").click();
+    await expect(shell).toHaveAttribute("data-view", "activity-review");
+    const verdict = page.locator("[data-coach-verdict]");
+    await expect(verdict).toContainText(VERDICT_CTA, { timeout: 30_000 });
+    await expect(verdict).not.toContainText("Choose one in Settings");
+    await openOnCoach.shot("b7b-activity-no-ai");
+
+    await verdict.getByRole("button", { name: "Choose AI", exact: true }).click();
+    await expect(shell, "Choose AI lands in Coach").toHaveAttribute("data-view", "chat");
+    await expect(
+      setupCard(page).locator('[data-setup-panel="ai-picker"]'),
+      "the Board 2 picker is open",
+    ).toBeVisible();
+    await openOnCoach.shot("verdict-choose-ai-picker");
+    expect(modelRequests, "no model call without an AI").toHaveLength(0);
+  });
+
+  test("with a message waiting, Choose AI in the verdict focuses the sign-in in the reply", async ({
+    openOnCoach,
+  }) => {
+    const { page, modelRequests } = openOnCoach;
+    const shell = page.locator("[data-shell]");
+    await addRecentRide(page, openOnCoach);
+    await sendWaitingInNewChat(page);
+
+    await nav(page, "Activity review").click();
+    await expect(shell).toHaveAttribute("data-view", "activity-review");
+    const verdict = page.locator("[data-coach-verdict]");
+    await expect(verdict).toContainText(VERDICT_CTA, { timeout: 30_000 });
+    await verdict.getByRole("button", { name: "Choose AI", exact: true }).click();
+    await expect(shell, "Choose AI lands in Coach").toHaveAttribute("data-view", "chat");
+    const signIn = aiNeededCard(page).getByRole("button", {
+      name: SIGN_IN_OPENROUTER,
+      exact: true,
+    });
+    await expect(signIn, "the reply's first choice takes focus").toBeFocused();
+    await expect(signIn, "the reply is on screen").toBeInViewport();
+    await expect(setupCard(page).locator('[data-setup-panel="ai-picker"]')).toHaveCount(0);
+    await openOnCoach.shot("verdict-choose-ai-waiting");
+    expect(modelRequests, "no model call without an AI").toHaveLength(0);
+  });
+
+  test("Ask the coach about this ride with no AI lands in Coach and the message waits", async ({
+    openOnCoach,
+  }) => {
+    const { page, modelRequests } = openOnCoach;
+    const shell = page.locator("[data-shell]");
+    await addRecentRide(page, openOnCoach);
+
+    await nav(page, "Activity review").click();
+    await expect(page.locator("[data-coach-verdict]")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Ask the coach about this ride", exact: true }).click();
+    await expect(shell).toHaveAttribute("data-view", "chat");
+    const composer = page.locator("#message");
+    await expect(composer, "the draft is in the message box").toHaveValue(
+      /^What do you make of my ride/u,
+    );
+    const draft = await composer.inputValue();
+    await composer.press("Enter");
+    const chat = newChatPage(page);
+    await expect(chat.athleteMessages).toContainText([draft]);
+    await expect(chat.log.getByText(WAITING_CAPTION), "the message waits").toBeVisible();
+    await expect(page.locator('[data-coach-card="ai-needed"]')).toBeVisible();
+    await openOnCoach.shot("ask-coach-waiting");
+    expect(modelRequests, "no model call without an AI").toHaveLength(0);
+  });
+});
+
+test.describe("Pages with no AI: Plan creation (ADR-0095 Slice 6)", () => {
   test("Calendar works with no AI, and Start a Plan in Chat reaches an active Plan", async ({
     openOnCoach,
   }) => {
@@ -155,92 +232,22 @@ test.describe("Pages with no AI (ADR-0095 Slice 6)", () => {
     expect(modelRequests, "no model call without an AI").toHaveLength(0);
   });
 
-  test("Activity review asks for an AI only in the verdict, and Choose AI opens the Coach picker", async ({
-    openOnCoach,
-  }) => {
-    const { page, modelRequests } = openOnCoach;
-    const shell = page.locator("[data-shell]");
-    await addRecentRide(page, openOnCoach);
-
-    await nav(page, "Activity review").click();
-    await expect(shell).toHaveAttribute("data-view", "activity-review");
-    const verdict = page.locator("[data-coach-verdict]");
-    await expect(verdict).toContainText(VERDICT_CTA, { timeout: 30_000 });
-    await expect(verdict).not.toContainText("Choose one in Settings");
-    await openOnCoach.shot("b7b-activity-no-ai");
-
-    await verdict.getByRole("button", { name: "Choose AI", exact: true }).click();
-    await expect(shell, "Choose AI lands in Coach").toHaveAttribute("data-view", "chat");
-    await expect(
-      setupCard(page).locator('[data-setup-panel="ai-picker"]'),
-      "the Board 2 picker is open",
-    ).toBeVisible();
-    await openOnCoach.shot("verdict-choose-ai-picker");
-    expect(modelRequests, "no model call without an AI").toHaveLength(0);
-  });
-
-  test("with a message waiting, Choose AI in the verdict focuses the sign-in in the reply", async ({
-    openOnCoach,
-  }) => {
-    const { page, modelRequests } = openOnCoach;
-    const shell = page.locator("[data-shell]");
-    await addRecentRide(page, openOnCoach);
-    await sendWaiting(page);
-
-    await nav(page, "Activity review").click();
-    await expect(shell).toHaveAttribute("data-view", "activity-review");
-    const verdict = page.locator("[data-coach-verdict]");
-    await expect(verdict).toContainText(VERDICT_CTA, { timeout: 30_000 });
-    await verdict.getByRole("button", { name: "Choose AI", exact: true }).click();
-    await expect(shell, "Choose AI lands in Coach").toHaveAttribute("data-view", "chat");
-    const signIn = aiNeededCard(page).getByRole("button", {
-      name: SIGN_IN_OPENROUTER,
-      exact: true,
-    });
-    await expect(signIn, "the reply's first choice takes focus").toBeFocused();
-    await expect(signIn, "the reply is on screen").toBeInViewport();
-    await expect(setupCard(page).locator('[data-setup-panel="ai-picker"]')).toHaveCount(0);
-    await openOnCoach.shot("verdict-choose-ai-waiting");
-    expect(modelRequests, "no model call without an AI").toHaveLength(0);
-  });
-
   test("with a message waiting, the Plan limits line points to the reply below", async ({
     openOnCoach,
   }) => {
     test.setTimeout(150_000);
     const { page, modelRequests } = openOnCoach;
     await addRecentRide(page, openOnCoach);
-    await sendWaiting(page);
+    await sendWaitingInNewChat(page);
 
     const limits = await startPlanToLimits(page);
     await expectLimitsPointBelow(limits, aiNeededCard(page));
     await openOnCoach.shot("plan-limits-waiting");
     expect(modelRequests, "no model call without an AI").toHaveLength(0);
   });
+});
 
-  test("Ask the coach about this ride with no AI lands in Coach and the message waits", async ({
-    openOnCoach,
-  }) => {
-    const { page, modelRequests } = openOnCoach;
-    const shell = page.locator("[data-shell]");
-    await addRecentRide(page, openOnCoach);
-
-    await nav(page, "Activity review").click();
-    await expect(page.locator("[data-coach-verdict]")).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Ask the coach about this ride", exact: true }).click();
-    await expect(shell).toHaveAttribute("data-view", "chat");
-    const composer = page.locator("#message");
-    await expect(composer, "the draft is in the message box").toHaveValue(
-      /^What do you make of my ride/u,
-    );
-    const draft = await composer.inputValue();
-    await composer.press("Enter");
-    await expect(page.locator("[data-waiting-message]"), "the message waits").toContainText(draft);
-    await expect(page.locator('[data-coach-card="ai-needed"]')).toBeVisible();
-    await openOnCoach.shot("ask-coach-waiting");
-    expect(modelRequests, "no model call without an AI").toHaveLength(0);
-  });
-
+test.describe("Pages with no AI: starters (ADR-0095 Slice 6)", () => {
   test("starter prompts follow training data and send once through the chat queue", async ({
     openOnCoach,
   }) => {

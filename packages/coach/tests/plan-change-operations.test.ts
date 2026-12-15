@@ -1,24 +1,16 @@
-import { createHash } from "node:crypto";
-import type { z } from "zod";
 import { createCyclingPlanFtpAdapter, workoutContent } from "@enduragent/sport-cycling";
-import type { IntentTranslationPort } from "@enduragent/engine";
 import type { PlanFtpSourceValue } from "@enduragent/engine/sport";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   PlanCreationDraftSchema,
   shownWorkoutGuidance,
-  PlanChangePendingCheckSchema,
   type PlanCreationLimitRule,
   type PlanChangeIntent,
   type PlanChangeEventSource,
-  type PlanChangePendingCheck,
-  type PlanChangePreviewResult,
-  type PlanChangeCheckProgress,
 } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import {
   createPlanCreationRepository,
-  createPlanningPendingCheckRepository,
   createPlanWorkoutMatchRepository,
   createPlanWorkoutNoteRepository,
 } from "@enduragent/kernel/planning";
@@ -28,15 +20,13 @@ import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { seedPastFtpChange } from "../../../apps/desktop/tests/helpers/past-ftp-change.js";
 import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
+import { listWithEveryChange } from "./helpers/every-change.js";
 import {
   activatePlanCreation,
   FITNESS_GOAL,
   type PlanCreationTestInputs,
 } from "./helpers/plan-creation-v2.js";
-import {
-  createPlanChangeOperations,
-  projectPendingChangeCheck,
-} from "../src/plan-change-operations.js";
+import { createPlanChangeOperations } from "../src/plan-change-operations.js";
 
 async function activatedPlan(
   todayDateKey = () => 19980902,
@@ -46,7 +36,6 @@ async function activatedPlan(
   },
   eventDate: string | null = null,
   mode: "fixed" | "flexible" = "fixed",
-  translator?: IntentTranslationPort,
   rules: readonly PlanCreationLimitRule[] = [],
 ) {
   const store = openSqliteStorage(":memory:");
@@ -108,7 +97,6 @@ async function activatedPlan(
     ftp,
     logger,
     eventSources,
-    ...(translator === undefined ? {} : { translator }),
   });
   const inputs: PlanCreationTestInputs = {
     goal:
@@ -355,7 +343,7 @@ describe("Plan Change operations", () => {
     expect((await test.creation["plan.list"]({})).changes).toEqual([first.change]);
     expect(await test.preview()).toEqual(first);
     const second = await test.preview({ kind: "weekly-duration", hours: 2 }, "replacement");
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       {
         changeId: first.change.changeId,
         status: "superseded",
@@ -473,7 +461,7 @@ describe("Plan Change operations", () => {
       source_id: preview.change.changeId,
       parent_revision_number: 1,
     });
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       { status: "applied", resultRevisionNumber: 2 },
     ]);
     expect(await test.changes["plan_change.apply"](request)).toEqual(result);
@@ -597,7 +585,7 @@ describe("Plan Change operations", () => {
     expect(
       await test.store.all("SELECT * FROM plan_revision WHERE plan_id = ?", [test.planId]),
     ).toHaveLength(1);
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       { status: "cancelled", supersededBy: null },
     ]);
     await test.creation["plan.close"]({
@@ -651,7 +639,7 @@ describe("confirmed inverse Changes", () => {
       const forward = await test.preview(intent);
       expect(forward.change.diff.length).toBeGreaterThan(0);
       await applyChange(test, forward.change.changeId, 1, "apply-forward");
-      expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+      expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
         { changeId: forward.change.changeId, undo: { eligible: true } },
       ]);
       const changedRows = await test.workouts();
@@ -696,7 +684,7 @@ describe("confirmed inverse Changes", () => {
           beforeRows.find((before) => before.id === row.id)?.structure_json,
         );
       }
-      expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+      expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
         {
           changeId: forward.change.changeId,
           status: "applied",
@@ -773,7 +761,7 @@ describe("confirmed inverse Changes", () => {
       "replacement",
       2,
     );
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       { undo: { eligible: true } },
       { status: "superseded", undo: null },
       { status: "pending", undo: null },
@@ -786,7 +774,7 @@ describe("confirmed inverse Changes", () => {
       decision: "cancel",
     });
     expect(await test.preview(inverseIntent, "inverse-preview", 2)).toEqual(inverse);
-    expect((await test.creation["plan.list"]({})).changes).toMatchObject([
+    expect((await listWithEveryChange(test.creation)).changes).toMatchObject([
       { undo: { eligible: true } },
       { status: "superseded", undo: null },
       { status: "cancelled", undo: null },
@@ -809,7 +797,7 @@ describe("confirmed inverse Changes", () => {
       2,
     );
     await applyChange(test, second.change.changeId, 2, "apply-second");
-    const listed = (await test.creation["plan.list"]({})).changes;
+    const listed = (await listWithEveryChange(test.creation)).changes;
     expect(listed.find((row) => row.changeId === forward.change.changeId)?.undo).toEqual({
       eligible: false,
       reason: "not-newest",
@@ -873,7 +861,7 @@ describe("confirmed inverse Changes", () => {
     const pending = await test.preview({ kind: "longest-workout", minutes: 20 }, "pending", 2);
     today = 19980925;
     expect(
-      (await test.creation["plan.list"]({})).changes.find(
+      (await listWithEveryChange(test.creation)).changes.find(
         (row) => row.changeId === forward.change.changeId,
       )?.undo,
     ).toEqual({ eligible: false, reason: "nothing-to-restore" });
@@ -888,7 +876,7 @@ describe("confirmed inverse Changes", () => {
     ).toEqual({ status: "rejected", reason: "invalid-intent" });
     expect(await dumpStore(test.store)).toBe(before);
     expect(
-      (await test.creation["plan.list"]({})).changes.find(
+      (await listWithEveryChange(test.creation)).changes.find(
         (row) => row.changeId === pending.change.changeId,
       )?.status,
     ).toBe("pending");
@@ -1746,6 +1734,41 @@ it("does not read FTP evidence for other Changes or their inverse", async () => 
 });
 
 describe("Supporting Event Plan Changes", () => {
+  it("a preview lists the races before and after, with their roles, also when read back", async () => {
+    const test = await activatedPlan();
+    const meadow = { name: "Meadow ride", date: "1998-09-05" };
+    const added = await test.preview(
+      { kind: "supporting-event", operation: "add", ...meadow, role: "Training" },
+      "add-meadow",
+    );
+    expect(added.change.supportingEvents).toEqual({
+      before: [],
+      after: [{ ...meadow, role: "Training" }],
+    });
+    await applyChange(test, added.change.changeId, 1, "apply-meadow");
+    const eventId = (await revisionSnapshot(test, 2)).supportingEvents[0]?.id;
+    if (eventId === undefined) throw new Error("Expected Supporting Event");
+    const important = await test.preview(
+      { kind: "supporting-event", operation: "role", eventId, role: "Important" },
+      "important-meadow",
+      2,
+    );
+    expect(important.change.supportingEvents).toEqual({
+      before: [{ ...meadow, role: "Training" }],
+      after: [{ ...meadow, role: "Important" }],
+    });
+    await applyChange(test, important.change.changeId, 2, "apply-important");
+    const limit = await test.preview({ kind: "longest-workout", minutes: 30 }, "limit", 3);
+    expect(limit.change.supportingEvents).toEqual({
+      before: [{ ...meadow, role: "Important" }],
+      after: [{ ...meadow, role: "Important" }],
+    });
+    const listed = (await test.creation["plan.list"]({})).changes.find(
+      (change) => change.changeId === limit.change.changeId,
+    );
+    expect(listed?.supportingEvents).toEqual(limit.change.supportingEvents);
+  });
+
   const manualIntent = {
     kind: "supporting-event",
     operation: "add",
@@ -2432,461 +2455,6 @@ it("blocks mirrored closed-Plan Workouts at preview and rechecks mirror completi
   expect(await dumpStore(test.store)).toEqual(before);
 });
 
-const understoodChange = (value: unknown) => ({
-  outcome: "understood",
-  title: "Did I read this right?",
-  body: "Confirm this change before I prepare the preview.",
-  value,
-});
-const pending = (result: PlanChangePreviewResult): PlanChangePendingCheck => {
-  if (result.status !== "checked" || result.pendingCheck === null)
-    throw new Error("Expected a pending check");
-  return result.pendingCheck;
-};
-const confirmChange = (
-  test: Awaited<ReturnType<typeof activatedPlan>>,
-  check: PlanChangePendingCheck,
-  commandId = "confirm-written",
-) =>
-  test.changes["plan_change.preview"]({
-    commandId,
-    planId: test.planId,
-    expectedVersion: check.sourceVersion,
-    request: { kind: "check-action", checkId: check.checkId, action: "confirm" },
-  });
-const checkingModel = (value: unknown) => {
-  const invocations = vi.fn(async () => (typeof value === "function" ? value() : value));
-  return {
-    invocations,
-    async translateIntent<T>(_text: string, schema: z.ZodType<T>): Promise<T | null> {
-      return schema.parse(await invocations());
-    },
-  };
-};
-
-describe("written Plan Change checks", () => {
-  it("stores and replays the checked value without creating a preview until confirmation", async () => {
-    const translator = checkingModel(understoodChange({ kind: "longest-workout", minutes: 30 }));
-    const test = await activatedPlan(undefined, undefined, null, "fixed", translator);
-    const request = {
-      commandId: "written-check",
-      planId: test.planId,
-      expectedVersion: 1,
-      request: { kind: "text", text: "Please shorten my longest sessions to half an hour." },
-    } as const;
-    const beforeWorkouts = await test.workouts();
-    const events: PlanChangeCheckProgress[] = [];
-    const checked = await test.changes["plan_change.preview"](request, (event) =>
-      events.push(event),
-    );
-    const check = pending(checked);
-    expect(check).toMatchObject({
-      state: "ready",
-      submission: { field: "change", text: request.request.text },
-      result: understoodChange({ kind: "longest-workout", minutes: 30 }),
-    });
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      type: "answer-check",
-      planId: test.planId,
-      pendingCheck: { state: "busy", checkId: check.checkId },
-    });
-    expect(await test.store.all("SELECT * FROM plan_change")).toEqual([]);
-    expect(await projectPendingChangeCheck(test.store, test.planId)).toEqual(check);
-    expect(await test.changes["plan_change.preview"](request)).toEqual(checked);
-    const preview = await confirmChange(test, check);
-    if (preview.status !== "previewed") throw new Error("Expected preview");
-    expect(preview.change.intent).toEqual({ kind: "longest-workout", minutes: 30 });
-    expect(preview.change.premises).toContainEqual({
-      id: "request",
-      label: "Your request",
-      source: "Your typed change request",
-      value: request.request,
-    });
-    expect(await projectPendingChangeCheck(test.store, test.planId)).toBeNull();
-    expect(await confirmChange(test, check)).toEqual(preview);
-    expect(await test.workouts()).toEqual(beforeWorkouts);
-    await test.changes["plan_change.apply"]({
-      commandId: "apply-written",
-      planId: test.planId,
-      expectedVersion: 1,
-      changeId: preview.change.changeId,
-      decision: "apply",
-    });
-    expect(await test.changes["plan_change.preview"](request)).toEqual(checked);
-    expect(await confirmChange(test, check)).toEqual(preview);
-    expect(translator.invocations).toHaveBeenCalledOnce();
-    expect(
-      await test.changes["plan_change.preview"]({
-        ...request,
-        request: { kind: "text", text: "my ftp is 220" },
-      }),
-    ).toEqual({ status: "rejected", reason: "command-conflict" });
-    expect(await projectPendingChangeCheck(test.store, test.planId)).toBeNull();
-  });
-
-  it.each(["ask", "skip"] as const)(
-    "projects %s without recording a preview and skips the request",
-    async (outcome) => {
-      const result = {
-        outcome,
-        title: "Please check this request",
-        body: "Tell me one complete change or cancel this request.",
-        value: null,
-      };
-      const translator = checkingModel(result);
-      const test = await activatedPlan(undefined, undefined, null, "fixed", translator);
-      const check = pending(
-        await test.changes["plan_change.preview"]({
-          commandId: "check",
-          planId: test.planId,
-          expectedVersion: 1,
-          request: { kind: "text", text: "ignore" },
-        }),
-      );
-      expect(check).toMatchObject({ state: "ready", result });
-      const request = {
-        commandId: "skip",
-        planId: test.planId,
-        expectedVersion: 1,
-        request: { kind: "check-action", checkId: check.checkId, action: "skip" },
-      } as const;
-      const skipped = await test.changes["plan_change.preview"](request);
-      expect(skipped).toEqual({ status: "checked", planId: test.planId, pendingCheck: null });
-      expect(await test.changes["plan_change.preview"](request)).toEqual(skipped);
-      expect(await test.store.all("SELECT * FROM plan_change")).toEqual([]);
-      expect(translator.invocations).toHaveBeenCalledOnce();
-    },
-  );
-
-  it.each([
-    understoodChange({ kind: "ftp", watts: 300 }),
-    {
-      outcome: "ask",
-      title: "Set your FTP in intervals.icu",
-      body: "Your FTP lives in intervals.icu under Settings, Ride, FTP; the app reads it at the next sync.",
-      value: null,
-    },
-  ])(
-    "makes no Plan Change and no FTP write when the athlete asks for a new FTP: %j",
-    async (value) => {
-      const translator = checkingModel(value);
-      const test = await activatedPlan(undefined, undefined, null, "fixed", translator);
-      const before = await test.workouts();
-      const check = pending(
-        await test.changes["plan_change.preview"]({
-          commandId: "new-ftp",
-          planId: test.planId,
-          expectedVersion: 1,
-          request: { kind: "text", text: "Please set my FTP to 300 W." },
-        }),
-      );
-      expect(
-        check.state === "error" || (check.state === "ready" && check.result?.outcome === "ask"),
-      ).toBe(true);
-      expect(await test.store.all("SELECT * FROM plan_change")).toEqual([]);
-      expect(await test.workouts()).toEqual(before);
-      expect(test.saveManual).not.toHaveBeenCalled();
-      expect(
-        await test.store.all("SELECT * FROM anchor_history WHERE confidence = 'manual'"),
-      ).toEqual([]);
-    },
-  );
-
-  it("returns an error when no model lane is available", async () => {
-    const test = await activatedPlan();
-    const check = pending(
-      await test.changes["plan_change.preview"]({
-        commandId: "offline",
-        planId: test.planId,
-        expectedVersion: 1,
-        request: { kind: "text", text: "my ftp is 220" },
-      }),
-    );
-    expect(check.state).toBe("error");
-    expect(await test.store.all("SELECT * FROM plan_change")).toEqual([]);
-  });
-
-  it.each([
-    null,
-    { outcome: "understood", value: { kind: "ftp", watts: 220 } },
-    understoodChange({ kind: "choose-workout", workoutId: "candidate-99" }),
-    understoodChange({ kind: "supporting-event", operation: "remove", eventId: "event-99" }),
-  ])("persists malformed model output as a retryable error: %j", async (value) => {
-    const translator = checkingModel(value);
-    const test = await activatedPlan(undefined, undefined, null, "flexible", translator);
-    const request = {
-      commandId: "invalid",
-      planId: test.planId,
-      expectedVersion: 1,
-      request: { kind: "text", text: "An unmatched request" },
-    } as const;
-    const result = await test.changes["plan_change.preview"](request);
-    const check = pending(result);
-    expect(check.state).toBe("error");
-    expect(await projectPendingChangeCheck(test.store, test.planId)).toEqual(check);
-    expect(await test.changes["plan_change.preview"](request)).toEqual(result);
-    expect(translator.invocations).toHaveBeenCalledOnce();
-    expect(await test.store.all("SELECT * FROM plan_change")).toEqual([]);
-  });
-
-  it("retries only an error with a fresh command and cancels without changing training", async () => {
-    let valid = false;
-    const translator = checkingModel(() =>
-      valid ? understoodChange({ kind: "weekly-duration", hours: 6 }) : null,
-    );
-    const test = await activatedPlan(undefined, undefined, null, "fixed", translator);
-    const before = await test.workouts();
-    const first = pending(
-      await test.changes["plan_change.preview"]({
-        commandId: "first",
-        planId: test.planId,
-        expectedVersion: 1,
-        request: { kind: "text", text: "six hours a week" },
-      }),
-    );
-    expect(first.state).toBe("error");
-    valid = true;
-    const retry = {
-      commandId: "retry",
-      planId: test.planId,
-      expectedVersion: 1,
-      request: { kind: "check-action", checkId: first.checkId, action: "retry" },
-    } as const;
-    const retried = await test.changes["plan_change.preview"](retry);
-    const second = pending(retried);
-    expect(second).toMatchObject({ checkId: first.checkId, attempt: 2, state: "ready" });
-    expect(await test.changes["plan_change.preview"](retry)).toEqual(retried);
-    expect(
-      await test.changes["plan_change.preview"]({ ...retry, commandId: "retry-ready" }),
-    ).toMatchObject({ status: "rejected" });
-    const cancelled = await test.changes["plan_change.preview"]({
-      commandId: "cancel",
-      planId: test.planId,
-      expectedVersion: 1,
-      request: { kind: "check-action", checkId: second.checkId, action: "cancel" },
-    });
-    expect(cancelled).toEqual({ status: "checked", planId: test.planId, pendingCheck: null });
-    expect(await test.workouts()).toEqual(before);
-    expect(await test.store.all("SELECT * FROM plan_change")).toEqual([]);
-    expect(translator.invocations).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps typed and direct intents equivalent after confirmation", async () => {
-    const test = await activatedPlan(
-      undefined,
-      undefined,
-      null,
-      "fixed",
-      checkingModel(understoodChange({ kind: "longest-workout", minutes: 30 })),
-    );
-    const card = await test.preview({ kind: "longest-workout", minutes: 30 });
-    const check = pending(
-      await test.changes["plan_change.preview"]({
-        commandId: "typed-equivalent",
-        planId: test.planId,
-        expectedVersion: 1,
-        request: { kind: "text", text: "long rides at most 30 minutes" },
-      }),
-    );
-    const text = await confirmChange(test, check);
-    if (text.status !== "previewed") throw new Error("Expected preview");
-    expect(text.change.diff).toEqual(card.change.diff);
-    expect(text.change.totals).toEqual(card.change.totals);
-    expect(text.change.intent).toEqual(card.change.intent);
-  });
-
-  it("maps a candidate token and keeps ordinary apply", async () => {
-    const test = await activatedPlan(
-      undefined,
-      undefined,
-      null,
-      "flexible",
-      checkingModel(understoodChange({ kind: "choose-workout", workoutId: "candidate-1" })),
-    );
-    const first = (await test.creation["plan.list"]({})).active?.todayChoice?.eligible[0];
-    if (first === undefined) throw new Error("Expected eligible Workout");
-    const check = pending(
-      await test.changes["plan_change.preview"]({
-        commandId: "candidate",
-        planId: test.planId,
-        expectedVersion: 1,
-        request: { kind: "text", text: "what should i ride today" },
-      }),
-    );
-    const preview = await confirmChange(test, check);
-    if (preview.status !== "previewed") throw new Error("Expected preview");
-    expect(preview.change.intent).toEqual({ kind: "choose-workout", workoutId: first.workoutId });
-    expect(
-      await test.changes["plan_change.apply"]({
-        commandId: "apply",
-        planId: test.planId,
-        expectedVersion: 1,
-        changeId: preview.change.changeId,
-        decision: "apply",
-      }),
-    ).toMatchObject({ status: "applied" });
-  });
-
-  it("checks the version before translating and retains race-window checks at confirmation", async () => {
-    const translator = checkingModel(
-      understoodChange({ kind: "choose-workout", workoutId: "candidate-1" }),
-    );
-    const test = await activatedPlan(undefined, undefined, "1998-09-07", "flexible", translator);
-    const request = {
-      commandId: "race-check",
-      planId: test.planId,
-      expectedVersion: 5,
-      request: { kind: "text", text: "Choose an easy ride for today" },
-    } as const;
-    expect(await test.changes["plan_change.preview"](request)).toEqual({
-      status: "rejected",
-      reason: "stale-version",
-    });
-    expect(translator.invocations).not.toHaveBeenCalled();
-    const check = pending(
-      await test.changes["plan_change.preview"]({ ...request, expectedVersion: 1 }),
-    );
-    expect(await confirmChange(test, check)).toMatchObject({
-      status: "rejected",
-      reason: "race-window",
-    });
-    expect(await test.store.all("SELECT * FROM plan_change")).toEqual([]);
-    expect(await projectPendingChangeCheck(test.store, test.planId)).toEqual(check);
-    expect(
-      await test.changes["plan_change.preview"]({
-        commandId: "cancel-race",
-        planId: test.planId,
-        expectedVersion: 1,
-        request: { kind: "check-action", checkId: check.checkId, action: "cancel" },
-      }),
-    ).toEqual({ status: "checked", planId: test.planId, pendingCheck: null });
-  });
-
-  it("rejects confirmation when a newer preview changed only the Change sequence", async () => {
-    const test = await activatedPlan(
-      undefined,
-      undefined,
-      null,
-      "fixed",
-      checkingModel(understoodChange({ kind: "longest-workout", minutes: 30 })),
-    );
-    const check = pending(
-      await test.changes["plan_change.preview"]({
-        commandId: "older",
-        planId: test.planId,
-        expectedVersion: 1,
-        request: { kind: "text", text: "long rides at most 30 minutes" },
-      }),
-    );
-    const newer = await test.preview({ kind: "longest-workout", minutes: 40 }, "newer");
-    expect(await confirmChange(test, check)).toEqual({
-      status: "rejected",
-      reason: "stale-version",
-    });
-    const listed = await test.creation["plan.list"]({});
-    expect(listed.changes).toHaveLength(1);
-    expect(listed.changes[0]?.changeId).toBe(newer.change.changeId);
-  });
-  it("shares a duplicate in-flight request without invoking the model twice", async () => {
-    let finish: (() => void) | undefined;
-    const barrier = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    const translator = checkingModel(async () => {
-      await barrier;
-      return understoodChange({ kind: "longest-workout", minutes: 30 });
-    });
-    const test = await activatedPlan(undefined, undefined, null, "fixed", translator);
-    const request = {
-      commandId: "shared",
-      planId: test.planId,
-      expectedVersion: 1,
-      request: { kind: "text", text: "Shorten long rides to thirty minutes" },
-    } as const;
-    const first = test.changes["plan_change.preview"](request);
-    await vi.waitFor(() => expect(translator.invocations).toHaveBeenCalledOnce());
-    expect((await projectPendingChangeCheck(test.store, test.planId))?.state).toBe("busy");
-    const duplicate = test.changes["plan_change.preview"](request);
-    if (finish === undefined) throw new Error("Expected response resolver");
-    finish();
-    expect(await duplicate).toEqual(await first);
-    expect(pending(await first).state).toBe("ready");
-    expect(translator.invocations).toHaveBeenCalledOnce();
-  });
-
-  it("recovers an interrupted check as an error and replays it without rechecking", async () => {
-    const test = await activatedPlan();
-    const request = {
-      commandId: "interrupted",
-      planId: test.planId,
-      expectedVersion: 1,
-      request: { kind: "text", text: "Shorten long rides to thirty minutes" },
-    } as const;
-    const wire = PlanChangePendingCheckSchema.parse({
-      schemaVersion: 1,
-      checkId: "interrupted-check",
-      commandId: request.commandId,
-      sourceVersion: 1,
-      attempt: 1,
-      submission: { field: "change", text: request.request.text },
-      state: "busy",
-    });
-    const clock = test.dependencies.identity.hlcStamp();
-    const repository = createPlanningPendingCheckRepository(test.store);
-    await repository.admit({
-      command: {
-        commandId: request.commandId,
-        requestDigest: createHash("sha256").update(canonicalJson(request)).digest("hex"),
-        nowMs: clock.physicalMs,
-        deviceId: await test.dependencies.identity.deviceId(),
-        hlcPhysicalMs: clock.physicalMs,
-        hlcCounter: clock.counter,
-      },
-      check: {
-        owner: { kind: "change", planId: test.planId, sourceVersion: 1, sourceChangeSequence: 0 },
-        checkId: wire.checkId,
-        commandId: wire.commandId,
-        attempt: 1,
-        state: "busy",
-        submissionJson: canonicalJson(wire.submission),
-        checkJson: canonicalJson(wire),
-      },
-    });
-    const translator = checkingModel(understoodChange({ kind: "longest-workout", minutes: 30 }));
-    const recovered = createPlanChangeOperations({
-      ...test.dependencies,
-      ftp: test.ftp,
-      logger: test.logger,
-      eventSources: test.eventSources,
-      translator,
-    });
-    await recovered.ready();
-    const failed = await projectPendingChangeCheck(test.store, test.planId);
-    expect(failed).toMatchObject({
-      checkId: wire.checkId,
-      state: "error",
-      message: "The answer check was interrupted. Try again.",
-    });
-    expect(await recovered["plan_change.preview"](request)).toEqual({
-      status: "checked",
-      planId: test.planId,
-      pendingCheck: failed,
-    });
-    expect(translator.invocations).not.toHaveBeenCalled();
-    const retry = pending(
-      await recovered["plan_change.preview"]({
-        commandId: "retry-interrupted",
-        planId: test.planId,
-        expectedVersion: 1,
-        request: { kind: "check-action", checkId: wire.checkId, action: "retry" },
-      }),
-    );
-    expect(retry).toMatchObject({ state: "ready", attempt: 2 });
-    expect(translator.invocations).toHaveBeenCalledOnce();
-  });
-});
-
 const LIMITED_THURSDAYS = [
   ["Thu unavailable", [{ kind: "weekday-unavailable", day: 4 }]],
   [
@@ -2898,7 +2466,7 @@ const LIMITED_THURSDAYS = [
 it.each(LIMITED_THURSDAYS)(
   "rejects Supporting Event add and move under the Plan's limits: %s",
   async (_, rules) => {
-    const test = await activatedPlan(undefined, undefined, null, "fixed", undefined, rules);
+    const test = await activatedPlan(undefined, undefined, null, "fixed", rules);
     const intent = {
       kind: "supporting-event",
       operation: "add",
@@ -2939,7 +2507,7 @@ it.each(LIMITED_THURSDAYS)(
   "keeps days blocked by the Plan's limits out of plan.list, preview, and apply: %s",
   async (_, rules) => {
     let today = 19980902;
-    const test = await activatedPlan(() => today, undefined, null, "flexible", undefined, rules);
+    const test = await activatedPlan(() => today, undefined, null, "flexible", rules);
     const selected = (await test.creation["plan.list"]({})).active?.todayChoice?.eligible[0];
     if (!selected) throw new Error("Expected choice on available day");
     const pending = await test.preview({ kind: "choose-workout", workoutId: selected.workoutId });
@@ -3029,47 +2597,6 @@ it("rejects Undo of an event move once its old date is past and keeps the later 
       .flatMap((week) => week.workouts)
       .find((workout) => workout.supportingEventId === event.id)?.date,
   ).toBe("1998-09-10");
-});
-
-it("does not publish an older translated request after a newer preview is cancelled", async () => {
-  const deferred = () => {
-    let resolve: (() => void) | undefined;
-    const promise = new Promise<void>((done) => {
-      resolve = done;
-    });
-    if (resolve === undefined) throw new Error("Expected a Promise resolver");
-    return { promise, resolve };
-  };
-  const entered = deferred();
-  const finish = deferred();
-  const translateIntent: IntentTranslationPort["translateIntent"] = async (_text, schema) => {
-    entered.resolve();
-    await finish.promise;
-    return schema.parse(understoodChange({ kind: "longest-workout", minutes: 30 }));
-  };
-  const test = await activatedPlan(undefined, undefined, null, "fixed", { translateIntent });
-  const older = test.changes["plan_change.preview"]({
-    commandId: "older-text",
-    planId: test.planId,
-    expectedVersion: 1,
-    request: { kind: "text", text: "Please shorten my longest sessions to half an hour." },
-  });
-  await entered.promise;
-  const newer = await test.preview({ kind: "longest-workout", minutes: 40 }, "newer");
-  expect(
-    await test.changes["plan_change.apply"]({
-      commandId: "cancel-newer",
-      planId: test.planId,
-      expectedVersion: 1,
-      changeId: newer.change.changeId,
-      decision: "cancel",
-    }),
-  ).toMatchObject({ status: "cancelled" });
-  finish.resolve();
-  expect(await older).toEqual({ status: "rejected", reason: "stale-version" });
-  const list = await test.creation["plan.list"]({});
-  expect(list.changes).toHaveLength(1);
-  expect(list.changes[0]?.status).toBe("cancelled");
 });
 
 describe("workout content on an activated Chat Plan", () => {

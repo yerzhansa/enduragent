@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test as base, type Browser, type Page } from "@playwright/test";
 import { planMirrorExternalId, planMirrorExternalIdPrefix } from "@enduragent/engine";
 import { addCivilDays } from "@enduragent/kernel/planning";
+import { backendChatFeed } from "../helpers/backend-chat-feed.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { createMemoryPlanCalendar } from "../helpers/plan-calendar-fake.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
@@ -47,6 +48,8 @@ const test = base.extend<{ waitForApprove: boolean; scenario: Scenario }>({
       await backend.calendarIdle();
       const firstToday = calendar.events.find((event) => event.dateKey === todayKey);
       if (firstToday === undefined) throw new TypeError("The first Plan has no Workout today");
+      const feed = backendChatFeed();
+      await feed.follow(backend);
       fixture = await launchDesktopFixture({
         script: backend.script,
         token,
@@ -56,6 +59,7 @@ const test = base.extend<{ waitForApprove: boolean; scenario: Scenario }>({
         reducedMotion: true,
         hidden: true,
         routeChatAttachmentComposer: true,
+        chatFeed: feed,
         extraEnv: { LANG: "en_US.UTF-8", TZ: "UTC" },
       });
       await fixture.setViewport(1180, 820);
@@ -149,10 +153,13 @@ async function activePlanId(scenario: Scenario) {
 
 async function replace(scenario: Scenario): Promise<{ planId: string; draft: Draft }> {
   const before = await activePlanId(scenario);
-  await navigate(scenario, "Coach");
   const page = scenario.page;
-  await page.locator("#message").fill("/plan");
-  await page.locator("#message").press("Enter");
+  await navigate(scenario, "Calendar");
+  await page.getByRole("button", { name: "Plan details", exact: true }).click();
+  await page
+    .locator("[data-plan-details]")
+    .getByRole("button", { name: "Replace Plan", exact: true })
+    .click();
   const goal = page.locator('[data-parity="step.goal"]');
   await expect(goal).toBeVisible();
   await expect.poll(async () => (await scenario.backend.card())?.status).toBe("in-progress");

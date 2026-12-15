@@ -4,7 +4,6 @@ import {
   loadV1Fixture,
   type V1FixtureName,
 } from "../../../../packages/coach/tests/helpers/plan-creation-v1-fixtures.js";
-import { askForChange } from "../helpers/calendar-app.js";
 import {
   activate,
   answeredRow,
@@ -12,9 +11,9 @@ import {
   coachPage,
   draftCard,
   draftChip,
-  launchFlow,
   stepCard,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow } from "../helpers/new-chat-plan-creation.js";
 import type { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const BACK_AN_HOUR_LATER = Date.parse("1998-01-05T10:00:00.000Z");
@@ -38,9 +37,13 @@ test.describe("An unfinished Plan creation from the 10-question intake", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
-      await landV1Creation(backend, databasePath, "in-progress-fitness");
-    });
+    const scenario = await launchNewChatFlow(
+      playwright,
+      testInfo,
+      async (backend, databasePath) => {
+        await landV1Creation(backend, databasePath, "in-progress-fitness");
+      },
+    );
     try {
       const { page, backend } = scenario;
       await coachPage(page).click();
@@ -76,9 +79,13 @@ test.describe("An unfinished Plan creation from the 10-question intake", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
-      await landV1Creation(backend, databasePath, "in-progress-pending-check");
-    });
+    const scenario = await launchNewChatFlow(
+      playwright,
+      testInfo,
+      async (backend, databasePath) => {
+        await landV1Creation(backend, databasePath, "in-progress-pending-check");
+      },
+    );
     try {
       const { page, backend } = scenario;
       await coachPage(page).click();
@@ -101,16 +108,20 @@ test.describe("An unfinished Plan creation from the 10-question intake", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
-      await backend.syncFtp();
-      await backend.landIcuEstimates([19980104], 276);
-      await landV1Creation(backend, databasePath, "in-review-event");
-    });
+    const scenario = await launchNewChatFlow(
+      playwright,
+      testInfo,
+      async (backend, databasePath) => {
+        await backend.syncFtp();
+        await backend.landIcuEstimates([19980104], 276);
+        await landV1Creation(backend, databasePath, "in-review-event");
+      },
+    );
     try {
       const { page, backend } = scenario;
       await coachPage(page).click();
       const draft = draftCard(page);
-      await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
+      await expect(draft.getByRole("heading", { level: 3 })).toHaveText(
         "16 weeks to Valley Gran Fondo",
       );
       const carried = answers(page);
@@ -147,28 +158,33 @@ test.describe("An unfinished Plan creation from the 10-question intake", () => {
 test.describe("An active Plan from the 10-question intake", () => {
   test("still takes a Plan Change", async ({ playwright }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend, databasePath) => {
-      await landV1Creation(backend, databasePath, "activated-fixed-week-with-an-eftp");
-    });
+    const scenario = await launchNewChatFlow(
+      playwright,
+      testInfo,
+      async (backend, databasePath) => {
+        await landV1Creation(backend, databasePath, "activated-fixed-week-with-an-eftp");
+      },
+    );
     try {
-      const { page } = scenario;
-      await askForChange(scenario, "Keep Monday rides to 30 minutes", {
-        kind: "weekday-duration",
-        day: 1,
-        minutes: 30,
+      const { page, backend } = scenario;
+      const active = (await backend.library()).active;
+      if (active === null) throw new Error("the v1 Plan is not active");
+      const preview = await backend.previewChange({
+        commandId: "v1-monday-preview",
+        planId: active.planId,
+        expectedVersion: active.version,
+        intent: { kind: "weekday-duration", day: 1, minutes: 30 },
       });
+      expect(preview.status).toBe("previewed");
+      await scenario.showPlan();
       const card = page
-        .locator('[data-conversation-projection^="plan-change"]')
-        .getByRole("region", { name: "Limit weekday duration", exact: true });
-      await expect(card.getByText("Pending", { exact: true })).toBeVisible();
-      await expect(card, "the v1 Plan's Monday ride is cut to 30 minutes").toContainText(
-        "Controlled effort5 Jan 1998 · 90 min → 5 Jan 1998 · 30 min",
-      );
+        .locator('[data-coach-card="plan-change"]')
+        .filter({ hasText: "Limit weekday duration" });
+      await expect(card, "the v1 Plan's Monday ride is cut to 30 minutes").toContainText("30 min");
       await card.getByRole("button", { name: "Apply to Plan", exact: true }).click();
-      await expect(page.locator("#plan-changes-notice")).toContainText(
-        "Change applied to your Plan.",
-      );
-      await expect(card.getByText("Applied", { exact: true })).toBeVisible();
+      await expect(
+        page.locator('[data-coach-card-line="plan-change"]').filter({ hasText: "Applied" }),
+      ).toContainText("Limit weekday duration");
     } finally {
       await scenario.finish();
     }

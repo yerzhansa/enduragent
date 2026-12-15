@@ -15,6 +15,7 @@ export type PreparedChange =
       readonly date: string;
       readonly name: string;
       readonly durationSeconds: number;
+      readonly requestedDurationSeconds?: number;
       readonly description: string;
       readonly effort: string;
       readonly structure: JsonValue | null;
@@ -25,6 +26,7 @@ export type PreparedChange =
       readonly kind: "edit";
       readonly eventId: number;
       readonly patch: WorkoutPatch;
+      readonly requestedDurationSeconds?: number;
       readonly reviewStructure?: JsonValue;
     }
   | { readonly kind: "delete"; readonly eventId: number };
@@ -92,20 +94,27 @@ export type Preparation =
   | { readonly kind: "incomplete"; readonly reason: string };
 
 export type PreparationResult =
-  | { readonly kind: "prepared"; readonly changeCount: number }
+  | {
+      readonly kind: "prepared";
+      readonly changeCount: number;
+      readonly alreadyMade?: true;
+    }
   | { readonly kind: "incomplete"; readonly message: string }
   | { readonly kind: "refused"; readonly message: string };
 
 export interface WorkoutPreparationPort {
+  readonly namesAttempts?: true;
   readPending(input: { readonly chatId: string }): Promise<PendingWorkoutSet>;
   prepare(input: {
     readonly chatId: string;
     readonly turnId: string;
+    readonly attemptId?: string;
     readonly preparation: Preparation;
   }): Promise<PreparationResult>;
   settleTurn(input: {
     readonly chatId: string;
     readonly turnId: string;
+    readonly attemptId?: string;
     readonly outcome: "commit" | "abandon";
   }): Promise<void>;
 }
@@ -115,5 +124,6 @@ export interface WorkoutPreparationCapability {
   readonly replacesTools: readonly string[];
   createTool(
     submit: (preparation: Preparation, options: unknown) => Promise<PreparationResult>,
+    options?: { readonly askedDuration: boolean },
   ): ToolRegistration;
 }

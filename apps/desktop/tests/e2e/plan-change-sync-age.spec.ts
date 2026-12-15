@@ -4,21 +4,26 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
 import type { PlanChangeModel } from "@enduragent/coach-contract";
-import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { askForChangeInChat } from "../helpers/plan-change-ask.js";
+import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const previews = fileURLToPath(new URL("./previews/plan-change-sync-age/", import.meta.url));
 const lastSyncAtMs = Date.parse("1998-01-01T00:00:00.000Z");
 const staleAtMs = lastSyncAtMs + 25 * 60 * 60 * 1_000;
-const pausedNotice =
-  "Plan Changes are paused because synchronized training is older than 24 hours. Refresh the connection, then request a fresh preview.";
-const resumedNotice = "Sources are available again. Request a fresh preview before applying.";
+const pausedCard =
+  "Not applied: your synced training is more than 24 hours old.Sync your training data, then apply this change here.";
+const pausedReason =
+  "Not applied: your synced training is more than 24 hours old. Sync your training data, then apply this change here.";
+const resumedCard = "Your training data is up to date, so you can apply this now.";
 
 const token = "d".repeat(43);
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly chat: PlanChangeChat;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly colorScheme: "light" | "dark";
@@ -72,6 +77,7 @@ async function launch(
   const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendarConnected: true,
   });
+  const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
@@ -101,8 +107,10 @@ async function launch(
     });
     if (previewed.status !== "previewed") throw new TypeError("Pending Change seed was rejected");
     backend.setSyncClock(staleAtMs);
+    await chat.showPlan();
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: chat.wrap(backend.script),
+      chatFeed: chat.feed,
       token,
       width: appearance.width,
       height: 820,
@@ -116,6 +124,7 @@ async function launch(
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
     return {
       backend,
+      chat,
       fixture,
       scratch,
       seed,
@@ -197,49 +206,36 @@ async function close(scenario: Scenario): Promise<void> {
 }
 
 function changes(scenario: Scenario) {
-  return scenario.page.locator('[data-conversation-projection^="plan-change"]');
+  return scenario.page.getByRole("log", { name: "Coach conversation" });
 }
 
 function pendingCard(scenario: Scenario) {
   return changes(scenario)
     .getByRole("region", { name: scenario.pending.title, exact: true })
-    .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
+    .and(scenario.page.locator('[data-coach-card="plan-change"]'));
 }
 
-async function navigate(scenario: Scenario, destination: "Coach" | "Calendar") {
-  await scenario.page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: destination, exact: true })
-    .click();
-}
-
-async function refreshLibrary(scenario: Scenario) {
-  const before = scenario.backend.planListRequests.length;
-  await navigate(scenario, "Calendar");
-  await navigate(scenario, "Coach");
-  await expect.poll(() => scenario.backend.planListRequests.length).toBeGreaterThan(before);
+async function assertNoticePlaceFree(scenario: Scenario) {
+  await expect(
+    newChatPage(scenario.page).notice.filter({ hasText: /synced|Plan Change|sources/iu }),
+  ).toHaveCount(0);
 }
 
 async function assertPaused(scenario: Scenario) {
   const section = changes(scenario);
-  const notice = scenario.page.locator("#plan-changes-notice");
-  await expect(notice).toHaveText(pausedNotice);
-  await expect(scenario.page.locator(".chat-pinned-row")).toContainText(pausedNotice);
-  const noticeId = await notice.getAttribute("id");
-  if (!noticeId) throw new TypeError("Pause notice has no accessible reference");
+  await expect(pendingCard(scenario).getByRole("status")).toHaveText(pausedCard);
+  await assertNoticePlaceFree(scenario);
   for (const button of [
     section.getByRole("button", { name: "Undo", exact: true }),
     pendingCard(scenario).getByRole("button", { name: "Apply to Plan", exact: true }),
   ]) {
     await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute("aria-describedby", noticeId);
-    await expect(button).toHaveAccessibleDescription(pausedNotice);
+    await expect(button).toHaveAccessibleDescription(pausedReason);
   }
   await expect(
     pendingCard(scenario).getByRole("button", { name: "Cancel", exact: true }),
   ).toBeEnabled();
   await expect(section.getByRole("alert")).toHaveCount(0);
-  await expect(section.getByRole("combobox", { name: "Change", exact: true })).toHaveCount(0);
   expect((await scenario.backend.library()).changes).toContainEqual(scenario.pending);
 }
 
@@ -257,7 +253,7 @@ for (const appearance of [
     try {
       const stored = await scenario.backend.inspectActivation();
       await assertPaused(scenario);
-      await scenario.page.locator("#plan-changes-notice").scrollIntoViewIfNeeded();
+      await pendingCard(scenario).getByRole("status").scrollIntoViewIfNeeded();
       await capture(scenario, "paused-launch");
       await pendingCard(scenario)
         .getByRole("button", { name: "Apply to Plan", exact: true })
@@ -269,42 +265,40 @@ for (const appearance of [
       await capture(scenario, "paused-relaunch");
 
       await scenario.backend.recordSuccessfulSync(staleAtMs);
-      await refreshLibrary(scenario);
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(resumedNotice);
+      await scenario.chat.showPlan();
+      await expect(pendingCard(scenario).getByRole("status")).toHaveText(resumedCard);
       await expect(
         pendingCard(scenario).getByRole("button", { name: "Apply to Plan", exact: true }),
       ).toBeEnabled();
       await expect(
         changes(scenario).getByRole("button", { name: "Undo", exact: true }),
-      ).toBeEnabled();
+      ).toBeDisabled();
       expect((await scenario.backend.library()).changesPaused).toBeNull();
       expect((await scenario.backend.library()).changes).toContainEqual(scenario.pending);
       await capture(scenario, "sources-available-actions");
-      await scenario.page.locator("#plan-changes-notice").scrollIntoViewIfNeeded();
+      await pendingCard(scenario).getByRole("status").scrollIntoViewIfNeeded();
       await capture(scenario, "sources-available");
 
-      await askForChange(scenario, "Keep Wednesday rides to 30 minutes", {
+      await askForChangeInChat(scenario, "Keep Wednesday rides to 30 minutes", {
         kind: "weekday-duration",
         day: 3,
         minutes: 30,
       });
       await expect(pendingCard(scenario).getByRole("heading")).toBeFocused();
-      await expect(scenario.page.locator("#plan-changes-notice")).not.toHaveText(resumedNotice);
-      await refreshLibrary(scenario);
-      await expect(scenario.page.locator("#plan-changes-notice")).not.toHaveText(resumedNotice);
+      await expect(pendingCard(scenario).getByRole("status")).toHaveCount(0);
       const pending = (await scenario.backend.library()).changes.find(
         (change) => change.status === "pending",
       );
       if (!pending) throw new TypeError("Fresh preview is unavailable");
+      expect(pending.changeId).not.toBe(scenario.pending.changeId);
       const beforeRefusal = await scenario.backend.inspectActivation();
-      const reads = scenario.backend.planListRequests.length;
       scenario.backend.setSyncClock(staleAtMs + 25 * 60 * 60 * 1_000);
       await pendingCard(scenario)
         .getByRole("button", { name: "Apply to Plan", exact: true })
         .click();
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(pausedNotice);
+      await expect(pendingCard(scenario).getByRole("status")).toHaveText(pausedCard);
       await expect(changes(scenario).getByRole("alert")).toHaveCount(0);
-      await expect.poll(() => scenario.backend.planListRequests.length).toBeGreaterThan(reads);
+      await assertNoticePlaceFree(scenario);
       expect(scenario.backend.changeApplyResponses.at(-1)?.result).toEqual({
         status: "rejected",
         reason: "sync-stale",
@@ -314,32 +308,35 @@ for (const appearance of [
 
       await pendingCard(scenario).getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(pendingCard(scenario)).toHaveCount(0);
+      await expect(newChatPage(scenario.page).box).toBeFocused();
       expect(
-        (await scenario.backend.library()).changes.find(
+        (await scenario.backend.library()).decided?.find(
           (change) => change.changeId === pending.changeId,
         )?.status,
       ).toBe("cancelled");
       const afterCancel = await scenario.backend.inspectActivation();
       expect(afterCancel.revisions).toEqual(beforeRefusal.revisions);
       expect(afterCancel.workouts).toEqual(beforeRefusal.workouts);
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(pausedNotice);
+      await assertNoticePlaceFree(scenario);
       await capture(scenario, "cancelled-while-paused");
 
       await scenario.backend.recordSuccessfulSync();
-      await refreshLibrary(scenario);
+      await scenario.chat.showPlan();
       const undo = changes(scenario).getByRole("button", { name: "Undo", exact: true });
       await expect(undo).toBeEnabled();
       const beforeUndo = await scenario.backend.inspectActivation();
-      const beforeUndoReads = scenario.backend.planListRequests.length;
       scenario.backend.setSyncClock(staleAtMs + 50 * 60 * 60 * 1_000);
       await undo.click();
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(pausedNotice);
+      const applied = changes(scenario)
+        .locator('[data-coach-card-line="plan-change"]')
+        .filter({ has: scenario.page.getByRole("button", { name: "Undo", exact: true }) });
+      await expect(changes(scenario).getByRole("status").filter({ hasText: "synced" })).toHaveText(
+        pausedCard,
+      );
       await expect(changes(scenario).getByRole("alert")).toHaveCount(0);
       await expect(undo).toBeDisabled();
-      await expect(undo).toHaveAccessibleDescription(pausedNotice);
-      await expect
-        .poll(() => scenario.backend.planListRequests.length)
-        .toBeGreaterThan(beforeUndoReads);
+      await expect(applied).toBeVisible();
+      await assertNoticePlaceFree(scenario);
       expect(await scenario.backend.inspectActivation()).toEqual(beforeUndo);
       await capture(scenario, "undo-paused");
     } finally {

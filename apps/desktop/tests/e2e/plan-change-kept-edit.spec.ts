@@ -1,20 +1,14 @@
 import { expect, test, type Locator } from "@playwright/test";
 import type { PlanChangeIntent, PlanCreationDraft } from "@enduragent/coach-contract";
 import type { PlanMirrorEvent } from "@enduragent/engine";
-import {
-  cell,
-  close,
-  isoDay,
-  launch,
-  openCalendar,
-  snap,
-  type Scenario,
-} from "../helpers/calendar-app.js";
+import { cell, close, isoDay, openCalendar, snap, type Scenario } from "../helpers/calendar-app.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { launchPlanChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 
 const MONDAY = 19980105;
 const CHAT_WIDTHS: readonly number[] = [1180, 720];
 const SHOT_HEIGHT = 1800;
-const PLAN_CHANGE_BAR = "[data-plan-change-composer-bar]";
+const TITLE = "Limit weekday duration";
 
 function isoWeekday(dateKey: number): number {
   const day = new Date(`${isoDay(dateKey)}T00:00:00Z`).getUTCDay();
@@ -55,11 +49,11 @@ interface Kept {
 }
 
 async function launchWithEdit(
-  playwright: Parameters<typeof launch>[0],
+  playwright: Parameters<typeof launchPlanChangeChat>[0],
   minutesFor: ((event: PlanMirrorEvent, draft: PlanCreationDraft) => number) | null,
-): Promise<{ scenario: Scenario; kept: Kept }> {
+): Promise<{ scenario: Scenario; chat: PlanChangeChat; kept: Kept }> {
   let kept: Kept | undefined;
-  const scenario = await launch(playwright, async (backend, calendar) => {
+  const { scenario, chat } = await launchPlanChangeChat(playwright, async (backend, calendar) => {
     const seed = await backend.seedActiveTraining();
     if (seed.planId === null) throw new TypeError("Training Plan was not activated");
     await backend.calendarIdle();
@@ -74,7 +68,7 @@ async function launchWithEdit(
     return isoDay(MONDAY);
   });
   if (kept === undefined) throw new TypeError("No kept edit was prepared");
-  return { scenario, kept };
+  return { scenario, chat, kept };
 }
 
 async function keepInCalendar(scenario: Scenario, kept: Kept): Promise<void> {
@@ -87,30 +81,45 @@ async function keepInCalendar(scenario: Scenario, kept: Kept): Promise<void> {
   await expect(cell(scenario, kept.event.dateKey)).not.toContainText("Changed in intervals.icu");
 }
 
-async function askCoach(scenario: Scenario, kept: Kept, text: string, intent: PlanChangeIntent) {
-  scenario.backend.checker.understand(text, intent);
+async function askCoach(
+  scenario: Scenario,
+  chat: PlanChangeChat,
+  kept: Kept,
+  text: string,
+  intent: PlanChangeIntent,
+) {
+  chat.reads(text, { intent });
   await cell(scenario, kept.event.dateKey).getByRole("button").click();
   await scenario.page
     .getByRole("dialog")
     .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
-  const composer = scenario.page.locator("#message");
-  await expect(composer).toHaveValue(
+  const { box, send } = newChatPage(scenario.page);
+  await expect(box).toHaveValue(
     /^Please change my ride on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day, \d{1,2} [A-Z][a-z]+:$/u,
   );
-  await composer.fill(text);
-  await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
-  await scenario.page
-    .getByRole("region", { name: "Did I read this right?", exact: true })
-    .getByRole("button", { name: "See changes", exact: true })
-    .click();
+  await box.fill(text);
+  await send.click();
 }
 
 function pendingCard(scenario: Scenario): Locator {
   return scenario.page
-    .locator('[data-conversation-projection^="plan-change"]')
-    .getByRole("region", { name: "Limit weekday duration", exact: true })
-    .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
+    .getByRole("region", { name: TITLE, exact: true })
+    .and(scenario.page.locator('[data-coach-card="plan-change"]'));
+}
+
+function workoutRows(scenario: Scenario, card: Locator): Locator {
+  const total = scenario.page.getByRole("rowheader", { name: /^(?:Plan totals|Week \d+)$/u });
+  return card
+    .getByRole("table", { name: "Before and after totals", exact: true })
+    .getByRole("row")
+    .filter({ hasNot: total });
+}
+
+function appliedLine(scenario: Scenario): Locator {
+  return scenario.page
+    .locator('[data-coach-card-line="plan-change"]')
+    .filter({ hasText: `Applied · ${TITLE}` });
 }
 
 function updatesTo(scenario: Scenario, eventId: number) {
@@ -137,7 +146,7 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
     playwright,
   }) => {
     test.setTimeout(150_000);
-    const { scenario, kept } = await launchWithEdit(
+    const { scenario, chat, kept } = await launchWithEdit(
       playwright,
       (event) => Math.round((event.durationS ?? 0) / 60) - 15,
     );
@@ -147,16 +156,16 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
       const others = sameWeekdayMinutes(kept.draft, kept.event.dateKey).filter(
         (minutes) => minutes > limit,
       );
-      await askCoach(scenario, kept, `Keep this weekday under ${limit} minutes`, {
+      await askCoach(scenario, chat, kept, `Keep this weekday under ${limit} minutes`, {
         kind: "weekday-duration",
         day: isoWeekday(kept.event.dateKey),
         minutes: limit,
       });
       const card = pendingCard(scenario);
       await expect(card).toBeVisible();
-      const rows = card.getByRole("table", { name: "Affected individual Workouts", exact: true });
-      await expect(rows.getByRole("row")).toHaveCount(others.length + 1);
-      await expect(rows).toContainText("Replaces your intervals.icu edit");
+      const rows = workoutRows(scenario, card);
+      await expect(rows).toHaveCount(others.length + 1);
+      await expect(rows.filter({ hasText: "Replaces your intervals.icu edit" })).toHaveCount(1);
       await expect(card).toContainText(/You shortened \w{3} \d{1,2} to .+ in intervals\.icu on/u);
       await expect(card).toContainText("Approving puts");
       await expect(card.getByRole("button", { name: "Apply to Plan" })).toHaveCount(0);
@@ -171,7 +180,7 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
       await scenario.fixture.setViewport(1180, 860);
       await keepMine.click();
       await expect(pendingCard(scenario)).toHaveCount(0, { timeout: 15_000 });
-      await expect(scenario.page.locator(PLAN_CHANGE_BAR)).toHaveCount(0);
+      await expect(appliedLine(scenario)).toBeVisible();
       await scenario.backend.calendarRun();
       expect(updatesTo(scenario, kept.event.id)).toEqual([]);
       expect(scenario.calendar.events.find((event) => event.id === kept.event.id)?.durationS).toBe(
@@ -184,10 +193,10 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
           Math.round((event.durationS ?? 0) / 60) > limit,
       );
       expect(changed).toEqual([]);
-      const library = await scenario.backend.library();
+      const { changes, decided } = await scenario.backend.library();
       expect(
-        library.changes
-          .filter((change) => change.title === "Limit weekday duration")
+        [...changes, ...decided]
+          .filter((change) => change.title === TITLE)
           .map((change) => change.status),
       ).toEqual(["applied"]);
       await snap(scenario, "after-keep-mine-1180-dark");
@@ -198,11 +207,11 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
 
   test("updates a card shown before the Keep and marks it Updated", async ({ playwright }) => {
     test.setTimeout(120_000);
-    const { scenario, kept } = await launchWithEdit(playwright, null);
+    const { scenario, chat, kept } = await launchWithEdit(playwright, null);
     try {
       const limit = kept.keptMinutes - 20;
       await openCalendar(scenario);
-      await askCoach(scenario, kept, `Keep this weekday under ${limit} minutes`, {
+      await askCoach(scenario, chat, kept, `Keep this weekday under ${limit} minutes`, {
         kind: "weekday-duration",
         day: isoWeekday(kept.event.dateKey),
         minutes: limit,
@@ -233,14 +242,14 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
 
   test("Approve 1 change sends the coach's version over the kept edit", async ({ playwright }) => {
     test.setTimeout(120_000);
-    const { scenario, kept } = await launchWithEdit(playwright, (event, draft) => {
+    const { scenario, chat, kept } = await launchWithEdit(playwright, (event, draft) => {
       const original = Math.round((event.durationS ?? 0) / 60);
       return Math.max(original, ...sameWeekdayMinutes(draft, event.dateKey)) + 30;
     });
     try {
       await keepInCalendar(scenario, kept);
       const limit = kept.keptMinutes - 20;
-      await askCoach(scenario, kept, `Keep this weekday under ${limit} minutes`, {
+      await askCoach(scenario, chat, kept, `Keep this weekday under ${limit} minutes`, {
         kind: "weekday-duration",
         day: isoWeekday(kept.event.dateKey),
         minutes: limit,
@@ -252,7 +261,6 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
       const before = updatesTo(scenario, kept.event.id).length;
       await card.getByRole("button", { name: "Approve 1 change", exact: true }).click();
       await expect(pendingCard(scenario)).toHaveCount(0, { timeout: 15_000 });
-      await expect(scenario.page.locator(PLAN_CHANGE_BAR)).toHaveCount(0);
       await scenario.backend.calendarRun();
       expect(updatesTo(scenario, kept.event.id).slice(before)).toEqual([
         expect.objectContaining({ eventId: kept.event.id, durationS: limit * 60 }),

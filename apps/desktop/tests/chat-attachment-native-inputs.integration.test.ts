@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
+import { feedComposer } from "./helpers/attachment-chat-feed.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "./helpers/desktop-fixture.js";
+import { createNewChatFeed } from "./helpers/new-chat-feed.js";
 import {
   attachmentCapabilities,
   ChatAttachmentBackend,
@@ -228,7 +230,7 @@ async function waitForAttachments(
     let names = [];
     let textarea;
     while (Date.now() < deadline) {
-      names = [...document.querySelectorAll('section[aria-label$=" attachment"]')].map(
+      names = [...document.querySelectorAll('[role="region"][aria-label$=" attachment"]')].map(
         (section) => section.getAttribute("aria-label")?.replace(/ attachment$/u, "") ?? "",
       );
       textarea = document.querySelector("#message");
@@ -257,10 +259,10 @@ async function removeAttachment(
 ): Promise<void> {
   await fixture.evaluate(`
     const label = ${JSON.stringify(`${displayName} attachment`)};
-    const section = [...document.querySelectorAll('section[aria-label$=" attachment"]')].find(
+    const section = [...document.querySelectorAll('[role="region"][aria-label$=" attachment"]')].find(
       (candidate) => candidate.getAttribute("aria-label") === label,
     );
-    const remove = section?.querySelector("button");
+    const remove = section?.querySelector(${JSON.stringify(`button[aria-label="Remove ${displayName}"]`)});
     if (!(remove instanceof HTMLButtonElement) || remove.textContent?.trim() !== "Remove") {
       throw new Error("Attachment remove action is missing");
     }
@@ -318,8 +320,10 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
       });
       backends.push(backend);
       await backend.open();
+      const feed = createNewChatFeed();
       const fixture = await launchDesktopFixture({
-        script: backend.script,
+        script: await feedComposer(backend, feed),
+        chatFeed: feed,
         token,
         width: 1180,
         height: 820,
@@ -503,7 +507,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           let names = [];
           let rejectionCount = 0;
           while (Date.now() < deadline) {
-            names = [...document.querySelectorAll('section[aria-label$=" attachment"]')].map(
+            names = [...document.querySelectorAll('[role="region"][aria-label$=" attachment"]')].map(
               (section) => section.getAttribute("aria-label")?.replace(/ attachment$/u, "") ?? "",
             );
             rejectionCount = [...document.querySelectorAll('[role="alert"]')].filter(

@@ -2,6 +2,7 @@ import { copyFile, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { feedComposer } from "../helpers/attachment-chat-feed.js";
 import {
   attachmentCapabilities,
   ChatAttachmentBackend,
@@ -12,6 +13,8 @@ import {
   type ChatRpcRequest,
   type HiddenChatApp,
 } from "../helpers/hidden-chat-app.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 
 const TOKEN = "chat-composer-attachments-e2e-0123456789abc";
 const DROPZONE = '[data-chat-attachment-dropzone="true"]';
@@ -33,6 +36,7 @@ interface Scenario {
 async function launch(
   playwright: Parameters<typeof openHiddenChatApp>[0]["playwright"],
   testInfo: Parameters<typeof openHiddenChatApp>[0]["testInfo"],
+  filesShown?: Promise<void>,
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-composer-attachments-"));
   const backend = new ChatAttachmentBackend({
@@ -50,10 +54,12 @@ async function launch(
   await backend.open();
   let app: HiddenChatApp;
   try {
+    const feed = createNewChatFeed();
     app = await openHiddenChatApp({
       playwright,
       testInfo,
-      script: backend.script,
+      chatFeed: feed,
+      script: await feedComposer(backend, feed, filesShown),
       token: TOKEN,
       launch: { inspectMain: true, routeChatAttachmentOperations: true },
     });
@@ -81,7 +87,7 @@ async function hold(page: Page): Promise<void> {
 }
 
 function composer(page: Page): Locator {
-  return page.getByRole("combobox", { name: "Message your coach" });
+  return newChatPage(page).box;
 }
 
 function sendButton(page: Page): Locator {
@@ -89,7 +95,7 @@ function sendButton(page: Page): Locator {
 }
 
 function attachmentCards(page: Page): Locator {
-  return page.locator('section[aria-label$=" attachment"]');
+  return page.locator('.composer-adjacent [data-chat-attachment]:not([role="alert"])');
 }
 
 async function notes(scratch: string, names: readonly string[]): Promise<string[]> {
@@ -182,8 +188,8 @@ test("a 6th dropped file says the 5-file limit and leaves Send on", async ({
     await expect(limitRow).not.toContainText("Could not add file");
     await expect(limitRow.getByRole("button")).toHaveText(["Dismiss"]);
     await expect(
-      page.locator(".chat-attachment-panel > :first-child"),
-      "the limit row is the first row in the tray",
+      page.locator(".composer-adjacent [data-chat-attachment]").last(),
+      "the limit row comes after the five files (B70)",
     ).toContainText("Up to 5 files per message");
     await expect(limitRow).toBeInViewport();
     await hold(page);
@@ -204,7 +210,11 @@ test("a 6th dropped file says the 5-file limit and leaves Send on", async ({
 test("files the picker cannot add past 5 show the same limit row", async ({
   playwright,
 }, testInfo) => {
-  const scenario = await launch(playwright, testInfo);
+  let showFiles = (): void => undefined;
+  const filesShown = new Promise<void>((resolve) => {
+    showFiles = resolve;
+  });
+  const scenario = await launch(playwright, testInfo, filesShown);
   try {
     const { page } = scenario;
     const names = ["p1.txt", "p2.txt", "p3.txt", "p4.txt", "p5.txt", "p6.txt", "p7.txt"];
@@ -220,24 +230,25 @@ test("files the picker cannot add past 5 show the same limit row", async ({
       return true;
     `);
     await page.getByRole("button", { name: "Attach files" }).click();
-    await expect(attachmentCards(page)).toHaveCount(5);
     const limitRows = page.getByRole("alert").filter({ hasText: "Up to 5 files per message" });
     await expect(limitRows, "each file the picker left out gets a row").toHaveCount(2);
+    showFiles();
+    await expect(
+      attachmentCards(page),
+      "the 5 added files arrive after the limit rows",
+    ).toHaveCount(5);
     await expect(limitRows.nth(0)).toContainText("Send these first, then add p6.txt.");
     await expect(limitRows.nth(1)).toContainText("Send these first, then add p7.txt.");
     await expect(sendButton(page), "the 5 picked files can be sent on their own").toBeEnabled();
     await expect(sendButton(page)).toHaveCSS("opacity", "1");
-    await expect(
-      limitRows.first(),
-      "the limit rows show at the top of the tray without scrolling",
-    ).toBeInViewport();
+    await expect(limitRows.last(), "the newest limit row is in view").toBeInViewport();
     await hold(page);
   } finally {
     await scenario.finish();
   }
 });
 
-test("an unsupported file names what to use and lists only formats this model takes", async ({
+test("an unsupported file says so on its own row and can be removed", async ({
   playwright,
 }, testInfo) => {
   const scenario = await launch(playwright, testInfo);
@@ -248,23 +259,17 @@ test("an unsupported file names what to use and lists only formats this model ta
     await scenario.app.fixture.dropFiles(DROPZONE, [archive]);
     const row = page.getByRole("alert").filter({ hasText: "This file type isn’t supported" });
     await expect(row).toBeVisible();
-    await expect(row).toContainText(
-      "archive.zip can’t be added; use a ride, workout or document file.",
-    );
-    await expect(row.getByRole("button", { name: "Choose another file" })).toBeVisible();
+    await expect(row).toContainText("archive.zip");
+    await expect(row.getByRole("button"), "the short row of B70").toHaveText(["Remove"]);
     await hold(page);
-    await row.getByRole("button", { name: "Supported files" }).focus();
-    const formats = page.locator('[data-slot="info-tooltip-content"]');
-    await expect(formats, "the formats list leaves out images this model cannot view").toHaveText(
-      "Supported: FIT, TCX, GPX, ZWO, ERG, MRC, PDF, TXT, CSV and DOCX.",
-    );
-    await hold(page);
+    await row.getByRole("button", { name: "Remove archive.zip" }).click();
+    await expect(row).toHaveCount(0);
   } finally {
     await scenario.finish();
   }
 });
 
-test("attachment previews use plain copy, show — for empty values and visible icons", async ({
+test("attachment previews use plain copy, leave out empty values and show visible icons", async ({
   playwright,
 }, testInfo) => {
   const scenario = await launch(playwright, testInfo);
@@ -276,20 +281,16 @@ test("attachment previews use plain copy, show — for empty values and visible 
     await scenario.app.fixture.dropFiles(DROPZONE, [note!, ride]);
     await expect(attachmentCards(page)).toHaveCount(2);
 
-    const noteCard = page.locator('section[aria-label="race-notes.txt attachment"]');
+    const noteCard = page.locator('[data-chat-attachment="race-notes.txt"]');
     await expect.soft(noteCard).toContainText("Your coach can read this file.");
     await expect.soft(noteCard).not.toContainText("managed attachment tools");
 
-    const rideCard = page.locator('section[aria-label="fallback-cycling.gpx attachment"]');
-    const row = (name: string) =>
-      rideCard.getByRole("row").filter({ has: page.getByRole("rowheader", { name }) });
-    await expect.soft(row("Distance").getByRole("cell")).toHaveText("—");
+    const rideCard = page.locator('[data-chat-attachment="fallback-cycling.gpx"]');
+    await expect(rideCard).toContainText("Will be imported when sent");
+    await expect.soft(rideCard, "a missing distance is left out").not.toContainText("km");
     await expect
-      .soft(
-        row("Duration").getByRole("cell"),
-        "a missing or near-zero duration shows —, like distance, not 0 min",
-      )
-      .toHaveText("—");
+      .soft(rideCard, "a near-zero duration is left out, like distance, not 0m")
+      .not.toContainText(/\b0m\b/u);
 
     await expect(sendButton(page), "the two files can be sent on their own").toBeEnabled();
     await hold(page);

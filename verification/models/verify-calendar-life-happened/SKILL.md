@@ -15,17 +15,17 @@ Read every TLC result and trace with the pstack `/statechart` skill. When a rule
 
 ## When to run this skill
 
-Run it whenever a change touches a file in the coverage table below. `check.ts` exits `3` when any fingerprinted function changed since the sync commit; `git log ad07a86ae..HEAD -- <covered files>` shows what changed.
+Run it whenever a change touches a file in the coverage table below. `check.ts` exits `3` when any fingerprinted function changed since the sync commit; `git log af3df378d..HEAD -- <covered files>` shows what changed.
 
 ## Coverage and sync record
 
-**Last confirmed sync commit:** `ad07a86ae`
+**Last confirmed sync commit:** `af3df378d`
 
 | Model | Scope | Covered files and functions |
 | --- | --- | --- |
 | `model/controller/LifeHappenedController.tla` | Popover switches while busy, I feel better while a Today action runs, `run()`'s busy guard, Approve and Not now routing, teardown | `apps/desktop-renderer/src/calendar/life-happened-controller.ts` (`run`, `confirmOpen`, `open`, `close`, `observe`, `tap`, `keepEasy`, `feelBetter`, `approve`, `notNow`); `life-happened-wiring.ts` (controller deps, `bindLifeHappenedActions`, `dispose`); `apps/desktop-renderer/src/ui/calendar/KeepingEasyBanner.tsx` (`PopoverTrigger`) |
-| `model/tap/LifeHappenedTap.tla` | The pending Main Chat change the tap reads and proposes again, the intervals.icu confirm fallback, a Keep it easy confirm next to the tap, chained taps and Undo, today's ride, a Flexible Plan's today choice, stale taps, Life happened ending once today's ride synced | `packages/coach/src/life-happened-tap.ts` (`tapInside`, `lifeHappenedTap`); `life-happened-today.ts` (`standingEpisode`, `lifeHappenedToday`, `readLifeHappenedToday`); `plan-change-kept-edits.ts` (`reproposable`, `pendingCoachChange`, `approveChange`); `plan-change-operations.ts` (`projectTodayChoice`); `plan-calendar-life-happened.ts` (`readLifeHappenedView`) |
-| `model/keep-easy/KeepItEasy.tla` | One running Keep it easy window, the banner ending by itself after its end date, I feel better from a stale read, what `restoreAfterKeepEasy` puts back | `packages/coach/src/plan-change-today.ts` (`DAY_BOUND`, `runningKeepEasy`, `keepEasyRefusal`, `keepEasyEnded`); `plan-change-rules.ts` (`keepEasyWindows`); `plan-change-operations.ts` (the preview's `keepEasyRefusal` call); `packages/sport-cycling/src/life-happened.ts` (`restoreAfterKeepEasy`); `plan-calendar-life-happened.ts` (`readLifeHappenedView`) |
+| `model/tap/LifeHappenedTap.tla` | The pending Main Chat change the tap reads and proposes again, the intervals.icu confirm fallback, a Keep it easy confirm next to the tap, chained taps and Undo, today's ride, a Flexible Plan's today choice, stale taps, Life happened ending once today's ride synced | `packages/coach/src/life-happened-tap.ts` (`tapInside`, `lifeHappenedTap`); `life-happened-today.ts` (`standingEpisode`, `lifeHappenedToday`, `readLifeHappenedToday`); `plan-change-kept-edits.ts` (`reproposable`, `pendingCoachChange`, `approveChange`); `plan-change-preview.ts` (`projectTodayChoice`); `plan-calendar-life-happened.ts` (`readLifeHappenedView`) |
+| `model/keep-easy/KeepItEasy.tla` | One running Keep it easy window, the banner ending by itself after its end date, I feel better from a stale read, what `restoreAfterKeepEasy` puts back | `packages/coach/src/plan-change-today.ts` (`DAY_BOUND`, `runningKeepEasy`, `keepEasyRefusal`, `keepEasyEnded`); `plan-change-rules.ts` (`keepEasyWindows`); `plan-change-preview.ts` (the preview's `keepEasyRefusal` call); `packages/sport-cycling/src/life-happened.ts` (`restoreAfterKeepEasy`); `plan-calendar-life-happened.ts` (`readLifeHappenedView`) |
 
 ## One command
 
@@ -43,7 +43,7 @@ node verification/models/verify-calendar-life-happened/scripts/check.ts --trace 
 node verification/models/verify-calendar-life-happened/scripts/check.ts --confirm
 ```
 
-Exit codes: `0` models, code facts, witnesses and broken variants agree (open findings are reported and expected); `1` a flag read from the code disagrees with a `.cfg`, a rule broke with no known cause, or a witness or broken variant failed; `2` Java or TLC missing; `3` covered code changed since `ad07a86ae`.
+Exit codes: `0` models, code facts, witnesses and broken variants agree (open findings are reported and expected); `1` a flag read from the code disagrees with a `.cfg`, a rule broke with no known cause, or a witness or broken variant failed; `2` Java or TLC missing; `3` covered code changed since `af3df378d`.
 
 For each model `check.ts` runs the holding rules together, each open rule alone (printing its trace), a fixed variant with every finding flag fixed, each rule's witness (it must fail, or the rule is vacuous), and each rule's broken variants (they must break).
 

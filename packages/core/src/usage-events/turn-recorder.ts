@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { ResolvedModelProfile } from "@enduragent/coach-contract";
+import type { ResolvedModelProfile, UsageEvent } from "@enduragent/coach-contract";
 import type { UsagePort } from "@enduragent/engine";
 import { usageLedgerPort } from "../usage-ledger-port.js";
 import type { UsageEventRecorder } from "./client.js";
@@ -19,6 +19,10 @@ export function withUsageTurnRecorder<T extends object>(
         turnRecorder.run(recorder, () => Reflect.apply(value, object, args));
     },
   });
+}
+
+export function recordUsageEvent(event: UsageEvent): void {
+  turnRecorder.getStore()?.record(event);
 }
 
 export function usagePortWithTurnRecorder(port: UsagePort, chat: ResolvedModelProfile): UsagePort {

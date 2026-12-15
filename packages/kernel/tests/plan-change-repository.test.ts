@@ -7,11 +7,29 @@ import {
   createPlanChangeRepository,
   type PreviewPlanChangeInput,
 } from "../src/planning/change-repository.js";
+import type { SqlStore } from "../src/store/ports.js";
 import type { PlanChangeEnvelope } from "../src/planning/change-envelope.js";
 import { openSqliteStorage } from "../../kernel-node/src/sqlite/index.js";
 
 const id = (value: number) => String(value).padStart(26, "0");
 const planId = id(11);
+
+async function storedChanges(store: Pick<SqlStore, "all">, plan: string) {
+  const rows = await store.all(
+    "SELECT id,status,result_revision_number,diff_json FROM plan_change WHERE plan_id=? ORDER BY status='preview',created_at_ms,id",
+    [plan],
+  );
+  return rows.map((row) => {
+    const envelope = JSON.parse(String(row.diff_json)) as { diff: unknown; supersedes: unknown };
+    return {
+      changeId: row.id,
+      status: row.status,
+      resultRevisionNumber: row.result_revision_number,
+      supersedes: envelope.supersedes,
+      diff: envelope.diff,
+    };
+  });
+}
 const nowMs = 883_612_800_000;
 const stamp = (commandId: string, offset: number) => ({
   commandId,
@@ -157,8 +175,8 @@ describe("Plan Change publication sequence", () => {
       await repository.preview({ ...previewInput(10), expectedChangeSequence, build: olderBuild }),
     ).toEqual({ status: "rejected", reason: "stale-version" });
     expect(olderBuild).not.toHaveBeenCalled();
-    expect(await repository.listChanges(planId)).toMatchObject([
-      { changeId: id(20), status: "cancelled" },
+    expect(await storedChanges(store, planId)).toMatchObject([
+      { changeId: id(20), status: "discarded" },
     ]);
     expect(await store.get("SELECT version,current_revision_number FROM planning_plan")).toEqual({
       version: 1,
@@ -184,7 +202,7 @@ describe("Plan Change publication sequence", () => {
   });
 
   it("replays a published command after cancellation without reviving its preview", async () => {
-    const { repository, previewInput, cancel } = await activePlan();
+    const { store, repository, previewInput, cancel } = await activePlan();
     const input = {
       ...previewInput(10),
       expectedChangeSequence: await repository.captureChangeSequence(planId),
@@ -193,8 +211,8 @@ describe("Plan Change publication sequence", () => {
     expect(published.status).toBe("previewed");
     expect(await cancel(id(10))).toMatchObject({ status: "cancelled" });
     expect(await repository.preview(input)).toEqual(published);
-    expect(await repository.listChanges(planId)).toMatchObject([
-      { changeId: id(10), status: "cancelled" },
+    expect(await storedChanges(store, planId)).toMatchObject([
+      { changeId: id(10), status: "discarded" },
     ]);
   });
 });
@@ -206,14 +224,14 @@ describe("Plan Change diff rows", () => {
     ["an unknown key", { note: { any: "thing" } }],
     ["an unknown reason", { reason: "restriction" }],
   ])("refuses a row with %s and stores no Change", async (_label, extra) => {
-    const { repository, previewInput } = await activePlan();
+    const { store, repository, previewInput } = await activePlan();
     await expect(
       repository.preview({
         ...previewInput(10),
         build: buildWith(JSON.parse(JSON.stringify([{ ...removed, ...extra }]))),
       }),
     ).rejects.toThrow();
-    expect(await repository.listChanges(planId)).toEqual([]);
+    expect(await storedChanges(store, planId)).toEqual([]);
   });
 
   it.each([
@@ -222,10 +240,10 @@ describe("Plan Change diff rows", () => {
     { ...removed, reason: "weekly-hours" },
     { ...removed, reason: "hard-week-done" },
   ] satisfies PlanChangeEnvelope["diff"])("stores and reads back the row %o", async (row) => {
-    const { repository, previewInput } = await activePlan();
+    const { store, repository, previewInput } = await activePlan();
     expect(
       await repository.preview({ ...previewInput(10), build: buildWith([row]) }),
     ).toMatchObject({ status: "previewed", change: { diff: [row] } });
-    expect(await repository.listChanges(planId)).toMatchObject([{ diff: [row] }]);
+    expect(await storedChanges(store, planId)).toMatchObject([{ diff: [row] }]);
   });
 });

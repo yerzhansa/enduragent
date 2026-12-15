@@ -574,7 +574,7 @@ AnalysisTimesOut ==
                    orphanServed, windowKey, contextStale, scheduled, coachKey, loads, drops,
                    signInVars, discVars>>
 
-\* chat/controller.ts send -> call("chat", ...) streaming coach.turnEvent.
+\* coach-chat/feed.ts follow -> call("chat.watch", ...): the reply streams as feed changes.
 AthleteSendsChat ==
     /\ Launched /\ chat = "none" /\ conn = "open"
     /\ chat' = "streaming"
@@ -587,8 +587,8 @@ ChatReplyEnds ==
     /\ UNCHANGED <<connVars, syncVars, coachVars, analysis, stale, loads, drops,
                    signInVars, discVars>>
 
-\* chat/controller.ts failProtocol(): an envelope fails its check and the
-\* controller aborts its call. With AbortLatches that closes the connection,
+\* client.ts handleNotification -> failProtocol(): a chat.watch event fails its
+\* check and the client aborts the call. With AbortLatches that closes the connection,
 \* which is the protocol-fault close the client means it to be.
 ChatDetectsProtocolFault ==
     /\ chat = "streaming" /\ drops > 0

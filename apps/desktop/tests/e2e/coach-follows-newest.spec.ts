@@ -1,7 +1,9 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { backendChatFeed } from "../helpers/backend-chat-feed.js";
 import { close, launch, type Scenario } from "../helpers/calendar-app.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const evidence = process.env.COACH_FOLLOWS_NEWEST_EVIDENCE_DIR;
@@ -14,7 +16,7 @@ function conversation(page: Page): Locator {
 }
 
 function scroller(page: Page): Locator {
-  return page.locator(".conversation");
+  return newChatPage(page).log;
 }
 
 async function belowView(page: Page): Promise<number> {
@@ -63,6 +65,13 @@ test("the Coach page keeps the newest card and the athlete's message in view", a
   playwright,
 }) => {
   test.setTimeout(180_000);
+  const feed = backendChatFeed();
+  feed.answer((action) => {
+    if (action.kind !== "send") return undefined;
+    const { submissionId, text } = action;
+    feed.startReply([{ messageId: submissionId, text, attachments: [] }]);
+    return { status: "accepted" };
+  });
   const scenario = await launch(
     playwright,
     async (backend) => {
@@ -79,10 +88,11 @@ test("the Coach page keeps the newest card and the athlete's message in view", a
       }
       backend.credentialRejected = true;
       backend.syncFails = true;
+      await feed.follow(backend);
       return TODAY;
     },
     "light",
-    { proactiveCards: true, extraEnv: { TZ: "UTC" } },
+    { proactiveCards: true, chatFeed: feed, extraEnv: { TZ: "UTC" } },
   );
   const page = scenario.page;
   let stopFilm: ((path: string) => Promise<void>) | undefined;
@@ -132,7 +142,7 @@ test("the Coach page keeps the newest card and the athlete's message in view", a
       element.scrollTop = 0;
     });
     await expect.poll(() => belowView(page)).toBeGreaterThan(400);
-    const box = page.getByRole("combobox", { name: "Message your coach" });
+    const { box } = newChatPage(page);
     await box.click();
     await box.pressSequentially("test", { delay: 20 });
     await box.press("Enter");

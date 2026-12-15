@@ -5,11 +5,11 @@ import { discoverModelSuites, selectAffectedSuites } from "./run-local-tla.js";
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 
 describe("tools/run-local-tla", () => {
-  it("discovers all 18 TLA+ model suites covering 40 models in verification/models", () => {
+  it("discovers all 14 TLA+ model suites covering 35 models in verification/models", () => {
     const suites = discoverModelSuites(REPO_ROOT);
-    expect(suites.length).toBeGreaterThanOrEqual(18);
+    expect(suites.length).toBeGreaterThanOrEqual(14);
     const totalModels = suites.reduce((sum, suite) => sum + suite.tlaCount, 0);
-    expect(totalModels).toBeGreaterThanOrEqual(40);
+    expect(totalModels).toBeGreaterThanOrEqual(35);
     expect(
       suites.every((suite) => suite.coveredFiles.length > 0 || suite.coveredPrefixes.length > 1),
     ).toBe(true);
@@ -43,5 +43,8 @@ describe("tools/run-local-tla", () => {
 
     const coachChangeHit = selectAffectedSuites(suites, ["packages/core/src/runtime-config.ts"]);
     expect(coachChangeHit.map((item) => item.suite.name)).toContain("verify-coach-change");
+
+    const chatHit = selectAffectedSuites(suites, ["packages/coach/src/desktop-chat/sender.ts"]);
+    expect(chatHit.map((item) => item.suite.name)).toContain("verify-desktop-chat");
   });
 });

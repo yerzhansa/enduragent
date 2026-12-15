@@ -935,18 +935,14 @@ describe("desktop onboarding IPC", () => {
     });
   });
 
-  it("keeps the catalogue available with a null active selection when snapshotting fails", async () => {
+  it("fails the read instead of reporting no saved AI when snapshotting fails", async () => {
     const subject = harness();
     subject.getRuntimeConfig.mockRejectedValueOnce(new Error("private daemon path and token"));
 
-    const result = (await subject.invoke(
-      DESKTOP_LLM_CONFIGURATION_CHANNEL,
-      subject.trustedEvent,
-    )) as { readonly providers: readonly unknown[]; readonly active: unknown };
+    const read = subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
 
-    expect(result.providers).toHaveLength(11);
-    expect(result.active).toBeNull();
-    expect(JSON.stringify(result)).not.toContain("private daemon path and token");
+    await expect(read).rejects.toThrow(TypeError);
+    await expect(read).rejects.not.toThrow("private daemon path and token");
   });
 
   it("reads a newer accepted local snapshot without a renderer-triggered refresh", async () => {

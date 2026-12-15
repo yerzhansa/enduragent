@@ -5,6 +5,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "./desktop-fixture.js";
+import type { NewChatFeed } from "./new-chat-feed.js";
 import { recordScreencast } from "./screencast.js";
 import {
   DONE_CONVERSATION_MIGRATION,
@@ -132,6 +133,7 @@ export async function openHiddenChatApp(input: {
   readonly testInfo: TestInfo;
   readonly script: DesktopFixtureScript;
   readonly token: string;
+  readonly chatFeed?: NewChatFeed;
   readonly launch?: Partial<Parameters<typeof launchDesktopFixture>[0]>;
 }): Promise<HiddenChatApp> {
   const fixture = await launchDesktopFixture({
@@ -143,6 +145,7 @@ export async function openHiddenChatApp(input: {
     reducedMotion: true,
     hidden: true,
     routeChatAttachmentComposer: true,
+    ...(input.chatFeed === undefined ? {} : { chatFeed: input.chatFeed }),
     extraEnv: { ENDURAGENT_ACCEPTANCE_HIDDEN: "1", LANG: "en_US.UTF-8", TZ: "UTC" },
     ...input.launch,
   });
@@ -178,4 +181,29 @@ export async function openHiddenChatApp(input: {
     await fixture.close().catch(() => undefined);
     throw error;
   }
+}
+
+export function openFakeCoachChat(input: {
+  readonly playwright: PlaywrightWorkerArgs["playwright"];
+  readonly testInfo: TestInfo;
+  readonly feed: NewChatFeed;
+  readonly onRequest?: (
+    request: ChatRpcRequest,
+  ) => readonly string[] | undefined | Promise<readonly string[] | undefined>;
+  readonly launch?: Partial<Parameters<typeof launchDesktopFixture>[0]>;
+}): Promise<HiddenChatApp> {
+  const { playwright, testInfo, feed, onRequest, launch } = input;
+  return openHiddenChatApp({
+    playwright,
+    testInfo,
+    token: "new-chat-with-a-fake-coach-0123456789012345",
+    chatFeed: feed,
+    script: {
+      async onRequest(value) {
+        const request = value as ChatRpcRequest;
+        return (await onRequest?.(request)) ?? chatRpcDefault(request);
+      },
+    },
+    ...(launch === undefined ? {} : { launch }),
+  });
 }

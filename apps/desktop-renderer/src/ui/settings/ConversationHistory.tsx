@@ -1,4 +1,4 @@
-import type { ConversationHistoryScope } from "@enduragent/coach-contract";
+import type { ConversationHistoryScope, DeleteHistoryRefusal } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { useId, useRef, useState, type ReactElement, type RefObject } from "react";
 import {
@@ -11,10 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@enduragent/ui";
-import {
-  conversationTurnBusy,
-  type ConversationHistoryResult,
-} from "../../state/conversation-history-slice";
+import type { ConversationHistoryResult } from "../../state/conversation-history-slice";
 import { useEnduragentStore } from "../../state/store";
 import { usePlanDate } from "../plan-date";
 import { settingsStyles as styles } from "./styles";
@@ -25,11 +22,23 @@ const SCOPES = [
   ["everything", "settings.conversation.history.dialog.everything"],
 ] as const satisfies readonly (readonly [ConversationHistoryScope, string])[];
 
+const ROW_REASON = {
+  "reply-running": "settings.conversation.history.refusal.row.replyRunning",
+  "message-waiting": "settings.conversation.history.refusal.row.messageWaiting",
+  "reply-stopped": "settings.conversation.history.refusal.row.replyStopped",
+  "option-waiting": "settings.conversation.history.refusal.row.optionWaiting",
+  "workout-sending": "settings.conversation.history.refusal.row.workoutSending",
+} as const satisfies Record<DeleteHistoryRefusal, string>;
+
 const RESULT_COPY = {
   deleted: "settings.conversation.history.result.deleted",
-  busy: "settings.conversation.history.result.busy",
   "migration-incomplete": "settings.conversation.history.result.migrationIncomplete",
   failed: "settings.conversation.history.result.failed",
+  "reply-running": "settings.conversation.history.refusal.dialog.replyRunning",
+  "message-waiting": "settings.conversation.history.refusal.dialog.messageWaiting",
+  "reply-stopped": "settings.conversation.history.refusal.dialog.replyStopped",
+  "option-waiting": "settings.conversation.history.refusal.dialog.optionWaiting",
+  "workout-sending": "settings.conversation.history.refusal.dialog.workoutSending",
 } as const satisfies Record<ConversationHistoryResult, string>;
 
 function DeleteHistoryDialog(props: {
@@ -41,7 +50,6 @@ function DeleteHistoryDialog(props: {
   const actions = useEnduragentStore((state) => state.conversationHistoryActions);
   const deleting = useEnduragentStore((state) => state.conversationHistory.deleting);
   const result = useEnduragentStore((state) => state.conversationHistory.result);
-  const busy = useEnduragentStore(conversationTurnBusy);
   const [scope, setScope] = useState<ConversationHistoryScope>("older-than-90-days");
   const cancel = useRef<HTMLButtonElement>(null);
   const name = useId();
@@ -110,7 +118,7 @@ function DeleteHistoryDialog(props: {
           <Button
             variant="destructive-solid"
             size="default"
-            disabled={deleting || busy || actions === null}
+            disabled={deleting || actions === null}
             onClick={() => {
               void actions?.erase(scope).then((deleted) => {
                 if (deleted) props.onOpenChange(false);
@@ -134,10 +142,10 @@ export function ConversationHistoryRow(): ReactElement {
   const result = useEnduragentStore((state) => state.conversationHistory.result);
   const deleting = useEnduragentStore((state) => state.conversationHistory.deleting);
   const actions = useEnduragentStore((state) => state.conversationHistoryActions);
-  const busy = useEnduragentStore(conversationTurnBusy);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const detailId = useId();
+  const refusal = summary.status === "ready" ? summary.refusal : undefined;
   const detail =
     summary.status === "loading"
       ? say("settings.conversation.history.loading")
@@ -157,11 +165,12 @@ export function ConversationHistoryRow(): ReactElement {
         <span className={styles.rowDetail} id={detailId}>
           {detail}
         </span>
-        {busy ? (
-          <span className={styles.rowDetail}>{say("settings.conversation.history.busy")}</span>
-        ) : null}
         <span className={styles.rowDetail} role="status" aria-live="polite">
-          {result === "deleted" && !open ? say("settings.conversation.history.result.deleted") : ""}
+          {refusal
+            ? say(ROW_REASON[refusal])
+            : result === "deleted" && !open
+              ? say("settings.conversation.history.result.deleted")
+              : ""}
         </span>
       </div>
       <Button
@@ -171,7 +180,7 @@ export function ConversationHistoryRow(): ReactElement {
         size="sm"
         className="bg-surface text-danger"
         aria-describedby={detailId}
-        disabled={busy || deleting}
+        disabled={Boolean(refusal) || deleting}
         onClick={() => {
           actions?.dismissResult();
           setOpen(true);

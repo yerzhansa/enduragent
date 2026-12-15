@@ -6,42 +6,42 @@
       "surface": "chat",
       "expected": "Enter sends a nonblank draft, Shift+Enter inserts a newline, and blank drafts do not send.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > composer > keeps Shift+Enter as a newline and ignores blank drafts"
+      "test": "apps/desktop-renderer/tests/coach-chat-composer.test.tsx > the text box > Enter sends, but Shift with Enter and Enter of an input method do not"
     },
     {
       "id": "chat.send.ime-composition",
       "surface": "chat",
       "expected": "An Enter key event never submits while an IME composition is in progress.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > composer > never submits while an IME composition is in flight"
+      "test": "apps/desktop-renderer/tests/coach-chat-composer.test.tsx > the text box > Enter sends, but Shift with Enter and Enter of an input method do not"
     },
     {
       "id": "chat.streaming.ordered",
       "surface": "chat",
       "expected": "The coach response streams ordered deltas immediately and settles once to the canonical final text.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-controller.test.ts > renders ordered deltas immediately and canonical final text once without turn-start"
+      "test": "apps/desktop-renderer/tests/coach-chat-feed.test.ts > one change of the state > adds reply text at its place, also when a part arrives twice"
     },
     {
       "id": "chat.streaming.type-ahead",
       "surface": "chat",
       "expected": "The composer remains enabled while a coach turn streams so the athlete can type and submit the next message.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > composer > keeps the draft available while streaming and exposes a truthful Stop control"
+      "test": "apps/desktop-renderer/tests/coach-chat-composer.test.tsx > the text box > Stop stays next to Send while the athlete types during a reply"
     },
     {
       "id": "chat.streaming.interruption-retry",
       "surface": "chat",
       "expected": "An interrupted turn preserves partial coach text and the athlete message, then offers an explicit retry without duplicating the athlete row.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-controller.test.ts > preserves a disconnected draft and retries explicitly without duplicating the user row"
+      "test": "apps/desktop-renderer/tests/coach-chat-conversation.test.tsx > the window > Retry keeps the message and its day in place and takes the stopped part away (FR-006)"
     },
     {
       "id": "chat.queue.drain",
       "surface": "chat",
       "expected": "A message sent during streaming is shown as queued and dispatches exactly once after the active turn succeeds.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-queue-recovery.test.ts > shows a message queued during streaming and dispatches it exactly once after success"
+      "test": "packages/coach/tests/desktop-chat-sender.test.ts > the sender, in the real coach process > waiting messages go in order after the reply"
     },
     {
       "id": "chat.queue.coalescing",
@@ -63,44 +63,44 @@
     {
       "id": "chat.commands.slash-picker",
       "surface": "chat",
-      "expected": "The slash picker filters the shipped /start, /plan, /workout, /status, /review, /sync, /version, /whatsnew, and /update commands and supports keyboard or click selection without sending on selection.",
+      "expected": "Chat has no slash picker: a message that starts with / goes to the coach as an ordinary message (D-006).",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > slash command picker > moves the selection with the arrow keys and accepts with Enter"
+      "test": "apps/desktop-renderer/tests/one-chat.test.ts > what the new Chat leaves out (FR-031, D-006, D-009, D-016) > has no search, jump to a date, side panel, / menu or first-sync card"
     },
     {
       "id": "chat.commands.no-fixed-shortcuts",
       "surface": "chat",
-      "expected": "Chat does not render a fixed shortcut row because slash suggestions remain available in the composer.",
+      "expected": "Chat renders no fixed shortcut row and no slash suggestions in the composer (D-006).",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > composer > does not render a fixed shortcut row"
+      "test": "apps/desktop-renderer/tests/one-chat.test.ts > what the new Chat leaves out (FR-031, D-006, D-009, D-016) > has no search, jump to a date, side panel, / menu or first-sync card"
     },
     {
       "id": "chat.history.current-conversation",
       "surface": "chat",
       "expected": "The current conversation hydrates saved turns, offers earlier pages only when available, and automatically requests an earlier page at the scroll top.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > history controls > auto-loads earlier pages when the transcript is scrolled to the top"
+      "test": "apps/desktop/tests/e2e/coach-chat-scroll.spec.ts > older messages load to the first one and the view does not jump"
     },
     {
       "id": "chat.history.current-recovery",
       "surface": "chat",
       "expected": "A failed earlier page replaces the loading row with clear copy and a Try again action that retries that page.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > hydration controls > swaps to the failure copy and a retry control when earlier messages fail"
+      "test": "apps/desktop-renderer/tests/coach-chat-conversation.test.tsx > the window > an earlier page that fails to load says so, and Try again loads it"
     },
     {
       "id": "chat.timeline.dividers",
       "surface": "chat",
       "expected": "The Coach timeline shows saved messages in date order under day dividers and week dividers that count Training Weeks from the running Plan's start day, with Before the Plan and No Plan weeks around it.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/timeline-dividers.test.ts > timeline dividers > counts Training Weeks from the Plan's start day and names what lies before and after it"
+      "test": "apps/desktop-renderer/tests/coach-chat-conversation.test.tsx > the order of the conversation > a day and a week start once, and a new day starts with the first message of it"
     },
     {
       "id": "chat.timeline.start",
       "surface": "chat",
       "expected": "Once every saved page is loaded, the timeline marks the start of the conversation with the first message's date.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > hydration controls > marks the start of the conversation once every page is loaded"
+      "test": "apps/desktop-renderer/tests/coach-chat-conversation.test.tsx > the window > an earlier page that fails to load says so, and Try again loads it"
     },
     {
       "id": "chat.timeline.delete-history",
@@ -114,7 +114,7 @@
       "surface": "chat",
       "expected": "Settled coach text renders the shipped finite Markdown subset while raw HTML and image syntax remain literal and cannot create network-capable elements.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-markdown.test.ts > keeps raw HTML and image syntax literal without creating network-capable elements"
+      "test": "apps/desktop-renderer/tests/coach-chat-markdown.test.tsx > the Markdown of a Coach reply > keeps raw HTML and image forms as text"
     },
     {
       "id": "settings.setup.inventory",

@@ -33,7 +33,6 @@ import type {
   AthleteDataReaderPort,
   CreateCoachEngineInput,
   ModelTransportDecorator,
-  IntentTranslationPort,
 } from "@enduragent/engine";
 import type { CoreDeps } from "@enduragent/engine/sport";
 import { LATEST_SCHEMA_VERSION } from "@enduragent/kernel/reference/schemas";
@@ -54,6 +53,7 @@ import {
   type LocalStoreRuntime,
   type LocalStoreRuntimeOptions,
 } from "../src/composition.js";
+import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import { RuntimeAthleteOwnerRefusal } from "../src/backfill.js";
 import {
   assertRuntimeAthleteOwner,
@@ -1109,6 +1109,7 @@ describe("local coach composition", () => {
       "aiAccess",
       "attachmentCapabilities",
       "chatAttachments",
+      "chatSender",
       "chatStore",
       "classifyFailure",
       "coachDecisions",
@@ -1122,6 +1123,7 @@ describe("local coach composition", () => {
       "modelTransportDecorator",
       "now",
       "onToolsAssembled",
+      "planChangeInReply",
       "planCreation",
       "planningRead",
       "platform",
@@ -1132,6 +1134,8 @@ describe("local coach composition", () => {
       "toolConfirmations",
       "transcriptWriter",
       "usage",
+      "workoutPreparation",
+      "workoutToolPolicy",
     ]);
     await expect(lifecycle.language.set("it")).resolves.toEqual({ value: "it", origin: "stored" });
     await expect(lifecycle.operations.getLanguagePreference!({})).resolves.toEqual({ value: "it" });
@@ -1303,6 +1307,10 @@ describe("local coach composition", () => {
         },
       );
 
+      const chat = lifecycle.desktopChat?.({
+        invocations: createInvocationCoordinator(),
+        recorded: (target) => target,
+      });
       try {
         await expect(
           lifecycle.engine.chat({ chatId: "desktop", message: "hello" }),
@@ -1315,6 +1323,7 @@ describe("local coach composition", () => {
           true,
         );
       } finally {
+        chat?.close();
         await lifecycle.close();
       }
     },
@@ -3491,117 +3500,6 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       await lifecycle.close();
     }
   });
-
-  it.each([false, true])(
-    "gates Plan Change text translation on model credentials: %s",
-    async (configured) => {
-      const home = await freshHome();
-      await mkdir(home.storeDir, { recursive: true });
-      const store = openSqliteStorage(join(home.storeDir, "store.db"));
-      stores.push(store);
-      await runMigrations(store, MIGRATIONS);
-      const translationCalls = vi.fn<(text: string) => void>();
-      const translator: IntentTranslationPort = {
-        async translateIntent(text, schema) {
-          translationCalls(text);
-          return schema.parse({
-            outcome: "understood",
-            title: "Did I read this right?",
-            body: "Confirm this change before I prepare the preview.",
-            value: { kind: "longest-workout", minutes: 30 },
-          });
-        },
-      };
-      const initial = config(home);
-      const lifecycle = await compose(
-        home,
-        {
-          bootstrap: async () => reference(),
-          createRuntime: () => runtime(),
-          createBackend: () => ({ ...backend(), ...translator }),
-          now: () => Date.UTC(1998, 8, 2, 12),
-        },
-        { home, store, listener: inertWriterProtocolListener },
-        undefined,
-        { ...initial, llm: { ...initial.llm, apiKey: configured ? "synthetic-key" : "" } },
-      );
-      try {
-        let command = 0;
-        const activated = await activatePlanCreation(
-          lifecycle.operations,
-          {
-            goal: FITNESS_GOAL,
-            week: {
-              mode: "fixed",
-              usableWeekdays: [2, 4, 6],
-              weeklyHoursLimit: 8,
-              longestWorkoutHours: 3,
-              baseline: "regular",
-              source: { kind: "athlete" },
-            },
-            limits: { rules: [] },
-            overrides: { start: "1998-09-02", ftp: { kind: "by-feel" } },
-          },
-          () => `creation-${++command}`,
-        );
-        const request = {
-          commandId: "text-preview",
-          planId: activated.planId,
-          expectedVersion: 1,
-          request: { kind: "text" as const, text: "Please shorten my longest sessions" },
-        };
-        const preview = await lifecycle.operations["plan_change.preview"](request);
-        expect(translationCalls).toHaveBeenCalledTimes(configured ? 1 : 0);
-        if (!configured) {
-          expect(preview).toMatchObject({
-            status: "checked",
-            pendingCheck: { state: "error" },
-          });
-          return;
-        }
-        expect(preview).toMatchObject({
-          status: "checked",
-          pendingCheck: {
-            state: "ready",
-            result: { outcome: "understood", value: { kind: "longest-workout", minutes: 30 } },
-          },
-        });
-        if (preview.status !== "checked" || preview.pendingCheck === null)
-          throw new Error("Expected a pending Plan Change check");
-        expect(translationCalls.mock.calls[0]?.[0]).toBe(request.request.text);
-        await expect(
-          lifecycle.operations["plan_change.preview"]({
-            commandId: "text-confirm",
-            planId: activated.planId,
-            expectedVersion: 1,
-            request: {
-              kind: "check-action",
-              checkId: preview.pendingCheck.checkId,
-              action: "confirm",
-            },
-          }),
-        ).resolves.toMatchObject({
-          status: "previewed",
-          change: { intent: { kind: "longest-workout", minutes: 30 } },
-        });
-        await lifecycle.operations.configureRuntime({
-          llm: { provider: "anthropic", clear_credential: true },
-        });
-        await expect(
-          lifecycle.operations["plan_change.preview"]({
-            ...request,
-            commandId: "text-after-credential-removal",
-          }),
-        ).resolves.toMatchObject({
-          status: "checked",
-          pendingCheck: { state: "error" },
-        });
-        expect(translationCalls).toHaveBeenCalledTimes(1);
-      } finally {
-        await lifecycle.close();
-      }
-    },
-  );
 
   it("uses the extracted engine FIFO per chat id while allowing different ids to overlap", async () => {
     const home = await freshHome();

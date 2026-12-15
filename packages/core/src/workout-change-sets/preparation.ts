@@ -44,9 +44,14 @@ function withRetainedChart(
       : replacesContent
         ? undefined
         : before.reviewStructure;
+  const requestedDurationSeconds =
+    next.reviewStructure === undefined && !replacesContent
+      ? before.requestedDurationSeconds
+      : next.requestedDurationSeconds;
   return {
     ...next,
     patch,
+    ...(requestedDurationSeconds === undefined ? {} : { requestedDurationSeconds }),
     ...(reviewStructure === undefined ? {} : { reviewStructure }),
   };
 }
@@ -60,6 +65,9 @@ function preparedChange(change: Change): PreparedChange {
         kind: "edit",
         eventId: change.reviewed.eventId,
         patch: change.patch,
+        ...(change.requestedDurationSeconds === undefined
+          ? {}
+          : { requestedDurationSeconds: change.requestedDurationSeconds }),
         ...(change.reviewStructure === undefined
           ? {}
           : { reviewStructure: change.reviewStructure }),
@@ -72,7 +80,7 @@ function preparedChange(change: Change): PreparedChange {
 export async function preparePending(input: {
   readonly preparation: Exclude<CheckedPreparation, { kind: "incomplete" }>;
   readonly previous: readonly Change[];
-  readonly client: CalendarClient;
+  readonly client: CalendarClient | null;
   readonly today: string;
 }): Promise<{ pending: Change[]; notice: Notice }> {
   function future(date: string): void {
@@ -98,6 +106,11 @@ export async function preparePending(input: {
       creationInput(change);
       return change;
     }
+    if (input.client === null)
+      throw new WorkoutChangeError(
+        "cannotVerify",
+        "A sent workout can be changed or deleted only while intervals.icu answers.",
+      );
     const event = await readEvent(input.client, item.eventId);
     eligible(event, input.today);
     const reviewed = snapshot(event);
@@ -108,6 +121,9 @@ export async function preparePending(input: {
       reviewed,
       desired: reviewed,
       patch: item.patch,
+      ...(item.requestedDurationSeconds === undefined
+        ? {}
+        : { requestedDurationSeconds: item.requestedDurationSeconds }),
       ...(item.reviewStructure === undefined ? {} : { reviewStructure: item.reviewStructure }),
     };
     change.desired = desired(change, reviewed);

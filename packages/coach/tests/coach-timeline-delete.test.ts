@@ -19,6 +19,7 @@ import {
   type CoachTimelineFixtureName,
   type CopiedFixtureHome,
 } from "./helpers/coach-timeline-homes.js";
+import { IDLE_CHAT } from "./helpers/idle-chat.js";
 
 const NOW = Date.parse("1998-06-05T12:00:00.000Z");
 const roots: string[] = [];
@@ -65,6 +66,7 @@ async function prepare(
   const planningTargets: PlanningRequestSourceCleanupTarget[] = [];
   const jsonl = createConversationStore(fixture.home, 0, { platform: fixture.seed.platform });
   const timeline = await openCoachTimeline({
+    chat: IDLE_CHAT,
     root: fixture.home,
     platform: fixture.seed.platform,
     store,
@@ -251,27 +253,24 @@ describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
     expect((await timeline.conversation.load()).messages).toEqual([]);
   });
 
-  it("refuses while a desktop turn holds the session lock", async () => {
-    const { timeline } = await prepare();
-    let release!: () => void;
-    const held = withSessionLock(
-      "desktop",
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
+  it("forgets a reply that could not be saved", async () => {
+    const { store, timeline } = await prepare();
+    await store.run(
+      "CREATE TRIGGER no_turns BEFORE INSERT ON coach_timeline_entry WHEN NEW.kind = 'turn' BEGIN SELECT RAISE(ABORT, 'disk full'); END",
     );
+    const turn = {
+      chatId: "desktop",
+      turnId: "turn-unsaved",
+      completedAt: "1998-06-05T11:59:00.000Z",
+      athleteText: "How far on Sunday?",
+      coachText: "Ride 40 km.",
+    };
+    await expect(timeline.conversation.appendTurnRecord("turn-completed", turn)).rejects.toThrow();
+    expect(timeline.conversation.unsavedReply("turn-unsaved")).toBe("Ride 40 km.");
 
-    const result = await timeline.operations.deleteConversationHistory({ scope: "everything" });
+    await timeline.operations.deleteConversationHistory({ scope: "everything" });
 
-    release();
-    await held;
-    expect(result).toEqual({ schemaVersion: 1, status: "busy" });
-    const page = await timeline.operations.getTimelinePage({
-      anchor: { kind: "latest" },
-      limit: 50,
-    });
-    expect(page.status === "page" ? page.items.length : -1).toBe(20);
+    expect(timeline.conversation.unsavedReply("turn-unsaved")).toBeNull();
   });
 
   it("keeps a message the athlete queues while Everything runs", async () => {
@@ -360,6 +359,7 @@ async function launchAfterFailedMove(
   let interrupting = faults.interruptErase === true;
   const jsonl = createConversationStore(fixture.home, 0, { platform: fixture.seed.platform });
   const timeline = await openCoachTimeline({
+    chat: IDLE_CHAT,
     root: fixture.home,
     platform: fixture.seed.platform,
     store: {

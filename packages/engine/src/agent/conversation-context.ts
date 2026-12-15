@@ -113,6 +113,9 @@ export function cutAllowedAfter(tail: readonly ContextEntry[]): boolean[] {
   const spans = new Map<string, { from: number; to: number; settled: boolean }>();
   tail.forEach((entry, index) => {
     const decision = entry.decision;
+    if (entry.kind === "turn") {
+      for (const [id, span] of spans) spans.set(id, { ...span, settled: true });
+    }
     if (decision === undefined) return;
     const span = spans.get(decision.id);
     if (span !== undefined) spans.set(decision.id, { ...span, to: index });

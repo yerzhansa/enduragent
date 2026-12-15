@@ -239,6 +239,26 @@ describe("usage events from coach calls", () => {
     ]);
   });
 
+  it("with the new Chat, the first Plan list counts no step of a creation it finds open", async () => {
+    const test = tapHarness();
+    const card = (step: string) => ({ creationId: "creation-d", step });
+    await test.call("plan.list", {}, { changes: [], creation: card("draft") });
+    await test.call(
+      "plan_creation.set",
+      { key: "goal", value: { kind: "focus", focus: "endurance", weeks: 12 } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call("plan.list", {}, { changes: [], creation: null });
+    await test.call(
+      "plan.list",
+      {},
+      { changes: [], creation: { creationId: "creation-e", step: "goal" } },
+    );
+    expect(test.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+    ]);
+  });
+
   it("counts the Goal step of a Plan creation the coach opens after the app has started", async () => {
     const test = tapHarness();
     await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: null });

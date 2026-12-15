@@ -10,6 +10,7 @@ import type { CoachDecisionStorePort } from "../host-ports.js";
 import { getTurnContext } from "./turn-context.js";
 
 export const COACH_DECISION_TOOL_NAME = "request_user_decision";
+const NO_CONSEQUENCE = "…";
 
 function recommendedFirst(
   options: readonly RequestUserDecisionInput["options"][number][],
@@ -83,6 +84,7 @@ export function decisionConsequence(
   answer: CoachDecisionAnswer,
 ): string {
   if (answer.kind === "custom") return answer.text;
+  if (answer.kind === "message") return NO_CONSEQUENCE;
   const optionId = answer.optionId;
   const option = decision.options.find((candidate) => candidate.id === optionId);
   if (option === undefined) throw new Error("Decision answer references an unknown option.");

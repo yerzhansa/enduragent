@@ -11,11 +11,14 @@ import {
 } from "@enduragent/core";
 import {
   ConversationCompactionScheduler,
-  isSessionLockHeld,
   withSessionLock,
   type ConversationSearchPort,
 } from "@enduragent/engine";
-import { createCoachTimelineRepository, type CoachTimelineStore } from "@enduragent/kernel/store";
+import {
+  createCoachTimelineRepository,
+  type CoachTimelineRepository,
+  type CoachTimelineStore,
+} from "@enduragent/kernel/store";
 import type { createPlanningRequestSourceCleanup } from "../planning-request-source-cleanup.js";
 import { createCoachCards, type CoachCards } from "./cards.js";
 import { routeConversationStore } from "./conversation-router.js";
@@ -23,6 +26,7 @@ import {
   deleteConversationHistory,
   finishUnfinishedErasure,
   unfinishedErasure,
+  type ChatHistoryGuard,
   type DeleteHistoryDependencies,
 } from "./delete-history.js";
 import {
@@ -34,7 +38,10 @@ import {
 import { chatQueuePath } from "./legacy-files.js";
 import { localDayFormatter } from "./model-lines.js";
 import { TIMELINE_CHAT_ID } from "./records.js";
-import { SqliteConversationStore } from "./sqlite-conversation-store.js";
+import {
+  SqliteConversationStore,
+  type SqliteConversationStoreOptions,
+} from "./sqlite-conversation-store.js";
 import { readTimelinePage } from "./timeline-page.js";
 import { createTimelineSearch } from "./timeline-search.js";
 
@@ -42,6 +49,8 @@ export interface CoachTimelineWiringInput {
   readonly withChatStore: <T>(work: (store: ConversationStorePort) => Promise<T>) => Promise<T>;
   readonly planningCleanup: () => ReturnType<typeof createPlanningRequestSourceCleanup> | undefined;
   readonly onMigrated?: () => void;
+  readonly changed?: SqliteConversationStoreOptions["changed"];
+  readonly chat: ChatHistoryGuard;
   readonly attachmentCleanup: (
     conversationId: string,
     attachmentIds: readonly string[],
@@ -57,6 +66,7 @@ export interface CoachTimelineWiringInput {
 }
 
 export interface CoachTimelineWiring {
+  readonly repository: CoachTimelineRepository;
   readonly conversation: SqliteConversationStore;
   readonly cards: CoachCards;
   readonly compaction: ConversationCompactionScheduler;
@@ -153,13 +163,9 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
     compaction,
+    changed: input.changed,
   });
-  const search = createTimelineSearch({
-    store: input.store,
-    timeline: repository,
-    timezone: input.timezone,
-    now: input.now,
-  });
+  const search = createTimelineSearch({ store: input.store, timeline: repository });
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
   const coachCards = createCoachCards({ ...input, conversation });
   const cardWrites = createWriteHold();
@@ -171,6 +177,9 @@ export async function openCoachTimeline(
   const cards: CoachCards = {
     has: (cardId) => cardWrites.write(() => coachCards.has(cardId), true),
     openCard: (idPrefix) => cardWrites.write(() => coachCards.openCard(idPrefix), null),
+    find: (cardId) => cardWrites.write(() => coachCards.find(cardId), null),
+    postAfterTurn: (turnId, cardId, card) =>
+      writeOnceMoved(() => coachCards.postAfterTurn(turnId, cardId, card), null),
     post: (cardId, card) => writeOnceMoved(() => coachCards.post(cardId, card), undefined),
     resolve: (cardId, resolution) =>
       writeOnceMoved(() => coachCards.resolve(cardId, resolution), undefined),
@@ -214,7 +223,9 @@ export async function openCoachTimeline(
       eraseRetry = undefined;
     });
   };
+  const { chat } = input;
   const erasure: DeleteHistoryDependencies = {
+    chat,
     root: input.root,
     platform,
     repository,
@@ -222,12 +233,10 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
     migrationState,
-    turnRunning: () => isSessionLockHeld(TIMELINE_CHAT_ID),
-    queuedMessages: () =>
-      input.withChatStore(async (store) => store.getChatQueue(TIMELINE_CHAT_ID).items.length),
     removeChatQueueIfEmpty: () =>
       input.withChatStore(async (store) => {
-        if (store.getChatQueue(TIMELINE_CHAT_ID).items.length > 0) return;
+        const { items, accepted } = store.readChatQueue(TIMELINE_CHAT_ID);
+        if (items.length > 0 || accepted !== undefined) return;
         rmSync(chatQueuePath(input.root), { force: true });
       }),
     withLock: lockPausingWriters,
@@ -237,7 +246,10 @@ export async function openCoachTimeline(
       await cleanup(TIMELINE_CHAT_ID, target);
     },
     cleanupAttachments: (attachmentIds) => input.attachmentCleanup(TIMELINE_CHAT_ID, attachmentIds),
-    afterErase: () => conversation.refresh(),
+    afterErase: () => {
+      conversation.dropUnsavedReply();
+      return conversation.refresh();
+    },
   };
   const runImport = async () => {
     const state = await lockPausingWriters(async () => {
@@ -287,6 +299,7 @@ export async function openCoachTimeline(
     return result;
   };
   return {
+    repository,
     conversation,
     cards,
     compaction,
@@ -309,13 +322,16 @@ export async function openCoachTimeline(
       getConversationHistory: async () => ({
         schemaVersion: 1,
         ...(await repository.readHistorySummary()),
+        ...(chat === undefined
+          ? {}
+          : {
+              refusal: chat.refusal() ?? ((await chat.workoutSending()) ? "workout-sending" : null),
+            }),
       }),
       deleteConversationHistory: deleteThenFinishMove,
       getConversationMigration: async () => migrationResult(await migrationState()),
       retryConversationMigration: async () => migrationResult(await runImport()),
       answerCoachCard: (request) => cards.answer(request),
-      searchTimeline: search.searchTimeline,
-      listTimelineDays: search.listTimelineDays,
     },
     conversationSearch: search.conversationSearch,
   };

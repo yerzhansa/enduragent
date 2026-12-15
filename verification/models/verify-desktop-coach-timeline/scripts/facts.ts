@@ -145,11 +145,12 @@ const afterLock = (s: Source): string => {
 
 const resumeWritersReleasesBoth = (s: Source): boolean => {
   const resume = s.code(s.statement(WIRING, RESUME_WRITERS));
-  return /compaction\.turnEnded\s*\(\s*\)/.test(resume) && /cardWrites\.release\s*\(\s*\)/.test(resume);
+  return (
+    /compaction\.turnEnded\s*\(\s*\)/.test(resume) && /cardWrites\.release\s*\(\s*\)/.test(resume)
+  );
 };
 
-const flushThrough = (s: Source): string =>
-  s.code(s.block(JOB, "async function flushThrough("));
+const flushThrough = (s: Source): string => s.code(s.block(JOB, "async function flushThrough("));
 
 const flushCatch = (s: Source): string => {
   const fn = flushThrough(s);
@@ -174,65 +175,224 @@ const beforeWriteReachesTools = (s: Source): boolean => {
     /\bbeforeWrite\s*(,|\}|:\s*beforeWrite\b)/.test(forwarded) &&
     /runMemoryFlush\s*\(\s*\{[^}]*\.\.\.options/.test(options) &&
     /=>\s*params\.beforeWrite\?\.\(\s*\)/.test(passedOn) &&
-    /memory_write\s*:[\s\S]*\bbeforeWrite\s*,[\s\S]*ledger_append\s*:[\s\S]*\bbeforeWrite\s*,/.test(tools) &&
+    /memory_write\s*:[\s\S]*\bbeforeWrite\s*,[\s\S]*ledger_append\s*:[\s\S]*\bbeforeWrite\s*,/.test(
+      tools,
+    ) &&
     /await\s+beforeWrite\s*\(\s*\)\s*;\s*memory\.writeSection\s*\(/.test(sectionTool) &&
-    /await\s+beforeAppend\?\.\s*\(\s*\)\s*;\s*const\s+recorded\s*=\s*memory\.appendEvent\s*\(/.test(ledgerTool)
+    /await\s+beforeAppend\?\.\s*\(\s*\)\s*;\s*const\s+recorded\s*=\s*memory\.appendEvent\s*\(/.test(
+      ledgerTool,
+    )
   );
 };
 
 export const COVERED: readonly Covered[] = [
-  { file: WIRING, kind: "block", needle: "function createWriteHold() {", models: "timeline-writers" },
+  {
+    file: WIRING,
+    kind: "block",
+    needle: "function createWriteHold() {",
+    models: "timeline-writers",
+  },
   { file: WIRING, kind: "statement", needle: WRITE_ONCE_MOVED, models: "timeline-writers" },
-  { file: WIRING, kind: "block", needle: "const cards: CoachCards = {", models: "timeline-writers" },
+  {
+    file: WIRING,
+    kind: "block",
+    needle: "const cards: CoachCards = {",
+    models: "timeline-writers",
+  },
   { file: WIRING, kind: "statement", needle: RESUME_WRITERS, models: "timeline-writers" },
   { file: WIRING, kind: "statement", needle: LOCK_PAUSING, models: "timeline-writers" },
-  { file: WIRING, kind: "block", needle: "const runImport = async () => {", models: "timeline-writers" },
+  {
+    file: WIRING,
+    kind: "block",
+    needle: "const runImport = async () => {",
+    models: "timeline-writers",
+  },
   { file: WIRING, kind: "block", needle: "async start() {", models: "timeline-writers" },
-  { file: WIRING, kind: "block", needle: "async function stop(): Promise<void> {", models: "flush-watermark" },
+  {
+    file: WIRING,
+    kind: "block",
+    needle: "async function stop(): Promise<void> {",
+    models: "flush-watermark",
+  },
   { file: DELETE, kind: "block", needle: CUT, models: "timeline-writers" },
-  { file: DELETE, kind: "block", needle: "async function completeErasure(", models: "timeline-writers" },
-  { file: DELETE, kind: "block", needle: "export async function deleteConversationHistory(", models: "timeline-writers" },
-  { file: DELETE, kind: "block", needle: "async function unfinishedErasure(", models: "timeline-writers" },
-  { file: DELETE, kind: "block", needle: "export async function finishUnfinishedErasure(", models: "timeline-writers" },
-  { file: IMPORTER, kind: "block", needle: "export async function importCoachTimeline(", models: "timeline-writers, flush-watermark" },
-  { file: IMPORT_PLAN, kind: "statement", needle: "const flushedThroughIndex =", models: "flush-watermark" },
-  { file: CARDS, kind: "block", needle: "async resolve(cardId, resolution) {", models: "timeline-writers" },
+  {
+    file: DELETE,
+    kind: "block",
+    needle: "async function completeErasure(",
+    models: "timeline-writers",
+  },
+  {
+    file: DELETE,
+    kind: "block",
+    needle: "export async function deleteConversationHistory(",
+    models: "timeline-writers",
+  },
+  {
+    file: DELETE,
+    kind: "block",
+    needle: "async function unfinishedErasure(",
+    models: "timeline-writers",
+  },
+  {
+    file: DELETE,
+    kind: "block",
+    needle: "export async function finishUnfinishedErasure(",
+    models: "timeline-writers",
+  },
+  {
+    file: IMPORTER,
+    kind: "block",
+    needle: "export async function importCoachTimeline(",
+    models: "timeline-writers, flush-watermark",
+  },
+  {
+    file: IMPORT_PLAN,
+    kind: "statement",
+    needle: "const flushedThroughIndex =",
+    models: "flush-watermark",
+  },
+  {
+    file: CARDS,
+    kind: "block",
+    needle: "async resolve(cardId, resolution) {",
+    models: "timeline-writers",
+  },
   { file: CARDS, kind: "block", needle: "async answer(request) {", models: "timeline-writers" },
   { file: STORE, kind: "block", needle: "private async insert(", models: "timeline-writers" },
   { file: REPOSITORY, kind: "block", needle: "async recordErasure(", models: "timeline-writers" },
   { file: REPOSITORY, kind: "block", needle: ERASE, models: "timeline-writers, flush-watermark" },
-  { file: REPOSITORY, kind: "block", needle: "async advanceFlushWatermark(", models: "flush-watermark" },
+  {
+    file: REPOSITORY,
+    kind: "block",
+    needle: "async advanceFlushWatermark(",
+    models: "flush-watermark",
+  },
   { file: SQLITE, kind: "block", needle: "async transaction(fn) {", models: "timeline-writers" },
-  { file: SCHEDULER, kind: "block", needle: "turnStarted(): void {", models: "timeline-writers, flush-watermark" },
-  { file: SCHEDULER, kind: "block", needle: "private fire(): void {", models: "timeline-writers, flush-watermark" },
-  { file: SCHEDULER, kind: "block", needle: "settled(): Promise<void> {", models: "timeline-writers" },
+  {
+    file: SCHEDULER,
+    kind: "block",
+    needle: "turnStarted(): void {",
+    models: "timeline-writers, flush-watermark",
+  },
+  {
+    file: SCHEDULER,
+    kind: "block",
+    needle: "private fire(): void {",
+    models: "timeline-writers, flush-watermark",
+  },
+  {
+    file: SCHEDULER,
+    kind: "block",
+    needle: "settled(): Promise<void> {",
+    models: "timeline-writers",
+  },
   { file: JOB, kind: "block", needle: "async function flushThrough(", models: "flush-watermark" },
-  { file: JOB, kind: "block", needle: "export async function runCompactionJob(", models: "flush-watermark" },
-  { file: MEMORY_FLUSH, kind: "block", needle: "function createFlushMemoryWriteTool(", models: "flush-watermark" },
+  {
+    file: JOB,
+    kind: "block",
+    needle: "export async function runCompactionJob(",
+    models: "flush-watermark",
+  },
+  {
+    file: MEMORY_FLUSH,
+    kind: "block",
+    needle: "function createFlushMemoryWriteTool(",
+    models: "flush-watermark",
+  },
   { file: MEMORY_FLUSH, kind: "statement", needle: FLUSH_BEFORE_WRITE, models: "flush-watermark" },
   { file: CONTEXT_PORT, kind: "block", needle: "async read(options) {", models: "flush-watermark" },
   { file: REPOSITORY, kind: "block", needle: LEGACY_FLUSHED, models: "flush-watermark" },
-  { file: CONTEXT_PORT, kind: "block", needle: "async readFlushWindow(afterSeq, throughSeq) {", models: "flush-watermark" },
-  { file: ROUTER, kind: "statement", needle: "loadUnflushedResetArchive: (chatId) =>", models: "flush-watermark" },
+  {
+    file: CONTEXT_PORT,
+    kind: "block",
+    needle: "async readFlushWindow(afterSeq, throughSeq) {",
+    models: "flush-watermark",
+  },
+  {
+    file: ROUTER,
+    kind: "statement",
+    needle: "loadUnflushedResetArchive: (chatId) =>",
+    models: "flush-watermark",
+  },
   { file: AGENT, kind: "statement", needle: "let flushHandled =", models: "flush-watermark" },
-  { file: FLUSHER, kind: "block", needle: "export class ChatMemoryFlusher", models: "flush-watermark" },
+  {
+    file: FLUSHER,
+    kind: "block",
+    needle: "export class ChatMemoryFlusher",
+    models: "flush-watermark",
+  },
   { file: COMPOSITION, kind: "statement", needle: "onMigrated: () =>", models: "timeline-writers" },
-  { file: COMPOSITION, kind: "statement", needle: "await timeline.start()", models: "timeline-writers" },
+  {
+    file: COMPOSITION,
+    kind: "statement",
+    needle: "await timeline.start()",
+    models: "timeline-writers",
+  },
   { file: PROACTIVE, kind: "block", needle: "start() {", models: "timeline-writers" },
   { file: WIRING, kind: "block", needle: "function isMigrated(", models: "timeline-writers" },
-  { file: IMPORTER, kind: "block", needle: "export function migrationStateOf(", models: "timeline-writers" },
-  { file: IMPORTER, kind: "block", needle: "async function writePlan(", models: "timeline-writers, flush-watermark" },
-  { file: REPOSITORY, kind: "block", needle: "async readPendingErasure() {", models: "timeline-writers" },
-  { file: SESSION_LOCK, kind: "block", needle: "export async function withSessionLock<T>(", models: "timeline-writers" },
-  { file: SESSION_LOCK, kind: "block", needle: "export function isSessionLockHeld(", models: "timeline-writers" },
-  { file: PLAN_CALENDAR, kind: "statement", needle: "createRideDebriefs({", models: "timeline-writers" },
+  {
+    file: IMPORTER,
+    kind: "block",
+    needle: "export function migrationStateOf(",
+    models: "timeline-writers",
+  },
+  {
+    file: IMPORTER,
+    kind: "block",
+    needle: "async function writePlan(",
+    models: "timeline-writers, flush-watermark",
+  },
+  {
+    file: REPOSITORY,
+    kind: "block",
+    needle: "async readPendingErasure() {",
+    models: "timeline-writers",
+  },
+  {
+    file: SESSION_LOCK,
+    kind: "block",
+    needle: "export async function withSessionLock<T>(",
+    models: "timeline-writers",
+  },
+  {
+    file: SESSION_LOCK,
+    kind: "block",
+    needle: "export function isSessionLockHeld(",
+    models: "timeline-writers",
+  },
+  {
+    file: PLAN_CALENDAR,
+    kind: "statement",
+    needle: "createRideDebriefs({",
+    models: "timeline-writers",
+  },
   { file: MEMORY_FLUSH, kind: "block", needle: "const flushTools = {", models: "flush-watermark" },
-  { file: CONTINUOUS, kind: "statement", needle: "flush: async (messages, options) =>", models: "flush-watermark" },
+  {
+    file: CONTINUOUS,
+    kind: "statement",
+    needle: "flush: async (messages, options) =>",
+    models: "flush-watermark",
+  },
   { file: JOB, kind: "block", needle: "async function chargedFlush(", models: "flush-watermark" },
-  { file: MEMORY_TOOLS, kind: "block", needle: "export function createLedgerAppendTool(", models: "flush-watermark" },
+  {
+    file: MEMORY_TOOLS,
+    kind: "block",
+    needle: "export function createLedgerAppendTool(",
+    models: "flush-watermark",
+  },
   { file: PROACTIVE, kind: "statement", needle: "const queue = (", models: "timeline-writers" },
-  { file: SYNC_PROBLEM, kind: "block", needle: "export function createSyncProblems(", models: "timeline-writers" },
-  { file: RIDE_DEBRIEF, kind: "block", needle: "export function createRideDebriefs(", models: "timeline-writers" },
+  {
+    file: SYNC_PROBLEM,
+    kind: "block",
+    needle: "export function createSyncProblems(",
+    models: "timeline-writers",
+  },
+  {
+    file: RIDE_DEBRIEF,
+    kind: "block",
+    needle: "export function createRideDebriefs(",
+    models: "timeline-writers",
+  },
   { file: REVIEW, kind: "call", needle: ".verdictKept?.(", models: "timeline-writers" },
 ];
 
@@ -290,7 +450,9 @@ export const MODELS: readonly ModelSpec[] = [
           const lock = fn.indexOf("lockPausingWriters(");
           const finish = fn.search(/await\s+finishUnfinishedErasure\s*\(\s*erasure\s*\)\s*;/);
           const move = fn.indexOf("importCoachTimeline(");
-          return lock !== -1 && finish > lock && move > finish && !/\bcatch\b/.test(fn.slice(lock, move));
+          return (
+            lock !== -1 && finish > lock && move > finish && !/\bcatch\b/.test(fn.slice(lock, move))
+          );
         },
       },
       {
@@ -300,7 +462,9 @@ export const MODELS: readonly ModelSpec[] = [
           const fn = s.code(s.block(DELETE, "async function unfinishedErasure("));
           return (
             /readPendingErasure\s*\(/.test(fn) &&
-            /listLegacyDesktopFiles\s*\([^)]*\)\.all\.length\s*===\s*0\s*\)\s*return\s+undefined/.test(fn) &&
+            /listLegacyDesktopFiles\s*\([^)]*\)\.all\.length\s*===\s*0\s*\)\s*return\s+undefined/.test(
+              fn,
+            ) &&
             /return\s+deps\.repository\.readLatestErasure\s*\(/.test(fn)
           );
         },
@@ -312,7 +476,9 @@ export const MODELS: readonly ModelSpec[] = [
           const hold = s.code(s.block(WIRING, "function createWriteHold() {"));
           return (
             /cardWrites\.hold\s*\(\s*\)/.test(lockPausing(s)) &&
-            /while\s*\(\s*holds\s*>\s*0\s*&&\s*!closed\s*\)\s*await\s+resumed\s*;\s*if\s*\(\s*holds\s*>\s*0\s*\)\s*return\s+refused/.test(hold)
+            /while\s*\(\s*holds\s*>\s*0\s*&&\s*!closed\s*\)\s*await\s+resumed\s*;\s*if\s*\(\s*holds\s*>\s*0\s*\)\s*return\s+refused/.test(
+              hold,
+            )
           );
         },
       },
@@ -322,8 +488,9 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const hold = s.code(s.block(WIRING, "function createWriteHold() {"));
           return (
-            /await\s+Promise\.all\s*\(\s*\[[^\]]*cardWrites\.settled\s*\(\s*\)/.test(insideSessionLock(s)) &&
-            /writing\.add\s*\(\s*pending\s*\)/.test(hold)
+            /await\s+Promise\.all\s*\(\s*\[[^\]]*cardWrites\.settled\s*\(\s*\)/.test(
+              insideSessionLock(s),
+            ) && /writing\.add\s*\(\s*pending\s*\)/.test(hold)
           );
         },
       },
@@ -344,7 +511,9 @@ export const MODELS: readonly ModelSpec[] = [
         name: "PauseWaitsForRunningCompaction",
         says: "wiring.ts lockPausingWriters awaits compaction.settled() inside the session lock before its work",
         read: (s) =>
-          /await\s+Promise\.all\s*\(\s*\[[^\]]*compaction\.settled\s*\(\s*\)/.test(insideSessionLock(s)),
+          /await\s+Promise\.all\s*\(\s*\[[^\]]*compaction\.settled\s*\(\s*\)/.test(
+            insideSessionLock(s),
+          ),
       },
       {
         name: "ResolveNeedsPostedCard",
@@ -353,8 +522,9 @@ export const MODELS: readonly ModelSpec[] = [
           const resolve = s.code(s.block(CARDS, "async resolve(cardId, resolution) {"));
           const answer = s.code(s.block(CARDS, "async answer(request) {"));
           return (
-            /if\s*\(\s*\(\s*await\s+conversation\.readCardEntry\s*\(\s*cardId\s*\)\s*\)\s*===\s*undefined\s*\)\s*return/.test(resolve) &&
-            /if\s*\(\s*entry\s*===\s*undefined\s*\)\s*return\s+UNKNOWN_CARD/.test(answer)
+            /const\s+entry\s*=\s*await\s+conversation\.readCardEntry\s*\(\s*cardId\s*\)\s*;\s*if\s*\(\s*entry\s*===\s*undefined\b[^\n]*\)\s*return\s*;/.test(
+              resolve,
+            ) && /if\s*\(\s*entry\s*===\s*undefined\s*\)\s*return\s+UNKNOWN_CARD/.test(answer)
           );
         },
       },
@@ -364,11 +534,17 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const fn = s.code(s.block(REPOSITORY, ERASE));
           return (
-            /const\s+range\s*=\s*"entry\.seq\s*<=\s*\?\s+AND\s+entry\.occurred_at_ms\s*<\s*\?"/.test(fn) &&
+            /const\s+range\s*=\s*"entry\.seq\s*<=\s*\?\s+AND\s+entry\.occurred_at_ms\s*<\s*\?"/.test(
+              fn,
+            ) &&
             /const\s+bounds\s*=\s*\[\s*erasure\.throughSeq\s*,\s*erasure\.beforeMs\s*\]/.test(fn) &&
-            /store\.run\s*\(\s*`DELETE FROM coach_timeline_entry AS entry WHERE \$\{range\}`\s*,\s*bounds\s*\)/.test(fn) &&
+            /store\.run\s*\(\s*`DELETE FROM coach_timeline_entry AS entry WHERE \$\{range\}`\s*,\s*bounds\s*\)/.test(
+              fn,
+            ) &&
             /const\s+overlapping\s*=\s*`[^`]*WHERE \$\{range\} AND/.test(fn) &&
-            /store\.run\s*\(\s*`DELETE FROM coach_context_episode WHERE \$\{overlapping\}`\s*,\s*bounds\s*\)/.test(fn) &&
+            /store\.run\s*\(\s*`DELETE FROM coach_context_episode WHERE \$\{overlapping\}`\s*,\s*bounds\s*\)/.test(
+              fn,
+            ) &&
             (fn.match(/DELETE FROM/g) ?? []).length === 2
           );
         },
@@ -381,8 +557,12 @@ export const MODELS: readonly ModelSpec[] = [
           const release = afterLock(s);
           return (
             release !== "" &&
-            /finally\s*\{\s*erasing\s*=\s*await\s+unfinishedErasure\s*\(\s*erasure\s*\)/.test(lock.slice(0, lock.length - release.length)) &&
-            /\.finally\s*\(\s*\(\)\s*=>\s*\{\s*if\s*\(\s*erasing\s*\)\s*\{[^}]*\breturn\s*;\s*\}\s*resumeWriters\s*\(/.test(release) &&
+            /finally\s*\{\s*erasing\s*=\s*await\s+unfinishedErasure\s*\(\s*erasure\s*\)/.test(
+              lock.slice(0, lock.length - release.length),
+            ) &&
+            /\.finally\s*\(\s*\(\)\s*=>\s*\{\s*if\s*\(\s*erasing\s*\)\s*\{[^}]*\breturn\s*;\s*\}\s*resumeWriters\s*\(/.test(
+              release,
+            ) &&
             !/cardWrites\.release\s*\(|compaction\.turnEnded\s*\(/.test(release) &&
             resumeWritersReleasesBoth(s)
           );
@@ -390,15 +570,19 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "EraseKeepsCardsWithReceipts",
-        says: "delete-history.ts cutBeforeSplitPairs moves an older-than cut-off back to the card of any card-resolved receipt it keeps",
+        says: "delete-history.ts eraseHistory cuts through cutBeforeSplitPairs, which moves an older-than cut-off back to the card of any card-resolved receipt it keeps",
         read: (s) => {
           const cut = s.code(s.block(DELETE, CUT));
-          const remove = s.code(s.block(DELETE, "export async function deleteConversationHistory("));
+          const erase = s.code(s.block(DELETE, "async function eraseHistory("));
+          const remove = s.code(
+            s.block(DELETE, "export async function deleteConversationHistory("),
+          );
           return (
             /readEntriesFrom\s*\(\s*1\s*,\s*\[\s*"card-resolved"\s*\]\s*\)/.test(cut) &&
             /kept\s*\(\s*receipts\s*\)\.map\s*\(\s*cardIdOf\s*\)/.test(cut) &&
             /cut\s*=\s*Math\.min\s*\(/.test(cut) &&
-            /beforeMs\s*:\s*await\s+cutBeforeSplitPairs\s*\(/.test(remove)
+            /const\s+beforeMs\s*=\s*await\s+cutBeforeSplitPairs\s*\(/.test(erase) &&
+            /eraseHistory\s*\(\s*deps\s*,\s*scope\s*\)/.test(remove)
           );
         },
       },
@@ -417,18 +601,27 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.CardPostWaitsForMove,
             fixedWith: { CardPostWaitsForMove: true },
-            because: "cards.post no longer waits for a finished move, and the plan-calendar RPCs post ride debriefs right after a failed move.",
+            because:
+              "cards.post no longer waits for a finished move, and the plan-calendar RPCs post ride debriefs right after a failed move.",
           },
           {
-            when: (f) => !f.CardResolveWaitsForMove && !f.CardSourcesStartAfterMove && !f.ResolveNeedsPostedCard,
+            when: (f) =>
+              !f.CardResolveWaitsForMove &&
+              !f.CardSourcesStartAfterMove &&
+              !f.ResolveNeedsPostedCard,
             fixedWith: { CardResolveWaitsForMove: true },
-            because: "cards.resolve no longer waits for a finished move, card sources start before it, and resolve no longer needs a posted card.",
+            because:
+              "cards.resolve no longer waits for a finished move, card sources start before it, and resolve no longer needs a posted card.",
           },
         ],
         breakWith: [
           { CardAnswerWaitsForMove: false },
           { CardPostWaitsForMove: false },
-          { CardResolveWaitsForMove: false, CardSourcesStartAfterMove: false, ResolveNeedsPostedCard: false },
+          {
+            CardResolveWaitsForMove: false,
+            CardSourcesStartAfterMove: false,
+            ResolveNeedsPostedCard: false,
+          },
         ],
         witness: "WitnessCardRefusedBeforeMove",
       },
@@ -454,12 +647,14 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.ImportFinishesErasureFirst,
             fixedWith: { ImportFinishesErasureFirst: true },
-            because: "runImport no longer finishes an unfinished erasure before importCoachTimeline, or goes on to import after that finish throws.",
+            because:
+              "runImport no longer finishes an unfinished erasure before importCoachTimeline, or goes on to import after that finish throws.",
           },
           {
             when: (f) => !f.LeftoverLegacyFilesMeanUnfinishedErasure,
             fixedWith: { LeftoverLegacyFilesMeanUnfinishedErasure: true },
-            because: "unfinishedErasure no longer treats leftover legacy files as an unfinished erasure.",
+            because:
+              "unfinishedErasure no longer treats leftover legacy files as an unfinished erasure.",
           },
         ],
         breakWith: [
@@ -482,7 +677,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.PauseHoldsCardWrites || !f.PauseWaitsForRunningCardWrites,
             fixedWith: { PauseHoldsCardWrites: true, PauseWaitsForRunningCardWrites: true },
-            because: "lockPausingWriters no longer holds new card writes or waits for running ones.",
+            because:
+              "lockPausingWriters no longer holds new card writes or waits for running ones.",
           },
         ],
         breakWith: [
@@ -510,9 +706,17 @@ export const MODELS: readonly ModelSpec[] = [
               "a failed Delete everything releases card writes, so a resolve writes a receipt past through_seq and a restart erases the card but keeps the receipt (TL-1).",
           },
           {
-            when: (f) => !f.ResolveNeedsPostedCard || !f.PauseHoldsCardWrites || !f.PauseWaitsForRunningCardWrites,
-            fixedWith: { ResolveNeedsPostedCard: true, PauseHoldsCardWrites: true, PauseWaitsForRunningCardWrites: true },
-            because: "resolve no longer needs a posted card, or Delete history no longer pauses card writes.",
+            when: (f) =>
+              !f.ResolveNeedsPostedCard ||
+              !f.PauseHoldsCardWrites ||
+              !f.PauseWaitsForRunningCardWrites,
+            fixedWith: {
+              ResolveNeedsPostedCard: true,
+              PauseHoldsCardWrites: true,
+              PauseWaitsForRunningCardWrites: true,
+            },
+            because:
+              "resolve no longer needs a posted card, or Delete history no longer pauses card writes.",
           },
         ],
         breakWith: [
@@ -570,26 +774,32 @@ export const MODELS: readonly ModelSpec[] = [
       StartupMoveBegins: "start() calls runImport, which pauses card writes and compaction",
       TryAgain: "The athlete taps Try again after a failed move (retryConversationMigration)",
       ImportTakesLock: "runImport takes the session lock",
-      ImportWritersSettled: "runImport waits for running card writes and compaction, then checks for an unfinished erasure",
+      ImportWritersSettled:
+        "runImport waits for running card writes and compaction, then checks for an unfinished erasure",
       ImportErasesFiles: "finishUnfinishedErasure runs the cleanups and deletes the legacy files",
       ImportCommitsErase: "finishUnfinishedErasure commits repository.erase",
       ImportEraseThrows: "A cleanup or file removal in finishUnfinishedErasure throws",
       ImportMoves: "importCoachTimeline commits the move (done, failed, or nothing to move)",
-      ImportReleases: "runImport releases the pause; onMigrated starts card sources when the move is done",
-      DeleteRequested: "The athlete confirms Delete history; lockPausingWriters pauses card writes and compaction",
+      ImportReleases:
+        "runImport releases the pause; onMigrated starts card sources when the move is done",
+      DeleteRequested:
+        "The athlete confirms Delete history; lockPausingWriters pauses card writes and compaction",
       DeleteTakesLock: "Delete history takes the session lock",
-      DeleteRecordsErasure: "Delete history waits for running writers, then records the erasure row (through_seq)",
+      DeleteRecordsErasure:
+        "Delete history waits for running writers, then records the erasure row (through_seq)",
       DeleteErasesFiles: "completeErasure runs the cleanups and deletes the legacy files",
       DeleteEraseThrows: "A cleanup, rmSync or the chat queue removal throws; the RPC rejects",
       DeleteCommitsErase: "repository.erase commits and the pause ends",
       TurnStarts: "The athlete sends a message; the turn aborts compaction",
       TurnTakesLock: "The turn takes the session lock",
       TurnCommits: "The turn commits its entry (the first entry also writes coach_context_state)",
-      CardWriteAsked: "A card source posts or resolves a card, or the athlete answers one (Ride as planned, Not now)",
+      CardWriteAsked:
+        "A card source posts or resolves a card, or the athlete answers one (Ride as planned, Not now)",
       CardWriteEnters: "The card write passes the write hold",
       CardChecksMove: "writeOnceMoved checks that the move is done",
       CardChecksPosted: "resolve or answer checks that the card entry exists",
-      CardInserts: "The card or receipt entry commits (the first entry also writes coach_context_state)",
+      CardInserts:
+        "The card or receipt entry commits (the first entry also writes coach_context_state)",
       CompactionFires: "A compaction job starts",
       CompactionFlushes: "The job's memory flush writes",
       CompactionCommits: "The job commits its episode",
@@ -605,8 +815,12 @@ export const MODELS: readonly ModelSpec[] = [
         name: "FailedFlushAfterWriteAdvancesWatermark",
         says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything; memory_write and ledger_append set wrote before they write, through the beforeWrite that chargedFlush, continuous-conversation and runMemoryFlush pass on",
         read: (s) =>
-          /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)) &&
-          /chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{\s*wrote\s*=\s*true\s*;/.test(flushTry(s)) &&
+          /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(
+            flushCatch(s),
+          ) &&
+          /chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{\s*wrote\s*=\s*true\s*;/.test(
+            flushTry(s),
+          ) &&
           beforeWriteReachesTools(s),
       },
       {
@@ -615,7 +829,9 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const handler = flushCatch(s);
           const advances = (handler.match(/advanceFlushWatermark\s*\(/g) ?? []).length;
-          const guarded = (handler.match(/if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(/g) ?? []).length;
+          const guarded = (
+            handler.match(/if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(/g) ?? []
+          ).length;
           return advances === guarded;
         },
       },
@@ -635,7 +851,9 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const job = s.code(s.block(JOB, "export async function runCompactionJob("));
           return (
-            /flushThrough\s*\(\s*input\s*,\s*snapshot\.flushedThroughSeq\s*,\s*range\.lastSeq\s*\)/.test(job) &&
+            /flushThrough\s*\(\s*input\s*,\s*snapshot\.flushedThroughSeq\s*,\s*range\.lastSeq\s*\)/.test(
+              job,
+            ) &&
             /port\.readFlushWindow\s*\(\s*flushedThroughSeq\s*,\s*cut\s*\)/.test(flushThrough(s))
           );
         },
@@ -644,10 +862,16 @@ export const MODELS: readonly ModelSpec[] = [
         name: "FlushWindowSkipsLegacyFlushed",
         says: "context-port.ts readFlushWindow drops migrated entries up to the seq that repository.readLegacyFlushedThroughSeq returns",
         read: (s) => {
-          const window = s.code(s.block(CONTEXT_PORT, "async readFlushWindow(afterSeq, throughSeq) {"));
+          const window = s.code(
+            s.block(CONTEXT_PORT, "async readFlushWindow(afterSeq, throughSeq) {"),
+          );
           return (
-            /const\s+flushedByLegacyChat\s*=\s*await\s+repository\.readLegacyFlushedThroughSeq\s*\(\s*\)/.test(window) &&
-            /entry\.source\s*!==\s*"migrated"\s*\|\|\s*entry\.seq\s*>\s*flushedByLegacyChat/.test(window)
+            /const\s+flushedByLegacyChat\s*=\s*await\s+repository\.readLegacyFlushedThroughSeq\s*\(\s*\)/.test(
+              window,
+            ) &&
+            /entry\.source\s*!==\s*"migrated"\s*\|\|\s*entry\.seq\s*>\s*flushedByLegacyChat/.test(
+              window,
+            )
           );
         },
       },
@@ -655,7 +879,9 @@ export const MODELS: readonly ModelSpec[] = [
         name: "DesktopTurnsSkipInRamFlusher",
         says: "coach-agent.ts starts flushHandled = conversation !== undefined, so a desktop turn never runs the in-RAM ChatMemoryFlusher",
         read: (s) =>
-          /let\s+flushHandled\s*=\s*conversation\s*!==\s*undefined/.test(s.code(s.statement(AGENT, "let flushHandled ="))),
+          /let\s+flushHandled\s*=\s*conversation\s*!==\s*undefined/.test(
+            s.code(s.statement(AGENT, "let flushHandled =")),
+          ),
       },
       {
         name: "WatermarkMovesAtFirstWrite",
@@ -665,7 +891,9 @@ export const MODELS: readonly ModelSpec[] = [
           const at = body.indexOf("chargedFlush(");
           return (
             at !== -1 &&
-            /^chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{[^}]*\badvancing\s*\?\?=\s*port\.advanceFlushWatermark\s*\(\s*cut\s*\)[\s\S]*?\breturn\s+advancing\s*;\s*\}\s*\)/.test(body.slice(at)) &&
+            /^chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{[^}]*\badvancing\s*\?\?=\s*port\.advanceFlushWatermark\s*\(\s*cut\s*\)[\s\S]*?\breturn\s+advancing\s*;\s*\}\s*\)/.test(
+              body.slice(at),
+            ) &&
             beforeWriteReachesTools(s)
           );
         },
@@ -676,10 +904,16 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const fn = s.code(s.block(REPOSITORY, ERASE));
           return (
-            /MIN\(seq\)[^"]*WHERE\s+seq\s*>\s*\?\s+AND\s+seq\s*<\s*\?\s+AND\s+\(model_json IS NOT NULL OR kind IN \('turn', 'turn-interrupted'\)\)/.test(fn) &&
+            /MIN\(seq\)[^"]*WHERE\s+seq\s*>\s*\?\s+AND\s+seq\s*<\s*\?\s+AND\s+\(model_json IS NOT NULL OR kind IN \('turn', 'turn-interrupted'\)\)/.test(
+              fn,
+            ) &&
             /\[\s*current\.flushedThroughSeq\s*,\s*originSeq\s*\]/.test(fn) &&
-            /const\s+flushableThroughSeq\s*=\s*firstUnflushed\s*===\s*undefined\s*\|\|\s*firstUnflushed\.seq\s*===\s*null\s*\?\s*originSeq\s*-\s*1\s*:\s*integer\s*\(\s*firstUnflushed\s*,\s*"seq"\s*\)\s*-\s*1\s*;/.test(fn) &&
-            /flushedThroughSeq\s*:\s*Math\.max\s*\(\s*current\.flushedThroughSeq\s*,\s*flushableThroughSeq\s*\)/.test(fn)
+            /const\s+flushableThroughSeq\s*=\s*firstUnflushed\s*===\s*undefined\s*\|\|\s*firstUnflushed\.seq\s*===\s*null\s*\?\s*originSeq\s*-\s*1\s*:\s*integer\s*\(\s*firstUnflushed\s*,\s*"seq"\s*\)\s*-\s*1\s*;/.test(
+              fn,
+            ) &&
+            /flushedThroughSeq\s*:\s*Math\.max\s*\(\s*current\.flushedThroughSeq\s*,\s*flushableThroughSeq\s*\)/.test(
+              fn,
+            )
           );
         },
       },
@@ -689,8 +923,12 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const fn = s.code(s.block(REPOSITORY, LEGACY_FLUSHED));
           return (
-            /"SELECT MAX\(seq\) AS seq FROM coach_timeline_entry WHERE kind = 'legacy-boundary' AND source = 'migrated' AND seq > \(SELECT MIN\(seq\) FROM coach_timeline_entry WHERE source = 'live'\)"/.test(fn) &&
-            /return\s+row\s*===\s*undefined\s*\|\|\s*row\.seq\s*===\s*null\s*\?\s*0\s*:\s*integer\s*\(\s*row\s*,\s*"seq"\s*\)\s*;/.test(fn)
+            /"SELECT MAX\(seq\) AS seq FROM coach_timeline_entry WHERE kind = 'legacy-boundary' AND source = 'migrated' AND seq > \(SELECT MIN\(seq\) FROM coach_timeline_entry WHERE source = 'live'\)"/.test(
+              fn,
+            ) &&
+            /return\s+row\s*===\s*undefined\s*\|\|\s*row\.seq\s*===\s*null\s*\?\s*0\s*:\s*integer\s*\(\s*row\s*,\s*"seq"\s*\)\s*;/.test(
+              fn,
+            )
           );
         },
       },
@@ -753,7 +991,10 @@ export const MODELS: readonly ModelSpec[] = [
               "the legacy-flushed filter is anchored on origin_seq, so once Delete history moves origin_seq past a Try again's legacy boundaries, the history the legacy chat flushed is neither below the watermark nor filtered, and the flush after a restart reads it (TL-4).",
           },
         ],
-        breakWith: [{ WatermarkMovesAtFirstWrite: false }, { LegacyFlushedAnchoredOnLiveEntry: false }],
+        breakWith: [
+          { WatermarkMovesAtFirstWrite: false },
+          { LegacyFlushedAnchoredOnLiveEntry: false },
+        ],
         witness: "WitnessFlushAfterRestart",
       },
       {
@@ -791,7 +1032,8 @@ export const MODELS: readonly ModelSpec[] = [
       },
     ],
     steps: {
-      Initial: "The timeline right after the move: first try with a flush-pending segment, or Try again after a live turn, with or without model text",
+      Initial:
+        "The timeline right after the move: first try with a flush-pending segment, or Try again after a live turn, with or without model text",
       BudgetChanges: "The daily maintenance budget runs out, or a new day starts",
       Restart: "The daemon is killed and starts again (a normal quit aborts the job first)",
       JobStarts: "A compaction job reads the context state and the flush window",

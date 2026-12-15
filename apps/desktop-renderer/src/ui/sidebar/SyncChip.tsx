@@ -181,7 +181,7 @@ export function SyncChip(): ReactElement {
           className={cn(
             detail === null || status === "synced"
               ? "sr-only"
-              : "mt-px block whitespace-normal text-ink-3",
+              : "mt-px block whitespace-normal text-ink-2",
           )}
           data-sync-detail=""
           role="status"
@@ -203,7 +203,7 @@ export function SyncChip(): ReactElement {
                 aria-label={say("sidebar.sync.restriction.fixLabel", {
                   restrictionLabel: restrictionLabel ?? "",
                 })}
-                className="pointer-events-auto mt-px flex w-full min-w-0 flex-wrap items-center gap-x-1 text-[11px] leading-4 no-underline"
+                className="pointer-events-auto mt-px flex w-full min-w-0 flex-wrap items-center gap-x-1 text-xs no-underline"
                 data-sync-restriction=""
                 onClick={() => {
                   setActiveView("settings");
@@ -216,7 +216,7 @@ export function SyncChip(): ReactElement {
             }
             triggerContent={
               <>
-                <span className="text-warn">{restrictionLabel}</span>
+                <span className="text-warn-ink">{restrictionLabel}</span>
                 <span className="font-sans text-brand underline-offset-2 hover:underline">
                   {say("sidebar.sync.restriction.fixAction")}
                 </span>
@@ -255,7 +255,7 @@ export function SyncChip(): ReactElement {
           </button>
         ) : action === null ? null : (
           <span
-            className="mt-px block whitespace-normal text-xs text-ink-3"
+            className="mt-px block whitespace-normal text-xs text-ink-2"
             data-sync-action=""
             aria-hidden="true"
           >

@@ -1,32 +1,21 @@
-import { copyFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import {
-  coachSetupCard,
-  dropRideFile,
-  expectOpenOnCoach,
-  fillApiKeyPanel,
-  openCoachApiKeyPanel,
-  ridesChip,
-} from "../helpers/coach-setup.js";
+import { connectApiKeyForNewChat, openView } from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 const desktopRoot = resolve(import.meta.dirname, "../..");
-const repoRoot = resolve(desktopRoot, "../..");
-const RIDE_FIXTURE = join(
-  repoRoot,
-  "packages/kernel-node/tests/fixtures/ingest/fallback-cycling.gpx",
-);
 const DEEPSEEK_KEY = `sk-${"0".repeat(32)}`;
 const QUESTION = "How should I pace my long ride this weekend?";
 const PARTIAL_REPLY = "Start the first hour easy and";
 const REPLY_WORDS = [" settle", " into", " a", " steady", " rhythm", " before", " you", " build."];
-const STOPPED = "Response stopped. Your partial response is preserved.";
+const STOPPED = "Response stopped, and the part already written is kept.";
 const COACH_CHANGE_REFUSED = "Coach settings couldn’t become active. Try again.";
 const COACH_SAVING = "Saving coach settings…";
 
@@ -156,7 +145,6 @@ function isolatedEnvironment(athleteHome: string, userData: string): Record<stri
 interface Desktop {
   readonly page: Page;
   readonly provider: StubModelProvider;
-  readonly rideFile: string;
 }
 
 const test = base.extend<{ desktop: Desktop }>({
@@ -166,8 +154,6 @@ const test = base.extend<{ desktop: Desktop }>({
     const userData = join(scratch, "u");
     await mkdir(join(athleteHome, "config"), { recursive: true, mode: 0o700 });
     await mkdir(userData, { recursive: true, mode: 0o700 });
-    const rideFile = join(scratch, "synthetic-ride.gpx");
-    await copyFile(RIDE_FIXTURE, rideFile);
     const provider = new StubModelProvider();
     const providerUrl = await provider.start();
     await writeFile(
@@ -213,7 +199,7 @@ const test = base.extend<{ desktop: Desktop }>({
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       stopScreencast = await recordScreencast(page.context(), page, { testInfo });
-      await use({ page, provider, rideFile });
+      await use({ page, provider });
     } finally {
       await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
       if (testInfo.status !== testInfo.expectedStatus) {
@@ -236,44 +222,29 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function navigate(page: Page, name: "Coach" | "Settings") {
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name, exact: true })
-    .click();
-}
-
 test("Stop ends the reply at once after a Coach model change made while it streamed", async ({
   desktop,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const { page, provider, rideFile } = desktop;
+  const { page, provider } = desktop;
   const shell = page.locator("[data-shell]");
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 
-  await expectOpenOnCoach(page);
-  const panel = await openCoachApiKeyPanel(page);
-  await shot("01-key-panel");
-  await fillApiKeyPanel(page, panel, "coach", {
+  await connectApiKeyForNewChat(page, {
     provider: "DeepSeek",
     slot: "deepseek",
     key: DEEPSEEK_KEY,
   });
-  await expect(coachSetupCard(page)).toHaveCount(0, { timeout: 30_000 });
-  await expect(ridesChip(page)).toBeVisible();
-  await dropRideFile(page, rideFile);
-  await expect(ridesChip(page)).toHaveCount(0, { timeout: 30_000 });
   await shot("02-ready");
   await expect(shell).toHaveAttribute("data-shell", "app");
 
-  const box = page.getByRole("combobox", { name: "Message your coach" });
-  await box.fill(QUESTION);
-  await box.press("Enter");
+  const chat = newChatPage(page);
+  await chat.say(QUESTION);
   await expect(page.getByText(PARTIAL_REPLY)).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1_500);
   await shot("03-streaming");
 
-  await navigate(page, "Settings");
+  await openView(page, "Settings");
   await page.locator("#coach-model").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1_000);
   await page.locator("#coach-model").click();
@@ -285,8 +256,8 @@ test("Stop ends the reply at once after a Coach model change made while it strea
   await page.getByText(COACH_CHANGE_REFUSED).scrollIntoViewIfNeeded();
   await page.waitForTimeout(1_500);
 
-  await navigate(page, "Coach");
-  await page.getByRole("button", { name: "Stop responding" }).click();
+  await openView(page, "Coach");
+  await chat.stop.click();
   await expect(
     page.getByText(STOPPED),
     "The athlete presses Stop and the reply keeps running because a coach change is waiting",
@@ -298,7 +269,7 @@ test("Stop ends the reply at once after a Coach model change made while it strea
     .toBe(true);
   await page.waitForTimeout(1_000);
   await shot("05-after-stop");
-  await navigate(page, "Settings");
+  await openView(page, "Settings");
   await page.locator("#coach-model").scrollIntoViewIfNeeded();
   await expect(
     page.getByText("Currently active: DeepSeek · deepseek-flash"),

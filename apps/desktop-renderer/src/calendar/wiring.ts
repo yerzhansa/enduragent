@@ -1,11 +1,9 @@
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { rendererPlatformProjection } from "../platform-copy";
-import { planChangePendingCheck } from "../state/chat-slice";
 import type { useEnduragentStore } from "../state/store";
 import { opensCalendarAfterActivate } from "./approval";
 import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
 import { createChangeController } from "./change-controller";
-import { createCoachChangeController } from "./coach-change-controller";
 import { createCleanupController } from "./cleanup-controller";
 import { createDetailsController, detailsEnding } from "./details-controller";
 import { startLifeHappened } from "./life-happened-wiring";
@@ -20,17 +18,6 @@ import {
 } from "./note-controller";
 import { createWorkoutCardController } from "./workout-card-controller";
 import { createWorkoutOpener } from "./workout-opener";
-
-function leavePlanChange(store: typeof useEnduragentStore): void {
-  const state = store.getState();
-  if (
-    state.planChange.textRouting &&
-    !state.planChange.busy &&
-    planChangePendingCheck(state.planChange, state.planLibrary.value) === null
-  ) {
-    state.chatActions?.closePlanChange();
-  }
-}
 
 export function startCalendar(
   store: typeof useEnduragentStore,
@@ -125,19 +112,6 @@ export function startCalendar(
     putBack: () => void change.putBack(),
     close: () => change.close(),
   });
-  const coachChange = createCoachChangeController({
-    call: async (request) => (await clients.getClient()).call("plan.calendar", request),
-    readLibrary: () => store.getState().planLibrary.value,
-    readSurface: () => store.getState().planChange,
-    publish: (next) => store.getState().setPlanChange(next),
-    libraryChanged: async () => {
-      await store.getState().planLibraryActions?.refresh();
-    },
-    calendarChanged: () => void controller.refresh(),
-  });
-  store.getState().bindCoachChangeActions({
-    approve: (choice) => void coachChange.approve(choice),
-  });
   const move = createMoveController({
     call: async (request) => (await clients.getClient()).call("plan.calendar", request),
     refresh: () => void controller.refresh(),
@@ -157,7 +131,6 @@ export function startCalendar(
     closePlan: async (request) => (await clients.getClient()).call("plan.close", request),
     newCommandId: () => globalThis.crypto.randomUUID(),
     ended: () => {
-      leavePlanChange(store);
       void controller.refresh();
       void store.getState().planLibraryActions?.refresh();
     },
@@ -176,13 +149,12 @@ export function startCalendar(
     replace: () => {
       if (detailsEnding(store.getState().calendarDetails)) return;
       details.close();
-      leavePlanChange(store);
       store.getState().setActiveView("chat");
-      store.getState().chatActions?.startPlanCreation();
+      store.getState().coachChatActions?.startPlanCreation();
     },
   });
   const workout = createWorkoutCardController({
-    prefillComposer: (text) => store.getState().requestComposerPrefill(text, "plan-change"),
+    prefillComposer: (text) => store.getState().requestComposerPrefill(text),
     openChangeInChat: () => {
       const library = store.getState().planLibraryActions;
       if (library === null) store.getState().setActiveView("chat");
@@ -324,7 +296,6 @@ export function startCalendar(
     store.getState().bindCalendarCleanupActions(null);
     store.getState().bindCalendarSettingsActions(null);
     store.getState().bindCalendarChangeActions(null);
-    store.getState().bindCoachChangeActions(null);
     store.getState().bindCalendarMoveActions(null);
     store.getState().bindCalendarDetailsActions(null);
     store.getState().bindCalendarWorkoutActions(null);

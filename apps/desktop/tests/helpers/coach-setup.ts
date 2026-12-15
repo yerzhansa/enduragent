@@ -81,6 +81,15 @@ export async function connectApiKeyInSettings(page: Page, entry: ApiKeyEntry): P
   await expect(panel).toHaveCount(0);
 }
 
+export async function connectApiKeyForNewChat(page: Page, entry: ApiKeyEntry): Promise<void> {
+  await expect(page.locator("[data-shell]")).toHaveAttribute("data-shell", "app", {
+    timeout: 45_000,
+  });
+  await openView(page, "Settings");
+  await connectApiKeyInSettings(page, entry);
+  await openView(page, "Coach");
+}
+
 export async function dropRideFile(page: Page, path: string): Promise<void> {
   const session = await page.context().newCDPSession(page);
   const data = { items: [], files: [path], dragOperationsMask: 1 };

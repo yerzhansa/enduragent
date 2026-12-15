@@ -1,126 +1,72 @@
-import { expect, test } from "@playwright/test";
-import type { GetTimelinePageRpcResult } from "@enduragent/coach-contract";
-import {
-  chatRpcDefault,
-  openHiddenChatApp,
-  rpcReply,
-  type ChatRpcRequest,
-} from "../helpers/hidden-chat-app.js";
-import { timelineItemsOf, timelinePageOf } from "../helpers/timeline-pages.js";
+import { expect } from "@playwright/test";
+import { openView } from "../helpers/coach-setup.js";
+import { fakeCoachTest } from "../helpers/fake-coach-test.js";
+import { rpcReply } from "../helpers/hidden-chat-app.js";
+import { turnItem } from "../helpers/new-chat-feed.js";
+import { timelinePageOf } from "../helpers/timeline-pages.js";
 
-const TOKEN = "chat-earlier-pages-e2e-0123456789abcdef0123";
 const START = "Start of your conversation with your coach";
 const LOADING_EARLIER = "Loading earlier messages…";
 
-function conversation(turns: number) {
-  return timelineItemsOf(
-    Array.from({ length: turns }, (_, index) => {
-      const number = index + 1;
-      const day = String(1 + Math.floor(index / 2)).padStart(2, "0");
-      return {
-        turnId: `earlier-pages-turn-${number}`,
-        completedAt: `1998-08-${day}T08:00:00.000Z`,
-        athleteText: `Athlete note ${number}`,
-        coachText: `Coach reply ${number}`,
-      };
-    }),
+const history = (turns: number) =>
+  Array.from({ length: turns }, (_, index) =>
+    turnItem(
+      index + 1,
+      `Athlete note ${index + 1}`,
+      `Coach reply ${index + 1}`,
+      new Date(Date.UTC(1998, 7, 1 + Math.floor(index / 2), 8)),
+    ),
   );
-}
 
-function createCoach(input: { readonly turns: number; readonly pageSize?: number }) {
-  const items = conversation(input.turns);
-  const anchors: string[] = [];
-  let holdNextPoll = false;
-  let releasePoll: (() => void) | undefined;
-  const page = (params: unknown): GetTimelinePageRpcResult =>
-    timelinePageOf(items, params, input.pageSize);
+const SHORT = history(4);
+const shortPage = fakeCoachTest(
+  { items: SHORT.slice(-2), reachedStart: false },
+  {
+    onRequest: ({ method, params }) =>
+      method === "getTimelinePage" ? rpcReply(timelinePageOf(SHORT, params, 1)) : undefined,
+  },
+);
 
-  return {
-    anchors,
-    holdNextPoll() {
-      holdNextPoll = true;
-    },
-    pollHeld: () => releasePoll !== undefined,
-    releasePoll() {
-      releasePoll?.();
-    },
-    script: {
-      async onRequest(value: unknown): Promise<readonly string[]> {
-        const request = value as ChatRpcRequest;
-        if (request.method !== "getTimelinePage") return chatRpcDefault(request);
-        const anchor = (request.params as { anchor: { kind: string; seq?: number } }).anchor;
-        anchors.push(anchor.seq === undefined ? anchor.kind : `${anchor.kind} ${anchor.seq}`);
-        if (anchor.kind === "after" && holdNextPoll) {
-          holdNextPoll = false;
-          await new Promise<void>((resolve) => {
-            releasePoll = resolve;
-          });
-        }
-        return rpcReply(page(request.params));
-      },
-    },
-  };
-}
-
-test("a first page shorter than the Coach page loads the messages before it", async ({
-  playwright,
-}, testInfo) => {
-  const coach = createCoach({ turns: 4, pageSize: 2 });
-  const app = await openHiddenChatApp({ playwright, testInfo, script: coach.script, token: TOKEN });
-  try {
-    const { page } = app;
-    const transcript = page.getByRole("log", { name: "Coach conversation" });
-    await expect(transcript.getByText("Athlete note 4", { exact: true })).toBeVisible();
-
+shortPage(
+  "a first page shorter than the Coach page loads the messages before it",
+  async ({ chat }, testInfo) => {
+    await expect(chat.log.getByText("Athlete note 4", { exact: true })).toBeVisible();
     await expect(
-      transcript.getByText("Athlete note 1", { exact: true }),
+      chat.log.getByText("Athlete note 1", { exact: true }),
       "The Coach page stays stuck on Loading earlier messages",
     ).toBeVisible();
-    await expect(page.getByText(START)).toBeVisible();
-    await expect(page.getByText(LOADING_EARLIER)).toHaveCount(0);
-    await page.waitForTimeout(800);
-    await page.screenshot({ path: testInfo.outputPath("first-page-filled.png") });
-    expect(coach.anchors.slice(0, 2)).toEqual(["latest", "before 3"]);
-  } finally {
-    await app.close();
-  }
-});
+    await expect(chat.page.getByText(START)).toBeVisible();
+    await expect(chat.page.getByText(LOADING_EARLIER)).toHaveCount(0);
+    await chat.page.screenshot({ path: testInfo.outputPath("first-page-filled.png") });
+  },
+);
 
-test("scrolling up while the Coach checks for new messages loads the earlier page", async ({
-  playwright,
-}, testInfo) => {
-  const coach = createCoach({ turns: 40 });
-  const app = await openHiddenChatApp({ playwright, testInfo, script: coach.script, token: TOKEN });
-  try {
-    const { page } = app;
-    const transcript = page.getByRole("log", { name: "Coach conversation" });
-    const navigation = page.getByRole("navigation", { name: "Main navigation" });
-    await expect(transcript.getByText("Athlete note 40", { exact: true })).toBeVisible();
-    await page.waitForTimeout(600);
+const LONG = history(40);
+const longPage = fakeCoachTest(
+  { items: LONG.slice(-25), reachedStart: false },
+  {
+    onRequest: ({ method, params }) =>
+      method === "getTimelinePage" ? rpcReply(timelinePageOf(LONG, params)) : undefined,
+  },
+);
 
-    coach.holdNextPoll();
-    await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
-    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
-    await expect
-      .poll(coach.pollHeld, { message: "the Coach never checked for new messages" })
-      .toBe(true);
+longPage(
+  "scrolling up while the Coach checks for new messages loads the earlier page",
+  async ({ chat }, testInfo) => {
+    const { page, feed, log } = chat;
+    await expect(log.getByText("Athlete note 40", { exact: true })).toBeVisible();
+    await openView(page, "Calendar");
+    await openView(page, "Coach");
 
-    const scroller = page.locator(".conversation");
-    await scroller.hover();
+    await log.hover();
     await page.mouse.wheel(0, -100_000);
-    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
-    await page.waitForTimeout(600);
-    coach.releasePoll();
-
+    feed.startAgain();
     await expect(
-      transcript.getByText("Athlete note 15", { exact: true }),
+      log.getByText("Athlete note 15", { exact: true }),
       "Scrolling up during the check for new messages loads nothing",
     ).toBeVisible();
+    await page.mouse.wheel(0, -100_000);
     await expect(page.getByText(START)).toBeVisible();
-    await page.waitForTimeout(800);
     await page.screenshot({ path: testInfo.outputPath("earlier-page-after-poll.png") });
-    expect(coach.anchors).toContain("before 16");
-  } finally {
-    await app.close();
-  }
-});
+  },
+);

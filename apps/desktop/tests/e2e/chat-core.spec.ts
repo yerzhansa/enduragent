@@ -1,208 +1,114 @@
-import { expect, test } from "./fixtures/chat-desktop.js";
+import { expect } from "@playwright/test";
+import { openView } from "../helpers/coach-setup.js";
+import { fakeCoachTest, type FakeCoachChat } from "../helpers/fake-coach-test.js";
 
-test("streams a coach response through the visible Chat surface", async ({ chatDesktop }) => {
-  const { page, coach } = chatDesktop;
+const test = fakeCoachTest();
+
+async function frames({ page }: FakeCoachChat) {
+  return page.evaluate(() => {
+    const boxOf = (selector: string): DOMRect => {
+      const element = [...document.querySelectorAll(selector)].at(-1);
+      if (element === undefined) throw new Error(`${selector} is not on the screen`);
+      return element.getBoundingClientRect();
+    };
+    const conversation = boxOf('[role="log"]');
+    const shell = boxOf(".composer-shell");
+    return {
+      replyClearsComposer: boxOf('[role="log"] article').bottom <= conversation.bottom + 1,
+      composerClearsConversation: shell.top >= conversation.bottom - 1,
+      composerInWindow: shell.left >= 0 && shell.right <= document.documentElement.clientWidth,
+      scrollsSideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  });
+}
+
+const CLEAR = {
+  replyClearsComposer: true,
+  composerClearsConversation: true,
+  composerInWindow: true,
+  scrollsSideways: false,
+};
+
+test("streams a coach response through the visible Chat surface", async ({ chat }) => {
   const prompt = "How should I pace a steady indoor ride?";
   const firstDelta = "Start smoothly and keep the first minutes easy.";
   const secondDelta = " Then settle into a steady effort you could repeat.";
-  const finalText = `${firstDelta}${secondDelta}`;
-  const conversation = page.getByRole("main", { name: "Coaching conversation" });
-  const transcript = page.getByRole("log", { name: "Coach conversation" });
-  const composer = page.getByRole("combobox", { name: "Message your coach" });
+  const working = chat.log.getByRole("status").filter({ hasText: "Coach is replying…" });
 
-  await composer.fill(prompt);
-  await page.getByRole("button", { name: "Send message" }).click();
-  await coach.waitForPrompt(prompt);
-
-  const athleteArticle = transcript.getByText("Your message", { exact: true }).locator("..");
-  await expect(athleteArticle.getByText(prompt, { exact: true })).toBeVisible();
-  await expect(page.getByText("Coach is replying…", { exact: true })).toBeVisible();
-  const working = page.locator(".coach-progress");
+  await chat.ask(prompt);
+  await expect(chat.athleteMessages.getByText(prompt, { exact: true })).toBeVisible();
   await expect(working).toBeVisible();
   await expect(working.locator("svg.animate-spin")).toBeVisible();
-  await expect(working).not.toHaveClass(/rounded-card/);
-  await expect(working).not.toHaveClass(/bg-surface/);
-  await expect(working.getByRole("progressbar")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Stop responding" })).toBeVisible();
+  await expect(chat.stop).toBeVisible();
 
-  coach.emitText(firstDelta);
-  const coachArticle = transcript.locator("article[data-delivery]").filter({
-    hasText: "Coach response",
-  });
-  await expect(coachArticle).toHaveAttribute("aria-busy", "true");
-  await expect(coachArticle.getByText(firstDelta, { exact: true })).toBeVisible();
-  coach.emitText(secondDelta);
-  await expect(coachArticle).toContainText(finalText);
-  coach.finish(finalText);
+  chat.feed.write(firstDelta);
+  await expect(chat.log.locator('[aria-busy="true"]')).toContainText(firstDelta);
+  await expect(working).toHaveCount(0);
+  chat.feed.write(secondDelta);
+  await expect(chat.coachMessages).toContainText(`${firstDelta}${secondDelta}`);
+  chat.feed.finishReply();
 
-  await expect(coachArticle.getByText(finalText, { exact: true })).toBeVisible();
-  await expect(coachArticle).toHaveAttribute("data-delivery", "complete");
-  await expect(coachArticle).not.toHaveAttribute("aria-busy", "true");
-  await expect(conversation).toHaveAttribute("data-chat-status", "idle");
-  await expect(transcript.getByRole("article")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
-  await composer.fill("And the cooldown?");
-  await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
+  await expect(chat.log.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(
+    chat.coachMessages.getByText(`${firstDelta}${secondDelta}`, { exact: true }),
+  ).toBeVisible();
+  await expect(chat.log.getByRole("article")).toHaveCount(2);
+  await expect(chat.send).toBeDisabled();
+  await chat.box.fill("And the cooldown?");
+  await expect(chat.send).toBeEnabled();
 });
 
-test("preserves a draft and an in-flight response across navigation", async ({ chatDesktop }) => {
-  const { page, coach } = chatDesktop;
+test("preserves a draft and an in-flight response across navigation", async ({ chat }) => {
+  const { page, box, feed } = chat;
   const prompt = "Keep this cadence draft while I check Training.";
   const firstDelta = "Cadence can stay relaxed while you hold the same power.";
   const secondDelta = " Let comfort guide the exact number.";
   const finalText = `${firstDelta}${secondDelta}`;
-  const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  const chatButton = navigation.getByRole("button", { name: "Coach", exact: true });
-  const calendarButton = navigation.getByRole("button", { name: "Calendar", exact: true });
-  const transcript = page.getByRole("log", { name: "Coach conversation" });
-  const composer = page.getByRole("combobox", { name: "Message your coach" });
 
-  await composer.fill(prompt);
-  await calendarButton.click();
+  await box.fill(prompt);
+  await openView(page, "Calendar");
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(calendarButton).toHaveAttribute("aria-current", "page");
-  await chatButton.click();
+  await openView(page, "Coach");
   await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
-  await expect(composer).toHaveValue(prompt);
+  await expect(box).toHaveValue(prompt);
 
-  await page.getByRole("button", { name: "Send message" }).click();
-  await coach.waitForPrompt(prompt);
-  const coachArticle = page
-    .locator('[role="log"][aria-label="Coach conversation"] article[data-delivery]')
-    .filter({ hasText: "Coach response" });
-  coach.emitText(firstDelta);
-  await expect(coachArticle.getByText(firstDelta, { exact: true })).toBeVisible();
+  await chat.ask(prompt, firstDelta);
+  await expect(chat.coachMessages.getByText(firstDelta, { exact: true })).toBeVisible();
 
-  await calendarButton.click();
-  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  coach.emitText(secondDelta);
-  coach.finish(finalText);
-  await expect(coachArticle).toContainText(finalText);
-  await expect(coachArticle).toHaveAttribute("data-delivery", "complete");
-  await expect(calendarButton).toHaveAttribute("aria-current", "page");
-
-  await chatButton.click();
-  await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
-  await expect(coachArticle.getByText(finalText, { exact: true })).toBeVisible();
-  await expect(coachArticle).toHaveAttribute("data-delivery", "complete");
-  await expect(transcript.getByText("Your message", { exact: true })).toHaveCount(1);
-  await expect(transcript.getByText("Coach response", { exact: true })).toHaveCount(1);
-  await expect(transcript.getByText(prompt, { exact: true })).toHaveCount(1);
-  await expect(transcript.getByText(finalText, { exact: true })).toHaveCount(1);
-  await expect(transcript.getByRole("article")).toHaveCount(2);
-  await expect(composer).toHaveValue("");
-  await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
-  await composer.fill("And the cooldown?");
-  await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
+  await openView(page, "Calendar");
+  feed.write(secondDelta);
+  feed.finishReply();
+  await openView(page, "Coach");
+  await expect(chat.coachMessages.getByText(finalText, { exact: true })).toBeVisible();
+  await expect(chat.athleteMessages.getByText(prompt, { exact: true })).toHaveCount(1);
+  await expect(chat.log.getByRole("article")).toHaveCount(2);
+  await expect(box).toHaveValue("");
+  await expect(chat.send).toBeDisabled();
+  await box.fill("And the cooldown?");
+  await expect(chat.send).toBeEnabled();
 });
 
 test("keeps the latest reply clear while queued work shares the composer shell", async ({
-  chatDesktop,
+  chat,
 }) => {
-  const { page, coach } = chatDesktop;
-  const prompt = "Summarize the pacing details from our conversation.";
-  const queuedPrompt = "Also compare it with the longer ride.";
+  const { page, feed, fixture } = chat;
   const longReply = Array.from(
     { length: 24 },
     (_, index) => `Pacing detail ${index + 1} stays visible above the composer.`,
   ).join("\n\n");
-  const conversation = page.getByRole("main", { name: "Coaching conversation" });
-  const composer = page.getByRole("combobox", { name: "Message your coach" });
 
-  await composer.fill(prompt);
-  await page.getByRole("button", { name: "Send message" }).click();
-  await coach.waitForPrompt(prompt);
-  coach.emitText(longReply);
+  await chat.ask("Summarize the pacing details from our conversation.", longReply);
   await expect(page.getByText("Pacing detail 24 stays visible above the composer.")).toBeVisible();
-
-  await composer.fill(queuedPrompt);
-  await composer.press("Enter");
-  const queue = page.getByRole("region", { name: "Queued messages, 1 queued message" });
-  await expect(queue).toBeVisible();
-  await conversation.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-  });
-
-  const geometry = await page.evaluate(() => {
-    const conversationElement = document.querySelector<HTMLElement>(".conversation");
-    const wrap = document.querySelector<HTMLElement>(".composer-wrap");
-    const shell = document.querySelector<HTMLElement>(".composer-shell");
-    const controls = document.querySelector<HTMLElement>(".chat-composer__controls");
-    const latestReply = [...document.querySelectorAll<HTMLElement>(".chat-message--coach")].at(-1);
-    const queueElement = document.querySelector<HTMLElement>(".chat-queue");
-    if (
-      conversationElement === null ||
-      wrap === null ||
-      shell === null ||
-      controls === null ||
-      latestReply === undefined ||
-      queueElement === null
-    ) {
-      return null;
-    }
-    const conversationBox = conversationElement.getBoundingClientRect();
-    const wrapBox = wrap.getBoundingClientRect();
-    const shellBox = shell.getBoundingClientRect();
-    const replyBox = latestReply.getBoundingClientRect();
-    const shellStyle = getComputedStyle(shell);
-    const controlsStyle = getComputedStyle(controls);
-    const queueStyle = getComputedStyle(queueElement);
-    return {
-      transcriptClearsComposer: replyBox.bottom <= conversationBox.bottom + 1,
-      composerDoesNotOverlapTranscript: wrapBox.top >= conversationBox.bottom - 1,
-      shellStartsWithoutOcclusionStrip: Math.abs(shellBox.top - wrapBox.top) <= 1,
-      wrapPaddingTop: getComputedStyle(wrap).paddingTop,
-      shellBorderWidth: shellStyle.borderTopWidth,
-      shellRadius: shellStyle.borderTopLeftRadius,
-      controlsBorderWidth: controlsStyle.borderTopWidth,
-      controlsRadius: controlsStyle.borderTopLeftRadius,
-      queueBackground: queueStyle.backgroundColor,
-    };
-  });
-
-  expect(geometry).not.toBeNull();
-  expect(geometry).toMatchObject({
-    transcriptClearsComposer: true,
-    composerDoesNotOverlapTranscript: true,
-    shellStartsWithoutOcclusionStrip: true,
-    wrapPaddingTop: "0px",
-    shellBorderWidth: "1px",
-    controlsBorderWidth: "0px",
-    controlsRadius: "0px",
-    queueBackground: "rgba(0, 0, 0, 0)",
-  });
-  expect(Number.parseFloat(geometry?.shellRadius ?? "0")).toBeGreaterThan(0);
+  await chat.say("Also compare it with the longer ride.");
+  await expect(page.getByRole("region", { name: "Queued messages, 1", exact: true })).toBeVisible();
+  await expect(page.locator(".composer-shell").locator(chat.waiting)).toBeVisible();
+  await expect.poll(() => frames(chat)).toEqual(CLEAR);
 
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 760, height: 760 });
-  await conversation.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-  });
-  const compactGeometry = await page.evaluate(() => {
-    const shell = document.querySelector<HTMLElement>(".composer-shell");
-    const conversationElement = document.querySelector<HTMLElement>(".conversation");
-    const latestReply = [...document.querySelectorAll<HTMLElement>(".chat-message--coach")].at(-1);
-    if (shell === null || conversationElement === null || latestReply === undefined) return null;
-    const shellBox = shell.getBoundingClientRect();
-    const conversationBox = conversationElement.getBoundingClientRect();
-    const replyBox = latestReply.getBoundingClientRect();
-    return {
-      left: shellBox.left,
-      right: shellBox.right,
-      viewportWidth: document.documentElement.clientWidth,
-      horizontalOverflow:
-        document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      transcriptClearsComposer: replyBox.bottom <= conversationBox.bottom + 1,
-    };
-  });
-  expect(compactGeometry).not.toBeNull();
-  expect(compactGeometry?.left ?? -1).toBeGreaterThanOrEqual(0);
-  expect(compactGeometry?.right ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(
-    compactGeometry?.viewportWidth ?? 0,
-  );
-  expect(compactGeometry?.horizontalOverflow).toBe(false);
-  expect(compactGeometry?.transcriptClearsComposer).toBe(true);
+  await fixture.setViewport(760, 760);
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(760);
+  await expect.poll(() => frames(chat)).toEqual(CLEAR);
 
-  coach.finish(longReply);
-  await expect(conversation).toHaveAttribute("data-chat-status", "idle");
+  feed.finishReply();
+  await expect(chat.stop).toHaveCount(0);
 });

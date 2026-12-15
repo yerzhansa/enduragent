@@ -1,31 +1,19 @@
-import { WorkoutPreparationTurns, type WorkoutPreparationSession } from "./workout-preparation.js";
+import type { WorkoutPreparationSession } from "./workout-preparation.js";
 import { resolveTurnReply } from "./workout-reply.js";
-import { committedWriteSummary, transcriptWriteFailureReason } from "./turn-write-outcomes.js";
+import { transcriptWriteFailureReason } from "./turn-write-outcomes.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
-import { createPendingWorkoutTool } from "./pending-workout-tool.js";
-import { stepCountIs } from "ai";
-import type { ModelMessage, Tool, ToolSet } from "ai";
+import { stepCountIs, type ModelMessage, type Tool, type ToolSet } from "ai";
 import { retryWithBackoff } from "@enduragent/kernel/concurrency";
 import type { ResolvedCs } from "@enduragent/kernel/reference/cs-resolution";
 import type { LanguageResolution } from "@enduragent/i18n";
 import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
 import type {
-  AnswerCoachDecisionRpcParams,
-  AnswerCoachDecisionRpcResult,
   ChatAttachmentReference,
-  CoachDecisionContinuationLineage,
   CoachDecisionReadModel,
-  GetCoachDecisionRpcParams,
-  GetCoachDecisionRpcResult,
-  ResumeCoachDecisionRpcParams,
-  ResumeCoachDecisionRpcResult,
-  SkipCoachDecisionRpcParams,
-  SkipCoachDecisionRpcResult,
   TurnEvent,
   TurnEventHandler,
   PlanIntakePatch,
 } from "@enduragent/coach-contract";
-import { PlanIntakePatchSchema, RequestUserDecisionResultSchema } from "@enduragent/coach-contract";
 import type {
   ChatLineage,
   ChatStorePort,
@@ -34,11 +22,9 @@ import type {
   EngineHostPorts,
   LoggerPort,
   MemoryStorePort,
-  ToolConfirmationPort,
   TranscriptCompletedTurnInput,
 } from "../host-ports.js";
-import type { Sport, SportRuntimePorts } from "../sport.js";
-import { messageText } from "../sport/model-message.js";
+import type { Sport } from "../sport.js";
 import { getEffectiveSections } from "../sport/effective-sections.js";
 import {
   ATHLETE_CONTEXT_MAX_CHARS,
@@ -47,6 +33,7 @@ import {
   PLAN_COACH_AUTHORITY_RULES,
   planCoachRuleBlocks,
   staticRuleBlocks,
+  type WorkoutRuleOptions,
 } from "./system-prompt.js";
 import {
   computeAssembledHash,
@@ -55,18 +42,13 @@ import {
   sha256_16,
 } from "./prompt-lineage.js";
 import { drainSessionLocks, withSessionLock } from "./session-lock.js";
-import { capToolResult, TOOL_RESULT_MAX_TOKENS } from "./tool-result-cap.js";
-import { memoizeReadTool, evictMemoryReadEntries } from "./read-memoizer.js";
-import { createTurnContext, getTurnContext, type TurnContext } from "./turn-context.js";
+import { createTurnContext } from "./turn-context.js";
 import {
   ATTACHMENT_TEXT_MAX_CHARS,
   ATTACHMENT_TEXT_TRUNCATION_NOTICE,
-  isUntrustedEnvelope,
-  markUntrustedResult,
   wrapAthleteContextFence,
 } from "./prompt-fence.js";
 import { renderGarminAttribution } from "./garmin-attribution.js";
-import { provenanceFromToolResult } from "./tool-provenance.js";
 import {
   EMPTY_PROVENANCE,
   UNKNOWN_PROVENANCE,
@@ -75,6 +57,7 @@ import {
   unionProvenance,
   type SourceProvenance,
 } from "../provenance.js";
+import { heldTurnFailureKind } from "../turn-failure-kind.js";
 import { splitHistoryByBudget, makeSummaryMessage } from "./history-limit.js";
 import {
   shouldCompact,
@@ -98,7 +81,6 @@ import {
   withLeadingSystemMessage,
 } from "./continuous-conversation.js";
 import { readConversationRequest, type ConversationContextPort } from "./conversation-context.js";
-import { withToolResultsAdjacent } from "./tool-result-order.js";
 import {
   contextReadFailureReason,
   createTrainingContextCache,
@@ -120,18 +102,20 @@ import {
   presentTurnFailure,
   type TurnFailure,
 } from "./coach-agent-copy.js";
-import {
-  COACH_DECISION_TOOL_NAME,
-  createCoachDecisionTool,
-  decisionConsequence,
-  decisionContinuationMessage,
-  decisionRequestInput,
-} from "./coach-decision-tool.js";
+import { decisionRequestInput } from "./coach-decision-tool.js";
+import { CoachDecisions, type ActiveChatTurn } from "./coach-decisions.js";
 import { turnEndEvents } from "./plan-creation-tool.js";
-import { assembleCoachToolSets, toolSetForChat, type CoachToolSets } from "./coach-tool-sets.js";
-import { traceTurn } from "./turn-trace.js";
+import {
+  assembledToolNames,
+  toolsForChat,
+  type ChatTools,
+  type CoachToolModes,
+} from "./coach-tool-sets.js";
+import { assembleCoachTools, REPLAY_UNSAFE_TOOL_NAMES } from "./coach-tool-assembly.js";
 import { attachNativeMediaToCurrentUserMessage } from "../native-media-message.js";
 import { assertPlanCoachReplyAuthority } from "./plan-coach-authority.js";
+
+export { gateMutatingTool } from "./coach-tool-assembly.js";
 
 const MAX_OVERFLOW_ATTEMPTS = 3;
 const MAX_TIMEOUT_ATTEMPTS = 2;
@@ -154,23 +138,6 @@ const RATE_LIMIT_FALLBACK_BASE_MS = 5_000;
 const RATE_LIMIT_FALLBACK_MULTIPLIER = 2;
 const RATE_LIMIT_FALLBACK_MAX_MS = 30_000;
 const RATE_LIMIT_MAX_WAIT_MS = 120_000;
-
-const REPLAY_UNSAFE_TOOL_NAMES = new Set([
-  "intervals_create_strength_workout",
-  "intervals_create_workout",
-  "intervals_delete_workout",
-  "intervals_update_workout",
-  "memory_write",
-  "ledger_append",
-  "plan_save",
-]);
-
-const MEMORY_MUTATING_TOOL_NAMES = new Set(["memory_write", "ledger_append", "plan_save"]);
-for (const name of MEMORY_MUTATING_TOOL_NAMES) {
-  if (!REPLAY_UNSAFE_TOOL_NAMES.has(name)) {
-    throw new Error(`memory-mutating tool "${name}" must be in REPLAY_UNSAFE_TOOL_NAMES`);
-  }
-}
 
 const SECTION_UPDATED_STAMP = "_updated: ";
 
@@ -231,39 +198,6 @@ function backoffWithSentinelError(
   );
 }
 
-export function gateMutatingTool(
-  name: string,
-  tool: Tool,
-  confirmations: ToolConfirmationPort | undefined,
-  prepareRun?: (
-    name: string,
-    ctx: TurnContext | undefined,
-    run: () => Promise<unknown>,
-  ) => () => Promise<unknown>,
-): Tool {
-  if (confirmations === undefined || !confirmations.gatedToolNames.has(name)) return tool;
-  const inner = tool.execute;
-  if (typeof inner !== "function") return tool;
-  return {
-    ...tool,
-    execute: async (input: unknown, options: unknown) => {
-      const ctx = getTurnContext(options);
-      const chatId = ctx?.chatId;
-      if (chatId === undefined || chatId === "") return { error: "confirmation_unavailable" };
-      const run = () => (inner as (i: unknown, o: unknown) => Promise<unknown>)(input, {} as never);
-      if (!confirmations.requiresConfirmation({ chatId, toolName: name })) {
-        return (prepareRun === undefined ? run : prepareRun(name, ctx, run))();
-      }
-      return confirmations.propose({
-        chatId,
-        toolName: name,
-        toolInput: input,
-        run: prepareRun === undefined ? run : prepareRun(name, ctx, run),
-      });
-    },
-  } as Tool;
-}
-
 export interface DeferredPlanTurn {
   readonly chatId: string;
   readonly turnId: string;
@@ -279,29 +213,25 @@ export interface DeferredPlanTurn {
 export class CoachAgent {
   private readonly english = createPhrasebook({ tag: "en", locale: "en-GB" });
   readonly translateIntent: IntentTranslationPort["translateIntent"];
-  private sport: Sport;
-  private llm: LLM;
+  sport: Sport;
+  llm: LLM;
   private readonly turnUsage: TurnUsageLedger;
   private flushLlm: LLM;
   private compactLlm: LLM;
   private compactContextWindowTokens: number;
   private config: EngineConfig;
-  private ports: EngineHostPorts;
+  ports: EngineHostPorts;
   private memory: MemoryStorePort;
   private chatStore: ChatStorePort;
   private log: LoggerPort;
-  private readonly toolSets: CoachToolSets;
-  private readonly decisionTool: Tool | undefined;
+  readonly toolSets: CoachToolModes;
+  readonly decisionTool: Tool | undefined;
+  readonly decisions = new CoachDecisions(this);
   private tz: string;
   private readonly excludedSectionNames: readonly string[];
   private readonly flusher: ChatMemoryFlusher;
   private readonly trainingContext = createTrainingContextCache();
-  private readonly confirmationGate: boolean;
-  private readonly workoutPreparation: WorkoutPreparationTurns | undefined;
-  private readonly activeChatTurns = new Map<
-    string,
-    { readonly turnId: string; readonly controller: AbortController }
-  >();
+  readonly activeChatTurns = new Map<string, ActiveChatTurn>();
 
   constructor(sport: Sport, ports: EngineHostPorts) {
     const config = ports.config;
@@ -355,110 +285,24 @@ export class CoachAgent {
         contextWindowTokens: config.models.chat.contextWindowTokens,
         budgetRatio: config.session.historyTokenBudgetRatio,
         systemPrompt: async () =>
-          (await this.buildChatSystemPrompt(conversation.chatId, undefined)).systemPrompt,
+          (
+            await this.buildChatSystemPrompt(
+              conversation.chatId,
+              undefined,
+              toolsForChat(this.toolSets, conversation.chatId).rules,
+            )
+          ).systemPrompt,
       }),
     );
 
-    const runtimePorts: SportRuntimePorts = {
-      llm: this.llm,
-      intervals: ports.platform.legacyClient,
-      athleteData: ports.platform.athleteData,
-      calendarMutations:
-        ports.platform.legacyClient === null && ports.platform.athleteData === undefined
-          ? undefined
-          : ports.platform.calendarMutations,
-      memory: this.memory,
-      secrets: ports.secrets,
-      bindMemoryToolProvenance: true,
-      tz: this.tz,
-      resolvedCs: (options: unknown) => getTurnContext(options)?.resolvedCs ?? null,
-    };
-    const confirmations = ports.toolConfirmations;
-    this.confirmationGate = confirmations !== undefined && confirmations.gatedToolNames.size > 0;
-    const sections = getEffectiveSections(sport);
-    this.excludedSectionNames = sections.filter((s) => s.inject === false).map((s) => s.name);
-
-    this.workoutPreparation =
-      ports.workoutPreparation !== undefined && sport.workoutPreparation?.version === "aggregate-v1"
-        ? new WorkoutPreparationTurns(ports.workoutPreparation)
-        : undefined;
-    const workoutPreparation = this.workoutPreparation;
-    const preparationTool =
-      workoutPreparation === undefined
-        ? undefined
-        : sport.workoutPreparation?.createTool((preparation, options) =>
-            workoutPreparation.submit(preparation, options),
-          );
-    const replacedTools = new Set(sport.workoutPreparation?.replacesTools);
-    const registrations = sport
-      .tools(runtimePorts)
-      .filter(
-        (registration) => preparationTool === undefined || !replacedTools.has(registration.name),
-      );
-    if (preparationTool !== undefined) registrations.push(preparationTool);
-    if (workoutPreparation !== undefined)
-      registrations.push(createPendingWorkoutTool(workoutPreparation));
-    const maxResultTokens = TOOL_RESULT_MAX_TOKENS;
-    const prepareConfirmedRun = (
-      name: string,
-      ctx: TurnContext | undefined,
-      run: () => Promise<unknown>,
-    ): (() => Promise<unknown>) => {
-      if (name !== "plan_save") return run;
-      const provenance = ctx?.provenance.value ?? UNKNOWN_PROVENANCE;
-      return () => this.runWithWriteProvenance(provenance, run);
-    };
-    const prepareTool = (registration: (typeof registrations)[number]): Tool => {
-      const gated = gateMutatingTool(
-        registration.name,
-        registration.tool,
-        confirmations,
-        prepareConfirmedRun,
-      );
-      return (
-        this.workoutPreparation?.wrap(gated, registration === preparationTool, registration.name) ??
-        gated
-      );
-    };
-    const readTool = (name: string, inner: Tool): Tool =>
-      this.observeToolProvenance(
-        name,
-        memoizeReadTool(
-          name,
-          capToolResult(markUntrustedResult(inner), { maxResultTokens }),
-          (options: unknown) => getTurnContext(options)?.readToolCache,
-        ),
-      );
-    const sportTools = Object.fromEntries(
-      registrations.map((r) => [
-        r.name,
-        readTool(r.name, this.wrapWriteTool(r.name, prepareTool(r))),
-      ]),
-    ) as ToolSet;
-    const coachDecisions = ports.coachDecisions;
-    this.decisionTool =
-      config.models.chat.provider === "openai-codex" &&
-      ports.modelTransportDecorator === undefined &&
-      coachDecisions !== undefined
-        ? createCoachDecisionTool({
-            store: coachDecisions,
-            randomId: ports.randomId,
-            now: ports.now,
-          })
-        : undefined;
-    this.toolSets = assembleCoachToolSets({
-      sportTools,
-      decisionTool: this.decisionTool,
-      planningRead: ports.planningRead,
-      conversationSearch: ports.conversationSearch,
-      readTool,
-      planCreation: ports.planCreation,
-    });
-    ports.onToolsAssembled?.(Object.freeze(Object.keys(this.toolSets.chat)));
+    this.excludedSectionNames = memorySections.filter((s) => s.inject === false).map((s) => s.name);
+    const assembled = assembleCoachTools({ sport, ports, llm: this.llm, tz: this.tz });
+    this.toolSets = assembled.toolSets;
+    this.decisionTool = assembled.decisionTool;
+    ports.onToolsAssembled?.(assembledToolNames(this.toolSets));
   }
 
-  private toolsForTurn(chatId: string): ToolSet {
-    const tools = toolSetForChat(this.toolSets, chatId);
+  private toolsForTurn({ tools }: ChatTools): ToolSet {
     if (!("memory_read" in tools) || this.hasUnshownMemorySection()) return tools;
     const { memory_read: _unshown, ...rest } = tools;
     return rest;
@@ -474,9 +318,10 @@ export class CoachAgent {
     });
   }
 
-  private async buildChatSystemPrompt(
+  async buildChatSystemPrompt(
     chatId: string,
     language: LanguageResolution | undefined,
+    rules: WorkoutRuleOptions,
   ): Promise<{ systemPrompt: string; athleteSnapshot: string | undefined }> {
     const planGate = this.memory.refreshPlanReadGate
       ? await this.memory.refreshPlanReadGate()
@@ -520,8 +365,7 @@ export class CoachAgent {
       {
         outputLanguage: language,
         excludeSections: this.excludedSectionNames,
-        confirmationGate: this.confirmationGate,
-        workoutPreparation: this.workoutPreparation !== undefined,
+        ...rules,
         athleteSnapshot: athleteSnapshot ?? ATHLETE_SNAPSHOT_FALLBACK,
         planNone,
       },
@@ -532,7 +376,7 @@ export class CoachAgent {
     };
   }
 
-  private historyTokenBudget(systemPrompt: string): number {
+  historyTokenBudget(systemPrompt: string): number {
     return computeHistoryTokenBudget({
       contextWindowTokens: this.config.models.chat.contextWindowTokens,
       systemPrompt,
@@ -540,91 +384,24 @@ export class CoachAgent {
     });
   }
 
-  private continuousConversation(chatId: string): ConversationContextPort | undefined {
+  continuousConversation(chatId: string): ConversationContextPort | undefined {
     const conversation = this.chatStore.conversationContext;
     return conversation?.chatId === chatId ? conversation : undefined;
   }
 
-  private templateHashForChat(chatId: string, tools: ToolSet): string {
+  templateHashForChat(chatId: string, tools: ToolSet, rules: WorkoutRuleOptions): string {
     return computeTemplateHash({
       soul: chatId.startsWith("plan:") ? PLAN_COACH_AUTHORITY_RULES : this.sport.soul,
       skills: chatId.startsWith("plan:") ? {} : this.sport.skills,
       ruleBlocks: chatId.startsWith("plan:")
         ? planCoachRuleBlocks()
         : [
-            ...staticRuleBlocks(this.sport.sessionClusterGapMinutes, {
-              confirmationGate: this.confirmationGate,
-              workoutPreparation: this.workoutPreparation !== undefined,
-            }),
+            ...staticRuleBlocks(this.sport.sessionClusterGapMinutes, rules),
             ...(this.continuousConversation(chatId) === undefined ? [] : [CONVERSATION_RULES]),
           ],
       toolSchemas: tools,
       model: this.config.models.chat.model,
     });
-  }
-
-  private runWithWriteProvenance<T>(provenance: SourceProvenance, fn: () => T): T {
-    return this.memory.runWithWriteProvenance === undefined
-      ? fn()
-      : this.memory.runWithWriteProvenance(provenance, fn);
-  }
-
-  private observe(ctx: TurnContext | undefined, provenance: SourceProvenance): void {
-    if (ctx !== undefined) ctx.provenance.value = unionProvenance(ctx.provenance.value, provenance);
-  }
-
-  private observeToolProvenance(name: string, tool: Tool): Tool {
-    const inner = tool.execute;
-    if (typeof inner !== "function") return tool;
-    return {
-      ...tool,
-      execute: async (input: unknown, options: unknown) => {
-        const result = await (inner as (i: unknown, o: unknown) => unknown)(input, options);
-        const ctx = getTurnContext(options);
-        this.observe(ctx, provenanceFromToolResult(name, result));
-        if (
-          name === "calculate_zones" &&
-          (() => {
-            const visible = isUntrustedEnvelope(result) ? result.data : result;
-            return (
-              visible !== null &&
-              typeof visible === "object" &&
-              (visible as { anchorOrigin?: unknown }).anchorOrigin === "auto-resolved"
-            );
-          })()
-        ) {
-          this.observe(ctx, ctx?.referenceProvenance ?? EMPTY_PROVENANCE);
-        }
-        return result;
-      },
-    } as Tool;
-  }
-
-  private wrapWriteTool(name: string, tool: Tool): Tool {
-    if (!REPLAY_UNSAFE_TOOL_NAMES.has(name)) return tool;
-    const inner = tool.execute;
-    if (typeof inner !== "function") return tool;
-    return {
-      ...tool,
-      execute: async (input: unknown, options: unknown) => {
-        const ctx = getTurnContext(options);
-        const result = await this.runWithWriteProvenance(
-          ctx?.provenance.value ?? UNKNOWN_PROVENANCE,
-          () => (inner as (i: unknown, o: unknown) => unknown)(input, options),
-        );
-        const summary = committedWriteSummary(name, result);
-        const record = ctx?.turnWrites;
-        if (record !== undefined && summary !== undefined) {
-          record.writesCommitted++;
-          record.lastWriteSummary = summary;
-        }
-        if (MEMORY_MUTATING_TOOL_NAMES.has(name)) {
-          const cache = ctx?.readToolCache;
-          if (cache !== undefined) evictMemoryReadEntries(cache);
-        }
-        return result;
-      },
-    } as Tool;
   }
 
   private buildDegradeBlock(): string | undefined {
@@ -682,7 +459,7 @@ export class CoachAgent {
     }
   }
 
-  private async recordTurn(
+  async recordTurn(
     operation: "turn-completed" | "turn-interrupted",
     input: TranscriptCompletedTurnInput,
   ): Promise<void> {
@@ -716,6 +493,7 @@ export class CoachAgent {
       nativeMedia?: readonly ChatNativeMediaInput[];
       attachments?: readonly ChatAttachmentReference[];
       resumesTurn?: boolean;
+      refusedBefore?: boolean;
     },
     onEvent?: TurnEventHandler,
     onDecision?: (decision: CoachDecisionReadModel) => void,
@@ -746,28 +524,9 @@ export class CoachAgent {
           athleteText,
           turnId,
         });
-        workoutSession = chatId.startsWith("plan:")
-          ? undefined
-          : this.workoutPreparation?.begin(ctx, abortController.signal);
-        const existingDecision = await this.ports.coachDecisions?.getDecision(chatId);
-        if (existingDecision?.status === "unanswered") {
-          throw new Error(
-            "Answer or skip the active Coach decision before sending another message.",
-          );
-        }
-        if (
-          existingDecision?.status === "answered" &&
-          existingDecision.continuation.status === "pending"
-        ) {
-          throw new Error("Resume the active Coach decision before sending another message.");
-        }
-        if (
-          existingDecision?.status === "skipped" ||
-          (existingDecision?.status === "answered" &&
-            existingDecision.continuation.status === "completed")
-        ) {
-          await this.repairCoachDecisionSession(existingDecision);
-        }
+        const chatTools = toolsForChat(this.toolSets, chatId);
+        workoutSession = chatTools.preparation?.begin(ctx, abortController.signal);
+        if (this.ports.chatSender?.chatId !== chatId) await this.decisions.settleBefore(chatId);
         const turnStart = this.ports.now();
         this.turnUsage.begin(turnId, turn?.resumesTurn === true);
         const emitEvent = (event: TurnEvent): void => {
@@ -780,6 +539,7 @@ export class CoachAgent {
         emitEvent({ type: "turn-start", turnId, chatId });
         let compactions = 0;
         const turnBudget = createTurnBudget(this.ports.now);
+        ctx.reply.limits = { signal: abortController.signal, budget: turnBudget };
         let flushHandled = conversation !== undefined;
         let { messages: history, lastMessageTime } = await this.chatStore.load(chatId);
 
@@ -815,8 +575,9 @@ export class CoachAgent {
         const { systemPrompt, athleteSnapshot } = await this.buildChatSystemPrompt(
           chatId,
           ctx.language,
+          chatTools.rules,
         );
-        const turnTools = this.toolsForTurn(chatId);
+        const turnTools = this.toolsForTurn(chatTools);
         const contextProvenance = unionProvenance(
           this.memory.getContextWithProvenance?.({
             excludeSections: this.excludedSectionNames,
@@ -960,7 +721,22 @@ export class CoachAgent {
           this.turnUsage.end(turnId, status, {
             ts,
             durationMs: ts - turnStart,
-            templateHash: templateHash ?? this.templateHashForChat(chatId, turnTools),
+            templateHash:
+              templateHash ?? this.templateHashForChat(chatId, turnTools, chatTools.rules),
+          });
+        };
+
+        const failTurn = async (failure: TurnFailure): Promise<void> => {
+          const event = await this.createErrorEvent(failure, turnId, chatId);
+          const toldBefore = turn?.refusedBefore && heldTurnFailureKind(event.kind) !== null;
+          if (!toldBefore) finishTurn({ ok: false, error_class: failure });
+          emitEvent({
+            ...event,
+            overflowAttempts,
+            timeoutAttempts,
+            rateLimitAttempts,
+            duration_ms: this.ports.now() - turnStart,
+            compactions,
           });
         };
 
@@ -1024,7 +800,7 @@ export class CoachAgent {
             classifiedTerminalFailure = undefined;
             const onAttemptTextDelta = (delta: string): void => {
               attemptObservedText = true;
-              if (workoutSession !== undefined) return;
+              if (chatTools.holdsText) return;
               streamedText += delta;
               if (!chatId.startsWith("plan:")) emitEvent({ type: "text_delta", turnId, delta });
             };
@@ -1069,7 +845,7 @@ export class CoachAgent {
                   await this.chatStore.persistDecisionContext({
                     chatId,
                     decisionId: decision.decisionId,
-                    athleteText: userMessage,
+                    athleteText,
                     request: decisionRequestInput(decision),
                   });
                 } catch (error) {
@@ -1094,6 +870,8 @@ export class CoachAgent {
               }
 
               const resolved = await resolveTurnReply({
+                holdsText: chatTools.holdsText,
+                onTextDelta: onAttemptTextDelta,
                 session: workoutSession,
                 result,
                 text,
@@ -1148,7 +926,11 @@ export class CoachAgent {
               workoutSession?.complete({ finishReason, budget: turnBudget });
               await workoutSession?.close();
 
-              const templateHash = this.templateHashForChat(chatId, generationTools);
+              const templateHash = this.templateHashForChat(
+                chatId,
+                generationTools,
+                chatTools.rules,
+              );
               const assembledHash = computeAssembledHash(systemPrompt, providerMessages);
 
               const lineage: ChatLineage = {
@@ -1193,7 +975,7 @@ export class CoachAgent {
                   chatId,
                   turnId,
                   completedAt,
-                  athleteText: userMessage,
+                  athleteText,
                   sentAthleteText: userMessageWithTime,
                   coachText: effectiveText,
                   transcriptCoachText: responseText,
@@ -1207,7 +989,7 @@ export class CoachAgent {
                   chatId,
                   turnId,
                   completedAt,
-                  athleteText: userMessage,
+                  athleteText,
                   coachText: responseText,
                   ...(turn?.attachments === undefined ? {} : { attachments: turn.attachments }),
                   ...(ctx.planReference.selection === null
@@ -1217,7 +999,7 @@ export class CoachAgent {
               }
               if (ctx.planIntake.patch !== null) onPlanIntake?.(ctx.planIntake.patch);
               for (const event of turnEndEvents(ctx, turnId)) emitEvent(event);
-              if (workoutSession !== undefined) {
+              if (chatTools.holdsText) {
                 streamedText = responseText;
                 emitEvent({ type: "text_delta", turnId, delta: responseText });
               }
@@ -1242,24 +1024,12 @@ export class CoachAgent {
                     error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
                   }),
                 );
-                finishTurn({ ok: false, error_class: failure });
-                emitEvent(
-                  await this.createErrorEvent({
-                    failure,
-                    turnId,
-                    chatId,
-                    overflowAttempts,
-                    timeoutAttempts,
-                    rateLimitAttempts,
-                    durationMs: this.ports.now() - turnStart,
-                    compactions,
-                  }),
-                );
+                await failTurn(failure);
                 await this.recordTurn("turn-completed", {
                   chatId,
                   turnId,
                   completedAt: new Date(this.ports.now()).toISOString(),
-                  athleteText: userMessage,
+                  athleteText,
                   coachText: book.say(TAINTED_BY_WRITES_MESSAGE),
                   ...(turn?.attachments === undefined ? {} : { attachments: turn.attachments }),
                 });
@@ -1392,7 +1162,7 @@ export class CoachAgent {
               providerUserMessage,
               turn?.nativeMedia ?? [],
             );
-            const templateHash = this.templateHashForChat(chatId, turnTools);
+            const templateHash = this.templateHashForChat(chatId, turnTools, chatTools.rules);
             try {
               await this.chatStore.appendTurn(
                 chatId,
@@ -1416,7 +1186,7 @@ export class CoachAgent {
               chatId,
               turnId,
               completedAt: new Date(this.ports.now()).toISOString(),
-              athleteText: userMessage,
+              athleteText,
               coachText: streamedText,
               ...(turn?.attachments === undefined ? {} : { attachments: turn.attachments }),
             });
@@ -1425,22 +1195,11 @@ export class CoachAgent {
             return streamedText;
           }
           const failure = classifiedTerminalFailure ?? this.classifyTurnFailure(terminalErr);
-          finishTurn({ ok: false, error_class: failure });
-          emitEvent(
-            await this.createErrorEvent({
-              failure,
-              turnId,
-              chatId,
-              overflowAttempts,
-              timeoutAttempts,
-              rateLimitAttempts,
-              durationMs: this.ports.now() - turnStart,
-              compactions,
-            }),
-          );
+          await failTurn(failure);
           throw terminalErr;
         }
       } finally {
+        abortController.abort();
         try {
           await workoutSession?.close();
         } finally {
@@ -1509,23 +1268,13 @@ export class CoachAgent {
     return true;
   }
 
-  private classifyTurnFailure(err: unknown): TurnFailure {
+  classifyTurnFailure(err: unknown): TurnFailure {
     if (err instanceof Error && err.name === "TurnBudgetExceededError") return "budget";
     return this.ports.classifyFailure(err, this.config.models.chat.provider);
   }
 
-  private async createErrorEvent(input: {
-    failure: TurnFailure;
-    turnId: string;
-    chatId: string;
-    overflowAttempts: number;
-    timeoutAttempts: number;
-    rateLimitAttempts: number;
-    durationMs: number;
-    compactions: number;
-  }): Promise<Extract<TurnEvent, { type: "error" }>> {
-    const failure = input.failure;
-    const errorClass =
+  private async createErrorEvent(failure: TurnFailure, turnId: string, chatId: string) {
+    const errorClass: Extract<TurnEvent, { type: "error" }>["error_class"] =
       failure === "budget" ||
       failure === "overflow" ||
       failure === "timeout" ||
@@ -1537,420 +1286,13 @@ export class CoachAgent {
       claudeCliBilling: this.config.llm.claudeCli?.billing,
     });
     return {
-      type: "error",
-      turnId: input.turnId,
-      chatId: input.chatId,
+      type: "error" as const,
+      turnId,
+      chatId,
       error_class: errorClass,
       ...presentation,
       athleteMessage: (await this.english).say(presentation.message),
-      overflowAttempts: input.overflowAttempts,
-      timeoutAttempts: input.timeoutAttempts,
-      rateLimitAttempts: input.rateLimitAttempts,
-      duration_ms: input.durationMs,
-      compactions: input.compactions,
     };
-  }
-
-  async getCoachDecision(request: GetCoachDecisionRpcParams): Promise<GetCoachDecisionRpcResult> {
-    const store = this.requireCoachDecisionStore();
-    return { decision: await store.getDecision(request.chatId, request.decisionId) };
-  }
-
-  async answerCoachDecision(
-    request: AnswerCoachDecisionRpcParams,
-    onEvent?: TurnEventHandler,
-  ): Promise<AnswerCoachDecisionRpcResult> {
-    const conversation = this.continuousConversation(request.chatId);
-    return withConversationTurn(conversation, request.chatId, async () => {
-      const store = this.requireCoachDecisionStore();
-      const current = await store.getDecision(request.chatId, request.decisionId);
-      if (current === null) throw new Error("Decision was not found.");
-      let answered: CoachDecisionReadModel;
-      if (current.status === "answered") {
-        if (JSON.stringify(current.answer) !== JSON.stringify(request.answer)) {
-          throw new Error("Decision is immutable after it is answered.");
-        }
-        answered = current;
-      } else {
-        if (current.status !== "unanswered") throw new Error("Decision is already terminal.");
-        const consequence = decisionConsequence(current, request.answer);
-        answered = await store.answerDecision({
-          chatId: request.chatId,
-          decisionId: request.decisionId,
-          answer: request.answer,
-          consequence,
-          continuationId: this.ports.randomId(),
-          answeredAt: new Date(this.ports.now()).toISOString(),
-        });
-      }
-      const decision = await this.continueCoachDecision(answered, onEvent);
-      return { decision };
-    });
-  }
-
-  async skipCoachDecision(
-    request: SkipCoachDecisionRpcParams,
-  ): Promise<SkipCoachDecisionRpcResult> {
-    return withSessionLock(request.chatId, async () => {
-      const store = this.requireCoachDecisionStore();
-      const current = await store.getDecision(request.chatId, request.decisionId);
-      if (current === null) throw new Error("Decision was not found.");
-      const decision = await store.skipDecision({
-        chatId: request.chatId,
-        decisionId: request.decisionId,
-        skippedAt: new Date(this.ports.now()).toISOString(),
-      });
-      const athleteText = await store.getDecisionAthleteText(request.chatId, request.decisionId);
-      if (athleteText === null) throw new Error("Decision athlete context was not found.");
-      try {
-        await this.chatStore.persistDecisionContext({
-          chatId: request.chatId,
-          decisionId: request.decisionId,
-          athleteText,
-          request: decisionRequestInput(current),
-          result: RequestUserDecisionResultSchema.parse({
-            status: "skipped",
-            decisionId: request.decisionId,
-          }),
-        });
-      } catch (error) {
-        this.log.warn("decision_session_skip_write_failed", error);
-      }
-      return { decision };
-    });
-  }
-
-  async resumeCoachDecision(
-    request: ResumeCoachDecisionRpcParams,
-    onEvent?: TurnEventHandler,
-  ): Promise<ResumeCoachDecisionRpcResult> {
-    const conversation = this.continuousConversation(request.chatId);
-    return withConversationTurn(conversation, request.chatId, async () => {
-      const current = await this.requireCoachDecisionStore().getDecision(
-        request.chatId,
-        request.decisionId,
-      );
-      if (current === null) throw new Error("Decision was not found.");
-      if (current.status !== "answered") throw new Error("Decision has no continuation.");
-      const alreadyCompleted = current.continuation.status === "completed";
-      const decision = await this.continueCoachDecision(current, onEvent);
-      return { decision, resumed: !alreadyCompleted };
-    });
-  }
-
-  private notifyDecisionEvent(onEvent: TurnEventHandler | undefined, event: TurnEvent): void {
-    try {
-      onEvent?.(event);
-    } catch (error) {
-      this.log.warn("decision_event_consumer_failed", error);
-    }
-  }
-
-  private requireCoachDecisionStore() {
-    if (this.ports.coachDecisions === undefined) {
-      throw new Error("Coach decisions are unavailable for this engine.");
-    }
-    return this.ports.coachDecisions;
-  }
-
-  private async repairCoachDecisionSession(decision: CoachDecisionReadModel): Promise<void> {
-    if (decision.status !== "skipped" && decision.status !== "answered") return;
-    if (decision.status === "answered" && decision.continuation.status !== "completed") return;
-    const store = this.requireCoachDecisionStore();
-    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
-    if (athleteText === null) throw new Error("Decision athlete context was not found.");
-    const result =
-      decision.status === "skipped"
-        ? RequestUserDecisionResultSchema.parse({
-            status: "skipped",
-            decisionId: decision.decisionId,
-          })
-        : RequestUserDecisionResultSchema.parse({
-            status: "answered",
-            decisionId: decision.decisionId,
-            answer: decision.answer,
-            consequence: decision.consequence,
-          });
-    const completed =
-      decision.status === "answered" && decision.continuation.status === "completed"
-        ? decision.continuation
-        : undefined;
-    await this.chatStore.persistDecisionContext({
-      chatId: decision.chatId,
-      decisionId: decision.decisionId,
-      athleteText,
-      request: decisionRequestInput(decision),
-      result,
-      ...(completed === undefined || completed.lineage === undefined
-        ? {}
-        : {
-            coachText: completed.coachText,
-            continuationId: completed.continuationId,
-            lineage: completed.lineage,
-          }),
-    });
-  }
-
-  private async continueCoachDecision(
-    decision: CoachDecisionReadModel,
-    onEvent?: TurnEventHandler,
-  ): Promise<CoachDecisionReadModel> {
-    if (decision.status !== "answered") throw new Error("Decision has no continuation.");
-    if (decision.continuation.status === "completed") {
-      if (!("turnId" in decision.continuation) || !("coachText" in decision.continuation)) {
-        throw new Error("Completed decision continuation is incomplete.");
-      }
-      this.notifyDecisionEvent(onEvent, {
-        type: "turn-start",
-        turnId: decision.continuation.turnId,
-        chatId: decision.chatId,
-      });
-      await this.repairCoachDecisionSession(decision);
-      this.notifyDecisionEvent(onEvent, {
-        type: "final-text",
-        turnId: decision.continuation.turnId,
-        text: decision.continuation.coachText,
-      });
-      return decision;
-    }
-    const store = this.requireCoachDecisionStore();
-    const active = await store.getDecision(decision.chatId);
-    if (active?.status === "unanswered" && active.decisionId !== decision.decisionId) {
-      throw new Error("Another Coach decision is active.");
-    }
-    const turnId = this.ports.randomId();
-    this.notifyDecisionEvent(onEvent, { type: "turn-start", turnId, chatId: decision.chatId });
-    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
-    if (athleteText === null) throw new Error("Decision athlete context was not found.");
-    const latestAthleteText =
-      decision.answer.kind === "custom" ? decision.answer.text : athleteText;
-    const context = createTurnContext({
-      language: await this.ports.language.resolveFor({
-        chatId: decision.chatId,
-        athleteText: latestAthleteText,
-      }),
-      resolvedCs: null,
-      chatId: decision.chatId,
-      athleteText: "",
-      turnId,
-    });
-    const isPlan = decision.chatId.startsWith("plan:");
-    const continuationTools = isPlan ? this.toolSets.plan : undefined;
-    const lineageTemplateHash = isPlan
-      ? this.templateHashForChat(decision.chatId, this.toolSets.plan)
-      : computeTemplateHash({
-          soul: this.sport.soul,
-          skills: this.sport.skills,
-          ruleBlocks: staticRuleBlocks(this.sport.sessionClusterGapMinutes, {
-            confirmationGate: this.confirmationGate,
-            workoutPreparation: this.workoutPreparation !== undefined,
-          }),
-          toolSchemas:
-            this.decisionTool === undefined
-              ? undefined
-              : { [COACH_DECISION_TOOL_NAME]: this.decisionTool },
-          model: this.config.models.chat.model,
-        });
-    const system =
-      (await this.buildChatSystemPrompt(decision.chatId, context.language)).systemPrompt +
-      `\n\n# Decision Continuation\n\n${decisionContinuationMessage(decision)}`;
-    const conversation = this.continuousConversation(decision.chatId);
-    const history =
-      conversation === undefined
-        ? (await this.chatStore.load(decision.chatId)).messages
-        : (await readConversationRequest(conversation, this.historyTokenBudget(system))).kept;
-    const historyWithAthlete =
-      athleteText === "" ||
-      history.some((message) => message.role === "user" && messageText(message) === athleteText)
-        ? history
-        : [...history, { role: "user", content: athleteText } as ModelMessage];
-    const toolCallId = `decision-${decision.decisionId}`;
-    const toolResult = RequestUserDecisionResultSchema.parse({
-      status: "answered",
-      decisionId: decision.decisionId,
-      answer: decision.answer,
-      consequence: decision.consequence,
-    });
-    const hasDecisionCall = historyWithAthlete.some(
-      (message) =>
-        message.role === "assistant" &&
-        Array.isArray(message.content) &&
-        message.content.some(
-          (part) =>
-            part.type === "tool-call" &&
-            part.toolCallId === toolCallId &&
-            part.toolName === COACH_DECISION_TOOL_NAME,
-        ),
-    );
-    const messages = withToolResultsAdjacent([
-      ...historyWithAthlete,
-      ...(hasDecisionCall
-        ? []
-        : [
-            {
-              role: "assistant",
-              content: [
-                {
-                  type: "tool-call",
-                  toolCallId,
-                  toolName: COACH_DECISION_TOOL_NAME,
-                  input: decisionRequestInput(decision),
-                },
-              ],
-            },
-          ]),
-      {
-        role: "tool",
-        content: [
-          {
-            type: "tool-result",
-            toolCallId,
-            toolName: COACH_DECISION_TOOL_NAME,
-            output: { type: "json", value: toolResult },
-          },
-        ],
-      },
-    ] as ModelMessage[]);
-    const abortController = new AbortController();
-    let streamedText = "";
-    const activeTurn = { turnId, controller: abortController };
-    this.activeChatTurns.set(decision.chatId, activeTurn);
-    try {
-      return await traceTurn(
-        turnId,
-        async () => {
-          const result = await this.llm.generate({
-            system,
-            messages,
-            tools: continuationTools,
-            stopWhen: stepCountIs(10),
-            maxSteps: 10,
-            caller: "chat",
-            turnId,
-            context,
-            cacheKey: sha256_16(decision.chatId),
-            signal: abortController.signal,
-            onTextDelta: (delta) => {
-              streamedText += delta;
-              if (!isPlan) {
-                this.notifyDecisionEvent(onEvent, { type: "text_delta", turnId, delta });
-              }
-            },
-          });
-          const coachText = result.text.trim();
-          if (coachText === "") throw new Error("Decision continuation returned no Coach text.");
-          if (isPlan) assertPlanCoachReplyAuthority(coachText);
-          const requestedPatch =
-            (await this.requireCoachDecisionStore().getDecisionPlanIntakePatch?.(
-              decision.chatId,
-              decision.decisionId,
-            )) ?? null;
-          const combinedPatch =
-            requestedPatch === null && context.planIntake.patch === null
-              ? null
-              : PlanIntakePatchSchema.parse({
-                  ...requestedPatch,
-                  ...context.planIntake.patch,
-                });
-          return this.completeCoachDecisionContinuation(
-            decision,
-            coachText,
-            turnId,
-            {
-              system,
-              messages,
-              templateHash: lineageTemplateHash,
-              planIntakePatch: combinedPatch,
-            },
-            onEvent,
-          );
-        },
-        (error) => this.classifyTurnFailure(error),
-      );
-    } catch (error) {
-      if (!abortController.signal.aborted) throw error;
-      await this.recordTurn("turn-interrupted", {
-        chatId: decision.chatId,
-        turnId,
-        completedAt: new Date(this.ports.now()).toISOString(),
-        athleteText: "",
-        coachText: streamedText,
-      });
-      this.notifyDecisionEvent(onEvent, {
-        type: "interrupted",
-        turnId,
-        chatId: decision.chatId,
-        text: streamedText,
-      });
-      const interruptedDecision = await this.requireCoachDecisionStore().getDecision(
-        decision.chatId,
-        decision.decisionId,
-      );
-      if (interruptedDecision === null)
-        throw new Error("Interrupted Coach decision was not found.");
-      return interruptedDecision;
-    } finally {
-      if (this.activeChatTurns.get(decision.chatId) === activeTurn) {
-        this.activeChatTurns.delete(decision.chatId);
-      }
-    }
-  }
-
-  private async completeCoachDecisionContinuation(
-    decision: Extract<CoachDecisionReadModel, { status: "answered" }>,
-    coachText: string,
-    turnId: string,
-    lineageInput: {
-      readonly system: string;
-      readonly messages: ModelMessage[];
-      readonly templateHash: string;
-      readonly planIntakePatch: PlanIntakePatch | null;
-    },
-    onEvent?: TurnEventHandler,
-  ): Promise<CoachDecisionReadModel> {
-    const store = this.requireCoachDecisionStore();
-    const lineage: CoachDecisionContinuationLineage = {
-      templateHash: lineageInput.templateHash,
-      assembledHash: computeAssembledHash(lineageInput.system, lineageInput.messages),
-      provider: this.config.models.chat.provider,
-      model: this.config.models.chat.model,
-      lineageVersion: promptLineageSchemaVersion(lineageInput.messages),
-      ...(lineageInput.planIntakePatch === null
-        ? {}
-        : { planIntakePatch: lineageInput.planIntakePatch }),
-    };
-    const completed = await store.completeDecisionContinuation({
-      chatId: decision.chatId,
-      decisionId: decision.decisionId,
-      continuationId: decision.continuation.continuationId,
-      turnId,
-      coachText,
-      lineage,
-      completedAt: new Date(this.ports.now()).toISOString(),
-    });
-    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
-    if (athleteText === null) throw new Error("Decision athlete context was not found.");
-    try {
-      await this.chatStore.persistDecisionContext({
-        chatId: decision.chatId,
-        decisionId: decision.decisionId,
-        athleteText,
-        request: decisionRequestInput(decision),
-        result: RequestUserDecisionResultSchema.parse({
-          status: "answered",
-          decisionId: decision.decisionId,
-          answer: decision.answer,
-          consequence: decision.consequence,
-        }),
-        coachText,
-        continuationId: decision.continuation.continuationId,
-        lineage,
-      });
-    } catch (error) {
-      this.log.warn("decision_session_continuation_write_failed", error);
-    }
-    this.notifyDecisionEvent(onEvent, { type: "final-text", turnId, text: coachText });
-    return completed;
   }
 
   hasSession(chatId: string): boolean {

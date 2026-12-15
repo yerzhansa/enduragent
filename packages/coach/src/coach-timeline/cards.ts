@@ -6,6 +6,8 @@ import {
   type AnswerCoachCardRpcResult,
   type KnownCoachCard,
   type KnownCoachCardResolution,
+  type TimelinePageItem,
+  type WorkoutCard,
 } from "@enduragent/coach-contract";
 import { PlanChangeEnvelopeSchema } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
@@ -20,7 +22,13 @@ import { itemOf } from "./timeline-page.js";
 
 export interface CoachCards {
   has(cardId: string): Promise<boolean>;
+  find(cardId: string): Promise<TimelinePageItem | null>;
   post(cardId: string, card: KnownCoachCard): Promise<void>;
+  postAfterTurn(
+    turnId: string,
+    cardId: string,
+    card: WorkoutCard,
+  ): Promise<TimelinePageItem | null>;
   openCard(idPrefix: string): Promise<string | null>;
   resolve(cardId: string, resolution: KnownCoachCardResolution): Promise<void>;
   answer(request: AnswerCoachCardRpcParams): Promise<AnswerCoachCardRpcResult>;
@@ -69,11 +77,24 @@ async function notNowWorkout(
 export function createCoachCards(input: CoachCardsInput): CoachCards {
   const { conversation } = input;
 
+  const post = async (cardId: string, card: KnownCoachCard, atMs: number) => {
+    const record: TimelineCardRecord = {
+      version: 1,
+      kind: "card",
+      chatId: "desktop",
+      cardId,
+      postedAt: new Date(atMs).toISOString(),
+      card,
+    };
+    return conversation.appendCardRecord(record, cardModelLine(card, atMs, input.timezone()));
+  };
+
   const resolve = async (
     cardId: string,
     resolution: KnownCoachCardResolution,
+    earliestMs = 0,
   ): Promise<AnswerCoachCardRpcResult> => {
-    const atMs = input.now();
+    const atMs = Math.max(input.now(), earliestMs);
     const record: TimelineCardResolvedRecord = {
       version: 1,
       kind: "card-resolved",
@@ -100,17 +121,16 @@ export function createCoachCards(input: CoachCardsInput): CoachCards {
     async has(cardId) {
       return (await conversation.readCardEntry(cardId)) !== undefined;
     },
+    async find(cardId) {
+      const entry = await conversation.readCardEntry(cardId);
+      return entry === undefined ? null : itemOf(entry);
+    },
     async post(cardId, card) {
-      const atMs = input.now();
-      const record: TimelineCardRecord = {
-        version: 1,
-        kind: "card",
-        chatId: "desktop",
-        cardId,
-        postedAt: new Date(atMs).toISOString(),
-        card,
-      };
-      await conversation.appendCardRecord(record, cardModelLine(card, atMs, input.timezone()));
+      await post(cardId, card, input.now());
+    },
+    async postAfterTurn(turnId, cardId, card) {
+      const last = (await conversation.lastEntriesOfTurns([turnId])).get(turnId);
+      return itemOf(await post(cardId, card, last?.occurredAtMs ?? input.now()));
     },
     async openCard(idPrefix) {
       const newest = await conversation.readNewestCardEntry(idPrefix);
@@ -120,8 +140,9 @@ export function createCoachCards(input: CoachCardsInput): CoachCards {
         : null;
     },
     async resolve(cardId, resolution) {
-      if ((await conversation.readCardEntry(cardId)) === undefined) return;
-      if ((await answered(cardId)) === null) await resolve(cardId, resolution);
+      const entry = await conversation.readCardEntry(cardId);
+      if (entry === undefined || (await answered(cardId)) !== null) return;
+      await resolve(cardId, resolution, entry.occurredAtMs);
     },
     async answer(request) {
       if (request.answer === "ride-as-planned") {

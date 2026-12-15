@@ -14,6 +14,8 @@ import {
   type ManualSyncViewState,
 } from "../../training-context/manual-sync";
 
+export const FEEDBACK_BUTTON: Message = msg("feedback.button");
+
 export function manualSyncActionMessage(label: ManualSyncViewState["label"]): Message {
   switch (label) {
     case "Sync now":

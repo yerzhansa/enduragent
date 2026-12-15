@@ -312,7 +312,7 @@ test("Setup saves an API key once the athlete unlocks the Keychain the app start
     .toBe("saved");
   await page.screenshot({ path: testInfo.outputPath("setup-key-saved.png") });
   await expect(shell).toHaveAttribute("data-shell", "app");
-  await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
+  await expect(page.getByRole("textbox", { name: "Message your coach" })).toBeEnabled();
 
   await openView(page, "Settings");
   const aiRow = page.locator('[data-setup-host="settings"] [data-setup-row="ai"]');

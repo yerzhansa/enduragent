@@ -15,7 +15,6 @@ export const state = (v: Vars) => {
     Calendar: `${String(v.calState)} / ${String(v.calRefresh)} (${String(v.calWeek)})`,
     "Open sheets": openSheets.length === 0 ? "None" : openSheets.join(" + "),
     "Workout note": v.noteSheet === "none" ? "Closed" : `Attached to ${String(v.noteSheet)}`,
-    "Plan Change": v.changeMode === true ? "Unsent change request in the composer" : "Off",
     Opener:
       v.openerPending === true
         ? `Pending ${String(v.openerWorkout)} @ ${String(v.openerWeek)} (${String(v.openerShow)})`
@@ -42,8 +41,8 @@ const STEP: Record<string, string> = {
   FinishChangeWorking: "Changed in intervals.icu finishes",
   OpenMoveWorking: "you open and confirm Move workout",
   FinishMoveWorking: "Move workout finishes",
-  AskCoachToChange: "you click Ask the coach to change your Plan (Chat opens in Plan Change mode)",
-  LeavePlanChangeInChat: "you send the change request or press Cancel in Chat",
+  AskCoachToChange:
+    "you click Ask the coach to change your Plan (Chat opens with the request in its text box)",
 };
 
 export const step = (action: string) => STEP[action] ?? action;

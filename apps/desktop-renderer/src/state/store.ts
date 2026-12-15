@@ -13,10 +13,6 @@ import { createCalendarSlice, type CalendarSlice } from "./calendar-slice";
 import { createCalendarApproveSlice, type CalendarApproveSlice } from "./calendar-approve-slice";
 import { createCalendarChangeSlice, type CalendarChangeSlice } from "./calendar-change-slice";
 import {
-  createCalendarCoachChangeSlice,
-  type CalendarCoachChangeSlice,
-} from "./calendar-coach-change-slice";
-import {
   createCalendarLifeHappenedSlice,
   type CalendarLifeHappenedSlice,
 } from "./calendar-life-happened-slice";
@@ -24,8 +20,7 @@ import { createCalendarMoveSlice, type CalendarMoveSlice } from "./calendar-move
 import { createCalendarDetailsSlice, type CalendarDetailsSlice } from "./calendar-details-slice";
 import { createActivityReviewSlice, type ActivityReviewSlice } from "./activity-review-slice";
 import { createCalendarWorkoutSlice, type CalendarWorkoutSlice } from "./calendar-workout-slice";
-import { createChatSlice, type ChatSlice } from "./chat-slice";
-import { createCoachCardSlice, type CoachCardSlice } from "./coach-card-slice";
+import { createCoachChatSlice, type CoachChatSlice } from "./coach-chat-slice";
 import {
   createConversationHistorySlice,
   type ConversationHistorySlice,
@@ -41,13 +36,11 @@ import { createUsageSlice, type UsageSlice } from "./usage-slice";
 
 export interface EnduragentState
   extends
-    ChatSlice,
-    CoachCardSlice,
+    CoachChatSlice,
     ConversationHistorySlice,
     CalendarSlice,
     CalendarApproveSlice,
     CalendarChangeSlice,
-    CalendarCoachChangeSlice,
     CalendarLifeHappenedSlice,
     CalendarMoveSlice,
     CalendarDetailsSlice,
@@ -83,13 +76,11 @@ function stamp(paletteId: string, appearance: Appearance): ResolvedTheme {
 }
 
 export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
-  ...createChatSlice(set, get, api),
-  ...createCoachCardSlice(set, get, api),
+  ...createCoachChatSlice(set, get, api),
   ...createConversationHistorySlice(set, get, api),
   ...createCalendarSlice(set, get, api),
   ...createCalendarApproveSlice(set, get, api),
   ...createCalendarChangeSlice(set, get, api),
-  ...createCalendarCoachChangeSlice(set, get, api),
   ...createCalendarLifeHappenedSlice(set, get, api),
   ...createCalendarMoveSlice(set, get, api),
   ...createCalendarDetailsSlice(set, get, api),

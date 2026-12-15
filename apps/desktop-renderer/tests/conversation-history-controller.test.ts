@@ -10,6 +10,7 @@ function subject(input: {
   readonly read?: () => Promise<ConversationHistoryRpcResult>;
   readonly erase?: () => Promise<DeleteConversationHistoryRpcResult>;
   readonly afterErase?: () => Promise<void>;
+  readonly shown?: boolean;
 }) {
   const states: ConversationHistoryState[] = [];
   const read = vi.fn(
@@ -26,6 +27,7 @@ function subject(input: {
     erase,
     afterErase,
     publish: (next) => states.push(next),
+    shown: () => input.shown ?? true,
   });
   return { controller, states, read, erase, afterErase, last: () => states.at(-1)! };
 }
@@ -58,8 +60,8 @@ describe("conversation history controller", () => {
     expect(last()).toMatchObject({ deleting: false, result: "deleted" });
   });
 
-  it("keeps the dialog's refusal when the coach is busy or the move is unfinished", async () => {
-    for (const status of ["busy", "migration-incomplete"] as const) {
+  it("keeps the dialog's refusal when the move is unfinished", async () => {
+    for (const status of ["migration-incomplete"] as const) {
       const { controller, last, afterErase } = subject({
         erase: async () => ({ schemaVersion: 1, status }),
       });

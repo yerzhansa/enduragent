@@ -1,7 +1,7 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Suspense, useEffect, type ReactElement } from "react";
 import { useEnduragentStore } from "../state/store";
-import { ChatView } from "../ui/chat/ChatView";
+import { ChatView } from "../ui/coach-chat/ChatView";
 import { clearTrainingRestrictionFocusRequest } from "../ui/settings/restriction-focus";
 import { Sidebar } from "../ui/sidebar/Sidebar";
 import { REACT_CHAT_REGION, VIEWS } from "./views";
@@ -65,7 +65,7 @@ export function Shell(props: { readonly onReady: () => void }): ReactElement {
                 return (
                   <Suspense
                     key={view.id}
-                    fallback={<p className="px-8 py-7 text-ink-3">{say(view.loading)}</p>}
+                    fallback={<p className="px-8 py-7 text-ink-2">{say(view.loading)}</p>}
                   >
                     <Page />
                   </Suspense>

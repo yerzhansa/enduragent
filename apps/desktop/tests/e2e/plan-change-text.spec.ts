@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
-import { PlanChangePreviewRpcParamsSchema } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
-import { askCoachToChange } from "../helpers/calendar-app.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "d".repeat(43);
@@ -13,6 +13,7 @@ const previews = fileURLToPath(new URL("./previews/plan-change-text/", import.me
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly chat: PlanChangeChat;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly colorScheme: "light" | "dark";
@@ -62,13 +63,16 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-text-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"));
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {});
+  const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
     const seed = await backend.seedActiveTraining();
+    await chat.showPlan();
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: chat.wrap(backend.script),
+      chatFeed: chat.feed,
       token,
       width: appearance.width,
       height: 820,
@@ -80,7 +84,7 @@ async function launch(
     await fixture.setViewport(appearance.width, 820);
     const connected = await connect(playwright, fixture, appearance.colorScheme, true);
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
-    return { backend, fixture, scratch, seed, ...appearance, ...connected };
+    return { backend, chat, fixture, scratch, seed, ...appearance, ...connected };
   } catch (error) {
     try {
       await fixture?.close();
@@ -161,78 +165,79 @@ const appearances = [
   { width: 720, colorScheme: "dark" },
 ] as const;
 const durationTitle = "Limit weekday duration";
+const durationText = "wednesdays at most 30 minutes";
+const answers = [
+  {
+    text: "paint my bicycle blue",
+    says: "Tell me again in a different way, with weekdays, time limits, or exact dates.",
+    screenshot: "unsupported-reply",
+  },
+  {
+    text: "wednesdays at most 30 minutes and my ftp is 220",
+    says: "Ask for one change at a time.",
+    screenshot: "combined-reply",
+  },
+  {
+    text: "my ftp is 220",
+    says: "Your FTP lives in intervals.icu; the app reads it at the next sync.",
+    screenshot: "ftp-reply",
+  },
+] as const;
 
-function changes(scenario: Scenario) {
-  return scenario.page.locator('[data-conversation-projection^="plan-change"]');
+function planCards(scenario: Scenario) {
+  return scenario.page.locator('[data-coach-card="plan-change"]');
 }
 
 function pendingCard(scenario: Scenario, title: string) {
-  return changes(scenario)
-    .getByRole("region", { name: title, exact: true })
-    .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
+  return scenario.page.getByRole("region", { name: title, exact: true }).and(planCards(scenario));
+}
+
+function sent(scenario: Scenario): string[] {
+  return scenario.chat.feed.actions.flatMap((action) =>
+    action.kind === "send" ? [action.text] : [],
+  );
 }
 
 async function send(scenario: Scenario, text: string) {
-  const before = scenario.backend.creationRequests.length;
-  const composer = scenario.page.getByRole("combobox", { name: "Message your coach" });
-  await composer.fill(text);
-  await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
-  await expect(composer).toHaveValue("");
-  await expect(
-    scenario.page.locator("article.chat-message--athlete").getByText(text, { exact: true }).last(),
-  ).toBeVisible();
-  await expect
-    .poll(
-      () =>
-        scenario.backend.creationRequests
-          .slice(before)
-          .filter((request) => request.method === "plan_change.preview").length,
-    )
-    .toBe(1);
-  const requests = scenario.backend.creationRequests
-    .slice(before)
-    .filter((request) => request.method === "plan_change.preview");
-  expect(PlanChangePreviewRpcParamsSchema.parse(requests[0]?.params)).toMatchObject({
-    planId: scenario.seed.planId,
-    expectedVersion: 1,
-    request: { kind: "text", text },
-  });
+  const before = sent(scenario).length;
+  const { box, send, athleteMessages } = newChatPage(scenario.page);
+  await box.fill(text);
+  await send.click();
+  await expect(box).toHaveValue("");
+  await expect(athleteMessages.getByText(text, { exact: true }).last()).toBeVisible();
+  await expect.poll(() => sent(scenario).slice(before)).toEqual([text]);
+  expect(
+    scenario.backend.creationRequests.filter(({ method }) => method === "plan_change.preview"),
+    "the window previews no typed text; the Coach checks it in its reply",
+  ).toEqual([]);
 }
 
 for (const appearance of appearances) {
-  test(`previews typed changes and explains unsupported requests at ${appearance.width} in ${appearance.colorScheme}`, async ({
+  test(`sends typed changes to the Coach, shows its card, and answers the rest in words at ${appearance.width} in ${appearance.colorScheme}`, async ({
     playwright,
   }) => {
     test.setTimeout(120_000);
     const scenario = await launch(playwright, appearance);
     try {
       const initial = await scenario.backend.inspectActivation();
-      await askCoachToChange(scenario.page);
-      await send(scenario, "wednesdays at most 30 minutes");
-      const checkBeforePreview = scenario.page.getByRole("region", {
-        name: "Did I read this right?",
-        exact: true,
+      scenario.chat.reads(durationText, {
+        intent: { kind: "weekday-duration", day: 3, minutes: 30 },
       });
-      await expect(checkBeforePreview).toBeVisible();
-      expect(
-        (await scenario.backend.library()).changes.filter((change) => change.status === "pending"),
-      ).toHaveLength(0);
-      await capture(scenario, "typed-check-duration");
-      await checkBeforePreview.getByRole("button", { name: "See changes", exact: true }).click();
+      await send(scenario, durationText);
       const typed = pendingCard(scenario, durationTitle);
-      await expect(typed.getByRole("heading")).toBeFocused();
+      await expect(typed).toBeVisible();
+      await expect(planCards(scenario)).toHaveCount(1);
       const typedPreview = (await scenario.backend.library()).changes.find(
         (change) => change.status === "pending",
       );
       expect(typedPreview?.intent).toEqual({ kind: "weekday-duration", day: 3, minutes: 30 });
       expect(typedPreview?.diff).toHaveLength(4);
+      const total = scenario.page.getByRole("rowheader", { name: /^(?:Plan totals|Week \d+)$/u });
       await expect(
         typed
-          .getByRole("table", {
-            name: "Affected individual Workouts",
-            exact: true,
-          })
-          .getByRole("row"),
+          .getByRole("table", { name: "Before and after totals", exact: true })
+          .getByRole("row")
+          .filter({ hasNot: total }),
       ).toHaveCount(4);
       await typed.getByRole("heading").scrollIntoViewIfNeeded();
       await capture(scenario, "text-duration-preview");
@@ -240,88 +245,34 @@ for (const appearance of appearances) {
       const restored = pendingCard(scenario, durationTitle);
       await expect(restored).toBeVisible();
       await restored.getByRole("button", { name: "View evidence", exact: true }).click();
-      const evidence = changes(scenario).getByRole("region", {
-        name: "Source details",
-        exact: true,
-      });
       await expect(
-        evidence.getByText("wednesdays at most 30 minutes", { exact: true }),
+        restored.getByRole("table", { name: "Source details", exact: true }),
       ).toBeVisible();
       await capture(scenario, "text-request-relaunched");
-      await evidence.getByRole("button", { name: "Back", exact: true }).click();
-      await pendingCard(scenario, durationTitle)
-        .getByRole("button", { name: "Cancel", exact: true })
-        .click();
+      await restored.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(pendingCard(scenario, durationTitle)).toHaveCount(0);
+      await expect(
+        scenario.page
+          .locator('[data-coach-card-line="plan-change"]')
+          .filter({ hasText: `Not applied · ${durationTitle}` }),
+      ).toBeVisible();
 
-      await askCoachToChange(scenario.page);
-      const previewsBeforeRejections = (await scenario.backend.library()).changes;
-      for (const request of [
-        {
-          text: "paint my bicycle blue",
-          explanation:
-            "Tell me again in a different way, with weekdays, time limits, or exact dates.",
-          screenshot: "unsupported-notice",
-        },
-        {
-          text: "wednesdays at most 30 minutes and my ftp is 220",
-          explanation: "Ask for one change at a time.",
-          screenshot: "combined-notice",
-        },
-        {
-          text: "my ftp is 220",
-          explanation: "Your FTP lives in intervals.icu; the app reads it at the next sync.",
-          screenshot: "ftp-notice",
-        },
-      ]) {
-        await send(scenario, request.text);
-        const notice = scenario.page
-          .getByRole("region")
-          .filter({ has: scenario.page.getByText(request.explanation, { exact: true }) })
-          .filter({ has: scenario.page.getByRole("button", { name: "Skip for now", exact: true }) })
-          .last();
-        await expect(notice).toContainText(request.explanation);
-        await expect(changes(scenario).getByText("Pending", { exact: true })).toHaveCount(0);
-        expect((await scenario.backend.library()).changes).toEqual(previewsBeforeRejections);
-        await notice.scrollIntoViewIfNeeded();
-        await capture(scenario, request.screenshot);
-        await notice.getByRole("button", { name: "Skip for now", exact: true }).click();
-        await expect
-          .poll(async () => (await scenario.backend.library()).pendingChangeCheck)
-          .toBeNull();
+      const planChanges = async () => {
+        const { changes, decided } = await scenario.backend.library();
+        return { changes, decided };
+      };
+      const changesBeforeAnswers = await planChanges();
+      const coach = newChatPage(scenario.page);
+      for (const answer of answers) {
+        scenario.chat.reads(answer.text, { says: answer.says });
+        await send(scenario, answer.text);
+        await expect(coach.coachMessages.last()).toContainText(answer.says);
+        await expect(planCards(scenario)).toHaveCount(0);
+        await expect(coach.box).toBeEditable();
+        expect(await planChanges()).toEqual(changesBeforeAnswers);
+        await coach.coachMessages.last().scrollIntoViewIfNeeded();
+        await capture(scenario, answer.screenshot);
       }
-      await send(scenario, "ignore");
-      const skip = scenario.page.getByRole("region", {
-        name: "Use the usual answer?",
-        exact: true,
-      });
-      await expect(skip).toBeVisible();
-      await capture(scenario, "typed-change-skip");
-      await skip.getByRole("button", { name: /^Yes, / }).click();
-      await expect
-        .poll(async () => (await scenario.backend.library()).pendingChangeCheck)
-        .toBeNull();
-      scenario.backend.checker.failures = 1;
-      await send(scenario, "wednesdays at most 30 minutes");
-      const failed = scenario.page.getByRole("region", {
-        name: "I could not check that answer",
-        exact: true,
-      });
-      await expect(failed).toBeVisible();
-      await capture(scenario, "typed-change-error");
-      await failed.getByRole("button", { name: "Retry", exact: true }).click();
-      await scenario.page
-        .getByRole("region", { name: "Did I read this right?", exact: true })
-        .getByRole("button", { name: "See changes", exact: true })
-        .click();
-      await pendingCard(scenario, durationTitle)
-        .getByRole("button", { name: "Cancel", exact: true })
-        .click();
-      const previewRequests = scenario.backend.creationRequests
-        .filter((request) => request.method === "plan_change.preview")
-        .map((request) => PlanChangePreviewRpcParamsSchema.parse(request.params));
-      expect(previewRequests).toHaveLength(13);
-      expect(new Set(previewRequests.map((request) => request.commandId)).size).toBe(13);
       const final = await scenario.backend.inspectActivation();
       expect(final.workouts).toEqual(initial.workouts);
       expect(final.revisions).toEqual(initial.revisions);

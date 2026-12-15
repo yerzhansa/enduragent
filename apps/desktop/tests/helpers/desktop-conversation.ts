@@ -16,6 +16,7 @@ import {
   callConversationMethod,
   type ConversationRpcMethod,
 } from "../../../../packages/coach/src/daemon/conversation-rpc.js";
+import { IDLE_CHAT } from "../../../../packages/coach/tests/helpers/idle-chat.js";
 
 export interface DesktopConversation {
   readonly store: ConversationStorePort;
@@ -37,6 +38,7 @@ export async function openDesktopConversation(input: {
 }): Promise<DesktopConversation> {
   let store: ConversationStorePort | undefined;
   const timeline = await openCoachTimeline({
+    chat: IDLE_CHAT,
     withChatStore: async (work) => {
       if (store === undefined) throw new TypeError("conversation store is not open");
       return work(store);

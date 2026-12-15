@@ -20,7 +20,7 @@ import {
   StopChatResponseSchema,
   type CoachEngine,
 } from "./engine.js";
-import { TurnEventSchema, type TurnEvent } from "./turn-event.js";
+import { TurnEventSchema } from "./turn-event.js";
 import { PlatformAbsolutePathSchema } from "./platform-path.js";
 import { RuntimeIntervalsSnapshotSchema } from "./runtime-intervals-snapshot.js";
 import {
@@ -48,24 +48,6 @@ import {
   type SaveChatAttachmentDraftTextRequest,
   type SelectChatAttachmentWorkoutRequest,
 } from "./chat-attachment.js";
-import {
-  AnswerCoachDecisionRpcParamsSchema,
-  AnswerCoachDecisionRpcResultSchema,
-  GetCoachDecisionRpcParamsSchema,
-  GetCoachDecisionRpcResultSchema,
-  ResumeCoachDecisionRpcParamsSchema,
-  ResumeCoachDecisionRpcResultSchema,
-  SkipCoachDecisionRpcParamsSchema,
-  SkipCoachDecisionRpcResultSchema,
-  type AnswerCoachDecisionRpcParams,
-  type AnswerCoachDecisionRpcResult,
-  type GetCoachDecisionRpcParams,
-  type GetCoachDecisionRpcResult,
-  type ResumeCoachDecisionRpcParams,
-  type ResumeCoachDecisionRpcResult,
-  type SkipCoachDecisionRpcParams,
-  type SkipCoachDecisionRpcResult,
-} from "./coach-decision.js";
 import {
   GetSpendSummaryRpcParamsSchema,
   SetDailySpendCapRpcParamsSchema,
@@ -106,22 +88,23 @@ import {
   type TelegramCredentialInspection,
 } from "./telegram-control.js";
 import {
-  ChatQueueRunResultSchema,
-  ChatQueueSnapshotSchema,
-  DiscardQueuedTurnRequestSchema,
-  EnqueueChatMessageRequestSchema,
-  GetChatQueueRequestSchema,
-  RemoveQueuedChatMessageRequestSchema,
-  ResumeChatQueueRequestSchema,
-  RetryQueuedTurnRequestSchema,
-  RunQueuedCommandRequestSchema,
-} from "./chat-queue.js";
+  CHAT_DECISION_RPC_METHOD_NAMES,
+  CHAT_FEED_RPC_METHOD_NAMES,
+  CHAT_TURN_RPC_METHOD_NAMES,
+  chatDecisionRpcRegistry,
+  chatFeedRpcRegistry,
+  type ChatDecisionOperations,
+  type ChatFeedOperations,
+} from "./chat-rpc.js";
+import { CHAT_WATCH_NOTIFICATION_METHOD, ChatWatchEventSchema } from "./desktop-chat.js";
 import {
   GetPlanningReadModelRpcParamsSchema,
   GetPlanningReadModelRpcResultSchema,
   ListPlansParamsSchema,
   ListPlansResultSchema,
   type PlanningReadOperations,
+  ReadPlanChangeParamsSchema,
+  ReadPlanChangeResultSchema,
 } from "./planning-read.js";
 import {
   ListPlanningRequestsRpcParamsSchema,
@@ -150,7 +133,6 @@ import {
 import {
   PlanChangePreviewRpcParamsSchema,
   PlanChangePreviewResultSchema,
-  PlanChangeCheckProgressSchema,
   PlanChangeApplyRpcParamsSchema,
   PlanChangeApplyRpcResultSchema,
   type PlanChangeRpcOperations,
@@ -257,25 +239,17 @@ export const COACH_RPC_METHOD_NAMES = [
   "retryChatAttachment",
   "selectChatAttachmentWorkout",
   "clearChatAttachmentDraft",
-  "enqueueChatMessage",
-  "getChatQueue",
-  "removeQueuedChatMessage",
-  "resumeChatQueue",
-  "runQueuedCommand",
-  "retryQueuedTurn",
-  "discardQueuedTurn",
   "resetSession",
   "hasSession",
-  "getCoachDecision",
-  "answerCoachDecision",
-  "skipCoachDecision",
-  "resumeCoachDecision",
+  ...CHAT_DECISION_RPC_METHOD_NAMES,
+  ...CHAT_FEED_RPC_METHOD_NAMES,
   ...COACH_TIMELINE_RPC_METHOD_NAMES,
   "getAthleteState",
   "getPlanningReadModel",
   "plan.list",
   "plan.close",
   "plan.calendar",
+  "plan_change.read",
   "exportTrainingFile",
   "importFiles",
   "sync",
@@ -847,7 +821,7 @@ export const OperationProgressEventSchema = z
   });
 export type OperationProgressEvent = z.infer<typeof OperationProgressEventSchema>;
 
-export interface CoachOperations {
+export interface CoachOperations extends ChatDecisionOperations {
   admitChatAttachment?(request: AdmitChatAttachmentRequest): Promise<AttachmentAdmissionReadModel>;
   admitPastedChatAttachment?(
     request: AdmitPastedChatAttachmentRequest,
@@ -883,16 +857,6 @@ export interface CoachOperations {
     onEvent?: (event: OperationProgressEvent) => void,
   ): Promise<SyncRpcResult>;
   getSetupStatus?(request: GetSetupStatusRpcParams): Promise<GetSetupStatusRpcResult>;
-  getCoachDecision?(request: GetCoachDecisionRpcParams): Promise<GetCoachDecisionRpcResult>;
-  answerCoachDecision?(
-    request: AnswerCoachDecisionRpcParams,
-    onEvent?: (event: TurnEvent) => void,
-  ): Promise<AnswerCoachDecisionRpcResult>;
-  skipCoachDecision?(request: SkipCoachDecisionRpcParams): Promise<SkipCoachDecisionRpcResult>;
-  resumeCoachDecision?(
-    request: ResumeCoachDecisionRpcParams,
-    onEvent?: (event: TurnEvent) => void,
-  ): Promise<ResumeCoachDecisionRpcResult>;
   configureRuntime(
     request: ConfigureRuntimeRpcParams,
     signal?: AbortSignal,
@@ -947,6 +911,7 @@ export interface TelegramControlOperations {
 
 export type CoachRpcService = CoachEngine &
   CoachOperations &
+  ChatFeedOperations &
   CoachTimelineOperations &
   PlanningReadOperations &
   PlanningRequestOperations &
@@ -1047,13 +1012,9 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: ClearChatAttachmentDraftRequestSchema,
     })
     .strict(),
-  requestEnvelope("enqueueChatMessage", EnqueueChatMessageRequestSchema),
-  requestEnvelope("getChatQueue", GetChatQueueRequestSchema),
-  requestEnvelope("removeQueuedChatMessage", RemoveQueuedChatMessageRequestSchema),
-  requestEnvelope("resumeChatQueue", ResumeChatQueueRequestSchema),
-  requestEnvelope("runQueuedCommand", RunQueuedCommandRequestSchema),
-  requestEnvelope("retryQueuedTurn", RetryQueuedTurnRequestSchema),
-  requestEnvelope("discardQueuedTurn", DiscardQueuedTurnRequestSchema),
+  ...CHAT_DECISION_RPC_METHOD_NAMES.map((method) =>
+    requestEnvelope(method, chatDecisionRpcRegistry(z.never(), z.never())[method].requestSchema),
+  ),
   z
     .object({
       jsonrpc: z.literal("2.0"),
@@ -1070,38 +1031,9 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: HasSessionRequestSchema,
     })
     .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("getCoachDecision"),
-      params: GetCoachDecisionRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("answerCoachDecision"),
-      params: AnswerCoachDecisionRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("skipCoachDecision"),
-      params: SkipCoachDecisionRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("resumeCoachDecision"),
-      params: ResumeCoachDecisionRpcParamsSchema,
-    })
-    .strict(),
+  ...CHAT_FEED_RPC_METHOD_NAMES.map((method) =>
+    requestEnvelope(method, chatFeedRpcRegistry(z.never())[method].requestSchema),
+  ),
   ...COACH_TIMELINE_RPC_METHOD_NAMES.map((method) =>
     requestEnvelope(method, coachTimelineRpcRegistry(z.never())[method].requestSchema),
   ),
@@ -1110,6 +1042,7 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("plan.list", ListPlansParamsSchema),
   requestEnvelope("plan.close", PlanCloseRpcParamsSchema),
   requestEnvelope("plan.calendar", PlanCalendarRpcParamsSchema),
+  requestEnvelope("plan_change.read", ReadPlanChangeParamsSchema),
   requestEnvelope("exportTrainingFile", ExportTrainingFileRpcParamsSchema),
   z
     .object({
@@ -1374,22 +1307,8 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("plan_creation.preview", PlanCreationPreviewRpcParamsSchema),
   requestEnvelope("plan_creation.discard", PlanCreationDiscardRpcParamsSchema),
   requestEnvelope("plan_creation.activate", PlanCreationActivateRpcParamsSchema),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_change.preview"),
-      params: PlanChangePreviewRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_change.apply"),
-      params: PlanChangeApplyRpcParamsSchema,
-    })
-    .strict(),
+  requestEnvelope("plan_change.preview", PlanChangePreviewRpcParamsSchema),
+  requestEnvelope("plan_change.apply", PlanChangeApplyRpcParamsSchema),
 ]);
 export type CoachRpcRequestEnvelope = z.infer<typeof CoachRpcRequestEnvelopeSchema>;
 
@@ -1400,14 +1319,7 @@ export const CoachTurnEventNotificationEnvelopeSchema = z
     params: z
       .object({
         requestId: JsonRpcIdSchema,
-        requestMethod: z.enum([
-          "chat",
-          "resumeChatQueue",
-          "runQueuedCommand",
-          "retryQueuedTurn",
-          "answerCoachDecision",
-          "resumeCoachDecision",
-        ]),
+        requestMethod: z.enum(["chat", ...CHAT_TURN_RPC_METHOD_NAMES]),
         turnId: z.string().min(1),
         event: TurnEventSchema,
       })
@@ -1433,29 +1345,36 @@ export const CoachOperationProgressNotificationEnvelopeSchema = z
   .object({
     jsonrpc: z.literal("2.0"),
     method: z.literal(COACH_OPERATION_PROGRESS_NOTIFICATION_METHOD),
-    params: z.discriminatedUnion("requestMethod", [
-      z
-        .object({
-          requestId: JsonRpcIdSchema,
-          requestMethod: z.enum(["importFiles", "sync", "selfTest"]),
-          event: OperationProgressEventSchema,
-        })
-        .strict(),
-      z
-        .object({
-          requestId: JsonRpcIdSchema,
-          requestMethod: z.literal("plan_change.preview"),
-          event: PlanChangeCheckProgressSchema,
-        })
-        .strict(),
-    ]),
+    params: z
+      .object({
+        requestId: JsonRpcIdSchema,
+        requestMethod: z.enum(["importFiles", "sync", "selfTest"]),
+        event: OperationProgressEventSchema,
+      })
+      .strict(),
   })
   .strict();
 export type CoachOperationProgressNotificationEnvelope = z.infer<
   typeof CoachOperationProgressNotificationEnvelopeSchema
 >;
 
+export const ChatWatchNotificationEnvelopeSchema = z
+  .object({
+    jsonrpc: z.literal("2.0"),
+    method: z.literal(CHAT_WATCH_NOTIFICATION_METHOD),
+    params: z
+      .object({
+        requestId: JsonRpcIdSchema,
+        requestMethod: z.literal("chat.watch"),
+        event: ChatWatchEventSchema,
+      })
+      .strict(),
+  })
+  .strict();
+export type ChatWatchNotificationEnvelope = z.infer<typeof ChatWatchNotificationEnvelopeSchema>;
+
 export const CoachRpcNotificationEnvelopeSchema = z.union([
+  ChatWatchNotificationEnvelopeSchema,
   CoachTurnEventNotificationEnvelopeSchema,
   CoachOperationProgressNotificationEnvelopeSchema,
 ]);
@@ -1551,48 +1470,6 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: ChatAttachmentComposerReadModelSchema,
     eventSchema: NoRpcEventSchema,
   },
-  enqueueChatMessage: {
-    wireName: "enqueueChatMessage",
-    requestSchema: EnqueueChatMessageRequestSchema,
-    responseSchema: ChatQueueSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  getChatQueue: {
-    wireName: "getChatQueue",
-    requestSchema: GetChatQueueRequestSchema,
-    responseSchema: ChatQueueSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  removeQueuedChatMessage: {
-    wireName: "removeQueuedChatMessage",
-    requestSchema: RemoveQueuedChatMessageRequestSchema,
-    responseSchema: ChatQueueSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  resumeChatQueue: {
-    wireName: "resumeChatQueue",
-    requestSchema: ResumeChatQueueRequestSchema,
-    responseSchema: ChatQueueRunResultSchema,
-    eventSchema: TurnEventSchema,
-  },
-  runQueuedCommand: {
-    wireName: "runQueuedCommand",
-    requestSchema: RunQueuedCommandRequestSchema,
-    responseSchema: ChatQueueRunResultSchema,
-    eventSchema: TurnEventSchema,
-  },
-  retryQueuedTurn: {
-    wireName: "retryQueuedTurn",
-    requestSchema: RetryQueuedTurnRequestSchema,
-    responseSchema: ChatQueueRunResultSchema,
-    eventSchema: TurnEventSchema,
-  },
-  discardQueuedTurn: {
-    wireName: "discardQueuedTurn",
-    requestSchema: DiscardQueuedTurnRequestSchema,
-    responseSchema: ChatQueueSnapshotSchema,
-    eventSchema: NoRpcEventSchema,
-  },
   resetSession: {
     wireName: "resetSession",
     requestSchema: ResetSessionRequestSchema,
@@ -1605,30 +1482,8 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: HasSessionResponseSchema,
     eventSchema: NoRpcEventSchema,
   },
-  getCoachDecision: {
-    wireName: "getCoachDecision",
-    requestSchema: GetCoachDecisionRpcParamsSchema,
-    responseSchema: GetCoachDecisionRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  answerCoachDecision: {
-    wireName: "answerCoachDecision",
-    requestSchema: AnswerCoachDecisionRpcParamsSchema,
-    responseSchema: AnswerCoachDecisionRpcResultSchema,
-    eventSchema: TurnEventSchema,
-  },
-  skipCoachDecision: {
-    wireName: "skipCoachDecision",
-    requestSchema: SkipCoachDecisionRpcParamsSchema,
-    responseSchema: SkipCoachDecisionRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  resumeCoachDecision: {
-    wireName: "resumeCoachDecision",
-    requestSchema: ResumeCoachDecisionRpcParamsSchema,
-    responseSchema: ResumeCoachDecisionRpcResultSchema,
-    eventSchema: TurnEventSchema,
-  },
+  ...chatDecisionRpcRegistry(TurnEventSchema, NoRpcEventSchema),
+  ...chatFeedRpcRegistry(NoRpcEventSchema),
   ...coachTimelineRpcRegistry(NoRpcEventSchema),
   getAthleteState: {
     wireName: "getAthleteState",
@@ -1658,6 +1513,12 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "plan.calendar",
     requestSchema: PlanCalendarRpcParamsSchema,
     responseSchema: PlanCalendarRpcResultSchema,
+    eventSchema: NoRpcEventSchema,
+  },
+  "plan_change.read": {
+    wireName: "plan_change.read",
+    requestSchema: ReadPlanChangeParamsSchema,
+    responseSchema: ReadPlanChangeResultSchema,
     eventSchema: NoRpcEventSchema,
   },
   exportTrainingFile: {
@@ -1904,7 +1765,7 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "plan_change.preview",
     requestSchema: PlanChangePreviewRpcParamsSchema,
     responseSchema: PlanChangePreviewResultSchema,
-    eventSchema: PlanChangeCheckProgressSchema,
+    eventSchema: NoRpcEventSchema,
   },
   "plan_change.apply": {
     wireName: "plan_change.apply",
@@ -1929,12 +1790,14 @@ export type CoachRpcNotification<K extends CoachRpcMethodName> = K extends
   | "answerCoachDecision"
   | "resumeCoachDecision"
   ? CoachTurnEventNotificationEnvelope
-  : K extends "importFiles" | "sync" | "selfTest" | "plan_change.preview"
-    ? Omit<CoachOperationProgressNotificationEnvelope, "params"> & {
-        params: {
-          requestId: CoachOperationProgressNotificationEnvelope["params"]["requestId"];
-          requestMethod: K;
-          event: CoachRpcEvent<K>;
-        };
-      }
-    : never;
+  : K extends "chat.watch"
+    ? ChatWatchNotificationEnvelope
+    : K extends "importFiles" | "sync" | "selfTest"
+      ? Omit<CoachOperationProgressNotificationEnvelope, "params"> & {
+          params: {
+            requestId: CoachOperationProgressNotificationEnvelope["params"]["requestId"];
+            requestMethod: K;
+            event: CoachRpcEvent<K>;
+          };
+        }
+      : never;

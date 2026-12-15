@@ -46,7 +46,7 @@ These are 37 `fix` commits from 2026-11-20 to 2026-12-12 on `origin/main` `4170a
 | [#1459](https://github.com/yerzhansa/enduragent/pull/1459) | Older messages load when the athlete scrolls up, also during a refresh | Keep | FR-036 |
 | [#1475](https://github.com/yerzhansa/enduragent/pull/1475) | Delete history removes Plan Change cards and their Undo for good | Keep | FR-037 |
 | [#1458](https://github.com/yerzhansa/enduragent/pull/1458) | A saved answer to a Coach Question continues after Delete history | Keep. A question without an answer still goes with its message | FR-037 |
-| [#1461](https://github.com/yerzhansa/enduragent/pull/1461) | Deleting part of the history does not stop the Coach from saving notes, or save them twice | Keep: the coach process code stays | FR-037 |
+| [#1461](https://github.com/yerzhansa/enduragent/pull/1461) | Deleting part of the history does not stop the Coach from saving notes, or save them twice | Keep: the coach process code stays. `packages/coach/tests/coach-timeline-context-port.test.ts` fails without it | FR-037 |
 | [#1460](https://github.com/yerzhansa/enduragent/pull/1460) | A delete that fails partway finishes before a new card shows, and no card is lost | Keep: the coach process code stays | FR-037 |
 | [#1449](https://github.com/yerzhansa/enduragent/pull/1449) | New cards wait until old conversations have moved to the new storage | Keep: the coach process code stays | FR-035 |
 | [#1462](https://github.com/yerzhansa/enduragent/pull/1462) | The sync card offers the right action, and old replies lose "Started a fresh session" | Keep | FR-020, FR-035 |

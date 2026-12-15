@@ -6,13 +6,12 @@ import {
   closePopover,
   draftCard,
   draftChip,
-  launchFlow,
   openChip,
   pickFocus,
-  startCreation,
   stepCard,
   type FlowScenario,
 } from "../helpers/plan-creation-flow.js";
+import { launchNewChatFlow, startCreationFromCalendar } from "../helpers/new-chat-plan-creation.js";
 
 const LIMIT = "No rides on Fridays";
 
@@ -35,7 +34,7 @@ function quickChanges(page: Page) {
 
 async function reachDraft(scenario: FlowScenario, focus: "Raise FTP" | "General fitness") {
   const { page, backend } = scenario;
-  await startCreation(page);
+  await startCreationFromCalendar(page);
   await backend.seedUsualWeekHistory();
   backend.checker.understandLimits(LIMIT, {
     rules: [{ kind: "weekday-unavailable", day: 5 }],
@@ -56,7 +55,7 @@ async function reachDraft(scenario: FlowScenario, focus: "Raise FTP" | "General 
 test.describe("Plan creation's Draft changes", () => {
   test("applies each quick change to the Draft", async ({ playwright }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       await backend.syncFtp();
       await backend.landIcuEstimates([19980104], 276);
     });
@@ -106,7 +105,7 @@ test.describe("Plan creation's Draft changes", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       await backend.syncFtp();
       await backend.landIcuEstimates([19980104], 276);
     });
@@ -172,7 +171,7 @@ test.describe("Plan creation's Draft changes", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(150_000);
-    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+    const scenario = await launchNewChatFlow(playwright, testInfo, async (backend) => {
       await backend.syncFtp();
       await backend.landIcuEstimates([19980104], 276);
     });
@@ -223,10 +222,10 @@ test.describe("Plan creation's Draft changes", () => {
     playwright,
   }, testInfo) => {
     test.setTimeout(120_000);
-    const scenario = await launchFlow(playwright, testInfo);
+    const scenario = await launchNewChatFlow(playwright, testInfo);
     try {
       const { page, backend } = scenario;
-      await startCreation(page);
+      await startCreationFromCalendar(page);
       await backend.seedUsualWeekHistory();
       await pickFocus(page, "General fitness");
       await acceptHistoryWeek(page);

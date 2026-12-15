@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import { setupFacts } from "../coach-chat/notice";
 import { languageDone } from "../language";
 import {
   coachSetupView,
@@ -87,7 +88,7 @@ export function setupStatus(state: Pick<EnduragentState, "onboarding">): SetupSt
   return surface.loadUnavailable ? "unavailable" : "checking";
 }
 
-export function canType(state: Pick<EnduragentState, "settings">): boolean {
+function canType(state: Pick<EnduragentState, "settings">): boolean {
   return languageDone(state);
 }
 
@@ -98,37 +99,6 @@ export function setupReady(state: Pick<EnduragentState, "onboarding" | "settings
     state.onboarding.readiness.provider &&
     repairRequiredCredential(state.settings.credentials) === null
   );
-}
-
-export function heldAiRecheckDue(
-  state: Pick<EnduragentState, "onboarding" | "chat">,
-  previous: Pick<EnduragentState, "onboarding" | "chat">,
-): boolean {
-  const surface = state.onboarding;
-  if (
-    state.chat.queueHold?.kind === "ai-failed" &&
-    surface.openRouter.freeRoute?.inUse === true &&
-    previous.onboarding.openRouter.freeRoute?.inUse !== true
-  ) {
-    return true;
-  }
-  return (
-    state.chat.queueHold?.kind === "ai-failed" &&
-    previous.onboarding.wizard.busy &&
-    !surface.wizard.busy &&
-    surface.lastCommit === "provider" &&
-    surface.wizard.fixedError === null &&
-    surface.readiness.provider
-  );
-}
-
-export function chatResumeDue(
-  state: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
-  previous: Pick<EnduragentState, "onboarding" | "settings" | "chat">,
-): boolean {
-  if (!setupReady(state)) return false;
-  if (!setupReady(previous)) return true;
-  return state.onboarding !== previous.onboarding && state.chat.queueHold !== null;
 }
 
 function aiConnection(surface: OnboardingSurfaceState): CoachAiConnection {
@@ -175,25 +145,8 @@ function trainingSource(surface: OnboardingSurfaceState): TrainingSource | null 
 
 type CoachSetupState = Pick<
   EnduragentState,
-  "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage" | "chat"
+  "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage" | "coachChat"
 >;
-
-function conversationEmpty(chat: EnduragentState["chat"]): boolean {
-  return (
-    chat.hydrationStatus === "ready" &&
-    !chat.hydrationHasEarlier &&
-    chat.timeline.length === 0 &&
-    chat.messages.length === 0 &&
-    chat.queued.length === 0
-  );
-}
-
-function freeModelBlocked(chat: EnduragentState["chat"]): boolean {
-  return (
-    chat.retryRequired !== null &&
-    chat.messages.some((message) => message.errorNotice === "free-model-blocked")
-  );
-}
 
 function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
   const surface = state.onboarding;
@@ -207,11 +160,9 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     trainingConnectedAtMs: state.coachSetupConnectedAt.training,
     ridesChipDismissed: state.ridesChipDismissed,
     usageLine: usageSharingActive(state),
-    hold: state.chat.queueHold,
     signIn: coachSignIn(surface)?.provider ?? null,
-    conversationEmpty: conversationEmpty(state.chat),
     openRouter: surface.openRouter.freeRoute,
-    freeModelBlocked: freeModelBlocked(state.chat),
+    ...setupFacts(state.coachChat),
   };
 }
 

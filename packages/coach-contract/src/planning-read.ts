@@ -2,8 +2,8 @@ import { z } from "zod";
 import {
   PlanChangeEventSourceSchema,
   PlanChangeModelSchema,
-  PlanChangePendingCheckSchema,
   PlanChangesPausedSchema,
+  PlanChangeWorkoutSchema,
 } from "./plan-change.js";
 import { PlanCreationCardModelSchema, PlanCreationDraftSchema } from "./plan-creation.js";
 import { PlanWorkoutContentSchema } from "./plan-workout-content.js";
@@ -242,6 +242,42 @@ export const PlanTodayChoiceSchema = z
   .strict();
 export type PlanTodayChoice = z.infer<typeof PlanTodayChoiceSchema>;
 
+const { changeId, status, title, intent, resultRevisionNumber, undo, receipt } =
+  PlanChangeModelSchema.shape;
+const { name, kind, date, minutes, supportingEventId } = PlanChangeWorkoutSchema.shape;
+const ShortWorkoutSchema = z.object({ name, kind, date, minutes, supportingEventId }).strict();
+
+export const DecidedPlanChangeSchema = z
+  .object({
+    changeId,
+    status: status.exclude(["pending"]),
+    title,
+    intent,
+    resultRevisionNumber,
+    undo,
+    receipt,
+    changedWorkouts: z.number().int().min(0),
+    shortDiff: z.array(
+      z
+        .object({
+          before: ShortWorkoutSchema.nullable(),
+          after: ShortWorkoutSchema.nullable(),
+        })
+        .strict(),
+    ),
+    eventSource: PlanChangeEventSourceSchema.nullable(),
+  })
+  .strict();
+export type DecidedPlanChange = z.infer<typeof DecidedPlanChangeSchema>;
+
+export const ReadPlanChangeParamsSchema = z.object({ changeId }).strict();
+export type ReadPlanChangeParams = z.infer<typeof ReadPlanChangeParamsSchema>;
+export const ReadPlanChangeResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("found"), change: PlanChangeModelSchema }).strict(),
+  z.object({ status: z.literal("gone") }).strict(),
+]);
+export type ReadPlanChangeResult = z.infer<typeof ReadPlanChangeResultSchema>;
+
 export const ListPlansParamsSchema = z.object({}).strict();
 export type ListPlansParams = z.infer<typeof ListPlansParamsSchema>;
 export const ListPlansResultSchema = z
@@ -260,8 +296,8 @@ export const ListPlansResultSchema = z
     }).nullable(),
     closed: z.array(PlanSummarySchema.extend({ status: z.literal("closed") })),
     changes: z.array(PlanChangeModelSchema),
+    decided: z.array(DecidedPlanChangeSchema),
     changesPaused: PlanChangesPausedSchema,
-    pendingChangeCheck: PlanChangePendingCheckSchema.nullable().default(null),
     conversationErasedChangeIds: z.array(PlanChangeModelSchema.shape.changeId).optional(),
   })
   .strict();
@@ -269,6 +305,7 @@ export type ListPlansResult = z.infer<typeof ListPlansResultSchema>;
 
 export interface PlanningReadOperations {
   "plan.list"?(request: ListPlansParams): Promise<ListPlansResult>;
+  "plan_change.read"?(request: ReadPlanChangeParams): Promise<ReadPlanChangeResult>;
   getPlanningReadModel?(
     request: GetPlanningReadModelRpcParams,
   ): Promise<GetPlanningReadModelRpcResult>;

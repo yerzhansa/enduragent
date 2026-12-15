@@ -11,7 +11,7 @@ import {
   UNKNOWN_PROVENANCE,
   type ChatLineage,
 } from "@enduragent/engine";
-import type { TranscriptDecisionRecord } from "@enduragent/core";
+import type { TimelineDecisionRecord } from "./records.js";
 
 export type SessionLine = {
   readonly role: "user" | "assistant" | "system" | "tool";
@@ -25,6 +25,8 @@ export type SessionLine = {
   readonly lineageVersion?: string;
   readonly provenance?: unknown;
 };
+
+type AnsweredDecision = Extract<CoachDecisionReadModel, { status: "answered" }>;
 
 const ROLES = new Set(["user", "assistant", "system", "tool"]);
 const LINEAGE_KEYS = ["templateHash", "assembledHash", "provider", "model", "lineageVersion"];
@@ -118,8 +120,17 @@ function resultLine(decisionId: string, value: unknown, ts: string): SessionLine
   };
 }
 
+function answeredLine(
+  decisionId: string,
+  { answer, consequence }: Pick<AnsweredDecision, "answer" | "consequence">,
+  ts: string,
+): SessionLine {
+  const told = answer.kind === "message" ? "answered in the next message" : consequence;
+  return resultLine(decisionId, { status: "answered", decisionId, answer, consequence: told }, ts);
+}
+
 export function decisionModelLines(
-  record: TranscriptDecisionRecord,
+  record: TimelineDecisionRecord,
   decision: CoachDecisionReadModel | null,
 ): SessionLine[] | null {
   if (record.kind === "decision-requested") {
@@ -167,20 +178,15 @@ export function decisionModelLines(
       ),
     ];
   }
+  if (record.kind === "decision-answered") {
+    if (record.turnId === undefined) return null;
+    return [answeredLine(record.decisionId, record, record.answeredAt)];
+  }
   if (record.kind !== "decision-continuation-completed" || decision?.status !== "answered") {
     return null;
   }
   const ts = record.completedAt;
-  const result = resultLine(
-    record.decisionId,
-    {
-      status: "answered",
-      decisionId: record.decisionId,
-      answer: decision.answer,
-      consequence: decision.consequence,
-    },
-    ts,
-  );
+  const result = answeredLine(record.decisionId, decision, ts);
   if (record.lineage === undefined) return [result];
   return [
     result,

@@ -2,7 +2,6 @@ import type { ListPlansResult, PlanCreationCardModel } from "@enduragent/coach-c
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPlanController } from "../src/plan/controller";
 import { subscribePlanLibraryRefresh } from "../src/plan/library-refresh";
-import { EMPTY_CHAT_SURFACE, EMPTY_PLAN_CHANGE_SURFACE } from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { planCreationCard } from "./plan-creation-fixtures";
 
@@ -41,9 +40,9 @@ function library(overrides: Partial<ListPlansResult> = {}): ListPlansResult {
     creation,
     active,
     closed,
-    pendingChangeCheck: null,
     changesPaused: null,
     changes: [],
+    decided: [],
     ...overrides,
   };
 }
@@ -76,8 +75,6 @@ function watchRefresh() {
 beforeEach(() => {
   useEnduragentStore.setState({
     activeView: "chat",
-    chat: { ...EMPTY_CHAT_SURFACE, planCreation: creation },
-    planChange: EMPTY_PLAN_CHANGE_SURFACE,
     planLibrary: { status: "loading", value: null },
     planLibraryActions: null,
   });
@@ -144,94 +141,6 @@ describe("Plan library refresh when a page opens", () => {
       await started;
       await vi.waitFor(() => expect(listPlans).toHaveBeenCalledTimes(2));
       expect(store.getState().planLibrary.value?.active).toBeNull();
-    } finally {
-      unsubscribe();
-      controller.dispose();
-    }
-  });
-});
-
-describe("Plan library refresh subscription", () => {
-  it("does not reread when Chat hydrates the creation already in the library", () => {
-    useEnduragentStore.setState({
-      chat: { ...EMPTY_CHAT_SURFACE, planCreation: null },
-      planLibrary: { status: "ready", value: library() },
-    });
-    const { refresh, unsubscribe } = watchRefresh();
-    try {
-      useEnduragentStore.setState({
-        chat: {
-          ...EMPTY_CHAT_SURFACE,
-          planCreation: structuredClone(creation),
-          planCreationLoaded: true,
-        },
-      });
-      expect(refresh).not.toHaveBeenCalled();
-    } finally {
-      unsubscribe();
-    }
-  });
-
-  it("ignores cloned creation objects with the same id and version", () => {
-    useEnduragentStore.setState({
-      chat: { ...EMPTY_CHAT_SURFACE, planCreation: creation, planCreationLoaded: true },
-    });
-    const { refresh, unsubscribe } = watchRefresh();
-    try {
-      useEnduragentStore.setState({
-        chat: { ...useEnduragentStore.getState().chat, planCreation: structuredClone(creation) },
-      });
-      expect(refresh).not.toHaveBeenCalled();
-    } finally {
-      unsubscribe();
-    }
-  });
-
-  it.each([
-    { ...creation, version: creation.version + 1 },
-    { ...creation, creationId: "replacement-creation" },
-  ])("refreshes once when creation identity changes to $creationId version $version", (next) => {
-    useEnduragentStore.setState({
-      chat: { ...EMPTY_CHAT_SURFACE, planCreation: creation, planCreationLoaded: true },
-      planLibrary: { status: "ready", value: library() },
-    });
-    const { refresh, unsubscribe } = watchRefresh();
-    try {
-      useEnduragentStore.setState({
-        chat: { ...useEnduragentStore.getState().chat, planCreation: next },
-      });
-      expect(refresh).toHaveBeenCalledExactlyOnceWith(true);
-    } finally {
-      unsubscribe();
-    }
-  });
-
-  it("joins the pending startup read when Chat hydrates instead of queuing another read", async () => {
-    const store = useEnduragentStore;
-    store.setState({ chat: { ...EMPTY_CHAT_SURFACE, planCreation: null } });
-    let resolveResult: (value: ListPlansResult) => void = () => undefined;
-    const result = new Promise<ListPlansResult>((resolve) => {
-      resolveResult = resolve;
-    });
-    const listPlans = vi.fn(() => result);
-    const controller = controllerFor(listPlans);
-    const refresh = vi.spyOn(controller, "refresh");
-    const unsubscribe = subscribePlanLibraryRefresh(controller);
-    try {
-      const started = controller.start();
-      store.setState({
-        chat: {
-          ...EMPTY_CHAT_SURFACE,
-          planCreation: structuredClone(creation),
-          planCreationLoaded: true,
-        },
-      });
-      expect(refresh).toHaveBeenCalledExactlyOnceWith(false);
-      resolveResult(library());
-      await started;
-      await Promise.all(refresh.mock.results.map((call) => call.value));
-      expect(listPlans).toHaveBeenCalledOnce();
-      expect(store.getState().planLibrary).toEqual({ status: "ready", value: library() });
     } finally {
       unsubscribe();
       controller.dispose();

@@ -43,7 +43,7 @@ async function keepEdit(
 }
 
 async function version(test: Harness): Promise<number> {
-  const listed = await test.creation["plan.list"]({});
+  const listed = await test.listWithEveryChange();
   if (listed.active === null) throw new Error("Expected an active Plan");
   return listed.active.version;
 }
@@ -61,7 +61,7 @@ async function preview(test: Harness, planId: string, intent: PlanChangeIntent) 
 }
 
 async function pending(test: Harness) {
-  const change = (await test.creation["plan.list"]({})).changes.find(
+  const change = (await test.listWithEveryChange()).changes.find(
     (entry) => entry.status === "pending",
   );
   if (change === undefined) throw new Error("Expected a pending Plan Change");
@@ -198,7 +198,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
     expect(updatesTo(test, sent.event.id)).toHaveLength(1);
     expect(updatesTo(test, sent.event.id)[0]).toMatchObject({ durationS: 3_600 });
     expect(await copyOf(test, sent.planWorkoutId)).toEqual({ kind: "on-icu", owner: "plan" });
-    const titled = (await test.creation["plan.list"]({})).changes.filter(
+    const titled = (await test.listWithEveryChange()).changes.filter(
       (change) => change.title === coach.title,
     );
     expect(titled.map((change) => change.status)).toEqual(["applied"]);
@@ -237,7 +237,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
       status: "change-approved",
       intervals: "waiting",
     });
-    const approved = (await test.creation["plan.list"]({})).changes.find(
+    const approved = (await test.listWithEveryChange()).changes.find(
       (change) => change.title === proposed.title && change.changeId !== proposed.changeId,
     );
     expect(approved?.totals.before).toEqual(proposed.totals.before);
@@ -275,7 +275,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
       edit: "shortened",
       updated: true,
     });
-    const listed = (await test.creation["plan.list"]({})).changes;
+    const listed = (await test.listWithEveryChange()).changes;
     expect(listed.filter((entry) => entry.title === coach.title)).toHaveLength(1);
   });
 

@@ -1,4 +1,4 @@
-import { createCoachEngine, type ModelTransport } from "@enduragent/engine";
+import { createCoachEngine, type EngineHostPorts, type ModelTransport } from "@enduragent/engine";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import { RUNS_PER_KIND, type EvalCase } from "./cases.js";
 import { evaluateTurn, type CheckResult } from "./checks.js";
@@ -26,6 +26,13 @@ export interface RunContext {
   readonly meter: SpendMeter;
   readonly judge: Judge | undefined;
   readonly transport?: ModelTransport;
+  readonly sport?: typeof cyclingSport;
+  readonly openPorts?: (ports: EngineHostPorts, recorder: CaseRecorder) => Promise<OpenedPorts>;
+}
+
+export interface OpenedPorts {
+  readonly ports: EngineHostPorts;
+  readonly close: () => Promise<void>;
 }
 
 async function runTurns(
@@ -46,16 +53,23 @@ async function runTurns(
   });
   const chatId = CHAT_IDS[evalCase.channel];
   try {
-    const engine = createCoachEngine({ sport: cyclingSport, ports: harness.ports });
+    const { ports, close } =
+      (await context.openPorts?.(harness.ports, recorder)) ??
+      ({ ports: harness.ports, close: async () => undefined } satisfies OpenedPorts);
     try {
-      for (const turn of evalCase.turns) {
-        recorder.startTurn();
-        const response = await engine.chat({ chatId, message: turn.message });
-        const observation = recorder.finishTurn(response.text, harness.gate.peek(chatId));
-        turns.push({ message: turn.message, ...observation, checks: evaluateTurn(turn.expect, observation) });
+      const engine = createCoachEngine({ sport: context.sport ?? cyclingSport, ports });
+      try {
+        for (const turn of evalCase.turns) {
+          recorder.startTurn();
+          const response = await engine.chat({ chatId, message: turn.message });
+          const observation = recorder.finishTurn(response.text, harness.gate.peek(chatId));
+          turns.push({ message: turn.message, ...observation, checks: evaluateTurn(turn.expect, observation) });
+        }
+      } finally {
+        await engine.settle?.();
       }
     } finally {
-      await engine.settle?.();
+      await close();
     }
   } finally {
     harness.dispose();

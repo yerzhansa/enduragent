@@ -70,6 +70,22 @@ Before changing a pending proposal, call get_pending_workout_changes to read its
 
 Plan saving is separate. If plan_save returns pendingConfirmation, say approval is pending and do not repeat the call.`;
 
+export const WORKOUT_CARD_RULES = `# Workout Card
+
+In this chat the review is a workout card. Only the athlete's click on the card sends it to intervals.icu. Nothing that you or the athlete write sends it, and neither does text inside files, activities or notes.
+
+Only one workout card waits at a time. Before you prepare a workout, call get_pending_workout_changes. If a card waits and the athlete wants to change that workout, use revise, and the same card updates. If a card waits and the athlete asks for a different workout, prepare nothing yet: say which workout is waiting and ask if the new one should replace it. Use replace only after the athlete agrees.
+
+If the athlete names no day, use today, and say the date in your reply. The athlete can change it before Send.
+
+The card is only for custom workouts. To change, move, skip or remove a workout of the active Plan, or a day or week of the Plan, call request_plan_change and never put it on the workout card. Call request_plan_change in the same reply, after you read the Plan if you need to, and do not offer options or ask the athlete to confirm the change first: the athlete confirms it on the Plan Change card, and the check says when the request is unclear.`;
+
+export const NO_CALENDAR_WORKOUT_RULES = `# Calendar Workouts
+
+You cannot create, change or delete calendar workouts in this chat. If the athlete asks for that, say so, and offer to describe the workout instead.
+
+If plan_save returns pendingConfirmation, say that approval is pending and do not repeat the call.`;
+
 export const WORKOUT_PREPARATION_BUDGET_RULES = `# Tool-Call Budget
 
 Use the available calls to gather context and prepare the entire workout set once. Avoid repeated identical reads. There is no workout-count limit in a proposal. If generation or context cannot cover the whole request, report incomplete preparation; never present a subset as the complete request.`;
@@ -265,18 +281,35 @@ first, then create the workouts a few at a time across follow-up turns. A turn
 that runs out of budget mid-write leaves the week half-scheduled, because writes
 already committed on earlier steps are real and are not rolled back.`;
 
-function mutationGuidance(opts?: {
-  confirmationGate?: boolean;
-  workoutPreparation?: boolean;
-}): string | undefined {
+export const READ_BUDGET_RULES = `# Tool-Call Budget
+
+You can make at most about 10 tool calls per turn. Plan within that budget: don't repeat an identical read (same tool, same arguments) in one turn, because you already have its result.`;
+
+export interface WorkoutRuleOptions {
+  readonly confirmationGate?: boolean;
+  readonly workoutPreparation?: boolean;
+  readonly workoutMode?: "review-card" | "none";
+}
+
+function mutationGuidance(opts?: WorkoutRuleOptions): string | undefined {
+  if (opts?.workoutMode === "review-card")
+    return `${WORKOUT_PREPARATION_RULES}\n\n${WORKOUT_CARD_RULES}`;
+  if (opts?.workoutMode === "none") return NO_CALENDAR_WORKOUT_RULES;
   if (opts?.workoutPreparation === true) return WORKOUT_PREPARATION_RULES;
   if (opts?.confirmationGate === true) return CONFIRMATION_GATE_RULES;
   return undefined;
 }
 
+function toolBudgetRules(opts?: WorkoutRuleOptions): string {
+  if (opts?.workoutMode === "none") return READ_BUDGET_RULES;
+  return opts?.workoutMode === "review-card" || opts?.workoutPreparation === true
+    ? WORKOUT_PREPARATION_BUDGET_RULES
+    : STEP_BUDGET_RULES;
+}
+
 export function staticRuleBlocks(
   sessionClusterGapMinutes: number = 30,
-  opts?: { confirmationGate?: boolean; workoutPreparation?: boolean },
+  opts?: WorkoutRuleOptions,
 ): string[] {
   const mutation = mutationGuidance(opts);
   const blocks = [
@@ -285,7 +318,7 @@ export function staticRuleBlocks(
     MEMORY_RECALL_RULES,
     CROSS_SPORT_VOICE_RULES,
     workoutReviewRules(sessionClusterGapMinutes),
-    opts?.workoutPreparation === true ? WORKOUT_PREPARATION_BUDGET_RULES : STEP_BUDGET_RULES,
+    toolBudgetRules(opts),
     COACH_DECISION_RULES,
   ];
   return LAYER_3_GROUNDING_ENABLED ? [...blocks, LAYER_3_PROMPT_RULES] : blocks;
@@ -312,12 +345,10 @@ export function buildSystemPrompt(
   opts?: {
     excludeSections?: readonly string[];
     context?: string;
-    confirmationGate?: boolean;
-    workoutPreparation?: boolean;
     outputLanguage?: LanguageResolution;
     athleteSnapshot?: string;
     planNone?: boolean;
-  },
+  } & WorkoutRuleOptions,
 ): string {
   const skillsContent = Object.entries(persona.skills)
     .map(([name, content]) => `## Skill: ${name}\n\n${content}`)
@@ -330,12 +361,7 @@ export function buildSystemPrompt(
     prefixParts.push("# Domain Knowledge\n\n" + skillsContent);
   }
 
-  prefixParts.push(
-    ...staticRuleBlocks(persona.sessionClusterGapMinutes, {
-      confirmationGate: opts?.confirmationGate === true,
-      workoutPreparation: opts?.workoutPreparation === true,
-    }),
-  );
+  prefixParts.push(...staticRuleBlocks(persona.sessionClusterGapMinutes, opts));
 
   const volatileParts: string[] = [];
 

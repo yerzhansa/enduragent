@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
-import { PlanChangePreviewRpcParamsSchema } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { openWorkoutCard } from "../helpers/calendar-app.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
+import { planChangeChat, type PlanChangeChat } from "../helpers/plan-change-chat.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
@@ -14,6 +15,7 @@ const previews = fileURLToPath(new URL("./previews/plan-change-route/", import.m
 
 interface Scenario {
   readonly backend: PlanCreationBackend;
+  readonly chat: PlanChangeChat;
   readonly fixture: RunningDesktopFixture;
   readonly scratch: string;
   readonly hard: { readonly date: string; readonly minutes: number; readonly week: number };
@@ -23,7 +25,8 @@ interface Scenario {
 
 async function launch(playwright: Parameters<Parameters<typeof test>[2]>[0]["playwright"]) {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-route-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"));
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {});
+  const chat = planChangeChat(backend);
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
@@ -34,8 +37,10 @@ async function launch(playwright: Parameters<Parameters<typeof test>[2]>[0]["pla
     const hard = week?.workouts.find((workout) => workout.kind === "hard" && workout.date !== null);
     if (week === undefined || hard?.date == null)
       throw new TypeError("The seeded Plan has no dated hard Workout");
+    await chat.showPlan();
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: chat.wrap(backend.script),
+      chatFeed: chat.feed,
       token,
       width: 1180,
       height: 820,
@@ -57,6 +62,7 @@ async function launch(playwright: Parameters<Parameters<typeof test>[2]>[0]["pla
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     return {
       backend,
+      chat,
       fixture,
       scratch,
       hard: { date: hard.date, minutes: hard.minutes, week: week.number },
@@ -92,6 +98,7 @@ async function close(scenario: Scenario, stop: (path: string) => Promise<void>):
         requests: scenario.backend.creationRequests.filter((request) =>
           request.method.startsWith("plan_change."),
         ),
+        sent: sentTexts(scenario),
         library: await scenario.backend.library(),
       }),
       contentType: "application/json",
@@ -118,24 +125,16 @@ async function capture(scenario: Scenario, name: string): Promise<void> {
   await test.info().attach(`${name}-screenshot`, { path, contentType: "image/png" });
 }
 
-function previewTexts(scenario: Scenario): string[] {
-  return scenario.backend.creationRequests
-    .filter((request) => request.method === "plan_change.preview")
-    .map((request) => PlanChangePreviewRpcParamsSchema.parse(request.params))
-    .flatMap((params) =>
-      "request" in params && params.request.kind === "text" ? [params.request.text] : [],
-    );
+function sentTexts(scenario: Scenario): string[] {
+  return scenario.chat.feed.actions.flatMap((action) =>
+    action.kind === "send" ? [action.text] : [],
+  );
 }
 
 async function confirmOneEasyRide(scenario: Scenario): Promise<void> {
-  await scenario.page
-    .getByRole("region", { name: "Did I read this right?", exact: true })
-    .getByRole("button", { name: "See changes", exact: true })
-    .click();
   const pending = scenario.page
-    .locator('[data-conversation-projection^="plan-change"]')
     .getByRole("region", { name: "Make one ride easy", exact: true })
-    .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
+    .and(scenario.page.locator('[data-coach-card="plan-change"]'));
   await expect(pending).toBeVisible();
   await pending.getByRole("heading").scrollIntoViewIfNeeded();
   const change = (await scenario.backend.library()).changes.find(
@@ -189,18 +188,16 @@ test("Ask the coach from a Calendar workout targets that workout's day", async (
       .getByRole("dialog")
       .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
       .click();
-    const composer = page.locator("#message");
+    const { box: composer, send } = newChatPage(page);
     await expect(composer).toHaveValue(weekdayAndDay(scenario.hard.date));
     await capture(scenario, "calendar-ask-prefill");
     const text = `${await composer.inputValue()} make it an easy 45 minute endurance ride`;
-    scenario.backend.checker.understand(text, {
-      kind: "easy-ride",
-      date: scenario.hard.date,
-      minutes: 45,
+    scenario.chat.reads(text, {
+      intent: { kind: "easy-ride", date: scenario.hard.date, minutes: 45 },
     });
     await composer.fill(text);
-    await page.getByRole("button", { name: "Send message", exact: true }).click();
-    await expect.poll(() => previewTexts(scenario)).toEqual([text]);
+    await send.click();
+    await expect.poll(() => sentTexts(scenario)).toEqual([text]);
     await confirmOneEasyRide(scenario);
     await capture(scenario, "calendar-ask-one-ride");
   } finally {
@@ -217,18 +214,12 @@ test("a change typed in Coach after Activate reaches Plan Change", async ({
   try {
     const page = scenario.page;
     const text = `Please make next week's ${weekdayOf(scenario.hard.date)} controlled effort an easy endurance ride instead.`;
-    scenario.backend.replyNext({
-      text: "I sent that to Plan Change below.",
-      requestsPlanChange: true,
-    });
-    scenario.backend.checker.understand(text, { kind: "easy-ride", date: scenario.hard.date });
-    const composer = page.getByRole("combobox", { name: "Message your coach" });
+    scenario.chat.reads(text, { intent: { kind: "easy-ride", date: scenario.hard.date } });
+    const { box: composer, send, athleteMessages } = newChatPage(page);
     await composer.fill(text);
-    await page.getByRole("button", { name: "Send message", exact: true }).click();
-    await expect(
-      page.locator("article.chat-message--athlete").getByText(text, { exact: true }).last(),
-    ).toBeVisible();
-    await expect.poll(() => previewTexts(scenario), { timeout: 15_000 }).toEqual([text]);
+    await send.click();
+    await expect(athleteMessages.getByText(text, { exact: true }).last()).toBeVisible();
+    await expect.poll(() => sentTexts(scenario), { timeout: 15_000 }).toEqual([text]);
     await capture(scenario, "coach-typed-check");
     await confirmOneEasyRide(scenario);
     await capture(scenario, "coach-typed-one-ride");

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   ChatAttachmentReferenceSchema,
+  chatTextBytes,
+  MAX_CHAT_TURN_TEXT_BYTES,
   CoachDecisionAnswerSchema,
   CoachDecisionContinuationLineageSchema,
   CoachDecisionReadModelSchema,
@@ -20,6 +22,7 @@ import type {
 
 export const TIMELINE_CHAT_ID = "desktop";
 export const MAX_RECORD_BYTES = 262_144;
+const RECORD_REST_BYTES = 32_768;
 
 export interface TimelineBoundaryRecord {
   readonly version: 1;
@@ -30,7 +33,8 @@ export interface TimelineBoundaryRecord {
   readonly reason: "explicit-reset" | "stale-reset";
 }
 
-export type TimelineContentRecord = TranscriptTurnRecord | TranscriptDecisionRecord;
+export type TimelineDecisionRecord = TranscriptDecisionRecord & { readonly turnId?: string };
+export type TimelineContentRecord = TranscriptTurnRecord | TimelineDecisionRecord;
 export type TimelineRecord = TimelineContentRecord | TimelineBoundaryRecord;
 
 function isIsoTimestamp(value: string): boolean {
@@ -50,7 +54,7 @@ const TurnSchema = z
     completedAt: Iso,
     athleteText: z.string(),
     coachText: z.string(),
-    attachments: ChatAttachmentReferenceSchema.array().max(5).optional(),
+    attachments: ChatAttachmentReferenceSchema.array().optional(),
     planReference: PlanReferenceSelectionSchema.optional(),
     planHandoff: PlanHandoffSuggestionSchema.optional(),
   })
@@ -107,6 +111,7 @@ const RECORD_SCHEMAS = {
       answer: CoachDecisionAnswerSchema,
       consequence: z.string().min(1).max(2_000),
       continuationId: Id,
+      turnId: Id.optional(),
       answeredAt: Iso,
     })
     .strict(),
@@ -151,6 +156,23 @@ export function parseTimelineRecord(line: string): TimelineRecord | null {
   return schema.safeParse(value).success ? (value as TimelineRecord) : null;
 }
 
+function startOf(text: string, maxBytes: number): string {
+  let start = text;
+  while (chatTextBytes(start) > maxBytes) {
+    start = start.slice(0, Math.floor((start.length * maxBytes) / chatTextBytes(start)));
+  }
+  return start === text ? text : `${start.replace(/\p{Cs}$/u, "")}…`;
+}
+
+export function shortened(record: TranscriptTurnRecord): TranscriptTurnRecord {
+  const coachBytes = MAX_RECORD_BYTES - MAX_CHAT_TURN_TEXT_BYTES - RECORD_REST_BYTES;
+  return {
+    ...record,
+    athleteText: startOf(record.athleteText, MAX_CHAT_TURN_TEXT_BYTES),
+    coachText: startOf(record.coachText, coachBytes),
+  };
+}
+
 export function assertTimelineRecord(record: TimelineRecord): void {
   const line = JSON.stringify(record);
   if (parseTimelineRecord(line) === null) throw new TypeError("Coach timeline record is invalid.");
@@ -175,7 +197,7 @@ export function turnEntryId(turnId: string, attempt: number): string {
 
 const ATTEMPT_BATCH = 8;
 
-async function turnAttempts(
+export async function turnAttempts(
   repository: Pick<CoachTimelineRepository, "readEntriesById">,
   turnId: string,
 ): Promise<CoachTimelineEntry[]> {
@@ -316,25 +338,38 @@ function unansweredDecision(
 }
 
 export function foldDecision(
-  records: readonly TranscriptDecisionRecord[],
+  records: readonly TimelineDecisionRecord[],
 ): CoachDecisionReadModel | null {
   let decision: CoachDecisionReadModel | null = null;
+  let unanswered: CoachDecisionReadModel | null = null;
   for (const record of records) {
     if (record.kind === "decision-requested") {
-      decision = unansweredDecision(record);
+      unanswered = unansweredDecision(record);
+      decision = unanswered;
       continue;
     }
-    if (decision === null) continue;
+    if (decision === null || unanswered === null) continue;
     if (record.kind === "decision-answered" && decision.status === "unanswered") {
       decision = {
         ...decision,
         status: "answered",
         answer: record.answer,
         consequence: record.consequence,
-        continuation: { continuationId: record.continuationId, status: "pending" },
+        continuation:
+          record.turnId === undefined
+            ? { continuationId: record.continuationId, status: "pending" }
+            : {
+                continuationId: record.continuationId,
+                status: "completed",
+                turnId: record.turnId,
+                coachText: "",
+              },
       };
-    } else if (record.kind === "decision-skipped" && decision.status === "unanswered") {
-      decision = { ...decision, status: "skipped" };
+    } else if (
+      record.kind === "decision-skipped" &&
+      (decision.status === "unanswered" || decision.status === "answered")
+    ) {
+      decision = { ...unanswered, status: "skipped" };
     } else if (record.kind === "decision-abandoned" && decision.status === "unanswered") {
       decision = { ...decision, status: "abandoned", reason: record.reason };
     } else if (

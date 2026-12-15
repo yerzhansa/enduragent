@@ -1,62 +1,55 @@
-import { expect, test } from "./fixtures/chat-desktop.js";
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import { openFakeCoachChat } from "../helpers/hidden-chat-app.js";
+import { createNewChatFeed } from "../helpers/new-chat-feed.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 
-const CREDITS_COPY =
-  "Your OpenRouter account doesn't have enough credits. Add credits on OpenRouter, then send your message again.";
+const CREDITS_COPY = "This OpenRouter key has no credits.";
+const PROMPT = "How long should Saturday's endurance ride be?";
+const REPLY = "Plan about two hours at an easy, conversational effort.";
 
 test("offers Add credits when OpenRouter has no credits and keeps the message to send again", async ({
-  chatDesktop,
-}) => {
-  const { page, coach } = chatDesktop;
-  const prompt = "How long should Saturday's endurance ride be?";
-  const reply = "Plan about two hours at an easy, conversational effort.";
-  const transcript = page.getByRole("log", { name: "Coach conversation" });
-  const composer = page.getByRole("combobox", { name: "Message your coach" });
-
-  await composer.fill(prompt);
-  await page.getByRole("button", { name: "Send message" }).click();
-  await coach.waitForPrompt(prompt);
-  coach.fail({
-    error_class: "unknown",
-    kind: "openrouter-credits",
-    athleteMessage: CREDITS_COPY,
-    message: { key: "coach.error.openRouterCredits", vars: { openrouter: "OpenRouter" } },
-    overflowAttempts: 0,
-    timeoutAttempts: 0,
-    rateLimitAttempts: 0,
-    duration_ms: 1,
-    compactions: 0,
+  playwright,
+}, testInfo) => {
+  const externalUrls = testInfo.outputPath("external-urls.log");
+  const feed = createNewChatFeed({
+    sending: { kind: "ai-refused", failure: "billing", provider: "openrouter" },
   });
-
-  const credits = transcript.locator(".chat-error-notice");
-  await expect(credits).toBeVisible();
-  await expect(credits.getByRole("alert")).toHaveText(CREDITS_COPY);
-  await expect(page.getByText(CREDITS_COPY, { exact: true })).toHaveCount(1);
-  await expect(transcript.getByText(prompt, { exact: true })).toBeVisible();
-  const retry = transcript.getByRole("button", { name: "Retry message" });
-  await expect(retry).toBeEnabled();
-  await expect(composer).toHaveValue("");
-
-  await credits.getByRole("button", { name: "Add credits" }).click();
-  await expect
-    .poll(() => chatDesktop.openedExternalUrls())
-    .toEqual(["https://openrouter.ai/settings/credits"]);
-  await expect(credits).toBeVisible();
-  expect(chatDesktop.streamRequests).toEqual(["resumeChatQueue"]);
-
-  await retry.click();
-  await coach.waitForPrompt(prompt);
-  coach.emitText(reply);
-  coach.finish(reply);
-
-  const coachArticle = transcript.locator("article[data-delivery]").filter({
-    hasText: "Coach response",
+  const app = await openFakeCoachChat({
+    playwright,
+    testInfo,
+    feed,
+    launch: {
+      extraEnv: {
+        ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: externalUrls,
+        LANG: "en_US.UTF-8",
+        TZ: "UTC",
+      },
+    },
   });
-  await expect(coachArticle.getByText(reply, { exact: true })).toBeVisible();
-  await expect(coachArticle).toHaveAttribute("data-delivery", "complete");
-  await expect(credits).toHaveCount(0);
-  await expect(retry).toHaveCount(0);
-  expect(chatDesktop.streamRequests).toEqual(["resumeChatQueue", "retryQueuedTurn"]);
-  expect(await chatDesktop.openedExternalUrls()).toEqual([
-    "https://openrouter.ai/settings/credits",
-  ]);
+  try {
+    const chat = newChatPage(app.page);
+    await chat.say(PROMPT);
+    await expect(chat.notice).toContainText(CREDITS_COPY);
+    await expect(app.page.getByText(CREDITS_COPY, { exact: true })).toHaveCount(1);
+    await expect(chat.athleteMessages).toContainText([PROMPT]);
+    await expect(chat.box).toHaveValue("");
+
+    await chat.notice.getByRole("button", { name: "Add credits" }).click();
+    await expect
+      .poll(() => readFile(externalUrls, "utf8").catch(() => ""))
+      .toBe("https://openrouter.ai/settings/credits\n");
+    await expect(chat.notice).toBeVisible();
+    expect(feed.actions.filter(({ kind }) => kind === "send")).toHaveLength(1);
+
+    const messages = [{ messageId: "m1", text: PROMPT, attachments: [] }];
+    feed.show({ sending: { kind: "ready", capReachedUsd: null }, waiting: [] });
+    feed.startReply(messages);
+    feed.finishReply(REPLY);
+    await expect(chat.coachMessages.getByText(REPLY, { exact: true })).toBeVisible();
+    await expect(chat.athleteMessages).toHaveCount(1);
+    await expect(chat.notice).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
 });

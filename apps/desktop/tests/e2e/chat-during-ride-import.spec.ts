@@ -17,8 +17,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import { onboardWithApiKeyAndRide } from "../helpers/coach-setup.js";
+import { connectApiKeyInCoach, expectOpenOnCoach } from "../helpers/coach-setup.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 import { recordScreencast } from "../helpers/screencast.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
@@ -162,6 +163,8 @@ interface Desktop {
   readonly page: Page;
   readonly firstRide: string;
   readonly slowRide: SlowRideFile;
+  readonly brokenRide: string;
+  readonly notes: string;
 }
 
 const test = base.extend<{ desktop: Desktop }>({
@@ -177,6 +180,10 @@ const test = base.extend<{ desktop: Desktop }>({
     const firstRide = join(rides, "first-ride.gpx");
     await copyFile(join(FIXTURES, "fallback-cycling.gpx"), firstRide);
     const slowRide = await slowRideFile(rides);
+    const brokenRide = join(rides, "broken-ride.gpx");
+    await writeFile(brokenRide, "not a ride");
+    const notes = join(rides, "notes.txt");
+    await writeFile(notes, "synthetic chat attachment");
     const provider = new StubModelProvider();
     const providerUrl = await provider.start();
     await writeFile(
@@ -224,7 +231,7 @@ const test = base.extend<{ desktop: Desktop }>({
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       stopScreencast = await recordScreencast(page.context(), page, { testInfo });
-      await use({ page, firstRide, slowRide });
+      await use({ page, firstRide, slowRide, brokenRide, notes });
     } finally {
       await slowRide.finishArriving().catch(() => undefined);
       await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
@@ -246,16 +253,47 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function dropRideFile(page: Page, path: string): Promise<void> {
-  const session = await page.context().newCDPSession(page);
-  const data = { items: [], files: [path], dragOperationsMask: 1 };
-  try {
-    for (const type of ["dragEnter", "dragOver", "drop"] as const) {
-      await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
+type DragEvents = { readonly dragenter: number; readonly drop: number };
+
+async function dragEventsSeen(page: Page): Promise<DragEvents> {
+  return page.evaluate(() => {
+    const probe = window as unknown as { rideDragEvents?: { dragenter: number; drop: number } };
+    if (probe.rideDragEvents === undefined) {
+      const seen = { dragenter: 0, drop: 0 };
+      probe.rideDragEvents = seen;
+      window.addEventListener("dragenter", () => (seen.dragenter += 1), true);
+      window.addEventListener("drop", () => (seen.drop += 1), true);
     }
-  } finally {
-    await session.detach();
+    return { ...probe.rideDragEvents };
+  });
+}
+
+async function dropRideFile(page: Page, path: string): Promise<void> {
+  const before = await dragEventsSeen(page);
+  for (const attempt of [1, 2]) {
+    const session = await page.context().newCDPSession(page);
+    const data = { items: [], files: [path], dragOperationsMask: 1 };
+    try {
+      for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+        await session.send("Input.dispatchDragEvent", { type, x: 400, y: 300, data });
+      }
+    } finally {
+      await session.detach();
+    }
+    const delivered = await expect
+      .poll(async () => (await dragEventsSeen(page)).drop, { timeout: 5_000 })
+      .toBeGreaterThan(before.drop)
+      .then(
+        () => true,
+        () => false,
+      );
+    if (delivered) return;
+    const seen = await dragEventsSeen(page);
+    const note = `attempt ${attempt}: dragenter ${seen.dragenter - before.dragenter}, drop 0`;
+    test.info().annotations.push({ type: "synthetic drop lost", description: note });
+    console.warn(`synthetic drop lost (${note})`);
   }
+  throw new Error("the page never received the dropped ride");
 }
 
 async function navigate(page: Page, name: "Coach" | "Settings") {
@@ -275,22 +313,29 @@ test("the coach keeps answering while a long ride import reads its files", async
   const shell = page.locator("[data-shell]");
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 
-  await onboardWithApiKeyAndRide(
-    page,
-    { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY },
-    firstRide,
+  await expectOpenOnCoach(page);
+  await connectApiKeyInCoach(page, { provider: "DeepSeek", slot: "deepseek", key: DEEPSEEK_KEY });
+  await navigate(page, "Settings");
+  await dropRideFile(page, firstRide);
+  const imported = page.getByText(
+    "1 ride file imported and 0 ride files set aside. The coach can use your rides.",
   );
+  await expect(imported, "the first ride gives Coach its training data").toBeVisible({
+    timeout: 30_000,
+  });
   await expect(shell).toHaveAttribute("data-shell", "app");
 
-  await navigate(page, "Settings");
   await dropRideFile(page, slowRide.path);
   await expect(page.getByText("Importing ride files…")).toBeVisible();
+  await expect(imported, "the first import's result gives way to the running import").toHaveCount(
+    0,
+  );
   await page.getByText("Importing ride files…").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1_500);
   await shot("01-import-running");
 
   await navigate(page, "Coach");
-  const box = page.getByRole("combobox", { name: "Message your coach" });
+  const { box, notice, log } = newChatPage(page);
   await box.click();
   await box.pressSequentially(QUESTION, { delay: 40 });
   await page.waitForTimeout(CALL_TIMEOUT_MS + 6_000);
@@ -299,10 +344,11 @@ test("the coach keeps answering while a long ride import reads its files", async
     page.getByText(DRAFT_SAVE_FAILURE),
     "36 s after typing during a long ride import, the chat says the coach can't be reached",
   ).toHaveCount(0);
+  await expect(notice, "no notice says the coach can't be reached").toHaveCount(0);
 
   await box.press("Enter");
   await expect(
-    page.getByRole("log", { name: "Coach conversation" }).getByText(REPLY, { exact: true }),
+    log.getByText(REPLY, { exact: true }),
     "the coach answers a message sent while the ride import still reads its files",
   ).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1_500);
@@ -323,4 +369,70 @@ test("the coach keeps answering while a long ride import reads its files", async
   ).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1_500);
   await shot("04-import-finished");
+});
+
+test("a ride dropped while another ride import runs is imported right after it", async ({
+  desktop,
+}) => {
+  const { page, slowRide, brokenRide } = desktop;
+  const settings = page.getByRole("region", { name: "Settings" });
+
+  await expectOpenOnCoach(page);
+  await navigate(page, "Settings");
+  await dropRideFile(page, slowRide.path);
+  await expect(settings.getByText("Importing ride files…")).toBeVisible();
+  await dropRideFile(page, brokenRide);
+  await slowRide.finishArriving();
+
+  await expect(
+    settings.getByText(
+      "1 ride file imported and 1 ride file set aside. The coach can use your rides.",
+    ),
+    "the ride dropped during the first import is imported after it, in the same line",
+  ).toBeVisible({ timeout: 30_000 });
+});
+
+test("a ride import that fails while another drop waits is shown with the next import", async ({
+  desktop,
+}) => {
+  const { page, firstRide, slowRide, brokenRide } = desktop;
+  const settings = page.getByRole("region", { name: "Settings" });
+
+  await expectOpenOnCoach(page);
+  await navigate(page, "Settings");
+  await dropRideFile(page, slowRide.path);
+  await expect(settings.getByText("Importing ride files…")).toBeVisible();
+  await dropRideFile(page, brokenRide);
+  await dropRideFile(page, firstRide);
+  await slowRide.finishArriving();
+
+  await expect(
+    settings.getByText(
+      "2 ride files imported and 1 ride file set aside. The coach can use your rides.",
+    ),
+    "one line shows the broken ride set aside and the rides imported before and after it",
+  ).toBeVisible({ timeout: 30_000 });
+});
+
+test("rides dropped around a non-ride file during an import are still imported", async ({
+  desktop,
+}) => {
+  const { page, firstRide, slowRide, brokenRide, notes } = desktop;
+  const settings = page.getByRole("region", { name: "Settings" });
+
+  await expectOpenOnCoach(page);
+  await navigate(page, "Settings");
+  await dropRideFile(page, slowRide.path);
+  await expect(settings.getByText("Importing ride files…")).toBeVisible();
+  await dropRideFile(page, firstRide);
+  await dropRideFile(page, notes);
+  await dropRideFile(page, brokenRide);
+  await slowRide.finishArriving();
+
+  await expect(
+    settings.getByText(
+      "2 ride files imported and 2 ride files set aside. The coach can use your rides.",
+    ),
+    "the rides around the non-ride file are imported, and both other files are set aside",
+  ).toBeVisible({ timeout: 30_000 });
 });

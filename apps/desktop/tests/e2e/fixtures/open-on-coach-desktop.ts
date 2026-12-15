@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { killCoach, waitForNewCoach } from "../../helpers/coach-process.js";
 import { desktopFixtureLaunchArgs } from "../../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../../helpers/screencast.js";
 import { resolveElectronBinary } from "../../../scripts/electron-binary.js";
@@ -92,6 +93,7 @@ export interface CoachLlm {
 }
 
 export interface OpenOnCoachDesktop {
+  readonly application: ElectronApplication;
   readonly page: Page;
   readonly modelRequests: readonly ModelRequest[];
   readonly usageEvents: readonly CapturedUsageEvent[];
@@ -401,6 +403,10 @@ export const test = base.extend<{
     try {
       await launch();
       await use({
+        get application() {
+          if (application === undefined) throw new Error("The desktop app is not running.");
+          return application;
+        },
         get page() {
           if (page === undefined) throw new Error("The desktop app is not running.");
           return page;
@@ -438,33 +444,7 @@ export const test = base.extend<{
           if (application === undefined || page === undefined) {
             throw new Error("The desktop app is not running.");
           }
-          const coach = await application.evaluate(
-            ({ app }) =>
-              app
-                .getAppMetrics()
-                .find((metric) => metric.type === "Utility" && metric.name === "enduragent serve")
-                ?.pid,
-          );
-          if (coach === undefined) throw new Error("The coach process is not running.");
-          process.kill(coach, "SIGKILL");
-          await expect
-            .poll(
-              () =>
-                application?.evaluate(
-                  ({ app }, previous) =>
-                    app
-                      .getAppMetrics()
-                      .some(
-                        (metric) =>
-                          metric.type === "Utility" &&
-                          metric.name === "enduragent serve" &&
-                          metric.pid !== previous,
-                      ),
-                  coach,
-                ),
-              { timeout: 30_000 },
-            )
-            .toBe(true);
+          await waitForNewCoach(application, await killCoach(application));
           await page.reload();
           await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
             timeout: 45_000,
