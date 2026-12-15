@@ -292,22 +292,25 @@ test.describe("custom workouts in Calendar", () => {
         await page.keyboard.press("Enter");
         const grid = page.locator("[data-calendar-grid]");
         await expect(grid).toBeFocused();
-        const ring = await grid.evaluate((element) => {
-          const style = getComputedStyle(element);
-          const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
-          const probe = document.createElement("span");
-          probe.style.color = ink;
-          document.body.append(probe);
-          const inkColor = getComputedStyle(probe).color;
-          probe.remove();
-          return {
-            width: style.outlineWidth,
-            offset: style.outlineOffset,
-            style: style.outlineStyle,
-            ink: style.outlineColor === inkColor,
-          };
-        });
-        expect(ring).toEqual({ width: "2px", offset: "-2px", style: "solid", ink: true });
+        const ring = () =>
+          grid.evaluate((element) => {
+            const style = getComputedStyle(element);
+            const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+            const probe = document.createElement("span");
+            probe.style.color = ink;
+            document.body.append(probe);
+            const inkColor = getComputedStyle(probe).color;
+            probe.remove();
+            return {
+              width: style.outlineWidth,
+              offset: style.outlineOffset,
+              style: style.outlineStyle,
+              ink: style.outlineColor === inkColor,
+            };
+          });
+        await expect
+          .poll(ring)
+          .toEqual({ width: "2px", offset: "-2px", style: "solid", ink: true });
       } finally {
         await close(run.scenario);
       }
