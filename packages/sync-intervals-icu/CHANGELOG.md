@@ -1,5 +1,12 @@
 # @enduragent/sync-intervals-icu
 
+## 0.1.13
+
+### Patch Changes
+
+- Updated dependencies [8379036]
+  - @enduragent/kernel@0.3.7
+
 ## 0.1.12
 
 ### Patch Changes
