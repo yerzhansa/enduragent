@@ -35,6 +35,7 @@ import {
   serializeCoachRpcEnvelope,
   type CoachEngine,
   type CoachOperations,
+  type CustomWorkoutsOperations,
   type PlanningReadOperations,
   type PlanCreationOperations,
   type PlanChangeRpcOperations,
@@ -318,6 +319,7 @@ export interface CoachRpcServerInput {
     PlanCreationOperations &
     PlanChangeRpcOperations &
     PlanLibraryOperations &
+    Partial<CustomWorkoutsOperations> &
     ConversationRpcOperations;
   readonly spend: SpendRpcHandlers;
   readonly selfTestOperations: CoachSelfTestOperations;
@@ -539,6 +541,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "plan.list",
   "plan.close",
   "plan.calendar",
+  "custom_workouts",
   "plan_change.read",
   "plan_change.preview",
   "plan_change.apply",
@@ -1047,6 +1050,16 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 input.operations,
               );
               break;
+            case "custom_workouts": {
+              const request = COACH_RPC_METHOD_REGISTRY.custom_workouts.requestSchema.parse(
+                generic.data.params,
+              );
+              if (input.operations.custom_workouts === undefined) {
+                throw new TypeError("Custom workouts operation is unavailable.");
+              }
+              result = await input.operations.custom_workouts(request);
+              break;
+            }
             case "plan_change.preview": {
               const request = COACH_RPC_METHOD_REGISTRY["plan_change.preview"].requestSchema.parse(
                 generic.data.params,

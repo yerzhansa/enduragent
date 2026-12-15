@@ -6,6 +6,7 @@ import {
   createLanguagePreferenceService,
 } from "./language-preference.js";
 import { createPlanCalendarDrain, kickDrainAfter } from "./plan-calendar-drain.js";
+import { createCustomWorkouts } from "./custom-workouts/operations.js";
 import { applyReportingIntervals } from "./plan-change-sending.js";
 import { createAccessTokenReader, credential } from "./oauth-access-token.js";
 import { runtimeAiAccess, runtimeCredentialConfigured } from "./runtime-credential-configured.js";
@@ -1581,6 +1582,7 @@ export async function createLocalCoachComposition(
       "plan_change.read": planCreationOperations["plan_change.read"],
       "plan.close": kickAfter(planCreationOperations["plan.close"]),
       "plan.calendar": calendarOperations["plan.calendar"],
+      ...createCustomWorkouts({ dataDir: input.home.root, calendar: intervalsClient }),
       ...planChangeOperations,
       "plan_change.apply": applyReportingIntervals(
         planChangeOperations["plan_change.apply"],

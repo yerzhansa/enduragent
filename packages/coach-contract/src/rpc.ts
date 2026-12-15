@@ -29,6 +29,11 @@ import {
   type PlanCalendarRpcService,
 } from "./plan-calendar.js";
 import {
+  CustomWorkoutsParamsSchema,
+  CustomWorkoutsResultSchema,
+  type CustomWorkoutsOperations,
+} from "./custom-workout.js";
+import {
   AdmitPastedChatAttachmentRequestSchema,
   AdmitChatAttachmentRequestSchema,
   AttachmentAdmissionReadModelSchema,
@@ -249,6 +254,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "plan.list",
   "plan.close",
   "plan.calendar",
+  "custom_workouts",
   "plan_change.read",
   "exportTrainingFile",
   "importFiles",
@@ -918,6 +924,7 @@ export type CoachRpcService = CoachEngine &
   PlanCreationOperations &
   PlanChangeRpcOperations &
   PlanCalendarRpcService &
+  CustomWorkoutsOperations &
   SpendOperations &
   CoachSelfTestOperations &
   TelegramControlOperations;
@@ -1042,6 +1049,7 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("plan.list", ListPlansParamsSchema),
   requestEnvelope("plan.close", PlanCloseRpcParamsSchema),
   requestEnvelope("plan.calendar", PlanCalendarRpcParamsSchema),
+  requestEnvelope("custom_workouts", CustomWorkoutsParamsSchema),
   requestEnvelope("plan_change.read", ReadPlanChangeParamsSchema),
   requestEnvelope("exportTrainingFile", ExportTrainingFileRpcParamsSchema),
   z
@@ -1513,6 +1521,12 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "plan.calendar",
     requestSchema: PlanCalendarRpcParamsSchema,
     responseSchema: PlanCalendarRpcResultSchema,
+    eventSchema: NoRpcEventSchema,
+  },
+  custom_workouts: {
+    wireName: "custom_workouts",
+    requestSchema: CustomWorkoutsParamsSchema,
+    responseSchema: CustomWorkoutsResultSchema,
     eventSchema: NoRpcEventSchema,
   },
   "plan_change.read": {
