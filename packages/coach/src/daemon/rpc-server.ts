@@ -15,10 +15,8 @@ import {
   type WindowsPrivateDirectoryBinding,
 } from "@enduragent/core";
 import {
-  CHAT_FEED_RPC_METHOD_NAMES,
   ClientHandshakeFrameSchema,
   COACH_RPC_METHOD_REGISTRY,
-  COACH_TIMELINE_RPC_METHOD_NAMES,
   AthleteHomeIdentitySchema,
   CoachOperationProgressNotificationEnvelopeSchema,
   CoachRpcRequestEnvelopeSchema,
@@ -63,6 +61,7 @@ import { HANDOFF_CAPABILITY_BYTES, type MonotonicTimer } from "./upgrade-fence.j
 import { serializeBoundaryError } from "./error-boundary.js";
 import { callPlanLibraryMethod, type PlanLibraryOperations } from "./plan-library-rpc.js";
 import { callCustomWorkouts, type CustomWorkoutsRpcOperations } from "./custom-workouts-rpc.js";
+import { RENDERER_RPC_METHODS } from "./renderer-rpc-methods.js";
 import {
   callChatMethod,
   changesComposer,
@@ -526,46 +525,6 @@ function sameToken(received: string, expected: string): boolean {
   const right = Buffer.from(expected, "utf8");
   return left.length === right.length && timingSafeEqual(left, right);
 }
-
-const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
-  ...CHAT_FEED_RPC_METHOD_NAMES,
-  "getChatAttachmentComposer",
-  "saveChatAttachmentDraftText",
-  "removeChatAttachment",
-  "retryChatAttachment",
-  "selectChatAttachmentWorkout",
-  "clearChatAttachmentDraft",
-  ...COACH_TIMELINE_RPC_METHOD_NAMES,
-  "getAthleteState",
-  "getPlanningReadModel",
-  "plan.list",
-  "plan.close",
-  "plan.calendar",
-  "custom_workouts",
-  "plan_change.read",
-  "plan_change.preview",
-  "plan_change.apply",
-  "importFiles",
-  "sync",
-  "getSetupStatus",
-  "configureRuntime",
-  "getRuntimeConfig",
-  "getLanguagePreference",
-  "setLanguagePreference",
-  "getUnitsPreference",
-  "setUnitsPreference",
-  "getSpendSummary",
-  "setDailySpendCap",
-  "selfTest",
-  "listPlanningRequests",
-  "plan_creation.start",
-  "plan_creation.set",
-  "plan_creation.quick_change",
-  "plan_creation.read_limits",
-  "plan_creation.preview",
-  "plan_creation.discard",
-  "plan_creation.activate",
-]);
 
 function rendererChatIdAllowed(chatId: string): boolean {
   return chatId === "desktop";
