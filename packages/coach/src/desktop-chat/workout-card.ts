@@ -221,8 +221,11 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
           run: async () => {
             await ledger
               .choose(setId, revision, sameDay === "replace" ? rides : [])
-              .catch((error: unknown) => {
+              .catch(async (error: unknown) => {
                 failure = { error };
+                await ledger.choose(setId, revision, []).catch((stillFailing: unknown) => {
+                  failure = { error: stillFailing };
+                });
                 ports().signals.changed({ kind: "rest" });
               });
             return result.run();
