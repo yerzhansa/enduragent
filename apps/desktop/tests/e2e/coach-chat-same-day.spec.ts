@@ -111,6 +111,32 @@ test("FR-044: the Sent line opens the workout in Calendar", async ({ app }, test
   await app.page.screenshot({ path: testInfo.outputPath("opened-from-chat.png") });
 });
 
+test("FR-044: the Sent line opens the workout even when an earlier visit left the Approve sheet open", async ({
+  app,
+}, testInfo) => {
+  await app.onboard();
+  const card = await cardOnTheRideDay(app.page);
+  await openCalendar(app.page);
+  const approve = app.page.locator("[data-approve-sheet]");
+  await expect(approve).toBeVisible();
+  await app.page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Coach", exact: true })
+    .click();
+  await card.getByRole("button", { name: "Send to intervals.icu" }).click();
+  const log = app.page.getByRole("log");
+  await expect(log).toContainText(`Sent ${FOUR_BY_TEN} (`);
+  await log.getByRole("button", { name: "Open Calendar" }).click();
+  const sheet = app.page.getByRole("dialog", { name: FOUR_BY_TEN });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: FOUR_BY_TEN })).toBeFocused();
+  await expect(approve).toHaveCount(0);
+  await app.page.screenshot({ path: testInfo.outputPath("opened-over-approve.png") });
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(approve, "the Plan approval is still waiting").toBeVisible();
+});
+
 test("US11.3: a refused Replace says in one line that the Plan ride stays", async ({ app }) => {
   await app.onboard();
   const card = await cardOnTheRideDay(app.page);

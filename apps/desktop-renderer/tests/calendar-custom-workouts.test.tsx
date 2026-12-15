@@ -306,8 +306,12 @@ describe("a slow custom workout read", () => {
     await vi.waitFor(() => expect(pending).toHaveLength(2));
     await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ refresh: "idle" }));
     expect(states.at(-1)).toMatchObject({
-      custom: { kind: "read", workouts: [{ eventId: EVENT }] },
+      custom: { kind: "read", workouts: [{ eventId: EVENT }], readingAgain: true },
     });
+    pending[1]?.({ status: "read", workouts: [] });
+    await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ custom: { workouts: [] } }));
+    expect(states.at(-1)).toMatchObject({ custom: { kind: "read" } });
+    expect(states.at(-1)).not.toHaveProperty("custom.readingAgain");
   });
 
   it("keeps the open sheet while the workouts are read again", async () => {
@@ -330,6 +334,32 @@ describe("a slow custom workout read", () => {
     await settled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     test.dispose();
+  });
+});
+
+describe("FR-044: Open Calendar on the Sent line", () => {
+  it("opens the sent workout's sheet when an earlier Calendar visit already read the week", async () => {
+    vi.useFakeTimers({ now: new Date("1998-01-14T12:00:00"), toFake: ["Date"] });
+    try {
+      let sent = false;
+      const test = connected(() => (sent ? [custom()] : []));
+      render(<CalendarView />);
+      act(() => state().setActiveView("calendar"));
+      await settled();
+      expect(document.querySelector(`[data-custom-event-id="${EVENT}"]`)).toBeNull();
+      act(() => state().setActiveView("chat"));
+      sent = true;
+      act(() =>
+        state().calendarCustomWorkoutActions?.showInCalendar(fiftyMinutes.date, fiftyMinutes.name),
+      );
+      await settled();
+      await settled();
+      const sheet = screen.getByRole("dialog", { name: fiftyMinutes.name });
+      expect(document.activeElement).toBe(within(sheet).getByRole("heading", { level: 2 }));
+      test.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
