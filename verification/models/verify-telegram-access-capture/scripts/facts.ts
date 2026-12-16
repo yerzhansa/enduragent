@@ -265,14 +265,23 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "InFlightTurnRechecksBeforeReply",
-        says: "runTurn re-checks sender allowlist between engine.chat and sendLongMessage/reply",
+        says: "runTurn re-checks sender allowlist after engine.chat on both the error-reply path and the sendLongMessage path",
         read: (s) => {
           const runTurn = s.code(s.block(TELEGRAM, "function runTurn("));
           const engineIdx = runTurn.search(/\bengine\.chat\s*\(/);
           const sendIdx = runTurn.search(/\bsendLongMessage\s*\(/);
           if (engineIdx === -1 || sendIdx === -1 || sendIdx <= engineIdx) return false;
           const between = runTurn.slice(engineIdx, sendIdx);
-          return TURN_AUTH_RECHECK_RE.test(between);
+          // Each delivery path needs its own re-check: one path's check must not hide a missing one.
+          const errorReplyIdx = between.search(/\bctx\.reply\s*\(/);
+          const errorPathRechecks =
+            errorReplyIdx === -1 ||
+            TURN_AUTH_RECHECK_RE.test(
+              between.slice(between.lastIndexOf("catch", errorReplyIdx), errorReplyIdx),
+            );
+          const finallyIdx = between.lastIndexOf("finally");
+          const successPath = between.slice(Math.max(finallyIdx, errorReplyIdx, 0));
+          return errorPathRechecks && TURN_AUTH_RECHECK_RE.test(successPath);
         },
       },
       {
