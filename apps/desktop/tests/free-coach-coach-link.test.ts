@@ -1,4 +1,5 @@
 import { CoachRpcRemoteError } from "@enduragent/coach-client";
+import type { FreeCoachMainEvent } from "@enduragent/coach-contract";
 import { describe, expect, it, vi } from "vitest";
 import { createFreeCoachCoachLink } from "../src/main/free-coach/coach-link.js";
 import { testClock } from "./helpers/free-coach-test-clock.js";
@@ -99,7 +100,12 @@ describe("the Free Coach coach link", () => {
     await expect(gone.send({ kind: "sign-in-started" })).resolves.toBe("not-delivered");
   });
 
-  it("retries a final event whose connect failed and delivers it exactly once", async () => {
+  it.each<[string, FreeCoachMainEvent]>([
+    ["sign-in-ended", { kind: "sign-in-ended", outcome: { status: "canceled" } }],
+    ["delete-ended", { kind: "delete-ended", outcome: "erased" }],
+    ["signed-out", { kind: "signed-out" }],
+    ["key-lost", { kind: "key-lost" }],
+  ])("retries %s after a failed connect and delivers it exactly once", async (_kind, event) => {
     let connects = 0;
     const calls: unknown[] = [];
     const clock = testClock();
@@ -121,11 +127,39 @@ describe("the Free Coach coach link", () => {
       }) as never,
     });
 
-    await expect(link.send({ kind: "signed-out" })).resolves.toBe("accepted");
+    await expect(link.send(event)).resolves.toBe("accepted");
 
     expect(connects).toBe(2);
-    expect(calls).toHaveLength(1);
+    expect(calls).toEqual([
+      { chatId: "desktop", actionId: "action-1", action: { kind: "free-coach", event } },
+    ]);
     expect(clock.sleeps).toEqual([250]);
+  });
+
+  it.each<[string, FreeCoachMainEvent]>([
+    [
+      "sign-in-ended",
+      {
+        kind: "sign-in-ended",
+        outcome: { status: "granted", remainingCredits: 44, creditsPerUsd: 7 },
+      },
+    ],
+    ["delete-ended", { kind: "delete-ended", outcome: "failed" }],
+    ["signed-out", { kind: "signed-out" }],
+    ["key-lost", { kind: "key-lost" }],
+  ])("never resends %s once the coach answered it", async (_kind, event) => {
+    const refused = fakeConnect(async () => ({ status: "refused", reason: "failed" }));
+    const clock = testClock();
+    const link = createFreeCoachCoachLink({
+      connection: () => CONNECTION,
+      connect: refused.connect as never,
+      clock,
+    });
+
+    await expect(link.send(event)).resolves.toBe("refused");
+
+    expect(refused.calls).toHaveLength(1);
+    expect(clock.sleeps).toEqual([]);
   });
 
   it("resends a final event with the same action id after a transport error on the call", async () => {
