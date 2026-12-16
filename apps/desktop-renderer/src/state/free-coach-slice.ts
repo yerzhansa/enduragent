@@ -29,6 +29,7 @@ export const FREE_COACH_FLOWS_START: FreeCoachFlows = Object.freeze({
 
 export interface FreeCoachActions {
   signIn(): void;
+  reopen(): void;
   cancel(): void;
   signOut(): void;
   deleteAccount(): void;

@@ -30,6 +30,12 @@ const CONNECTED: FreeCoachView = {
   catalog: { model: "example/model-a", starterCredits: 50, freeGrants: "open" },
 };
 
+const SIGNING_IN_VIEW: FreeCoachView = {
+  ...FREE_COACH_SIGNED_OUT,
+  state: "signing-in",
+  signIn: { phase: "waiting-for-browser" },
+};
+
 function deferred<T>() {
   let resolve: (value: T) => void = () => undefined;
   const promise = new Promise<T>((done) => {
@@ -166,6 +172,23 @@ describe("the Free Coach controller", () => {
     test.signIn.resolve({ status: "reopened" });
     await settle();
     expect(test.flows().signIn).toBeNull();
+  });
+
+  it("reopens the sign-in page only while a sign-in waits", () => {
+    const waiting = harness(SIGNING_IN_VIEW);
+    waiting.controller.actions.reopen();
+    expect(waiting.bridge.freeCoachSignIn).toHaveBeenCalledOnce();
+    expect(waiting.flows().running).toBeNull();
+    const idle = harness(FREE_COACH_SIGNED_OUT);
+    idle.controller.actions.reopen();
+    const deleting = harness({
+      ...CONNECTED,
+      state: "deleting",
+      erase: { phase: "google-for-erase" },
+    });
+    deleting.controller.actions.reopen();
+    expect(idle.bridge.freeCoachSignIn).not.toHaveBeenCalled();
+    expect(deleting.bridge.freeCoachSignIn).not.toHaveBeenCalled();
   });
 
   it("sends nothing from a Google entry while a delete runs (CL-016)", () => {

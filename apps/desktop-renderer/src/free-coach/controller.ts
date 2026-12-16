@@ -54,6 +54,12 @@ export function createFreeCoachController(deps: {
       if (view.flows.running !== null) return;
       run("sign-in", "signIn", () => bridge.freeCoachSignIn(), { status: "not-finished" });
     },
+    reopen() {
+      const view = deps.read();
+      if (view.erase !== null) return;
+      if (view.signIn === null && view.flows.running !== "sign-in") return;
+      void bridge.freeCoachSignIn().catch(() => undefined);
+    },
     cancel() {
       void bridge.freeCoachCancel().catch(() => false);
     },
