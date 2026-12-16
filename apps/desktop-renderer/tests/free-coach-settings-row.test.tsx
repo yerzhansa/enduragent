@@ -8,6 +8,7 @@ import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { useEnduragentStore } from "../src/state/store";
 import { FreeCoachRow, useFreeCoachRowShown } from "../src/ui/free-coach/FreeCoachRow";
 import { AiLaneMenu } from "../src/ui/onboarding/AiLaneMenu";
+import { CoachSection } from "../src/ui/settings/CoachSection";
 import {
   CONNECTED,
   USAGE_ON,
@@ -247,4 +248,50 @@ describe("when the Free Coach row shows", () => {
     expect(screen.getByRole("status")).toHaveTextContent(shown);
   });
 
+});
+
+describe("the Settings Coach section with Free Coach (B3-06)", () => {
+  const settings = useEnduragentStore.getState().settings;
+
+  function showCoach(): void {
+    useEnduragentStore.setState({
+      settings: {
+        ...settings,
+        coach: {
+          status: "ready",
+          catalogRevision: 1,
+          providers: [],
+          active: { provider: "enduragent-free", model: "example/model-a", kind: "custom" },
+          draft: null,
+          providerChangeRequired: false,
+          dirty: false,
+          validationError: null,
+        },
+      },
+    });
+  }
+
+  afterEach(() => {
+    useEnduragentStore.setState({ settings });
+  });
+
+  it("says Free Coach picks the AI and shows no provider or model picker", async () => {
+    await startWith(CONNECTED);
+    showCoach();
+    render(<CoachSection />);
+    const section = screen.getByRole("region", { name: "Coach" });
+    expect(section).toHaveTextContent("Free Coach picks the AI for you.");
+    expect(section).toHaveTextContent("Active");
+    expect(section).not.toHaveTextContent("example/model-a");
+    expect(within(section).queryByRole("combobox")).toBeNull();
+  });
+
+  it("keeps today's section with no Google client ID", async () => {
+    await startWith(CONNECTED, { offered: false });
+    showCoach();
+    render(<CoachSection />);
+    const section = screen.getByRole("region", { name: "Coach" });
+    expect(section).not.toHaveTextContent("Free Coach picks the AI for you.");
+    expect(within(section).getAllByRole("combobox")).toHaveLength(2);
+  });
 });
