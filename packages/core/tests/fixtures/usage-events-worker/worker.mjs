@@ -30,13 +30,15 @@ const PROVIDERS = new Set([
   "kimi",
   "zai",
   "openrouter",
+  // The free starter Credits provider from the desktop's ADR-0098.
+  "enduragent-free",
 ]);
 const REPLY_OUTCOMES = new Set(["completed", "stopped", "failed"]);
 // Failed reply kinds from the desktop's ADR-0095.
 const REPLY_ERROR_KINDS = new Set(["auth", "billing", "model", "rate", "network", "data_policy", "other"]);
 const CHANGE_SET_DECISIONS = new Set(["approved", "rejected"]);
-// The workout card of the desktop's ADR-0096.
-const WORKOUT_REVIEW_FAILURES = new Set(["partial", "uncertain", "blocked"]);
+// Workout review values from the desktop's packages/coach-contract/src/usage-events.ts.
+const WORKOUT_REVIEW_FAILURE_KINDS = new Set(["partial", "uncertain", "blocked"]);
 // Plan creation and Life happened values from the desktop's ADR-0094.
 const PLAN_CREATION_STEPS = new Set(["goal", "week", "limits", "draft"]);
 const USUAL_WEEK_SOURCES = new Set(["history", "preference", "preset", "athlete"]);
@@ -47,6 +49,8 @@ const KEEP_IT_EASY_DECISIONS = new Set(["started", "ended-early"]);
 const TELEGRAM_COMMANDS = new Set(["status", "workout", "plan", "review", "sync", "feedback", "other"]);
 const TELEGRAM_BOT_SURFACES = new Set(["telegram-desktop", "telegram-self-hosted"]);
 const DESKTOP_ONLY = new Set(["desktop"]);
+// Buy Credits button places from the desktop's ADR-0098.
+const BUY_CREDITS_PLACEMENTS = new Set(["settings", "low_credits_notice", "exhausted_card"]);
 
 const BASE_KEYS = new Set(["event", "install_id", "surface", "app_version", "os", "properties"]);
 
@@ -88,13 +92,16 @@ const EVENTS = new Map([
   ["workout_review_shown", { surfaces: DESKTOP_ONLY, properties: { workout_count: countUpTo(1000) } }],
   ["workout_review_sent", { surfaces: DESKTOP_ONLY, properties: { workout_count: countUpTo(1000) } }],
   ["workout_review_canceled", { surfaces: DESKTOP_ONLY, properties: {} }],
-  ["workout_review_failed", { surfaces: DESKTOP_ONLY, properties: { kind: oneOf(WORKOUT_REVIEW_FAILURES) } }],
+  ["workout_review_failed", { surfaces: DESKTOP_ONLY, properties: { kind: oneOf(WORKOUT_REVIEW_FAILURE_KINDS) } }],
   ["activity_review_opened", { properties: {} }],
   ["plan_creation_step_reached", { surfaces: DESKTOP_ONLY, properties: { step: oneOf(PLAN_CREATION_STEPS) } }],
   ["plan_creation_week_accepted", { surfaces: DESKTOP_ONLY, properties: { source: oneOf(USUAL_WEEK_SOURCES) } }],
   ["life_happened_applied", { surfaces: DESKTOP_ONLY, properties: { option: oneOf(LIFE_HAPPENED_OPTIONS) } }],
   ["life_happened_undone", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["keep_it_easy_decided", { surfaces: DESKTOP_ONLY, properties: { decision: oneOf(KEEP_IT_EASY_DECISIONS) } }],
+  // Custom workout Calendar events from the desktop's ADR-0097.
+  ["calendar_custom_opened", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["calendar_custom_removed", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["free_model_offered", { properties: {} }],
   ["free_model_used", { properties: {} }],
   ["telegram_bot_connected", { surfaces: DESKTOP_ONLY, properties: {} }],
@@ -104,6 +111,12 @@ const EVENTS = new Map([
     "telegram_command_used",
     { surfaces: TELEGRAM_BOT_SURFACES, properties: { command: oneOf(TELEGRAM_COMMANDS) } },
   ],
+  // Free Credits and Buy Credits events from the desktop's ADR-0098.
+  ["free_credits_low", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["free_credits_exhausted", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["free_grants_paused_shown", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["enduragent_account_erased", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["buy_credits_clicked", { surfaces: DESKTOP_ONLY, properties: { placement: oneOf(BUY_CREDITS_PLACEMENTS) } }],
 ]);
 
 function textResponse(body, status, headers = {}) {
