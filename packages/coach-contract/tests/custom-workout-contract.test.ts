@@ -25,7 +25,7 @@ const WORKOUT: CustomWorkout = {
   eventId: 901,
   sport: "cycling",
   facts: FACTS,
-  changed: { yours: { ...FACTS, durationSeconds: 3_000 } },
+  changed: { yours: { ...FACTS, durationSeconds: 3_000 }, seen: "a".repeat(64) },
   replaces: { planWorkoutId: "01BX5ZZKBKACTAV9WEVGEMMVRZ", name: "Long ride" },
 };
 
@@ -49,11 +49,16 @@ describe("the custom_workouts call", () => {
   it("reads a range of days, and acts on one workout", () => {
     const read = { action: "read", oldest: "1998-03-02", newest: "1998-03-08" };
     expect(CustomWorkoutsParamsSchema.parse(read)).toEqual(read);
-    for (const action of ["open", "keep", "restore", "remove"])
+    for (const action of ["open", "remove"])
       expect(CustomWorkoutsParamsSchema.parse({ action, eventId: 901 })).toEqual({
         action,
         eventId: 901,
       });
+    for (const action of ["keep", "restore"]) {
+      const seen = { action, eventId: 901, seen: "a".repeat(64) };
+      expect(CustomWorkoutsParamsSchema.parse(seen)).toEqual(seen);
+      expect(() => CustomWorkoutsParamsSchema.parse({ action, eventId: 901 })).toThrow();
+    }
     expect(() => CustomWorkoutsParamsSchema.parse({ ...read, oldest: "1998-03-09" })).toThrow();
     expect(() => CustomWorkoutsParamsSchema.parse({ action: "remove", eventId: 0 })).toThrow();
     expect(() => CustomWorkoutsParamsSchema.parse({ action: "change", eventId: 901 })).toThrow();
@@ -63,8 +68,9 @@ describe("the custom_workouts call", () => {
     const answers = [
       { status: "read", workouts: [WORKOUT] },
       { status: "opened", workout: WORKOUT },
-      { status: "kept" },
-      { status: "restored" },
+      { status: "kept", workout: { ...WORKOUT, changed: null } },
+      { status: "restored", workout: { ...WORKOUT, changed: null } },
+      { status: "changed", workout: WORKOUT },
       { status: "removed" },
       { status: "refused", reason: "not-connected" },
       { status: "refused", reason: "unreachable" },
@@ -74,6 +80,7 @@ describe("the custom_workouts call", () => {
     expect(() =>
       CustomWorkoutsResultSchema.parse({ status: "read", workouts: [{ ...WORKOUT, extra: 1 }] }),
     ).toThrow();
+    expect(() => CustomWorkoutsResultSchema.parse({ status: "kept" })).toThrow();
   });
 });
 

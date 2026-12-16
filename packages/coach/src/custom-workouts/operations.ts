@@ -4,7 +4,7 @@ import type {
   CustomWorkoutsResult,
 } from "@enduragent/coach-contract";
 import { recordUsageEvent } from "@enduragent/core";
-import { keepChanged, restoreChanged } from "./changed.js";
+import { GONE, keepChanged, restoreChanged } from "./changed.js";
 import { customWorkoutLedger } from "./ledger.js";
 import {
   CalendarUnreachable,
@@ -13,8 +13,6 @@ import {
   type CustomWorkoutCalendar,
 } from "./read.js";
 import { removeCustomWorkout } from "./remove.js";
-
-const GONE = { status: "refused", reason: "gone" } as const;
 
 export function createCustomWorkouts(input: {
   readonly dataDir: string;
@@ -40,12 +38,10 @@ export function createCustomWorkouts(input: {
       recordUsageEvent({ name: "calendar_custom_opened" });
       return { status: "opened", workout };
     }
-    const outcome =
-      request.action === "keep"
-        ? await keepChanged(calendar, ledger, eventId)
-        : request.action === "restore"
-          ? await restoreChanged(calendar, ledger, eventId)
-          : await removeCustomWorkout(calendar, ledger, eventId);
+    if (request.action === "keep") return keepChanged(calendar, ledger, eventId, request.seen);
+    if (request.action === "restore")
+      return restoreChanged(calendar, ledger, eventId, request.seen);
+    const outcome = await removeCustomWorkout(calendar, ledger, eventId);
     return outcome === "gone" ? GONE : { status: outcome };
   }
 

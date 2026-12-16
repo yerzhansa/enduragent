@@ -85,8 +85,14 @@ const groupRide = custom({
 
 const changedToForty = custom({
   facts: { ...fiftyMinutes, durationSeconds: 2_400 },
-  changed: { yours: fiftyMinutes },
+  changed: { yours: fiftyMinutes, seen: "40/50" },
 });
+
+const applied = (action: "keep" | "restore", { changed, ...shown }: CustomWorkout) => {
+  const facts = action === "restore" && changed !== null ? changed.yours : shown.facts;
+  const status = action === "keep" ? "kept" : "restored";
+  return { status, workout: { ...shown, facts, changed: null } } as const;
+};
 
 const state = () => useEnduragentStore.getState();
 const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -124,14 +130,12 @@ function connected(
           : readCustom(request);
       const answer = answers.get(request.action);
       if (answer !== undefined) return await answer;
-      if (request.action === "open") {
-        const found = shown().find(({ eventId }) => eventId === request.eventId);
-        return found === undefined
-          ? { status: "refused", reason: "gone" }
-          : { status: "opened", workout: found };
-      }
-      if (request.action === "remove") removed.add(request.eventId);
-      return { status: request.action === "keep" ? "kept" : `${request.action}d` };
+      const found = shown().find(({ eventId }) => eventId === request.eventId);
+      if (found === undefined) return { status: "refused", reason: "gone" };
+      if (request.action === "open") return { status: "opened", workout: found };
+      if (request.action !== "remove") return applied(request.action, found);
+      removed.add(request.eventId);
+      return { status: "removed" };
     }
     if (params.action === "read") return read;
     return { status: "refused", reason: "no-active-plan" };
@@ -262,7 +266,7 @@ describe("custom workouts in Calendar", () => {
     shown = { ...changedToForty, changed: null };
     await user.click(within(sheet).getByRole("button", { name: "Keep 40m" }));
     await settled();
-    expect(test.actions("keep")).toEqual([{ action: "keep", eventId: EVENT }]);
+    expect(test.actions("keep")).toEqual([{ action: "keep", eventId: EVENT, seen: "40/50" }]);
     expect(sheet).toHaveTextContent("Kept your 40m version from intervals.icu.");
     expect(within(sheet).queryByRole("button", { name: "Restore 50m" })).toBeNull();
     test.dispose();
@@ -470,7 +474,8 @@ describe("FR-041 FR-042: a sheet action whose result lands after the Calendar mo
     let answer: (result: CustomWorkoutsResult) => void = () => undefined;
     test.answers.set(action, new Promise((resolve) => (answer = resolve)));
     const fail = () => answer({ status: "refused", reason: "unreachable" });
-    const succeed = () => answer({ status: action === "keep" ? "kept" : "restored" });
+    const succeed = () =>
+      answer(action === "remove" ? { status: "removed" } : applied(action, first));
     const view = render(<CalendarView />);
     await openCalendar();
     await user.click(tile(EVENT) as HTMLElement);

@@ -117,31 +117,46 @@ describe("custom workouts in the coach process", () => {
   describe("a custom workout changed in intervals.icu", () => {
     const changeInIntervals = (eventId: number, minutes: number) =>
       chat.calendar.edit(eventId, { movingTime: minutes * 60, description: `- ${minutes}m 120w` });
+    const movingTime = (eventId: number) =>
+      chat.calendar.events().find(({ id }) => id === eventId)?.movingTime;
+    const shownChange = async () => {
+      const [shown] = await read();
+      if (shown?.changed == null) throw new Error("Expected a changed workout.");
+      return { shown, seen: shown.changed.seen };
+    };
 
     it("shows both versions, and keeps the one from intervals.icu", async () => {
       const { eventId } = await sendFromChat();
       changeInIntervals(eventId, 40);
 
-      const [changed] = await read();
-      expect(changed?.facts.durationSeconds).toBe(2_400);
-      expect(changed?.changed?.yours.durationSeconds).toBe(3_000);
+      const { shown, seen } = await shownChange();
+      expect(shown.facts.durationSeconds).toBe(2_400);
+      expect(shown.changed?.yours.durationSeconds).toBe(3_000);
 
-      expect(await call({ action: "keep", eventId })).toEqual({ status: "kept" });
-      expect(await read()).toEqual([{ ...changed, changed: null }]);
-      expect(chat.calendar.events().find(({ id }) => id === eventId)?.movingTime).toBe(2_400);
+      const kept = { ...shown, changed: null };
+      expect(await call({ action: "keep", eventId, seen })).toEqual({
+        status: "kept",
+        workout: kept,
+      });
+      expect(await read()).toEqual([kept]);
+      expect(movingTime(eventId)).toBe(2_400);
 
       changeInIntervals(eventId, 30);
       expect((await read())[0]?.changed?.yours.durationSeconds).toBe(2_400);
     });
 
-    it("restores the athlete's version on intervals.icu", async () => {
+    it("restores the athlete's version on intervals.icu, and answers with it", async () => {
       const { eventId, facts } = await sendFromChat();
       changeInIntervals(eventId, 40);
-      expect((await read())[0]?.changed).not.toBeNull();
+      const { seen } = await shownChange();
 
-      expect(await call({ action: "restore", eventId })).toEqual({ status: "restored" });
-      const restored = chat.calendar.events().find(({ id }) => id === eventId);
-      expect(restored).toMatchObject({ movingTime: 3_000, startDateLocal: `${DAY}T00:00:00` });
+      const restored = await call({ action: "restore", eventId, seen });
+      expect(restored).toMatchObject({
+        status: "restored",
+        workout: { eventId, changed: null, facts: { name: facts.name, durationSeconds: 3_000 } },
+      });
+      const written = chat.calendar.events().find(({ id }) => id === eventId);
+      expect(written).toMatchObject({ movingTime: 3_000, startDateLocal: `${DAY}T00:00:00` });
       const [after] = await read();
       expect(after).toMatchObject({
         changed: null,
@@ -149,11 +164,57 @@ describe("custom workouts in the coach process", () => {
       });
     });
 
+    it("keeps nothing when intervals.icu changed again after the sheet read it", async () => {
+      const { eventId } = await sendFromChat();
+      changeInIntervals(eventId, 40);
+      const { seen } = await shownChange();
+      changeInIntervals(eventId, 30);
+      const [now] = await read();
+
+      expect(await call({ action: "keep", eventId, seen })).toEqual({
+        status: "changed",
+        workout: now,
+      });
+      expect(now).toMatchObject({
+        facts: { durationSeconds: 1_800 },
+        changed: { yours: { durationSeconds: 3_000 } },
+      });
+      expect(await read()).toEqual([now]);
+    });
+
+    it("restores nothing when intervals.icu changed again after the sheet read it", async () => {
+      const { eventId } = await sendFromChat();
+      changeInIntervals(eventId, 40);
+      const { seen } = await shownChange();
+      changeInIntervals(eventId, 30);
+
+      expect(await call({ action: "restore", eventId, seen })).toMatchObject({
+        status: "changed",
+        workout: { facts: { durationSeconds: 1_800 } },
+      });
+      expect(movingTime(eventId)).toBe(1_800);
+      expect(chat.calendar.tried.filter(({ kind }) => kind === "update")).toEqual([]);
+    });
+
+    it("restores nothing after a Keep whose answer was lost", async () => {
+      const { eventId } = await sendFromChat();
+      changeInIntervals(eventId, 40);
+      const { seen } = await shownChange();
+      expect(await call({ action: "keep", eventId, seen })).toMatchObject({ status: "kept" });
+
+      expect(await call({ action: "restore", eventId, seen })).toMatchObject({
+        status: "changed",
+        workout: { facts: { durationSeconds: 2_400 }, changed: null },
+      });
+      expect(movingTime(eventId)).toBe(2_400);
+    });
+
     it("changes nothing when intervals.icu cannot be reached", async () => {
       const { eventId } = await sendFromChat();
       changeInIntervals(eventId, 40);
+      const { seen } = await shownChange();
       chat.calendar.now.online = false;
-      expect(await call({ action: "restore", eventId })).toEqual({
+      expect(await call({ action: "restore", eventId, seen })).toEqual({
         status: "refused",
         reason: "unreachable",
       });

@@ -10,12 +10,8 @@ export type ChangedStep =
   | { readonly kind: "ask" }
   | { readonly kind: "working"; readonly action: ChangedAction; readonly workout: CustomWorkout }
   | { readonly kind: "failed"; readonly action: ChangedAction; readonly workout: CustomWorkout }
-  | {
-      readonly kind: "done";
-      readonly action: ChangedAction;
-      readonly seconds: number;
-      readonly workout: CustomWorkout;
-    };
+  | { readonly kind: "outdated"; readonly action: ChangedAction; readonly workout: CustomWorkout }
+  | { readonly kind: "done"; readonly action: ChangedAction; readonly workout: CustomWorkout };
 
 export type RemoveStep =
   | { readonly kind: "none" }
@@ -47,7 +43,7 @@ export function heldWorkout(state: CustomSheetState): CustomWorkout | undefined 
   if (state.kind !== "open") return undefined;
   const { remove, changed } = state;
   if (remove.kind === "removing" || remove.kind === "failed") return remove.workout;
-  return changed.kind === "working" || changed.kind === "failed" ? changed.workout : undefined;
+  return changed.kind === "ask" || changed.kind === "done" ? undefined : changed.workout;
 }
 
 export function sheetWorkout(state: CustomSheetState): CustomWorkout | undefined {
@@ -67,7 +63,7 @@ export interface CustomWorkoutController {
   askCoach(draft: string): void;
 }
 
-type Act = Exclude<CustomWorkoutsParams["action"], "read">;
+type Act = Exclude<CustomWorkoutsParams, { action: "read" }>;
 
 export function createCustomWorkoutController(deps: {
   call(request: CustomWorkoutsParams): Promise<CustomWorkoutsResult>;
@@ -89,9 +85,9 @@ export function createCustomWorkoutController(deps: {
     const open = current(eventId);
     if (open !== null) publish({ ...open, ...edit });
   };
-  const ask = async (eventId: number, action: Act): Promise<CustomWorkoutsResult | null> => {
+  const ask = async (request: Act): Promise<CustomWorkoutsResult | null> => {
     try {
-      return await deps.call({ action, eventId });
+      return await deps.call(request);
     } catch {
       return null;
     }
@@ -103,19 +99,19 @@ export function createCustomWorkoutController(deps: {
     const { eventId } = state;
     const workout = deps.find(eventId) ?? sheetWorkout(state);
     if (workout?.changed == null) return;
-    const seconds =
-      action === "keep" ? workout.facts.durationSeconds : workout.changed.yours.durationSeconds;
+    const seenSeq = deps.customSeq();
     change(eventId, { changed: { kind: "working", action, workout } });
-    const result = await ask(eventId, action);
+    const result = await ask({ action, eventId, seen: workout.changed.seen });
     if (result?.status === "kept" || result?.status === "restored") {
-      const after =
-        action === "keep"
-          ? { ...workout, changed: null }
-          : { ...workout, facts: workout.changed.yours, changed: null };
-      change(eventId, { changed: { kind: "done", action, seconds, workout: after } });
+      change(eventId, { changed: { kind: "done", action, workout: result.workout } });
+      deps.refresh();
+    } else if (result?.status === "changed") {
+      deps.opened(result.workout, seenSeq);
+      change(eventId, { changed: { kind: "outdated", action, workout: result.workout } });
       deps.refresh();
     } else if (result?.status === "refused" && result.reason === "gone") {
-      change(eventId, { gone: true, changed: { kind: "ask" } });
+      change(eventId, { gone: true, changed: { kind: "outdated", action, workout } });
+      deps.refresh();
     } else {
       change(eventId, { changed: { kind: "failed", action, workout } });
     }
@@ -132,7 +128,7 @@ export function createCustomWorkoutController(deps: {
         remove: { kind: "none" },
       });
       const seenSeq = deps.customSeq();
-      void ask(eventId, "open").then((result) => {
+      void ask({ action: "open", eventId }).then((result) => {
         if (current(eventId) === null) return;
         if (result?.status === "opened") deps.opened(result.workout, seenSeq);
         if (result?.status === "refused" && result.reason === "gone")
@@ -161,7 +157,7 @@ export function createCustomWorkoutController(deps: {
       const workout = deps.find(eventId) ?? sheetWorkout(state);
       if (workout === undefined) return;
       change(eventId, { remove: { kind: "removing", workout } });
-      void ask(eventId, "remove").then((result) => {
+      void ask({ action: "remove", eventId }).then((result) => {
         if (
           result?.status === "removed" ||
           (result?.status === "refused" && result.reason === "gone")

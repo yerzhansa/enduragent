@@ -32,6 +32,7 @@ CONSTANTS
   ShowInCalendarGuardsInFlight, \* calendar/wiring.ts showInCalendar asks for the custom sheet only when clearSheets() cleared
   CustomOpenRefusesBusy,       \* custom-workout-controller.ts open() does nothing while customBusy
   SheetHoldsWorkout,           \* a running or failed Keep/Restore/Remove holds its workout; CustomLayer renders it off-week
+  OutdatedHoldsWorkout,        \* a Keep/Restore answered gone or changed (outdated) holds its workout like a failure
   ClearSheetsKeepsHeld,        \* calendar/wiring.ts clearSheets() returns false at once while a sheet holds its workout
   CustomBusyGuardsKeep,        \* customBusy() (close, open, askCoach, CalendarView locked) covers a running Keep/Restore
   RefreshOnChatSendLanded      \* calendar/wiring.ts refreshes a shown Calendar when a Chat send stops sending
@@ -50,10 +51,11 @@ VARIABLES
   detailsSheet,            \* "closed" | "open" | "ending"
   changeSheet,             \* "closed" | "open" | "working"
   moveSheet,               \* "closed" | "open" | "moving"
-  customSheet,             \* "closed" | "open" | "busy" | "failed" | "done" (a Keep/Restore/Remove runs, failed, or Keep/Restore succeeded)
+  customSheet,             \* "closed" | "open" | "busy" | "failed" | "done" | "outdated" (a Keep/Restore/Remove runs, failed,
+                           \* Keep/Restore succeeded, or Keep/Restore did nothing because the workout was gone or changed)
   customAction,            \* "none" | "remove" | "keep" (Keep or Restore): the running action
   customWeek,              \* "w1" | "w2": the week of the open custom workout
-  resultSeen,              \* BOOLEAN: the athlete has had the failed or done sheet on screen
+  resultSeen,              \* BOOLEAN: the athlete has had the failed, done or outdated sheet on screen
   chatSend,                \* "idle" | "sending": a Chat workout send runs
   resultLost,              \* TRUE if a running action, or a result the athlete never saw, was dropped
   openerPending,           \* BOOLEAN: workout-opener.ts has a pending request
@@ -81,10 +83,11 @@ BusyMutation ==
   \/ detailsSheet = "ending"
 
 CustomBusy == customSheet = "busy"
-CustomHeld == customSheet \in {"busy", "failed"}
-CustomResult == customSheet \in {"failed", "done"}
+HeldOutdated == IF OutdatedHoldsWorkout THEN {"outdated"} ELSE {}
+CustomHeld == customSheet \in {"busy", "failed"} \cup HeldOutdated
+CustomResult == customSheet \in {"failed", "done", "outdated"}
 \* The sheet's step holds its workout (heldWorkout, or a done step's new version: sheetWorkout).
-CustomShownAnyWeek == customSheet \in {"busy", "failed", "done"}
+CustomShownAnyWeek == customSheet \in {"busy", "failed", "done"} \cup HeldOutdated
 
 \* custom.close() and CalendarView's clearSheets refuse while customBusy.
 CloseRefused == CustomBusy /\ (customAction = "remove" \/ CustomBusyGuardsKeep)
@@ -103,8 +106,8 @@ Rendered ==
   /\ customSheet /= "closed"
   /\ (calWeek = customWeek \/ (SheetHoldsWorkout /\ CustomShownAnyWeek))
 
-\* The sheet becomes next. Dropping a running action, or a failure the athlete never
-\* had on screen, loses that result (athlete: the athlete closes what is on screen).
+\* The sheet becomes next. Dropping a running action, or a failure or an outdated Keep/Restore
+\* the athlete never had on screen, loses that result (athlete: the athlete closes what is on screen).
 \* A Keep/Restore success counts only when the sheet drops by itself (passive): a link
 \* from Chat may replace it, and the tile shows the new version.
 Closes(next, athlete, passive) ==
@@ -113,7 +116,7 @@ Closes(next, athlete, passive) ==
        (resultLost \/
          (next /= customSheet /\
            (CustomBusy \/
-             (customSheet = "failed" /\ ~resultSeen /\ ~(athlete /\ Rendered)) \/
+             (customSheet \in {"failed", "outdated"} /\ ~resultSeen /\ ~(athlete /\ Rendered)) \/
              (passive /\ customSheet = "done" /\ ~resultSeen))))
 
 OpenSheetCount ==
@@ -134,7 +137,7 @@ TypeOK ==
   /\ detailsSheet \in {"closed", "open", "ending"}
   /\ changeSheet \in {"closed", "open", "working"}
   /\ moveSheet \in {"closed", "open", "moving"}
-  /\ customSheet \in {"closed", "open", "busy", "failed", "done"}
+  /\ customSheet \in {"closed", "open", "busy", "failed", "done", "outdated"}
   /\ customAction \in {"none", "remove", "keep"}
   /\ customWeek \in Weeks
   /\ resultSeen \in BOOLEAN
@@ -632,7 +635,7 @@ ClickOpenCustom ==
 \* failed one again (custom-workout-controller.ts confirmRemove, decideChanged).
 StartCustomAction ==
   \E a \in {"remove", "keep"} :
-    /\ customSheet \in {"open", "failed", "done"}
+    /\ customSheet \in {"open", "failed", "done", "outdated"}
     /\ Rendered
     /\ customSheet' = "busy"
     /\ customAction' = a
@@ -644,13 +647,16 @@ StartCustomAction ==
          autoOpenedFromChat, customWeek, resultSeen, chatSend, resultLost
        >>
 
-\* The action ends: removed (the sheet closes), kept or restored (done: the sheet says
-\* so), or failed (the sheet says so).
+\* The action ends. A Remove is removed or gone (the sheet closes) or failed. A Keep or
+\* Restore is done, failed, or outdated: the coach answered gone or changed, so nothing
+\* changed and the sheet shows Not on intervals.icu or the new choice.
 FinishCustomAction ==
   /\ customSheet = "busy"
-  /\ customSheet' \in {"closed", "open", "failed", "done"}
+  /\ customSheet' \in (IF customAction = "remove"
+                         THEN {"closed", "failed"}
+                         ELSE {"failed", "done", "outdated"})
   /\ customAction' = "none"
-  /\ resultSeen' = (customSheet' \notin {"failed", "done"})
+  /\ resultSeen' = (customSheet' = "closed")
   /\ UNCHANGED <<
        view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
        noteSheet, detailsSheet, changeSheet, moveSheet, openerPending,
@@ -659,7 +665,7 @@ FinishCustomAction ==
        autoOpenedFromChat, customWeek, chatSend, resultLost
      >>
 
-\* The athlete has the failed or done sheet on screen.
+\* The athlete has the failed, done or outdated sheet on screen.
 SeeCustomResult ==
   /\ CustomResult
   /\ Rendered

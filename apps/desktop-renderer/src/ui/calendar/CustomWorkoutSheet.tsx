@@ -80,7 +80,7 @@ function ChangedPanel(props: {
   const text = useWorkoutText();
   const { workout, step, actions } = props;
   if (step.kind === "done") {
-    const duration = text.duration(step.seconds);
+    const duration = text.duration(step.workout.facts.durationSeconds);
     return (
       <Done>
         {step.action === "keep"
@@ -232,9 +232,13 @@ export function CustomWorkoutSheet(props: {
   const { facts } = workout;
   const asking = state.remove.kind !== "none";
   const wasAsking = useRef(asking);
+  const choiceShown = state.changed.kind !== "done" && workout.changed !== null;
   useEffect(() => {
     heading.current?.focus();
   }, []);
+  useEffect(() => {
+    if (!choiceShown && document.activeElement === document.body) heading.current?.focus();
+  }, [choiceShown]);
   useEffect(() => {
     if (wasAsking.current && !asking) removeButton.current?.focus();
     wasAsking.current = asking;

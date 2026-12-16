@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { CustomWorkout } from "@enduragent/coach-contract";
 import { isCoachOwnedEvent } from "@enduragent/engine/sport";
@@ -54,16 +55,25 @@ export function versionOf(event: CalendarEvent): CustomWorkoutVersion {
   };
 }
 
+const compared = ({ date, name, durationSeconds, description }: CustomWorkoutVersion) => [
+  date,
+  name,
+  durationSeconds,
+  (description ?? "").trim(),
+];
+
 const sameVersion = (left: CustomWorkoutVersion, right: CustomWorkoutVersion) =>
-  left.date === right.date &&
-  left.name === right.name &&
-  left.durationSeconds === right.durationSeconds &&
-  (left.description ?? "").trim() === (right.description ?? "").trim();
+  JSON.stringify(compared(left)) === JSON.stringify(compared(right));
+
+export const seenOf = (now: CustomWorkoutVersion, yours: CustomWorkoutVersion): string =>
+  createHash("sha256")
+    .update(JSON.stringify([compared(now), compared(yours)]))
+    .digest("hex");
 
 const factsOfVersion = (version: CustomWorkoutVersion, trainingLoad: number | null) =>
   factsOf({ ...version, trainingLoad, structure: null });
 
-async function customWorkout(
+export async function customWorkout(
   event: CalendarEvent,
   ledger: CustomWorkoutLedger,
 ): Promise<CustomWorkout> {
@@ -76,7 +86,9 @@ async function customWorkout(
     eventId: event.id,
     sport: SPORT[event.type ?? ""] ?? "cycling",
     facts: factsOf({ ...now, trainingLoad, structure: event.workoutDoc ?? null }),
-    changed: isChanged ? { yours: factsOfVersion(sent.version, trainingLoad) } : null,
+    changed: isChanged
+      ? { yours: factsOfVersion(sent.version, trainingLoad), seen: seenOf(now, sent.version) }
+      : null,
     replaces: sent?.replaces ?? null,
   };
 }
