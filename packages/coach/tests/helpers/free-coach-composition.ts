@@ -32,6 +32,7 @@ import { createLocalCoachComposition, type LocalStoreRuntime } from "../../src/c
 import { createInvocationCoordinator } from "../../src/daemon/invocation-coordinator.js";
 import type { DesktopChat } from "../../src/desktop-chat/wire.js";
 import type { CoachStoreWriterContext } from "../../src/runtime.js";
+import { TEST_CREDITS_PER_USD, TEST_STARTER_CREDITS, usdFor } from "./free-coach-service.js";
 
 export const FREE_COACH_KEY = `sk-or-v1-${"0".repeat(64)}`;
 export const MODEL_A = "vendor/free-coach-model-a";
@@ -60,7 +61,7 @@ export interface Prices {
   readonly completion: number;
 }
 
-export const TODAY_PRICES: Prices = { prompt: 0.15e-6, completion: 0.6e-6 };
+export const SAMPLE_PRICES: Prices = { prompt: 2e-6, completion: 1e-5 };
 
 export type ChatAnswer =
   | { readonly kind: "reply"; readonly costUsd?: number }
@@ -121,8 +122,8 @@ async function listen(server: Server): Promise<string> {
 
 export async function fakeOpenRouter() {
   const state = {
-    balanceUsd: 0.4,
-    prices: TODAY_PRICES,
+    balanceUsd: usdFor(40),
+    prices: SAMPLE_PRICES,
     turns: [] as ChatAnswer[],
     keys: [] as KeyAnswer[],
     sent: [] as SentChat[],
@@ -178,7 +179,7 @@ export async function fakeOpenRouter() {
           return response.end(JSON.stringify({ error: { code: answer } }));
         }
         response.setHeader("content-type", "application/json");
-        return response.end(JSON.stringify({ data: { limit_remaining: answer, limit: 0.5 } }));
+        return response.end(JSON.stringify({ data: { limit_remaining: answer } }));
       }
       response.statusCode = 404;
       response.end("{}");
@@ -210,8 +211,8 @@ export async function fakeCatalog(model: string) {
       response.end(
         JSON.stringify({
           model: state.model,
-          creditsPerUsd: 100,
-          starterCredits: 50,
+          creditsPerUsd: TEST_CREDITS_PER_USD,
+          starterCredits: TEST_STARTER_CREDITS,
           freeGrants: "open",
         }),
       );
@@ -366,7 +367,7 @@ export interface FreeCoachAppOptions {
 
 export async function openFreeCoachApp(options: FreeCoachAppOptions = {}) {
   const openRouter = await fakeOpenRouter();
-  const prices = options.prices ?? TODAY_PRICES;
+  const prices = options.prices ?? SAMPLE_PRICES;
   openRouter.state.prices = prices;
   const home = await freshHome();
   await seedPrices(home, [MODEL_A, MODEL_B, MODEL_C], prices);
@@ -461,7 +462,7 @@ export async function openFreeCoachApp(options: FreeCoachAppOptions = {}) {
     await freeCoach({ kind: "sign-in-started" });
     return freeCoach({
       kind: "sign-in-ended",
-      outcome: { status: "granted", remainingCredits, creditsPerUsd: 100 },
+      outcome: { status: "granted", remainingCredits, creditsPerUsd: TEST_CREDITS_PER_USD },
     });
   };
   return {
@@ -505,7 +506,7 @@ export async function until(
 
 export async function connectedApp(credits: number, options?: FreeCoachAppOptions) {
   const app = await openFreeCoachApp(options);
-  app.openRouter.state.balanceUsd = credits / 100;
+  app.openRouter.state.balanceUsd = usdFor(credits);
   await app.grant(credits);
   await vi.waitFor(() => {
     if (app.openRouter.state.keyReads.length === 0) throw new Error("no key read yet");

@@ -4,9 +4,9 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FREE_COACH_SIGN_IN_LINE_CREDITS } from "@enduragent/coach-contract";
 import { outOfCreditsThreshold, type FreeCoachPrices } from "../src/free-coach/threshold.js";
+import { TEST_CREDITS_PER_USD } from "./helpers/free-coach-service.js";
 
-const TODAY: FreeCoachPrices = { promptUsdPerToken: 0.15e-6, completionUsdPerToken: 0.6e-6 };
-const CREDITS_PER_USD = 100;
+const SAMPLE: FreeCoachPrices = { promptUsdPerToken: 2e-6, completionUsdPerToken: 1e-5 };
 
 const price = fc.double({ min: 0, max: 1e-3, noNaN: true });
 const prices = fc.record({ promptUsdPerToken: price, completionUsdPerToken: price });
@@ -99,11 +99,11 @@ describe("the out-of-credits threshold", () => {
     );
   });
 
-  it("gives 2, 4, and 2 with no prompt, which is the sign-in line, at today's prices", () => {
+  it("gives 2, 4, and 2 with no prompt, which is the sign-in line, at sample prices", () => {
     const at = (tokens: number) =>
       outOfCreditsThreshold({
-        creditsPerUsd: CREDITS_PER_USD,
-        prices: TODAY,
+        creditsPerUsd: TEST_CREDITS_PER_USD,
+        prices: SAMPLE,
         promptTokens: tokens,
       });
     expect(at(100_000)).toBe(2);

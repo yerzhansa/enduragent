@@ -7,6 +7,7 @@ import {
   removeServiceFolders,
   serviceFolder,
   serviceHarness,
+  TEST_CREDITS_PER_USD,
   usd,
 } from "./helpers/free-coach-service.js";
 
@@ -17,7 +18,11 @@ afterEach(() => removeServiceFolders());
 
 async function connected(credits: number, options: Parameters<typeof serviceHarness>[0] = {}) {
   const h = serviceHarness({ ...options, reads: [usd(credits), ...(options.reads ?? [])] });
-  await h.signIn({ status: "granted", remainingCredits: credits, creditsPerUsd: 100 });
+  await h.signIn({
+    status: "granted",
+    remainingCredits: credits,
+    creditsPerUsd: TEST_CREDITS_PER_USD,
+  });
   await h.settled();
   return h;
 }
@@ -49,23 +54,23 @@ describe("free_credits_low and free_credits_exhausted", () => {
   it("are reset by granted and kept by rotated, sign out, switch and erase", async () => {
     const h = await connected(9);
     expect(h.names()).toEqual(["free_credits_low"]);
-    await h.signIn({ status: "rotated", remainingCredits: 8, creditsPerUsd: 100 });
+    await h.signIn({ status: "rotated", remainingCredits: 8, creditsPerUsd: TEST_CREDITS_PER_USD });
     h.runtime.key = "";
     await h.act({ kind: "signed-out" });
     h.runtime.key = ROTATED_KEY;
-    await h.signIn({ status: "rotated", remainingCredits: 7, creditsPerUsd: 100 });
+    await h.signIn({ status: "rotated", remainingCredits: 7, creditsPerUsd: TEST_CREDITS_PER_USD });
     h.runtime.provider = "openrouter";
     await h.act({ kind: "switch-committed" });
     h.runtime.provider = "enduragent-free";
-    await h.signIn({ status: "rotated", remainingCredits: 6, creditsPerUsd: 100 });
+    await h.signIn({ status: "rotated", remainingCredits: 6, creditsPerUsd: TEST_CREDITS_PER_USD });
     await h.act({ kind: "delete-started" });
     h.runtime.key = "";
     await h.act({ kind: "delete-ended", outcome: "erased" });
     h.runtime.key = ROTATED_KEY;
-    await h.signIn({ status: "rotated", remainingCredits: 5, creditsPerUsd: 100 });
+    await h.signIn({ status: "rotated", remainingCredits: 5, creditsPerUsd: TEST_CREDITS_PER_USD });
     await h.settled();
     expect(h.names()).toEqual(["free_credits_low"]);
-    await h.signIn({ status: "granted", remainingCredits: 5, creditsPerUsd: 100 });
+    await h.signIn({ status: "granted", remainingCredits: 5, creditsPerUsd: TEST_CREDITS_PER_USD });
     await h.settled();
     expect(h.names()).toEqual(["free_credits_low", "free_credits_low"]);
   });
@@ -86,7 +91,11 @@ describe("free_credits_low and free_credits_exhausted", () => {
       selected: false,
     });
     restarted.runtime.provider = "enduragent-free";
-    await restarted.signIn({ status: "rotated", remainingCredits: 7, creditsPerUsd: 100 });
+    await restarted.signIn({
+      status: "rotated",
+      remainingCredits: 7,
+      creditsPerUsd: TEST_CREDITS_PER_USD,
+    });
     await restarted.settled();
     expect(restarted.names()).toEqual([]);
   });
@@ -121,7 +130,11 @@ describe("free_credits_low and free_credits_exhausted", () => {
     expect(keyless.names()).toEqual(["free_credits_exhausted"]);
 
     const thin = serviceHarness();
-    await thin.signIn({ status: "rotated", remainingCredits: 2, creditsPerUsd: 100 });
+    await thin.signIn({
+      status: "rotated",
+      remainingCredits: 2,
+      creditsPerUsd: TEST_CREDITS_PER_USD,
+    });
     await thin.settled();
     expect(thin.names()).toEqual(["free_credits_exhausted"]);
 

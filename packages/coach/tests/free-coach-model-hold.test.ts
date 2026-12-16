@@ -1,6 +1,11 @@
 import type { ConfigureRuntimeRpcResult } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it } from "vitest";
-import { removeServiceFolders, serviceHarness } from "./helpers/free-coach-service.js";
+import {
+  removeServiceFolders,
+  serviceHarness,
+  TEST_CREDITS_PER_USD,
+  TEST_STARTER_CREDITS,
+} from "./helpers/free-coach-service.js";
 
 const MODEL_B = "vendor/free-coach-model-b";
 const APPLIED: ConfigureRuntimeRpcResult = {
@@ -17,8 +22,8 @@ describe("the Free Coach model hold while an apply is pending", () => {
     const h = serviceHarness({
       readCatalog: async () => ({
         model: MODEL_B,
-        creditsPerUsd: 100,
-        starterCredits: 50,
+        creditsPerUsd: TEST_CREDITS_PER_USD,
+        starterCredits: TEST_STARTER_CREDITS,
         freeGrants: "open",
       }),
       configureRuntime: () =>
@@ -26,7 +31,11 @@ describe("the Free Coach model hold while an apply is pending", () => {
           land = resolve;
         }),
     });
-    await h.signIn({ status: "granted", remainingCredits: 40, creditsPerUsd: 100 });
+    await h.signIn({
+      status: "granted",
+      remainingCredits: 40,
+      creditsPerUsd: TEST_CREDITS_PER_USD,
+    });
     const failed = h.runtime.model;
     await expect(h.service.enginePort.modelFailed({ model: failed })).resolves.toBe("changed");
     expect(h.service.view().modelUpdate).toBe("applying");
