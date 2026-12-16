@@ -179,6 +179,11 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   const shownPanel = inFlight ? null : (panel ?? (ownAi.open || resultInPicker ? "picker" : null));
   const shown = view.kind === "signing-in" ? view.phase : (shownPanel ?? view.kind);
   const lastShown = useRef(shown);
+  const pickerShown = shownPanel === "picker";
+
+  useEffect(() => {
+    if (pickerShown) actions?.detectClaudeCli();
+  }, [actions, pickerShown]);
 
   useEffect(() => {
     if (lastShown.current === shown) return;

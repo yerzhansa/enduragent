@@ -482,6 +482,12 @@ describe("Choose another AI from a Free Coach notice in Chat (B1-08)", () => {
     const picker = await waitFor(() => panel("ai-picker") as HTMLElement);
     expect(picker).not.toBeNull();
     expect(useEnduragentStore.getState().freeCoachOwnAiRequested).toBe(false);
+    await waitFor(() =>
+      expect(picker.querySelector("[data-coach-ai-option]")).toHaveAttribute(
+        "data-coach-ai-option",
+        "claude-cli",
+      ),
+    );
     const freeCoach = google(picker);
     expect(freeCoach.className).toContain("border-input");
     expect(within(picker).queryByText("50 free credits included")).toBeNull();
