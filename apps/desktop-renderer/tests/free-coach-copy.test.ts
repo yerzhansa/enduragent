@@ -42,7 +42,7 @@ const FREE_COACH_ENGLISH: Readonly<Record<string, string>> = {
   deleteBusy: "Deleting…",
   deleteConfirm: "Delete account",
   deleteCopy:
-    "Your free credits are erased, and this Google account gets no new free credits. Chats and Plan stay on {{computer}}.",
+    "Your free credits are erased, and this Google account gets no new ones for 24 months. Chats and Plan stay on {{computer}}.",
   deleteFailed: "The account wasn’t deleted, and nothing changed on {{computer}}.",
   deleteGoogleAsk: "Sign in with Google to confirm which account to delete.",
   deleteGoogleButton: "Continue with Google",
@@ -181,7 +181,7 @@ describe("Free Coach English copy", () => {
   it("renders the product, computer, provider and count", () => {
     expect(say(FREE_COACH_COPY.deleteAccount)).toBe("Delete Enduragent account");
     expect(say(FREE_COACH_COPY.deleteCopy)).toBe(
-      "Your free credits are erased, and this Google account gets no new free credits. Chats and Plan stay on this Mac.",
+      "Your free credits are erased, and this Google account gets no new ones for 24 months. Chats and Plan stay on this Mac.",
     );
     expect(say(FREE_COACH_COPY.receiptOtherDevice)).toBe(
       "Coach AI: Free Coach signed in on another device",

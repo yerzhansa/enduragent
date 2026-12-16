@@ -7,6 +7,7 @@ import {
   FREE_COACH_CATALOG_CHANNEL,
   FREE_COACH_DELETE_CHANNEL,
   FREE_COACH_OFFERED_CHANNEL,
+  FREE_COACH_REOPEN_CHANNEL,
   FREE_COACH_SIGN_IN_CHANNEL,
   FREE_COACH_SIGN_OUT_CHANNEL,
 } from "../src/main/free-coach/channels.js";
@@ -28,6 +29,7 @@ const CHANNELS = [
   FREE_COACH_OFFERED_CHANNEL,
   FREE_COACH_SIGN_IN_CHANNEL,
   FREE_COACH_CANCEL_CHANNEL,
+  FREE_COACH_REOPEN_CHANNEL,
   FREE_COACH_SIGN_OUT_CHANNEL,
   FREE_COACH_DELETE_CHANNEL,
   FREE_COACH_CATALOG_CHANNEL,
@@ -58,6 +60,7 @@ function fakeFlows(): FreeCoachFlows {
     offered: vi.fn(() => true),
     signIn: vi.fn(async () => ({ status: "granted" as const })),
     cancel: vi.fn(() => true),
+    reopen: vi.fn(async () => true),
     signOut: vi.fn(async () => ({ status: "signed-out" as const })),
     deleteAccount: vi.fn(async () => ({ status: "erased" as const })),
     readCatalog: vi.fn(async () => true),
@@ -133,6 +136,7 @@ describe("Free Coach IPC", () => {
       status: "granted",
     });
     await expect(subject.invoke(FREE_COACH_CANCEL_CHANNEL, TRUSTED)).resolves.toBe(true);
+    await expect(subject.invoke(FREE_COACH_REOPEN_CHANNEL, TRUSTED)).resolves.toBe(true);
     await expect(subject.invoke(FREE_COACH_SIGN_OUT_CHANNEL, TRUSTED)).resolves.toEqual({
       status: "signed-out",
     });
@@ -206,6 +210,9 @@ describe("the Free Coach preload bridge", () => {
     });
     await expect(bridge(false).api.freeCoachOffered()).resolves.toBe(false);
     await expect(bridge(true).api.freeCoachCancel()).resolves.toBe(true);
+    const reopen = bridge(false);
+    await expect(reopen.api.freeCoachReopen()).resolves.toBe(false);
+    expect(reopen.invoke).toHaveBeenCalledWith(FREE_COACH_REOPEN_CHANNEL);
     await expect(bridge(true).api.freeCoachReadCatalog()).resolves.toBe(true);
   });
 
@@ -214,5 +221,6 @@ describe("the Free Coach preload bridge", () => {
     await expect(bridge({ status: "granted", key: "x" }).api.freeCoachSignIn()).rejects.toThrow();
     await expect(bridge({ status: "deleted" }).api.freeCoachDelete()).rejects.toThrow();
     await expect(bridge("yes").api.freeCoachCancel()).rejects.toThrow();
+    await expect(bridge({ status: "reopened" }).api.freeCoachReopen()).rejects.toThrow();
   });
 });

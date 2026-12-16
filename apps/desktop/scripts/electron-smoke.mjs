@@ -315,6 +315,7 @@ async function security() {
             "freeCoachDelete",
             "freeCoachOffered",
             "freeCoachReadCatalog",
+            "freeCoachReopen",
             "freeCoachSignIn",
             "freeCoachSignOut",
             "getConversationHistory",

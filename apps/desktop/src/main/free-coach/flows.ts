@@ -73,6 +73,7 @@ export interface FreeCoachFlows {
   offered(): boolean;
   signIn(): Promise<FreeCoachSignInResult>;
   cancel(): boolean;
+  reopen(): Promise<boolean>;
   signOut(): Promise<FreeCoachSignOutResult>;
   deleteAccount(): Promise<FreeCoachDeleteResult>;
   readCatalog(): Promise<boolean>;
@@ -369,6 +370,11 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       if (current === null || current.phase !== "waiting-for-browser") return false;
       current.abort.abort();
       return true;
+    },
+    async reopen() {
+      const current = running;
+      const url = current?.phase === "waiting-for-browser" ? current.authorizeUrl : null;
+      return url === null ? false : openQuietly(url);
     },
     async signOut() {
       if (running !== null) return { status: "refused", reason: "busy" };
