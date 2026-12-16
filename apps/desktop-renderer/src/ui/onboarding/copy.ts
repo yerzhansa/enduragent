@@ -133,10 +133,13 @@ export const SETUP_LANE_MENU_HINTS = {
 } as const satisfies Readonly<Record<SetupLane, Message>>;
 
 export function freeCoachMenuHint(
-  view: Pick<FreeCoachView, "selected" | "credits" | "catalog">,
+  view: Pick<FreeCoachView, "selected" | "credits" | "catalog" | "state">,
 ): Message {
   if (view.selected && view.credits !== null) {
     return freeCoachCountCopy("creditsLeft", view.credits);
+  }
+  if (view.catalog?.freeGrants === "paused" || view.state === "paused") {
+    return FREE_COACH_COPY.pausedSubtitle;
   }
   return freeCoachCountCopy(
     "laneHint",

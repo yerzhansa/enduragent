@@ -172,6 +172,18 @@ describe("the Settings Change menu with Free Coach (T082)", () => {
     expect(item("free-coach")).toHaveTextContent("50 free credits included");
   });
 
+  it("says free credits are paused this month when the catalog says so (FR-007)", async () => {
+    const user = userEvent.setup();
+    await startOffered({
+      ...FREE_COACH_SIGNED_OUT,
+      catalog: { model: "example/model-a", starterCredits: 30, freeGrants: "paused" },
+    });
+    mountMenu();
+    await openLaneMenu(user);
+    expect(item("free-coach")).toHaveTextContent("Free credits are paused this month");
+    expect(item("free-coach")).not.toHaveTextContent("30 free credits included");
+  });
+
   it("hints the live balance while Free Coach is in use (B1-07)", async () => {
     const user = userEvent.setup();
     await startOffered({
