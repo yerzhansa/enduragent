@@ -4,7 +4,7 @@ import type {
   FreeCoachFlowName,
   FreeCoachFlows,
 } from "../state/free-coach-slice";
-import type { FreeCoachBridge } from "./bridge";
+import type { FreeCoachBridge, FreeCoachSignInAnswer } from "./bridge";
 import { googleEntry, type FreeCoachWindowView } from "./view";
 
 export interface FreeCoachController {
@@ -14,6 +14,8 @@ export interface FreeCoachController {
 }
 
 type FlowAnswerKey = "signIn" | "signOut" | "delete";
+
+const REOPEN_FAILED: FreeCoachSignInAnswer = { status: "not-finished" };
 
 export function createFreeCoachController(deps: {
   readonly bridge: FreeCoachBridge;
@@ -48,7 +50,7 @@ export function createFreeCoachController(deps: {
       const entry = googleEntry(view);
       if (entry === "disabled") return;
       if (entry === "reopen" || view.flows.running === "sign-in") {
-        void bridge.freeCoachSignIn().catch(() => undefined);
+        void bridge.freeCoachSignIn().catch(() => REOPEN_FAILED);
         return;
       }
       if (view.flows.running !== null) return;
@@ -58,7 +60,7 @@ export function createFreeCoachController(deps: {
       const view = deps.read();
       if (view.erase !== null) return;
       if (view.signIn === null && view.flows.running !== "sign-in") return;
-      void bridge.freeCoachSignIn().catch(() => undefined);
+      void bridge.freeCoachSignIn().catch(() => REOPEN_FAILED);
     },
     cancel() {
       void bridge.freeCoachCancel().catch(() => false);

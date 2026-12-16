@@ -99,7 +99,9 @@ export function createCoachChat(input: {
   const focused = (): void => {
     recheckAi();
     if (readState()?.freeCoach?.selected === true) {
-      request(FREE_COACH_FOCUS_ACTION).catch(() => undefined);
+      void request(FREE_COACH_FOCUS_ACTION).catch(
+        () => ({ status: "refused", reason: "failed" }) as const,
+      );
     }
   };
   const heard = (event: ChatWatchEvent): void => {
