@@ -36,7 +36,7 @@ export type ChatScript =
   | { readonly kind: "refuse"; readonly status: number; readonly body: object }
   | { readonly kind: "hold"; readonly until: Promise<void> };
 
-export type KeyScript = { readonly credits: number } | 401 | 503;
+export type KeyScript = { readonly credits: number } | { readonly usd: number } | 401 | 503;
 
 export interface OpenRouterRequest {
   readonly method: string;
@@ -185,7 +185,12 @@ export async function startFakeOpenRouter(account: FakeFreeCoachAccount): Promis
       json(response, script, { error: { code: script, message: "synthetic refusal" } });
       return;
     }
-    const usd = script === undefined ? account.balanceUsd : script.credits / TEST_CREDITS_PER_USD;
+    const usd =
+      script === undefined
+        ? account.balanceUsd
+        : "usd" in script
+          ? script.usd
+          : script.credits / TEST_CREDITS_PER_USD;
     json(response, 200, { data: { label: "synthetic", limit_remaining: usd } });
   };
 

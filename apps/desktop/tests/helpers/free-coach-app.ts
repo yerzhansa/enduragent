@@ -52,8 +52,11 @@ export interface FreeCoachDesktop {
   readonly application: ElectronApplication;
   readonly page: Page;
   readonly athleteHome: string;
+  readonly userData: string;
   readonly authorizeLog: string;
   authorizeUrls(): Promise<URL[]>;
+  /** Every URL the app handed to the system browser, Google sign-in included. */
+  openedExternalUrls(): Promise<string[]>;
   /** Waits for the next authorize URL, checks it, and answers it the way Google would. */
   answerGoogle(answer?: "code" | "access_denied"): Promise<GoogleStep>;
   /** Starts a Free Coach sign-in through the window bridge, without waiting for it to end. */
@@ -179,6 +182,7 @@ export async function openFreeCoachDesktop(
     })),
   );
   const authorizeLog = join(scratch, "google-authorize.log");
+  const openRouterLog = join(scratch, "openrouter-authorize.log");
   await writeFile(authorizeLog, "", { mode: 0o600 });
   const environment = isolatedEnvironment(athleteHome, userData, {
     ...usageEventsEnv(fakes.worker),
@@ -186,7 +190,7 @@ export async function openFreeCoachDesktop(
     ENDURAGENT_ACCEPTANCE_GOOGLE_CLIENT_ID: ACCEPTANCE_GOOGLE_CLIENT_ID,
     ENDURAGENT_ACCEPTANCE_GOOGLE_AUTHORIZE_LOG: authorizeLog,
     ENDURAGENT_ACCEPTANCE_FREE_COACH_OPENROUTER: fakes.openRouter.baseUrl,
-    ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: join(scratch, "openrouter-authorize.log"),
+    ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: openRouterLog,
     OPENAI_BASE_URL: `${fakes.openRouter.ownAiBaseUrl}/v1`,
     ANTHROPIC_BASE_URL: `${fakes.openRouter.ownAiBaseUrl}/v1`,
     ...options.env,
@@ -256,8 +260,19 @@ export async function openFreeCoachDesktop(
       return page;
     },
     athleteHome,
+    userData,
     authorizeLog,
     authorizeUrls,
+    async openedExternalUrls() {
+      const shell =
+        (await application?.evaluate(
+          () => (globalThis as { openedExternalUrls?: string[] }).openedExternalUrls,
+        )) ?? [];
+      const logs = await Promise.all(
+        [authorizeLog, openRouterLog].map((log) => readFile(log, "utf8").catch(() => "")),
+      );
+      return [...shell, ...logs.flatMap((text) => text.split("\n").filter((line) => line !== ""))];
+    },
     async answerGoogle(answer = "code") {
       await expect
         .poll(async () => (await authorizeUrls()).length, { timeout: 20_000 })
