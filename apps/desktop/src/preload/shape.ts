@@ -12,6 +12,7 @@ export const SLOTS: ReadonlySet<string> = new Set([
   "kimi",
   "zai",
   "intervals-icu",
+  "enduragent-free",
 ]);
 export const CREDENTIALS: ReadonlySet<string> = new Set([...SLOTS, "openai-codex"]);
 

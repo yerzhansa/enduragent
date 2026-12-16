@@ -45,6 +45,7 @@ import {
 } from "../main/constants.js";
 import { createIntervalsSignInBridge } from "./intervals-bridge.js";
 import { createOpenRouterSignInBridge } from "./openrouter-bridge.js";
+import { createFreeCoachBridge } from "./free-coach-bridge.js";
 import { parseChatGptStatus } from "./chatgpt-status.js";
 import { createSettingsBridges } from "./settings-bridges.js";
 import { createUpdateBridge } from "./update-bridge.js";
@@ -1227,6 +1228,7 @@ contextBridge.exposeInMainWorld(
     },
     ...createIntervalsSignInBridge(ipcRenderer),
     ...createOpenRouterSignInBridge(ipcRenderer, parseLlmSelection),
+    ...createFreeCoachBridge(ipcRenderer),
     pasteTelegramTokenFromClipboard: async (...args: unknown[]) => {
       requireZeroArguments(args);
       return invokeTelegramMutation(DESKTOP_TELEGRAM_PASTE_CREDENTIAL_CHANNEL);

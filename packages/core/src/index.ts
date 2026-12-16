@@ -287,6 +287,20 @@ export {
   startOpenRouterCodeSignIn,
 } from "./auth/openrouter-oauth.js";
 export {
+  LOOPBACK_INACTIVE_PAGE,
+  LOOPBACK_LISTEN_HOST,
+  loopbackResultPage,
+  positiveTimeout,
+  runLoopbackSignIn,
+} from "./auth/loopback-sign-in.js";
+export type {
+  LoopbackCallbackOutcome,
+  LoopbackSignInFlow,
+  LoopbackSignInHooks,
+  LoopbackSignInPhase,
+  LoopbackSignInStop,
+} from "./auth/loopback-sign-in.js";
+export {
   FREE_COACH_CREDITS_ORIGIN,
   GOOGLE_DESKTOP_CLIENT_ID,
 } from "./free-coach/build-settings.js";

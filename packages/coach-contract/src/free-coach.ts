@@ -215,4 +215,5 @@ export const FreeCoachEventSchema = z.discriminatedUnion("kind", [
   ...FreeCoachMainEventSchema.options,
 ]);
 export type FreeCoachEvent = z.infer<typeof FreeCoachEventSchema>;
+
 export const FREE_COACH_SIGN_IN_LINE_CREDITS = 2;

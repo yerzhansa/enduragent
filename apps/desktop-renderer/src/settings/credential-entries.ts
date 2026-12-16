@@ -30,6 +30,7 @@ export const PROVIDER_NAMES: Readonly<Record<DesktopCredentialId, string>> = {
   zai: "Z.AI",
   "openai-codex": "ChatGPT",
   "intervals-icu": "intervals.icu",
+  "enduragent-free": "Free Coach",
 };
 
 const CREDENTIAL_ORDER: readonly DesktopCredentialId[] = [
