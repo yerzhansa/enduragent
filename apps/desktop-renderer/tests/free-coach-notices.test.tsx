@@ -322,8 +322,11 @@ describe("Free Coach unavailable (B4-05, FR-024, FR-048)", () => {
       expect(notice()).toHaveTextContent(UNAVAILABLE);
       expect(notice()).not.toHaveTextContent("The chosen model isn’t available.");
       expect(labels(notice())).toEqual(["Retry", "Discard", "Choose another AI"]);
+      const rechecks = () =>
+        chat.coach.actions.filter((action) => action.kind === "recheck-ai").length;
+      const before = rechecks();
       await user.click(button("Retry"));
-      expect(chat.coach.actions).toContainEqual({ kind: "recheck-ai" });
+      expect(rechecks()).toBe(before + 1);
       await user.click(button("Discard"));
       await waitFor(() =>
         expect(chat.coach.actions).toContainEqual({ kind: "remove", submissionId: "m1" }),
