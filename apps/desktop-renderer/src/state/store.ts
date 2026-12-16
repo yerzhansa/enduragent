@@ -33,6 +33,7 @@ import { createSyncSlice, type SyncSlice } from "./sync-slice";
 import { createTrainingSlice, type TrainingSlice } from "./training-slice";
 import { createTrainingExportSlice, type TrainingExportSlice } from "./training-export-slice";
 import { createUsageSlice, type UsageSlice } from "./usage-slice";
+import { createFreeCoachSlice, type FreeCoachSlice } from "./free-coach-slice";
 
 export interface EnduragentState
   extends
@@ -53,7 +54,8 @@ export interface EnduragentState
     SyncSlice,
     RideImportSlice,
     OnboardingSlice,
-    UsageSlice {
+    UsageSlice,
+    FreeCoachSlice {
   readonly activeView: ViewId;
   readonly paletteId: string;
   readonly appearance: Appearance;
@@ -94,6 +96,7 @@ export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   ...createRideImportSlice(set, get, api),
   ...createOnboardingSlice(set, get, api),
   ...createUsageSlice(set, get, api),
+  ...createFreeCoachSlice(set, get, api),
   activeView: "chat",
   paletteId: readStoredPaletteId(),
   appearance: readStoredAppearance(),

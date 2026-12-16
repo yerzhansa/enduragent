@@ -10,6 +10,7 @@ import {
   type GetTimelinePageRpcResult,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClientProvider } from "../coach-client";
+import { FREE_COACH_FOCUS_ACTION } from "../free-coach/bridge";
 import type { CoachChatActions } from "../state/coach-chat-slice";
 import { createDraft } from "./draft";
 import { createChatFeed } from "./feed";
@@ -95,6 +96,12 @@ export function createCoachChat(input: {
   const recheckAi = (): void => {
     if (readState()?.sending.kind === "ai-refused") void act("recheck-ai", { kind: "recheck-ai" });
   };
+  const focused = (): void => {
+    recheckAi();
+    if (readState()?.freeCoach?.selected === true) {
+      request(FREE_COACH_FOCUS_ACTION).catch(() => undefined);
+    }
+  };
   const heard = (event: ChatWatchEvent): void => {
     const kind = event.kind === "change" ? event.change.kind : event.kind;
     const state = readState();
@@ -176,7 +183,7 @@ export function createCoachChat(input: {
     ready() {
       if (read().link !== "open") feed.open();
     },
-    focused: recheckAi,
+    focused,
     dropped(event) {
       if (event.phase === "settled") return addedFiles(event.results);
       if (read().actions.files === "busy") return false;

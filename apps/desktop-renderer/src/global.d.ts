@@ -48,6 +48,12 @@ interface EnduragentAuth {
   useOpenRouterFreeModel(): Promise<OpenRouterFreeRouteView | null>;
   openOpenRouterPage(page: "credits" | "keys" | "privacy"): Promise<boolean>;
   onOpenRouterSignInProgress(listener: (progress: OpenRouterSignInProgress) => void): () => void;
+  freeCoachOffered(): Promise<boolean>;
+  freeCoachSignIn(): Promise<FreeCoachSignInAnswer>;
+  freeCoachCancel(): Promise<boolean>;
+  freeCoachSignOut(): Promise<FreeCoachSignOutAnswer>;
+  freeCoachDelete(): Promise<FreeCoachDeleteAnswer>;
+  freeCoachReadCatalog(): Promise<boolean>;
   deleteCredential(input: {
     readonly credential: DesktopCredentialId;
   }): Promise<CredentialDeleteResult>;
@@ -126,6 +132,9 @@ type OpenRouterSignInResult = import("./onboarding/bridge").OpenRouterSignInResu
 type OpenRouterFreeRouteView = import("./onboarding/bridge").OpenRouterFreeRouteView;
 type OpenRouterSignInProgress = import("./onboarding/bridge").OpenRouterSignInProgress;
 type CredentialResetResult = import("./onboarding/bridge").CredentialResetResult;
+type FreeCoachSignInAnswer = import("./free-coach/bridge").FreeCoachSignInAnswer;
+type FreeCoachSignOutAnswer = import("./free-coach/bridge").FreeCoachSignOutAnswer;
+type FreeCoachDeleteAnswer = import("./free-coach/bridge").FreeCoachDeleteAnswer;
 
 type DesktopTrainingExportRequest =
   | {

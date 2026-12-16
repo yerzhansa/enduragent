@@ -3,11 +3,12 @@ import type { Message } from "@enduragent/i18n";
 import { cn } from "@enduragent/ui";
 import { Ban, Send, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactElement } from "react";
+import { freeCoachOffered } from "../../state/free-coach-slice";
 import { useEnduragentStore } from "../../state/store";
 import { SettingSwitch } from "../calendar/SettingSwitch";
 import {
   PRIVACY_COPY,
-  PRIVACY_NEVER,
+  privacyNeverItems,
   PRIVACY_SENT,
   PRIVACY_SENT_NO_CHECK_IN,
   privacyUsageManaged,
@@ -49,6 +50,7 @@ export function PrivacySection(): ReactElement {
   const view = useEnduragentStore((state) => state.usage.view);
   const busy = useEnduragentStore((state) => state.usage.busy);
   const actions = useEnduragentStore((state) => state.usageActions);
+  const freeCoachShown = useEnduragentStore(freeCoachOffered);
   const privacyFocusRequested = useEnduragentStore((state) => state.privacyFocusRequested);
   const consumePrivacyFocusRequest = useEnduragentStore(
     (state) => state.consumePrivacyFocusRequest,
@@ -119,7 +121,7 @@ export function PrivacySection(): ReactElement {
             />
             <PrivacyList
               title={PRIVACY_COPY.neverTitle}
-              items={PRIVACY_NEVER}
+              items={privacyNeverItems(freeCoachShown)}
               icon={Ban}
               iconClass="text-ink-2"
             />

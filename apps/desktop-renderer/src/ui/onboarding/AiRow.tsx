@@ -39,10 +39,11 @@ import {
   settingsMutationActive,
 } from "../../state/settings-slice";
 import { coachSetup, coachSignIn as signInInFlight } from "../../state/onboarding-slice";
+import { freeCoachOffered } from "../../state/free-coach-slice";
 import { useEnduragentStore } from "../../state/store";
 import {
   AI_PANEL_ANNOUNCEMENTS,
-  AI_ROW_TOOLTIP,
+  aiRowTooltipCopy,
   CHATGPT_CANCEL_LABEL,
   CHATGPT_CANCEL_SIGN_IN_LABEL,
   CHATGPT_PANEL_HINT,
@@ -78,6 +79,8 @@ export function AiRow(props: {
   const draft = surface.draft;
   const busy = wizard.busy;
   const credentialSettings = useEnduragentStore((state) => state.settings.credentials);
+  const freeCoachShown = useEnduragentStore(freeCoachOffered);
+  const tooltip = aiRowTooltipCopy(freeCoachShown);
   const settingsMutating = useEnduragentStore((state) =>
     props.placement === "settings"
       ? settingsMutationActive(state.settings)
@@ -268,6 +271,7 @@ export function AiRow(props: {
           ready,
           identityMessage === null ? wizard.claudeCliIdentity : say(identityMessage),
           openRouter,
+          freeCoachShown,
         );
   const hasDisplayedProvider = lane !== null || showsActiveProviderOutsideCatalogue;
   const keyProviders = apiKeyProviders(configuration);
@@ -429,8 +433,8 @@ export function AiRow(props: {
           ? {}
           : {
               info: (
-                <InfoTooltip label={say(AI_ROW_TOOLTIP.label)} title={say(AI_ROW_TOOLTIP.lead)}>
-                  {say(AI_ROW_TOOLTIP.body)}
+                <InfoTooltip label={say(tooltip.label)} title={say(tooltip.lead)}>
+                  {say(tooltip.body)}
                 </InfoTooltip>
               ),
             })}
