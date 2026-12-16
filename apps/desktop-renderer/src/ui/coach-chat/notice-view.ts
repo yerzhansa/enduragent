@@ -1,6 +1,7 @@
-import type { AiFailedHold, StoppedReply } from "@enduragent/coach-contract";
+import type { AiFailedHold, FreeCoachFailure, StoppedReply } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 import type { ChatNotice } from "../../coach-chat/notice";
+import { FREE_COACH_COPY, freeCoachCountCopy } from "../free-coach/copy";
 
 const PRODUCT = { product: "Enduragent" } as const;
 
@@ -25,6 +26,9 @@ export const NOTICE_BUTTONS = {
   },
   retry: { text: msg("coachChat.notice.retry"), variant: "outline" },
   discard: { text: msg("coachChat.notice.discard"), variant: "ghost" },
+  buyCredits: { text: FREE_COACH_COPY.buyCredits, variant: "outline" },
+  chooseAnotherAi: { text: FREE_COACH_COPY.chooseAnotherAi, variant: "ghost" },
+  freeCoachSignInAgain: { text: FREE_COACH_COPY.signInAgain, variant: "outline" },
 } as const satisfies Record<
   string,
   { text: Message; variant: "default" | "outline" | "ghost"; leaves?: true }
@@ -46,6 +50,26 @@ export interface NoticeNames {
 }
 
 const OPENROUTER = { provider: "OpenRouter" } as const;
+
+const FREE_COACH_UNAVAILABLE: NoticeView = {
+  text: FREE_COACH_COPY.unavailable,
+  danger: true,
+  buttons: ["retry", "discard", "chooseAnotherAi"],
+};
+
+export function freeCoachSignInResult(failure: FreeCoachFailure | null): readonly Message[] {
+  if (failure?.kind !== "sign-in") return [];
+  switch (failure.reason) {
+    case "not-finished":
+      return [msg("setup.openrouter.failed.notFinished")];
+    case "failed":
+      return [FREE_COACH_COPY.signInFailed];
+    case "rate-limited":
+      return [FREE_COACH_COPY.notFinishedShort, FREE_COACH_COPY.tooManySignIns];
+    case "unavailable":
+      return [FREE_COACH_COPY.notFinishedShort, FREE_COACH_COPY.cantBeReached];
+  }
+}
 
 function keyView({ errorKind, provider }: AiFailedHold, names: NoticeNames): NoticeView {
   const name = { provider: names.provider(provider) };
@@ -108,6 +132,8 @@ function stoppedView(
           : msg("coachChat.notice.signInEnded", { provider: provider(activeProvider) });
       return { text, danger: true, buttons: ["signInAgain", ...buttons] };
     }
+    case "free-coach-unavailable":
+      return FREE_COACH_UNAVAILABLE;
     case "openrouter-free-data-policy":
       return {
         text: msg("coachChat.notice.freeBlocked", OPENROUTER),
@@ -125,6 +151,31 @@ function stoppedView(
 
 export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
   switch (notice.kind) {
+    case "free-coach-out":
+      return {
+        text: notice.credits === 0 ? FREE_COACH_COPY.out : FREE_COACH_COPY.notEnough,
+        danger: true,
+        buttons: ["buyCredits", "chooseAnotherAi"],
+      };
+    case "free-coach-other-device":
+      return {
+        text: FREE_COACH_COPY.otherDevice,
+        danger: true,
+        info: {
+          title: FREE_COACH_COPY.otherDeviceInfoLabel,
+          body: FREE_COACH_COPY.otherDeviceInfo,
+        },
+        buttons: ["freeCoachSignInAgain"],
+      };
+    case "free-coach-held":
+      return FREE_COACH_UNAVAILABLE;
+    case "free-coach-low":
+      return {
+        text: freeCoachCountCopy("low", notice.credits),
+        danger: false,
+        info: { title: FREE_COACH_COPY.lowInfoLabel, body: FREE_COACH_COPY.lowInfo },
+        buttons: ["buyCredits"],
+      };
     case "key":
       return keyView(notice.problem, names);
     case "spend-cap": {
