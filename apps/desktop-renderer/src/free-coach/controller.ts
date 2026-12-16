@@ -58,7 +58,11 @@ export function createFreeCoachController(deps: {
     },
     reopen() {
       const view = deps.read();
-      if (view.erase !== null) return;
+      if (view.erase !== null) {
+        if (view.erase.phase !== "google-for-erase") return;
+        void (bridge.freeCoachReopen?.() ?? Promise.resolve(false)).catch(() => false);
+        return;
+      }
       if (view.signIn === null && view.flows.running !== "sign-in") return;
       void bridge.freeCoachSignIn().catch(() => REOPEN_FAILED);
     },

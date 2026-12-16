@@ -11,7 +11,7 @@ export type SetupRowStatus = "ready" | "attention" | "pending" | "none";
 
 const TITLE_CLASS = "flex items-center gap-1.5 text-sm font-medium";
 
-function StatusDisc(props: {
+export function StatusDisc(props: {
   readonly status: SetupRowStatus;
   readonly placement: SetupPlacement;
 }): ReactElement | null {

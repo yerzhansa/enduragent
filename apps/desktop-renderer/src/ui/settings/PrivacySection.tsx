@@ -6,11 +6,11 @@ import { useEffect, useRef, type ReactElement } from "react";
 import { freeCoachOffered } from "../../state/free-coach-slice";
 import { useEnduragentStore } from "../../state/store";
 import { SettingSwitch } from "../calendar/SettingSwitch";
+import { PrivacyAccountRow } from "../free-coach/PrivacyAccountRow";
 import {
   PRIVACY_COPY,
   privacyNeverItems,
-  PRIVACY_SENT,
-  PRIVACY_SENT_NO_CHECK_IN,
+  privacySentItems,
   privacyUsageManaged,
   privacyUsageManagedNoCheckIn,
   privacyUsageOffNoCheckIn,
@@ -115,7 +115,7 @@ export function PrivacySection(): ReactElement {
           <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
             <PrivacyList
               title={PRIVACY_COPY.sentTitle}
-              items={checkInOffBy === null ? PRIVACY_SENT : PRIVACY_SENT_NO_CHECK_IN}
+              items={privacySentItems(freeCoachShown, checkInOffBy === null)}
               icon={Send}
               iconClass="text-brand"
             />
@@ -138,6 +138,7 @@ export function PrivacySection(): ReactElement {
             </a>
           </p>
         </div>
+        <PrivacyAccountRow />
       </section>
     </>
   );

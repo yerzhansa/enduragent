@@ -383,6 +383,7 @@ describe("desktop preload ChatGPT auth", () => {
         "freeCoachDelete",
         "freeCoachOffered",
         "freeCoachReadCatalog",
+        "freeCoachReopen",
         "freeCoachSignIn",
         "freeCoachSignOut",
         "getUpdateState",

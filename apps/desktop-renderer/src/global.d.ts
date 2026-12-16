@@ -51,6 +51,7 @@ interface EnduragentAuth {
   freeCoachOffered(): Promise<boolean>;
   freeCoachSignIn(): Promise<FreeCoachSignInAnswer>;
   freeCoachCancel(): Promise<boolean>;
+  freeCoachReopen(): Promise<boolean>;
   freeCoachSignOut(): Promise<FreeCoachSignOutAnswer>;
   freeCoachDelete(): Promise<FreeCoachDeleteAnswer>;
   freeCoachReadCatalog(): Promise<boolean>;

@@ -52,6 +52,7 @@ function fakeBridge() {
     freeCoachOffered: vi.fn(async () => true),
     freeCoachSignIn: vi.fn(() => signIn.promise),
     freeCoachCancel: vi.fn(async () => true),
+    freeCoachReopen: vi.fn(async () => true),
     freeCoachSignOut: vi.fn(() => signOut.promise),
     freeCoachDelete: vi.fn(() => erase.promise),
     freeCoachReadCatalog: vi.fn(async () => true),
@@ -189,6 +190,27 @@ describe("the Free Coach controller", () => {
     deleting.controller.actions.reopen();
     expect(idle.bridge.freeCoachSignIn).not.toHaveBeenCalled();
     expect(deleting.bridge.freeCoachSignIn).not.toHaveBeenCalled();
+  });
+
+  it("reopens a delete's own Google page through the reopen channel, never a sign-in (CL-016)", () => {
+    const waiting = harness({
+      ...CONNECTED,
+      state: "deleting",
+      erase: { phase: "google-for-erase" },
+    });
+    waiting.controller.actions.reopen();
+    expect(waiting.bridge.freeCoachReopen).toHaveBeenCalledOnce();
+    expect(waiting.bridge.freeCoachSignIn).not.toHaveBeenCalled();
+    const withKey = harness({
+      ...CONNECTED,
+      state: "deleting",
+      erase: { phase: "erase-with-key" },
+    });
+    withKey.controller.actions.reopen();
+    expect(withKey.bridge.freeCoachReopen).not.toHaveBeenCalled();
+    const signingIn = harness(SIGNING_IN_VIEW);
+    signingIn.controller.actions.reopen();
+    expect(signingIn.bridge.freeCoachReopen).not.toHaveBeenCalled();
   });
 
   it("sends nothing from a Google entry while a delete runs (CL-016)", () => {

@@ -225,6 +225,81 @@ describe("deleting the Enduragent account from the main process", () => {
     expect(h.credits.calls.map((call) => call.route)).toEqual(["erase"]);
   });
 
+  it("reopens the delete's own Google page while it waits and starts no other Google step", async () => {
+    const h = await freeCoachHarness();
+    const returnFromBrowser = h.google.holdBrowser();
+    h.credits.erases.push(ERASED);
+
+    const deleting = h.flows.deleteAccount();
+    await vi.waitFor(() =>
+      expect(h.sent.at(-1)).toEqual({ kind: "delete-phase", phase: "google-for-erase" }),
+    );
+    await expect(h.flows.reopen()).resolves.toBe(true);
+    await expect(h.flows.reopen()).resolves.toBe(true);
+    await expect(h.flows.signIn()).resolves.toEqual({ status: "refused", reason: "busy" });
+    expect(h.google.opened).toEqual([
+      "https://accounts.google.com/o/oauth2/v2/auth?state=synthetic",
+      "https://accounts.google.com/o/oauth2/v2/auth?state=synthetic",
+    ]);
+    returnFromBrowser();
+
+    await expect(deleting).resolves.toEqual({ status: "erased" });
+    expect(h.credits.calls.map((call) => call.route)).toEqual(["erase"]);
+    await expect(h.flows.reopen()).resolves.toBe(false);
+    expect(h.google.opened).toHaveLength(2);
+  });
+
+  it("opens nothing on reopen once the browser came back and the code is exchanged", async () => {
+    const h = await freeCoachHarness();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const erase = h.credits.client.erase;
+    h.credits.client.erase = async (body, signal) => {
+      await held;
+      return erase(body, signal);
+    };
+    h.credits.erases.push(ERASED);
+
+    const deleting = h.flows.deleteAccount();
+    await vi.waitFor(() =>
+      expect(h.sent.at(-1)).toEqual({ kind: "delete-phase", phase: "erase-with-code" }),
+    );
+    await expect(h.flows.reopen()).resolves.toBe(false);
+    answer();
+
+    await expect(deleting).resolves.toEqual({ status: "erased" });
+    expect(h.google.opened).toEqual([]);
+  });
+
+  it("opens nothing on reopen while the erase with the key runs or nothing runs", async () => {
+    const h = await freeCoachHarness();
+    await expect(h.flows.reopen()).resolves.toBe(false);
+    await h.storeKey("enduragent-free", FREE_KEY);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const erase = h.credits.client.erase;
+    h.credits.client.erase = async (body, signal) => {
+      await held;
+      return erase(body, signal);
+    };
+    h.credits.erases.push(ERASED);
+
+    const deleting = h.flows.deleteAccount();
+    await vi.waitFor(() =>
+      expect(h.sent.at(-1)).toEqual({ kind: "delete-phase", phase: "erase-with-key" }),
+    );
+    await expect(h.flows.reopen()).resolves.toBe(false);
+    await expect(h.flows.signIn()).resolves.toEqual({ status: "refused", reason: "busy" });
+    answer();
+
+    await expect(deleting).resolves.toEqual({ status: "erased" });
+    expect(h.google.opened).toEqual([]);
+  });
+
   it("does not report an erase as done while the slot could not be removed", async () => {
     const h = await freeCoachHarness();
     await h.storeKey("enduragent-free", FREE_KEY);
