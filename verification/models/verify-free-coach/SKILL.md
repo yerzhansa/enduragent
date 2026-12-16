@@ -1,0 +1,111 @@
+---
+name: verify-free-coach
+description: Formally verify the design of Free Coach on Desktop (spec 005) with a TLC TLA+ model - the Google sign-in, the Free Coach key on this computer, credits and their Chat notices, the key read after a 402 or 403, Switch AI, Sign out, Delete Enduragent account, a second computer that takes the key, and the shared free-model offer. Use before or after changing the Free Coach state machine, its sign-in or erase, how Desktop handles OpenRouter 401, 402 or 403 for Free Coach, or the free_credits_low and free_credits_exhausted events.
+---
+
+# Verify Free Coach (formal verification)
+
+One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", before the product code exists (C-010, C-011). The whole run takes about 20 seconds.
+
+## Run
+
+```sh
+node verification/models/verify-free-coach/scripts/check.ts
+```
+
+```sh
+node verification/models/verify-free-coach/scripts/check.ts --only design
+node verification/models/verify-free-coach/scripts/check.ts --only rotation-keeps-the-markers --trace
+node verification/models/verify-free-coach/scripts/check.ts --only No403MeansAnotherDevice
+```
+
+`pnpm check:tla:changed` runs it when a file in this folder or a file in [Code this model is for](#code-this-model-is-for) changes, and `pnpm check:tla:all` always runs it.
+
+It needs Java 11 or newer (`JAVA` can point at it). TLC is downloaded once to `~/.cache/enduragent-verify/`, or set `TLA2TOOLS`.
+
+Exit code `0`: the design holds with every rule on, and each planted break was caught. Exit code `1`: something else happened.
+
+## The model
+
+`model/FreeCoach.tla` has three sides:
+
+- **This computer:** the Free Coach state of the spec diagram, its key (none, current, or stale after a rotation or an erase elsewhere), the selected AI, the chat queue with a failed reply that holds it, the event markers, and the shared free-model offer.
+- **The Credits service and OpenRouter:** the account (no grant, a grant, or erased), whether the key on this computer is the current key, and the balance as a band.
+- **A second computer**, which can sign in and take the key, spend from the same balance, or delete the account, at any time.
+
+TLC picks every answer of Google, the Credits service and OpenRouter from the answers that the Credits service contract allows in that state: `granted`, `rotated`, `noCredits`, `grants_paused`, the sign-in errors, a lost answer; OpenRouter `401`, `402`, key-limit `403`, other `403`, `404`; a key read that is thin, more, failed or refused; erase `erased`, a failure, `401`, or a lost answer.
+
+The balance is a band, never a number: `plenty` (no credit notice, FR-042), `low` (low-credits notice, and a key read above the out-of-credits line of FR-048), `thin` (low-credits notice after a balance read, and a key read at or below that line), and `empty` (no whole credit).
+
+`model/FreeCoach.cfg` checks the design with every rule on (`Without = {}`). `scripts/check.ts` takes out one design rule at a time, runs TLC with only the property that the rule keeps, and expects it to break.
+
+## What it checks
+
+| Property | Plain meaning | Spec 005 | Breaks without |
+| --- | --- | --- | --- |
+| `NoKeyAfterLeaving` | After Sign out, a finished switch or `erased`, no Free Coach key is on this computer | C-010 rule 1, FR-060, FR-065, SC-003 | `sign-out-removes-the-key`, `switch-removes-the-key`, `erase-removes-the-key` |
+| `EraseKeepsTheKeyUntilErased` | A delete removes the key only in the step that handles `erased`, never on a failure, no answer or a lost answer | C-010 rule 2, FR-062, FR-063, SC-004 | `keep-the-key-until-erased` |
+| `EachEventOncePerGrant` | `free_credits_low` and `free_credits_exhausted` each fire at most once per grant. Only `granted` resets the markers; `rotated`, Sign out and erase keep them | C-010 rule 3, FR-046, D-015, SC-005 | `check-the-marker`, `rotation-keeps-the-markers`, `sign-out-keeps-the-markers`, `erase-keeps-the-markers` |
+| `NoOfferForFreeCoach` | The shared free-model offer never shows while Free Coach is the AI, also when Free Coach connects while the offer shows | C-010 rule 4, FR-044, C-005 | `no-free-route-for-free-coach`, `connect-hides-the-offer` |
+| `OneSignInAtATime` | At most one Google sign-in runs, counting the Google step of a delete | C-010 rule 5, FR-014 | `one-sign-in` |
+| `FailedSwitchKeepsFreeCoach` | A canceled or failed switch goes back to the state it came from, with Free Coach as the AI and the key it had | C-010 rule 6, D-014, FR-065 | `clear-the-key-last`, `a-stopped-switch-goes-back` |
+| `No403MeansAnotherDevice` | No `403` leads to "Signed in on another device", also when the key read after a key-limit `403` is refused | C-010 rule 7, FR-018, C-004, SC-009 | `a-403-is-not-a-401`, `a-refused-read-fails-the-reply` |
+| `OutOfCreditsNeedsAThinRead` | Out of credits starts from a `402` or `403` only after a key read at or below the FR-048 line | C-010 rule 8, FR-048, D-019, SC-010 | `read-the-key-first`, `only-a-thin-read-runs-out` |
+| `NoChatToCredits` | No chat message goes to the Credits service: not as a proxy, and not with the catalog read after a model failure | C-010 rule 9, D-005, FR-031 | `turns-go-to-openrouter`, `catalog-read-carries-no-chat` |
+| `WaitingGoes` | Once an AI works and no failed reply holds the queue, a waiting message goes by itself | B1, FR-045 | `key-read-times-out` |
+| `FlowsEnd` | A sign-in and a delete always end, also when nobody answers | FR-015, FR-063 | `sign-in-times-out`, `erase-times-out` |
+
+`TypeOK` and `Consistent` check the model itself: for example, no current key for an account that has no grant or is erased.
+
+The rule names say what the design does. A design decision that the model makes where the spec is silent:
+
+- **A key read that is refused (`401`) after a `402` or key-limit `403` is a failed read.** The reply fails ("Free Coach is unavailable right now"), and the next turn or balance read moves Free Coach to "Signed in on another device". Without this rule, a key-limit `403` followed by a rotation on the second computer leads to "Signed in on another device" (`a-refused-read-fails-the-reply`).
+
+### What must happen in the end
+
+Fair steps are what Desktop does by itself: it sends a waiting message, its own timeouts end a sign-in, an erase and a key read, and a reply ends (verify-desktop-chat proves `EveryReplyEnds`). The athlete, Google, the Credits service, OpenRouter's choice of answer and the second computer are not fair. So `WaitingGoes` assumes that an AI keeps working from some moment on: without that, OpenRouter or the second computer could hold Free Coach back for ever, and no design can send the message.
+
+## What the model leaves out
+
+- **The catalog.** The subtitle, when the catalog is read (FR-006 to FR-008), and a model change. A model failure always fails the reply; the retry with a new model (FR-024) is not modeled.
+- **The reply cost.** The balance on this computer changes only through a balance read, a key read or a sign-in. "The lower of two balances wins" needs a test.
+- **A failed balance read.** It changes nothing, so it is not a step. The "not updated" hint needs a test.
+- **Another Google account on this computer.** Each run has one account, so `granted` comes at most once per run.
+- **"Used Free Coach before".** Delete from Settings › Privacy is offered when the account has or had a grant.
+- **Turns during a flow.** No turn starts during a sign-in, a switch or a delete. A turn that is already out can still answer; a refusal then only puts the message back.
+- **Opening a flow during another.** A delete cannot start while a sign-in runs, and the AI choice cannot open during a delete.
+- **The four existing lanes.** One "other" AI stands for them. It can reply or show the shared free-model offer.
+- **Buy credits, the daily spend limit, the Telegram bot, the usage data switch, a credential store reset and the words on the screen.** They do not change the Free Coach state.
+
+## Bounds
+
+| | Messages | Accounts | Outside events in one run |
+| --- | ---: | ---: | ---: |
+| `FreeCoach.cfg` | 3 | 1 | no limit |
+
+The athlete writes at most `Msgs` messages. With 3 messages every Free Coach step of the full model is reached; 4 messages add none. The balance only goes down, so the state space is finite without a limit on outside events. The design run has about 11 thousand distinct states.
+
+## The statechart
+
+Read a broken rule, or draw the model, with the pstack `/statechart` skill. Give it `model/FreeCoach.tla` and `model/view.ts`. For the chart, give it `model/FreeCoachChart.cfg`; for a bug path, give it the config that `check.ts` writes for that break.
+
+`FreeCoachChart.cfg` is for drawing only. The full model has more states than `/statechart` draws, so this config uses `VIEW ChartView`, and TLC explores one state for each value of the view. The view keeps what decides which Free Coach step can come next. To confirm that the drawing has every step, run TLC with `-dump dot,actionlabels` on `FreeCoach.cfg` (no view) and on `FreeCoachChart.cfg`, and compare the Free Coach steps (state before, state after, action) of both graphs: they must be the same set. At the sync commit both have 95. Do the comparison again when the model changes.
+
+## Code this model is for
+
+There is no Free Coach code yet. These files will change when it is built, so a change to them reruns this model:
+
+- `packages/coach-contract/src/llm-provider.ts` (the provider value)
+- `apps/desktop/src/main/credential-vault.ts` (the key slot)
+- `packages/core/src/auth/loopback-sign-in.ts` (the Google sign-in)
+- `packages/core/src/auth/openrouter-oauth.ts` (the key read)
+- `packages/core/src/agent/token-utils.ts` (`401` and `403`)
+- `packages/core/src/openrouter-free-route.ts` (the shared free-model offer)
+- `apps/desktop-renderer/src/coach-chat/notice.ts` (the Chat notices)
+- `apps/desktop-renderer/src/onboarding/lanes.ts` (the lanes)
+
+**Sync commit:** `84bb5c7ea`. The model describes the spec 005 design at this commit. When Free Coach code lands, check that each action in `FreeCoach.tla` is one step in the code, name the functions here, and move the sync commit forward only after that check.
+
+## When a rule breaks
+
+Read the trace first. If the design allows every step, the design has a bug: change the spec and the model together. If the design forbids a step, fix the model. Do not weaken a property, and do not take a rule out of `FreeCoach.cfg`, to make TLC pass.
