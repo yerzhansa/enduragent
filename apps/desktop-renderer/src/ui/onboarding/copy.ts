@@ -115,6 +115,7 @@ export const SETUP_LANE_LABELS = {
   "openai-codex": "ChatGPT subscription",
   openrouter: "OpenRouter",
   "api-key": "API key",
+  "free-coach": "Free Coach",
 } as const satisfies Readonly<Record<SetupLane, string>>;
 
 export const SETUP_LANE_MENU_HINTS = {
@@ -122,6 +123,7 @@ export const SETUP_LANE_MENU_HINTS = {
   "openai-codex": msg("setup.ai.laneHint.openaiCodex"),
   openrouter: msg("setup.ai.laneHint.openrouter"),
   "api-key": msg("setup.ai.laneHint.apiKey", { providers: 9 }),
+  "free-coach": msg("freeCoach.laneHint"),
 } as const satisfies Readonly<Record<SetupLane, Message>>;
 
 export const AI_ROW_UNSET = {
@@ -136,6 +138,7 @@ export const AI_ROW_PENDING = {
   "openai-codex": "sign in to finish",
   openrouter: "sign in to finish",
   "api-key": "add a key to finish",
+  "free-coach": "sign in to finish",
 } as const satisfies Readonly<Record<SetupLane, string>>;
 
 export const AI_TRIGGER_LABELS = {
@@ -406,12 +409,16 @@ export const FOOTER_NOTE = msg("setup.footerNote", { computer: PLATFORM_COPY.com
 
 export const PRIMARY_LABEL = msg("setup.startCoaching");
 
-export function setupLaneMessage(lane: SetupLane): Message | "Claude Code" | "OpenRouter" {
+export function setupLaneMessage(
+  lane: SetupLane,
+): Message | "Claude Code" | "OpenRouter" | "Free Coach" {
   switch (lane) {
     case "claude-cli":
       return "Claude Code";
     case "openrouter":
       return "OpenRouter";
+    case "free-coach":
+      return "Free Coach";
     case "openai-codex":
       return msg("setup.ai.lane.chatgpt", { chatgpt: "ChatGPT" });
     case "api-key":
@@ -425,7 +432,10 @@ export function aiRowMessageCopy(
   ready: boolean,
   identity = wizard.claudeCliIdentity,
   openRouter: OpenRouterSignInView = IDLE_OPENROUTER_SIGN_IN,
-): { readonly title: Message | "Claude Code" | "OpenRouter"; readonly subtitle: Message } {
+): {
+  readonly title: Message | "Claude Code" | "OpenRouter" | "Free Coach";
+  readonly subtitle: Message;
+} {
   if (lane === null)
     return {
       title: msg("setup.ai.title"),

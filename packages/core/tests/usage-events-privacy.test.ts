@@ -29,6 +29,7 @@ const ALLOWED_PROPERTY_KEYS = [
   "outcome",
   "output_tokens",
   "page",
+  "placement",
   "provider",
   "source",
   "step",
@@ -57,6 +58,19 @@ const FORBIDDEN_KEYS = [
   "path",
   "ip",
   "timestamp",
+  "google_id",
+  "id_token",
+  "balance",
+  "credits",
+  "key_digest",
+  "limit_remaining",
+];
+const FREE_COACH_EVENTS = [
+  "free_credits_low",
+  "free_credits_exhausted",
+  "free_grants_paused_shown",
+  "enduragent_account_erased",
+  "buy_credits_clicked",
 ];
 const SOURCE_DIR = new URL("../src/usage-events/", import.meta.url);
 
@@ -121,6 +135,8 @@ function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<strin
       return { step: "week" };
     case "plan_creation_week_accepted":
       return { source: "history" };
+    case "buy_credits_clicked":
+      return { placement: "settings" };
     default:
       return {};
   }
@@ -132,6 +148,11 @@ describe("usage events never carry personal data", () => {
       Object.values(UsageEventPropertySchemas).flatMap((schema) => Object.keys(schema.shape)),
     );
     expect([...keys].sort()).toEqual(ALLOWED_PROPERTY_KEYS);
+  });
+
+  it("checks every Free Coach event for forbidden fields", () => {
+    for (const name of FREE_COACH_EVENTS)
+      expect(USAGE_EVENT_NAMES as readonly string[]).toContain(name);
   });
 
   for (const name of USAGE_EVENT_NAMES) {

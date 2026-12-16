@@ -78,7 +78,9 @@ describe("codex-agent flag-off registry", () => {
   it("is absent from the model catalogue so neither picker can offer it", () => {
     expect(LLM_MODEL_CATALOGUE.map((entry) => entry.provider)).not.toContain("codex-agent");
     expect(LLM_MODEL_CATALOGUE.map((entry) => entry.provider)).toEqual(
-      LLM_PROVIDERS.filter((provider) => provider !== "codex-agent"),
+      LLM_PROVIDERS.filter(
+        (provider) => provider !== "codex-agent" && provider !== "enduragent-free",
+      ),
     );
   });
 

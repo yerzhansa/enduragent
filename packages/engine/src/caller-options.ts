@@ -4,6 +4,7 @@ import type { GenerateOpts } from "./llm-types.js";
 export const ASTRA_MODEL = "gpt-6-astra";
 export const COACH_TEXT_LOW_EFFORT_TOKENS = 600;
 export const COACH_TEXT_DEFAULT_EFFORT_TOKENS = 2_000;
+export const FREE_COACH_MAX_OUTPUT_TOKENS = 8_192;
 
 export interface CoachTextBudget {
   readonly lowEffort: boolean;

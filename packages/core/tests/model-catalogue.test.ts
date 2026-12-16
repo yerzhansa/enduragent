@@ -11,7 +11,9 @@ import { GENERATED_MODEL_CATALOG_SEED } from "../src/model-catalog-seed.generate
 describe("LLM model catalogue", () => {
   it("covers providers in setup order and keeps defaults in the bundled seed", () => {
     expect(LLM_MODEL_CATALOGUE.map((entry) => entry.provider)).toEqual(
-      LLM_PROVIDERS.filter((provider) => provider !== "codex-agent"),
+      LLM_PROVIDERS.filter(
+        (provider) => provider !== "codex-agent" && provider !== "enduragent-free",
+      ),
     );
     for (const entry of LLM_MODEL_CATALOGUE) {
       expect(entry.defaultModel).toBe(DEFAULT_MODELS[entry.provider]);

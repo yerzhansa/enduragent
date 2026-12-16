@@ -9,6 +9,11 @@ import { parseDesktopAppearance } from "../main/appearance.js";
 import { desktopPlatformProjection } from "../main/platform-copy.js";
 import { desktopRendererNavigationToken } from "../main/renderer-navigation.js";
 import {
+  LLM_CATALOGUE_PROVIDER_ORDER,
+  LLM_PROVIDER_ORDER,
+  LLM_PROVIDERS,
+} from "./llm-providers.js";
+import {
   DESKTOP_APPEARANCE_CHANNEL,
   DESKTOP_CONNECTION_CHANNEL,
   DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL,
@@ -72,25 +77,6 @@ const DESKTOP_CLAUDE_CLI_STATUS_CHANNEL = "enduragent:onboarding:claude-cli-stat
 const DESKTOP_CLAUDE_CLI_RECHECK_CHANNEL = "enduragent:onboarding:claude-cli-recheck";
 const DESKTOP_CHOOSE_IMPORT_FILES_CHANNEL = "enduragent:onboarding:choose-import-files";
 
-const LLM_PROVIDER_ORDER = [
-  "anthropic",
-  "openai",
-  "google",
-  "openai-codex",
-  "claude-cli",
-  "codex-agent",
-  "deepseek",
-  "qwen",
-  "minimax",
-  "kimi",
-  "zai",
-  "openrouter",
-] as const;
-const LLM_PROVIDERS = new Set<string>(LLM_PROVIDER_ORDER);
-const OFF_CATALOGUE_LLM_PROVIDERS = new Set<string>(["codex-agent"]);
-const LLM_CATALOGUE_PROVIDER_ORDER = LLM_PROVIDER_ORDER.filter(
-  (provider) => !OFF_CATALOGUE_LLM_PROVIDERS.has(provider),
-);
 const DEFAULT_ENDPOINT_PROVIDERS = new Set([
   "deepseek",
   "qwen",

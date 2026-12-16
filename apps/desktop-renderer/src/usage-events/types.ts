@@ -33,7 +33,8 @@ export type RendererUsageEvent = Extract<
       | "telegram_paired"
       | "telegram_disconnected"
       | "free_model_offered"
-      | "free_model_used";
+      | "free_model_used"
+      | "buy_credits_clicked";
   }
 >;
 

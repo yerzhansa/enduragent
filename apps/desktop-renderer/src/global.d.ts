@@ -335,7 +335,8 @@ type LlmProvider =
   | Exclude<DesktopCredentialSlot, "intervals-icu">
   | "openai-codex"
   | "claude-cli"
-  | "codex-agent";
+  | "codex-agent"
+  | "enduragent-free";
 
 interface OnboardingLlmModelOption {
   readonly value: string;

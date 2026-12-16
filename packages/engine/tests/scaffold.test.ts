@@ -52,6 +52,7 @@ describe("engine scaffold", () => {
       "DATE_KEY_RE",
       "EMPTY_PROVENANCE",
       "FENCE_TOKEN_REPLACEMENT",
+      "FREE_COACH_MAX_OUTPUT_TOKENS",
       "GARMIN_DATA_ATTRIBUTION",
       "INTERVALS_LIST_MAX_RANGE_DAYS",
       "PLAN_MIRROR_DAYS",

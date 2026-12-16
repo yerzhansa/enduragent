@@ -38,6 +38,9 @@ const HELD_FAILURE_KINDS = {
   detached: null,
   "subscription-signed-out": null,
   "openrouter-free-data-policy": null,
+  "free-coach-credits": "billing",
+  "free-coach-other-device": "auth",
+  "free-coach-unavailable": null,
 } as const satisfies Record<AgentErrorKind, HeldTurnFailureKind | null>;
 
 export function heldTurnFailureKind(kind: AgentErrorKind): HeldTurnFailureKind | null {

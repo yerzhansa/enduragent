@@ -560,6 +560,8 @@
       "refused": "Nothing was changed — {{message}}"
     },
     "error": {
+      "freeCoachCredits": "Your free credits are used up. Open Enduragent on your computer to choose another AI.",
+      "freeCoachOtherDevice": "Free Coach is signed in on another device. Open Enduragent on your computer to sign in again.",
       "intervalsCredentials": "{{service}} rejected the request — check your {{service}} connection or API key.",
       "intervalsTransient": "Couldn't reach {{service}} right now — try again shortly.",
       "keyRateLimited": "This key is being limited right now.",
@@ -1567,6 +1569,9 @@
     "sent": "Thanks — we received your note.",
     "title": "Send feedback",
     "tooLong": "Keep your note to {{limit}} characters or fewer. Nothing was sent."
+  },
+  "freeCoach": {
+    "laneHint": "Sign in with Google · free credits included"
   },
   "language": {
     "chooseTitle": "Choose your language",

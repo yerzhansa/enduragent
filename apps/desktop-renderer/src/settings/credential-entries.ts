@@ -100,6 +100,7 @@ export function entriesFrom(
   if (
     runtime.llm.credential_configured &&
     !isNonCredentialProvider(runtime.llm.provider) &&
+    runtime.llm.provider !== "enduragent-free" &&
     !entries.has(runtime.llm.provider)
   ) {
     const credential: DesktopCredentialId = runtime.llm.provider;

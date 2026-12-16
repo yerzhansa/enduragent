@@ -341,20 +341,17 @@ const SESSION_FIELDS = [
   "timezone",
 ] as const;
 
-const LLM_CREDENTIAL_ENVIRONMENT_KEYS = {
+const LLM_CREDENTIAL_ENVIRONMENT_KEYS: Partial<Record<Config["llm"]["provider"], string>> = {
   anthropic: "ANTHROPIC_API_KEY",
   openai: "OPENAI_API_KEY",
   google: "GOOGLE_GENERATIVE_AI_API_KEY",
-  "openai-codex": undefined,
-  "claude-cli": undefined,
-  "codex-agent": undefined,
   deepseek: "DEEPSEEK_API_KEY",
   qwen: "ALIBABA_API_KEY",
   minimax: "MINIMAX_API_KEY",
   kimi: "MOONSHOT_API_KEY",
   zai: "ZAI_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
-} as const;
+};
 
 function nonemptyEnvironmentValue(
   environment: Readonly<Record<string, string | undefined>>,

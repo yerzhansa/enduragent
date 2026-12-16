@@ -71,6 +71,25 @@ describe("setup lanes", () => {
     expect(laneForProvider(undefined)).toBeNull();
   });
 
+  it("maps Free Coach onto its own lane, never the API key lane", () => {
+    expect(laneForProvider("enduragent-free")).toBe("free-coach");
+    const withFreeCoach: OnboardingLlmConfiguration = {
+      ...FULL_CONFIGURATION,
+      providers: [
+        ...FULL_CONFIGURATION.providers,
+        {
+          provider: "enduragent-free",
+          defaultModel: "vendor/model-a",
+          models: [{ value: "vendor/model-a", label: "Model A" }],
+        },
+      ],
+    };
+    expect(apiKeyProviders(withFreeCoach).map((entry) => entry.provider)).toEqual([
+      "anthropic",
+      "openrouter",
+    ]);
+  });
+
   it("keeps OpenRouter among the providers that take a pasted key", () => {
     expect(apiKeyProviders(FULL_CONFIGURATION).map((entry) => entry.provider)).toEqual([
       "anthropic",
@@ -136,12 +155,15 @@ describe("setup lanes", () => {
     { lane: "openrouter", ready: true, subtitle: "Connected · powers your coach" },
     { lane: "openai-codex", ready: true, subtitle: "Connected · powers your coach" },
     { lane: "api-key", ready: true, subtitle: "Connected · powers your coach" },
+    { lane: "free-coach", ready: false, subtitle: "Powers your coach · sign in to finish" },
+    { lane: "free-coach", ready: true, subtitle: "Connected · powers your coach" },
   ] as const)("describes the $lane row when ready is $ready", ({ lane, ready, subtitle }) => {
     const titles: Readonly<Record<SetupLane, string>> = {
       "claude-cli": "Claude Code",
       "openai-codex": "ChatGPT subscription",
       openrouter: "OpenRouter",
       "api-key": "API key",
+      "free-coach": "Free Coach",
     };
     expect(aiRowCopy(lane, stateWith(null), ready)).toEqual({ title: titles[lane], subtitle });
   });

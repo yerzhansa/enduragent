@@ -13,6 +13,7 @@ export const LlmProviderSchema = z.enum([
   "kimi",
   "zai",
   "openrouter",
+  "enduragent-free",
 ]);
 
 export type LlmProvider = z.infer<typeof LlmProviderSchema>;

@@ -47,6 +47,7 @@ export const ONBOARDING_LLM_PROVIDER_LABELS = {
   kimi: "Kimi",
   zai: "Z.AI",
   openrouter: "OpenRouter",
+  "enduragent-free": "Free Coach",
 } as const satisfies Readonly<Record<LlmProvider, string>>;
 
 export const CUSTOM_MODEL_SELECTION = "__custom__" as const;

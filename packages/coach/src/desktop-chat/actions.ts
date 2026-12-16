@@ -148,6 +148,8 @@ export function createChatActions(
       case "recheck-ai":
         await sender.recheck();
         return ACCEPTED;
+      case "free-coach":
+        return FAILED;
     }
   };
 

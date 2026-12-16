@@ -841,7 +841,7 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
         let slot: DesktopCredentialSlot;
         try {
           selection = parseOnboardingLlmSelection(input);
-          if (isKeylessProvider(selection.provider)) {
+          if (isKeylessProvider(selection.provider) || selection.provider === "enduragent-free") {
             throw new TypeError();
           }
           slot = selection.provider;
