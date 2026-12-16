@@ -98,8 +98,14 @@ function openWatch(
       sendChange({ kind: "unread", unread }, { unread });
     }
   };
+  const readFreeCoach = () => {
+    const freeCoach = reader.freeCoach();
+    if (freeCoach === undefined || isDeepStrictEqual(freeCoach, shown?.freeCoach)) return;
+    sendChange({ kind: "free-coach", freeCoach }, { freeCoach });
+  };
   const readNext = async (part: ChatPart) => {
     if (part.kind === "composer") return readPart("composer");
+    if (part.kind === "free-coach") return readFreeCoach();
     if (part.kind === "rest") {
       if (shown?.unread.includes("composer")) await readPart("composer");
       for (const kind of REST) await readPart(kind);

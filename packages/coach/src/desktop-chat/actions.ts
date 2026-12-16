@@ -149,7 +149,7 @@ export function createChatActions(
         await sender.recheck();
         return ACCEPTED;
       case "free-coach":
-        return FAILED;
+        return (await ports.freeCoach?.act(action.event)) ?? FAILED;
     }
   };
 

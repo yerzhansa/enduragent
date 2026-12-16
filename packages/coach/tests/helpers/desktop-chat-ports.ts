@@ -191,8 +191,6 @@ export function withShortDecided({ changes, ...list }: ListPlansResult): ListPla
   return { ...list, changes: waiting, decided };
 }
 
-// With `dataDir`, the queue is the real queue file in that folder, and `close` keeps the folder,
-// so a test can open the same SQLite `path` and folder again as after a crash.
 export async function desktopChatPorts(path = ":memory:", dataDir?: string) {
   const store = openSqliteStorage(path);
   await runMigrations(store, MIGRATIONS);
@@ -209,6 +207,7 @@ export async function desktopChatPorts(path = ":memory:", dataDir?: string) {
       readonly provider: "anthropic";
       readonly access: string;
     } | null,
+    freeCoach: null as { readonly model: string; readonly key: string } | null,
     reply: null as RunningReply | null,
     stopReason: "app-closed" as StoppedReply["reason"],
     workout: null as WorkoutCardView | null,
@@ -257,7 +256,29 @@ export async function desktopChatPorts(path = ":memory:", dataDir?: string) {
     cards: createCoachCards({ ...options, conversation, store }),
     bundle: () => bundle,
     engine: bundle.engine,
-    aiAccess: () => ({ configured: () => now.ai !== null, identity: () => now.ai }),
+    aiAccess: () => {
+      const free = now.freeCoach;
+      if (free === null) {
+        const provider = now.ai?.provider ?? "anthropic";
+        return {
+          configured: () => now.ai !== null,
+          identity: () => now.ai,
+          selection: () => ({ provider, model: "test-model", baseUrl: null }),
+          freeCoachKey: () => null,
+        };
+      }
+      const keyed = free.key.length > 0;
+      return {
+        configured: () => keyed,
+        identity: () => (keyed ? { provider: "enduragent-free", access: "free-access" } : null),
+        selection: () => ({
+          provider: "enduragent-free",
+          model: free.model,
+          baseUrl: "http://127.0.0.1:9/api/v1",
+        }),
+        freeCoachKey: () => (keyed ? free.key : null),
+      };
+    },
     intervals: unused,
     accountId: unused,
     plans: async () => withShortDecided(now.plan),

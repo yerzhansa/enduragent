@@ -1,9 +1,15 @@
 import { z } from "zod";
 
+export interface OpenRouterModelPricing {
+  readonly prompt: string;
+  readonly completion: string;
+}
+
 export interface OpenRouterModelMetadataSnapshot {
   readonly modelId: string;
   readonly inputModalities: readonly string[];
   readonly fetchedAtMs: number;
+  readonly pricing?: OpenRouterModelPricing;
 }
 
 export interface OpenRouterModelMetadataCache {
@@ -24,11 +30,17 @@ export interface ResolveOpenRouterModelMetadataInput {
 
 const MAX_RESPONSE_CHARS = 1_048_576;
 const MODEL_ID = /^[A-Za-z0-9._~:+-]+\/[A-Za-z0-9._~:+-]+$/u;
+const UsdPerToken = z
+  .string()
+  .max(32)
+  .regex(/^\d+(\.\d+)?([eE]-?\d+)?$/u);
+const PricingSchema = z.object({ prompt: UsdPerToken, completion: UsdPerToken }).strict();
 const SnapshotSchema = z
   .object({
     modelId: z.string().regex(MODEL_ID),
     inputModalities: z.array(z.string().min(1).max(32)).max(16),
     fetchedAtMs: z.number().int().nonnegative(),
+    pricing: PricingSchema.optional(),
   })
   .strict();
 const ResponseSchema = z
@@ -41,6 +53,7 @@ const ResponseSchema = z
             input_modalities: z.array(z.string().min(1).max(32)).max(16),
           })
           .passthrough(),
+        pricing: z.unknown().optional(),
       })
       .passthrough(),
   })
@@ -62,6 +75,12 @@ function modelUrl(baseUrl: string, modelId: string): URL {
     .map((part) => encodeURIComponent(part))
     .join("/");
   return new URL(`model/${encoded}`, baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
+}
+
+function pick(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { prompt, completion } = value as { prompt?: unknown; completion?: unknown };
+  return { prompt, completion };
 }
 
 async function fetchSnapshot(
@@ -93,10 +112,12 @@ async function fetchSnapshot(
   }
   const result = ResponseSchema.safeParse(parsed);
   if (!result.success || result.data.data.id !== input.modelId) return undefined;
+  const pricing = PricingSchema.safeParse(pick(result.data.data.pricing));
   return SnapshotSchema.parse({
     modelId: result.data.data.id,
     inputModalities: [...new Set(result.data.data.architecture.input_modalities)].sort(),
     fetchedAtMs: now,
+    ...(pricing.success ? { pricing: pricing.data } : {}),
   });
 }
 
@@ -106,13 +127,36 @@ export function parseOpenRouterModelMetadataSnapshot(
   return SnapshotSchema.parse(value);
 }
 
+async function readCached(
+  cache: OpenRouterModelMetadataCache,
+  modelId: string,
+): Promise<OpenRouterModelMetadataSnapshot | undefined> {
+  try {
+    return await cache.read(modelId);
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeCached(
+  cache: OpenRouterModelMetadataCache,
+  snapshot: OpenRouterModelMetadataSnapshot,
+): Promise<boolean> {
+  try {
+    await cache.write(snapshot);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function resolveOpenRouterModelMetadata(
   input: ResolveOpenRouterModelMetadataInput,
 ): Promise<OpenRouterModelMetadataSnapshot | undefined> {
   if (!MODEL_ID.test(input.modelId)) return undefined;
   positiveInteger(input.maxAgeMs, "maxAgeMs");
   const now = (input.now ?? Date.now)();
-  const cached = await input.cache.read(input.modelId).catch(() => undefined);
+  const cached = await readCached(input.cache, input.modelId);
   if (cached !== undefined) {
     const parsed = SnapshotSchema.safeParse(cached);
     if (parsed.success && fresh(parsed.data, now, input.maxAgeMs)) return parsed.data;
@@ -124,7 +168,7 @@ export async function resolveOpenRouterModelMetadata(
     refreshed = undefined;
   }
   if (refreshed !== undefined) {
-    await input.cache.write(refreshed).catch(() => {});
+    await writeCached(input.cache, refreshed);
     return refreshed;
   }
   const parsed = SnapshotSchema.safeParse(cached);

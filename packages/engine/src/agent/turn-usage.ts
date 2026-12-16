@@ -163,11 +163,12 @@ export class TurnUsageLedger {
     beginTurnSpan(turnId, earlier.filter((line) => line.outcome === "error").length);
   }
 
-  end(turnId: string, status: TurnStatus, timing: TurnRowTiming): void {
+  end(turnId: string, status: TurnStatus, timing: TurnRowTiming): number | undefined {
     endTurnSpan(turnId, turnEnding(status));
     const lines = this.openTurns.get(turnId);
-    if (lines === undefined) return;
+    if (lines === undefined) return undefined;
     this.openTurns.delete(turnId);
+    const usage = sumTurnUsage(lines);
     try {
       this.sink.append({
         ts: timing.ts,
@@ -179,11 +180,12 @@ export class TurnUsageLedger {
         turnId,
         templateHash: timing.templateHash,
         ...turnEnding(status),
-        ...sumTurnUsage(lines),
+        ...usage,
       });
     } catch (error) {
       this.log.warn("turn_usage_row_failed", error);
     }
+    return usage.providerReportedCostUsd;
   }
 
   discard(turnId: string): void {
