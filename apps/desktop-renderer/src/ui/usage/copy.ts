@@ -70,3 +70,12 @@ export const PRIVACY_NEVER: readonly Message[] = [
   msg("settings.privacy.never.keys"),
   msg("settings.privacy.never.name", { product: PRODUCT }),
 ];
+
+const PRIVACY_NEVER_WITH_FREE_COACH: readonly Message[] = [
+  ...PRIVACY_NEVER.slice(0, -1),
+  msg("freeCoach.privacyNeverName"),
+];
+
+export function privacyNeverItems(freeCoachOffered: boolean): readonly Message[] {
+  return freeCoachOffered ? PRIVACY_NEVER_WITH_FREE_COACH : PRIVACY_NEVER;
+}

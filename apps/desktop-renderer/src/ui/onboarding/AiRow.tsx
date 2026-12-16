@@ -7,11 +7,9 @@ import {
 } from "./copy";
 import { msg } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Menu } from "@base-ui/react/menu";
 import { isKeylessProvider } from "@enduragent/coach-contract";
-import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Button, buttonVariants, cn, InfoTooltip } from "@enduragent/ui";
+import { Button, InfoTooltip } from "@enduragent/ui";
 import {
   DESKTOP_CREDENTIAL_SLOTS,
   ONBOARDING_LLM_PROVIDER_LABELS,
@@ -41,23 +39,20 @@ import {
   settingsMutationActive,
 } from "../../state/settings-slice";
 import { coachSetup, coachSignIn as signInInFlight } from "../../state/onboarding-slice";
+import { freeCoachOffered } from "../../state/free-coach-slice";
 import { useEnduragentStore } from "../../state/store";
 import {
   AI_PANEL_ANNOUNCEMENTS,
-  AI_ROW_TOOLTIP,
-  AI_TRIGGER_LABELS,
+  aiRowTooltipCopy,
   CHATGPT_CANCEL_LABEL,
   CHATGPT_CANCEL_SIGN_IN_LABEL,
   CHATGPT_PANEL_HINT,
   CHATGPT_REFUSAL_COPY,
-  CLAUDE_CLI_RECHECK_LABEL,
   COACH_SETUP_COPY,
-  SETUP_LANE_LABELS,
   SIGN_IN_PROVIDER_NAMES,
-  SETUP_LANE_MENU_HINTS,
-  SETUP_MENU_LABEL,
   SETUP_ROW_CHECKING_SUBTITLE,
 } from "./copy";
+import { AiLaneMenu } from "./AiLaneMenu";
 import { ApiKeyPanel } from "./ApiKeyPanel";
 import { OpenRouterPanel, openRouterPanelState } from "./OpenRouterPanel";
 import {
@@ -71,18 +66,12 @@ import { CoachAiPicker, claudeCliFound, coachAiOptions, type CoachAiOption } fro
 import { placementId, type SetupPlacement } from "./SetupCard";
 import { SetupError, setupErrorId, SetupRow, SetupSubPanel } from "./SetupRow";
 
-const MENU_ITEM_CLASS =
-  "relative flex w-full cursor-pointer items-start rounded-md py-[7px] pr-[29px] pl-[9px] text-left text-ink outline-none data-highlighted:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]";
-
-const MENU_ACTION_CLASS =
-  "mt-1.5 cursor-pointer text-xs font-medium text-ink-2 underline underline-offset-[3px] outline-none data-highlighted:text-ink";
-
 export function AiRow(props: {
   readonly surface: OnboardingSurfaceState;
   readonly actions: OnboardingActions | null;
   readonly placement: SetupPlacement;
 }): ReactElement {
-  const { say, format } = usePhrasebook();
+  const { say } = usePhrasebook();
   const { surface, actions, placement } = props;
   const coach = placement === "coach";
   const wizard = surface.wizard;
@@ -90,6 +79,8 @@ export function AiRow(props: {
   const draft = surface.draft;
   const busy = wizard.busy;
   const credentialSettings = useEnduragentStore((state) => state.settings.credentials);
+  const freeCoachShown = useEnduragentStore(freeCoachOffered);
+  const tooltip = aiRowTooltipCopy(freeCoachShown);
   const settingsMutating = useEnduragentStore((state) =>
     props.placement === "settings"
       ? settingsMutationActive(state.settings)
@@ -280,6 +271,7 @@ export function AiRow(props: {
           ready,
           identityMessage === null ? wizard.claudeCliIdentity : say(identityMessage),
           openRouter,
+          freeCoachShown,
         );
   const hasDisplayedProvider = lane !== null || showsActiveProviderOutsideCatalogue;
   const keyProviders = apiKeyProviders(configuration);
@@ -441,8 +433,8 @@ export function AiRow(props: {
           ? {}
           : {
               info: (
-                <InfoTooltip label={say(AI_ROW_TOOLTIP.label)} title={say(AI_ROW_TOOLTIP.lead)}>
-                  {say(AI_ROW_TOOLTIP.body)}
+                <InfoTooltip label={say(tooltip.label)} title={say(tooltip.lead)}>
+                  {say(tooltip.body)}
                 </InfoTooltip>
               ),
             })}
@@ -466,93 +458,18 @@ export function AiRow(props: {
             ) : null
           ) : (
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <Menu.Root>
-                <Menu.Trigger
-                  ref={triggerRef}
-                  data-setup-trigger="ai"
-                  disabled={controlsDisabled}
-                  aria-label={
-                    hasDisplayedProvider ? say(AI_TRIGGER_LABELS.set) : say(AI_TRIGGER_LABELS.unset)
-                  }
-                  className={cn(
-                    buttonVariants({
-                      variant: hasDisplayedProvider ? "ghost" : "outline",
-                      size: "sm",
-                    }),
-                  )}
-                >
-                  {hasDisplayedProvider ? say("setup.ai.change") : say("setup.ai.choose")}
-                </Menu.Trigger>
-                <Menu.Portal>
-                  <Menu.Positioner side="bottom" align="end" sideOffset={6}>
-                    <Menu.Popup
-                      data-setup-menu="ai"
-                      className="w-[262px] rounded-md border border-line-2 bg-surface p-[5px] shadow-elev-3"
-                    >
-                      <Menu.RadioGroup value={lane}>
-                        <Menu.GroupLabel className="px-[9px] pt-1.5 pb-1 text-xs font-medium text-ink-2">
-                          {say(SETUP_MENU_LABEL)}
-                        </Menu.GroupLabel>
-                        {lanes.map((entry) => (
-                          <Menu.RadioItem
-                            key={entry}
-                            value={entry}
-                            data-lane={entry}
-                            closeOnClick
-                            disabled={controlsDisabled}
-                            className={MENU_ITEM_CLASS}
-                            onClick={() => {
-                              choose(entry);
-                            }}
-                          >
-                            <span className="min-w-0 flex-1">
-                              <b className="block text-sm font-medium">
-                                {entry === "claude-cli" || entry === "openrouter"
-                                  ? SETUP_LANE_LABELS[entry]
-                                  : say(
-                                      entry === "openai-codex"
-                                        ? "setup.ai.lane.chatgpt"
-                                        : "setup.ai.lane.apiKey",
-                                      { chatgpt: "ChatGPT" },
-                                    )}
-                              </b>
-                              <i className="mt-px block text-xs text-ink-2 not-italic">
-                                {entry === "api-key"
-                                  ? say("setup.ai.laneHint.apiKey", { providers: format.number(9) })
-                                  : say(SETUP_LANE_MENU_HINTS[entry])}
-                              </i>
-                            </span>
-                            <span className="absolute top-2 right-[9px] grid size-[15px] place-items-center text-ok">
-                              <Menu.RadioItemIndicator>
-                                <Check size={11} strokeWidth={3.2} aria-hidden="true" />
-                              </Menu.RadioItemIndicator>
-                            </span>
-                          </Menu.RadioItem>
-                        ))}
-                      </Menu.RadioGroup>
-                      {note === null ? null : (
-                        <div className="mt-1 border-t border-line px-[9px] pt-2 pb-1">
-                          <p
-                            data-setup-note="claude-cli"
-                            className="text-xs leading-normal text-ink-2"
-                          >
-                            {say(note)}
-                          </p>
-                          <Menu.Item
-                            disabled={controlsDisabled}
-                            className={MENU_ACTION_CLASS}
-                            onClick={() => {
-                              actions?.recheckClaudeCli();
-                            }}
-                          >
-                            {say(CLAUDE_CLI_RECHECK_LABEL)}
-                          </Menu.Item>
-                        </div>
-                      )}
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>
+              <AiLaneMenu
+                triggerRef={triggerRef}
+                disabled={controlsDisabled}
+                providerShown={hasDisplayedProvider}
+                lane={lane}
+                lanes={lanes}
+                note={note}
+                onChoose={choose}
+                onRecheckClaudeCli={() => {
+                  actions?.recheckClaudeCli();
+                }}
+              />
               {props.placement === "settings" && primaryCredential !== null ? (
                 <CredentialDeleteButton credential={primaryCredential} />
               ) : null}

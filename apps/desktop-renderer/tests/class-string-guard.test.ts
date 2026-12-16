@@ -15,7 +15,7 @@ interface Usage {
 
 const BASELINE: readonly Usage[] = [
   { file: "ui/calendar/TrainingExportControls.tsx", className: "leading-[1.45]" },
-  { file: "ui/onboarding/AiRow.tsx", className: "size-[15px]" },
+  { file: "ui/onboarding/AiLaneMenu.tsx", className: "size-[15px]" },
   { file: "ui/onboarding/SetupCard.tsx", className: "h-[30px]" },
   { file: "ui/onboarding/SetupRow.tsx", className: "size-[18px]" },
   { file: "ui/settings/TelegramSection.tsx", className: "[&_p]:text-[12.5px]" },

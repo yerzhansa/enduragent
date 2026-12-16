@@ -1,4 +1,4 @@
-import type { LlmProvider } from "@enduragent/coach-contract";
+import { FREE_COACH_PROVIDER, type LlmProvider } from "@enduragent/coach-contract";
 import type { ViewId } from "../app/views";
 import { languageDone } from "../language";
 import { coachSetup } from "../state/onboarding-slice";
@@ -70,7 +70,12 @@ export function followUsageEvents(
 
     const next = connections(state);
     if (next === undefined) return;
-    if (known !== undefined && next.provider !== null && next.provider !== known.provider) {
+    if (
+      known !== undefined &&
+      next.provider !== null &&
+      next.provider !== FREE_COACH_PROVIDER &&
+      next.provider !== known.provider
+    ) {
       recorder.record({ name: "provider_connected", properties: { provider: next.provider } });
     }
     if (known !== undefined && next.intervals && !known.intervals) {
