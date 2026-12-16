@@ -40,6 +40,7 @@ export function GoogleWaitStatus(props: {
       type="button"
       variant="ghost"
       size="sm"
+      data-google-wait-cancel=""
       disabled={controlsOff}
       onClick={() => actions?.cancel()}
     >

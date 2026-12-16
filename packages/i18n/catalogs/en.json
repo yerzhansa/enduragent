@@ -1591,7 +1591,7 @@
     "deleteAccount": "Delete {{product}} account",
     "deleteBusy": "Deleting…",
     "deleteConfirm": "Delete account",
-    "deleteCopy": "Your free credits are erased, and this Google account gets no new free credits. Chats and Plan stay on {{computer}}.",
+    "deleteCopy": "Your free credits are erased, and this Google account gets no new ones for 24 months. Chats and Plan stay on {{computer}}.",
     "deleteFailed": "The account wasn’t deleted, and nothing changed on {{computer}}.",
     "deleteGoogleAsk": "Sign in with Google to confirm which account to delete.",
     "deleteGoogleButton": "Continue with Google",
