@@ -19,7 +19,8 @@ import {
 afterEach(stopFreeCoach);
 
 const TITLE = "Delete your Enduragent account?";
-const COPY = /^Your free credits are erased, and this Google account gets no new ones for 24 months\. Chats and Plan stay on this \w+\.$/u;
+const COPY =
+  /^Your free credits are erased, and this Google account gets no new ones for 24 months\. Chats and Plan stay on this \w+\.$/u;
 const FAILED = /^The account wasn’t deleted, and nothing changed on this \w+\.$/u;
 const ERASED_KEYLESS: FreeCoachView = { ...FREE_COACH_SIGNED_OUT, selected: true };
 
@@ -102,10 +103,11 @@ describe("deleting the Enduragent account from the Settings row", () => {
       "Finish signing in with Google in your browser to delete the account.",
     );
     expect(within(wait).getByRole("status")).toHaveTextContent("Waiting for browser…");
-    expect(within(wait).getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Open the sign-in page again",
-      "Cancel sign-in",
-    ]);
+    expect(
+      within(wait)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Open the sign-in page again", "Cancel sign-in"]);
     await user.click(within(wait).getByRole("button", { name: "Open the sign-in page again" }));
     expect(test.bridge.freeCoachReopen).toHaveBeenCalledOnce();
     expect(test.bridge.freeCoachSignIn).not.toHaveBeenCalled();

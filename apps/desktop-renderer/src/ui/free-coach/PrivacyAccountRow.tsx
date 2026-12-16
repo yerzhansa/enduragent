@@ -25,7 +25,8 @@ export function PrivacyAccountRow(): ReactElement | null {
   const own = dialog.origin === "privacy";
   const erased = own && dialog.step === "erased" && !view.usedBefore && !view.keyStored;
   const offers = view.usedBefore && !view.keyStored;
-  const shown = view.offered && view.known && (offers || erased || (own && deleteDialogOpen(dialog)));
+  const shown =
+    view.offered && view.known && (offers || erased || (own && deleteDialogOpen(dialog)));
 
   useEffect(() => {
     if (!erased || dialog.focus !== "result") return;

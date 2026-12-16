@@ -76,7 +76,11 @@ describe("Settings › Privacy and the Enduragent account", () => {
     ).toBeDisabled();
     stopFreeCoach();
 
-    await startWith({ ...CONNECTED, state: "signing-in", signIn: { phase: "waiting-for-browser" } });
+    await startWith({
+      ...CONNECTED,
+      state: "signing-in",
+      signIn: { phase: "waiting-for-browser" },
+    });
     render(
       <FreeCoachRow
         switchAi={({ disabled }) => (

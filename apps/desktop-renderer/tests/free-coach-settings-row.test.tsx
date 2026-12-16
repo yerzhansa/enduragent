@@ -61,12 +61,7 @@ describe("the Settings Free Coach row", () => {
       "attention",
     ],
     ["1 credit", { ...CONNECTED, state: "low", credits: 1 }, "1 credit left", "attention"],
-    [
-      "a stale read",
-      { ...CONNECTED, stale: true },
-      "42 credits left · not updated",
-      "ready",
-    ],
+    ["a stale read", { ...CONNECTED, stale: true }, "42 credits left · not updated", "ready"],
   ])("shows %s in whole credits, never dollars or a percentage", async (_, feed, line, disc) => {
     await startWith(feed);
     renderRow();
@@ -247,7 +242,6 @@ describe("when the Free Coach row shows", () => {
     render(<Probe />);
     expect(screen.getByRole("status")).toHaveTextContent(shown);
   });
-
 });
 
 describe("the Settings Coach section with Free Coach (B3-06)", () => {

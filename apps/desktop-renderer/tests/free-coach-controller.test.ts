@@ -193,11 +193,19 @@ describe("the Free Coach controller", () => {
   });
 
   it("reopens a delete's own Google page through the reopen channel, never a sign-in (CL-016)", () => {
-    const waiting = harness({ ...CONNECTED, state: "deleting", erase: { phase: "google-for-erase" } });
+    const waiting = harness({
+      ...CONNECTED,
+      state: "deleting",
+      erase: { phase: "google-for-erase" },
+    });
     waiting.controller.actions.reopen();
     expect(waiting.bridge.freeCoachReopen).toHaveBeenCalledOnce();
     expect(waiting.bridge.freeCoachSignIn).not.toHaveBeenCalled();
-    const withKey = harness({ ...CONNECTED, state: "deleting", erase: { phase: "erase-with-key" } });
+    const withKey = harness({
+      ...CONNECTED,
+      state: "deleting",
+      erase: { phase: "erase-with-key" },
+    });
     withKey.controller.actions.reopen();
     expect(withKey.bridge.freeCoachReopen).not.toHaveBeenCalled();
     const signingIn = harness(SIGNING_IN_VIEW);
