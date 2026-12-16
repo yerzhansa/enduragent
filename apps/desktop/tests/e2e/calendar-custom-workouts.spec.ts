@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   close,
   isoDay,
@@ -78,6 +78,20 @@ async function notNow(page: Page): Promise<void> {
 
 const fifty = (custom: CustomWorkoutCalendarFake, date = WEDNESDAY, name = INTERVALS) =>
   custom.add({ name, date, movingTime: 3_000 });
+
+const GONE = "Not on intervals.icu";
+
+async function expectGone(sheet: Locator, custom: CustomWorkoutCalendarFake): Promise<void> {
+  await expect(sheet.getByRole("status")).toHaveText(GONE);
+  await expect(sheet.locator("[data-custom-changed]")).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: /^(Keep|Restore) /u })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Remove…" })).toBeEnabled();
+  await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeEnabled();
+  const onBody = () => sheet.page().evaluate(() => document.activeElement === document.body);
+  await expect.poll(onBody, { message: "focus is on the page body" }).toBe(false);
+  expect(custom.updates, "nothing is written to intervals.icu").toEqual([]);
+  expect(custom.deletes).toEqual([]);
+}
 
 test.describe("custom workouts in Calendar", () => {
   test("US10.1 FR-039: custom workouts show with no Plan, with a Custom badge and their own time", async ({
@@ -317,42 +331,90 @@ test.describe("custom workouts in Calendar", () => {
     });
   }
 
-  test("FR-042: a Restore whose workout is deleted in intervals.icu while the Calendar pages away says so", async ({
+  for (const press of ["Restore 50m", "Keep 40m"] as const) {
+    const verb = press.split(" ")[0] ?? press;
+    test(`FR-042: a ${verb} whose workout is deleted in intervals.icu while the Calendar pages away says so`, async ({
+      playwright,
+    }) => {
+      const run = await launchWith(playwright, {
+        withPlan: false,
+        seed: async (custom) => {
+          const own = await fifty(custom);
+          custom.editInIntervals(own.id, { movingTime: 2_400 });
+          return [own, await fifty(custom, "1998-02-11", "Far tempo")];
+        },
+      });
+      let release: () => void = () => undefined;
+      try {
+        const [own, far] = run.events;
+        if (own === undefined || far === undefined) throw new TypeError("Missing seed");
+        const page = run.scenario.page;
+        await openCalendar(run.scenario);
+        await tile(page, own).click();
+        const sheet = page.getByRole("dialog", { name: INTERVALS });
+        await expect(sheet).toContainText("Changed in intervals.icu. It’s now 40m.");
+        const held = run.custom.holdNextGet(new Promise((resolve) => (release = resolve)));
+        await sheet.getByRole("button", { name: press }).click();
+        await held.reached;
+        const next = page.getByRole("button", { name: "Next week", exact: true });
+        for (let week = 0; week < 8 && (await tile(page, far).count()) === 0; week += 1) {
+          await next.click();
+          await expect(page.locator("[data-calendar-state=ready]")).toBeVisible();
+        }
+        await expect(tile(page, far)).toBeVisible();
+        run.custom.events.delete(own.id);
+        release();
+        await expectGone(sheet, run.custom);
+        await expect(next, "the athlete stays where they are").toBeFocused();
+        await snap(run.scenario, `custom-${verb.toLowerCase()}-gone-away`);
+        await sheet.getByRole("button", { name: "Show the week of Wed 7 Jan" }).click();
+        await expect(tile(page, own)).toHaveCount(0);
+        await expect(sheet.getByRole("heading", { name: INTERVALS })).toBeFocused();
+        await sheet.getByRole("button", { name: "Close", exact: true }).click();
+        await expect(sheet).toHaveCount(0);
+      } finally {
+        release();
+        await close(run.scenario);
+      }
+    });
+  }
+
+  test("FR-042: a Restore whose workout is deleted while the Calendar reads its week again says so", async ({
     playwright,
   }) => {
     const run = await launchWith(playwright, {
       withPlan: false,
       seed: async (custom) => {
-        const restore = await fifty(custom);
-        custom.editInIntervals(restore.id, { movingTime: 2_400 });
-        return [restore, await fifty(custom, "1998-02-11", "Far tempo")];
+        const own = await fifty(custom);
+        custom.editInIntervals(own.id, { movingTime: 2_400 });
+        return [own];
       },
     });
+    let release: () => void = () => undefined;
     try {
-      const [restore, far] = run.events;
-      if (restore === undefined || far === undefined) throw new TypeError("Missing seed");
+      const [own] = run.events;
+      if (own === undefined) throw new TypeError("Missing seed");
       const page = run.scenario.page;
       await openCalendar(run.scenario);
-      let release: () => void = () => undefined;
-      run.custom.holdNextUpdate(new Promise((resolve) => (release = resolve)), "lands");
-      await tile(page, restore).click();
+      await tile(page, own).click();
       const sheet = page.getByRole("dialog", { name: INTERVALS });
+      const held = run.custom.holdNextGet(new Promise((resolve) => (release = resolve)));
       await sheet.getByRole("button", { name: "Restore 50m" }).click();
+      await held.reached;
+      run.custom.events.delete(own.id);
+      await reload(page);
+      await expect(tile(page, own)).toHaveCount(0);
       await expect(sheet.getByRole("button", { name: /Restoring/u })).toBeDisabled();
-      const next = page.getByRole("button", { name: "Next week", exact: true });
-      for (let week = 0; week < 8 && (await tile(page, far).count()) === 0; week += 1) {
-        await next.click();
-        await expect(page.locator("[data-calendar-state=ready]")).toBeVisible();
-      }
-      await expect(tile(page, far)).toBeVisible();
-      run.custom.events.delete(restore.id);
       release();
-      await expect(sheet.locator('[data-custom-copy="gone"]')).toHaveText("Not on intervals.icu");
-      await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeEnabled();
-      await snap(run.scenario, "custom-restore-gone-away");
+      await expectGone(sheet, run.custom);
+      await expect(page.getByRole("button", { name: "Today", exact: true })).toBeFocused();
+      await snap(run.scenario, "custom-restore-gone-same-week");
+      await reload(page);
+      await expect(sheet.getByRole("status")).toHaveText(GONE);
       await sheet.getByRole("button", { name: "Close", exact: true }).click();
       await expect(sheet).toHaveCount(0);
     } finally {
+      release();
       await close(run.scenario);
     }
   });

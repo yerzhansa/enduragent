@@ -260,3 +260,55 @@ test("FR-044: a Replace send that lands while Calendar is open shows there at on
   await expect(planRide).toHaveAttribute("data-replaced-by", FOUR_BY_TEN);
   await app.page.screenshot({ path: testInfo.outputPath("send-landed-on-calendar.png") });
 });
+
+test("FR-042: Open Calendar for a far workout while a Restore meets a deleted workout says so and writes nothing", async ({
+  app,
+}, testInfo) => {
+  await app.onboard();
+  const page = app.page;
+  const card = await cardOnTheRideDay(page);
+  await card.getByRole("button", { name: "Send to intervals.icu" }).click();
+  const log = page.getByRole("log");
+  await expect(log).toContainText(`Sent ${FOUR_BY_TEN} (`);
+  const far = new Date(`${ride.date}T00:00:00Z`);
+  far.setUTCDate(far.getUTCDate() + 35);
+  script = preparing(complete(fourByTen(3, far.toISOString().slice(0, 10))), AS_WRITTEN);
+  await newChatPage(page).say(FOUR_BY_TEN_ASK);
+  await workoutCard(page).last().getByRole("button", { name: "Send to intervals.icu" }).click();
+  await expect(log).toContainText(`Sent ${THREE_BY_TEN} (`);
+  const own = [...calendar.events.values()].find(({ name }) => name === FOUR_BY_TEN);
+  if (own === undefined) throw new TypeError("The first workout is not on intervals.icu.");
+  calendar.events.set(own.id, { ...own, moving_time: 2_400 });
+  await log.getByRole("button", { name: "Open Calendar" }).first().click();
+  const sheet = page.getByRole("dialog", { name: FOUR_BY_TEN });
+  await expect(sheet).toContainText("Changed in intervals.icu. It’s now 40m.");
+  const writes = calendar.writes.length;
+  let release: () => void = () => undefined;
+  try {
+    const held = calendar.holdNextRead(own.id, new Promise((resolve) => (release = resolve)));
+    await sheet.getByRole("button", { name: /^Restore /u }).click();
+    await held.reached;
+    await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("button", { name: "Coach", exact: true })
+      .click();
+    await log.getByRole("button", { name: "Open Calendar" }).last().click();
+    const farTile = page.locator("[data-custom-event-id]", { hasText: THREE_BY_TEN });
+    await expect(farTile).toHaveAttribute("data-highlighted", "");
+    await expect(sheet.getByRole("button", { name: /Restoring/u })).toBeDisabled();
+    calendar.events.delete(own.id);
+  } finally {
+    release();
+  }
+  await expect(sheet.getByRole("status")).toHaveText("Not on intervals.icu");
+  await expect(sheet.locator("[data-custom-changed]")).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: /^(Keep|Restore) /u })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  expect(calendar.writes.slice(writes), "nothing is written to intervals.icu").toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath("gone-on-far-week.png") });
+  await sheet.getByRole("button", { name: /^Show the week of /u }).click();
+  await expect(page.locator("[data-custom-event-id]", { hasText: FOUR_BY_TEN })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+});

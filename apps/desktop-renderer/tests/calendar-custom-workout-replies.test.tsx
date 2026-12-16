@@ -171,6 +171,17 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function expectGoneSheet(): HTMLElement {
+  const shown = sheet() as HTMLElement;
+  expect(shown, "the sheet closed before the athlete saw the result").not.toBeNull();
+  expect(within(shown).getByRole("status")).toHaveTextContent("Not on intervals.icu");
+  expect(shown.querySelector("[data-custom-changed]")).toBeNull();
+  expect(within(shown).queryByRole("button", { name: /^(Keep|Restore) / })).toBeNull();
+  expect(within(shown).getByRole("button", { name: "Remove…" })).toBeEnabled();
+  expect(document.activeElement).not.toBe(document.body);
+  return shown;
+}
+
 describe("FR-042: a Keep or Restore whose workout is gone from intervals.icu", () => {
   for (const button of ["Restore 50m", "Keep 40m"]) {
     it(`${button}, then Next week twice: the sheet stays and says Not on intervals.icu`, async () => {
@@ -180,8 +191,8 @@ describe("FR-042: a Keep or Restore whose workout is gone from intervals.icu", (
       expect(sheet()).not.toBeNull();
       test.server.deleted = true;
       await test.land();
-      expect(sheet(), "the sheet closed before the athlete saw the result").not.toBeNull();
-      expect(sheet()).toHaveTextContent("Not on intervals.icu");
+      expectGoneSheet();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Next week" }));
       test.dispose();
     });
   }
@@ -196,8 +207,8 @@ describe("FR-042: a Keep or Restore whose workout is gone from intervals.icu", (
     expect(tile(EVENT)).toBeNull();
     expect(sheet()).toHaveTextContent("Restoring");
     await test.land();
-    expect(sheet(), "the sheet closed before the athlete saw the result").not.toBeNull();
-    expect(sheet()).toHaveTextContent("Not on intervals.icu");
+    const shown = expectGoneSheet();
+    expect(document.activeElement).toBe(within(shown).getByRole("status"));
     test.dispose();
   });
 
@@ -206,7 +217,23 @@ describe("FR-042: a Keep or Restore whose workout is gone from intervals.icu", (
     await press(user, "Restore 50m");
     test.server.deleted = true;
     await test.land();
-    expect(sheet()).toHaveTextContent("Not on intervals.icu");
+    const shown = expectGoneSheet();
+    expect(document.activeElement).toBe(within(shown).getByRole("status"));
+    expect(tile(EVENT), "the deleted workout stays on the Calendar").toBeNull();
+    test.dispose();
+  });
+
+  it("a workout deleted before the sheet's read offers no Keep or Restore", async () => {
+    vi.useFakeTimers({ now: new Date("1998-01-14T12:00:00"), toFake: ["Date"] });
+    const user = userEvent.setup();
+    const test = intervals({ now: 40, yours: 50 });
+    render(<CalendarView />);
+    await openCalendar();
+    test.server.deleted = true;
+    await user.click(tile(EVENT) as HTMLElement);
+    await settled();
+    expectGoneSheet();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: NAME }));
     test.dispose();
   });
 });

@@ -71,8 +71,10 @@ const notFound = { ok: false, error: { kind: "NotFound", status: 404, body: null
 export class CustomWorkoutCalendarFake {
   readonly events = new Map<number, CustomEvent>();
   readonly deletes: number[] = [];
+  readonly updates: number[] = [];
   refuseDeletes = false;
   private heldUpdate: { readonly released: Promise<void>; readonly lands: boolean } | null = null;
+  private heldGet: { readonly released: Promise<void>; readonly reached: () => void } | null = null;
   private nextId = 7_001;
   private readonly ledger: { readonly path: string; readonly sent: unknown[] };
   private readonly operations: CustomWorkoutsOperations;
@@ -123,6 +125,13 @@ export class CustomWorkoutCalendarFake {
     this.heldUpdate = { released, lands: outcome === "lands" };
   }
 
+  holdNextGet(released: Promise<void>): { readonly reached: Promise<void> } {
+    let reached: () => void = () => undefined;
+    const arrived = new Promise<void>((resolve) => (reached = resolve));
+    this.heldGet = { released, reached };
+    return { reached: arrived };
+  }
+
   editInIntervals(id: number, change: Partial<CustomEvent>): void {
     const event = this.events.get(id);
     if (event === undefined) throw new Error(`No custom workout ${id}.`);
@@ -153,10 +162,15 @@ export class CustomWorkoutCalendarFake {
             }),
           ),
         get: async (id) => {
+          const held = this.heldGet;
+          this.heldGet = null;
+          held?.reached();
+          await held?.released;
           const event = this.events.get(id);
           return event === undefined ? notFound : value(event);
         },
         update: async (id, input) => {
+          this.updates.push(id);
           const held = this.heldUpdate;
           this.heldUpdate = null;
           await held?.released;

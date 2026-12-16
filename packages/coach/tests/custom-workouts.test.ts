@@ -196,6 +196,27 @@ describe("custom workouts in the coach process", () => {
       expect(chat.calendar.tried.filter(({ kind }) => kind === "update")).toEqual([]);
     });
 
+    for (const [field, change] of [
+      ["name", { name: "Steady 50 outdoors" }],
+      ["date", { startDateLocal: "1998-03-06T00:00:00" }],
+      ["description", { description: "- 40m 125w" }],
+    ] as const) {
+      it(`keeps and restores nothing after a ${field}-only change in intervals.icu`, async () => {
+        const { eventId } = await sendFromChat();
+        changeInIntervals(eventId, 40);
+        const { seen } = await shownChange();
+        chat.calendar.edit(eventId, change);
+        const event = () => chat.calendar.events().find(({ id }) => id === eventId);
+        const before = event();
+
+        for (const action of ["keep", "restore"] as const)
+          expect(await call({ action, eventId, seen })).toMatchObject({ status: "changed" });
+        expect(event()).toEqual(before);
+        expect(chat.calendar.tried.filter(({ kind }) => kind === "update")).toEqual([]);
+        expect((await read())[0]?.changed?.yours.durationSeconds).toBe(3_000);
+      });
+    }
+
     it("restores nothing after a Keep whose answer was lost", async () => {
       const { eventId } = await sendFromChat();
       changeInIntervals(eventId, 40);

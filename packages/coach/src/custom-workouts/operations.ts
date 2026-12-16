@@ -19,6 +19,16 @@ export function createCustomWorkouts(input: {
   readonly calendar: () => CustomWorkoutCalendar | null;
 }): CustomWorkoutsOperations {
   const ledger = customWorkoutLedger(input.dataDir);
+  const running = new Map<number, Promise<void>>();
+
+  function oneAtATime<T>(eventId: number, run: () => Promise<T>): Promise<T> {
+    const result = (running.get(eventId) ?? Promise.resolve()).then(run);
+    const settled = Promise.allSettled([result]).then(() => {
+      if (running.get(eventId) === settled) running.delete(eventId);
+    });
+    running.set(eventId, settled);
+    return result;
+  }
 
   async function act(
     calendar: CustomWorkoutCalendar,
@@ -38,10 +48,11 @@ export function createCustomWorkouts(input: {
       recordUsageEvent({ name: "calendar_custom_opened" });
       return { status: "opened", workout };
     }
-    if (request.action === "keep") return keepChanged(calendar, ledger, eventId, request.seen);
+    if (request.action === "keep")
+      return oneAtATime(eventId, () => keepChanged(calendar, ledger, eventId, request.seen));
     if (request.action === "restore")
-      return restoreChanged(calendar, ledger, eventId, request.seen);
-    const outcome = await removeCustomWorkout(calendar, ledger, eventId);
+      return oneAtATime(eventId, () => restoreChanged(calendar, ledger, eventId, request.seen));
+    const outcome = await oneAtATime(eventId, () => removeCustomWorkout(calendar, ledger, eventId));
     return outcome === "gone" ? GONE : { status: outcome };
   }
 
