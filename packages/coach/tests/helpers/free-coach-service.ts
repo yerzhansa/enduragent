@@ -9,7 +9,11 @@ import type {
 } from "@enduragent/coach-contract";
 import type { FreeCoachKeyRead } from "../../src/free-coach/key-status.js";
 import { createFreeCoachRecordStore } from "../../src/free-coach/record.js";
-import { createFreeCoachService, type FreeCoachService } from "../../src/free-coach/service.js";
+import {
+  createFreeCoachService,
+  type FreeCoachService,
+  type FreeCoachServiceInput,
+} from "../../src/free-coach/service.js";
 import type { RuntimeAiAccess } from "../../src/runtime-credential-configured.js";
 
 export const FREE_COACH_KEY = `sk-or-v1-${"0".repeat(64)}`;
@@ -70,6 +74,8 @@ export interface ServiceHarnessOptions {
   readonly runtime?: FakeRuntime;
   readonly reads?: FreeCoachKeyRead[];
   readonly usage?: { record(event: UsageEvent): void } | null;
+  readonly readCatalog?: FreeCoachServiceInput["readCatalog"];
+  readonly configureRuntime?: FreeCoachServiceInput["configureRuntime"];
 }
 
 export function serviceHarness(options: ServiceHarnessOptions = {}) {
@@ -94,7 +100,10 @@ export function serviceHarness(options: ServiceHarnessOptions = {}) {
       return reads.shift() ?? { kind: "failed" };
     },
     prices: async () => null,
-    readCatalog: async () => null,
+    readCatalog: options.readCatalog ?? (async () => null),
+    ...(options.configureRuntime === undefined
+      ? {}
+      : { configureRuntime: options.configureRuntime }),
     ...(usage === undefined ? {} : { usage }),
     changed: () => undefined,
     now: () => clock.ms,
