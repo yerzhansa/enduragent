@@ -31,6 +31,7 @@ export const colors: Record<string, string> = {
 
 const ENDED = "cancel, timeout, failure, 429 or 503";
 const ERASE_ENDED = "erase failed, sign-in canceled or failed";
+const KEPT_LANE = "noCredits or thin rotated while another lane is selected";
 
 // The OpenRouter answers to a turn; `cause` also carries the Credits service answers.
 const TURN_CODES: Readonly<Record<string, string>> = {
@@ -78,9 +79,10 @@ export const step = (action: string, from: Vars, to: Vars): string | null => {
     case "Granted":
     case "Rotated":
       if (to.fc === "OutOfCredits") return "rotated at or below the FR-048 line";
-      return to.fc === "Low" ? "rotated, low balance" : "granted or rotated, plenty of credits";
+      if (to.fc === "Low") return "rotated, low balance";
+      return to.fc === "Connected" ? "granted or rotated, plenty of credits" : KEPT_LANE;
     case "NoCredits":
-      return to.fc === "OutOfCredits" ? "noCredits" : "noCredits while another AI works";
+      return to.fc === "OutOfCredits" ? "noCredits" : KEPT_LANE;
     case "BalanceRead":
       if (to.fc === "OtherDevice") return "401 on a balance read";
       return to.fc === "Low" ? "balance read: low" : "balance read: no credits";

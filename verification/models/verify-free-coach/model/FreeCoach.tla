@@ -48,7 +48,8 @@ AllRules == {
   "turns-go-to-openrouter", "catalog-read-carries-no-chat",
   "sign-in-times-out", "erase-times-out", "key-read-times-out",
   "a-thin-rotation-runs-out", "delete-waits-for-the-sign-in",
-  "a-balance-read-keeps-out-of-credits", "no-credits-keeps-the-working-lane" }
+  "a-balance-read-keeps-out-of-credits", "no-credits-keeps-the-selected-lane",
+  "a-thin-rotation-keeps-the-selected-lane" }
 
 ASSUME Without \subseteq AllRules
 ASSUME Msgs \in Nat
@@ -254,28 +255,38 @@ Granted ==
   /\ Connects("Connected", {}, NewGrant)
   /\ signIns' = 0 /\ call' = "grant" /\ cause' = NoCause
 
+(* An answer that leaves no credit for a reply, while another lane is selected:
+   Desktop stores no key, that lane stays selected, and the sign-in goes back to
+   Before with no event (CL-009, CL-010). *)
+KeepsTheSelectedLane ==
+  fc' = back.state /\ back' = Home /\ UNCHANGED <<key, ai, chat, marks, fired, offer>>
+
 (* The Credits service contract answers noCredits when no whole credit is left.
-   The model also lets it answer rotated then, which is more than it does. *)
+   The model also lets it answer rotated then, which is more than it does.
+   At or below the FR-048 line, a rotated answer keeps another lane that is
+   selected (CL-010); otherwise it is out of credits with the new key (CL-005). *)
 Rotated ==
   /\ fc = "SigningIn" /\ account.grant = "active"
-  /\ Connects(RotatedState(account.band),
-              IF On("rotation-keeps-the-markers") THEN marks ELSE {}, fired)
   /\ signIns' = 0 /\ call' = "grant" /\ cause' = [code |-> "rotated", read |-> "none"]
   /\ UNCHANGED account
+  /\ IF /\ ai = "other" /\ account.band \in {"thin", "empty"}
+        /\ On("a-thin-rotation-keeps-the-selected-lane")
+     THEN KeepsTheSelectedLane
+     ELSE Connects(RotatedState(account.band),
+                   IF On("rotation-keeps-the-markers") THEN marks ELSE {}, fired)
 
-(* No key. While another AI is selected, it stays selected and the sign-in goes
-   back to Before, with no event (CL-009). Otherwise Free Coach becomes or stays
-   the AI, out of credits (D-018). *)
+(* No key. While another lane is selected, it stays selected (CL-009). Otherwise
+   Free Coach becomes or stays the AI, out of credits (D-018). *)
 NoCredits ==
   /\ fc = "SigningIn"
   /\ \/ account.grant = "erased"
      \/ account.grant = "active" /\ account.band = "empty"
-  /\ back' = Home /\ signIns' = 0 /\ call' = "grant"
+  /\ signIns' = 0 /\ call' = "grant"
   /\ cause' = [code |-> "noCredits", read |-> "none"]
   /\ UNCHANGED account
-  /\ IF ai = "other" /\ On("no-credits-keeps-the-working-lane")
-     THEN fc' = back.state /\ UNCHANGED <<key, ai, chat, marks, fired, offer>>
-     ELSE /\ fc' = "OutOfCredits" /\ key' = "none" /\ ai' = "free"
+  /\ IF ai = "other" /\ On("no-credits-keeps-the-selected-lane")
+     THEN KeepsTheSelectedLane
+     ELSE /\ fc' = "OutOfCredits" /\ key' = "none" /\ ai' = "free" /\ back' = Home
           /\ offer' = IF On("connect-hides-the-offer") THEN FALSE ELSE offer
           /\ chat' = Aborted
           /\ Fire("exhausted", marks, fired)
@@ -556,6 +567,7 @@ Consistent ==
   /\ fc \in Working => HasKey
   /\ fc \in Steady => ai = "free"
   /\ fc \in {"SignedOut", "Paused"} => ai # "free"
+  /\ ai = "other" => key = "none"   \* why a kept lane stores no key (CL-009, CL-010)
   /\ (signIns > 0) = (fc \in {"SigningIn", "GoogleForErase"})
   /\ fc = "OutOfCredits" /\ HasKey => account.band \in {"thin", "empty"}   \* why CL-004 holds
   /\ chat.left + chat.waiting + chat.sending <= Msgs
@@ -598,24 +610,28 @@ OutOfCreditsNeedsAThinRead ==
 (* 9. No chat message goes to the Credits service. *)
 NoChatToCredits == call # "chat"
 
-(* CL-005: a sign-in that ends with a current key, or with a rotated answer, at or
-   below the FR-048 line is out of credits with that key. *)
+(* CL-005: a sign-in that ends with a current key at or below the FR-048 line, or
+   with a rotated answer there while no other lane is selected, is out of credits
+   with that key. *)
 NoWorkingAtTheLineAfterSignIn ==
   [][fc = "SigningIn" /\ fc' # "SigningIn" /\ account'.band \in {"thin", "empty"}
-       /\ (key' = "current" \/ cause'.code = "rotated")
+       /\ (key' = "current" \/ (cause'.code = "rotated" /\ ai # "other"))
        => fc' = "OutOfCredits" /\ key' = "current"]_vars
 
 (* CL-004: out of credits never goes back to Connected or Low by itself. *)
 OutOfCreditsStaysOut == [][fc = "OutOfCredits" => fc' \notin Working]_vars
 
-(* D-018 and CL-009: a noCredits answer stores no key. Another AI that is selected
-   stays selected, and the sign-in goes back to Before; otherwise Free Coach is the
-   AI, out of credits. *)
-NoCreditsKeepsAWorkingLane ==
-  [][fc = "SigningIn" /\ cause'.code = "noCredits" =>
-       /\ key' = "none"
-       /\ IF ai = "other" THEN fc' = back.state /\ ai' = "other"
-          ELSE fc' = "OutOfCredits" /\ ai' = "free"]_vars
+(* D-018, CL-009 and CL-010: a noCredits answer, or a rotated answer at or below
+   the FR-048 line while another lane is selected, stores no key. Another lane that
+   is selected stays selected, and the sign-in goes back to Before; otherwise
+   noCredits makes Free Coach the AI, out of credits. *)
+SignInKeepsTheSelectedLane ==
+  [][fc = "SigningIn"
+     /\ \/ cause'.code = "noCredits"
+        \/ cause'.code = "rotated" /\ ai = "other" /\ account.band \in {"thin", "empty"}
+     => /\ key' = "none"
+        /\ IF ai = "other" THEN fc' = back.state /\ ai' = "other"
+           ELSE fc' = "OutOfCredits" /\ ai' = "free"]_vars
 
 (* ---- what must happen in the end ---- *)
 
@@ -637,7 +653,7 @@ FlowsEnd == (fc \in {"SigningIn"} \cup Deleting) ~> (fc \notin {"SigningIn"} \cu
    for each value, so that config checks no rule. The value keeps what decides
    which Free Coach step can come next; with Msgs = 3 the drawing has the same
    Free Coach steps as the full model (see ../SKILL.md). Which other AI is
-   selected matters only in a sign-in and the states it starts from (CL-009),
+   selected matters only in a sign-in and the states it starts from (CL-009, CL-010),
    and a waiting message matters only when no other AI is selected. *)
 ChartView ==
   <<fc, back.state, key,
