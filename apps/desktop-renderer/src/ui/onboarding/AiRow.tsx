@@ -42,6 +42,8 @@ import { coachSetup, coachSignIn as signInInFlight } from "../../state/onboardin
 import { freeCoachOffered } from "../../state/free-coach-slice";
 import { freeCoachView } from "../../free-coach/view";
 import { FreeCoachChoice } from "../free-coach/FreeCoachChoice";
+import { FreeCoachRow, useFreeCoachRowShown } from "../free-coach/FreeCoachRow";
+import { focusDropped, freeCoachFocusTarget } from "../free-coach/row-focus";
 import { FREE_COACH_COPY } from "../free-coach/copy";
 import { freeCoachSignInResult, SignInStatus } from "../free-coach/SignInStatus";
 import { useCoachProviderName } from "./CoachSetupTimeline";
@@ -88,6 +90,7 @@ export function AiRow(props: {
   const freeCoach = useEnduragentStore(freeCoachView);
   const freeCoachResult = freeCoachShown ? freeCoachSignInResult(freeCoach) : null;
   const freeCoachWaiting = freeCoachResult?.kind === "waiting";
+  const freeCoachRowShown = useFreeCoachRowShown() && props.placement === "settings";
   const providerName = useCoachProviderName();
   const tooltip = aiRowTooltipCopy(freeCoachShown);
   const settingsMutating = useEnduragentStore((state) =>
@@ -126,6 +129,7 @@ export function AiRow(props: {
   const replySignIn = replyChooses ? signInInFlight(surface) : null;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const waitedForGoogle = useRef(false);
+  const rowWasShown = useRef(false);
   const draftIsActive =
     surface.readiness.provider &&
     parsedDraft.error === null &&
@@ -395,15 +399,14 @@ export function AiRow(props: {
   }, [pickerRequested, statusKnown]);
 
   useEffect(() => {
-    const ended = waitedForGoogle.current && !freeCoachWaiting;
+    const waitEnded = waitedForGoogle.current && !freeCoachWaiting;
+    const rowGone = rowWasShown.current && !freeCoachRowShown;
     waitedForGoogle.current = freeCoachWaiting;
-    const active = document.activeElement;
-    if (!ended || (active !== null && active !== document.body)) return;
-    const freeCoachEntry = document.querySelector<HTMLElement>(
-      '[data-setup-panel="ai-picker"] [data-lane="enduragent-free"]',
-    );
-    (coach ? freeCoachEntry : triggerRef.current)?.focus();
-  }, [coach, freeCoachWaiting]);
+    rowWasShown.current = freeCoachRowShown;
+    if ((waitEnded || rowGone) && focusDropped()) {
+      freeCoachFocusTarget(coach, freeCoachRowShown, triggerRef.current)?.focus();
+    }
+  }, [coach, freeCoachRowShown, freeCoachWaiting]);
 
   useEffect(() => {
     if (focusChooseAi.current && shownPanel === null) triggerRef.current?.focus();
@@ -419,98 +422,120 @@ export function AiRow(props: {
 
   return (
     <>
-      <SetupRow
-        id="ai"
-        placement={placement}
-        status={
-          !statusKnown
-            ? "none"
-            : !ready
-              ? "pending"
-              : lane === "openrouter" && openRouter.credit === "never-paid"
-                ? "attention"
-                : "ready"
-        }
-        title={
-          coach
-            ? say(COACH_SETUP_COPY.aiTitle)
-            : typeof copy.title === "string"
-              ? copy.title
-              : say(copy.title)
-        }
-        subtitle={
-          replyChooses
-            ? say(
-                replySignIn === null && !freeCoachWaiting
-                  ? COACH_SETUP_COPY.aiChoiceBelow
-                  : COACH_SETUP_COPY.aiSigningInBelow(
-                      SIGN_IN_PROVIDER_NAMES[replySignIn?.provider ?? "free-coach"],
-                    ),
-              )
-            : coach && statusKnown && !ready
+      {freeCoachRowShown ? (
+        <FreeCoachRow
+          switchAi={({ disabled }) => (
+            <AiLaneMenu
+              triggerRef={triggerRef}
+              disabled={disabled || controlsDisabled}
+              providerShown
+              lane="free-coach"
+              lanes={lanes}
+              note={note}
+              label={FREE_COACH_COPY.switchAi}
+              onChoose={choose}
+              onRecheckClaudeCli={() => {
+                actions?.recheckClaudeCli();
+              }}
+            />
+          )}
+        />
+      ) : (
+        <SetupRow
+          id="ai"
+          placement={placement}
+          status={
+            !statusKnown
+              ? "none"
+              : !ready
+                ? "pending"
+                : lane === "openrouter" && openRouter.credit === "never-paid"
+                  ? "attention"
+                  : "ready"
+          }
+          title={
+            coach
+              ? say(COACH_SETUP_COPY.aiTitle)
+              : typeof copy.title === "string"
+                ? copy.title
+                : say(copy.title)
+          }
+          subtitle={
+            replyChooses
               ? say(
-                  freeCoachWaiting ? FREE_COACH_COPY.signingInGoogle : COACH_SETUP_COPY.aiSubtitle,
+                  replySignIn === null && !freeCoachWaiting
+                    ? COACH_SETUP_COPY.aiChoiceBelow
+                    : COACH_SETUP_COPY.aiSigningInBelow(
+                        SIGN_IN_PROVIDER_NAMES[replySignIn?.provider ?? "free-coach"],
+                      ),
                 )
-              : say(copy.subtitle)
-        }
-        announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
-        {...(coach
-          ? {}
-          : {
-              info: (
-                <InfoTooltip label={say(tooltip.label)} title={say(tooltip.lead)}>
-                  {say(tooltip.body)}
-                </InfoTooltip>
-              ),
-            })}
-        trailing={
-          !statusKnown ? null : coach ? (
-            shownPanel === null && coachChooser === "setup-row" ? (
-              <Button
-                ref={triggerRef}
-                type="button"
-                variant="default"
-                size="sm"
-                data-setup-trigger="ai"
-                disabled={controlsDisabled}
-                onClick={() => {
-                  actions?.detectClaudeCli();
-                  setPickerOpen(true);
-                }}
-              >
-                {say(COACH_SETUP_COPY.chooseAi)}
-              </Button>
-            ) : null
-          ) : (
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <AiLaneMenu
-                triggerRef={triggerRef}
-                disabled={controlsDisabled || freeCoachWaiting}
-                providerShown={hasDisplayedProvider}
-                lane={lane}
-                lanes={lanes}
-                note={note}
-                onChoose={choose}
-                onRecheckClaudeCli={() => {
-                  actions?.recheckClaudeCli();
-                }}
-              />
-              {props.placement === "settings" && primaryCredential !== null ? (
-                <CredentialDeleteButton
-                  credential={primaryCredential}
-                  disabled={freeCoachWaiting}
+              : coach && statusKnown && !ready
+                ? say(
+                    freeCoachWaiting
+                      ? FREE_COACH_COPY.signingInGoogle
+                      : COACH_SETUP_COPY.aiSubtitle,
+                  )
+                : say(copy.subtitle)
+          }
+          announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
+          {...(coach
+            ? {}
+            : {
+                info: (
+                  <InfoTooltip label={say(tooltip.label)} title={say(tooltip.lead)}>
+                    {say(tooltip.body)}
+                  </InfoTooltip>
+                ),
+              })}
+          trailing={
+            !statusKnown ? null : coach ? (
+              shownPanel === null && coachChooser === "setup-row" ? (
+                <Button
+                  ref={triggerRef}
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  data-setup-trigger="ai"
+                  disabled={controlsDisabled}
+                  onClick={() => {
+                    actions?.detectClaudeCli();
+                    setPickerOpen(true);
+                  }}
+                >
+                  {say(COACH_SETUP_COPY.chooseAi)}
+                </Button>
+              ) : null
+            ) : (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <AiLaneMenu
+                  triggerRef={triggerRef}
+                  disabled={controlsDisabled || freeCoachWaiting}
+                  providerShown={hasDisplayedProvider}
+                  lane={lane}
+                  lanes={lanes}
+                  note={note}
+                  onChoose={choose}
+                  onRecheckClaudeCli={() => {
+                    actions?.recheckClaudeCli();
+                  }}
                 />
-              ) : null}
-            </div>
-          )
-        }
-      />
+                {props.placement === "settings" && primaryCredential !== null ? (
+                  <CredentialDeleteButton
+                    credential={primaryCredential}
+                    disabled={freeCoachWaiting}
+                  />
+                ) : null}
+              </div>
+            )
+          }
+        />
+      )}
       {props.placement === "settings" && primaryCredential !== null ? (
         <CredentialDeleteConfirmation credential={primaryCredential} />
       ) : null}
       {props.placement === "settings" &&
       freeCoachShown &&
-      !(freeCoach.selected && freeCoachWaiting) ? (
+      !(freeCoachRowShown && freeCoachWaiting) ? (
         <SignInStatus
           placement="settings"
           provider={providerName(configuration?.active?.provider ?? "")}

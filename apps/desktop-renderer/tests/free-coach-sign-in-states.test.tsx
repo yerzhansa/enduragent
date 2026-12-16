@@ -668,7 +668,9 @@ describe("Sign in again from the Settings Free Coach row", () => {
 
   it("leaves the wait to the row and shows the result under it (B3-09)", async () => {
     const { answer, wizard } = await mountFreeCoachRow();
-    expect(panel("free-coach")).toBeNull();
+    const waits = document.querySelectorAll('[data-setup-panel="free-coach"]');
+    expect(waits).toHaveLength(1);
+    expect(waits[0]?.previousElementSibling).toHaveAttribute("data-provider", "enduragent-free");
     await answer(
       { status: "rate-limited" },
       { ...OTHER_DEVICE, lastFailure: { kind: "sign-in", reason: "rate-limited" } },
