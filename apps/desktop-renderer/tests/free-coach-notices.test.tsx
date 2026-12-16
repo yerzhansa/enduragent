@@ -10,7 +10,7 @@ import { useEnduragentStore } from "../src/state/store";
 import { USAGE_SURFACE_START } from "../src/state/usage-slice";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
 import { NoticePlace } from "../src/ui/coach-chat/NoticePlace";
-import type { UsageEventsView } from "../src/usage-events/types";
+import type { UsageEventRecorder, UsageEventsView } from "../src/usage-events/types";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 
@@ -55,7 +55,7 @@ const fakeBridge = (): FreeCoachBridge => ({
 
 let chat: ReturnType<typeof startChatOnScreen>;
 let bridge: FreeCoachBridge;
-let record: ReturnType<typeof vi.fn>;
+let record: ReturnType<typeof vi.fn<UsageEventRecorder["record"]>>;
 let stop: () => void;
 
 async function showNotice(values: Partial<ChatState>): Promise<void> {
@@ -88,7 +88,7 @@ beforeEach(() => {
   chat = startChatOnScreen();
   useEnduragentStore.setState({ usage: { view: USAGE_ON, busy: false } });
   bridge = fakeBridge();
-  record = vi.fn();
+  record = vi.fn<UsageEventRecorder["record"]>();
   stop = startFreeCoach(useEnduragentStore, bridge, { record });
 });
 
@@ -436,7 +436,7 @@ describe("Buy credits and Choose another AI in a notice (FR-050 to FR-053, US6.2
       row: "a model hold",
       values: { sending: held("model"), freeCoach: feed({ state: "connected", credits: 30 }) },
     },
-  ] as const)(
+  ] satisfies { row: string; values: Partial<ChatState> }[])(
     "Choose another AI in the $row notice asks for Or use your own AI (FR-053)",
     async ({ values }) => {
       const user = userEvent.setup();
