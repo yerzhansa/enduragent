@@ -44,6 +44,7 @@ import { ensureClaudeCliReady } from "./agent/claude-cli/probe.js";
 import type { GenerateOpts, GenerateResult, UsageFieldsSource } from "./llm-types.js";
 import { cacheTokenDetails, usageFieldsFromResult } from "./llm-types.js";
 import type { FinishedStepUsage, ModelStreamActivity } from "./sport.js";
+import { reportsProviderCost } from "./provider-cost.js";
 import { createStepUsageTally, type StepUsageTally } from "./step-usage-tally.js";
 import {
   createClaudeWorkingArea,
@@ -374,8 +375,9 @@ export class LLM {
         totalUsage,
         steps: steps.length,
         answeredByFallback: this.answeredByFallback(steps),
-        providerReportedCostUsd:
-          this.profile.provider === "openrouter" ? providerReportedCostFromSteps(steps) : undefined,
+        providerReportedCostUsd: reportsProviderCost(this.profile.provider)
+          ? providerReportedCostFromSteps(steps)
+          : undefined,
       };
     }
 
@@ -393,16 +395,16 @@ export class LLM {
       totalUsage: result.totalUsage,
       steps: result.steps.length,
       answeredByFallback: this.answeredByFallback(result.steps),
-      providerReportedCostUsd:
-        this.profile.provider === "openrouter"
-          ? providerReportedCostFromSteps(result.steps)
-          : undefined,
+      providerReportedCostUsd: reportsProviderCost(this.profile.provider)
+        ? providerReportedCostFromSteps(result.steps)
+        : undefined,
     };
   }
 
   private finishedStepUsage(step: FinishedAiSdkStep): FinishedStepUsage {
-    const providerReportedCostUsd =
-      this.profile.provider === "openrouter" ? providerReportedCostFromSteps([step]) : undefined;
+    const providerReportedCostUsd = reportsProviderCost(this.profile.provider)
+      ? providerReportedCostFromSteps([step])
+      : undefined;
     return {
       usage: step.usage,
       ...(providerReportedCostUsd === undefined ? {} : { providerReportedCostUsd }),

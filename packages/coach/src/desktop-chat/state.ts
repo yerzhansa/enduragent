@@ -1,4 +1,5 @@
 import {
+  FREE_COACH_PROVIDER,
   MAX_TIMELINE_PAGE_ENTRIES,
   type ChatQueueHold,
   type ChatState,
@@ -64,13 +65,17 @@ export function messagesOfReply(
 }
 
 export async function sendingState(
-  ports: Pick<DesktopChatPorts, "aiAccess" | "bundle">,
+  ports: Pick<DesktopChatPorts, "aiAccess" | "bundle" | "freeCoach">,
   hold: ChatQueueHold | undefined,
 ): Promise<SendingState> {
   const access = ports.aiAccess();
   if (!access.configured()) return { kind: "no-ai" };
   if (hold?.kind === "ai-failed" && hold.access === access.identity?.()?.access) {
     return { kind: "ai-refused", failure: hold.errorKind, provider: hold.provider };
+  }
+  const blocked = ports.freeCoach?.blockedHold() ?? null;
+  if (blocked !== null) {
+    return { kind: "ai-refused", failure: blocked, provider: FREE_COACH_PROVIDER };
   }
   const reading = await readSpendCap(ports.bundle().spendMeter);
   if (reading.kind === "unreadable" || reading.summary.capStatus !== "reached") {
@@ -185,6 +190,7 @@ export function createChatStateReader(
   return {
     readPart,
     reply: replies.running,
+    freeCoach: () => ports.freeCoach?.view(),
 
     async items(seq: number): Promise<TimelinePageItem[]> {
       const [saved] = await timeline.readEntriesInRange(seq, seq);
@@ -209,6 +215,7 @@ export function createChatStateReader(
         migration: MIGRATION[(await ports.migration()).status],
         reply: replies.running(),
         ...(await parts.day()),
+        ...(ports.freeCoach === undefined ? {} : { freeCoach: ports.freeCoach.view() }),
       };
       const bytes = Buffer.byteLength(JSON.stringify(state));
       if (bytes > STATE_LIMIT_BYTES) {

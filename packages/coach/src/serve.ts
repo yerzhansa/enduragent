@@ -87,7 +87,12 @@ export async function runCoachServe(
         new Promise<void>((resolve) => resolve(input.lifecycle.startInitialRefresh())),
       ]);
     };
-    const desktopChat = input.lifecycle.desktopChat?.({ invocations, recorded: fromDesktop });
+    const desktopChat = input.lifecycle.desktopChat?.({
+      invocations,
+      recorded: fromDesktop,
+      configureRuntime: (request) => input.lifecycle.operations.configureRuntime(request),
+      ...(recorder === undefined ? {} : { usage: recorder }),
+    });
     const rpc = dependencies.createRpcServer({
       engine: fromDesktop(input.lifecycle.engine),
       operations: fromDesktop(input.lifecycle.operations),
