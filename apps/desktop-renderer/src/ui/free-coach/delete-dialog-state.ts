@@ -69,8 +69,6 @@ function settle(answer: FreeCoachDeleteAnswer | null): void {
   useDeleteDialog.setState({ step: "failed", focus: "retry" });
 }
 
-// The erase phases reach the window only while the delete runs, so the dialog keeps
-// whether this attempt reached the Google step for the ↗ Try again (CL-013).
 export function beginDelete(store: typeof useEnduragentStore): void {
   const state = store.getState();
   const actions = state.freeCoachActions;
