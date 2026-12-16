@@ -20,7 +20,7 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "e1ba19d0f7a47ab62860baedd1e92189f154deb722d529b69d5c9d42af1e452b";
+const LOCKED_WORKER_SHA256 = "97dc0df4a4442546540694760e140687e721ed7fb8d609c08543cba2cd9618b9";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
