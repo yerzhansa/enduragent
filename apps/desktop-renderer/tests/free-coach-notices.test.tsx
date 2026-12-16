@@ -468,3 +468,38 @@ describe("Buy credits and Choose another AI in a notice (FR-050 to FR-053, US6.2
     expect(notice()).toHaveTextContent(USED_UP);
   });
 });
+
+describe("where focus lands after a press in a notice (B2-09, B4-06, B4-07)", () => {
+  const low = { sending: READY, freeCoach: feed({ state: "low", credits: 8 }) };
+
+  it("Buy credits moves focus to Choose another AI, and Dismiss back to Buy credits", async () => {
+    const user = userEvent.setup();
+    await showNotice(low);
+    await user.click(button("Buy credits"));
+    expect(document.activeElement).toBe(button("Choose another AI"));
+    await user.click(button("Dismiss"));
+    expect(document.activeElement).toBe(button("Buy credits"));
+  });
+
+  it("Sign in again moves focus to Cancel sign-in", async () => {
+    const user = userEvent.setup();
+    await showNotice({
+      waiting: WAITING,
+      sending: held("auth"),
+      freeCoach: feed({ state: "other-device", credits: 32 }),
+    });
+    await user.click(button("Sign in again"));
+    expect(document.activeElement).toBe(button("Cancel sign-in"));
+  });
+
+  it("never takes focus from where the athlete is typing", async () => {
+    await showNotice(low);
+    const composer = document.createElement("textarea");
+    document.body.append(composer);
+    composer.focus();
+    act(() => useEnduragentStore.getState().freeCoachActions?.buyCredits("low_credits_notice"));
+    expect(notice()).toHaveAttribute("data-chat-notice", "buy-credits");
+    expect(document.activeElement).toBe(composer);
+    composer.remove();
+  });
+});
