@@ -4,6 +4,7 @@ import {
   FREE_COACH_CATALOG_CHANNEL,
   FREE_COACH_DELETE_CHANNEL,
   FREE_COACH_OFFERED_CHANNEL,
+  FREE_COACH_REOPEN_CHANNEL,
   FREE_COACH_SIGN_IN_CHANNEL,
   FREE_COACH_SIGN_OUT_CHANNEL,
 } from "./channels.js";
@@ -27,6 +28,7 @@ export function installFreeCoachIpc(input: {
     [FREE_COACH_OFFERED_CHANNEL, () => flows.offered()],
     [FREE_COACH_SIGN_IN_CHANNEL, async () => minimized(await flows.signIn())],
     [FREE_COACH_CANCEL_CHANNEL, () => flows.cancel()],
+    [FREE_COACH_REOPEN_CHANNEL, () => flows.reopen()],
     [FREE_COACH_SIGN_OUT_CHANNEL, async () => minimized(await flows.signOut())],
     [FREE_COACH_DELETE_CHANNEL, async () => minimized(await flows.deleteAccount())],
     [FREE_COACH_CATALOG_CHANNEL, () => flows.readCatalog()],

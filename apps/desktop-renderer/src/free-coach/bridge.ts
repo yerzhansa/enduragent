@@ -16,6 +16,7 @@ export interface FreeCoachBridge {
   freeCoachOffered(): Promise<boolean>;
   freeCoachSignIn(): Promise<FreeCoachSignInAnswer>;
   freeCoachCancel(): Promise<boolean>;
+  readonly freeCoachReopen?: () => Promise<boolean>;
   freeCoachSignOut(): Promise<FreeCoachSignOutAnswer>;
   freeCoachDelete(): Promise<FreeCoachDeleteAnswer>;
   freeCoachReadCatalog(): Promise<boolean>;
@@ -38,6 +39,7 @@ export function connectFreeCoachBridge(source: Partial<FreeCoachBridge>): FreeCo
     freeCoachOffered: () => source.freeCoachOffered?.() ?? Promise.resolve(false),
     freeCoachSignIn: () => source.freeCoachSignIn?.() ?? missing(),
     freeCoachCancel: () => source.freeCoachCancel?.() ?? missing(),
+    freeCoachReopen: () => source.freeCoachReopen?.() ?? missing(),
     freeCoachSignOut: () => source.freeCoachSignOut?.() ?? missing(),
     freeCoachDelete: () => source.freeCoachDelete?.() ?? missing(),
     freeCoachReadCatalog: () => source.freeCoachReadCatalog?.() ?? missing(),
