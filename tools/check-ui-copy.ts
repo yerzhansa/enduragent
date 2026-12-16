@@ -12,6 +12,7 @@ export const DESKTOP_NAMESPACES: ReadonlySet<string> = new Set([
   "common",
   "desktop",
   "feedback",
+  "freeCoach",
   "language",
   "plan",
   "settings",
@@ -61,6 +62,7 @@ const USAGE_DISCLOSURE: AllowlistEntry = {
 };
 
 export const ALLOWLIST: Readonly<Record<string, AllowlistEntry>> = {
+  "freeCoach.privacySent": USAGE_DISCLOSURE,
   "settings.privacy.sent.checkIn": USAGE_DISCLOSURE,
   "settings.privacy.sent.lifeHappened": USAGE_DISCLOSURE,
   "settings.privacy.sent.replies": USAGE_DISCLOSURE,
