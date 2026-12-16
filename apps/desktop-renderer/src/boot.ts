@@ -59,6 +59,7 @@ import { subscribePlanLibraryRefresh } from "./plan/library-refresh";
 import { tapUsageEvents } from "./usage-events/rpc-tap";
 import { tapTelegramUsageEvents } from "./usage-events/telegram-tap";
 import { startUsageEvents } from "./usage-events/wiring";
+import { startFreeCoach } from "./free-coach/wiring";
 
 export type Disposer = () => void;
 
@@ -93,6 +94,7 @@ export function bootRenderer(): Disposer {
   void desktopUpdateController.start();
 
   const usageEvents = startUsageEvents(store, window.enduragentAuth);
+  const disposeFreeCoach = startFreeCoach(store, window.enduragentAuth, usageEvents.controller);
   const signInHealth = createIntervalsSignInHealth(
     tapUsageEvents(createDesktopCoachClientProvider(), usageEvents.controller),
     store,
@@ -386,6 +388,7 @@ export function bootRenderer(): Disposer {
     store.getState().bindTrainingExportActions(null);
     store.getState().bindOnboardingActions(null);
     usageEvents.dispose();
+    disposeFreeCoach();
     disposeFirstSyncStart();
     disposeHistoryRefresh();
     store.getState().bindConversationHistoryActions(null);

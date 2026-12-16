@@ -8,6 +8,11 @@ import type { SetupLane } from "../../onboarding/lanes";
 import type { ChatGptUiPhase, OnboardingErrorCode } from "../../onboarding/machine";
 import { PLATFORM_COPY, platformCredentialEncryptionUnavailable } from "../../platform-copy";
 import {
+  FREE_COACH_COPY,
+  FREE_COACH_STARTER_CREDITS_FALLBACK,
+  freeCoachCountCopy,
+} from "../free-coach/copy";
+import {
   IDLE_OPENROUTER_SIGN_IN,
   type OpenRouterSignInView,
 } from "../../onboarding/openrouter-sign-in";
@@ -123,7 +128,7 @@ export const SETUP_LANE_MENU_HINTS = {
   "openai-codex": msg("setup.ai.laneHint.openaiCodex"),
   openrouter: msg("setup.ai.laneHint.openrouter"),
   "api-key": msg("setup.ai.laneHint.apiKey", { providers: 9 }),
-  "free-coach": msg("freeCoach.laneHint"),
+  "free-coach": freeCoachCountCopy("laneHint", FREE_COACH_STARTER_CREDITS_FALLBACK),
 } as const satisfies Readonly<Record<SetupLane, Message>>;
 
 export const AI_ROW_UNSET = {
@@ -168,6 +173,19 @@ export const AI_ROW_TOOLTIP = {
     openrouter: "OpenRouter",
   }),
 } as const;
+
+export function aiRowTooltipCopy(freeCoachOffered: boolean): {
+  readonly label: Message;
+  readonly lead: Message;
+  readonly body: Message;
+} {
+  if (!freeCoachOffered) return AI_ROW_TOOLTIP;
+  return {
+    label: AI_ROW_TOOLTIP.label,
+    lead: FREE_COACH_COPY.aiTooltipLead,
+    body: FREE_COACH_COPY.aiTooltipBody,
+  };
+}
 
 export const CHATGPT_SIGN_IN_LABEL = msg("setup.chatgpt.signIn", { chatgpt: "ChatGPT" });
 
@@ -432,6 +450,7 @@ export function aiRowMessageCopy(
   ready: boolean,
   identity = wizard.claudeCliIdentity,
   openRouter: OpenRouterSignInView = IDLE_OPENROUTER_SIGN_IN,
+  freeCoachOffered = false,
 ): {
   readonly title: Message | "Claude Code" | "OpenRouter" | "Free Coach";
   readonly subtitle: Message;
@@ -439,7 +458,9 @@ export function aiRowMessageCopy(
   if (lane === null)
     return {
       title: msg("setup.ai.title"),
-      subtitle: msg("setup.ai.subtitle", { product: "Enduragent" }),
+      subtitle: freeCoachOffered
+        ? FREE_COACH_COPY.aiSubtitle
+        : msg("setup.ai.subtitle", { product: "Enduragent" }),
     };
   const title = setupLaneMessage(lane);
   if (!ready) {
