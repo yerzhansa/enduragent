@@ -10,6 +10,7 @@ import {
   type OpenRouterModelMetadataCache,
   type OpenRouterModelMetadataSnapshot,
 } from "./openrouter-model-metadata.js";
+import { servedByOpenRouter } from "./provider-cost.js";
 
 export type NativeMediaTransport = "ai-sdk" | "openai-codex" | "claude-cli" | "codex-agent";
 
@@ -109,7 +110,7 @@ export function resolveAttachmentCapabilities(input: {
   if (active.transport !== "ai-sdk") {
     return disabled(active, "transport_incompatible", "transport_blocked", nowMs);
   }
-  if (active.profile.provider === "openrouter") {
+  if (servedByOpenRouter(active.profile.provider)) {
     const metadata = input.openRouterMetadata;
     if (metadata === undefined || metadata.modelId !== active.profile.model) {
       return disabled(active, "unknown_model", "unknown", nowMs);
@@ -138,21 +139,20 @@ export function createAttachmentCapabilityResolver(
   return Object.freeze({
     async resolve(active: ActiveAttachmentModel, signal?: AbortSignal) {
       const now = options.now ?? Date.now;
-      const openRouterMetadata =
-        active.profile.provider === "openrouter"
-          ? await resolveOpenRouterModelMetadata({
-              modelId: active.profile.model,
-              cache: options.openRouterCache,
-              maxAgeMs: options.metadataMaxAgeMs,
-              now,
-              ...(active.apiKey === undefined ? {} : { apiKey: active.apiKey }),
-              ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-              ...(signal === undefined ? {} : { signal }),
-              ...(options.openRouterBaseUrl === undefined
-                ? {}
-                : { baseUrl: options.openRouterBaseUrl }),
-            })
-          : undefined;
+      const openRouterMetadata = servedByOpenRouter(active.profile.provider)
+        ? await resolveOpenRouterModelMetadata({
+            modelId: active.profile.model,
+            cache: options.openRouterCache,
+            maxAgeMs: options.metadataMaxAgeMs,
+            now,
+            ...(active.apiKey === undefined ? {} : { apiKey: active.apiKey }),
+            ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+            ...(signal === undefined ? {} : { signal }),
+            ...(options.openRouterBaseUrl === undefined
+              ? {}
+              : { baseUrl: options.openRouterBaseUrl }),
+          })
+        : undefined;
       return resolveAttachmentCapabilities({
         active,
         nowMs: now(),

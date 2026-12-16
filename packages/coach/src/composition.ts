@@ -31,10 +31,10 @@ import {
   engineConfigFromConfig,
   extractRetryAfterMs,
   isIntervalsCredentialRejected,
-  isKeylessProvider,
   loadStoredProfileSnapshot,
   makeChatClient,
   persistResolvedModelProfiles,
+  readsGenericLlmApiKey,
   resolveRuntimeConfig,
   resolveSecretRef,
   sessionConfigEnvironmentOwnership,
@@ -366,7 +366,7 @@ function llmCredentialManagedByEnvironment(
 ): boolean {
   return (
     nonemptyEnvironmentValue(environment, LLM_CREDENTIAL_ENVIRONMENT_KEYS[provider]) ||
-    (!isKeylessProvider(provider) && nonemptyEnvironmentValue(environment, "LLM_API_KEY"))
+    (readsGenericLlmApiKey(provider) && nonemptyEnvironmentValue(environment, "LLM_API_KEY"))
   );
 }
 

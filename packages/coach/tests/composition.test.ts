@@ -1116,6 +1116,7 @@ describe("local coach composition", () => {
       "config",
       "conversationSearch",
       "extractRetryAfterMs",
+      "freeCoach",
       "getAccessToken",
       "language",
       "logger",

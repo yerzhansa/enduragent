@@ -561,6 +561,7 @@
     },
     "error": {
       "freeCoachCredits": "Your free credits are used up. Open Enduragent on your computer to choose another AI.",
+      "freeCoachNotEnough": "There aren't enough free credits left for a reply. Open Enduragent on your computer to choose another AI.",
       "freeCoachOtherDevice": "Free Coach is signed in on another device. Open Enduragent on your computer to sign in again.",
       "intervalsCredentials": "{{service}} rejected the request — check your {{service}} connection or API key.",
       "intervalsTransient": "Couldn't reach {{service}} right now — try again shortly.",

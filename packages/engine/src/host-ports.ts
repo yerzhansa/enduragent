@@ -30,6 +30,7 @@ import type { SourceProvenance } from "./provenance.js";
 import type { ClaudeWorkingAreaPort } from "./agent/claude-cli/working-area.js";
 import type { PlanCreationChange } from "./agent/plan-creation-tool.js";
 import type { TurnBudget } from "./agent/turn-budget.js";
+import type { FreeCoachPort } from "./free-coach-port.js";
 
 export type EngineDataSource = "platform" | "store";
 
@@ -652,6 +653,7 @@ export interface EngineHostPorts {
   readonly workoutToolPolicy?: WorkoutToolPolicyPort;
   readonly planChangeInReply?: PlanChangeInReplyPort;
   readonly chatSender?: ChatSenderPort;
+  readonly freeCoach?: FreeCoachPort;
   readonly config: EngineConfig;
   readonly language: LanguageResolverPort;
   readonly memory: MemoryStorePort;

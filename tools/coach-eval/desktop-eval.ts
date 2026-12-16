@@ -134,7 +134,7 @@ async function desktopPorts(
         workoutPreparation: workoutCard(evalCase.pending?.(today), recorder),
         workoutToolPolicy: { modeFor: () => "review-card" },
         planChangeInReply: planChangeCard,
-      } satisfies Required<Omit<ChatEnginePorts, "chatSender">>),
+      } satisfies Required<Omit<ChatEnginePorts, "chatSender" | "freeCoach">>),
     },
   };
 }
