@@ -83,6 +83,7 @@ function openCredentialEditor(credential: DesktopCredentialId): void {
 export function CredentialDeleteButton(props: {
   readonly credential: DesktopCredentialId;
   readonly buttonRef?: RefObject<HTMLButtonElement | null>;
+  readonly disabled?: boolean;
 }): ReactElement | null {
   const { say } = usePhrasebook();
   const state = useEnduragentStore((store) => store.settings.credentials);
@@ -118,6 +119,7 @@ export function CredentialDeleteButton(props: {
       variant="destructive"
       size="sm"
       disabled={
+        props.disabled === true ||
         port === null ||
         state.status === "loading" ||
         setupLoading ||

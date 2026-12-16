@@ -40,6 +40,11 @@ import {
 } from "../../state/settings-slice";
 import { coachSetup, coachSignIn as signInInFlight } from "../../state/onboarding-slice";
 import { freeCoachOffered } from "../../state/free-coach-slice";
+import { freeCoachView } from "../../free-coach/view";
+import { FreeCoachChoice } from "../free-coach/FreeCoachChoice";
+import { FREE_COACH_COPY } from "../free-coach/copy";
+import { freeCoachSignInResult, SignInStatus } from "../free-coach/SignInStatus";
+import { useCoachProviderName } from "./CoachSetupTimeline";
 import { useEnduragentStore } from "../../state/store";
 import {
   AI_PANEL_ANNOUNCEMENTS,
@@ -80,6 +85,10 @@ export function AiRow(props: {
   const busy = wizard.busy;
   const credentialSettings = useEnduragentStore((state) => state.settings.credentials);
   const freeCoachShown = useEnduragentStore(freeCoachOffered);
+  const freeCoach = useEnduragentStore(freeCoachView);
+  const freeCoachResult = freeCoachShown ? freeCoachSignInResult(freeCoach) : null;
+  const freeCoachWaiting = freeCoachResult?.kind === "waiting";
+  const providerName = useCoachProviderName();
   const tooltip = aiRowTooltipCopy(freeCoachShown);
   const settingsMutating = useEnduragentStore((state) =>
     props.placement === "settings"
@@ -248,7 +257,7 @@ export function AiRow(props: {
           : panelLane === "api-key"
             ? "api-key"
             : null;
-  const lanes = offeredLanes(configuration, wizard, lane);
+  const lanes = offeredLanes(configuration, wizard, lane, freeCoachShown);
   const note = claudeCliNoteMessage(configuration, wizard, lane);
   const statusKnown = setupStatusKnown(surface);
   const identityMessage =
@@ -420,12 +429,16 @@ export function AiRow(props: {
         subtitle={
           replyChooses
             ? say(
-                replySignIn === null
+                replySignIn === null && !freeCoachWaiting
                   ? COACH_SETUP_COPY.aiChoiceBelow
-                  : COACH_SETUP_COPY.aiSigningInBelow(SIGN_IN_PROVIDER_NAMES[replySignIn.provider]),
+                  : COACH_SETUP_COPY.aiSigningInBelow(
+                      SIGN_IN_PROVIDER_NAMES[replySignIn?.provider ?? "free-coach"],
+                    ),
               )
             : coach && statusKnown && !ready
-              ? say(COACH_SETUP_COPY.aiSubtitle)
+              ? say(
+                  freeCoachWaiting ? FREE_COACH_COPY.signingInGoogle : COACH_SETUP_COPY.aiSubtitle,
+                )
               : say(copy.subtitle)
         }
         announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
@@ -460,7 +473,7 @@ export function AiRow(props: {
             <div className="flex flex-wrap items-center justify-end gap-2">
               <AiLaneMenu
                 triggerRef={triggerRef}
-                disabled={controlsDisabled}
+                disabled={controlsDisabled || freeCoachWaiting}
                 providerShown={hasDisplayedProvider}
                 lane={lane}
                 lanes={lanes}
@@ -471,7 +484,10 @@ export function AiRow(props: {
                 }}
               />
               {props.placement === "settings" && primaryCredential !== null ? (
-                <CredentialDeleteButton credential={primaryCredential} />
+                <CredentialDeleteButton
+                  credential={primaryCredential}
+                  disabled={freeCoachWaiting}
+                />
               ) : null}
             </div>
           )
@@ -479,6 +495,14 @@ export function AiRow(props: {
       />
       {props.placement === "settings" && primaryCredential !== null ? (
         <CredentialDeleteConfirmation credential={primaryCredential} />
+      ) : null}
+      {props.placement === "settings" &&
+      freeCoachShown &&
+      !(freeCoach.selected && freeCoachWaiting) ? (
+        <SignInStatus
+          placement="settings"
+          provider={providerName(configuration?.active?.provider ?? "")}
+        />
       ) : null}
       {panel === "chatgpt" ? (
         <SetupSubPanel name="chatgpt" placement={placement}>
@@ -541,7 +565,20 @@ export function AiRow(props: {
         <CoachAiPicker
           options={coachOptions}
           apiKeyOffered={lanes.includes("api-key")}
-          disabled={controlsDisabled}
+          freeCoach={
+            freeCoachShown ? (
+              freeCoachResult === null ? (
+                <FreeCoachChoice lead disabled={controlsDisabled} />
+              ) : (
+                <SignInStatus
+                  placement="picker"
+                  provider={providerName(configuration?.active?.provider ?? "")}
+                />
+              )
+            ) : null
+          }
+          freeCoachLeads={freeCoachResult === null}
+          disabled={controlsDisabled || freeCoachWaiting}
           onUse={useCoachAi}
           onApiKey={() => {
             focusCardTitle.current = true;

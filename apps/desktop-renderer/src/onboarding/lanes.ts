@@ -74,9 +74,10 @@ export function offeredLanes(
   configuration: OnboardingLlmConfiguration | null,
   _wizard: OnboardingState,
   _currentLane: SetupLane | null = null,
+  freeCoachOffered = false,
 ): readonly SetupLane[] {
   if (configuration === null) return [];
-  const lanes: SetupLane[] = [];
+  const lanes: SetupLane[] = freeCoachOffered ? ["free-coach"] : [];
   if (offersProvider(configuration, "claude-cli")) {
     lanes.push("claude-cli");
   }
