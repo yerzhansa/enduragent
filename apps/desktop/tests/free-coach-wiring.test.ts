@@ -23,6 +23,7 @@ afterEach(async () => {
 const ACCEPTANCE_GATE = {
   app: { isPackaged: false },
   hidden: true,
+  clientId: null,
   environment: {
     ENDURAGENT_ACCEPTANCE_CREDITS_ENDPOINT: "http://127.0.0.1:9",
     ENDURAGENT_ACCEPTANCE_GOOGLE_CLIENT_ID: "synthetic-client.apps.example.com",
@@ -117,7 +118,7 @@ describe("the Free Coach wiring", () => {
     expect(subject.daemon.events).toEqual([]);
   });
 
-  it("answers IPC once installed and sends main events only while the runtime is ready", async () => {
+  it("answers IPC once installed and holds a lost-key report until the runtime is ready", async () => {
     const subject = await wired();
     subject.install();
 
@@ -129,16 +130,22 @@ describe("the Free Coach wiring", () => {
     await expect.poll(() => subject.daemon.events).toEqual([{ kind: "key-lost" }]);
 
     subject.setLifecycle({ status: "recovering", generation: 1 });
-    subject.freeCoach.keyLost();
     await subject.credentials.applyExplicit({ llm: { provider: "openrouter", api_key: FREE_KEY } });
+    subject.freeCoach.keyLost();
     await new Promise((resolve) => setImmediate(resolve));
     expect(subject.daemon.events).toEqual([{ kind: "key-lost" }]);
+
+    subject.setLifecycle({ status: "ready", generation: 2 });
+    await expect
+      .poll(() => subject.daemon.events, { timeout: 2_000 })
+      .toEqual([{ kind: "key-lost" }, { kind: "key-lost" }]);
   });
 
   it("does not offer Free Coach in a packaged build with no client ID", async () => {
     const subject = await wired({
       app: { isPackaged: true },
       hidden: false,
+      clientId: null,
       environment: ACCEPTANCE_GATE.environment,
     });
     subject.install();

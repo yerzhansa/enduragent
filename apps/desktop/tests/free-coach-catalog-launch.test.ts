@@ -32,8 +32,8 @@ describe("the Free Coach catalog read at launch", () => {
       {
         kind: "catalog",
         model: MODEL_B,
-        creditsPerUsd: 100,
-        starterCredits: 50,
+        creditsPerUsd: 7,
+        starterCredits: 13,
         freeGrants: "open",
         creditsOrigin: null,
       },

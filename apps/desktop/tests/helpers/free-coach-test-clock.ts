@@ -2,6 +2,7 @@ import type { RuntimeRetryClock } from "../../src/main/free-coach/runtime-retry.
 
 export interface TestClock extends RuntimeRetryClock {
   readonly sleeps: number[];
+  sleep: RuntimeRetryClock["sleep"];
 }
 
 export function testClock(): TestClock {

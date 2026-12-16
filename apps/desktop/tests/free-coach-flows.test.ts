@@ -34,7 +34,7 @@ function ended(status: string, extra: Record<string, number> = {}): FreeCoachMai
 describe("Free Coach sign-in in the main process", () => {
   it("stores a granted key, applies Free Coach with its model, then reports the sign-in", async () => {
     const h = await freeCoachHarness();
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
 
     await expect(h.flows.signIn()).resolves.toEqual({ status: "granted" });
 
@@ -61,7 +61,7 @@ describe("Free Coach sign-in in the main process", () => {
     });
     expect(h.sent).toEqual([
       ...STARTED,
-      ended("granted", { remainingCredits: 50, creditsPerUsd: 100 }),
+      ended("granted", { remainingCredits: 44, creditsPerUsd: 7 }),
     ]);
     expect(h.usage).toEqual([
       { name: "provider_connected", properties: { provider: "enduragent-free" } },
@@ -76,7 +76,7 @@ describe("Free Coach sign-in in the main process", () => {
     await expect(h.flows.signIn()).resolves.toEqual({ status: "rotated" });
 
     expect(h.daemon.state.key).toBe(FREE_KEY);
-    expect(h.sent.at(-1)).toEqual(ended("rotated", { remainingCredits: 32, creditsPerUsd: 100 }));
+    expect(h.sent.at(-1)).toEqual(ended("rotated", { remainingCredits: 32, creditsPerUsd: 7 }));
     expect(h.usage).toEqual([
       { name: "provider_connected", properties: { provider: "enduragent-free" } },
     ]);
@@ -84,7 +84,7 @@ describe("Free Coach sign-in in the main process", () => {
 
   it("keeps the stored key while a reply runs, retries the apply, and reports only once it lands", async () => {
     const h = await freeCoachHarness();
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
     h.daemon.busyAnswers = 3;
     const keyWhenReported: string[] = [];
     h.onSend((event) => {
@@ -96,12 +96,12 @@ describe("Free Coach sign-in in the main process", () => {
     expect(keyWhenReported).toEqual([FREE_KEY]);
     expect(h.clock.sleeps).toEqual([250, 500]);
     expect((await h.slotState())?.state).toBe("configured");
-    expect(h.sent.at(-1)).toEqual(ended("granted", { remainingCredits: 50, creditsPerUsd: 100 }));
+    expect(h.sent.at(-1)).toEqual(ended("granted", { remainingCredits: 44, creditsPerUsd: 7 }));
   });
 
   it("ends as not finished and keeps the state from before when the key cannot be stored", async () => {
     const h = await freeCoachHarness({ failVaultWrite: true });
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
 
     await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
 
@@ -114,7 +114,7 @@ describe("Free Coach sign-in in the main process", () => {
 
   it("reports the sign-in first and repairs the vault's failed state in the background", async () => {
     const h = await freeCoachHarness();
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
     h.daemon.busyAnswers = 2;
     let configuresWhenReported = -1;
     h.onSend((event) => {
@@ -133,7 +133,7 @@ describe("Free Coach sign-in in the main process", () => {
 
   it("reports the sign-in while the first reply it lets through is still running", async () => {
     const h = await freeCoachHarness();
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
     h.daemon.busyAnswers = 1;
     let endTurn: () => void = () => undefined;
     h.daemon.holds.set(
@@ -145,7 +145,7 @@ describe("Free Coach sign-in in the main process", () => {
 
     await expect(h.flows.signIn()).resolves.toEqual({ status: "granted" });
 
-    expect(h.sent.at(-1)).toEqual(ended("granted", { remainingCredits: 50, creditsPerUsd: 100 }));
+    expect(h.sent.at(-1)).toEqual(ended("granted", { remainingCredits: 44, creditsPerUsd: 7 }));
     await vi.waitFor(() => expect(h.daemon.configures.length).toBe(3));
     expect(h.sent.filter((event) => event.kind === "sign-in-ended")).toHaveLength(1);
     endTurn();
@@ -154,7 +154,7 @@ describe("Free Coach sign-in in the main process", () => {
 
   it("does not retry a refusal other than a busy runtime and frees the guard at once", async () => {
     const h = await freeCoachHarness();
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
     h.daemon.refuseWith = "credential-required";
 
     await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
@@ -170,7 +170,7 @@ describe("Free Coach sign-in in the main process", () => {
 
   it("gives up at the limit while the runtime stays busy and keeps a slot no other lane replaced", async () => {
     const h = await freeCoachHarness();
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
     h.daemon.busy = true;
 
     await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
@@ -187,7 +187,7 @@ describe("Free Coach sign-in in the main process", () => {
   it("gives up at the limit and removes the new slot when another lane is selected", async () => {
     const h = await freeCoachHarness();
     await h.storeKey("openrouter", OPENROUTER_KEY);
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
     h.daemon.busy = true;
     h.onSend((event) => {
       if (event.kind === "sign-in-ended") h.daemon.busy = false;
@@ -240,7 +240,7 @@ describe("Free Coach sign-in in the main process", () => {
 
     expect(h.daemon.state).toMatchObject({ provider: "enduragent-free", key: FREE_KEY });
     expect(h.sent.at(-1)).toEqual(
-      ended("rotated", { remainingCredits: credits, creditsPerUsd: 100 }),
+      ended("rotated", { remainingCredits: credits, creditsPerUsd: 7 }),
     );
   });
 
@@ -256,7 +256,7 @@ describe("Free Coach sign-in in the main process", () => {
     expect(h.daemon.state).toMatchObject({ provider: "enduragent-free", key: FREE_KEY });
     expect((await h.slotState())?.state).toBe("configured");
     expect(h.sent.at(-1)).toEqual(
-      ended("rotated", { remainingCredits: FREE_COACH_SIGN_IN_LINE_CREDITS, creditsPerUsd: 100 }),
+      ended("rotated", { remainingCredits: FREE_COACH_SIGN_IN_LINE_CREDITS, creditsPerUsd: 7 }),
     );
   });
 
@@ -346,11 +346,11 @@ describe("Free Coach sign-in in the main process", () => {
   });
 
   it.each([
-    ["google_auth_failed", "failed"],
-    ["invalid_request", "failed"],
-    ["rate_limited", "rate-limited"],
-    ["unavailable", "unavailable"],
-  ] as const)("a %s answer stores no key and records no event", async (code, status) => {
+    ["a Google code the service does not accept", "google_auth_failed", "failed"],
+    ["a request the service cannot read", "invalid_request", "failed"],
+    ["a sign-in the service turns away for now", "rate_limited", "rate-limited"],
+    ["a service that cannot be reached", "unavailable", "unavailable"],
+  ] as const)("%s stores no key and records no event", async (_label, code, status) => {
     const h = await freeCoachHarness();
     await h.storeKey("enduragent-free", OLD_FREE_KEY);
     h.credits.grants.push(creditsError(code));
@@ -390,7 +390,7 @@ describe("Free Coach sign-in in the main process", () => {
   it("runs one Google step at a time, shared by sign-in and delete", async () => {
     const h = await freeCoachHarness();
     const returnFromBrowser = h.google.holdBrowser();
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
 
     const first = h.flows.signIn();
     await vi.waitFor(() => expect(h.sent).toEqual(STARTED.slice(0, 2)));
@@ -435,7 +435,7 @@ describe("Free Coach sign-in in the main process", () => {
 
   it("sends the fake OpenRouter on every Free Coach apply in acceptance mode", async () => {
     const h = await freeCoachHarness({ endpoints: ACCEPTANCE_ENDPOINTS });
-    h.credits.grants.push(granted("granted", 50), noCredits(MODEL_B));
+    h.credits.grants.push(granted("granted", 44), noCredits(MODEL_B));
     h.daemon.busyAnswers = 1;
 
     await h.flows.signIn();

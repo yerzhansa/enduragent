@@ -147,7 +147,7 @@ describe("deleting the Enduragent account from the main process", () => {
   it("is refused while a sign-in runs", async () => {
     const h = await freeCoachHarness();
     const returnFromBrowser = h.google.holdBrowser();
-    h.credits.grants.push(granted("granted", 50));
+    h.credits.grants.push(granted("granted", 44));
 
     const signingIn = h.flows.signIn();
     await expect(h.flows.deleteAccount()).resolves.toEqual({ status: "refused", reason: "busy" });
@@ -223,5 +223,29 @@ describe("deleting the Enduragent account from the main process", () => {
 
     await expect(deleting).resolves.toEqual({ status: "erased" });
     expect(h.credits.calls.map((call) => call.route)).toEqual(["erase"]);
+  });
+
+  it("does not report an erase as done while the slot could not be removed", async () => {
+    const h = await freeCoachHarness();
+    await h.storeKey("enduragent-free", FREE_KEY);
+    h.credits.erases.push(ERASED);
+    h.daemon.refuseWith = "ownership-unavailable";
+
+    await expect(h.flows.deleteAccount()).resolves.toEqual({ status: "failed" });
+
+    expect((await h.slotState())?.state).toBe("configured");
+    expect(h.sent.at(-1)).toEqual({ kind: "delete-ended", outcome: "failed" });
+    expect(h.usage).toEqual([]);
+  });
+
+  it("erases through Google when the stored key cannot be sent", async () => {
+    const h = await freeCoachHarness();
+    await h.storeKey("enduragent-free", FREE_KEY);
+    h.credits.erases.push({ ok: false, failure: { kind: "invalid-input" } }, ERASED);
+
+    await expect(h.flows.deleteAccount()).resolves.toEqual({ status: "erased" });
+
+    expect(h.credits.calls.map((call) => call.body)).toEqual([{ key: FREE_KEY }, GOOGLE_CODE]);
+    expect((await h.slotState())?.state).toBe("missing");
   });
 });

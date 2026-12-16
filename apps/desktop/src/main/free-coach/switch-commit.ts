@@ -12,7 +12,7 @@ export interface FreeCoachSwitchCommitDependencies {
   readonly vault: Pick<CredentialVault, "deleteCredential">;
   readonly runtime: () => FreeCoachRuntimePort | undefined;
   readonly readStoredSlots: () => Promise<readonly CredentialSlotStatus[]>;
-  readonly send: (event: FreeCoachMainEvent) => Promise<boolean>;
+  readonly send: (event: FreeCoachMainEvent) => Promise<unknown>;
   readonly clock: RuntimeRetryClock;
 }
 
@@ -28,6 +28,14 @@ export function createFreeCoachSwitchCommit(
   let queue: Promise<void> = Promise.resolve();
 
   const removeSlot = async (): Promise<void> => {
+    let stored: readonly CredentialSlotStatus[];
+    try {
+      stored = await dependencies.readStoredSlots();
+    } catch {
+      stored = [];
+    }
+    const slot = stored.find((status) => status.slot === FREE_COACH_PROVIDER);
+    if (slot !== undefined && slot.state === "missing") return;
     await retryRuntimeStep(
       deleteAttempt(() => dependencies.vault.deleteCredential(FREE_COACH_PROVIDER)),
       { clock: dependencies.clock, limitMs: RUNTIME_RETRY_LIMIT_MS },

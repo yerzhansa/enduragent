@@ -61,7 +61,7 @@ export interface FreeCoachFlowsDependencies {
   readonly readStoredKey: () => Promise<string | undefined>;
   readonly runtime: () => FreeCoachRuntimePort | undefined;
   readonly switchCommit: Pick<FreeCoachSwitchCommit, "launchRule">;
-  readonly send: (event: FreeCoachMainEvent) => Promise<boolean>;
+  readonly send: (event: FreeCoachMainEvent) => Promise<unknown>;
   readonly usage: { record(event: DesktopMainUsageEvent): void };
   readonly openBrowser: (url: string) => Promise<void>;
   readonly clock?: RuntimeRetryClock;
@@ -276,7 +276,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
   };
 
   const afterErased = async (): Promise<FreeCoachDeleteOutcome> => {
-    await removeSlot(null);
+    if (!slotGone(await removeSlot(null))) return "failed";
     usage.record({ name: "enduragent_account_erased" });
     return "erased";
   };
@@ -293,8 +293,11 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       report({ kind: "delete-phase", phase: "erase-with-key" });
       const erased = await credits.erase({ key }, lifetime.signal);
       if (erased.ok) return afterErased();
-      const moved = erased.failure.kind === "error" && erased.failure.code === "unauthorized";
-      if (!moved) return "failed";
+      const failure = erased.failure;
+      const unusable =
+        failure.kind === "invalid-input" ||
+        (failure.kind === "error" && failure.code === "unauthorized");
+      if (!unusable) return "failed";
     }
     report({ kind: "delete-phase", phase: "google-for-erase" });
     const signedIn = await googleStep(
@@ -357,7 +360,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       } finally {
         release(attempt);
       }
-      await send({ kind: "sign-in-ended", outcome: finished.outcome });
+      report({ kind: "sign-in-ended", outcome: finished.outcome });
       finished.after?.();
       return { status: finished.outcome.status };
     },
@@ -377,7 +380,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
         release(attempt);
       }
       if (!slotGone(removed)) return { status: "refused", reason: "not-finished" };
-      await send({ kind: "signed-out" });
+      report({ kind: "signed-out" });
       return { status: "signed-out" };
     },
     async deleteAccount() {
@@ -389,7 +392,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       } finally {
         release(attempt);
       }
-      await send({ kind: "delete-ended", outcome });
+      report({ kind: "delete-ended", outcome });
       return { status: outcome };
     },
     readCatalog,

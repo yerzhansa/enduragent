@@ -70,7 +70,7 @@ export function granted(
 ): Answer<FreeCoachGrantAnswer> {
   return {
     ok: true,
-    answer: { status, key: FREE_KEY, model, creditsPerUsd: 100, remainingCredits },
+    answer: { status, key: FREE_KEY, model, creditsPerUsd: 7, remainingCredits },
   };
 }
 
@@ -86,7 +86,7 @@ export const OFFLINE = { ok: false, failure: { kind: "unreachable" } } as const;
 export const ERASED: Answer<FreeCoachEraseAnswer> = { ok: true, answer: { status: "erased" } };
 export const CATALOG = (model = MODEL_B): Answer<FreeCoachCatalogAnswer> => ({
   ok: true,
-  answer: { model, creditsPerUsd: 100, starterCredits: 50, freeGrants: "open" },
+  answer: { model, creditsPerUsd: 7, starterCredits: 13, freeGrants: "open" },
 });
 
 export interface CreditsCall {
