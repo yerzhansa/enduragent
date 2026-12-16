@@ -1,5 +1,5 @@
 {
-  "syncCommit": "24dd158f",
+  "syncCommit": "ee383932",
   "fingerprints": {
     "apps/desktop/src/main/update-controller.ts :: const canCheck =": "d35b14ac61fd",
     "apps/desktop/src/main/update-controller.ts :: const isCurrent =": "2fab6590ccf5",
@@ -26,7 +26,7 @@
     "apps/desktop/src/main/quit-coordinator.ts :: forceQuit() {": "04f3c232ca37",
     "apps/desktop/src/main/update-version-floor.ts :: recordRunningVersion(version)": "f69c6b4dfbd6",
     "apps/desktop/src/main/update-ipc.ts :: export function installDesktopUpdateIpc(": "3d91a22d2b4a",
-    "apps/desktop/src/main/index.ts :: const shutdown =": "dd8dd834e1ce",
+    "apps/desktop/src/main/index.ts :: const shutdown =": "091913daa12b",
     "apps/desktop/src/main/index.ts :: const quitCoordinator =": "bd96428be2b7",
     "apps/desktop/src/main/index.ts :: \"before-quit\"": "b9bc2104d60b",
     "apps/desktop-renderer/src/update/controller.ts :: let phase: RendererUpdatePhase =": "e7583c617b64",
@@ -36,6 +36,6 @@
     "apps/desktop-renderer/src/state/adapters/update.ts :: export function createUpdateSettingsAdapter(": "48edc944e0e3",
     "apps/desktop-renderer/src/state/settings-slice.ts :: const EMPTY_UPDATE_SURFACE:": "19f9c2bcebf2",
     "apps/desktop-renderer/src/ui/sidebar/UpdateAvailableButton.tsx :: export function UpdateAvailableButton(": "741c20dff385",
-    "apps/desktop-renderer/src/ui/settings/ApplicationSection.tsx :: export function ApplicationSection(": "ba849b2aef38"
+    "apps/desktop-renderer/src/ui/settings/ApplicationSection.tsx :: export function ApplicationSection(": "b4cada409316"
   }
 }
