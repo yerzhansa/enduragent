@@ -32,6 +32,31 @@ export const colors: Record<string, string> = {
 const ENDED = "cancel, timeout, failure, 429 or 503";
 const ERASE_ENDED = "erase failed, sign-in canceled or failed";
 
+const CODE_WORDS: Readonly<Record<string, string>> = {
+  "403-limit": "key-limit 403",
+  "403-other": "other 403",
+};
+const said = (code: string): string => CODE_WORDS[code] ?? code;
+
+// Under the VIEW of FreeCoachChart.cfg, `from` and `to` stand for every state with the
+// same view, so only the fields in ChartView are exact there; `cause` can come from
+// another path. In a trace of a planted break, both are exact.
+const late = (from: Vars): boolean =>
+  (from.fc !== "Connected" && from.fc !== "Low") || from.ai !== "free";
+
+const refusal = (to: Vars): string =>
+  to.cause.code !== "none" ? said(to.cause.code) : to.fc === "OtherDevice" ? "401" : "402";
+
+const readResult = (to: Vars): string => {
+  if (to.cause.read !== "none" && to.cause.read !== "pending") return to.cause.read;
+  if (to.fc === "OutOfCredits") return "thin";
+  return to.fc === "OtherDevice" ? "refused" : "more or failed";
+};
+
+// A key read runs only after a 402 or a key-limit 403 (CreditCheck in FreeCoach.tla).
+const keyRead = (from: Vars, read: string): string =>
+  late(from) ? "late key read" : `402 or key-limit 403, key read ${read}`;
+
 export const step = (action: string, from: Vars, to: Vars): string | null => {
   switch (action) {
     case "AthleteStartsSignIn":
@@ -49,6 +74,7 @@ export const step = (action: string, from: Vars, to: Vars): string | null => {
       return "use your own AI";
     case "Granted":
     case "Rotated":
+      if (to.fc === "OutOfCredits") return "rotated at or below the FR-048 line";
       return to.fc === "Low" ? "rotated, low balance" : "granted or rotated, plenty of credits";
     case "NoCredits":
       return "noCredits";
@@ -56,9 +82,11 @@ export const step = (action: string, from: Vars, to: Vars): string | null => {
       if (to.fc === "OtherDevice") return "401 on a balance read";
       return to.fc === "Low" ? "balance read: low" : "balance read: no credits";
     case "TurnRefused":
-      return "401 on a turn";
+      return late(from) ? "late refused turn" : `${refusal(to)} on a turn`;
     case "KeyReadAnswers":
-      return "402 or key-limit 403, key read thin";
+      return keyRead(from, readResult(to));
+    case "KeyReadTimesOut":
+      return keyRead(from, "timed out");
     case "AthleteStartsSwitch":
       return "connect another lane";
     case "NewLaneConnects":
@@ -68,6 +96,7 @@ export const step = (action: string, from: Vars, to: Vars): string | null => {
     case "AthleteSignsOut":
       return "sign out";
     case "AthleteConfirmsDelete":
+      if (from.fc === "SigningIn") return "confirm delete during a sign-in";
       return from.fc === "SignedOut" ? "delete from Privacy, used before" : "confirm delete";
     case "EraseKeyRefused":
       return "401";

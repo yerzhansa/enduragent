@@ -15,7 +15,8 @@ EXTENDS Naturals
     account, at any time.
 
   TLC picks every answer of Google, the Credits service and OpenRouter from
-  the answers that the Credits service contract allows in that state.
+  the answers that the Credits service contract allows in that state, and a
+  few more that ../SKILL.md lists.
 
   The balance is a band, never a number:
   - "plenty": above the line where Chat shows the low-credits notice (FR-042).
@@ -45,7 +46,8 @@ AllRules == {
   "a-403-is-not-a-401", "a-refused-read-fails-the-reply",
   "read-the-key-first", "only-a-thin-read-runs-out",
   "turns-go-to-openrouter", "catalog-read-carries-no-chat",
-  "sign-in-times-out", "erase-times-out", "key-read-times-out" }
+  "sign-in-times-out", "erase-times-out", "key-read-times-out",
+  "a-thin-rotation-runs-out", "delete-waits-for-the-sign-in" }
 
 ASSUME Without \subseteq AllRules
 ASSUME Msgs \in Nat
@@ -81,7 +83,11 @@ vars == <<fc, back, key, ai, account, signIns, chat, marks, fired, offer, call, 
 
 Min2(n) == IF n > 2 THEN 2 ELSE n
 Lower(b) == CASE b = "plenty" -> "low" [] b = "low" -> "thin" [] OTHER -> "empty"
-BandState(b) == CASE b = "plenty" -> "Connected" [] b = "empty" -> "OutOfCredits" [] OTHER -> "Low"
+(* Where a rotated answer goes: at or below the FR-048 line is out of credits (CL-005). *)
+RotatedState(b) ==
+  CASE b = "plenty" -> "Connected"
+    [] b = "low" \/ (b = "thin" /\ ~On("a-thin-rotation-runs-out")) -> "Low"
+    [] OTHER -> "OutOfCredits"
 
 HasKey == key # "none"
 Here == [state |-> fc, hadKey |-> HasKey]
@@ -199,15 +205,18 @@ AthleteSignsOut ==
   /\ UNCHANGED <<back, account, signIns, fired, offer>>
 
 (* Delete Enduragent account, confirmed. From Settings › Privacy when signed out,
-   which shows it only when this computer used Free Coach before (FR-067). *)
+   which shows it only when this computer used Free Coach before (FR-067).
+   Settings and Privacy stay open during a sign-in, so the athlete can reach the
+   button then; Desktop disables it while a sign-in runs (CL-007). *)
 AthleteConfirmsDelete ==
   /\ \/ fc \in Steady
      \/ fc = "SignedOut" /\ account.grant # "none"
-  /\ signIns = 0
+     \/ fc = "SigningIn" /\ ~HasKey /\ account.grant # "none"
+  /\ On("delete-waits-for-the-sign-in") => signIns = 0
   /\ back' = Here
   /\ IF HasKey
-     THEN fc' = "EraseWithKey" /\ signIns' = 0 /\ call' = "erase"
-     ELSE fc' = "GoogleForErase" /\ signIns' = 1 /\ call' = "none"
+     THEN fc' = "EraseWithKey" /\ signIns' = signIns /\ call' = "erase"
+     ELSE fc' = "GoogleForErase" /\ signIns' = signIns + 1 /\ call' = "none"
   /\ cause' = Quiet
   /\ UNCHANGED <<key, ai, account, chat, marks, fired, offer>>
 
@@ -244,9 +253,11 @@ Granted ==
   /\ Connects("Connected", {}, NewGrant)
   /\ signIns' = 0 /\ call' = "grant" /\ cause' = NoCause
 
+(* The Credits service contract answers noCredits when no whole credit is left.
+   The model also lets it answer rotated then, which is more than it does. *)
 Rotated ==
-  /\ fc = "SigningIn" /\ account.grant = "active" /\ account.band # "empty"
-  /\ Connects(BandState(account.band),
+  /\ fc = "SigningIn" /\ account.grant = "active"
+  /\ Connects(RotatedState(account.band),
               IF On("rotation-keeps-the-markers") THEN marks ELSE {}, fired)
   /\ signIns' = 0 /\ call' = "grant" /\ cause' = NoCause
   /\ UNCHANGED account
@@ -350,8 +361,9 @@ EraseTimesOut ==
 
 (* ---- a second computer ---- *)
 
+(* Also with no whole credit left, which is more than the Credits service does. *)
 SecondComputerTakesTheKey ==
-  /\ account.grant = "active" /\ account.band # "empty" /\ key = "current"
+  /\ account.grant = "active" /\ key = "current"
   /\ key' = "stale"
   /\ call' = "none" /\ cause' = Quiet
   /\ UNCHANGED <<fc, back, ai, account, signIns, chat, marks, fired, offer>>
@@ -381,12 +393,12 @@ SendTurn ==
   /\ cause' = Quiet
   /\ UNCHANGED <<fc, back, key, ai, account, signIns, marks, fired, offer>>
 
-(* What OpenRouter can answer to a Free Coach turn (Credits service contract). *)
+(* What OpenRouter can answer to a Free Coach turn. A key-limit 403 can come
+   wherever a 402 can. *)
 TurnCodes ==
   IF key # "current" THEN {"401"}
-  ELSE CASE account.band = "empty" -> {"402", "403-limit", "403-other", "404"}
-         [] account.band = "thin" -> {"ok", "402", "403-limit", "403-other", "404"}
-         [] OTHER -> {"ok", "402", "403-other", "404"}
+  ELSE IF account.band = "empty" THEN {"402", "403-limit", "403-other", "404"}
+  ELSE {"ok", "402", "403-limit", "403-other", "404"}
 
 ReplyArrives ==
   /\ chat.sending = 1 /\ "ok" \in TurnCodes
@@ -539,6 +551,7 @@ Consistent ==
   /\ fc \in Steady => ai = "free"
   /\ fc \in {"SignedOut", "Paused"} => ai # "free"
   /\ (signIns > 0) = (fc \in {"SigningIn", "GoogleForErase"})
+  /\ fc = "OutOfCredits" /\ HasKey => account.band \in {"thin", "empty"}   \* why CL-004 holds
   /\ chat.left + chat.waiting + chat.sending <= Msgs
 
 (* ---- the rules of spec 005, C-010 ---- *)
@@ -557,7 +570,7 @@ EachEventOncePerGrant == \A e \in Events : fired[e] <= 1
 (* 4. The shared free-model offer never shows while Free Coach is the AI. *)
 NoOfferForFreeCoach == offer => ai # "free"
 
-(* 5. At most one sign-in runs at a time. *)
+(* 5. At most one sign-in runs at a time, counting the Google step of a delete. *)
 OneSignInAtATime == signIns <= 1
 
 (* 6. A failed or canceled switch keeps Free Coach, with the key it had. *)
@@ -578,6 +591,10 @@ OutOfCreditsNeedsAThinRead ==
 
 (* 9. No chat message goes to the Credits service. *)
 NoChatToCredits == call # "chat"
+
+(* CL-005: a sign-in never ends in Connected or Low at or below the FR-048 line. *)
+NoWorkingAtTheLineAfterSignIn ==
+  [][fc = "SigningIn" /\ fc' \in Working => account'.band \in {"plenty", "low"}]_vars
 
 (* ---- what must happen in the end ---- *)
 

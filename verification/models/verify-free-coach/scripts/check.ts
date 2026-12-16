@@ -19,6 +19,7 @@ const MODEL = "FreeCoach";
 const TLC_VERSION = "1.7.4";
 const TLC_URL = `https://github.com/tlaplus/tlaplus/releases/download/v${TLC_VERSION}/tla2tools.jar`;
 const TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
+const TLC_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** For each design rule that is taken out: the property that must break. */
 const FAULTS: readonly (readonly [ruleOff: string, caughtBy: string])[] = [
@@ -33,6 +34,7 @@ const FAULTS: readonly (readonly [ruleOff: string, caughtBy: string])[] = [
   ["no-free-route-for-free-coach", "NoOfferForFreeCoach"],
   ["connect-hides-the-offer", "NoOfferForFreeCoach"],
   ["one-sign-in", "OneSignInAtATime"],
+  ["delete-waits-for-the-sign-in", "OneSignInAtATime"],
   ["clear-the-key-last", "FailedSwitchKeepsFreeCoach"],
   ["a-stopped-switch-goes-back", "FailedSwitchKeepsFreeCoach"],
   ["a-403-is-not-a-401", "No403MeansAnotherDevice"],
@@ -41,6 +43,7 @@ const FAULTS: readonly (readonly [ruleOff: string, caughtBy: string])[] = [
   ["only-a-thin-read-runs-out", "OutOfCreditsNeedsAThinRead"],
   ["turns-go-to-openrouter", "NoChatToCredits"],
   ["catalog-read-carries-no-chat", "NoChatToCredits"],
+  ["a-thin-rotation-runs-out", "NoWorkingAtTheLineAfterSignIn"],
   ["key-read-times-out", "WaitingGoes"],
   ["sign-in-times-out", "FlowsEnd"],
   ["erase-times-out", "FlowsEnd"],
@@ -66,8 +69,11 @@ function parseOptions(argv: readonly string[]): {
   let trace = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === "--only") only = argv[++index];
-    else if (argument === "--trace") trace = true;
+    if (argument === "--only") {
+      only = argv[++index];
+      if (only === undefined || only.startsWith("--"))
+        throw new Error("--only needs a name: design, faults, a rule or a property");
+    } else if (argument === "--trace") trace = true;
     else
       throw new Error(
         `unknown argument ${argument}; use --only design|faults|<rule>|<property>, or --trace`,
@@ -76,21 +82,28 @@ function parseOptions(argv: readonly string[]): {
   return { only, trace };
 }
 
+function checkTlc(bytes: Buffer, source: string): void {
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  if (digest !== TLC_SHA256)
+    throw new Error(`${source} is not TLC ${TLC_VERSION} (sha256 ${digest})`);
+}
+
 async function tlaTools(): Promise<string> {
   const configured = process.env.TLA2TOOLS;
   const jar =
     configured ?? join(homedir(), ".cache", "enduragent-verify", `tla2tools-${TLC_VERSION}.jar`);
-  if (!existsSync(jar)) {
-    if (configured !== undefined)
-      throw new Error(`TLA2TOOLS points at ${jar}, which does not exist`);
-    mkdirSync(dirname(jar), { recursive: true });
-    const response = await fetch(TLC_URL);
-    if (!response.ok)
-      throw new Error(`downloading TLC ${TLC_VERSION} failed: HTTP ${response.status}`);
-    writeFileSync(jar, Buffer.from(await response.arrayBuffer()));
+  if (existsSync(jar)) {
+    checkTlc(readFileSync(jar), jar);
+    return jar;
   }
-  const digest = createHash("sha256").update(readFileSync(jar)).digest("hex");
-  if (digest !== TLC_SHA256) throw new Error(`${jar} is not TLC ${TLC_VERSION} (sha256 ${digest})`);
+  if (configured !== undefined) throw new Error(`TLA2TOOLS points at ${jar}, which does not exist`);
+  const response = await fetch(TLC_URL);
+  if (!response.ok)
+    throw new Error(`downloading TLC ${TLC_VERSION} failed: HTTP ${response.status}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  checkTlc(bytes, TLC_URL); // a bad download never reaches the cache
+  mkdirSync(dirname(jar), { recursive: true });
+  writeFileSync(jar, bytes);
   return jar;
 }
 
@@ -151,8 +164,10 @@ function runTlc(java: string, jar: string, dir: string, config: string, caughtBy
       `${MODEL}.cfg`,
       `${MODEL}.tla`,
     ],
-    { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: TLC_TIMEOUT_MS },
   );
+  if (result.error !== undefined)
+    throw new Error(`TLC did not run in ${dir}: ${result.error.message}`);
   const output = `${result.stdout}${result.stderr}`;
   const counts = [...output.matchAll(/([\d,]+) states generated.*?, ([\d,]+) distinct/g)].at(-1);
   const broken = brokenRule(output, caughtBy);
@@ -179,18 +194,15 @@ function traceOf(output: string): string {
   return start < 0 ? output : output.slice(start, end < 0 ? undefined : end).trim();
 }
 
-async function main(): Promise<void> {
-  const { only, trace } = parseOptions(process.argv.slice(2));
-  const java = javaBinary();
-  const jar = await tlaTools();
-  const workDir = mkdtempSync(join(tmpdir(), "free-coach-"));
-  const design = only === undefined || only === "design";
-  const faults = FAULTS.filter(
-    ([ruleOff, caughtBy]) =>
-      only === undefined || only === "faults" || only === ruleOff || only === caughtBy,
-  );
-  if (!design && faults.length === 0) throw new Error(`nothing is named ${only}`);
-  const started = Date.now();
+/** Runs the design and the planted breaks in workDir; returns how many results were not the expected one. */
+function runAll(
+  java: string,
+  jar: string,
+  workDir: string,
+  design: boolean,
+  faults: typeof FAULTS,
+  trace: boolean,
+): number {
   let mismatches = 0;
   if (design) {
     const run = runTlc(java, jar, join(workDir, "design"), designConfig(), "a liveness property");
@@ -218,7 +230,27 @@ async function main(): Promise<void> {
     );
     if (trace) process.stdout.write(`${traceOf(run.output)}\n\n`);
   }
-  rmSync(workDir, { recursive: true, force: true });
+  return mismatches;
+}
+
+async function main(): Promise<void> {
+  const { only, trace } = parseOptions(process.argv.slice(2));
+  const java = javaBinary();
+  const jar = await tlaTools();
+  const design = only === undefined || only === "design";
+  const faults = FAULTS.filter(
+    ([ruleOff, caughtBy]) =>
+      only === undefined || only === "faults" || only === ruleOff || only === caughtBy,
+  );
+  if (!design && faults.length === 0) throw new Error(`nothing is named ${only}`);
+  const started = Date.now();
+  const workDir = mkdtempSync(join(tmpdir(), "free-coach-"));
+  let mismatches: number;
+  try {
+    mismatches = runAll(java, jar, workDir, design, faults, trace);
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
   process.stdout.write(
     mismatches === 0
       ? `\nTLC ${TLC_VERSION}: every result is the expected one, after ${Math.round((Date.now() - started) / 1000)} s.\n`
