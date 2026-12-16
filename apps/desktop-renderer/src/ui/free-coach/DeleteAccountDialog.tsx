@@ -40,11 +40,16 @@ function DeleteTitle(props: { readonly id: string }): ReactElement {
   );
 }
 
+function editing(element: Element | null): boolean {
+  if (!(element instanceof HTMLElement)) return false;
+  return element.matches("input, textarea, select") || element.isContentEditable;
+}
+
 function useEscapeToClose(active: boolean): void {
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || editing(document.activeElement)) return;
       event.preventDefault();
       closeDeleteDialog();
     };
