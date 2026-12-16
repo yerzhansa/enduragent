@@ -47,7 +47,8 @@ AllRules == {
   "read-the-key-first", "only-a-thin-read-runs-out",
   "turns-go-to-openrouter", "catalog-read-carries-no-chat",
   "sign-in-times-out", "erase-times-out", "key-read-times-out",
-  "a-thin-rotation-runs-out", "delete-waits-for-the-sign-in" }
+  "a-thin-rotation-runs-out", "delete-waits-for-the-sign-in",
+  "a-balance-read-keeps-out-of-credits", "no-credits-keeps-the-working-lane" }
 
 ASSUME Without \subseteq AllRules
 ASSUME Msgs \in Nat
@@ -62,7 +63,7 @@ Steady == {"Connected", "Low", "OutOfCredits", "OtherDevice"}   \* Free Coach is
 Deleting == {"EraseWithKey", "GoogleForErase", "EraseWithCode"}
 Bands == {"plenty", "low", "thin", "empty"}
 Events == {"low", "exhausted"}   \* free_credits_low, free_credits_exhausted
-Codes == {"none", "401", "402", "403-limit", "403-other", "404"}
+Codes == {"none", "401", "402", "403-limit", "403-other", "404", "rotated", "noCredits"}
 Reads == {"none", "pending", "thin", "more", "failed", "refused"}
 
 VARIABLES
@@ -77,7 +78,7 @@ VARIABLES
   fired,    \* how many times each event fired for the current grant
   offer,    \* the shared free-model offer shows
   call,     \* what this step sent to the Credits service
-  cause     \* the OpenRouter answer this step handled; read = "pending" while a key read runs
+  cause     \* the OpenRouter or Credits service answer this step handled; read = "pending" while a key read runs
 
 vars == <<fc, back, key, ai, account, signIns, chat, marks, fired, offer, call, cause>>
 
@@ -137,7 +138,7 @@ AthleteWrites ==
 AthleteStartsSignIn ==
   /\ fc \in {"SignedOut", "Paused", "OutOfCredits", "OtherDevice"}
   /\ signIns = 0
-  /\ fc' = "SigningIn" /\ back' = Here /\ signIns' = 1
+  /\ fc' = "SigningIn" /\ back' = Here /\ signIns' = signIns + 1
   /\ call' = "none" /\ cause' = Quiet
   /\ UNCHANGED <<key, ai, account, chat, marks, fired, offer>>
 
@@ -211,7 +212,7 @@ AthleteSignsOut ==
 AthleteConfirmsDelete ==
   /\ \/ fc \in Steady
      \/ fc = "SignedOut" /\ account.grant # "none"
-     \/ fc = "SigningIn" /\ ~HasKey /\ account.grant # "none"
+     \/ fc = "SigningIn" /\ account.grant # "none"
   /\ On("delete-waits-for-the-sign-in") => signIns = 0
   /\ back' = Here
   /\ IF HasKey
@@ -259,20 +260,25 @@ Rotated ==
   /\ fc = "SigningIn" /\ account.grant = "active"
   /\ Connects(RotatedState(account.band),
               IF On("rotation-keeps-the-markers") THEN marks ELSE {}, fired)
-  /\ signIns' = 0 /\ call' = "grant" /\ cause' = NoCause
+  /\ signIns' = 0 /\ call' = "grant" /\ cause' = [code |-> "rotated", read |-> "none"]
   /\ UNCHANGED account
 
-(* No key, and Free Coach stays the AI (D-018). *)
+(* No key. While another AI is selected, it stays selected and the sign-in goes
+   back to Before, with no event (CL-009). Otherwise Free Coach becomes or stays
+   the AI, out of credits (D-018). *)
 NoCredits ==
   /\ fc = "SigningIn"
   /\ \/ account.grant = "erased"
      \/ account.grant = "active" /\ account.band = "empty"
-  /\ fc' = "OutOfCredits" /\ key' = "none" /\ ai' = "free" /\ back' = Home
-  /\ offer' = IF On("connect-hides-the-offer") THEN FALSE ELSE offer
-  /\ chat' = Aborted
-  /\ Fire("exhausted", marks, fired)
-  /\ signIns' = 0 /\ call' = "grant" /\ cause' = NoCause
+  /\ back' = Home /\ signIns' = 0 /\ call' = "grant"
+  /\ cause' = [code |-> "noCredits", read |-> "none"]
   /\ UNCHANGED account
+  /\ IF ai = "other" /\ On("no-credits-keeps-the-working-lane")
+     THEN fc' = back.state /\ UNCHANGED <<key, ai, chat, marks, fired, offer>>
+     ELSE /\ fc' = "OutOfCredits" /\ key' = "none" /\ ai' = "free"
+          /\ offer' = IF On("connect-hides-the-offer") THEN FALSE ELSE offer
+          /\ chat' = Aborted
+          /\ Fire("exhausted", marks, fired)
 
 (* New free grants are paused; only an account with no grant gets this. *)
 GrantsPaused ==
@@ -292,8 +298,7 @@ SignInFails ==
 (* The Credits service granted or rotated, but its answer never came back. *)
 SignInAnswerLost ==
   /\ fc = "SigningIn"
-  /\ \/ account.grant = "none"
-     \/ account.grant = "active" /\ account.band # "empty"
+  /\ account.grant \in {"none", "active"}
   /\ account' = IF account.grant = "none"
                 THEN [grant |-> "active", band |-> "plenty"] ELSE account
   /\ fired' = IF account.grant = "none" THEN NewGrant ELSE fired
@@ -338,7 +343,7 @@ EraseAnswerLost ==
 (* 401: the stored key is not the account's current key (FR-064). *)
 EraseKeyRefused ==
   /\ fc = "EraseWithKey" /\ key = "stale"
-  /\ fc' = "GoogleForErase" /\ signIns' = 1
+  /\ fc' = "GoogleForErase" /\ signIns' = signIns + 1
   /\ call' = "none" /\ cause' = Quiet
   /\ UNCHANGED <<back, key, ai, account, chat, marks, fired, offer>>
 
@@ -482,7 +487,8 @@ BalanceRead ==
      THEN fc' = "OtherDevice" /\ NoFire /\ cause' = [code |-> "401", read |-> "none"]
      ELSE LET b == account.band
               to == IF b = "empty" THEN "OutOfCredits"
-                    ELSE IF fc = "OutOfCredits" \/ b = "plenty" THEN fc
+                    ELSE IF (fc = "OutOfCredits" /\ On("a-balance-read-keeps-out-of-credits"))
+                            \/ b = "plenty" THEN fc
                     ELSE "Low"
           IN /\ fc' = to
              /\ cause' = IF to = fc THEN Quiet ELSE NoCause
@@ -587,14 +593,29 @@ No403MeansAnotherDevice ==
 OutOfCreditsNeedsAThinRead ==
   [][fc' = "OutOfCredits" /\ fc # "OutOfCredits"
        /\ cause'.code \in {"402", "403-limit", "403-other"}
-       => cause'.read = "thin"]_vars
+       => cause'.read = "thin" /\ account'.band \in {"thin", "empty"}]_vars
 
 (* 9. No chat message goes to the Credits service. *)
 NoChatToCredits == call # "chat"
 
-(* CL-005: a sign-in never ends in Connected or Low at or below the FR-048 line. *)
+(* CL-005: a sign-in that ends with a current key, or with a rotated answer, at or
+   below the FR-048 line is out of credits with that key. *)
 NoWorkingAtTheLineAfterSignIn ==
-  [][fc = "SigningIn" /\ fc' \in Working => account'.band \in {"plenty", "low"}]_vars
+  [][fc = "SigningIn" /\ fc' # "SigningIn" /\ account'.band \in {"thin", "empty"}
+       /\ (key' = "current" \/ cause'.code = "rotated")
+       => fc' = "OutOfCredits" /\ key' = "current"]_vars
+
+(* CL-004: out of credits never goes back to Connected or Low by itself. *)
+OutOfCreditsStaysOut == [][fc = "OutOfCredits" => fc' \notin Working]_vars
+
+(* D-018 and CL-009: a noCredits answer stores no key. Another AI that is selected
+   stays selected, and the sign-in goes back to Before; otherwise Free Coach is the
+   AI, out of credits. *)
+NoCreditsKeepsAWorkingLane ==
+  [][fc = "SigningIn" /\ cause'.code = "noCredits" =>
+       /\ key' = "none"
+       /\ IF ai = "other" THEN fc' = back.state /\ ai' = "other"
+          ELSE fc' = "OutOfCredits" /\ ai' = "free"]_vars
 
 (* ---- what must happen in the end ---- *)
 
@@ -615,9 +636,13 @@ FlowsEnd == (fc \in {"SigningIn"} \cup Deleting) ~> (fc \notin {"SigningIn"} \cu
 (* FreeCoachChart.cfg draws the statechart with this VIEW. TLC explores one state
    for each value, so that config checks no rule. The value keeps what decides
    which Free Coach step can come next; with Msgs = 3 the drawing has the same
-   Free Coach steps as the full model (see ../SKILL.md). *)
+   Free Coach steps as the full model (see ../SKILL.md). Which other AI is
+   selected matters only in a sign-in and the states it starts from (CL-009),
+   and a waiting message matters only when no other AI is selected. *)
 ChartView ==
-  <<fc, back.state, key, ai = "free", account.band, account.grant = "none",
-    chat.waiting > 0, chat.sending, cause.read = "pending">>
+  <<fc, back.state, key,
+    IF ai = "free" \/ fc \in {"SignedOut", "Paused", "SigningIn"} THEN ai ELSE "none",
+    account.band, account.grant = "none",
+    chat.waiting > 0 /\ ai # "other", chat.sending, cause.read = "pending">>
 
 =============================================================================

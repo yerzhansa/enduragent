@@ -44,6 +44,8 @@ const FAULTS: readonly (readonly [ruleOff: string, caughtBy: string])[] = [
   ["turns-go-to-openrouter", "NoChatToCredits"],
   ["catalog-read-carries-no-chat", "NoChatToCredits"],
   ["a-thin-rotation-runs-out", "NoWorkingAtTheLineAfterSignIn"],
+  ["a-balance-read-keeps-out-of-credits", "OutOfCreditsStaysOut"],
+  ["no-credits-keeps-the-working-lane", "NoCreditsKeepsAWorkingLane"],
   ["key-read-times-out", "WaitingGoes"],
   ["sign-in-times-out", "FlowsEnd"],
   ["erase-times-out", "FlowsEnd"],

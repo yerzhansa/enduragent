@@ -32,11 +32,14 @@ export const colors: Record<string, string> = {
 const ENDED = "cancel, timeout, failure, 429 or 503";
 const ERASE_ENDED = "erase failed, sign-in canceled or failed";
 
-const CODE_WORDS: Readonly<Record<string, string>> = {
+// The OpenRouter answers to a turn; `cause` also carries the Credits service answers.
+const TURN_CODES: Readonly<Record<string, string>> = {
+  "401": "401",
+  "402": "402",
   "403-limit": "key-limit 403",
   "403-other": "other 403",
+  "404": "404",
 };
-const said = (code: string): string => CODE_WORDS[code] ?? code;
 
 // Under the VIEW of FreeCoachChart.cfg, `from` and `to` stand for every state with the
 // same view, so only the fields in ChartView are exact there; `cause` can come from
@@ -45,7 +48,7 @@ const late = (from: Vars): boolean =>
   (from.fc !== "Connected" && from.fc !== "Low") || from.ai !== "free";
 
 const refusal = (to: Vars): string =>
-  to.cause.code !== "none" ? said(to.cause.code) : to.fc === "OtherDevice" ? "401" : "402";
+  TURN_CODES[to.cause.code] ?? (to.fc === "OtherDevice" ? "401" : "402");
 
 const readResult = (to: Vars): string => {
   if (to.cause.read !== "none" && to.cause.read !== "pending") return to.cause.read;
@@ -77,7 +80,7 @@ export const step = (action: string, from: Vars, to: Vars): string | null => {
       if (to.fc === "OutOfCredits") return "rotated at or below the FR-048 line";
       return to.fc === "Low" ? "rotated, low balance" : "granted or rotated, plenty of credits";
     case "NoCredits":
-      return "noCredits";
+      return to.fc === "OutOfCredits" ? "noCredits" : "noCredits while another AI works";
     case "BalanceRead":
       if (to.fc === "OtherDevice") return "401 on a balance read";
       return to.fc === "Low" ? "balance read: low" : "balance read: no credits";

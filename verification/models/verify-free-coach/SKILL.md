@@ -5,7 +5,7 @@ description: Formally verify the design of Free Coach on Desktop (spec 005) with
 
 # Verify Free Coach (formal verification)
 
-One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", with its clarifications CL-001 to CL-008, before the product code exists (C-010, C-011). The whole run takes about 20 seconds.
+One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", with its clarifications CL-001 to CL-009, before the product code exists (C-010, C-011). The whole run takes about 20 seconds.
 
 ## Run
 
@@ -29,19 +29,24 @@ Exit code `0`: the design holds with every rule on, and each planted break was c
 
 `model/FreeCoach.tla` has three sides:
 
-- **This computer:** the Free Coach state of the spec diagram, its key (none, current, or stale after a rotation or an erase elsewhere), the selected AI, the chat queue with a failed reply that holds it, the event markers, and the shared free-model offer.
+- **This computer:** the Free Coach state of the spec diagram, its key (none, current, or stale after a rotation or an erase elsewhere), the selected AI (none, Free Coach, or one other lane), the chat queue with a failed reply that holds it, the event markers, and the shared free-model offer.
 - **The Credits service and OpenRouter:** the account (no grant, a grant, or erased), whether the key on this computer is the current key, and the balance as a band.
 - **A second computer**, which can sign in and take the key, spend from the same balance, or delete the account, at any time.
 
 TLC picks every answer of Google, the Credits service and OpenRouter from the answers that the Credits service contract allows in that state: `granted`, `rotated`, `noCredits`, `grants_paused`, the sign-in errors, a lost answer; OpenRouter `401`, `402`, key-limit `403`, other `403`, `404`; a key read that is thin, more, failed or refused; erase `erased`, a failure, `401`, or a lost answer.
 
-The model allows more than the contract in three places, and every rule still holds:
+The model allows more than the contract in four places, and every rule still holds:
 
 - the Credits service can answer `rotated` when no whole credit is left (the contract answers `noCredits` then);
+- a `rotated` answer can also be lost when no whole credit is left;
 - the second computer can take the key when no whole credit is left;
 - OpenRouter can answer a key-limit `403` in every band where it can answer `402`.
 
 The balance is a band, never a number: `plenty` (no credit notice, FR-042), `low` (low-credits notice, and a key read above the out-of-credits line of FR-048), `thin` (low-credits notice after a balance read, and a key read at or below that line), and `empty` (no whole credit).
+
+Another AI is "selected and working" (CL-009) whenever the other lane is the selected AI, also while the shared free-model offer shows. Desktop reads only the selection there; a selection it cannot read ends the sign-in as a failure (`SignInFails`).
+
+`cause` names the answer that each step handled: an OpenRouter code, or the Credits service's `rotated` or `noCredits`. A failed sign-in, a lost answer and a `noCredits` that keeps another AI (CL-009) all go back to Before with no new key, so the state alone cannot tell them apart. `NoWorkingAtTheLineAfterSignIn` and `NoCreditsKeepsAWorkingLane` read the answer.
 
 `model/FreeCoach.cfg` checks the design with every rule on (`Without = {}`). `scripts/check.ts` takes out one design rule at a time, runs TLC with only the property that the rule keeps, and expects it to break.
 
@@ -58,7 +63,9 @@ The balance is a band, never a number: `plenty` (no credit notice, FR-042), `low
 | `No403MeansAnotherDevice` | No `403` leads to "Signed in on another device", also when the key read after a key-limit `403` is refused | C-010 rule 7, FR-018, C-004, CL-001, SC-009 | `a-403-is-not-a-401`, `a-refused-read-fails-the-reply` |
 | `OutOfCreditsNeedsAThinRead` | Out of credits starts from a `402` or `403` only after a key read at or below the FR-048 line | C-010 rule 8, FR-048, D-019, SC-010 | `read-the-key-first`, `only-a-thin-read-runs-out` |
 | `NoChatToCredits` | No chat message goes to the Credits service: not as a proxy, and not with the catalog read after a model failure | C-010 rule 9, D-005, FR-031 | `turns-go-to-openrouter`, `catalog-read-carries-no-chat` |
-| `NoWorkingAtTheLineAfterSignIn` | A sign-in never ends in Connected or Low at or below the FR-048 line: a `rotated` answer there is out of credits | CL-005, FR-012, FR-048 | `a-thin-rotation-runs-out` |
+| `NoWorkingAtTheLineAfterSignIn` | A sign-in that ends with a current key, or with a `rotated` answer, at or below the FR-048 line goes to OutOfCredits with that key | CL-005, FR-012, FR-048 | `a-thin-rotation-runs-out` |
+| `OutOfCreditsStaysOut` | Out of credits never goes back to Connected or Low by itself: a balance read that finds credits keeps it, with no low event | CL-004, FR-042 | `a-balance-read-keeps-out-of-credits` |
+| `NoCreditsKeepsAWorkingLane` | A `noCredits` answer stores no key. While another AI is selected, that AI stays and the sign-in goes back to Before; otherwise Free Coach is the AI, out of credits | CL-009, D-018, FR-013 | `no-credits-keeps-the-working-lane` |
 | `WaitingGoes` | Once an AI works and no failed reply holds the queue, a waiting message goes by itself | B1, FR-045 | `key-read-times-out` |
 | `FlowsEnd` | A sign-in and a delete always end, also when nobody answers | FR-015, FR-063 | `sign-in-times-out`, `erase-times-out` |
 
@@ -75,13 +82,16 @@ The rule names say what the design does. Each clarification of spec 005 is a ste
 | CL-001 | A refused (`401`) key read after a `402` or key-limit `403` is a failed read: the reply fails ("Free Coach is unavailable right now"). The next turn or balance read then moves Free Coach to "Signed in on another device". | `KeyReadAnswers` (rule `a-refused-read-fails-the-reply`), then `TurnRefused` or `BalanceRead` |
 | CL-002 | A balance read with no whole credit left moves Connected straight to OutOfCredits. | `BalanceRead` |
 | CL-003 | A sign-in that started from Paused and ends without a grant goes back to Paused. | `SignInStops`, `SignInTimesOut`, `SignInFails`, `SignInAnswerLost` (each goes to `back.state`) |
-| CL-004 | A balance read in OutOfCredits that finds credits keeps OutOfCredits and fires no low event. The model has no step that raises the balance, so out of credits with a key is always at or below the FR-048 line (`Consistent`). | `BalanceRead` |
+| CL-004 | A balance read in OutOfCredits that finds credits keeps OutOfCredits and fires no low event (`OutOfCreditsStaysOut`). The model has no step that raises the balance, so out of credits with a key is always at or below the FR-048 line (`Consistent`). | `BalanceRead` (rule `a-balance-read-keeps-out-of-credits`) |
 | CL-005 | A `rotated` answer at or below the FR-048 line goes to OutOfCredits, not Low. | `Rotated` (rule `a-thin-rotation-runs-out`) |
 | CL-006 | Erase keeps the event markers, as Sign out and a switch do. | `Erased` (rule `erase-keeps-the-markers`) |
-| CL-007 | Delete Enduragent account waits while a sign-in runs, and its Google step counts as the running sign-in. A sign-in cannot start during a delete. | `AthleteConfirmsDelete` (rule `delete-waits-for-the-sign-in`), `AthleteStartsSignIn`, `EraseKeyRefused` |
+| CL-007 | Delete Enduragent account waits while a sign-in runs, with or without a stored key, and its Google step counts as the running sign-in. A sign-in cannot start during a delete. | `AthleteConfirmsDelete` (rule `delete-waits-for-the-sign-in`), `AthleteStartsSignIn`, `EraseKeyRefused` |
 | CL-008 | When the Credits service moved the key but its answer was lost, Desktop keeps the state it had, and the kept key is stale. A sign-in starts only from a state where no turn goes, so the next balance read shows "Signed in on another device". | `SignInAnswerLost`, then `BalanceRead` |
+| CL-009 | A `noCredits` answer while another AI is selected keeps that AI, stores no key, fires no event, and goes back to Before (SignedOut or Paused). With Free Coach or no AI selected, it is the keyless OutOfCredits of D-018. | `NoCredits` (rule `no-credits-keeps-the-working-lane`) |
 
-The model fires `free_credits_exhausted` when a `rotated` answer goes to OutOfCredits (CL-005), as it does for every other answer that moves Free Coach to OutOfCredits. The spec does not name the event for that step.
+The model fires `free_credits_exhausted` when a `rotated` answer goes to OutOfCredits (CL-005), as it does for every other answer that moves Free Coach to OutOfCredits. A `noCredits` answer that keeps another AI (CL-009) fires nothing.
+
+CL-009 covers only `noCredits`. A `rotated` answer at or below the FR-048 line still selects Free Coach, out of credits with its key, also while another AI is selected (CL-005).
 
 ### What must happen in the end
 
@@ -99,7 +109,7 @@ Fair steps are what Desktop does by itself: it sends a waiting message, its own 
 - **"Used Free Coach before".** Delete from Settings › Privacy is offered when the account has or had a grant.
 - **A grant or erase answer after Desktop stopped waiting.** A sign-in or an erase gets its answer in one step, or Desktop stops waiting (cancel or timeout) and no answer comes. A late `granted` or `erased` after a cancel or a timeout is not modeled. A late turn answer and a late key read are.
 - **Turns during a flow.** No turn starts during a sign-in, a switch or a delete. A turn that is already out can still answer; a refusal then only puts the message back.
-- **Opening a flow during another.** A sign-in cannot start during a delete or a switch, and a delete cannot start during a switch. A delete during a sign-in is a step that the rule `delete-waits-for-the-sign-in` blocks.
+- **Opening a flow during another.** A sign-in cannot start during a delete or a switch, and a delete cannot start during a switch. A delete during a sign-in, with or without a stored key, is a step that the rule `delete-waits-for-the-sign-in` blocks.
 - **The four existing lanes.** One "other" AI stands for them. It can reply or show the shared free-model offer.
 - **Buy credits, the daily spend limit, the Telegram bot, the usage data switch, a credential store reset and the words on the screen.** They do not change the Free Coach state.
 
@@ -109,13 +119,13 @@ Fair steps are what Desktop does by itself: it sends a waiting message, its own 
 | --- | ---: | ---: | ---: |
 | `FreeCoach.cfg` | 3 | 1 | no limit |
 
-The athlete writes at most `Msgs` messages. With 3 messages every Free Coach step of the full model is reached; 4 messages add none. The balance only goes down, so the state space is finite without a limit on outside events. The design run has about 11 thousand distinct states.
+The athlete writes at most `Msgs` messages. With 3 messages every Free Coach step of the full model is reached; 4 messages add none. The balance only goes down, so the state space is finite without a limit on outside events. The design run has about 12 thousand distinct states.
 
 ## The statechart
 
 Read a broken rule, or draw the model, with the pstack `/statechart` skill. Give it `model/FreeCoach.tla` and `model/view.ts`. For the chart, give it `model/FreeCoachChart.cfg`; for a bug path, give it the config that `check.ts` writes for that break.
 
-`FreeCoachChart.cfg` is for drawing only. The full model has more states than `/statechart` draws, so this config uses `VIEW ChartView`, and TLC explores one state for each value of the view. The view keeps what decides which Free Coach step can come next. To confirm that the drawing has every step, run TLC with `-dump dot,actionlabels` on `FreeCoach.cfg` (no view) and on `FreeCoachChart.cfg`, and compare the Free Coach steps (state before, state after, action) of both graphs: they must be the same set. With this model both have 96. Do the comparison again when the model changes.
+`FreeCoachChart.cfg` is for drawing only. The full model has more states than `/statechart` draws, so this config uses `VIEW ChartView`, and TLC explores one state for each value of the view. The view keeps what decides which Free Coach step can come next: which other AI is selected only in a sign-in and the states it starts from, and a waiting message only when no other AI is selected, so the chart stays under the 500 states that `/statechart` draws. To confirm that the drawing has every step, run TLC with `-dump dot,actionlabels` on `FreeCoach.cfg` (no view) and on `FreeCoachChart.cfg`, and compare the Free Coach steps (state before, state after, action) of both graphs: they must be the same set. With this model both have 98. Do the comparison again when the model changes.
 
 The chart draws only steps that change the Free Coach state. The spec diagram's self-loops are in the model but not on the chart: Connected and Low stay where they are after a `402` or key-limit `403` whose key read is above the FR-048 line, or failed.
 
@@ -133,9 +143,13 @@ There is no Free Coach code yet. These files will change when it is built, so a 
 - `packages/core/src/agent/free-coach-failure.ts` (`401`, `402` and `403` for Free Coach)
 - `packages/core/src/agent/token-utils.ts` (`401` and `403`)
 - `packages/core/src/auth/loopback-sign-in.ts` (the Google sign-in)
+- `packages/core/src/free-coach/credits-client.ts` (the Credits service client)
 - `packages/engine/src/chat-queue-hold.ts` (waiting messages)
 - `apps/desktop/src/main/free-coach/flows.ts` (sign-in, erase, switch and sign out)
 - `apps/desktop/src/main/free-coach/google-sign-in.ts` (the Google step)
+- `apps/desktop/src/main/free-coach/runtime-request.ts` (the runtime request of each apply, also both `noCredits` applies)
+- `apps/desktop/src/main/free-coach/runtime-retry.ts` (the retry of a refused runtime step)
+- `apps/desktop/src/main/free-coach/ipc-guard.ts` (the other channels refuse the key slot)
 - `apps/desktop/src/main/free-coach/switch-commit.ts` (the key goes after the new lane connects)
 - `apps/desktop/src/main/credential-runtime.ts` (the switch hook: only an applied switch commits)
 - `apps/desktop/src/main/credential-vault.ts` (the key slot)
