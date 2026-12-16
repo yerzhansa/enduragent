@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   buildUsageEventBody,
+  BuyCreditsPlacementSchema,
   LlmProviderSchema,
   parseUsageEventBody,
   TELEGRAM_COMMANDS,
@@ -12,9 +13,7 @@ import {
   USAGE_EVENT_SURFACE_ONLY,
   USAGE_EVENT_SURFACES_WITH_OS,
   USAGE_EVENTS_ENDPOINT,
-  type LlmProvider,
   type UsageEvent,
-  type UsageEventName,
   type UsageEventSurface,
 } from "@enduragent/coach-contract";
 import { describe, expect, it } from "vitest";
@@ -22,27 +21,10 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "371e78009813b95a6c78dde6df1b5bf7b4d23f4466ea7d18401fe74369802cd1";
+const LOCKED_WORKER_SHA256 = "97dc0df4a4442546540694760e140687e721ed7fb8d609c08543cba2cd9618b9";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
-const AWAITING_WORKER = {
-  events: [
-    "free_credits_low",
-    "free_credits_exhausted",
-    "free_grants_paused_shown",
-    "enduragent_account_erased",
-    "buy_credits_clicked",
-  ],
-  providers: ["enduragent-free"],
-} as const satisfies {
-  readonly events: readonly UsageEventName[];
-  readonly providers: readonly LlmProvider[];
-};
-
-function awaitingWorker(value: string): boolean {
-  return [...AWAITING_WORKER.events, ...AWAITING_WORKER.providers].some((held) => held === value);
-}
 
 interface Outbound {
   readonly url: string;
@@ -88,9 +70,10 @@ function sampleEvents(): UsageEvent[] {
   return [
     { name: "app_opened" },
     ...USAGE_EVENT_PAGES.map((page): UsageEvent => ({ name: "page_opened", properties: { page } })),
-    ...LlmProviderSchema.options
-      .filter((provider) => !awaitingWorker(provider))
-      .map((provider): UsageEvent => ({ name: "provider_connected", properties: { provider } })),
+    ...LlmProviderSchema.options.map((provider): UsageEvent => ({
+      name: "provider_connected",
+      properties: { provider },
+    })),
     { name: "intervals_connected" },
     { name: "conversation_started" },
     { name: "message_sent" },
@@ -114,6 +97,17 @@ function sampleEvents(): UsageEvent[] {
         output_tokens: 34,
         duration_ms: 5_600,
         outcome: "stopped",
+      },
+    },
+    {
+      name: "coach_reply_finished",
+      properties: {
+        provider: "enduragent-free",
+        model: "custom",
+        input_tokens: 2_000,
+        output_tokens: 300,
+        duration_ms: 4_200,
+        outcome: "completed",
       },
     },
     ...TurnFailureKindSchema.extract(["auth", "data_policy"]).options.map(
@@ -164,6 +158,14 @@ function sampleEvents(): UsageEvent[] {
       name: "telegram_command_used",
       properties: { command },
     })),
+    { name: "free_credits_low" },
+    { name: "free_credits_exhausted" },
+    { name: "free_grants_paused_shown" },
+    { name: "enduragent_account_erased" },
+    ...BuyCreditsPlacementSchema.options.map((placement): UsageEvent => ({
+      name: "buy_credits_clicked",
+      properties: { placement },
+    })),
   ];
 }
 
@@ -191,48 +193,50 @@ describe("usage events wire contract against the merged Worker", () => {
   });
 
   it("covers every event the Worker accepts", () => {
-    const covered = new Set<string>([
-      ...sampleEvents().map((event) => event.name),
-      ...AWAITING_WORKER.events,
-    ]);
+    const covered = new Set<string>(sampleEvents().map((event) => event.name));
     expect([...covered].sort()).toEqual([...USAGE_EVENT_NAMES].sort());
-    expect(sampleEvents().some((event) => awaitingWorker(event.name))).toBe(false);
   });
 
-  it("waits only for the Free Coach values, and each one is in the client catalog", () => {
-    expect(AWAITING_WORKER).toEqual({
-      events: [
-        "free_credits_low",
-        "free_credits_exhausted",
-        "free_grants_paused_shown",
-        "enduragent_account_erased",
-        "buy_credits_clicked",
-      ],
-      providers: ["enduragent-free"],
+  it("samples every provider and every Buy credits placement", () => {
+    const samples = sampleEvents();
+    const connected = samples.flatMap((event) =>
+      event.name === "provider_connected" ? [event.properties.provider] : [],
+    );
+    const replied = samples.flatMap((event) =>
+      event.name === "coach_reply_finished" ? [event.properties.provider] : [],
+    );
+    const placements = samples.flatMap((event) =>
+      event.name === "buy_credits_clicked" ? [event.properties.placement] : [],
+    );
+    expect(connected).toEqual(LlmProviderSchema.options);
+    expect(replied).toContain("enduragent-free");
+    expect(placements).toEqual(BuyCreditsPlacementSchema.options);
+  });
+
+  for (const surface of USAGE_EVENT_SURFACES) {
+    it(`refuses on ${surface} every sample the catalog keeps off ${surface}`, async () => {
+      const refused = sampleEvents().filter((event) => !allowedOn(event, surface));
+      for (const event of refused) {
+        const vector = wireBody(surface, {
+          event: event.name,
+          properties: event.properties ?? {},
+        });
+        expect(parseUsageEventBody(vector), JSON.stringify(vector)).toBeUndefined();
+        expect((await worker().raw(vector)).status, JSON.stringify(vector)).toBe(400);
+      }
+      if (surface !== "desktop") {
+        expect(refused.map((event) => event.name)).toEqual(
+          expect.arrayContaining([
+            "free_credits_low",
+            "free_credits_exhausted",
+            "free_grants_paused_shown",
+            "enduragent_account_erased",
+            "buy_credits_clicked",
+          ]),
+        );
+      }
     });
-    for (const event of AWAITING_WORKER.events) expect(USAGE_EVENT_NAMES).toContain(event);
-    for (const provider of AWAITING_WORKER.providers) {
-      expect(LlmProviderSchema.options).toContain(provider);
-    }
-  });
-
-  it("still has a locked Worker that refuses each value it waits for", async () => {
-    const waiting = [
-      ...AWAITING_WORKER.events.map((event) =>
-        wireBody("desktop", {
-          event,
-          properties: event === "buy_credits_clicked" ? { placement: "settings" } : {},
-        }),
-      ),
-      ...AWAITING_WORKER.providers.map((provider) =>
-        wireBody("desktop", { event: "provider_connected", properties: { provider } }),
-      ),
-    ];
-    for (const vector of waiting) {
-      expect(parseUsageEventBody(vector), JSON.stringify(vector)).toBeDefined();
-      expect((await worker().raw(vector)).status, JSON.stringify(vector)).toBe(400);
-    }
-  });
+  }
 
   for (const surface of USAGE_EVENT_SURFACES) {
     it(`gets 202 for every client event on ${surface} and forwards only catalog fields`, async () => {
@@ -430,6 +434,57 @@ describe("usage events wire contract against the merged Worker", () => {
     [
       "a command event without its command",
       wireBody("telegram-self-hosted", { event: "telegram_command_used" }),
+    ],
+    [
+      "a Free Coach reply from cli",
+      wireBody("cli", {
+        event: "coach_reply_finished",
+        properties: {
+          provider: "enduragent-free",
+          model: "custom",
+          input_tokens: 1,
+          output_tokens: 1,
+          duration_ms: 1,
+          outcome: "completed",
+        },
+      }),
+    ],
+    [
+      "a Free Coach connection from a bot",
+      wireBody("telegram-desktop", {
+        event: "provider_connected",
+        properties: { provider: "enduragent-free" },
+      }),
+    ],
+    [
+      "a Buy credits click without its placement",
+      wireBody("desktop", { event: "buy_credits_clicked" }),
+    ],
+    [
+      "an unknown Buy credits placement",
+      wireBody("desktop", { event: "buy_credits_clicked", properties: { placement: "chat" } }),
+    ],
+    [
+      "a Buy credits click with an extra field",
+      wireBody("desktop", {
+        event: "buy_credits_clicked",
+        properties: { placement: "settings", provider: "enduragent-free" },
+      }),
+    ],
+    [
+      "a low credits event with a property",
+      wireBody("desktop", { event: "free_credits_low", properties: { remaining: 1 } }),
+    ],
+    [
+      "an erased account event with a property",
+      wireBody("desktop", {
+        event: "enduragent_account_erased",
+        properties: { email: "athlete@example.com" },
+      }),
+    ],
+    [
+      "a Buy credits click from cli",
+      wireBody("cli", { event: "buy_credits_clicked", properties: { placement: "settings" } }),
     ],
   ];
 
