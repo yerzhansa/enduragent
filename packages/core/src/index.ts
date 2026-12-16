@@ -381,6 +381,7 @@ export {
   loadConfig,
   loadConfigFromYaml,
   readConfigYaml,
+  readsGenericLlmApiKey,
   resolveConfigSecrets,
   sessionConfigEnvironmentOwnership,
 } from "./config.js";

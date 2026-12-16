@@ -99,9 +99,9 @@ import {
   STEP_LIMIT_TRUNCATION_MESSAGE,
   coachReplyMessage,
   DISK_FULL_NOTE,
-  presentTurnFailure,
   type TurnFailure,
 } from "./coach-agent-copy.js";
+import { createTurnErrorEvent, reportFreeCoachReply, turnFailureOf } from "./coach-turn-failure.js";
 import { decisionRequestInput } from "./coach-decision-tool.js";
 import { CoachDecisions, type ActiveChatTurn } from "./coach-decisions.js";
 import { turnEndEvents } from "./plan-creation-tool.js";
@@ -718,16 +718,22 @@ export class CoachAgent {
             duration_ms: ts - turnStart,
             compactions,
           });
-          this.turnUsage.end(turnId, status, {
+          const costUsd = this.turnUsage.end(turnId, status, {
             ts,
             durationMs: ts - turnStart,
             templateHash:
               templateHash ?? this.templateHashForChat(chatId, turnTools, chatTools.rules),
           });
+          if (status.ok) reportFreeCoachReply(this.failureInput, costUsd);
         };
 
         const failTurn = async (failure: TurnFailure): Promise<void> => {
-          const event = await this.createErrorEvent(failure, turnId, chatId);
+          const request = () => ({ messages, systemPrompt, tools: turnTools });
+          const event = await createTurnErrorEvent(this.failureInput, failure, {
+            turnId,
+            chatId,
+            request,
+          });
           const toldBefore = turn?.refusedBefore && heldTurnFailureKind(event.kind) !== null;
           if (!toldBefore) finishTurn({ ok: false, error_class: failure });
           emitEvent({
@@ -1269,30 +1275,11 @@ export class CoachAgent {
   }
 
   classifyTurnFailure(err: unknown): TurnFailure {
-    if (err instanceof Error && err.name === "TurnBudgetExceededError") return "budget";
-    return this.ports.classifyFailure(err, this.config.models.chat.provider);
+    return turnFailureOf(err, this.ports.classifyFailure, this.config.models.chat.provider);
   }
 
-  private async createErrorEvent(failure: TurnFailure, turnId: string, chatId: string) {
-    const errorClass: Extract<TurnEvent, { type: "error" }>["error_class"] =
-      failure === "budget" ||
-      failure === "overflow" ||
-      failure === "timeout" ||
-      failure === "rate_limit"
-        ? failure
-        : "unknown";
-    const presentation = presentTurnFailure(failure, {
-      provider: this.config.models.chat.provider,
-      claudeCliBilling: this.config.llm.claudeCli?.billing,
-    });
-    return {
-      type: "error" as const,
-      turnId,
-      chatId,
-      error_class: errorClass,
-      ...presentation,
-      athleteMessage: (await this.english).say(presentation.message),
-    };
+  private get failureInput() {
+    return { config: this.config, english: this.english, freeCoach: this.ports.freeCoach };
   }
 
   hasSession(chatId: string): boolean {

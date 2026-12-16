@@ -83,7 +83,7 @@ function completionBody(model: string, usage: OpenRouterWireUsage): string {
   });
 }
 
-function streamBody(model: string, usage: OpenRouterWireUsage): string {
+export function streamBody(model: string, usage: OpenRouterWireUsage): string {
   const chunk = (value: unknown): string => `data: ${JSON.stringify(value)}\n\n`;
   const base = { id: "gen-test-1", object: "chat.completion.chunk", created: 1_700_000_000, model };
   return [

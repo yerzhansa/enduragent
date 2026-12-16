@@ -478,6 +478,7 @@ export type CatalogKey =
   | "coach.confirmation.failed"
   | "coach.confirmation.refused"
   | "coach.error.freeCoachCredits"
+  | "coach.error.freeCoachNotEnough"
   | "coach.error.freeCoachOtherDevice"
   | "coach.error.intervalsCredentials"
   | "coach.error.intervalsTransient"
