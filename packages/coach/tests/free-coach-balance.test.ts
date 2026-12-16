@@ -11,7 +11,9 @@ import {
   removeServiceFolders,
   serviceFolder,
   serviceHarness,
+  TEST_CREDITS_PER_USD,
   usd,
+  usdFor,
 } from "./helpers/free-coach-service.js";
 
 const servers: Server[] = [];
@@ -23,7 +25,11 @@ afterEach(async () => {
 
 async function connected(credits = 40, options: Parameters<typeof serviceHarness>[0] = {}) {
   const h = serviceHarness({ ...options, reads: [usd(credits), ...(options.reads ?? [])] });
-  await h.signIn({ status: "granted", remainingCredits: credits, creditsPerUsd: 100 });
+  await h.signIn({
+    status: "granted",
+    remainingCredits: credits,
+    creditsPerUsd: TEST_CREDITS_PER_USD,
+  });
   await h.settled();
   h.asked.length = 0;
   return h;
@@ -50,7 +56,11 @@ function config(llm: Partial<Config["llm"]>): Config {
 describe("balance reads", () => {
   it("read once at start", async () => {
     const h = serviceHarness({ reads: [usd(30)] });
-    await h.signIn({ status: "granted", remainingCredits: 40, creditsPerUsd: 100 });
+    await h.signIn({
+      status: "granted",
+      remainingCredits: 40,
+      creditsPerUsd: TEST_CREDITS_PER_USD,
+    });
     await h.settled();
     const restarted = serviceHarness({ folder: h.folder, reads: [usd(25)] });
     restarted.service.start();
@@ -87,13 +97,17 @@ describe("balance reads", () => {
     expect(h.service.view().credits).toBe(38);
   });
 
-  it("round whole credits down, exact for cents", () => {
-    expect(wholeCredits(0.29, 100)).toBe(29);
-    expect(wholeCredits(0.087, 100)).toBe(8);
+  it("round whole credits down, exact for whole credits", () => {
+    expect(wholeCredits(usdFor(61), TEST_CREDITS_PER_USD)).toBe(61);
+    expect(wholeCredits(usdFor(8.75), TEST_CREDITS_PER_USD)).toBe(8);
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 10_000_000 }), (cents) => {
-        expect(wholeCredits(cents / 100, 100)).toBe(cents);
-      }),
+      fc.property(
+        fc.integer({ min: 1, max: 10_000 }),
+        fc.integer({ min: 0, max: 10_000_000 }),
+        (perUsd, credits) => {
+          expect(wholeCredits(credits / perUsd, perUsd)).toBe(credits);
+        },
+      ),
     );
   });
 
@@ -136,7 +150,7 @@ describe("balance reads", () => {
     const server = createServer((request, response) => {
       requests.push({ url: request.url ?? "", authorization: request.headers.authorization });
       response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ data: { limit_remaining: 0.29, limit: 0.5 } }));
+      response.end(JSON.stringify({ data: { limit_remaining: usdFor(4) } }));
     });
     servers.push(server);
     await new Promise<void>((listening) => server.listen(0, "127.0.0.1", listening));
@@ -153,7 +167,7 @@ describe("balance reads", () => {
       baseUrl: access.selection().baseUrl ?? "",
       signal: AbortSignal.timeout(5_000),
     });
-    expect(read).toEqual({ kind: "balance", usd: 0.29 });
+    expect(read).toEqual({ kind: "balance", usd: usdFor(4) });
     expect(requests).toEqual([{ url: "/api/v1/key", authorization: `Bearer ${FREE_COACH_KEY}` }]);
   });
 
@@ -186,7 +200,7 @@ describe("balance reads", () => {
     h.clock.ms += 61_000;
     await h.act({ kind: "focus" });
     h.clock.ms += 1_000;
-    h.service.enginePort.replyFinished({ costUsd: 0.05 });
+    h.service.enginePort.replyFinished({ costUsd: usdFor(5) });
     h.reads.push({ kind: "failed" });
     h.answerHeldRead(usd(28));
     await h.settled();
@@ -222,7 +236,7 @@ describe("the key read after a 402 or key-limit 403", () => {
 
   it("answers not enough after a thin rotated left 2 credits (CL-018)", async () => {
     const h = serviceHarness({ reads: [usd(2), usd(2)] });
-    await h.signIn({ status: "rotated", remainingCredits: 2, creditsPerUsd: 100 });
+    await h.signIn({ status: "rotated", remainingCredits: 2, creditsPerUsd: TEST_CREDITS_PER_USD });
     await h.settled();
     expect(h.service.view()).toMatchObject({ state: "out-of-credits", credits: 2 });
     await expect(h.service.enginePort.paymentRequired({ promptTokens: 1_000 })).resolves.toBe(

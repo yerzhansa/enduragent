@@ -18,6 +18,10 @@ import type { RuntimeAiAccess } from "../../src/runtime-credential-configured.js
 
 export const FREE_COACH_KEY = `sk-or-v1-${"0".repeat(64)}`;
 export const START = Date.parse("1998-03-01T08:00:00.000Z");
+export const TEST_CREDITS_PER_USD = 7;
+export const TEST_STARTER_CREDITS = 13;
+
+export const usdFor = (credits: number): number => credits / TEST_CREDITS_PER_USD;
 
 const folders: string[] = [];
 const services: FreeCoachService[] = [];
@@ -141,4 +145,7 @@ export function serviceHarness(options: ServiceHarnessOptions = {}) {
   };
 }
 
-export const usd = (credits: number): FreeCoachKeyRead => ({ kind: "balance", usd: credits / 100 });
+export const usd = (credits: number): FreeCoachKeyRead => ({
+  kind: "balance",
+  usd: usdFor(credits),
+});

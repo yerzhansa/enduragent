@@ -18,6 +18,11 @@ import {
   type FreeCoachRuntime,
   type FreeCoachUsageEvent,
 } from "../src/free-coach/machine.js";
+import {
+  TEST_CREDITS_PER_USD,
+  TEST_STARTER_CREDITS,
+  usdFor,
+} from "./helpers/free-coach-service.js";
 
 const LINE = FREE_COACH_SIGN_IN_LINE_CREDITS;
 const NOW = "1998-03-01T08:00:00.000Z";
@@ -30,9 +35,9 @@ const main = (event: FreeCoachEvent): FreeCoachInput => ({ kind: "main", event }
 const ended = (outcome: FreeCoachSignInOutcome): FreeCoachInput =>
   main({ kind: "sign-in-ended", outcome });
 const granted = (remainingCredits: number): FreeCoachInput =>
-  ended({ status: "granted", remainingCredits, creditsPerUsd: 100 });
+  ended({ status: "granted", remainingCredits, creditsPerUsd: TEST_CREDITS_PER_USD });
 const rotated = (remainingCredits: number): FreeCoachInput =>
-  ended({ status: "rotated", remainingCredits, creditsPerUsd: 100 });
+  ended({ status: "rotated", remainingCredits, creditsPerUsd: TEST_CREDITS_PER_USD });
 const read = (credits: number, startedAt = NOW): FreeCoachInput => ({
   kind: "balance",
   read: { kind: "credits", credits },
@@ -399,7 +404,7 @@ describe("balance reads", () => {
     const start = connected(30);
     const replied = apply(
       start,
-      { kind: "reply", costUsd: 0.05 },
+      { kind: "reply", costUsd: usdFor(5) },
       FREE_WITH_KEY,
       "1998-03-01T08:00:05.000Z",
     );
@@ -514,8 +519,8 @@ describe("leaving Free Coach", () => {
       main({
         kind: "catalog",
         model: "vendor/catalog-model",
-        creditsPerUsd: 100,
-        starterCredits: 50,
+        creditsPerUsd: TEST_CREDITS_PER_USD,
+        starterCredits: TEST_STARTER_CREDITS,
         freeGrants: "paused",
         creditsOrigin: null,
       }),
@@ -524,7 +529,7 @@ describe("leaving Free Coach", () => {
     expect(state(after, FREE_WITH_KEY)).toBe("connected");
     expect(after.machine.record.catalog).toEqual({
       model: "vendor/catalog-model",
-      starterCredits: 50,
+      starterCredits: TEST_STARTER_CREDITS,
       freeGrants: "paused",
     });
   });
@@ -537,8 +542,8 @@ describe("leaving Free Coach", () => {
           main({
             kind: "catalog",
             model: "vendor/m",
-            creditsPerUsd: 100,
-            starterCredits: 50,
+            creditsPerUsd: TEST_CREDITS_PER_USD,
+            starterCredits: TEST_STARTER_CREDITS,
             freeGrants: "open",
             creditsOrigin: null,
           }),
@@ -563,7 +568,7 @@ const outcomes: fc.Arbitrary<FreeCoachSignInOutcome> = fc.oneof(
   fc.record({
     status: fc.constantFrom("granted" as const, "rotated" as const),
     remainingCredits: credits,
-    creditsPerUsd: fc.constant(100),
+    creditsPerUsd: fc.constant(TEST_CREDITS_PER_USD),
   }),
   fc.record({
     status: fc.constantFrom(
@@ -597,7 +602,7 @@ const inputs: fc.Arbitrary<FreeCoachInput> = fc.oneof(
   readResults.map((result) => check(result, 4)),
   fc.constant<FreeCoachInput>({ kind: "turn-refused" }),
   fc
-    .double({ min: 0, max: 0.5, noNaN: true })
+    .double({ min: 0, max: usdFor(60), noNaN: true })
     .map((costUsd) => ({ kind: "reply" as const, costUsd })),
 );
 

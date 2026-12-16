@@ -17,6 +17,7 @@ import {
   type FreeCoachApp,
   type FreeCoachAppOptions,
 } from "./helpers/free-coach-composition.js";
+import { TEST_CREDITS_PER_USD, TEST_STARTER_CREDITS } from "./helpers/free-coach-service.js";
 
 const MESSAGE = "How should I ride today?";
 const NO_ENDPOINTS = {
@@ -43,8 +44,8 @@ async function withCatalog(catalogModel: string, options?: FreeCoachAppOptions) 
   await app.freeCoach({
     kind: "catalog",
     model: MODEL_A,
-    creditsPerUsd: 100,
-    starterCredits: 50,
+    creditsPerUsd: TEST_CREDITS_PER_USD,
+    starterCredits: TEST_STARTER_CREDITS,
     freeGrants: "open",
     creditsOrigin: catalog.origin,
   });

@@ -6,8 +6,13 @@ import {
   closeAll,
   MODEL_MAX_COMPLETION,
   openFreeCoachApp,
-  TODAY_PRICES,
+  SAMPLE_PRICES,
 } from "./helpers/free-coach-composition.js";
+import {
+  TEST_CREDITS_PER_USD,
+  TEST_STARTER_CREDITS,
+  usdFor,
+} from "./helpers/free-coach-service.js";
 
 type App = Awaited<ReturnType<typeof openFreeCoachApp>>;
 
@@ -32,7 +37,7 @@ async function until(app: App, check: (state: ChatState) => void): Promise<ChatS
 
 async function connected(credits: number, options?: Parameters<typeof openFreeCoachApp>[0]) {
   const app = await openFreeCoachApp(options);
-  app.openRouter.state.balanceUsd = credits / 100;
+  app.openRouter.state.balanceUsd = usdFor(credits);
   await app.grant(credits);
   await vi.waitFor(() => expect(app.openRouter.state.keyReads.length).toBeGreaterThan(0));
   await until(app, (state) => expect(state.freeCoach?.credits).toBe(credits));
@@ -67,8 +72,8 @@ describe("Free Coach turns against OpenRouter's affordability rule", () => {
       expect(sent?.maxTokens).toBe(FREE_COACH_MAX_OUTPUT_TOKENS);
       const promptTokens = Math.ceil(JSON.stringify(sent?.body).length / 4);
       const uncapped =
-        promptTokens * TODAY_PRICES.prompt + MODEL_MAX_COMPLETION * TODAY_PRICES.completion;
-      expect(uncapped).toBeGreaterThan(0.03);
+        promptTokens * SAMPLE_PRICES.prompt + MODEL_MAX_COMPLETION * SAMPLE_PRICES.completion;
+      expect(uncapped).toBeGreaterThan(usdFor(3));
       expect((await app.state()).stopped).toBeNull();
     } finally {
       await app.close();
@@ -94,7 +99,7 @@ describe("a Free Coach 402 or key-limit 403", () => {
     const app = await connected(30);
     try {
       app.openRouter.state.turns.push({ kind: "refuse", status: 402 });
-      app.openRouter.state.keys.push(0.02);
+      app.openRouter.state.keys.push(usdFor(2));
       await app.send("How should I ride today?");
       const state = await until(app, (read) => expect(read.sending).toEqual(HELD_BILLING));
       expect(state.waiting).toHaveLength(1);
@@ -105,7 +110,7 @@ describe("a Free Coach 402 or key-limit 403", () => {
   }, 30_000);
 
   it.each([
-    ["a read of 30", 0.3],
+    ["a read of 30", usdFor(30)],
     ["a failed read", 503],
   ] as const)(
     "fails the reply with %s, reports billing and no exhausted event",
@@ -141,7 +146,7 @@ describe("a Free Coach 402 or key-limit 403", () => {
         { kind: "refuse", status: 402 },
         { kind: "refuse", status: 402 },
       );
-      app.openRouter.state.keys.push(0.3, 503, 0.01);
+      app.openRouter.state.keys.push(usdFor(30), 503, usdFor(1));
       await app.send("How should I ride today?");
       let state = await until(app, (read) =>
         expect(read.stopped?.reason).toBe("free-coach-unavailable"),
@@ -166,7 +171,7 @@ describe("a Free Coach 402 or key-limit 403", () => {
     try {
       const keyLimit = { metadata: { limit_source: "openrouter_key_limit" } };
       app.openRouter.state.turns.push({ kind: "refuse", status: 403, error: keyLimit });
-      app.openRouter.state.keys.push(0.01);
+      app.openRouter.state.keys.push(usdFor(1));
       await app.send("How should I ride today?");
       const state = await until(app, (read) => expect(read.sending).toEqual(HELD_BILLING));
       expect(state.freeCoach?.state).toBe("out-of-credits");
@@ -181,8 +186,8 @@ describe("a Free Coach 402 or key-limit 403", () => {
       await app.freeCoach({
         kind: "catalog",
         model: "vendor/free-coach-model-a",
-        creditsPerUsd: 100,
-        starterCredits: 50,
+        creditsPerUsd: TEST_CREDITS_PER_USD,
+        starterCredits: TEST_STARTER_CREDITS,
         freeGrants: "open",
         creditsOrigin: "http://127.0.0.1:9",
       });
@@ -244,7 +249,7 @@ describe("a Free Coach 401 and known balances", () => {
       await app.lifecycle.operations.configureRuntime({ llm: { api_key: OTHER_KEY } });
       await app.freeCoach({
         kind: "sign-in-ended",
-        outcome: { status: "rotated", remainingCredits: 30, creditsPerUsd: 100 },
+        outcome: { status: "rotated", remainingCredits: 30, creditsPerUsd: TEST_CREDITS_PER_USD },
       });
       await until(app, (read) => {
         expect(read.waiting).toEqual([]);
@@ -254,7 +259,7 @@ describe("a Free Coach 401 and known balances", () => {
       await readsSettled(app);
 
       app.openRouter.state.turns.push({ kind: "refuse", status: 402 });
-      app.openRouter.state.keys.push(0.01);
+      app.openRouter.state.keys.push(usdFor(1));
       await app.send("And tomorrow?");
       await until(app, (read) => expect(read.sending).toEqual(HELD_BILLING));
       await app.lifecycle.operations.configureRuntime({
@@ -311,7 +316,7 @@ describe("a Free Coach 401 and known balances", () => {
     const app = await connected(30);
     try {
       app.openRouter.state.turns.push({ kind: "refuse", status: 402 });
-      app.openRouter.state.keys.push(0.3);
+      app.openRouter.state.keys.push(usdFor(30));
       await app.send("How should I ride today?");
       const failed = await until(app, (read) =>
         expect(read.stopped?.reason).toBe("free-coach-unavailable"),
