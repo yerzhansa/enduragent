@@ -5,7 +5,7 @@ description: Formally verify the design of Free Coach on Desktop (spec 005) with
 
 # Verify Free Coach (formal verification)
 
-One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", with its clarifications CL-001 to CL-009, before the product code exists (C-010, C-011). The whole run takes about 20 seconds.
+One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", with its clarifications CL-001 to CL-010, CL-014 and CL-016, before the product code exists (C-010, C-011). The whole run takes about 20 seconds.
 
 ## Run
 
@@ -44,9 +44,9 @@ The model allows more than the contract in four places, and every rule still hol
 
 The balance is a band, never a number: `plenty` (no credit notice, FR-042), `low` (low-credits notice, and a key read above the out-of-credits line of FR-048), `thin` (low-credits notice after a balance read, and a key read at or below that line), and `empty` (no whole credit).
 
-Another AI is "selected and working" (CL-009) whenever the other lane is the selected AI, also while the shared free-model offer shows. Desktop reads only the selection there; a selection it cannot read ends the sign-in as a failure (`SignInFails`).
+Another lane is selected (CL-009, CL-010) whenever the other lane is the selected AI, whether or not its last reply worked, also while the shared free-model offer shows. Desktop reads only the selection there. A selection it cannot read ends the sign-in with no new key: after `noCredits` that is `SignInFails`, and after `rotated` it is `SignInAnswerLost`, because the Credits service already moved the key.
 
-`cause` names the answer that each step handled: an OpenRouter code, or the Credits service's `rotated` or `noCredits`. A failed sign-in, a lost answer and a `noCredits` that keeps another AI (CL-009) all go back to Before with no new key, so the state alone cannot tell them apart. `NoWorkingAtTheLineAfterSignIn` and `NoCreditsKeepsAWorkingLane` read the answer.
+`cause` names the answer that each step handled: an OpenRouter code, or the Credits service's `rotated` or `noCredits`. A failed sign-in, a lost answer, and a `noCredits` or thin `rotated` answer that keeps another lane (CL-009, CL-010) all go back to Before with no new key, so the state alone cannot tell them apart. `NoWorkingAtTheLineAfterSignIn` and `SignInKeepsTheSelectedLane` read the answer.
 
 `model/FreeCoach.cfg` checks the design with every rule on (`Without = {}`). `scripts/check.ts` takes out one design rule at a time, runs TLC with only the property that the rule keeps, and expects it to break.
 
@@ -63,19 +63,19 @@ Another AI is "selected and working" (CL-009) whenever the other lane is the sel
 | `No403MeansAnotherDevice` | No `403` leads to "Signed in on another device", also when the key read after a key-limit `403` is refused | C-010 rule 7, FR-018, C-004, CL-001, SC-009 | `a-403-is-not-a-401`, `a-refused-read-fails-the-reply` |
 | `OutOfCreditsNeedsAThinRead` | Out of credits starts from a `402` or `403` only after a key read at or below the FR-048 line | C-010 rule 8, FR-048, D-019, SC-010 | `read-the-key-first`, `only-a-thin-read-runs-out` |
 | `NoChatToCredits` | No chat message goes to the Credits service: not as a proxy, and not with the catalog read after a model failure | C-010 rule 9, D-005, FR-031 | `turns-go-to-openrouter`, `catalog-read-carries-no-chat` |
-| `NoWorkingAtTheLineAfterSignIn` | A sign-in that ends with a current key, or with a `rotated` answer, at or below the FR-048 line goes to OutOfCredits with that key | CL-005, FR-012, FR-048 | `a-thin-rotation-runs-out` |
+| `NoWorkingAtTheLineAfterSignIn` | A sign-in that ends with a current key at or below the FR-048 line, or with a `rotated` answer there while Free Coach or no other lane is selected, goes to OutOfCredits with that key | CL-005, CL-010, FR-012, FR-048 | `a-thin-rotation-runs-out` |
 | `OutOfCreditsStaysOut` | Out of credits never goes back to Connected or Low by itself: a balance read that finds credits keeps it, with no low event | CL-004, FR-042 | `a-balance-read-keeps-out-of-credits` |
-| `NoCreditsKeepsAWorkingLane` | A `noCredits` answer stores no key. While another AI is selected, that AI stays and the sign-in goes back to Before; otherwise Free Coach is the AI, out of credits | CL-009, D-018, FR-013 | `no-credits-keeps-the-working-lane` |
+| `SignInKeepsTheSelectedLane` | A `noCredits` answer, and a `rotated` answer at or below the FR-048 line while another lane is selected, store no key. While another lane is selected, it stays and the sign-in goes back to Before; otherwise `noCredits` makes Free Coach the AI, out of credits | CL-009, CL-010, D-018, FR-012, FR-013 | `no-credits-keeps-the-selected-lane`, `a-thin-rotation-keeps-the-selected-lane` |
 | `WaitingGoes` | Once an AI works and no failed reply holds the queue, a waiting message goes by itself | B1, FR-045 | `key-read-times-out` |
 | `FlowsEnd` | A sign-in and a delete always end, also when nobody answers | FR-015, FR-063 | `sign-in-times-out`, `erase-times-out` |
 
-`TypeOK` and `Consistent` check the model itself: for example, no current key for an account that has no grant or is erased, and out of credits with a key only at or below the FR-048 line.
+`TypeOK` and `Consistent` check the model itself: for example, no current key for an account that has no grant or is erased, no Free Coach key while another lane is selected, and out of credits with a key only at or below the FR-048 line.
 
 `NoChatToCredits` checks a label: only the two planted breaks send a step with `call = "chat"`. The real check of rule 9 is SC-002's network capture in the end-to-end tests.
 
 ### The clarifications in the model
 
-The rule names say what the design does. Each clarification of spec 005 is a step of the model:
+The rule names say what the design does. Each clarification of spec 005 that the model represents is a step of the model:
 
 | CL | What the model does | Actions |
 | --- | --- | --- |
@@ -83,15 +83,18 @@ The rule names say what the design does. Each clarification of spec 005 is a ste
 | CL-002 | A balance read with no whole credit left moves Connected straight to OutOfCredits. | `BalanceRead` |
 | CL-003 | A sign-in that started from Paused and ends without a grant goes back to Paused. | `SignInStops`, `SignInTimesOut`, `SignInFails`, `SignInAnswerLost` (each goes to `back.state`) |
 | CL-004 | A balance read in OutOfCredits that finds credits keeps OutOfCredits and fires no low event (`OutOfCreditsStaysOut`). The model has no step that raises the balance, so out of credits with a key is always at or below the FR-048 line (`Consistent`). | `BalanceRead` (rule `a-balance-read-keeps-out-of-credits`) |
-| CL-005 | A `rotated` answer at or below the FR-048 line goes to OutOfCredits, not Low. | `Rotated` (rule `a-thin-rotation-runs-out`) |
+| CL-005 | A `rotated` answer at or below the FR-048 line goes to OutOfCredits, not Low, while Free Coach or no other lane is selected (CL-010 covers another lane). | `Rotated` (rule `a-thin-rotation-runs-out`) |
 | CL-006 | Erase keeps the event markers, as Sign out and a switch do. | `Erased` (rule `erase-keeps-the-markers`) |
 | CL-007 | Delete Enduragent account waits while a sign-in runs, with or without a stored key, and its Google step counts as the running sign-in. A sign-in cannot start during a delete. | `AthleteConfirmsDelete` (rule `delete-waits-for-the-sign-in`), `AthleteStartsSignIn`, `EraseKeyRefused` |
 | CL-008 | When the Credits service moved the key but its answer was lost, Desktop keeps the state it had, and the kept key is stale. A sign-in starts only from a state where no turn goes, so the next balance read shows "Signed in on another device". | `SignInAnswerLost`, then `BalanceRead` |
-| CL-009 | A `noCredits` answer while another AI is selected keeps that AI, stores no key, fires no event, and goes back to Before (SignedOut or Paused). With Free Coach or no AI selected, it is the keyless OutOfCredits of D-018. | `NoCredits` (rule `no-credits-keeps-the-working-lane`) |
+| CL-009 | A `noCredits` answer while another lane is selected keeps that lane, stores no key, fires no event, and goes back to Before (SignedOut or Paused). With Free Coach or no lane selected, it is the keyless OutOfCredits of D-018. | `NoCredits` (rule `no-credits-keeps-the-selected-lane`) |
+| CL-010 | A `rotated` answer at or below the FR-048 line while another lane is selected is handled as in CL-009: that lane stays, Desktop stores no key, fires no event, and goes back to Before. The account keeps its grant and balance. "Selected" means the selected lane, whether or not its last reply worked. | `Rotated` (rule `a-thin-rotation-keeps-the-selected-lane`) |
+| CL-014 | After `erased`, another lane that is selected stays selected. Only a selected Free Coach is cleared, so the AI choice shows. | `Erased` |
+| CL-016 | While a delete's Google step runs, no sign-in starts, and the second-click step brings only a sign-in to the front, never the delete's Google step. `OneSignInAtATime` counts the delete's Google step. | `AthleteStartsSignIn`, `AthleteClicksGoogleAgain` |
 
-The model fires `free_credits_exhausted` when a `rotated` answer goes to OutOfCredits (CL-005), as it does for every other answer that moves Free Coach to OutOfCredits. A `noCredits` answer that keeps another AI (CL-009) fires nothing.
+The model fires `free_credits_exhausted` when a `rotated` answer goes to OutOfCredits (CL-005), as it does for every other answer that moves Free Coach to OutOfCredits. A `noCredits` or thin `rotated` answer that keeps another lane (CL-009, CL-010) fires nothing.
 
-CL-009 covers only `noCredits`. A `rotated` answer at or below the FR-048 line still selects Free Coach, out of credits with its key, also while another AI is selected (CL-005).
+CL-010 extends CL-009 to a `rotated` answer at or below the FR-048 line, so one sign-in never trades a selected lane for Free Coach that cannot reply. With Free Coach or no lane selected, that answer still selects Free Coach, out of credits with the new key (CL-005).
 
 ### What must happen in the end
 
@@ -106,7 +109,7 @@ Fair steps are what Desktop does by itself: it sends a waiting message, its own 
 - **A failed balance read.** It changes nothing, so it is not a step. The "not updated" hint needs a test.
 - **A balance that goes up.** Buy credits is not modeled, so OutOfCredits never goes back to Low or Connected on a higher read.
 - **Another Google account on this computer.** Each run has one account, so `granted` comes at most once per run. With two accounts, D-015 lets an event fire twice for one grant: account A fires `free_credits_exhausted`, account B's `granted` resets the markers, and then account A's `rotated` or `noCredits` fires it again. Rule 3 holds for one account only.
-- **"Used Free Coach before".** Delete from Settings › Privacy is offered when the account has or had a grant.
+- **"Used Free Coach before".** Delete from Settings › Privacy is offered when the account has or had a grant, so the model also offers it after `erased`. CL-015 does not, so this is more than the design.
 - **A grant or erase answer after Desktop stopped waiting.** A sign-in or an erase gets its answer in one step, or Desktop stops waiting (cancel or timeout) and no answer comes. A late `granted` or `erased` after a cancel or a timeout is not modeled. A late turn answer and a late key read are.
 - **Turns during a flow.** No turn starts during a sign-in, a switch or a delete. A turn that is already out can still answer; a refusal then only puts the message back.
 - **Opening a flow during another.** A sign-in cannot start during a delete or a switch, and a delete cannot start during a switch. A delete during a sign-in, with or without a stored key, is a step that the rule `delete-waits-for-the-sign-in` blocks.
@@ -125,7 +128,7 @@ The athlete writes at most `Msgs` messages. With 3 messages every Free Coach ste
 
 Read a broken rule, or draw the model, with the pstack `/statechart` skill. Give it `model/FreeCoach.tla` and `model/view.ts`. For the chart, give it `model/FreeCoachChart.cfg`; for a bug path, give it the config that `check.ts` writes for that break.
 
-`FreeCoachChart.cfg` is for drawing only. The full model has more states than `/statechart` draws, so this config uses `VIEW ChartView`, and TLC explores one state for each value of the view. The view keeps what decides which Free Coach step can come next: which other AI is selected only in a sign-in and the states it starts from, and a waiting message only when no other AI is selected, so the chart stays under the 500 states that `/statechart` draws. To confirm that the drawing has every step, run TLC with `-dump dot,actionlabels` on `FreeCoach.cfg` (no view) and on `FreeCoachChart.cfg`, and compare the Free Coach steps (state before, state after, action) of both graphs: they must be the same set. With this model both have 98. Do the comparison again when the model changes.
+`FreeCoachChart.cfg` is for drawing only. The full model has more states than `/statechart` draws, so this config uses `VIEW ChartView`, and TLC explores one state for each value of the view. The view keeps what decides which Free Coach step can come next: which other AI is selected only in a sign-in and the states it starts from, and a waiting message only when no other AI is selected, so the chart stays under the 500 states that `/statechart` draws. To confirm that the drawing has every step, run TLC with `-dump dot,actionlabels` on `FreeCoach.cfg` (no view) and on `FreeCoachChart.cfg`, and compare the Free Coach steps (state before, state after, action) of both graphs: they must be the same set. With this model both have 100. Do the comparison again when the model changes.
 
 The chart draws only steps that change the Free Coach state. The spec diagram's self-loops are in the model but not on the chart: Connected and Low stay where they are after a `402` or key-limit `403` whose key read is above the FR-048 line, or failed.
 
