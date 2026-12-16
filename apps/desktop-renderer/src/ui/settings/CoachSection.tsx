@@ -15,6 +15,7 @@ import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@enduragent/ui";
 import { FREE_COACH_COPY } from "../free-coach/copy";
+import { useFreeCoachRowShown } from "../free-coach/FreeCoachRow";
 import { SELECT_LIST_FIT_CLASS } from "../select-list";
 import { COACH_SAVE_ERROR_COPY, COACH_VALIDATION_COPY, providerLabelMessage } from "./copy";
 import { settingsStyles as styles } from "./styles";
@@ -94,6 +95,8 @@ export function CoachSection(): ReactElement {
     const view = freeCoachView(store);
     return view.offered && view.known && view.selected;
   });
+  const freeCoachRowShown = useFreeCoachRowShown();
+  const freeCoachIdle = freeCoachRoute && !freeCoachRowShown;
   const controlsDisabled = setupBusy || otherSettingSaving;
   const customModel = useRef<HTMLInputElement>(null);
   const focusCustomModel = useRef(false);
@@ -144,7 +147,7 @@ export function CoachSection(): ReactElement {
   const route = routeSummary ?? say("settings.coach.notConfigured");
   const providerChangeRequired = editable?.providerChangeRequired === true;
   const routeState =
-    routeSummary === null
+    routeSummary === null || freeCoachIdle
       ? say("settings.coach.inactive")
       : providerChangeRequired
         ? say("settings.coach.changeRequired")
@@ -167,7 +170,9 @@ export function CoachSection(): ReactElement {
           </div>
           <span
             className={styles.runtime}
-            data-state={routeSummary === null || providerChangeRequired ? "failed" : "active"}
+            data-state={
+              routeSummary === null || freeCoachIdle || providerChangeRequired ? "failed" : "active"
+            }
           >
             {routeState}
           </span>

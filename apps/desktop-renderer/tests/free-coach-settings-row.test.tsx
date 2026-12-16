@@ -280,6 +280,17 @@ describe("the Settings Coach section with Free Coach (B3-06)", () => {
     expect(within(section).queryByRole("combobox")).toBeNull();
   });
 
+  it("says not active when Free Coach stays selected with no key after sign-out", async () => {
+    await startWith({ ...FREE_COACH_SIGNED_OUT, selected: true, usedBefore: true });
+    showCoach();
+    render(<CoachSection />);
+    const section = screen.getByRole("region", { name: "Coach" });
+    expect(section).toHaveTextContent("Free Coach picks the AI for you.");
+    expect(section).toHaveTextContent("Not active");
+    expect(section.querySelector('[data-state="failed"]')).not.toBeNull();
+    expect(within(section).queryByRole("combobox")).toBeNull();
+  });
+
   it("keeps today's section with no Google client ID", async () => {
     await startWith(CONNECTED, { offered: false });
     showCoach();
