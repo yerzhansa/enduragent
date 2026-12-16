@@ -60,6 +60,7 @@ import {
   type InvocationCoordinator,
 } from "./invocation-coordinator.js";
 import { HANDOFF_CAPABILITY_BYTES, type MonotonicTimer } from "./upgrade-fence.js";
+import { rendererParamsAllowed } from "./renderer-gates.js";
 import { serializeBoundaryError } from "./error-boundary.js";
 import { callPlanLibraryMethod, type PlanLibraryOperations } from "./plan-library-rpc.js";
 import {
@@ -584,40 +585,6 @@ function generateRendererCapability(
   throw new Error("renderer capability generation failed");
 }
 
-function rendererRuntimePatchAllowed(value: unknown): boolean {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  const params = value as Record<string, unknown>;
-  if (Object.keys(params).some((key) => key !== "intervals" && key !== "session")) return false;
-  if (params.intervals !== undefined) {
-    if (
-      params.intervals === null ||
-      typeof params.intervals !== "object" ||
-      Array.isArray(params.intervals) ||
-      Object.keys(params.intervals).some((key) => key !== "athlete_id")
-    ) {
-      return false;
-    }
-  }
-  if (params.session !== undefined) {
-    if (
-      params.session === null ||
-      typeof params.session !== "object" ||
-      Array.isArray(params.session)
-    ) {
-      return false;
-    }
-    const allowedSessionFields = new Set([
-      "historyTokenBudgetRatio",
-      "idleMinutes",
-      "dailyResetHour",
-      "resetArchiveRetentionDays",
-      "timezone",
-    ]);
-    if (Object.keys(params.session).some((key) => !allowedSessionFields.has(key))) return false;
-  }
-  return true;
-}
-
 function productionTimer(): MonotonicTimer {
   return {
     nowMs: () => performance.now(),
@@ -931,8 +898,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
     }
     if (
       state.authority === "renderer" &&
-      generic.data.method === "configureRuntime" &&
-      !rendererRuntimePatchAllowed(params.data)
+      !rendererParamsAllowed(generic.data.method, params.data)
     ) {
       void enqueueSerialized(state, ordinaryError(generic.data.id, -32602, "Invalid params"));
       return;

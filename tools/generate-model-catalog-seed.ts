@@ -11,7 +11,7 @@ const outputFile = fileURLToPath(
   new URL("../packages/core/src/model-catalog-seed.generated.ts", import.meta.url),
 );
 const visibleProviders = new Set<string>(LLM_MODEL_CATALOGUE.map((provider) => provider.provider));
-const seedByProvider = new Map(
+const seedByProvider = new Map<string, (typeof GENERATED_MODEL_CATALOG_SEED.providers)[number]>(
   GENERATED_MODEL_CATALOG_SEED.providers.map((provider) => [provider.providerId, provider]),
 );
 

@@ -15,7 +15,11 @@ import {
 
 export const KEYLESS_SETUP_LANES = ["claude-cli", "openai-codex"] as const;
 
-export type SetupLane = (typeof KEYLESS_SETUP_LANES)[number] | "openrouter" | "api-key";
+export type SetupLane =
+  | (typeof KEYLESS_SETUP_LANES)[number]
+  | "openrouter"
+  | "api-key"
+  | "free-coach";
 
 export type SetupErrorSection = "provider" | "training" | "footer";
 
@@ -29,6 +33,7 @@ export interface AiRowCopy {
 export function laneForProvider(provider: string | null | undefined): SetupLane | null {
   if (provider === null || provider === undefined) return null;
   if (provider === "openrouter") return "openrouter";
+  if (provider === "enduragent-free") return "free-coach";
   return KEYLESS_SETUP_LANES.find((lane) => lane === provider) ?? "api-key";
 }
 
@@ -52,7 +57,9 @@ export function apiKeyProviders(
 ): readonly OnboardingLlmProviderConfiguration[] {
   if (configuration === null) return [];
   return configuration.providers.filter(
-    (entry) => !KEYLESS_SETUP_LANES.some((lane) => lane === entry.provider),
+    (entry) =>
+      entry.provider !== "enduragent-free" &&
+      !KEYLESS_SETUP_LANES.some((lane) => lane === entry.provider),
   );
 }
 

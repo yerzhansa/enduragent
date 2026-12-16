@@ -150,6 +150,7 @@ export function readSelectedLlmProvider(
     return evidence.chatGptProfilePresent ? provider : undefined;
   }
   if (isKeylessProvider(provider)) return provider;
+  if (provider === "enduragent-free") return undefined;
   return evidence.storedCredentialSlots.includes(provider) ? provider : undefined;
 }
 

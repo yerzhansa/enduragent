@@ -12,7 +12,9 @@ import {
   USAGE_EVENT_SURFACE_ONLY,
   USAGE_EVENT_SURFACES_WITH_OS,
   USAGE_EVENTS_ENDPOINT,
+  type LlmProvider,
   type UsageEvent,
+  type UsageEventName,
   type UsageEventSurface,
 } from "@enduragent/coach-contract";
 import { describe, expect, it } from "vitest";
@@ -24,6 +26,23 @@ const LOCKED_WORKER_SHA256 = "371e78009813b95a6c78dde6df1b5bf7b4d23f4466ea7d1840
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
+const AWAITING_WORKER = {
+  events: [
+    "free_credits_low",
+    "free_credits_exhausted",
+    "free_grants_paused_shown",
+    "enduragent_account_erased",
+    "buy_credits_clicked",
+  ],
+  providers: ["enduragent-free"],
+} as const satisfies {
+  readonly events: readonly UsageEventName[];
+  readonly providers: readonly LlmProvider[];
+};
+
+function awaitingWorker(value: string): boolean {
+  return [...AWAITING_WORKER.events, ...AWAITING_WORKER.providers].some((held) => held === value);
+}
 
 interface Outbound {
   readonly url: string;
@@ -69,10 +88,9 @@ function sampleEvents(): UsageEvent[] {
   return [
     { name: "app_opened" },
     ...USAGE_EVENT_PAGES.map((page): UsageEvent => ({ name: "page_opened", properties: { page } })),
-    ...LlmProviderSchema.options.map((provider): UsageEvent => ({
-      name: "provider_connected",
-      properties: { provider },
-    })),
+    ...LlmProviderSchema.options
+      .filter((provider) => !awaitingWorker(provider))
+      .map((provider): UsageEvent => ({ name: "provider_connected", properties: { provider } })),
     { name: "intervals_connected" },
     { name: "conversation_started" },
     { name: "message_sent" },
@@ -173,8 +191,47 @@ describe("usage events wire contract against the merged Worker", () => {
   });
 
   it("covers every event the Worker accepts", () => {
-    const covered = new Set(sampleEvents().map((event) => event.name));
+    const covered = new Set<string>([
+      ...sampleEvents().map((event) => event.name),
+      ...AWAITING_WORKER.events,
+    ]);
     expect([...covered].sort()).toEqual([...USAGE_EVENT_NAMES].sort());
+    expect(sampleEvents().some((event) => awaitingWorker(event.name))).toBe(false);
+  });
+
+  it("waits only for the Free Coach values, and each one is in the client catalog", () => {
+    expect(AWAITING_WORKER).toEqual({
+      events: [
+        "free_credits_low",
+        "free_credits_exhausted",
+        "free_grants_paused_shown",
+        "enduragent_account_erased",
+        "buy_credits_clicked",
+      ],
+      providers: ["enduragent-free"],
+    });
+    for (const event of AWAITING_WORKER.events) expect(USAGE_EVENT_NAMES).toContain(event);
+    for (const provider of AWAITING_WORKER.providers) {
+      expect(LlmProviderSchema.options).toContain(provider);
+    }
+  });
+
+  it("still has a locked Worker that refuses each value it waits for", async () => {
+    const waiting = [
+      ...AWAITING_WORKER.events.map((event) =>
+        wireBody("desktop", {
+          event,
+          properties: event === "buy_credits_clicked" ? { placement: "settings" } : {},
+        }),
+      ),
+      ...AWAITING_WORKER.providers.map((provider) =>
+        wireBody("desktop", { event: "provider_connected", properties: { provider } }),
+      ),
+    ];
+    for (const vector of waiting) {
+      expect(parseUsageEventBody(vector), JSON.stringify(vector)).toBeDefined();
+      expect((await worker().raw(vector)).status, JSON.stringify(vector)).toBe(400);
+    }
   });
 
   for (const surface of USAGE_EVENT_SURFACES) {

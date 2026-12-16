@@ -1,3 +1,8 @@
 {
-  "flags": {}
+  "flags": {
+    "free-coach": {
+      "prefixes": ["freeCoach", "coach.error.freeCoachCredits", "coach.error.freeCoachOtherDevice"],
+      "enabled": false
+    }
+  }
 }

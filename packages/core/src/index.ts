@@ -286,6 +286,19 @@ export {
   signInWithOpenRouter,
   startOpenRouterCodeSignIn,
 } from "./auth/openrouter-oauth.js";
+export {
+  FREE_COACH_CREDITS_ORIGIN,
+  GOOGLE_DESKTOP_CLIENT_ID,
+} from "./free-coach/build-settings.js";
+export { createFreeCoachCreditsClient } from "./free-coach/credits-client.js";
+export type {
+  FreeCoachCreditsClient,
+  FreeCoachCreditsClientOptions,
+  FreeCoachCreditsFailure,
+  FreeCoachCreditsResult,
+  FreeCoachEraseInput,
+  FreeCoachGoogleCode,
+} from "./free-coach/credits-client.js";
 export type {
   OpenRouterCodeSignIn,
   OpenRouterCreditStatus,

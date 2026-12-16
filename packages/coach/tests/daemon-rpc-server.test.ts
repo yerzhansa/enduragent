@@ -3230,6 +3230,107 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     await client.close();
   });
 
+  it("lets the window send only the Free Coach focus event", async () => {
+    const token = "x".repeat(43);
+    const act = vi.fn(async () => ({ status: "accepted" as const }));
+    const desktopChat = {
+      act,
+      changed: vi.fn(),
+      close: vi.fn(),
+      watch: vi.fn(() => ({ end: vi.fn(), ended: Promise.resolve() })),
+    } as unknown as NonNullable<CoachRpcServerInput["desktopChat"]>;
+    const rpc = createCoachRpcServer({
+      engine: engine(),
+      token,
+      owner: "app-supervised",
+      desktopChat,
+    });
+    const freeCoach = (id: string, event: unknown) =>
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id,
+        method: "chat.act",
+        params: { chatId: "desktop", actionId: id, action: { kind: "free-coach", event } },
+      });
+    const mainOnly = [
+      { kind: "sign-in-started" },
+      { kind: "sign-in-phase", phase: "waiting-for-browser" },
+      {
+        kind: "sign-in-ended",
+        outcome: { status: "granted", remainingCredits: 4, creditsPerUsd: 7 },
+      },
+      { kind: "sign-in-ended", outcome: { status: "noCreditsKept" } },
+      { kind: "delete-started" },
+      { kind: "delete-phase", phase: "erase-with-key" },
+      { kind: "delete-ended", outcome: "erased" },
+      { kind: "switch-committed" },
+      { kind: "signed-out" },
+      { kind: "key-lost" },
+      {
+        kind: "catalog",
+        model: "vendor/model-a",
+        creditsPerUsd: 7,
+        starterCredits: 3,
+        freeGrants: "open",
+        creditsOrigin: "http://127.0.0.1:43123",
+      },
+    ];
+
+    const renderer = await openSocket(rpc);
+    renderer.ws.send(
+      JSON.stringify(
+        createClientHandshakeFrame(TEST_RENDERER_CAPABILITY_BYTES.toString("base64url")),
+      ),
+    );
+    await renderer.frames.next();
+    for (const [index, event] of mainOnly.entries()) {
+      renderer.ws.send(freeCoach(`main-only-${index}`, event));
+      expect(parseCoachRpcEnvelope(await renderer.frames.next())).toMatchObject({
+        id: `main-only-${index}`,
+        error: { code: -32602, message: "Invalid params" },
+      });
+    }
+    expect(act).not.toHaveBeenCalled();
+
+    renderer.ws.send(freeCoach("focus", { kind: "focus" }));
+    expect(parseCoachRpcEnvelope(await renderer.frames.next())).toMatchObject({
+      id: "focus",
+      result: { status: "accepted" },
+    });
+    expect(act).toHaveBeenCalledOnce();
+    expect(act).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: { kind: "free-coach", event: { kind: "focus" } } }),
+    );
+
+    renderer.ws.send(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: "recheck",
+        method: "chat.act",
+        params: { chatId: "desktop", actionId: "recheck", action: { kind: "recheck-ai" } },
+      }),
+    );
+    expect(parseCoachRpcEnvelope(await renderer.frames.next())).toMatchObject({
+      id: "recheck",
+      result: { status: "accepted" },
+    });
+    expect(act).toHaveBeenCalledTimes(2);
+
+    const privileged = await openSocket(rpc);
+    privileged.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
+    await privileged.frames.next();
+    for (const [index, event] of [...mainOnly, { kind: "focus" }].entries()) {
+      privileged.ws.send(freeCoach(`privileged-${index}`, event));
+      expect(parseCoachRpcEnvelope(await privileged.frames.next())).toMatchObject({
+        id: `privileged-${index}`,
+        result: { status: "accepted" },
+      });
+    }
+    expect(act).toHaveBeenCalledTimes(2 + mainOnly.length + 1);
+    await privileged.close();
+    await renderer.close();
+  });
+
   it("regenerates a renderer capability that collides with the privileged token", async () => {
     const colliding = Buffer.alloc(32, 1);
     const replacement = Buffer.alloc(32, 2);

@@ -871,6 +871,7 @@ describe("coach request and event projection", () => {
       "kimi",
       "zai",
       "openrouter",
+      "enduragent-free",
     ]);
   });
 
@@ -1874,6 +1875,9 @@ describe("additive protocol signals", () => {
       "provider-credits",
       "model-unavailable",
       "openrouter-free-data-policy",
+      "free-coach-credits",
+      "free-coach-other-device",
+      "free-coach-unavailable",
     ] as const;
     expect(AgentErrorKindSchema.options).toEqual(kinds);
     for (const kind of kinds) {

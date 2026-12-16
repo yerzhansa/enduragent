@@ -56,6 +56,7 @@ const PROVIDER_NAMES = {
   kimi: "Kimi",
   zai: "Z.AI",
   openrouter: "OpenRouter",
+  "enduragent-free": "Free Coach",
 } as const satisfies Record<EngineLlmProvider, string>;
 
 const UNKNOWN_FAILURE = { kind: "unknown", message: msg("coach.error.unknown") } as const;
