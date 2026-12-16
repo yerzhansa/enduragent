@@ -95,6 +95,7 @@ export async function withOpenRouterFreeRoute(
   const llm = request.llm;
   if (llm === undefined) return request;
   if (llm.clear_credential === true) return request;
+  if (llm.provider !== undefined && llm.provider !== "openrouter") return request;
   const consent = await store.load();
   if (consent === null) return request;
   if (

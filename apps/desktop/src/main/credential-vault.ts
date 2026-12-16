@@ -40,20 +40,9 @@ import {
   readWindowsPrivateFile,
 } from "./windows-private-file.js";
 
-export const DESKTOP_CREDENTIAL_SLOTS = [
-  "anthropic",
-  "openrouter",
-  "openai",
-  "google",
-  "deepseek",
-  "qwen",
-  "minimax",
-  "kimi",
-  "zai",
-  "intervals-icu",
-] as const;
+import { DESKTOP_CREDENTIAL_SLOTS, type DesktopCredentialSlot } from "./credential-slots.js";
 
-export type DesktopCredentialSlot = (typeof DESKTOP_CREDENTIAL_SLOTS)[number];
+export { DESKTOP_CREDENTIAL_SLOTS, type DesktopCredentialSlot } from "./credential-slots.js";
 export type CredentialState = "missing" | "configured" | "re-prompt";
 export type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
 export type CredentialRuntimeStateMap = Map<DesktopCredentialSlot, CredentialRuntimeState>;
@@ -175,6 +164,10 @@ export interface CredentialVault {
   reapplyConfigured(): Promise<void>;
   retryFailed(): Promise<void>;
   forgetStorageStateAfterReset(): Promise<void>;
+}
+
+export interface ReadableCredentialVault extends CredentialVault {
+  readCredential(slot: DesktopCredentialSlot): Promise<string | undefined>;
 }
 
 interface CredentialVaultOptions {
@@ -305,7 +298,7 @@ function transientCredentialSlot(entry: string): DesktopCredentialSlot | undefin
   return undefined;
 }
 
-export function createCredentialVault(options: CredentialVaultOptions): CredentialVault {
+export function createCredentialVault(options: CredentialVaultOptions): ReadableCredentialVault {
   if (
     options.serializeEnvelopeMutation === undefined &&
     (options.prepareEnvelopeWrite !== undefined ||
@@ -1024,6 +1017,11 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
       );
     },
 
+    readCredential: (slot) =>
+      exclusiveRead(async () => {
+        const read = await readSlot(slot);
+        return read.state === "configured" ? read.value : undefined;
+      }),
     reapplyConfigured: () => exclusiveRead(reapplyConfigured),
     retryFailed: () => exclusiveRead(retryFailed),
     forgetStorageStateAfterReset: () =>

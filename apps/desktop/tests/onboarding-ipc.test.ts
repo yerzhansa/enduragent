@@ -803,7 +803,7 @@ describe("desktop onboarding IPC", () => {
 
     const statuses = await subject.invoke(DESKTOP_CREDENTIAL_STATUS_CHANNEL, subject.trustedEvent);
 
-    expect(statuses).toHaveLength(10);
+    expect(statuses).toHaveLength(11);
     expect(statuses).toContainEqual({
       slot: "anthropic",
       state: "re-prompt",

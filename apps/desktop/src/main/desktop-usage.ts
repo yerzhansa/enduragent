@@ -26,8 +26,17 @@ type TrustCheck = (
   window: BrowserWindow | undefined,
 ) => boolean;
 
+export type DesktopMainUsageEvent =
+  | {
+      readonly name: "provider_connected";
+      readonly properties: { readonly provider: "enduragent-free" };
+    }
+  | { readonly name: "free_grants_paused_shown" }
+  | { readonly name: "enduragent_account_erased" };
+
 export interface DesktopUsage {
   view(): UsageEventsView;
+  record(event: DesktopMainUsageEvent): void;
   change(change: UsageEventsChange): UsageEventsView;
   installIpc(
     ipcMain: Pick<IpcMain, "handle" | "removeHandler">,
@@ -100,6 +109,7 @@ export function createDesktopUsage(
   let disposeIpc: (() => void) | undefined;
   let opened = false;
   let closed = false;
+  let pausedShown = false;
   const view = (): UsageEventsView =>
     usageEventsView(events.status(), endpoint, release.environment);
   const change = (next: UsageEventsChange): UsageEventsView => {
@@ -111,9 +121,18 @@ export function createDesktopUsage(
     opened = true;
     events.record({ name: "app_opened" });
   };
+  const record = (event: DesktopMainUsageEvent): void => {
+    if (closed) return;
+    if (event.name === "free_grants_paused_shown") {
+      if (pausedShown) return;
+      pausedShown = true;
+    }
+    events.record(event);
+  };
   return {
     view,
     change,
+    record,
     installIpc(ipcMain, currentWindow) {
       disposeIpc?.();
       const trusted = (event: IpcMainInvokeEvent, args: unknown[], arity: number): void => {

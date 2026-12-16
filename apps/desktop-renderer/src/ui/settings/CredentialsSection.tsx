@@ -50,6 +50,7 @@ export function desktopCredentialId(
   provider: string | null | undefined,
 ): DesktopCredentialId | null {
   if (provider === "openai-codex") return provider;
+  if (provider === "enduragent-free") return null;
   return DESKTOP_CREDENTIAL_SLOTS.find((credential) => credential === provider) ?? null;
 }
 
