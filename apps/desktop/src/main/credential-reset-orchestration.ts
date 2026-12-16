@@ -56,6 +56,7 @@ export interface CreateDesktopCredentialResetOptions {
   readonly onRuntimeStateChange: (slot: DesktopCredentialSlot) => void;
   readonly vault: Pick<CredentialVault, "forgetStorageStateAfterReset">;
   readonly resetEncryptedCredentialStorage?: ResetEncryptedCredentialStorage;
+  readonly afterReset?: () => void;
 }
 
 export function createDesktopCredentialReset(
@@ -115,6 +116,7 @@ export function createDesktopCredentialReset(
         }
         options.credentialRuntimeState.clear();
         await options.vault.forgetStorageStateAfterReset();
+        options.afterReset?.();
         return reset;
       } catch {
         return { status: "refused", reason: "storage-failed" };

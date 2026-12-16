@@ -327,7 +327,8 @@ type DesktopCredentialSlot =
   | "minimax"
   | "kimi"
   | "zai"
-  | "intervals-icu";
+  | "intervals-icu"
+  | "enduragent-free";
 
 type DesktopCredentialId = DesktopCredentialSlot | "openai-codex";
 

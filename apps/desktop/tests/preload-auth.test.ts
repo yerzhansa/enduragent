@@ -379,6 +379,12 @@ describe("desktop preload ChatGPT auth", () => {
         "disableTelegram",
         "enableTelegram",
         "exportTrainingFile",
+        "freeCoachCancel",
+        "freeCoachDelete",
+        "freeCoachOffered",
+        "freeCoachReadCatalog",
+        "freeCoachSignIn",
+        "freeCoachSignOut",
         "getUpdateState",
         "getDaemonConnection",
         "getTimelinePage",
@@ -1990,6 +1996,7 @@ describe("desktop preload ChatGPT auth", () => {
       { slot: "kimi", state: "missing", runtimeState: null },
       { slot: "zai", state: "missing", runtimeState: null },
       { slot: "intervals-icu", state: "configured", runtimeState: "retired" },
+      { slot: "enduragent-free", state: "missing", runtimeState: null },
     ];
     mocks.invoke.mockResolvedValueOnce(statuses).mockResolvedValueOnce(statuses);
 
