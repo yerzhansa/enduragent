@@ -10,6 +10,7 @@ const QUEUE = "packages/core/src/agent";
 const ENGINE = "packages/engine/src";
 const SETS = "packages/core/src/workout-change-sets";
 const WINDOW = "apps/desktop-renderer/src/coach-chat";
+const CUSTOM = "packages/coach/src/custom-workouts";
 
 interface Fact {
   readonly file: string;
@@ -373,6 +374,36 @@ const FACTS: readonly Fact[] = [
     code: "createPlanCreation.activate",
     rules: ["approve-names-the-draft"],
     sha: "59daec254ccb",
+  },
+  {
+    file: `${CUSTOM}/operations.ts`,
+    code: "createCustomWorkouts.oneAtATime",
+    rules: ["one-action-at-a-time", "free-the-workout-on-failure"],
+    sha: "e6a0cba85210",
+  },
+  {
+    file: `${CUSTOM}/operations.ts`,
+    code: "createCustomWorkouts.act",
+    rules: ["one-action-at-a-time"],
+    sha: "3857b92945e0",
+  },
+  {
+    file: `${CUSTOM}/changed.ts`,
+    code: "keepChanged",
+    rules: ["one-action-at-a-time"],
+    sha: "ba8b0817ce24",
+  },
+  {
+    file: `${CUSTOM}/changed.ts`,
+    code: "restoreChanged",
+    rules: ["one-action-at-a-time"],
+    sha: "7defd9db88f9",
+  },
+  {
+    file: `${CUSTOM}/remove.ts`,
+    code: "removeCustomWorkout",
+    rules: ["one-action-at-a-time"],
+    sha: "849b345fbfce",
   },
 ];
 

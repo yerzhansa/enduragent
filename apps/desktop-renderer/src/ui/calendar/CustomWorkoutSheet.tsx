@@ -71,8 +71,30 @@ function Done(props: { readonly children: ReactNode }): ReactElement {
   );
 }
 
+function NotOnIntervals(props: { readonly afterPress: boolean }): ReactElement {
+  const { say } = usePhrasebook();
+  const status = useRef<HTMLSpanElement>(null);
+  const { afterPress } = props;
+  useEffect(() => {
+    if (afterPress) focusUnlessAway(status.current);
+  }, [afterPress]);
+  return (
+    <span
+      ref={status}
+      role="status"
+      tabIndex={-1}
+      className="inline-flex items-center gap-1.25 focus:outline-none"
+      data-custom-copy="gone"
+    >
+      <Cloud className="size-4 shrink-0" aria-hidden="true" />
+      {say("plan.calendar.custom.notOnIntervals")}
+    </span>
+  );
+}
+
 function ChangedPanel(props: {
   readonly workout: CustomWorkout;
+  readonly gone: boolean;
   readonly step: ChangedStep;
   readonly actions: CalendarCustomWorkoutActions | null;
 }): ReactElement | null {
@@ -89,7 +111,7 @@ function ChangedPanel(props: {
       </Done>
     );
   }
-  if (workout.changed === null) return null;
+  if (props.gone || workout.changed === null) return null;
   return <ChangedChoice workout={workout} step={step} actions={actions} />;
 }
 
@@ -232,7 +254,7 @@ export function CustomWorkoutSheet(props: {
   const { facts } = workout;
   const asking = state.remove.kind !== "none";
   const wasAsking = useRef(asking);
-  const choiceShown = state.changed.kind !== "done" && workout.changed !== null;
+  const choiceShown = !state.gone && state.changed.kind !== "done" && workout.changed !== null;
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -303,10 +325,7 @@ export function CustomWorkoutSheet(props: {
         {facts.power === null ? null : <span>{text.power(facts.power)}</span>}
         <span>{say("plan.calendar.custom.madeInCoach")}</span>
         {state.gone ? (
-          <span className="inline-flex items-center gap-1.25" data-custom-copy="gone">
-            <Cloud className="size-4 shrink-0" aria-hidden="true" />
-            {say("plan.calendar.custom.notOnIntervals")}
-          </span>
+          <NotOnIntervals afterPress={state.changed.kind === "outdated"} />
         ) : (
           <span className="inline-flex items-center gap-1.25 text-ok" data-custom-copy="on">
             <CloudCheck className="size-4 shrink-0" aria-hidden="true" />
@@ -314,7 +333,7 @@ export function CustomWorkoutSheet(props: {
           </span>
         )}
       </div>
-      <ChangedPanel workout={workout} step={state.changed} actions={actions} />
+      <ChangedPanel workout={workout} gone={state.gone} step={state.changed} actions={actions} />
       {facts.power === null || facts.steps.length === 0 ? null : (
         <PowerChart steps={facts.steps} power={facts.power} seconds={facts.durationSeconds} />
       )}
