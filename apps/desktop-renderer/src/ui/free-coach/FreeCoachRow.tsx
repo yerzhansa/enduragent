@@ -2,14 +2,19 @@ import type { FreeCoachView } from "@enduragent/coach-contract";
 import type { Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, InfoTooltip } from "@enduragent/ui";
-import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { useEnduragentStore } from "../../state/store";
 import { SETUP_ROW_CHECKING_SUBTITLE } from "../onboarding/copy";
 import { SetupSubPanel, StatusDisc, type SetupRowStatus } from "../onboarding/SetupRow";
 import { BuyCreditsMessage } from "./BuyCreditsMessage";
 import { FREE_COACH_COPY, freeCoachCountCopy } from "./copy";
-import { DeleteAccountDialog, useDeleteEntryFocus } from "./DeleteAccountDialog";
+import {
+  DeleteAccountDialog,
+  focusGoogleWaitCancel,
+  focusMayMove,
+  useDeleteEntryFocus,
+} from "./DeleteAccountDialog";
 import {
   deleteDialogOpen,
   openDeleteDialog,
@@ -23,7 +28,8 @@ type RowBalance = Pick<FreeCoachView, "state" | "credits" | "stale">;
 export function freeCoachRowApplies(view: FreeCoachWindowView, dialog: DeleteDialog): boolean {
   if (!view.offered || !view.known || !view.selected) return false;
   if (view.keyStored || view.state === "out-of-credits") return true;
-  return dialog.origin === "setup" && (dialog.step === "running" || dialog.step === "failed");
+  if (dialog.origin !== "setup") return false;
+  return dialog.step === "running" || dialog.step === "failed" || view.erase !== null;
 }
 
 export function useFreeCoachRowShown(): boolean {
@@ -75,8 +81,8 @@ export function FreeCoachRow(props: {
   const actions = useEnduragentStore((state) => state.freeCoachActions);
   const dialog = useDeleteDialog();
   const balance = useShownBalance(view);
+  const row = useRef<HTMLDivElement>(null);
   const deleteEntry = useRef<HTMLButtonElement>(null);
-  useDeleteEntryFocus("setup", deleteEntry);
 
   const signingIn = view.signIn !== null || view.flows.running === "sign-in";
   const locked =
@@ -85,12 +91,18 @@ export function FreeCoachRow(props: {
     signingIn ||
     view.erase !== null ||
     deleteDialogOpen(dialog);
+  useDeleteEntryFocus("setup", deleteEntry, locked);
+  useEffect(() => {
+    if (signingIn && focusMayMove(row.current))
+      focusGoogleWaitCancel(row.current?.parentElement ?? null);
+  }, [signingIn]);
   const status = rowStatus(balance);
   const otherDevice = balance.state === "other-device";
 
   return (
     <>
       <div
+        ref={row}
         className="flex w-full flex-wrap items-center gap-x-[11px] gap-y-2 px-[15px] py-3"
         data-setup-row="ai"
         data-provider="enduragent-free"

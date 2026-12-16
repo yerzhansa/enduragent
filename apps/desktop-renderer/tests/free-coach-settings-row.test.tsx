@@ -144,6 +144,9 @@ describe("the Settings Free Coach row", () => {
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
     expect(test.bridge.freeCoachSignIn).toHaveBeenCalledOnce();
     setFeed({ ...CONNECTED, state: "signing-in", signIn: { phase: "waiting-for-browser" } });
+    const cancel = screen.getByRole("button", { name: "Cancel sign-in" });
+    expect(cancel).toHaveFocus();
+    expect(cancel).toBeEnabled();
 
     const wait = document.querySelector('[data-setup-panel="free-coach"]');
     expect(wait).toHaveTextContent("Finish signing in to Free Coach with Google in your browser.");
@@ -289,6 +292,15 @@ describe("the Settings Coach section with Free Coach (B3-06)", () => {
     expect(section).toHaveTextContent("Not active");
     expect(section.querySelector('[data-state="failed"]')).not.toBeNull();
     expect(within(section).queryByRole("combobox")).toBeNull();
+  });
+
+  it("keeps the provider and model pickers while another lane is selected", async () => {
+    await startWith({ ...CONNECTED, selected: false });
+    showCoach();
+    render(<CoachSection />);
+    const section = screen.getByRole("region", { name: "Coach" });
+    expect(section).not.toHaveTextContent("Free Coach picks the AI for you.");
+    expect(within(section).getAllByRole("combobox")).toHaveLength(2);
   });
 
   it("keeps today's section with no Google client ID", async () => {

@@ -61,6 +61,19 @@ function rowDelete(): HTMLElement {
   return within(row as HTMLElement).getByRole("button", { name: "Delete Enduragent account" });
 }
 
+function expectFocusOn(target: HTMLElement): void {
+  expect(target).toHaveFocus();
+  expect(target).toBeEnabled();
+}
+
+function cancelSignIn(): HTMLElement {
+  return within(dialog()).getByRole("button", { name: "Cancel sign-in" });
+}
+
+function deleting(): HTMLElement {
+  return within(dialog()).getByRole("button", { name: "Deleting…" });
+}
+
 function privacyAccount(): HTMLElement {
   const found = document.querySelector<HTMLElement>("[data-free-coach-account]");
   if (found === null) throw new Error("no Enduragent account row in Privacy");
@@ -83,8 +96,9 @@ describe("deleting the Enduragent account from the Settings row", () => {
     await user.click(within(confirm).getByRole("button", { name: "Delete account" }));
     expect(test.bridge.freeCoachDelete).toHaveBeenCalledOnce();
     setFeed({ ...CONNECTED, state: "deleting", erase: { phase: "erase-with-key" } });
-    const busy = within(dialog()).getByRole("button", { name: "Deleting…" });
+    const busy = deleting();
     expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(busy).toHaveFocus();
     expect(within(dialog()).getByRole("button", { name: "Cancel" })).toBeDisabled();
 
     setFeed({ ...CONNECTED, lastFailure: { kind: "delete" } });
@@ -98,6 +112,7 @@ describe("deleting the Enduragent account from the Settings row", () => {
     await user.click(tryAgain);
     expect(test.bridge.freeCoachDelete).toHaveBeenCalledTimes(2);
     setFeed({ ...CONNECTED, state: "deleting", erase: { phase: "google-for-erase" } });
+    expectFocusOn(cancelSignIn());
     const wait = dialog();
     expect(wait).toHaveTextContent(
       "Finish signing in with Google in your browser to delete the account.",
@@ -111,6 +126,9 @@ describe("deleting the Enduragent account from the Settings row", () => {
     await user.click(within(wait).getByRole("button", { name: "Open the sign-in page again" }));
     expect(test.bridge.freeCoachReopen).toHaveBeenCalledOnce();
     expect(test.bridge.freeCoachSignIn).not.toHaveBeenCalled();
+    cancelSignIn().focus();
+    setFeed({ ...CONNECTED, state: "deleting", erase: { phase: "erase-with-code" } });
+    expect(deleting()).toHaveFocus();
 
     setFeed({ ...CONNECTED, lastFailure: { kind: "delete" } });
     await answer(test.erase(), { status: "failed" });
@@ -129,7 +147,7 @@ describe("deleting the Enduragent account from the Settings row", () => {
     await user.click(rowDelete());
     await user.click(within(dialog()).getByRole("button", { name: "Cancel" }));
     expect(dialogGone()).toBe(true);
-    expect(rowDelete()).toHaveFocus();
+    expectFocusOn(rowDelete());
 
     await user.click(rowDelete());
     await user.click(within(dialog()).getByRole("button", { name: "Delete account" }));
@@ -139,8 +157,38 @@ describe("deleting the Enduragent account from the Settings row", () => {
     setFeed(CONNECTED);
     await answer(test.erase(), { status: "canceled" });
     expect(dialogGone()).toBe(true);
-    expect(rowDelete()).toHaveFocus();
+    expectFocusOn(rowDelete());
   });
+
+  it.each<[string, FreeCoachView]>([
+    ["with the key", CONNECTED],
+    [
+      "with no key (D-018)",
+      { ...FREE_COACH_SIGNED_OUT, state: "out-of-credits", selected: true, usedBefore: true },
+    ],
+  ])(
+    "focuses Delete only once it is enabled when the cancel answer comes before the feed (%s)",
+    async (_, before) => {
+      const test = await startWith(before);
+      const user = userEvent.setup();
+      render(<SettingsHost />);
+      await user.click(rowDelete());
+      await user.click(
+        within(dialog()).getByRole("button", {
+          name: before.keyStored ? "Delete account" : "Continue with Google",
+        }),
+      );
+      setFeed({ ...before, state: "deleting", erase: { phase: "google-for-erase" } });
+      await user.click(cancelSignIn());
+      await answer(test.erase(), { status: "canceled" });
+      expect(dialogGone()).toBe(true);
+      expect(rowDelete()).toBeDisabled();
+      expect(rowDelete()).not.toHaveFocus();
+
+      setFeed(before);
+      expectFocusOn(rowDelete());
+    },
+  );
 
   it("shows the AI choice after erased when Free Coach was the selected AI", async () => {
     const test = await startWith(CONNECTED);
@@ -200,11 +248,10 @@ describe("deleting the Enduragent account from Settings › Privacy", () => {
 
     setFeed({ ...USED_BEFORE_OTHER_LANE, state: "deleting", erase: { phase: "google-for-erase" } });
     expect(within(dialog()).getByRole("status")).toHaveTextContent("Waiting for browser…");
+    expectFocusOn(cancelSignIn());
     setFeed({ ...USED_BEFORE_OTHER_LANE, state: "deleting", erase: { phase: "erase-with-code" } });
-    expect(within(dialog()).getByRole("button", { name: "Deleting…" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    expect(deleting()).toHaveAttribute("aria-disabled", "true");
+    expect(deleting()).toHaveFocus();
 
     setFeed({ ...USED_BEFORE_OTHER_LANE, lastFailure: { kind: "delete" } });
     await answer(test.erase(), { status: "failed" });
@@ -228,6 +275,43 @@ describe("deleting the Enduragent account from Settings › Privacy", () => {
     expect(test.bridge.freeCoachSignIn).not.toHaveBeenCalled();
   });
 
+  it("focuses the Privacy Delete only once it is enabled when the cancel answer comes first", async () => {
+    const test = await startWith(USED_BEFORE_OTHER_LANE);
+    const user = userEvent.setup();
+    render(<SettingsHost />);
+    const entry = within(privacyAccount()).getByRole("button", {
+      name: "Delete Enduragent account",
+    });
+    await user.click(entry);
+    await user.click(within(dialog()).getByRole("button", { name: "Continue with Google" }));
+    setFeed({ ...USED_BEFORE_OTHER_LANE, state: "deleting", erase: { phase: "google-for-erase" } });
+    await user.click(cancelSignIn());
+    await answer(test.erase(), { status: "canceled" });
+    expect(entry).toBeDisabled();
+    expect(entry).not.toHaveFocus();
+
+    setFeed(USED_BEFORE_OTHER_LANE);
+    expectFocusOn(entry);
+  });
+
+  it("does not start a delete while a sign-in started elsewhere runs", async () => {
+    const test = await startWith(USED_BEFORE_OTHER_LANE);
+    const user = userEvent.setup();
+    render(<SettingsHost />);
+    await user.click(
+      within(privacyAccount()).getByRole("button", { name: "Delete Enduragent account" }),
+    );
+    setFeed({
+      ...USED_BEFORE_OTHER_LANE,
+      state: "signing-in",
+      signIn: { phase: "waiting-for-browser" },
+    });
+    const confirm = within(dialog()).getByRole("button", { name: "Continue with Google" });
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(test.bridge.freeCoachDelete).not.toHaveBeenCalled();
+  });
+
   it("goes back to the Privacy entry with focus on Delete after Cancel", async () => {
     await startWith(USED_BEFORE_OTHER_LANE);
     const user = userEvent.setup();
@@ -238,8 +322,7 @@ describe("deleting the Enduragent account from Settings › Privacy", () => {
     await user.click(entry);
     await user.keyboard("{Escape}");
     expect(dialogGone()).toBe(true);
-    expect(entry).toHaveFocus();
-    expect(entry).toBeEnabled();
+    expectFocusOn(entry);
   });
 
   it("keeps Delete history a separate action and deletes nothing on this computer", async () => {

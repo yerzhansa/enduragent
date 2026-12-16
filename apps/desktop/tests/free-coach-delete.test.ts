@@ -249,6 +249,30 @@ describe("deleting the Enduragent account from the main process", () => {
     expect(h.google.opened).toHaveLength(2);
   });
 
+  it("opens nothing on reopen once the browser came back and the code is exchanged", async () => {
+    const h = await freeCoachHarness();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const erase = h.credits.client.erase;
+    h.credits.client.erase = async (body, signal) => {
+      await held;
+      return erase(body, signal);
+    };
+    h.credits.erases.push(ERASED);
+
+    const deleting = h.flows.deleteAccount();
+    await vi.waitFor(() =>
+      expect(h.sent.at(-1)).toEqual({ kind: "delete-phase", phase: "erase-with-code" }),
+    );
+    await expect(h.flows.reopen()).resolves.toBe(false);
+    answer();
+
+    await expect(deleting).resolves.toEqual({ status: "erased" });
+    expect(h.google.opened).toEqual([]);
+  });
+
   it("opens nothing on reopen while the erase with the key runs or nothing runs", async () => {
     const h = await freeCoachHarness();
     await expect(h.flows.reopen()).resolves.toBe(false);

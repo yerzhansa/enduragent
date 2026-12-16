@@ -20,13 +20,19 @@ export function PrivacyAccountRow(): ReactElement | null {
   const dialog = useDeleteDialog();
   const entry = useRef<HTMLButtonElement>(null);
   const result = useRef<HTMLSpanElement>(null);
-  useDeleteEntryFocus("privacy", entry);
 
   const own = dialog.origin === "privacy";
   const erased = own && dialog.step === "erased" && !view.usedBefore && !view.keyStored;
   const offers = view.usedBefore && !view.keyStored;
   const shown =
     view.offered && view.known && (offers || erased || (own && deleteDialogOpen(dialog)));
+
+  const locked =
+    view.signIn !== null ||
+    view.flows.running !== null ||
+    view.erase !== null ||
+    deleteDialogOpen(dialog);
+  useDeleteEntryFocus("privacy", entry, locked);
 
   useEffect(() => {
     if (!erased || dialog.focus !== "result") return;
@@ -35,11 +41,6 @@ export function PrivacyAccountRow(): ReactElement | null {
   }, [dialog.focus, erased]);
 
   if (!shown) return null;
-  const locked =
-    view.signIn !== null ||
-    view.flows.running !== null ||
-    view.erase !== null ||
-    deleteDialogOpen(dialog);
   return (
     <>
       <div className={styles.row} data-free-coach-account="">
@@ -50,7 +51,7 @@ export function PrivacyAccountRow(): ReactElement | null {
               ref={result}
               role="status"
               tabIndex={-1}
-              className="mt-px flex items-center gap-1.5 rounded-chip text-xs text-ink-2"
+              className="mt-1 flex items-center gap-1.5 self-start rounded-chip text-xs text-ink-2"
             >
               <Check className="size-3 shrink-0 text-ok" aria-hidden="true" />
               {say(FREE_COACH_COPY.privacyDeleted)}

@@ -14,12 +14,23 @@ import {
 } from "./delete-dialog-state";
 import { GoogleWaitStatus } from "./GoogleWaitStatus";
 
+export function focusMayMove(scope: HTMLElement | null): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || (scope?.contains(active) ?? false);
+}
+
+export function focusGoogleWaitCancel(scope: HTMLElement | null): void {
+  scope?.querySelector<HTMLElement>("[data-google-wait-cancel]:not(:disabled)")?.focus();
+}
+
 function DeleteFrame(props: {
   readonly titleId: string;
+  readonly frame: RefObject<HTMLDivElement | null>;
   readonly children: ReactNode;
 }): ReactElement {
   return (
     <div
+      ref={props.frame}
       data-inline-confirmation="delete-enduragent-account"
       className="flex w-full items-start gap-[11px] bg-sunk px-[15px] py-3"
     >
@@ -60,14 +71,15 @@ function useEscapeToClose(active: boolean): void {
 
 export function useDeleteEntryFocus(
   origin: DeleteOrigin,
-  entry: RefObject<HTMLElement | null>,
+  entry: RefObject<HTMLButtonElement | null>,
+  disabled: boolean,
 ): void {
   const focus = useDeleteDialog((dialog) => (dialog.origin === origin ? dialog.focus : null));
   useEffect(() => {
-    if (focus !== "entry") return;
+    if (focus !== "entry" || disabled || entry.current === null) return;
     consumeDeleteFocus();
-    entry.current?.focus();
-  }, [entry, focus]);
+    entry.current.focus();
+  }, [disabled, entry, focus]);
 }
 
 export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): ReactElement | null {
@@ -75,15 +87,23 @@ export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): R
   const dialog = useDeleteDialog();
   const view = useEnduragentStore(freeCoachView);
   const titleId = useId();
+  const frame = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
   const own = dialog.origin === props.origin;
   const step = own ? dialog.step : "closed";
+  const waiting = step === "running" && view.erase?.phase === "google-for-erase";
+  const blocked = view.signIn !== null || view.flows.running !== null;
 
   useEscapeToClose(step === "confirm" || step === "failed");
   useEffect(() => {
     if (step === "confirm") cancel.current?.focus();
   }, [step]);
+  useEffect(() => {
+    if (step !== "running" || !focusMayMove(frame.current)) return;
+    if (waiting) focusGoogleWaitCancel(frame.current);
+    else retry.current?.focus();
+  }, [step, waiting]);
   useEffect(() => {
     if (step !== "failed" || dialog.focus !== "retry") return;
     consumeDeleteFocus();
@@ -92,9 +112,9 @@ export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): R
 
   if (step === "closed" || step === "erased") return null;
 
-  if (step === "running" && view.erase?.phase === "google-for-erase") {
+  if (waiting) {
     return (
-      <DeleteFrame titleId={titleId}>
+      <DeleteFrame titleId={titleId} frame={frame}>
         <GoogleWaitStatus
           placement="delete"
           line={FREE_COACH_COPY.deleteGoogleWait}
@@ -112,7 +132,7 @@ export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): R
       ? say(FREE_COACH_COPY.deleteBusy)
       : say(view.keyStored ? FREE_COACH_COPY.deleteConfirm : FREE_COACH_COPY.deleteGoogleButton);
   return (
-    <DeleteFrame titleId={titleId}>
+    <DeleteFrame titleId={titleId} frame={frame}>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-7 gap-y-3">
         <div className="min-w-52 flex-1">
           <DeleteTitle id={titleId} />
@@ -141,6 +161,7 @@ export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): R
             variant="destructive-solid"
             size="sm"
             aria-disabled={running ? "true" : undefined}
+            disabled={!running && blocked}
             onClick={() => {
               if (!running) beginDelete(useEnduragentStore);
             }}
