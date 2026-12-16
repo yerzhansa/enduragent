@@ -188,6 +188,43 @@ describe("the Settings Change menu with Free Coach (T082)", () => {
     expect(item("free-coach")).toHaveAttribute("aria-checked", "true");
   });
 
+  it("keeps the starter hint when a known balance belongs to a Free Coach that is not selected", async () => {
+    const user = userEvent.setup();
+    await startOffered({ ...FREE_COACH_SIGNED_OUT, credits: 30, usedBefore: true });
+    mountMenu();
+    await openLaneMenu(user);
+    expect(item("free-coach")).toHaveTextContent("50 free credits included");
+    expect(item("free-coach")).not.toHaveTextContent("30 credits left");
+  });
+
+  it("marks own lanes only when Free Coach is offered", async () => {
+    const user = userEvent.setup();
+    await startOffered(FREE_COACH_SIGNED_OUT, false);
+    mountMenu("openrouter", OWN_LANES);
+    await openLaneMenu(user);
+    expect(document.querySelector("[data-own-ai]")).toBeNull();
+  });
+
+  it("keeps a Settings request while the menu is disabled", async () => {
+    await startOffered();
+    act(() => useEnduragentStore.setState({ activeView: "settings" }));
+    render(
+      <AiLaneMenu
+        triggerRef={createRef<HTMLButtonElement>()}
+        disabled
+        providerShown
+        lane="openrouter"
+        lanes={WITH_FREE_COACH}
+        note={null}
+        onChoose={vi.fn()}
+        onRecheckClaudeCli={vi.fn()}
+      />,
+    );
+    act(() => useEnduragentStore.getState().requestFreeCoachOwnAi());
+    expect(laneMenu()).toBeNull();
+    expect(useEnduragentStore.getState().freeCoachOwnAiRequested).toBe(true);
+  });
+
   it("keeps the starter hint after a no-credits result on another lane (B2-15)", async () => {
     const user = userEvent.setup();
     await startOffered({

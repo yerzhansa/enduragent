@@ -33,10 +33,10 @@ function useOwnAiRequest(disabled: boolean, open: () => void): void {
   );
   const consume = useEnduragentStore((state) => state.consumeFreeCoachOwnAiRequest);
   useEffect(() => {
-    if (!requested) return;
+    if (!requested || disabled) return;
     consume();
-    if (!disabled) open();
-  }, [requested]);
+    open();
+  }, [requested, disabled]);
 }
 
 export function AiLaneMenu(props: {
@@ -70,7 +70,7 @@ export function AiLaneMenu(props: {
         key={entry}
         value={entry}
         data-lane={entry}
-        data-own-ai={free ? undefined : ""}
+        data-own-ai={free || !freeCoachOffered ? undefined : ""}
         closeOnClick
         disabled={disabled || (free && googleEntry(freeCoach) === "disabled")}
         className={MENU_ITEM_CLASS}

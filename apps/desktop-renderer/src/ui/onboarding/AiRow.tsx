@@ -125,6 +125,7 @@ export function AiRow(props: {
   const replyChooses = coach && coachChooser === "ai-needed-card";
   const replySignIn = replyChooses ? signInInFlight(surface) : null;
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const waitedForGoogle = useRef(false);
   const draftIsActive =
     surface.readiness.provider &&
     parsedDraft.error === null &&
@@ -394,6 +395,17 @@ export function AiRow(props: {
   }, [pickerRequested, statusKnown]);
 
   useEffect(() => {
+    const ended = waitedForGoogle.current && !freeCoachWaiting;
+    waitedForGoogle.current = freeCoachWaiting;
+    const active = document.activeElement;
+    if (!ended || (active !== null && active !== document.body)) return;
+    const freeCoachEntry = document.querySelector<HTMLElement>(
+      '[data-setup-panel="ai-picker"] [data-lane="enduragent-free"]',
+    );
+    (coach ? freeCoachEntry : triggerRef.current)?.focus();
+  }, [coach, freeCoachWaiting]);
+
+  useEffect(() => {
     if (focusChooseAi.current && shownPanel === null) triggerRef.current?.focus();
     if (focusCardTitle.current && shownPanel !== "picker") {
       document.getElementById(placementId("setup-panel-title", placement))?.focus();
@@ -502,6 +514,7 @@ export function AiRow(props: {
         <SignInStatus
           placement="settings"
           provider={providerName(configuration?.active?.provider ?? "")}
+          returnFocus={() => triggerRef.current?.focus()}
         />
       ) : null}
       {panel === "chatgpt" ? (

@@ -3,7 +3,7 @@ import { msg, type Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, InfoTooltip } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
-import { freeCoachView, type FreeCoachWindowView } from "../../free-coach/view";
+import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { useEnduragentStore } from "../../state/store";
 import { OPENROUTER_COPY } from "../onboarding/copy";
 import { SetupSubPanel } from "../onboarding/SetupRow";
@@ -72,9 +72,26 @@ function usePausedPickerFocus(paused: boolean) {
   return host;
 }
 
+function useWaitFocus(waiting: boolean) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const moveOffTrigger = (): void => {
+      const active = document.activeElement;
+      const free = active === null || active === document.body || active.matches(STARTED_FROM);
+      if (free) host.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    };
+    moveOffTrigger();
+    document.addEventListener("focusin", moveOffTrigger);
+    return () => document.removeEventListener("focusin", moveOffTrigger);
+  }, [waiting]);
+  return host;
+}
+
 export function SignInStatus(props: {
   readonly placement: SignInStatusPlacement;
   readonly provider: string;
+  readonly returnFocus?: () => void;
 }): ReactElement | null {
   const { say } = usePhrasebook();
   const view = useEnduragentStore(freeCoachView);
@@ -85,19 +102,27 @@ export function SignInStatus(props: {
   const { placement } = props;
   const picker = placement === "picker";
   const host = usePausedPickerFocus(picker && result?.kind === "paused");
+  const waitHost = useWaitFocus(placement === "settings" && result?.kind === "waiting");
   const focusTarget = useFocusOnShow(
     picker && result?.kind === "paused" ? null : buying ? "buying" : (result?.kind ?? null),
   );
   if (result === null) return null;
   const size = picker ? "xs" : "sm";
   const off = actions === null;
+  const signInOff = off || googleEntry(view) === "disabled";
+  const close = (): void => {
+    props.returnFocus?.();
+    dismissFreeCoachSignInResult();
+  };
 
   if (result.kind === "waiting") {
     return picker ? (
       <GoogleWaitStatus placement="reply" />
     ) : placement === "settings" ? (
       <SetupSubPanel name="free-coach">
-        <GoogleWaitStatus placement="settings" line={FREE_COACH_COPY.googleWaitHint} />
+        <div ref={waitHost}>
+          <GoogleWaitStatus placement="settings" line={FREE_COACH_COPY.googleWaitHint} />
+        </div>
       </SetupSubPanel>
     ) : null;
   }
@@ -116,6 +141,7 @@ export function SignInStatus(props: {
     variant: "default" | "outline" | "ghost",
     onClick: () => void,
     focus = false,
+    disabled = off,
   ): ReactElement => (
     <Button
       key={label.key}
@@ -123,7 +149,7 @@ export function SignInStatus(props: {
       type="button"
       variant={variant}
       size={size}
-      disabled={off}
+      disabled={disabled}
       onClick={onClick}
     >
       {say(label)}
@@ -156,8 +182,8 @@ export function SignInStatus(props: {
     lines = <Line text={say(FREE_COACH_COPY.pausedResult)} info={pausedInfo} />;
     buttons = [
       picker
-        ? button(OPENROUTER_COPY.tryAgain, "ghost", () => actions?.signIn())
-        : button(FREE_COACH_COPY.dismiss, "ghost", dismissFreeCoachSignInResult, true),
+        ? button(OPENROUTER_COPY.tryAgain, "ghost", () => actions?.signIn(), false, signInOff)
+        : button(FREE_COACH_COPY.dismiss, "ghost", close, true),
     ];
   } else {
     const reason = result.kind === "not-finished" ? result.reason : null;
@@ -169,10 +195,10 @@ export function SignInStatus(props: {
           : FREE_COACH_COPY.notFinishedShort;
     lines = <Line text={say(line)} danger reason={reason === null ? null : say(reason)} />;
     buttons = picker
-      ? [button(OPENROUTER_COPY.tryAgain, "ghost", () => actions?.signIn(), true)]
+      ? [button(OPENROUTER_COPY.tryAgain, "ghost", () => actions?.signIn(), true, signInOff)]
       : [
-          button(msg("common.cancel"), "ghost", dismissFreeCoachSignInResult),
-          button(OPENROUTER_COPY.tryAgain, "default", () => actions?.signIn(), true),
+          button(msg("common.cancel"), "ghost", close),
+          button(OPENROUTER_COPY.tryAgain, "default", () => actions?.signIn(), true, signInOff),
         ];
   }
 

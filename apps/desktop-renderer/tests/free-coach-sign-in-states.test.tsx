@@ -103,8 +103,11 @@ function setFeed(feed: FreeCoachView, waiting = true): void {
   });
 }
 
-function noAiBridge(active: "openrouter" | null = null): TestBridge {
-  const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
+function noAiBridge(
+  active: "openrouter" | null = null,
+  chatGpt: "cancelled" | "timed-out" = "cancelled",
+): TestBridge {
+  const bridge = testBridge(async () => ({ status: "refused", reason: chatGpt }) as never);
   bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
   bridge.llmConfiguration.mockResolvedValue({
     ...TEST_LLM_CONFIGURATION,
@@ -178,6 +181,29 @@ async function mountSettings(feed = FREE_COACH_SIGNED_OUT) {
   const wizard = mountWizard({ bridge: openRouterBridge(), placement: "settings" });
   await wizard.open();
   return { ...flows, wizard };
+}
+
+function expectFocusOn(target: HTMLElement | null): void {
+  expect(target).not.toBeNull();
+  expect(target).toBeEnabled();
+  expect(document.activeElement).toBe(target);
+}
+
+const trigger = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>('[data-setup-trigger="ai"]');
+
+async function useLane(
+  user: ReturnType<typeof userEvent.setup>,
+  picker: HTMLElement,
+  lane: "openai-codex" | "openrouter",
+): Promise<void> {
+  const option = (): HTMLElement =>
+    picker.querySelector<HTMLElement>(`[data-coach-ai-option="${lane}"]`) as HTMLElement;
+  await user.click(within(option()).getByRole("radio"));
+  const action = within(option())
+    .getAllByRole("button")
+    .find((entry) => entry.dataset.slot !== "info-tooltip-trigger");
+  await user.click(action as HTMLElement);
 }
 
 const reply = (): HTMLElement => {
@@ -280,7 +306,7 @@ describe("the Free Coach sign-in in the reply (T083)", () => {
       within(panel("free-coach") as HTMLElement).getByRole("button", { name: "Cancel" }),
     );
     expect(panel("free-coach")).toBeNull();
-    expect(google(reply())).toBeEnabled();
+    expectFocusOn(google(reply()));
     wizard.controller.dispose();
   });
 
@@ -413,6 +439,7 @@ describe("the Free Coach sign-in from the Settings Change menu (T083)", () => {
     expect(document.querySelector('[data-setup-row="ai"]')).toHaveTextContent("OpenRouter");
     await user.click(dismiss);
     expect(result()).toBeNull();
+    expectFocusOn(trigger());
     wizard.controller.dispose();
   });
 
@@ -425,6 +452,50 @@ describe("the Free Coach sign-in from the Settings Change menu (T083)", () => {
     expect(failure).toHaveTextContent("Google sign-in didn’t work, and nothing was saved.");
     await user.click(within(failure).getByRole("button", { name: "Try again" }));
     expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(2);
+    wizard.controller.dispose();
+  });
+
+  it("puts focus back on Change after Cancel on the failure (B2-11)", async () => {
+    const user = userEvent.setup();
+    const { answer, wizard } = await mountSettings();
+    await pickFreeCoach(user);
+    await answer({ status: "failed" }, failed("failed"));
+    await user.click(
+      within(panel("free-coach") as HTMLElement).getByRole("button", { name: "Cancel" }),
+    );
+    expect(panel("free-coach")).toBeNull();
+    expectFocusOn(trigger());
+    wizard.controller.dispose();
+  });
+
+  it("moves focus to Cancel sign-in while waiting, and back to Change after it (B2-10)", async () => {
+    const user = userEvent.setup();
+    const { bridge, answer, wizard } = await mountSettings();
+    await pickFreeCoach(user);
+    setFeed(SIGNING_IN, false);
+    const cancel = within(panel("free-coach") as HTMLElement).getByRole("button", {
+      name: "Cancel sign-in",
+    });
+    await waitFor(() => expectFocusOn(cancel));
+    await user.click(cancel);
+    expect(bridge.freeCoachCancel).toHaveBeenCalledOnce();
+    await answer({ status: "canceled" }, FREE_COACH_SIGNED_OUT);
+    expect(panel("free-coach")).toBeNull();
+    await waitFor(() => expectFocusOn(trigger()));
+    wizard.controller.dispose();
+  });
+
+  it("disables Try again on a shown result while a delete's Google step runs (CL-016)", async () => {
+    const user = userEvent.setup();
+    const { answer, wizard } = await mountSettings();
+    await pickFreeCoach(user);
+    await answer({ status: "failed" }, failed("failed"));
+    setFeed({ ...failed("failed"), erase: { phase: "google-for-erase" } }, false);
+    await waitFor(() =>
+      expect(
+        within(panel("free-coach") as HTMLElement).getByRole("button", { name: "Try again" }),
+      ).toBeDisabled(),
+    );
     wizard.controller.dispose();
   });
 
@@ -500,6 +571,53 @@ describe("Choose another AI from a Free Coach notice in Chat (B1-08)", () => {
 
     await user.click(within(picker).getByRole("button", { name: "Cancel" }));
     expect(document.querySelector('[data-coach-card="ai-needed"]')).toBeNull();
+    wizard.controller.dispose();
+  });
+
+  it("shows a ChatGPT failure after Choose another AI as today's quick choice does (US4.4, US9.3)", async () => {
+    const user = userEvent.setup();
+    const { wizard } = await mountReply(noAiBridge(null, "timed-out"), OUT_NO_KEY);
+    act(() => useEnduragentStore.getState().freeCoachActions?.chooseAnotherAi());
+    const picker = await waitFor(() => panel("ai-picker") as HTMLElement);
+    await useLane(user, picker, "openai-codex");
+    await waitFor(() =>
+      expect(reply()).toHaveTextContent("ChatGPT sign-in timed out. Retry when you are ready."),
+    );
+    expect(panel("ai-picker")).toBeNull();
+    expect(within(reply()).getByRole("button", { name: "Sign in with ChatGPT" })).toBeEnabled();
+    wizard.controller.dispose();
+  });
+
+  it("shows an OpenRouter failure after Choose another AI as today's quick choice does (US4.4, US9.2)", async () => {
+    const user = userEvent.setup();
+    const bridge = noAiBridge();
+    bridge.openRouterSignIn.mockImplementation(async ({ operationId }) => ({
+      status: "refused",
+      operationId,
+      reason: "unreachable",
+    }));
+    const { wizard } = await mountReply(bridge, OUT_NO_KEY);
+    act(() => useEnduragentStore.getState().freeCoachActions?.chooseAnotherAi());
+    const picker = await waitFor(() => panel("ai-picker") as HTMLElement);
+    await useLane(user, picker, "openrouter");
+    const failure = await waitFor(() => panel("openrouter") as HTMLElement);
+    expect(failure).toHaveTextContent(
+      "OpenRouter did not answer, so nothing was saved. Try again in a minute.",
+    );
+    expect(within(failure).getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(panel("ai-picker")).toBeNull();
+    wizard.controller.dispose();
+  });
+
+  it("shows a ChatGPT failure from the paused picker (B2-07, US9.3)", async () => {
+    const user = userEvent.setup();
+    const { answer, wizard } = await mountReply(noAiBridge(null, "timed-out"));
+    await user.click(google(reply()));
+    await answer({ status: "paused" }, PAUSED);
+    await useLane(user, panel("ai-picker") as HTMLElement, "openai-codex");
+    await waitFor(() =>
+      expect(reply()).toHaveTextContent("ChatGPT sign-in timed out. Retry when you are ready."),
+    );
     wizard.controller.dispose();
   });
 

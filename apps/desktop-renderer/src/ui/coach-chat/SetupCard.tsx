@@ -168,6 +168,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   );
   const consumeChooserRequest = useEnduragentStore((state) => state.consumeCoachAiChooserRequest);
   const [panel, setPanel] = useState<"picker" | "api-key" | null>(null);
+  const [laneStarted, setLaneStarted] = useState(false);
   const [savedDraft, setSavedDraft] = useState<LlmSelectionDraft | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
@@ -176,7 +177,8 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
     view.kind === "signing-in" ||
     view.kind === "openrouter-code" ||
     view.kind === "free-coach-signing-in";
-  const shownPanel = inFlight ? null : (panel ?? (ownAi.open || resultInPicker ? "picker" : null));
+  const pickerForced = (ownAi.open || resultInPicker) && !laneStarted;
+  const shownPanel = inFlight ? null : (panel ?? (pickerForced ? "picker" : null));
   const shown = view.kind === "signing-in" ? view.phase : (shownPanel ?? view.kind);
   const lastShown = useRef(shown);
   const pickerShown = shownPanel === "picker";
@@ -184,6 +186,8 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   useEffect(() => {
     if (pickerShown) actions?.detectClaudeCli();
   }, [actions, pickerShown]);
+
+  useEffect(() => setLaneStarted(false), [ownAi.request, freeCoach.flows.signIn]);
 
   useEffect(() => {
     if (lastShown.current === shown) return;
@@ -221,6 +225,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   const signIn = (provider: Exclude<CoachSignInProvider, "free-coach">): void => {
     if (actions === null || blocked) return;
     setPanel(null);
+    setLaneStarted(true);
     startSignIn(provider, actions, surface);
   };
   const use = (option: CoachAiOption): void => {
@@ -229,6 +234,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
     else if (actions !== null && !blocked) {
       leaveOpenRouter();
       setPanel(null);
+      setLaneStarted(true);
       actions.selectProvider(option);
     }
   };
@@ -314,7 +320,11 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   );
   const choices = freeCoachShown ? (
     <>
-      <SignInStatus placement="reply" provider="" />
+      <SignInStatus
+        placement="reply"
+        provider={providerName(surface.configuration?.active?.provider ?? "")}
+        returnFocus={() => firstChoice.current?.focus()}
+      />
       <div className="pt-1">
         <FreeCoachChoice lead disabled={blocked} buttonRef={firstChoice} />
       </div>
@@ -327,6 +337,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   const closePicker = (): void => {
     if (resultShown) dismissFreeCoachSignInResult();
     ownAi.close();
+    setLaneStarted(false);
     setPanel(null);
   };
   const body = (() => {
