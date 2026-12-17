@@ -50,17 +50,40 @@ type WatchedPage = typeof globalThis & { watchedOnScreen?: Watched[] };
 
 async function watchOnScreen(
   page: Page,
-  check: { readonly kind: "all-selectors" | "coach-route-text"; readonly args: readonly string[] },
+  check: {
+    readonly kind: "all-selectors" | "coach-route-text" | "buttons-overlap";
+    readonly args: readonly string[];
+  },
 ): Promise<() => Promise<number>> {
   const index = await page.evaluate(({ kind, args }) => {
     const coachRoute = (): string =>
       [...document.querySelectorAll('section[aria-label="Coach"]')]
         .map((section) => section.textContent ?? "")
         .find((content) => content.includes("Coach route")) ?? "";
+    const boxesOf = (name: string): DOMRect[] =>
+      [...document.querySelectorAll("button")]
+        .filter((button) => button.textContent?.trim() === name)
+        .map((button) => button.getBoundingClientRect());
+    const overlap = (): boolean => {
+      const [over = "", ...under] = args;
+      return boxesOf(over).some((top) =>
+        under
+          .flatMap(boxesOf)
+          .some(
+            (box) =>
+              top.top < box.bottom &&
+              box.top < top.bottom &&
+              top.left < box.right &&
+              box.left < top.right,
+          ),
+      );
+    };
     const holds = (): boolean =>
       kind === "all-selectors"
         ? args.every((selector) => document.querySelector(selector) !== null)
-        : args.some((wanted) => coachRoute().includes(wanted));
+        : kind === "buttons-overlap"
+          ? overlap()
+          : args.some((wanted) => coachRoute().includes(wanted));
     const all = ((globalThis as WatchedPage).watchedOnScreen ??= []);
     const seen: Watched = { total: 0, since: -1 };
     all.push(seen);
@@ -93,6 +116,14 @@ export function watchCoachSectionText(
   texts: readonly string[],
 ): Promise<() => Promise<number>> {
   return watchOnScreen(page, { kind: "coach-route-text", args: texts });
+}
+
+export function watchButtonsCovered(
+  page: Page,
+  over: string,
+  under: readonly string[],
+): Promise<() => Promise<number>> {
+  return watchOnScreen(page, { kind: "buttons-overlap", args: [over, ...under] });
 }
 
 export function coachSection(page: Page): Locator {
