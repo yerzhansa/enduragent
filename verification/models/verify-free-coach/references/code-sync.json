@@ -1,5 +1,5 @@
 {
-  "syncCommit": "045e034f4",
+  "syncCommit": "550b0f5c4",
   "fingerprints": {
     "packages/coach/src/free-coach/machine.ts :: LOW_CREDITS_LINE": "dc57ad967367",
     "packages/coach/src/free-coach/machine.ts :: selectsFreeCoach": "e81c61fa89b6",
@@ -27,7 +27,7 @@
     "packages/coach/src/free-coach/service.ts :: createFreeCoachService.paymentRequired": "03964222df3f",
     "packages/coach/src/free-coach/service.ts :: createFreeCoachService.keyRefused": "5499b5db004a",
     "packages/coach/src/free-coach/service.ts :: createFreeCoachService.replyFinished": "cdc9de07d8c5",
-    "packages/coach/src/free-coach/service.ts :: createFreeCoachService.keyIdOf": "b0ad042f3c87",
+    "packages/coach/src/free-coach/service.ts :: createFreeCoachService.keyIdOf": "0f3080a82e02",
     "packages/coach/src/free-coach/service.ts :: createFreeCoachService.storedKey": "85a8ad6252fb",
     "packages/coach/src/free-coach/service.ts :: createFreeCoachService.keyRead": "275fe909e32c",
     "packages/coach/src/free-coach/service.ts :: createFreeCoachService.reads": "eb23e029badc",

@@ -70,7 +70,10 @@ export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachS
   let named: { readonly key: string; readonly id: string } | null = null;
 
   const keyIdOf = (key: string | null): string | null => {
-    if (key === null) return null;
+    if (key === null) {
+      named = null;
+      return null;
+    }
     if (named?.key === key) return named.id;
     issued += 1;
     named = { key, id: `key-${issued}` };
