@@ -14,6 +14,8 @@ import {
 } from "@enduragent/core";
 import type { EngineHostPorts, WorkoutPreparationPort } from "@enduragent/engine";
 import { cardResolvedEntryId } from "../coach-timeline/card-records.js";
+import { customWorkoutLedger } from "../custom-workouts/ledger.js";
+import { newRideDays, planRidesOn } from "../custom-workouts/same-day.js";
 import { TIMELINE_CHAT_ID } from "../coach-timeline/records.js";
 import type { ChatWorkouts, DesktopChatPorts, WorkoutHistoryClose } from "./ports.js";
 import { chatQueue } from "./state.js";
@@ -34,6 +36,7 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
   let posting: Promise<unknown> = Promise.resolve();
   let failure: { readonly error: unknown } | undefined;
   let checked: { readonly accountId: string; readonly atMs: number } | undefined;
+  const ledger = customWorkoutLedger(dataDir);
 
   function opened(): Promise<DesktopWorkoutSet> {
     if (opening !== undefined) return opening;
@@ -92,7 +95,10 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
   function postOwed(endedTurnId?: string): Promise<void> {
     const next = posting.then(async () => {
       const set = await opened();
+      const open = set.read();
+      if (open !== null) await ledger.sent(open.setId, open.changes, false);
       for (const owed of set.unposted()) {
+        await ledger.sent(owed.setId, owed.changes, owed.result !== null);
         const mayPost =
           owed.posted ||
           owed.turnId === endedTurnId ||
@@ -179,18 +185,52 @@ export function createWorkoutCard(ports: () => DesktopChatPorts, dataDir: string
       if (card === null) return null;
       checkAccount(set);
       const { setId, revision, state, changes } = card;
-      const entry = await ports().conversation.readCardEntry(workoutCardId(setId));
+      const { conversation, plans, store } = ports();
+      const entry = await conversation.readCardEntry(workoutCardId(setId));
+      const planRides = await planRidesOn(newRideDays(changes), plans, store).catch(() => []);
+      const replacing = await ledger.replacing(setId);
+      const sameDay = {
+        planRides: planRides.map(({ date, name, durationSeconds }) => ({
+          date,
+          name,
+          durationSeconds,
+        })),
+        choice: replacing?.revision === revision ? ("replace" as const) : ("alongside" as const),
+      };
       return {
         setId,
         revision,
         entrySeq: entry?.seq ?? null,
         workouts: changes.map(cardItem),
+        ...(planRides.length === 0 ? {} : { sameDay }),
         state,
       };
     },
 
-    press: ({ setId, revision, press }) =>
-      carryOut(async () => (await opened()).press({ setId, revision, press })),
+    press: ({ setId, revision, press, sameDay }) =>
+      carryOut(async () => {
+        const set = await opened();
+        const card = set.read();
+        if (press !== "send" || card?.setId !== setId) return set.press({ setId, revision, press });
+        const { plans, store } = ports();
+        const rides = await planRidesOn(newRideDays(card.changes), plans, store);
+        const result = await set.press({ setId, revision, press });
+        if (result.status === "refused") return result;
+        return {
+          status: "accepted",
+          run: async () => {
+            const choose = () => ledger.choose(setId, revision, sameDay === "replace" ? rides : []);
+            await choose().catch(async (error: unknown) => {
+              failure = { error };
+              await choose().catch((stillFailing: unknown) => {
+                failure = { error: stillFailing };
+              });
+              ports().signals.changed({ kind: "rest" });
+            });
+            return result.run();
+          },
+        };
+      }),
 
     turnEnded: (turnId) => postOwed(turnId),
 

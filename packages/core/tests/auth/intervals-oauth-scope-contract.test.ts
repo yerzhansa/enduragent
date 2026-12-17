@@ -41,6 +41,18 @@ const INTERVALS_WRITES: readonly IntervalsWrite[] = [
     },
   ]),
   {
+    file: "packages/coach/src/custom-workouts/changed.ts",
+    call: "events.update",
+    count: 1,
+    needs: "CALENDAR:WRITE",
+  },
+  {
+    file: "packages/coach/src/custom-workouts/remove.ts",
+    call: "events.delete",
+    count: 1,
+    needs: "CALENDAR:WRITE",
+  },
+  {
     file: "packages/sport-running/src/tools.ts",
     call: "events.create",
     count: 1,

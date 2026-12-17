@@ -1,5 +1,14 @@
 # @enduragent/core
 
+## 0.4.4
+
+### Patch Changes
+
+- Updated dependencies [6ffb71c]
+  - @enduragent/coach-contract@0.7.0
+  - @enduragent/i18n@0.5.8
+  - @enduragent/engine@0.4.4
+
 ## 0.4.3
 
 ### Patch Changes

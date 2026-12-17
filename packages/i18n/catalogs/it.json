@@ -1963,6 +1963,34 @@
         "todayMain": "Oggi · {{main}}",
         "undo": "Annulla modifica",
         "was": "Era {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "Chiedi al coach",
+        "askDraft": "Sul mio allenamento personale «{{name}}» del {{date}}:",
+        "cancel": "Annulla",
+        "changedLead": "Modificato su intervals.icu.",
+        "changedNow": "Ora dura {{duration}}.",
+        "customBadge": "Personale",
+        "keep": "Mantieni {{duration}}",
+        "keepFailed": "Impossibile mantenere questa versione, quindi non è cambiato nulla.",
+        "keeping": "Mantenimento…",
+        "kept": "Mantenuta la tua versione da {{duration}} di intervals.icu.",
+        "kind": "Allenamento personale",
+        "loadFailed": "Impossibile caricare gli allenamenti personali da intervals.icu.",
+        "madeInCoach": "Creato dal coach",
+        "notOnIntervals": "Non su intervals.icu",
+        "remove": "Rimuovi…",
+        "removeConfirm": "Rimuovi",
+        "removeFailed": "Impossibile rimuoverlo da intervals.icu. Riprova.",
+        "removeQuestion": "Rimuovere questo allenamento da intervals.icu? Il tuo piano non cambia.",
+        "removing": "Rimozione…",
+        "replacedBy": "Sostituita da {{name}}",
+        "restore": "Ripristina {{duration}}",
+        "restored": "Ripristinato a {{duration}} su intervals.icu.",
+        "restoreFailed": "Impossibile raggiungere intervals.icu, quindi non è cambiato nulla.",
+        "restoring": "Ripristino…",
+        "showWeekOf": "Mostra la settimana del {{date}}",
+        "weekTotal": "Personale {{duration}}"
       }
     },
     "view": {
@@ -3401,7 +3429,20 @@
       "workoutsTitle": "{{number}} allenamenti, {{dates}}",
       "zone": "Zona {{zone}}",
       "zoneRamp": "Zona {{from}} → {{to}}",
-      "zoneRange": "Zona {{low}}–{{high}}"
+      "zoneRange": "Zona {{low}}–{{high}}",
+      "openCalendar": "Apri il calendario",
+      "sameDay": {
+        "addAlongside": "Aggiungi accanto",
+        "addAlongsideHelp": "Entrambe le uscite restano nel tuo calendario.",
+        "notConnectedStays": "intervals.icu non è collegato, quindi {{name}} resta nel tuo piano.",
+        "planHas": "Il tuo piano prevede {{rides}} quel giorno.",
+        "refusedStays": "intervals.icu ha rifiutato questo giorno, quindi {{name}} resta nel tuo piano.",
+        "replaceAndSend": "Sostituisci e invia",
+        "replacePlanRide": "Sostituisci {{name}}",
+        "replacePlanRideHelp": "L’uscita del piano viene segnata come Sostituita, non eliminata.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "Impossibile raggiungere intervals.icu, quindi {{name}} resta nel tuo piano."
+      }
     },
     "wrongVersion": "La chat non si è avviata. Chiudi {{product}} e riaprilo."
   },

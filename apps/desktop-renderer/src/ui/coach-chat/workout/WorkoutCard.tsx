@@ -8,6 +8,7 @@ import { buttons, facts, isFull, notes, type Press } from "./card-state";
 import { Line } from "./Line";
 import { ManyWorkouts, StatusRows } from "./ManyWorkouts";
 import { OneWorkout } from "./OneWorkout";
+import { SameDayChoices, useSameDayChoice } from "./SameDay";
 import { useWorkoutText } from "./text";
 
 function useUpdatedFrom(view: WorkoutCardView): WorkoutFacts | null {
@@ -38,10 +39,18 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
   const chat = useEnduragentStore((store) => store.coachChatActions);
   const connect = useEnduragentStore((store) => store.requestIntervalsSignIn);
   const updatedFrom = useUpdatedFrom(view);
+  const sameDay = useSameDayChoice(view);
   const one = workouts.length === 1 ? workouts[0] : undefined;
   const full = isFull(state);
+  const replacing = view.sameDay !== undefined && sameDay.choice === "replace";
   const press = (press: Press) =>
-    void chat?.act(key, { kind: "workout", setId: view.setId, revision: view.revision, press });
+    void chat?.act(key, {
+      kind: "workout",
+      setId: view.setId,
+      revision: view.revision,
+      press,
+      ...(press === "send" && view.sameDay !== undefined ? { sameDay: sameDay.choice } : {}),
+    });
 
   const eyebrow =
     one === undefined
@@ -77,7 +86,7 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
           );
   const changed = mark === "changed" || (state.kind === "ready" && state.note === "changed");
   const failed = mark !== undefined && !["busy", "changed", "gone"].includes(mark);
-  const actions = buttons(text, view, press, connect).map((action, index) => ({
+  const actions = buttons(text, view, press, connect, replacing && full).map((action, index) => ({
     ...action,
     emphasis: action.emphasis ?? (index === 0 ? ("primary" as const) : ("secondary" as const)),
     disabled: action.disabled === true || mark === "busy",
@@ -123,7 +132,15 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
           otherAccount={state.kind === "expired" && state.cause === "account-changed"}
         />
       ) : null}
-      {notes(text, view, changed).map(([tone, said]) => (
+      {full && view.sameDay !== undefined ? (
+        <SameDayChoices
+          sameDay={view.sameDay}
+          choice={sameDay.choice}
+          disabled={state.kind !== "ready" || mark === "busy"}
+          onChoose={sameDay.choose}
+        />
+      ) : null}
+      {notes(text, view, changed, replacing).map(([tone, said]) => (
         <Line key={said} tone={tone}>
           {said}
         </Line>

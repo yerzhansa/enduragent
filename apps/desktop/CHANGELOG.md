@@ -1,5 +1,30 @@
 # @enduragent/desktop
 
+## 0.15.0
+
+### Minor Changes
+
+- 6ffb71c: User-facing: Calendar now shows the workouts the coach sent to intervals.icu, even with no Plan, and you can ask the coach about one or remove it.
+  User-facing: When a day already has a Plan ride, the workout card lets you add the new workout alongside it or replace it.
+
+  Release 2 of spec 004 (desktop Chat simplification): custom workouts in Calendar and the same-day choice on the workout card, translated into all 17 languages.
+
+### Patch Changes
+
+- da9ba9f: User-facing: If a custom workout is deleted in intervals.icu while you keep or restore it, Calendar now says "Not on intervals.icu" and no longer offers Keep or Restore, even after you move to another week.
+  User-facing: Keep and Restore now act only on the versions you saw. If intervals.icu changed the workout again, Calendar changes nothing and shows the new choice.
+- c232645: User-facing: If removing, keeping or restoring a custom workout fails after you move to another week or page, Calendar still tells you.
+  User-facing: Calendar shows a workout sent from Chat as soon as the send finishes, even when Calendar is already open.
+  User-facing: When a custom workout's details stay open on another week, its date links back to that week.
+- 84bb5c7: User-facing: Ride power and heart-rate charts line up again after you change an activity's start time in intervals.icu.
+- Updated dependencies [6ffb71c]
+- Updated dependencies [84bb5c7]
+  - @enduragent/coach@0.6.0
+  - @enduragent/coach-contract@0.7.0
+  - @enduragent/coach-client@0.1.17
+  - @enduragent/i18n@0.5.8
+  - @enduragent/core@0.4.4
+
 ## 0.14.2
 
 ### Patch Changes

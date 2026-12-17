@@ -1963,6 +1963,34 @@
         "todayMain": "Aujourd’hui · {{main}}",
         "undo": "Annuler",
         "was": "Avant : {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "Interroger le coach",
+        "askDraft": "À propos de mon entraînement perso « {{name}} » du {{date}} :",
+        "cancel": "Annuler",
+        "changedLead": "Modifié dans intervals.icu.",
+        "changedNow": "Il dure maintenant {{duration}}.",
+        "customBadge": "Perso",
+        "keep": "Garder {{duration}}",
+        "keepFailed": "Impossible de garder cette version, rien n’a changé.",
+        "keeping": "Conservation…",
+        "kept": "Ta version de {{duration}} sur intervals.icu est conservée.",
+        "kind": "Entraînement perso",
+        "loadFailed": "Les entraînements perso d’intervals.icu n’ont pas pu être chargés.",
+        "madeInCoach": "Créé par le coach",
+        "notOnIntervals": "Pas sur intervals.icu",
+        "remove": "Supprimer…",
+        "removeConfirm": "Supprimer",
+        "removeFailed": "Impossible de le supprimer d’intervals.icu. Réessaie.",
+        "removeQuestion": "Supprimer cet entraînement d’intervals.icu ? Ton plan ne change pas.",
+        "removing": "Suppression…",
+        "replacedBy": "Remplacée par {{name}}",
+        "restore": "Rétablir {{duration}}",
+        "restored": "Rétabli à {{duration}} sur intervals.icu.",
+        "restoreFailed": "Impossible de joindre intervals.icu, rien n’a changé.",
+        "restoring": "Rétablissement…",
+        "showWeekOf": "Afficher la semaine du {{date}}",
+        "weekTotal": "Perso {{duration}}"
       }
     },
     "view": {
@@ -3401,7 +3429,20 @@
       "workoutsTitle": "{{number}} entraînements, {{dates}}",
       "zone": "Zone {{zone}}",
       "zoneRamp": "Zone {{from}} → {{to}}",
-      "zoneRange": "Zone {{low}}–{{high}}"
+      "zoneRange": "Zone {{low}}–{{high}}",
+      "openCalendar": "Ouvrir le calendrier",
+      "sameDay": {
+        "addAlongside": "Ajouter en plus",
+        "addAlongsideHelp": "Les deux sorties restent dans ton calendrier.",
+        "notConnectedStays": "intervals.icu n’est pas connecté, donc {{name}} reste dans ton plan.",
+        "planHas": "Ton plan prévoit {{rides}} ce jour-là.",
+        "refusedStays": "intervals.icu a refusé ce jour, donc {{name}} reste dans ton plan.",
+        "replaceAndSend": "Remplacer et envoyer",
+        "replacePlanRide": "Remplacer {{name}}",
+        "replacePlanRideHelp": "La sortie du plan est marquée Remplacée, pas supprimée.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "Impossible de joindre intervals.icu, donc {{name}} reste dans ton plan."
+      }
     },
     "wrongVersion": "Le chat n’a pas pu démarrer. Quitte {{product}} et rouvre-le."
   },

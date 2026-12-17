@@ -10,6 +10,7 @@ import { startLifeHappened } from "./life-happened-wiring";
 import { createMoveController } from "./move-controller";
 import { createCalendarController } from "./controller";
 import { createCalendarSettingsController } from "./settings-controller";
+import { createCustomWorkoutController, heldWorkout } from "./custom-workout-controller";
 import { localTodayDateKey } from "./dates";
 import {
   createWorkoutNoteController,
@@ -19,6 +20,23 @@ import {
 import { createWorkoutCardController } from "./workout-card-controller";
 import { createWorkoutOpener } from "./workout-opener";
 
+function chatSending(state: ReturnType<typeof useEnduragentStore.getState>): boolean {
+  return state.coachChat.state?.workout?.state.kind === "sending";
+}
+
+function sheetOpened(
+  state: ReturnType<typeof useEnduragentStore.getState>,
+  previous: ReturnType<typeof useEnduragentStore.getState>,
+): boolean {
+  const custom = state.calendarCustomWorkout;
+  const before = previous.calendarCustomWorkout;
+  if (custom.kind === "open" && (before.kind !== "open" || before.eventId !== custom.eventId))
+    return true;
+  return (["calendarWorkout", "calendarDetails", "calendarChange", "calendarMove"] as const).some(
+    (sheet) => previous[sheet].kind === "closed" && state[sheet].kind !== "closed",
+  );
+}
+
 export function startCalendar(
   store: typeof useEnduragentStore,
   clients: DesktopCoachClientProvider,
@@ -26,6 +44,8 @@ export function startCalendar(
   const controller = createCalendarController({
     read: async (request) =>
       (await clients.getClient()).call("plan.calendar", { action: "read", ...request }),
+    readCustom: async (days) =>
+      (await clients.getClient()).call("custom_workouts", { action: "read", ...days }),
     firstDayOfWeek: () => rendererPlatformProjection().firstDayOfWeek,
     localTodayDateKey: () => localTodayDateKey(),
     publish: (next) => {
@@ -182,9 +202,50 @@ export function startCalendar(
     retry: () => note.retry(),
     flush: () => note.flush(),
   });
+  const custom = createCustomWorkoutController({
+    call: async (request) => (await clients.getClient()).call("custom_workouts", request),
+    find: (eventId) => {
+      const shown = store.getState().calendar;
+      return shown.kind === "ready" && shown.custom !== undefined && shown.custom.kind !== "loading"
+        ? shown.custom.workouts.find((workout) => workout.eventId === eventId)
+        : undefined;
+    },
+    customSeq: () => controller.customSeq(),
+    opened: (workout, seenSeq) => controller.opened(workout, seenSeq),
+    refresh: () => void controller.refresh(),
+    askInChat: (draft) => {
+      store.getState().requestComposerPrefill(draft);
+      store.getState().setActiveView("chat");
+    },
+    publish: (next) => store.getState().setCalendarCustomWorkout(next),
+  });
+  store.getState().bindCalendarCustomWorkoutActions({
+    showInCalendar: (date, name) => {
+      const dateKey = Number(date.replaceAll("-", ""));
+      const cleared = clearSheets();
+      const held = heldWorkout(store.getState().calendarCustomWorkout) !== undefined;
+      store.getState().setCalendarCustomMark(!cleared && held ? { name, dateKey } : null);
+      opener.request({ customName: name, dateKey, show: cleared ? "sheet" : "week" });
+      if (store.getState().activeView === "calendar") void controller.refresh();
+      else store.getState().setActiveView("calendar");
+    },
+    open: (eventId) => {
+      opener.cancel();
+      custom.close();
+      if (clearSheets()) custom.open(eventId);
+    },
+    close: () => custom.close(),
+    keep: () => custom.keep(),
+    restore: () => custom.restore(),
+    startRemove: () => custom.startRemove(),
+    cancelRemove: () => custom.cancelRemove(),
+    confirmRemove: () => custom.confirmRemove(),
+    askCoach: (draft) => custom.askCoach(draft),
+  });
   store.getState().bindCalendarWorkoutActions({
     open: (planId, workoutId) => {
       opener.cancel();
+      custom.close();
       note.sheetOpen(workoutId);
       workout.open(planId, workoutId);
     },
@@ -204,11 +265,13 @@ export function startCalendar(
       workout.open(planId, planWorkoutId);
     },
     openChange: (planId, planWorkoutId) => void change.open(planId, planWorkoutId),
+    openCustom: (eventId) => custom.open(eventId),
   });
-  const clearFor = (keep: "details" | null): boolean => {
-    opener.cancel();
+  const clearSheets = (keep: "details" | null = null): boolean => {
+    if (heldWorkout(store.getState().calendarCustomWorkout) !== undefined) return false;
     note.sheetOpen(null);
     workout.close();
+    custom.close();
     const state = store.getState();
     if (
       state.calendarChange.kind === "working" ||
@@ -222,6 +285,11 @@ export function startCalendar(
     move.cancel();
     return true;
   };
+  const unmark = (): void => store.getState().setCalendarCustomMark(null);
+  const clearFor = (keep: "details" | null): boolean => {
+    opener.cancel();
+    return clearSheets(keep);
+  };
   store.getState().bindCalendarSettingsActions({
     load: () => void settings.load(),
     setWeekDelivery: (value) => void settings.setWeekDelivery(value),
@@ -232,22 +300,27 @@ export function startCalendar(
     refreshAfterSync: () => void controller.refreshAfterSync(),
     previous: () => {
       opener.cancel();
+      unmark();
       void controller.previous();
     },
     next: () => {
       opener.cancel();
+      unmark();
       void controller.next();
     },
     today: () => {
       opener.cancel();
+      unmark();
       void controller.today();
     },
     showWeekOf: (dateKey) => {
       opener.cancel();
+      unmark();
       void controller.showWeekOf(dateKey);
     },
     openThisWeek: () => {
       clearFor(null);
+      unmark();
       if (store.getState().activeView === "calendar") void controller.today();
       else store.getState().setActiveView("calendar");
     },
@@ -271,6 +344,15 @@ export function startCalendar(
     if (state.activeView !== "calendar" && previousState.activeView === "calendar") {
       opener.cancel();
       cleanup.pageClosed();
+    }
+    if (state.calendarCustomMark !== null && sheetOpened(state, previousState)) unmark();
+    if (
+      state.activeView === "calendar" &&
+      previousState.activeView === "calendar" &&
+      chatSending(previousState) &&
+      !chatSending(state)
+    ) {
+      void controller.refresh();
     }
     const before = previousState.planLibrary.value;
     const activated = state.planLibrary.value?.active;
@@ -300,5 +382,6 @@ export function startCalendar(
     store.getState().bindCalendarDetailsActions(null);
     store.getState().bindCalendarWorkoutActions(null);
     store.getState().bindCalendarWorkoutNoteActions(null);
+    store.getState().bindCalendarCustomWorkoutActions(null);
   };
 }

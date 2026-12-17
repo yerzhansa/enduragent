@@ -201,12 +201,27 @@ export const WorkoutCardItemSchema = z
   .strict();
 export type WorkoutCardItem = z.infer<typeof WorkoutCardItemSchema>;
 
+export const SameDayChoiceSchema = z.enum(["alongside", "replace"]);
+export type SameDayChoice = z.infer<typeof SameDayChoiceSchema>;
+
+const PlanRideOnDaySchema = z
+  .object({
+    date: TimelineLocalDaySchema,
+    name: z.string().min(1),
+    durationSeconds: Seconds.nullable(),
+  })
+  .strict();
+
 export const WorkoutCardViewSchema = z
   .object({
     setId: Id,
     revision: Count,
     entrySeq: TimelineSeq.nullable(),
     workouts: z.array(WorkoutCardItemSchema).min(1),
+    sameDay: z
+      .object({ planRides: z.array(PlanRideOnDaySchema).min(1), choice: SameDayChoiceSchema })
+      .strict()
+      .optional(),
     state: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("updating") }).strict(),
       z.discriminatedUnion("note", [
@@ -365,6 +380,7 @@ export const ChatActionSchema = z.discriminatedUnion("kind", [
       setId: Id,
       revision: Count,
       press: z.enum(["send", "retry-remaining", "check-again", "cancel", "dismiss"]),
+      sameDay: SameDayChoiceSchema.optional(),
     })
     .strict(),
 ]);
