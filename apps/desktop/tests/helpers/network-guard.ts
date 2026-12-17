@@ -3,20 +3,21 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import type { _electron } from "@playwright/test";
+import {
+  containClaudeCli,
+  writeClaudeCliStandIn,
+  type ClaudeCliStandIn,
+} from "./claude-cli-guard.js";
 
 const preloadPath = resolve(import.meta.dirname, "network-guard-preload.cts");
 
-// Port 9 (discard) is closed on test machines, so the catalog refresh fails fast and stays local.
 export const CLOSED_MODEL_CATALOG_ENDPOINT = "http://127.0.0.1:9/models/v1/catalog.json";
 
 export interface NetworkGuard {
-  /** Merge after every other environment entry so a test cannot drop the guard. */
   readonly environment: Readonly<Record<string, string>>;
-  /** Put before the app path: loads the guard into the Electron main process, which passes it on. */
   readonly nodeArguments: readonly string[];
-  /** Put after the app path: routes `net.fetch` and the renderer through the refusing proxy. */
   readonly arguments: readonly string[];
-  /** Throws when the app reached for a non-local host, or when the guard never loaded. */
+  readonly claudeCli: ClaudeCliStandIn;
   verify(): Promise<void>;
   close(): Promise<void>;
 }
@@ -57,7 +58,13 @@ async function readLog(path: string): Promise<LogEntry[]> {
 
 type ElectronLaunchOptions = NonNullable<Parameters<typeof _electron.launch>[0]>;
 
-/** Every Playwright Electron launch in the e2e suite goes through this. */
+export function guardedEnvironment(
+  guard: NetworkGuard,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Record<string, string> {
+  return containClaudeCli({ ...env, ...guard.environment }, guard.claudeCli);
+}
+
 export function guardedLaunchOptions(
   guard: NetworkGuard,
   options: ElectronLaunchOptions,
@@ -65,11 +72,10 @@ export function guardedLaunchOptions(
   return {
     ...options,
     args: [...guard.nodeArguments, ...(options.args ?? []), ...guard.arguments],
-    env: { ...options.env, ...guard.environment },
+    env: guardedEnvironment(guard, options.env),
   };
 }
 
-/** Blocks and records every connection the app opens to a host other than loopback. */
 export async function startNetworkGuard(directory: string): Promise<NetworkGuard> {
   const logPath = join(directory, "network-guard.jsonl");
   await writeFile(logPath, "", { mode: 0o600 });
@@ -78,6 +84,7 @@ export async function startNetworkGuard(directory: string): Promise<NetworkGuard
   await new Promise<void>((ready) => sentinel.listen(0, "127.0.0.1", ready));
   sentinel.unref();
   const { port } = sentinel.address() as AddressInfo;
+  const claudeCli = await writeClaudeCliStandIn(directory);
   return {
     environment: {
       ENDURAGENT_TEST_NETWORK_LOG: logPath,
@@ -85,6 +92,7 @@ export async function startNetworkGuard(directory: string): Promise<NetworkGuard
     },
     nodeArguments: ["--require", preloadPath],
     arguments: [`--proxy-server=http://127.0.0.1:${port}`],
+    claudeCli,
     async verify() {
       const entries = await readLog(logPath);
       const reached = [...entries.flatMap((entry) => describe(entry) ?? []), ...chromiumAttempts];
