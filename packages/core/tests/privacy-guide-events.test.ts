@@ -35,7 +35,8 @@ const FREE_COACH_FACTS: readonly { readonly fact: string; readonly phrases: read
     {
       fact: "what the Credits service keeps",
       phrases: [
-        "the Enduragent Credits service keeps a record of your Google account without your email, name or picture, plus your free credit balance",
+        "the Enduragent Credits service keeps a record of your Google account without your email, name or picture",
+        "and a record of the Free Coach key it made for you. Your free credit balance is held on that key at OpenRouter.",
       ],
     },
     {
