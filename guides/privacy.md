@@ -14,7 +14,8 @@ off, and they are always off on CI. Your prompt and the training numbers in it g
 provider you chose; your intervals.icu key goes to intervals.icu.
 
 Free Coach is optional. If you sign in with Google, the Enduragent Credits service keeps a record
-of your Google account without your email, name or picture, plus your free credit balance. If you
+of your Google account without your email, name or picture, and a record of the Free Coach key it
+made for you. Your free credit balance is held on that key at OpenRouter. If you
 delete your Enduragent account, the service keeps only a record that the account existed, without
 your email, for 24 months. Desktop reads the Free Coach offer from the Credits service when it
 shows the AI choice or starts with Free Coach, and once more if the Free Coach model stops working.
