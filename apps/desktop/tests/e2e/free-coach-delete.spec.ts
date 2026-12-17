@@ -13,6 +13,7 @@ import {
   freeCoachRow,
   privacyAccount,
   signInFromCoach,
+  watchDeleteWithoutResult,
 } from "../helpers/free-coach-steps.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 
@@ -156,9 +157,11 @@ test("an erase that fails after the Google step asks Google again on Try again a
   const first = await freeCoach.answerGoogle();
   await expect(page.getByRole("alert").filter({ hasText: COPY.deleteFailed })).toBeVisible();
 
+  const silent = await watchDeleteWithoutResult(page);
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   const second = await freeCoach.answerGoogle();
   await expect(account).toContainText(COPY.privacyDeleted);
+  expect(await silent()).toBe(0);
   expect(second.authorizeUrl.searchParams.get("state")).not.toBe(
     first.authorizeUrl.searchParams.get("state"),
   );

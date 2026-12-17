@@ -51,7 +51,7 @@ type WatchedPage = typeof globalThis & { watchedOnScreen?: Watched[] };
 async function watchOnScreen(
   page: Page,
   check: {
-    readonly kind: "all-selectors" | "coach-route-text" | "buttons-overlap";
+    readonly kind: "all-selectors" | "coach-route-text" | "buttons-overlap" | "delete-silent";
     readonly args: readonly string[];
   },
 ): Promise<() => Promise<number>> {
@@ -78,12 +78,20 @@ async function watchOnScreen(
           ),
       );
     };
+    const deleteSilent = (): boolean => {
+      const row = document.querySelector("[data-free-coach-account]");
+      const dialog = document.querySelector("[data-inline-confirmation]");
+      const [deleted = ""] = args;
+      return row !== null && dialog === null && !(row.textContent ?? "").includes(deleted);
+    };
     const holds = (): boolean =>
-      kind === "all-selectors"
-        ? args.every((selector) => document.querySelector(selector) !== null)
-        : kind === "buttons-overlap"
-          ? overlap()
-          : args.some((wanted) => coachRoute().includes(wanted));
+      kind === "delete-silent"
+        ? deleteSilent()
+        : kind === "all-selectors"
+          ? args.every((selector) => document.querySelector(selector) !== null)
+          : kind === "buttons-overlap"
+            ? overlap()
+            : args.some((wanted) => coachRoute().includes(wanted));
     const all = ((globalThis as WatchedPage).watchedOnScreen ??= []);
     const seen: Watched = { total: 0, since: -1 };
     all.push(seen);
@@ -124,6 +132,10 @@ export function watchButtonsCovered(
   under: readonly string[],
 ): Promise<() => Promise<number>> {
   return watchOnScreen(page, { kind: "buttons-overlap", args: [over, ...under] });
+}
+
+export function watchDeleteWithoutResult(page: Page): Promise<() => Promise<number>> {
+  return watchOnScreen(page, { kind: "delete-silent", args: [COPY.privacyDeleted] });
 }
 
 export function coachSection(page: Page): Locator {
