@@ -321,7 +321,7 @@ describe("keyboard focus: a Remove that finishes after the athlete moved on", ()
     const sheet = screen.getByRole("dialog", { name: NAME });
     await user.click(within(sheet).getByRole("button", { name: "Remove…" }));
     wired.remove.hold = true;
-    await user.click(within(sheet).getByRole("button", { name: "Remove", exact: true }));
+    await user.click(within(sheet).getByRole("button", { name: "Remove" }));
     await settled();
     expect(state().calendarCustomWorkout).toMatchObject({ remove: { kind: "removing" } });
     return async () => {
