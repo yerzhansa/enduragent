@@ -66,6 +66,7 @@ const FAULTS: readonly (readonly [ruleOff: string, caughtBy: string])[] = [
   ["a-kept-lane-fires-nothing", "SignInKeepsTheSelectedLane"],
   ["erase-keeps-another-lane", "ErasedKeepsAnotherLane"],
   ["other-device-waits-for-the-athlete", "OtherDeviceWaitsForTheAthlete"],
+  ["drop-an-old-key-answer", "OtherDeviceHasNoWorkingKey"],
   ["key-read-times-out", "WaitingGoes"],
   ["sign-in-times-out", "FlowsEnd"],
   ["erase-times-out", "FlowsEnd"],

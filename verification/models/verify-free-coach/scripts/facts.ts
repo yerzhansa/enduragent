@@ -318,10 +318,12 @@ export function expected(c: Case, input: Input): Expect {
       return none();
     case "balance":
       if (!freeKey) return none([], true);
+      if (input.old) return oldKeyAnswer(c, flow, step, none);
       if (flow) return { kind: "left-out", why: LATE };
       return balanceRead(c, input.read, step, none);
     case "credit-check":
       if (!freeKey) return none([], true);
+      if (input.old) return oldKeyAnswer(c, flow, step, none);
       if (flow) return { kind: "left-out", why: LATE };
       return keyRead(c, input.read, step, none);
     case "reply":
@@ -333,6 +335,7 @@ export function expected(c: Case, input: Input): Expect {
         : none();
     case "turn-refused":
       if (!freeKey) return none([], true);
+      if (input.old) return oldKeyAnswer(c, flow, step, none);
       if (flow) return { kind: "left-out", why: LATE };
       return c.step === "OtherDevice" ? none() : step(["TurnRefused"], "OtherDevice");
   }
@@ -344,6 +347,14 @@ type StepFn = (
   rest?: Partial<Extract<Expect, { kind: "step" }>>,
 ) => Expect;
 type NoneFn = (rules?: readonly string[], refused?: boolean) => Expect;
+
+/** An answer for a key this computer no longer stores changes nothing. The model's
+ * OldKeyAnswerLands needs the current key, which OtherDevice and a flow do not show. */
+function oldKeyAnswer(c: Case, flow: boolean, step: StepFn, none: NoneFn): Expect {
+  const rules = ["drop-an-old-key-answer"];
+  if (flow || c.step === "OtherDevice") return none(rules, true);
+  return step(["OldKeyAnswerLands"], c.step as Fc, { rules, refused: true });
+}
 
 /** CL-019: an answer that started before the 401 never leaves OtherDevice. */
 const lateAnswer = (step: StepFn): Expect =>
@@ -427,6 +438,8 @@ const FLOWS = "apps/desktop/src/main/free-coach/flows.ts";
 const SERVICE = "packages/coach/src/free-coach/service.ts";
 const SWITCH = "apps/desktop/src/main/free-coach/switch-commit.ts";
 const FAILURE = "packages/core/src/agent/free-coach-failure.ts";
+const ENGINE_FAILURE = "packages/engine/src/agent/coach-turn-failure.ts";
+const BALANCE = "packages/coach/src/free-coach/balance.ts";
 const GOOGLE = "apps/desktop/src/main/free-coach/google-sign-in.ts";
 const KEY_STATUS = "packages/coach/src/free-coach/key-status.ts";
 const CREDITS = "packages/core/src/free-coach/credits-client.ts";
@@ -561,9 +574,30 @@ export const GUARDS: readonly Guard[] = [
     holds: (paymentRequired) =>
       before(
         paymentRequired,
-        /const read = await keyRead\(\);/,
-        /step\(\{ kind: "credit-check", read, threshold \}\)/,
+        /const read = await keyRead\(key\);/,
+        /step\(\{ kind: "credit-check", read, threshold, keyId: keyIdOf\(key\) \}\)/,
       ),
+  },
+  {
+    rules: ["drop-an-old-key-answer"],
+    says: "each balance read, key read and refused turn names the key it used, so the reducer can drop an answer for an earlier key",
+    reads: [
+      [SERVICE, "createFreeCoachService.reads"],
+      [SERVICE, "createFreeCoachService.paymentRequired"],
+      [SERVICE, "createFreeCoachService.keyRefused"],
+      [SERVICE, "createFreeCoachService.runtime"],
+      [ENGINE_FAILURE, "freeCoachPresentation"],
+      [BALANCE, "createBalanceReads.readOnce"],
+    ],
+    holds: (reads, paymentRequired, keyRefused, runtime, engine, readOnce) =>
+      /key: storedKey/.test(reads) &&
+      /keyId: keyIdOf\(key\)/.test(reads) &&
+      before(paymentRequired, /const key = storedKey\(\);/, /await keyRead\(key\)/) &&
+      /step\(\{ kind: "turn-refused", keyId: keyIdOf\(key\) \}\)/.test(keyRefused) &&
+      /keyId: keyIdOf\(access\.freeCoachKey\(\)\)/.test(runtime) &&
+      /port\?\.keyRefused\(\{ key: input\.config\.llm\.apiKey \}\)/.test(engine) &&
+      before(readOnce, /const key = input\.key\(\);/, /await input\.read\(key\)/) &&
+      /input\.apply\(read, startedAt, key\)/.test(readOnce),
   },
   {
     rules: ["sign-in-times-out"],
@@ -601,6 +635,7 @@ export const NOT_READ: Readonly<Record<string, string>> = {
 export const COVERED: readonly (readonly [file: string, code: string])[] = [
   [MACHINE, "LOW_CREDITS_LINE"],
   [MACHINE, "selectsFreeCoach"],
+  [MACHINE, "keyHeld"],
   [MACHINE, "holdsFreeCoachKey"],
   [MACHINE, "steadyFreeCoachState"],
   [MACHINE, "freeCoachState"],
@@ -624,6 +659,12 @@ export const COVERED: readonly (readonly [file: string, code: string])[] = [
   [SERVICE, "createFreeCoachService.paymentRequired"],
   [SERVICE, "createFreeCoachService.keyRefused"],
   [SERVICE, "createFreeCoachService.replyFinished"],
+  [SERVICE, "keyIdOf"],
+  [SERVICE, "createFreeCoachService.storedKey"],
+  [SERVICE, "createFreeCoachService.keyRead"],
+  [SERVICE, "createFreeCoachService.reads"],
+  [BALANCE, "createBalanceReads.readOnce"],
+  [ENGINE_FAILURE, "freeCoachPresentation"],
   [FLOWS, "anotherLane"],
   [FLOWS, "slotGone"],
   [FLOWS, "signInFailure"],

@@ -50,7 +50,8 @@ AllRules == {
   "a-thin-rotation-runs-out", "delete-waits-for-the-sign-in",
   "a-balance-read-keeps-out-of-credits", "no-credits-keeps-the-selected-lane",
   "a-thin-rotation-keeps-the-selected-lane", "a-kept-lane-fires-nothing",
-  "erase-keeps-another-lane", "other-device-waits-for-the-athlete" }
+  "erase-keeps-another-lane", "other-device-waits-for-the-athlete",
+  "drop-an-old-key-answer" }
 
 ASSUME Without \subseteq AllRules
 ASSUME Msgs \in Nat
@@ -531,6 +532,17 @@ LateAnswer ==
                       [] OTHER -> "Low"
           IN fc' = to /\ FireFor(to, marks, fired)
 
+(* A balance read, key read or turn that used an earlier key answers 401 after this
+   computer stored a new key. Desktop drops an answer for a key it no longer stores.
+   The model lets it land whenever Free Coach holds the current key, which is more
+   than can happen. *)
+OldKeyAnswerLands ==
+  /\ fc \in Steady /\ ai = "free" /\ key = "current"
+  /\ UNCHANGED <<back, key, ai, account, signIns, offer>>
+  /\ IF On("drop-an-old-key-answer")
+     THEN call' = "none" /\ cause' = Quiet /\ UNCHANGED <<fc, chat, marks, fired>>
+     ELSE ToOtherDevice("401")
+
 (* ---- the four existing lanes ---- *)
 
 OwnAiReplies ==
@@ -557,6 +569,7 @@ Next ==
   \/ EraseSignInDone \/ EraseSignInStops
   \/ SecondComputerTakesTheKey \/ SecondComputerSpends \/ SecondComputerDeletes
   \/ SendTurn \/ ReplyArrives \/ TurnRefused \/ KeyReadAnswers \/ BalanceRead \/ LateAnswer
+  \/ OldKeyAnswerLands
   \/ OwnAiReplies \/ OwnAiOffersTheFreeModel
 
 (* Fair: what Desktop does by itself, its own timeouts, and a Free Coach or
@@ -662,6 +675,10 @@ SignInKeepsTheSelectedLane ==
 ErasedKeepsAnotherLane ==
   [][fc' = "SignedOut" /\ fc \in Deleting
        => ai' = IF ai = "free" THEN "none" ELSE ai]_vars
+
+(* "Signed in on another device" never shows while this computer stores the account's
+   current key: an answer for an earlier key is dropped. *)
+OtherDeviceHasNoWorkingKey == fc = "OtherDevice" => key # "current"
 
 (* CL-019: "Signed in on another device" ends only by a sign-in, sign out, a switch
    or a delete. *)

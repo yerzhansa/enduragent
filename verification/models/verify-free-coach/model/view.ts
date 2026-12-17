@@ -83,6 +83,8 @@ export const step = (action: string, from: Vars, to: Vars): string | null => {
       return to.fc === "Connected" ? "granted or rotated, plenty of credits" : KEPT_LANE;
     case "NoCredits":
       return to.fc === "OutOfCredits" ? "noCredits" : KEPT_LANE;
+    case "OldKeyAnswerLands":
+      return to.fc === "OtherDevice" ? "401 for an earlier key" : "401 for an earlier key, dropped";
     case "LateAnswer":
       return to.fc === "OtherDevice" ? "late read or reply" : "late read or reply leaves";
     case "BalanceRead":

@@ -67,10 +67,10 @@ export type Input =
   | { readonly kind: "key-lost" }
   | { readonly kind: "catalog" }
   | { readonly kind: "focus" }
-  | { readonly kind: "balance"; readonly read: Read }
-  | { readonly kind: "credit-check"; readonly read: Read }
+  | { readonly kind: "balance"; readonly read: Read; readonly old?: true }
+  | { readonly kind: "credit-check"; readonly read: Read; readonly old?: true }
   | { readonly kind: "reply" }
-  | { readonly kind: "turn-refused" };
+  | { readonly kind: "turn-refused"; readonly old?: true };
 
 /** The reducer's answer in model terms. */
 export interface Outcome {
@@ -94,6 +94,9 @@ export class ReducerMissing extends Error {}
 const BANDS: readonly Band[] = ["plenty", "low", "thin", "empty"];
 const READS: readonly Read[] = [...BANDS, "failed", "refused"];
 const OTHER_LANE = "openrouter";
+const KEY_ID = "stored-key-id";
+const keyIdOf = (input: { readonly old?: true }): string =>
+  input.old === true ? "earlier-key-id" : KEY_ID;
 // Made-up values: the table does not depend on them.
 const AT = "1998-03-04T05:06:07.000Z";
 const CATALOG = {
@@ -142,6 +145,12 @@ export const INPUTS: readonly Input[] = [
   { kind: "focus" },
   ...READS.map((read): Input => ({ kind: "balance", read })),
   ...READS.map((read): Input => ({ kind: "credit-check", read })),
+  // Answers for a key this computer no longer stores (`old`).
+  { kind: "balance", read: "refused", old: true },
+  { kind: "balance", read: "plenty", old: true },
+  { kind: "credit-check", read: "thin", old: true },
+  { kind: "credit-check", read: "refused", old: true },
+  { kind: "turn-refused", old: true },
   { kind: "reply" },
   { kind: "turn-refused" },
 ];
@@ -164,7 +173,9 @@ export function describeInput(input: Input): string {
       return `delete-ended ${input.outcome}`;
     case "balance":
     case "credit-check":
-      return `${input.kind} ${input.read}`;
+      return `${input.kind} ${input.read}${input.old ? " (earlier key)" : ""}`;
+    case "turn-refused":
+      return `turn-refused${input.old ? " (earlier key)" : ""}`;
     default:
       return input.kind;
   }
@@ -259,7 +270,7 @@ export async function loadReducer(root: string): Promise<Reducer> {
         : situation.lane === "other"
           ? OTHER_LANE
           : null,
-    keyHeld: situation.key,
+    keyId: situation.key ? KEY_ID : null,
   });
 
   const read = (value: Read): Machine.FreeCoachRead =>
@@ -270,13 +281,18 @@ export async function loadReducer(root: string): Promise<Reducer> {
   const inputOf = (input: Input): Machine.FreeCoachInput => {
     switch (input.kind) {
       case "balance":
-        return { kind: "balance", read: read(input.read), startedAt: AT };
+        return { kind: "balance", read: read(input.read), startedAt: AT, keyId: keyIdOf(input) };
       case "credit-check":
-        return { kind: "credit-check", read: read(input.read), threshold: line };
+        return {
+          kind: "credit-check",
+          read: read(input.read),
+          threshold: line,
+          keyId: keyIdOf(input),
+        };
       case "reply":
         return { kind: "reply", costUsd: 0 };
       case "turn-refused":
-        return { kind: "turn-refused" };
+        return { kind: "turn-refused", keyId: keyIdOf(input) };
       case "sign-in-phase":
         return { kind: "main", event: { kind: "sign-in-phase", phase: "completing-sign-in" } };
       case "sign-in-ended":
