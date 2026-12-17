@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   FREE_COACH_PROVIDER,
@@ -60,10 +59,6 @@ export interface FreeCoachService {
 const ACCEPTED = { status: "accepted" } as const;
 const REFUSED = { status: "refused", reason: "changed" } as const;
 
-function keyIdOf(key: string | null): string | null {
-  return key === null ? null : createHash("sha256").update(key).digest("hex").slice(0, 16);
-}
-
 export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachService {
   let machine = startFreeCoachMachine(input.records.read());
   let modelUpdate: FreeCoachView["modelUpdate"] = null;
@@ -71,6 +66,16 @@ export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachS
   let retriedModel: string | null = null;
   let creditsOrigin: string | null = null;
   let sent: Promise<void> = Promise.resolve();
+  const keyIds = new Map<string, string>();
+
+  const keyIdOf = (key: string | null): string | null => {
+    if (key === null) return null;
+    const known = keyIds.get(key);
+    if (known !== undefined) return known;
+    const id = `key-${keyIds.size + 1}`;
+    keyIds.set(key, id);
+    return id;
+  };
 
   const selection = () => input.access().selection();
   const selectsFreeCoach = () => selection().provider === FREE_COACH_PROVIDER;

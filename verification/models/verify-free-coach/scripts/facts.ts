@@ -659,7 +659,7 @@ export const COVERED: readonly (readonly [file: string, code: string])[] = [
   [SERVICE, "createFreeCoachService.paymentRequired"],
   [SERVICE, "createFreeCoachService.keyRefused"],
   [SERVICE, "createFreeCoachService.replyFinished"],
-  [SERVICE, "keyIdOf"],
+  [SERVICE, "createFreeCoachService.keyIdOf"],
   [SERVICE, "createFreeCoachService.storedKey"],
   [SERVICE, "createFreeCoachService.keyRead"],
   [SERVICE, "createFreeCoachService.reads"],
