@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { AgentErrorKindSchema } from "@enduragent/coach-contract";
+import { AgentErrorKindSchema, LanguageTagSchema } from "@enduragent/coach-contract";
 import { createPhrasebook } from "@enduragent/i18n/messages";
 import { describe, expect, it } from "vitest";
 import { presentFreeCoachFailure } from "../src/agent/coach-agent-copy.js";
@@ -64,21 +64,22 @@ describe("the Telegram answers for Free Coach", () => {
     }
   });
 
-  it("keeps both texts out of the translated catalogs until they ship", () => {
+  it("ships the texts in every translated catalog with no unshipped flag", () => {
     const flags = JSON.parse(
       readFileSync(new URL("../../i18n/src/unshipped-flags.json", import.meta.url), "utf8"),
-    ) as { flags: Record<string, { prefixes: string[]; enabled: boolean }> };
-    const prefixes = flags.flags["free-coach"]?.prefixes ?? [];
-    for (const key of [
-      "coach.error.freeCoachCredits",
-      "coach.error.freeCoachNotEnough",
-      "coach.error.freeCoachOtherDevice",
-    ]) {
-      expect(
-        prefixes.some((prefix) => key === prefix || key.startsWith(`${prefix}.`)),
-        key,
-      ).toBe(true);
+    ) as { flags: Record<string, unknown> };
+    expect(flags.flags["free-coach"]).toBeUndefined();
+    for (const tag of LanguageTagSchema.options.filter((option) => option !== "en")) {
+      const catalog = JSON.parse(
+        readFileSync(new URL(`../../i18n/catalogs/${tag}.json`, import.meta.url), "utf8"),
+      ) as { coach: { error: Record<string, string | undefined> } };
+      for (const key of ["freeCoachCredits", "freeCoachNotEnough", "freeCoachOtherDevice"]) {
+        expect([tag, key, catalog.coach.error[key]]).toEqual([
+          tag,
+          key,
+          expect.stringContaining("{{product}}"),
+        ]);
+      }
     }
-    expect(flags.flags["free-coach"]?.enabled).toBe(false);
   });
 });
