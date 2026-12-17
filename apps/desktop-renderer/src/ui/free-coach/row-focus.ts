@@ -33,14 +33,14 @@ export function returnFocusWhenReady(
   let frame = 0;
   const attempt = (): void => {
     const held = fallback();
-    const active = document.activeElement;
-    if (!focusDropped() && (held === null || active !== held)) return;
     const next = target();
-    if (focusable(next)) {
-      next.focus();
-      if (document.activeElement === next) return;
+    const active = document.activeElement;
+    if (focusDropped() || (held !== null && active === held)) {
+      if (focusable(next)) next.focus();
+      if (focusDropped() && focusable(held)) held.focus();
+    } else if (active !== next) {
+      return;
     }
-    if (focusDropped() && focusable(held)) held.focus();
     if (performance.now() - started < RETURN_FOCUS_FOR_MS) frame = requestAnimationFrame(attempt);
   };
   attempt();
