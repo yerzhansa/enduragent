@@ -61,6 +61,8 @@ const MANUAL_SYNC = "apps/desktop-renderer/src/training-context/manual-sync.ts";
 const TRAINING = "apps/desktop-renderer/src/training-context/controller.ts";
 const RUNTIME = "apps/desktop/src/main/credential-runtime.ts";
 const VAULT = "apps/desktop/src/main/credential-vault.ts";
+const FREE_COACH_WIRING = "apps/desktop/src/main/free-coach/wiring.ts";
+const STARTUP = "apps/desktop/src/main/free-coach/erase-pending.ts";
 const RETRY = "apps/desktop/src/main/intervals-sign-in-retry.ts";
 const BUNDLE = "packages/coach/src/runtime-bundle.ts";
 const REVIEW_WIRING = "apps/desktop-renderer/src/activity-review/wiring.ts";
@@ -672,7 +674,7 @@ export const RETIREMENT_RULES: readonly RuleFact[] = [
 export const STEPS: Record<string, string> = {
   Initial: "the app starts with a stored intervals.icu sign-in",
   LaunchReappliesSignIn:
-    "at launch main re-applies the stored sign-in (index.ts reapplyConfigured)",
+    "at launch main re-applies the stored sign-in (prepareFreeCoachStartup reapplyConfigured)",
   RetryFires: "main's scheduled retry re-applies the stored sign-in",
   AthleteRetriesSavedKeys: "the athlete presses Retry saved keys",
   NetworkChanges: "the network goes up or down",
@@ -1013,9 +1015,21 @@ export const COVERED: readonly Covered[] = [
   },
   {
     file: MAIN,
-    needle: "await vault.reapplyConfigured();",
+    needle: "await freeCoach.prepareStartup(vault);",
     kind: "statement",
     models: "LaunchReappliesSignIn",
+  },
+  {
+    file: FREE_COACH_WIRING,
+    needle: "prepareStartup: (vault) =>",
+    kind: "statement",
+    models: "LaunchReappliesSignIn",
+  },
+  {
+    file: STARTUP,
+    needle: "export async function prepareFreeCoachStartup(",
+    kind: "block",
+    models: "LaunchReappliesSignIn (after an erased Free Coach key is removed)",
   },
   {
     file: MAIN,

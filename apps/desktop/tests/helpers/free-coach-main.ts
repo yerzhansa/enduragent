@@ -32,7 +32,7 @@ import type { FreeCoachLinkResult } from "../../src/main/free-coach/coach-link.j
 import type { FreeCoachEndpoints } from "../../src/main/free-coach/endpoints.js";
 import {
   createFreeCoachErasePending,
-  removeErasedAccountKey,
+  prepareFreeCoachStartup,
   type FreeCoachErasePending,
 } from "../../src/main/free-coach/erase-pending.js";
 import { createFreeCoachFlows } from "../../src/main/free-coach/flows.js";
@@ -327,11 +327,12 @@ export interface HarnessOptions {
   readonly clock?: TestClock;
   readonly processVault?: (vault: ReadableCredentialVault) => ReadableCredentialVault;
   readonly answerCoachEvents?: boolean;
+  readonly coachAnswer?: FreeCoachLinkResult;
 }
 
 export type MainProcessOptions = Pick<
   HarnessOptions,
-  "clock" | "processVault" | "answerCoachEvents"
+  "clock" | "processVault" | "answerCoachEvents" | "coachAnswer"
 >;
 
 interface SharedState {
@@ -356,7 +357,7 @@ function startMainProcess(shared: SharedState, options: MainProcessOptions) {
     if (options.answerCoachEvents === false) return unanswered;
     shared.sent.push(event);
     shared.onSend(event);
-    return "accepted";
+    return options.coachAnswer ?? "accepted";
   };
   let seen: ReadableCredentialVault | undefined;
   const requireVault = (): ReadableCredentialVault => {
@@ -467,8 +468,7 @@ export async function freeCoachHarness(options: HarnessOptions = {}) {
       daemon.busy = false;
       daemon.busyAnswers = 0;
       const relaunched = startMainProcess(shared, next);
-      await removeErasedAccountKey(erasePending, relaunched.vault);
-      await relaunched.vault.reapplyConfigured();
+      await prepareFreeCoachStartup(erasePending, relaunched.vault);
       await relaunched.flows.launch();
       await relaunched.switchCommit.settled();
       return relaunched;

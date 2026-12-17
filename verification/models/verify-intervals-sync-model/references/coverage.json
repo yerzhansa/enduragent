@@ -1,5 +1,5 @@
 {
-  "syncCommit": "af3df378",
+  "syncCommit": "6e919c22",
   "fingerprints": {
     "packages/coach-client/src/client.ts :: private call<": "c1ab10f0a091",
     "packages/coach-client/src/client.ts :: pending.timer = setTimeout(": "b513b1452916",
@@ -46,7 +46,9 @@
     "apps/desktop/src/main/credential-vault.ts :: const retryFailed = (": "74ea855c0bde",
     "apps/desktop/src/main/credential-vault.ts :: if (shouldClearRuntime) {": "4220e6e014cf",
     "apps/desktop/src/main/credential-vault.ts :: if (beforeRemove !== undefined) {": "92648d274e2c",
-    "apps/desktop/src/main/index.ts :: await vault.reapplyConfigured();": "272aa6176faf",
+    "apps/desktop/src/main/index.ts :: await freeCoach.prepareStartup(vault);": "07681f9a4c7f",
+    "apps/desktop/src/main/free-coach/wiring.ts :: prepareStartup: (vault) =>": "874bcee58652",
+    "apps/desktop/src/main/free-coach/erase-pending.ts :: export async function prepareFreeCoachStartup(": "6e81a58491b3",
     "apps/desktop/src/main/index.ts :: reapplyCredential(slot, value, ": "82a15092b77b",
     "packages/sync-intervals-icu/src/reference-capture-source.ts :: activity_inventory: inventoryActivityWindow(": "3b4f37bdccf4",
     "packages/sync-intervals-icu/src/activity-inventory.ts :: export function inventoryActivityWindow(": "2da4f5f5995e",

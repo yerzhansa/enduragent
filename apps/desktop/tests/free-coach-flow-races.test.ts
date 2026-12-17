@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
+import type { ReadableCredentialVault } from "../src/main/credential-vault.js";
 import {
   CATALOG,
   FREE_KEY,
@@ -46,6 +47,32 @@ function connectOpenRouter(h: FreeCoachHarness) {
   });
 }
 
+function signal(): { readonly reached: Promise<void>; readonly reach: () => void } {
+  let reach: () => void = () => undefined;
+  const reached = new Promise<void>((resolve) => {
+    reach = resolve;
+  });
+  return { reached, reach };
+}
+
+function holdFirstFreeCoachRemoval() {
+  const started = signal();
+  const released = signal();
+  let held = false;
+  const wrap = (vault: ReadableCredentialVault): ReadableCredentialVault => ({
+    ...vault,
+    deleteCredential: async (slot, behavior) => {
+      if (slot === FREE_COACH && !held) {
+        held = true;
+        started.reach();
+        await released.reached;
+      }
+      return vault.deleteCredential(slot, behavior);
+    },
+  });
+  return { wrap, started: started.reached, release: released.reach };
+}
+
 describe("a Free Coach sign-in that ends while another lane connects", () => {
   it(
     "keeps the new key when Free Coach ends up selected, and no key otherwise",
@@ -86,6 +113,37 @@ describe("a Free Coach sign-in that ends while another lane connects", () => {
   );
 });
 
+describe("a Free Coach sign-in that stores its key while a switch removes the old one", () => {
+  it("keeps the new key once the removal goes on", async () => {
+    const removal = holdFirstFreeCoachRemoval();
+    const h = await freeCoachHarness({
+      daemon: { provider: FREE_COACH, key: OLD_FREE_KEY },
+      processVault: removal.wrap,
+    });
+    await h.storeKey(FREE_COACH, OLD_FREE_KEY);
+    h.credits.grants.push(granted("granted", 40));
+    const returnFromBrowser = h.google.holdBrowser();
+    const storing = signal();
+    const storeKey = h.switchCommit.storeKey;
+    h.switchCommit.storeKey = (store) => {
+      storing.reach();
+      return storeKey(store);
+    };
+
+    const signIn = h.flows.signIn();
+    await connectOpenRouter(h);
+    await removal.started;
+    returnFromBrowser();
+    await storing.reached;
+    removal.release();
+
+    await expect(signIn).resolves.toEqual({ status: "granted" });
+    await h.switchCommit.settled();
+    expect(await h.vault.readCredential(FREE_COACH)).toBe(FREE_KEY);
+    expect(h.daemon.state).toMatchObject({ provider: FREE_COACH, key: FREE_KEY });
+  });
+});
+
 describe("the launch model update and a switch to another lane", () => {
   it(
     "never selects Free Coach again once the switch applied",
@@ -96,6 +154,10 @@ describe("the launch model update and a switch to another lane", () => {
           await h.storeKey(FREE_COACH, OLD_FREE_KEY);
           h.credits.catalogs.push(CATALOG(MODEL_B));
           h.daemon.busy = replyAtLaunch;
+          h.erasePending.read = async () => {
+            await s.schedule(Promise.resolve(), "launch reads the erase marker");
+            return null;
+          };
           h.daemon.observe = (request) =>
             s.schedule(Promise.resolve(), `configure ${JSON.stringify(request.llm)}`).then(() => {
               return undefined;
