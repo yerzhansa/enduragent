@@ -76,6 +76,10 @@ test("Buy credits in Settings, the low notice and the out-of-credits notice send
       { placement: "low_credits_notice" },
       { placement: "exhausted_card" },
     ]);
+  await message.getByRole("button", { name: "Dismiss", exact: true }).click();
+  const out = chatNotice(page, "free-coach-out");
+  await expect(out).toContainText(COPY.out);
+  await out.getByRole("button", { name: "Buy credits", exact: true }).click();
 
   await message.getByRole("button", { name: "Choose another AI", exact: true }).click();
   await expect(aiPicker(page).getByText(COPY.ownAi, { exact: true })).toBeVisible();

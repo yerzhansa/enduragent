@@ -2,6 +2,7 @@ import type { ChatAction, ReadPlanChangeResult } from "@enduragent/coach-contrac
 import type { StateCreator } from "zustand";
 import type { DesktopCoachClient } from "../coach-client";
 import { EMPTY_CHAT, type ChatSurface } from "../coach-chat/state";
+import { freeCoachKeyed } from "../onboarding/coach-setup";
 import type { EnduragentState } from "./store";
 
 export interface CoachChatActions {
@@ -44,7 +45,21 @@ export const createCoachChatSlice: StateCreator<EnduragentState, [], [], CoachCh
   coachChatActions: null,
   composerPrefill: null,
   showCoachChat(change) {
-    set((state) => ({ coachChat: { ...state.coachChat, ...change } }));
+    set((state) => {
+      const coachChat = { ...state.coachChat, ...change };
+      const before = state.coachChat.state?.freeCoach;
+      const keyedNow =
+        !state.onboarding.readiness.provider &&
+        before !== undefined &&
+        !freeCoachKeyed(before) &&
+        freeCoachKeyed(coachChat.state?.freeCoach) &&
+        state.coachSetupConnectedAt.ai === null;
+      if (!keyedNow) return { coachChat };
+      return {
+        coachChat,
+        coachSetupConnectedAt: { ...state.coachSetupConnectedAt, ai: Date.now() },
+      };
+    });
   },
   bindCoachChatActions(actions) {
     set({ coachChatActions: actions });

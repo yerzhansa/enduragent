@@ -61,11 +61,13 @@ describe("the Free Coach facts the Setup card reads", () => {
       freeCoachOutWithoutKey: false,
       freeCoachSigningIn: false,
       freeCoachCredits: null,
+      freeCoachKeyed: false,
     });
     expect(freeCoachSetupFacts(FREE_COACH_SIGNED_OUT, false)).toEqual({
       freeCoachOutWithoutKey: false,
       freeCoachSigningIn: false,
       freeCoachCredits: null,
+      freeCoachKeyed: false,
     });
   });
 
@@ -75,6 +77,7 @@ describe("the Free Coach facts the Setup card reads", () => {
       freeCoachOutWithoutKey: false,
       freeCoachSigningIn: false,
       freeCoachCredits: 0,
+      freeCoachKeyed: false,
     });
     expect(
       freeCoachSetupFacts({ ...NO_CREDITS, keyStored: true }, false).freeCoachOutWithoutKey,
@@ -85,6 +88,36 @@ describe("the Free Coach facts the Setup card reads", () => {
     const signingIn = { ...FREE_COACH_SIGNED_OUT, signIn: { phase: "waiting-for-browser" } };
     expect(freeCoachSetupFacts(signingIn as FreeCoachView, false).freeCoachSigningIn).toBe(true);
     expect(freeCoachSetupFacts(FREE_COACH_SIGNED_OUT, true).freeCoachSigningIn).toBe(true);
+  });
+});
+
+describe("the Setup card once the Free Coach key is stored", () => {
+  const keyed: FreeCoachView = {
+    ...FREE_COACH_SIGNED_OUT,
+    state: "connected",
+    selected: true,
+    credits: 50,
+    keyStored: true,
+    signIn: { phase: "completing-sign-in" },
+  };
+
+  it("counts a stored key of the selected Free Coach, and nothing else", () => {
+    expect(freeCoachSetupFacts(keyed, true).freeCoachKeyed).toBe(true);
+    expect(freeCoachSetupFacts({ ...keyed, selected: false }, false).freeCoachKeyed).toBe(false);
+    expect(freeCoachSetupFacts({ ...keyed, keyStored: false }, true).freeCoachKeyed).toBe(false);
+  });
+
+  it("shows Free Coach connected before Settings reads the new AI again (US1.4)", () => {
+    const shown = view({
+      ...freeCoachSetupFacts(keyed, true),
+      conversationEmpty: false,
+      aiConnectedAtMs: 1_000,
+    });
+    expect(shown.setupCard).toBeNull();
+    expect(shown.aiNeededCard).toBeNull();
+    expect(shown.receipts).toEqual([
+      { kind: "ai", provider: "enduragent-free", occurredAtMs: 1_000, state: "connected" },
+    ]);
   });
 });
 

@@ -16,6 +16,7 @@ export function keepScroll(input: {
   readonly following: (following: boolean) => void;
   readonly jump: (shown: boolean) => void;
   readonly nearTop: () => void;
+  readonly choosingAi?: () => boolean;
 }): ConversationScroll {
   const { view, content } = input;
   let following = true;
@@ -53,7 +54,7 @@ export function keepScroll(input: {
     lastSize = size();
     input.following(following || revealed);
     const below = view.scrollHeight - view.scrollTop - view.clientHeight;
-    input.jump(!following && below > PILL_HEIGHT);
+    input.jump(!following && below > PILL_HEIGHT && input.choosingAi?.() !== true);
     if (view.scrollTop < NEAR_TOP) input.nearTop();
   };
 

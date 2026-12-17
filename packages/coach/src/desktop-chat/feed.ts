@@ -108,6 +108,7 @@ function openWatch(
     if (part.kind === "free-coach") return readFreeCoach();
     if (part.kind === "rest") {
       if (shown?.unread.includes("composer")) await readPart("composer");
+      readFreeCoach();
       for (const kind of REST) await readPart(kind);
     } else if (part.kind === "items") {
       const upsert = await reader.items(part.seq);

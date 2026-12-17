@@ -262,7 +262,10 @@ describe("when the Free Coach row shows", () => {
 describe("the Settings Coach section with Free Coach (B3-06)", () => {
   const settings = useEnduragentStore.getState().settings;
 
-  function showCoach(): void {
+  function showCoach(
+    provider: "enduragent-free" | "anthropic" = "enduragent-free",
+    model = "example/model-a",
+  ): void {
     useEnduragentStore.setState({
       settings: {
         ...settings,
@@ -270,7 +273,7 @@ describe("the Settings Coach section with Free Coach (B3-06)", () => {
           status: "ready",
           catalogRevision: 1,
           providers: [],
-          active: { provider: "enduragent-free", model: "example/model-a", kind: "custom" },
+          active: { provider, model, kind: "custom" },
           draft: null,
           providerChangeRequired: false,
           dirty: false,
@@ -295,20 +298,47 @@ describe("the Settings Coach section with Free Coach (B3-06)", () => {
     expect(within(section).queryByRole("combobox")).toBeNull();
   });
 
-  it("says not active when Free Coach stays selected with no key after sign-out", async () => {
+  it("says not configured, as on a new install, when Free Coach stays selected with no key after sign-out", async () => {
     await startWith({ ...FREE_COACH_SIGNED_OUT, selected: true, usedBefore: true });
     showCoach();
     render(<CoachSection />);
     const section = screen.getByRole("region", { name: "Coach" });
-    expect(section).toHaveTextContent("Free Coach picks the AI for you.");
+    expect(section).not.toHaveTextContent("Free Coach");
+    expect(section).toHaveTextContent("Not configured");
     expect(section).toHaveTextContent("Not active");
     expect(section.querySelector('[data-state="failed"]')).not.toBeNull();
     expect(within(section).queryByRole("combobox")).toBeNull();
   });
 
-  it("keeps the provider and model pickers while another lane is selected", async () => {
+  it("never shows Free Coach or its model while Settings still reads the lane that came before", async () => {
     await startWith({ ...CONNECTED, selected: false });
     showCoach();
+    render(<CoachSection />);
+    const section = screen.getByRole("region", { name: "Coach" });
+    expect(section).not.toHaveTextContent("Free Coach");
+    expect(section).not.toHaveTextContent("example/model-a");
+    expect(section).toHaveTextContent("Loading coach settings…");
+    expect(within(section).queryByRole("combobox")).toBeNull();
+  });
+
+  it.each<[string, FreeCoachView | null, boolean]>([
+    ["the feed has no Free Coach view", null, true],
+    ["there is no Google client ID", { ...CONNECTED, selected: false }, false],
+  ])(
+    "shows the form, not a loading line, when Settings reads Free Coach and %s",
+    async (_, feed, offered) => {
+      await startWith(feed, { offered });
+      showCoach();
+      render(<CoachSection />);
+      const section = screen.getByRole("region", { name: "Coach" });
+      expect(section).not.toHaveTextContent("Loading coach settings…");
+      expect(within(section).getAllByRole("combobox")).toHaveLength(2);
+    },
+  );
+
+  it("keeps the provider and model pickers while another lane is selected", async () => {
+    await startWith({ ...CONNECTED, selected: false });
+    showCoach("anthropic", "example/model-b");
     render(<CoachSection />);
     const section = screen.getByRole("region", { name: "Coach" });
     expect(section).not.toHaveTextContent("Free Coach picks the AI for you.");
@@ -317,7 +347,7 @@ describe("the Settings Coach section with Free Coach (B3-06)", () => {
 
   it("keeps today's section with no Google client ID", async () => {
     await startWith(CONNECTED, { offered: false });
-    showCoach();
+    showCoach("anthropic", "example/model-b");
     render(<CoachSection />);
     const section = screen.getByRole("region", { name: "Coach" });
     expect(section).not.toHaveTextContent("Free Coach picks the AI for you.");

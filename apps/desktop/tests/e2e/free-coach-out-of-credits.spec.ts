@@ -12,9 +12,12 @@ import {
   chatNotice,
   connectApiKeyFromPicker,
   continueWithGoogleInCoach,
+  expectMessageWaits,
   freeCoachNotices,
   freeCoachRow,
   signInFromCoach,
+  noticeSelector,
+  watchShownTogether,
 } from "../helpers/free-coach-steps.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 import type { Page } from "@playwright/test";
@@ -52,11 +55,17 @@ test("at 0 credits Chat says the free credits are used up, and Choose another AI
   await out.getByRole("button", { name: "Choose another AI", exact: true }).click();
   await expect(aiPicker(page)).toBeVisible();
   await expect(aiPicker(page).getByText(COPY.ownAi, { exact: true })).toBeVisible();
+  const outBesideReply = await watchShownTogether(page, noticeSelector("free-coach-out"));
+  const formBesideReply = await watchShownTogether(page, '[data-setup-panel="api-key"]');
   await connectApiKeyFromPicker(page);
 
   await expect(chat.coachMessages.getByText(OWN_AI_REPLY, { exact: true })).toHaveCount(1, {
     timeout: 30_000,
   });
+  expect(await outBesideReply()).toBe(0);
+  expect(await formBesideReply()).toBe(0);
+  await expect(out).toHaveCount(0);
+  await expect(page.getByText("credits ran out")).toHaveCount(0);
   const ownTurn = fakes.openRouter.chats.find((sent) => !sent.freeCoach && sent.turn);
   expect(JSON.stringify(ownTurn?.body)).toContain("Can I ride hard on Monday?");
   expect(fakes.openRouter.freeCoachTurns()).toHaveLength(freeCoachTurns);
@@ -75,11 +84,16 @@ test("after a 402 and a read of 2, Chat says not enough free credits and Setting
   await signInFromCoach(freeCoach, fakes, 30);
   fakes.account.setCredits(2);
   fakes.openRouter.turns.push(refusal("noCredits"), refusal("noCredits"), refusal("noCredits"));
+  const replyBesideNotice = await watchShownTogether(page, noticeSelector("free-coach-out"));
   await chat.say("Plan Saturday's endurance ride.");
 
   const out = chatNotice(page, "free-coach-out");
   await expect(out).toContainText(COPY.notEnough);
   await expect(out).not.toContainText(COPY.out);
+  await expectMessageWaits(page);
+  expect(await replyBesideNotice()).toBeLessThan(150);
+  await chat.say("And a recovery spin on Sunday?");
+  await expect(chat.waiting).toContainText("Sends after the message above.");
   await expect(chat.athleteMessages.last()).toContainText("Plan Saturday's endurance ride.");
   await expect(chat.coachMessages).toHaveCount(0);
   await expectNoOpenRouterFixes(page);

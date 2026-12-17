@@ -288,19 +288,26 @@ describe("signed in on another device (B4-04, B4-09, B2-08, B2-09)", () => {
     {
       reason: "rate-limited",
       lines: ["Sign-in was not finished.", "Too many sign-ins, so try again later."],
+      again: "Try again",
     },
     {
       reason: "unavailable",
       lines: ["Sign-in was not finished.", "Free Coach can’t be reached, so try again later."],
+      again: "Try again",
     },
     {
       reason: "not-finished",
       lines: ["Sign-in was not finished in the browser. Try again when you are ready."],
+      again: "Sign in again",
     },
-    { reason: "failed", lines: ["Google sign-in didn’t work, and nothing was saved."] },
+    {
+      reason: "failed",
+      lines: ["Google sign-in didn’t work, and nothing was saved."],
+      again: "Sign in again",
+    },
   ] as const)(
-    "after a sign-in that ends $reason, keeps the state and says why (B2-08)",
-    async ({ reason, lines }) => {
+    "after a sign-in that ends $reason, keeps the state, says why and offers $again (B2-08, FR-016a)",
+    async ({ reason, lines, again }) => {
       await showNotice({
         ...otherDevice,
         freeCoach: feed({
@@ -310,9 +317,11 @@ describe("signed in on another device (B4-04, B4-09, B2-08, B2-09)", () => {
         }),
       });
       expect(notice()).toHaveTextContent(OTHER_DEVICE);
-      expect(labels(notice())).toEqual(["Sign in again"]);
+      expect(labels(notice())).toEqual([again]);
       const result = notice()?.querySelector("[data-sign-in-result]");
       expect([...(result?.children ?? [])].map((line) => line.textContent)).toEqual(lines);
+      await userEvent.setup().click(button(again));
+      expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(1);
     },
   );
 });
@@ -424,6 +433,7 @@ describe("Buy credits and Choose another AI in a notice (FR-050 to FR-053, US6.2
     {
       placement: "low_credits_notice",
       values: { sending: READY, freeCoach: feed({ state: "low", credits: 8 }) },
+      text: "8 free credits left.",
     },
     {
       placement: "exhausted_card",
@@ -431,10 +441,19 @@ describe("Buy credits and Choose another AI in a notice (FR-050 to FR-053, US6.2
         sending: held("billing"),
         freeCoach: feed({ state: "out-of-credits", credits: 0 }),
       },
+      text: USED_UP,
+    },
+    {
+      placement: "exhausted_card",
+      values: {
+        sending: held("billing"),
+        freeCoach: feed({ state: "out-of-credits", credits: 2 }),
+      },
+      text: NOT_ENOUGH,
     },
   ] as const)(
-    "Buy credits sends placement $placement and shows the message in the notice place",
-    async ({ placement, values }) => {
+    "Buy credits sends placement $placement, shows the message in the notice place, and Dismiss brings back “$text”",
+    async ({ placement, values, text }) => {
       const user = userEvent.setup();
       await showNotice({ waiting: WAITING, ...values });
       await user.click(button("Buy credits"));
@@ -448,6 +467,7 @@ describe("Buy credits and Choose another AI in a notice (FR-050 to FR-053, US6.2
       expect(labels(notice())).toEqual(["Choose another AI", "Dismiss"]);
       await user.click(button("Dismiss"));
       expect(notice()).not.toHaveAttribute("data-chat-notice", "buy-credits");
+      expect(notice()).toHaveTextContent(text);
       expect(labels(notice())).toContain("Buy credits");
     },
   );
@@ -514,6 +534,90 @@ describe("Buy credits and Choose another AI in a notice (FR-050 to FR-053, US6.2
       expect(document.activeElement?.closest("[data-coach-ai-option]")).not.toBeNull(),
     );
     expect(notice()).toHaveTextContent(USED_UP);
+    wizard.controller.dispose();
+    resetOnboardingStore();
+  });
+});
+
+describe("after Choose another AI", () => {
+  it("closes the API key form as soon as the new AI starts the reply (US4.4)", async () => {
+    const user = userEvent.setup();
+    const out = chatState({
+      waiting: WAITING,
+      sending: held("billing"),
+      freeCoach: feed({ state: "out-of-credits", credits: 0 }),
+    });
+    await act(() => chat.show(out));
+    const onboarding = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
+    onboarding.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
+    onboarding.llmConfiguration.mockResolvedValue({
+      ...TEST_LLM_CONFIGURATION,
+      active: { provider: "enduragent-free", model: "example/model-a", kind: "listed" },
+    });
+    onboarding.claudeCliStatus.mockResolvedValue({ state: "absent-binary" });
+    const wizard = mountWizard({ bridge: onboarding, placement: "coach" });
+    wizard.rendered.rerender(<ChatView />);
+    await wizard.open();
+    await user.click(screen.getByRole("button", { name: "Choose another AI" }));
+    const picker = document.querySelector<HTMLElement>(
+      '[data-coach-card="ai-needed"] [data-setup-panel="ai-picker"]',
+    );
+    await user.click(
+      within(picker as HTMLElement).getByRole("button", { name: "Use an API key instead" }),
+    );
+    const form = '[data-coach-card="ai-needed"] [data-setup-panel="api-key"]';
+    expect(document.querySelector(form)).not.toBeNull();
+    const [message] = WAITING;
+    const reply = {
+      turnId: "t-new",
+      messages: [
+        { messageId: "m1", text: message?.kind === "message" ? message.text : "", attachments: [] },
+      ],
+      text: "",
+      activity: "thinking" as const,
+      stopError: false,
+    };
+    await act(() =>
+      chat.show({
+        ...out,
+        waiting: [],
+        sending: READY,
+        freeCoach: feed({ selected: false, state: "signed-out", keyStored: false }),
+        reply,
+      }),
+    );
+    expect(document.querySelector(form)).toBeNull();
+    expect(document.querySelector('[data-coach-card="ai-needed"]')).toBeNull();
+    wizard.controller.dispose();
+    resetOnboardingStore();
+  });
+  it("keeps the AI choice open while the Free Coach that stays selected replies", async () => {
+    const user = userEvent.setup();
+    const low = chatState({ sending: READY, freeCoach: feed({ state: "low", credits: 8 }) });
+    await act(() => chat.show(low));
+    const onboarding = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
+    onboarding.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
+    onboarding.llmConfiguration.mockResolvedValue({
+      ...TEST_LLM_CONFIGURATION,
+      active: { provider: "enduragent-free", model: "example/model-a", kind: "listed" },
+    });
+    onboarding.claudeCliStatus.mockResolvedValue({ state: "absent-binary" });
+    const wizard = mountWizard({ bridge: onboarding, placement: "coach" });
+    wizard.rendered.rerender(<ChatView />);
+    await wizard.open();
+    await user.click(button("Buy credits"));
+    await user.click(button("Choose another AI"));
+    const picker = '[data-coach-card="ai-needed"] [data-setup-panel="ai-picker"]';
+    expect(document.querySelector(picker)).not.toBeNull();
+    const reply = {
+      turnId: "t-free",
+      messages: [{ messageId: "m2", text: "And tomorrow?", attachments: [] }],
+      text: "",
+      activity: "thinking" as const,
+      stopError: false,
+    };
+    await act(() => chat.show({ ...low, reply }));
+    expect(document.querySelector(picker)).not.toBeNull();
     wizard.controller.dispose();
     resetOnboardingStore();
   });

@@ -10,6 +10,7 @@ import {
   continueWithGoogleInCoach,
   finishGrant,
   freeCoachRow,
+  watchShownTogether,
 } from "../helpers/free-coach-steps.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 
@@ -76,10 +77,17 @@ test("a message that waits for an AI goes to Free Coach by itself once the Googl
   await chat.say("Plan Saturday's endurance ride.");
   await expect(coachLog(page)).toContainText("sends when you connect an AI");
   expect(await continueWithGoogleInCoach(page)).toBe(1);
+  const setupBesideReply = await watchShownTogether(page, '[data-coach-card="setup"]');
   await finishGrant(freeCoach, fakes);
   await expect(chat.coachMessages.getByText(FREE_COACH_REPLY, { exact: true })).toBeVisible({
     timeout: 30_000,
   });
+  expect(await setupBesideReply()).toBe(0);
+  const connected = coachLog(page).getByText("Coach AI connected: Free Coach");
+  await expect(connected).toBeVisible();
+  const receiptTop = (await connected.boundingBox())?.y ?? Infinity;
+  const replyTop = (await chat.coachMessages.last().boundingBox())?.y ?? -Infinity;
+  expect(receiptTop).toBeLessThan(replyTop);
   expect(JSON.stringify(fakes.openRouter.freeCoachTurns()[0]?.body)).toContain(
     "Plan Saturday's endurance ride.",
   );

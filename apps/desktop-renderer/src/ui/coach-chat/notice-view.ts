@@ -30,6 +30,7 @@ export const NOTICE_BUTTONS = {
   buyCredits: { text: FREE_COACH_COPY.buyCredits, variant: "outline" },
   chooseAnotherAi: { text: FREE_COACH_COPY.chooseAnotherAi, variant: "ghost" },
   freeCoachSignInAgain: { text: FREE_COACH_COPY.signInAgain, variant: "outline" },
+  freeCoachTryAgain: { text: msg("setup.openrouter.tryAgain"), variant: "outline" },
 } as const satisfies Record<
   string,
   { text: Message; variant: "default" | "outline" | "ghost"; leaves?: true }
@@ -57,6 +58,13 @@ const FREE_COACH_UNAVAILABLE: NoticeView = {
   danger: true,
   buttons: ["retry", "discard", "chooseAnotherAi"],
 };
+
+export function freeCoachSignInButton(failure: FreeCoachFailure | null): NoticeButton {
+  const later =
+    failure?.kind === "sign-in" &&
+    (failure.reason === "rate-limited" || failure.reason === "unavailable");
+  return later ? "freeCoachTryAgain" : "freeCoachSignInAgain";
+}
 
 export function freeCoachSignInResult(failure: FreeCoachFailure | null): readonly Message[] {
   if (failure?.kind !== "sign-in") return [];
