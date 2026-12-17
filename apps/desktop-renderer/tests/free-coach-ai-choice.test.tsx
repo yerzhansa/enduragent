@@ -300,4 +300,18 @@ describe("the full AI picker with Free Coach (T081)", () => {
     ).toBeNull();
     wizard.controller.dispose();
   });
+
+  it("moves focus to Cancel sign-in when the Google wait starts in the Setup card picker (B2-02)", async () => {
+    const user = userEvent.setup();
+    const { wizard } = await mount({ offered: true, waiting: false });
+    await user.click(screen.getByRole("button", { name: "Choose AI" }));
+    const picker = (): HTMLElement => panel("ai-picker") as HTMLElement;
+    within(picker()).getByRole("button", { name: "Continue with Google (Free Coach)" }).focus();
+    await user.keyboard("{Enter}");
+
+    const cancel = within(picker()).getByRole("button", { name: "Cancel sign-in" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    expect(cancel).toBeEnabled();
+    wizard.controller.dispose();
+  });
 });

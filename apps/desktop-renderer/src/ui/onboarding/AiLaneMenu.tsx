@@ -150,7 +150,7 @@ export function AiLaneMenu(props: {
             </Menu.RadioGroup>
             {freeCoachOffered ? (
               <Menu.RadioGroup value={lane}>
-                <Menu.GroupLabel className={GROUP_LABEL_CLASS}>
+                <Menu.GroupLabel className={cn(GROUP_LABEL_CLASS, "mt-[9px]")}>
                   {say(FREE_COACH_COPY.ownAi)}
                 </Menu.GroupLabel>
                 {ownLanes.map(item)}
