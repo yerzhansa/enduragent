@@ -333,6 +333,17 @@ describe("the markers", () => {
 });
 
 describe("balance reads", () => {
+  it("count exactly 10 credits as Low and 11 as Connected (FR-042)", () => {
+    expect(state(connected(11), FREE_WITH_KEY)).toBe("connected");
+    expect(state(connected(10), FREE_WITH_KEY)).toBe("low");
+    const ten = apply(connected(40), read(10), FREE_WITH_KEY);
+    expect(state(ten, FREE_WITH_KEY)).toBe("low");
+    expect(ten.fired).toEqual(["free_credits_low"]);
+    const eleven = apply(connected(40), read(11), FREE_WITH_KEY);
+    expect(state(eleven, FREE_WITH_KEY)).toBe("connected");
+    expect(eleven.fired).toEqual([]);
+  });
+
   it("move Connected straight to Out of credits on a 0 read (CL-002)", () => {
     const out = apply(connected(40), read(0), FREE_WITH_KEY);
     expect(state(out, FREE_WITH_KEY)).toBe("out-of-credits");

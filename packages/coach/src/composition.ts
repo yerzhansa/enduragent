@@ -897,6 +897,9 @@ export async function createLocalCoachComposition(
         openRouterCache: openRouterModelMetadata,
         metadataMaxAgeMs: CHAT_ATTACHMENT_LIMITS.capabilityMetadataMaxAgeMs,
         now,
+        ...(projected.llm.provider === "enduragent-free" && projected.llm.baseUrl !== undefined
+          ? { openRouterBaseUrl: projected.llm.baseUrl }
+          : {}),
       }).resolve(
         {
           profile: projected.models.chat,

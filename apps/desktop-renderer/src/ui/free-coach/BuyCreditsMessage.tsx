@@ -6,6 +6,8 @@ import { useEnduragentStore } from "../../state/store";
 import { SetupSubPanel } from "../onboarding/SetupRow";
 import { FREE_COACH_COPY } from "./copy";
 
+const ROW_BUY_CREDITS = '[data-provider="enduragent-free"] [data-free-coach-actions] button';
+
 export function BuyCreditsMessage(props: {
   readonly placement: BuyCreditsPlacement;
 }): ReactElement | null {
@@ -30,7 +32,12 @@ export function BuyCreditsMessage(props: {
         variant="ghost"
         size={size}
         disabled={actions === null}
-        onClick={() => actions?.dismissBuyCredits()}
+        onClick={() => {
+          actions?.dismissBuyCredits();
+          if (props.placement === "settings") {
+            document.querySelector<HTMLButtonElement>(ROW_BUY_CREDITS)?.focus();
+          }
+        }}
       >
         {say(FREE_COACH_COPY.dismiss)}
       </Button>
