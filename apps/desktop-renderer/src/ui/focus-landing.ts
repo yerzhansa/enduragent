@@ -1,5 +1,5 @@
 export interface FocusFrom {
-  readonly landing?: boolean;
+  readonly landing?: boolean | Element | null;
   readonly pressedIn?: Element | null;
   readonly leaving?: Element | null;
 }
@@ -62,7 +62,13 @@ export function mayTakeFocus(from: FocusFrom = {}): boolean {
   if (focusLost()) return true;
   const active = document.activeElement;
   if (from.leaving?.contains(active) === true) return true;
-  if (from.landing === true && active === landing) return true;
+  const within = from.landing;
+  if (
+    active === landing &&
+    (within === true || (within instanceof Element && within.contains(active)))
+  ) {
+    return true;
+  }
   return active === pressed && from.pressedIn?.contains(active) === true;
 }
 

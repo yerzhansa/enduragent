@@ -277,7 +277,7 @@ describe("a late focus move on the Calendar", () => {
 
   tableOf([
     {
-      name: "the Calendar heading when the Calendar opens",
+      name: "Calendar heading on arrival",
       start: async (user) => {
         const wired = connect(running, []);
         const { sidebar } = sidebarItem();
@@ -298,7 +298,7 @@ describe("a late focus move on the Calendar", () => {
       rows: [...AWAY, ["the control that started this, still pressed", "stays"], ...LOST],
     },
     {
-      name: "the custom workout sheet after Open Calendar and a slow custom read",
+      name: "custom sheet, Open Calendar, slow custom read",
       start: async () => {
         const wired = connect(running);
         wired.customRead.hold = true;
@@ -317,7 +317,7 @@ describe("a late focus move on the Calendar", () => {
       rows: [...ON_CALENDAR, ["the app's last landing", "moves"], ...LOST],
     },
     {
-      name: "the Approve panel after the sidebar opened the Calendar and a slow Plan read",
+      name: "Approve panel, sidebar opened the Calendar",
       start: async (user) => {
         const wired = connect(waiting, []);
         wired.planRead.hold = true;
@@ -346,7 +346,7 @@ describe("a late focus move on the Calendar", () => {
       ],
     },
     {
-      name: "the Approve panel after Open Calendar and a slow Plan read",
+      name: "Approve panel, Open Calendar from Chat",
       start: async () => {
         const wired = connect(waiting, []);
         wired.planRead.hold = true;
@@ -365,22 +365,22 @@ describe("a late focus move on the Calendar", () => {
       rows: [["the app's last landing", "stays"], ...LOST],
     },
     {
-      name: "the workout's day after a Remove finishes",
+      name: "day after Remove, Plan running",
       start: (user) => removing(user, running, "removed"),
       rows: [...ON_CALENDAR, ["the app's last landing", "moves"], ...LOST],
     },
     {
-      name: "the workout's day after a Remove finishes while a Plan waits for Approve",
+      name: "day after Remove, Plan waits for Approve",
       start: (user) => removing(user, waiting, "removed"),
       rows: [...ON_CALENDAR, ["the app's last landing", "moves"], ...LOST],
     },
     {
-      name: "the line that says why after a Remove fails",
+      name: "failure line after a Remove fails",
       start: (user) => removing(user, running, "failed"),
       rows: [...ON_CALENDAR, ["the app's last landing", "moves"], ...LOST],
     },
     {
-      name: "the Plan details sheet opened from Chat during a slow Plan read",
+      name: "Plan details from Chat, slow Plan read",
       start: planReadThenSheet(
         running,
         () => state().calendarActions?.openDetails(running().plan?.planId ?? ""),
@@ -389,7 +389,7 @@ describe("a late focus move on the Calendar", () => {
       rows: [...AWAY, ["Next week Tabbed to", "stays"], ["the app's last landing", "moves"]],
     },
     {
-      name: "a Plan workout sheet opened from Chat during a slow Plan read",
+      name: "Plan workout from Chat, slow Plan read",
       start: planReadThenSheet(
         running,
         () => state().calendarActions?.openWorkout(workoutId(1), TODAY),
@@ -398,7 +398,7 @@ describe("a late focus move on the Calendar", () => {
       rows: [...AWAY, ["Next week Tabbed to", "stays"], ["the app's last landing", "moves"]],
     },
     {
-      name: "a changed workout's sheet opened from Chat during a slow Plan read",
+      name: "changed workout from Chat, slow Plan read",
       start: planReadThenSheet(
         changed,
         () => state().calendarActions?.openWorkout(workoutId(1), TODAY),
@@ -484,7 +484,7 @@ describe("a late focus move in Chat", () => {
 
   tableOf([
     {
-      name: "the workout card's outcome line after a press",
+      name: "card outcome line after a press",
       start: async () => {
         const { card, send } = await sending();
         return {
@@ -501,7 +501,7 @@ describe("a late focus move in Chat", () => {
       ],
     },
     {
-      name: "the Sent line that arrives after the card closed",
+      name: "Sent line after the card closed",
       start: async () => {
         await sending();
         await show({});

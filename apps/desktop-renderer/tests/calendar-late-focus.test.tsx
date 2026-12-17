@@ -144,6 +144,21 @@ describe("keyboard focus: a custom workout sheet still working when the Calendar
     expect(screen.getByRole("dialog", { name: NAME })).toBeInTheDocument();
     expect(heading()).toHaveFocus();
   });
+  it("leaves focus on the Calendar heading when Open Calendar marked another tile after a Remove failed", async () => {
+    await reopen(
+      (workout) => ({
+        kind: "open",
+        eventId: workout.eventId,
+        gone: false,
+        changed: { kind: "ask" },
+        remove: { kind: "failed", workout },
+      }),
+      { name: "Far tempo", dateKey: 19980211 },
+    );
+    expect(screen.getByRole("dialog", { name: NAME })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).not.toHaveFocus();
+    expect(heading()).toHaveFocus();
+  });
 });
 
 describe("keyboard focus: a Remove that finishes after the athlete moved on", () => {

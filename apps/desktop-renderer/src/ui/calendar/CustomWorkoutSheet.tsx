@@ -33,8 +33,9 @@ function Waiting(props: { readonly children: ReactNode }): ReactElement {
   );
 }
 
-function focusInSheet(line: HTMLElement | null, landing: boolean): void {
-  moveFocus(line, { landing, pressedIn: line?.closest("[data-custom-workout-sheet]") });
+function focusInSheet(line: HTMLElement | null, afterLanding: boolean): void {
+  const sheet = line?.closest("[data-custom-workout-sheet]") ?? null;
+  moveFocus(line, { landing: afterLanding ? sheet : false, pressedIn: sheet });
 }
 
 function ResultLine(props: {
