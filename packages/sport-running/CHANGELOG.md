@@ -1,5 +1,11 @@
 # @enduragent/sport-running
 
+## 0.1.24
+
+### Patch Changes
+
+- @enduragent/engine@0.4.4
+
 ## 0.1.23
 
 ### Patch Changes
