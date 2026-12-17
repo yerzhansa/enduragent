@@ -3,6 +3,7 @@ import { setupFacts } from "../coach-chat/notice";
 import { languageDone } from "../language";
 import {
   coachSetupView,
+  freeCoachSetupFacts,
   type CoachAiConnection,
   type CoachSignInProvider,
   type CoachSetupInputs,
@@ -145,7 +146,13 @@ function trainingSource(surface: OnboardingSurfaceState): TrainingSource | null 
 
 type CoachSetupState = Pick<
   EnduragentState,
-  "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage" | "coachChat"
+  | "onboarding"
+  | "settings"
+  | "coachSetupConnectedAt"
+  | "ridesChipDismissed"
+  | "usage"
+  | "coachChat"
+  | "freeCoachFlows"
 >;
 
 function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
@@ -163,6 +170,10 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     signIn: coachSignIn(surface)?.provider ?? null,
     openRouter: surface.openRouter.freeRoute,
     ...setupFacts(state.coachChat),
+    ...freeCoachSetupFacts(
+      state.coachChat.state?.freeCoach,
+      state.freeCoachFlows.running === "sign-in",
+    ),
   };
 }
 

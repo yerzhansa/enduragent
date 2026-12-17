@@ -1,4 +1,4 @@
-import type { AiFailedHold, ChatQueueHold } from "@enduragent/coach-contract";
+import type { AiFailedHold, ChatQueueHold, FreeCoachView } from "@enduragent/coach-contract";
 import type { FreeModelOfferReason, OpenRouterFreeRouteView } from "./bridge";
 
 export type SetupStatus = "checking" | "loaded" | "unavailable";
@@ -7,7 +7,25 @@ export type CoachAiConnection = "none" | "connecting" | "connected";
 
 export type TrainingSource = "intervals" | "files";
 
-export type CoachSignInProvider = "openrouter" | "chatgpt";
+export type CoachSignInProvider = "openrouter" | "chatgpt" | "free-coach";
+
+const FREE_COACH_PROVIDER = "enduragent-free";
+
+export interface FreeCoachSetupFacts {
+  readonly freeCoachOutWithoutKey: boolean;
+  readonly freeCoachSigningIn: boolean;
+}
+
+export function freeCoachSetupFacts(
+  feed: FreeCoachView | undefined,
+  signInRunning: boolean,
+): FreeCoachSetupFacts {
+  const selected = feed?.selected === true;
+  return {
+    freeCoachOutWithoutKey: selected && feed?.state === "out-of-credits" && !feed.keyStored,
+    freeCoachSigningIn: feed?.signIn != null || signInRunning,
+  };
+}
 
 export interface CoachSetupInputs {
   readonly languageDone: boolean;
@@ -24,10 +42,13 @@ export interface CoachSetupInputs {
   readonly conversationEmpty: boolean;
   readonly openRouter: OpenRouterFreeRouteView | null;
   readonly freeModelBlocked: boolean;
+  readonly freeCoachOutWithoutKey?: boolean;
+  readonly freeCoachSigningIn?: boolean;
 }
 
 export type CoachAiReceiptState =
   | "connected"
+  | "other-device"
   | "key-failed"
   | "no-credits-yet"
   | "credits-ran-out"
@@ -66,6 +87,11 @@ export interface CoachSetupView {
 
 const NO_RECEIPTS: readonly CoachReceipt[] = Object.freeze([]);
 
+function freeCoachHoldReceipt(hold: AiFailedHold): CoachAiReceiptState {
+  if (hold.errorKind === "billing") return "credits-ran-out";
+  return hold.errorKind === "auth" ? "other-device" : "connected";
+}
+
 export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   if (!input.languageDone) {
     return {
@@ -84,9 +110,11 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   }
   const loaded = input.setupStatus === "loaded";
   const aiSaved = loaded && input.ai === "connected";
+  const outWithoutKey = loaded && !aiSaved && input.freeCoachOutWithoutKey === true;
   const waitsForAi = loaded && !aiSaved && input.hold?.kind === "no-ai";
   const failed = aiSaved && input.hold?.kind === "ai-failed" ? input.hold : null;
-  const signingIn = input.signIn !== null;
+  const freeCoachHold = failed?.provider === FREE_COACH_PROVIDER;
+  const signingIn = input.signIn !== null || (input.freeCoachSigningIn === true && !freeCoachHold);
   const freeRoute = aiSaved && input.aiProvider === "openrouter" ? input.openRouter : null;
   const freeOffer =
     failed !== null &&
@@ -108,10 +136,16 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
         ? "ai-failed"
         : null;
   const aiNeededCard =
-    waitingMessage === null ? null : signingIn ? "connecting" : waitsForAi ? "choose" : null;
+    waitingMessage === null || outWithoutKey
+      ? null
+      : signingIn
+        ? "connecting"
+        : waitsForAi
+          ? "choose"
+          : null;
   const keyNotice = failed !== null && !signingIn && freeOffer === null ? failed : null;
   const setupCard: CoachSetupCardView | null =
-    input.setupStatus === "checking" || aiSaved
+    input.setupStatus === "checking" || aiSaved || outWithoutKey
       ? null
       : {
           status: input.setupStatus,
@@ -124,12 +158,20 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       kind: "ai",
       provider: failed.provider,
       occurredAtMs: input.aiConnectedAtMs,
-      state:
-        freeOffer === "never-paid"
+      state: freeCoachHold
+        ? freeCoachHoldReceipt(failed)
+        : freeOffer === "never-paid"
           ? "no-credits-yet"
           : freeOffer === "payment-required"
             ? "credits-ran-out"
             : "key-failed",
+    });
+  } else if (outWithoutKey) {
+    receipts.push({
+      kind: "ai",
+      provider: FREE_COACH_PROVIDER,
+      occurredAtMs: input.aiConnectedAtMs,
+      state: "credits-ran-out",
     });
   } else if (aiSaved && input.aiProvider !== null && input.aiConnectedAtMs !== null) {
     receipts.push({

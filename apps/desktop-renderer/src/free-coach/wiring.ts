@@ -24,6 +24,9 @@ export function startFreeCoach(
       sharing: () => usageSharingActive(store.getState()),
       recorder,
     }),
+    aiChanged: () => {
+      void store.getState().onboardingActions?.refresh(false);
+    },
   });
   store.getState().bindFreeCoachActions(controller.actions);
   void controller.start();
