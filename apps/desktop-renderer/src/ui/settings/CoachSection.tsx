@@ -96,6 +96,10 @@ export function CoachSection(): ReactElement {
     const view = freeCoachView(store);
     return view.offered && view.known && view.selected;
   });
+  const otherLaneFed = useEnduragentStore((store) => {
+    const view = freeCoachView(store);
+    return view.offered && view.known && !view.selected;
+  });
   const freeCoachRowShown = useFreeCoachRowShown();
   const freeCoachIdle = freeCoachRoute && !freeCoachRowShown;
   const controlsDisabled = setupBusy || otherSettingSaving;
@@ -103,7 +107,7 @@ export function CoachSection(): ReactElement {
   const focusCustomModel = useRef(false);
 
   const form = formState(state);
-  const priorFreeCoach = !freeCoachRoute && form?.active?.provider === FREE_COACH_PROVIDER;
+  const priorFreeCoach = otherLaneFed && form?.active?.provider === FREE_COACH_PROVIDER;
   const editable = freeCoachRoute || priorFreeCoach ? null : form;
   const draft = editable?.draft ?? null;
   const custom = draft?.modelChoice === CUSTOM_MODEL_SELECTION;
