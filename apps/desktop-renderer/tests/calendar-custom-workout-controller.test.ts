@@ -26,10 +26,10 @@ describe("the custom workout sheet", () => {
       askInChat: vi.fn(),
       publish: (next) => void shown.push(next),
     });
-    sheet.open(1, "tile");
+    sheet.open(1);
     sheet.startRemove();
     sheet.confirmRemove();
-    sheet.open(2, "tile");
+    sheet.open(2);
     expect(shown.at(-1)).toMatchObject({ kind: "open", eventId: 1, remove: { kind: "removing" } });
 
     fail({ status: "refused", reason: "unreachable" });
@@ -74,7 +74,7 @@ describe("the custom workout sheet", () => {
       askInChat: vi.fn(),
       publish: vi.fn(),
     });
-    sheet.open(7, "tile");
+    sheet.open(7);
     custom = [tempo(false)];
     await calendar.refresh();
     await new Promise((resolve) => setTimeout(resolve, 0));

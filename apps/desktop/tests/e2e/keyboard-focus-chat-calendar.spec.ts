@@ -308,6 +308,51 @@ test("keyboard focus: Open Calendar for another workout while a Remove runs land
   );
 });
 
+test("keyboard focus: a sidebar item the athlete moved to keeps focus when a Remove ends and the Approve panel returns", async ({
+  app,
+}) => {
+  await app.onboard();
+  const page = app.page;
+  const card = await cardOnDay(page, ride.date);
+  await pressWithKeyboard(page, card.getByRole("button", { name: "Send to intervals.icu" }));
+  const log = page.getByRole("log");
+  await expect(log).toContainText(`Sent ${FOUR_BY_TEN} (`);
+  await pressWithKeyboard(page, log.getByRole("button", { name: "Open Calendar" }));
+  const sheet = page.getByRole("dialog", { name: FOUR_BY_TEN });
+  await expect(sheet).toBeVisible();
+  await expect(
+    page.locator("[data-approve-sheet]"),
+    "the custom sheet takes the panel's place",
+  ).toHaveCount(0);
+  calendar.nextWrites("hold");
+  const before = calendar.writes.length;
+  await sheet.getByRole("button", { name: "Remove…" }).click();
+  await sheet.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(sheet.locator("[data-custom-remove]")).toHaveAttribute(
+    "data-custom-remove",
+    "removing",
+  );
+  const sidebar = page.getByRole("navigation", { name: "Main navigation" });
+  for (let presses = 0; presses < 60; presses += 1) {
+    await page.keyboard.press("Shift+Tab");
+    if ((await sidebar.locator(":focus").count()) === 1) break;
+  }
+  await expect(sidebar.locator(":focus")).toHaveCount(1);
+  await page.evaluate(() => document.activeElement?.setAttribute("data-athlete-moved-here", ""));
+  const stop = await watchFocusNeverLost(page);
+  await expect.poll(() => calendar.writes.at(-1)?.method).toBe("DELETE");
+  expect(calendar.writes.length).toBeGreaterThan(before);
+  calendar.deliverHeld();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator("[data-approve-sheet]")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(focused(page), "focus stays on the sidebar item").toHaveAttribute(
+    "data-athlete-moved-here",
+    "",
+  );
+  expect(await stop(), "focus never drops to <body>").toEqual([]);
+});
+
 test("keyboard focus: Tab to the text box while a send runs keeps focus there", async ({ app }) => {
   await app.onboard();
   const page = app.page;

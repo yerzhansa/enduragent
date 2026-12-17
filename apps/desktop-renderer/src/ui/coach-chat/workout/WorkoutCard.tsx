@@ -3,7 +3,7 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { InfoTooltip } from "@enduragent/ui";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { useEnduragentStore } from "../../../state/store";
-import { focusLost } from "../../focus-landing";
+import { moveFocus } from "../../focus-landing";
 import { CardShell } from "../cards/CardShell";
 import { buttons, facts, isFull, notes, type Press } from "./card-state";
 import { handOffFocus } from "./focus";
@@ -57,8 +57,7 @@ function useCardFocus(view: WorkoutCardView, mark: string | undefined) {
     const control = pressed.current;
     if (outcome === null || mark === "busy" || control === null || card === null) return;
     pressed.current = null;
-    if (document.activeElement !== control && !focusLost()) return;
-    card.querySelector<HTMLElement>("[data-outcome]")?.focus();
+    moveFocus(card.querySelector<HTMLElement>("[data-outcome]"), { pressedIn: control });
   }, [outcome]);
   const press = () => {
     const active = document.activeElement;

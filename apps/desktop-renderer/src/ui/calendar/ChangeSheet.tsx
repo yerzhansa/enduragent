@@ -6,7 +6,7 @@ import type { ChangeDetail, ChangeSheetState } from "../../calendar/change-contr
 import type { PlanCalendarRead } from "../../calendar/grid";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { SHEET_FRAME } from "./sheet-frame";
-import { isPageTitle } from "../focus-landing";
+import { moveFocus } from "../focus-landing";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -235,10 +235,14 @@ export function ChangeSheet(props: {
   const heading = useRef<HTMLHeadingElement>(null);
   const { state } = props;
   const opened = state.kind === "loading" || state.kind === "unavailable" ? "waiting" : "detail";
-  const runningOnArrival = useRef(state.kind === "working");
+  const busyOnArrival = useRef(state.kind === "working");
   useEffect(() => {
-    if (runningOnArrival.current && isPageTitle(document.activeElement)) return;
-    heading.current?.focus();
+    moveFocus(
+      heading.current,
+      busyOnArrival.current
+        ? {}
+        : { landing: true, pressedIn: document.querySelector("[data-calendar-grid]") },
+    );
   }, [opened]);
   if (state.kind === "loading" || state.kind === "unavailable") {
     return (

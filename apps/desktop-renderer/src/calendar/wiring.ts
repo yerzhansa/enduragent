@@ -232,7 +232,7 @@ export function startCalendar(
     open: (eventId) => {
       opener.cancel();
       custom.close();
-      if (clearSheets()) custom.open(eventId, "tile");
+      if (clearSheets()) custom.open(eventId);
     },
     close: () => custom.close(),
     keep: () => custom.keep(),
@@ -265,7 +265,7 @@ export function startCalendar(
       workout.open(planId, planWorkoutId);
     },
     openChange: (planId, planWorkoutId) => void change.open(planId, planWorkoutId),
-    openCustom: (eventId) => custom.open(eventId, "request"),
+    openCustom: (eventId) => custom.open(eventId),
   });
   const clearSheets = (keep: "details" | null = null): boolean => {
     if (heldWorkout(store.getState().calendarCustomWorkout) !== undefined) return false;

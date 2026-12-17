@@ -2,7 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Suspense, useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useEnduragentStore } from "../state/store";
 import { ChatView } from "../ui/coach-chat/ChatView";
-import { landFocus } from "../ui/focus-landing";
+import { moveFocus } from "../ui/focus-landing";
 import { clearTrainingRestrictionFocusRequest } from "../ui/settings/restriction-focus";
 import { Sidebar } from "../ui/sidebar/Sidebar";
 import { REACT_CHAT_REGION, VIEWS } from "./views";
@@ -11,7 +11,7 @@ import { LanguageGate } from "../ui/onboarding/LanguageGate";
 
 export function ViewLoading(props: { readonly text: string }): ReactElement {
   const line = useRef<HTMLParagraphElement>(null);
-  useLayoutEffect(() => landFocus(line.current), []);
+  useLayoutEffect(() => moveFocus(line.current), []);
   return (
     <p ref={line} tabIndex={-1} className="px-8 py-7 text-ink-2 focus:outline-none">
       {props.text}

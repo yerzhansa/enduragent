@@ -6,7 +6,7 @@ import type { PlanCalendarRead } from "../../calendar/grid";
 import type { MovePreview } from "../../calendar/move";
 import type { MoveDialogState } from "../../calendar/move-controller";
 import { useCalendarText, type CalendarText } from "./calendar-text";
-import { isPageTitle } from "../focus-landing";
+import { moveFocus } from "../focus-landing";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -153,11 +153,14 @@ export function MoveDialog(props: {
   const frame = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { state, preview, earlier, later } = props;
-  const runningOnArrival = useRef(state.kind === "moving");
+  const busyOnArrival = useRef(state.kind === "moving");
   useEffect(() => {
-    if (frame.current?.contains(document.activeElement) === true) return;
-    if (runningOnArrival.current && isPageTitle(document.activeElement)) return;
-    heading.current?.focus();
+    moveFocus(
+      heading.current,
+      busyOnArrival.current
+        ? {}
+        : { landing: true, pressedIn: document.querySelector("[data-calendar-grid]") },
+    );
   }, [preview.toDateKey]);
   const swapSource = state.swap && preview.canSwap ? preview.workout.dateKey : null;
   const clearKey = `${preview.toDateKey}:${swapSource ?? "none"}`;

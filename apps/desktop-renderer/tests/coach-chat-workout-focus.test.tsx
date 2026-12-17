@@ -301,6 +301,28 @@ describe("keyboard focus on the workout card", () => {
     expect(document.activeElement).toBe(button);
     watch.stop();
     expect(watch.moves).toEqual([]);
+    await show({
+      workout: view({ kind: "ready", note: "unreachable" }, [{ ...RIDE, delivery: "unreachable" }]),
+    });
+    const line = document.activeElement as HTMLElement;
+    expect(line.getAttribute("data-outcome")).toBe("");
+    expect(line.textContent).toContain("intervals.icu");
+  });
+
+  it("keeps focus on the line that says why when its words change", async () => {
+    const unsure = (checking: "check-again" | null) =>
+      view({ kind: "unsure", cause: "answer-lost", checking }, [{ ...RIDE, delivery: "unknown" }]);
+    await show({ workout: view(READY) });
+    press("Send to intervals.icu");
+    await act(async () => undefined);
+    await show({ workout: view(SENDING) });
+    await show({ workout: unsure(null) });
+    const line = document.activeElement as HTMLElement;
+    expect(line.getAttribute("data-outcome")).toBe("");
+    const before = line.textContent;
+    await show({ workout: unsure("check-again") });
+    expect(document.activeElement).toBe(line);
+    expect(line.textContent).not.toBe(before);
   });
 
   it("keeps focus on Send through a second send after the workout just changed", async () => {

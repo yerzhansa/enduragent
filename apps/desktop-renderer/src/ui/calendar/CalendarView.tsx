@@ -9,7 +9,7 @@ import {
   type ReactElement,
   type RefObject,
 } from "react";
-import { focusLost, isPageTitle, landFocus } from "../focus-landing";
+import { moveFocus } from "../focus-landing";
 import { Page } from "../Page";
 import {
   calendarRows,
@@ -297,12 +297,11 @@ function CustomLayer(props: {
     }
     if (openId === null) shown.current = null;
     if (closed === null) return;
-    if (!closed.removing && document.activeElement !== document.body) return;
-    if (closed.removing && !focusLost() && !isPageTitle(document.activeElement)) return;
-    (
+    moveFocus(
       document.querySelector<HTMLElement>(closed.selector) ??
-      document.querySelector<HTMLElement>("[data-calendar-grid]")
-    )?.focus();
+        document.querySelector<HTMLElement>("[data-calendar-grid]"),
+      { landing: closed.removing },
+    );
   }, [openId, removing, dayKey]);
   if (open === null || workout === undefined) return null;
   return (
@@ -388,10 +387,11 @@ function useReturnFocus(
     }
     if (covered || pending.after === read) return;
     target.current = null;
-    (
+    moveFocus(
       document.querySelector<HTMLElement>(`[data-workout-id="${pending.id}"]`) ??
-      document.querySelector<HTMLElement>("[data-calendar-grid]")
-    )?.focus();
+        document.querySelector<HTMLElement>("[data-calendar-grid]"),
+      { landing: true },
+    );
   });
   return (workoutId, after = null) => {
     target.current = { id: workoutId, after };
@@ -480,7 +480,9 @@ function usePausedStepper(
     if (!paused || docked === null) return;
     if (stepper.current?.contains(document.activeElement) !== true) return;
     const heading = SHEET[docked].map((sheet) => `${sheet} h2[tabindex="-1"]`).join(", ");
-    page.current?.querySelector<HTMLElement>(heading)?.focus();
+    moveFocus(page.current?.querySelector<HTMLElement>(heading) ?? null, {
+      leaving: stepper.current,
+    });
   }, [page, docked, paused]);
   return stepper;
 }
@@ -488,7 +490,7 @@ function usePausedStepper(
 export function CalendarView(): ReactElement {
   const { say } = usePhrasebook();
   const title = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => landFocus(title.current), []);
+  useLayoutEffect(() => moveFocus(title.current), []);
   const state = useEnduragentStore((store) => store.calendar);
   const actions = useEnduragentStore((store) => store.calendarActions);
   const reviewActions = useEnduragentStore((store) => store.activityReviewActions);
@@ -595,26 +597,28 @@ export function CalendarView(): ReactElement {
       </Button>
     </div>
   );
-  const navigation =
-    read === null || read.plan === null ? (
-      stepper
-    ) : (
-      <div className="flex shrink-0 flex-nowrap items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={locked}
-          onClick={() => {
-            const planId = read.plan?.planId;
-            if (planId !== undefined && clearSheets("details")) detailsActions?.open(planId);
-          }}
-        >
-          {say("plan.calendar.details.open")}
-        </Button>
-        <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
-        {stepper}
-      </div>
-    );
+  const detailsPlanId = read?.plan?.planId;
+  const navigation = (
+    <div className="flex shrink-0 flex-nowrap items-center gap-3">
+      {detailsPlanId === undefined ? null : (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={locked}
+            data-plan-details-open=""
+            onClick={() => {
+              if (clearSheets("details")) detailsActions?.open(detailsPlanId);
+            }}
+          >
+            {say("plan.calendar.details.open")}
+          </Button>
+          <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
+        </>
+      )}
+      {stepper}
+    </div>
+  );
   return (
     <Page
       ref={pageWidth.page}
@@ -703,6 +707,9 @@ export function CalendarView(): ReactElement {
           </div>
         ) : null}
       </div>
+      {state.kind === "ready" ? (
+        <CustomLayer read={state.read} range={state.range} custom={state.custom} />
+      ) : null}
       {state.kind === "ready" && sheetsClosed ? (
         <ApprovalLayer read={state.read} view={approveView} />
       ) : null}
@@ -735,9 +742,6 @@ export function CalendarView(): ReactElement {
             actions?.showWeekOf(dateKey);
           }}
         />
-      ) : null}
-      {state.kind === "ready" ? (
-        <CustomLayer read={state.read} range={state.range} custom={state.custom} />
       ) : null}
       {state.kind === "ready" ? <DetailsLayer read={state.read} /> : null}
       {state.kind === "ready" ? <ChangeLayer read={state.read} /> : null}

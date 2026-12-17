@@ -746,8 +746,8 @@ export const MODELS: readonly ModelSpec[] = [
         name: "CustomOpenRefusesBusy",
         says: "custom-workout-controller.ts open() does nothing while customBusy (a Remove, Keep or Restore runs)",
         read: (s) =>
-          /^open\(eventId, via\)\s*\{\s*if\s*\([^\n]*\bcustomBusy\(state\)\)\s*return;/.test(
-            s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "open(eventId, via) {")),
+          /^open\(eventId\)\s*\{\s*if\s*\([^\n]*\bcustomBusy\(state\)\)\s*return;/.test(
+            s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "open(eventId) {")),
           ),
       },
       {
@@ -1183,7 +1183,7 @@ export const COVERED: readonly Covered[] = [
   {
     file: CUSTOM_WORKOUT_CONTROLLER,
     kind: "block",
-    needle: "open(eventId, via) {",
+    needle: "open(eventId) {",
     models: "CalendarSheetsWiring: CalendarReadResolves (custom.open)",
   },
   {
