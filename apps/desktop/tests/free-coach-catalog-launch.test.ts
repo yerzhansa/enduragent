@@ -38,9 +38,7 @@ describe("the Free Coach catalog read at launch", () => {
         creditsOrigin: null,
       },
     ]);
-    expect(h.daemon.configures).toEqual([
-      { llm: { provider: "enduragent-free", model: MODEL_B, base_url: null } },
-    ]);
+    expect(h.daemon.configures).toEqual([{ llm: { model: MODEL_B } }]);
     expect(h.daemon.state.model).toBe(MODEL_B);
   });
 

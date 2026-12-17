@@ -653,11 +653,12 @@ async function runDesktop(): Promise<void> {
       readonly chatAttachments: DesktopChatAttachmentClient;
     };
     let activeRuntimeBinding: RuntimeBinding | undefined;
+    const userData = app.getPath("userData");
     const openRouterFreeRoute = openRouterFreeRouteWiring(
-      app.getPath("userData"),
+      userData,
       () => activeRuntimeBinding?.credentials,
     );
-    const freeCoach = freeCoachWiring(intervalsPortGate, () => activeRuntimeBinding);
+    const freeCoach = freeCoachWiring(intervalsPortGate, () => activeRuntimeBinding, userData);
     const preparedRuntimeBindings = new Map<
       number,
       {
@@ -1099,6 +1100,7 @@ async function runDesktop(): Promise<void> {
     await refreshDesktopLanguage();
     await seedAcceptanceCredentials(acceptanceCredentialBackend, vault);
     traceDesktopStartupStage("reapply-credentials");
+    await freeCoach.removeErasedKey(vault);
     await vault.reapplyConfigured();
     freeCoach.install({ ipcMain, vault, desktopUsage, currentWindow, lifecycle });
     const initialTelegramConnection = daemonLifecycle.connection();

@@ -37,7 +37,7 @@ async function wired(gate = ACCEPTANCE_GATE) {
   const daemon = fakeDaemon({ provider: "enduragent-free", key: FREE_KEY });
   let lifecycle: { status: string; generation: number } = { status: "ready", generation: 1 };
   let binding: FreeCoachBinding | undefined;
-  const freeCoach = freeCoachWiring(gate, () => binding, daemon.connect as never);
+  const freeCoach = freeCoachWiring(gate, () => binding, root, daemon.connect as never);
   const authority = freeCoach.runtimeAuthority({
     url: "ws://127.0.0.1:45902/rpc",
     token: "x".repeat(43),

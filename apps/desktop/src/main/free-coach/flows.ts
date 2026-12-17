@@ -14,7 +14,9 @@ import type {
 } from "@enduragent/core";
 import type { CredentialDeleteResult, CredentialVault } from "../credential-vault.js";
 import type { DesktopMainUsageEvent } from "../desktop-usage.js";
+import type { FreeCoachLinkResult } from "./coach-link.js";
 import { freeCoachOffered, type FreeCoachEndpoints } from "./endpoints.js";
+import type { FreeCoachErasePending } from "./erase-pending.js";
 import { signInWithGoogle, type GoogleSignIn } from "./google-sign-in.js";
 import {
   readFreeCoachSelection,
@@ -24,6 +26,7 @@ import {
 import {
   freeCoachKeyRequest,
   freeCoachModelRequest,
+  freeCoachModelUpdate,
   freeCoachVaultSelection,
 } from "./runtime-request.js";
 import {
@@ -60,8 +63,9 @@ export interface FreeCoachFlowsDependencies {
   >;
   readonly readStoredKey: () => Promise<string | undefined>;
   readonly runtime: () => FreeCoachRuntimePort | undefined;
-  readonly switchCommit: Pick<FreeCoachSwitchCommit, "launchRule">;
-  readonly send: (event: FreeCoachMainEvent) => Promise<unknown>;
+  readonly switchCommit: Pick<FreeCoachSwitchCommit, "launchRule" | "storeKey">;
+  readonly erasePending: FreeCoachErasePending;
+  readonly send: (event: FreeCoachMainEvent) => Promise<FreeCoachLinkResult>;
   readonly usage: { record(event: DesktopMainUsageEvent): void };
   readonly openBrowser: (url: string) => Promise<void>;
   readonly clock?: RuntimeRetryClock;
@@ -91,6 +95,8 @@ interface Finished<Outcome> {
   readonly outcome: Outcome;
   readonly after?: () => void;
 }
+
+type StoredKey = "not-stored" | "applied" | "applied-on-retry" | "not-applied";
 
 const NOT_FINISHED: Finished<FreeCoachSignInOutcome> = { outcome: { status: "not-finished" } };
 const KEPT: Finished<FreeCoachSignInOutcome> = { outcome: { status: "noCreditsKept" } };
@@ -123,7 +129,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
   const clock = dependencies.clock ?? REAL_RUNTIME_RETRY_CLOCK;
   const google = dependencies.google ?? signInWithGoogle;
   const lifetime = new AbortController();
-  const { endpoints, credits, vault, send, usage } = dependencies;
+  const { endpoints, credits, vault, send, usage, erasePending } = dependencies;
   let running: Attempt | null = null;
   let catalogRead: Promise<void> | null = null;
 
@@ -162,16 +168,25 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
   const readSelection = (): Promise<FreeCoachSelection> =>
     readFreeCoachSelection(dependencies.runtime(), () => vault.credentialStatuses());
 
-  const apply = (
-    request: Parameters<FreeCoachRuntimePort["applyExplicit"]>[0],
+  const onRuntime = (
+    step: (runtime: FreeCoachRuntimePort) => Promise<unknown>,
   ): Promise<RuntimeRetryOutcome<void>> =>
     retryRuntimeStep(
       applyAttempt(async () => {
         const runtime = dependencies.runtime();
         if (runtime === undefined) throw new TypeError("runtime not ready");
-        await runtime.applyExplicit(request);
+        await step(runtime);
       }),
       { clock, limitMs: RUNTIME_RETRY_LIMIT_MS, signal: lifetime.signal },
+    );
+
+  const apply = (
+    request: Parameters<FreeCoachRuntimePort["applyExplicit"]>[0],
+  ): Promise<RuntimeRetryOutcome<void>> => onRuntime((runtime) => runtime.applyExplicit(request));
+
+  const updateFreeCoachModel = (model: string): Promise<RuntimeRetryOutcome<void>> =>
+    onRuntime((runtime) =>
+      runtime.applyExistingLlmSelection(FREE_COACH_PROVIDER, freeCoachModelUpdate(model)),
     );
 
   const removeSlot = (
@@ -219,17 +234,21 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       }
       if (anotherLane(selection.provider)) return KEPT;
     }
-    const written = await vault.writeCredential({
-      slot: FREE_COACH_PROVIDER,
-      value: answer.key,
-      selection: freeCoachVaultSelection(answer.model),
-    });
-    if (written.status !== "configured") return NOT_FINISHED;
-    if (!written.runtimeReady) {
+    const stored = await dependencies.switchCommit.storeKey(async (): Promise<StoredKey> => {
+      await erasePending.forget();
+      const written = await vault.writeCredential({
+        slot: FREE_COACH_PROVIDER,
+        value: answer.key,
+        selection: freeCoachVaultSelection(answer.model),
+      });
+      if (written.status !== "configured") return "not-stored";
+      if (written.runtimeReady) return "applied";
       const applied = await apply(freeCoachKeyRequest(answer.key, answer.model));
-      if (applied.status !== "done") {
-        return { ...NOT_FINISHED, after: () => dependencies.switchCommit.launchRule() };
-      }
+      return applied.status === "done" ? "applied-on-retry" : "not-applied";
+    });
+    if (stored === "not-stored") return NOT_FINISHED;
+    if (stored === "not-applied") {
+      return { ...NOT_FINISHED, after: () => dependencies.switchCommit.launchRule() };
     }
     usage.record({ name: "provider_connected", properties: { provider: FREE_COACH_PROVIDER } });
     return {
@@ -238,7 +257,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
         remainingCredits: answer.remainingCredits,
         creditsPerUsd: answer.creditsPerUsd,
       },
-      ...(written.runtimeReady ? {} : { after: () => void repairVaultState() }),
+      ...(stored === "applied" ? {} : { after: () => void repairVaultState() }),
     };
   };
 
@@ -277,9 +296,33 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
   };
 
   const afterErased = async (): Promise<FreeCoachDeleteOutcome> => {
+    await erasePending.save("remove-key");
     if (!slotGone(await removeSlot(null))) return "failed";
     usage.record({ name: "enduragent_account_erased" });
+    await erasePending.save("tell-coach");
     return "erased";
+  };
+
+  const endDelete = (outcome: FreeCoachDeleteOutcome): void => {
+    const told = send({ kind: "delete-ended", outcome });
+    if (outcome !== "erased") return;
+    void told.then((answer) => (answer === "accepted" ? erasePending.forget() : false));
+  };
+
+  const finishErase = async (): Promise<void> => {
+    const step = await erasePending.read();
+    if (step === null || running !== null) return;
+    const attempt = begin("delete");
+    try {
+      if (step === "remove-key") {
+        if (!slotGone(await removeSlot(RUNTIME_RETRY_LIMIT_MS))) return;
+        usage.record({ name: "enduragent_account_erased" });
+        await erasePending.save("tell-coach");
+      }
+      endDelete("erased");
+    } finally {
+      release(attempt);
+    }
   };
 
   const runDelete = async (attempt: Attempt): Promise<FreeCoachDeleteOutcome> => {
@@ -326,7 +369,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       return;
     }
     if (selection.provider !== FREE_COACH_PROVIDER || selection.model === answer.model) return;
-    await apply(freeCoachModelRequest(answer.model));
+    await updateFreeCoachModel(answer.model);
   };
 
   const offered = (): boolean => freeCoachOffered(endpoints);
@@ -398,11 +441,12 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       } finally {
         release(attempt);
       }
-      report({ kind: "delete-ended", outcome });
+      endDelete(outcome);
       return { status: outcome };
     },
     readCatalog,
     async launch() {
+      await finishErase();
       dependencies.switchCommit.launchRule();
       if (!offered()) return;
       let selection: FreeCoachSelection;

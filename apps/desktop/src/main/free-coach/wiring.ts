@@ -10,7 +10,7 @@ import {
   type CredentialRuntimeApplication,
   type RuntimeConfigurationAuthority,
 } from "../credential-runtime.js";
-import type { ReadableCredentialVault } from "../credential-vault.js";
+import type { CredentialVault, ReadableCredentialVault } from "../credential-vault.js";
 import type { DesktopMainUsageEvent } from "../desktop-usage.js";
 import { isTrustedConnectionRequest } from "../security.js";
 import { createFreeCoachCoachLink } from "./coach-link.js";
@@ -19,6 +19,7 @@ import {
   type FreeCoachEndpointInput,
   type FreeCoachEndpoints,
 } from "./endpoints.js";
+import { createFreeCoachErasePending, removeErasedAccountKey } from "./erase-pending.js";
 import { createFreeCoachFlows } from "./flows.js";
 import { installFreeCoachIpc } from "./ipc.js";
 import type { FreeCoachRuntimePort } from "./runtime-port.js";
@@ -30,7 +31,10 @@ type RuntimeConnection = Parameters<typeof createConnectionRuntimeAuthority>[0];
 
 export interface FreeCoachBinding {
   readonly authority: RuntimeConfigurationAuthority;
-  readonly credentials: Pick<CredentialRuntimeApplication, "applyExplicit">;
+  readonly credentials: Pick<
+    CredentialRuntimeApplication,
+    "applyExplicit" | "applyExistingLlmSelection"
+  >;
 }
 
 export interface FreeCoachInstallInput {
@@ -45,6 +49,7 @@ export interface FreeCoachInstallInput {
 export interface FreeCoachWiring {
   runtimeAuthority(connection: RuntimeConnection): RuntimeConfigurationAuthority;
   keyLost(): void;
+  removeErasedKey(vault: Pick<CredentialVault, "deleteCredential">): Promise<boolean>;
   install(input: FreeCoachInstallInput): void;
 }
 
@@ -71,9 +76,11 @@ function browserOpener(endpoints: FreeCoachEndpoints): (url: string) => Promise<
 export function freeCoachWiring(
   gate: FreeCoachEndpointInput,
   currentBinding: () => FreeCoachBinding | undefined,
+  stateRoot: string,
   connect: typeof connectCoachClient = connectCoachClient,
 ): FreeCoachWiring {
   const endpoints = resolveFreeCoachEndpoints(gate);
+  const erasePending = createFreeCoachErasePending(stateRoot);
   const connections = new WeakMap<RuntimeConfigurationAuthority, RuntimeConnection>();
   let lifecycle: FreeCoachInstallInput["lifecycle"] | undefined;
   let switchCommit: FreeCoachSwitchCommit | undefined;
@@ -91,6 +98,8 @@ export function freeCoachWiring(
     const { binding, connection } = current;
     return {
       applyExplicit: (request) => binding.credentials.applyExplicit(request),
+      applyExistingLlmSelection: (provider, request) =>
+        binding.credentials.applyExistingLlmSelection(provider, request),
       getRuntimeConfig: () => binding.authority.getRuntimeConfig(),
       chatGptProfilePresent: () => hasChatGptProfile(join(connection.athleteHome, "config")),
     };
@@ -107,6 +116,7 @@ export function freeCoachWiring(
     keyLost() {
       if (lifecycle !== undefined) void link.send({ kind: "key-lost" });
     },
+    removeErasedKey: (vault) => removeErasedAccountKey(erasePending, vault),
     install(input) {
       lifecycle = input.lifecycle;
       const { vault } = input;
@@ -125,6 +135,7 @@ export function freeCoachWiring(
         readStoredKey: () => vault.readCredential(FREE_COACH_PROVIDER),
         runtime,
         switchCommit: commit,
+        erasePending,
         send: (event) => link.send(event),
         usage: input.desktopUsage,
         openBrowser: browserOpener(endpoints),
