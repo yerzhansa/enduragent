@@ -1,0 +1,195 @@
+import type { ChatQueueHold, FreeCoachView } from "@enduragent/coach-contract";
+import type { Message } from "@enduragent/i18n";
+import { createPhrasebook } from "@enduragent/i18n/messages";
+import { describe, expect, it } from "vitest";
+import type { OpenRouterFreeRouteView } from "../src/onboarding/bridge";
+import {
+  coachSetupView,
+  freeCoachSetupFacts,
+  type CoachSetupInputs,
+} from "../src/onboarding/coach-setup";
+import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
+import { coachReceiptMessage, receiptProviderName } from "../src/ui/onboarding/CoachSetupTimeline";
+
+const BASE: CoachSetupInputs = {
+  languageDone: true,
+  setupStatus: "loaded",
+  ai: "none",
+  aiProvider: null,
+  training: null,
+  aiConnectedAtMs: null,
+  trainingConnectedAtMs: null,
+  ridesChipDismissed: false,
+  usageLine: false,
+  hold: null,
+  signIn: null,
+  conversationEmpty: true,
+  openRouter: null,
+  freeModelBlocked: false,
+};
+
+const WAITING: ChatQueueHold = { kind: "no-ai" };
+
+const freeCoachHold = (errorKind: "billing" | "auth" | "model") =>
+  ({
+    kind: "ai-failed",
+    errorKind,
+    provider: "enduragent-free",
+    access: "access-1",
+  }) as const satisfies ChatQueueHold;
+
+const RAN_OUT_OFFER: OpenRouterFreeRouteView = {
+  credit: "paid",
+  inUse: false,
+  offer: "payment-required",
+};
+
+const NO_CREDITS: FreeCoachView = {
+  ...FREE_COACH_SIGNED_OUT,
+  state: "out-of-credits",
+  selected: true,
+  credits: 0,
+  keyStored: false,
+  usedBefore: true,
+};
+
+const view = (input: Partial<CoachSetupInputs>) => coachSetupView({ ...BASE, ...input });
+
+describe("the Free Coach facts the Setup card reads", () => {
+  it("are all off for a signed-out Free Coach and with no feed", () => {
+    expect(freeCoachSetupFacts(undefined, false)).toEqual({
+      freeCoachOutWithoutKey: false,
+      freeCoachSigningIn: false,
+    });
+    expect(freeCoachSetupFacts(FREE_COACH_SIGNED_OUT, false)).toEqual({
+      freeCoachOutWithoutKey: false,
+      freeCoachSigningIn: false,
+    });
+  });
+
+  it("mark a keyless Free Coach that is out of credits only while it is selected (P1-3)", () => {
+    expect(freeCoachSetupFacts(NO_CREDITS, false).freeCoachOutWithoutKey).toBe(true);
+    expect(freeCoachSetupFacts({ ...NO_CREDITS, selected: false }, false)).toEqual({
+      freeCoachOutWithoutKey: false,
+      freeCoachSigningIn: false,
+    });
+    expect(
+      freeCoachSetupFacts({ ...NO_CREDITS, keyStored: true }, false).freeCoachOutWithoutKey,
+    ).toBe(false);
+  });
+
+  it("count a sign-in from the feed or from this window's running flow", () => {
+    const signingIn = { ...FREE_COACH_SIGNED_OUT, signIn: { phase: "waiting-for-browser" } };
+    expect(freeCoachSetupFacts(signingIn as FreeCoachView, false).freeCoachSigningIn).toBe(true);
+    expect(freeCoachSetupFacts(FREE_COACH_SIGNED_OUT, true).freeCoachSigningIn).toBe(true);
+  });
+});
+
+describe("the Setup card with Free Coach (T084)", () => {
+  it("shows no AI choice and no chooser after noCredits with no key (FR-013, D-018, B4-08)", () => {
+    const facts = freeCoachSetupFacts(NO_CREDITS, false);
+    expect(view({ hold: WAITING, aiProvider: "enduragent-free", ...facts })).toEqual({
+      setupCard: null,
+      ridesChip: false,
+      aiNeededCard: null,
+      keyNotice: null,
+      freeOffer: null,
+      freeModelInUse: false,
+      freeModelBlocked: false,
+      waitingMessage: "no-ai",
+      chooser: null,
+      receipts: [
+        { kind: "ai", provider: "enduragent-free", occurredAtMs: null, state: "credits-ran-out" },
+      ],
+      starters: null,
+    });
+  });
+
+  it("shows today's view for the new lane when the same feed is no longer selected (P1-3)", () => {
+    const stale = freeCoachSetupFacts({ ...NO_CREDITS, selected: false }, false);
+    const today = view({ hold: WAITING });
+    expect(view({ hold: WAITING, ...stale })).toEqual(today);
+    expect(today.aiNeededCard).toBe("choose");
+    expect(today.chooser).toBe("ai-needed-card");
+    const connected = {
+      ai: "connected",
+      aiProvider: "openai",
+      aiConnectedAtMs: 4,
+    } as const satisfies Partial<CoachSetupInputs>;
+    expect(view({ ...connected, ...stale })).toEqual(view(connected));
+  });
+
+  it("asks an athlete with a working AI for no first-run choice (FR-005)", () => {
+    const facts = freeCoachSetupFacts(FREE_COACH_SIGNED_OUT, false);
+    const working = view({ ai: "connected", aiProvider: "openrouter", ...facts });
+    expect(working.setupCard).toBeNull();
+    expect(working.aiNeededCard).toBeNull();
+    expect(working.chooser).toBeNull();
+  });
+
+  it("never offers the shared free model for a Free Coach 402 hold (C-005, FR-044)", () => {
+    const held = view({
+      ai: "connected",
+      aiProvider: "enduragent-free",
+      hold: freeCoachHold("billing"),
+      openRouter: RAN_OUT_OFFER,
+      aiConnectedAtMs: 3,
+    });
+    expect(held.freeOffer).toBeNull();
+    expect(held.freeModelInUse).toBe(false);
+    expect(held.chooser).toBe("key-notice");
+  });
+
+  it("names the held Free Coach message in the setup timeline (US4.3, US4.4)", () => {
+    const facts = { ai: "connected", aiProvider: "enduragent-free", aiConnectedAtMs: 3 } as const;
+    expect(view({ ...facts, hold: freeCoachHold("billing") }).receipts).toEqual([
+      { kind: "ai", provider: "enduragent-free", occurredAtMs: 3, state: "credits-ran-out" },
+    ]);
+    expect(view({ ...facts, hold: freeCoachHold("auth") }).receipts).toEqual([
+      { kind: "ai", provider: "enduragent-free", occurredAtMs: 3, state: "other-device" },
+    ]);
+  });
+
+  it("shows a Free Coach sign-in as connecting in the reply while a message waits", () => {
+    const signingIn = view({ hold: WAITING, freeCoachSigningIn: true });
+    expect(signingIn.aiNeededCard).toBe("connecting");
+    expect(signingIn.chooser).toBe("ai-needed-card");
+  });
+
+  it("keeps the Free Coach notice while Sign in again runs from it (B2-09)", () => {
+    const held = view({
+      ai: "connected",
+      aiProvider: "enduragent-free",
+      hold: freeCoachHold("auth"),
+      freeCoachSigningIn: true,
+    });
+    expect(held.aiNeededCard).toBeNull();
+    expect(held.keyNotice).toEqual(freeCoachHold("auth"));
+    expect(held.chooser).toBe("key-notice");
+  });
+});
+
+const phrasebook = await createPhrasebook({ tag: "en", locale: "en-US" });
+const say = (message: Message): string => phrasebook.say(message.key, message.vars);
+
+describe("the Free Coach receipts", () => {
+  it.each([
+    [
+      "credits-ran-out",
+      "setup.coach.receipt.aiCreditsRanOut",
+      "Coach AI: Free Coach, credits ran out",
+    ],
+    [
+      "other-device",
+      "freeCoach.receiptOtherDevice",
+      "Coach AI: Free Coach signed in on another device",
+    ],
+  ] as const)("reads %s", (state, key, text) => {
+    const message = coachReceiptMessage(
+      { kind: "ai", provider: "enduragent-free", occurredAtMs: 3, state },
+      receiptProviderName("enduragent-free", say),
+    );
+    expect(message.key).toBe(key);
+    expect(say(message)).toBe(text);
+  });
+});

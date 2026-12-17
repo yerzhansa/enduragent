@@ -1,5 +1,5 @@
 import type { ChatState, FreeCoachView } from "@enduragent/coach-contract";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FreeCoachBridge } from "../src/free-coach/bridge";
@@ -13,6 +13,12 @@ import { NoticePlace } from "../src/ui/coach-chat/NoticePlace";
 import type { UsageEventRecorder, UsageEventsView } from "../src/usage-events/types";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
+import {
+  mountWizard,
+  resetOnboardingStore,
+  testBridge,
+  TEST_LLM_CONFIGURATION,
+} from "./onboarding-harness";
 
 const FREE = "enduragent-free";
 const USED_UP = "Your free credits are used up.";
@@ -451,7 +457,7 @@ describe("Buy credits and Choose another AI in a notice (FR-050 to FR-053, US6.2
     },
   );
 
-  it.skip("Choose another AI opens the AI picker in the conversation on Or use your own AI (B1-08, turned on with S5a)", async () => {
+  it("Choose another AI opens the AI picker in the conversation on Or use your own AI (B1-08)", async () => {
     const user = userEvent.setup();
     await act(() =>
       chat.show(
@@ -462,13 +468,28 @@ describe("Buy credits and Choose another AI in a notice (FR-050 to FR-053, US6.2
         }),
       ),
     );
-    renderLocalized(<ChatView />);
+    const onboarding = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
+    onboarding.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
+    onboarding.llmConfiguration.mockResolvedValue({
+      ...TEST_LLM_CONFIGURATION,
+      active: { provider: "enduragent-free", model: "example/model-a", kind: "listed" },
+    });
+    onboarding.claudeCliStatus.mockResolvedValue({ state: "absent-binary" });
+    const wizard = mountWizard({ bridge: onboarding, placement: "coach" });
+    wizard.rendered.rerender(<ChatView />);
+    await wizard.open();
     await user.click(screen.getByRole("button", { name: "Choose another AI" }));
-    const picker = document.querySelector('[data-setup-panel="ai-picker"]');
+    const picker = document.querySelector<HTMLElement>(
+      '[data-coach-card="ai-needed"] [data-setup-panel="ai-picker"]',
+    );
     expect(picker).not.toBeNull();
-    expect(screen.getByText("Or use your own AI")).toBeInTheDocument();
-    expect(document.activeElement?.closest("[data-coach-ai-option]")).not.toBeNull();
+    expect(within(picker as HTMLElement).getByText("Or use your own AI")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.activeElement?.closest("[data-coach-ai-option]")).not.toBeNull(),
+    );
     expect(notice()).toHaveTextContent(USED_UP);
+    wizard.controller.dispose();
+    resetOnboardingStore();
   });
 });
 

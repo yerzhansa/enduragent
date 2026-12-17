@@ -1,9 +1,8 @@
-import type { Message } from "@enduragent/i18n";
+import { msg, type Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, InfoTooltip } from "@enduragent/ui";
+import { Button } from "@enduragent/ui";
 import { ExternalLink, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import type { FreeModelOfferReason } from "../../onboarding/bridge";
 import type { CoachSignInProvider } from "../../onboarding/coach-setup";
 import { DESKTOP_CREDENTIAL_SLOTS } from "../../onboarding/constants";
 import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
@@ -11,6 +10,8 @@ import { apiKeyProviders, errorSection, offeredLanes } from "../../onboarding/la
 import { chatGptReady, chatGptUiPhase } from "../../onboarding/machine";
 import type { LlmSelectionDraft } from "../../onboarding/selection";
 import { setupOperationRunning } from "../../onboarding/setup-operation";
+import { freeCoachView } from "../../free-coach/view";
+import { freeCoachOffered } from "../../state/free-coach-slice";
 import {
   coachSetup,
   coachSignIn,
@@ -41,10 +42,18 @@ import {
   type OpenRouterPanelState,
 } from "../onboarding/OpenRouterPanel";
 import { SetupError, setupErrorId } from "../onboarding/SetupRow";
+import { FreeCoachChoice, OwnAiHeading } from "../free-coach/FreeCoachChoice";
+import { GoogleWaitStatus } from "../free-coach/GoogleWaitStatus";
+import {
+  dismissFreeCoachSignInResult,
+  freeCoachSignInResult,
+  SignInStatus,
+} from "../free-coach/SignInStatus";
+import { useOwnAiPicker, type OwnAiPicker } from "../free-coach/own-ai-picker";
+import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
 import { CardShell } from "./cards/CardShell";
+import { FreeModel } from "./FreeModelCard";
 import { messageBox } from "./message-box";
-
-const OPENROUTER = "OpenRouter";
 
 type ReplyView =
   | {
@@ -55,11 +64,12 @@ type ReplyView =
   | { readonly kind: "openrouter-code"; readonly state: OpenRouterPanelState }
   | { readonly kind: "openrouter-failed"; readonly state: OpenRouterPanelState }
   | { readonly kind: "chatgpt-failed"; readonly status: Message; readonly retryActivation: boolean }
+  | { readonly kind: "free-coach-signing-in" }
   | { readonly kind: "choices" };
 
 const NOT_CONNECTED = { connected: false, picked: true } as const;
 
-function replyView(surface: OnboardingSurfaceState): ReplyView {
+function replyView(surface: OnboardingSurfaceState, freeCoachWaiting: boolean): ReplyView {
   const signIn = coachSignIn(surface);
   if (signIn?.phase === "awaiting-code") {
     return {
@@ -69,6 +79,7 @@ function replyView(surface: OnboardingSurfaceState): ReplyView {
   }
   if (signIn !== null)
     return { kind: "signing-in", provider: signIn.provider, phase: signIn.phase };
+  if (freeCoachWaiting) return { kind: "free-coach-signing-in" };
   if (surface.openRouter.signIn.phase === "failed") {
     return {
       kind: "openrouter-failed",
@@ -91,7 +102,7 @@ function replyView(surface: OnboardingSurfaceState): ReplyView {
 }
 
 function startSignIn(
-  provider: CoachSignInProvider,
+  provider: Exclude<CoachSignInProvider, "free-coach">,
   actions: OnboardingActions,
   surface: OnboardingSurfaceState,
 ): void {
@@ -132,9 +143,17 @@ function focusLost(): boolean {
   return active === null || active === document.body;
 }
 
-function AiChoice(): ReactElement {
+function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   const { say } = usePhrasebook();
+  const { ownAi } = props;
   const surface = useEnduragentStore((state) => state.onboarding);
+  const freeCoachShown = useEnduragentStore(freeCoachOffered);
+  const freeCoach = useEnduragentStore(freeCoachView);
+  const providerName = useCoachProviderName();
+  const freeCoachResult = freeCoachShown ? freeCoachSignInResult(freeCoach) : null;
+  const resultInPicker =
+    freeCoachResult?.kind === "paused" || freeCoachResult?.kind === "no-credits";
+  const resultShown = freeCoachResult !== null && freeCoachResult.kind !== "waiting";
   const actions = useEnduragentStore((state) => state.onboardingActions);
   const blocked = useEnduragentStore(setupSignInBlocked);
   const openRouterOff = useEnduragentStore(
@@ -149,14 +168,26 @@ function AiChoice(): ReactElement {
   );
   const consumeChooserRequest = useEnduragentStore((state) => state.consumeCoachAiChooserRequest);
   const [panel, setPanel] = useState<"picker" | "api-key" | null>(null);
+  const [laneStarted, setLaneStarted] = useState(false);
   const [savedDraft, setSavedDraft] = useState<LlmSelectionDraft | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
-  const view = replyView(surface);
-  const inFlight = view.kind === "signing-in" || view.kind === "openrouter-code";
-  const shownPanel = inFlight ? null : panel;
+  const view = replyView(surface, freeCoachResult?.kind === "waiting");
+  const inFlight =
+    view.kind === "signing-in" ||
+    view.kind === "openrouter-code" ||
+    view.kind === "free-coach-signing-in";
+  const pickerForced = (ownAi.open || resultInPicker) && !laneStarted;
+  const shownPanel = inFlight ? null : (panel ?? (pickerForced ? "picker" : null));
   const shown = view.kind === "signing-in" ? view.phase : (shownPanel ?? view.kind);
   const lastShown = useRef(shown);
+  const pickerShown = shownPanel === "picker";
+
+  useEffect(() => {
+    if (pickerShown) actions?.detectClaudeCli();
+  }, [actions, pickerShown]);
+
+  useEffect(() => setLaneStarted(false), [ownAi.request, freeCoach.flows.signIn]);
 
   useEffect(() => {
     if (lastShown.current === shown) return;
@@ -191,9 +222,10 @@ function AiChoice(): ReactElement {
   );
 
   const leaveOpenRouter = (): void => actions?.openRouter.dismiss();
-  const signIn = (provider: CoachSignInProvider): void => {
+  const signIn = (provider: Exclude<CoachSignInProvider, "free-coach">): void => {
     if (actions === null || blocked) return;
     setPanel(null);
+    setLaneStarted(true);
     startSignIn(provider, actions, surface);
   };
   const use = (option: CoachAiOption): void => {
@@ -202,6 +234,7 @@ function AiChoice(): ReactElement {
     else if (actions !== null && !blocked) {
       leaveOpenRouter();
       setPanel(null);
+      setLaneStarted(true);
       actions.selectProvider(option);
     }
   };
@@ -226,7 +259,9 @@ function AiChoice(): ReactElement {
       ? SIGN_IN_PROVIDER_NAMES[view.provider]
       : view.kind === "openrouter-code"
         ? SIGN_IN_PROVIDER_NAMES.openrouter
-        : null;
+        : view.kind === "free-coach-signing-in"
+          ? SIGN_IN_PROVIDER_NAMES["free-coach"]
+          : null;
   const status =
     shownPanel !== null
       ? null
@@ -254,9 +289,15 @@ function AiChoice(): ReactElement {
         onPasteKey={() => openApiKey("openrouter")}
       />
     ) : null;
-  const choices = (
+  const ownChoices = (
     <div className="flex min-w-0 flex-wrap gap-2 pt-1">
-      <Button ref={firstChoice} size="sm" disabled={blocked} onClick={() => signIn("openrouter")}>
+      <Button
+        ref={freeCoachShown ? undefined : firstChoice}
+        size="sm"
+        variant={freeCoachShown ? "outline" : "default"}
+        disabled={blocked}
+        onClick={() => signIn("openrouter")}
+      >
         {say(COACH_AI_PICKER_COPY.openRouterAction)}
         <ExternalLink aria-hidden="true" />
       </Button>
@@ -277,7 +318,39 @@ function AiChoice(): ReactElement {
       </Button>
     </div>
   );
+  const choices = freeCoachShown ? (
+    <>
+      <SignInStatus
+        placement="reply"
+        provider={providerName(surface.configuration?.active?.provider ?? "")}
+        returnFocus={() => firstChoice.current?.focus()}
+      />
+      <div className="pt-1">
+        <FreeCoachChoice lead disabled={blocked} buttonRef={firstChoice} />
+      </div>
+      <OwnAiHeading />
+      {ownChoices}
+    </>
+  ) : (
+    ownChoices
+  );
+  const closePicker = (): void => {
+    if (resultShown) dismissFreeCoachSignInResult();
+    ownAi.close();
+    setLaneStarted(false);
+    setPanel(null);
+  };
   const body = (() => {
+    if (view.kind === "free-coach-signing-in") {
+      return (
+        <GoogleWaitStatus
+          placement="reply"
+          line={msg("coachChat.setup.signingInBody", {
+            provider: SIGN_IN_PROVIDER_NAMES["free-coach"],
+          })}
+        />
+      );
+    }
     if (view.kind === "signing-in") {
       if (view.phase === "completing-sign-in") return null;
       return (
@@ -317,10 +390,22 @@ function AiChoice(): ReactElement {
             claudeFound: claudeCliFound(surface.wizard.claudeCliState),
           })}
           apiKeyOffered={keyProviders.length > 0}
+          freeCoach={
+            !freeCoachShown ? null : resultShown ? (
+              <SignInStatus
+                placement="picker"
+                provider={providerName(surface.configuration?.active?.provider ?? "")}
+              />
+            ) : (
+              <FreeCoachChoice lead={!ownAi.open} disabled={blocked} />
+            )
+          }
+          freeCoachLeads={!ownAi.open && !resultShown}
+          focusFirstLane={ownAi.request}
           disabled={blocked}
           onUse={use}
           onApiKey={() => openApiKey()}
-          onCancel={() => setPanel(null)}
+          onCancel={closePicker}
         />
       );
     }
@@ -377,29 +462,33 @@ function AiChoice(): ReactElement {
             : say("coachChat.setup.signingIn", { provider })
         }
       >
-        <p className="m-0 text-sm">
-          {provider === null
-            ? say("coachChat.setup.aiBody")
-            : say("coachChat.setup.signingInBody", { provider })}
-        </p>
-        <p
-          role="status"
-          aria-live="polite"
-          data-sign-in-phase={view.kind === "signing-in" ? view.phase : undefined}
-          className={
-            status === null
-              ? "sr-only"
-              : `m-0 flex items-center gap-2 text-sm ${status.danger ? "text-danger" : "text-ink-2"}`
-          }
-        >
-          {view.kind === "signing-in" ? (
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
-            />
-          ) : null}
-          {status?.text}
-        </p>
+        {view.kind === "free-coach-signing-in" ? null : (
+          <>
+            <p className="m-0 text-sm">
+              {provider === null
+                ? say("coachChat.setup.aiBody")
+                : say("coachChat.setup.signingInBody", { provider })}
+            </p>
+            <p
+              role="status"
+              aria-live="polite"
+              data-sign-in-phase={view.kind === "signing-in" ? view.phase : undefined}
+              className={
+                status === null
+                  ? "sr-only"
+                  : `m-0 flex items-center gap-2 text-sm ${status.danger ? "text-danger" : "text-ink-2"}`
+              }
+            >
+              {view.kind === "signing-in" ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none"
+                />
+              ) : null}
+              {status?.text}
+            </p>
+          </>
+        )}
         {body}
         {inFlight || openRouterPanel !== null || shownPanel === "api-key" ? null : (
           <SetupError surface={surface} section="provider" placement="reply" />
@@ -409,62 +498,9 @@ function AiChoice(): ReactElement {
   );
 }
 
-function FreeModel(props: { readonly reason: FreeModelOfferReason }): ReactElement {
-  const { say } = usePhrasebook();
-  const accepting = useEnduragentStore((state) => state.onboarding.openRouter.acceptingFree);
-  const blocked = useEnduragentStore(setupSignInBlocked);
-  const actions = useEnduragentStore((state) => state.onboardingActions);
-  const values = { provider: OPENROUTER };
-  return (
-    <CardShell
-      card="free-model-offer"
-      eyebrow={say("coachChat.setup.free.eyebrow", values)}
-      label={say(
-        props.reason === "never-paid"
-          ? "coachChat.setup.free.titleNeverPaid"
-          : "coachChat.setup.free.titleRanOut",
-        values,
-      )}
-      busy={accepting}
-      actions={[
-        {
-          id: "use-free",
-          label: say("coachChat.setup.free.use"),
-          emphasis: "primary",
-          disabled: accepting || blocked || actions === null,
-          onClick: () => actions?.openRouter.useFreeModel(),
-        },
-        {
-          id: "add-credits",
-          label: say("coachChat.notice.addCredits"),
-          disabled: actions === null,
-          onClick: () => actions?.openRouter.addCredits(),
-        },
-      ]}
-    >
-      <div className="flex min-w-0 items-center gap-1" data-free-model-offer={props.reason}>
-        <h3 className="m-0 text-base font-semibold wrap-anywhere">
-          {say(
-            props.reason === "never-paid"
-              ? "coachChat.setup.free.titleNeverPaid"
-              : "coachChat.setup.free.titleRanOut",
-            values,
-          )}
-        </h3>
-        <InfoTooltip
-          label={say("coachChat.setup.free.infoTitle", values)}
-          title={say("coachChat.setup.free.infoTitle", values)}
-        >
-          {say("coachChat.setup.free.info", values)}
-        </InfoTooltip>
-      </div>
-      <p className="m-0 text-sm">{say("coachChat.setup.free.body", values)}</p>
-    </CardShell>
-  );
-}
-
 export function SetupCard(): ReactElement {
   const view = useEnduragentStore(coachSetup);
+  const ownAi = useOwnAiPicker();
   return (
     <>
       {view.setupCard !== null ? (
@@ -472,7 +508,7 @@ export function SetupCard(): ReactElement {
       ) : view.ridesChip ? (
         <RidesChip />
       ) : null}
-      {view.aiNeededCard === null ? null : <AiChoice />}
+      {view.aiNeededCard === null && !ownAi.open ? null : <AiChoice ownAi={ownAi} />}
       {view.freeOffer === null ? null : <FreeModel reason={view.freeOffer} />}
     </>
   );

@@ -19,7 +19,7 @@ function waitsForBrowser(view: FreeCoachWindowView, placement: GoogleWaitPlaceme
 
 export function GoogleWaitStatus(props: {
   readonly placement: GoogleWaitPlacement;
-  readonly line: Message;
+  readonly line?: Message;
   readonly heading?: ReactNode;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -61,7 +61,7 @@ export function GoogleWaitStatus(props: {
   if (reply) {
     return (
       <div data-google-wait="reply" className="flex min-w-0 flex-col gap-2.5">
-        <p className="m-0 text-sm">{say(props.line)}</p>
+        {props.line === undefined ? null : <p className="m-0 text-sm">{say(props.line)}</p>}
         <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1">
           <span
             role="status"
@@ -99,7 +99,9 @@ export function GoogleWaitStatus(props: {
       >
         <div data-google-wait-text="" className="min-w-52 flex-1">
           {props.heading}
-          <p className="mt-1 mb-0 text-xs text-ink-2">{say(props.line)}</p>
+          <p className="mt-1 mb-0 text-xs text-ink-2">
+            {props.line === undefined ? null : say(props.line)}
+          </p>
           {status}
           {link}
         </div>
@@ -113,7 +115,7 @@ export function GoogleWaitStatus(props: {
       <div className="flex min-w-0 flex-wrap items-center gap-x-7 gap-y-3">
         <div className="min-w-52 flex-1 text-xs leading-normal text-ink-2">
           <p className="m-0 flex items-center gap-1">
-            <span className="min-w-0">{say(props.line)}</span>
+            <span className="min-w-0">{props.line === undefined ? null : say(props.line)}</span>
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{cancel}</div>
