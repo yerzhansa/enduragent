@@ -101,6 +101,18 @@ describe("the Settings Free Coach row", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it("gives focus back to Buy credits when Dismiss closes the message (B3-01, B3-05)", async () => {
+    await startWith(CONNECTED, { usage: USAGE_ON });
+    const user = userEvent.setup();
+    renderRow();
+    const buy = within(row()).getByRole("button", { name: "Buy credits" });
+    await user.click(buy);
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(document.querySelector('[data-setup-panel="buy-credits"]')).toBeNull();
+    expect(buy).toBeEnabled();
+    expect(buy).toHaveFocus();
+  });
+
   it("shows 0 after a sign-in found no credits, with no key stored", async () => {
     await startWith({
       ...FREE_COACH_SIGNED_OUT,
