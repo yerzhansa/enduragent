@@ -3420,7 +3420,7 @@
   },
   "freeCoach": {
     "accountTitle": "{{product}}-account",
-    "aiSubtitle": "Vereist — kies Free Coach of je eigen AI",
+    "aiSubtitle": "Vereist. Kies Free Coach of je eigen AI",
     "aiTooltipBody": "Meld je aan met Google voor Free Coach, of gebruik {{chatgpt}}, {{claudeCode}}, {{openrouter}} of een API-sleutel.",
     "aiTooltipLead": "Free Coach of je eigen AI",
     "buyCredits": "Credits kopen",

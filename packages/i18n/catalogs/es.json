@@ -3420,7 +3420,7 @@
   },
   "freeCoach": {
     "accountTitle": "Cuenta de {{product}}",
-    "aiSubtitle": "Obligatoria — elige Free Coach o tu propia IA",
+    "aiSubtitle": "Obligatoria. Elige Free Coach o tu propia IA",
     "aiTooltipBody": "Inicia sesión con Google para usar Free Coach, o usa {{chatgpt}}, {{claudeCode}}, {{openrouter}} o una clave de API.",
     "aiTooltipLead": "Free Coach o tu propia IA",
     "buyCredits": "Comprar créditos",

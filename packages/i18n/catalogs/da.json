@@ -3420,7 +3420,7 @@
   },
   "freeCoach": {
     "accountTitle": "{{product}}-konto",
-    "aiSubtitle": "Påkrævet — vælg Free Coach eller din egen AI",
+    "aiSubtitle": "Påkrævet. Vælg Free Coach eller din egen AI",
     "aiTooltipBody": "Log ind med Google for at bruge Free Coach, eller brug {{chatgpt}}, {{claudeCode}}, {{openrouter}} eller en API-nøgle.",
     "aiTooltipLead": "Free Coach eller din egen AI",
     "buyCredits": "Køb kreditter",
