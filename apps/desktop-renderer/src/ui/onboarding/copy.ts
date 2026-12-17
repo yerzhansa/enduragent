@@ -1,3 +1,4 @@
+import type { FreeCoachView } from "@enduragent/coach-contract";
 import type { ClaudeCliState } from "../../onboarding/constants";
 import { chatGptSignedIn, claudeCliReady, type OnboardingState } from "../../onboarding/machine";
 import type { OnboardingLlmConfiguration } from "../../onboarding/bridge";
@@ -130,6 +131,21 @@ export const SETUP_LANE_MENU_HINTS = {
   "api-key": msg("setup.ai.laneHint.apiKey", { providers: 9 }),
   "free-coach": freeCoachCountCopy("laneHint", FREE_COACH_STARTER_CREDITS_FALLBACK),
 } as const satisfies Readonly<Record<SetupLane, Message>>;
+
+export function freeCoachMenuHint(
+  view: Pick<FreeCoachView, "selected" | "credits" | "catalog" | "state">,
+): Message {
+  if (view.selected && view.credits !== null) {
+    return freeCoachCountCopy("creditsLeft", view.credits);
+  }
+  if (view.catalog?.freeGrants === "paused" || view.state === "paused") {
+    return FREE_COACH_COPY.pausedSubtitle;
+  }
+  return freeCoachCountCopy(
+    "laneHint",
+    view.catalog?.starterCredits ?? FREE_COACH_STARTER_CREDITS_FALLBACK,
+  );
+}
 
 export const AI_ROW_UNSET = {
   title: "AI that powers your coach",
@@ -480,6 +496,7 @@ export function aiRowMessageCopy(
         return { title, subtitle: msg("setup.ai.pending.claude") };
       case "openai-codex":
       case "openrouter":
+      case "free-coach":
         return { title, subtitle: msg("setup.ai.pending.chatgpt") };
       case "api-key":
         return { title, subtitle: msg("setup.ai.pending.apiKey") };
@@ -632,6 +649,7 @@ export function modelLabelMessage(value: string): Message | null {
 export const SIGN_IN_PROVIDER_NAMES = {
   openrouter: "OpenRouter",
   chatgpt: "ChatGPT",
+  "free-coach": "Google",
 } as const satisfies Readonly<Record<CoachSignInProvider, string>>;
 
 export const COACH_SETUP_COPY = {

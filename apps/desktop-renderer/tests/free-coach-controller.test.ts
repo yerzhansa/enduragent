@@ -276,7 +276,7 @@ describe("the Free Coach controller", () => {
     const test = harness(FREE_COACH_SIGNED_OUT);
     test.controller.actions.signIn();
     test.controller.dispose();
-    test.signIn.resolve({ status: "granted", remainingCredits: 50, creditsPerUsd: 7 } as never);
+    test.signIn.resolve({ status: "granted" });
     await settle();
     expect(test.flows().running).toBe("sign-in");
   });

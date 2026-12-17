@@ -17,12 +17,21 @@ type FlowAnswerKey = "signIn" | "signOut" | "delete";
 
 const REOPEN_FAILED: FreeCoachSignInAnswer = { status: "not-finished" };
 
+const AI_CHANGED: ReadonlySet<string> = new Set([
+  "granted",
+  "rotated",
+  "noCredits",
+  "signed-out",
+  "erased",
+]);
+
 export function createFreeCoachController(deps: {
   readonly bridge: FreeCoachBridge;
   readonly read: () => FreeCoachWindowView;
   readonly publish: (flows: FreeCoachFlows) => void;
   readonly openAiChoice: () => void;
   readonly recordBuyCredits: (placement: BuyCreditsPlacement) => void;
+  readonly aiChanged?: () => void;
 }): FreeCoachController {
   const { bridge } = deps;
   let disposed = false;
@@ -41,7 +50,10 @@ export function createFreeCoachController(deps: {
     update({ running: name, [key]: null });
     void call()
       .catch(() => failed)
-      .then((answer) => update({ running: null, [key]: answer }));
+      .then((answer) => {
+        update({ running: null, [key]: answer });
+        if (!disposed && AI_CHANGED.has(answer.status)) deps.aiChanged?.();
+      });
   };
 
   const actions: FreeCoachActions = {
