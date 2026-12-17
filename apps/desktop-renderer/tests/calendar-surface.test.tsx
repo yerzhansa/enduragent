@@ -328,7 +328,7 @@ describe("the Calendar page", () => {
   });
 });
 
-describe("the Calendar for assistive tech (FR-039)", () => {
+describe("the Calendar for assistive tech", () => {
   const ready = (): CalendarViewState => ({
     kind: "ready",
     read: runningPlan(),

@@ -116,6 +116,14 @@ afterEach(() => {
 });
 
 describe("workouts changed in intervals.icu on the Calendar", () => {
+  it("keyboard focus: a choice still saving when the Calendar opens leaves focus on its heading", () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    show({ kind: "working", planId: PLAN_ID, detail: detail({}), choice: "keep" });
+    render(<CalendarView />);
+    expect(document.querySelector("[data-change-sheet=edited]")).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Calendar" })).toHaveFocus();
+  });
+
   it("says what changed on each card and in one banner, and opens a card's choice", async () => {
     const user = userEvent.setup();
     const bound = show();

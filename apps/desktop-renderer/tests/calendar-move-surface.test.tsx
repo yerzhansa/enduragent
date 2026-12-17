@@ -86,6 +86,20 @@ afterEach(() => {
 });
 
 describe("moving a workout on the Calendar", () => {
+  it("keyboard focus: a move still saving when the Calendar opens leaves focus on its heading", () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    show({
+      kind: "moving",
+      planId: PLAN_ID,
+      workoutId: workoutId(1),
+      toDateKey: 19980116,
+      swap: true,
+    });
+    render(<CalendarView />);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Calendar" })).toHaveFocus();
+  });
+
   it("lets the athlete drag a later workout to another day of the Plan, and asks before moving", () => {
     const actions = show();
     render(<CalendarView />);
