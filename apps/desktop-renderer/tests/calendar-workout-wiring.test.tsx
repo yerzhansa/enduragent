@@ -108,7 +108,10 @@ function connected(
     call.mock.calls.flatMap(([, params]) =>
       params.action === "save-workout-note" ? [params] : [],
     );
-  const reads = () => call.mock.calls.filter(([, params]) => params.action === "read").length;
+  const reads = () =>
+    call.mock.calls.filter(
+      ([method, params]) => method === "plan.calendar" && params.action === "read",
+    ).length;
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
   const answerDeferred = async () => {
     await settled();

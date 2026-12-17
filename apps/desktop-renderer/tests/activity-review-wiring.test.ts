@@ -86,7 +86,9 @@ function started(
       params.action === "ride-plan-detail" ? [params.open === true ? "open" : "poll"] : [],
     );
   const calendarReads = () =>
-    call.mock.calls.flatMap(([, params]) => (params.action === "read" ? [params] : []));
+    call.mock.calls.flatMap(([method, params]) =>
+      method === "plan.calendar" && params.action === "read" ? [params] : [],
+    );
   const count = (action: string) =>
     call.mock.calls.filter(([, params]) => params.action === action).length;
   const marker = () => call.mock.calls.length;

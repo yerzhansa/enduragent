@@ -1963,6 +1963,34 @@
         "todayMain": "I dag · {{main}}",
         "undo": "Fortryd",
         "was": "Var {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "Spørg træneren",
+        "askDraft": "Om min egen træning “{{name}}” den {{date}}:",
+        "cancel": "Annuller",
+        "changedLead": "Ændret i intervals.icu.",
+        "changedNow": "Den varer nu {{duration}}.",
+        "customBadge": "Egen",
+        "keep": "Behold {{duration}}",
+        "keepFailed": "Kunne ikke beholde denne version, så intet blev ændret.",
+        "keeping": "Beholder…",
+        "kept": "Din version på {{duration}} fra intervals.icu er beholdt.",
+        "kind": "Egen træning",
+        "loadFailed": "Egne træninger fra intervals.icu kunne ikke indlæses.",
+        "madeInCoach": "Lavet af træneren",
+        "notOnIntervals": "Ikke på intervals.icu",
+        "remove": "Fjern…",
+        "removeConfirm": "Fjern",
+        "removeFailed": "Kunne ikke fjerne den fra intervals.icu. Prøv igen.",
+        "removeQuestion": "Fjern denne træning fra intervals.icu? Din træningsplan påvirkes ikke.",
+        "removing": "Fjerner…",
+        "replacedBy": "Erstattet af {{name}}",
+        "restore": "Gendan {{duration}}",
+        "restored": "Gendannet til {{duration}} på intervals.icu.",
+        "restoreFailed": "Kunne ikke nå intervals.icu, så intet blev ændret.",
+        "restoring": "Gendanner…",
+        "showWeekOf": "Vis ugen med {{date}}",
+        "weekTotal": "Egen {{duration}}"
       }
     },
     "view": {
@@ -3401,7 +3429,20 @@
       "workoutsTitle": "{{number}} træninger, {{dates}}",
       "zone": "Zone {{zone}}",
       "zoneRamp": "Zone {{from}} → {{to}}",
-      "zoneRange": "Zone {{low}}–{{high}}"
+      "zoneRange": "Zone {{low}}–{{high}}",
+      "openCalendar": "Åbn kalender",
+      "sameDay": {
+        "addAlongside": "Tilføj ved siden af",
+        "addAlongsideHelp": "Begge ture bliver i din kalender.",
+        "notConnectedStays": "intervals.icu er ikke forbundet, så {{name}} bliver i din træningsplan.",
+        "planHas": "Din træningsplan har {{rides}} den dag.",
+        "refusedStays": "intervals.icu afviste denne dag, så {{name}} bliver i din træningsplan.",
+        "replaceAndSend": "Erstat og send",
+        "replacePlanRide": "Erstat {{name}}",
+        "replacePlanRideHelp": "Turen i træningsplanen markeres som Erstattet, ikke slettet.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "Kunne ikke nå intervals.icu, så {{name}} bliver i din træningsplan."
+      }
     },
     "wrongVersion": "Chatten kunne ikke starte. Afslut {{product}}, og åbn det igen."
   },

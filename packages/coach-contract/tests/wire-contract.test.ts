@@ -1066,6 +1066,7 @@ describe("coach request and event projection", () => {
       }),
       "plan.close": async () => ({ status: "rejected", reason: "no-active-plan" }),
       "plan.calendar": async () => ({ status: "settings", weekDelivery: "send-each-week" }),
+      custom_workouts: async () => ({ status: "refused", reason: "not-connected" }),
       "plan_change.read": async () => ({ status: "gone" }),
       exportTrainingFile: async () => ({
         status: "refused",

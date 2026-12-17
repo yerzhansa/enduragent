@@ -1911,6 +1911,34 @@
         "todayMain": "今天 · {{main}}",
         "undo": "復原",
         "was": "原為 {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "詢問教練",
+        "askDraft": "關於我 {{date}} 的自訂訓練課表「{{name}}」：",
+        "cancel": "取消",
+        "changedLead": "已在 intervals.icu 中變更。",
+        "changedNow": "現在時長為 {{duration}}。",
+        "customBadge": "自訂",
+        "keep": "保留 {{duration}}",
+        "keepFailed": "無法保留此版本，因此沒有任何變更。",
+        "keeping": "正在保留…",
+        "kept": "已保留 intervals.icu 中你的 {{duration}} 版本。",
+        "kind": "自訂訓練課表",
+        "loadFailed": "無法從 intervals.icu 載入自訂訓練課表。",
+        "madeInCoach": "由教練建立",
+        "notOnIntervals": "不在 intervals.icu 上",
+        "remove": "移除…",
+        "removeConfirm": "移除",
+        "removeFailed": "無法從 intervals.icu 移除。請再試一次。",
+        "removeQuestion": "要從 intervals.icu 移除此訓練課表嗎？你的計畫不受影響。",
+        "removing": "正在移除…",
+        "replacedBy": "已被 {{name}} 取代",
+        "restore": "還原為 {{duration}}",
+        "restored": "已在 intervals.icu 上還原為 {{duration}}。",
+        "restoreFailed": "無法連線到 intervals.icu，因此沒有任何變更。",
+        "restoring": "正在還原…",
+        "showWeekOf": "顯示 {{date}} 所在的一週",
+        "weekTotal": "自訂 {{duration}}"
       }
     },
     "view": {
@@ -3307,7 +3335,20 @@
       "workoutsTitle": "{{number}}個訓練，{{dates}}",
       "zone": "區間 {{zone}}",
       "zoneRamp": "區間 {{from}} → {{to}}",
-      "zoneRange": "區間 {{low}}–{{high}}"
+      "zoneRange": "區間 {{low}}–{{high}}",
+      "openCalendar": "開啟行事曆",
+      "sameDay": {
+        "addAlongside": "一併新增",
+        "addAlongsideHelp": "兩次騎乘都會保留在行事曆中。",
+        "notConnectedStays": "intervals.icu 未連線，因此 {{name}} 仍保留在計畫中。",
+        "planHas": "你的計畫當天有 {{rides}}。",
+        "refusedStays": "intervals.icu 拒絕了這一天，因此 {{name}} 仍保留在計畫中。",
+        "replaceAndSend": "取代並傳送",
+        "replacePlanRide": "取代 {{name}}",
+        "replacePlanRideHelp": "計畫中的騎乘會標示為已取代，不會刪除。",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "無法連線到 intervals.icu，因此 {{name}} 仍保留在計畫中。"
+      }
     },
     "wrongVersion": "聊天無法啟動。請結束 {{product}} 後重新開啟。"
   },

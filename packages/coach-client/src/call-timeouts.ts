@@ -34,6 +34,7 @@ export const COACH_RPC_CALL_TIMEOUT_MS: Record<CoachRpcMethodName, number | null
   "plan.close": 30_000,
   "plan_change.read": 30_000,
   "plan.calendar": 30_000,
+  custom_workouts: 30_000,
   "plan_change.preview": PLAN_CHANGE_PREVIEW_TIMEOUT_MS,
   "plan_change.apply": 30_000,
   exportTrainingFile: 120_000,

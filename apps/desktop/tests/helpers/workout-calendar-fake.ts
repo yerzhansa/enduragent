@@ -8,7 +8,7 @@ import type { StubReply } from "./real-coach-app.js";
 
 export const ACCOUNT = "i1001";
 
-export type Fate = "lands" | "refuse" | "lose-the-answer" | "hold";
+export type Fate = "lands" | "refuse" | "lose-the-answer" | "hold" | "hold-then-fail";
 
 export interface CalendarEvent {
   readonly id: number;
@@ -69,6 +69,11 @@ export class WorkoutCalendarFake {
   probes = 0;
   private readonly fates: Fate[] = [];
   private readonly held: (() => void)[] = [];
+  private heldRead: {
+    readonly id: number;
+    readonly released: Promise<void>;
+    readonly reached: () => void;
+  } | null = null;
   private nextId = 900;
   private server: Server | undefined;
   private origin = "";
@@ -95,6 +100,13 @@ export class WorkoutCalendarFake {
 
   nextWrites(...fates: Fate[]): void {
     this.fates.push(...fates);
+  }
+
+  holdNextRead(id: number, released: Promise<void>): { readonly reached: Promise<void> } {
+    let reached: () => void = () => undefined;
+    const arrived = new Promise<void>((resolve) => (reached = resolve));
+    this.heldRead = { id, released, reached };
+    return { reached: arrived };
   }
 
   deliverHeld(): void {
@@ -155,6 +167,12 @@ export class WorkoutCalendarFake {
       return json(response, 200, shown);
     }
     if (method === "GET" && id !== null) {
+      const held = this.heldRead;
+      if (held?.id === id) {
+        this.heldRead = null;
+        held.reached();
+        await held.released;
+      }
       const event = this.events.get(id);
       return event === undefined ? json(response, 404, {}) : json(response, 200, event);
     }
@@ -177,6 +195,12 @@ export class WorkoutCalendarFake {
     };
     const fate = this.fates.shift() ?? "lands";
     if (fate === "refuse") return json(response, 400, { error: "refused by the fake" });
+    if (fate === "hold-then-fail") {
+      this.held.push(() => {
+        if (!response.destroyed) json(response, 500, { error: "failed in the fake" });
+      });
+      return;
+    }
     if (fate === "hold") {
       this.held.push(() => {
         const landed = land();

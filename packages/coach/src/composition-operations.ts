@@ -1,6 +1,7 @@
 import type {
   CoachOperations,
   CoachTimelineOperations,
+  CustomWorkoutsOperations,
   PlanChangeRpcOperations,
   PlanCreationOperations,
   PlanningReadOperations,
@@ -14,4 +15,5 @@ export type LocalCoachOperations = CoachOperations &
   PlanCreationOperations &
   PlanChangeRpcOperations &
   PlanCalendarOperations &
-  Partial<CoachTimelineOperations>;
+  Partial<CoachTimelineOperations> &
+  Partial<CustomWorkoutsOperations>;
