@@ -45,7 +45,6 @@ test("Buy credits in Settings, the low notice and the out-of-credits notice send
   await expect(settingsMessage(page)).toHaveCount(0);
   await expect(rowBuy).toBeFocused();
 
-  // The notices page pins focus when the message replaces a notice and when Dismiss brings it back.
   await openView(page, "Coach");
   const message = chatNotice(page, "buy-credits");
   const low = chatNotice(page, "free-coach-low");
@@ -105,7 +104,6 @@ test("with usage data off, Buy credits sends no event and shows the same message
   await settingsMessage(page).getByRole("button", { name: "Dismiss", exact: true }).click();
   await sharing.click();
   await expect(sharing).toBeChecked();
-  // Events leave in order, so once this press arrives the press made while off would have too.
   await pressBuyInSettings(page);
   await expect
     .poll(() => captured(fakes.worker, "buy_credits_clicked"))

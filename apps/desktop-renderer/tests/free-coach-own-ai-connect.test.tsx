@@ -18,9 +18,6 @@ import {
   type TestBridge,
 } from "./onboarding-harness";
 
-// SC-007 for the lanes the end-to-end run cannot finish under the real-host block: picking ChatGPT
-// or Claude Code under Or use your own AI reaches the same connect call as with Free Coach hidden.
-
 const WAITING: ChatState["waiting"] = [
   {
     kind: "message",

@@ -30,10 +30,8 @@ export const COPY = {
   privacyDeleted: "Your Enduragent account was deleted.",
 } as const;
 
-/** Anthropic reads ANTHROPIC_BASE_URL, so this lane's replies come from the fake's own-AI path. */
 export const API_KEY_LANE = { slot: "anthropic", key: `sk-ant-api03-${"0".repeat(80)}` } as const;
 
-/** The keys the usage Worker adds to every event before it forwards it. */
 const WORKER_KEYS = new Set(["surface", "app_version", "os", "country"]);
 
 export function chatNotice(page: Page, kind: string): Locator {
@@ -52,7 +50,6 @@ export function privacyAccount(page: Page): Locator {
   return page.locator("[data-free-coach-account]");
 }
 
-/** The newest AI picker in the conversation: the reply's own picker when a message waits. */
 export function aiPicker(page: Page): Locator {
   return coachLog(page).locator('[data-setup-panel="ai-picker"]').last();
 }
@@ -61,10 +58,6 @@ export function coachLog(page: Page): Locator {
   return page.getByRole("log", { name: "Coach conversation" });
 }
 
-/**
- * Presses Continue with Google in Coach. The Setup card needs Choose AI first (2 clicks); the
- * card that a waiting message brings shows the choice at once (1 click). Returns the clicks.
- */
 export async function continueWithGoogleInCoach(page: Page): Promise<number> {
   const freeCoach = coachLog(page).getByRole("button", { name: COPY.continueWithGoogle });
   const chooseAi = coachSetupCard(page).getByRole("button", { name: "Choose AI", exact: true });
@@ -78,14 +71,12 @@ export async function continueWithGoogleInCoach(page: Page): Promise<number> {
   return clicks + 1;
 }
 
-/** Picks Free Coach in the Settings AI menu (Change or Switch AI). */
 export async function chooseFreeCoachInSettings(page: Page): Promise<void> {
   await openView(page, "Settings");
   await settingsSetup(page).locator('[data-setup-trigger="ai"]').click();
   await page.locator('[data-setup-menu="ai"] [data-lane="free-coach"]').click();
 }
 
-/** Answers Google and waits until the coach process read the new key once. */
 export async function finishGrant(device: FreeCoachDesktop, fakes: FreeCoachFakes): Promise<void> {
   const reads = fakes.openRouter.keyReadCount();
   await device.answerGoogle();
@@ -94,7 +85,6 @@ export async function finishGrant(device: FreeCoachDesktop, fakes: FreeCoachFake
     .toBeGreaterThan(reads);
 }
 
-/** A first sign-in from the Coach Setup card, with the account at the given credits. */
 export async function signInFromCoach(
   device: FreeCoachDesktop,
   fakes: FreeCoachFakes,
@@ -105,7 +95,6 @@ export async function signInFromCoach(
   await finishGrant(device, fakes);
 }
 
-/** Sends a message and waits for the given coach reply. */
 export async function askCoach(page: Page, text: string, reply = FREE_COACH_REPLY): Promise<void> {
   const chat = newChatPage(page);
   const replies = await chat.coachMessages.getByText(reply, { exact: true }).count();
@@ -115,13 +104,11 @@ export async function askCoach(page: Page, text: string, reply = FREE_COACH_REPL
   });
 }
 
-/** Saves the Anthropic API key (the panel's first provider) in an open API key panel. */
 export async function saveApiKey(panel: Locator): Promise<void> {
   await panel.locator(`input[data-slot="${API_KEY_LANE.slot}"]`).fill(API_KEY_LANE.key);
   await panel.getByRole("button", { name: "Save API key", exact: true }).click();
 }
 
-/** From an open Coach AI picker, connects the API key lane under Or use your own AI. */
 export async function connectApiKeyFromPicker(page: Page): Promise<void> {
   await aiPicker(page).getByRole("button", { name: "Use an API key instead", exact: true }).click();
   const panel = coachLog(page).locator('[data-setup-panel="api-key"]').last();
@@ -130,7 +117,6 @@ export async function connectApiKeyFromPicker(page: Page): Promise<void> {
   await expect(panel).toHaveCount(0, { timeout: 30_000 });
 }
 
-/** From Settings, connects the API key lane through the AI menu. */
 export async function connectApiKeyInSettings(page: Page): Promise<void> {
   await openView(page, "Settings");
   const setup = settingsSetup(page);
@@ -148,7 +134,6 @@ export function ownAiReplied(fakes: FreeCoachFakes): number {
 
 export { FREE_COACH_REPLY, OWN_AI_REPLY };
 
-/** Each event's own properties, without the fields the Worker adds for every event. */
 export function eventFields(event: CapturedUsageEvent): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(event.properties).filter(
@@ -161,7 +146,6 @@ export function captured(worker: WorkerRecorder, name: string): Record<string, u
   return worker.captured.filter((event) => event.event === name).map(eventFields);
 }
 
-/** Every file under the folders that hold the given text. */
 export async function filesHolding(roots: readonly string[], text: string): Promise<string[]> {
   const found: string[] = [];
   const walk = async (folder: string): Promise<void> => {

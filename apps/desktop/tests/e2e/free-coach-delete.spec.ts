@@ -133,7 +133,6 @@ test("from Privacy with an API key lane, an erase keeps that lane, the row says 
   await askCoach(page, "Plan Saturday's endurance ride.", OWN_AI_REPLY);
 
   const relaunched = await freeCoach.relaunch();
-  // The Chat feed carries the Free Coach view, so once the history shows the view is known.
   await expect(newChatPage(relaunched).athleteMessages).toContainText([
     "Plan Saturday's endurance ride.",
   ]);

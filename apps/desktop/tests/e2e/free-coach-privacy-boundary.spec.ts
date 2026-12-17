@@ -53,7 +53,6 @@ test("a full Free Coach run sends the Credits service no chat text, training dat
   await expect(freeCoachRow(page)).toHaveCount(0, { timeout: 30_000 });
 
   const turns = fakes.openRouter.freeCoachTurns().map((sent) => JSON.stringify(sent.body));
-  // The coach got every message, so their absence below means something.
   for (const text of MESSAGES) expect(turns.some((body) => body.includes(text))).toBe(true);
 
   const storedId = (

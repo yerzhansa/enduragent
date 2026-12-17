@@ -159,7 +159,6 @@ test("a guardrail 403 and a key-limit 403 never show Signed in on another device
   const stopped = chatNotice(page, "stopped");
   await expect(stopped).toContainText(COPY.unavailable);
   await expect(page.getByText(COPY.otherDevice)).toHaveCount(0);
-  // The model failure reads the catalog again from the coach process, at the fake's origin.
   expect(fakes.credits.paths().filter((path) => path.endsWith("/catalog"))).toHaveLength(
     catalogReads + 1,
   );

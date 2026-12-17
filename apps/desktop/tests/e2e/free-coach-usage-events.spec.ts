@@ -96,7 +96,6 @@ test("with CI=1, a Free Coach run sends no usage event at all (FR-074)", async (
   fakes.openRouter.turns.push({ kind: "reply", costUsd: usdFor(8) });
   await askCoach(page, "Plan Saturday's endurance ride.");
   await expect(chatNotice(page, "free-coach-out")).toContainText(COPY.out);
-  // Nothing arrives to wait for, so give the app's senders a moment before checking.
   await page.waitForTimeout(3_000);
   expect(fakes.worker.captured).toEqual([]);
   expect(fakes.worker.refused).toEqual([]);

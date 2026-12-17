@@ -33,7 +33,6 @@ export const FREE_COACH_MODELS = [
   FREE_MODEL_C,
 ] as const;
 
-/** The fakes one Google account talks to: the Credits service, OpenRouter and the usage Worker. */
 export interface FreeCoachFakes {
   readonly account: FakeFreeCoachAccount;
   readonly credits: FakeCreditsService;
@@ -43,9 +42,7 @@ export interface FreeCoachFakes {
 
 export interface FreeCoachDeviceOptions {
   readonly name?: string;
-  /** The lane config.yaml starts with, keyless; its replies come from the fake's own-AI path. */
   readonly llm?: { readonly provider: string; readonly model: string };
-  /** Set after the usage events settings, so a test can turn sending off (for example `CI=1`). */
   readonly env?: Readonly<Record<string, string>>;
 }
 
@@ -61,11 +58,8 @@ export interface FreeCoachDesktop {
   readonly userData: string;
   readonly authorizeLog: string;
   authorizeUrls(): Promise<URL[]>;
-  /** Every URL the app handed to the system browser, Google sign-in included. */
   openedExternalUrls(): Promise<string[]>;
-  /** Waits for the next authorize URL, checks it, and answers it the way Google would. */
   answerGoogle(answer?: "code" | "access_denied"): Promise<GoogleStep>;
-  /** Starts a Free Coach sign-in through the window bridge, without waiting for it to end. */
   startSignInFromBridge(): Promise<void>;
   restartCoachAndWindow(): Promise<Page>;
   relaunch(): Promise<Page>;
@@ -145,7 +139,6 @@ function checkAuthorizeUrl(url: URL): void {
   expect(redirect.pathname).toBe("/free-coach/callback");
 }
 
-/** Launches the built Electron app in acceptance mode against the fakes, with the guard on. */
 export async function openFreeCoachDesktop(
   playwright: { readonly _electron: typeof import("@playwright/test")._electron },
   guard: NetworkGuard,
@@ -335,10 +328,6 @@ export async function openFreeCoachDesktop(
   };
 }
 
-/**
- * `freeCoach` is computer A, launched first with no AI. `openDevice` starts another computer on
- * the same fake Google account. Every fake listens on 127.0.0.1 and the network guard verifies.
- */
 export const test = base.extend<{
   fakes: FreeCoachFakes;
   freeCoach: FreeCoachDesktop;

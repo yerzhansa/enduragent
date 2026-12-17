@@ -2,11 +2,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { TEST_CREDITS_PER_USD, type FakeFreeCoachAccount } from "./fake-credits-service.js";
 
-/** Made-up prices in USD per token, seeded as the model data of every Free Coach model. */
 export const FREE_COACH_TEST_PRICES = { prompt: "0.000002", completion: "0.00001" } as const;
 export const FREE_COACH_REPLY = "Keep Saturday's ride easy and steady.";
 export const OWN_AI_REPLY = "Noted, an easy hour it is.";
-/** The largest reply OpenRouter assumes when a request carries no `max_tokens`. */
 export const MODEL_MAX_COMPLETION = 65_536;
 
 export const OPENROUTER_REFUSALS = {
@@ -55,19 +53,13 @@ export interface SentChat {
 }
 
 export interface FakeOpenRouter {
-  /** The Free Coach base URL, as main applies it in acceptance mode. */
   readonly baseUrl: string;
-  /** A base URL for an own-AI lane; it answers every chat request. */
   readonly ownAiBaseUrl: string;
   readonly requests: OpenRouterRequest[];
   readonly chats: SentChat[];
-  /** Scripted answers for the next Free Coach chat turns (requests that carry tools). */
   readonly turns: ChatScript[];
-  /** Scripted answers for the next `GET /key` reads of a live key. */
   readonly keyReads: KeyScript[];
-  /** Scripted answers for the next own-AI chat turns. */
   readonly ownTurns: ChatScript[];
-  /** Answers `402` when the balance cannot pay for the request (P1-2). */
   afford: boolean;
   freeCoachTurns(): SentChat[];
   keyReadCount(): number;
@@ -148,7 +140,6 @@ function requestCostUsd(raw: string, body: Record<string, unknown>): number {
   );
 }
 
-/** OpenRouter on loopback: Free Coach chat, `GET /key` and model data, plus a plain own-AI lane. */
 export async function startFakeOpenRouter(account: FakeFreeCoachAccount): Promise<FakeOpenRouter> {
   const requests: OpenRouterRequest[] = [];
   const chats: SentChat[] = [];

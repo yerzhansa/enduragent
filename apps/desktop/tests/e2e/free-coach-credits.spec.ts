@@ -69,7 +69,6 @@ test("a balance between two whole credits shows the lower one, never in dollars 
 }) => {
   const { page } = freeCoach;
   await signInFromCoach(freeCoach, fakes, 42);
-  // 1.27 USD is 8.89 credits at the test ratio, so rounding would show 9 and flooring shows 8.
   fakes.openRouter.keyReads.push({ usd: 1.27 });
   await askCoach(page, "How long should Saturday's ride be?");
   await expect(chatNotice(page, "free-coach-low")).toContainText(COPY.low(8));

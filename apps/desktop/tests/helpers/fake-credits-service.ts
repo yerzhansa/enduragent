@@ -3,7 +3,6 @@ import type { AddressInfo } from "node:net";
 import type { FreeCoachCatalogAnswer, FreeCoachCreditsErrorCode } from "@enduragent/coach-contract";
 import { FREE_COACH_CREDITS_ERROR_STATUS } from "@enduragent/coach-contract";
 
-/** A made-up ratio, so no fixture repeats the service's real one. */
 export const TEST_CREDITS_PER_USD = 7;
 export const TEST_STARTER_CREDITS = 13;
 export const FREE_MODEL_A = "synthetic/free-coach-model-a";
@@ -14,7 +13,6 @@ export function usdFor(credits: number): number {
   return credits / TEST_CREDITS_PER_USD;
 }
 
-/** One Google account on the fake service. Both fakes read it, so a moved key stops working. */
 export class FakeFreeCoachAccount {
   balanceUsd = 0;
   key: string | null = null;
@@ -48,7 +46,6 @@ export type CreditsAnswer =
   | { readonly kind: "error"; readonly code: FreeCoachCreditsErrorCode }
   | { readonly kind: "offline" }
   | { readonly kind: "no-credits" }
-  /** The service moved the key, then the answer was lost (CL-008). */
   | { readonly kind: "moved-then-error"; readonly code: FreeCoachCreditsErrorCode }
   | { readonly kind: "hold"; readonly until: Promise<void> };
 
@@ -88,7 +85,6 @@ function scripted(answer: CreditsAnswer | undefined, response: ServerResponse): 
   return false;
 }
 
-/** The Credits service on loopback: catalog, Google grant and erase, with every request kept. */
 export async function startFakeCreditsService(
   account = new FakeFreeCoachAccount(),
 ): Promise<FakeCreditsService> {

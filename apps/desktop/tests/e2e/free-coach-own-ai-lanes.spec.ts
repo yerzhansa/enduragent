@@ -16,7 +16,6 @@ import { newChatPage } from "../helpers/new-chat-page.js";
 
 test.describe.configure({ timeout: 150_000 });
 
-/** Opens the AI choice and checks that the lane sits under Or use your own AI, after Free Coach. */
 async function openOwnAi(page: Page, lane: string): Promise<void> {
   await coachSetupCard(page).getByRole("button", { name: "Choose AI", exact: true }).click();
   const picker = aiPicker(page);
