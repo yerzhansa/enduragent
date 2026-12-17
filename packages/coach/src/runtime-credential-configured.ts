@@ -30,7 +30,7 @@ function accessFingerprint(llm: Config["llm"]): string {
         llm.model ?? null,
         llm.baseUrl ?? null,
         llm.authProfile ?? null,
-        llm.apiKey,
+        llm.provider === "enduragent-free" ? null : llm.apiKey,
       ]),
     )
     .digest("hex")
