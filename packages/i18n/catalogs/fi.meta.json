@@ -11111,6 +11111,270 @@
     "settings.conversation.history.refusal.row.workoutSending": {
       "sourceHash": "dc058afe1d176cc0b831d8437dce519ed1c744ca6c120c1babe40d7df88e5ae9",
       "translatedBy": "model"
+    },
+    "coach.error.freeCoachCredits": {
+      "sourceHash": "871a5cae9bdd1ec4348e8b97fb6e38378bc7bf6072491f530bab5c3f7e94b941",
+      "translatedBy": "model"
+    },
+    "coach.error.freeCoachNotEnough": {
+      "sourceHash": "6f412788d1fa7a14ce9033bfcd215748955ba7169a1c2e164e9ddb859f9512ca",
+      "translatedBy": "model"
+    },
+    "coach.error.freeCoachOtherDevice": {
+      "sourceHash": "819821309411b5bd1fe2eceef0ff665b03729e03f34344be53718c74f8e40c59",
+      "translatedBy": "model"
+    },
+    "freeCoach.accountTitle": {
+      "sourceHash": "46e1169fa8b1751425541b15a3912b9948a6d1378dc31858b89c9d5de780355f",
+      "translatedBy": "model"
+    },
+    "freeCoach.aiSubtitle": {
+      "sourceHash": "7c4748a20b0a97d6575e83ad6bd1b32b014e2b8d4fbb900e416441d6ffd5420e",
+      "translatedBy": "model"
+    },
+    "freeCoach.aiTooltipBody": {
+      "sourceHash": "49891235c2850d284b067f1885c63eb78cd38b18281d4ea20b145ae3c03c161d",
+      "translatedBy": "model"
+    },
+    "freeCoach.aiTooltipLead": {
+      "sourceHash": "cf3cfb3109e59995ad5664d9d8dae993bcfcd0385f6ea61e495fa12cfb498d45",
+      "translatedBy": "model"
+    },
+    "freeCoach.buyCredits": {
+      "sourceHash": "fd70f8c19e460a12b55bfbeb619c14476c73ee8cfca3d70e3134cba3e86e650f",
+      "translatedBy": "model"
+    },
+    "freeCoach.buyCreditsMessage": {
+      "sourceHash": "3e5aa0d47f1475c10b17015d4364908b01662d7fbb36ae7e3983d4135ed7f4a1",
+      "translatedBy": "model"
+    },
+    "freeCoach.cantBeReached": {
+      "sourceHash": "27f0c874e335c7cf9278383b127590ba524a6715780cdc0b0bcd5eca41f6b68a",
+      "translatedBy": "model"
+    },
+    "freeCoach.chooseAnotherAi": {
+      "sourceHash": "dc74ebdbffa27906c7c1382d491f50be060c5432972e07f65101eeb2df29b8e0",
+      "translatedBy": "model"
+    },
+    "freeCoach.coachRoute": {
+      "sourceHash": "9531c699f2ca293c1924d7e3bff7b5e00ec7f7b7f09f643eb6cf692fce06ae08",
+      "translatedBy": "model"
+    },
+    "freeCoach.continueWithGoogle": {
+      "sourceHash": "745a2a423e4f85175ecb4f4b99d6987ab86dcd49d68d125b5031c34f48dd3718",
+      "translatedBy": "model"
+    },
+    "freeCoach.creditsLeft_one": {
+      "sourceHash": "edd3ccbafb81429765b8679c38a252070eafdd1dcd7a77ffcf4890a9d51e7d64",
+      "translatedBy": "model"
+    },
+    "freeCoach.creditsLeft_other": {
+      "sourceHash": "1dd691cc310fd68b8cc5719796cdb1ad633f66ccdf237e1a5d3672edcca26f7b",
+      "translatedBy": "model"
+    },
+    "freeCoach.creditsNotEnough_one": {
+      "sourceHash": "b577c62b764dcef064f491c4b0e60d3d7ccb4bf27c85c0496545d42185fe80e1",
+      "translatedBy": "model"
+    },
+    "freeCoach.creditsNotEnough_other": {
+      "sourceHash": "0c2577a932d1b5333d09515ac4d9a56c91b5429c22e80cbafa3ab8d3f5c84e05",
+      "translatedBy": "model"
+    },
+    "freeCoach.creditsNotUpdated_one": {
+      "sourceHash": "2ca9be45be6a6e24ef1b8aa901b1b2e8b515aa557e8bb834bafbccf3c84b39e7",
+      "translatedBy": "model"
+    },
+    "freeCoach.creditsNotUpdated_other": {
+      "sourceHash": "8639e1a18d00b9986c6c4b277d04b8cf645c5060a9e0d9be5e2b6f2d39586b1a",
+      "translatedBy": "model"
+    },
+    "freeCoach.deleteAccount": {
+      "sourceHash": "27673cba4a8ce6e8fee44efe4cb63166df73c9dbc037199016d6c59037f9dfe5",
+      "translatedBy": "model"
+    },
+    "freeCoach.deleteBusy": {
+      "sourceHash": "43b5894c3e4e2b24f13c935f4fae0a0a8fbe7d7792750a09b88c2097fd9a32b8",
+      "translatedBy": "model"
+    },
+    "freeCoach.deleteConfirm": {
+      "sourceHash": "a2e20a33570001ae083b4667b54c433a7246897eba226b258a680cf46089c0b0",
+      "translatedBy": "model"
+    },
+    "freeCoach.deleteCopy": {
+      "sourceHash": "a69325a8a30eff3860fe0249d9b9704a3ae017d4dd5dd112d478530054d760af",
+      "translatedBy": "model"
+    },
+    "freeCoach.deleteFailed": {
+      "sourceHash": "5d590aef1bde9fba2aaf556d61a6f7852376a89aac927fc6a2d98ddeb2788aaa",
+      "translatedBy": "model"
+    },
+    "freeCoach.deleteGoogleButton": {
+      "sourceHash": "cce937e891444a7417c696cdd80c0eed11deb383f3c42bdb8b591d5dfcaa398e",
+      "translatedBy": "model"
+    },
+    "freeCoach.deleteGoogleWait": {
+      "sourceHash": "31129cac6fc645623a8b5bddc14d8dc77d28a06b86f3ce7878250dca45fe11aa",
+      "translatedBy": "model"
+    },
+    "freeCoach.deleteTitle": {
+      "sourceHash": "d90bfd1fb1f203eff4b301db7ed0c7d959feae25af6ee7916e309e2ba597860e",
+      "translatedBy": "model"
+    },
+    "freeCoach.dismiss": {
+      "sourceHash": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
+      "translatedBy": "model"
+    },
+    "freeCoach.freeCoachInfo": {
+      "sourceHash": "c6f5aa95efdb44fc49483430d4393669892df8982bdaa01d0b5e3dcf09c0c2b6",
+      "translatedBy": "model"
+    },
+    "freeCoach.freeCoachInfoLabel": {
+      "sourceHash": "cfe1e2e1021708b42671ec7bc0458c3eb465c16b89ab2d2ba7d11e1c3ed58865",
+      "translatedBy": "model"
+    },
+    "freeCoach.freeCoachRowInfo": {
+      "sourceHash": "7a12bc558621e084c392d17ef8bab5fe6d17929830263e694cd95b22300c059e",
+      "translatedBy": "model"
+    },
+    "freeCoach.freeCoachRowInfoLabel": {
+      "sourceHash": "941ab5e831ff1fca09603abae92b063552ecc2c66f8709fa376d9aef313efc33",
+      "translatedBy": "model"
+    },
+    "freeCoach.googleWaitHint": {
+      "sourceHash": "8c30367e1ba39163150cfcb8f3311bd0e533e3f3217e58e225c87b0ccde0ebe1",
+      "translatedBy": "model"
+    },
+    "freeCoach.laneHint_one": {
+      "sourceHash": "fd8e03e90757cb7fc149509f0f08f4a9fc89937fd8fbee27915f76fdd59f6caf",
+      "translatedBy": "model"
+    },
+    "freeCoach.laneHint_other": {
+      "sourceHash": "6f5927310b616f1655cea04aaac376a2b59d2f852723b4a1eb73e79431b2a923",
+      "translatedBy": "model"
+    },
+    "freeCoach.low_one": {
+      "sourceHash": "c698e7d4dbb9b4c1c339e24a03a7178752d50c841336de1f6a6fc79d1c7dd3da",
+      "translatedBy": "model"
+    },
+    "freeCoach.low_other": {
+      "sourceHash": "69917e75e2db086f1e7c21e757dac3418703c82152938243fe9a590f79d252f6",
+      "translatedBy": "model"
+    },
+    "freeCoach.lowInfo": {
+      "sourceHash": "e32f099082383bbbd858a58baa0341e16111f01873f11ba8a70b83f014c59b99",
+      "translatedBy": "model"
+    },
+    "freeCoach.lowInfoLabel": {
+      "sourceHash": "8a8299c427bae3a28a0040c80fb989450fd108b8eccc550b6712e2a9875280a0",
+      "translatedBy": "model"
+    },
+    "freeCoach.name": {
+      "sourceHash": "995c9fe57027161e00e188756203ed9f749c9b83d5eeff6784b2d215198cab24",
+      "translatedBy": "model"
+    },
+    "freeCoach.noCreditsKept": {
+      "sourceHash": "01128406903e4eb3f091b34be2d6a7a0f551e448634fbab2904c1f2964bf3bfa",
+      "translatedBy": "model"
+    },
+    "freeCoach.notEnough": {
+      "sourceHash": "a92fcf1c37280a223435e0ff05f5b58182fdf4018a479565022f2cbb52cee579",
+      "translatedBy": "model"
+    },
+    "freeCoach.notFinishedShort": {
+      "sourceHash": "426cfc538afcf18eb88d3129deb2570f31a038c51a20f0eefc9d20dbc4cb737a",
+      "translatedBy": "model"
+    },
+    "freeCoach.otherDevice": {
+      "sourceHash": "88291e598b13bbf13a746756eac8992e611487675563aec8a9b70e728938444a",
+      "translatedBy": "model"
+    },
+    "freeCoach.otherDeviceInfo": {
+      "sourceHash": "722e442f94481cddfd296ec6851dfdc720dd576ff4d9356164258a5d5b785c09",
+      "translatedBy": "model"
+    },
+    "freeCoach.otherDeviceInfoLabel": {
+      "sourceHash": "9135707f27f059716c3bc895e0d875a56340f71e45bd1317b0810369d05a89ba",
+      "translatedBy": "model"
+    },
+    "freeCoach.otherDeviceRow": {
+      "sourceHash": "a621b2ada8cdbe00f547cfd25820c20184c29e4ff604e4616e53be2eec49b520",
+      "translatedBy": "model"
+    },
+    "freeCoach.out": {
+      "sourceHash": "b07d29c388404333f016c2b942bfac6ea1d135e06e3d771e44b0e2a3daa53c58",
+      "translatedBy": "model"
+    },
+    "freeCoach.ownAi": {
+      "sourceHash": "3d41f45d80fb2bde9bb959c5355b489d438b48cd38e778901507ab7f1bf3696b",
+      "translatedBy": "model"
+    },
+    "freeCoach.pausedInfo": {
+      "sourceHash": "2eeb49660d1e6ac0e494c3a7f3765af3a71732c67c36f29cb6eb65f2722288a3",
+      "translatedBy": "model"
+    },
+    "freeCoach.pausedInfoLabel": {
+      "sourceHash": "7867e790e660e448a143ffc105a6b67b881e301c526a10cde6c7a34eead1f6b9",
+      "translatedBy": "model"
+    },
+    "freeCoach.pausedResult": {
+      "sourceHash": "6bacb90bef7077cfddf1a852484e5d6492e703d1aabf2e379d023988be108889",
+      "translatedBy": "model"
+    },
+    "freeCoach.pausedSubtitle": {
+      "sourceHash": "edaab52699be5af972aeaeda2eaed3737e4bba0938fce09451e945585c3514f1",
+      "translatedBy": "model"
+    },
+    "freeCoach.privacyAccount": {
+      "sourceHash": "f599a05280b4f74a23b1f4b88691b38236538434f98398d4173083d889634543",
+      "translatedBy": "model"
+    },
+    "freeCoach.privacyDeleted": {
+      "sourceHash": "16e7322cab28943f6403c11898cb45f9b35e6133ffc604175c3103acc8c79f04",
+      "translatedBy": "model"
+    },
+    "freeCoach.privacyNeverName": {
+      "sourceHash": "62acbaef8796a2843eec6a4a0bad54c7fc3d93462003436dd87715cf780658f3",
+      "translatedBy": "model"
+    },
+    "freeCoach.privacySent": {
+      "sourceHash": "e2a4e704608f4fd34de5998535cbdd2cc4999f0a272fa8cc1f0c0aee27477233",
+      "translatedBy": "model"
+    },
+    "freeCoach.receiptNotEnough": {
+      "sourceHash": "25018c62ea5ff8820113cfb38fb642af497f0c29c7a2e5b7354beebc820e946e",
+      "translatedBy": "model"
+    },
+    "freeCoach.receiptOtherDevice": {
+      "sourceHash": "3eca7985de4e19482e9d3ceb33171c88d012111a5c01d76131ee5cb9634ecaed",
+      "translatedBy": "model"
+    },
+    "freeCoach.signInAgain": {
+      "sourceHash": "51fbe1dc8a7319b7974fb540f157a3ea3edaa985b8f1d970cec9406a20122dc2",
+      "translatedBy": "model"
+    },
+    "freeCoach.signInFailed": {
+      "sourceHash": "53bce8a0df57588b144ca41226a5fa1eca90e438ed87ced935ed92708a359c7e",
+      "translatedBy": "model"
+    },
+    "freeCoach.signingInGoogle": {
+      "sourceHash": "81856d41bb6ea9882bbfa2a9a4844cff2fcc1bd239301a938865fa33bedd6ebd",
+      "translatedBy": "model"
+    },
+    "freeCoach.signOut": {
+      "sourceHash": "48f0d3d397d49f135f116d947a805b49f084f637154a8e9913e7233a11dc16a0",
+      "translatedBy": "model"
+    },
+    "freeCoach.switchAi": {
+      "sourceHash": "54bdc128f1ecfa3fef2c97aa5800ae79fbe74233068ddc91481d45ce861ab5ac",
+      "translatedBy": "model"
+    },
+    "freeCoach.tooManySignIns": {
+      "sourceHash": "e7920ca47e3741a557ed30679bc76935c26877795c1749b2dd95525b5aeda16e",
+      "translatedBy": "model"
+    },
+    "freeCoach.unavailable": {
+      "sourceHash": "e47660f43877d7d102dc64c8e20296f55614ec1a9465ac5305046c4b617941be",
+      "translatedBy": "model"
     }
   }
 }
