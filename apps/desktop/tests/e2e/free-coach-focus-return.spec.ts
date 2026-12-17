@@ -53,11 +53,22 @@ async function pressWithKeyboard(page: Page, button: Locator): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
+type PressBy = "keyboard" | "mouse";
+
+async function press(page: Page, button: Locator, by: PressBy): Promise<void> {
+  if (by === "keyboard") return pressWithKeyboard(page, button);
+  await recordFocus(page);
+  await button.click();
+}
+
 async function expectFocusBackOnSetupTrigger(page: Page): Promise<void> {
   await expect(freeCoachRow(page)).toHaveCount(0, { timeout: 30_000 });
   await expect
     .poll(() => focused(page), { timeout: 10_000 })
     .toMatch(/^ai-trigger button:[^()]*$/u);
+  // The row re-renders after focus first lands, so check that focus is still there once it settles.
+  await page.waitForTimeout(1_000);
+  expect(await focused(page)).toMatch(/^ai-trigger button:[^()]*$/u);
   expect(await longestOnBody(page)).toBeLessThan(250);
 }
 
@@ -76,40 +87,44 @@ test("focus moves to Cancel sign-in when Continue with Google starts the wait in
   expect(await longestOnBody(page)).toBeLessThan(250);
 });
 
-test("after Sign out in Settings, focus returns to the AI trigger and never rests on the page body", async ({
-  freeCoach,
-  fakes,
-}) => {
-  const { page } = freeCoach;
-  await signInFromCoach(freeCoach, fakes, 30);
-  await openView(page, "Settings");
+for (const by of ["keyboard", "mouse"] as const) {
+  test(`after Sign out in Settings by ${by}, focus returns to the AI trigger and never rests on the page body`, async ({
+    freeCoach,
+    fakes,
+  }) => {
+    const { page } = freeCoach;
+    await signInFromCoach(freeCoach, fakes, 30);
+    await openView(page, "Settings");
 
-  await pressWithKeyboard(
-    page,
-    freeCoachRow(page).getByRole("button", { name: "Sign out", exact: true }),
-  );
+    await press(
+      page,
+      freeCoachRow(page).getByRole("button", { name: "Sign out", exact: true }),
+      by,
+    );
 
-  await expectFocusBackOnSetupTrigger(page);
-});
+    await expectFocusBackOnSetupTrigger(page);
+  });
 
-test("after an erase from the Settings row, focus returns to the AI trigger and never rests on the page body", async ({
-  freeCoach,
-  fakes,
-}) => {
-  const { page } = freeCoach;
-  await signInFromCoach(freeCoach, fakes, 30);
-  fakes.account.mintKey();
-  await openView(page, "Settings");
-  await freeCoachRow(page)
-    .getByRole("button", { name: "Delete Enduragent account", exact: true })
-    .click();
+  test(`after an erase from the Settings row by ${by}, focus returns to the AI trigger and never rests on the page body`, async ({
+    freeCoach,
+    fakes,
+  }) => {
+    const { page } = freeCoach;
+    await signInFromCoach(freeCoach, fakes, 30);
+    fakes.account.mintKey();
+    await openView(page, "Settings");
+    await freeCoachRow(page)
+      .getByRole("button", { name: "Delete Enduragent account", exact: true })
+      .click();
 
-  await pressWithKeyboard(
-    page,
-    settingsSetup(page).getByRole("button", { name: "Delete account", exact: true }),
-  );
-  await expect(settingsSetup(page)).toContainText(COPY.deleteGoogleWait);
-  await freeCoach.answerGoogle();
+    await press(
+      page,
+      settingsSetup(page).getByRole("button", { name: "Delete account", exact: true }),
+      by,
+    );
+    await expect(settingsSetup(page)).toContainText(COPY.deleteGoogleWait);
+    await freeCoach.answerGoogle();
 
-  await expectFocusBackOnSetupTrigger(page);
-});
+    await expectFocusBackOnSetupTrigger(page);
+  });
+}

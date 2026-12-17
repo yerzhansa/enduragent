@@ -60,6 +60,40 @@ describe("putting focus back after the Free Coach row goes", () => {
     stop();
   });
 
+  it("puts focus back on the trigger when the row re-renders it after the first return", () => {
+    trigger.disabled = false;
+    const stop = returnFocusWhenReady(
+      () => document.querySelector("button"),
+      () => heading,
+    );
+    expect(document.activeElement).toBe(trigger);
+
+    trigger.disabled = true;
+    vi.advanceTimersByTime(20);
+    const replaced = document.createElement("button");
+    replaced.type = "button";
+    replaced.textContent = "Change";
+    trigger.replaceWith(replaced);
+    vi.advanceTimersByTime(20);
+    expect(document.activeElement).toBe(replaced);
+    stop();
+  });
+
+  it("keeps the athlete's own focus choice after the return, even if that control goes away", () => {
+    trigger.disabled = false;
+    const stop = returnFocusWhenReady(
+      () => trigger,
+      () => heading,
+    );
+    const other = document.querySelector("input") as HTMLInputElement;
+    other.focus();
+    vi.advanceTimersByTime(20);
+    other.remove();
+    vi.advanceTimersByTime(100);
+    expect(document.activeElement).toBe(document.body);
+    stop();
+  });
+
   it("stops trying after a few seconds and keeps focus on the heading", () => {
     const stop = returnFocusWhenReady(
       () => trigger,
