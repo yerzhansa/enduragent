@@ -363,6 +363,7 @@ export interface FreeCoachAppOptions {
     real: Configure,
   ) => ReturnType<Configure>;
   readonly env?: Readonly<Record<string, string>>;
+  readonly now?: () => number;
 }
 
 export async function openFreeCoachApp(options: FreeCoachAppOptions = {}) {
@@ -418,6 +419,7 @@ export async function openFreeCoachApp(options: FreeCoachAppOptions = {}) {
       createResolver: () => ({
         resolve: async () => ({ kind: "missing", refusal: "missing-cycling-ftp-anchor" }),
       }),
+      ...(options.now === undefined ? {} : { now: options.now }),
     },
   );
   const usage: UsageEvent[] = [];
