@@ -664,6 +664,7 @@ describe.skipIf(
       "freeCoachDelete",
       "freeCoachOffered",
       "freeCoachReadCatalog",
+      "freeCoachReopen",
       "freeCoachSignIn",
       "freeCoachSignOut",
       "getConversationHistory",

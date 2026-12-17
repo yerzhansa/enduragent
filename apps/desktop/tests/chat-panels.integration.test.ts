@@ -82,6 +82,7 @@ const BRIDGE_KEYS = [
   "freeCoachDelete",
   "freeCoachOffered",
   "freeCoachReadCatalog",
+  "freeCoachReopen",
   "freeCoachSignIn",
   "freeCoachSignOut",
   "getConversationHistory",
