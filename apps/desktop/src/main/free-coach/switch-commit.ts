@@ -19,6 +19,7 @@ export interface FreeCoachSwitchCommitDependencies {
 export interface FreeCoachSwitchCommit {
   afterLlmApplied(provider: string): void;
   launchRule(): void;
+  storeKey<Stored>(store: () => Promise<Stored>): Promise<Stored>;
   settled(): Promise<void>;
 }
 
@@ -26,6 +27,7 @@ export function createFreeCoachSwitchCommit(
   dependencies: FreeCoachSwitchCommitDependencies,
 ): FreeCoachSwitchCommit {
   let queue: Promise<void> = Promise.resolve();
+  let keysStored = 0;
 
   const removeSlot = async (): Promise<void> => {
     let stored: readonly CredentialSlotStatus[];
@@ -55,8 +57,11 @@ export function createFreeCoachSwitchCommit(
     await removeSlot();
   };
 
-  const enqueue = (step: () => Promise<void>): void => {
-    queue = queue.then(step);
+  const enqueue = (removal: () => Promise<void>): void => {
+    const keysStoredWhenQueued = keysStored;
+    queue = queue.then(() =>
+      keysStored === keysStoredWhenQueued ? removal() : removeUnselectedSlot(),
+    );
   };
 
   return {
@@ -67,6 +72,13 @@ export function createFreeCoachSwitchCommit(
     },
     launchRule() {
       enqueue(removeUnselectedSlot);
+    },
+    storeKey(store) {
+      const stored = queue.then(store);
+      queue = Promise.allSettled([stored]).then(() => {
+        keysStored += 1;
+      });
+      return stored;
     },
     settled: () => queue,
   };

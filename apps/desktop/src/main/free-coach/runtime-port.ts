@@ -8,6 +8,10 @@ import type { CredentialSlotStatus } from "../credential-vault.js";
 
 export interface FreeCoachRuntimePort {
   applyExplicit(request: ConfigureRuntimeRpcParams): Promise<void>;
+  applyExistingLlmSelection(
+    provider: LlmProvider,
+    request: ConfigureRuntimeRpcParams,
+  ): Promise<boolean>;
   getRuntimeConfig(): Promise<RuntimeConfigSnapshot>;
   chatGptProfilePresent(): Promise<boolean>;
 }
