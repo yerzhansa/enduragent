@@ -1,5 +1,25 @@
 # @enduragent/coach
 
+## 0.6.0
+
+### Minor Changes
+
+- 6ffb71c: User-facing: Calendar now shows the workouts the coach sent to intervals.icu, even with no Plan, and you can ask the coach about one or remove it.
+  User-facing: When a day already has a Plan ride, the workout card lets you add the new workout alongside it or replace it.
+
+  Release 2 of spec 004 (desktop Chat simplification): custom workouts in Calendar and the same-day choice on the workout card, translated into all 17 languages.
+
+### Patch Changes
+
+- 84bb5c7: User-facing: Ride power and heart-rate charts line up again after you change an activity's start time in intervals.icu.
+- Updated dependencies [6ffb71c]
+  - @enduragent/coach-contract@0.7.0
+  - @enduragent/i18n@0.5.8
+  - @enduragent/coach-cli@0.1.17
+  - @enduragent/core@0.4.4
+  - @enduragent/engine@0.4.4
+  - @enduragent/sport-cycling@0.1.13
+
 ## 0.5.2
 
 ### Patch Changes

@@ -1963,6 +1963,34 @@
         "todayMain": "I dag · {{main}}",
         "undo": "Angre",
         "was": "Var {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "Spør treneren",
+        "askDraft": "Om den egne økten min «{{name}}» den {{date}}:",
+        "cancel": "Avbryt",
+        "changedLead": "Endret i intervals.icu.",
+        "changedNow": "Den varer nå {{duration}}.",
+        "customBadge": "Egen",
+        "keep": "Behold {{duration}}",
+        "keepFailed": "Kunne ikke beholde denne versjonen, så ingenting ble endret.",
+        "keeping": "Beholder…",
+        "kept": "Versjonen din på {{duration}} fra intervals.icu ble beholdt.",
+        "kind": "Egen økt",
+        "loadFailed": "Egne økter fra intervals.icu kunne ikke lastes inn.",
+        "madeInCoach": "Laget av treneren",
+        "notOnIntervals": "Ikke på intervals.icu",
+        "remove": "Fjern…",
+        "removeConfirm": "Fjern",
+        "removeFailed": "Kunne ikke fjerne den fra intervals.icu. Prøv igjen.",
+        "removeQuestion": "Fjerne denne økten fra intervals.icu? Planen din påvirkes ikke.",
+        "removing": "Fjerner…",
+        "replacedBy": "Erstattet av {{name}}",
+        "restore": "Gjenopprett {{duration}}",
+        "restored": "Gjenopprettet til {{duration}} på intervals.icu.",
+        "restoreFailed": "Fikk ikke kontakt med intervals.icu, så ingenting ble endret.",
+        "restoring": "Gjenoppretter…",
+        "showWeekOf": "Vis uken med {{date}}",
+        "weekTotal": "Egen {{duration}}"
       }
     },
     "view": {
@@ -3401,7 +3429,20 @@
       "workoutsTitle": "{{number}} økter, {{dates}}",
       "zone": "Sone {{zone}}",
       "zoneRamp": "Sone {{from}} → {{to}}",
-      "zoneRange": "Sone {{low}}–{{high}}"
+      "zoneRange": "Sone {{low}}–{{high}}",
+      "openCalendar": "Åpne kalenderen",
+      "sameDay": {
+        "addAlongside": "Legg til i tillegg",
+        "addAlongsideHelp": "Begge turene blir værende i kalenderen din.",
+        "notConnectedStays": "intervals.icu er ikke tilkoblet, så {{name}} blir værende i planen din.",
+        "planHas": "Planen din har {{rides}} den dagen.",
+        "refusedStays": "intervals.icu avviste denne dagen, så {{name}} blir værende i planen din.",
+        "replaceAndSend": "Erstatt og send",
+        "replacePlanRide": "Erstatt {{name}}",
+        "replacePlanRideHelp": "Turen i planen merkes som Erstattet, ikke slettet.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "Fikk ikke kontakt med intervals.icu, så {{name}} blir værende i planen din."
+      }
     },
     "wrongVersion": "Chatten kunne ikke starte. Avslutt {{product}} og åpne det igjen."
   },

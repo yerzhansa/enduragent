@@ -1,4 +1,4 @@
-import type { PlanCalendarRpcResult } from "@enduragent/coach-contract";
+import type { CustomWorkout, PlanCalendarRpcResult } from "@enduragent/coach-contract";
 import { describe, expect, it } from "vitest";
 import {
   createCalendarController,
@@ -22,6 +22,7 @@ function harness() {
       requests.push(range);
       return new Promise((resolve, reject) => replies.push({ resolve, reject }));
     },
+    readCustom: async () => ({ status: "read", workouts: [] }),
     firstDayOfWeek: () => 1,
     localTodayDateKey: () => TODAY,
     publish: (state) => states.push(state),
@@ -151,5 +152,57 @@ describe("the calendar controller", () => {
     test.replies[2]?.resolve(calendarRead(TODAY, null));
     await later;
     expect(test.last()).toMatchObject({ refresh: "idle", read: { calendarConnected: true } });
+  });
+});
+
+describe("a slow open reply", () => {
+  const tempo = (changed: boolean) =>
+    ({
+      eventId: 7,
+      sport: "cycling",
+      facts: { date: "1998-01-14", name: "Tempo", durationSeconds: 60 },
+      changed: changed ? { yours: { name: "Tempo" } } : null,
+      replaces: null,
+    }) as unknown as CustomWorkout;
+  const changedNote = (state: CalendarViewState | undefined) =>
+    state?.kind === "ready" && state.custom?.kind === "read"
+      ? state.custom.workouts[0]?.changed
+      : "no list";
+
+  it("never brings back an older version after a newer read", async () => {
+    let custom = [tempo(true)];
+    let last: CalendarViewState | undefined;
+    const controller = createCalendarController({
+      read: async () => calendarRead(TODAY, null),
+      readCustom: async () => ({ status: "read", workouts: custom }),
+      firstDayOfWeek: () => 1,
+      localTodayDateKey: () => TODAY,
+      publish: (state) => (last = state),
+    });
+    await controller.open();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const seen = controller.customSeq();
+    custom = [tempo(false)];
+    await controller.refresh();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(changedNote(last)).toBeNull();
+
+    controller.opened(tempo(true), seen);
+    expect(changedNote(last)).toBeNull();
+  });
+
+  it("updates the workout when no newer read came", async () => {
+    let last: CalendarViewState | undefined;
+    const controller = createCalendarController({
+      read: async () => calendarRead(TODAY, null),
+      readCustom: async () => ({ status: "read", workouts: [tempo(false)] }),
+      firstDayOfWeek: () => 1,
+      localTodayDateKey: () => TODAY,
+      publish: (state) => (last = state),
+    });
+    await controller.open();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.opened(tempo(true), controller.customSeq());
+    expect(changedNote(last)).toEqual({ yours: { name: "Tempo" } });
   });
 });

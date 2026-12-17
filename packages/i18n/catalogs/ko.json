@@ -1911,6 +1911,34 @@
         "todayMain": "오늘 · {{main}}",
         "undo": "실행 취소",
         "was": "원래 {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "코치에게 묻기",
+        "askDraft": "{{date}} 맞춤 워크아웃 “{{name}}”에 대해:",
+        "cancel": "취소",
+        "changedLead": "intervals.icu에서 변경되었습니다.",
+        "changedNow": "지금은 {{duration}}입니다.",
+        "customBadge": "맞춤",
+        "keep": "{{duration}} 유지",
+        "keepFailed": "이 버전을 유지하지 못해 아무것도 바뀌지 않았습니다.",
+        "keeping": "유지하는 중…",
+        "kept": "intervals.icu의 {{duration}} 버전을 유지했습니다.",
+        "kind": "맞춤 워크아웃",
+        "loadFailed": "intervals.icu에서 맞춤 워크아웃을 불러오지 못했습니다.",
+        "madeInCoach": "코치가 만듦",
+        "notOnIntervals": "intervals.icu에 없음",
+        "remove": "삭제…",
+        "removeConfirm": "삭제",
+        "removeFailed": "intervals.icu에서 삭제하지 못했습니다. 다시 시도하세요.",
+        "removeQuestion": "이 워크아웃을 intervals.icu에서 삭제할까요? 계획은 바뀌지 않습니다.",
+        "removing": "삭제하는 중…",
+        "replacedBy": "{{name}}(으)로 교체됨",
+        "restore": "{{duration}} 복원",
+        "restored": "intervals.icu에서 {{duration}}(으)로 복원했습니다.",
+        "restoreFailed": "intervals.icu에 연결할 수 없어 아무것도 바뀌지 않았습니다.",
+        "restoring": "복원하는 중…",
+        "showWeekOf": "{{date}}이(가) 있는 주 보기",
+        "weekTotal": "맞춤 {{duration}}"
       }
     },
     "view": {
@@ -3307,7 +3335,20 @@
       "workoutsTitle": "워크아웃 {{number}}개, {{dates}}",
       "zone": "존 {{zone}}",
       "zoneRamp": "존 {{from}} → {{to}}",
-      "zoneRange": "존 {{low}}–{{high}}"
+      "zoneRange": "존 {{low}}–{{high}}",
+      "openCalendar": "캘린더 열기",
+      "sameDay": {
+        "addAlongside": "함께 추가",
+        "addAlongsideHelp": "두 라이딩 모두 캘린더에 남습니다.",
+        "notConnectedStays": "intervals.icu가 연결되지 않아 {{name}}은(는) 계획에 남습니다.",
+        "planHas": "그날 계획에 {{rides}}이(가) 있습니다.",
+        "refusedStays": "intervals.icu가 이 날짜를 거부해 {{name}}은(는) 계획에 남습니다.",
+        "replaceAndSend": "교체하고 보내기",
+        "replacePlanRide": "{{name}} 교체",
+        "replacePlanRideHelp": "계획의 라이딩은 삭제되지 않고 교체됨으로 표시됩니다.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "intervals.icu에 연결할 수 없어 {{name}}은(는) 계획에 남습니다."
+      }
     },
     "wrongVersion": "채팅을 시작할 수 없습니다. {{product}}을(를) 종료한 뒤 다시 여세요."
   },
