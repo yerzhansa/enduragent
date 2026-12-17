@@ -19,7 +19,7 @@ test.describe.configure({ timeout: 150_000 });
 
 async function openApiKeyFromSwitchAi(page: Page) {
   await openView(page, "Settings");
-  await freeCoachRow(page).getByRole("button", { name: "Change what powers your coach" }).click();
+  await freeCoachRow(page).locator('[data-setup-trigger="ai"]').click();
   await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
   const panel = settingsSetup(page).locator('[data-setup-panel="api-key"]');
   await expect(panel).toBeVisible();
@@ -78,7 +78,7 @@ test("a switch whose sign-in is not finished, or that is canceled, keeps Free Co
   await signInFromCoach(freeCoach, fakes, 30);
 
   await openView(page, "Settings");
-  await freeCoachRow(page).getByRole("button", { name: "Change what powers your coach" }).click();
+  await freeCoachRow(page).locator('[data-setup-trigger="ai"]').click();
   await page.locator('[data-setup-menu="ai"] [data-lane="openrouter"]').click();
   const openRouterPanel = settingsSetup(page).locator('[data-setup-panel="openrouter"]');
   await openRouterPanel

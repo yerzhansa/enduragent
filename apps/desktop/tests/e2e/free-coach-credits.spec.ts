@@ -26,9 +26,7 @@ test("credits of 42, then 8, then 0 show in Settings and Chat, and each balance 
   for (const name of ["Buy credits", "Sign out", "Delete Enduragent account"]) {
     await expect(row.getByRole("button", { name, exact: true })).toBeVisible();
   }
-  await expect(row.getByRole("button", { name: "Change what powers your coach" })).toHaveText(
-    "Switch AI",
-  );
+  await expect(row.locator('[data-setup-trigger="ai"]')).toHaveText("Switch AI");
   await openView(page, "Coach");
   await askCoach(page, "How long should Saturday's ride be?");
   await expect(freeCoachNotices(page)).toHaveCount(0);
