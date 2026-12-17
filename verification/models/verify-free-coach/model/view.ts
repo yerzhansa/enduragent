@@ -87,8 +87,13 @@ export const step = (action: string, from: Vars, to: Vars): string | null => {
       if (to.fc === "OtherDevice") return "401 on a balance read";
       return to.fc === "Low" ? "balance read: low" : "balance read: no credits";
     case "TurnRefused":
-      return late(from) ? "late refused turn" : `${refusal(to)} on a turn`;
+      if (late(from))
+        return to.fc === "OtherDevice" && from.fc !== "OtherDevice"
+          ? "401 on a late turn"
+          : "late refused turn";
+      return `${refusal(to)} on a turn`;
     case "KeyReadAnswers":
+      if (from.fc === "Connected" && to.fc === "Low") return keyRead(from, "in the low band");
       return keyRead(from, readResult(to));
     case "KeyReadTimesOut":
       return keyRead(from, "timed out");
