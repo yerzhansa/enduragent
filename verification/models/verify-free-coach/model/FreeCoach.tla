@@ -49,7 +49,9 @@ AllRules == {
   "sign-in-times-out", "erase-times-out", "key-read-times-out",
   "a-thin-rotation-runs-out", "delete-waits-for-the-sign-in",
   "a-balance-read-keeps-out-of-credits", "no-credits-keeps-the-selected-lane",
-  "a-thin-rotation-keeps-the-selected-lane" }
+  "a-thin-rotation-keeps-the-selected-lane", "a-kept-lane-fires-nothing",
+  "erase-keeps-another-lane", "other-device-waits-for-the-athlete",
+  "drop-an-old-key-answer" }
 
 ASSUME Without \subseteq AllRules
 ASSUME Msgs \in Nat
@@ -259,7 +261,8 @@ Granted ==
    Desktop stores no key, that lane stays selected, and the sign-in goes back to
    Before with no event (CL-009, CL-010). *)
 KeepsTheSelectedLane ==
-  fc' = back.state /\ back' = Home /\ UNCHANGED <<key, ai, chat, marks, fired, offer>>
+  /\ fc' = back.state /\ back' = Home /\ UNCHANGED <<key, ai, chat, offer>>
+  /\ IF On("a-kept-lane-fires-nothing") THEN NoFire ELSE Fire("exhausted", marks, fired)
 
 (* The Credits service contract answers noCredits when no whole credit is left.
    The model also lets it answer rotated then, which is more than it does.
@@ -326,7 +329,7 @@ Erased ==
   /\ account' = [grant |-> "erased", band |-> "empty"]
   /\ key' = IF On("erase-removes-the-key") \/ key = "none" THEN "none" ELSE "stale"
   /\ fc' = "SignedOut" /\ back' = Home
-  /\ ai' = IF ai = "free" THEN "none" ELSE ai
+  /\ ai' = IF ai = "free" \/ ~On("erase-keeps-another-lane") THEN "none" ELSE ai
   /\ marks' = IF On("erase-keeps-the-markers") THEN marks ELSE {}
   /\ chat' = Aborted
   /\ call' = "none" /\ cause' = NoCause
@@ -451,10 +454,15 @@ ModelFailure(code) ==
   /\ call' = IF On("catalog-read-carries-no-chat") THEN "catalog" ELSE "chat"
   /\ cause' = [code |-> code, read |-> "none"]
 
+(* A 401 also moves Free Coach to "Signed in on another device" when it comes
+   back after Free Coach left Connected or Low, as long as Free Coach holds a key
+   and no flow runs. *)
 TurnRefused ==
   /\ chat.sending = 1
   /\ \E code \in TurnCodes \ {"ok"} :
-       IF fc \notin Working \/ ai # "free" THEN LateRefusal
+       IF code = "401" /\ fc \in Steady \ Working /\ ai = "free" /\ HasKey
+       THEN /\ UNCHANGED <<back, key, ai, account, signIns>> /\ ToOtherDevice(code)
+       ELSE IF fc \notin Working \/ ai # "free" THEN LateRefusal
        ELSE /\ UNCHANGED <<back, key, ai, account, signIns>>
             /\ IF code = "401" THEN ToOtherDevice(code)
                ELSE IF code \in {"403-limit", "403-other"} /\ ~On("a-403-is-not-a-401")
@@ -481,7 +489,10 @@ KeyRead(r) ==
           THEN fc' = "OutOfCredits" /\ Fire("exhausted", marks, fired) /\ UNCHANGED chat
           ELSE IF r = "refused" /\ ~On("a-refused-read-fails-the-reply")
           THEN fc' = "OtherDevice" /\ NoFire /\ UNCHANGED chat
-          \* "Free Coach is unavailable right now": a failed reply
+          \* "Free Coach is unavailable right now": a failed reply. A read in the
+          \* low band also shows the low-credits notice (FR-042).
+          ELSE IF r = "more" /\ fc = "Connected" /\ account.band = "low"
+          THEN fc' = "Low" /\ Fire("low", marks, fired) /\ chat' = [chat EXCEPT !.held = TRUE]
           ELSE fc' = fc /\ NoFire /\ chat' = [chat EXCEPT !.held = TRUE]
 
 KeyReadAnswers == \E r \in ReadResults : KeyRead(r)
@@ -506,6 +517,31 @@ BalanceRead ==
              /\ IF b = "empty" THEN Fire("exhausted", marks, fired)
                 ELSE IF to = "Low" THEN Fire("low", marks, fired)
                 ELSE NoFire
+
+(* A balance read, key read or reply that started before the key moved lands after
+   the 401 and shows credits. Desktop stays on "Signed in on another device" until
+   the athlete signs in, signs out, switches or deletes (CL-019). *)
+LateAnswer ==
+  /\ fc = "OtherDevice" /\ ai = "free" /\ HasKey /\ account.grant = "active"
+  /\ call' = "none" /\ cause' = NoCause
+  /\ UNCHANGED <<back, key, ai, account, signIns, chat, offer>>
+  /\ IF On("other-device-waits-for-the-athlete")
+     THEN UNCHANGED <<fc, marks, fired>>
+     ELSE LET to == CASE account.band = "plenty" -> "Connected"
+                      [] account.band = "empty" -> "OutOfCredits"
+                      [] OTHER -> "Low"
+          IN fc' = to /\ FireFor(to, marks, fired)
+
+(* A balance read, key read or turn that used an earlier key answers 401 after this
+   computer stored a new key. Desktop drops an answer for a key it no longer stores.
+   The model lets it land whenever Free Coach holds the current key, which is more
+   than can happen. *)
+OldKeyAnswerLands ==
+  /\ fc \in Steady /\ ai = "free" /\ key = "current"
+  /\ UNCHANGED <<back, key, ai, account, signIns, offer>>
+  /\ IF On("drop-an-old-key-answer")
+     THEN call' = "none" /\ cause' = Quiet /\ UNCHANGED <<fc, chat, marks, fired>>
+     ELSE ToOtherDevice("401")
 
 (* ---- the four existing lanes ---- *)
 
@@ -532,7 +568,8 @@ Next ==
   \/ Erased \/ EraseFails \/ EraseAnswerLost \/ EraseKeyRefused
   \/ EraseSignInDone \/ EraseSignInStops
   \/ SecondComputerTakesTheKey \/ SecondComputerSpends \/ SecondComputerDeletes
-  \/ SendTurn \/ ReplyArrives \/ TurnRefused \/ KeyReadAnswers \/ BalanceRead
+  \/ SendTurn \/ ReplyArrives \/ TurnRefused \/ KeyReadAnswers \/ BalanceRead \/ LateAnswer
+  \/ OldKeyAnswerLands
   \/ OwnAiReplies \/ OwnAiOffersTheFreeModel
 
 (* Fair: what Desktop does by itself, its own timeouts, and a Free Coach or
@@ -623,15 +660,31 @@ OutOfCreditsStaysOut == [][fc = "OutOfCredits" => fc' \notin Working]_vars
 
 (* D-018, CL-009 and CL-010: a noCredits answer, or a rotated answer at or below
    the FR-048 line while another lane is selected, stores no key. Another lane that
-   is selected stays selected, and the sign-in goes back to Before; otherwise
-   noCredits makes Free Coach the AI, out of credits. *)
+   is selected stays selected, the sign-in goes back to Before, and no event fires;
+   otherwise noCredits makes Free Coach the AI, out of credits. *)
 SignInKeepsTheSelectedLane ==
   [][fc = "SigningIn"
      /\ \/ cause'.code = "noCredits"
         \/ cause'.code = "rotated" /\ ai = "other" /\ account.band \in {"thin", "empty"}
      => /\ key' = "none"
-        /\ IF ai = "other" THEN fc' = back.state /\ ai' = "other"
+        /\ IF ai = "other" THEN fc' = back.state /\ ai' = "other" /\ UNCHANGED <<marks, fired>>
            ELSE fc' = "OutOfCredits" /\ ai' = "free"]_vars
+
+(* CL-014: after erased, another lane that is selected stays selected; only a
+   selected Free Coach is cleared. *)
+ErasedKeepsAnotherLane ==
+  [][fc' = "SignedOut" /\ fc \in Deleting
+       => ai' = IF ai = "free" THEN "none" ELSE ai]_vars
+
+(* "Signed in on another device" never shows while this computer stores the account's
+   current key: an answer for an earlier key is dropped. *)
+OtherDeviceHasNoWorkingKey == fc = "OtherDevice" => key # "current"
+
+(* CL-019: "Signed in on another device" ends only by a sign-in, sign out, a switch
+   or a delete. *)
+OtherDeviceWaitsForTheAthlete ==
+  [][fc = "OtherDevice"
+       => fc' \in {"OtherDevice", "SigningIn", "Switching", "SignedOut", "EraseWithKey", "GoogleForErase"}]_vars
 
 (* ---- what must happen in the end ---- *)
 
