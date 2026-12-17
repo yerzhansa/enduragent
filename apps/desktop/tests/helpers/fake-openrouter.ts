@@ -108,6 +108,35 @@ function reply(model: string, text: string, costUsd: number, stream: boolean): s
   ].join("");
 }
 
+function anthropicReply(model: string, text: string, stream: boolean): string {
+  const usage = { input_tokens: 10, output_tokens: 1 };
+  const message = { id: "msg_synthetic", type: "message", role: "assistant", model };
+  if (!stream) {
+    return JSON.stringify({
+      ...message,
+      content: [{ type: "text", text }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage,
+    });
+  }
+  const event = (type: string, data: object): string =>
+    `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  return [
+    event("message_start", {
+      message: { ...message, content: [], stop_reason: null, stop_sequence: null, usage },
+    }),
+    event("content_block_start", { index: 0, content_block: { type: "text", text: "" } }),
+    event("content_block_delta", { index: 0, delta: { type: "text_delta", text } }),
+    event("content_block_stop", { index: 0 }),
+    event("message_delta", {
+      delta: { stop_reason: "end_turn", stop_sequence: null },
+      usage: { output_tokens: 1 },
+    }),
+    event("message_stop", {}),
+  ].join("");
+}
+
 function requestCostUsd(raw: string, body: Record<string, unknown>): number {
   const promptTokens = Math.ceil(raw.length / 4);
   const output = typeof body.max_tokens === "number" ? body.max_tokens : MODEL_MAX_COMPLETION;
@@ -144,7 +173,12 @@ export async function startFakeOpenRouter(account: FakeFreeCoachAccount): Promis
       response.writeHead(200, {
         "content-type": stream ? "text/event-stream" : "application/json",
       });
-      response.end(reply(model, turn || stream ? OWN_AI_REPLY : "null", 0, stream));
+      const text = turn || stream ? OWN_AI_REPLY : "null";
+      response.end(
+        request.url?.endsWith("/messages") === true
+          ? anthropicReply(model, text, stream)
+          : reply(model, text, 0, stream),
+      );
       return;
     }
     if (!account.live(key)) {
@@ -207,7 +241,7 @@ export async function startFakeOpenRouter(account: FakeFreeCoachAccount): Promis
       const path = request.url ?? "/";
       const method = request.method ?? "GET";
       requests.push({ method, path, authorization: request.headers.authorization, body: raw });
-      if (method === "POST" && path.endsWith("/chat/completions")) {
+      if (method === "POST" && (path.endsWith("/chat/completions") || path.endsWith("/messages"))) {
         return answerChat(request, raw, response, path.startsWith("/api/v1/"));
       }
       if (method === "GET" && path === "/api/v1/key") return answerKey(request, response);

@@ -30,11 +30,8 @@ export const COPY = {
   privacyDeleted: "Your Enduragent account was deleted.",
 } as const;
 
-export const API_KEY_LANE = {
-  provider: "DeepSeek",
-  slot: "deepseek",
-  key: `sk-${"0".repeat(32)}`,
-} as const;
+/** Anthropic reads ANTHROPIC_BASE_URL, so this lane's replies come from the fake's own-AI path. */
+export const API_KEY_LANE = { slot: "anthropic", key: `sk-ant-api03-${"0".repeat(80)}` } as const;
 
 /** The keys the usage Worker adds to every event before it forwards it. */
 const WORKER_KEYS = new Set(["surface", "app_version", "os", "country"]);
@@ -55,8 +52,9 @@ export function privacyAccount(page: Page): Locator {
   return page.locator("[data-free-coach-account]");
 }
 
+/** The newest AI picker in the conversation: the reply's own picker when a message waits. */
 export function aiPicker(page: Page): Locator {
-  return coachSetupCard(page).locator('[data-setup-panel="ai-picker"]');
+  return coachLog(page).locator('[data-setup-panel="ai-picker"]').last();
 }
 
 export function coachLog(page: Page): Locator {
@@ -117,21 +115,19 @@ export async function askCoach(page: Page, text: string, reply = FREE_COACH_REPL
   });
 }
 
-/** Saves an API key lane in an open API key panel. */
-export async function saveApiKey(page: Page, panel: Locator, placement: string): Promise<void> {
-  await panel.locator(`#onboarding-llm-provider-${placement}`).click();
-  await page.getByRole("option", { name: API_KEY_LANE.provider, exact: true }).click();
+/** Saves the Anthropic API key (the panel's first provider) in an open API key panel. */
+export async function saveApiKey(panel: Locator): Promise<void> {
   await panel.locator(`input[data-slot="${API_KEY_LANE.slot}"]`).fill(API_KEY_LANE.key);
   await panel.getByRole("button", { name: "Save API key", exact: true }).click();
 }
 
 /** From an open Coach AI picker, connects the API key lane under Or use your own AI. */
 export async function connectApiKeyFromPicker(page: Page): Promise<void> {
-  const card = coachSetupCard(page);
   await aiPicker(page).getByRole("button", { name: "Use an API key instead", exact: true }).click();
-  const panel = card.locator('[data-setup-panel="api-key"]');
+  const panel = coachLog(page).locator('[data-setup-panel="api-key"]').last();
   await expect(panel).toBeVisible();
-  await saveApiKey(page, panel, "coach");
+  await saveApiKey(panel);
+  await expect(panel).toHaveCount(0, { timeout: 30_000 });
 }
 
 /** From Settings, connects the API key lane through the AI menu. */
@@ -142,7 +138,7 @@ export async function connectApiKeyInSettings(page: Page): Promise<void> {
   await page.locator('[data-setup-menu="ai"] [data-lane="api-key"]').click();
   const panel = setup.locator('[data-setup-panel="api-key"]');
   await expect(panel).toBeVisible();
-  await saveApiKey(page, panel, "settings");
+  await saveApiKey(panel);
   await expect(panel).toHaveCount(0, { timeout: 30_000 });
 }
 
