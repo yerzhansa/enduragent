@@ -113,22 +113,42 @@ describe("keyboard focus: a custom workout sheet still working when the Calendar
     await settled();
   };
 
+  const working =
+    (action: "keep" | "restore") =>
+    (workout: CustomWorkout): CustomSheetState => ({
+      kind: "open",
+      eventId: workout.eventId,
+      gone: false,
+      changed: { kind: "working", action, workout },
+      remove: { kind: "none" },
+    });
+
   it("does not put focus on the changed choice while Keep runs", async () => {
-    await reopen(
-      (workout) => ({
-        kind: "open",
-        eventId: workout.eventId,
-        gone: false,
-        changed: { kind: "working", action: "keep", workout },
-        remove: { kind: "none" },
-      }),
-      null,
-    );
+    const moves: Element[] = [];
+    const record = (event: FocusEvent) => {
+      if (event.target instanceof Element) moves.push(event.target);
+    };
+    document.addEventListener("focusin", record);
+    await reopen(working("keep"), null);
+    document.removeEventListener("focusin", record);
     const lead = document.querySelector("[data-custom-changed] p");
     expect(lead).not.toBeNull();
+    expect(moves).not.toContain(lead);
     expect(lead).not.toHaveFocus();
     expect(sheetHeading()).toHaveFocus();
   });
+
+  it.each(["keep", "restore"] as const)(
+    "leaves focus on the Calendar heading when Open Calendar marked another tile while %s runs",
+    async (action) => {
+      await reopen(working(action), { name: "Far tempo", dateKey: 19980211 });
+      expect(screen.getByRole("dialog", { name: NAME })).toBeInTheDocument();
+      const lead = document.querySelector("[data-custom-changed] p");
+      expect(lead).not.toBeNull();
+      expect(lead).not.toHaveFocus();
+      expect(heading()).toHaveFocus();
+    },
+  );
 
   it("leaves focus on the Calendar heading when Open Calendar marked another tile", async () => {
     await reopen(
