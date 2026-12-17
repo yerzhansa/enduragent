@@ -11,7 +11,7 @@ import { PausedNote } from "./ChangeNote";
 import { usePlanChangeCommands, type Outcome, type PlanChangeCommands } from "./commands";
 import { DecidedChange, SentAnnouncement } from "./decided";
 import { ChangeFacts, Difference } from "./Difference";
-import { focusTextBox, useArrivalFocus } from "./focus";
+import { focusTextBox, useArrivalFocus, useHoldOnClose } from "./focus";
 import { OneWorkoutCard } from "./OneWorkoutCard";
 import {
   keptDay,
@@ -67,13 +67,13 @@ function WaitingChange(props: {
   const { change, plan, commands } = props;
   const heading = useRef<HTMLHeadingElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  useHoldOnClose(card);
   useArrivalFocus(change.changeId, heading);
   const [evidence, setEvidence] = useState(false);
   const paused = plan.changesPaused !== null;
   const pauseId = useId();
   const describedBy = paused ? pauseId : undefined;
-  const closed = (outcome: Outcome) =>
-    outcome === "done" && focusTextBox({ pressedIn: card.current });
+  const closed = (outcome: Outcome) => outcome === "done" && focusTextBox(card.current);
   const marked = markedRows(change);
   const undoing = change.intent.kind === "inverse";
   const off = commands.busy;

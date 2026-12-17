@@ -73,13 +73,13 @@ test("keyboard focus: Enter on Approve gives focus back to the text box when the
   const { app, approve, release } = await approveHeld(playwright, testInfo);
   try {
     const page = app.page;
+    const stop = await watchFocusNeverLost(page);
     await page.keyboard.press("Enter");
     await expect(approve).toHaveAttribute("aria-disabled", "true");
     await expect(approve).toBeFocused();
     release();
     await expect(newChatPage(page).log).toContainText(APPLIED);
     await expect(newChatPage(page).box).toBeFocused();
-    const stop = await watchFocusNeverLost(page);
     await page.waitForTimeout(300);
     await expect(newChatPage(page).box, "the text box keeps focus").toBeFocused();
     expect(await stop(), "focus never drops to <body>").toEqual([]);

@@ -1,6 +1,6 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useLayoutEffect, type RefObject } from "react";
 import { useEnduragentStore } from "../../../state/store";
-import { moveFocus, type FocusFrom } from "../../focus-landing";
+import { holdFocus, moveFocus } from "../../focus-landing";
 
 const TEXT_BOX_ID = "message";
 
@@ -33,6 +33,15 @@ export function useArrivalFocus(changeId: string, heading: RefObject<HTMLElement
   }, [changeId, heading]);
 }
 
-export function focusTextBox(from: FocusFrom): void {
-  moveFocus(document.getElementById(TEXT_BOX_ID), from);
+export function useHoldOnClose(card: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const node = card.current;
+    return () => {
+      if (node?.contains(document.activeElement) === true) holdFocus(node);
+    };
+  }, [card]);
+}
+
+export function focusTextBox(card: HTMLElement | null): void {
+  moveFocus(document.getElementById(TEXT_BOX_ID), { pressedIn: card, landing: true });
 }

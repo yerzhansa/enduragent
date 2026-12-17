@@ -7,7 +7,7 @@ import { CardLine, CardShell } from "../cards/CardShell";
 import { useCardText } from "../cards/text";
 import { PausedNote } from "./ChangeNote";
 import type { Outcome, PlanChangeCommands } from "./commands";
-import { focusTextBox, useArrivalFocus } from "./focus";
+import { focusTextBox, useArrivalFocus, useHoldOnClose } from "./focus";
 import { oneWorkoutChange, REFUSED_LINES, type OneWorkoutChange } from "./text";
 
 function useGoesToIntervals(plan: ChatPlan, date: string): boolean {
@@ -33,6 +33,7 @@ export function OneWorkoutCard(props: {
   const { change, plan, commands } = props;
   const heading = useRef<HTMLHeadingElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  useHoldOnClose(card);
   useArrivalFocus(change.changeId, heading);
   const pauseId = useId();
   const one = oneWorkoutChange(change);
@@ -42,8 +43,7 @@ export function OneWorkoutCard(props: {
     return mark !== undefined && mark !== "busy";
   });
   if (one === null) return null;
-  const closed = (outcome: Outcome) =>
-    outcome === "done" && focusTextBox({ pressedIn: card.current });
+  const closed = (outcome: Outcome) => outcome === "done" && focusTextBox(card.current);
   const paused = plan.changesPaused !== null;
   const error =
     commands.outcome === "failed"

@@ -607,7 +607,11 @@ describe("a late focus move after a Plan Change card closes", () => {
         });
       };
       await act(() => chat.show(chatState({ plan: withChange(change) } as Partial<ChatState>)));
-      render(<PlanChangeCard changeId={CHANGE_ID} />);
+      render(
+        <div role="log" tabIndex={0}>
+          <PlanChangeCard changeId={CHANGE_ID} />
+        </div>,
+      );
       const pressed = screen.getByRole("button", { name });
       pressed.focus();
       await user.keyboard("{Enter}");
@@ -628,6 +632,36 @@ describe("a late focus move after a Plan Change card closes", () => {
     ["the control that started this, still pressed", "moves"],
     ...LOST,
   ];
+
+  it.each([
+    { change: ONE_WORKOUT, name: "Approve" },
+    { change: ONE_WORKOUT, name: "Not now" },
+    { change: TWO_WORKOUTS, name: "Apply to Plan" },
+    { change: TWO_WORKOUTS, name: "Cancel" },
+  ])(
+    "the card closing before $name is answered holds focus on the log, then the text box takes it",
+    async ({ change, name }) => {
+      const run = await pressing(change, name)(userEvent.setup());
+      const log = screen.getByRole("log");
+      const moves: Element[] = [];
+      const record = (event: FocusEvent) => {
+        if (event.target instanceof Element) moves.push(event.target);
+      };
+      document.addEventListener("focusin", record);
+      await act(() =>
+        chat.show(
+          chatState({ plan: { ...withChange(change), pending: [] } } as Partial<ChatState>),
+        ),
+      );
+      const held = document.activeElement;
+      await run.release();
+      document.removeEventListener("focusin", record);
+      expect(held).toBe(log);
+      expect(document.activeElement).toBe(run.target());
+      expect(moves).toEqual([log, run.target()]);
+      expect(log.hasAttribute("data-focus-hold")).toBe(false);
+    },
+  );
 
   tableOf([
     { name: "one-workout card, Approve", start: pressing(ONE_WORKOUT, "Approve"), rows },

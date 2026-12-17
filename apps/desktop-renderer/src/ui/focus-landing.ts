@@ -84,3 +84,13 @@ export function moveFocus(
 ): void {
   if (target !== null && mayTakeFocus(from)) landFocus(target, options);
 }
+
+const HOLD = "data-focus-hold";
+
+export function holdFocus(leaving: HTMLElement): void {
+  const log = leaving.closest<HTMLElement>('[role="log"]');
+  if (log === null) return;
+  log.setAttribute(HOLD, "");
+  log.addEventListener("blur", () => log.removeAttribute(HOLD), { once: true });
+  moveFocus(log, { leaving }, { preventScroll: true });
+}
