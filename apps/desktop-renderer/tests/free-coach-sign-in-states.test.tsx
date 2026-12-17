@@ -290,6 +290,9 @@ describe("the Free Coach sign-in in the reply (T083)", () => {
       expect(within(panelElement).getByRole("status")).toHaveTextContent(lines[0]);
       expect(within(panelElement).getByRole("status").className).toContain("text-danger");
       if (lines[1] !== undefined) expect(panelElement).toHaveTextContent(lines[1]);
+      const row = result() as HTMLElement;
+      expect(row).toHaveClass("items-start");
+      expect(row.firstElementChild).toHaveClass("leading-4");
       const tryAgain = within(panelElement).getByRole("button", { name: "Try again" });
       expect(tryAgain.className).toContain("bg-primary");
       await user.click(tryAgain);
@@ -456,6 +459,9 @@ describe("the Free Coach sign-in from the Settings Change menu (T083)", () => {
     await answer({ status: "failed" }, failed("failed"));
     const failure = panel("free-coach") as HTMLElement;
     expect(failure).toHaveTextContent("Google sign-in didn’t work, and nothing was saved.");
+    const row = result() as HTMLElement;
+    expect(row).toHaveClass("items-center");
+    expect(row.firstElementChild).toHaveClass("leading-normal");
     await user.click(within(failure).getByRole("button", { name: "Try again" }));
     expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(2);
     wizard.controller.dispose();

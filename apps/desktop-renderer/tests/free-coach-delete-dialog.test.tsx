@@ -91,6 +91,9 @@ describe("deleting the Enduragent account from the Settings row", () => {
     const confirm = within(dialog()).getByRole("group", { name: TITLE });
     expect(within(confirm).getByText(COPY)).toBeVisible();
     expect(within(confirm).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    expect(
+      within(confirm).getByRole("button", { name: "Delete account" }).querySelector("svg"),
+    ).toBeNull();
     expect(rowDelete()).toBeDisabled();
     expect(screen.getByRole("button", { name: "Switch AI" })).toBeDisabled();
 
@@ -269,7 +272,9 @@ describe("deleting the Enduragent account from Settings › Privacy", () => {
     expect(entry).toBeDisabled();
     const confirm = within(dialog()).getByRole("group", { name: TITLE });
     expect(within(confirm).getByText(COPY)).toBeVisible();
-    await user.click(within(confirm).getByRole("button", { name: "Continue with Google" }));
+    const google = within(confirm).getByRole("button", { name: "Continue with Google" });
+    expect(google.querySelector("svg")).not.toBeNull();
+    await user.click(google);
     expect(test.bridge.freeCoachDelete).toHaveBeenCalledOnce();
 
     setFeed({ ...USED_BEFORE_OTHER_LANE, state: "deleting", erase: { phase: "google-for-erase" } });

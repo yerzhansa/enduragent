@@ -1,7 +1,7 @@
 import type { BuyCreditsPlacement } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, InfoTooltip } from "@enduragent/ui";
+import { Button, cn, InfoTooltip } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { laneForProvider } from "../../onboarding/lanes";
@@ -118,7 +118,7 @@ export function SignInStatus(props: {
   const { placement } = props;
   const picker = placement === "picker";
   const host = usePausedPickerFocus(picker && result?.kind === "paused");
-  const waitHost = useWaitFocus(placement === "settings" && result?.kind === "waiting");
+  const waitHost = useWaitFocus((placement === "settings" || picker) && result?.kind === "waiting");
   const focusTarget = useFocusOnShow(
     picker && result?.kind === "paused" ? null : buying ? "buying" : (result?.kind ?? null),
   );
@@ -133,7 +133,9 @@ export function SignInStatus(props: {
 
   if (result.kind === "waiting") {
     return picker ? (
-      <GoogleWaitStatus placement="reply" />
+      <div ref={waitHost}>
+        <GoogleWaitStatus placement="reply" />
+      </div>
     ) : placement === "settings" ? (
       <SetupSubPanel name="free-coach">
         <div ref={waitHost}>
@@ -232,9 +234,19 @@ export function SignInStatus(props: {
     <SetupSubPanel name="free-coach" placement={placement === "reply" ? "reply" : undefined}>
       <div
         data-free-coach-result={buying ? "buy-credits" : result.kind}
-        className="flex min-w-0 flex-wrap items-center gap-x-7 gap-y-3"
+        className={cn(
+          "flex min-w-0 flex-wrap gap-x-7 gap-y-3",
+          placement === "reply" ? "items-start" : "items-center",
+        )}
       >
-        <div className="min-w-52 flex-1 text-xs leading-normal text-ink-2">{lines}</div>
+        <div
+          className={cn(
+            "min-w-52 flex-1 text-xs text-ink-2",
+            placement === "reply" ? "leading-4" : "leading-normal",
+          )}
+        >
+          {lines}
+        </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{buttons}</div>
       </div>
     </SetupSubPanel>
