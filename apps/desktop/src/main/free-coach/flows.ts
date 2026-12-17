@@ -234,13 +234,13 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       if (anotherLane(selection.provider)) return KEPT;
     }
     const stored = await dependencies.switchCommit.storeKey(async (): Promise<StoredKey> => {
-      await erasePending.forget();
       const written = await vault.writeCredential({
         slot: FREE_COACH_PROVIDER,
         value: answer.key,
         selection: freeCoachVaultSelection(answer.model),
       });
       if (written.status !== "configured") return "not-stored";
+      await erasePending.forget();
       if (written.runtimeReady) return "applied";
       const applied = await apply(freeCoachKeyRequest(answer.key, answer.model));
       return applied.status === "done" ? "applied-on-retry" : "not-applied";

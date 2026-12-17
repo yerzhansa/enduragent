@@ -308,6 +308,51 @@ describe("a quit during a sign-in", () => {
   });
 });
 
+type SignInQuit = "while Google waits" | "before the key write" | "right after the key write";
+
+function quitAtSignIn(point: SignInQuit) {
+  let quit: () => void = () => undefined;
+  const quitting = new Promise<void>((resolve) => {
+    quit = resolve;
+  });
+  const wrap = (vault: ReadableCredentialVault): ReadableCredentialVault => ({
+    ...vault,
+    writeCredential: async (input, behavior) => {
+      if (input.slot !== FREE_COACH || point === "while Google waits") {
+        return vault.writeCredential(input, behavior);
+      }
+      if (point === "right after the key write") await vault.writeCredential(input, behavior);
+      quit();
+      return never();
+    },
+  });
+  return { wrap, quit: quitting, release: quit };
+}
+
+describe("a quit during a sign-in after an erase whose key removal failed", () => {
+  it.each<SignInQuit>(["while Google waits", "before the key write", "right after the key write"])(
+    "never brings the erased key back when the app quits %s",
+    async (point) => {
+      const signIn = quitAtSignIn(point);
+      const h = await freeCoachWithKey({ processVault: signIn.wrap });
+      h.credits.erases.push(ERASED);
+      h.daemon.refuseWith = "ownership-unavailable";
+      await expect(h.flows.deleteAccount()).resolves.toEqual({ status: "failed" });
+      h.daemon.refuseWith = null;
+      h.credits.grants.push(granted("granted", 40));
+      if (point === "while Google waits") h.google.holdBrowser();
+
+      void h.flows.signIn();
+      if (point === "while Google waits") signIn.release();
+      await signIn.quit;
+      const relaunched = await relaunchOffline(h);
+
+      expect(await relaunched.vault.readCredential(FREE_COACH)).not.toBe(OLD_FREE_KEY);
+      expect(h.daemon.state.key).not.toBe(OLD_FREE_KEY);
+    },
+  );
+});
+
 describe("the erase marker", () => {
   it("holds only its step, nothing about the key", async () => {
     const h = await freeCoachWithKey();
