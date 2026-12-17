@@ -10,9 +10,19 @@ export const ICON = {
   plain: null,
 } as const;
 
-export function Line(props: { readonly tone: Tone; readonly children: ReactNode }): ReactElement {
+export function Line(props: {
+  readonly tone: Tone;
+  readonly outcome?: boolean;
+  readonly children: ReactNode;
+}): ReactElement {
+  const outcome = props.outcome === true;
   return (
-    <p data-tone={props.tone} className="m-0 flex items-start gap-2 text-sm text-ink">
+    <p
+      data-tone={props.tone}
+      data-outcome={outcome ? "" : undefined}
+      tabIndex={outcome ? -1 : undefined}
+      className="m-0 flex items-start gap-2 text-sm text-ink focus:outline-none"
+    >
       {ICON[props.tone]}
       <span className="min-w-0 wrap-anywhere">{props.children}</span>
     </p>

@@ -1,12 +1,23 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Suspense, useEffect, type ReactElement } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useEnduragentStore } from "../state/store";
 import { ChatView } from "../ui/coach-chat/ChatView";
+import { landFocus } from "../ui/focus-landing";
 import { clearTrainingRestrictionFocusRequest } from "../ui/settings/restriction-focus";
 import { Sidebar } from "../ui/sidebar/Sidebar";
 import { REACT_CHAT_REGION, VIEWS } from "./views";
 import { languageCheckPending, languageRequired, languageSaveFailed } from "../language";
 import { LanguageGate } from "../ui/onboarding/LanguageGate";
+
+function ViewLoading(props: { readonly text: string }): ReactElement {
+  const line = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => landFocus(line.current), []);
+  return (
+    <p ref={line} tabIndex={-1} className="px-8 py-7 text-ink-2 focus:outline-none">
+      {props.text}
+    </p>
+  );
+}
 
 export function Shell(props: { readonly onReady: () => void }): ReactElement {
   const { say, tag } = usePhrasebook();
@@ -63,10 +74,7 @@ export function Shell(props: { readonly onReady: () => void }): ReactElement {
               ).map((view) => {
                 const Page = view.page as Exclude<typeof view.page, typeof REACT_CHAT_REGION>;
                 return (
-                  <Suspense
-                    key={view.id}
-                    fallback={<p className="px-8 py-7 text-ink-2">{say(view.loading)}</p>}
-                  >
+                  <Suspense key={view.id} fallback={<ViewLoading text={say(view.loading)} />}>
                     <Page />
                   </Suspense>
                 );

@@ -179,6 +179,27 @@ describe("shell", () => {
     expect(calendarButton).toHaveFocus();
   });
 
+  it("moves focus to the Calendar heading when a Chat control opens the Calendar (FR-039)", async () => {
+    Object.defineProperty(HTMLElement.prototype, "checkVisibility", {
+      configurable: true,
+      value(this: HTMLElement) {
+        return this.closest(".hidden") === null;
+      },
+    });
+    try {
+      await renderWithLanguage(<Shell onReady={() => {}} />);
+      const box = screen.getByRole("textbox", { name: "Message your coach" });
+      box.focus();
+
+      act(() => useEnduragentStore.getState().setActiveView("calendar"));
+      const heading = await screen.findByRole("heading", { level: 1, name: "Calendar" });
+
+      expect(heading).toHaveFocus();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility");
+    }
+  });
+
   it("moves focus from the Calendar to the Settings action card", async () => {
     const user = userEvent.setup();
     const request = vi.fn();

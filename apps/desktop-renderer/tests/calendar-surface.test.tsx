@@ -327,3 +327,49 @@ describe("the Calendar page", () => {
     expect(cell(19980111)).toHaveTextContent("Ride");
   });
 });
+
+describe("the Calendar for assistive tech (FR-039)", () => {
+  const ready = (): CalendarViewState => ({
+    kind: "ready",
+    read: runningPlan(),
+    range: { firstRowStart: MONDAY, rowCount: 4 },
+    refresh: "idle",
+  });
+
+  it("is a table of rows, and every header and cell sits in a row", () => {
+    show(ready());
+    render(<CalendarView />);
+    const table = screen.getByRole("table");
+    const owned = [...table.children].map((child) => child.getAttribute("role"));
+    expect(new Set(owned)).toEqual(new Set(["row"]));
+    expect(owned).toHaveLength(5);
+    const [header, ...weeks] = within(table).getAllByRole("row");
+    expect([...(header?.children ?? [])].map((cell) => cell.getAttribute("role"))).toEqual(
+      Array(8).fill("columnheader"),
+    );
+    for (const row of weeks) {
+      const roles = [...row.children].map((cell) => cell.getAttribute("role"));
+      expect(roles).toEqual(["rowheader", ...Array(7).fill("cell")]);
+    }
+    expect(header?.className).toBe("contents");
+  });
+
+  it("takes focus on its heading when it opens and focus was lost", () => {
+    show(ready());
+    render(<CalendarView />);
+    const heading = screen.getByRole("heading", { level: 1, name: "Calendar" });
+    expect(document.activeElement).toBe(heading);
+    expect(heading.tabIndex).toBe(-1);
+    expect(heading.className).toContain("focus:outline-none");
+  });
+
+  it("leaves focus alone when it opens from a control that stays on the screen", () => {
+    const nav = document.createElement("button");
+    document.body.append(nav);
+    nav.focus();
+    show(ready());
+    render(<CalendarView />);
+    expect(document.activeElement).toBe(nav);
+    nav.remove();
+  });
+});

@@ -11,6 +11,8 @@ import {
 } from "../../calendar/custom-workout-controller";
 import { customDateKey } from "../../calendar/grid";
 import type { CalendarCustomWorkoutActions } from "../../state/calendar-custom-workout-slice";
+import { useEnduragentStore } from "../../state/store";
+import { isPageTitle, mayMoveFocus } from "../focus-landing";
 import { PowerChart } from "../coach-chat/workout/PowerChart";
 import { Steps } from "../coach-chat/workout/steps";
 import { useWorkoutText } from "../coach-chat/workout/text";
@@ -125,7 +127,7 @@ function ChangedChoice(props: {
   const { workout, step, actions } = props;
   const lead = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (step.kind === "working") lead.current?.focus();
+    if (step.kind === "working" && !isPageTitle(document.activeElement)) lead.current?.focus();
   }, [step.kind]);
   if (workout.changed === null) return null;
   const now = text.duration(workout.facts.durationSeconds);
@@ -188,7 +190,7 @@ function RemoveConfirm(props: {
   const removing = props.step.kind === "removing";
   const failed = props.step.kind === "failed";
   useEffect(() => {
-    if (!failed) question.current?.focus();
+    if (!failed && !isPageTitle(document.activeElement)) question.current?.focus();
   }, [failed, removing]);
   return (
     <section
@@ -256,7 +258,9 @@ export function CustomWorkoutSheet(props: {
   const wasAsking = useRef(asking);
   const choiceShown = !state.gone && state.changed.kind !== "done" && workout.changed !== null;
   useEffect(() => {
-    heading.current?.focus();
+    const marked = useEnduragentStore.getState().calendarCustomMark !== null;
+    if (marked && isPageTitle(document.activeElement)) return;
+    if (mayMoveFocus(document.querySelector("[data-calendar-grid]"))) heading.current?.focus();
   }, []);
   useEffect(() => {
     if (!choiceShown && document.activeElement === document.body) heading.current?.focus();

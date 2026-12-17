@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type RefObject,
 } from "react";
+import { landFocus } from "../focus-landing";
 import { Page } from "../Page";
 import {
   calendarRows,
@@ -485,6 +486,8 @@ function usePausedStepper(
 
 export function CalendarView(): ReactElement {
   const { say } = usePhrasebook();
+  const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => landFocus(title.current), []);
   const state = useEnduragentStore((store) => store.calendar);
   const actions = useEnduragentStore((store) => store.calendarActions);
   const reviewActions = useEnduragentStore((store) => store.activityReviewActions);
@@ -615,6 +618,8 @@ export function CalendarView(): ReactElement {
     <Page
       ref={pageWidth.page}
       title={say("sidebar.views.calendar")}
+      titleRef={title}
+      titleClassName="focus:outline-none"
       {...(subtitle === undefined ? {} : { subtitle })}
       busy={state.kind === "loading" || (state.kind === "ready" && state.refresh === "refreshing")}
       action={navigation}

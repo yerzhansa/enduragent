@@ -15,6 +15,7 @@ import {
   type PendingApproval,
 } from "../../calendar/approval";
 import type { LoginSwitch } from "../../calendar/settings-controller";
+import { isPageTitle } from "../focus-landing";
 import { IntervalsSignInAgainButton } from "../onboarding/IntervalsSignInAgainButton";
 import { ApproveFtpBlock, ApproveFtpFailure } from "./ApproveFtpBlock";
 import { useCalendarText, type CalendarText } from "./calendar-text";
@@ -133,7 +134,7 @@ export function ApproveSheet(props: {
   const text = useCalendarText();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    title.current?.focus();
+    if (!isPageTitle(document.activeElement)) title.current?.focus();
   }, []);
   const { pending, phase } = props;
   const firstSet = pending.scope.kind === "first-weeks";

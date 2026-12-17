@@ -16,6 +16,7 @@ import { addDays } from "../../calendar/dates";
 import type { PlanCalendarRead } from "../../calendar/grid";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { DETAILS_SHEET_FRAME } from "./sheet-frame";
+import { isPageTitle } from "../focus-landing";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -230,7 +231,9 @@ export function PlanDetailsSheet(props: {
   const { say } = usePhrasebook();
   const text = useCalendarText();
   const heading = useRef<HTMLHeadingElement>(null);
+  const runningOnArrival = useRef(detailsEnding(props.state));
   useEffect(() => {
+    if (runningOnArrival.current && isPageTitle(document.activeElement)) return;
     heading.current?.focus();
   }, []);
   const { state, read } = props;

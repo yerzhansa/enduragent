@@ -44,6 +44,7 @@ export function Page(props: {
   readonly onKeyDown?: KeyboardEventHandler<HTMLElement>;
   readonly ref?: Ref<HTMLElement>;
   readonly titleRef?: Ref<HTMLHeadingElement>;
+  readonly titleClassName?: string;
   readonly children: ReactNode;
 }): ReactElement {
   const generatedSubtitleId = useId();
@@ -65,7 +66,10 @@ export function Page(props: {
       >
         <h1
           ref={props.titleRef}
-          className="m-0 shrink-0 whitespace-nowrap text-sm font-semibold tracking-normal"
+          className={cn(
+            "m-0 shrink-0 whitespace-nowrap text-sm font-semibold tracking-normal",
+            props.titleClassName,
+          )}
           tabIndex={props.titleRef === undefined ? undefined : -1}
         >
           {props.title}

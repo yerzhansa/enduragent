@@ -316,7 +316,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
         aria-label={say("coachChat.conversation")}
         aria-live={source === null || !following ? "off" : "polite"}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto px-6 outline-none [overflow-anchor:none] [scrollbar-width:none] focus-visible:inset-ring-2 focus-visible:inset-ring-ring/50 max-md:px-4",
+          "min-h-0 flex-1 overflow-y-auto px-6 outline-none [overflow-anchor:none] [scrollbar-width:none] focus-visible:inset-ring-2 focus-visible:inset-ring-ring/50 data-focus-hold:focus-visible:inset-ring-0 max-md:px-4",
           jump &&
             "[mask-image:linear-gradient(to_bottom,var(--ink)_calc(100%-72px),transparent_calc(100%-48px))]",
         )}

@@ -102,10 +102,16 @@ export function ManyWorkouts(props: {
 export function StatusRows(props: {
   readonly workouts: readonly WorkoutCardItem[];
   readonly otherAccount: boolean;
+  readonly outcome?: boolean;
 }): ReactElement {
   const text = useWorkoutText();
+  const outcome = props.outcome === true;
   return (
-    <ul className="m-0 grid list-none gap-2.5 p-0">
+    <ul
+      data-outcome={outcome ? "" : undefined}
+      tabIndex={outcome ? -1 : undefined}
+      className="m-0 grid list-none gap-2.5 p-0 focus:outline-none"
+    >
       {props.workouts.map((item) => {
         const [key, tone] =
           item.delivery === "sent" && props.otherAccount

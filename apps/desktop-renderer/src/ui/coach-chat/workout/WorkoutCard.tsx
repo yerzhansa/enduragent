@@ -1,10 +1,12 @@
-import type { WorkoutCardView, WorkoutFacts } from "@enduragent/coach-contract";
+import { workoutCardId, type WorkoutCardView, type WorkoutFacts } from "@enduragent/coach-contract";
 import type { CatalogKey } from "@enduragent/i18n";
 import { InfoTooltip } from "@enduragent/ui";
-import { useState, type ReactElement } from "react";
+import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { useEnduragentStore } from "../../../state/store";
+import { focusLost } from "../../focus-landing";
 import { CardShell } from "../cards/CardShell";
 import { buttons, facts, isFull, notes, type Press } from "./card-state";
+import { handOffFocus } from "./focus";
 import { Line } from "./Line";
 import { ManyWorkouts, StatusRows } from "./ManyWorkouts";
 import { OneWorkout } from "./OneWorkout";
@@ -29,6 +31,42 @@ function useUpdatedFrom(view: WorkoutCardView): WorkoutFacts | null {
   return seen.setId === view.setId ? seen.before : null;
 }
 
+function outcomeOf(view: WorkoutCardView, mark: string | undefined): string | null {
+  const { state } = view;
+  if (mark !== undefined && mark !== "busy" && mark !== "gone") return `mark:${mark}`;
+  if (state.kind === "partial" || state.kind === "unsure" || state.kind === "expired") {
+    return state.kind;
+  }
+  if (state.kind !== "ready") return null;
+  return ["changed", "unreachable", "not-connected"].includes(state.note) ? state.note : null;
+}
+
+function useCardFocus(view: WorkoutCardView, mark: string | undefined) {
+  const root = useRef<HTMLDivElement>(null);
+  const pressed = useRef<Element | null>(null);
+  const cardId = workoutCardId(view.setId);
+  const outcome = outcomeOf(view, mark);
+  useLayoutEffect(() => {
+    const card = root.current;
+    return () => {
+      if (card?.contains(document.activeElement) === true) handOffFocus(cardId, card);
+    };
+  }, [cardId]);
+  useLayoutEffect(() => {
+    const card = root.current;
+    const control = pressed.current;
+    if (outcome === null || control === null || card === null) return;
+    pressed.current = null;
+    if (document.activeElement !== control && !focusLost()) return;
+    card.querySelector<HTMLElement>("[data-outcome]")?.focus();
+  }, [outcome]);
+  const press = () => {
+    const active = document.activeElement;
+    pressed.current = root.current?.contains(active) === true ? active : null;
+  };
+  return { root, pressed: press, outcome };
+}
+
 function Card(props: { readonly view: WorkoutCardView }): ReactElement {
   const text = useWorkoutText();
   const { say } = text;
@@ -43,7 +81,9 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
   const one = workouts.length === 1 ? workouts[0] : undefined;
   const full = isFull(state);
   const replacing = view.sameDay !== undefined && sameDay.choice === "replace";
-  const press = (press: Press) =>
+  const focus = useCardFocus(view, mark);
+  const press = (press: Press) => {
+    focus.pressed();
     void chat?.act(key, {
       kind: "workout",
       setId: view.setId,
@@ -51,6 +91,7 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
       press,
       ...(press === "send" && view.sameDay !== undefined ? { sameDay: sameDay.choice } : {}),
     });
+  };
 
   const eyebrow =
     one === undefined
@@ -86,8 +127,11 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
           );
   const changed = mark === "changed" || (state.kind === "ready" && state.note === "changed");
   const failed = mark !== undefined && !["busy", "changed", "gone"].includes(mark);
+  const said = notes(text, view, changed, replacing);
+  const outcomeLine = !failed && focus.outcome !== null && said.length > 0;
   const actions = buttons(text, view, press, connect, replacing && full).map((action, index) => ({
     ...action,
+    id: String(index),
     emphasis: action.emphasis ?? (index === 0 ? ("primary" as const) : ("secondary" as const)),
     disabled: action.disabled === true || mark === "busy",
   }));
@@ -102,6 +146,7 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
 
   return (
     <CardShell
+      ref={focus.root}
       card="workout"
       eyebrow={eyebrow}
       title={title}
@@ -130,6 +175,7 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
         <StatusRows
           workouts={workouts}
           otherAccount={state.kind === "expired" && state.cause === "account-changed"}
+          outcome={!failed && focus.outcome !== null && said.length === 0}
         />
       ) : null}
       {full && view.sameDay !== undefined ? (
@@ -140,9 +186,9 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
           onChoose={sameDay.choose}
         />
       ) : null}
-      {notes(text, view, changed, replacing).map(([tone, said]) => (
-        <Line key={said} tone={tone}>
-          {said}
+      {said.map(([tone, line], index) => (
+        <Line key={line} tone={tone} outcome={outcomeLine && index === said.length - 1}>
+          {line}
         </Line>
       ))}
       {full ? (
