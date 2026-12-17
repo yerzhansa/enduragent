@@ -3,7 +3,7 @@ import type { CatalogKey } from "@enduragent/i18n";
 import { InfoTooltip } from "@enduragent/ui";
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { useEnduragentStore } from "../../../state/store";
-import { moveFocus } from "../../focus-landing";
+import { mayTakeFocus, moveFocus } from "../../focus-landing";
 import { CardShell } from "../cards/CardShell";
 import { buttons, facts, isFull, notes, type Press } from "./card-state";
 import { handOffFocus } from "./focus";
@@ -58,7 +58,7 @@ function useCardFocus(view: WorkoutCardView, mark: string | undefined) {
   useLayoutEffect(() => {
     const card = root.current;
     return () => {
-      if (card?.contains(document.activeElement) === true) handOffFocus(cardId, card);
+      if (card !== null && mayTakeFocus({ leaving: card })) handOffFocus(cardId, card);
     };
   }, [cardId]);
   useLayoutEffect(() => {

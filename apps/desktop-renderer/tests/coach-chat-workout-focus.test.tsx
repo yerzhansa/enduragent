@@ -206,6 +206,45 @@ describe("keyboard focus on the workout card", () => {
     expect(document.activeElement).toBe(within(card()).getByRole("alert"));
   });
 
+  it("moves focus to the Sent line when focus dropped to the page while the send ran", async () => {
+    await show({ workout: view(READY) });
+    press("Send to intervals.icu");
+    await act(async () => undefined);
+    await show({ workout: view(SENDING) });
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    await show({ items: [decided("workout-sent", true)] });
+    expect(document.activeElement).toBe(sentLine());
+  });
+
+  it("moves focus to the Sent line that arrives after the card closed when focus dropped to the page", async () => {
+    await show({ workout: view(READY) });
+    press("Send to intervals.icu");
+    await act(async () => undefined);
+    await show({ workout: view(SENDING) });
+    (document.activeElement as HTMLElement).blur();
+    await show({});
+    await show({ items: [decided("workout-sent", true)] });
+    expect(document.activeElement).toBe(sentLine());
+  });
+
+  it("leaves focus on a sidebar item the athlete moved to before the card closed and the line came", async () => {
+    await show({ workout: view(READY) });
+    press("Send to intervals.icu");
+    await act(async () => undefined);
+    await show({ workout: view(SENDING) });
+    const nav = document.body.appendChild(document.createElement("nav"));
+    const item = nav.appendChild(document.createElement("button"));
+    item.focus();
+    const watch = watchFocus();
+    await show({});
+    expect(document.querySelector('[role="log"]')?.hasAttribute("data-focus-hold")).toBe(false);
+    await show({ items: [decided("workout-sent", true)] });
+    watch.stop();
+    nav.remove();
+    expect(watch.moves).toEqual([]);
+  });
+
   it("leaves focus alone when the athlete moved away before the card closed", async () => {
     await show({ workout: view(READY) });
     press("Send to intervals.icu");
@@ -397,6 +436,7 @@ describe("keyboard focus on the workout card", () => {
     box.focus();
     const watch = watchFocus();
     await show({});
+    expect(document.querySelector('[role="log"]')?.hasAttribute("data-focus-hold")).toBe(false);
     await show({ items: [decided("workout-sent", true)] });
     watch.stop();
     expect(document.activeElement).toBe(box);

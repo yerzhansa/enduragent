@@ -325,6 +325,23 @@ test("keyboard focus: Tab to the text box while a send runs keeps focus there", 
   await expect(box, "the Sent line does not take focus from the text box").toBeFocused();
 });
 
+test("keyboard focus: the Sent line takes focus that dropped to the page while a send ran", async ({
+  app,
+}) => {
+  await app.onboard();
+  const page = app.page;
+  const card = await cardOnDay(page, ride.date);
+  calendar.nextWrites("hold");
+  await pressWithKeyboard(page, card.getByRole("button", { name: "Send to intervals.icu" }));
+  await expect(card.getByRole("button", { name: /Sending/u })).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await expect.poll(() => calendar.writes.length).toBeGreaterThan(0);
+  calendar.deliverHeld();
+  await expect(focused(page)).toHaveAttribute("data-workout-line", /^card:workout:/u);
+  await expect(focused(page)).toContainText(`Sent ${FOUR_BY_TEN}`);
+});
+
 test("keyboard focus: Dismiss on a refused Replace moves focus to the line that replaces the card", async ({
   app,
 }) => {
