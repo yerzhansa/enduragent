@@ -19,11 +19,14 @@ export type RemoveStep =
   | { readonly kind: "removing"; readonly workout: CustomWorkout }
   | { readonly kind: "failed"; readonly workout: CustomWorkout };
 
+export type CustomSheetOpener = "tile" | "request";
+
 export type CustomSheetState =
   | { readonly kind: "closed" }
   | {
       readonly kind: "open";
       readonly eventId: number;
+      readonly via: CustomSheetOpener;
       readonly gone: boolean;
       readonly changed: ChangedStep;
       readonly remove: RemoveStep;
@@ -53,7 +56,7 @@ export function sheetWorkout(state: CustomSheetState): CustomWorkout | undefined
 }
 
 export interface CustomWorkoutController {
-  open(eventId: number): void;
+  open(eventId: number, via: CustomSheetOpener): void;
   close(): void;
   keep(): void;
   restore(): void;
@@ -118,11 +121,12 @@ export function createCustomWorkoutController(deps: {
   };
 
   return {
-    open(eventId) {
+    open(eventId, via) {
       if (current(eventId) !== null || customBusy(state)) return;
       publish({
         kind: "open",
         eventId,
+        via,
         gone: false,
         changed: { kind: "ask" },
         remove: { kind: "none" },

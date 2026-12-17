@@ -53,7 +53,7 @@ const decided = (answer: "workout-sent" | "workout-canceled", sent: boolean): Ti
     },
   }) as TimelinePageItem;
 
-describe("keyboard focus on the workout card (FR-039)", () => {
+describe("keyboard focus on the workout card", () => {
   let chat: ReturnType<typeof startChatOnScreen>;
 
   beforeEach(() => {
@@ -87,6 +87,30 @@ describe("keyboard focus on the workout card (FR-039)", () => {
   };
   const sentLine = () =>
     document.querySelector<HTMLElement>('[data-workout-line="card:workout:set-1"]');
+  const watchFocus = () => {
+    const moves: Element[] = [];
+    const record = (event: FocusEvent) => {
+      if (event.target instanceof Element) moves.push(event.target);
+    };
+    document.addEventListener("focusin", record);
+    return {
+      moves,
+      stop: () => document.removeEventListener("focusin", record),
+    };
+  };
+  const pressAgain = async (name: string) => {
+    const button = within(card()).getByRole("button", { name });
+    button.focus();
+    const watch = watchFocus();
+    fireEvent.click(button);
+    await act(async () => undefined);
+    return { button, watch };
+  };
+  const held = () => {
+    let answer: (value: { status: "accepted" }) => void = () => undefined;
+    chat.coach.act = () => new Promise((resolve) => (answer = resolve));
+    return () => act(async () => answer({ status: "accepted" }));
+  };
 
   it("keeps focus on the pressed button while the send waits, and a second press does nothing", async () => {
     let answer: (value: { status: "accepted" }) => void = () => undefined;
@@ -260,6 +284,89 @@ describe("keyboard focus on the workout card (FR-039)", () => {
     expect(document.activeElement).toBe(sentLine());
   });
 
+  it("keeps focus on Try again through a second try after the first one failed", async () => {
+    await show({
+      workout: view({ kind: "ready", note: "unreachable" }, [{ ...RIDE, delivery: "unreachable" }]),
+    });
+    chat.coach.act = () => ({ status: "refused", reason: "failed" });
+    press("Try again");
+    await act(async () => undefined);
+    expect(document.activeElement).toBe(within(card()).getByRole("alert"));
+    const accept = held();
+    const { button, watch } = await pressAgain("Try again");
+    expect(document.activeElement).toBe(button);
+    await accept();
+    expect(document.activeElement).toBe(button);
+    await show({ workout: view(SENDING) });
+    expect(document.activeElement).toBe(button);
+    watch.stop();
+    expect(watch.moves).toEqual([]);
+  });
+
+  it("keeps focus on Send through a second send after the workout just changed", async () => {
+    chat.coach.act = () => ({ status: "refused", reason: "changed" });
+    await show({ workout: view(READY) });
+    press("Send to intervals.icu");
+    await act(async () => undefined);
+    await show({ workout: view({ kind: "ready", note: "changed" }) });
+    expect((document.activeElement as HTMLElement).textContent).toContain("just changed");
+    const accept = held();
+    const { button, watch } = await pressAgain("Send to intervals.icu");
+    expect(document.activeElement).toBe(button);
+    await show({ workout: view(SENDING) });
+    expect(document.activeElement).toBe(button);
+    await accept();
+    expect(document.activeElement).toBe(button);
+    watch.stop();
+    expect(watch.moves).toEqual([]);
+  });
+
+  it("keeps focus on Check and try again through a second check after the first one failed", async () => {
+    const unsure = (checking: "check-again" | null) =>
+      view({ kind: "unsure", cause: "answer-lost", checking }, [{ ...RIDE, delivery: "unknown" }]);
+    await show({ workout: unsure(null) });
+    chat.coach.act = () => ({ status: "refused", reason: "failed" });
+    press("Check and try again");
+    await act(async () => undefined);
+    expect(document.activeElement).toBe(within(card()).getByRole("alert"));
+    chat.coach.act = () => ({ status: "accepted" });
+    const { button, watch } = await pressAgain("Check and try again");
+    expect(document.activeElement).toBe(button);
+    await show({ workout: unsure("check-again") });
+    expect(document.activeElement).toBe(button);
+    watch.stop();
+    expect(watch.moves).toEqual([]);
+  });
+
+  it("keeps the line that says why in focus when a refused retry is followed by a new card state", async () => {
+    await show({
+      workout: view({ kind: "ready", note: "unreachable" }, [{ ...RIDE, delivery: "unreachable" }]),
+    });
+    chat.coach.act = () => ({ status: "refused", reason: "changed" });
+    press("Try again");
+    await act(async () => undefined);
+    const line = document.activeElement as HTMLElement;
+    expect(line.getAttribute("data-outcome")).toBe("");
+    expect(line.textContent).toContain("just changed");
+    await show({ workout: view({ kind: "ready", note: "changed" }) });
+    expect(document.activeElement).toBe(line);
+  });
+
+  it("never moves focus off the text box, even for a moment, when the card closes", async () => {
+    await show({ workout: view(READY) });
+    press("Send to intervals.icu");
+    await act(async () => undefined);
+    await show({ workout: view(SENDING) });
+    const box = document.getElementById("message") as HTMLTextAreaElement;
+    box.focus();
+    const watch = watchFocus();
+    await show({});
+    await show({ items: [decided("workout-sent", true)] });
+    watch.stop();
+    expect(document.activeElement).toBe(box);
+    expect(watch.moves).toEqual([]);
+  });
+
   it("does not take focus for a line nobody pressed for", async () => {
     await show({ items: [decided("workout-sent", true)] });
     expect(document.activeElement).not.toBe(sentLine());
@@ -267,7 +374,7 @@ describe("keyboard focus on the workout card (FR-039)", () => {
   });
 });
 
-describe("the shared action row (FR-039)", () => {
+describe("keyboard focus: the shared action row", () => {
   const row = (disabled: boolean, onClick = vi.fn()) => (
     <ActionRow actions={[{ id: "go", label: "Go", onClick, disabled }]} />
   );

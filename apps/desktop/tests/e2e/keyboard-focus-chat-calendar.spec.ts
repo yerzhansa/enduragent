@@ -138,7 +138,7 @@ async function sendLands(page: Page, card: Locator, send: string): Promise<void>
   expect(await ringOnFocus(page), "the Sent line takes focus without a ring").toBe("none");
 }
 
-test("FR-039: Enter on Send alongside keeps focus from the press to the Sent line", async ({
+test("keyboard focus: Enter on Send alongside keeps focus from the press to the Sent line", async ({
   app,
 }) => {
   await app.onboard();
@@ -146,7 +146,7 @@ test("FR-039: Enter on Send alongside keeps focus from the press to the Sent lin
   await sendLands(app.page, card, "Send to intervals.icu");
 });
 
-test("FR-039: Enter on Replace and send keeps focus from the press to the Sent line", async ({
+test("keyboard focus: Enter on Replace and send keeps focus from the press to the Sent line", async ({
   app,
 }) => {
   await app.onboard();
@@ -155,7 +155,7 @@ test("FR-039: Enter on Replace and send keeps focus from the press to the Sent l
   await sendLands(app.page, card, "Replace and send");
 });
 
-test("FR-039: Enter on Send on a day with no Plan ride keeps focus to the Sent line", async ({
+test("keyboard focus: Enter on Send on a day with no Plan ride keeps focus to the Sent line", async ({
   app,
 }) => {
   await app.onboard();
@@ -164,7 +164,7 @@ test("FR-039: Enter on Send on a day with no Plan ride keeps focus to the Sent l
   await sendLands(app.page, card, "Send to intervals.icu");
 });
 
-test("FR-039: a refused Replace moves focus to the line that says why", async ({ app }) => {
+test("keyboard focus: a refused Replace moves focus to the line that says why", async ({ app }) => {
   await app.onboard();
   const page = app.page;
   const card = await cardOnDay(page, ride.date);
@@ -178,7 +178,7 @@ test("FR-039: a refused Replace moves focus to the line that says why", async ({
   expect(await stop(), "focus never drops to <body>").toEqual([]);
 });
 
-test("FR-039: a send that loses its answer moves focus to the line that says so", async ({
+test("keyboard focus: a send that loses its answer moves focus to the line that says so", async ({
   app,
 }) => {
   await app.onboard();
@@ -193,7 +193,7 @@ test("FR-039: a send that loses its answer moves focus to the line that says so"
   expect(await stop(), "focus never drops to <body>").toEqual([]);
 });
 
-test("FR-039: the first Open Calendar keeps focus through a slow custom read to the sheet heading", async ({
+test("keyboard focus: the first Open Calendar keeps focus through a slow custom read to the sheet heading", async ({
   app,
 }) => {
   await app.onboard();
@@ -219,7 +219,45 @@ test("FR-039: the first Open Calendar keeps focus through a slow custom read to 
   expect(await stop(), "focus never drops to <body>").toEqual([]);
 });
 
-test("FR-039: Open Calendar for another workout while a Remove runs lands on the Calendar heading", async ({
+test("keyboard focus: a Calendar tile the athlete Tabs to during a slow custom read keeps focus", async ({
+  app,
+}) => {
+  await app.onboard();
+  const page = app.page;
+  const card = await cardOnDay(page, ride.date);
+  await pressWithKeyboard(page, card.getByRole("button", { name: "Send to intervals.icu" }));
+  const log = page.getByRole("log");
+  await expect(log).toContainText(`Sent ${FOUR_BY_TEN} (`);
+  const read = deferred();
+  const held = calendar.holdNextList(read.promise);
+  try {
+    await pressWithKeyboard(page, log.getByRole("button", { name: "Open Calendar" }));
+    await held.reached;
+    await expect(focused(page)).toHaveText("Calendar");
+    const grid = page.locator("[data-calendar-grid]");
+    for (let presses = 0; presses < 40; presses += 1) {
+      await page.keyboard.press("Tab");
+      const onTile = await page.evaluate(() => {
+        const active = document.activeElement;
+        const grid = document.querySelector("[data-calendar-grid]");
+        return active !== grid && grid?.contains(active) === true && active?.tagName === "BUTTON";
+      });
+      if (onTile) break;
+    }
+    await page.evaluate(() => document.activeElement?.setAttribute("data-athlete-moved-here", ""));
+    await expect(grid.locator(":focus")).toHaveCount(1);
+  } finally {
+    read.resolve();
+  }
+  await expect(page.getByRole("dialog", { name: FOUR_BY_TEN })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(focused(page), "focus stays on the tile the athlete moved to").toHaveAttribute(
+    "data-athlete-moved-here",
+    "",
+  );
+});
+
+test("keyboard focus: Open Calendar for another workout while a Remove runs lands on the Calendar heading", async ({
   app,
 }) => {
   await app.onboard();
@@ -270,7 +308,7 @@ test("FR-039: Open Calendar for another workout while a Remove runs lands on the
   );
 });
 
-test("FR-039: Tab to the text box while a send runs keeps focus there", async ({ app }) => {
+test("keyboard focus: Tab to the text box while a send runs keeps focus there", async ({ app }) => {
   await app.onboard();
   const page = app.page;
   const card = await cardOnDay(page, ride.date);
@@ -290,7 +328,7 @@ test("FR-039: Tab to the text box while a send runs keeps focus there", async ({
   await expect(box, "the Sent line does not take focus from the text box").toBeFocused();
 });
 
-test("FR-039: Dismiss on a refused Replace moves focus to the line that replaces the card", async ({
+test("keyboard focus: Dismiss on a refused Replace moves focus to the line that replaces the card", async ({
   app,
 }) => {
   await app.onboard();
@@ -305,7 +343,7 @@ test("FR-039: Dismiss on a refused Replace moves focus to the line that replaces
   expect(await stop(), "focus never drops to <body>").toEqual([]);
 });
 
-test("FR-039: a mouse press adds no ring on the way to the Sent line and the sheet", async ({
+test("keyboard focus: a mouse press adds no ring on the way to the Sent line and the sheet", async ({
   app,
 }) => {
   await app.onboard();
@@ -323,7 +361,7 @@ test("FR-039: a mouse press adds no ring on the way to the Sent line and the she
   expect(await ringOnFocus(page)).toBe("none");
 });
 
-test("FR-039: the Calendar grid reads as a table of rows in the accessibility tree", async ({
+test("keyboard focus: the Calendar grid reads as a table of rows in the accessibility tree", async ({
   app,
 }) => {
   await app.onboard();

@@ -260,7 +260,11 @@ export function CustomWorkoutSheet(props: {
   useEffect(() => {
     const marked = useEnduragentStore.getState().calendarCustomMark !== null;
     if (marked && isPageTitle(document.activeElement)) return;
-    if (mayMoveFocus(document.querySelector("[data-calendar-grid]"))) heading.current?.focus();
+    const tile =
+      state.via === "tile"
+        ? document.querySelector(`[data-custom-event-id="${workout.eventId}"]`)
+        : null;
+    if (mayMoveFocus(tile)) heading.current?.focus();
   }, []);
   useEffect(() => {
     if (!choiceShown && document.activeElement === document.body) heading.current?.focus();

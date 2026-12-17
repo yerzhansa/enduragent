@@ -9,7 +9,7 @@ import { REACT_CHAT_REGION, VIEWS } from "./views";
 import { languageCheckPending, languageRequired, languageSaveFailed } from "../language";
 import { LanguageGate } from "../ui/onboarding/LanguageGate";
 
-function ViewLoading(props: { readonly text: string }): ReactElement {
+export function ViewLoading(props: { readonly text: string }): ReactElement {
   const line = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => landFocus(line.current), []);
   return (

@@ -55,7 +55,7 @@ function useCardFocus(view: WorkoutCardView, mark: string | undefined) {
   useLayoutEffect(() => {
     const card = root.current;
     const control = pressed.current;
-    if (outcome === null || control === null || card === null) return;
+    if (outcome === null || mark === "busy" || control === null || card === null) return;
     pressed.current = null;
     if (document.activeElement !== control && !focusLost()) return;
     card.querySelector<HTMLElement>("[data-outcome]")?.focus();
@@ -187,7 +187,7 @@ function Card(props: { readonly view: WorkoutCardView }): ReactElement {
         />
       ) : null}
       {said.map(([tone, line], index) => (
-        <Line key={line} tone={tone} outcome={outcomeLine && index === said.length - 1}>
+        <Line key={index} tone={tone} outcome={outcomeLine && index === 0}>
           {line}
         </Line>
       ))}

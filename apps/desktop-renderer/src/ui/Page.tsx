@@ -59,6 +59,7 @@ export function Page(props: {
       aria-describedby={subtitleId}
       aria-busy={props.busy === true ? "true" : undefined}
       onKeyDown={props.onKeyDown}
+      data-page=""
     >
       <div
         className="flex h-13 min-w-0 flex-none items-center gap-row border-b border-line px-5"

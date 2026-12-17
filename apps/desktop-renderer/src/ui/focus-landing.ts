@@ -18,3 +18,8 @@ export function mayMoveFocus(pressedInside: Element | null): boolean {
   const active = document.activeElement;
   return focusLost() || isPageTitle(active) || (pressedInside?.contains(active) ?? false);
 }
+
+export function focusAwayFromPage(inside: Element | null): boolean {
+  const page = inside?.closest("[data-page]");
+  return focusLost() || page?.contains(document.activeElement) !== true;
+}
