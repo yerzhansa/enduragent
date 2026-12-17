@@ -115,8 +115,8 @@ export function recordingFreeCoachPort(answers: {
       calls.push({ kind: "model", value: request });
       return answers.model ?? "unchanged";
     },
-    keyRefused: () => {
-      calls.push({ kind: "key-refused" });
+    keyRefused: (refusal) => {
+      calls.push({ kind: "key-refused", value: refusal });
     },
     replyFinished: (finished) => {
       calls.push({ kind: "reply", value: finished });

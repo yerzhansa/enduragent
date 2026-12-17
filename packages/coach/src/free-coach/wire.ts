@@ -13,7 +13,7 @@ export function lateFreeCoachPort(service: () => FreeCoachService | undefined): 
       service()?.enginePort.paymentRequired(request) ?? Promise.resolve("unavailable"),
     modelFailed: (request) =>
       service()?.enginePort.modelFailed(request) ?? Promise.resolve("unchanged"),
-    keyRefused: () => service()?.enginePort.keyRefused(),
+    keyRefused: (refusal) => service()?.enginePort.keyRefused(refusal),
     replyFinished: (reply) => service()?.enginePort.replyFinished(reply),
     blockedHold: () => service()?.enginePort.blockedHold() ?? null,
   };

@@ -4,8 +4,9 @@ export const FOCUS_READ_GAP_MS = 60_000;
 
 export interface BalanceReadsInput {
   readonly now: () => number;
-  readonly read: () => Promise<FreeCoachRead>;
-  readonly apply: (read: FreeCoachRead, startedAtMs: number) => void;
+  readonly key: () => string | null;
+  readonly read: (key: string | null) => Promise<FreeCoachRead>;
+  readonly apply: (read: FreeCoachRead, startedAtMs: number, key: string | null) => void;
   readonly failed: (error: unknown) => void;
 }
 
@@ -23,14 +24,15 @@ export function createBalanceReads(input: BalanceReadsInput): BalanceReads {
   const readOnce = async () => {
     const startedAt = input.now();
     lastStartedAt = startedAt;
+    const key = input.key();
     let read: FreeCoachRead;
     try {
-      read = await input.read();
+      read = await input.read(key);
     } catch (error) {
       input.failed(error);
       read = { kind: "failed" };
     }
-    input.apply(read, startedAt);
+    input.apply(read, startedAt, key);
   };
 
   const readNow = () => {

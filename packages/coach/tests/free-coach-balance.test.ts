@@ -219,6 +219,51 @@ describe("balance reads", () => {
   });
 });
 
+describe("an answer for a key this computer no longer stores", () => {
+  const NEW_KEY = `sk-or-v1-${"1".repeat(64)}`;
+  const rotated = {
+    status: "rotated",
+    remainingCredits: 30,
+    creditsPerUsd: TEST_CREDITS_PER_USD,
+  } as const;
+
+  async function onAnotherDevice() {
+    const h = await connected(30, { reads: [{ kind: "refused" }] });
+    h.service.start();
+    await h.settled();
+    expect(h.service.view().state).toBe("other-device");
+    return h;
+  }
+
+  it("is dropped when a read with the old key lands after Sign in again", async () => {
+    const h = await onAnotherDevice();
+    h.holdNextRead();
+    h.service.start();
+    h.runtime.key = NEW_KEY;
+    await h.signIn(rotated);
+    expect(h.service.view().state).toBe("connected");
+    h.reads.push(usd(30));
+    h.answerHeldRead({ kind: "refused" });
+    await h.settled();
+    expect(h.service.view().state).toBe("connected");
+    expect(h.asked.at(-1)?.key).toBe(NEW_KEY);
+  });
+
+  it("is dropped when a turn that used the old key gets 401 after Sign in again", async () => {
+    const h = await onAnotherDevice();
+    h.runtime.key = NEW_KEY;
+    h.reads.push(usd(30));
+    await h.signIn(rotated);
+    await h.settled();
+    h.service.enginePort.keyRefused({ key: FREE_COACH_KEY });
+    await h.settled();
+    expect(h.service.view().state).toBe("connected");
+    expect(h.service.blockedHold()).toBeNull();
+    h.service.enginePort.keyRefused({ key: NEW_KEY });
+    expect(h.service.view().state).toBe("other-device");
+  });
+});
+
 describe("the key read after a 402 or key-limit 403", () => {
   it("answers used up at 0 credits and not enough at 1 or 2 (CL-018)", async () => {
     for (const [credits, answer] of [

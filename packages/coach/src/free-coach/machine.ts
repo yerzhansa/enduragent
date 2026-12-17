@@ -18,7 +18,7 @@ const LINE = FREE_COACH_SIGN_IN_LINE_CREDITS;
 
 export interface FreeCoachRuntime {
   readonly provider: LlmProvider | null;
-  readonly keyHeld: boolean;
+  readonly keyId: string | null;
 }
 
 export type FreeCoachFlow =
@@ -39,10 +39,20 @@ export type FreeCoachRead =
 
 export type FreeCoachInput =
   | { readonly kind: "main"; readonly event: FreeCoachEvent }
-  | { readonly kind: "balance"; readonly read: FreeCoachRead; readonly startedAt: string }
-  | { readonly kind: "credit-check"; readonly read: FreeCoachRead; readonly threshold: number }
+  | {
+      readonly kind: "balance";
+      readonly read: FreeCoachRead;
+      readonly startedAt: string;
+      readonly keyId: string | null;
+    }
+  | {
+      readonly kind: "credit-check";
+      readonly read: FreeCoachRead;
+      readonly threshold: number;
+      readonly keyId: string | null;
+    }
   | { readonly kind: "reply"; readonly costUsd: number }
-  | { readonly kind: "turn-refused" };
+  | { readonly kind: "turn-refused"; readonly keyId: string | null };
 
 export interface FreeCoachContext {
   readonly runtime: FreeCoachRuntime;
@@ -88,15 +98,16 @@ export function wholeCredits(usd: number, creditsPerUsd: number): number {
 
 const selectsFreeCoach = (runtime: FreeCoachRuntime): boolean =>
   runtime.provider === FREE_COACH_PROVIDER;
+const keyHeld = (runtime: FreeCoachRuntime): boolean => runtime.keyId !== null;
 const holdsFreeCoachKey = (runtime: FreeCoachRuntime): boolean =>
-  selectsFreeCoach(runtime) && runtime.keyHeld;
+  selectsFreeCoach(runtime) && keyHeld(runtime);
 
 export function steadyFreeCoachState(
   record: FreeCoachRecord,
   runtime: FreeCoachRuntime,
 ): FreeCoachState {
   if (!selectsFreeCoach(runtime)) return "signed-out";
-  if (!runtime.keyHeld) return record.selectedWithoutKey ? "out-of-credits" : "signed-out";
+  if (!keyHeld(runtime)) return record.selectedWithoutKey ? "out-of-credits" : "signed-out";
   if (record.otherDevice) return "other-device";
   if (record.confirmedOut !== null || record.balance?.credits === 0) return "out-of-credits";
   if (record.balance !== null && record.balance.credits <= LOW_CREDITS_LINE) return "low";
@@ -257,7 +268,7 @@ function signInEnded(
       return { machine: machineAfter, accepted: true, newGrant: granted };
     }
     case "noCredits": {
-      if (!selectsFreeCoach(runtime) || runtime.keyHeld) return ignored;
+      if (!selectsFreeCoach(runtime) || keyHeld(runtime)) return ignored;
       const next: FreeCoachRecord = {
         ...record,
         usedBefore: true,
@@ -299,7 +310,7 @@ function deleteEnded(
     return { machine: { ...ended, lastFailure: { kind: "delete" } }, accepted: true };
   }
   if (outcome === "canceled") return { machine: { ...ended, lastFailure: null }, accepted: true };
-  if (runtime.keyHeld) return { machine: ended, accepted: false };
+  if (keyHeld(runtime)) return { machine: ended, accepted: false };
   const record = { ...leftFreeCoach(ended.record), usedBefore: false };
   return { machine: { ...ended, record, paused: false, lastFailure: null }, accepted: true };
 }
@@ -351,7 +362,7 @@ function onEvent(
       return leave(machine, !selectsFreeCoach(runtime));
     case "signed-out":
     case "key-lost":
-      return leave(machine, !runtime.keyHeld);
+      return leave(machine, !keyHeld(runtime));
     case "catalog": {
       const { model, starterCredits, freeGrants, creditsPerUsd } = event;
       const record = {
@@ -367,6 +378,9 @@ function onEvent(
 function move(machine: FreeCoachMachine, input: FreeCoachInput, context: FreeCoachContext): Moved {
   if (input.kind === "main") return onEvent(machine, input.event, context);
   if (!holdsFreeCoachKey(context.runtime)) return { machine, accepted: false };
+  if (input.kind !== "reply" && input.keyId !== context.runtime.keyId) {
+    return { machine, accepted: false };
+  }
   const { record } = machine;
   const { now } = context;
   const next = (changed: FreeCoachRecord): Moved => ({

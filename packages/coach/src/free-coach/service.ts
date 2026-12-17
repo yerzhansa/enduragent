@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   FREE_COACH_PROVIDER,
@@ -59,6 +60,10 @@ export interface FreeCoachService {
 const ACCEPTED = { status: "accepted" } as const;
 const REFUSED = { status: "refused", reason: "changed" } as const;
 
+function keyIdOf(key: string | null): string | null {
+  return key === null ? null : createHash("sha256").update(key).digest("hex").slice(0, 16);
+}
+
 export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachService {
   let machine = startFreeCoachMachine(input.records.read());
   let modelUpdate: FreeCoachView["modelUpdate"] = null;
@@ -73,9 +78,10 @@ export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachS
     const access = input.access();
     const { provider } = access.selection();
     const working = provider === FREE_COACH_PROVIDER || access.configured();
-    return { provider: working ? provider : null, keyHeld: access.freeCoachKey() !== null };
+    return { provider: working ? provider : null, keyId: keyIdOf(access.freeCoachKey()) };
   };
-  const readable = () => machine.flow === null && runtime().keyHeld && selectsFreeCoach();
+  const storedKey = () => input.access().freeCoachKey();
+  const readable = () => machine.flow === null && storedKey() !== null && selectsFreeCoach();
 
   const step = (event: FreeCoachInput): boolean => {
     const now = new Date(input.now()).toISOString();
@@ -99,10 +105,8 @@ export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachS
     return result.accepted;
   };
 
-  const keyRead = async (): Promise<FreeCoachRead> => {
-    const access = input.access();
-    const key = access.freeCoachKey();
-    const { baseUrl } = access.selection();
+  const keyRead = async (key: string | null): Promise<FreeCoachRead> => {
+    const { baseUrl } = input.access().selection();
     const unknownRate = machine.record.creditsPerUsd === null;
     if (key === null || baseUrl === null || unknownRate) return { kind: "failed" };
     const read = await input.readKey({ key, baseUrl });
@@ -114,9 +118,11 @@ export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachS
 
   const reads = createBalanceReads({
     now: input.now,
+    key: storedKey,
     read: keyRead,
-    apply: (read, startedAt) => {
-      step({ kind: "balance", read, startedAt: new Date(startedAt).toISOString() });
+    apply: (read, startedAt, key) => {
+      const at = new Date(startedAt).toISOString();
+      step({ kind: "balance", read, startedAt: at, keyId: keyIdOf(key) });
     },
     failed: input.failed,
   });
@@ -144,11 +150,12 @@ export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachS
 
   const enginePort: FreeCoachPort = {
     async paymentRequired({ promptTokens }) {
-      const read = await keyRead();
+      const key = storedKey();
+      const read = await keyRead(key);
       const prices = await input.prices(selection().model);
       const { creditsPerUsd } = machine.record;
       const threshold = outOfCreditsThreshold({ creditsPerUsd, prices, promptTokens });
-      step({ kind: "credit-check", read, threshold });
+      step({ kind: "credit-check", read, threshold, keyId: keyIdOf(key) });
       if (read.kind !== "credits" || read.credits > threshold) return "unavailable";
       return read.credits === 0 ? "used-up" : "not-enough";
     },
@@ -163,8 +170,8 @@ export function createFreeCoachService(input: FreeCoachServiceInput): FreeCoachS
       models.apply(catalog.model);
       return firstRetry ? "changed" : "unchanged";
     },
-    keyRefused() {
-      step({ kind: "turn-refused" });
+    keyRefused({ key }) {
+      step({ kind: "turn-refused", keyId: keyIdOf(key) });
     },
     replyFinished({ costUsd }) {
       if (!selectsFreeCoach()) return;
