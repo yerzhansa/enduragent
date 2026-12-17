@@ -141,7 +141,7 @@ function checkAuthorizeUrl(url: URL): void {
 
 export async function openFreeCoachDesktop(
   playwright: { readonly _electron: typeof import("@playwright/test")._electron },
-  guard: NetworkGuard,
+  networkGuard: NetworkGuard,
   fakes: FreeCoachFakes,
   testInfo: TestInfo,
   options: FreeCoachDeviceOptions = {},
@@ -202,7 +202,7 @@ export async function openFreeCoachDesktop(
 
   const launch = async (): Promise<Page> => {
     application = await playwright._electron.launch(
-      guardedLaunchOptions(guard, {
+      guardedLaunchOptions(networkGuard, {
         executablePath: resolveElectronBinary(),
         args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
         cwd: desktopRoot,
