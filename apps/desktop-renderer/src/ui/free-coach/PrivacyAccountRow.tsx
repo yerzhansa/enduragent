@@ -22,7 +22,9 @@ export function PrivacyAccountRow(): ReactElement | null {
   const result = useRef<HTMLSpanElement>(null);
 
   const own = dialog.origin === "privacy";
-  const erased = own && dialog.step === "erased" && !view.usedBefore && !view.keyStored;
+  const feedStillErasing = view.erase !== null;
+  const erased =
+    own && dialog.step === "erased" && !view.keyStored && (!view.usedBefore || feedStillErasing);
   const offers = view.usedBefore && !view.keyStored;
   const shown =
     view.offered && view.known && (offers || erased || (own && deleteDialogOpen(dialog)));

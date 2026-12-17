@@ -51,7 +51,7 @@ type WatchedPage = typeof globalThis & { watchedOnScreen?: Watched[] };
 async function watchOnScreen(
   page: Page,
   check: {
-    readonly kind: "all-selectors" | "coach-route-text" | "buttons-overlap" | "delete-silent";
+    readonly kind: "all-selectors" | "coach-route-text" | "buttons-overlap";
     readonly args: readonly string[];
   },
 ): Promise<() => Promise<number>> {
@@ -78,20 +78,12 @@ async function watchOnScreen(
           ),
       );
     };
-    const deleteSilent = (): boolean => {
-      const row = document.querySelector("[data-free-coach-account]");
-      const dialog = document.querySelector("[data-inline-confirmation]");
-      const [deleted = ""] = args;
-      return row !== null && dialog === null && !(row.textContent ?? "").includes(deleted);
-    };
     const holds = (): boolean =>
-      kind === "delete-silent"
-        ? deleteSilent()
-        : kind === "all-selectors"
-          ? args.every((selector) => document.querySelector(selector) !== null)
-          : kind === "buttons-overlap"
-            ? overlap()
-            : args.some((wanted) => coachRoute().includes(wanted));
+      kind === "all-selectors"
+        ? args.every((selector) => document.querySelector(selector) !== null)
+        : kind === "buttons-overlap"
+          ? overlap()
+          : args.some((wanted) => coachRoute().includes(wanted));
     const all = ((globalThis as WatchedPage).watchedOnScreen ??= []);
     const seen: Watched = { total: 0, since: -1 };
     all.push(seen);
@@ -134,8 +126,30 @@ export function watchButtonsCovered(
   return watchOnScreen(page, { kind: "buttons-overlap", args: [over, ...under] });
 }
 
-export function watchDeleteWithoutResult(page: Page): Promise<() => Promise<number>> {
-  return watchOnScreen(page, { kind: "delete-silent", args: [COPY.privacyDeleted] });
+type DeleteWatchPage = typeof globalThis & { deleteWithoutResult?: number };
+
+export async function countCommitsWithDeleteWithoutResult(
+  page: Page,
+): Promise<() => Promise<number>> {
+  await page.evaluate((deleted) => {
+    const watched = globalThis as DeleteWatchPage;
+    watched.deleteWithoutResult = 0;
+    const look = (): void => {
+      const row = document.querySelector("[data-free-coach-account]");
+      const dialog = document.querySelector("[data-inline-confirmation]");
+      if (row !== null && dialog === null && !(row.textContent ?? "").includes(deleted)) {
+        watched.deleteWithoutResult = (watched.deleteWithoutResult ?? 0) + 1;
+      }
+    };
+    new MutationObserver(look).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    });
+    look();
+  }, COPY.privacyDeleted);
+  return () => page.evaluate(() => (globalThis as DeleteWatchPage).deleteWithoutResult ?? 0);
 }
 
 export function coachSection(page: Page): Locator {
