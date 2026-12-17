@@ -6,6 +6,7 @@ import { msg, type Message } from "@enduragent/i18n";
 import type { ChatGptLoginRefusalReason } from "../../onboarding/constants";
 import type { CoachSignInProvider } from "../../onboarding/coach-setup";
 import type { SetupLane } from "../../onboarding/lanes";
+import { FREE_COACH_NAME } from "../../free-coach/terms";
 import type { ChatGptUiPhase, OnboardingErrorCode } from "../../onboarding/machine";
 import { PLATFORM_COPY, platformCredentialEncryptionUnavailable } from "../../platform-copy";
 import {
@@ -121,7 +122,7 @@ export const SETUP_LANE_LABELS = {
   "openai-codex": "ChatGPT subscription",
   openrouter: "OpenRouter",
   "api-key": "API key",
-  "free-coach": "Free Coach",
+  "free-coach": FREE_COACH_NAME,
 } as const satisfies Readonly<Record<SetupLane, string>>;
 
 export const SETUP_LANE_MENU_HINTS = {
@@ -445,14 +446,14 @@ export const PRIMARY_LABEL = msg("setup.startCoaching");
 
 export function setupLaneMessage(
   lane: SetupLane,
-): Message | "Claude Code" | "OpenRouter" | "Free Coach" {
+): Message | "Claude Code" | "OpenRouter" | typeof FREE_COACH_NAME {
   switch (lane) {
     case "claude-cli":
       return "Claude Code";
     case "openrouter":
       return "OpenRouter";
     case "free-coach":
-      return "Free Coach";
+      return FREE_COACH_NAME;
     case "openai-codex":
       return msg("setup.ai.lane.chatgpt", { chatgpt: "ChatGPT" });
     case "api-key":
@@ -468,7 +469,7 @@ export function aiRowMessageCopy(
   openRouter: OpenRouterSignInView = IDLE_OPENROUTER_SIGN_IN,
   freeCoachOffered = false,
 ): {
-  readonly title: Message | "Claude Code" | "OpenRouter" | "Free Coach";
+  readonly title: Message | "Claude Code" | "OpenRouter" | typeof FREE_COACH_NAME;
   readonly subtitle: Message;
 } {
   if (lane === null)

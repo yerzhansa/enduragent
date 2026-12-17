@@ -6,6 +6,7 @@ import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { FreeCoachRow, useFreeCoachRowShown } from "../src/ui/free-coach/FreeCoachRow";
+import { SignInStatus } from "../src/ui/free-coach/SignInStatus";
 import { PrivacySection } from "../src/ui/settings/PrivacySection";
 import {
   CONNECTED,
@@ -137,6 +138,31 @@ describe("deleting the Enduragent account from the Settings row", () => {
     test.nextErase();
     await user.click(fresh);
     expect(test.bridge.freeCoachDelete).toHaveBeenCalledTimes(3);
+  });
+
+  it("clears a leftover sign-in result when the confirmation opens (E01)", async () => {
+    const otherDevice: FreeCoachView = { ...CONNECTED, state: "other-device" };
+    const test = await startWith(otherDevice);
+    const user = userEvent.setup();
+    render(
+      <>
+        <SettingsHost />
+        <SignInStatus placement="settings" activeProvider="enduragent-free" />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Sign in again" }));
+    setFeed({ ...otherDevice, lastFailure: { kind: "sign-in", reason: "rate-limited" } });
+    await answer(test.signIn, { status: "rate-limited" });
+    expect(document.querySelector("[data-free-coach-result]")).toHaveTextContent(
+      "Too many sign-ins, so try again later.",
+    );
+
+    await user.click(rowDelete());
+    expect(document.querySelector("[data-free-coach-result]")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Cancel" })).toEqual([
+      within(dialog()).getByRole("button", { name: "Cancel" }),
+    ]);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("goes back to Delete when Cancel or Cancel sign-in is pressed", async () => {

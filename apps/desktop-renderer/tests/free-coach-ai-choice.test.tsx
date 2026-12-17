@@ -213,6 +213,11 @@ describe("the quick choice with Free Coach (T081)", () => {
         ),
       ).toBeInTheDocument(),
     );
+    const content = document.querySelector('[data-slot="info-tooltip-content"]');
+    expect(content?.textContent).toBe(
+      "Google sign-in opens in your browser, and your chats never go to an Enduragent server.",
+    );
+    expect(content).toHaveAttribute("aria-label", "How Free Coach works");
     wizard.controller.dispose();
   });
 

@@ -6,6 +6,7 @@ import type { FreeCoachBridge } from "../src/free-coach/bridge";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
 import { startFreeCoach } from "../src/free-coach/wiring";
 import { FREE_COACH_FLOWS_START } from "../src/state/free-coach-slice";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { USAGE_SURFACE_START } from "../src/state/usage-slice";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
@@ -90,6 +91,15 @@ const button = (name: string): HTMLButtonElement => {
 
 const isOutline = (element: HTMLElement): boolean => element.className.includes("border-input");
 
+async function openTip(name: string): Promise<HTMLElement> {
+  await userEvent.setup().hover(screen.getByRole("button", { name }));
+  return await waitFor(() => {
+    const found = document.querySelector<HTMLElement>('[data-slot="info-tooltip-content"]');
+    if (found === null) throw new Error(`the ${name} tip did not open`);
+    return found;
+  });
+}
+
 beforeEach(() => {
   chat = startChatOnScreen();
   useEnduragentStore.setState({ usage: { view: USAGE_ON, busy: false } });
@@ -102,6 +112,7 @@ afterEach(() => {
   stop();
   chat.close();
   vi.restoreAllMocks();
+  resetOnboardingStore();
   useEnduragentStore.setState({
     activeView: "chat",
     usage: USAGE_SURFACE_START,
@@ -123,7 +134,21 @@ describe("Free Coach credit notices (B4-01, B4-02, B4-03, B4-08)", () => {
     expect(notice()).toHaveTextContent("8 free credits left.");
     expect(labels(notice())).toEqual(["Buy credits"]);
     expect(isOutline(button("Buy credits"))).toBe(true);
-    expect(screen.getByRole("button", { name: "About free credits" })).toBeInTheDocument();
+    const tip = await openTip("About free credits");
+    expect(tip.textContent).toBe(
+      "Each coach reply uses some credits, and longer conversations use more.",
+    );
+    expect(tip).toHaveAttribute("aria-label", "About free credits");
+  });
+
+  it("keeps the bold title on a notice ⓘ from before Free Coach", async () => {
+    useEnduragentStore.setState({ onboarding: READY_ONBOARDING });
+    await showNotice({
+      waiting: WAITING,
+      sending: { kind: "ai-refused", failure: "auth", provider: "anthropic" } as Refused,
+    });
+    const tip = await openTip("Claude plans and API keys");
+    expect(tip.querySelector("b")).toHaveTextContent("Claude plans and API keys");
   });
 
   it("at 0 says the credits are used up, with Buy credits (outline) and Choose another AI (ghost) (US4.1, B4-02)", async () => {
@@ -195,9 +220,10 @@ describe("signed in on another device (B4-04, B4-09, B2-08, B2-09)", () => {
     expect(notice()).toHaveTextContent(OTHER_DEVICE);
     expect(labels(notice())).toEqual(["Sign in again"]);
     expect(isOutline(button("Sign in again"))).toBe(true);
-    expect(
-      screen.getByRole("button", { name: "Why Free Coach stopped on this Mac" }),
-    ).toBeInTheDocument();
+    const tip = await openTip("Why Free Coach stopped on this Mac");
+    expect(tip.textContent).toBe(
+      "Free Coach runs on one computer at a time, so signing in again moves your credits here.",
+    );
     await user.click(button("Sign in again"));
     expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(1);
   });

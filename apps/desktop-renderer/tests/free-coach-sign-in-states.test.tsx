@@ -128,14 +128,15 @@ function noAiBridge(
   return bridge;
 }
 
-function openRouterBridge(): TestBridge {
+function keyBridge(provider: "openrouter" | "anthropic" = "openrouter"): TestBridge {
   const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
+  const model = provider === "openrouter" ? "deepseek/deepseek-v4-flash" : "claude-sonnet-4-6";
   bridge.llmConfiguration.mockResolvedValue({
     ...TEST_LLM_CONFIGURATION,
-    active: { provider: "openrouter", model: "deepseek/deepseek-v4-flash", kind: "listed" },
+    active: { provider, model, kind: "listed" },
   });
   bridge.credentialStatuses.mockResolvedValue([
-    { slot: "openrouter", state: "configured", runtimeState: "active" },
+    { slot: provider, state: "configured", runtimeState: "active" },
   ] as never);
   return bridge;
 }
@@ -174,11 +175,11 @@ async function mountReply(onboarding: TestBridge = noAiBridge(), feed = FREE_COA
   return { ...flows, wizard };
 }
 
-async function mountSettings(feed = FREE_COACH_SIGNED_OUT) {
+async function mountSettings(feed = FREE_COACH_SIGNED_OUT, bridge = keyBridge()) {
   setFeed(feed, false);
   const flows = await startFlows();
   act(() => useEnduragentStore.setState({ activeView: "settings" }));
-  const wizard = mountWizard({ bridge: openRouterBridge(), placement: "settings" });
+  const wizard = mountWizard({ bridge, placement: "settings" });
   await wizard.open();
   return { ...flows, wizard };
 }
@@ -431,9 +432,14 @@ describe("the Free Coach sign-in from the Settings Change menu (T083)", () => {
     expect(within(paused).getByRole("status")).toHaveTextContent(
       "Free credits are paused this month.",
     );
-    expect(within(paused).getByRole("button", { name: "About paused free credits" })).toBeEnabled();
     const dismiss = within(paused).getByRole("button", { name: "Dismiss" });
     await waitFor(() => expect(dismiss).toHaveFocus());
+    await user.hover(within(paused).getByRole("button", { name: "About paused free credits" }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="info-tooltip-content"]')?.textContent).toBe(
+        "Free Coach still works for accounts that have credits, and new accounts can try again later.",
+      ),
+    );
     expect(laneMenu()).toBeNull();
     expect(panel("ai-picker")).toBeNull();
     expect(document.querySelector('[data-setup-row="ai"]')).toHaveTextContent("OpenRouter");
@@ -519,6 +525,18 @@ describe("the Free Coach sign-in from the Settings Change menu (T083)", () => {
       expect(
         within(panel("free-coach") as HTMLElement).getByRole("button", { name: "Try again" }),
       ).toBeDisabled(),
+    );
+    wizard.controller.dispose();
+  });
+
+  it("names the API key lane the row shows, never the key's brand (CL-009)", async () => {
+    const user = userEvent.setup();
+    const { answer, wizard } = await mountSettings(FREE_COACH_SIGNED_OUT, keyBridge("anthropic"));
+    expect(document.querySelector("[data-setup-row-title]")).toHaveTextContent("API key");
+    await pickFreeCoach(user);
+    await answer({ status: "noCreditsKept" }, NO_CREDITS_KEPT);
+    expect(within(result() as HTMLElement).getByRole("status")).toHaveTextContent(
+      "This Google account doesn’t have enough free credits for a reply, so API key stays selected.",
     );
     wizard.controller.dispose();
   });

@@ -1,6 +1,7 @@
 import type { AiFailedHold, FreeCoachFailure, StoppedReply } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 import type { ChatNotice } from "../../coach-chat/notice";
+import { freeCoachUsedUp } from "../../free-coach/terms";
 import { FREE_COACH_COPY, freeCoachCountCopy } from "../free-coach/copy";
 
 const PRODUCT = { product: "Enduragent" } as const;
@@ -39,7 +40,7 @@ export type NoticeButton = keyof typeof NOTICE_BUTTONS;
 export interface NoticeView {
   readonly text: Message;
   readonly danger: boolean;
-  readonly info?: { readonly title: Message; readonly body: Message };
+  readonly info?: { readonly title: Message; readonly body: Message; readonly bodyOnly?: true };
   readonly buttons: readonly NoticeButton[];
 }
 
@@ -153,7 +154,7 @@ export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
   switch (notice.kind) {
     case "free-coach-out":
       return {
-        text: notice.credits === 0 ? FREE_COACH_COPY.out : FREE_COACH_COPY.notEnough,
+        text: freeCoachUsedUp(notice.credits) ? FREE_COACH_COPY.out : FREE_COACH_COPY.notEnough,
         danger: true,
         buttons: ["buyCredits", "chooseAnotherAi"],
       };
@@ -164,6 +165,7 @@ export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
         info: {
           title: FREE_COACH_COPY.otherDeviceInfoLabel,
           body: FREE_COACH_COPY.otherDeviceInfo,
+          bodyOnly: true,
         },
         buttons: ["freeCoachSignInAgain"],
       };
@@ -173,7 +175,11 @@ export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
       return {
         text: freeCoachCountCopy("low", notice.credits),
         danger: false,
-        info: { title: FREE_COACH_COPY.lowInfoLabel, body: FREE_COACH_COPY.lowInfo },
+        info: {
+          title: FREE_COACH_COPY.lowInfoLabel,
+          body: FREE_COACH_COPY.lowInfo,
+          bodyOnly: true,
+        },
         buttons: ["buyCredits"],
       };
     case "key":

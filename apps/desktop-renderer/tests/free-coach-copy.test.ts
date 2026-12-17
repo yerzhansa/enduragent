@@ -44,7 +44,6 @@ const FREE_COACH_ENGLISH: Readonly<Record<string, string>> = {
   deleteCopy:
     "Your free credits are erased, and this Google account gets no new ones for 24 months. Chats and Plan stay on {{computer}}.",
   deleteFailed: "The account wasn’t deleted, and nothing changed on {{computer}}.",
-  deleteGoogleAsk: "Sign in with Google to confirm which account to delete.",
   deleteGoogleButton: "Continue with Google",
   deleteGoogleWait: "Finish signing in with Google in your browser to delete the account.",
   deleteTitle: "Delete your {{product}} account?",
@@ -83,6 +82,7 @@ const FREE_COACH_ENGLISH: Readonly<Record<string, string>> = {
   privacyNeverName: "Your name, email or Google account",
   privacySent:
     "When free credits run low, run out or are paused, when you press Buy credits, and when you delete your {{product}} account",
+  receiptNotEnough: "Coach AI: {{provider}}, not enough free credits for a reply",
   receiptOtherDevice: "Coach AI: {{provider}} signed in on another device",
   signInAgain: "Sign in again",
   signInFailed: "Google sign-in didn’t work, and nothing was saved.",
@@ -130,6 +130,7 @@ describe("Free Coach English copy", () => {
     expect(english.freeCoach).toEqual(FREE_COACH_ENGLISH);
     expect(english.freeCoach).not.toHaveProperty("deleteCopy24");
     expect(english.freeCoach).not.toHaveProperty("laneHint");
+    expect(english.freeCoach).not.toHaveProperty("deleteGoogleAsk");
   });
 
   it("pairs every count string as one and other", () => {
@@ -185,6 +186,9 @@ describe("Free Coach English copy", () => {
     );
     expect(say(FREE_COACH_COPY.receiptOtherDevice)).toBe(
       "Coach AI: Free Coach signed in on another device",
+    );
+    expect(say(FREE_COACH_COPY.receiptNotEnough)).toBe(
+      "Coach AI: Free Coach, not enough free credits for a reply",
     );
     expect(say(freeCoachNoCreditsKept("Claude Code"))).toBe(
       "This Google account doesn’t have enough free credits for a reply, so Claude Code stays selected.",
