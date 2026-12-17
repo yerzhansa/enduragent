@@ -28,6 +28,7 @@ import {
   PlanCalendarRpcResultSchema,
   type PlanCalendarRpcService,
 } from "./plan-calendar.js";
+import * as customWorkout from "./custom-workout.js";
 import {
   AdmitPastedChatAttachmentRequestSchema,
   AdmitChatAttachmentRequestSchema,
@@ -76,16 +77,7 @@ import {
   TelegramControlMutationResultSchema,
   TelegramControlSnapshotSchema,
   TelegramCredentialInspectionSchema,
-  type ConfigureTelegramRpcParams,
-  type DeleteTelegramWebhookRpcParams,
-  type InspectTelegramCredentialRpcParams,
-  type ReplaceTelegramRpcParams,
-  type TelegramAllowedSenderRpcParams,
-  type TelegramAllowedSendersMutationResult,
-  type TelegramAllowedSendersResult,
-  type TelegramControlMutationResult,
-  type TelegramControlSnapshot,
-  type TelegramCredentialInspection,
+  type TelegramControlOperations,
 } from "./telegram-control.js";
 import {
   CHAT_DECISION_RPC_METHOD_NAMES,
@@ -249,6 +241,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "plan.list",
   "plan.close",
   "plan.calendar",
+  "custom_workouts",
   "plan_change.read",
   "exportTrainingFile",
   "importFiles",
@@ -880,35 +873,6 @@ export interface CoachSelfTestOperations {
   selfTest(onEvent?: (event: OperationProgressEvent) => void): Promise<SelfTestRpcResult>;
 }
 
-export interface TelegramControlOperations {
-  configureTelegram(request: ConfigureTelegramRpcParams): Promise<TelegramControlMutationResult>;
-  enableTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  disableTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  suspendTelegramPolling(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  resumeTelegramPolling(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  drainTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  replaceTelegram(request: ReplaceTelegramRpcParams): Promise<TelegramControlMutationResult>;
-  getTelegramStatus(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  reconcileTelegram(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  inspectTelegramCredential(
-    request: InspectTelegramCredentialRpcParams,
-  ): Promise<TelegramCredentialInspection>;
-  deleteTelegramWebhook(
-    request: DeleteTelegramWebhookRpcParams,
-  ): Promise<TelegramCredentialInspection>;
-  forgetTelegramCredential(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  resetTelegramAccess(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  beginTelegramPairing(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  cancelTelegramPairing(request: EmptyRpcParams): Promise<TelegramControlSnapshot>;
-  listTelegramAllowedSenders(request: EmptyRpcParams): Promise<TelegramAllowedSendersResult>;
-  addTelegramAllowedSender(
-    request: TelegramAllowedSenderRpcParams,
-  ): Promise<TelegramAllowedSendersMutationResult>;
-  removeTelegramAllowedSender(
-    request: TelegramAllowedSenderRpcParams,
-  ): Promise<TelegramAllowedSendersMutationResult>;
-}
-
 export type CoachRpcService = CoachEngine &
   CoachOperations &
   ChatFeedOperations &
@@ -918,6 +882,7 @@ export type CoachRpcService = CoachEngine &
   PlanCreationOperations &
   PlanChangeRpcOperations &
   PlanCalendarRpcService &
+  customWorkout.CustomWorkoutsOperations &
   SpendOperations &
   CoachSelfTestOperations &
   TelegramControlOperations;
@@ -1042,6 +1007,7 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("plan.list", ListPlansParamsSchema),
   requestEnvelope("plan.close", PlanCloseRpcParamsSchema),
   requestEnvelope("plan.calendar", PlanCalendarRpcParamsSchema),
+  requestEnvelope("custom_workouts", customWorkout.CustomWorkoutsParamsSchema),
   requestEnvelope("plan_change.read", ReadPlanChangeParamsSchema),
   requestEnvelope("exportTrainingFile", ExportTrainingFileRpcParamsSchema),
   z
@@ -1515,6 +1481,7 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: PlanCalendarRpcResultSchema,
     eventSchema: NoRpcEventSchema,
   },
+  ...customWorkout.customWorkoutsRpcRegistry(NoRpcEventSchema),
   "plan_change.read": {
     wireName: "plan_change.read",
     requestSchema: ReadPlanChangeParamsSchema,

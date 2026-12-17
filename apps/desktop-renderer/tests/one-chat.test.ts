@@ -103,12 +103,4 @@ describe("what the new Chat leaves out (FR-031, D-006, D-009, D-016)", () => {
       ),
     ).toEqual([]);
   });
-
-  it("shows no Release 2 control: no Add alongside, Replace or Custom badge (D-007)", () => {
-    expect(
-      catalogKeys().filter((key) =>
-        /addAlongside|replacePlanRide|customBadge|calendarCustom/u.test(key),
-      ),
-    ).toEqual([]);
-  });
 });

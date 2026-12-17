@@ -229,7 +229,7 @@ test("FR-014: the lines of decided cards show in the conversation (3b, B28, B24)
   const lines = app.page.locator('[data-coach-card-line="workout"]');
   const named = `${FOUR_BY_TEN} \\(.+\\)`;
   await expect(lines).toHaveText([
-    new RegExp(`^Sent ${named} to intervals\\.icu\\.$`, "u"),
+    new RegExp(`^Sent ${named} to intervals\\.icu\\. Open Calendar$`, "u"),
     new RegExp(`^${named} may be in intervals\\.icu twice; you can delete one copy there\\.$`, "u"),
   ]);
 

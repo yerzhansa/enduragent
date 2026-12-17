@@ -149,6 +149,8 @@ function sampleEvents(): UsageEvent[] {
     { name: "life_happened_undone" },
     { name: "keep_it_easy_decided", properties: { decision: "started" } },
     { name: "keep_it_easy_decided", properties: { decision: "ended-early" } },
+    { name: "calendar_custom_opened" },
+    { name: "calendar_custom_removed" },
     { name: "free_model_offered" },
     { name: "free_model_used" },
     { name: "telegram_bot_connected" },

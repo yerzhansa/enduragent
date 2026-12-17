@@ -28,6 +28,8 @@ export const TONE: Record<Tone, string> = {
   muted: "text-ink-2",
 };
 
+const LINE = "min-w-0 wrap-anywhere";
+
 export const CARD = "flex w-full flex-col gap-0.5 rounded-ctl px-1.5 py-1 text-left text-xs";
 export const OPENS = "cursor-pointer focus-visible:outline-2 focus-visible:outline-brand";
 export const OPEN_TODAY =
@@ -42,15 +44,17 @@ export function CardBody(props: {
   const ghost = look.frame === "ghost" || look.frame === "ghost-alert";
   return (
     <>
-      <span className={cn("font-semibold", ghost ? "line-through" : "text-ink")}>{props.name}</span>
+      <span className={cn(LINE, "font-semibold", ghost ? "line-through" : "text-ink")}>
+        {props.name}
+      </span>
       {look.detail === null ? null : (
-        <span className={look.frame === "ghost-alert" ? undefined : "text-ink-2"}>
+        <span className={cn(LINE, look.frame === "ghost-alert" ? undefined : "text-ink-2")}>
           {look.detail}
         </span>
       )}
-      {props.was == null ? null : <span className="text-ink-2">{props.was}</span>}
+      {props.was == null ? null : <span className={cn(LINE, "text-ink-2")}>{props.was}</span>}
       {look.status === null ? null : (
-        <span className={cn(ghost ? undefined : "font-semibold", TONE[look.status.tone])}>
+        <span className={cn(LINE, ghost ? undefined : "font-semibold", TONE[look.status.tone])}>
           {look.status.text}
         </span>
       )}

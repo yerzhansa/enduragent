@@ -1,4 +1,5 @@
 import type {
+  CustomWorkout,
   PlanCalendarActivity,
   PlanCalendarKeptWorkout,
   PlanCalendarPlan,
@@ -21,6 +22,8 @@ export interface CalendarDay {
   readonly movedIn: readonly PlanCalendarWorkout[];
   readonly kept: readonly PlanCalendarKeptWorkout[];
   readonly activities: readonly PlanCalendarActivity[];
+  readonly custom: readonly CustomWorkout[];
+  readonly replacedBy: ReadonlyMap<string, string>;
 }
 
 export interface CalendarRow {
@@ -65,8 +68,34 @@ export function shownWorkout(workout: PlanCalendarWorkout): boolean {
   return workout.copy.kind !== "kept-as-yours";
 }
 
-export function calendarRows(read: PlanCalendarRead, range: CalendarRange): readonly CalendarRow[] {
+export type CustomWorkoutsShown =
+  | { readonly kind: "loading" }
+  | {
+      readonly kind: "read";
+      readonly workouts: readonly CustomWorkout[];
+      readonly readingAgain?: true;
+    }
+  | {
+      readonly kind: "failed";
+      readonly workouts: readonly CustomWorkout[];
+      readonly readingAgain?: true;
+    };
+
+export function customDateKey(workout: CustomWorkout): number {
+  return Number(workout.facts.date.replaceAll("-", ""));
+}
+
+export function calendarRows(
+  read: PlanCalendarRead,
+  range: CalendarRange,
+  custom: readonly CustomWorkout[] = [],
+): readonly CalendarRow[] {
   const plan = read.plan;
+  const replacedBy = new Map(
+    custom.flatMap((workout) =>
+      workout.replaces === null ? [] : [[workout.replaces.planWorkoutId, workout.facts.name]],
+    ),
+  );
   const matched = new Set(
     (plan?.workouts ?? [])
       .filter(shownWorkout)
@@ -87,6 +116,13 @@ export function calendarRows(read: PlanCalendarRead, range: CalendarRange): read
           null,
         workouts: (plan?.workouts ?? []).filter(
           (workout) => workout.dateKey === dateKey && shownWorkout(workout),
+        ),
+        custom: custom.filter((workout) => customDateKey(workout) === dateKey),
+        replacedBy: new Map(
+          (plan?.workouts ?? []).flatMap((workout) => {
+            const name = workout.dateKey === dateKey ? replacedBy.get(workout.id) : undefined;
+            return name === undefined ? [] : [[workout.id, name] as const];
+          }),
         ),
         movedIn: (plan?.workouts ?? []).filter(
           (workout) =>
@@ -109,6 +145,13 @@ export function calendarRows(read: PlanCalendarRead, range: CalendarRange): read
       days,
     };
   });
+}
+
+export function customSeconds(row: CalendarRow): number | null {
+  const custom = row.days.flatMap((day) => day.custom);
+  return custom.length === 0
+    ? null
+    : custom.reduce((total, workout) => total + workout.facts.durationSeconds, 0);
 }
 
 export function currentWeek(read: PlanCalendarRead): PlanCalendarWeek | null {

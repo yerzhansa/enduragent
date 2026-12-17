@@ -1993,6 +1993,34 @@
         "todayMain": "Idag · {{main}}",
         "undo": "Ångra",
         "was": "Var {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "Fråga tränaren",
+        "askDraft": "Om mitt eget pass ”{{name}}” den {{date}}:",
+        "cancel": "Avbryt",
+        "changedLead": "Ändrat i intervals.icu.",
+        "changedNow": "Det är nu {{duration}}.",
+        "customBadge": "Eget",
+        "keep": "Behåll {{duration}}",
+        "keepFailed": "Kunde inte behålla den här versionen, så inget ändrades.",
+        "keeping": "Behåller…",
+        "kept": "Din version på {{duration}} från intervals.icu behölls.",
+        "kind": "Eget pass",
+        "loadFailed": "Egna pass från intervals.icu kunde inte läsas in.",
+        "madeInCoach": "Skapat av tränaren",
+        "notOnIntervals": "Inte på intervals.icu",
+        "remove": "Ta bort…",
+        "removeConfirm": "Ta bort",
+        "removeFailed": "Kunde inte ta bort det från intervals.icu. Försök igen.",
+        "removeQuestion": "Ta bort det här passet från intervals.icu? Din plan påverkas inte.",
+        "removing": "Tar bort…",
+        "replacedBy": "Ersatt av {{name}}",
+        "restore": "Återställ {{duration}}",
+        "restored": "Återställt till {{duration}} på intervals.icu.",
+        "restoreFailed": "Kunde inte nå intervals.icu, så inget ändrades.",
+        "restoring": "Återställer…",
+        "showWeekOf": "Visa veckan med {{date}}",
+        "weekTotal": "Eget {{duration}}"
       }
     },
     "view": {
@@ -3401,7 +3429,20 @@
       "workoutsTitle": "{{number}} pass, {{dates}}",
       "zone": "Zon {{zone}}",
       "zoneRamp": "Zon {{from}} → {{to}}",
-      "zoneRange": "Zon {{low}}–{{high}}"
+      "zoneRange": "Zon {{low}}–{{high}}",
+      "openCalendar": "Öppna kalendern",
+      "sameDay": {
+        "addAlongside": "Lägg till bredvid",
+        "addAlongsideHelp": "Båda turerna stannar i din kalender.",
+        "notConnectedStays": "intervals.icu är inte anslutet, så {{name}} stannar i din plan.",
+        "planHas": "Din plan har {{rides}} den dagen.",
+        "refusedStays": "intervals.icu nekade den här dagen, så {{name}} stannar i din plan.",
+        "replaceAndSend": "Ersätt och skicka",
+        "replacePlanRide": "Ersätt {{name}}",
+        "replacePlanRideHelp": "Planens tur markeras som Ersatt, inte borttagen.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "Kunde inte nå intervals.icu, så {{name}} stannar i din plan."
+      }
     },
     "wrongVersion": "Chatten kunde inte starta. Avsluta {{product}} och öppna det igen."
   },
