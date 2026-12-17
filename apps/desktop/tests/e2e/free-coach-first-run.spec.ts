@@ -101,9 +101,7 @@ test("Cancel in Desktop goes back to the AI choice with no error, and a Google r
   await freeCoachButton.click();
   await expect.poll(async () => (await freeCoach.authorizeUrls()).length).toBe(2);
   await freeCoach.answerGoogle("access_denied");
-  await expect(page.locator('[data-free-coach-result="not-finished"]')).toContainText(
-    NOT_FINISHED,
-  );
+  await expect(page.locator('[data-free-coach-result="not-finished"]')).toContainText(NOT_FINISHED);
   expect(fakes.credits.paths().filter((path) => path.endsWith("/google-grant"))).toEqual([]);
   expect(fakes.account.key).toBeNull();
 });

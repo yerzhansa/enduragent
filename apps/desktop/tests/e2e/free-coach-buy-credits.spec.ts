@@ -36,24 +36,30 @@ test("Buy credits in Settings, the low notice and the out-of-credits notice send
   const opened = await freeCoach.openedExternalUrls();
 
   await pressBuyInSettings(page);
-  await expect.poll(() => captured(fakes.worker, "buy_credits_clicked")).toEqual([
-    { placement: "settings" },
-  ]);
+  const rowBuy = freeCoachRow(page).getByRole("button", { name: "Buy credits", exact: true });
+  await expect(rowBuy).toBeFocused();
+  await expect
+    .poll(() => captured(fakes.worker, "buy_credits_clicked"))
+    .toEqual([{ placement: "settings" }]);
   await settingsMessage(page).getByRole("button", { name: "Dismiss", exact: true }).click();
   await expect(settingsMessage(page)).toHaveCount(0);
+  await expect(rowBuy).toBeFocused();
 
+  // The notices page pins focus when the message replaces a notice and when Dismiss brings it back.
   await openView(page, "Coach");
   const message = chatNotice(page, "buy-credits");
-  await chatNotice(page, "free-coach-low")
-    .getByRole("button", { name: "Buy credits", exact: true })
-    .click();
+  const low = chatNotice(page, "free-coach-low");
+  await low.getByRole("button", { name: "Buy credits", exact: true }).click();
   await expect(message).toContainText(COPY.buyMessage);
-  await expect.poll(() => captured(fakes.worker, "buy_credits_clicked")).toEqual([
-    { placement: "settings" },
-    { placement: "low_credits_notice" },
-  ]);
+  await expect(
+    message.getByRole("button", { name: "Choose another AI", exact: true }),
+  ).toBeFocused();
+  await expect
+    .poll(() => captured(fakes.worker, "buy_credits_clicked"))
+    .toEqual([{ placement: "settings" }, { placement: "low_credits_notice" }]);
   await message.getByRole("button", { name: "Dismiss", exact: true }).click();
   await expect(message).toHaveCount(0);
+  await expect(low.getByRole("button", { name: "Buy credits", exact: true })).toBeFocused();
 
   fakes.openRouter.turns.push({ kind: "reply", costUsd: usdFor(8) });
   await askCoach(page, "Plan Saturday's endurance ride.");
@@ -61,11 +67,16 @@ test("Buy credits in Settings, the low notice and the out-of-credits notice send
     .getByRole("button", { name: "Buy credits", exact: true })
     .click();
   await expect(message).toContainText(COPY.buyMessage);
-  await expect.poll(() => captured(fakes.worker, "buy_credits_clicked")).toEqual([
-    { placement: "settings" },
-    { placement: "low_credits_notice" },
-    { placement: "exhausted_card" },
-  ]);
+  await expect(
+    message.getByRole("button", { name: "Choose another AI", exact: true }),
+  ).toBeFocused();
+  await expect
+    .poll(() => captured(fakes.worker, "buy_credits_clicked"))
+    .toEqual([
+      { placement: "settings" },
+      { placement: "low_credits_notice" },
+      { placement: "exhausted_card" },
+    ]);
 
   await message.getByRole("button", { name: "Choose another AI", exact: true }).click();
   await expect(aiPicker(page).getByText(COPY.ownAi, { exact: true })).toBeVisible();
@@ -96,8 +107,8 @@ test("with usage data off, Buy credits sends no event and shows the same message
   await expect(sharing).toBeChecked();
   // Events leave in order, so once this press arrives the press made while off would have too.
   await pressBuyInSettings(page);
-  await expect.poll(() => captured(fakes.worker, "buy_credits_clicked")).toEqual([
-    { placement: "settings" },
-  ]);
+  await expect
+    .poll(() => captured(fakes.worker, "buy_credits_clicked"))
+    .toEqual([{ placement: "settings" }]);
   expect(await freeCoach.openedExternalUrls()).toEqual(opened);
 });

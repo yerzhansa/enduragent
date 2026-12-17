@@ -20,7 +20,12 @@ export async function seedOpenRouterModelMetadata(
     const { modelId, pricing } = typeof model === "string" ? { modelId: model } : model;
     return [
       modelId,
-      { modelId, inputModalities: ["text"], fetchedAtMs, ...(pricing === undefined ? {} : { pricing }) },
+      {
+        modelId,
+        inputModalities: ["text"],
+        fetchedAtMs,
+        ...(pricing === undefined ? {} : { pricing }),
+      },
     ] as const;
   });
   await writeFile(

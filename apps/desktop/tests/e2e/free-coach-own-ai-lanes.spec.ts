@@ -109,8 +109,12 @@ test("the ChatGPT lane starts its own sign-in from Or use your own AI, as today 
 }) => {
   const { page } = freeCoach;
   await openOwnAi(page, "ChatGPT");
-  await aiPicker(page).getByRole("radio", { name: /^ChatGPT/u }).check();
-  await aiPicker(page).getByRole("button", { name: /ChatGPT/u }).click();
+  await aiPicker(page)
+    .getByRole("radio", { name: /^ChatGPT/u })
+    .check();
+  await aiPicker(page)
+    .getByRole("button", { name: /ChatGPT/u })
+    .click();
   await expect
     .poll(async () => (await freeCoach.openedExternalUrls()).map((url) => new URL(url).host))
     .toContain("auth.openai.com");

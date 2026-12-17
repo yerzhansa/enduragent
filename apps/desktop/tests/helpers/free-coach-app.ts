@@ -14,7 +14,11 @@ import {
   startFakeCreditsService,
   type FakeCreditsService,
 } from "./fake-credits-service.js";
-import { FREE_COACH_TEST_PRICES, startFakeOpenRouter, type FakeOpenRouter } from "./fake-openrouter.js";
+import {
+  FREE_COACH_TEST_PRICES,
+  startFakeOpenRouter,
+  type FakeOpenRouter,
+} from "./fake-openrouter.js";
 import { guardedLaunchOptions, type NetworkGuard } from "./network-guard.js";
 import { test as base } from "./network-guarded-test.js";
 import { seedOpenRouterModelMetadata } from "./openrouter-model-metadata-seed.js";

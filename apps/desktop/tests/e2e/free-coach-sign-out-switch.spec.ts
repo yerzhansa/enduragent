@@ -81,7 +81,10 @@ test("a switch whose sign-in is not finished, or that is canceled, keeps Free Co
   await freeCoachRow(page).getByRole("button", { name: "Change what powers your coach" }).click();
   await page.locator('[data-setup-menu="ai"] [data-lane="openrouter"]').click();
   const openRouterPanel = settingsSetup(page).locator('[data-setup-panel="openrouter"]');
-  await openRouterPanel.getByRole("button", { name: /Sign in/u }).first().click();
+  await openRouterPanel
+    .getByRole("button", { name: /Sign in/u })
+    .first()
+    .click();
   await expect.poll(async () => (await freeCoach.openedExternalUrls()).length).toBeGreaterThan(1);
   const authorize = new URL((await freeCoach.openedExternalUrls()).at(-1) ?? "");
   const callback = new URL(authorize.searchParams.get("callback_url") ?? "");
