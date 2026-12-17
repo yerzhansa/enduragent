@@ -18,6 +18,7 @@ const FALLBACK_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   ],
   "verify-desktop-chat": [
     "packages/coach/src/desktop-chat/",
+    "packages/coach/src/custom-workouts/",
     "packages/coach/src/coach-timeline/delete-history.ts",
     "packages/core/src/agent/chat-queue-record.ts",
     "packages/core/src/agent/chat-queue-store.ts",

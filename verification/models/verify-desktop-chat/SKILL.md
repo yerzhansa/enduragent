@@ -1,11 +1,11 @@
 ---
 name: verify-desktop-chat
-description: Formally verify the design of the rebuilt Desktop Chat (spec 004) with TLC TLA+ models - sending and waiting messages, replies, Coach Questions, Plan Changes, the workout card, Plan creation, Delete history, restart and the window feed. Use before or after changing the coach process chat module, the chat queue, Workout Change Sets in Chat, the Plan Change check inside a reply, Delete history, or the window's chat feed.
+description: Formally verify the design of the rebuilt Desktop Chat (spec 004) with TLC TLA+ models - sending and waiting messages, replies, Coach Questions, Plan Changes, the workout card, Plan creation, Delete history, restart, the window feed, and Keep, Restore and Remove of a custom workout. Use before or after changing the coach process chat module, the chat queue, Workout Change Sets in Chat, the Plan Change check inside a reply, Delete history, the window's chat feed, or the coach's custom workouts.
 ---
 
 # Verify Desktop Chat (formal verification)
 
-Three small models of the new Chat, and one for a reply that cannot be saved, checked with **TLC (`tla2tools@1.7.4`)**. They prove the design in [`architecture.md`](../../../specs/004-desktop-chat-simplification/architecture.md) before the product code exists. `ChatWorkout.tla` extends the workout card model of ADR-0096. The whole run takes about 5 minutes.
+Three small models of the new Chat, one for a reply that cannot be saved, and one for Keep, Restore and Remove of a custom workout, checked with **TLC (`tla2tools@1.7.4`)**. They prove the design in [`architecture.md`](../../../specs/004-desktop-chat-simplification/architecture.md) before the product code exists. `ChatWorkout.tla` extends the workout card model of ADR-0096. The whole run takes about 5 minutes.
 
 `scripts/facts.ts` ties each rule to the functions that keep it, with a fingerprint of each. `check.ts --facts` names every function that changed since it was read; read it again for its rules, then set its new fingerprint.
 
@@ -34,6 +34,7 @@ Each model has a config of the same name, with every rule on (`Without = {}`). E
 - `ChatWorkout.tla`: the workout card, its writes and its account.
 - `ChatFeed.tla`: the window feed, the Plan Change check, Plan Changes, the Draft Plan, and the whole step of Delete history.
 - `ReplySaving.tla`: the AI finished a reply, and the history cannot take it.
+- `CustomWorkoutActions.tla`: Keep, Restore and Remove of one custom workout in the coach process, when the window gave up on a call and the athlete pressed again.
 - `ChatParts.tla` is not a model. It has the window, which each Chat model has whole, and the borders between the models.
 
 ### How the models fit together
@@ -88,6 +89,10 @@ Each row names the property and the rules that were taken out to show that it ca
 | `OnlyTheRightAccount` | ChatWorkout | Every write goes to the account that the card had before the write. This holds when the account changes between two writes, and when it changes while the card has no account. | Edge case, US 2.9 | `each-write-checks-the-account`, `send-takes-the-account` |
 | `NoDeadEndCard` | ChatWorkout | Every open card can be closed | FR-014 | `unsure-can-close` |
 | `EverySendEnds` | ChatWorkout | "Sending…" always ends | FR-014 | `send-needs-no-window` |
+| `ReplacedAfterSend` | ChatWorkout | Replace marks the Plan ride only after the workout that replaces it was sent. Nothing deletes the Plan ride. | US 11.3, FR-043 | `mark-after-send` |
+| `ReplacedWhenPosted` | ChatWorkout | When the result of a sent Replace card is posted, its Plan ride is marked. A post that runs while the last workout is written does not lose the mark. | US 11.2, FR-043 | `record-what-is-posted` |
+| `ReplaceWasClickedOnThisVersion` | ChatWorkout | A ready card shows Replace only when the athlete clicked it on this version. A refused click on an older version does not carry over. | US 11.1 | `choice-names-the-version` |
+| `OnlyASendChangesTheChoice` | ChatWorkout | The same-day choice changes only with an accepted Send or a new version. A Send that is refused while the card sends, or was sent in part, changes neither the choice nor the mark. | US 11.1, US 11.2, FR-043 | `refused-send-keeps-the-choice` |
 | `NothingErasedUnanswered` | ChatQueue | Delete history never erases a message or an option that waits | FR-037 | `delete-waits-for-messages`, `delete-waits-for-options` |
 | `DeleteIsNeverStuck` | ChatQueue | While a message or an option blocks Delete history, the athlete can clear it | FR-003, FR-006, FR-037 | `waiting-option-can-go` |
 | `OldCheckIsGone` | ChatFeed | The old answer-box check is closed after the first start | FR-035 | `close-old-check` |
@@ -113,6 +118,19 @@ Each row names the property and the rules that were taken out to show that it ca
 | `KeptReplyEnds` | A kept reply does not stay for ever. It is saved without a press when the disk has room again. | FR-004 | `save-again-without-a-press` |
 | `NextMessageGoes` | When the kept reply is saved or discarded, the next message goes by itself | FR-004 | `saving-wakes-the-queue` |
 
+### Keep, Restore and Remove of a custom workout
+
+The window gives up on a call after 30 seconds and offers Keep and Restore again with the same seen, while the coach process still finishes the first call. Each call reads intervals.icu and the ledger, checks, and then writes. `createCustomWorkouts` runs one call per workout at a time. Each button is pressed at most once, and any read or write can fail.
+
+| Property | Plain meaning | Spec 004 | Breaks without |
+| --- | --- | --- | --- |
+| `KeepOrRestoreNotBoth` | Keep and Restore are opposite answers to the same seen, so at most one applies | FR-042 | `one-action-at-a-time` |
+| `WritesWhatItChecked` | Nothing changes what a call checked before the call writes | FR-042 | `one-action-at-a-time` |
+| `LedgerMatchesIntervals` | After a write, once no call runs, the ledger and intervals.icu agree: no changed mark comes back, and a removed workout leaves no ledger entry | FR-041, FR-042 | `one-action-at-a-time` |
+| `EveryPressIsAnswered` | Every press gets its answer, also after another call for the workout failed | FR-042 | `free-the-workout-on-failure` |
+
+It leaves out a write that lands while its answer is lost, an edit in intervals.icu from another device between a check and its write (the intervals.icu API has no conditional write), and a second press with the newer seen of a changed answer. Tests cover them.
+
 ## What the model leaves out
 
 - **The text box.** The model has no text box, so it does not check that it stays on (FR-001, FR-002, C-005). It checks only that a card never stops the queue. `coach-chat-composer.test.tsx` checks the text box.
@@ -128,7 +146,7 @@ Each row names the property and the rules that were taken out to show that it ca
 - **A Send with no connection.** It saves no account, so in the model nothing happens.
 - **A very late write.** After a lost answer, the model assumes that the write landed or never will before the app trusts a look that finds nothing. This is so for **Check and try again**, for the look of **Dismiss** and for the look at a start. The wait of 60 seconds after a write with no answer, also after a restart, must make it true. The model has no clock, so tests must check the wait. A write that lands after more than 60 seconds is not covered. In the same way, a write that was already on its way when the account changed counts as sent before the change.
 - **Time.** "Within 2 seconds" (FR-028) needs a test.
-- **Replace of a Plan ride.** FR-043 is Release 2.
+- **More than one Plan ride.** The model has one Plan ride, on the day of the last workout of the set. The code marks each Plan ride on its own, when the workout on its day was sent.
 
 ## Bounds
 
@@ -138,10 +156,11 @@ Each row names the property and the rules that were taken out to show that it ca
 | `ChatWorkout.cfg` | – | 2 | 2 | – | 4 |
 | `ChatFeed.cfg` | – | – | – | – | 4 |
 | `ReplySaving.cfg` | 3 | – | 0 | 0 | 4 |
+| `CustomWorkoutActions.cfg` | – | – | – | – | 3 |
 
-An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. In `ReplySaving.cfg` it is a quit or a disk that fills. An event that only repairs does not count: an AI that works again, a limit that lifts, and a disk that has room again. So one run of `ChatQueue.cfg` can reach the limit and lift it again. A short form in ChatWorkout and ChatFeed moves without an event.
+An outside event is a quit, a changed AI, an AI that stops working, a reached spend limit, a passed day, a changed account, a lost answer or change, a closed window, or Delete history. In `ReplySaving.cfg` it is a quit or a disk that fills. An event that only repairs does not count: an AI that works again, a limit that lifts, and a disk that has room again. So one run of `ChatQueue.cfg` can reach the limit and lift it again. A short form in ChatWorkout and ChatFeed moves without an event. `CustomWorkoutActions.cfg` has one workout and three presses (Keep, Restore and Remove), and each press can fail once.
 
-No model has more than 12 variables or 3 million states. `architecture.md` section 12 has the results.
+No model has more than 15 variables or 3 million states. `ChatWorkout.tla` has 15: the same-day choice (`ride`), the posted result (`told`) and the version of the Replace click (`chosenAt`) are the last three. `architecture.md` section 12 has the results.
 
 ## What it keeps from the ADR-0096 model
 
@@ -152,7 +171,7 @@ No model has more than 12 variables or 3 million states. `architecture.md` secti
 | `AtMostOneReviewCard`, `CardOnlyWhenActionable` | `OneWorkoutCard` |
 | `NoDuplicateWrite`, `NoUnreviewedWrite` | The same names, counted for each workout |
 | `DeleteHistoryLeavesNothingWaiting` | `NoHiddenWorkout` for the workout card. A waiting Plan Change now stays (FR-037), so `PlanChangeWaitsForTheAthlete` checks the opposite. |
-| `CustomNeverDeletesPlanRide` | Not here. Replace (FR-043) is Release 2, and its build part must extend this model. |
+| `CustomNeverDeletesPlanRide` | `ReplacedAfterSend`. Replace only marks the Plan ride, and no step of the model writes it. |
 
 ## When a rule breaks
 

@@ -24,6 +24,18 @@ const shots = process.env.CALENDAR_SHOTS_DIR;
 
 export type Playwright = PlaywrightWorkerArgs["playwright"];
 
+function noCustomWorkouts(base: DesktopFixtureScript): DesktopFixtureScript {
+  return {
+    ...base,
+    onRequest: async (value) => {
+      const request = value as { readonly method: string; readonly params?: { action?: string } };
+      if (request.method !== "custom_workouts" || request.params?.action !== "read")
+        return base.onRequest(value);
+      return [JSON.stringify({ status: "read", workouts: [] })];
+    },
+  };
+}
+
 export interface Scenario {
   readonly calendar: ReturnType<typeof createMemoryPlanCalendar>;
   readonly backend: PlanCreationBackend;
@@ -100,7 +112,7 @@ export async function launch(
     const followed = options.chatFeed === undefined ? backendChatFeed() : undefined;
     await followed?.follow(backend);
     fixture = await launchDesktopFixture({
-      script: options.wrapScript?.(backend.script) ?? backend.script,
+      script: (options.wrapScript ?? ((script) => script))(noCustomWorkouts(backend.script)),
       token,
       width: 1280,
       height: 860,

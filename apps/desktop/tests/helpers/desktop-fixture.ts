@@ -29,18 +29,18 @@ import type {
   PlanChangeRpcOperations,
   PlanningReadOperations,
   PlanningRequestOperations,
-  TelegramControlSnapshot,
 } from "@enduragent/coach-contract";
 import { acquireWriteLock } from "../../../../packages/kernel-node/src/lock/index.js";
 import { createHealthzRequestHandler } from "../../../../packages/coach/src/daemon/healthz-server.js";
 import { createCoachRpcServer } from "../../../../packages/coach/src/daemon/rpc-server.js";
 import type { InvocationCoordinator } from "../../../../packages/coach/src/daemon/invocation-coordinator.js";
-import type { DesktopTelegramController } from "../../../../packages/coach/src/desktop-telegram-controller.js";
 import { connectCdp, reservePort, waitForPage } from "../../scripts/support/desktop-cdp.js";
 import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
+import { disabledTelegram } from "./disabled-telegram.js";
+import { customWorkoutsRoute } from "./fixture-custom-workouts.js";
 import { startNetworkGuard } from "./network-guard.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
@@ -156,44 +156,6 @@ function installFixtureProcessCleanup(): void {
     process.on(signal, onSignal);
   }
 }
-const disabledTelegramSnapshot: TelegramControlSnapshot = {
-  channel: { desiredState: "disabled", state: "disabled" },
-  bot: { state: "unconfigured" },
-  pairing: { state: "unpaired" },
-};
-const disabledTelegram: DesktopTelegramController = {
-  getStatus: () => disabledTelegramSnapshot,
-  configure: async () => ({ outcome: "applied", current: disabledTelegramSnapshot }),
-  enable: async () => disabledTelegramSnapshot,
-  disable: async () => disabledTelegramSnapshot,
-  replace: async () => ({ outcome: "applied", current: disabledTelegramSnapshot }),
-  reconcile: async () => disabledTelegramSnapshot,
-  inspectTelegramCredential: async () => ({
-    status: "unavailable",
-    errorCode: "telegram-validation-failed",
-  }),
-  deleteTelegramWebhook: async () => ({
-    status: "unavailable",
-    errorCode: "telegram-validation-failed",
-  }),
-  forgetTelegramCredential: async () => disabledTelegramSnapshot,
-  resetTelegramAccess: async () => disabledTelegramSnapshot,
-  beginTelegramPairing: async () => disabledTelegramSnapshot,
-  cancelTelegramPairing: async () => disabledTelegramSnapshot,
-  listTelegramAllowedSenders: async () => ({ senders: [] }),
-  addTelegramAllowedSender: async () => ({
-    outcome: "applied" as const,
-    current: { senders: [] },
-  }),
-  removeTelegramAllowedSender: async () => ({
-    outcome: "applied" as const,
-    current: { senders: [] },
-  }),
-  stopPolling: async () => disabledTelegramSnapshot,
-  resumePolling: async () => disabledTelegramSnapshot,
-  drainPending: async () => disabledTelegramSnapshot,
-  close: async () => disabledTelegramSnapshot,
-};
 
 function parseScriptFrames(values: readonly string[]): readonly unknown[] {
   return values.map((value) => JSON.parse(value) as unknown);
@@ -465,6 +427,7 @@ export async function launchDesktopFixture(input: {
     PlanCreationOperations &
     PlanChangeRpcOperations &
     PlanCalendarRpcService = {
+    ...customWorkoutsRoute(invoke, finalFrame),
     async importFiles(request, onEvent) {
       const frames = await invoke("importFiles", request);
       for (const event of eventFrames(frames)) onEvent?.(event as OperationProgressEvent);

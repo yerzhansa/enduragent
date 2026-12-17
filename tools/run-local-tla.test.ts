@@ -46,5 +46,10 @@ describe("tools/run-local-tla", () => {
 
     const chatHit = selectAffectedSuites(suites, ["packages/coach/src/desktop-chat/sender.ts"]);
     expect(chatHit.map((item) => item.suite.name)).toContain("verify-desktop-chat");
+
+    const ledgerHit = selectAffectedSuites(suites, [
+      "packages/coach/src/custom-workouts/ledger.ts",
+    ]);
+    expect(ledgerHit.map((item) => item.suite.name)).toContain("verify-desktop-chat");
   });
 });

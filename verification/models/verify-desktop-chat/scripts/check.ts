@@ -21,7 +21,13 @@ const TLC_URL = `https://github.com/tlaplus/tlaplus/releases/download/v${TLC_VER
 const TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
 
 /** Each model is a module with a config of the same name. */
-const MODELS = ["ChatQueue", "ChatWorkout", "ChatFeed", "ReplySaving"] as const;
+const MODELS = [
+  "ChatQueue",
+  "ChatWorkout",
+  "ChatFeed",
+  "ReplySaving",
+  "CustomWorkoutActions",
+] as const;
 type Model = (typeof MODELS)[number];
 
 /** The window and the borders, which the three Chat models share. */
@@ -31,6 +37,7 @@ const MEMORY: Record<Model, string> = {
   ChatWorkout: "-Xmx4g",
   ChatFeed: "-Xmx4g",
   ReplySaving: "-Xmx1g",
+  CustomWorkoutActions: "-Xmx1g",
 };
 
 /** For each model: the rule that is taken out, and the property that must break. */
@@ -87,6 +94,10 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["send-needs-no-window", "EverySendEnds"],
     ["expired-is-never-sent", "ExpiredIsNeverSent"],
     ["unsure-can-close", "NoDeadEndCard"],
+    ["mark-after-send", "ReplacedAfterSend"],
+    ["record-what-is-posted", "ReplacedWhenPosted"],
+    ["choice-names-the-version", "ReplaceWasClickedOnThisVersion"],
+    ["refused-send-keeps-the-choice", "OnlyASendChangesTheChoice"],
     ["one-workout-card", "WorkoutTakesItsSteps"],
     ["tell-every-change", "EveryChangeIsTold"],
     ["count-the-changes", "WindowShowsTheTruth"],
@@ -115,6 +126,12 @@ const FAULTS: Record<Model, readonly (readonly [ruleOff: string, caughtBy: strin
     ["unsaved-holds-the-queue", "LaterMessagesWait"],
     ["save-again-without-a-press", "KeptReplyEnds"],
     ["saving-wakes-the-queue", "NextMessageGoes"],
+  ],
+  CustomWorkoutActions: [
+    ["one-action-at-a-time", "KeepOrRestoreNotBoth"],
+    ["one-action-at-a-time", "WritesWhatItChecked"],
+    ["one-action-at-a-time", "LedgerMatchesIntervals"],
+    ["free-the-workout-on-failure", "EveryPressIsAnswered"],
   ],
 };
 

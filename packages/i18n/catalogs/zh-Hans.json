@@ -1911,6 +1911,34 @@
         "todayMain": "今天 · {{main}}",
         "undo": "撤销",
         "was": "原为 {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "询问教练",
+        "askDraft": "关于我 {{date}} 的自定义训练课程“{{name}}”：",
+        "cancel": "取消",
+        "changedLead": "已在 intervals.icu 中更改。",
+        "changedNow": "现在时长为 {{duration}}。",
+        "customBadge": "自定义",
+        "keep": "保留 {{duration}}",
+        "keepFailed": "无法保留此版本，因此没有任何更改。",
+        "keeping": "正在保留…",
+        "kept": "已保留 intervals.icu 中你的 {{duration}} 版本。",
+        "kind": "自定义训练课程",
+        "loadFailed": "无法从 intervals.icu 加载自定义训练课程。",
+        "madeInCoach": "由教练创建",
+        "notOnIntervals": "不在 intervals.icu 上",
+        "remove": "移除…",
+        "removeConfirm": "移除",
+        "removeFailed": "无法从 intervals.icu 移除。请重试。",
+        "removeQuestion": "要从 intervals.icu 移除此训练课程吗？你的计划不受影响。",
+        "removing": "正在移除…",
+        "replacedBy": "已被 {{name}} 替换",
+        "restore": "恢复为 {{duration}}",
+        "restored": "已在 intervals.icu 上恢复为 {{duration}}。",
+        "restoreFailed": "无法连接 intervals.icu，因此没有任何更改。",
+        "restoring": "正在恢复…",
+        "showWeekOf": "显示 {{date}} 所在的一周",
+        "weekTotal": "自定义 {{duration}}"
       }
     },
     "view": {
@@ -3304,7 +3332,20 @@
       "workoutsTitle": "{{number}}个训练，{{dates}}",
       "zone": "区间 {{zone}}",
       "zoneRamp": "区间 {{from}} → {{to}}",
-      "zoneRange": "区间 {{low}}–{{high}}"
+      "zoneRange": "区间 {{low}}–{{high}}",
+      "openCalendar": "打开日历",
+      "sameDay": {
+        "addAlongside": "一并添加",
+        "addAlongsideHelp": "两次骑行都会保留在日历中。",
+        "notConnectedStays": "intervals.icu 未连接，因此 {{name}} 仍保留在计划中。",
+        "planHas": "你的计划当天有 {{rides}}。",
+        "refusedStays": "intervals.icu 拒绝了这一天，因此 {{name}} 仍保留在计划中。",
+        "replaceAndSend": "替换并发送",
+        "replacePlanRide": "替换 {{name}}",
+        "replacePlanRideHelp": "计划中的骑行会标记为已替换，不会删除。",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "无法连接 intervals.icu，因此 {{name}} 仍保留在计划中。"
+      }
     },
     "wrongVersion": "聊天无法启动。请退出 {{product}} 并重新打开。"
   },

@@ -2,6 +2,7 @@ import type { PlanCalendarWeek, PlanCalendarWeekStatus } from "@enduragent/coach
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import {
+  customSeconds,
   weekTiming,
   type CalendarRow,
   type CalendarRowLabel,
@@ -76,12 +77,22 @@ export function RowLabelCell(props: {
   const { say } = usePhrasebook();
   const { label, row, text, today, connected } = props;
   const lines: string[] = [];
+  const customS = customSeconds(row);
+  const custom =
+    customS === null
+      ? []
+      : [say("plan.calendar.custom.weekTotal", { duration: text.duration(customS) })];
+  const withCustom = (planLines: readonly string[]): string[] => [
+    ...planLines.slice(0, 1),
+    ...custom,
+    ...planLines.slice(1),
+  ];
   let title: string;
   switch (label.kind) {
     case "training-week":
       title = say("plan.calendar.week.label", { week: label.week.index });
       lines.push(text.weekRange(label.week.startDateKey, label.week.endDateKey));
-      lines.push(...weekLines(label.week, label.timing, connected, say, text));
+      lines.push(...withCustom(weekLines(label.week, label.timing, connected, say, text)));
       break;
     case "week-start":
       title = say("plan.calendar.week.label", { week: label.week.index });
@@ -91,12 +102,14 @@ export function RowLabelCell(props: {
         }),
       );
       lines.push(
-        ...weekLines(
-          label.week,
-          weekTiming(label.week.startDateKey, label.week.endDateKey, today),
-          connected,
-          say,
-          text,
+        ...withCustom(
+          weekLines(
+            label.week,
+            weekTiming(label.week.startDateKey, label.week.endDateKey, today),
+            connected,
+            say,
+            text,
+          ),
         ),
       );
       break;
@@ -109,12 +122,14 @@ export function RowLabelCell(props: {
         }),
       );
       lines.push(
-        ...weekLines(
-          label.to,
-          weekTiming(label.to.startDateKey, label.to.endDateKey, today),
-          connected,
-          say,
-          text,
+        ...withCustom(
+          weekLines(
+            label.to,
+            weekTiming(label.to.startDateKey, label.to.endDateKey, today),
+            connected,
+            say,
+            text,
+          ),
         ),
       );
       break;
@@ -123,14 +138,16 @@ export function RowLabelCell(props: {
       lines.push(
         say("plan.calendar.week.endsOn", { date: text.weekdayDayMonth(label.week.endDateKey) }),
       );
+      lines.push(...custom);
       break;
     case "dates":
       title = text.weekRange(row.startDateKey, row.endDateKey);
+      lines.push(...custom);
       if (label.keptS !== null) {
         lines.push(say("plan.calendar.week.planned", { planned: text.duration(label.keptS) }));
       }
       if (label.count === 0) {
-        if (label.timing !== "past" && label.kept === 0) {
+        if (label.timing !== "past" && label.kept === 0 && customS === null) {
           lines.push(say("plan.calendar.week.nothingPlanned"));
         }
       } else if (label.timing === "current") {

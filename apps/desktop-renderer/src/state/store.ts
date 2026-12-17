@@ -20,6 +20,10 @@ import { createCalendarMoveSlice, type CalendarMoveSlice } from "./calendar-move
 import { createCalendarDetailsSlice, type CalendarDetailsSlice } from "./calendar-details-slice";
 import { createActivityReviewSlice, type ActivityReviewSlice } from "./activity-review-slice";
 import { createCalendarWorkoutSlice, type CalendarWorkoutSlice } from "./calendar-workout-slice";
+import {
+  createCalendarCustomWorkoutSlice,
+  type CalendarCustomWorkoutSlice,
+} from "./calendar-custom-workout-slice";
 import { createCoachChatSlice, type CoachChatSlice } from "./coach-chat-slice";
 import {
   createConversationHistorySlice,
@@ -46,6 +50,7 @@ export interface EnduragentState
     CalendarDetailsSlice,
     ActivityReviewSlice,
     CalendarWorkoutSlice,
+    CalendarCustomWorkoutSlice,
     SettingsSlice,
     TrainingSlice,
     PlanSlice,
@@ -86,6 +91,7 @@ export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   ...createCalendarDetailsSlice(set, get, api),
   ...createActivityReviewSlice(set, get, api),
   ...createCalendarWorkoutSlice(set, get, api),
+  ...createCalendarCustomWorkoutSlice(set, get, api),
   ...createSettingsSlice(set, get, api),
   ...createTrainingSlice(set, get, api),
   ...createPlanSlice(set, get, api),

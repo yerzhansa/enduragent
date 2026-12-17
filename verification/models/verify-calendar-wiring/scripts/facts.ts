@@ -36,7 +36,14 @@ export type CalendarSheetsFlag =
   | "WorkoutActionsPairNote"
   | "AutoOpenRechecksChat"
   | "OpenerCancelledOnOtherSheet"
-  | "OpenerCancelledOnNavOrLeave";
+  | "OpenerCancelledOnNavOrLeave"
+  | "ShowInCalendarGuardsInFlight"
+  | "CustomOpenRefusesBusy"
+  | "SheetHoldsWorkout"
+  | "OutdatedHoldsWorkout"
+  | "ClearSheetsKeepsHeld"
+  | "CustomBusyGuardsKeep"
+  | "RefreshOnChatSendLanded";
 
 export type FlagName = PlanFtpFlag | FtpPanelFlag | RideDetailFlag | CalendarSheetsFlag;
 
@@ -107,6 +114,9 @@ export const ACTIVITY_REVIEW_WIRING = "apps/desktop-renderer/src/activity-review
 export const ACTIVITY_REVIEW_CONTROLLER = "apps/desktop-renderer/src/activity-review/controller.ts";
 export const CALENDAR_WIRING = "apps/desktop-renderer/src/calendar/wiring.ts";
 export const WORKOUT_OPENER = "apps/desktop-renderer/src/calendar/workout-opener.ts";
+export const CUSTOM_WORKOUT_CONTROLLER =
+  "apps/desktop-renderer/src/calendar/custom-workout-controller.ts";
+export const CALENDAR_VIEW = "apps/desktop-renderer/src/ui/calendar/CalendarView.tsx";
 
 const cancelsOpenerFirst = (head: string): RegExp =>
   new RegExp(`\\b${head}\\s*=>\\s*\\{\\s*opener\\.cancel\\(\\);`);
@@ -636,10 +646,12 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "ClearForGuardsInFlight",
-        says: "calendar/wiring.ts clearFor() preserves working change, moving move, and ending details",
+        says: "calendar/wiring.ts clearFor() runs clearSheets(), which preserves a working change, a moving move, and ending details",
         read: (s) => {
-          const body = s.code(s.block(CALENDAR_WIRING, "const clearFor ="));
+          const clearFor = s.code(s.block(CALENDAR_WIRING, "const clearFor ="));
+          const body = s.code(s.block(CALENDAR_WIRING, "const clearSheets ="));
           return (
+            /return\s+clearSheets\(keep\)/.test(clearFor) &&
             /calendarChange\.kind\s*===\s*"working"/.test(body) &&
             /calendarMove\.kind\s*===\s*"moving"/.test(body) &&
             /detailsEnding\(state\.calendarDetails\)/.test(body)
@@ -656,16 +668,16 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "WorkoutActionsPairNote",
-        says: "calendar/wiring.ts pairs note.sheetOpen with every workout.open, workout.close, askCoach, opener.openCard, and clearFor",
+        says: "calendar/wiring.ts pairs note.sheetOpen with every workout.open, workout.close, askCoach, opener.openCard, and clearSheets",
         read: (s) => {
           const workoutActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarWorkoutActions("));
           const opener = s.code(s.call(CALENDAR_WIRING, "createWorkoutOpener("));
-          const clearFor = s.code(s.block(CALENDAR_WIRING, "const clearFor ="));
+          const clearSheets = s.code(s.block(CALENDAR_WIRING, "const clearSheets ="));
           return (
             /note\.sheetOpen\(workoutId\)/.test(workoutActions) &&
             (workoutActions.match(/note\.sheetOpen\(null\)/g) ?? []).length >= 2 &&
             /note\.sheetOpen\(planWorkoutId\)/.test(opener) &&
-            /note\.sheetOpen\(null\)/.test(clearFor)
+            /note\.sheetOpen\(null\)/.test(clearSheets)
           );
         },
       },
@@ -680,7 +692,7 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "OpenerCancelledOnOtherSheet",
-        says: "calendar/wiring.ts cancels any pending workout opener first when opening the details, change, move, workout, or approve sheet",
+        says: "calendar/wiring.ts cancels any pending workout opener first when opening the details, change, move, workout, custom workout, or approve sheet",
         read: (s) => {
           const opens: readonly (readonly [string, string])[] = [
             ["bindCalendarDetailsActions(", "open:\\s*\\(planId\\)"],
@@ -688,6 +700,7 @@ export const MODELS: readonly ModelSpec[] = [
             ["bindCalendarMoveActions(", "request:\\s*\\([^)]*\\)"],
             ["bindCalendarWorkoutActions(", "open:\\s*\\(planId,\\s*workoutId\\)"],
             ["bindCalendarApproveActions(", "open:\\s*\\(scope\\)"],
+            ["bindCalendarCustomWorkoutActions(", "open:\\s*\\(eventId\\)"],
           ];
           return opens.every(([binder, head]) =>
             cancelsOpenerFirst(head).test(s.code(s.call(CALENDAR_WIRING, binder))),
@@ -713,12 +726,118 @@ export const MODELS: readonly ModelSpec[] = [
           return hasLeaveCancel && hasPageCancel;
         },
       },
+      {
+        name: "ShowInCalendarGuardsInFlight",
+        says: "calendar/wiring.ts showInCalendar asks the opener for the custom sheet only when clearSheets() cleared, and the opener shows only the week otherwise",
+        read: (s) => {
+          const actions = s.code(s.call(CALENDAR_WIRING, "bindCalendarCustomWorkoutActions("));
+          const opener = s.code(s.block(WORKOUT_OPENER, "export function createWorkoutOpener("));
+          return (
+            /const\s+cleared\s*=\s*clearSheets\(\);[\s\S]*?show:\s*cleared\s*\?\s*"sheet"\s*:\s*"week"/.test(
+              actions,
+            ) &&
+            /"customName"\s+in\s+request\)\s*\{\s*if\s*\(request\.show\s*===\s*"week"\)\s*return;/.test(
+              opener,
+            )
+          );
+        },
+      },
+      {
+        name: "CustomOpenRefusesBusy",
+        says: "custom-workout-controller.ts open() does nothing while customBusy (a Remove, Keep or Restore runs)",
+        read: (s) =>
+          /^open\(eventId\)\s*\{\s*if\s*\([^\n]*\bcustomBusy\(state\)\)\s*return;/.test(
+            s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "open(eventId) {")),
+          ),
+      },
+      {
+        name: "SheetHoldsWorkout",
+        says: "a running or failed Remove, Keep or Restore, and a done Keep or Restore, holds its workout, sheetWorkout() returns it, and CustomLayer renders it when the shown week does not list it",
+        read: (s) => {
+          const remove = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "confirmRemove() {"));
+          const changed = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "const decideChanged ="));
+          const held = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "export function heldWorkout("));
+          const shown = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "export function sheetWorkout("));
+          const layer = s.code(s.block(CALENDAR_VIEW, "function CustomLayer("));
+          return (
+            /kind:\s*"removing",\s*workout\s*\}/.test(remove) &&
+            /kind:\s*"failed",\s*workout\s*\}/.test(remove) &&
+            /kind:\s*"working",\s*action,\s*workout\s*\}/.test(changed) &&
+            /kind:\s*"failed",\s*action,\s*workout\s*\}/.test(changed) &&
+            /kind:\s*"done",\s*action,\s*workout:\s*result\.workout\s*\}/.test(changed) &&
+            /state\.changed\.kind\s*===\s*"done"\s*\?\s*state\.changed\.workout/.test(shown) &&
+            /return\s+remove\.workout/.test(held) &&
+            /\?\s*undefined\s*:\s*changed\.workout/.test(held) &&
+            !/changed\.kind\s*===\s*"(?:working|failed)"/.test(held) &&
+            /\?\?\s*sheetWorkout\(open\)\)/.test(layer) &&
+            /const\s+gone\s*=\s*open\s*!==\s*null\s*&&\s*props\.custom\?\.kind\s*===\s*"read"\s*&&\s*workout\s*===\s*undefined;/.test(
+              layer,
+            )
+          );
+        },
+      },
+      {
+        name: "OutdatedHoldsWorkout",
+        says: "a Keep or Restore the coach answers gone or changed ends in an outdated step that holds its workout, so the sheet stays on any week until the athlete has seen it",
+        read: (s) => {
+          const changed = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "const decideChanged ="));
+          const held = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "export function heldWorkout("));
+          return (
+            /result\?\.status\s*===\s*"changed"\)\s*\{[^}]*kind:\s*"outdated",\s*action,\s*workout:\s*result\.workout\s*\}/.test(
+              changed,
+            ) &&
+            /reason\s*===\s*"gone"\)\s*\{\s*change\(eventId,\s*\{\s*gone:\s*true,\s*changed:\s*\{\s*kind:\s*"outdated",\s*action,\s*workout\s*\}/.test(
+              changed,
+            ) &&
+            /changed\.kind\s*===\s*"ask"\s*\|\|\s*changed\.kind\s*===\s*"done"\s*\?\s*undefined\s*:\s*changed\.workout/.test(
+              held,
+            )
+          );
+        },
+      },
+      {
+        name: "ClearSheetsKeepsHeld",
+        says: "calendar/wiring.ts clearSheets() first returns false while the custom sheet holds its workout, before it closes any sheet",
+        read: (s) =>
+          /=>\s*\{\s*if\s*\(heldWorkout\(store\.getState\(\)\.calendarCustomWorkout\)\s*!==\s*undefined\)\s*return\s+false;\s*note\.sheetOpen/.test(
+            s.code(s.block(CALENDAR_WIRING, "const clearSheets =")),
+          ),
+      },
+      {
+        name: "CustomBusyGuardsKeep",
+        says: "customBusy() covers a running Keep or Restore, and close(), askCoach() and CalendarView's locked use it",
+        read: (s) => {
+          const busy = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "export function customBusy("));
+          const close = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "close() {"));
+          const ask = s.code(s.block(CUSTOM_WORKOUT_CONTROLLER, "askCoach(draft) {"));
+          const view = s.code(s.statement(CALENDAR_VIEW, "const locked ="));
+          return (
+            /changed\.kind\s*===\s*"working"/.test(busy) &&
+            /^close\(\)\s*\{\s*if\s*\(customBusy\(state\)\)\s*return;/.test(close) &&
+            /customBusy\(state\)\)\s*return;/.test(ask) &&
+            /customBusy\(customSheet\)/.test(view)
+          );
+        },
+      },
+      {
+        name: "RefreshOnChatSendLanded",
+        says: "calendar/wiring.ts reads a shown Calendar again when the Chat workout card stops sending",
+        read: (s) => {
+          const sub = s.code(s.block(CALENDAR_WIRING, "const dispose = store.subscribe("));
+          const sending = s.code(s.block(CALENDAR_WIRING, "function chatSending("));
+          return (
+            /state\.activeView\s*===\s*"calendar"\s*&&\s*previousState\.activeView\s*===\s*"calendar"\s*&&\s*chatSending\(previousState\)\s*&&\s*!chatSending\(state\)\s*\)\s*\{\s*void\s+controller\.refresh\(\);/.test(
+              sub,
+            ) && /workout\?\.state\.kind\s*===\s*"sending"/.test(sending)
+          );
+        },
+      },
     ],
     rules: [
       {
         name: "InFlightMutationProtectedByClearFor",
-        says: "openThisWeek, openDetails, openWorkout, and Replace Plan never close an in-flight Change, Move, or End Plan mutation.",
-        harm: "Clicking Open Calendar or Replace while a Change, Move, or End Plan RPC is running hides the busy sheet and drops its error/confirmation state.",
+        says: "openThisWeek, openDetails, openWorkout, and Replace Plan never close an in-flight Change, Move, or End Plan mutation, and Open Calendar on a Sent line never opens a custom sheet over a custom Remove that runs.",
+        harm: "Clicking Open Calendar or Replace while a Change, Move, End Plan, or custom Remove is running hides the busy sheet and drops its error/confirmation state.",
         breaksWhen: [
           {
             when: (f) => !f.ClearForGuardsInFlight,
@@ -731,8 +850,18 @@ export const MODELS: readonly ModelSpec[] = [
             fixedWith: { ReplaceGuardsEnding: true },
             because: "calendar/wiring.ts replace() no longer guards detailsEnding(calendarDetails)",
           },
+          {
+            when: (f) => !f.ShowInCalendarGuardsInFlight && !f.CustomOpenRefusesBusy,
+            fixedWith: { ShowInCalendarGuardsInFlight: true, CustomOpenRefusesBusy: true },
+            because:
+              "showInCalendar asks for the custom sheet over a running Remove, and custom.open() replaces the Removing sheet",
+          },
         ],
-        breakWith: [{ ClearForGuardsInFlight: false }, { ReplaceGuardsEnding: false }],
+        breakWith: [
+          { ClearForGuardsInFlight: false },
+          { ReplaceGuardsEnding: false },
+          { ShowInCalendarGuardsInFlight: false, CustomOpenRefusesBusy: false },
+        ],
         witness: "WitnessBusyMutationReached",
       },
       {
@@ -767,17 +896,26 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "AtMostOneCalendarSheetOpen",
-        says: "At most one of Workout, Plan details, Changed in intervals.icu, or Move sheets is open in the store at once.",
+        says: "At most one of Workout, Plan details, Changed in intervals.icu, Move, or custom workout sheets is open in the store at once.",
         harm: "Clicking Plan details, Change, Move, or another workout while an openWorkout read is in flight lets opener.observe open a second sheet on top of it (even over an in-flight End/Change/Move).",
         breaksWhen: [
           {
             when: (f) => !f.OpenerCancelledOnOtherSheet,
             fixedWith: { OpenerCancelledOnOtherSheet: true },
             because:
-              "calendar/wiring.ts no longer cancels the pending opener first when opening the details/change/move/workout/approve sheet",
+              "calendar/wiring.ts no longer cancels the pending opener first when opening the details/change/move/workout/custom/approve sheet",
+          },
+          {
+            when: (f) => !f.ShowInCalendarGuardsInFlight,
+            fixedWith: { ShowInCalendarGuardsInFlight: true },
+            because:
+              "calendar/wiring.ts showInCalendar asks for the custom sheet although a Change, Move, or End Plan still runs",
           },
         ],
-        breakWith: [{ OpenerCancelledOnOtherSheet: false }],
+        breakWith: [
+          { OpenerCancelledOnOtherSheet: false },
+          { ShowInCalendarGuardsInFlight: false },
+        ],
         witness: "WitnessOpenerInFlight",
       },
       {
@@ -795,9 +933,62 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ OpenerCancelledOnNavOrLeave: false }],
         witness: "WitnessOpenerInFlight",
       },
+      {
+        name: "NoResultLostOnNavigation",
+        says: "No in-flight action's result is lost or misapplied on navigation: a running Remove, Keep or Restore keeps its sheet, a failure or a Keep or Restore answered gone or changed stays until the athlete has had it on screen, a Keep or Restore success stays when Calendar pages, and a Chat send that lands while Calendar shows is read again.",
+        harm: "Paging weeks, Open Calendar, another sheet, or a view switch while intervals.icu is slow hides the sheet, so a failed Remove, Keep or Restore, or one that did nothing because the workout was gone or changed, is never shown, or Calendar keeps showing the week from before the send.",
+        breaksWhen: [
+          {
+            when: (f) => !f.SheetHoldsWorkout,
+            fixedWith: { SheetHoldsWorkout: true },
+            because:
+              "the Remove/Keep/Restore step no longer holds its workout, so CustomLayer closes a failed sheet whose week is not shown",
+          },
+          {
+            when: (f) => !f.OutdatedHoldsWorkout,
+            fixedWith: { OutdatedHoldsWorkout: true },
+            because:
+              "a Keep or Restore answered gone or changed drops its workout, so CustomLayer closes the sheet before the athlete sees that nothing changed",
+          },
+          {
+            when: (f) => !f.ClearSheetsKeepsHeld,
+            fixedWith: { ClearSheetsKeepsHeld: true },
+            because:
+              "calendar/wiring.ts clearSheets() closes a failed sheet the athlete never saw when Open Calendar or another link runs from Chat",
+          },
+          {
+            when: (f) => !f.CustomBusyGuardsKeep,
+            fixedWith: { CustomBusyGuardsKeep: true },
+            because:
+              "customBusy() no longer covers a running Keep or Restore, so another sheet or Close drops it",
+          },
+          {
+            when: (f) => !f.RefreshOnChatSendLanded,
+            fixedWith: { RefreshOnChatSendLanded: true },
+            because:
+              "calendar/wiring.ts no longer reads a shown Calendar again when a Chat send lands",
+          },
+        ],
+        breakWith: [
+          { SheetHoldsWorkout: false },
+          { OutdatedHoldsWorkout: false },
+          { ClearSheetsKeepsHeld: false },
+          { CustomBusyGuardsKeep: false },
+          { RefreshOnChatSendLanded: false },
+        ],
+        witness: "WitnessHeldOffWeek",
+      },
     ],
     steps: {
       SwitchView: "Athlete switches activeView in sidebar",
+      StartCustomAction:
+        "Athlete starts Remove, Keep or Restore in the custom workout sheet (or tries a failed one again)",
+      FinishCustomAction:
+        "The Remove, Keep or Restore ends: done, failed, or outdated (gone or changed in intervals.icu) and the sheet says so",
+      SeeCustomResult: "The athlete has the failed, done or outdated custom sheet on screen",
+      CustomSheetGone: "The shown week does not list the custom workout, so its sheet closes",
+      StartChatSend: "Athlete presses Send on a workout card in Chat",
+      LandChatSend: "The Chat send lands on intervals.icu",
       ActivatePlanInChat: "Plan activation lands on Chat and queues Calendar auto-open",
       RunActivateMicrotask: "Queued opensCalendarAfterActivate microtask executes",
       OpenThisWeek: "openThisWeek runs clearFor(null) and shows this week",
@@ -817,6 +1008,9 @@ export const MODELS: readonly ModelSpec[] = [
       FinishMoveWorking: "Move workout finishes",
       AskCoachToChange:
         "Athlete clicks Ask the coach to change your Plan; Chat opens with the request in its text box",
+      ClickOpenCustom: "Athlete clicks a custom workout on Calendar",
+      CloseCustomSheet: "Athlete closes the custom workout sheet",
+      ShowCustomInCalendar: "Athlete presses Open Calendar on a Sent line in Chat (showInCalendar)",
     },
   },
 ];
@@ -976,6 +1170,85 @@ export const COVERED: readonly Covered[] = [
   {
     file: CALENDAR_WIRING,
     kind: "block",
+    needle: "const clearSheets =",
+    models:
+      "CalendarSheetsWiring: WiringKeeps, WiringCleared, WiringCustom in OpenThisWeek, OpenDetailsFromNav, OpenWorkoutFromNav, ShowCustomInCalendar",
+  },
+  {
+    file: CALENDAR_WIRING,
+    kind: "call",
+    needle: "bindCalendarCustomWorkoutActions(",
+    models: "CalendarSheetsWiring: ClickOpenCustom, ShowCustomInCalendar",
+  },
+  {
+    file: CUSTOM_WORKOUT_CONTROLLER,
+    kind: "block",
+    needle: "open(eventId) {",
+    models: "CalendarSheetsWiring: CalendarReadResolves (custom.open)",
+  },
+  {
+    file: CUSTOM_WORKOUT_CONTROLLER,
+    kind: "block",
+    needle: "close() {",
+    models: "CalendarSheetsWiring: CustomClosed, CloseRefused",
+  },
+  {
+    file: CUSTOM_WORKOUT_CONTROLLER,
+    kind: "block",
+    needle: "confirmRemove() {",
+    models: "CalendarSheetsWiring: StartCustomAction, FinishCustomAction (Remove)",
+  },
+  {
+    file: CUSTOM_WORKOUT_CONTROLLER,
+    kind: "block",
+    needle: "const decideChanged =",
+    models: "CalendarSheetsWiring: StartCustomAction, FinishCustomAction (Keep, Restore)",
+  },
+  {
+    file: CUSTOM_WORKOUT_CONTROLLER,
+    kind: "block",
+    needle: "export function customBusy(",
+    models: "CalendarSheetsWiring: CloseRefused, CalendarLocked",
+  },
+  {
+    file: CUSTOM_WORKOUT_CONTROLLER,
+    kind: "block",
+    needle: "export function heldWorkout(",
+    models: "CalendarSheetsWiring: CustomHeld, Rendered, WiringKeeps",
+  },
+  {
+    file: CUSTOM_WORKOUT_CONTROLLER,
+    kind: "block",
+    needle: "askCoach(draft) {",
+    models: "CalendarSheetsWiring: CloseCustomSheet (Ask the coach)",
+  },
+  {
+    file: CUSTOM_WORKOUT_CONTROLLER,
+    kind: "block",
+    needle: "export function sheetWorkout(",
+    models: "CalendarSheetsWiring: CustomShownAnyWeek, Rendered",
+  },
+  {
+    file: CALENDAR_VIEW,
+    kind: "block",
+    needle: "function CustomLayer(",
+    models: "CalendarSheetsWiring: Rendered, CustomSheetGone",
+  },
+  {
+    file: CALENDAR_VIEW,
+    kind: "statement",
+    needle: "const locked =",
+    models: "CalendarSheetsWiring: CalendarLocked",
+  },
+  {
+    file: CALENDAR_WIRING,
+    kind: "block",
+    needle: "function chatSending(",
+    models: "CalendarSheetsWiring: LandChatSend",
+  },
+  {
+    file: CALENDAR_WIRING,
+    kind: "block",
     needle: "replace: () =>",
     models: "CalendarSheetsWiring: PressReplacePlan",
   },
@@ -1032,7 +1305,8 @@ export const COVERED: readonly Covered[] = [
     file: CALENDAR_WIRING,
     kind: "block",
     needle: "const dispose = store.subscribe(",
-    models: "CalendarSheetsWiring: SwitchView, ActivatePlanInChat, RunActivateMicrotask",
+    models:
+      "CalendarSheetsWiring: SwitchView, ActivatePlanInChat, RunActivateMicrotask, LandChatSend",
   },
   {
     file: WORKOUT_OPENER,

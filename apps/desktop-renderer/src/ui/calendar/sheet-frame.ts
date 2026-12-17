@@ -27,6 +27,7 @@ const DOCK: Readonly<Record<DockedSheet, string>> = {
 export interface ShownSheets {
   readonly approve: boolean;
   readonly workout: boolean;
+  readonly custom?: boolean;
   readonly ftp: boolean;
   readonly change: boolean;
   readonly details: boolean;
@@ -36,7 +37,7 @@ export function dockedSheet(shown: ShownSheets): DockedSheet | null {
   if (shown.workout && shown.ftp) return "ftp";
   if (shown.details) return "details";
   if (shown.change) return "change";
-  if (shown.workout) return "workout";
+  if (shown.workout || shown.custom === true) return "workout";
   if (shown.approve) return "approve";
   return null;
 }

@@ -1963,6 +1963,34 @@
         "todayMain": "Tänään · {{main}}",
         "undo": "Kumoa",
         "was": "Oli {{name}} · {{duration}}"
+      },
+      "custom": {
+        "ask": "Kysy valmentajalta",
+        "askDraft": "Omasta harjoituksestani ”{{name}}” ({{date}}):",
+        "cancel": "Peruuta",
+        "changedLead": "Muutettu intervals.icu-palvelussa.",
+        "changedNow": "Nyt se kestää {{duration}}.",
+        "customBadge": "Oma",
+        "keep": "Pidä {{duration}}",
+        "keepFailed": "Tätä versiota ei voitu pitää, joten mikään ei muuttunut.",
+        "keeping": "Pidetään…",
+        "kept": "Pidettiin {{duration}} versiosi intervals.icu-palvelusta.",
+        "kind": "Oma harjoitus",
+        "loadFailed": "Omia harjoituksia ei voitu ladata intervals.icu-palvelusta.",
+        "madeInCoach": "Valmentajan tekemä",
+        "notOnIntervals": "Ei intervals.icu-palvelussa",
+        "remove": "Poista…",
+        "removeConfirm": "Poista",
+        "removeFailed": "Poisto intervals.icu-palvelusta epäonnistui. Yritä uudelleen.",
+        "removeQuestion": "Poistetaanko tämä harjoitus intervals.icu-palvelusta? Suunnitelmasi ei muutu.",
+        "removing": "Poistetaan…",
+        "replacedBy": "Korvattu: {{name}}",
+        "restore": "Palauta {{duration}}",
+        "restored": "Palautettiin {{duration}} intervals.icu-palvelussa.",
+        "restoreFailed": "intervals.icu-palveluun ei saatu yhteyttä, joten mikään ei muuttunut.",
+        "restoring": "Palautetaan…",
+        "showWeekOf": "Näytä viikko, jolla on {{date}}",
+        "weekTotal": "Oma {{duration}}"
       }
     },
     "view": {
@@ -3398,7 +3426,20 @@
       "workoutsTitle": "{{number}} harjoitusta, {{dates}}",
       "zone": "Alue {{zone}}",
       "zoneRamp": "Alue {{from}} → {{to}}",
-      "zoneRange": "Alue {{low}}–{{high}}"
+      "zoneRange": "Alue {{low}}–{{high}}",
+      "openCalendar": "Avaa kalenteri",
+      "sameDay": {
+        "addAlongside": "Lisää rinnalle",
+        "addAlongsideHelp": "Molemmat lenkit jäävät kalenteriisi.",
+        "notConnectedStays": "intervals.icu ei ole yhdistetty, joten {{name}} jää suunnitelmaasi.",
+        "planHas": "Suunnitelmassasi on sinä päivänä {{rides}}.",
+        "refusedStays": "intervals.icu hylkäsi tämän päivän, joten {{name}} jää suunnitelmaasi.",
+        "replaceAndSend": "Korvaa ja lähetä",
+        "replacePlanRide": "Korvaa {{name}}",
+        "replacePlanRideHelp": "Suunnitelman lenkki merkitään korvatuksi, ei poisteta.",
+        "ride": "{{name}} · {{duration}}",
+        "unreachableStays": "intervals.icu-palveluun ei saatu yhteyttä, joten {{name}} jää suunnitelmaasi."
+      }
     },
     "wrongVersion": "Chat ei käynnistynyt. Lopeta {{product}} ja avaa se uudelleen."
   },

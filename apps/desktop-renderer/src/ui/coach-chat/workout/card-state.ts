@@ -25,6 +25,12 @@ const NOT_SENT_ONE: Readonly<Record<Delivery, readonly [Tone, CatalogKey]>> = {
   unknown: ["neutral", "coachChat.workout.one.notSent"],
 };
 
+const STAYS_IN_PLAN: Readonly<Partial<Record<Delivery, CatalogKey>>> = {
+  refused: "coachChat.workout.sameDay.refusedStays",
+  unreachable: "coachChat.workout.sameDay.unreachableStays",
+  "not-connected": "coachChat.workout.sameDay.notConnectedStays",
+};
+
 const EXPIRED: Readonly<
   Record<Exclude<Extract<State, { kind: "expired" }>["cause"], "day-passed">, CatalogKey>
 > = {
@@ -49,6 +55,7 @@ export function notes(
   text: WorkoutText,
   view: WorkoutCardView,
   changed: boolean,
+  replacing: boolean,
 ): [Tone, string][] {
   const { say } = text;
   const { state, workouts } = view;
@@ -85,8 +92,14 @@ export function notes(
     said.push(["warn", say(`coachChat.workout.${key}`)]);
   }
   if (state.kind === "partial" && one !== undefined) {
+    const rides = view.sameDay?.planRides ?? [];
+    const stays = replacing && rides.length > 0 ? STAYS_IN_PLAN[one.delivery] : undefined;
     const [tone, key] = NOT_SENT_ONE[one.delivery];
-    said.push([tone, say(key)]);
+    said.push(
+      stays === undefined
+        ? [tone, say(key)]
+        : [tone, say(stays, { name: text.list(rides.map((ride) => ride.name)) })],
+    );
   }
   if (state.kind === "expired") {
     const anyGone = workouts.some(({ delivery }) => delivery === "sent" || delivery === "unknown");
@@ -109,6 +122,7 @@ export function buttons(
   view: WorkoutCardView,
   press: (press: Press) => void,
   connect: () => void,
+  replacing: boolean,
 ): CardAction[] {
   const { say } = text;
   const { state, workouts } = view;
@@ -126,8 +140,9 @@ export function buttons(
     ...on(say("coachChat.workout.dismiss"), () => press("dismiss")),
     emphasis: "secondary",
   };
-  const send =
-    one === undefined
+  const send = replacing
+    ? say("coachChat.workout.sameDay.replaceAndSend")
+    : one === undefined
       ? say("coachChat.workout.sendMany", {
           count: workouts.filter(({ delivery }) => delivery !== "sent").length,
         })

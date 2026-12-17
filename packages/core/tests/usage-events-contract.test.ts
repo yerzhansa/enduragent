@@ -20,7 +20,7 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "371e78009813b95a6c78dde6df1b5bf7b4d23f4466ea7d18401fe74369802cd1";
+const LOCKED_WORKER_SHA256 = "97dc0df4a4442546540694760e140687e721ed7fb8d609c08543cba2cd9618b9";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -137,6 +137,8 @@ function sampleEvents(): UsageEvent[] {
     { name: "life_happened_undone" },
     { name: "keep_it_easy_decided", properties: { decision: "started" } },
     { name: "keep_it_easy_decided", properties: { decision: "ended-early" } },
+    { name: "calendar_custom_opened" },
+    { name: "calendar_custom_removed" },
     { name: "free_model_offered" },
     { name: "free_model_used" },
     { name: "telegram_bot_connected" },
