@@ -560,9 +560,9 @@
       "refused": "Nothing was changed — {{message}}"
     },
     "error": {
-      "freeCoachCredits": "Your free credits are used up. Open Enduragent on your computer to choose another AI.",
-      "freeCoachNotEnough": "There aren't enough free credits left for a reply. Open Enduragent on your computer to choose another AI.",
-      "freeCoachOtherDevice": "Free Coach is signed in on another device. Open Enduragent on your computer to sign in again.",
+      "freeCoachCredits": "Your free credits are used up. Open {{product}} on your computer to choose another AI.",
+      "freeCoachNotEnough": "There aren’t enough free credits left for a reply. Open {{product}} on your computer to choose another AI.",
+      "freeCoachOtherDevice": "Free Coach is signed in on another device. Open {{product}} on your computer to sign in again.",
       "intervalsCredentials": "{{service}} rejected the request — check your {{service}} connection or API key.",
       "intervalsTransient": "Couldn't reach {{service}} right now — try again shortly.",
       "keyRateLimited": "This key is being limited right now.",
@@ -1593,7 +1593,6 @@
     "deleteConfirm": "Delete account",
     "deleteCopy": "Your free credits are erased, and this Google account gets no new ones for 24 months. Chats and Plan stay on {{computer}}.",
     "deleteFailed": "The account wasn’t deleted, and nothing changed on {{computer}}.",
-    "deleteGoogleAsk": "Sign in with Google to confirm which account to delete.",
     "deleteGoogleButton": "Continue with Google",
     "deleteGoogleWait": "Finish signing in with Google in your browser to delete the account.",
     "deleteTitle": "Delete your {{product}} account?",
@@ -1627,6 +1626,7 @@
     "privacyDeleted": "Your {{product}} account was deleted.",
     "privacyNeverName": "Your name, email or Google account",
     "privacySent": "When free credits run low, run out or are paused, when you press Buy credits, and when you delete your {{product}} account",
+    "receiptNotEnough": "Coach AI: {{provider}}, not enough free credits for a reply",
     "receiptOtherDevice": "Coach AI: {{provider}} signed in on another device",
     "signInAgain": "Sign in again",
     "signInFailed": "Google sign-in didn’t work, and nothing was saved.",

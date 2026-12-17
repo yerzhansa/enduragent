@@ -19,7 +19,7 @@ const OUT_OF_CREDITS =
 const OTHER_DEVICE =
   "Free Coach is signed in on another device. Open Enduragent on your computer to sign in again.";
 const NOT_ENOUGH =
-  "There aren't enough free credits left for a reply. Open Enduragent on your computer to choose another AI.";
+  "There aren’t enough free credits left for a reply. Open Enduragent on your computer to choose another AI.";
 const USUAL_FAILURE = "Sorry, something went wrong. Please try again.";
 
 afterEach(removeScriptedEngineHomes);

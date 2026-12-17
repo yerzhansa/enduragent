@@ -22,6 +22,7 @@ import {
   type DeleteDialog,
 } from "./delete-dialog-state";
 import { GoogleWaitStatus } from "./GoogleWaitStatus";
+import { dismissFreeCoachSignInResult } from "./SignInStatus";
 
 type RowBalance = Pick<FreeCoachView, "state" | "credits" | "stale">;
 
@@ -161,7 +162,10 @@ export function FreeCoachRow(props: {
             variant="destructive"
             size="sm"
             disabled={locked}
-            onClick={() => openDeleteDialog("setup")}
+            onClick={() => {
+              dismissFreeCoachSignInResult();
+              openDeleteDialog("setup");
+            }}
           >
             {say(FREE_COACH_COPY.deleteAccount)}
           </Button>

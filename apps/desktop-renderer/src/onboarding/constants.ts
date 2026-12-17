@@ -1,4 +1,5 @@
 import type { LlmProvider } from "@enduragent/coach-contract";
+import { FREE_COACH_NAME } from "../free-coach/terms";
 
 export const ONBOARDING_STEP_IDS = ["coach-keys", "training-data", "ready"] as const;
 
@@ -48,7 +49,7 @@ export const ONBOARDING_LLM_PROVIDER_LABELS = {
   kimi: "Kimi",
   zai: "Z.AI",
   openrouter: "OpenRouter",
-  "enduragent-free": "Free Coach",
+  "enduragent-free": FREE_COACH_NAME,
 } as const satisfies Readonly<Record<LlmProvider, string>>;
 
 export const CUSTOM_MODEL_SELECTION = "__custom__" as const;

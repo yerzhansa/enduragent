@@ -3,6 +3,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
+import { FREE_COACH_NAME } from "../../free-coach/terms";
 import { ONBOARDING_LLM_PROVIDER_LABELS } from "../../onboarding/constants";
 import type { CoachAiReceiptState, CoachReceipt } from "../../onboarding/coach-setup";
 import { useEnduragentStore } from "../../state/store";
@@ -16,7 +17,7 @@ const RECEIPT_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   "claude-cli": "Claude Code",
   "openai-codex": "ChatGPT",
   openrouter: "OpenRouter",
-  "enduragent-free": "Free Coach",
+  "enduragent-free": FREE_COACH_NAME,
 };
 
 export function receiptProviderName(provider: string, say: (message: Message) => string): string {
@@ -37,6 +38,7 @@ export function coachReceiptMessage(receipt: CoachReceipt, providerName: string)
     return receipt.source === "intervals" ? COACH_RECEIPT_COPY.intervals : COACH_RECEIPT_COPY.files;
   }
   if (receipt.state === "other-device") return FREE_COACH_COPY.receiptOtherDevice;
+  if (receipt.state === "free-coach-not-enough") return FREE_COACH_COPY.receiptNotEnough;
   return COACH_RECEIPT_COPY[receipt.state](providerName);
 }
 
@@ -46,6 +48,7 @@ const AI_RECEIPT_TONES = {
   "key-failed": "warning",
   "no-credits-yet": "warning",
   "credits-ran-out": "warning",
+  "free-coach-not-enough": "warning",
   "free-blocked": "danger",
 } as const satisfies Record<CoachAiReceiptState, ReceiptTone>;
 

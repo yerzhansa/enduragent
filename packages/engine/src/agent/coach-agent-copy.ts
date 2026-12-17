@@ -67,6 +67,8 @@ const FREE_COACH_UNAVAILABLE = {
   message: UNKNOWN_FAILURE.message,
 } as const;
 
+const PRODUCT = { product: "Enduragent" } as const;
+
 export interface FreeCoachAnswers {
   readonly credits?: FreeCoachCreditAnswer;
   readonly model?: FreeCoachModelAnswer;
@@ -78,13 +80,19 @@ export function presentFreeCoachFailure(
 ): TurnFailurePresentation | undefined {
   switch (failure) {
     case "auth":
-      return { kind: "free-coach-other-device", message: msg("coach.error.freeCoachOtherDevice") };
+      return {
+        kind: "free-coach-other-device",
+        message: msg("coach.error.freeCoachOtherDevice", PRODUCT),
+      };
     case "payment_required":
       if (answers.credits === "used-up") {
-        return { kind: "free-coach-credits", message: msg("coach.error.freeCoachCredits") };
+        return {
+          kind: "free-coach-credits",
+          message: msg("coach.error.freeCoachCredits", PRODUCT),
+        };
       }
       return answers.credits === "not-enough"
-        ? { kind: "free-coach-credits", message: msg("coach.error.freeCoachNotEnough") }
+        ? { kind: "free-coach-credits", message: msg("coach.error.freeCoachNotEnough", PRODUCT) }
         : FREE_COACH_UNAVAILABLE;
     case "model_unavailable":
       return answers.model === "changed"

@@ -1,4 +1,5 @@
 import type { AiFailedHold, ChatQueueHold, FreeCoachView } from "@enduragent/coach-contract";
+import { freeCoachUsedUp } from "../free-coach/terms";
 import type { FreeModelOfferReason, OpenRouterFreeRouteView } from "./bridge";
 
 export type SetupStatus = "checking" | "loaded" | "unavailable";
@@ -14,6 +15,7 @@ const FREE_COACH_PROVIDER = "enduragent-free";
 export interface FreeCoachSetupFacts {
   readonly freeCoachOutWithoutKey: boolean;
   readonly freeCoachSigningIn: boolean;
+  readonly freeCoachCredits: number | null;
 }
 
 export function freeCoachSetupFacts(
@@ -24,6 +26,7 @@ export function freeCoachSetupFacts(
   return {
     freeCoachOutWithoutKey: selected && feed?.state === "out-of-credits" && !feed.keyStored,
     freeCoachSigningIn: feed?.signIn != null || signInRunning,
+    freeCoachCredits: feed?.credits ?? null,
   };
 }
 
@@ -44,6 +47,7 @@ export interface CoachSetupInputs {
   readonly freeModelBlocked: boolean;
   readonly freeCoachOutWithoutKey?: boolean;
   readonly freeCoachSigningIn?: boolean;
+  readonly freeCoachCredits?: number | null;
 }
 
 export type CoachAiReceiptState =
@@ -52,6 +56,7 @@ export type CoachAiReceiptState =
   | "key-failed"
   | "no-credits-yet"
   | "credits-ran-out"
+  | "free-coach-not-enough"
   | "free-blocked";
 
 export type CoachReceipt =
@@ -87,8 +92,12 @@ export interface CoachSetupView {
 
 const NO_RECEIPTS: readonly CoachReceipt[] = Object.freeze([]);
 
-function freeCoachHoldReceipt(hold: AiFailedHold): CoachAiReceiptState {
-  if (hold.errorKind === "billing") return "credits-ran-out";
+function freeCoachOutReceipt(credits: number | null): CoachAiReceiptState {
+  return freeCoachUsedUp(credits) ? "credits-ran-out" : "free-coach-not-enough";
+}
+
+function freeCoachHoldReceipt(hold: AiFailedHold, credits: number | null): CoachAiReceiptState {
+  if (hold.errorKind === "billing") return freeCoachOutReceipt(credits);
   return hold.errorKind === "auth" ? "other-device" : "connected";
 }
 
@@ -114,6 +123,7 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
   const waitsForAi = loaded && !aiSaved && input.hold?.kind === "no-ai";
   const failed = aiSaved && input.hold?.kind === "ai-failed" ? input.hold : null;
   const freeCoachHold = failed?.provider === FREE_COACH_PROVIDER;
+  const freeCoachCredits = input.freeCoachCredits ?? null;
   const signingIn = input.signIn !== null || (input.freeCoachSigningIn === true && !freeCoachHold);
   const freeRoute = aiSaved && input.aiProvider === "openrouter" ? input.openRouter : null;
   const freeOffer =
@@ -159,7 +169,7 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       provider: failed.provider,
       occurredAtMs: input.aiConnectedAtMs,
       state: freeCoachHold
-        ? freeCoachHoldReceipt(failed)
+        ? freeCoachHoldReceipt(failed, freeCoachCredits)
         : freeOffer === "never-paid"
           ? "no-credits-yet"
           : freeOffer === "payment-required"
@@ -171,7 +181,7 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       kind: "ai",
       provider: FREE_COACH_PROVIDER,
       occurredAtMs: input.aiConnectedAtMs,
-      state: "credits-ran-out",
+      state: freeCoachOutReceipt(freeCoachCredits),
     });
   } else if (aiSaved && input.aiProvider !== null && input.aiConnectedAtMs !== null) {
     receipts.push({

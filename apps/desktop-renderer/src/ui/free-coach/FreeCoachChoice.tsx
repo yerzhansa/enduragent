@@ -53,7 +53,6 @@ export function FreeCoachChoice(props: {
   const view = useEnduragentStore(freeCoachView);
   const actions = useEnduragentStore((state) => state.freeCoachActions);
   useCatalogRead(view.offered);
-  const infoLabel = say(FREE_COACH_COPY.freeCoachInfoLabel);
   return (
     <div data-free-coach-choice="" className="flex min-w-0 flex-col items-start gap-1">
       <div className="flex flex-wrap items-center gap-1">
@@ -69,7 +68,7 @@ export function FreeCoachChoice(props: {
           {say(FREE_COACH_COPY.continueWithGoogle)}
           <ExternalLink aria-hidden="true" />
         </Button>
-        <InfoTooltip label={infoLabel} title={infoLabel}>
+        <InfoTooltip label={say(FREE_COACH_COPY.freeCoachInfoLabel)}>
           {say(FREE_COACH_COPY.freeCoachInfo)}
         </InfoTooltip>
       </div>

@@ -60,10 +60,12 @@ describe("the Free Coach facts the Setup card reads", () => {
     expect(freeCoachSetupFacts(undefined, false)).toEqual({
       freeCoachOutWithoutKey: false,
       freeCoachSigningIn: false,
+      freeCoachCredits: null,
     });
     expect(freeCoachSetupFacts(FREE_COACH_SIGNED_OUT, false)).toEqual({
       freeCoachOutWithoutKey: false,
       freeCoachSigningIn: false,
+      freeCoachCredits: null,
     });
   });
 
@@ -72,6 +74,7 @@ describe("the Free Coach facts the Setup card reads", () => {
     expect(freeCoachSetupFacts({ ...NO_CREDITS, selected: false }, false)).toEqual({
       freeCoachOutWithoutKey: false,
       freeCoachSigningIn: false,
+      freeCoachCredits: 0,
     });
     expect(
       freeCoachSetupFacts({ ...NO_CREDITS, keyStored: true }, false).freeCoachOutWithoutKey,
@@ -142,13 +145,41 @@ describe("the Setup card with Free Coach (T084)", () => {
 
   it("names the held Free Coach message in the setup timeline (US4.3, US4.4)", () => {
     const facts = { ai: "connected", aiProvider: "enduragent-free", aiConnectedAtMs: 3 } as const;
-    expect(view({ ...facts, hold: freeCoachHold("billing") }).receipts).toEqual([
+    expect(
+      view({ ...facts, hold: freeCoachHold("billing"), freeCoachCredits: 0 }).receipts,
+    ).toEqual([
       { kind: "ai", provider: "enduragent-free", occurredAtMs: 3, state: "credits-ran-out" },
     ]);
     expect(view({ ...facts, hold: freeCoachHold("auth") }).receipts).toEqual([
       { kind: "ai", provider: "enduragent-free", occurredAtMs: 3, state: "other-device" },
     ]);
   });
+
+  it.each([1, 2, null])(
+    "says not enough credits, as the notice does, at %s credits (CL-017)",
+    (credits) => {
+      const held = { ai: "connected", aiProvider: "enduragent-free", aiConnectedAtMs: 3 } as const;
+      expect(
+        view({ ...held, hold: freeCoachHold("billing"), freeCoachCredits: credits }).receipts,
+      ).toEqual([
+        {
+          kind: "ai",
+          provider: "enduragent-free",
+          occurredAtMs: 3,
+          state: "free-coach-not-enough",
+        },
+      ]);
+      const keyless = freeCoachSetupFacts({ ...NO_CREDITS, credits }, false);
+      expect(view({ hold: WAITING, aiProvider: "enduragent-free", ...keyless }).receipts).toEqual([
+        {
+          kind: "ai",
+          provider: "enduragent-free",
+          occurredAtMs: null,
+          state: "free-coach-not-enough",
+        },
+      ]);
+    },
+  );
 
   it("shows a Free Coach sign-in as connecting in the reply while a message waits", () => {
     const signingIn = view({ hold: WAITING, freeCoachSigningIn: true });
@@ -178,6 +209,11 @@ describe("the Free Coach receipts", () => {
       "credits-ran-out",
       "setup.coach.receipt.aiCreditsRanOut",
       "Coach AI: Free Coach, credits ran out",
+    ],
+    [
+      "free-coach-not-enough",
+      "freeCoach.receiptNotEnough",
+      "Coach AI: Free Coach, not enough free credits for a reply",
     ],
     [
       "other-device",

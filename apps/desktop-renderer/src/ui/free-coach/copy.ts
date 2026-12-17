@@ -1,9 +1,9 @@
 import { msg, type Message } from "@enduragent/i18n";
+import { FREE_COACH_NAME } from "../../free-coach/terms";
 import { PLATFORM_COPY } from "../../platform-copy";
 
 const PRODUCT = { product: "Enduragent" } as const;
 const COMPUTER = { computer: PLATFORM_COPY.computer } as const;
-const FREE_COACH_NAME = "Free Coach";
 
 export const FREE_COACH_STARTER_CREDITS_FALLBACK = 50;
 
@@ -44,13 +44,13 @@ export const FREE_COACH_COPY = {
   otherDevice: msg("freeCoach.otherDevice"),
   unavailable: msg("freeCoach.unavailable"),
   receiptOtherDevice: msg("freeCoach.receiptOtherDevice", { provider: FREE_COACH_NAME }),
+  receiptNotEnough: msg("freeCoach.receiptNotEnough", { provider: FREE_COACH_NAME }),
   accountTitle: msg("freeCoach.accountTitle", PRODUCT),
   deleteTitle: msg("freeCoach.deleteTitle", PRODUCT),
   deleteCopy: msg("freeCoach.deleteCopy", COMPUTER),
   deleteConfirm: msg("freeCoach.deleteConfirm"),
   deleteBusy: msg("freeCoach.deleteBusy"),
   deleteFailed: msg("freeCoach.deleteFailed", COMPUTER),
-  deleteGoogleAsk: msg("freeCoach.deleteGoogleAsk"),
   deleteGoogleButton: msg("freeCoach.deleteGoogleButton"),
   deleteGoogleWait: msg("freeCoach.deleteGoogleWait"),
   privacyAccount: msg("freeCoach.privacyAccount", COMPUTER),

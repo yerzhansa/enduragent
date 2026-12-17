@@ -46,7 +46,6 @@ import { FreeCoachRow, useFreeCoachRowShown } from "../free-coach/FreeCoachRow";
 import { focusDropped, freeCoachFocusTarget } from "../free-coach/row-focus";
 import { FREE_COACH_COPY } from "../free-coach/copy";
 import { freeCoachSignInResult, SignInStatus } from "../free-coach/SignInStatus";
-import { useCoachProviderName } from "./CoachSetupTimeline";
 import { useEnduragentStore } from "../../state/store";
 import {
   AI_PANEL_ANNOUNCEMENTS,
@@ -91,7 +90,6 @@ export function AiRow(props: {
   const freeCoachResult = freeCoachShown ? freeCoachSignInResult(freeCoach) : null;
   const freeCoachWaiting = freeCoachResult?.kind === "waiting";
   const freeCoachRowShown = useFreeCoachRowShown() && props.placement === "settings";
-  const providerName = useCoachProviderName();
   const tooltip = aiRowTooltipCopy(freeCoachShown);
   const settingsMutating = useEnduragentStore((state) =>
     props.placement === "settings"
@@ -546,7 +544,7 @@ export function AiRow(props: {
       !(freeCoachRowShown && freeCoachWaiting) ? (
         <SignInStatus
           placement="settings"
-          provider={providerName(configuration?.active?.provider ?? "")}
+          activeProvider={configuration?.active?.provider ?? null}
           returnFocus={() => triggerRef.current?.focus()}
         />
       ) : null}
@@ -618,7 +616,7 @@ export function AiRow(props: {
               ) : (
                 <SignInStatus
                   placement="picker"
-                  provider={providerName(configuration?.active?.provider ?? "")}
+                  activeProvider={configuration?.active?.provider ?? null}
                 />
               )
             ) : null
