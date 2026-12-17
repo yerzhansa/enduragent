@@ -19,7 +19,7 @@ import {
   type FreeCoachEndpointInput,
   type FreeCoachEndpoints,
 } from "./endpoints.js";
-import { createFreeCoachErasePending, removeErasedAccountKey } from "./erase-pending.js";
+import { createFreeCoachErasePending, prepareFreeCoachStartup } from "./erase-pending.js";
 import { createFreeCoachFlows } from "./flows.js";
 import { installFreeCoachIpc } from "./ipc.js";
 import type { FreeCoachRuntimePort } from "./runtime-port.js";
@@ -49,7 +49,9 @@ export interface FreeCoachInstallInput {
 export interface FreeCoachWiring {
   runtimeAuthority(connection: RuntimeConnection): RuntimeConfigurationAuthority;
   keyLost(): void;
-  removeErasedKey(vault: Pick<CredentialVault, "deleteCredential">): Promise<boolean>;
+  prepareStartup(
+    vault: Pick<CredentialVault, "deleteCredential" | "reapplyConfigured">,
+  ): Promise<void>;
   install(input: FreeCoachInstallInput): void;
 }
 
@@ -116,7 +118,7 @@ export function freeCoachWiring(
     keyLost() {
       if (lifecycle !== undefined) void link.send({ kind: "key-lost" });
     },
-    removeErasedKey: (vault) => removeErasedAccountKey(erasePending, vault),
+    prepareStartup: (vault) => prepareFreeCoachStartup(erasePending, vault),
     install(input) {
       lifecycle = input.lifecycle;
       const { vault } = input;

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { FreeCoachMainEvent } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReadableCredentialVault } from "../src/main/credential-vault.js";
+import type { FreeCoachLinkResult } from "../src/main/free-coach/coach-link.js";
 import {
   FREE_COACH_ERASE_PENDING_FILE_NAME,
   createFreeCoachErasePending,
@@ -368,6 +369,28 @@ describe("the erase marker", () => {
     await expect(marker.forget()).resolves.toBe(true);
     await expect(marker.read()).resolves.toBeNull();
   });
+
+  it.each<FreeCoachLinkResult>(["refused", "not-delivered"])(
+    "stays until the coach accepts the erase when the coach answers %s",
+    async (answer) => {
+      const h = await freeCoachWithKey({ coachAnswer: answer });
+      h.credits.erases.push(ERASED);
+      const forget = vi.spyOn(h.erasePending, "forget");
+
+      await expect(h.flows.deleteAccount()).resolves.toEqual({ status: "erased" });
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(forget).not.toHaveBeenCalled();
+      await expect(h.erasePending.read()).resolves.toBe("tell-coach");
+      expect(erasedEventsSent(h)).toBe(1);
+
+      await relaunchOffline(h);
+      await vi.waitFor(async () => expect(await markerFile(h)).toBeNull());
+
+      expect(erasedEventsSent(h)).toBe(2);
+      expect(erasedUsage(h)).toBe(1);
+    },
+  );
 
   it("reads a file it does not know as no marker", async () => {
     const h = await freeCoachWithKey();
