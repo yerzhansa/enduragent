@@ -41,7 +41,7 @@ import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
 import { disabledTelegram } from "./disabled-telegram.js";
 import { customWorkoutsRoute } from "./fixture-custom-workouts.js";
-import { startNetworkGuard } from "./network-guard.js";
+import { guardedEnvironment, startNetworkGuard } from "./network-guard.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
@@ -769,8 +769,10 @@ export async function launchDesktopFixture(input: {
     remoteDebuggingUrl = `http://127.0.0.1:${debuggerPort}`;
     const mainDebuggerPort = input.inspectMain === true ? await reservePort() : undefined;
     const exitOnParentStdinEof = input.applicationBundle === undefined;
+    const hostEnv: NodeJS.ProcessEnv = { ...process.env };
+    delete hostEnv.CLAUDE_CLI_PATH;
     const env: NodeJS.ProcessEnv = {
-      ...process.env,
+      ...hostEnv,
       ...input.extraEnv,
       ENDURAGENT_HOME: athleteHome,
       ENDURAGENT_ACCEPTANCE_HIDDEN: input.hidden === false ? "0" : "1",
@@ -795,7 +797,7 @@ export async function launchDesktopFixture(input: {
         ...networkGuard.arguments,
       ],
       {
-        env: { ...env, ...networkGuard.environment },
+        env: guardedEnvironment(networkGuard, env),
         stdio: [exitOnParentStdinEof ? "pipe" : "ignore", "pipe", "pipe"],
       },
     );
@@ -912,13 +914,24 @@ export async function launchDesktopFixture(input: {
     }
   };
   let closed = false;
+  const closeAfterFailedLaunch = async (launchError: unknown): Promise<never> => {
+    closed = true;
+    const cleanupError = await cleanupFixture().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    if (cleanupError === undefined) throw launchError;
+    throw new AggregateError(
+      [launchError, cleanupError],
+      launchError instanceof Error ? launchError.message : String(launchError),
+      { cause: launchError },
+    );
+  };
   try {
     await input.prepareHome?.(athleteHome);
     await launchApplication();
   } catch (error) {
-    closed = true;
-    await cleanupFixture();
-    throw error;
+    await closeAfterFailedLaunch(error);
   }
   return {
     get remoteDebuggingUrl() {
@@ -1036,9 +1049,7 @@ export async function launchDesktopFixture(input: {
         await beforeLaunch?.();
         await launchApplication();
       } catch (error) {
-        closed = true;
-        await cleanupFixture();
-        throw error;
+        await closeAfterFailedLaunch(error);
       }
     },
     async screenshot(path: string, clip) {
