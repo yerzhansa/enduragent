@@ -50,7 +50,7 @@ AllRules == {
   "a-thin-rotation-runs-out", "delete-waits-for-the-sign-in",
   "a-balance-read-keeps-out-of-credits", "no-credits-keeps-the-selected-lane",
   "a-thin-rotation-keeps-the-selected-lane", "a-kept-lane-fires-nothing",
-  "erase-keeps-another-lane" }
+  "erase-keeps-another-lane", "other-device-waits-for-the-athlete" }
 
 ASSUME Without \subseteq AllRules
 ASSUME Msgs \in Nat
@@ -517,6 +517,20 @@ BalanceRead ==
                 ELSE IF to = "Low" THEN Fire("low", marks, fired)
                 ELSE NoFire
 
+(* A balance read, key read or reply that started before the key moved lands after
+   the 401 and shows credits. Desktop stays on "Signed in on another device" until
+   the athlete signs in, signs out, switches or deletes (CL-019). *)
+LateAnswer ==
+  /\ fc = "OtherDevice" /\ ai = "free" /\ HasKey /\ account.grant = "active"
+  /\ call' = "none" /\ cause' = NoCause
+  /\ UNCHANGED <<back, key, ai, account, signIns, chat, offer>>
+  /\ IF On("other-device-waits-for-the-athlete")
+     THEN UNCHANGED <<fc, marks, fired>>
+     ELSE LET to == CASE account.band = "plenty" -> "Connected"
+                      [] account.band = "empty" -> "OutOfCredits"
+                      [] OTHER -> "Low"
+          IN fc' = to /\ FireFor(to, marks, fired)
+
 (* ---- the four existing lanes ---- *)
 
 OwnAiReplies ==
@@ -542,7 +556,7 @@ Next ==
   \/ Erased \/ EraseFails \/ EraseAnswerLost \/ EraseKeyRefused
   \/ EraseSignInDone \/ EraseSignInStops
   \/ SecondComputerTakesTheKey \/ SecondComputerSpends \/ SecondComputerDeletes
-  \/ SendTurn \/ ReplyArrives \/ TurnRefused \/ KeyReadAnswers \/ BalanceRead
+  \/ SendTurn \/ ReplyArrives \/ TurnRefused \/ KeyReadAnswers \/ BalanceRead \/ LateAnswer
   \/ OwnAiReplies \/ OwnAiOffersTheFreeModel
 
 (* Fair: what Desktop does by itself, its own timeouts, and a Free Coach or
@@ -648,6 +662,12 @@ SignInKeepsTheSelectedLane ==
 ErasedKeepsAnotherLane ==
   [][fc' = "SignedOut" /\ fc \in Deleting
        => ai' = IF ai = "free" THEN "none" ELSE ai]_vars
+
+(* CL-019: "Signed in on another device" ends only by a sign-in, sign out, a switch
+   or a delete. *)
+OtherDeviceWaitsForTheAthlete ==
+  [][fc = "OtherDevice"
+       => fc' \in {"OtherDevice", "SigningIn", "Switching", "SignedOut", "EraseWithKey", "GoogleForErase"}]_vars
 
 (* ---- what must happen in the end ---- *)
 

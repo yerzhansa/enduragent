@@ -1,5 +1,5 @@
 {
-  "syncCommit": "023f7e055",
+  "syncCommit": "6bbbe7176",
   "fingerprints": {
     "packages/coach/src/free-coach/machine.ts :: LOW_CREDITS_LINE": "dc57ad967367",
     "packages/coach/src/free-coach/machine.ts :: selectsFreeCoach": "e81c61fa89b6",
@@ -8,10 +8,10 @@
     "packages/coach/src/free-coach/machine.ts :: freeCoachState": "d0612ee081cc",
     "packages/coach/src/free-coach/machine.ts :: confirmedAt": "b8f0f8193368",
     "packages/coach/src/free-coach/machine.ts :: leftFreeCoach": "fc7f0d454ac0",
-    "packages/coach/src/free-coach/machine.ts :: withCredits": "e97d0f79db07",
-    "packages/coach/src/free-coach/machine.ts :: afterReply": "360d89669d91",
+    "packages/coach/src/free-coach/machine.ts :: withCredits": "d4321dbdb5d2",
+    "packages/coach/src/free-coach/machine.ts :: afterReply": "82fa145c97ce",
     "packages/coach/src/free-coach/machine.ts :: afterRead": "f10eded15750",
-    "packages/coach/src/free-coach/machine.ts :: afterCreditCheck": "395ec0dc642d",
+    "packages/coach/src/free-coach/machine.ts :: afterCreditCheck": "1b307c47bbc2",
     "packages/coach/src/free-coach/machine.ts :: keptAnotherLane": "b4b6c3822a45",
     "packages/coach/src/free-coach/machine.ts :: signInEnded": "a834dcc5c865",
     "packages/coach/src/free-coach/machine.ts :: deleteEnded": "fb2408f28590",

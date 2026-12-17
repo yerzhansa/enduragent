@@ -5,7 +5,7 @@ description: Formally verify the design of Free Coach on Desktop (spec 005) with
 
 # Verify Free Coach (formal verification)
 
-One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", with its clarifications CL-001 to CL-010, CL-014 and CL-016 (C-010, C-011). It also checks that the Free Coach code still does what the model says: the reducer's transition table, the rules that main keeps, and a fingerprint of each function that a model action describes ([The link to the code](#the-link-to-the-code)). The whole run takes about 25 seconds.
+One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", with its clarifications CL-001 to CL-010, CL-014, CL-016 and CL-019 to CL-021 (C-010, C-011). It also checks that the Free Coach code still does what the model says: the reducer's transition table, the rules that main keeps, and a fingerprint of each function that a model action describes ([The link to the code](#the-link-to-the-code)). The whole run takes about 25 seconds.
 
 ## Run
 
@@ -42,12 +42,13 @@ It needs Java 11 or newer (`JAVA` can point at it) and the built packages (`pnpm
 
 TLC picks every answer of Google, the Credits service and OpenRouter from the answers that the Credits service contract allows in that state: `granted`, `rotated`, `noCredits`, `grants_paused`, the sign-in errors, a lost answer; OpenRouter `401`, `402`, key-limit `403`, other `403`, `404`; a key read that is thin, more, failed or refused; erase `erased`, a failure, `401`, or a lost answer.
 
-The model allows more than the contract in four places, and every rule still holds:
+The model allows more than the contract in five places, and every rule still holds:
 
 - the Credits service can answer `rotated` when no whole credit is left (the contract answers `noCredits` then);
 - a `rotated` answer can also be lost when no whole credit is left;
 - the second computer can take the key when no whole credit is left;
-- OpenRouter can answer a key-limit `403` in every band where it can answer `402`.
+- OpenRouter can answer a key-limit `403` in every band where it can answer `402`;
+- a balance read, key read or reply that started before the key moved can land in OtherDevice and show credits (`LateAnswer`).
 
 The balance is a band, never a number: `plenty` (no credit notice, FR-042), `low` (low-credits notice, and a key read above the out-of-credits line of FR-048), `thin` (low-credits notice after a balance read, and a key read at or below that line), and `empty` (no whole credit).
 
@@ -55,7 +56,7 @@ Another lane is selected (CL-009, CL-010) whenever the other lane is the selecte
 
 `cause` names the answer that each step handled: an OpenRouter code, or the Credits service's `rotated` or `noCredits`. A failed sign-in, a lost answer, and a `noCredits` or thin `rotated` answer that keeps another lane (CL-009, CL-010) all go back to Before with no new key, so the state alone cannot tell them apart. `NoWorkingAtTheLineAfterSignIn` and `SignInKeepsTheSelectedLane` read the answer.
 
-Two steps come from the code. A key read after a `402` or key-limit `403` that finds the balance in the `low` band moves Connected to Low and fires `free_credits_low` (FR-042); the reply still fails. A `401` on a turn that comes back after Free Coach left Connected or Low, while it holds a key and no flow runs, moves it to "Signed in on another device".
+Three steps came from linking the model to the code (spec 005 CL-019 to CL-021). A key read after a `402` or key-limit `403` that finds the balance in the `low` band moves Connected to Low and fires `free_credits_low` (CL-020, FR-042); the reply still fails. A `401` on a turn that comes back after Free Coach left Connected or Low, while it holds a key and no flow runs, moves it to "Signed in on another device" (CL-021). A late answer that shows credits in "Signed in on another device" leaves Free Coach there (`LateAnswer`, CL-019).
 
 `model/FreeCoach.cfg` checks the design with every rule on (`Without = {}`). `scripts/check.ts` takes out one design rule at a time, runs TLC with only the property that the rule keeps, and expects it to break.
 
@@ -76,6 +77,7 @@ Two steps come from the code. A key read after a `402` or key-limit `403` that f
 | `OutOfCreditsStaysOut` | Out of credits never goes back to Connected or Low by itself: a balance read that finds credits keeps it, with no low event | CL-004, FR-042 | `a-balance-read-keeps-out-of-credits` |
 | `SignInKeepsTheSelectedLane` | A `noCredits` answer, and a `rotated` answer at or below the FR-048 line while another lane is selected, store no key. While another lane is selected, it stays, the sign-in goes back to Before, and no event fires; otherwise `noCredits` makes Free Coach the AI, out of credits | CL-009, CL-010, D-018, FR-012, FR-013 | `no-credits-keeps-the-selected-lane`, `a-thin-rotation-keeps-the-selected-lane`, `a-kept-lane-fires-nothing` |
 | `ErasedKeepsAnotherLane` | After `erased`, another lane that is selected stays selected; only a selected Free Coach is cleared | CL-014, FR-066 | `erase-keeps-another-lane` |
+| `OtherDeviceWaitsForTheAthlete` | "Signed in on another device" ends only by a sign-in, sign out, a switch or a delete; a late read or reply never ends it | CL-019, FR-017, FR-019 | `other-device-waits-for-the-athlete` |
 | `WaitingGoes` | Once an AI works and no failed reply holds the queue, a waiting message goes by itself | B1, FR-045 | `key-read-times-out` |
 | `FlowsEnd` | A sign-in and a delete always end, also when nobody answers | FR-015, FR-063 | `sign-in-times-out`, `erase-times-out` |
 
@@ -101,6 +103,9 @@ The rule names say what the design does. Each clarification of spec 005 that the
 | CL-010 | A `rotated` answer at or below the FR-048 line while another lane is selected is handled as in CL-009: that lane stays, Desktop stores no key, fires no event, and goes back to Before. The account keeps its grant and balance. "Selected" means the selected lane, whether or not its last reply worked. | `Rotated` (rule `a-thin-rotation-keeps-the-selected-lane`) |
 | CL-014 | After `erased`, another lane that is selected stays selected. Only a selected Free Coach is cleared, so the AI choice shows (`ErasedKeepsAnotherLane`). | `Erased` (rule `erase-keeps-another-lane`) |
 | CL-016 | While a delete's Google step runs, no sign-in starts, and the second-click step brings only a sign-in to the front, never the delete's Google step. `OneSignInAtATime` counts the delete's Google step. | `AthleteStartsSignIn`, `AthleteClicksGoogleAgain` |
+| CL-019 | A balance read, key read or reply that started before the `401` and lands after it keeps "Signed in on another device" (`OtherDeviceWaitsForTheAthlete`). | `LateAnswer` (rule `other-device-waits-for-the-athlete`) |
+| CL-020 | A key read above the FR-048 line in the low band moves Connected to Low and fires `free_credits_low` once. | `KeyReadAnswers` |
+| CL-021 | A `401` on a turn that comes back in OutOfCredits with a key moves Free Coach to "Signed in on another device". | `TurnRefused` |
 
 The model fires `free_credits_exhausted` when a `rotated` answer goes to OutOfCredits (CL-005), as it does for every other answer that moves Free Coach to OutOfCredits. A `noCredits` or thin `rotated` answer that keeps another lane (CL-009, CL-010) fires nothing.
 
@@ -123,8 +128,7 @@ Fair steps are what Desktop does by itself: it sends a waiting message, its own 
 - **A grant or erase answer after Desktop stopped waiting.** A sign-in or an erase gets its answer in one step, or Desktop stops waiting (cancel or timeout) and no answer comes. A late `granted` or `erased` after a cancel or a timeout is not modeled. A late turn answer and a late key read are.
 - **Turns during a flow.** No turn starts during a sign-in, a switch or a delete. A turn that is already out can still answer; a refusal then only puts the message back.
 - **Opening a flow during another.** A sign-in cannot start during a delete or a switch, and a delete cannot start during a switch. A delete during a sign-in, with or without a stored key, is a step that the rule `delete-waits-for-the-sign-in` blocks.
-- **Late answers during a flow.** A balance read, key read, reply or `401` that lands during a sign-in or a delete changes Before in the reducer: for example, a thin key read during a delete makes Before OutOfCredits. The model drops it, so the flow ends in Before as it was.
-- **An older answer after a `401`.** In the model the key is stale in OtherDevice, so no read shows credits there. In the code, a read or reply that started before the `401` can land after it and clear "Signed in on another device" until the next read or turn.
+- **Late answers during a flow.** A balance read, key read, reply or `401` that lands during a sign-in or a delete changes Before in the reducer: for example, a thin key read during a delete makes Before OutOfCredits. Spec 005 accepts this (the note after CL-021). The model drops it, so the flow ends in Before as it was.
 - **Two out-of-credits lines.** The sign-in uses the fixed FR-048 line; the key read after a `402` uses the threshold from the model's price (`threshold.ts`). The model has one `thin` band for both.
 - **Another lane connected during a sign-in or a delete.** The reducer's `switch-committed` then clears the record; the model selects no other lane during a flow.
 - **Continue with Google from Connected or Low.** The renderer offers it only in SignedOut, Paused, OutOfCredits and OtherDevice; the reducer would start a sign-in from any state with no flow.
@@ -206,6 +210,7 @@ Every rule of `AllRules` is read by a reducer cell or a guard, or is named in `N
 | `KeyReadAnswers`, `KeyReadTimesOut` | `service.ts` `paymentRequired()`; `machine.ts` `afterCreditCheck` |
 | `TurnRefused` (`401`) | `service.ts` `keyRefused()`; `machine.ts` `move` |
 | `ReplyArrives` | `service.ts` `replyFinished()`; `machine.ts` `afterReply` |
+| `LateAnswer` | `service.ts` balance reads, `paymentRequired()` and `replyFinished()`; `machine.ts` `withCredits`, `afterCreditCheck` and `afterReply` keep `otherDevice` |
 
 ## When a rule breaks
 

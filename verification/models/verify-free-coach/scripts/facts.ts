@@ -144,8 +144,6 @@ const LATE =
   "A balance read, key read, reply or 401 that lands during a sign-in or a delete changes Before in the reducer; the model drops it";
 const UP =
   "A balance that goes up (Buy credits) is left out: in the model the balance only goes down";
-const STALE_KEY =
-  "In the model a key read never shows credits in OtherDevice, because the key is stale there; in the code an older read or reply can land after the 401";
 const ORDER = "Main reports a flow's end only after its start, and the delete phases in order";
 const REPORTED = "Main reports this answer only with other values of the key and lane";
 
@@ -329,7 +327,7 @@ export function expected(c: Case, input: Input): Expect {
     case "reply":
       if (!freeKey) return none([], true);
       if (flow) return { kind: "left-out", why: LATE };
-      if (c.step === "OtherDevice") return { kind: "left-out", why: STALE_KEY };
+      if (c.step === "OtherDevice") return lateAnswer(step);
       return c.step === "Connected" || c.step === "Low"
         ? step(["ReplyArrives"], c.step as Fc)
         : none();
@@ -347,11 +345,14 @@ type StepFn = (
 ) => Expect;
 type NoneFn = (rules?: readonly string[], refused?: boolean) => Expect;
 
+/** CL-019: an answer that started before the 401 never leaves OtherDevice. */
+const lateAnswer = (step: StepFn): Expect =>
+  step(["LateAnswer"], "OtherDevice", { rules: ["other-device-waits-for-the-athlete"] });
+
 function balanceRead(c: Case, read: Read, step: StepFn, none: NoneFn): Expect {
   const at = c.step;
   if (read === "failed") return none();
-  if (at === "OtherDevice")
-    return read === "refused" ? none() : { kind: "left-out", why: STALE_KEY };
+  if (at === "OtherDevice") return read === "refused" ? none() : lateAnswer(step);
   if (read === "refused") return step(["BalanceRead"], "OtherDevice");
   if (read === "empty")
     return step(["BalanceRead"], "OutOfCredits", {
@@ -371,7 +372,7 @@ function balanceRead(c: Case, read: Read, step: StepFn, none: NoneFn): Expect {
 function keyRead(c: Case, read: Read, step: StepFn, none: NoneFn): Expect {
   const at = c.step;
   if (at === "OtherDevice")
-    return read === "failed" || read === "refused" ? none() : { kind: "left-out", why: STALE_KEY };
+    return read === "failed" || read === "refused" ? none() : lateAnswer(step);
   if (at === "OutOfCredits")
     return read === "plenty" || read === "low" ? { kind: "left-out", why: UP } : none();
   if (read === "failed")
