@@ -1,11 +1,11 @@
 ---
 name: verify-free-coach
-description: Formally verify the design of Free Coach on Desktop (spec 005) with a TLC TLA+ model - the Google sign-in, the Free Coach key on this computer, credits and their Chat notices, the key read after a 402 or 403, Switch AI, Sign out, Delete Enduragent account, a second computer that takes the key, and the shared free-model offer. Use before or after changing the Free Coach state machine, its sign-in or erase, how Desktop handles OpenRouter 401, 402 or 403 for Free Coach, or the free_credits_low and free_credits_exhausted events.
+description: Formally verify the design of Free Coach on Desktop (spec 005) with a TLC TLA+ model - the Google sign-in, the Free Coach key on this computer, credits and their Chat notices, the key read after a 402 or 403, Switch AI, Sign out, Delete Enduragent account, a second computer that takes the key, and the shared free-model offer. It also checks that the Free Coach reducer and main still do what the model says. Use before or after changing the Free Coach state machine, its sign-in or erase, how Desktop handles OpenRouter 401, 402 or 403 for Free Coach, or the free_credits_low and free_credits_exhausted events.
 ---
 
 # Verify Free Coach (formal verification)
 
-One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", with its clarifications CL-001 to CL-010, CL-014 and CL-016, before the product code exists (C-010, C-011). The whole run takes about 20 seconds.
+One model of Free Coach on Desktop, checked with **TLC (`tla2tools@1.7.4`)**. It proves the design in spec 005, section "Free Coach state machine", with its clarifications CL-001 to CL-010, CL-014, CL-016 and CL-019 to CL-021 (C-010, C-011). It also checks that the Free Coach code still does what the model says: the reducer's transition table, the rules that main keeps, and a fingerprint of each function that a model action describes ([The link to the code](#the-link-to-the-code)). The whole run takes about 25 seconds.
 
 ## Run
 
@@ -17,13 +17,20 @@ node verification/models/verify-free-coach/scripts/check.ts
 node verification/models/verify-free-coach/scripts/check.ts --only design
 node verification/models/verify-free-coach/scripts/check.ts --only rotation-keeps-the-markers --trace
 node verification/models/verify-free-coach/scripts/check.ts --only No403MeansAnotherDevice
+node verification/models/verify-free-coach/scripts/check.ts --only link --trace
+node verification/models/verify-free-coach/scripts/check.ts --confirm
 ```
 
 `pnpm check:tla:changed` runs it when a file in this folder or a file in [Code this model is for](#code-this-model-is-for) changes, and `pnpm check:tla:all` always runs it.
 
-It needs Java 11 or newer (`JAVA` can point at it). TLC is downloaded once to `~/.cache/enduragent-verify/`, or set `TLA2TOOLS`.
+It needs Java 11 or newer (`JAVA` can point at it) and the built packages (`pnpm -r build`), because it runs the reducer. TLC is downloaded once to `~/.cache/enduragent-verify/`, or set `TLA2TOOLS`.
 
-Exit code `0`: the design holds with every rule on, and each planted break was caught. Exit code `1`: something else happened.
+| Exit code | Meaning |
+| ---: | --- |
+| `0` | The code link holds, the design holds with every rule on, and each planted break was caught. |
+| `1` | A result is not the expected one. |
+| `2` | Java, TLC or the built packages are missing. |
+| `3` | STALE: covered code changed since the sync commit. |
 
 ## The model
 
@@ -35,18 +42,22 @@ Exit code `0`: the design holds with every rule on, and each planted break was c
 
 TLC picks every answer of Google, the Credits service and OpenRouter from the answers that the Credits service contract allows in that state: `granted`, `rotated`, `noCredits`, `grants_paused`, the sign-in errors, a lost answer; OpenRouter `401`, `402`, key-limit `403`, other `403`, `404`; a key read that is thin, more, failed or refused; erase `erased`, a failure, `401`, or a lost answer.
 
-The model allows more than the contract in four places, and every rule still holds:
+The model allows more than the contract in six places, and every rule still holds:
 
 - the Credits service can answer `rotated` when no whole credit is left (the contract answers `noCredits` then);
 - a `rotated` answer can also be lost when no whole credit is left;
 - the second computer can take the key when no whole credit is left;
-- OpenRouter can answer a key-limit `403` in every band where it can answer `402`.
+- OpenRouter can answer a key-limit `403` in every band where it can answer `402`;
+- a balance read, key read or reply that started before the key moved can land in OtherDevice and show credits (`LateAnswer`);
+- a `401` for an earlier key can land whenever Free Coach holds the current key (`OldKeyAnswerLands`), also when no earlier key existed.
 
 The balance is a band, never a number: `plenty` (no credit notice, FR-042), `low` (low-credits notice, and a key read above the out-of-credits line of FR-048), `thin` (low-credits notice after a balance read, and a key read at or below that line), and `empty` (no whole credit).
 
-Another lane is selected (CL-009, CL-010) whenever the other lane is the selected AI, whether or not its last reply worked, also while the shared free-model offer shows. Desktop reads only the selection there. A selection it cannot read ends the sign-in with no new key: after `noCredits` that is `SignInFails`, and after `rotated` it is `SignInAnswerLost`, because the Credits service already moved the key.
+Another lane is selected (CL-009, CL-010) whenever the other lane is the selected AI, whether or not its last reply worked, also while the shared free-model offer shows. Desktop reads only the selection there. A selection it cannot read ends the sign-in with no new key: after `noCredits` that is `SignInFails`, and after a `rotated` answer at or below the FR-048 line it is `SignInAnswerLost`, because the Credits service already moved the key.
 
 `cause` names the answer that each step handled: an OpenRouter code, or the Credits service's `rotated` or `noCredits`. A failed sign-in, a lost answer, and a `noCredits` or thin `rotated` answer that keeps another lane (CL-009, CL-010) all go back to Before with no new key, so the state alone cannot tell them apart. `NoWorkingAtTheLineAfterSignIn` and `SignInKeepsTheSelectedLane` read the answer.
+
+Three steps came from linking the model to the code (spec 005 CL-019 to CL-021). A key read after a `402` or key-limit `403` that finds the balance in the `low` band moves Connected to Low and fires `free_credits_low` (CL-020, FR-042); the reply still fails. A `401` on a turn that comes back after Free Coach left Connected or Low, while it holds a key and no flow runs, moves it to "Signed in on another device" (CL-021). A late answer that shows credits in "Signed in on another device" leaves Free Coach there (`LateAnswer`, CL-019). Desktop tags each balance read, key read and refused turn with the key it used and drops an answer for a key it no longer stores (`OldKeyAnswerLands`), so a `401` that started with the old key before **Sign in again** never shows "Signed in on another device" over the new key.
 
 `model/FreeCoach.cfg` checks the design with every rule on (`Without = {}`). `scripts/check.ts` takes out one design rule at a time, runs TLC with only the property that the rule keeps, and expects it to break.
 
@@ -65,7 +76,10 @@ Another lane is selected (CL-009, CL-010) whenever the other lane is the selecte
 | `NoChatToCredits` | No chat message goes to the Credits service: not as a proxy, and not with the catalog read after a model failure | C-010 rule 9, D-005, FR-031 | `turns-go-to-openrouter`, `catalog-read-carries-no-chat` |
 | `NoWorkingAtTheLineAfterSignIn` | A sign-in that ends with a current key at or below the FR-048 line, or with a `rotated` answer there while Free Coach or no other lane is selected, goes to OutOfCredits with that key | CL-005, CL-010, FR-012, FR-048 | `a-thin-rotation-runs-out` |
 | `OutOfCreditsStaysOut` | Out of credits never goes back to Connected or Low by itself: a balance read that finds credits keeps it, with no low event | CL-004, FR-042 | `a-balance-read-keeps-out-of-credits` |
-| `SignInKeepsTheSelectedLane` | A `noCredits` answer, and a `rotated` answer at or below the FR-048 line while another lane is selected, store no key. While another lane is selected, it stays and the sign-in goes back to Before; otherwise `noCredits` makes Free Coach the AI, out of credits | CL-009, CL-010, D-018, FR-012, FR-013 | `no-credits-keeps-the-selected-lane`, `a-thin-rotation-keeps-the-selected-lane` |
+| `SignInKeepsTheSelectedLane` | A `noCredits` answer, and a `rotated` answer at or below the FR-048 line while another lane is selected, store no key. While another lane is selected, it stays, the sign-in goes back to Before, and no event fires; otherwise `noCredits` makes Free Coach the AI, out of credits | CL-009, CL-010, D-018, FR-012, FR-013 | `no-credits-keeps-the-selected-lane`, `a-thin-rotation-keeps-the-selected-lane`, `a-kept-lane-fires-nothing` |
+| `ErasedKeepsAnotherLane` | After `erased`, another lane that is selected stays selected; only a selected Free Coach is cleared | CL-014, FR-066 | `erase-keeps-another-lane` |
+| `OtherDeviceHasNoWorkingKey` | "Signed in on another device" never shows while this computer stores the account's current key: an answer for an earlier key is dropped | FR-017, FR-019, CL-019 | `drop-an-old-key-answer` |
+| `OtherDeviceWaitsForTheAthlete` | "Signed in on another device" ends only by a sign-in, sign out, a switch or a delete; a late read or reply never ends it | CL-019, FR-017, FR-019 | `other-device-waits-for-the-athlete` |
 | `WaitingGoes` | Once an AI works and no failed reply holds the queue, a waiting message goes by itself | B1, FR-045 | `key-read-times-out` |
 | `FlowsEnd` | A sign-in and a delete always end, also when nobody answers | FR-015, FR-063 | `sign-in-times-out`, `erase-times-out` |
 
@@ -89,8 +103,11 @@ The rule names say what the design does. Each clarification of spec 005 that the
 | CL-008 | When the Credits service moved the key but its answer was lost, Desktop keeps the state it had, and the kept key is stale. A sign-in starts only from a state where no turn goes, so the next balance read shows "Signed in on another device". | `SignInAnswerLost`, then `BalanceRead` |
 | CL-009 | A `noCredits` answer while another lane is selected keeps that lane, stores no key, fires no event, and goes back to Before (SignedOut or Paused). With Free Coach or no lane selected, it is the keyless OutOfCredits of D-018. | `NoCredits` (rule `no-credits-keeps-the-selected-lane`) |
 | CL-010 | A `rotated` answer at or below the FR-048 line while another lane is selected is handled as in CL-009: that lane stays, Desktop stores no key, fires no event, and goes back to Before. The account keeps its grant and balance. "Selected" means the selected lane, whether or not its last reply worked. | `Rotated` (rule `a-thin-rotation-keeps-the-selected-lane`) |
-| CL-014 | After `erased`, another lane that is selected stays selected. Only a selected Free Coach is cleared, so the AI choice shows. | `Erased` |
+| CL-014 | After `erased`, another lane that is selected stays selected. Only a selected Free Coach is cleared, so the AI choice shows (`ErasedKeepsAnotherLane`). | `Erased` (rule `erase-keeps-another-lane`) |
 | CL-016 | While a delete's Google step runs, no sign-in starts, and the second-click step brings only a sign-in to the front, never the delete's Google step. `OneSignInAtATime` counts the delete's Google step. | `AthleteStartsSignIn`, `AthleteClicksGoogleAgain` |
+| CL-019 | A balance read, key read or reply that started before the `401` and lands after it keeps "Signed in on another device" (`OtherDeviceWaitsForTheAthlete`). | `LateAnswer` (rule `other-device-waits-for-the-athlete`) |
+| CL-020 | A key read above the FR-048 line in the low band moves Connected to Low and fires `free_credits_low` once. | `KeyReadAnswers` |
+| CL-021 | A `401` on a turn that comes back in OutOfCredits with a key moves Free Coach to "Signed in on another device". | `TurnRefused` |
 
 The model fires `free_credits_exhausted` when a `rotated` answer goes to OutOfCredits (CL-005), as it does for every other answer that moves Free Coach to OutOfCredits. A `noCredits` or thin `rotated` answer that keeps another lane (CL-009, CL-010) fires nothing.
 
@@ -113,6 +130,11 @@ Fair steps are what Desktop does by itself: it sends a waiting message, its own 
 - **A grant or erase answer after Desktop stopped waiting.** A sign-in or an erase gets its answer in one step, or Desktop stops waiting (cancel or timeout) and no answer comes. A late `granted` or `erased` after a cancel or a timeout is not modeled. A late turn answer and a late key read are.
 - **Turns during a flow.** No turn starts during a sign-in, a switch or a delete. A turn that is already out can still answer; a refusal then only puts the message back.
 - **Opening a flow during another.** A sign-in cannot start during a delete or a switch, and a delete cannot start during a switch. A delete during a sign-in, with or without a stored key, is a step that the rule `delete-waits-for-the-sign-in` blocks.
+- **Late answers during a flow.** A balance read, key read, reply or `401` that lands during a sign-in or a delete changes Before in the reducer: for example, a thin key read during a delete makes Before OutOfCredits. Spec 005 accepts this (the note after CL-021). The model drops it, so the flow ends in Before as it was.
+- **Two out-of-credits lines.** The sign-in uses the fixed FR-048 line; the key read after a `402` uses the threshold from the model's price (`threshold.ts`). The model has one `thin` band for both.
+- **Another lane connected during a sign-in or a delete.** The reducer's `switch-committed` then clears the record; the model selects no other lane during a flow.
+- **Continue with Google from Connected or Low.** The renderer offers it only in SignedOut, Paused, OutOfCredits and OtherDevice; the reducer would start a sign-in from any state with no flow.
+- **A key slot that does not go.** Sign out refuses when the slot stays ("not finished"), erase retries the slot without a limit, and a switch retries for a while and leaves the rest to the next launch. The model removes the key in one step, so `FlowsEnd` assumes that the slot goes in the end.
 - **The four existing lanes.** One "other" AI stands for them. It can reply or show the shared free-model offer.
 - **Buy credits, the daily spend limit, the Telegram bot, the usage data switch, a credential store reset and the words on the screen.** They do not change the Free Coach state.
 
@@ -128,19 +150,23 @@ The athlete writes at most `Msgs` messages. With 3 messages every Free Coach ste
 
 Read a broken rule, or draw the model, with the pstack `/statechart` skill. Give it `model/FreeCoach.tla` and `model/view.ts`. For the chart, give it `model/FreeCoachChart.cfg`; for a bug path, give it the config that `check.ts` writes for that break.
 
-`FreeCoachChart.cfg` is for drawing only. The full model has more states than `/statechart` draws, so this config uses `VIEW ChartView`, and TLC explores one state for each value of the view. The view keeps what decides which Free Coach step can come next: which other AI is selected only in a sign-in and the states it starts from, and a waiting message only when no other AI is selected, so the chart stays under the 500 states that `/statechart` draws. To confirm that the drawing has every step, run TLC with `-dump dot,actionlabels` on `FreeCoach.cfg` (no view) and on `FreeCoachChart.cfg`, and compare the Free Coach steps (state before, state after, action) of both graphs: they must be the same set. With this model both have 100. Do the comparison again when the model changes.
+`FreeCoachChart.cfg` is for drawing only. The full model has more states than `/statechart` draws, so this config uses `VIEW ChartView`, and TLC explores one state for each value of the view. The view keeps what decides which Free Coach step can come next: which other AI is selected only in a sign-in and the states it starts from, and a waiting message only when no other AI is selected, so the chart stays under the 500 states that `/statechart` draws. To confirm that the drawing has every step, run TLC with `-dump dot,actionlabels` on `FreeCoach.cfg` (no view) and on `FreeCoachChart.cfg`, and compare the Free Coach steps (state before, state after, action) of both graphs: they must be the same set. With this model both have 102, and the chart has 494 states. Do the comparison again when the model changes.
 
 The chart draws only steps that change the Free Coach state. The spec diagram's self-loops are in the model but not on the chart: Connected and Low stay where they are after a `402` or key-limit `403` whose key read is above the FR-048 line, or failed.
 
 ## Code this model is for
 
-There is no Free Coach code yet. These files will change when it is built, so a change to them reruns this model:
+A change to any of these files reruns this model:
 
 - `packages/coach/src/free-coach/machine.ts` (the reducer: each action of the model is one transition there)
 - `packages/coach/src/free-coach/service.ts` (balance reads, the events, the engine port)
 - `packages/coach/src/free-coach/balance.ts` (the balance bands)
 - `packages/coach/src/free-coach/threshold.ts` (the FR-048 line)
 - `packages/coach/src/free-coach/key-status.ts` (the key read)
+- `packages/coach/src/free-coach/wire.ts` (the engine port of the service)
+- `packages/coach/src/free-coach/record.ts` (the stored markers and the other-device flag)
+- `packages/engine/src/agent/coach-turn-failure.ts` (a `401` goes to `keyRefused` with the turn's key; `402` and key-limit `403` go to `paymentRequired`)
+- `packages/engine/src/free-coach-port.ts` (the port between the engine and the service)
 - `packages/coach-contract/src/free-coach.ts` (the record: markers, used before)
 - `packages/coach-contract/src/llm-provider.ts` (the provider value)
 - `packages/core/src/agent/free-coach-failure.ts` (`401`, `402` and `403` for Free Coach)
@@ -160,7 +186,38 @@ There is no Free Coach code yet. These files will change when it is built, so a 
 - `apps/desktop-renderer/src/coach-chat/notice.ts` (the Chat notices)
 - `apps/desktop-renderer/src/onboarding/lanes.ts` (the lanes)
 
-**Sync commit:** `84bb5c7ea`. The model describes the spec 005 design at this commit. When Free Coach code lands, check that each action in `FreeCoach.tla` is one step in the code, name the functions here, and move the sync commit forward only after that check.
+The sync commit and the fingerprints are in `references/code-sync.json`.
+
+## The link to the code
+
+`scripts/facts.ts` says what the model expects of the code. `scripts/check.ts` checks it before it runs TLC; `--only link` runs only this part, in about a second.
+
+- **The reducer's table.** `scripts/reducer.ts` runs `stepFreeCoach` from `packages/coach/src/free-coach/machine.ts` on every place of the model and every input that the reducer takes. A place (`CASES`) is the state, Before, the selected lane, the key and the event markers. Main changes the key and the lane before it reports an event, so a place uses the key and lane that the reducer sees then. `expected()` is the model's step list in reducer terms: for each cell it names the model action, the state after, Before, the event and the markers. A cell that differs fails the check and names its rules. The credits of each band come from the reducer's own lines.
+- **Cells that are not compared.** Cells that the model leaves out (see [What the model leaves out](#what-the-model-leaves-out)), and cells that main never sends (an end before a start, an answer with a key that main has not stored), are counted and not compared. `--trace` lists them by reason.
+- **The step list.** TLC dumps the design's state graph (`-dump dot,actionlabels`). Each expected step must be a step of the graph. Each step of the graph that changes the Free Coach state must be expected by a reducer cell, or its action must have an owner in `OWNERS`: the switch, the chat queue, the shared offer, or the second computer. Each action of `Next` must be one of the two.
+- **The guards.** Main, not the reducer, keeps some rules, so `GUARDS` reads them from the code: one sign-in at a time and a delete that waits (`flows.ts`), the kept lane before any key is written, erase and sign out that report only after the slot is gone, the switch that removes the slot after the new lane (`switch-commit.ts`), the `403` mapping (`free-coach-failure.ts`), the key read before the credit check (`service.ts`), the key tag on every read and refused turn (`service.ts`, `balance.ts`, `coach-turn-failure.ts`), and the three timeouts. `NOT_READ` names the four rules that no code fact reads, and why.
+- **A code change that breaks a rule.** check.ts takes out every rule that a differing cell or a broken guard carries, and runs TLC on the design. The property of that rule breaks, with its trace.
+- **Fingerprints.** `COVERED` names each function that a model action describes. `references/code-sync.json` keeps their fingerprints (the code without comments) at the sync commit. Any change is STALE, also one that keeps the table: read the change against `FreeCoach.tla` and `facts.ts`, fix what differs, commit, then run `--confirm`, which records the new fingerprints at `HEAD`.
+
+Every rule of `AllRules` is read by a reducer cell or a guard, or is named in `NOT_READ`; check.ts fails otherwise.
+
+| Model action | Code |
+| --- | --- |
+| `AthleteStartsSignIn` | `flows.ts` `signIn()` reports `sign-in-started`; `machine.ts` `startFlow` |
+| `Granted`, `Rotated` | `flows.ts` `grantOutcome()` stores the key first; `machine.ts` `signInEnded` |
+| `Rotated` and `NoCredits` with another lane | `flows.ts` `grantOutcome()` and `noCreditsOutcome()` answer `noCreditsKept`; `machine.ts` `keptAnotherLane` |
+| `NoCredits` | `flows.ts` `noCreditsOutcome()`; `machine.ts` `signInEnded` |
+| `GrantsPaused`, `SignInStops`, `SignInTimesOut`, `SignInFails`, `SignInAnswerLost` | `flows.ts` `runSignIn()` and `signInFailure()`; `machine.ts` `signInEnded` |
+| `AthleteConfirmsDelete`, `EraseKeyRefused`, `EraseSignInDone` | `flows.ts` `deleteAccount()` and `runDelete()`; `machine.ts` `startFlow` and `onEvent` |
+| `Erased`, `EraseFails`, `EraseAnswerLost`, `EraseSignInStops`, `EraseTimesOut` | `flows.ts` `runDelete()` and `afterErased()`; `machine.ts` `deleteEnded` |
+| `NewLaneConnects`, `AthleteLeavesPaused`, `AthleteConnectsOwnAi` | `switch-commit.ts` `afterLlmApplied()` sends `switch-committed`; `machine.ts` `leave` |
+| `AthleteSignsOut` | `flows.ts` `signOut()`; `machine.ts` `leave` |
+| `BalanceRead` | `service.ts` balance reads; `machine.ts` `afterRead` and `withCredits` |
+| `KeyReadAnswers`, `KeyReadTimesOut` | `service.ts` `paymentRequired()`; `machine.ts` `afterCreditCheck` |
+| `TurnRefused` (`401`) | `service.ts` `keyRefused()`; `machine.ts` `move` |
+| `ReplyArrives` | `service.ts` `replyFinished()`; `machine.ts` `afterReply` |
+| `OldKeyAnswerLands` | `service.ts` tags reads, key reads and `keyRefused({ key })` with `keyIdOf`; `coach-turn-failure.ts` passes the turn's key; `machine.ts` `move` drops an answer whose `keyId` is not the stored key |
+| `LateAnswer` | `service.ts` balance reads, `paymentRequired()` and `replyFinished()`; `machine.ts` `withCredits`, `afterCreditCheck` and `afterReply` keep `otherDevice` |
 
 ## When a rule breaks
 

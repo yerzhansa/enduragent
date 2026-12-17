@@ -26,10 +26,12 @@ import {
 
 const LINE = FREE_COACH_SIGN_IN_LINE_CREDITS;
 const NOW = "1998-03-01T08:00:00.000Z";
-const FREE_WITH_KEY: FreeCoachRuntime = { provider: "enduragent-free", keyHeld: true };
-const FREE_NO_KEY: FreeCoachRuntime = { provider: "enduragent-free", keyHeld: false };
-const OPENROUTER: FreeCoachRuntime = { provider: "openrouter", keyHeld: false };
-const NO_AI: FreeCoachRuntime = { provider: null, keyHeld: false };
+const KEY = "stored-key-id";
+const OLD_KEY = "earlier-key-id";
+const FREE_WITH_KEY: FreeCoachRuntime = { provider: "enduragent-free", keyId: KEY };
+const FREE_NO_KEY: FreeCoachRuntime = { provider: "enduragent-free", keyId: null };
+const OPENROUTER: FreeCoachRuntime = { provider: "openrouter", keyId: null };
+const NO_AI: FreeCoachRuntime = { provider: null, keyId: null };
 
 const main = (event: FreeCoachEvent): FreeCoachInput => ({ kind: "main", event });
 const ended = (outcome: FreeCoachSignInOutcome): FreeCoachInput =>
@@ -38,17 +40,30 @@ const granted = (remainingCredits: number): FreeCoachInput =>
   ended({ status: "granted", remainingCredits, creditsPerUsd: TEST_CREDITS_PER_USD });
 const rotated = (remainingCredits: number): FreeCoachInput =>
   ended({ status: "rotated", remainingCredits, creditsPerUsd: TEST_CREDITS_PER_USD });
-const read = (credits: number, startedAt = NOW): FreeCoachInput => ({
+const read = (credits: number, startedAt = NOW, keyId = KEY): FreeCoachInput => ({
   kind: "balance",
   read: { kind: "credits", credits },
   startedAt,
+  keyId,
 });
-const failedRead: FreeCoachInput = { kind: "balance", read: { kind: "failed" }, startedAt: NOW };
-const refusedRead: FreeCoachInput = { kind: "balance", read: { kind: "refused" }, startedAt: NOW };
+const failedRead: FreeCoachInput = {
+  kind: "balance",
+  read: { kind: "failed" },
+  startedAt: NOW,
+  keyId: KEY,
+};
+const refusedRead: FreeCoachInput = {
+  kind: "balance",
+  read: { kind: "refused" },
+  startedAt: NOW,
+  keyId: KEY,
+};
 const check = (
   result: { kind: "credits"; credits: number } | { kind: "failed" } | { kind: "refused" },
   threshold = LINE,
-): FreeCoachInput => ({ kind: "credit-check", read: result, threshold });
+  keyId = KEY,
+): FreeCoachInput => ({ kind: "credit-check", read: result, threshold, keyId });
+const refusedTurn = (keyId = KEY): FreeCoachInput => ({ kind: "turn-refused", keyId });
 const SIGN_IN_STARTED = main({ kind: "sign-in-started" });
 const DELETE_STARTED = main({ kind: "delete-started" });
 
@@ -135,7 +150,7 @@ describe("signing in", () => {
 
   it("keeps the state on a 429 or 503 and the old key on a lost answer (CL-008)", () => {
     const start = connected(30);
-    const otherDevice = apply(start, { kind: "turn-refused" }, FREE_WITH_KEY);
+    const otherDevice = apply(start, refusedTurn(), FREE_WITH_KEY);
     for (const status of ["rate-limited", "unavailable"] as const) {
       const after = through(
         [
@@ -150,7 +165,7 @@ describe("signing in", () => {
     const kept = through(
       [
         [read(25), FREE_WITH_KEY],
-        [{ kind: "turn-refused" }, FREE_WITH_KEY],
+        [refusedTurn(), FREE_WITH_KEY],
       ],
       start,
     );
@@ -249,7 +264,7 @@ describe("signing in", () => {
         [SIGN_IN_STARTED, FREE_WITH_KEY],
         [rotated(2), FREE_WITH_KEY],
       ],
-      through([[{ kind: "turn-refused" }, FREE_WITH_KEY]], connected(30)),
+      through([[refusedTurn(), FREE_WITH_KEY]], connected(30)),
     );
     expect(state(thin, FREE_WITH_KEY)).toBe("out-of-credits");
     expect(thin.fired).toEqual(["free_credits_exhausted"]);
@@ -403,6 +418,52 @@ describe("balance reads", () => {
     expect(state(apply(out, refusedRead, FREE_WITH_KEY), FREE_WITH_KEY)).toBe("other-device");
   });
 
+  it("drop a read, key read or 401 for a key this computer no longer stores", () => {
+    const start = connected(30);
+    const late: readonly FreeCoachInput[] = [
+      { kind: "balance", read: { kind: "refused" }, startedAt: NOW, keyId: OLD_KEY },
+      read(0, NOW, OLD_KEY),
+      check({ kind: "credits", credits: 1 }, LINE, OLD_KEY),
+      check({ kind: "refused" }, LINE, OLD_KEY),
+      refusedTurn(OLD_KEY),
+    ];
+    for (const input of late) {
+      const after = apply(start, input, FREE_WITH_KEY);
+      expect(after.accepted.at(-1)).toBe(false);
+      expect(after.machine).toEqual(start.machine);
+      expect(state(after, FREE_WITH_KEY)).toBe("connected");
+    }
+    expect(state(apply(start, refusedTurn(), FREE_WITH_KEY), FREE_WITH_KEY)).toBe("other-device");
+  });
+
+  it("never leave another device on a read or reply that lands after the 401 (CL-019)", () => {
+    const moved = apply(connected(40), refusedTurn(), FREE_WITH_KEY);
+    expect(state(moved, FREE_WITH_KEY)).toBe("other-device");
+    const late: readonly FreeCoachInput[] = [
+      read(30),
+      read(5),
+      read(0),
+      check({ kind: "credits", credits: 30 }),
+      check({ kind: "credits", credits: 5 }),
+      check({ kind: "credits", credits: LINE }),
+      { kind: "reply", costUsd: usdFor(1) },
+    ];
+    for (const input of late) {
+      const after = apply(moved, input, FREE_WITH_KEY);
+      expect(state(after, FREE_WITH_KEY)).toBe("other-device");
+      expect(freeCoachBlockedHold(after.machine, FREE_WITH_KEY)).toBe("auth");
+      expect(after.fired).toEqual([]);
+    }
+    const signedIn = through(
+      [
+        [SIGN_IN_STARTED, FREE_WITH_KEY],
+        [rotated(30), FREE_WITH_KEY],
+      ],
+      moved,
+    );
+    expect(state(signedIn, FREE_WITH_KEY)).toBe("connected");
+  });
+
   it("keep the balance and mark it stale on a failed read", () => {
     const low = connected(8);
     const after = apply(low, failedRead, FREE_WITH_KEY);
@@ -453,7 +514,7 @@ describe("turn failures", () => {
     const empty = apply(connected(30), read(0), FREE_WITH_KEY);
     expect(freeCoachBlockedHold(empty.machine, FREE_WITH_KEY)).toBe("billing");
     expect(freeCoachBlockedHold(empty.machine, OPENROUTER)).toBeNull();
-    const moved = apply(connected(30), { kind: "turn-refused" }, FREE_WITH_KEY);
+    const moved = apply(connected(30), refusedTurn(), FREE_WITH_KEY);
     expect(freeCoachBlockedHold(moved.machine, FREE_WITH_KEY)).toBe("auth");
     const thin = apply(connected(30), check({ kind: "credits", credits: 2 }), FREE_WITH_KEY);
     expect(freeCoachBlockedHold(thin.machine, FREE_WITH_KEY)).toBeNull();
@@ -575,6 +636,7 @@ describe("leaving Free Coach", () => {
 
 const runtimes = fc.constantFrom(FREE_WITH_KEY, FREE_NO_KEY, OPENROUTER, NO_AI);
 const credits = fc.integer({ min: 0, max: 60 });
+const keyIds = fc.constantFrom(KEY, OLD_KEY);
 const outcomes: fc.Arbitrary<FreeCoachSignInOutcome> = fc.oneof(
   fc.record({
     status: fc.constantFrom("granted" as const, "rotated" as const),
@@ -609,9 +671,11 @@ const inputs: fc.Arbitrary<FreeCoachInput> = fc.oneof(
   fc
     .constantFrom("switch-committed" as const, "signed-out" as const, "key-lost" as const)
     .map((kind) => main({ kind })),
-  readResults.map((result) => ({ kind: "balance" as const, read: result, startedAt: NOW })),
-  readResults.map((result) => check(result, 4)),
-  fc.constant<FreeCoachInput>({ kind: "turn-refused" }),
+  fc
+    .tuple(readResults, keyIds)
+    .map(([result, keyId]) => ({ kind: "balance" as const, read: result, startedAt: NOW, keyId })),
+  fc.tuple(readResults, keyIds).map(([result, keyId]) => check(result, 4, keyId)),
+  keyIds.map(refusedTurn),
   fc
     .double({ min: 0, max: usdFor(60), noNaN: true })
     .map((costUsd) => ({ kind: "reply" as const, costUsd })),
@@ -638,6 +702,13 @@ describe("random event sequences", () => {
           for (const event of fired) firedSinceGrant[event] += 1;
           expect(firedSinceGrant.free_credits_low).toBeLessThanOrEqual(1);
           expect(firedSinceGrant.free_credits_exhausted).toBeLessThanOrEqual(1);
+          if ("keyId" in input && input.keyId !== runtime.keyId) {
+            expect(accepted).toBe(false);
+            expect(run.machine).toEqual(before.machine);
+          }
+          if (input.kind !== "main" && beforeState === "other-device") {
+            expect(after).toBe("other-device");
+          }
           if (input.kind === "credit-check") {
             expect(after === "other-device" && beforeState !== "other-device").toBe(false);
             const thin = input.read.kind === "credits" && input.read.credits <= input.threshold;

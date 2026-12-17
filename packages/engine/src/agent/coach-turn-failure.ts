@@ -74,7 +74,7 @@ async function freeCoachPresentation(
   const port = input.freeCoach;
   if (failure === "auth") {
     try {
-      port?.keyRefused();
+      port?.keyRefused({ key: input.config.llm.apiKey });
     } catch {
       return presentFreeCoachFailure(failure);
     }

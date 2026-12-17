@@ -56,7 +56,7 @@ describe("Free Coach in a Telegram chat", () => {
     });
     const { error } = await chat(TELEGRAM_CHAT);
     expect(error).toMatchObject({ kind: "free-coach-other-device", athleteMessage: OTHER_DEVICE });
-    expect(calls).toContainEqual({ kind: "key-refused" });
+    expect(calls).toContainEqual({ kind: "key-refused", value: { key: "synthetic-placeholder" } });
   });
 
   it("gives an unavailable reply the usual failed answer", async () => {
