@@ -56,7 +56,7 @@ export function createFreeCoachErasePending(root: string): FreeCoachErasePending
   };
 }
 
-export async function removeErasedAccountKey(
+async function removeErasedAccountKey(
   pending: Pick<FreeCoachErasePending, "read">,
   vault: Pick<CredentialVault, "deleteCredential">,
 ): Promise<boolean> {
@@ -65,4 +65,12 @@ export async function removeErasedAccountKey(
     (removed) => removed.status === "deleted",
     () => false,
   );
+}
+
+export async function prepareFreeCoachStartup(
+  pending: Pick<FreeCoachErasePending, "read">,
+  vault: Pick<CredentialVault, "deleteCredential" | "reapplyConfigured">,
+): Promise<void> {
+  await removeErasedAccountKey(pending, vault);
+  await vault.reapplyConfigured();
 }

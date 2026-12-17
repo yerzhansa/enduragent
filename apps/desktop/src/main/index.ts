@@ -1100,8 +1100,7 @@ async function runDesktop(): Promise<void> {
     await refreshDesktopLanguage();
     await seedAcceptanceCredentials(acceptanceCredentialBackend, vault);
     traceDesktopStartupStage("reapply-credentials");
-    await freeCoach.removeErasedKey(vault);
-    await vault.reapplyConfigured();
+    await freeCoach.prepareStartup(vault);
     freeCoach.install({ ipcMain, vault, desktopUsage, currentWindow, lifecycle });
     const initialTelegramConnection = daemonLifecycle.connection();
     activeTelegramBinding = createTelegramDaemonBinding(
