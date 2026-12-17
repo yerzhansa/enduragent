@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { FreeCoachView } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it } from "vitest";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
+import { SETUP_CREDENTIAL_EDIT_EVENT } from "../src/ui/settings/CredentialsSection";
 import {
   CONNECTED,
   answer,
@@ -65,7 +66,7 @@ describe("the Free Coach row in the Settings AI row", () => {
     expect(aiRows()).toHaveLength(1);
     const row = freeCoachRow() as HTMLElement;
     expect(row).not.toBeNull();
-    const switchAi = within(row).getByRole("button", { name: /what powers your coach/u });
+    const switchAi = within(row).getByRole("button", { name: "Switch AI" });
     expect(switchAi).toHaveTextContent("Switch AI");
     expect(switchAi).toHaveAttribute("data-setup-trigger", "ai");
     await openLaneMenu(user);
@@ -97,6 +98,21 @@ describe("the Free Coach row in the Settings AI row", () => {
     setFeed({ ...CONNECTED, selected: false, keyStored: false });
     expect(freeCoachRow()).toBeNull();
     expect(aiRows()).toHaveLength(1);
+    wizard.controller.dispose();
+  });
+});
+
+describe("Edit from Settings › Credentials after the Free Coach row goes", () => {
+  it("still opens the lane's panel on the AI row's new trigger", async () => {
+    const { wizard } = await mountSettings(CONNECTED);
+    setFeed({ ...CONNECTED, selected: false });
+    expect(freeCoachRow()).toBeNull();
+    act(() => {
+      trigger()?.dispatchEvent(
+        new CustomEvent(SETUP_CREDENTIAL_EDIT_EVENT, { detail: { credential: "openrouter" } }),
+      );
+    });
+    await waitFor(() => expect(panel("openrouter")).not.toBeNull());
     wizard.controller.dispose();
   });
 });

@@ -209,7 +209,15 @@ export function AiRow(props: {
     };
     trigger.addEventListener(SETUP_CREDENTIAL_EDIT_EVENT, editCredential);
     return () => trigger.removeEventListener(SETUP_CREDENTIAL_EDIT_EVENT, editCredential);
-  }, [actions, configuration, controlsDisabled, credentialSettings, draft, panelLane]);
+  }, [
+    actions,
+    configuration,
+    controlsDisabled,
+    credentialSettings,
+    draft,
+    freeCoachRowShown,
+    panelLane,
+  ]);
 
   const activeProviderStored =
     (provider !== null &&

@@ -116,7 +116,13 @@ export function AiLaneMenu(props: {
         ref={props.triggerRef}
         data-setup-trigger="ai"
         disabled={disabled}
-        aria-label={providerShown ? say(AI_TRIGGER_LABELS.set) : say(AI_TRIGGER_LABELS.unset)}
+        aria-label={
+          props.label !== undefined
+            ? undefined
+            : providerShown
+              ? say(AI_TRIGGER_LABELS.set)
+              : say(AI_TRIGGER_LABELS.unset)
+        }
         className={cn(
           buttonVariants({
             variant: providerShown ? "ghost" : "outline",
