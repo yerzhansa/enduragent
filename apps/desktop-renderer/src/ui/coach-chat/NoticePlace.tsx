@@ -223,7 +223,10 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
         {danger ? <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" /> : null}
         <span className="min-w-0 wrap-anywhere">{say(text)}</span>
         {info === undefined ? null : (
-          <InfoTooltip label={say(info.title)} title={say(info.title)}>
+          <InfoTooltip
+            label={say(info.title)}
+            title={info.bodyOnly === true ? undefined : say(info.title)}
+          >
             {say(info.body)}
           </InfoTooltip>
         )}

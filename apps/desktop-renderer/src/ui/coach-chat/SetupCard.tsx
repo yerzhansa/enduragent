@@ -50,7 +50,6 @@ import {
   SignInStatus,
 } from "../free-coach/SignInStatus";
 import { useOwnAiPicker, type OwnAiPicker } from "../free-coach/own-ai-picker";
-import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
 import { CardShell } from "./cards/CardShell";
 import { FreeModel } from "./FreeModelCard";
 import { messageBox } from "./message-box";
@@ -149,7 +148,6 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   const surface = useEnduragentStore((state) => state.onboarding);
   const freeCoachShown = useEnduragentStore(freeCoachOffered);
   const freeCoach = useEnduragentStore(freeCoachView);
-  const providerName = useCoachProviderName();
   const freeCoachResult = freeCoachShown ? freeCoachSignInResult(freeCoach) : null;
   const resultInPicker =
     freeCoachResult?.kind === "paused" || freeCoachResult?.kind === "no-credits";
@@ -322,7 +320,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
     <>
       <SignInStatus
         placement="reply"
-        provider={providerName(surface.configuration?.active?.provider ?? "")}
+        activeProvider={surface.configuration?.active?.provider ?? null}
         returnFocus={() => firstChoice.current?.focus()}
       />
       <div className="pt-1">
@@ -394,7 +392,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
             !freeCoachShown ? null : resultShown ? (
               <SignInStatus
                 placement="picker"
-                provider={providerName(surface.configuration?.active?.provider ?? "")}
+                activeProvider={surface.configuration?.active?.provider ?? null}
               />
             ) : (
               <FreeCoachChoice lead={!ownAi.open} disabled={blocked} />

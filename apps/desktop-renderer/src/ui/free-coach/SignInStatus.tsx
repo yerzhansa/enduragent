@@ -4,8 +4,9 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, InfoTooltip } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
+import { laneForProvider } from "../../onboarding/lanes";
 import { useEnduragentStore } from "../../state/store";
-import { OPENROUTER_COPY } from "../onboarding/copy";
+import { OPENROUTER_COPY, setupLaneMessage } from "../onboarding/copy";
 import { SetupSubPanel } from "../onboarding/SetupRow";
 import { FREE_COACH_COPY, freeCoachNoCreditsKept } from "./copy";
 import { focusFirstOwnLane } from "./FreeCoachChoice";
@@ -96,9 +97,16 @@ function useWaitFocus(waiting: boolean) {
   return host;
 }
 
+function activeLaneName(provider: string | null, say: (message: Message) => string): string {
+  const lane = laneForProvider(provider);
+  if (lane === null) return "";
+  const name = setupLaneMessage(lane);
+  return typeof name === "string" ? name : say(name);
+}
+
 export function SignInStatus(props: {
   readonly placement: SignInStatusPlacement;
-  readonly provider: string;
+  readonly activeProvider: string | null;
   readonly returnFocus?: () => void;
 }): ReactElement | null {
   const { say } = usePhrasebook();
@@ -164,10 +172,7 @@ export function SignInStatus(props: {
     </Button>
   );
   const pausedInfo = (
-    <InfoTooltip
-      label={say(FREE_COACH_COPY.pausedInfoLabel)}
-      title={say(FREE_COACH_COPY.pausedInfoLabel)}
-    >
+    <InfoTooltip label={say(FREE_COACH_COPY.pausedInfoLabel)}>
       {say(FREE_COACH_COPY.pausedInfo)}
     </InfoTooltip>
   );
@@ -181,7 +186,8 @@ export function SignInStatus(props: {
       button(FREE_COACH_COPY.dismiss, "ghost", () => actions?.dismissBuyCredits()),
     ];
   } else if (result.kind === "no-credits") {
-    lines = <Line text={say(freeCoachNoCreditsKept(props.provider))} />;
+    const kept = activeLaneName(props.activeProvider, say);
+    lines = <Line text={say(freeCoachNoCreditsKept(kept))} />;
     buttons = [
       button(FREE_COACH_COPY.buyCredits, "outline", () => actions?.buyCredits(buyPlacement), true),
       button(FREE_COACH_COPY.chooseAnotherAi, "ghost", chooseAnotherAi),

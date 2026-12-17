@@ -1,6 +1,7 @@
 import { CoachClientDisconnectedError } from "@enduragent/coach-client";
 import type { RuntimeConfigSnapshot } from "@enduragent/coach-contract";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../coach-client";
+import { FREE_COACH_NAME } from "../free-coach/terms";
 import type { CredentialRecoveryStatus, DesktopCredentialId } from "../onboarding/bridge";
 import type { ChatGptStatus, ClaudeCliStatus, CredentialSlotStatus } from "../onboarding/machine";
 import {
@@ -30,7 +31,7 @@ export const PROVIDER_NAMES: Readonly<Record<DesktopCredentialId, string>> = {
   zai: "Z.AI",
   "openai-codex": "ChatGPT",
   "intervals-icu": "intervals.icu",
-  "enduragent-free": "Free Coach",
+  "enduragent-free": FREE_COACH_NAME,
 };
 
 const CREDENTIAL_ORDER: readonly DesktopCredentialId[] = [
