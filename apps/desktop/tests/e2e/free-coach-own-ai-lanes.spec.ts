@@ -48,6 +48,9 @@ test("the OpenRouter lane signs in from Or use your own AI as today (US9.2, SC-0
 }) => {
   const { page } = freeCoach;
   await openOwnAi(page, "OpenRouter");
+  await aiPicker(page)
+    .getByRole("radio", { name: /^OpenRouter/u })
+    .check();
   await aiPicker(page).getByRole("button", { name: "Sign in free with OpenRouter" }).click();
   const openRouterUrls = async () =>
     (await freeCoach.openedExternalUrls()).filter((url) => new URL(url).host === "openrouter.ai");

@@ -24,9 +24,9 @@ export const COPY = {
   notFinished: "Sign-in was not finished.",
   tooManySignIns: "Too many sign-ins, so try again later.",
   cantBeReached: "Free Coach can’t be reached, so try again later.",
-  deleteFailed: "The account wasn’t deleted, and nothing changed on this Mac.",
+  deleteFailed: /^The account wasn’t deleted, and nothing changed on this (Mac|PC)\.$/u,
   deleteGoogleWait: "Finish signing in with Google in your browser to delete the account.",
-  privacyAccount: "You used Free Coach on this Mac before.",
+  privacyAccount: /You used Free Coach on this (Mac|PC) before\./u,
   privacyDeleted: "Your Enduragent account was deleted.",
 } as const;
 
