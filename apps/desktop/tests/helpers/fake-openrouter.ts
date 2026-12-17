@@ -19,9 +19,9 @@ export const OPENROUTER_REFUSALS = {
       },
     },
   },
-  guardrail: {
+  blocked: {
     status: 403,
-    body: { error: { code: 403, message: "Request blocked by a guardrail" } },
+    body: { error: { code: 403, message: "Request blocked" } },
   },
   modelGone: {
     status: 404,

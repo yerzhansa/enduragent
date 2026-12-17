@@ -146,7 +146,7 @@ test("three 402s with reads of 30, a failed read and 1 show Free Coach unavailab
   await expect.poll(() => captured(fakes.worker, "free_credits_exhausted")).toEqual([{}]);
 });
 
-test("a guardrail 403 and a key-limit 403 never show Signed in on another device, and the key-limit 403 at 2 credits shows out of credits (SC-009)", async ({
+test("a blocked-request 403 and a key-limit 403 never show Signed in on another device, and the key-limit 403 at 2 credits shows out of credits (SC-009)", async ({
   freeCoach,
   fakes,
 }) => {
@@ -154,7 +154,7 @@ test("a guardrail 403 and a key-limit 403 never show Signed in on another device
   const chat = newChatPage(page);
   await signInFromCoach(freeCoach, fakes, 40);
   const catalogReads = fakes.credits.paths().filter((path) => path.endsWith("/catalog")).length;
-  fakes.openRouter.turns.push(refusal("guardrail"));
+  fakes.openRouter.turns.push(refusal("blocked"));
   await chat.say("Plan Saturday's endurance ride.");
   const stopped = chatNotice(page, "stopped");
   await expect(stopped).toContainText(COPY.unavailable);
