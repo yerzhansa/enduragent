@@ -65,6 +65,8 @@ export interface FakeOpenRouter {
   readonly turns: ChatScript[];
   /** Scripted answers for the next `GET /key` reads of a live key. */
   readonly keyReads: KeyScript[];
+  /** Scripted answers for the next own-AI chat turns. */
+  readonly ownTurns: ChatScript[];
   /** Answers `402` when the balance cannot pay for the request (P1-2). */
   afford: boolean;
   freeCoachTurns(): SentChat[];
@@ -152,6 +154,7 @@ export async function startFakeOpenRouter(account: FakeFreeCoachAccount): Promis
   const chats: SentChat[] = [];
   const turns: ChatScript[] = [];
   const keyReads: KeyScript[] = [];
+  const ownTurns: ChatScript[] = [];
   const state = { afford: true };
 
   const answerChat = async (
@@ -168,6 +171,12 @@ export async function startFakeOpenRouter(account: FakeFreeCoachAccount): Promis
     const record = (answered: number): void => {
       chats.push({ path: request.url ?? "", freeCoach, turn, key, body, answered });
     };
+    const ownScript = !freeCoach && turn ? ownTurns.shift() : undefined;
+    if (ownScript?.kind === "refuse") {
+      record(ownScript.status);
+      json(response, ownScript.status, ownScript.body);
+      return;
+    }
     if (!freeCoach) {
       record(200);
       response.writeHead(200, {
@@ -261,6 +270,7 @@ export async function startFakeOpenRouter(account: FakeFreeCoachAccount): Promis
     chats,
     turns,
     keyReads,
+    ownTurns,
     get afford() {
       return state.afford;
     },

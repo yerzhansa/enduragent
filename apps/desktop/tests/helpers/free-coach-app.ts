@@ -39,6 +39,8 @@ export interface FreeCoachFakes {
 
 export interface FreeCoachDeviceOptions {
   readonly name?: string;
+  /** The lane config.yaml starts with, keyless; its replies come from the fake's own-AI path. */
+  readonly llm?: { readonly provider: string; readonly model: string };
   /** Set after the usage events settings, so a test can turn sending off (for example `CI=1`). */
   readonly env?: Readonly<Record<string, string>>;
 }
@@ -161,8 +163,8 @@ export async function openFreeCoachDesktop(
       "data_source: store",
       `data_dir: ${JSON.stringify(athleteHome)}`,
       "llm:",
-      "  provider: deepseek",
-      "  model: deepseek-v4-flash",
+      `  provider: ${options.llm?.provider ?? "deepseek"}`,
+      `  model: ${JSON.stringify(options.llm?.model ?? "deepseek-v4-flash")}`,
       "  api_key: ''",
       `  base_url: ${JSON.stringify(fakes.openRouter.ownAiBaseUrl)}`,
       "intervals:",
