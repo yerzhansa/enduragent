@@ -284,6 +284,20 @@ describe("keyboard focus on the workout card", () => {
     expect(document.activeElement).toBe(sentLine());
   });
 
+  it("moves focus to the line that says why when it arrives before the press is answered", async () => {
+    await show({ workout: view(READY) });
+    const accept = held();
+    press("Send to intervals.icu");
+    await act(async () => undefined);
+    await show({
+      workout: view({ kind: "ready", note: "unreachable" }, [{ ...RIDE, delivery: "unreachable" }]),
+    });
+    await accept();
+    const line = document.activeElement as HTMLElement;
+    expect(line.getAttribute("data-outcome")).toBe("");
+    expect(line.textContent).toContain("intervals.icu");
+  });
+
   it("keeps focus on Try again through a second try after the first one failed", async () => {
     await show({
       workout: view({ kind: "ready", note: "unreachable" }, [{ ...RIDE, delivery: "unreachable" }]),

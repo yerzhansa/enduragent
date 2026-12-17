@@ -41,11 +41,20 @@ function outcomeOf(view: WorkoutCardView, mark: string | undefined): string | nu
   return ["changed", "unreachable", "not-connected"].includes(state.note) ? state.note : null;
 }
 
+interface Pressed {
+  readonly control: Element;
+  state: string | null;
+  fresh: boolean;
+}
+
 function useCardFocus(view: WorkoutCardView, mark: string | undefined) {
   const root = useRef<HTMLDivElement>(null);
-  const pressed = useRef<Element | null>(null);
+  const pressed = useRef<Pressed | null>(null);
   const cardId = workoutCardId(view.setId);
   const outcome = outcomeOf(view, mark);
+  const state = outcomeOf(view, undefined);
+  const marked = mark === undefined || mark === "busy" || mark === "gone" ? null : mark;
+  const busy = mark === "busy";
   useLayoutEffect(() => {
     const card = root.current;
     return () => {
@@ -54,14 +63,24 @@ function useCardFocus(view: WorkoutCardView, mark: string | undefined) {
   }, [cardId]);
   useLayoutEffect(() => {
     const card = root.current;
-    const control = pressed.current;
-    if (outcome === null || mark === "busy" || control === null || card === null) return;
+    const press = pressed.current;
+    if (press === null || card === null) return;
+    if (state !== press.state) {
+      press.state = state;
+      press.fresh = true;
+    }
+    if (busy) return;
+    if (marked !== null) press.fresh = true;
+    if (!press.fresh || outcome === null) return;
     pressed.current = null;
-    moveFocus(card.querySelector<HTMLElement>("[data-outcome]"), { pressedIn: control });
-  }, [outcome]);
+    moveFocus(card.querySelector<HTMLElement>("[data-outcome]"), { pressedIn: press.control });
+  }, [outcome, state, marked, busy]);
   const press = () => {
     const active = document.activeElement;
-    pressed.current = root.current?.contains(active) === true ? active : null;
+    pressed.current =
+      active !== null && root.current?.contains(active) === true
+        ? { control: active, state, fresh: false }
+        : null;
   };
   return { root, pressed: press, outcome };
 }
