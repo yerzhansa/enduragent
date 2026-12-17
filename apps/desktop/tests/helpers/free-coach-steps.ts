@@ -28,6 +28,7 @@ export const COPY = {
   deleteGoogleWait: "Finish signing in with Google in your browser to delete the account.",
   privacyAccount: /You used Free Coach on this (Mac|PC) before\./u,
   privacyDeleted: "Your Enduragent account was deleted.",
+  heldMessage: "Not sent · waits until your AI works",
 } as const;
 
 export const API_KEY_LANE = { slot: "anthropic", key: `sk-ant-api03-${"0".repeat(80)}` } as const;
@@ -36,6 +37,76 @@ const WORKER_KEYS = new Set(["surface", "app_version", "os", "country"]);
 
 export function chatNotice(page: Page, kind: string): Locator {
   return page.locator(`[data-chat-notice="${kind}"]`);
+}
+
+const REPLYING = '[aria-label="Stop responding"]';
+
+interface Watched {
+  total: number;
+  since: number;
+}
+
+type WatchedPage = typeof globalThis & { watchedOnScreen?: Watched[] };
+
+async function watchOnScreen(
+  page: Page,
+  check: { readonly kind: "all-selectors" | "coach-route-text"; readonly args: readonly string[] },
+): Promise<() => Promise<number>> {
+  const index = await page.evaluate(({ kind, args }) => {
+    const coachRoute = (): string =>
+      [...document.querySelectorAll('section[aria-label="Coach"]')]
+        .map((section) => section.textContent ?? "")
+        .find((content) => content.includes("Coach route")) ?? "";
+    const holds = (): boolean =>
+      kind === "all-selectors"
+        ? args.every((selector) => document.querySelector(selector) !== null)
+        : args.some((wanted) => coachRoute().includes(wanted));
+    const all = ((globalThis as WatchedPage).watchedOnScreen ??= []);
+    const seen: Watched = { total: 0, since: -1 };
+    all.push(seen);
+    const look = (): void => {
+      const now = performance.now();
+      if (seen.since >= 0) seen.total += now - seen.since;
+      seen.since = holds() ? now : -1;
+      requestAnimationFrame(look);
+    };
+    look();
+    return all.length - 1;
+  }, check);
+  return () =>
+    page.evaluate(
+      (index) => (globalThis as WatchedPage).watchedOnScreen?.[index]?.total ?? 0,
+      index,
+    );
+}
+
+export function watchShownTogether(
+  page: Page,
+  first: string,
+  second: string = REPLYING,
+): Promise<() => Promise<number>> {
+  return watchOnScreen(page, { kind: "all-selectors", args: [first, second] });
+}
+
+export function watchCoachSectionText(
+  page: Page,
+  texts: readonly string[],
+): Promise<() => Promise<number>> {
+  return watchOnScreen(page, { kind: "coach-route-text", args: texts });
+}
+
+export function coachSection(page: Page): Locator {
+  return page.locator('section[aria-label="Coach"]').filter({ hasText: "Coach route" });
+}
+
+export const noticeSelector = (kind: string): string => `[data-chat-notice="${kind}"]`;
+
+export async function expectMessageWaits(page: Page): Promise<void> {
+  await expect(page.getByText(COPY.heldMessage, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop responding" })).toHaveCount(0);
+  await expect(page.getByRole("log", { name: "Coach conversation" })).not.toContainText(
+    "Coach is replying",
+  );
 }
 
 export function freeCoachNotices(page: Page): Locator {

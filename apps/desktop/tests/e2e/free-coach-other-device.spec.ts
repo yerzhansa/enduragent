@@ -5,9 +5,12 @@ import {
   FREE_COACH_REPLY,
   chatNotice,
   continueWithGoogleInCoach,
+  expectMessageWaits,
   finishGrant,
   freeCoachRow,
   signInFromCoach,
+  noticeSelector,
+  watchShownTogether,
 } from "../helpers/free-coach-steps.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 
@@ -63,9 +66,17 @@ test("a sign-in that the service turns away for now keeps the current key and st
   const chat = newChatPage(page);
   await signInFromCoach(freeCoach, fakes, 32);
   const movedKey = fakes.account.mintKey();
+  const replyBesideNotice = await watchShownTogether(
+    page,
+    noticeSelector("free-coach-other-device"),
+  );
   await chat.say("Plan Saturday's endurance ride.");
   const notice = chatNotice(page, "free-coach-other-device");
   await expect(notice).toContainText(COPY.otherDevice);
+  await expectMessageWaits(page);
+  expect(await replyBesideNotice()).toBeLessThan(150);
+  await chat.say("And a recovery spin on Sunday?");
+  await expect(chat.waiting).toContainText("Sends after the message above.");
 
   fakes.credits.grants.push({ kind: "error", code: "rate_limited" });
   await notice.getByRole("button", { name: "Sign in again", exact: true }).click();
@@ -73,6 +84,8 @@ test("a sign-in that the service turns away for now keeps the current key and st
   const result = notice.locator("[data-sign-in-result]");
   await expect(result).toContainText(COPY.notFinished);
   await expect(result).toContainText(COPY.tooManySignIns);
+  await expect(notice.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+  await expect(notice.getByRole("button", { name: "Sign in again", exact: true })).toHaveCount(0);
   expect(fakes.account.key).toBe(movedKey);
   await expect(notice).toContainText(COPY.otherDevice);
   await expect(chat.coachMessages).toHaveCount(0);

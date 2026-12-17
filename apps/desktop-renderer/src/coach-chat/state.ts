@@ -134,12 +134,17 @@ export function applyChange(state: ChatState, change: ChatChange): ChatState | n
 }
 
 export function endsWithoutEntry(
-  { items, reply, question }: ChatState,
+  { items, reply, question, waiting }: ChatState,
   change: ChatChange,
 ): boolean {
   if (change.kind !== "reply" || change.reply !== null || reply === null) return false;
   const saved = items.some(({ entry }) => entry.kind === "turn" && entry.turnId === reply.turnId);
-  return !saved && question === null;
+  const waitsAgain = waiting.some(
+    (item) =>
+      item.kind === "message" &&
+      reply.messages.some(({ messageId }) => messageId === item.submissionId),
+  );
+  return !saved && !waitsAgain && question === null;
 }
 
 export function withOlder(

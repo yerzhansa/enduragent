@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { openView, settingsSetup } from "../helpers/coach-setup.js";
+import { FREE_MODEL_A } from "../helpers/fake-credits-service.js";
 import { expect, test } from "../helpers/free-coach-app.js";
 import {
   COPY,
@@ -7,12 +8,14 @@ import {
   OWN_AI_REPLY,
   askCoach,
   chooseFreeCoachInSettings,
+  coachSection,
   filesHolding,
   finishGrant,
   freeCoachRow,
   privacyAccount,
   saveApiKey,
   signInFromCoach,
+  watchCoachSectionText,
 } from "../helpers/free-coach-steps.js";
 
 test.describe.configure({ timeout: 150_000 });
@@ -36,9 +39,12 @@ test("with 30 credits, switching to an API key removes the Free Coach key with n
   const creditsCalls = fakes.credits.requests.length;
 
   const panel = await openApiKeyFromSwitchAi(page);
+  const freeCoachRoute = await watchCoachSectionText(page, [FREE_MODEL_A]);
   await saveApiKey(panel);
   await expect(panel).toHaveCount(0, { timeout: 30_000 });
   await expect(freeCoachRow(page)).toHaveCount(0);
+  await expect(coachSection(page)).toContainText("Active");
+  expect(await freeCoachRoute()).toBe(0);
   await expect(privacyAccount(page)).toContainText(COPY.privacyAccount);
   expect(fakes.credits.requests).toHaveLength(creditsCalls);
   expect(await filesHolding([freeCoach.athleteHome, freeCoach.userData], key)).toEqual([]);
@@ -65,6 +71,8 @@ test("Sign out removes the Free Coach key from this computer and makes no Credit
   await freeCoachRow(page).getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(freeCoachRow(page)).toHaveCount(0, { timeout: 30_000 });
   await expect(privacyAccount(page)).toContainText(COPY.privacyAccount);
+  await expect(coachSection(page)).toContainText("Not configured");
+  await expect(coachSection(page)).not.toContainText("Free Coach");
   expect(fakes.credits.requests).toHaveLength(creditsCalls);
   expect(fakes.account.key).toBe(key);
   expect(await filesHolding([freeCoach.athleteHome, freeCoach.userData], key)).toEqual([]);

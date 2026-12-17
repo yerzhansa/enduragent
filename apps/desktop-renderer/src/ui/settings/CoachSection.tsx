@@ -10,6 +10,7 @@ import type {
 } from "../../settings/provider-model-controller";
 import { setupOperationRunning } from "../../onboarding/setup-operation";
 import { retiredModel } from "../../onboarding/selection";
+import { FREE_COACH_PROVIDER } from "@enduragent/coach-contract";
 import { freeCoachView } from "../../free-coach/view";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
@@ -101,7 +102,9 @@ export function CoachSection(): ReactElement {
   const customModel = useRef<HTMLInputElement>(null);
   const focusCustomModel = useRef(false);
 
-  const editable = freeCoachRoute ? null : formState(state);
+  const form = formState(state);
+  const priorFreeCoach = !freeCoachRoute && form?.active?.provider === FREE_COACH_PROVIDER;
+  const editable = freeCoachRoute || priorFreeCoach ? null : form;
   const draft = editable?.draft ?? null;
   const custom = draft?.modelChoice === CUSTOM_MODEL_SELECTION;
   const retired = draft === null ? null : retiredModel(editable?.active ?? null, draft.provider);
@@ -140,14 +143,18 @@ export function CoachSection(): ReactElement {
     state.status === "error" && state.kind === "save" && state.reason === "credential-required";
   const feedback = feedbackCopy(state, say);
   const routeSummary = freeCoachRoute
-    ? say(FREE_COACH_COPY.coachRoute)
+    ? freeCoachIdle
+      ? null
+      : say(FREE_COACH_COPY.coachRoute)
     : editable === null
       ? null
       : routeLabel(editable, say);
-  const route = routeSummary ?? say("settings.coach.notConfigured");
+  const route = priorFreeCoach
+    ? say("settings.coach.loading")
+    : (routeSummary ?? say("settings.coach.notConfigured"));
   const providerChangeRequired = editable?.providerChangeRequired === true;
   const routeState =
-    routeSummary === null || freeCoachIdle
+    routeSummary === null
       ? say("settings.coach.inactive")
       : providerChangeRequired
         ? say("settings.coach.changeRequired")
@@ -168,14 +175,14 @@ export function CoachSection(): ReactElement {
             <div className={styles.rowTitle}>{say("settings.coach.route")}</div>
             <div className={styles.rowDetail}>{route}</div>
           </div>
-          <span
-            className={styles.runtime}
-            data-state={
-              routeSummary === null || freeCoachIdle || providerChangeRequired ? "failed" : "active"
-            }
-          >
-            {routeState}
-          </span>
+          {priorFreeCoach ? null : (
+            <span
+              className={styles.runtime}
+              data-state={routeSummary === null || providerChangeRequired ? "failed" : "active"}
+            >
+              {routeState}
+            </span>
+          )}
         </div>
         {editable === null ? null : (
           <>

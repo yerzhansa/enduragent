@@ -23,14 +23,18 @@ export function useOwnAiPicker(): OwnAiPicker {
     (state) => state.onboarding.configuration?.active?.provider ?? null,
   );
   const answer = useEnduragentStore((state) => state.freeCoachFlows.signIn);
+  const selected = useEnduragentStore(
+    (state) => state.coachChat.state?.freeCoach?.selected === true,
+  );
   const [request, setRequest] = useState(0);
   const [open, setOpen] = useState(false);
-  const openedWith = useRef({ provider, answer });
+  const openedWith = useRef({ provider, answer, selected });
+  const switched = open && openedWith.current.selected && !selected;
 
   useEffect(() => {
     if (!requested) return;
     consume();
-    openedWith.current = { provider, answer };
+    openedWith.current = { provider, answer, selected };
     setOpen(true);
     setRequest((count) => count + 1);
   }, [requested]);
@@ -39,8 +43,9 @@ export function useOwnAiPicker(): OwnAiPicker {
     if (!open) return;
     const at = openedWith.current;
     const landed = answer !== at.answer && answer !== null && LANDED.has(answer.status);
-    if (provider !== at.provider || landed) setOpen(false);
-  }, [answer, open, provider]);
+    if (provider !== at.provider || landed || switched) setOpen(false);
+  }, [answer, open, provider, switched]);
 
-  return { open, request: open ? request : 0, close: () => setOpen(false) };
+  const shown = open && !switched;
+  return { open: shown, request: shown ? request : 0, close: () => setOpen(false) };
 }
