@@ -175,19 +175,17 @@ function withCredits(
     ...record,
     balance,
     stale: false,
-    otherDevice: false,
     confirmedOut: balance.credits === 0 ? confirmedAt(record, LINE) : leaves ? null : out,
   };
 }
 
 function afterReply(record: FreeCoachRecord, costUsd: number, now: string): FreeCoachRecord {
   const { balance, creditsPerUsd } = record;
-  if (balance === null || creditsPerUsd === null) return { ...record, otherDevice: false };
+  if (balance === null || creditsPerUsd === null) return record;
   const credits = wholeCredits(balance.credits / creditsPerUsd - costUsd, creditsPerUsd);
   return {
     ...record,
     balance: { credits, at: now, source: "reply" },
-    otherDevice: false,
     confirmedOut: credits === 0 ? confirmedAt(record, LINE) : record.confirmedOut,
   };
 }
@@ -215,7 +213,6 @@ function afterCreditCheck(
     ...record,
     balance: { credits: read.credits, at: now, source: "read" },
     stale: false,
-    otherDevice: false,
     confirmedOut: confirmedAt(record, threshold),
   };
 }

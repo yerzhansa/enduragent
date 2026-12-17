@@ -392,6 +392,34 @@ describe("balance reads", () => {
     expect(state(apply(out, refusedRead, FREE_WITH_KEY), FREE_WITH_KEY)).toBe("other-device");
   });
 
+  it("never leave another device on a read or reply that lands after the 401 (CL-019)", () => {
+    const moved = apply(connected(40), { kind: "turn-refused" }, FREE_WITH_KEY);
+    expect(state(moved, FREE_WITH_KEY)).toBe("other-device");
+    const late: readonly FreeCoachInput[] = [
+      read(30),
+      read(5),
+      read(0),
+      check({ kind: "credits", credits: 30 }),
+      check({ kind: "credits", credits: 5 }),
+      check({ kind: "credits", credits: LINE }),
+      { kind: "reply", costUsd: usdFor(1) },
+    ];
+    for (const input of late) {
+      const after = apply(moved, input, FREE_WITH_KEY);
+      expect(state(after, FREE_WITH_KEY)).toBe("other-device");
+      expect(freeCoachBlockedHold(after.machine, FREE_WITH_KEY)).toBe("auth");
+      expect(after.fired).toEqual([]);
+    }
+    const signedIn = through(
+      [
+        [SIGN_IN_STARTED, FREE_WITH_KEY],
+        [rotated(30), FREE_WITH_KEY],
+      ],
+      moved,
+    );
+    expect(state(signedIn, FREE_WITH_KEY)).toBe("connected");
+  });
+
   it("keep the balance and mark it stale on a failed read", () => {
     const low = connected(8);
     const after = apply(low, failedRead, FREE_WITH_KEY);
@@ -627,6 +655,9 @@ describe("random event sequences", () => {
           for (const event of fired) firedSinceGrant[event] += 1;
           expect(firedSinceGrant.free_credits_low).toBeLessThanOrEqual(1);
           expect(firedSinceGrant.free_credits_exhausted).toBeLessThanOrEqual(1);
+          if (input.kind !== "main" && beforeState === "other-device") {
+            expect(after).toBe("other-device");
+          }
           if (input.kind === "credit-check") {
             expect(after === "other-device" && beforeState !== "other-device").toBe(false);
             const thin = input.read.kind === "credits" && input.read.credits <= input.threshold;
