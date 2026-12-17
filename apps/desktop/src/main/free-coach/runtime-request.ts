@@ -16,10 +16,6 @@ export function freeCoachModelRequest(model: string): ConfigureRuntimeRpcParams 
   return { llm: { provider: FREE_COACH_PROVIDER, model } };
 }
 
-export function freeCoachModelUpdate(model: string): ConfigureRuntimeRpcParams {
-  return { llm: { model } };
-}
-
 export function freeCoachVaultSelection(model: string): OnboardingLlmSelection {
   return {
     catalogRevision: 1,

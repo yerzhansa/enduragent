@@ -26,7 +26,6 @@ import {
 import {
   freeCoachKeyRequest,
   freeCoachModelRequest,
-  freeCoachModelUpdate,
   freeCoachVaultSelection,
 } from "./runtime-request.js";
 import {
@@ -186,7 +185,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
 
   const updateFreeCoachModel = (model: string): Promise<RuntimeRetryOutcome<void>> =>
     onRuntime((runtime) =>
-      runtime.applyExistingLlmSelection(FREE_COACH_PROVIDER, freeCoachModelUpdate(model)),
+      runtime.applyExistingLlmSelection(FREE_COACH_PROVIDER, freeCoachModelRequest(model)),
     );
 
   const removeSlot = (
