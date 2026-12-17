@@ -805,6 +805,30 @@ describe("desktop credential runtime precedence", () => {
     },
   );
 
+  it("edits an existing selection that names its own provider, and refuses one that names another", async () => {
+    const configureRuntime = vi.fn(async () => {});
+    let selected: LlmProvider = "enduragent-free";
+    const runtime = createCredentialRuntimeApplication({
+      selectedLlmProvider: async () => selected,
+      configureRuntime,
+    });
+    const request = {
+      llm: { provider: "enduragent-free", model: "synthetic/free-model" },
+    } as const;
+
+    await expect(runtime.applyExistingLlmSelection("enduragent-free", request)).resolves.toBe(true);
+    selected = "openrouter";
+    await expect(runtime.applyExistingLlmSelection("enduragent-free", request)).resolves.toBe(
+      false,
+    );
+    await expect(runtime.applyExistingLlmSelection("openrouter", request)).rejects.toThrow(
+      TypeError,
+    );
+
+    expect(configureRuntime).toHaveBeenCalledOnce();
+    expect(configureRuntime).toHaveBeenCalledWith(request);
+  });
+
   it("keeps a later ChatGPT selection when stored model credentials reapply at boot", async () => {
     const daemon = fakeDaemon("anthropic");
     let runtime = daemon.launch();

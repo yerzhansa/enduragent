@@ -28,7 +28,13 @@ import {
   type CredentialEncryptionPort,
   type ReadableCredentialVault,
 } from "../../src/main/credential-vault.js";
+import type { FreeCoachLinkResult } from "../../src/main/free-coach/coach-link.js";
 import type { FreeCoachEndpoints } from "../../src/main/free-coach/endpoints.js";
+import {
+  createFreeCoachErasePending,
+  removeErasedAccountKey,
+  type FreeCoachErasePending,
+} from "../../src/main/free-coach/erase-pending.js";
 import { createFreeCoachFlows } from "../../src/main/free-coach/flows.js";
 import type { GoogleSignIn } from "../../src/main/free-coach/google-sign-in.js";
 import type { FreeCoachRuntimePort } from "../../src/main/free-coach/runtime-port.js";
@@ -318,27 +324,44 @@ export interface HarnessOptions {
   readonly google?: "code" | "canceled" | "not-finished" | "loopback";
   readonly failVaultWrite?: boolean;
   readonly chatGptProfilePresent?: boolean;
+  readonly clock?: TestClock;
+  readonly processVault?: (vault: ReadableCredentialVault) => ReadableCredentialVault;
+  readonly answerCoachEvents?: boolean;
 }
 
-export async function freeCoachHarness(options: HarnessOptions = {}) {
-  const root = await mkdtemp(join(tmpdir(), "enduragent-free-coach-main-"));
-  roots.push(root);
-  const daemon = fakeDaemon(options.daemon);
-  const credits = fakeCredits();
-  const clock: TestClock = testClock();
-  const usage: DesktopMainUsageEvent[] = [];
-  const endpoints = options.endpoints ?? PRODUCTION_ENDPOINTS;
-  const sent: FreeCoachMainEvent[] = [];
-  let onSend: (event: FreeCoachMainEvent) => void = () => undefined;
-  const send = async (event: FreeCoachMainEvent) => {
-    sent.push(event);
-    onSend(event);
-    return true;
+export type MainProcessOptions = Pick<
+  HarnessOptions,
+  "clock" | "processVault" | "answerCoachEvents"
+>;
+
+interface SharedState {
+  readonly root: string;
+  readonly daemon: FakeDaemon;
+  readonly credits: ReturnType<typeof fakeCredits>;
+  readonly usage: DesktopMainUsageEvent[];
+  readonly sent: FreeCoachMainEvent[];
+  readonly endpoints: FreeCoachEndpoints;
+  readonly google: ReturnType<typeof fakeGoogle>;
+  readonly erasePending: FreeCoachErasePending;
+  readonly options: HarnessOptions;
+  onSend: (event: FreeCoachMainEvent) => void;
+  runtimeReady: boolean;
+}
+
+function startMainProcess(shared: SharedState, options: MainProcessOptions) {
+  const { root, daemon, endpoints } = shared;
+  const clock: TestClock = options.clock ?? testClock();
+  const unanswered = new Promise<FreeCoachLinkResult>(() => undefined);
+  const send = async (event: FreeCoachMainEvent): Promise<FreeCoachLinkResult> => {
+    if (options.answerCoachEvents === false) return unanswered;
+    shared.sent.push(event);
+    shared.onSend(event);
+    return "accepted";
   };
-  let vault: ReadableCredentialVault | undefined;
+  let seen: ReadableCredentialVault | undefined;
   const requireVault = (): ReadableCredentialVault => {
-    if (vault === undefined) throw new Error("vault not ready");
-    return vault;
+    if (seen === undefined) throw new Error("vault not ready");
+    return seen;
   };
   const switchCommit = createFreeCoachSwitchCommit({
     vault: { deleteCredential: (slot) => requireVault().deleteCredential(slot) },
@@ -358,13 +381,13 @@ export async function freeCoachHarness(options: HarnessOptions = {}) {
     clearRuntimeCredential: authority.clearCredential,
     selectedLlmProvider: async (storedCredentialSlots) =>
       readSelectedLlmProvider(await authority.getRuntimeConfig(), {
-        chatGptProfilePresent: options.chatGptProfilePresent ?? false,
+        chatGptProfilePresent: shared.options.chatGptProfilePresent ?? false,
         storedCredentialSlots,
       }),
   });
-  vault = createCredentialVault({
+  const vault = createCredentialVault({
     root: join(root, CREDENTIAL_DIRECTORY_NAME),
-    encryption: sealedEncryption(options.failVaultWrite),
+    encryption: sealedEncryption(shared.options.failVaultWrite),
     applyCredential: (slot, value, selection, catalogSnapshot) =>
       credentials.applyExplicit(
         runtimeConfigurationForCredential(slot, value, selection, catalogSnapshot),
@@ -374,57 +397,91 @@ export async function freeCoachHarness(options: HarnessOptions = {}) {
   });
   const port: FreeCoachRuntimePort = {
     applyExplicit: (request) => credentials.applyExplicit(request),
+    applyExistingLlmSelection: (provider, request) =>
+      credentials.applyExistingLlmSelection(provider, request),
     getRuntimeConfig: () => authority.getRuntimeConfig(),
-    chatGptProfilePresent: async () => options.chatGptProfilePresent ?? false,
+    chatGptProfilePresent: async () => shared.options.chatGptProfilePresent ?? false,
   };
-  let runtimeReady = true;
-  const google = fakeGoogle(options.google === "loopback" ? "code" : options.google);
-  const browser = options.google === "loopback" ? followGoogleRedirect : async () => undefined;
+  const google = shared.google;
+  const loopback = shared.options.google === "loopback";
+  const browser = loopback ? followGoogleRedirect : async () => undefined;
+  seen = options.processVault?.(vault) ?? vault;
+  const flowsVault = seen;
   const flows = createFreeCoachFlows({
     endpoints,
-    credits: credits.client,
-    vault,
-    readStoredKey: () => requireVault().readCredential("enduragent-free"),
-    runtime: () => (runtimeReady ? port : undefined),
+    credits: shared.credits.client,
+    vault: flowsVault,
+    readStoredKey: () => flowsVault.readCredential("enduragent-free"),
+    runtime: () => (shared.runtimeReady ? port : undefined),
     switchCommit,
+    erasePending: shared.erasePending,
     send,
-    usage: { record: (event) => usage.push(event) },
+    usage: { record: (event) => shared.usage.push(event) },
     openBrowser: async (url) => {
       google.opened.push(url);
       await browser(url);
     },
     clock,
-    ...(options.google === "loopback" ? {} : { google: google.google }),
+    ...(loopback ? {} : { google: google.google }),
     signInTimeoutMs: 5_000,
   });
+  return { clock, vault, credentials, authority, switchCommit, flows, port };
+}
+
+export async function freeCoachHarness(options: HarnessOptions = {}) {
+  const root = await mkdtemp(join(tmpdir(), "enduragent-free-coach-main-"));
+  roots.push(root);
+  const shared: SharedState = {
+    root,
+    daemon: fakeDaemon(options.daemon),
+    credits: fakeCredits(),
+    usage: [],
+    sent: [],
+    endpoints: options.endpoints ?? PRODUCTION_ENDPOINTS,
+    google: fakeGoogle(options.google === "loopback" ? "code" : options.google),
+    erasePending: createFreeCoachErasePending(root),
+    options,
+    onSend: () => undefined,
+    runtimeReady: true,
+  };
+  const main = startMainProcess(shared, options);
+  const { daemon, credits, usage, sent, google, erasePending } = shared;
+  const { vault } = main;
   return {
     root,
     daemon,
     credits,
-    clock,
     usage,
     sent,
-    vault,
-    credentials,
-    authority,
-    switchCommit,
-    flows,
     google,
+    erasePending,
+    ...main,
     setRuntimeReady(ready: boolean) {
-      runtimeReady = ready;
+      shared.runtimeReady = ready;
     },
     onSend(listener: (event: FreeCoachMainEvent) => void) {
-      onSend = listener;
+      shared.onSend = listener;
+    },
+    async relaunch(next: MainProcessOptions = {}) {
+      daemon.state.key = "";
+      daemon.busy = false;
+      daemon.busyAnswers = 0;
+      const relaunched = startMainProcess(shared, next);
+      await removeErasedAccountKey(erasePending, relaunched.vault);
+      await relaunched.vault.reapplyConfigured();
+      await relaunched.flows.launch();
+      await relaunched.switchCommit.settled();
+      return relaunched;
     },
     async storeKey(slot: "enduragent-free" | "openrouter", key: string) {
-      const stored = await requireVault().writeCredential({ slot, value: key });
+      const stored = await vault.writeCredential({ slot, value: key });
       await Promise.resolve();
       daemon.configures.length = 0;
       sent.length = 0;
       return stored;
     },
-    async slotState() {
-      return (await requireVault().credentialStatuses()).find(
+    async slotState(current: Pick<ReadableCredentialVault, "credentialStatuses"> = vault) {
+      return (await current.credentialStatuses()).find(
         (status) => status.slot === "enduragent-free",
       );
     },

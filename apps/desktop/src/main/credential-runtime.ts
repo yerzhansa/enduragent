@@ -316,7 +316,10 @@ export function createCredentialRuntimeApplication(
     applyExistingLlmSelection(provider, request, signal) {
       return serialize(async () => {
         signal?.throwIfAborted();
-        if (request.llm === undefined || request.llm.provider !== undefined) throw new TypeError();
+        const named = request.llm?.provider;
+        if (request.llm === undefined || (named !== undefined && named !== provider)) {
+          throw new TypeError();
+        }
         const selectedProvider = await settleWithSignal(options.selectedLlmProvider([]), signal);
         if (selectedProvider !== provider) return false;
         signal?.throwIfAborted();
