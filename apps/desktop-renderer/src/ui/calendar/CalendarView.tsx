@@ -9,7 +9,7 @@ import {
   type ReactElement,
   type RefObject,
 } from "react";
-import { landFocus } from "../focus-landing";
+import { focusLost, isPageTitle, landFocus } from "../focus-landing";
 import { Page } from "../Page";
 import {
   calendarRows,
@@ -298,6 +298,7 @@ function CustomLayer(props: {
     if (openId === null) shown.current = null;
     if (closed === null) return;
     if (!closed.removing && document.activeElement !== document.body) return;
+    if (closed.removing && !focusLost() && !isPageTitle(document.activeElement)) return;
     (
       document.querySelector<HTMLElement>(closed.selector) ??
       document.querySelector<HTMLElement>("[data-calendar-grid]")

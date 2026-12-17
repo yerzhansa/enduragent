@@ -100,14 +100,20 @@ const settled = async () => {
 
 function connect(read: () => PlanCalendarRead, workouts = [custom()]) {
   const planRead = gate(read);
-  const customRead = gate<CustomWorkoutsResult>(() => ({ status: "read", workouts }));
+  const removed = new Set<number>();
+  const shown = () => workouts.filter(({ eventId }) => !removed.has(eventId));
+  const customRead = gate<CustomWorkoutsResult>(() => ({ status: "read", workouts: shown() }));
+  const remove = gate<CustomWorkoutsResult>(() => ({ status: "removed" }));
   const call = vi.fn(async (method: string, params: Record<string, unknown>) => {
     if (method === "custom_workouts") {
       const request = params as CustomWorkoutsParams;
       if (request.action === "read") return customRead.next();
-      const found = workouts.find(({ eventId }) => eventId === request.eventId);
+      const found = shown().find(({ eventId }) => eventId === request.eventId);
       if (found === undefined) return { status: "refused", reason: "gone" };
-      return { status: "opened", workout: found };
+      if (request.action !== "remove") return { status: "opened", workout: found };
+      const answer = await remove.next();
+      removed.add(request.eventId);
+      return answer;
     }
     if (params.action === "read") return planRead.next();
     if (params.action === "read-settings")
@@ -131,7 +137,7 @@ function connect(read: () => PlanCalendarRead, workouts = [custom()]) {
     onConnectionOpen: () => () => undefined,
     close: async () => undefined,
   });
-  return { dispose, planRead, customRead };
+  return { dispose, planRead, customRead, remove };
 }
 
 function pressOpenCalendar(): void {
@@ -297,6 +303,65 @@ describe("keyboard focus: a custom workout sheet still working when the Calendar
     );
     expect(screen.getByRole("dialog", { name: NAME })).toBeInTheDocument();
     expect(heading()).toHaveFocus();
+  });
+});
+
+describe("keyboard focus: a Remove that finishes after the athlete moved on", () => {
+  const removing = async () => {
+    const user = userEvent.setup();
+    const wired = connect(running);
+    dispose = wired.dispose;
+    act(() => state().setActiveView("calendar"));
+    render(<CalendarView />);
+    await settled();
+    const tile = customTile();
+    if (tile === null) throw new Error("no custom tile");
+    await user.click(tile);
+    await settled();
+    const sheet = screen.getByRole("dialog", { name: NAME });
+    await user.click(within(sheet).getByRole("button", { name: "Remove…" }));
+    wired.remove.hold = true;
+    await user.click(within(sheet).getByRole("button", { name: "Remove", exact: true }));
+    await settled();
+    expect(state().calendarCustomWorkout).toMatchObject({ remove: { kind: "removing" } });
+    return async () => {
+      act(() => wired.remove.release({ status: "removed" }));
+      await settled();
+      expect(screen.queryByRole("dialog", { name: NAME })).toBeNull();
+    };
+  };
+  const day = () => document.querySelector<HTMLElement>(`[role="cell"][data-date-key="${TODAY}"]`);
+
+  it("leaves focus on the sidebar item the athlete moved to", async () => {
+    const finish = await removing();
+    const sidebar = document.createElement("button");
+    document.body.append(sidebar);
+    sidebar.focus();
+    await finish();
+    expect(sidebar).toHaveFocus();
+    sidebar.remove();
+  });
+
+  it("leaves focus on Next week when the athlete moved there", async () => {
+    const finish = await removing();
+    const next = screen.getByRole("button", { name: "Next week" });
+    next.focus();
+    await finish();
+    expect(next).toHaveFocus();
+  });
+
+  it("moves focus to the workout's day from the Calendar heading", async () => {
+    const finish = await removing();
+    heading().focus();
+    await finish();
+    expect(day()).toHaveFocus();
+  });
+
+  it("moves focus to the workout's day when focus was lost", async () => {
+    const finish = await removing();
+    (document.activeElement as HTMLElement | null)?.blur();
+    await finish();
+    expect(day()).toHaveFocus();
   });
 });
 
