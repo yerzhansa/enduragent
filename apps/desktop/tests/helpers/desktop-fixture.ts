@@ -41,7 +41,7 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
-import { startNetworkGuard } from "./network-guard.js";
+import { guardedEnvironment, startNetworkGuard } from "./network-guard.js";
 import { createNewChatFeed, type NewChatFeed } from "./new-chat-feed.js";
 import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
@@ -832,7 +832,7 @@ export async function launchDesktopFixture(input: {
         ...networkGuard.arguments,
       ],
       {
-        env: { ...env, ...networkGuard.environment },
+        env: guardedEnvironment(networkGuard, env),
         stdio: [exitOnParentStdinEof ? "pipe" : "ignore", "pipe", "pipe"],
       },
     );

@@ -140,6 +140,12 @@ describe("the Settings Change menu with Free Coach (T082)", () => {
         .map((entry) => entry.dataset.lane),
     ).toEqual(["free-coach"]);
     expect(within(groups[1] as HTMLElement).getByText("Or use your own AI")).toBeVisible();
+    expect(within(groups[1] as HTMLElement).getByText("Or use your own AI")).toHaveClass(
+      "mt-[9px]",
+    );
+    expect(within(groups[0] as HTMLElement).getByText("AI that powers your coach")).not.toHaveClass(
+      "mt-[9px]",
+    );
     expect(
       within(groups[1] as HTMLElement)
         .getAllByRole("menuitemradio")
@@ -157,6 +163,7 @@ describe("the Settings Change menu with Free Coach (T082)", () => {
     expect(laneItems().map((entry) => entry.dataset.lane)).toEqual(OWN_LANES);
     expect(screen.queryByText("Or use your own AI")).toBeNull();
     expect(within(laneMenu() as HTMLElement).getAllByRole("group")).toHaveLength(1);
+    expect(laneMenu()?.querySelector(".mt-\\[9px\\]")).toBeNull();
   });
 
   it("hints the starter credits from the catalog, or 50 when it was never read (FR-006, F-07)", async () => {

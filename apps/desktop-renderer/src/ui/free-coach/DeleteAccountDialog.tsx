@@ -167,7 +167,9 @@ export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): R
             }}
           >
             {confirmLabel}
-            {failed && dialog.google ? <ExternalLink aria-hidden="true" /> : null}
+            {(failed && dialog.google) || (!failed && !running && !view.keyStored) ? (
+              <ExternalLink aria-hidden="true" />
+            ) : null}
           </Button>
         </div>
       </div>
