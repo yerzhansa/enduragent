@@ -1,5 +1,7 @@
 import type {
+  ChatPlan,
   ChatState,
+  PlanChangeModel,
   TimelinePageItem,
   WorkoutCardItem,
   WorkoutCardView,
@@ -10,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEnduragentStore } from "../src/state/store";
 import { CalendarView } from "../src/ui/calendar/CalendarView";
 import { ChatView } from "../src/ui/coach-chat/ChatView";
+import { PlanChangeCard } from "../src/ui/coach-chat/plan-change/PlanChangeCard";
 import { calendarRead, plan, week, workout, workoutId } from "./calendar-fixture";
 import {
   calendarFocusHooks,
@@ -513,5 +516,123 @@ describe("a late focus move in Chat", () => {
       },
       rows: [...AWAY, ["the app's last landing", "moves"], ...LOST],
     },
+  ]);
+});
+
+const CHANGE_ID = "01J00000000000000000000CHG";
+const shorter = (id: string, date: string) => {
+  const ride = (minutes: number) => ({
+    id,
+    name: "Easy ride",
+    kind: "endurance",
+    date,
+    minutes,
+    pinned: false,
+    guidance: "",
+    power: null,
+  });
+  return { workoutId: id, before: ride(45), after: ride(30) };
+};
+const totals = (minutes: number) => ({ plan: minutes, weeks: [{ number: 1, minutes }] });
+const ONE_WORKOUT = {
+  changeId: CHANGE_ID,
+  planId: "01J00000000000000000000PLN",
+  baseRevisionNumber: 1,
+  status: "pending",
+  title: "Shorter Friday",
+  intent: { kind: "weekday-duration", day: 3, minutes: 30 },
+  diff: [shorter("w3", "2031-05-16")],
+  totals: { before: totals(600), after: totals(450) },
+  supersedes: null,
+  supersededBy: null,
+  resultRevisionNumber: null,
+  undo: null,
+  confidence: "Moderate confidence.",
+  premises: [],
+} as unknown as PlanChangeModel;
+const TWO_WORKOUTS = {
+  ...ONE_WORKOUT,
+  title: "Limit weekday duration",
+  diff: [shorter("w1", "2031-05-14"), shorter("w2", "2031-05-21")],
+} as PlanChangeModel;
+const withChange = (change: PlanChangeModel) =>
+  ({
+    calendarConnected: false,
+    changesPaused: null,
+    creation: null,
+    active: {
+      planId: change.planId,
+      version: 3,
+      name: "General fitness",
+      start: "2031-05-05",
+      end: "2031-06-01",
+      weeks: 4,
+      status: "active",
+      todayChoice: null,
+    },
+    pending: [change],
+    decided: [],
+  }) as unknown as ChatPlan;
+
+describe("a late focus move after a Plan Change card closes", () => {
+  let chat: ReturnType<typeof startChatOnScreen>;
+  beforeEach(() => {
+    chat = startChatOnScreen();
+  });
+  afterEach(() => chat.close());
+
+  const pressing =
+    (change: PlanChangeModel, name: string): Site["start"] =>
+    async (user) => {
+      const box = keep(document.createElement("textarea"));
+      box.id = "message";
+      document.body.append(box);
+      let answer = () => {};
+      chat.coach.answer = (method, params) => {
+        if (method !== "plan_change.apply") return {};
+        const cancel = (params as { decision: string }).decision === "cancel";
+        return new Promise((resolve) => {
+          answer = () =>
+            resolve(
+              cancel
+                ? { status: "cancelled", changeId: CHANGE_ID, version: 4 }
+                : {
+                    status: "applied",
+                    changeId: CHANGE_ID,
+                    revisionNumber: 2,
+                    version: 4,
+                    intervals: "not-connected",
+                  },
+            );
+        });
+      };
+      await act(() => chat.show(chatState({ plan: withChange(change) } as Partial<ChatState>)));
+      render(<PlanChangeCard changeId={CHANGE_ID} />);
+      const pressed = screen.getByRole("button", { name });
+      pressed.focus();
+      await user.keyboard("{Enter}");
+      await act(async () => undefined);
+      expect(pressed.getAttribute("aria-disabled")).toBe("true");
+      return {
+        opener: () => pressed,
+        target: () => box,
+        release: async () => {
+          await act(async () => answer());
+          await act(async () => undefined);
+        },
+      };
+    };
+  const rows: readonly Row[] = [
+    ...AWAY,
+    ["the control that started this, Tabbed back to", "stays"],
+    ["the control that started this, still pressed", "moves"],
+    ...LOST,
+  ];
+
+  tableOf([
+    { name: "one-workout card, Approve", start: pressing(ONE_WORKOUT, "Approve"), rows },
+    { name: "one-workout card, Not now", start: pressing(ONE_WORKOUT, "Not now"), rows },
+    { name: "full card, Apply to Plan", start: pressing(TWO_WORKOUTS, "Apply to Plan"), rows },
+    { name: "full card, Cancel", start: pressing(TWO_WORKOUTS, "Cancel"), rows },
   ]);
 });

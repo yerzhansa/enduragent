@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { useEnduragentStore } from "../../../state/store";
+import { moveFocus, type FocusFrom } from "../../focus-landing";
 
 const TEXT_BOX_ID = "message";
 
@@ -32,6 +33,6 @@ export function useArrivalFocus(changeId: string, heading: RefObject<HTMLElement
   }, [changeId, heading]);
 }
 
-export function focusTextBox(): void {
-  document.getElementById(TEXT_BOX_ID)?.focus();
+export function focusTextBox(from: FocusFrom): void {
+  moveFocus(document.getElementById(TEXT_BOX_ID), from);
 }

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { seedActivePlan, type PlanRide } from "../helpers/custom-workouts-app.js";
+import { watchFocusNeverLost, type Lost } from "../helpers/focus-never-lost.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
 import { realCoachAppTest } from "../helpers/real-coach-app.js";
 import {
@@ -39,55 +40,6 @@ test.afterEach(async () => {
   script = [];
   await calendar.stop();
 });
-
-interface Lost {
-  readonly why: string;
-  readonly at: string;
-}
-
-async function watchFocusNeverLost(page: Page): Promise<() => Promise<readonly Lost[]>> {
-  await page.evaluate(() => {
-    const lost: { why: string; at: string }[] = [];
-    const describe = (element: Element | null) =>
-      element === null
-        ? "null"
-        : `${element.tagName.toLowerCase()} ${(element.textContent ?? "").trim().slice(0, 40)}`;
-    const check = (why: string) => {
-      const active = document.activeElement;
-      const gone =
-        !(active instanceof HTMLElement) ||
-        active === document.body ||
-        !active.isConnected ||
-        !active.checkVisibility();
-      if (gone) lost.push({ why, at: describe(active) });
-    };
-    const observer = new MutationObserver(() => queueMicrotask(() => check("mutation")));
-    observer.observe(document.documentElement, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-    });
-    const onFocusOut = () => queueMicrotask(() => check("focusout"));
-    document.addEventListener("focusout", onFocusOut, true);
-    let watching = true;
-    const frame = () => {
-      if (!watching) return;
-      check("frame");
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-    Object.assign(window, {
-      stopFocusWatch: () => {
-        watching = false;
-        observer.disconnect();
-        document.removeEventListener("focusout", onFocusOut, true);
-        return lost;
-      },
-    });
-  });
-  return () =>
-    page.evaluate(() => (window as unknown as { stopFocusWatch(): Lost[] }).stopFocusWatch());
-}
 
 async function pressWithKeyboard(page: Page, control: Locator): Promise<void> {
   await control.focus();

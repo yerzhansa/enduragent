@@ -6,7 +6,7 @@ import { useEnduragentStore } from "../../../state/store";
 import { CardLine, CardShell } from "../cards/CardShell";
 import { useCardText } from "../cards/text";
 import { PausedNote } from "./ChangeNote";
-import type { PlanChangeCommands } from "./commands";
+import type { Outcome, PlanChangeCommands } from "./commands";
 import { focusTextBox, useArrivalFocus } from "./focus";
 import { oneWorkoutChange, REFUSED_LINES, type OneWorkoutChange } from "./text";
 
@@ -32,6 +32,7 @@ export function OneWorkoutCard(props: {
   const text = useCardText();
   const { change, plan, commands } = props;
   const heading = useRef<HTMLHeadingElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   useArrivalFocus(change.changeId, heading);
   const pauseId = useId();
   const one = oneWorkoutChange(change);
@@ -41,6 +42,8 @@ export function OneWorkoutCard(props: {
     return mark !== undefined && mark !== "busy";
   });
   if (one === null) return null;
+  const closed = (outcome: Outcome) =>
+    outcome === "done" && focusTextBox({ pressedIn: card.current });
   const paused = plan.changesPaused !== null;
   const error =
     commands.outcome === "failed"
@@ -54,6 +57,7 @@ export function OneWorkoutCard(props: {
         : null;
   return (
     <CardShell
+      ref={card}
       card="plan-change"
       eyebrow={text.say("coachChat.planChange.oneWorkout.eyebrow")}
       title={text.say("coachChat.planChange.oneWorkout.title", {
@@ -70,15 +74,13 @@ export function OneWorkoutCard(props: {
           emphasis: "primary",
           disabled: commands.busy || paused,
           describedBy: paused ? pauseId : undefined,
-          onClick: () =>
-            void commands.apply(change).then((outcome) => outcome === "done" && focusTextBox()),
+          onClick: () => void commands.apply(change).then(closed),
         },
         {
           id: "not-now",
           label: text.say("coachChat.planChange.oneWorkout.notNow"),
           disabled: commands.busy,
-          onClick: () =>
-            void commands.notNow(change).then((outcome) => outcome === "done" && focusTextBox()),
+          onClick: () => void commands.notNow(change).then(closed),
         },
       ]}
       error={error}

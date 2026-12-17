@@ -66,12 +66,14 @@ function WaitingChange(props: {
   const text = useCalendarText();
   const { change, plan, commands } = props;
   const heading = useRef<HTMLHeadingElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   useArrivalFocus(change.changeId, heading);
   const [evidence, setEvidence] = useState(false);
   const paused = plan.changesPaused !== null;
   const pauseId = useId();
   const describedBy = paused ? pauseId : undefined;
-  const closed = (outcome: Outcome) => outcome === "done" && focusTextBox();
+  const closed = (outcome: Outcome) =>
+    outcome === "done" && focusTextBox({ pressedIn: card.current });
   const marked = markedRows(change);
   const undoing = change.intent.kind === "inverse";
   const off = commands.busy;
@@ -130,6 +132,7 @@ function WaitingChange(props: {
           ];
   return (
     <CardShell
+      ref={card}
       card="plan-change"
       eyebrow={say("coachChat.planChange.eyebrow")}
       title={
