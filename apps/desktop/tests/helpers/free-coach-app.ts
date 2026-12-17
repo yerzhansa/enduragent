@@ -110,6 +110,8 @@ function isolatedEnvironment(
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_BASE_URL",
     "OPENROUTER_API_KEY",
+    "CLAUDE_CLI_PATH",
+    "CLAUDE_CONFIG_DIR",
   ]) {
     delete environment[key];
   }

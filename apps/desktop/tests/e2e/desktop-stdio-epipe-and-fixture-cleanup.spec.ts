@@ -9,6 +9,7 @@ import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 import { connectCdp, reservePort } from "../../scripts/support/desktop-cdp.js";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { processAlive } from "../helpers/desktop-fixture.js";
+import { guardedEnvironment } from "../helpers/network-guard.js";
 import { test } from "../helpers/network-guarded-test.js";
 
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -86,7 +87,7 @@ test.describe("desktop main stdio resilience and fixture process cleanup", () =>
         ...networkGuard.arguments,
       ],
       {
-        env: { ...env, ...networkGuard.environment },
+        env: guardedEnvironment(networkGuard, env),
         stdio: ["pipe", "pipe", "pipe"],
       },
     );

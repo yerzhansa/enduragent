@@ -44,4 +44,13 @@ describe("network guard coverage", () => {
 
     expect(unguarded).toEqual([]);
   });
+
+  it("gives every directly spawned Electron app the guarded environment with the Claude Code stand-in", () => {
+    const unguarded = sources
+      .filter(({ text }) => text.includes("spawn(") && text.includes("resolveElectronBinary()"))
+      .filter(({ text }) => !text.includes("env:guardedEnvironment(networkGuard,"))
+      .map(({ file }) => file);
+
+    expect(unguarded).toEqual([]);
+  });
 });

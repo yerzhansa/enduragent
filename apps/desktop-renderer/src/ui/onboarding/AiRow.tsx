@@ -43,7 +43,7 @@ import { freeCoachOffered } from "../../state/free-coach-slice";
 import { freeCoachView } from "../../free-coach/view";
 import { FreeCoachChoice } from "../free-coach/FreeCoachChoice";
 import { FreeCoachRow, useFreeCoachRowShown } from "../free-coach/FreeCoachRow";
-import { focusDropped, freeCoachFocusTarget } from "../free-coach/row-focus";
+import { focusDropped, freeCoachFocusTarget, returnFocusWhenReady } from "../free-coach/row-focus";
 import { FREE_COACH_COPY } from "../free-coach/copy";
 import { freeCoachSignInResult, SignInStatus } from "../free-coach/SignInStatus";
 import { useEnduragentStore } from "../../state/store";
@@ -409,9 +409,13 @@ export function AiRow(props: {
     const rowGone = rowWasShown.current && !freeCoachRowShown;
     waitedForGoogle.current = freeCoachWaiting;
     rowWasShown.current = freeCoachRowShown;
-    if ((waitEnded || rowGone) && focusDropped()) {
-      freeCoachFocusTarget(coach, freeCoachRowShown, triggerRef.current)?.focus();
-    }
+    if (!(waitEnded || rowGone) || !focusDropped()) return;
+    const heading =
+      rowGone && placement === "settings" ? placementId("setup-panel-title", placement) : null;
+    return returnFocusWhenReady(
+      () => freeCoachFocusTarget(coach, freeCoachRowShown, triggerRef.current),
+      () => (heading === null ? null : document.getElementById(heading)),
+    );
   }, [coach, freeCoachRowShown, freeCoachWaiting]);
 
   useEffect(() => {
