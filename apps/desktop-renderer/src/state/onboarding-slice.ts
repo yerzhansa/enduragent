@@ -3,6 +3,7 @@ import { setupFacts } from "../coach-chat/notice";
 import { languageDone } from "../language";
 import {
   coachSetupView,
+  freeCoachKeyed,
   freeCoachSetupFacts,
   type CoachAiConnection,
   type CoachSignInProvider,
@@ -242,13 +243,18 @@ export function nextConnectedAt(
   next: OnboardingSurfaceState,
   current: CoachSetupConnectedAt,
   nowMs: number,
+  freeCoachKeyed = false,
 ): CoachSetupConnectedAt {
   const stamp = (was: boolean, is: boolean, at: number | null): number | null => {
     if (!is) return null;
     if (was || !previous.hasSuccessfulLoad) return at;
     return at ?? nowMs;
   };
-  const ai = stamp(previous.readiness.provider, next.readiness.provider, current.ai);
+  const ai = stamp(
+    previous.readiness.provider || freeCoachKeyed,
+    next.readiness.provider || freeCoachKeyed,
+    current.ai,
+  );
   const training = stamp(
     previous.readiness.trainingData,
     next.readiness.trainingData,
@@ -308,6 +314,7 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
         next,
         state.coachSetupConnectedAt,
         Date.now(),
+        freeCoachKeyed(state.coachChat.state?.freeCoach),
       ),
       ...(trainingRemoved ? { ridesChipDismissed: false } : {}),
     });

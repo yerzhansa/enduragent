@@ -16,6 +16,11 @@ export interface FreeCoachSetupFacts {
   readonly freeCoachOutWithoutKey: boolean;
   readonly freeCoachSigningIn: boolean;
   readonly freeCoachCredits: number | null;
+  readonly freeCoachKeyed: boolean;
+}
+
+export function freeCoachKeyed(feed: FreeCoachView | undefined): boolean {
+  return feed?.selected === true && feed.keyStored;
 }
 
 export function freeCoachSetupFacts(
@@ -27,6 +32,7 @@ export function freeCoachSetupFacts(
     freeCoachOutWithoutKey: selected && feed?.state === "out-of-credits" && !feed.keyStored,
     freeCoachSigningIn: feed?.signIn != null || signInRunning,
     freeCoachCredits: feed?.credits ?? null,
+    freeCoachKeyed: freeCoachKeyed(feed),
   };
 }
 
@@ -48,6 +54,7 @@ export interface CoachSetupInputs {
   readonly freeCoachOutWithoutKey?: boolean;
   readonly freeCoachSigningIn?: boolean;
   readonly freeCoachCredits?: number | null;
+  readonly freeCoachKeyed?: boolean;
 }
 
 export type CoachAiReceiptState =
@@ -118,14 +125,16 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
     };
   }
   const loaded = input.setupStatus === "loaded";
-  const aiSaved = loaded && input.ai === "connected";
+  const keyedFirst = input.ai !== "connected" && input.freeCoachKeyed === true;
+  const aiProvider = keyedFirst ? FREE_COACH_PROVIDER : input.aiProvider;
+  const aiSaved = loaded && (input.ai === "connected" || keyedFirst);
   const outWithoutKey = loaded && !aiSaved && input.freeCoachOutWithoutKey === true;
   const waitsForAi = loaded && !aiSaved && input.hold?.kind === "no-ai";
   const failed = aiSaved && input.hold?.kind === "ai-failed" ? input.hold : null;
   const freeCoachHold = failed?.provider === FREE_COACH_PROVIDER;
   const freeCoachCredits = input.freeCoachCredits ?? null;
   const signingIn = input.signIn !== null || (input.freeCoachSigningIn === true && !freeCoachHold);
-  const freeRoute = aiSaved && input.aiProvider === "openrouter" ? input.openRouter : null;
+  const freeRoute = aiSaved && aiProvider === "openrouter" ? input.openRouter : null;
   const freeOffer =
     failed !== null &&
     failed.provider === "openrouter" &&
@@ -183,10 +192,10 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       occurredAtMs: input.aiConnectedAtMs,
       state: freeCoachOutReceipt(freeCoachCredits),
     });
-  } else if (aiSaved && input.aiProvider !== null && input.aiConnectedAtMs !== null) {
+  } else if (aiSaved && aiProvider !== null && input.aiConnectedAtMs !== null) {
     receipts.push({
       kind: "ai",
-      provider: input.aiProvider,
+      provider: aiProvider,
       occurredAtMs: input.aiConnectedAtMs,
       state: freeModelBlocked ? "free-blocked" : "connected",
     });

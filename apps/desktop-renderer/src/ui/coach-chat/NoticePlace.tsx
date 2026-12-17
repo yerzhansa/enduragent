@@ -11,6 +11,7 @@ import { BuyCreditsMessage } from "../free-coach/BuyCreditsMessage";
 import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
 import {
   API_CREDIT_PAGES,
+  freeCoachSignInButton,
   freeCoachSignInResult,
   NOTICE_BUTTONS,
   noticeView,
@@ -113,6 +114,7 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null) {
       placement === null || freeCoach === null ? null : () => freeCoach.buyCredits(placement),
     chooseAnotherAi: freeCoach && (() => freeCoach.chooseAnotherAi()),
     freeCoachSignInAgain: googleOff || freeCoach === null ? null : () => freeCoach.signIn(),
+    freeCoachTryAgain: googleOff || freeCoach === null ? null : () => freeCoach.signIn(),
   };
   return presses;
 }
@@ -169,12 +171,14 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
   );
   const amount = (usd: number): string =>
     format.number(usd, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" });
-  const { text, danger, info, buttons } = noticeView(notice, { provider, activeProvider, amount });
+  const view = noticeView(notice, { provider, activeProvider, amount });
+  const { text, danger, info } = view;
   const notSaved = notice.kind === "stopped" && notice.stopped.reason === "not-saved";
   const otherDevice = notice.kind === "free-coach-other-device";
   const signingIn = otherDevice && googleSignInRuns(freeCoach);
   const signInResult =
     otherDevice && !signingIn ? freeCoachSignInResult(freeCoach.lastFailure) : [];
+  const buttons = otherDevice ? [freeCoachSignInButton(freeCoach.lastFailure)] : view.buttons;
   const actions = useFocusFirstButtonOnChange<HTMLSpanElement>(signingIn);
 
   const button = (id: NoticeButton): ReactElement => {

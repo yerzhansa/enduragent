@@ -306,6 +306,47 @@ describe("deleting the Enduragent account from Settings › Privacy", () => {
     expect(test.bridge.freeCoachSignIn).not.toHaveBeenCalled();
   });
 
+  it("shows the result line at once when the erased answer comes before the feed (CL-013)", async () => {
+    const test = await startWith(USED_BEFORE_OTHER_LANE);
+    const user = userEvent.setup();
+    render(<SettingsHost />);
+    await user.click(
+      within(privacyAccount()).getByRole("button", { name: "Delete Enduragent account" }),
+    );
+    await user.click(within(dialog()).getByRole("button", { name: "Continue with Google" }));
+    setFeed({ ...USED_BEFORE_OTHER_LANE, state: "deleting", erase: { phase: "erase-with-code" } });
+    await answer(test.erase(), { status: "erased" });
+
+    expect(dialogGone()).toBe(true);
+    const result = within(privacyAccount()).getByRole("status");
+    expect(result).toHaveTextContent("Your Enduragent account was deleted.");
+    expect(result).toHaveFocus();
+    expect(within(privacyAccount()).queryByRole("button")).toBeNull();
+
+    setFeed(FREE_COACH_SIGNED_OUT);
+    expect(within(privacyAccount()).getByRole("status")).toBe(result);
+    expect(result).toHaveFocus();
+  });
+
+  it("offers Delete again, with no result line, once Free Coach is used again after an erase", async () => {
+    const test = await startWith(USED_BEFORE_OTHER_LANE);
+    const user = userEvent.setup();
+    render(<SettingsHost />);
+    await user.click(
+      within(privacyAccount()).getByRole("button", { name: "Delete Enduragent account" }),
+    );
+    await user.click(within(dialog()).getByRole("button", { name: "Continue with Google" }));
+    setFeed(FREE_COACH_SIGNED_OUT);
+    await answer(test.erase(), { status: "erased" });
+    expect(within(privacyAccount()).getByRole("status")).toBeVisible();
+
+    setFeed(USED_BEFORE_OTHER_LANE);
+    expect(privacyAccount()).not.toHaveTextContent("Your Enduragent account was deleted.");
+    expect(
+      within(privacyAccount()).getByRole("button", { name: "Delete Enduragent account" }),
+    ).toBeEnabled();
+  });
+
   it("focuses the Privacy Delete only once it is enabled when the cancel answer comes first", async () => {
     const test = await startWith(USED_BEFORE_OTHER_LANE);
     const user = userEvent.setup();
