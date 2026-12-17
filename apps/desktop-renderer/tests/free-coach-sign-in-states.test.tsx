@@ -485,6 +485,30 @@ describe("the Free Coach sign-in from the Settings Change menu (T083)", () => {
     wizard.controller.dispose();
   });
 
+  it("lands on Cancel sign-in when a disabled Change cannot take focus, as in Chromium (B2-10)", async () => {
+    const focus = HTMLElement.prototype.focus;
+    const chromiumFocus = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if ((this as HTMLButtonElement).disabled === true) return;
+      focus.call(this, options);
+    });
+    try {
+      const user = userEvent.setup();
+      const { wizard } = await mountSettings();
+      await pickFreeCoach(user);
+      setFeed(SIGNING_IN, false);
+      const cancel = within(panel("free-coach") as HTMLElement).getByRole("button", {
+        name: "Cancel sign-in",
+      });
+      await waitFor(() => expectFocusOn(cancel));
+      wizard.controller.dispose();
+    } finally {
+      chromiumFocus.mockRestore();
+    }
+  });
+
   it("disables Try again on a shown result while a delete's Google step runs (CL-016)", async () => {
     const user = userEvent.setup();
     const { answer, wizard } = await mountSettings();

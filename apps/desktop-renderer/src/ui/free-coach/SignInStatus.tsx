@@ -78,12 +78,20 @@ function useWaitFocus(waiting: boolean) {
     if (!waiting) return;
     const moveOffTrigger = (): void => {
       const active = document.activeElement;
-      const free = active === null || active === document.body || active.matches(STARTED_FROM);
+      const free =
+        active === null ||
+        active === document.body ||
+        (active as HTMLButtonElement).disabled === true ||
+        active.matches(STARTED_FROM) ||
+        active.closest('[data-setup-menu="ai"]') !== null;
       if (free) host.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     };
-    moveOffTrigger();
+    const frame = requestAnimationFrame(moveOffTrigger);
     document.addEventListener("focusin", moveOffTrigger);
-    return () => document.removeEventListener("focusin", moveOffTrigger);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("focusin", moveOffTrigger);
+    };
   }, [waiting]);
   return host;
 }
