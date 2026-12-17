@@ -1,5 +1,5 @@
 {
-  "syncCommit": "7abadbccc",
+  "syncCommit": "5a05111fd",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "39c2b347791c",
     "packages/coach/src/daemon/rpc-server.ts :: input.desktopChat?.changed(\"rest\")": "58a00702e636",
@@ -26,8 +26,8 @@
     "apps/desktop-renderer/src/activity-review/controller.ts :: const load = async (": "d495a7fbd0df",
     "apps/desktop-renderer/src/calendar/wiring.ts :: const clearFor =": "7ef09838dc1c",
     "apps/desktop-renderer/src/calendar/wiring.ts :: const clearSheets =": "587c0b8b28f9",
-    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarCustomWorkoutActions(": "5fd548fb8ca8",
-    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: open(eventId) {": "ec3605c4bd40",
+    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarCustomWorkoutActions(": "64ac835cfb63",
+    "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: open(eventId, via) {": "14c69af4424a",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: close() {": "b082cd9e47cb",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: confirmRemove() {": "1f44f9f5f588",
     "apps/desktop-renderer/src/calendar/custom-workout-controller.ts :: const decideChanged =": "64e05b5812e4",
@@ -40,7 +40,7 @@
     "apps/desktop-renderer/src/calendar/wiring.ts :: function chatSending(": "f2b563da4930",
     "apps/desktop-renderer/src/calendar/wiring.ts :: replace: () =>": "1632e10717ce",
     "apps/desktop-renderer/src/calendar/wiring.ts :: createDetailsController(": "ff915fa22a38",
-    "apps/desktop-renderer/src/calendar/wiring.ts :: createWorkoutOpener(": "66b1cb72033f",
+    "apps/desktop-renderer/src/calendar/wiring.ts :: createWorkoutOpener(": "1fa7079fc585",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarWorkoutActions(": "bc5b3fa356e1",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarDetailsActions(": "619634c22757",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarChangeActions(": "338f0e04ebca",
