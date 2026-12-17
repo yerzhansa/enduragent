@@ -10,6 +10,7 @@ import {
   askCoach,
   captured,
   chatNotice,
+  coachLog,
   connectApiKeyFromPicker,
   continueWithGoogleInCoach,
   expectMessageWaits,
@@ -17,6 +18,8 @@ import {
   freeCoachRow,
   signInFromCoach,
   noticeSelector,
+  saveApiKey,
+  watchAiStatus,
   watchShownTogether,
 } from "../helpers/free-coach-steps.js";
 import { newChatPage } from "../helpers/new-chat-page.js";
@@ -73,6 +76,48 @@ test("at 0 credits Chat says the free credits are used up, and Choose another AI
   await expect(chat.coachMessages.getByText(FREE_COACH_REPLY, { exact: true })).toHaveCount(2);
   await expect(freeCoachNotices(page)).toHaveCount(0);
   await expect.poll(() => captured(fakes.worker, "free_credits_exhausted")).toEqual([{}]);
+});
+
+test("after the free credits run out, saving an API key names that AI in the Chat status from the first change, with no warning", async ({
+  freeCoach,
+  fakes,
+}) => {
+  const { page } = freeCoach;
+  const chat = newChatPage(page);
+  await signInFromCoach(freeCoach, fakes, 30);
+  await askCoach(page, "Plan Saturday's endurance ride.");
+  fakes.openRouter.turns.push({ kind: "reply", costUsd: usdFor(30) });
+  await askCoach(page, "And a recovery spin on Sunday?");
+  await expect(chatNotice(page, "free-coach-out")).toContainText(COPY.out);
+  await chat.say("Can I ride hard on Monday?");
+  const status = coachLog(page).locator('[data-coach-card-receipt="setup-ai"]');
+  await expect(status).toHaveText("Coach AI: Free Coach, credits ran out");
+
+  await chatNotice(page, "free-coach-out")
+    .getByRole("button", { name: "Choose another AI", exact: true })
+    .click();
+  await aiPicker(page).getByRole("button", { name: "Use an API key instead", exact: true }).click();
+  const panel = coachLog(page).locator('[data-setup-panel="api-key"]').last();
+  await expect(panel).toBeVisible();
+  const statusChanges = await watchAiStatus(page);
+  await saveApiKey(panel);
+  await expect(panel).toHaveCount(0, { timeout: 30_000 });
+
+  const named = { tone: "success", text: "Coach AI connected: Anthropic" };
+  await expect(status).toHaveText(named.text);
+  await expect(status).toHaveAttribute("data-tone", named.tone);
+  await expect(chat.coachMessages.getByText(OWN_AI_REPLY, { exact: true })).toHaveCount(1, {
+    timeout: 30_000,
+  });
+  await expect(status).toHaveText(named.text);
+  await expect(status).toHaveAttribute("data-tone", named.tone);
+  const shown = (await statusChanges()).flat();
+  expect(shown).toContainEqual(named);
+  expect(shown.filter((row) => row.text !== named.text || row.tone !== named.tone)).toEqual([]);
+  const statusTop = (await status.boundingBox())?.y ?? -Infinity;
+  const freeCoachReplies = chat.coachMessages.getByText(FREE_COACH_REPLY, { exact: true });
+  const lastFreeCoachTop = (await freeCoachReplies.last().boundingBox())?.y ?? Infinity;
+  expect(statusTop).toBeGreaterThan(lastFreeCoachTop);
 });
 
 test("after a 402 and a read of 2, Chat says not enough free credits and Settings shows 2 credits left · not enough for a reply (US4.2, CL-011, CL-017)", async ({

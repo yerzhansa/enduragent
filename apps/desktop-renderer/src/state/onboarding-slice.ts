@@ -1,3 +1,4 @@
+import { FREE_COACH_PROVIDER } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import { setupFacts } from "../coach-chat/notice";
 import { languageDone } from "../language";
@@ -250,10 +251,13 @@ export function nextConnectedAt(
     if (was || !previous.hasSuccessfulLoad) return at;
     return at ?? nowMs;
   };
+  const leftFreeCoach =
+    previous.configuration?.active?.provider === FREE_COACH_PROVIDER &&
+    next.configuration?.active?.provider !== FREE_COACH_PROVIDER;
   const ai = stamp(
-    previous.readiness.provider || freeCoachKeyed,
+    (previous.readiness.provider || freeCoachKeyed) && !leftFreeCoach,
     next.readiness.provider || freeCoachKeyed,
-    current.ai,
+    leftFreeCoach ? null : current.ai,
   );
   const training = stamp(
     previous.readiness.trainingData,

@@ -2,6 +2,7 @@ import type { ChatQueueHold, FreeCoachView } from "@enduragent/coach-contract";
 import type { Message } from "@enduragent/i18n";
 import { createPhrasebook } from "@enduragent/i18n/messages";
 import { describe, expect, it } from "vitest";
+import type { LlmProvider } from "@enduragent/coach-contract";
 import type { OpenRouterFreeRouteView } from "../src/onboarding/bridge";
 import {
   coachSetupView,
@@ -9,6 +10,7 @@ import {
   type CoachSetupInputs,
 } from "../src/onboarding/coach-setup";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
+import { READY_ONBOARDING, nextConnectedAt } from "../src/state/onboarding-slice";
 import { coachReceiptMessage, receiptProviderName } from "../src/ui/onboarding/CoachSetupTimeline";
 
 const BASE: CoachSetupInputs = {
@@ -56,18 +58,20 @@ const NO_CREDITS: FreeCoachView = {
 const view = (input: Partial<CoachSetupInputs>) => coachSetupView({ ...BASE, ...input });
 
 describe("the Free Coach facts the Setup card reads", () => {
-  it("are all off for a signed-out Free Coach and with no feed", () => {
+  it("are all off with no feed, and only mark a signed-out Free Coach as not selected", () => {
     expect(freeCoachSetupFacts(undefined, false)).toEqual({
       freeCoachOutWithoutKey: false,
       freeCoachSigningIn: false,
       freeCoachCredits: null,
       freeCoachKeyed: false,
+      freeCoachUnselected: false,
     });
     expect(freeCoachSetupFacts(FREE_COACH_SIGNED_OUT, false)).toEqual({
       freeCoachOutWithoutKey: false,
       freeCoachSigningIn: false,
       freeCoachCredits: null,
       freeCoachKeyed: false,
+      freeCoachUnselected: true,
     });
   });
 
@@ -78,6 +82,7 @@ describe("the Free Coach facts the Setup card reads", () => {
       freeCoachSigningIn: false,
       freeCoachCredits: 0,
       freeCoachKeyed: false,
+      freeCoachUnselected: true,
     });
     expect(
       freeCoachSetupFacts({ ...NO_CREDITS, keyStored: true }, false).freeCoachOutWithoutKey,
@@ -214,6 +219,28 @@ describe("the Setup card with Free Coach (T084)", () => {
     },
   );
 
+  it("names no Free Coach in the timeline once the coach has moved to another AI that Settings has not read yet (US4.4, FR-065)", () => {
+    const configured = {
+      ai: "connected",
+      aiProvider: "enduragent-free",
+      aiConnectedAtMs: 3,
+      freeCoachCredits: 0,
+    } as const;
+    const left = freeCoachSetupFacts(FREE_COACH_SIGNED_OUT, false);
+    const stillHeld = view({ ...configured, ...left, hold: freeCoachHold("billing") });
+    expect(stillHeld.receipts).toEqual([]);
+    const released = view({ ...configured, ...left });
+    expect(released.receipts).toEqual([]);
+    expect(released.setupCard).toBeNull();
+    expect(view({ ...configured, hold: freeCoachHold("billing") }).receipts).toEqual([
+      { kind: "ai", provider: "enduragent-free", occurredAtMs: 3, state: "credits-ran-out" },
+    ]);
+    const moved = { ...configured, ...left, aiProvider: "anthropic" } as const;
+    expect(view(moved).receipts).toEqual([
+      { kind: "ai", provider: "anthropic", occurredAtMs: 3, state: "connected" },
+    ]);
+  });
+
   it("shows a Free Coach sign-in as connecting in the reply while a message waits", () => {
     const signingIn = view({ hold: WAITING, freeCoachSigningIn: true });
     expect(signingIn.aiNeededCard).toBe("connecting");
@@ -230,6 +257,33 @@ describe("the Setup card with Free Coach (T084)", () => {
     expect(held.aiNeededCard).toBeNull();
     expect(held.keyNotice).toEqual(freeCoachHold("auth"));
     expect(held.chooser).toBe("key-notice");
+  });
+});
+
+describe("where the AI line sits in Chat after a switch", () => {
+  const active = (provider: LlmProvider) =>
+    ({
+      ...READY_ONBOARDING,
+      configuration: {
+        schemaVersion: 1,
+        catalogRevision: 1,
+        providers: [],
+        active: { provider, model: "model-a", kind: "listed" },
+      },
+    }) as const;
+  const at = { ai: 1_000, training: null } as const;
+
+  it("moves to the switch when the athlete leaves Free Coach for another AI (US4.4, US7.2)", () => {
+    expect(nextConnectedAt(active("enduragent-free"), active("anthropic"), at, 5_000).ai).toBe(
+      5_000,
+    );
+  });
+
+  it("stays where it was for any other change", () => {
+    expect(nextConnectedAt(active("openai"), active("anthropic"), at, 5_000).ai).toBe(1_000);
+    expect(
+      nextConnectedAt(active("enduragent-free"), active("enduragent-free"), at, 5_000).ai,
+    ).toBe(1_000);
   });
 });
 

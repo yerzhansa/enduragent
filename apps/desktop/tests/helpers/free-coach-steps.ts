@@ -126,6 +126,40 @@ export function watchButtonsCovered(
   return watchOnScreen(page, { kind: "buttons-overlap", args: [over, ...under] });
 }
 
+interface AiStatusRow {
+  readonly tone: string | null;
+  readonly text: string | null;
+}
+
+type AiStatusPage = typeof globalThis & { aiStatusChanges?: AiStatusRow[][] };
+
+export async function watchAiStatus(page: Page): Promise<() => Promise<AiStatusRow[][]>> {
+  await page.evaluate(() => {
+    const rows = (): AiStatusRow[] =>
+      [...document.querySelectorAll('[data-coach-card-receipt="setup-ai"]')].map((row) => ({
+        tone: row.getAttribute("data-tone"),
+        text: row.textContent,
+      }));
+    const changes: AiStatusRow[][] = [];
+    (globalThis as AiStatusPage).aiStatusChanges = changes;
+    let last = JSON.stringify(rows());
+    new MutationObserver(() => {
+      const now = rows();
+      const key = JSON.stringify(now);
+      if (key === last) return;
+      last = key;
+      changes.push(now);
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["data-tone"],
+    });
+  });
+  return () => page.evaluate(() => (globalThis as AiStatusPage).aiStatusChanges ?? []);
+}
+
 type DeleteWatchPage = typeof globalThis & { deleteWithoutResult?: number };
 
 export async function countCommitsWithDeleteWithoutResult(
