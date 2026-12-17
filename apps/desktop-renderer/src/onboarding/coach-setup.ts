@@ -17,6 +17,7 @@ export interface FreeCoachSetupFacts {
   readonly freeCoachSigningIn: boolean;
   readonly freeCoachCredits: number | null;
   readonly freeCoachKeyed: boolean;
+  readonly freeCoachUnselected: boolean;
 }
 
 export function freeCoachKeyed(feed: FreeCoachView | undefined): boolean {
@@ -33,6 +34,7 @@ export function freeCoachSetupFacts(
     freeCoachSigningIn: feed?.signIn != null || signInRunning,
     freeCoachCredits: feed?.credits ?? null,
     freeCoachKeyed: freeCoachKeyed(feed),
+    freeCoachUnselected: feed !== undefined && !selected,
   };
 }
 
@@ -55,6 +57,7 @@ export interface CoachSetupInputs {
   readonly freeCoachSigningIn?: boolean;
   readonly freeCoachCredits?: number | null;
   readonly freeCoachKeyed?: boolean;
+  readonly freeCoachUnselected?: boolean;
 }
 
 export type CoachAiReceiptState =
@@ -199,6 +202,10 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       occurredAtMs: input.aiConnectedAtMs,
       state: freeModelBlocked ? "free-blocked" : "connected",
     });
+  }
+  const aiReceipt = receipts[0];
+  if (input.freeCoachUnselected === true && aiReceipt?.kind === "ai") {
+    if (aiReceipt.provider === FREE_COACH_PROVIDER) receipts.pop();
   }
   if (loaded && input.training !== null && input.trainingConnectedAtMs !== null) {
     receipts.push({
