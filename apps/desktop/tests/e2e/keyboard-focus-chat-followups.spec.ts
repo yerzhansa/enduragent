@@ -262,6 +262,50 @@ test("keyboard focus: Attach files keeps focus while the file picker is open", a
   }
 });
 
+test("keyboard focus: Attach files keeps focus when the window loses focus to the file picker", async ({
+  playwright,
+}, testInfo) => {
+  const feed = createNewChatFeed({ items: [turnItem(1, "Ask", "Reply")] });
+  const app = await openFakeCoachChat({
+    playwright,
+    testInfo,
+    feed,
+    launch: { inspectMain: true },
+  });
+  try {
+    const page = app.page;
+    await app.fixture.evaluateMain(`
+      const require = process.getBuiltinModule("module").createRequire(process.cwd() + "/package.json");
+      const { BrowserWindow, dialog } = require("electron");
+      dialog.showOpenDialog = () =>
+        new Promise((resolve) => {
+          for (const window of BrowserWindow.getAllWindows()) window.blur();
+          setTimeout(() => {
+            for (const window of BrowserWindow.getAllWindows()) window.focus();
+            resolve({ canceled: true, filePaths: [] });
+          }, ${HELD_MS});
+        });
+      return true;
+    `);
+    const attach = page.getByRole("button", { name: "Attach files" });
+    await pressHeld(page, attach, async () => {
+      await attach.evaluate((button) => {
+        button.dispatchEvent(new FocusEvent("blur", { relatedTarget: null }));
+        button.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+      });
+      await expect(attach, "a window blur does not end the hold").toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+      await expect(attach).toBeFocused();
+      await expect(attach).not.toHaveAttribute("aria-disabled", "true");
+      await expect(attach).toBeFocused();
+    });
+  } finally {
+    await app.close();
+  }
+});
+
 async function toDraft(scenario: NewChatFlow): Promise<void> {
   const { page, backend } = scenario;
   await startCreationFromCalendar(page);

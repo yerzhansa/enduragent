@@ -8,7 +8,9 @@ export function useHeldFocus(off: boolean) {
   return {
     held: off && focused,
     onFocus: () => setFocused(true),
-    onBlur: () => setFocused(false),
+    onBlur: (event: { readonly currentTarget: Element }) => {
+      if (document.activeElement !== event.currentTarget) setFocused(false);
+    },
   };
 }
 
@@ -23,7 +25,7 @@ export function KeepFocusButton(props: ButtonProps): ReactElement {
         props.onFocus?.(event);
       }}
       onBlur={(event) => {
-        onBlur();
+        onBlur(event);
         props.onBlur?.(event);
       }}
     />
@@ -44,7 +46,7 @@ export function KeepFocusPlainButton(props: ComponentProps<"button">): ReactElem
         props.onFocus?.(event);
       }}
       onBlur={(event) => {
-        onBlur();
+        onBlur(event);
         props.onBlur?.(event);
       }}
       onClick={off ? undefined : props.onClick}
