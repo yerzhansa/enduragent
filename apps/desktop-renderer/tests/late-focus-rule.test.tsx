@@ -43,6 +43,7 @@ type Place =
   | "the control that started this, Tabbed back to"
   | "the control that started this, still pressed"
   | "the app's last landing"
+  | "the app's last landing, after the athlete left it for the page and came back"
   | "a control that turned disabled"
   | "nothing (<body>)";
 
@@ -129,6 +130,15 @@ async function put(place: Place, run: Run, user: UserEvent): Promise<Element | n
     case "the app's last landing": {
       const landing = run.landing?.() ?? null;
       expect(landing).not.toBeNull();
+      expect(document.activeElement).toBe(landing);
+      return landing;
+    }
+    case "the app's last landing, after the athlete left it for the page and came back": {
+      const landing = run.landing?.() ?? null;
+      expect(landing).not.toBeNull();
+      await user.click(keep(document.body.appendChild(document.createElement("div"))));
+      expect(document.activeElement).toBe(document.body);
+      await user.click(landing as Element);
       expect(document.activeElement).toBe(landing);
       return landing;
     }
@@ -514,7 +524,12 @@ describe("a late focus move in Chat", () => {
           release: () => show({ items: [SENT] }),
         };
       },
-      rows: [...AWAY, ["the app's last landing", "moves"], ...LOST],
+      rows: [
+        ...AWAY,
+        ["the app's last landing", "moves"],
+        ["the app's last landing, after the athlete left it for the page and came back", "stays"],
+        ...LOST,
+      ],
     },
   ]);
 });
@@ -634,11 +649,22 @@ describe("a late focus move after a Plan Change card closes", () => {
         },
       };
     };
+  const closedFirst =
+    (change: PlanChangeModel, name: string): Site["start"] =>
+    async (user) => {
+      const run = await pressing(change, name)(user);
+      await close(change);
+      return { ...run, landing: () => screen.getByRole("log") };
+    };
   const rows: readonly Row[] = [
     ...AWAY,
     ["the control that started this, Tabbed back to", "stays"],
     ["the control that started this, still pressed", "moves"],
     ...LOST,
+  ];
+  const landed: readonly Row[] = [
+    ["the app's last landing", "moves"],
+    ["the app's last landing, after the athlete left it for the page and came back", "stays"],
   ];
 
   it.each([
@@ -698,5 +724,15 @@ describe("a late focus move after a Plan Change card closes", () => {
     { name: "one-workout card, Not now", start: pressing(ONE_WORKOUT, "Not now"), rows },
     { name: "full card, Apply to Plan", start: pressing(TWO_WORKOUTS, "Apply to Plan"), rows },
     { name: "full card, Cancel", start: pressing(TWO_WORKOUTS, "Cancel"), rows },
+    {
+      name: "one-workout card closed before Approve is answered",
+      start: closedFirst(ONE_WORKOUT, "Approve"),
+      rows: landed,
+    },
+    {
+      name: "full card closed before Apply to Plan is answered",
+      start: closedFirst(TWO_WORKOUTS, "Apply to Plan"),
+      rows: landed,
+    },
   ]);
 });

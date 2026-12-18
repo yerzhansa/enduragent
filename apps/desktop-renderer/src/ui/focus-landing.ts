@@ -26,6 +26,7 @@ let landing: Element | null = null;
 let pressed: Element | null = null;
 
 function press(event: Event): void {
+  if (!(event.target instanceof Node && landing?.contains(event.target) === true)) landing = null;
   pressed = event.target instanceof Element ? event.target.closest(PRESSABLE) : null;
 }
 
