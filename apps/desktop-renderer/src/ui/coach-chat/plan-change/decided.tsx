@@ -9,6 +9,7 @@ import { CardLine } from "../cards/CardShell";
 import { PausedNote } from "./ChangeNote";
 import type { PlanChangeCommands } from "./commands";
 import { Difference } from "./Difference";
+import { markArrivalFrom } from "./focus";
 import { OneWorkoutLine } from "./OneWorkoutCard";
 import {
   DECIDED_LINES,
@@ -115,7 +116,10 @@ export function DecidedChange(props: {
       size="xs"
       disabled={commands.busy || paused || plan.pending.length > 0}
       aria-describedby={paused ? pauseId : undefined}
-      onClick={() => void commands.preview({ kind: "inverse", changeId: change.changeId })}
+      onClick={(event) => {
+        markArrivalFrom(event.currentTarget);
+        void commands.preview({ kind: "inverse", changeId: change.changeId });
+      }}
     >
       {say("coachChat.planChange.undo")}
     </KeepFocusButton>

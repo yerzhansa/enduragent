@@ -5,6 +5,7 @@ import { moveFocus } from "../../focus-landing";
 const TEXT_BOX_ID = "message";
 
 let pendingAtOpen: ReadonlySet<string> | null = null;
+let arrivalFrom: Element | null = null;
 const focused = new Set<string>();
 
 useEnduragentStore.subscribe((store) => {
@@ -30,9 +31,15 @@ export function useArrivalFocus(changeId: string, heading: RefObject<HTMLElement
     if (pendingAtOpen === null || pendingAtOpen.has(changeId) || focused.has(changeId)) return;
     focused.add(changeId);
     const target = heading.current;
+    const from = arrivalFrom;
+    arrivalFrom = null;
     if (typing() || target === null) return;
-    moveFocus(target, { landing: true, pressedIn: target.closest('[role="log"]') });
+    moveFocus(target, { landing: true, pressedIn: from });
   }, [changeId, heading]);
+}
+
+export function markArrivalFrom(control: Element): void {
+  arrivalFrom = control;
 }
 
 export function focusTextBox(card: HTMLElement | null): void {

@@ -7,11 +7,12 @@ import type {
 import { CoachRpcRemoteError } from "@enduragent/coach-client";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Composer } from "../src/ui/coach-chat/Composer";
 import { resetOwedFocus } from "../src/ui/coach-chat/line-focus";
 import { Entry } from "../src/ui/coach-chat/Messages";
+import { CardShell } from "../src/ui/coach-chat/cards/CardShell";
 import { PlanChangeCard } from "../src/ui/coach-chat/plan-change/PlanChangeCard";
 import { FlowCard } from "../src/ui/coach-chat/plan-creation/FlowCard";
 import { resetFocusLanding } from "../src/ui/focus-landing";
@@ -378,60 +379,61 @@ function Cards(props: { readonly first: string | null }) {
   );
 }
 
-describe("keyboard focus when the change card from Undo or Review arrives", () => {
-  const presses = [
-    {
-      name: "Undo",
-      first: CHANGE_ID,
-      arrive: arriving("01J00000000000000000000NVS", { kind: "inverse", changeId: CHANGE_ID }),
-      plan: (): ChatPlan =>
-        ({
-          calendarConnected: false,
-          changesPaused: null,
-          creation: null,
-          active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
-          pending: [],
-          decided: [
-            {
-              changeId: CHANGE_ID,
-              status: "applied",
-              title: "Limit weekday duration",
-              intent: { kind: "weekday-duration", day: 3, minutes: 30 },
-              resultRevisionNumber: 2,
-              undo: { eligible: true },
-              changedWorkouts: 2,
-              shortDiff: [],
-              eventSource: null,
-            },
-          ],
-        }) as unknown as ChatPlan,
-    },
-    {
-      name: "Review Controlled effort",
-      first: null,
-      arrive: arriving("01J00000000000000000000CHS", { kind: "choose-workout", workoutId: "w1" }),
-      plan: (): ChatPlan =>
-        ({
-          calendarConnected: false,
-          changesPaused: null,
-          creation: null,
-          active: {
-            planId: PLAN_ID,
-            version: 3,
-            name: "General fitness",
-            todayChoice: {
-              date: "2031-05-14",
-              dayStartMs: 0,
-              eligible: [{ workoutId: "w1", name: "Controlled effort", minutes: 90, kind: "hard" }],
-              blocked: [],
-              reason: null,
-            },
+const presses = [
+  {
+    name: "Undo",
+    first: CHANGE_ID,
+    arrive: arriving("01J00000000000000000000NVS", { kind: "inverse", changeId: CHANGE_ID }),
+    plan: (): ChatPlan =>
+      ({
+        calendarConnected: false,
+        changesPaused: null,
+        creation: null,
+        active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
+        pending: [],
+        decided: [
+          {
+            changeId: CHANGE_ID,
+            status: "applied",
+            title: "Limit weekday duration",
+            intent: { kind: "weekday-duration", day: 3, minutes: 30 },
+            resultRevisionNumber: 2,
+            undo: { eligible: true },
+            changedWorkouts: 2,
+            shortDiff: [],
+            eventSource: null,
           },
-          pending: [],
-          decided: [],
-        }) as unknown as ChatPlan,
-    },
-  ] as const;
+        ],
+      }) as unknown as ChatPlan,
+  },
+  {
+    name: "Review Controlled effort",
+    first: null,
+    arrive: arriving("01J00000000000000000000CHS", { kind: "choose-workout", workoutId: "w1" }),
+    plan: (): ChatPlan =>
+      ({
+        calendarConnected: false,
+        changesPaused: null,
+        creation: null,
+        active: {
+          planId: PLAN_ID,
+          version: 3,
+          name: "General fitness",
+          todayChoice: {
+            date: "2031-05-14",
+            dayStartMs: 0,
+            eligible: [{ workoutId: "w1", name: "Controlled effort", minutes: 90, kind: "hard" }],
+            blocked: [],
+            reason: null,
+          },
+        },
+        pending: [],
+        decided: [],
+      }) as unknown as ChatPlan,
+  },
+] as const;
+
+describe("keyboard focus when the change card from Undo or Review arrives", () => {
   const places = [
     { where: "stays on the pressed button", move: () => undefined, stays: false },
     {
@@ -527,5 +529,95 @@ describe("keyboard focus when the coach proposes a change after an Enter-send", 
     }
     expect(card?.contains(document.activeElement), "Shift+Tab reaches the new card").toBe(true);
     expect(presses, "the card is one Shift+Tab from the text box").toBe(1);
+  });
+});
+
+function RideCard() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <CardShell
+      card="morning-check"
+      eyebrow="Morning check"
+      title="Ride today?"
+      busy={busy}
+      actions={[
+        {
+          id: "ride",
+          label: "Ride as planned",
+          emphasis: "primary",
+          disabled: busy,
+          onClick: () => setBusy(true),
+        },
+      ]}
+    />
+  );
+}
+
+function CardsWithRide(props: { readonly first: string | null }) {
+  const pending = useEnduragentStore((store) => store.coachChat.state?.plan?.pending ?? []);
+  return (
+    <div role="log" aria-label="Coach conversation" tabIndex={-1}>
+      {props.first === undefined ? null : <PlanChangeCard changeId={props.first} />}
+      <RideCard />
+      {pending.map((change) => (
+        <PlanChangeCard key={change.changeId} changeId={change.changeId} />
+      ))}
+    </div>
+  );
+}
+
+describe("keyboard focus when a change card arrives while the athlete works another card", () => {
+  for (const press of presses) {
+    for (const how of ["keyboard", "mouse"] as const) {
+      it(`${press.name}, then Ride as planned (${how}): the arriving card leaves focus on Ride`, async () => {
+        chat = startChatOnScreen();
+        const previewed = deferred<unknown>();
+        chat.coach.answer = (method) =>
+          method === "plan_change.preview" ? previewed.promise : new Promise(() => undefined);
+        const plan = press.plan();
+        await act(() => chat.show(chatState({ plan })));
+        renderLocalized(<CardsWithRide first={press.first} />);
+        const user = userEvent.setup();
+        const button = screen.getByRole("button", { name: press.name });
+        button.focus();
+        await user.keyboard("{Enter}");
+        const ride = screen.getByRole("button", { name: "Ride as planned" });
+        if (how === "keyboard") {
+          ride.focus();
+          await user.keyboard("{Enter}");
+        } else {
+          await user.click(ride);
+        }
+        expect(ride).toHaveFocus();
+        expect(ride).toHaveAttribute("aria-disabled", "true");
+        const stop = watchBody();
+        await act(async () => {
+          previewed.resolve({ status: "previewed", change: press.arrive, version: 4 });
+          await chat.show(chatState({ plan: { ...plan, pending: [press.arrive] } }));
+        });
+        stop();
+        expect(ride, "the arriving card does not take focus from Ride as planned").toHaveFocus();
+        expect(ride).toHaveAttribute("aria-disabled", "true");
+        expect(lost, "focus never sits on <body>").toEqual([]);
+      });
+    }
+  }
+
+  it("a card the coach proposes leaves focus on a busy button the athlete pressed in the log", async () => {
+    chat = startChatOnScreen();
+    const plan = presses[0].plan();
+    await act(() => chat.show(chatState({ plan: { ...plan, decided: [] } })));
+    renderLocalized(<CardsWithRide first={null} />);
+    const user = userEvent.setup();
+    const ride = screen.getByRole("button", { name: "Ride as planned" });
+    ride.focus();
+    await user.keyboard("{Enter}");
+    const proposed = arriving("01J00000000000000000000PRP", {
+      kind: "weekday-duration",
+      day: 3,
+      minutes: 30,
+    });
+    await act(() => chat.show(chatState({ plan: { ...plan, decided: [], pending: [proposed] } })));
+    expect(ride, "a proposed card does not take focus from a pressed log button").toHaveFocus();
   });
 });

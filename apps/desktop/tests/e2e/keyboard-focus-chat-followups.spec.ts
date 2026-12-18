@@ -281,6 +281,65 @@ const riding = {
   },
 } as unknown as TimelinePageItem;
 
+test("keyboard focus: Ride as planned pressed while an Undo preview runs keeps focus when the undo card arrives", async ({
+  playwright,
+}, testInfo) => {
+  const inverse: PlanChangeModel = {
+    ...CHANGE,
+    changeId: "01J00000000000000000000NVS",
+    title: "Undo: Limit weekday duration",
+    intent: { kind: "inverse", changeId: CHANGE_ID },
+  };
+  const base = plan({ decided: [decided] });
+  const feed = createNewChatFeed({
+    today: TODAY,
+    items: [turnItem(1, "Ask", "Reply"), morningCheck],
+    plan: base,
+    planPlaces: [{ changeId: CHANGE_ID, afterSeq: 1 }],
+  });
+  let previewSent = () => {};
+  const previewHeld = new Promise<void>((resolve) => (previewSent = resolve));
+  let answerSent = () => {};
+  const answerHeld = new Promise<void>((resolve) => (answerSent = resolve));
+  const preview = previewing(feed, inverse, base);
+  const app = await openFakeCoachChat({
+    playwright,
+    testInfo,
+    feed,
+    onRequest: async (request: ChatRpcRequest) => {
+      if (request.method === "answerCoachCard") {
+        await answerHeld;
+        return rpcReply({ schemaVersion: 1, status: "answered", item: riding });
+      }
+      if (request.method !== "plan_change.preview") return undefined;
+      await previewHeld;
+      return preview(request);
+    },
+  });
+  try {
+    const page = app.page;
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await undo.focus();
+    await page.keyboard.press("Enter");
+    await expect(undo).toHaveAttribute("aria-disabled", "true");
+    const ride = page.getByRole("button", { name: "Ride as planned", exact: true });
+    await ride.focus();
+    await page.keyboard.press("Enter");
+    await expect(ride).toHaveAttribute("aria-disabled", "true");
+    const stop = await watchFocusNeverLost(page);
+    previewSent();
+    await expect(page.getByRole("region", { name: inverse.title })).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(ride, "the undo card does not take focus from Ride as planned").toBeFocused();
+    await expect(ride).toHaveAttribute("aria-disabled", "true");
+    expect(await stop(), "focus never drops to <body>").toEqual([]);
+  } finally {
+    answerSent();
+    previewSent();
+    await app.close();
+  }
+});
+
 for (const how of ["Enter", "click"] as const) {
   test(`keyboard focus: Ride as planned (${how}) hands focus to the receipt line, with no ring`, async ({
     playwright,
