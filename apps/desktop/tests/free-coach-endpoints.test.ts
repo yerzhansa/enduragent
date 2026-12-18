@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { FREE_COACH_CREDITS_ORIGIN } from "@enduragent/core";
+import { FREE_COACH_CREDITS_ORIGIN, GOOGLE_DESKTOP_CLIENT_ID } from "@enduragent/core";
 import { describe, expect, it } from "vitest";
 import { freeCoachOffered, resolveFreeCoachEndpoints } from "../src/main/free-coach/endpoints.js";
 import {
@@ -82,6 +82,22 @@ describe("Free Coach endpoints", () => {
     expect(resolve(false, true, "public-desktop.apps.example.com").googleClientId).toBe(
       "synthetic-client.apps.example.com",
     );
+  });
+
+  it("gives a packaged app the built Google client ID, even with the test settings present", () => {
+    for (const hidden of [false, true]) {
+      for (const environment of [{}, ACCEPTANCE]) {
+        const endpoints = resolveFreeCoachEndpoints({
+          app: { isPackaged: true },
+          hidden,
+          environment,
+        });
+
+        expect(endpoints.googleClientId).toBe(GOOGLE_DESKTOP_CLIENT_ID);
+        expect(endpoints.creditsOrigin).toBe(FREE_COACH_CREDITS_ORIGIN);
+        expect(freeCoachOffered(endpoints)).toBe(GOOGLE_DESKTOP_CLIENT_ID !== null);
+      }
+    }
   });
 
   it("keeps a hidden test launch on the synthetic client ID only, never the built one", () => {
