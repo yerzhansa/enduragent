@@ -1,7 +1,3 @@
-// Model-based property test of the desktop Chat queue.
-// Drives the REAL ChatQueueStore (temp folder, real file writes and schema checks) with the
-// REAL record functions, in the order and under the guards that packages/coach/src/desktop-chat
-// (actions.ts, sender.ts, start.ts) and packages/engine/src/chat-queue-runner.ts use them.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -90,16 +86,13 @@ interface Model {
 }
 
 function check(record: ChatQueueRecord, model: Model): void {
-  // I-Q2: an option (Coach Question answer by click) is never batched with other messages.
   const claimed = claimedItems(record);
   if (claimed.some(({ kind }) => kind === "option")) expect(claimed).toHaveLength(1);
-  // I-Q3: every accepted, not yet ended message is in the file exactly once; ended ones never come back.
   const ids = record.items.filter(({ kind }) => kind !== "option").map((i) => i.submissionId);
   for (const [sid, fate] of model.fate) {
     const count = ids.filter((id) => id === sid).length;
     expect({ sid, fate, count }).toEqual({ sid, fate, count: fate === "live" ? 1 : 0 });
   }
-  // I-Q4: replies go in the order the messages were accepted (subsequence of acceptance order).
   const order = model.acceptedOrder.filter((sid) => model.repliedOrder.includes(sid));
   expect(model.repliedOrder).toEqual(order);
 }
@@ -122,7 +115,6 @@ function run(commands: readonly Command[]): void {
       const claim = record.claim;
       switch (step.kind) {
         case "send": {
-          // actions.ts send: isAccepted → ACCEPTED, else save(acceptMessage)
           if (isAccepted(record, step.sid)) break;
           update((current) =>
             acceptMessage(current, {
@@ -139,13 +131,11 @@ function run(commands: readonly Command[]): void {
           break;
         }
         case "remove": {
-          // actions.ts remove: removeMessage(...) === null → GONE
           const active =
             claim !== undefined &&
             claim.status !== "waiting" &&
             claimedItems(record).some(({ submissionId }) => submissionId === step.sid);
           const result = removeMessage(record, step.sid);
-          // I-Q5: a message that is part of a running or stopped reply cannot be removed.
           if (active) expect(result).toBeNull();
           if (result === null) break;
           update((current) => removeMessage(current, step.sid) ?? current);
@@ -153,7 +143,6 @@ function run(commands: readonly Command[]): void {
           break;
         }
         case "option": {
-          // actions.ts answerOption: answerOf(record, q) present → no-op; decision must be unanswered
           if (record.items.some(({ answersQuestionId }) => answersQuestionId === step.q)) break;
           if (model.questions.get(step.q) !== "open") break;
           update((current) =>
@@ -162,7 +151,6 @@ function run(commands: readonly Command[]): void {
           break;
         }
         case "start-option": {
-          // start.ts: an answered question with a pending continuation from the old version
           if (record.items.some(({ answersQuestionId }) => answersQuestionId === step.q)) break;
           if (model.questions.get(step.q) !== "open") break;
           model.turn += 1;
@@ -173,7 +161,6 @@ function run(commands: readonly Command[]): void {
           break;
         }
         case "skip": {
-          // actions.ts skip: removes only a waiting option of that question
           const given = record.items.find(({ answersQuestionId }) => answersQuestionId === step.q);
           const waits = given?.kind === "option" && waitingItems(record).includes(given);
           if (waits) update((current) => withoutItem(current, given.submissionId));
@@ -182,7 +169,6 @@ function run(commands: readonly Command[]): void {
           break;
         }
         case "claim": {
-          // sender.ts startNext: items, no stopped claim, no running claim (reply === null), no hold
           if (record.items.length === 0 || claim?.status === "retry-required") break;
           if (claim?.status === "claimed" || record.hold !== undefined) break;
           model.turn += 1;
@@ -190,7 +176,6 @@ function run(commands: readonly Command[]): void {
           break;
         }
         case "complete": {
-          // engine reconcile: the turn was stored → ChatQueueStore.complete
           if (claim?.status !== "claimed") break;
           for (const item of claimedItems(record)) {
             if (item.kind === "option") {
@@ -210,7 +195,6 @@ function run(commands: readonly Command[]): void {
           break;
         }
         case "refuse": {
-          // sender.ts enginePort.refused
           if (claim?.status !== "claimed") break;
           update((current) => waitAgain(current, REFUSED));
           break;

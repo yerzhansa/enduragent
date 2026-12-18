@@ -69,7 +69,6 @@ export function createRideImportController(transport: RideImportTransport): Ride
   let attempt = 0;
   let importedFileCount = 0;
   const held: { readonly owner: RideImportOwner; readonly paths: readonly string[] }[] = [];
-  // Batches that run back to back share the one status line, so their results add up in it.
   let chain: RideImportState | null = null;
   const listeners = new Set<(state: RideImportState) => void>();
 
@@ -141,7 +140,6 @@ export function createRideImportController(transport: RideImportTransport): Ride
     try {
       validatedPaths = validateImportPaths(paths);
     } catch {
-      // Alone, a non-ride drop keeps its own line; among other batches it adds to "set aside".
       const alone = chain === null && held.length === 0;
       return fail(owner, alone ? null : setAside(new Set(paths).size));
     }
@@ -220,9 +218,6 @@ function setAside(count: number): RideImportResult {
   };
 }
 
-// The line for two batches in a row: an unknown result keeps the unconfirmed line, so it never
-// hides behind a later success. Otherwise counts add up, and coach access comes from the last
-// batch that succeeded.
 function combine(before: RideImportState, after: RideImportState): RideImportState {
   if (before.status === "idle" || before.status === "running") return after;
   if (after.status === "idle" || after.status === "running") return before;

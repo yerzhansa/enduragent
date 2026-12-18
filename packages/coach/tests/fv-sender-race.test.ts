@@ -1,9 +1,3 @@
-// I-S1: "a message accepted by chat.act is never lost when the next reply starts".
-// sender.ts startNext reads the queue, awaits the spend limit and the attachments, then writes
-// `update(() => next)`: a whole-record overwrite from the copy it read. That is only safe if every
-// queue write that can happen while no reply runs goes through sender.hold. This test drives the
-// REAL createChatSender + createChatActions on the fake ports of the repo's own tests and lets
-// fast-check's scheduler pick every order of the awaited promises.
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import { acceptMessage, type ChatQueueRecord } from "@enduragent/core";

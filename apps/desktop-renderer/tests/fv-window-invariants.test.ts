@@ -1,9 +1,3 @@
-// Window-side rules, checked on the REAL code with fast-check.
-// I-R1 keepRows gives every shown row its own React key, in every frame.
-// I-R4 a key shown for one turn is never later shown for another turn.
-// I-R2 every batch of ride files that the controller accepts is imported exactly once.
-// I-R3 every batch's result is in the next status line the window draws: batches that run back to
-//      back add up in one line, and a batch whose result is unknown shows the unconfirmed line.
 import fc from "fast-check";
 import type {
   ChatState,
@@ -29,9 +23,6 @@ const entry = (turn: string): ChatRow =>
   ({ kind: "entry", key: `turn:${turn}`, item: { entry: { kind: "turn" } } }) as unknown as ChatRow;
 const waiting = (m: string): ChatRow => ({ kind: "waiting", key: `message:${m}`, links: [] });
 
-// One frame as chatRows builds it: each turn at most once (entry, reply or stopped), at most one
-// waiting row, and no waiting row while a reply runs or waits for Retry (state.ts
-// waitingMessages). A message belongs to one turn only (I-Q3).
 const owners = fc.array(fc.option(fc.constantFrom(...TURNS), { nil: undefined }), {
   minLength: MESSAGES.length,
   maxLength: MESSAGES.length,
@@ -76,7 +67,6 @@ describe("fv: I-R1 row keys", () => {
       }),
       {
         numRuns: RUNS,
-        // F-1: a reply stops, Retry shows no waiting row for a while, then it comes back.
         examples: [
           [
             [
@@ -91,8 +81,6 @@ describe("fv: I-R1 row keys", () => {
     );
   });
 
-  // Rows the frame rules above never make (for example a Coach Question entry linked into a
-  // reply) must not share a key either.
   it("keys stay unique for any rows with their own names", () => {
     const names = ["turn:A", "turn:B", "message:m1", "message:m2", "entry:1"];
     const frame = fc
@@ -224,7 +212,6 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
     given === "nothing"
       ? result(0)
       : result(1, given === "imported" ? "available" : "retryable-failure");
-  // What the status line must say for batches that finished between two drawn lines.
   const expectedLine = (batches: readonly Answer[]) => {
     if (batches.includes("error")) return { status: "failed", result: null };
     const imported = batches.filter((given) => given !== "nothing");
@@ -271,7 +258,6 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
         fc.boolean(),
         async (s, steps, answers, drainsOnEveryChange) => {
           const imported: string[] = [];
-          // What the window draws: the state between two outside events.
           const drawn: RideImportState[] = [];
           const finished: { readonly at: number; readonly given: Answer }[] = [];
           const imports = createRideImportController({
@@ -289,7 +275,6 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
               });
             },
           });
-          // onboarding/controller.ts calls importHeld on every change it publishes.
           if (drainsOnEveryChange) imports.subscribe(() => void imports.importHeld());
           const draw = () => drawn.push(imports.state());
           const accepted: string[] = [];
@@ -319,15 +304,12 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
             }
           };
           await settle();
-          // The onboarding controller calls importHeld when setup unlocks; do the same at the end.
           pending.push(imports.importHeld());
           await settle();
           await Promise.allSettled(pending);
           draw();
-          // I-R2. Order is not promised: a drop while importHeld waits one microtask can go first.
           expect([...imported].sort()).toEqual([...accepted].sort());
           expect(imports.isBusy()).toBe(false);
-          // I-R3: group each finished batch with the first result line drawn after it.
           const lines = new Map<number, Answer[]>();
           for (const { at, given } of finished) {
             const line = drawn.findIndex(
@@ -343,7 +325,6 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
               shown: expectedLine(batches),
             });
           }
-          // An unknown result never hides behind a later batch, and that batch's rides still import.
           expect(imports.importedFileCount()).toBe(
             finished.filter(({ given }) => given === "imported" || given === "unavailable").length,
           );
@@ -353,7 +334,6 @@ describe("fv: I-R2 and I-R3 held ride imports", () => {
     );
   }, 300_000);
 
-  // F-2: A ends while B is held, then B imports. One line must show both results.
   const afterHeld = async (
     answerA: () => Promise<ImportFilesRpcResult>,
     resultB: ImportFilesRpcResult,
