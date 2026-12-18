@@ -1,5 +1,28 @@
 # @enduragent/desktop
 
+## 0.16.0
+
+### Minor Changes
+
+- 5a2ddfb: Offer Free Coach in the desktop app.
+
+  User-facing: New: start coaching with a Google sign-in and free starter credits, with no AI key needed.
+
+### Patch Changes
+
+- 519b247: Every place the app moves keyboard focus on its own now asks the same check, so a late result, a new card or a closing panel no longer takes focus from where the athlete moved it. A check fails the build on any new direct focus call. After Sign out of Free Coach, a click elsewhere no longer pulls focus back to Change.
+
+  User-facing: When you move keyboard focus somewhere else while something loads or saves, focus now stays where you put it.
+  User-facing: After Approve, Apply to Plan, Cancel or Not now, a later coach card no longer pulls focus out of the text box.
+
+- ace42bb: When Google sign-in for Free Coach works but the computer cannot save the sign-in, the app now says so instead of saying the browser step was not finished. On a Mac without Keychain encryption it also shows the same Keychain line as other saved sign-ins.
+
+  User-facing: If Free Coach sign-in works but your computer can't save it, the app now says that and offers Try again.
+
+- 765b0f9: Keyboard focus no longer drops to the page after Plan creation's Discard creation or Activate Plan, a Plan Change's Undo, today's workout choice, a morning check's Ride as planned, Attach files, Export workouts, Life happened, End Plan, Keep, Put it back and Move. The pressed button keeps focus while it works, then focus moves to the line or place that shows the result.
+
+  User-facing: After Discard, Activate, Undo, Ride as planned and other busy buttons, keyboard focus now stays on the pressed button and then moves to the result, instead of jumping to the top of the page.
+
 ## 0.15.1
 
 ### Patch Changes
