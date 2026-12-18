@@ -475,3 +475,57 @@ describe("keyboard focus when the change card from Undo or Review arrives", () =
     }
   }
 });
+
+describe("keyboard focus when the coach proposes a change after an Enter-send", () => {
+  it("focus stays in the text box, and Shift+Tab reaches the new card", async () => {
+    chat = startChatOnScreen();
+    const plan = {
+      calendarConnected: false,
+      changesPaused: null,
+      creation: null,
+      active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
+      pending: [],
+      decided: [],
+    } as unknown as ChatPlan;
+    await act(() => chat.show(chatState({ plan })));
+    function View() {
+      const pending = useEnduragentStore((store) => store.coachChat.state?.plan?.pending ?? []);
+      return (
+        <>
+          <div role="log" aria-label="Coach conversation" tabIndex={-1}>
+            {pending.map((change) => (
+              <PlanChangeCard key={change.changeId} changeId={change.changeId} />
+            ))}
+          </div>
+          <Composer onNewest={() => undefined} />
+        </>
+      );
+    }
+    renderLocalized(<View />);
+    const user = userEvent.setup();
+    const box = screen.getByRole("textbox", { name: "Message your coach" });
+    await user.click(box);
+    await user.type(box, "Wednesdays at most 30 minutes please{Enter}");
+    expect(chat.coach.actions.some((action) => action.kind === "send")).toBe(true);
+    expect(box).toHaveValue("");
+    expect(box).toHaveFocus();
+    const proposed = arriving("01J00000000000000000000PRP", {
+      kind: "weekday-duration",
+      day: 3,
+      minutes: 30,
+    });
+    const stop = watchBody();
+    await act(() => chat.show(chatState({ plan: { ...plan, pending: [proposed] } })));
+    stop();
+    expect(box, "the new card does not take focus from the text box").toHaveFocus();
+    expect(lost, "focus never sits on <body>").toEqual([]);
+    const card = document.querySelector('[data-coach-card="plan-change"]');
+    let presses = 0;
+    while (presses < 10 && card?.contains(document.activeElement) !== true) {
+      await user.keyboard("{Shift>}{Tab}{/Shift}");
+      presses += 1;
+    }
+    expect(card?.contains(document.activeElement), "Shift+Tab reaches the new card").toBe(true);
+    expect(presses, "the card is one Shift+Tab from the text box").toBe(1);
+  });
+});

@@ -8,6 +8,7 @@ import {
   startCreationFromCalendar,
   type NewChatFlow,
 } from "../helpers/new-chat-plan-creation.js";
+import { newChatPage } from "../helpers/new-chat-page.js";
 import { CHANGE, CHANGE_ID, ONE_RIDE, plan } from "../helpers/plan-change-feed.js";
 import { draftCard, pickFocus, stepCard } from "../helpers/plan-creation-flow.js";
 
@@ -144,6 +145,52 @@ test("keyboard focus: a sidebar item the athlete moves to while an Undo preview 
     await page.waitForTimeout(300);
     await expect(sidebar, "the new card does not take focus from the sidebar").toBeFocused();
     expect(await stop(), "focus never drops to <body>").toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+test("keyboard focus: a change the coach proposes after an Enter-send leaves focus in the text box", async ({
+  playwright,
+}, testInfo) => {
+  const feed = createNewChatFeed({
+    items: [turnItem(1, "Ask", "Reply")],
+    plan: plan(),
+  });
+  const app = await openFakeCoachChat({ playwright, testInfo, feed });
+  try {
+    const page = app.page;
+    const { box, log } = newChatPage(page);
+    await box.focus();
+    await page.keyboard.type("Wednesdays at most 30 minutes please");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => feed.actions.filter(({ kind }) => kind === "send").length).toBe(1);
+    await expect(box).toHaveValue("");
+    await expect(box).toBeFocused();
+    const stop = await watchFocusNeverLost(page);
+    feed.show({
+      plan: plan({ pending: [CHANGE] }),
+      planPlaces: [{ changeId: CHANGE_ID, afterSeq: 1 }],
+      waitingCards: [{ seq: null, card: "plan-change" }],
+    });
+    const card = log.getByRole("region", { name: CHANGE.title });
+    await expect(card).toBeVisible();
+    await expect(log, "the log announces the card while it follows").toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
+    await expect(log).toContainText(CHANGE.title);
+    await page.waitForTimeout(300);
+    await expect(box, "the new card does not take focus from the text box").toBeFocused();
+    expect(await stop(), "focus never drops to <body>").toEqual([]);
+    let presses = 0;
+    while (presses < 10 && (await card.locator(":focus").count()) === 0) {
+      await page.keyboard.press("Shift+Tab");
+      presses += 1;
+    }
+    console.log(`SHIFT_TAB_PRESSES ${presses}`);
+    await expect(card.locator(":focus"), "Shift+Tab reaches the new card").toHaveCount(1);
+    expect(presses, "the card is one Shift+Tab from the text box").toBe(1);
   } finally {
     await app.close();
   }
