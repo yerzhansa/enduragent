@@ -7,6 +7,8 @@ import type { PlanCalendarRead } from "../../calendar/grid";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { SHEET_FRAME } from "./sheet-frame";
 import { moveFocus } from "../focus-landing";
+import { useFocusAfterClose } from "./close-focus";
+import { KeepFocusButton } from "../kit-next/keep-focus";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -111,14 +113,14 @@ function Choice(props: {
     <section className="flex flex-col gap-1.5 rounded-card border border-line px-3 py-2.5">
       <strong className="text-sm text-ink">{props.choice.title}</strong>
       <span className="text-xs text-ink-2">{props.choice.body}</span>
-      <Button
+      <KeepFocusButton
         type="button"
         variant={props.primary ? "default" : "outline"}
         disabled={props.disabled}
         onClick={props.onChoose}
       >
         {props.choice.action}
-      </Button>
+      </KeepFocusButton>
     </section>
   );
 }
@@ -233,7 +235,10 @@ export function ChangeSheet(props: {
   const { say, format } = usePhrasebook();
   const text = useCalendarText();
   const heading = useRef<HTMLHeadingElement>(null);
+  const sheet = useRef<HTMLElement>(null);
   const { state } = props;
+  const workoutId = "detail" in state ? state.detail.planWorkoutId : state.planWorkoutId;
+  useFocusAfterClose(sheet, `[data-workout-id="${CSS.escape(workoutId)}"]`);
   const opened = state.kind === "loading" || state.kind === "unavailable" ? "waiting" : "detail";
   const busyOnArrival = useRef(state.kind === "working");
   useEffect(() => {
@@ -247,6 +252,7 @@ export function ChangeSheet(props: {
   if (state.kind === "loading" || state.kind === "unavailable") {
     return (
       <aside
+        ref={sheet}
         className={SHEET_FRAME}
         aria-label={say("plan.calendar.change.sheet")}
         aria-busy={state.kind === "loading"}
@@ -287,6 +293,7 @@ export function ChangeSheet(props: {
   if (deleted && detail.plan.durationS !== null) caption.push(text.duration(detail.plan.durationS));
   return (
     <aside
+      ref={sheet}
       className={SHEET_FRAME}
       aria-label={title}
       aria-busy={busy}
@@ -314,9 +321,9 @@ export function ChangeSheet(props: {
       ) : null}
       <Choice choice={options.keep} primary disabled={busy} onChoose={props.onKeep} />
       <Choice choice={options.putBack} primary={false} disabled={busy} onChoose={props.onPutBack} />
-      <Button type="button" variant="ghost" disabled={busy} onClick={props.onClose}>
+      <KeepFocusButton type="button" variant="ghost" disabled={busy} onClick={props.onClose}>
         {say("plan.calendar.change.close")}
-      </Button>
+      </KeepFocusButton>
     </aside>
   );
 }

@@ -304,6 +304,7 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
           } else {
             show({
               confirm: null,
+              saving: false,
               error: result.reason === "no-unfinished-creation" ? null : FAILED,
             });
           }
@@ -350,19 +351,24 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
           activateCall(client, params),
         ).then((result) => {
           if (!live) return;
-          show({ confirm: null });
           if (result?.status === "activated") {
             attempt = null;
-            show({ ended: { kind: "activated", afterSeq: reads.lastSeq() } });
+            show({ confirm: null, ended: { kind: "activated", afterSeq: reads.lastSeq() } });
           } else if (result?.status === "draft-changed") {
-            show({ draftChanged: true });
+            show({ confirm: null, saving: false, draftChanged: true });
             focus("activate");
           } else if (result?.status === "rejected") {
-            show({ error: "coachChat.planCreation.feedback.activationFailed" });
+            show({
+              confirm: null,
+              saving: false,
+              error: "coachChat.planCreation.feedback.activationFailed",
+            });
           } else {
             const code = result?.status === "refused" ? result.code : null;
             if (code !== null) attempt = null;
             show({
+              confirm: null,
+              saving: false,
               error:
                 code === "version-conflict"
                   ? "coachChat.planCreation.feedback.planChanged"

@@ -48,3 +48,13 @@ export async function watchFocusNeverLost(page: Page): Promise<() => Promise<rea
   return () =>
     page.evaluate(() => (window as unknown as { stopFocusWatch(): Lost[] }).stopFocusWatch());
 }
+
+export async function ringOnFocus(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement)) return "no focus";
+    const style = getComputedStyle(active);
+    const outline = style.outlineStyle === "none" || style.outlineWidth === "0px";
+    return outline && style.boxShadow === "none" ? "none" : `${style.outline} | ${style.boxShadow}`;
+  });
+}

@@ -438,7 +438,7 @@ function DayCell(props: {
   return (
     <div
       className={cn(
-        "relative flex min-h-23 flex-col gap-1 border-t border-l border-line p-1.25",
+        "relative flex min-h-23 flex-col gap-1 border-t border-l border-line p-1.25 focus:outline-none",
         day.today === "today" && "bg-brand-soft",
         day.place === "before-plan" && "bg-sunk",
         day.weekStarts !== null &&

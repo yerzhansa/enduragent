@@ -6,7 +6,7 @@ import { useEnduragentStore } from "../../../state/store";
 import { mayTakeFocus, moveFocus } from "../../focus-landing";
 import { CardShell } from "../cards/CardShell";
 import { buttons, facts, isFull, notes, type Press } from "./card-state";
-import { handOffFocus } from "./focus";
+import { handOffFocus } from "../line-focus";
 import { Line } from "./Line";
 import { ManyWorkouts, StatusRows } from "./ManyWorkouts";
 import { OneWorkout } from "./OneWorkout";

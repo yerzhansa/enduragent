@@ -11,7 +11,8 @@ import { PausedNote } from "./ChangeNote";
 import { usePlanChangeCommands, type Outcome, type PlanChangeCommands } from "./commands";
 import { DecidedChange, SentAnnouncement } from "./decided";
 import { ChangeFacts, Difference } from "./Difference";
-import { focusTextBox, useArrivalFocus, useHoldOnClose } from "./focus";
+import { useHoldOnClose } from "../line-focus";
+import { focusTextBox, useArrivalFocus } from "./focus";
 import { OneWorkoutCard } from "./OneWorkoutCard";
 import {
   keptDay,

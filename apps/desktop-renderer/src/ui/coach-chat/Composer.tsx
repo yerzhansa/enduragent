@@ -14,6 +14,7 @@ import { draftFiles } from "../../coach-chat/state";
 import { useEnduragentStore } from "../../state/store";
 import { Attachments, readyToSend } from "./Attachments";
 import { WaitingMessages } from "./WaitingMessages";
+import { KeepFocusButton } from "../kit-next/keep-focus";
 
 const ERROR_ID = "message-error";
 
@@ -117,7 +118,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
           className="grid-rows-[auto] gap-1.5 pt-[calc(var(--row-inset)+1px)]"
           actions={
             <>
-              <Button
+              <KeepFocusButton
                 variant="ghost"
                 size="icon-sm"
                 className="-ml-1.5 text-ink-2"
@@ -126,7 +127,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
                 onClick={() => actions?.addFiles("choose")}
               >
                 <Paperclip aria-hidden="true" />
-              </Button>
+              </KeepFocusButton>
               <span className="flex gap-2">
                 {reply === null ? null : canSend ? (
                   <Button

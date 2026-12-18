@@ -4,13 +4,14 @@ import { Button } from "@enduragent/ui";
 import { useEffect, useState, type ReactElement } from "react";
 import { createPlanCreation, visibleStep } from "../../../coach-chat/plan-creation";
 import { useEnduragentStore } from "../../../state/store";
-import { CardLine } from "../cards/CardShell";
+import { OwedCardLine } from "../cards/CardShell";
 import { ActivateDialog, DiscardDialog } from "./confirm";
 import { DraftAnswers, DraftCard } from "./DraftCard";
 import { GoalStep } from "./GoalStep";
 import { LimitsDraftSummary, LimitsStep } from "./LimitsStep";
 import {
   AnswerRow,
+  ENDED_LINE,
   PlanCreationContext,
   PlanCreationError,
   StepFooter,
@@ -170,13 +171,17 @@ function Ended(): ReactElement | null {
   const lastSeq = useEnduragentStore((state) => state.coachChat.state?.items.at(-1)?.seq ?? null);
   if (ended === null || ended.afterSeq !== lastSeq) return null;
   return (
-    <CardLine card="plan-creation" tone={ended.kind === "activated" ? "success" : "neutral"}>
+    <OwedCardLine
+      card="plan-creation"
+      lineKey={ENDED_LINE}
+      tone={ended.kind === "activated" ? "success" : "neutral"}
+    >
       {say(
         ended.kind === "activated"
           ? "coachChat.planCreation.feedback.activated"
           : "coachChat.planCreation.discarded",
       )}
-    </CardLine>
+    </OwedCardLine>
   );
 }
 

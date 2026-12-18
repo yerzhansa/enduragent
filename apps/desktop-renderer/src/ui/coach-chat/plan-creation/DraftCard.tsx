@@ -110,6 +110,7 @@ function DraftFooter(props: {
           ref={activate}
           type="button"
           aria-haspopup="dialog"
+          data-opens-confirm="activate"
           disabled={props.disabled || !hasWorkouts(props.model)}
           onClick={flow.openActivate}
         >

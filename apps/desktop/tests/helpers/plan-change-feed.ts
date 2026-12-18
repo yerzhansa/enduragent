@@ -149,7 +149,7 @@ export function applying(feed: NewChatFeed, requests: ChatRpcRequest[]) {
       changeId: CHANGE_ID,
       revisionNumber: 2,
       version: 4,
-      intervals: { status: "not-connected" },
+      intervals: "not-connected",
     });
   };
 }

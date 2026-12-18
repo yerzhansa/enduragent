@@ -479,15 +479,19 @@ test.describe("custom workouts in Calendar", () => {
       );
       await snap(run.scenario, "custom-remove-asks");
       expect(run.custom.deletes, "nothing is removed before the athlete confirms").toEqual([]);
-      await sheet.getByRole("button", { name: "Remove", exact: true }).click();
+      await sheet.getByRole("button", { name: "Remove", exact: true }).focus();
+      await page.keyboard.press("Enter");
       await expect(sheet).toBeHidden();
       expect(run.custom.deletes).toEqual([event.id]);
       expect(run.custom.events.has(event.id)).toBe(false);
       await expect(tile(page, event)).toHaveCount(0);
       await expect(planTiles).toHaveCount(before);
-      await expect(
-        page.locator(`[role="cell"][data-date-key="${WEDNESDAY.replaceAll("-", "")}"]`),
-      ).toBeFocused();
+      const day = page.locator(`[role="cell"][data-date-key="${WEDNESDAY.replaceAll("-", "")}"]`);
+      await expect(day).toBeFocused();
+      expect(
+        await day.evaluate((cell) => getComputedStyle(cell).outlineStyle),
+        "the day takes focus after a keyboard Remove without the browser's own ring",
+      ).toBe("none");
     } finally {
       await close(run.scenario);
     }

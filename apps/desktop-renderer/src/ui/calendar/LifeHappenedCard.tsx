@@ -6,7 +6,13 @@ import type {
 import type { CatalogKey } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger, cn } from "@enduragent/ui";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import type { PlanCalendarRead } from "../../calendar/grid";
 import {
   lifeHappenedReach,
@@ -15,6 +21,8 @@ import {
   type LifeHappenedReach,
 } from "../../calendar/life-happened";
 import { useEnduragentStore } from "../../state/store";
+import { moveFocus } from "../focus-landing";
+import { KeepFocusPlainButton } from "../kit-next/keep-focus";
 import { useCalendarText } from "./calendar-text";
 import { TodayConfirm, type TodayShown } from "./LifeHappenedConfirms";
 import { useMainSet } from "./WorkoutContent";
@@ -95,22 +103,21 @@ function ResultLine(props: {
         {resultText(props.applied, say)}
       </span>
       {props.applied.undo ? (
-        <button
-          type="button"
-          className="h-7 cursor-pointer rounded-ctl border border-surface bg-transparent px-2.5 text-xs text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-64"
+        <KeepFocusPlainButton
+          className="h-7 cursor-pointer rounded-ctl border border-surface bg-transparent px-2.5 text-xs text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-64 aria-disabled:opacity-64"
           disabled={props.busy}
           onClick={props.onUndo}
           data-parity="life-happened-undo"
         >
           {say("plan.calendar.lifeHappened.undo")}
-        </button>
+        </KeepFocusPlainButton>
       ) : null}
     </div>
   );
 }
 
 const CHOICE =
-  "flex w-full cursor-pointer flex-col items-start rounded-ctl border bg-surface px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:cursor-default";
+  "flex w-full cursor-pointer flex-col items-start rounded-ctl border bg-surface px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:cursor-default aria-disabled:cursor-default";
 
 function Options(props: {
   readonly view: PlanCalendarLifeHappened;
@@ -125,9 +132,8 @@ function Options(props: {
         {say("plan.calendar.lifeHappened.eyebrow")}
       </p>
       {shownOptions(props.view).map((option) => (
-        <button
+        <KeepFocusPlainButton
           key={option}
-          type="button"
           aria-pressed={applied === option}
           disabled={props.busy}
           className={cn(
@@ -142,7 +148,7 @@ function Options(props: {
         >
           <span className="text-sm font-medium text-ink">{say(OPTION_LABEL[option])}</span>
           <span className="text-xs text-ink-2">{say(optionDetail(option, props.view))}</span>
-        </button>
+        </KeepFocusPlainButton>
       ))}
     </div>
   );
@@ -186,6 +192,50 @@ function Header(props: {
   );
 }
 
+function useFocusStaysOnCard() {
+  const box = useRef<HTMLDivElement>(null);
+  const inside = useRef(false);
+  const clicked = useRef(false);
+  useLayoutEffect(() => {
+    const card = box.current?.parentElement;
+    if (card == null) return;
+    const pointer = (): void => {
+      clicked.current = true;
+    };
+    const key = (): void => {
+      clicked.current = false;
+    };
+    card.addEventListener("pointerdown", pointer, true);
+    card.addEventListener("keydown", key, true);
+    return () => {
+      card.removeEventListener("pointerdown", pointer, true);
+      card.removeEventListener("keydown", key, true);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const node = box.current;
+    if (node === null) return;
+    const card = node.parentElement ?? node;
+    const active = document.activeElement;
+    const strayed = active === card ? !clicked.current : !card.contains(active);
+    if (inside.current && strayed) {
+      const option =
+        node.querySelector<HTMLElement>('[data-option][aria-pressed="true"]') ??
+        node.querySelector<HTMLElement>("[data-option]");
+      moveFocus(option === null || option.matches(":disabled") ? card : option, {
+        leaving: card,
+      });
+    }
+    inside.current = card.contains(document.activeElement);
+  });
+  return {
+    ref: box,
+    onFocus: () => {
+      inside.current = true;
+    },
+  };
+}
+
 function PopoverBody(props: {
   readonly read: PlanCalendarRead;
   readonly view: PlanCalendarLifeHappened;
@@ -201,8 +251,9 @@ function PopoverBody(props: {
   const shown = todayShown(view, props.workout);
   const applied = view.applied;
   const offer = applied?.keepEasyOffer ?? null;
+  const focus = useFocusStaysOnCard();
   return (
-    <>
+    <div className="contents" {...focus}>
       <Header read={read} view={view} workout={props.workout} shown={shown} />
       {applied !== null && confirm?.kind !== "tap" ? (
         <ResultLine applied={applied} busy={state.busy} onUndo={() => actions?.tap("undo")} />
@@ -211,8 +262,7 @@ function PopoverBody(props: {
         <TodayConfirm read={read} view={view} confirm={confirm} shown={shown} busy={state.busy} />
       )}
       {confirm === null && offer !== null ? (
-        <button
-          type="button"
+        <KeepFocusPlainButton
           disabled={state.busy}
           className={cn(CHOICE, "border-brand")}
           onClick={() => actions?.keepEasy()}
@@ -224,7 +274,7 @@ function PopoverBody(props: {
           <span className="text-xs text-ink-2">
             {say("plan.calendar.lifeHappened.keepEasy.offerDetail")}
           </span>
-        </button>
+        </KeepFocusPlainButton>
       ) : null}
       {confirm === null ? <Options view={view} busy={state.busy} /> : null}
       {confirm === null && applied === null && read.calendarConnected ? (
@@ -255,7 +305,7 @@ function PopoverBody(props: {
           {say("plan.calendar.lifeHappened.details")}
         </button>
       ) : null}
-    </>
+    </div>
   );
 }
 
