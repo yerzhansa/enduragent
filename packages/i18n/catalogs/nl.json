@@ -3522,6 +3522,7 @@
     "signOut": "Afmelden",
     "switchAi": "AI wisselen",
     "tooManySignIns": "Te veel aanmeldingen, dus probeer het later opnieuw.",
-    "unavailable": "Free Coach is nu niet beschikbaar."
+    "unavailable": "Free Coach is nu niet beschikbaar.",
+    "notSaved": "Aanmelden met Google is gelukt, maar je Free Coach-aanmelding kon niet worden opgeslagen op {{computer}}."
   }
 }

@@ -3522,6 +3522,7 @@
     "signOut": "Cerrar sesión",
     "switchAi": "Cambiar de IA",
     "tooManySignIns": "Demasiados inicios de sesión, así que inténtalo más tarde.",
-    "unavailable": "Free Coach no está disponible en este momento."
+    "unavailable": "Free Coach no está disponible en este momento.",
+    "notSaved": "El inicio de sesión con Google funcionó, pero tu sesión de Free Coach no se pudo guardar en {{computer}}."
   }
 }

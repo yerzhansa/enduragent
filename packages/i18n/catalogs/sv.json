@@ -3522,6 +3522,7 @@
     "signOut": "Logga ut",
     "switchAi": "Byt AI",
     "tooManySignIns": "För många inloggningar, så försök igen senare.",
-    "unavailable": "Free Coach är inte tillgänglig just nu."
+    "unavailable": "Free Coach är inte tillgänglig just nu.",
+    "notSaved": "Google-inloggningen fungerade, men din Free Coach-inloggning kunde inte sparas på {{computer}}."
   }
 }

@@ -12315,6 +12315,10 @@
     "plan.calendar.custom.showWeekOf": {
       "sourceHash": "3e6fc2bf9adcf2b5f81deaf323ca0d7eb74bd71058278e92dce066c72459bc67",
       "translatedBy": "model"
+    },
+    "freeCoach.notSaved": {
+      "sourceHash": "911774ab90ec03fa779b1774ba733bf006a7de739958726483963c06d7bf2a4e",
+      "translatedBy": "model"
     }
   }
 }

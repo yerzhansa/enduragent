@@ -3720,6 +3720,7 @@
     "signOut": "Wyloguj się",
     "switchAi": "Zmień AI",
     "tooManySignIns": "Zbyt wiele logowań, więc spróbuj później.",
-    "unavailable": "Free Coach jest teraz niedostępny."
+    "unavailable": "Free Coach jest teraz niedostępny.",
+    "notSaved": "Logowanie przez Google się udało, ale nie udało się zapisać logowania do Free Coach na {{computer}}."
   }
 }

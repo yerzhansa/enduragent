@@ -1439,6 +1439,7 @@ export type CatalogKey =
   | "freeCoach.noCreditsKept"
   | "freeCoach.notEnough"
   | "freeCoach.notFinishedShort"
+  | "freeCoach.notSaved"
   | "freeCoach.otherDevice"
   | "freeCoach.otherDeviceInfo"
   | "freeCoach.otherDeviceInfoLabel"

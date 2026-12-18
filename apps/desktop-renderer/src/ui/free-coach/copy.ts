@@ -1,6 +1,12 @@
+import type { FreeCoachKeySaveRefusal } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 import { FREE_COACH_NAME } from "../../free-coach/terms";
-import { PLATFORM_COPY } from "../../platform-copy";
+import {
+  PLATFORM_COPY,
+  platformCredentialEncryptionUnavailable,
+  rendererPlatformProjection,
+  type DesktopPlatformProjection,
+} from "../../platform-copy";
 
 const PRODUCT = { product: "Enduragent" } as const;
 const COMPUTER = { computer: PLATFORM_COPY.computer } as const;
@@ -34,6 +40,7 @@ export const FREE_COACH_COPY = {
   googleWaitHint: msg("freeCoach.googleWaitHint"),
   signInFailed: msg("freeCoach.signInFailed"),
   notFinishedShort: msg("freeCoach.notFinishedShort"),
+  notSaved: msg("freeCoach.notSaved", COMPUTER),
   tooManySignIns: msg("freeCoach.tooManySignIns"),
   cantBeReached: msg("freeCoach.cantBeReached"),
   pausedResult: msg("freeCoach.pausedResult"),
@@ -82,4 +89,13 @@ export function freeCoachCountCopy(kind: FreeCoachCountCopy, count: number): Mes
 
 export function freeCoachNoCreditsKept(provider: string): Message {
   return msg("freeCoach.noCreditsKept", { provider });
+}
+
+export function freeCoachNotSavedReason(
+  refusal: FreeCoachKeySaveRefusal,
+  projection: DesktopPlatformProjection = rendererPlatformProjection(),
+): Message | null {
+  return refusal === "encryption-unavailable"
+    ? platformCredentialEncryptionUnavailable(projection)
+    : null;
 }

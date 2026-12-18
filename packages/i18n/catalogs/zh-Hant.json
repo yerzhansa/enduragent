@@ -3423,6 +3423,7 @@
     "signOut": "登出",
     "switchAi": "切換 AI",
     "tooManySignIns": "登入次數過多，請稍後重試。",
-    "unavailable": "Free Coach 目前無法使用。"
+    "unavailable": "Free Coach 目前無法使用。",
+    "notSaved": "Google 登入成功，但無法在 {{computer}} 上儲存 Free Coach 登入。"
   }
 }

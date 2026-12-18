@@ -14,6 +14,7 @@ export const FREE_COACH_SIGN_IN_STATUSES: ReadonlySet<string> = new Set([
   "paused",
   "canceled",
   "not-finished",
+  "not-saved",
   "failed",
   "rate-limited",
   "unavailable",

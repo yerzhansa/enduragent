@@ -3423,6 +3423,7 @@
     "signOut": "退出登录",
     "switchAi": "切换 AI",
     "tooManySignIns": "登录次数过多，请稍后重试。",
-    "unavailable": "Free Coach 目前不可用。"
+    "unavailable": "Free Coach 目前不可用。",
+    "notSaved": "Google 登录成功，但无法在 {{computer}} 上保存 Free Coach 登录。"
   }
 }

@@ -99,18 +99,46 @@ describe("Free Coach sign-in in the main process", () => {
     expect(h.sent.at(-1)).toEqual(ended("granted", { remainingCredits: 44, creditsPerUsd: 7 }));
   });
 
-  it("ends as not finished and keeps the state from before when the key cannot be stored", async () => {
+  it("ends as not saved, not as not finished, and keeps the state from before when the key cannot be stored", async () => {
     const h = await freeCoachHarness({ failVaultWrite: true });
     h.credits.grants.push(granted("granted", 44));
 
-    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
+    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-saved" });
 
     expect(h.daemon.configures).toEqual([]);
     expect(h.daemon.state.provider).toBe("anthropic");
     expect((await h.slotState())?.state).toBe("missing");
-    expect(h.sent.at(-1)).toEqual(ended("not-finished"));
+    expect(h.sent.at(-1)).toEqual({
+      kind: "sign-in-ended",
+      outcome: { status: "not-saved", refusal: "storage-failed" },
+    });
     expect(h.usage).toEqual([]);
   });
+
+  it.each([
+    { status: "refused", reason: "encryption-unavailable" },
+    { status: "uncertain", reason: "storage-uncertain" },
+  ] as const)(
+    "carries the vault's $status $reason answer after a granted sign-in, with no provider_connected event",
+    async (answer) => {
+      const h = await freeCoachHarness({
+        processVault: (vault) => ({
+          ...vault,
+          writeCredential: async (input) => ({ slot: input.slot, ...answer }),
+        }),
+      });
+      h.credits.grants.push(granted("granted", 44));
+
+      await expect(h.flows.signIn()).resolves.toEqual({ status: "not-saved" });
+
+      expect(h.daemon.configures).toEqual([]);
+      expect(h.sent.at(-1)).toEqual({
+        kind: "sign-in-ended",
+        outcome: { status: "not-saved", refusal: answer.reason },
+      });
+      expect(h.usage).toEqual([]);
+    },
+  );
 
   it("reports the sign-in first and repairs the vault's failed state in the background", async () => {
     const h = await freeCoachHarness();

@@ -3522,6 +3522,7 @@
     "signOut": "Se déconnecter",
     "switchAi": "Changer d’IA",
     "tooManySignIns": "Trop de connexions, alors réessaie plus tard.",
-    "unavailable": "Free Coach n’est pas disponible pour le moment."
+    "unavailable": "Free Coach n’est pas disponible pour le moment.",
+    "notSaved": "La connexion Google a fonctionné, mais ta connexion à Free Coach n’a pas pu être enregistrée sur {{computer}}."
   }
 }

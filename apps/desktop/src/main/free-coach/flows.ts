@@ -2,6 +2,7 @@ import {
   FREE_COACH_PROVIDER,
   FREE_COACH_SIGN_IN_LINE_CREDITS,
   type FreeCoachGrantAnswer,
+  type FreeCoachKeySaveRefusal,
   type FreeCoachMainEvent,
   type FreeCoachSignInOutcome,
   type FreeCoachSignInPhase,
@@ -95,12 +96,19 @@ interface Finished<Outcome> {
   readonly after?: () => void;
 }
 
-type StoredKey = "not-stored" | "applied" | "applied-on-retry" | "not-applied";
+type StoredKey =
+  | { readonly refused: FreeCoachKeySaveRefusal }
+  | "applied"
+  | "applied-on-retry"
+  | "not-applied";
 
 const NOT_FINISHED: Finished<FreeCoachSignInOutcome> = { outcome: { status: "not-finished" } };
 const KEPT: Finished<FreeCoachSignInOutcome> = { outcome: { status: "noCreditsKept" } };
 
-type UnfinishedSignIn = Exclude<FreeCoachSignInOutcome["status"], "granted" | "rotated">;
+type UnfinishedSignIn = Exclude<
+  FreeCoachSignInOutcome["status"],
+  "granted" | "rotated" | "not-saved"
+>;
 
 function signInFailure(failure: FreeCoachCreditsFailure): UnfinishedSignIn {
   if (failure.kind === "canceled") return "canceled";
@@ -239,13 +247,15 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
         value: answer.key,
         selection: freeCoachVaultSelection(answer.model),
       });
-      if (written.status !== "configured") return "not-stored";
+      if (written.status !== "configured") return { refused: written.reason };
       await erasePending.forget();
       if (written.runtimeReady) return "applied";
       const applied = await apply(freeCoachKeyRequest(answer.key, answer.model));
       return applied.status === "done" ? "applied-on-retry" : "not-applied";
     });
-    if (stored === "not-stored") return NOT_FINISHED;
+    if (typeof stored === "object") {
+      return { outcome: { status: "not-saved", refusal: stored.refused } };
+    }
     if (stored === "not-applied") {
       return { ...NOT_FINISHED, after: () => dependencies.switchCommit.launchRule() };
     }

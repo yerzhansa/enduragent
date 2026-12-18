@@ -244,6 +244,8 @@ export function expected(c: Case, input: Input): Expect {
           return step(["SignInStops"], B, { before: B });
         case "not-finished":
           return step(["SignInTimesOut", "SignInAnswerLost"], B, { before: B });
+        case "not-saved":
+          return step(["SignInAnswerLost"], B, { before: B });
         default:
           return step(["SignInFails"], B, { before: B });
       }

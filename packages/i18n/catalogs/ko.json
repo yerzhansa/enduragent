@@ -3423,6 +3423,7 @@
     "signOut": "로그아웃",
     "switchAi": "AI 전환",
     "tooManySignIns": "로그인 시도가 너무 많으니 나중에 다시 시도해 주세요.",
-    "unavailable": "지금은 Free Coach를 사용할 수 없습니다."
+    "unavailable": "지금은 Free Coach를 사용할 수 없습니다.",
+    "notSaved": "Google 로그인은 완료되었지만 {{computer}}에 Free Coach 로그인을 저장하지 못했습니다."
   }
 }

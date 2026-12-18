@@ -2,13 +2,13 @@ import type { BuyCreditsPlacement } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, cn, InfoTooltip } from "@enduragent/ui";
-import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactElement, type ReactNode } from "react";
 import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { laneForProvider } from "../../onboarding/lanes";
 import { useEnduragentStore } from "../../state/store";
 import { OPENROUTER_COPY, setupLaneMessage } from "../onboarding/copy";
 import { SetupSubPanel } from "../onboarding/SetupRow";
-import { FREE_COACH_COPY, freeCoachNoCreditsKept } from "./copy";
+import { FREE_COACH_COPY, freeCoachNoCreditsKept, freeCoachNotSavedReason } from "./copy";
 import { focusFirstOwnLane } from "./FreeCoachChoice";
 import { GoogleWaitStatus } from "./GoogleWaitStatus";
 import { moveFocus } from "../focus-landing";
@@ -17,7 +17,7 @@ export type SignInStatusPlacement = "settings" | "reply" | "picker";
 
 export type FreeCoachSignInResult =
   | { readonly kind: "waiting" | "failed" | "paused" | "no-credits" }
-  | { readonly kind: "not-finished"; readonly reason: Message | null };
+  | { readonly kind: "not-finished" | "not-saved"; readonly reason: Message | null };
 
 const WAITING = { kind: "waiting" } as const;
 
@@ -36,6 +36,9 @@ export function freeCoachSignInResult(
   const failure = view.lastFailure;
   if (failure?.kind === "no-credits") return { kind: "no-credits" };
   if (failure?.kind === "sign-in") {
+    if (failure.reason === "not-saved") {
+      return { kind: "not-saved", reason: freeCoachNotSavedReason(failure.refusal) };
+    }
     return failure.reason === "failed"
       ? { kind: "failed" }
       : { kind: "not-finished", reason: REASONS[failure.reason] };
@@ -124,6 +127,7 @@ export function SignInStatus(props: {
   const focusTarget = useFocusOnShow(
     picker && result?.kind === "paused" ? null : buying ? "buying" : (result?.kind ?? null),
   );
+  const lineId = useId();
   if (result === null) return null;
   const size = picker ? "xs" : "sm";
   const off = actions === null;
@@ -162,10 +166,12 @@ export function SignInStatus(props: {
     onClick: () => void,
     focus = false,
     disabled = off,
+    describedBy?: string,
   ): ReactElement => (
     <Button
       key={label.key}
       ref={focus ? focusTarget : undefined}
+      aria-describedby={describedBy}
       type="button"
       variant={variant}
       size={size}
@@ -184,39 +190,45 @@ export function SignInStatus(props: {
   let lines: ReactNode;
   let buttons: readonly ReactElement[];
   if (buying) {
-    lines = <Line text={say(FREE_COACH_COPY.buyCreditsMessage)} />;
+    lines = <Line id={lineId} text={say(FREE_COACH_COPY.buyCreditsMessage)} />;
     buttons = [
       button(FREE_COACH_COPY.chooseAnotherAi, "outline", chooseAnotherAi, true),
       button(FREE_COACH_COPY.dismiss, "ghost", () => actions?.dismissBuyCredits()),
     ];
   } else if (result.kind === "no-credits") {
     const kept = activeLaneName(props.activeProvider, say);
-    lines = <Line text={say(freeCoachNoCreditsKept(kept))} />;
+    lines = <Line id={lineId} text={say(freeCoachNoCreditsKept(kept))} />;
     buttons = [
       button(FREE_COACH_COPY.buyCredits, "outline", () => actions?.buyCredits(buyPlacement), true),
       button(FREE_COACH_COPY.chooseAnotherAi, "ghost", chooseAnotherAi),
     ];
   } else if (result.kind === "paused") {
-    lines = <Line text={say(FREE_COACH_COPY.pausedResult)} info={pausedInfo} />;
+    lines = <Line id={lineId} text={say(FREE_COACH_COPY.pausedResult)} info={pausedInfo} />;
     buttons = [
       picker
         ? button(OPENROUTER_COPY.tryAgain, "ghost", () => actions?.signIn(), false, signInOff)
         : button(FREE_COACH_COPY.dismiss, "ghost", close, true),
     ];
   } else {
-    const reason = result.kind === "not-finished" ? result.reason : null;
+    const reason = "reason" in result ? result.reason : null;
     const line =
       result.kind === "failed"
         ? FREE_COACH_COPY.signInFailed
-        : reason === null
-          ? OPENROUTER_COPY.notFinished
-          : FREE_COACH_COPY.notFinishedShort;
-    lines = <Line text={say(line)} danger reason={reason === null ? null : say(reason)} />;
+        : result.kind === "not-saved"
+          ? FREE_COACH_COPY.notSaved
+          : reason === null
+            ? OPENROUTER_COPY.notFinished
+            : FREE_COACH_COPY.notFinishedShort;
+    lines = (
+      <Line id={lineId} text={say(line)} danger reason={reason === null ? null : say(reason)} />
+    );
+    const told = reason === null ? `${lineId}-text` : `${lineId}-text ${lineId}-reason`;
+    const signIn = (): void => actions?.signIn();
     buttons = picker
-      ? [button(OPENROUTER_COPY.tryAgain, "ghost", () => actions?.signIn(), true, signInOff)]
+      ? [button(OPENROUTER_COPY.tryAgain, "ghost", signIn, true, signInOff, told)]
       : [
           button(msg("common.cancel"), "ghost", close),
-          button(OPENROUTER_COPY.tryAgain, "default", () => actions?.signIn(), true, signInOff),
+          button(OPENROUTER_COPY.tryAgain, "default", signIn, true, signInOff, told),
         ];
   }
 
@@ -256,22 +268,26 @@ export function SignInStatus(props: {
 }
 
 function Line(props: {
+  readonly id: string;
   readonly text: string;
   readonly danger?: boolean;
   readonly reason?: string | null;
   readonly info?: ReactNode;
 }): ReactElement {
   return (
-    <>
+    <div role="status" aria-live="polite" aria-atomic="true">
       <p
-        role="status"
-        aria-live="polite"
+        id={`${props.id}-text`}
         className={`m-0 flex items-center gap-1 ${props.danger === true ? "text-danger" : ""}`}
       >
         <span className="min-w-0">{props.text}</span>
         {props.info}
       </p>
-      {props.reason == null ? null : <p className="mt-0.5 mb-0">{props.reason}</p>}
-    </>
+      {props.reason == null ? null : (
+        <p id={`${props.id}-reason`} className="mt-0.5 mb-0">
+          {props.reason}
+        </p>
+      )}
+    </div>
   );
 }

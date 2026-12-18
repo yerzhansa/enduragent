@@ -65,6 +65,7 @@ const FREE_COACH_ENGLISH: Readonly<Record<string, string>> = {
     "This Google account doesn’t have enough free credits for a reply, so {{provider}} stays selected.",
   notEnough: "Not enough free credits left for a reply.",
   notFinishedShort: "Sign-in was not finished.",
+  notSaved: "Google sign-in worked, but {{computer}} couldn’t save your Free Coach sign-in.",
   otherDevice: "Free Coach is signed in on another device.",
   otherDeviceInfo:
     "Free Coach runs on one computer at a time, so signing in again moves your credits here.",
@@ -201,6 +202,9 @@ describe("Free Coach English copy", () => {
     expect(say(freeCoachCountCopy("creditsNotUpdated", 42))).toBe("42 credits left · not updated");
     expect(say(freeCoachCountCopy("low", 8))).toBe("8 free credits left.");
     expect(say(freeCoachCountCopy("laneHint", 50))).toBe("50 free credits included");
+    expect(say(FREE_COACH_COPY.notSaved)).toBe(
+      "Google sign-in worked, but this Mac couldn’t save your Free Coach sign-in.",
+    );
     expect(say(freeCoachCountCopy("laneHint", 1))).toBe("1 free credit included");
   });
 

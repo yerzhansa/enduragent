@@ -3522,6 +3522,7 @@
     "signOut": "Abmelden",
     "switchAi": "KI wechseln",
     "tooManySignIns": "Zu viele Anmeldungen, also versuche es später erneut.",
-    "unavailable": "Free Coach ist gerade nicht verfügbar."
+    "unavailable": "Free Coach ist gerade nicht verfügbar.",
+    "notSaved": "Die Google-Anmeldung hat funktioniert, aber deine Free-Coach-Anmeldung konnte auf {{computer}} nicht gespeichert werden."
   }
 }
