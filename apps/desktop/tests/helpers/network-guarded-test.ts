@@ -2,7 +2,6 @@ import { mkdir } from "node:fs/promises";
 import { test as base } from "@playwright/test";
 import { startNetworkGuard, type NetworkGuard } from "./network-guard.js";
 
-/** Fails the test after its fixtures close when the app reached for a non-local host. */
 export const test = base.extend<{ networkGuard: NetworkGuard }>({
   // oxlint-disable-next-line no-empty-pattern
   networkGuard: async ({}, use, testInfo) => {

@@ -66,7 +66,6 @@ async function expectFocusBackOnSetupTrigger(page: Page): Promise<void> {
   await expect
     .poll(() => focused(page), { timeout: 10_000 })
     .toMatch(/^ai-trigger button:[^()]*$/u);
-  // The row re-renders after focus first lands, so check that focus is still there once it settles.
   await page.waitForTimeout(1_000);
   expect(await focused(page)).toMatch(/^ai-trigger button:[^()]*$/u);
   expect(await longestOnBody(page)).toBeLessThan(250);
