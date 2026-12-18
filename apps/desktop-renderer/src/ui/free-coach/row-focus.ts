@@ -53,8 +53,12 @@ export function returnFocusWhenReady(
       stop();
       return;
     }
-    if (performance.now() - started < RETURN_FOCUS_FOR_MS) frame = requestAnimationFrame(attempt);
-    else stop();
+    if (performance.now() - started < RETURN_FOCUS_FOR_MS) {
+      frame = requestAnimationFrame(attempt);
+      return;
+    }
+    if (focusDropped() && focusable(held)) moveFocus(held);
+    stop();
   };
   document.addEventListener("pointerdown", stop, true);
   attempt();

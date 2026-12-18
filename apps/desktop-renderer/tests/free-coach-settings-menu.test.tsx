@@ -292,6 +292,27 @@ describe("the Settings Change menu with Free Coach (T082)", () => {
     expect(useEnduragentStore.getState().freeCoachOwnAiRequested).toBe(false);
   });
 
+  it("lands on the first own lane after Choose another AI, also when the menu focuses its list first (B2-15)", async () => {
+    const proto = Element.prototype as { getAnimations?: () => Animation[] };
+    proto.getAnimations = () => [];
+    try {
+      const user = userEvent.setup();
+      await startOffered({ ...FREE_COACH_SIGNED_OUT, lastFailure: { kind: "no-credits" } });
+      act(() => useEnduragentStore.setState({ activeView: "settings" }));
+      mountMenu();
+      const choose = document.createElement("button");
+      choose.textContent = "Choose another AI";
+      choose.addEventListener("click", () => useEnduragentStore.getState().requestFreeCoachOwnAi());
+      document.body.append(choose);
+      await user.click(choose);
+      await waitFor(() => expect(laneMenu()).not.toBeNull());
+      await waitFor(() => expect(item("claude-cli")).toHaveFocus());
+      choose.remove();
+    } finally {
+      delete proto.getAnimations;
+    }
+  });
+
   it("leaves a Chat request for the Chat picker", async () => {
     await startOffered();
     mountMenu();

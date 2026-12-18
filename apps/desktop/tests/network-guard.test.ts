@@ -10,7 +10,6 @@ import { startNetworkGuard, type NetworkGuard } from "./helpers/network-guard.js
 
 const run = promisify(execFile);
 
-// 192.0.2.0/24 and `.example` are reserved for documentation, so a broken guard reaches nothing real.
 const attempts = `
 const https = require("node:https");
 const net = require("node:net");

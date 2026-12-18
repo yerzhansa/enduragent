@@ -180,11 +180,10 @@ export function TrainingRow(props: {
     if (connected) {
       setOpen(false);
       setSignInAgainRequested(false);
-      followFocus(
-        (rejected || pastedKey ? triggerRef : !signInWorking && retryable ? retryRef : deleteRef)
-          .current,
-        document.querySelector('[data-setup-row="training"]'),
-      );
+      const back = (
+        rejected || pastedKey ? triggerRef : !signInWorking && retryable ? retryRef : deleteRef
+      ).current;
+      followFocus(back, back?.closest("[data-setup-row]") ?? null);
     }
     setConnectPhase("idle");
   }, [

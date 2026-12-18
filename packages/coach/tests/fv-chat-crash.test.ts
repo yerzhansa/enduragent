@@ -1,11 +1,3 @@
-// C-1: a message is never both waiting and in the history, and never lost, also when the coach
-// process stops after any step. The reply is saved in SQLite first; the queue file learns it
-// later (`reconcileChatQueue` at the first `settled()`). Each run drives the REAL sender, actions
-// and startup (`createDesktopChat`) over the REAL SQLite history and the REAL queue file, then
-// stops the process at a random step and opens both stores again from disk.
-// The engine is a stand-in for `chat-queue-runner.ts` `runClaimed` + `snapshot` (not exported):
-// claimed → markChatQueueSent → the turn record → getCompletedChatQueueClaim → turnStored →
-// reconcileChatQueue. Not checked: questions and options, attachments, AI holds, a failed save.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -49,7 +41,6 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 2, arbitrary: fc.constant({ kind: "crash" } as const) },
 );
 
-// What the test knows, kept across a crash. Never read by the app.
 interface Oracle {
   readonly accepted: Set<string>;
   readonly gone: Set<string>;
@@ -76,7 +67,6 @@ async function openApp(path: string, dataDir: string, oracle: Oracle) {
     new Promise<Step>((go) => {
       gate = { at, go };
     });
-  // chat-queue-runner.ts `snapshot`
   const snapshot = async (): Promise<ChatQueueSnapshot> => {
     const done = queue.getCompletedChatQueueClaim(CHAT);
     if (done !== null) await sender.enginePort.turnStored(done.turnId);
@@ -84,7 +74,6 @@ async function openApp(path: string, dataDir: string, oracle: Oracle) {
   };
   const engine = h.ports.bundle().engine as unknown as Record<string, unknown>;
   engine.getChatQueue = snapshot;
-  // chat-queue-runner.ts `runClaimed`, with the agent's turn record in between
   engine.resumeChatQueue = async (_request: unknown, onEvent: (event: TurnEvent) => void) => {
     const turn = sender.enginePort.claimed();
     if (turn === null) return { snapshot: await snapshot() };
@@ -209,7 +198,6 @@ async function run(steps: readonly Step[]): Promise<Oracle> {
       await check(app, oracle, current.kind === "crash");
     };
     for (const current of steps) await take(current);
-    // Let everything that waits get its reply.
     for (let round = 0; round < 30; round += 1) {
       if (app.gate() !== null) await take({ kind: "advance", outcome: "turn-completed" });
       else if ((await stoppedTurn()) !== undefined) await take({ kind: "retry" });

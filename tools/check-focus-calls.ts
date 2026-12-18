@@ -15,6 +15,30 @@ export interface DirectFocusCall {
 
 const posix = (path: string): string => path.split(sep).join("/");
 
+function focusName(node: ts.Node): ts.Node | null {
+  if (ts.isPropertyAccessExpression(node) && node.name.text === "focus") return node.name;
+  if (
+    ts.isElementAccessExpression(node) &&
+    ts.isStringLiteralLike(node.argumentExpression) &&
+    node.argumentExpression.text === "focus"
+  ) {
+    return node.argumentExpression;
+  }
+  return null;
+}
+
+const INDIRECT = new Set(["call", "apply", "bind"]);
+
+function focusIsUsed(access: ts.Node): boolean {
+  const parent = access.parent;
+  if (ts.isCallExpression(parent) && parent.expression === access) return true;
+  return (
+    ts.isPropertyAccessExpression(parent) &&
+    parent.expression === access &&
+    INDIRECT.has(parent.name.text)
+  );
+}
+
 export function findDirectFocusCalls(root: string, files: readonly string[]): DirectFocusCall[] {
   const calls: DirectFocusCall[] = [];
   for (const file of files) {
@@ -27,13 +51,9 @@ export function findDirectFocusCalls(root: string, files: readonly string[]): Di
       true,
     );
     const visit = (node: ts.Node): void => {
-      if (
-        ts.isCallExpression(node) &&
-        (ts.isPropertyAccessExpression(node.expression) ||
-          ts.isPropertyAccessChain(node.expression)) &&
-        node.expression.name.text === "focus"
-      ) {
-        const at = source.getLineAndCharacterOfPosition(node.expression.name.getStart(source));
+      const name = focusName(node);
+      if (name !== null && focusIsUsed(node)) {
+        const at = source.getLineAndCharacterOfPosition(name.getStart(source));
         calls.push({ file: path, line: at.line + 1, column: at.character + 1 });
       }
       ts.forEachChild(node, visit);

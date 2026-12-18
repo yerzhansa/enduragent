@@ -110,7 +110,8 @@ export function AiLaneMenu(props: {
       onOpenChangeComplete={(opened) => {
         if (!opened || !focusOwnAi.current) return;
         focusOwnAi.current = false;
-        followFocus(document.querySelector<HTMLElement>(OWN_AI_ITEM));
+        const own = document.querySelector<HTMLElement>(OWN_AI_ITEM);
+        followFocus(own, own?.closest('[data-setup-menu="ai"]') ?? null);
       }}
     >
       <Menu.Trigger

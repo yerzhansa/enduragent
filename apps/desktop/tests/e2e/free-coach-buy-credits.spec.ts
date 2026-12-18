@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { openView, settingsSetup } from "../helpers/coach-setup.js";
 import { usdFor } from "../helpers/fake-credits-service.js";
+import { watchFocusNeverLost } from "../helpers/focus-never-lost.js";
 import { expect, test } from "../helpers/free-coach-app.js";
 import {
   COPY,
@@ -88,6 +89,28 @@ test("Buy credits in Settings, the low notice and the out-of-credits notice send
   ).toBeVisible();
   expect(await freeCoach.openedExternalUrls()).toEqual(opened);
   expect(fakes.worker.refused).toEqual([]);
+});
+
+test("keyboard focus: Choose another AI in Settings lands on the first own AI in the menu (B2-15)", async ({
+  freeCoach,
+  fakes,
+}) => {
+  const { page } = freeCoach;
+  await signInFromCoach(freeCoach, fakes, 8);
+  await pressBuyInSettings(page);
+  const choose = settingsMessage(page).getByRole("button", {
+    name: "Choose another AI",
+    exact: true,
+  });
+  await choose.focus();
+  await page.keyboard.press("Enter");
+  const own = page.locator('[data-setup-menu="ai"] [data-own-ai]').first();
+  await expect(own).toBeVisible();
+  const stop = await watchFocusNeverLost(page);
+  await expect(own, "the first own AI takes focus, not the menu list").toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(own, "and keeps it").toBeFocused();
+  expect(await stop(), "focus never drops to <body> once the menu is open").toEqual([]);
 });
 
 test("with usage data off, Buy credits sends no event and shows the same message (US6.3)", async ({

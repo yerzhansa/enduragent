@@ -149,4 +149,17 @@ describe("putting focus back after the Free Coach row goes", () => {
     vi.advanceTimersByTime(100);
     expect(document.activeElement).toBe(heading);
   });
+
+  it("ends on the Setup heading when Change stays off for the whole return", () => {
+    trigger.disabled = false;
+    trigger.focus();
+    trigger.disabled = true;
+    const stop = returnFocusWhenReady(
+      () => trigger,
+      () => heading,
+    );
+    vi.advanceTimersByTime(3_100);
+    expect(document.activeElement).toBe(heading);
+    stop();
+  });
 });

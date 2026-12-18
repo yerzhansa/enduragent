@@ -181,7 +181,6 @@ const test = base.extend<{ desktop: Desktop }>({
         extraEnv: {
           LANG: "en_US.UTF-8",
           TZ: "UTC",
-          // The key check after saving an OpenRouter key answers locally, as openrouter.ai does for a fake key.
           ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: testInfo.outputPath(
             "openrouter-authorize.log",
           ),

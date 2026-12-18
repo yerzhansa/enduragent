@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { CardShell } from "../cards/CardShell";
 import { PausedNote } from "./ChangeNote";
 import { usePlanChangeCommands } from "./commands";
+import { markArrivalFrom } from "./focus";
 import { KeepFocusButton } from "../../kit-next/keep-focus";
 
 const ROW =
@@ -36,9 +37,10 @@ export function TodayChoice({ plan }: { readonly plan: ChatPlan }): ReactElement
               variant="outline"
               className="justify-self-end max-md:justify-self-start"
               disabled={commands.busy || paused}
-              onClick={() =>
-                void commands.preview({ kind: "choose-workout", workoutId: workout.workoutId })
-              }
+              onClick={(event) => {
+                markArrivalFrom(event.currentTarget);
+                void commands.preview({ kind: "choose-workout", workoutId: workout.workoutId });
+              }}
             >
               {say("coachChat.planChange.reviewWorkout", { name: workout.name })}
             </KeepFocusButton>

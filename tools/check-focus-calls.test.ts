@@ -59,6 +59,19 @@ describe("check-focus-calls", () => {
     expect(main([root])).toBe(0);
   });
 
+  for (const [kind, code] of [
+    ["bracket access", 'export const f = (el: HTMLElement) => el["focus"]();'],
+    ["optional bracket access", 'export const f = (el?: HTMLElement) => el?.["focus"]();'],
+    ["call", "export const f = (el: HTMLElement) => HTMLElement.prototype.focus.call(el);"],
+    ["apply", "export const f = (el: HTMLElement) => HTMLElement.prototype.focus.apply(el, []);"],
+    ["bind", "export const f = (el: HTMLElement) => el.focus.bind(el);"],
+  ] as const) {
+    it(`flags a focus move written as ${kind}`, () => {
+      write("apps/desktop-renderer/src/ui/Thing.ts", `${code}\n`);
+      expect(disallowedFocusCalls(root)).toHaveLength(1);
+    });
+  }
+
   it("ignores a focus property that is not called and a call named focusSomething", () => {
     write(
       "apps/desktop-renderer/src/ui/Thing.ts",

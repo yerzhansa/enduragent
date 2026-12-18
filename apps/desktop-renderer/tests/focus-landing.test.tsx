@@ -124,4 +124,22 @@ describe("the shared focus check", () => {
     followFocus(heading, panel);
     expect(heading).toHaveFocus();
   });
+
+  it("a text box the app put focus in is the athlete's place, not a landing a late move goes on from", () => {
+    const box = element("textarea");
+    const next = element("button");
+    landFocus(box);
+    expect(box).toHaveFocus();
+    moveFocus(next, { landing: true });
+    expect(box).toHaveFocus();
+  });
+
+  it("a radio the app put focus on is still a landing", () => {
+    const radio = element("input");
+    radio.type = "radio";
+    const next = element("button");
+    landFocus(radio);
+    moveFocus(next, { landing: true });
+    expect(next).toHaveFocus();
+  });
 });

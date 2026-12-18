@@ -1,5 +1,29 @@
 # @enduragent/desktop-renderer
 
+## 0.12.1
+
+### Patch Changes
+
+- 5f0b0b7: Adds the Free Coach AI choice and sign-in states, still hidden in builds with no Google client ID: Free Coach first in the Setup card's quick choice, the full AI picker and the Settings Change menu, with the other lanes under Or use your own AI; the Google sign-in wait, failure, not-finished, paused and not-enough-credits results where the sign-in ran; Choose another AI opening the picker or the Change menu on the first own lane; and the keyless out-of-credits Setup view with its timeline receipts.
+- 8815a85: Adds the Free Coach notices to Chat's one notice place, still hidden in builds with no Google client ID: low credits with Buy credits, out of credits with Buy credits and Choose another AI, signed in on another device with Sign in again and its Google wait, and Free Coach unavailable with Retry, Discard and Choose another AI. A Free Coach notice shows only while Free Coach is the selected AI or holds a message, and it never offers the OpenRouter Add credits or free-model fixes.
+- a8279ef: Adds the base for Free Coach, an optional AI lane with free starter credits for Google sign-in, with nothing wired into the screen yet. The provider value `enduragent-free` is valid in every provider list, the saved chat queue and the usage events; the Free Coach record, view, chat action and change have contracts; core has a client for the Credits service's catalog, grant and erase routes; the engine sends Free Coach turns to OpenRouter with zero data retention, no data collection, the lowest price and a capped reply size; the usage catalog has the five Free Coach events; and the coach process lets the window send only the Free Coach focus event.
+- 209d177: Finishes the English Free Coach copy before translation, still hidden in builds with no Google client ID. Removes the unused Google step line from the delete flow. The new Free Coach tips show only their text, with no bold title. Opening the Settings delete confirmation clears a leftover sign-in result. The no-credits result names the lane the AI row shows, such as API key. At 1 or 2 credits the Chat receipt says there are not enough free credits for a reply. The Telegram Free Coach answers take the product name from code and use typographic apostrophes. The 16 glossaries keep "Free Coach" as a fixed name, and the renderer reads it from one place.
+- d312b93: Adds the main-process side of Free Coach, still hidden in builds with no Google client ID: the Google loopback sign-in, the Credits grant, catalog and erase calls, an encrypted key slot that Settings does not list, sign out, account delete, the switch to another AI, and the IPC and preload bridge that the window will use. Free Coach requests never get the OpenRouter free route, and a credential store reset reports the lost key.
+- 743afb4: Free Coach reads its model data from the same OpenRouter address it sends chat to, so a test run against a local OpenRouter never reaches the real host. Closing the Buy credits message in Settings puts focus back on Buy credits. Free Coach is still hidden in builds with no Google client ID.
+- 2ccbe02: Adds the Free Coach Settings row, the Enduragent account entry in Settings › Privacy and the account delete flow, still hidden in builds with no Google client ID. The row shows whole credits left and has Buy credits, Switch AI, Sign out and Delete Enduragent account, with Sign in again when Free Coach is signed in on another device. Privacy offers the delete when this computer used Free Coach before and lists the Free Coach usage events. The Coach section names Free Coach as the route with no model picker. The delete's Google step can open its sign-in page again from the window.
+- 60bc185: Chat's AI status line no longer names Free Coach for a moment after the athlete connects another AI from the used-up credits notice, and the line for the new AI now sits at the switch instead of above the Free Coach replies.
+- cd039b4: Adds the window base for Free Coach, still hidden in builds with no Google client ID: the window's Free Coach state joined from the Chat feed and the sign-in, sign-out and delete answers, the focus check while Free Coach is the AI, the Buy credits message, the one Google sign-in wait, and the English Free Coach copy. The window never reports a Free Coach connection itself, and records a Buy credits press only when usage data is on. The AI lane menu moved out of the AI row with no change.
+- Updated dependencies [9a40e82]
+- Updated dependencies [a8279ef]
+- Updated dependencies [209d177]
+- Updated dependencies [d312b93]
+- Updated dependencies [2ccbe02]
+- Updated dependencies [74a5483]
+- Updated dependencies [cd039b4]
+  - @enduragent/coach-contract@0.7.1
+  - @enduragent/i18n@0.5.9
+  - @enduragent/coach-client@0.1.18
+
 ## 0.12.0
 
 ### Minor Changes

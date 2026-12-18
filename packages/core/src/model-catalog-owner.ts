@@ -105,7 +105,6 @@ export interface ModelCatalogDiagnostics {
 
 export interface ModelCatalogOpenInput {
   readonly cacheDirectory: string;
-  /** Test runs point this at a local or closed address; product callers leave it unset. */
   readonly endpoint?: string | undefined;
   readonly installationRoot: string;
 }

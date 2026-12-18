@@ -5,13 +5,14 @@ import type {
   TimelinePageItem,
 } from "@enduragent/coach-contract";
 import { CoachRpcRemoteError } from "@enduragent/coach-client";
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Composer } from "../src/ui/coach-chat/Composer";
 import { resetOwedFocus } from "../src/ui/coach-chat/line-focus";
 import { Entry } from "../src/ui/coach-chat/Messages";
+import { CardShell } from "../src/ui/coach-chat/cards/CardShell";
 import { PlanChangeCard } from "../src/ui/coach-chat/plan-change/PlanChangeCard";
 import { FlowCard } from "../src/ui/coach-chat/plan-creation/FlowCard";
 import { resetFocusLanding } from "../src/ui/focus-landing";
@@ -378,60 +379,61 @@ function Cards(props: { readonly first: string | null }) {
   );
 }
 
-describe("keyboard focus when the change card from Undo or Review arrives", () => {
-  const presses = [
-    {
-      name: "Undo",
-      first: CHANGE_ID,
-      arrive: arriving("01J00000000000000000000NVS", { kind: "inverse", changeId: CHANGE_ID }),
-      plan: (): ChatPlan =>
-        ({
-          calendarConnected: false,
-          changesPaused: null,
-          creation: null,
-          active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
-          pending: [],
-          decided: [
-            {
-              changeId: CHANGE_ID,
-              status: "applied",
-              title: "Limit weekday duration",
-              intent: { kind: "weekday-duration", day: 3, minutes: 30 },
-              resultRevisionNumber: 2,
-              undo: { eligible: true },
-              changedWorkouts: 2,
-              shortDiff: [],
-              eventSource: null,
-            },
-          ],
-        }) as unknown as ChatPlan,
-    },
-    {
-      name: "Review Controlled effort",
-      first: null,
-      arrive: arriving("01J00000000000000000000CHS", { kind: "choose-workout", workoutId: "w1" }),
-      plan: (): ChatPlan =>
-        ({
-          calendarConnected: false,
-          changesPaused: null,
-          creation: null,
-          active: {
-            planId: PLAN_ID,
-            version: 3,
-            name: "General fitness",
-            todayChoice: {
-              date: "2031-05-14",
-              dayStartMs: 0,
-              eligible: [{ workoutId: "w1", name: "Controlled effort", minutes: 90, kind: "hard" }],
-              blocked: [],
-              reason: null,
-            },
+const presses = [
+  {
+    name: "Undo",
+    first: CHANGE_ID,
+    arrive: arriving("01J00000000000000000000NVS", { kind: "inverse", changeId: CHANGE_ID }),
+    plan: (): ChatPlan =>
+      ({
+        calendarConnected: false,
+        changesPaused: null,
+        creation: null,
+        active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
+        pending: [],
+        decided: [
+          {
+            changeId: CHANGE_ID,
+            status: "applied",
+            title: "Limit weekday duration",
+            intent: { kind: "weekday-duration", day: 3, minutes: 30 },
+            resultRevisionNumber: 2,
+            undo: { eligible: true },
+            changedWorkouts: 2,
+            shortDiff: [],
+            eventSource: null,
           },
-          pending: [],
-          decided: [],
-        }) as unknown as ChatPlan,
-    },
-  ] as const;
+        ],
+      }) as unknown as ChatPlan,
+  },
+  {
+    name: "Review Controlled effort",
+    first: null,
+    arrive: arriving("01J00000000000000000000CHS", { kind: "choose-workout", workoutId: "w1" }),
+    plan: (): ChatPlan =>
+      ({
+        calendarConnected: false,
+        changesPaused: null,
+        creation: null,
+        active: {
+          planId: PLAN_ID,
+          version: 3,
+          name: "General fitness",
+          todayChoice: {
+            date: "2031-05-14",
+            dayStartMs: 0,
+            eligible: [{ workoutId: "w1", name: "Controlled effort", minutes: 90, kind: "hard" }],
+            blocked: [],
+            reason: null,
+          },
+        },
+        pending: [],
+        decided: [],
+      }) as unknown as ChatPlan,
+  },
+] as const;
+
+describe("keyboard focus when the change card from Undo or Review arrives", () => {
   const places = [
     { where: "stays on the pressed button", move: () => undefined, stays: false },
     {
@@ -474,4 +476,243 @@ describe("keyboard focus when the change card from Undo or Review arrives", () =
       });
     }
   }
+});
+
+describe("keyboard focus when the coach proposes a change after an Enter-send", () => {
+  it("focus stays in the text box, and Shift+Tab reaches the new card", async () => {
+    chat = startChatOnScreen();
+    const plan = {
+      calendarConnected: false,
+      changesPaused: null,
+      creation: null,
+      active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
+      pending: [],
+      decided: [],
+    } as unknown as ChatPlan;
+    await act(() => chat.show(chatState({ plan })));
+    function View() {
+      const pending = useEnduragentStore((store) => store.coachChat.state?.plan?.pending ?? []);
+      return (
+        <>
+          <div role="log" aria-label="Coach conversation" tabIndex={-1}>
+            {pending.map((change) => (
+              <PlanChangeCard key={change.changeId} changeId={change.changeId} />
+            ))}
+          </div>
+          <Composer onNewest={() => undefined} />
+        </>
+      );
+    }
+    renderLocalized(<View />);
+    const user = userEvent.setup();
+    const box = screen.getByRole("textbox", { name: "Message your coach" });
+    await user.click(box);
+    await user.type(box, "Wednesdays at most 30 minutes please{Enter}");
+    expect(chat.coach.actions.some((action) => action.kind === "send")).toBe(true);
+    expect(box).toHaveValue("");
+    expect(box).toHaveFocus();
+    const proposed = arriving("01J00000000000000000000PRP", {
+      kind: "weekday-duration",
+      day: 3,
+      minutes: 30,
+    });
+    const stop = watchBody();
+    await act(() => chat.show(chatState({ plan: { ...plan, pending: [proposed] } })));
+    stop();
+    expect(box, "the new card does not take focus from the text box").toHaveFocus();
+    expect(lost, "focus never sits on <body>").toEqual([]);
+    const card = document.querySelector('[data-coach-card="plan-change"]');
+    let presses = 0;
+    while (presses < 10 && card?.contains(document.activeElement) !== true) {
+      await user.keyboard("{Shift>}{Tab}{/Shift}");
+      presses += 1;
+    }
+    expect(card?.contains(document.activeElement), "Shift+Tab reaches the new card").toBe(true);
+    expect(presses, "the card is one Shift+Tab from the text box").toBe(1);
+  });
+});
+
+function RideCard() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <CardShell
+      card="morning-check"
+      eyebrow="Morning check"
+      title="Ride today?"
+      busy={busy}
+      actions={[
+        {
+          id: "ride",
+          label: "Ride as planned",
+          emphasis: "primary",
+          disabled: busy,
+          onClick: () => setBusy(true),
+        },
+      ]}
+    />
+  );
+}
+
+function CardsWithRide(props: { readonly first: string | null }) {
+  const pending = useEnduragentStore((store) => store.coachChat.state?.plan?.pending ?? []);
+  return (
+    <div role="log" aria-label="Coach conversation" tabIndex={-1}>
+      {props.first === undefined ? null : <PlanChangeCard changeId={props.first} />}
+      <RideCard />
+      {pending.map((change) => (
+        <PlanChangeCard key={change.changeId} changeId={change.changeId} />
+      ))}
+    </div>
+  );
+}
+
+describe("keyboard focus when a change card arrives while the athlete works another card", () => {
+  for (const press of presses) {
+    for (const how of ["keyboard", "mouse"] as const) {
+      it(`${press.name}, then Ride as planned (${how}): the arriving card leaves focus on Ride`, async () => {
+        chat = startChatOnScreen();
+        const previewed = deferred<unknown>();
+        chat.coach.answer = (method) =>
+          method === "plan_change.preview" ? previewed.promise : new Promise(() => undefined);
+        const plan = press.plan();
+        await act(() => chat.show(chatState({ plan })));
+        renderLocalized(<CardsWithRide first={press.first} />);
+        const user = userEvent.setup();
+        const button = screen.getByRole("button", { name: press.name });
+        button.focus();
+        await user.keyboard("{Enter}");
+        const ride = screen.getByRole("button", { name: "Ride as planned" });
+        if (how === "keyboard") {
+          ride.focus();
+          await user.keyboard("{Enter}");
+        } else {
+          await user.click(ride);
+        }
+        expect(ride).toHaveFocus();
+        expect(ride).toHaveAttribute("aria-disabled", "true");
+        const stop = watchBody();
+        await act(async () => {
+          previewed.resolve({ status: "previewed", change: press.arrive, version: 4 });
+          await chat.show(chatState({ plan: { ...plan, pending: [press.arrive] } }));
+        });
+        stop();
+        expect(ride, "the arriving card does not take focus from Ride as planned").toHaveFocus();
+        expect(ride).toHaveAttribute("aria-disabled", "true");
+        expect(lost, "focus never sits on <body>").toEqual([]);
+      });
+    }
+  }
+
+  it("a card the coach proposes leaves focus on a busy button the athlete pressed in the log", async () => {
+    chat = startChatOnScreen();
+    const plan = presses[0].plan();
+    await act(() => chat.show(chatState({ plan: { ...plan, decided: [] } })));
+    renderLocalized(<CardsWithRide first={null} />);
+    const user = userEvent.setup();
+    const ride = screen.getByRole("button", { name: "Ride as planned" });
+    ride.focus();
+    await user.keyboard("{Enter}");
+    const proposed = arriving("01J00000000000000000000PRP", {
+      kind: "weekday-duration",
+      day: 3,
+      minutes: 30,
+    });
+    await act(() => chat.show(chatState({ plan: { ...plan, decided: [], pending: [proposed] } })));
+    expect(ride, "a proposed card does not take focus from a pressed log button").toHaveFocus();
+  });
+});
+
+describe("keyboard focus when a coach reply brings a Plan Change card", () => {
+  const plan = (pending: readonly PlanChangeModel[]): ChatPlan =>
+    ({
+      calendarConnected: false,
+      changesPaused: null,
+      creation: null,
+      active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
+      pending,
+      decided: [],
+    }) as unknown as ChatPlan;
+  const proposed = arriving("01J00000000000000000000PRP", {
+    kind: "weekday-duration",
+    day: 3,
+    minutes: 30,
+  });
+
+  it("focus the athlete put on the conversation stays there, and the conversation holds the card", async () => {
+    chat = startChatOnScreen();
+    await act(() => chat.show(chatState({ plan: plan([]) })));
+    renderLocalized(<Cards first={null} />);
+    const user = userEvent.setup();
+    const log = screen.getByRole("log", { name: "Coach conversation" });
+    await user.click(log);
+    expect(log).toHaveFocus();
+    const stop = watchBody();
+    await act(() => chat.show(chatState({ plan: plan([proposed]) })));
+    stop();
+    expect(log, "the card does not take focus from the conversation").toHaveFocus();
+    expect(log.querySelector('[data-coach-card="plan-change"]')).not.toBeNull();
+    expect(lost, "focus never sits on <body>").toEqual([]);
+  });
+
+  it("after Approve gives focus back to the text box and the athlete types, a new card leaves it there", async () => {
+    chat = startChatOnScreen();
+    const first = arriving("01J00000000000000000000FST", {
+      kind: "weekday-duration",
+      day: 5,
+      minutes: 30,
+    });
+    chat.coach.answer = (method) =>
+      method === "plan_change.apply"
+        ? {
+            status: "applied",
+            changeId: first.changeId,
+            revisionNumber: 2,
+            version: 4,
+            intervals: "not-connected",
+          }
+        : {};
+    await act(() => chat.show(chatState({ plan: plan([first]) })));
+    renderLocalized(<Cards first={null} />);
+    const user = userEvent.setup();
+    const approve = screen.getByRole("button", { name: "Approve" });
+    approve.focus();
+    await user.keyboard("{Enter}");
+    await act(() => chat.show(chatState({ plan: plan([]) })));
+    const box = screen.getByRole("textbox", { name: "Message your coach" });
+    await waitFor(() => expect(box).toHaveFocus());
+    await user.type(box, "Thanks, and");
+    await act(() => chat.show(chatState({ plan: plan([proposed]) })));
+    expect(box, "a new card does not take focus while the athlete types").toHaveFocus();
+    expect(box).toHaveValue("Thanks, and");
+  });
+
+  it("after Approve gives focus back to the text box, a new card leaves it there even before the athlete types", async () => {
+    chat = startChatOnScreen();
+    const first = arriving("01J00000000000000000000FST", {
+      kind: "weekday-duration",
+      day: 5,
+      minutes: 30,
+    });
+    chat.coach.answer = (method) =>
+      method === "plan_change.apply"
+        ? {
+            status: "applied",
+            changeId: first.changeId,
+            revisionNumber: 2,
+            version: 4,
+            intervals: "not-connected",
+          }
+        : {};
+    await act(() => chat.show(chatState({ plan: plan([first]) })));
+    renderLocalized(<Cards first={null} />);
+    const user = userEvent.setup();
+    const approve = screen.getByRole("button", { name: "Approve" });
+    approve.focus();
+    await user.keyboard("{Enter}");
+    await act(() => chat.show(chatState({ plan: plan([]) })));
+    const box = screen.getByRole("textbox", { name: "Message your coach" });
+    await waitFor(() => expect(box).toHaveFocus());
+    await act(() => chat.show(chatState({ plan: plan([proposed]) })));
+    expect(box, "a new card does not take focus from the idle text box").toHaveFocus();
+  });
 });

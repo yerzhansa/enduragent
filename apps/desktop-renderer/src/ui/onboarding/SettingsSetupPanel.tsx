@@ -89,7 +89,10 @@ export function SettingsSetupPanel(): ReactElement {
   useEffect(() => {
     if (focused.current === surface.focusSeq) return;
     focused.current = surface.focusSeq;
-    followFocus(panel.current?.querySelector<HTMLElement>(`#${SETTINGS_SETUP_TITLE_ID}`) ?? null);
+    followFocus(
+      panel.current?.querySelector<HTMLElement>(`#${SETTINGS_SETUP_TITLE_ID}`) ?? null,
+      panel.current,
+    );
   }, [surface.focusSeq]);
 
   const primaryAiProvider = idleAiProvider({
