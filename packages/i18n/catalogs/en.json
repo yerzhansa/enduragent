@@ -1625,6 +1625,7 @@
     "noCreditsKept": "This Google account doesn’t have enough free credits for a reply, so {{provider}} stays selected.",
     "notEnough": "Not enough free credits left for a reply.",
     "notFinishedShort": "Sign-in was not finished.",
+    "notSaved": "Google sign-in worked, but {{computer}} couldn’t save your Free Coach sign-in.",
     "otherDevice": "Free Coach is signed in on another device.",
     "otherDeviceInfo": "Free Coach runs on one computer at a time, so signing in again moves your credits here.",
     "otherDeviceInfoLabel": "Why Free Coach stopped on {{computer}}",

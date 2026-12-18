@@ -3522,6 +3522,7 @@
     "signOut": "Esci",
     "switchAi": "Cambia IA",
     "tooManySignIns": "Troppi accessi, quindi riprova più tardi.",
-    "unavailable": "Free Coach non è disponibile al momento."
+    "unavailable": "Free Coach non è disponibile al momento.",
+    "notSaved": "L’accesso con Google è riuscito, ma il tuo accesso a Free Coach non è stato salvato su {{computer}}."
   }
 }

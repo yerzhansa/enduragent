@@ -297,6 +297,14 @@ function signInEnded(
         machine: { ...ended, lastFailure: { kind: "sign-in", reason: outcome.status } },
         accepted: true,
       };
+    case "not-saved":
+      return {
+        machine: {
+          ...ended,
+          lastFailure: { kind: "sign-in", reason: "not-saved", refusal: outcome.refusal },
+        },
+        accepted: true,
+      };
   }
 }
 

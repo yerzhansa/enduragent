@@ -3522,6 +3522,7 @@
     "signOut": "Kirjaudu ulos",
     "switchAi": "Vaihda tekoäly",
     "tooManySignIns": "Liian monta kirjautumista, joten yritä myöhemmin uudelleen.",
-    "unavailable": "Free Coach ei ole juuri nyt käytettävissä."
+    "unavailable": "Free Coach ei ole juuri nyt käytettävissä.",
+    "notSaved": "Google-kirjautuminen onnistui, mutta Free Coach -kirjautumistasi ei voitu tallentaa tietokoneelle {{computer}}."
   }
 }

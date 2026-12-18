@@ -57,6 +57,15 @@ const PAUSED: FreeCoachView = { ...FREE_COACH_SIGNED_OUT, state: "paused" };
 const failed = (reason: "not-finished" | "failed" | "rate-limited" | "unavailable") =>
   ({ ...FREE_COACH_SIGNED_OUT, lastFailure: { kind: "sign-in", reason } }) as const;
 
+const notSaved = (refusal: "encryption-unavailable" | "storage-failed") =>
+  ({
+    ...FREE_COACH_SIGNED_OUT,
+    lastFailure: { kind: "sign-in", reason: "not-saved", refusal },
+  }) as const;
+const NOT_SAVED = "Google sign-in worked, but this Mac couldn’t save your Free Coach sign-in.";
+const KEYCHAIN =
+  "macOS encryption is unavailable. Make sure Keychain is available, then try again.";
+
 let chat: ReturnType<typeof startChatOnScreen>;
 let stop: () => void = () => undefined;
 
@@ -287,9 +296,9 @@ describe("the Free Coach sign-in in the reply (T083)", () => {
 
       const panelElement = panel("free-coach") as HTMLElement;
       expect(panelElement).not.toBeNull();
-      expect(within(panelElement).getByRole("status")).toHaveTextContent(lines[0]);
-      expect(within(panelElement).getByRole("status").className).toContain("text-danger");
-      if (lines[1] !== undefined) expect(panelElement).toHaveTextContent(lines[1]);
+      const status = within(panelElement).getByRole("status");
+      expect(status).toHaveTextContent(lines.join(""));
+      expect(status.firstElementChild?.className).toContain("text-danger");
       const row = result() as HTMLElement;
       expect(row).toHaveClass("items-start");
       expect(row.firstElementChild).toHaveClass("leading-4");
@@ -326,6 +335,30 @@ describe("the Free Coach sign-in in the reply (T083)", () => {
       "Google sign-in didn’t work, and nothing was saved.",
     );
     await user.click(within(row).getByRole("button", { name: "Try again" }));
+    expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(2);
+    wizard.controller.dispose();
+  });
+
+  it("says a granted sign-in was not saved, with the Keychain line on a Mac, and Try again (B2-17)", async () => {
+    const user = userEvent.setup();
+    const { bridge, answer, wizard } = await mountReply();
+    await user.click(within(reply()).getByRole("button", { name: "More options" }));
+    await user.click(google(panel("ai-picker") as HTMLElement));
+    await answer({ status: "not-saved" }, notSaved("encryption-unavailable"));
+    const row = result() as HTMLElement;
+    expect(row.dataset.freeCoachResult).toBe("not-saved");
+    const status = within(row).getByRole("status");
+    expect(status).toHaveAttribute("aria-atomic", "true");
+    expect(status).toHaveTextContent(`${NOT_SAVED}${KEYCHAIN}`);
+    expect(row).not.toHaveTextContent("not finished");
+    const tryAgain = within(row).getByRole("button", { name: "Try again" });
+    expect(tryAgain).toHaveAccessibleDescription(`${NOT_SAVED} ${KEYCHAIN}`);
+    for (const id of tryAgain.getAttribute("aria-describedby")?.split(" ") ?? []) {
+      expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
+      expect(row.contains(document.getElementById(id))).toBe(true);
+    }
+    await waitFor(() => expectFocusOn(tryAgain));
+    await user.keyboard("{Enter}");
     expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(2);
     wizard.controller.dispose();
   });
@@ -462,6 +495,19 @@ describe("the Free Coach sign-in from the Settings Change menu (T083)", () => {
     const row = result() as HTMLElement;
     expect(row).toHaveClass("items-center");
     expect(row.firstElementChild).toHaveClass("leading-normal");
+    await user.click(within(failure).getByRole("button", { name: "Try again" }));
+    expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(2);
+    wizard.controller.dispose();
+  });
+
+  it("says the sign-in was not saved under the row, with no Keychain line for another refusal (B2-16)", async () => {
+    const user = userEvent.setup();
+    const { bridge, answer, wizard } = await mountSettings();
+    await pickFreeCoach(user);
+    await answer({ status: "not-saved" }, notSaved("storage-failed"));
+    const failure = panel("free-coach") as HTMLElement;
+    expect(failure).toHaveTextContent(NOT_SAVED);
+    expect(failure).not.toHaveTextContent(KEYCHAIN);
     await user.click(within(failure).getByRole("button", { name: "Try again" }));
     expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(2);
     wizard.controller.dispose();

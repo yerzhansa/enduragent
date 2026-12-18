@@ -148,6 +148,25 @@ describe("signing in", () => {
     },
   );
 
+  it("keeps the state from before and the vault's refusal when the key was not saved", () => {
+    const before = through([[failedRead, FREE_WITH_KEY]], connected(1));
+    const outBefore = through(
+      [
+        [read(0), FREE_WITH_KEY],
+        [SIGN_IN_STARTED, FREE_WITH_KEY],
+        [ended({ status: "not-saved", refusal: "encryption-unavailable" }), FREE_WITH_KEY],
+      ],
+      before,
+    );
+    expect(state(outBefore, FREE_WITH_KEY)).toBe("out-of-credits");
+    expect(outBefore.machine.flow).toBeNull();
+    expect(outBefore.machine.lastFailure).toEqual({
+      kind: "sign-in",
+      reason: "not-saved",
+      refusal: "encryption-unavailable",
+    });
+  });
+
   it("keeps the state on a 429 or 503 and the old key on a lost answer (CL-008)", () => {
     const start = connected(30);
     const otherDevice = apply(start, refusedTurn(), FREE_WITH_KEY);

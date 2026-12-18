@@ -126,13 +126,35 @@ export const FreeCoachErasePhaseSchema = z.enum([
 ]);
 export type FreeCoachErasePhase = z.infer<typeof FreeCoachErasePhaseSchema>;
 
-export const FreeCoachFailureSchema = z.discriminatedUnion("kind", [
+export const FreeCoachKeySaveRefusalSchema = z.enum([
+  "invalid-input",
+  "encryption-unavailable",
+  "unsafe-backend",
+  "storage-failed",
+  "runtime-unavailable",
+  "training-account-mismatch",
+  "storage-uncertain",
+]);
+export type FreeCoachKeySaveRefusal = z.infer<typeof FreeCoachKeySaveRefusalSchema>;
+
+const FreeCoachSignInFailureSchema = z.discriminatedUnion("reason", [
   z
     .object({
       kind: z.literal("sign-in"),
       reason: z.enum(["not-finished", "failed", "rate-limited", "unavailable"]),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal("sign-in"),
+      reason: z.literal("not-saved"),
+      refusal: FreeCoachKeySaveRefusalSchema,
+    })
+    .strict(),
+]);
+
+export const FreeCoachFailureSchema = z.discriminatedUnion("kind", [
+  FreeCoachSignInFailureSchema,
   z.object({ kind: z.literal("delete") }).strict(),
   z.object({ kind: z.literal("no-credits") }).strict(),
 ]);
@@ -177,6 +199,7 @@ export const FreeCoachSignInOutcomeSchema = z.discriminatedUnion("status", [
       ]),
     })
     .strict(),
+  z.object({ status: z.literal("not-saved"), refusal: FreeCoachKeySaveRefusalSchema }).strict(),
 ]);
 export type FreeCoachSignInOutcome = z.infer<typeof FreeCoachSignInOutcomeSchema>;
 

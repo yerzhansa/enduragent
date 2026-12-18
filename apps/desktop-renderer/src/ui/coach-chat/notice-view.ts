@@ -2,7 +2,7 @@ import type { AiFailedHold, FreeCoachFailure, StoppedReply } from "@enduragent/c
 import { msg, type Message } from "@enduragent/i18n";
 import type { ChatNotice } from "../../coach-chat/notice";
 import { freeCoachUsedUp } from "../../free-coach/terms";
-import { FREE_COACH_COPY, freeCoachCountCopy } from "../free-coach/copy";
+import { FREE_COACH_COPY, freeCoachCountCopy, freeCoachNotSavedReason } from "../free-coach/copy";
 
 const PRODUCT = { product: "Enduragent" } as const;
 
@@ -77,6 +77,10 @@ export function freeCoachSignInResult(failure: FreeCoachFailure | null): readonl
       return [FREE_COACH_COPY.notFinishedShort, FREE_COACH_COPY.tooManySignIns];
     case "unavailable":
       return [FREE_COACH_COPY.notFinishedShort, FREE_COACH_COPY.cantBeReached];
+    case "not-saved": {
+      const reason = freeCoachNotSavedReason(failure.refusal);
+      return reason === null ? [FREE_COACH_COPY.notSaved] : [FREE_COACH_COPY.notSaved, reason];
+    }
   }
 }
 

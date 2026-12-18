@@ -86,6 +86,7 @@ const MAIN_EVENTS = [
   { kind: "sign-in-ended", outcome: { status: "paused" } },
   { kind: "sign-in-ended", outcome: { status: "canceled" } },
   { kind: "sign-in-ended", outcome: { status: "not-finished" } },
+  { kind: "sign-in-ended", outcome: { status: "not-saved", refusal: "encryption-unavailable" } },
   { kind: "sign-in-ended", outcome: { status: "failed" } },
   { kind: "sign-in-ended", outcome: { status: "rate-limited" } },
   { kind: "sign-in-ended", outcome: { status: "unavailable" } },

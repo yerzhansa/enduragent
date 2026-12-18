@@ -3522,6 +3522,7 @@
     "signOut": "Log ud",
     "switchAi": "Skift AI",
     "tooManySignIns": "For mange logins, så prøv igen senere.",
-    "unavailable": "Free Coach er ikke tilgængelig lige nu."
+    "unavailable": "Free Coach er ikke tilgængelig lige nu.",
+    "notSaved": "Google-login virkede, men dit Free Coach-login kunne ikke gemmes på {{computer}}."
   }
 }

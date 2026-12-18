@@ -5,6 +5,7 @@ const MACOS_ONLY_E2E_SPECS = [
   "**/crashed-window-reopen.spec.ts",
   "**/credential-repair-retries-itself.spec.ts",
   "**/desktop-stdio-epipe-and-fixture-cleanup.spec.ts",
+  "**/free-coach-key-not-saved.spec.ts",
   "**/repro-llm-picker-keychain-unlock-setup-save.spec.ts",
   "**/repro-llm-picker-reset-uncertain-storage.spec.ts",
   "**/usage-events-privacy.spec.ts",

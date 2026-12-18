@@ -3423,6 +3423,7 @@
     "signOut": "サインアウト",
     "switchAi": "AIを切り替え",
     "tooManySignIns": "サインインの回数が多すぎるため、後でもう一度お試しください。",
-    "unavailable": "Free Coachは現在ご利用いただけません。"
+    "unavailable": "Free Coachは現在ご利用いただけません。",
+    "notSaved": "Googleでのサインインは完了しましたが、{{computer}}にFree Coachのサインインを保存できませんでした。"
   }
 }
