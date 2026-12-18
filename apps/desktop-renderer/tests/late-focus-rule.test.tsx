@@ -581,37 +581,45 @@ describe("a late focus move after a Plan Change card closes", () => {
   });
   afterEach(() => chat.close());
 
+  const showing = async (change: PlanChangeModel) => {
+    const box = keep(document.createElement("textarea"));
+    box.id = "message";
+    document.body.append(box);
+    let answer = () => {};
+    chat.coach.answer = (method, params) => {
+      if (method !== "plan_change.apply") return {};
+      const cancel = (params as { decision: string }).decision === "cancel";
+      return new Promise((resolve) => {
+        answer = () =>
+          resolve(
+            cancel
+              ? { status: "cancelled", changeId: CHANGE_ID, version: 4 }
+              : {
+                  status: "applied",
+                  changeId: CHANGE_ID,
+                  revisionNumber: 2,
+                  version: 4,
+                  intervals: "not-connected",
+                },
+          );
+      });
+    };
+    await act(() => chat.show(chatState({ plan: withChange(change) } as Partial<ChatState>)));
+    render(
+      <div role="log" tabIndex={0}>
+        <PlanChangeCard changeId={CHANGE_ID} />
+      </div>,
+    );
+    return { box, answer: () => answer() };
+  };
+  const close = (change: PlanChangeModel) =>
+    act(() =>
+      chat.show(chatState({ plan: { ...withChange(change), pending: [] } } as Partial<ChatState>)),
+    );
   const pressing =
     (change: PlanChangeModel, name: string): Site["start"] =>
     async (user) => {
-      const box = keep(document.createElement("textarea"));
-      box.id = "message";
-      document.body.append(box);
-      let answer = () => {};
-      chat.coach.answer = (method, params) => {
-        if (method !== "plan_change.apply") return {};
-        const cancel = (params as { decision: string }).decision === "cancel";
-        return new Promise((resolve) => {
-          answer = () =>
-            resolve(
-              cancel
-                ? { status: "cancelled", changeId: CHANGE_ID, version: 4 }
-                : {
-                    status: "applied",
-                    changeId: CHANGE_ID,
-                    revisionNumber: 2,
-                    version: 4,
-                    intervals: "not-connected",
-                  },
-            );
-        });
-      };
-      await act(() => chat.show(chatState({ plan: withChange(change) } as Partial<ChatState>)));
-      render(
-        <div role="log" tabIndex={0}>
-          <PlanChangeCard changeId={CHANGE_ID} />
-        </div>,
-      );
+      const { box, answer } = await showing(change);
       const pressed = screen.getByRole("button", { name });
       pressed.focus();
       await user.keyboard("{Enter}");
@@ -648,11 +656,7 @@ describe("a late focus move after a Plan Change card closes", () => {
         if (event.target instanceof Element) moves.push(event.target);
       };
       document.addEventListener("focusin", record);
-      await act(() =>
-        chat.show(
-          chatState({ plan: { ...withChange(change), pending: [] } } as Partial<ChatState>),
-        ),
-      );
+      await close(change);
       const held = document.activeElement;
       await run.release();
       document.removeEventListener("focusin", record);
@@ -660,6 +664,32 @@ describe("a late focus move after a Plan Change card closes", () => {
       expect(document.activeElement).toBe(run.target());
       expect(moves).toEqual([log, run.target()]);
       expect(log.hasAttribute("data-focus-hold")).toBe(false);
+    },
+  );
+
+  it.each([
+    { change: ONE_WORKOUT, press: "Approve", away: "a sidebar item" },
+    { change: TWO_WORKOUTS, press: "Apply to Plan", away: "a sidebar item" },
+    { change: ONE_WORKOUT, press: "no press", away: "the text box" },
+  ])(
+    "the card closing while focus is on $away after $press leaves it there with no hold on the log",
+    async ({ change, press, away }) => {
+      const user = userEvent.setup();
+      const { box, answer } = await showing(change);
+      if (press !== "no press") {
+        screen.getByRole("button", { name: press }).focus();
+        await user.keyboard("{Enter}");
+        await act(async () => undefined);
+      }
+      const nav = keep(document.createElement("nav"));
+      document.body.append(nav);
+      const spot = away === "the text box" ? box : button("Settings", nav);
+      spot.focus();
+      await close(change);
+      await act(async () => answer());
+      await act(async () => undefined);
+      expect(document.activeElement).toBe(spot);
+      expect(screen.getByRole("log").hasAttribute("data-focus-hold")).toBe(false);
     },
   );
 
