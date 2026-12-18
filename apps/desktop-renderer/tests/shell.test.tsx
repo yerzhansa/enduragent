@@ -1,7 +1,7 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { Shell } from "../src/app/Shell";
+import { Shell, ViewLoading } from "../src/app/Shell";
 import { loadSettingsView } from "../src/app/views";
 import type { CredentialSettingsState } from "../src/settings/credential-controller";
 import { OPEN_CHAT } from "./coach-chat-harness";
@@ -177,6 +177,44 @@ describe("shell", () => {
     await screen.findByRole("region", { name: "Calendar" });
 
     expect(calendarButton).toHaveFocus();
+  });
+
+  it("keyboard focus: moves to the Calendar heading when a Chat control opens the Calendar", async () => {
+    Object.defineProperty(HTMLElement.prototype, "checkVisibility", {
+      configurable: true,
+      value(this: HTMLElement) {
+        return this.closest(".hidden") === null;
+      },
+    });
+    try {
+      await renderWithLanguage(<Shell onReady={() => {}} />);
+      const box = screen.getByRole("textbox", { name: "Message your coach" });
+      box.focus();
+
+      act(() => useEnduragentStore.getState().setActiveView("calendar"));
+      const heading = await screen.findByRole("heading", { level: 1, name: "Calendar" });
+
+      expect(heading).toHaveFocus();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, "checkVisibility");
+    }
+  });
+
+  it("keyboard focus: the loading line holds focus that a Chat control dropped while a page loads", () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    render(<ViewLoading text="Loading calendar…" />);
+    const line = screen.getByText("Loading calendar…");
+    expect(line).toHaveFocus();
+    expect(line.tabIndex).toBe(-1);
+  });
+
+  it("keyboard focus: the loading line leaves focus on a control that stays on the screen", () => {
+    const nav = document.createElement("button");
+    document.body.append(nav);
+    nav.focus();
+    render(<ViewLoading text="Loading calendar…" />);
+    expect(nav).toHaveFocus();
+    nav.remove();
   });
 
   it("moves focus from the Calendar to the Settings action card", async () => {

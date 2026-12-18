@@ -4,6 +4,7 @@ import { Button, cn } from "@enduragent/ui";
 import { Cloud, CloudCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { PlanCalendarRead } from "../../calendar/grid";
+import { moveFocus } from "../focus-landing";
 import { WorkoutArchiveExportControl } from "./TrainingExportControls";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { SHEET_FRAME } from "./sheet-frame";
@@ -95,7 +96,10 @@ export function WorkoutSheet(props: {
   const [exporting, setExporting] = useState(false);
   const { workout, read } = props;
   useEffect(() => {
-    heading.current?.focus();
+    moveFocus(heading.current, {
+      landing: true,
+      pressedIn: document.querySelector("[data-calendar-grid]"),
+    });
   }, []);
   const day = text.weekdayDayMonth(workout.dateKey);
   const caption = [

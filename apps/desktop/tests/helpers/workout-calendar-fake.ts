@@ -74,6 +74,8 @@ export class WorkoutCalendarFake {
     readonly released: Promise<void>;
     readonly reached: () => void;
   } | null = null;
+  private heldList: { readonly released: Promise<void>; readonly reached: () => void } | null =
+    null;
   private nextId = 900;
   private server: Server | undefined;
   private origin = "";
@@ -106,6 +108,13 @@ export class WorkoutCalendarFake {
     let reached: () => void = () => undefined;
     const arrived = new Promise<void>((resolve) => (reached = resolve));
     this.heldRead = { id, released, reached };
+    return { reached: arrived };
+  }
+
+  holdNextList(released: Promise<void>): { readonly reached: Promise<void> } {
+    let reached: () => void = () => undefined;
+    const arrived = new Promise<void>((resolve) => (reached = resolve));
+    this.heldList = { released, reached };
     return { reached: arrived };
   }
 
@@ -158,6 +167,12 @@ export class WorkoutCalendarFake {
     const method = request.method ?? "GET";
     const id = eventId === undefined ? null : Number(eventId);
     if (method === "GET" && id === null) {
+      const held = this.heldList;
+      if (held !== null) {
+        this.heldList = null;
+        held.reached();
+        await held.released;
+      }
       const oldest = url.searchParams.get("oldest") ?? "";
       const newest = url.searchParams.get("newest") ?? "9999";
       const shown = [...this.events.values()].filter((event) => {

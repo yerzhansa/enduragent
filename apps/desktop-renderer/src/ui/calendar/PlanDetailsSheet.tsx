@@ -16,6 +16,7 @@ import { addDays } from "../../calendar/dates";
 import type { PlanCalendarRead } from "../../calendar/grid";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { DETAILS_SHEET_FRAME } from "./sheet-frame";
+import { moveFocus } from "../focus-landing";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -230,8 +231,10 @@ export function PlanDetailsSheet(props: {
   const { say } = usePhrasebook();
   const text = useCalendarText();
   const heading = useRef<HTMLHeadingElement>(null);
+  const busyOnArrival = useRef(detailsEnding(props.state));
   useEffect(() => {
-    heading.current?.focus();
+    const opener = document.querySelector("[data-plan-details-open]");
+    moveFocus(heading.current, busyOnArrival.current ? {} : { landing: true, pressedIn: opener });
   }, []);
   const { state, read } = props;
   const plan = read.plan;

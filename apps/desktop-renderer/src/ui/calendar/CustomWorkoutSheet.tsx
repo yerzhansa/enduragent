@@ -11,6 +11,8 @@ import {
 } from "../../calendar/custom-workout-controller";
 import { customDateKey } from "../../calendar/grid";
 import type { CalendarCustomWorkoutActions } from "../../state/calendar-custom-workout-slice";
+import { useEnduragentStore } from "../../state/store";
+import { moveFocus } from "../focus-landing";
 import { PowerChart } from "../coach-chat/workout/PowerChart";
 import { Steps } from "../coach-chat/workout/steps";
 import { useWorkoutText } from "../coach-chat/workout/text";
@@ -31,16 +33,9 @@ function Waiting(props: { readonly children: ReactNode }): ReactElement {
   );
 }
 
-function focusUnlessAway(line: HTMLElement | null): void {
-  if (line === null) return;
-  const active = document.activeElement;
-  const sheet = line.closest("[data-custom-workout-sheet]");
-  const away =
-    active instanceof HTMLElement &&
-    active !== document.body &&
-    active.isConnected &&
-    sheet?.contains(active) === false;
-  if (!away) line.focus();
+function focusInSheet(line: HTMLElement | null, afterLanding: boolean): void {
+  const sheet = line?.closest("[data-custom-workout-sheet]") ?? null;
+  moveFocus(line, { landing: afterLanding ? sheet : false, pressedIn: sheet });
 }
 
 function ResultLine(props: {
@@ -49,7 +44,7 @@ function ResultLine(props: {
   readonly children: ReactNode;
 }): ReactElement {
   const line = useRef<HTMLParagraphElement>(null);
-  useEffect(() => focusUnlessAway(line.current), []);
+  useEffect(() => focusInSheet(line.current, true), []);
   return (
     <p
       ref={line}
@@ -76,7 +71,7 @@ function NotOnIntervals(props: { readonly afterPress: boolean }): ReactElement {
   const status = useRef<HTMLSpanElement>(null);
   const { afterPress } = props;
   useEffect(() => {
-    if (afterPress) focusUnlessAway(status.current);
+    if (afterPress) focusInSheet(status.current, true);
   }, [afterPress]);
   return (
     <span
@@ -125,7 +120,7 @@ function ChangedChoice(props: {
   const { workout, step, actions } = props;
   const lead = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (step.kind === "working") lead.current?.focus();
+    if (step.kind === "working") focusInSheet(lead.current, false);
   }, [step.kind]);
   if (workout.changed === null) return null;
   const now = text.duration(workout.facts.durationSeconds);
@@ -188,7 +183,7 @@ function RemoveConfirm(props: {
   const removing = props.step.kind === "removing";
   const failed = props.step.kind === "failed";
   useEffect(() => {
-    if (!failed) question.current?.focus();
+    if (!failed) focusInSheet(question.current, false);
   }, [failed, removing]);
   return (
     <section
@@ -256,13 +251,15 @@ export function CustomWorkoutSheet(props: {
   const wasAsking = useRef(asking);
   const choiceShown = !state.gone && state.changed.kind !== "done" && workout.changed !== null;
   useEffect(() => {
-    heading.current?.focus();
+    const marked = useEnduragentStore.getState().calendarCustomMark !== null;
+    const tile = document.querySelector(`[data-custom-event-id="${workout.eventId}"]`);
+    moveFocus(heading.current, marked ? {} : { landing: true, pressedIn: tile });
   }, []);
   useEffect(() => {
-    if (!choiceShown && document.activeElement === document.body) heading.current?.focus();
+    if (!choiceShown) moveFocus(heading.current);
   }, [choiceShown]);
   useEffect(() => {
-    if (wasAsking.current && !asking) removeButton.current?.focus();
+    if (wasAsking.current && !asking) moveFocus(removeButton.current);
     wasAsking.current = asking;
   }, [asking]);
   const dateKey = customDateKey(workout);

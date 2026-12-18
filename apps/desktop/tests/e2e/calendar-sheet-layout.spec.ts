@@ -140,7 +140,9 @@ async function expectHeadingFocused(page: Page, sheetSelector: string) {
 async function expectPinnedColumnDivider(page: Page) {
   await scrollGridTo(page, "start");
   const edges = await page.evaluate(() => {
-    const heads = document.querySelectorAll("[data-calendar-grid] > [role=columnheader]");
+    const heads = document.querySelectorAll(
+      "[data-calendar-grid] > [role=row] > [role=columnheader]",
+    );
     const corner = heads[0];
     const monday = heads[1];
     if (corner === undefined || monday === undefined) return null;
@@ -187,7 +189,7 @@ async function scrollGridTo(page: Page, end: "start" | "end") {
 
 async function expectWeekdaysBeside(page: Page, sheetSelector: string) {
   const sheetLeft = (await layoutOf(page, sheetSelector)).sheet.left;
-  const heads = page.locator("[data-calendar-grid] > [role=columnheader]");
+  const heads = page.locator("[data-calendar-grid] > [role=row] > [role=columnheader]");
   await expect(heads).toHaveCount(8);
   for (let index = 1; index < 8; index += 1) {
     const head = heads.nth(index);
@@ -210,7 +212,9 @@ async function expectEdgeFadeAndStickyWeeks(page: Page) {
   const offsets = await page.evaluate(() => {
     const view = document.querySelector("[data-calendar-scroller]")?.getBoundingClientRect();
     const week = document.querySelector("[data-calendar-grid] [role=rowheader]");
-    const corner = document.querySelector("[data-calendar-grid] > [role=columnheader]");
+    const corner = document.querySelector(
+      "[data-calendar-grid] > [role=row] > [role=columnheader]",
+    );
     return view === undefined || week === null || corner === null
       ? null
       : [week, corner].map((node) => node.getBoundingClientRect().left - view.left);

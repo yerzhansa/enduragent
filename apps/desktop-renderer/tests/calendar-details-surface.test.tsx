@@ -112,6 +112,18 @@ afterEach(() => {
 });
 
 describe("the Plan details sheet", () => {
+  it("keyboard focus: an End still running when the Calendar opens leaves focus on its heading", () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    show({
+      kind: "open",
+      details: DETAILS,
+      end: { kind: "ending", removeChanges: false, commandId: "end-1", ticked: [] },
+    });
+    render(<CalendarView />);
+    expect(document.querySelector("[data-plan-details]")).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Calendar" })).toHaveFocus();
+  });
+
   it("opens from the Calendar header", async () => {
     const user = userEvent.setup();
     const actions = show();

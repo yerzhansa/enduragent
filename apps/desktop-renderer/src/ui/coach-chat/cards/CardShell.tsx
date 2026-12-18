@@ -1,9 +1,10 @@
 import { Card } from "@enduragent/ui";
-import type { ReactElement, ReactNode, Ref } from "react";
+import type { ComponentProps, ReactElement, ReactNode, Ref } from "react";
 import { ActionRow, FactsRow, type CardAction, type FactItem } from "../../kit-next/card-rows";
 import { ReceiptRow, type ReceiptTone } from "../../kit-next/timeline";
 
 export function CardShell(props: {
+  readonly ref?: Ref<HTMLDivElement>;
   readonly card: string;
   readonly eyebrow: string;
   readonly title?: string;
@@ -20,6 +21,7 @@ export function CardShell(props: {
   const { title, facts, actions, error } = props;
   return (
     <Card
+      ref={props.ref}
       role="region"
       aria-label={props.label ?? title}
       aria-busy={props.busy === true ? "true" : undefined}
@@ -46,7 +48,12 @@ export function CardShell(props: {
       {props.children}
       {actions === undefined ? null : <ActionRow actions={actions} />}
       {error == null ? null : (
-        <p role="alert" className="m-0 text-xs leading-4 wrap-anywhere text-danger">
+        <p
+          role="alert"
+          tabIndex={-1}
+          data-outcome=""
+          className="m-0 text-xs leading-4 wrap-anywhere text-danger focus:outline-none"
+        >
           {error}
         </p>
       )}
@@ -62,11 +69,14 @@ export function CardLine(props: {
   readonly card: string;
   readonly tone?: ReceiptTone;
   readonly action?: ReactNode;
+  readonly line?: ComponentProps<"p"> & Readonly<Record<`data-${string}`, string>>;
   readonly children: ReactNode;
 }): ReactElement {
   return (
     <div data-coach-card-line={props.card} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <ReceiptRow tone={props.tone ?? "neutral"}>{props.children}</ReceiptRow>
+      <ReceiptRow {...props.line} tone={props.tone ?? "neutral"}>
+        {props.children}
+      </ReceiptRow>
       {props.action}
     </div>
   );

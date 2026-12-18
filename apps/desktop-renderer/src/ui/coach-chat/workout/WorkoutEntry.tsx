@@ -4,11 +4,12 @@ import {
   type TimelinePageItem,
 } from "@enduragent/coach-contract";
 import type { CatalogKey } from "@enduragent/i18n";
-import type { ReactElement } from "react";
+import { useLayoutEffect, useRef, type ReactElement } from "react";
 import { useEnduragentStore } from "../../../state/store";
 import { useCalendarText } from "../../calendar/calendar-text";
 import type { ReceiptTone } from "../../kit-next/timeline";
 import { CardLine } from "../cards/CardShell";
+import { takeOwedFocus } from "./focus";
 import { useWorkoutText } from "./text";
 
 type Decided = Extract<KnownCoachCardResolution, { answer: "workout-sent" | "workout-canceled" }>;
@@ -98,14 +99,34 @@ function OpenCalendar(props: { readonly workout: Decision }): ReactElement {
   );
 }
 
-function Lines(props: { readonly workouts: readonly Decision[] }): ReactElement {
+function Lines(props: {
+  readonly cardId: string;
+  readonly workouts: readonly Decision[];
+}): ReactElement {
+  const { cardId } = props;
+  const first = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => takeOwedFocus(cardId, first.current), [cardId]);
   const shown = props.workouts.find(
     (workout) => workout.sent === true && workout.change !== "delete",
   );
   return (
     <div className="grid gap-1">
       {useLines(props.workouts).map(([tone, line], index) => (
-        <CardLine key={line} card="workout" tone={tone}>
+        <CardLine
+          key={line}
+          card="workout"
+          tone={tone}
+          line={
+            index === 0
+              ? {
+                  ref: first,
+                  tabIndex: -1,
+                  className: "focus:outline-none",
+                  "data-workout-line": cardId,
+                }
+              : undefined
+          }
+        >
           {line}
           {index === 0 && shown !== undefined ? (
             <>
@@ -120,6 +141,8 @@ function Lines(props: { readonly workouts: readonly Decision[] }): ReactElement 
 }
 
 export function WorkoutEntry(props: { readonly item: TimelinePageItem }): ReactElement | null {
+  const { entry } = props.item;
   const result = decided(props.item);
-  return result === null ? null : <Lines workouts={result.workouts} />;
+  if (result === null || entry.kind !== "card-resolved") return null;
+  return <Lines cardId={entry.cardId} workouts={result.workouts} />;
 }

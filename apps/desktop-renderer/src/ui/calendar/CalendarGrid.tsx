@@ -672,23 +672,25 @@ export function CalendarGrid(props: {
         tabIndex={-1}
         data-calendar-grid=""
       >
-        <div
-          className="sticky left-0 z-1 -mr-px border-r border-line bg-surface-2 px-2 py-1.5 text-xs text-ink-2"
-          role="columnheader"
-        >
-          {props.read.plan === null
-            ? say("plan.calendar.column.week")
-            : say("plan.calendar.column.trainingWeek")}
-        </div>
-        {weekdayOrder(props.firstDay).map((weekday) => (
+        <div className="contents" role="row">
           <div
-            key={weekday}
-            className="border-l border-line bg-surface-2 px-2 py-1.5 text-xs text-ink-2"
+            className="sticky left-0 z-1 -mr-px border-r border-line bg-surface-2 px-2 py-1.5 text-xs text-ink-2"
             role="columnheader"
           >
-            {text.weekday(weekday)}
+            {props.read.plan === null
+              ? say("plan.calendar.column.week")
+              : say("plan.calendar.column.trainingWeek")}
           </div>
-        ))}
+          {weekdayOrder(props.firstDay).map((weekday) => (
+            <div
+              key={weekday}
+              className="border-l border-line bg-surface-2 px-2 py-1.5 text-xs text-ink-2"
+              role="columnheader"
+            >
+              {text.weekday(weekday)}
+            </div>
+          ))}
+        </div>
         {props.rows.map((row) => (
           <div key={row.startDateKey} className="contents" role="row">
             <RowLabelCell
