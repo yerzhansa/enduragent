@@ -1,7 +1,8 @@
 import { Card } from "@enduragent/ui";
-import type { ComponentProps, ReactElement, ReactNode, Ref } from "react";
+import { useRef, type ComponentProps, type ReactElement, type ReactNode, type Ref } from "react";
 import { ActionRow, FactsRow, type CardAction, type FactItem } from "../../kit-next/card-rows";
 import { ReceiptRow, type ReceiptTone } from "../../kit-next/timeline";
+import { lineFocusProps, useHandOffOnClose, useHoldOnClose, useOwedFocus } from "../line-focus";
 
 export function CardShell(props: {
   readonly ref?: Ref<HTMLDivElement>;
@@ -80,4 +81,23 @@ export function CardLine(props: {
       {props.action}
     </div>
   );
+}
+
+export function HandOffCard(
+  props: ComponentProps<typeof CardShell> & { readonly lineKey: string },
+): ReactElement {
+  const { lineKey, ...shell } = props;
+  const card = useRef<HTMLDivElement>(null);
+  useHandOffOnClose(lineKey, card);
+  return <CardShell {...shell} ref={card} />;
+}
+
+export function OwedCardLine(
+  props: Omit<ComponentProps<typeof CardLine>, "line"> & { readonly lineKey: string },
+): ReactElement {
+  const { lineKey, ...line } = props;
+  const owner = useRef<HTMLParagraphElement>(null);
+  useOwedFocus(lineKey);
+  useHoldOnClose(owner);
+  return <CardLine {...line} line={{ ...lineFocusProps(lineKey), ref: owner }} />;
 }

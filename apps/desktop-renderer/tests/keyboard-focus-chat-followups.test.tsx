@@ -1,0 +1,316 @@
+import type { ChatPlan, MorningCheckCard, TimelinePageItem } from "@enduragent/coach-contract";
+import { CoachRpcRemoteError } from "@enduragent/coach-client";
+import { act, cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Composer } from "../src/ui/coach-chat/Composer";
+import { resetOwedFocus } from "../src/ui/coach-chat/line-focus";
+import { Entry } from "../src/ui/coach-chat/Messages";
+import { PlanChangeCard } from "../src/ui/coach-chat/plan-change/PlanChangeCard";
+import { FlowCard } from "../src/ui/coach-chat/plan-creation/FlowCard";
+import { resetFocusLanding } from "../src/ui/focus-landing";
+import { chatState, memoryStorage, startChatOnScreen } from "./coach-chat-harness";
+import { renderLocalized } from "./language-harness";
+import { planCreationCard } from "./plan-creation-fixtures";
+
+const TODAY = "1998-03-12";
+const PLAN_ID = "01J00000000000000000000PLN";
+const CHANGE_ID = "01J00000000000000000000CHG";
+
+let chat: ReturnType<typeof startChatOnScreen>;
+let lost: string[];
+
+const watchBody = () => {
+  lost = [];
+  const onFocusOut = () =>
+    queueMicrotask(() => {
+      if (document.activeElement === document.body || document.activeElement === null)
+        lost.push("body");
+    });
+  document.addEventListener("focusout", onFocusOut, true);
+  return () => document.removeEventListener("focusout", onFocusOut, true);
+};
+
+const inLog = (children: ReactNode) => (
+  <div role="log" aria-label="Coach conversation" tabIndex={-1}>
+    {children}
+  </div>
+);
+
+function never<T>(): Promise<T> {
+  return new Promise<T>(() => undefined);
+}
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function expectHeld(button: HTMLElement) {
+  expect(button).toHaveFocus();
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).not.toHaveAttribute("disabled");
+}
+
+beforeEach(() => {
+  resetFocusLanding();
+  resetOwedFocus();
+});
+
+afterEach(() => {
+  cleanup();
+  chat.close();
+});
+
+describe("keyboard focus after a busy Chat action", () => {
+  it("Undo on a decided Plan Change keeps focus on Undo while the preview runs", async () => {
+    chat = startChatOnScreen();
+    chat.coach.answer = () => never();
+    const plan = {
+      calendarConnected: false,
+      changesPaused: null,
+      creation: null,
+      active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
+      pending: [],
+      decided: [
+        {
+          changeId: CHANGE_ID,
+          status: "applied",
+          title: "Limit weekday duration",
+          intent: { kind: "weekday-duration", day: 3, minutes: 30 },
+          resultRevisionNumber: 2,
+          undo: { eligible: true },
+          changedWorkouts: 2,
+          shortDiff: [],
+          eventSource: null,
+        },
+      ],
+    } as unknown as ChatPlan;
+    await act(() => chat.show(chatState({ plan })));
+    renderLocalized(inLog(<PlanChangeCard changeId={CHANGE_ID} />));
+    const user = userEvent.setup();
+    const undo = screen.getByRole("button", { name: "Undo" });
+    undo.focus();
+    await user.keyboard("{Enter}");
+    expectHeld(undo);
+  });
+
+  it("Review on today's choice keeps focus on the pressed button while the preview runs", async () => {
+    chat = startChatOnScreen();
+    chat.coach.answer = () => never();
+    const plan = {
+      calendarConnected: false,
+      changesPaused: null,
+      creation: null,
+      active: {
+        planId: PLAN_ID,
+        version: 3,
+        name: "General fitness",
+        todayChoice: {
+          date: "2031-05-14",
+          dayStartMs: 0,
+          eligible: [{ workoutId: "w1", name: "Controlled effort", minutes: 90, kind: "hard" }],
+          blocked: [],
+          reason: null,
+        },
+      },
+      pending: [],
+      decided: [],
+    } as unknown as ChatPlan;
+    await act(() => chat.show(chatState({ plan })));
+    renderLocalized(inLog(<PlanChangeCard changeId={null} />));
+    const user = userEvent.setup();
+    const review = screen.getByRole("button", { name: "Review Controlled effort" });
+    review.focus();
+    await user.keyboard("{Enter}");
+    expectHeld(review);
+  });
+
+  it("Attach files keeps focus on the button while the file picker is open", async () => {
+    chat = startChatOnScreen(memoryStorage(), () => never());
+    await act(() => chat.show(chatState({})));
+    renderLocalized(<Composer onNewest={() => undefined} />);
+    const user = userEvent.setup();
+    const attach = screen.getByRole("button", { name: "Attach files" });
+    attach.focus();
+    await user.keyboard("{Enter}");
+    expectHeld(attach);
+  });
+
+  it("Ride as planned hands focus to the receipt line that replaces the card", async () => {
+    chat = startChatOnScreen();
+    const answered = deferred<unknown>();
+    chat.coach.answer = () => answered.promise;
+    const morning: MorningCheckCard = {
+      cardType: "morning-check",
+      localDay: TODAY,
+      workout: { planWorkoutId: `${"0".repeat(24)}11`, name: "Long ride", durationS: 6_000 },
+      facts: { hrv: null, sleepS: null, form: null, restingHeartRateBpm: null },
+      body: null,
+      actions: ["ride-as-planned", "make-it-easier"],
+    };
+    const cardId = `card:morning-check:${TODAY}`;
+    const item = {
+      seq: 2,
+      localDay: TODAY,
+      entry: { kind: "card", cardId, recordedAt: `${TODAY}T07:00:00.000Z`, card: morning },
+    } as TimelinePageItem;
+    const resolved = {
+      seq: 3,
+      localDay: TODAY,
+      entry: {
+        kind: "card-resolved",
+        cardId,
+        recordedAt: `${TODAY}T08:00:00.000Z`,
+        resolution: { answer: "ride-as-planned", workout: morning.workout },
+      },
+    } as TimelinePageItem;
+    await act(() => chat.show(chatState({ today: TODAY, items: [item] })));
+    const { rerender } = renderLocalized(inLog(<Entry item={item} />));
+    const user = userEvent.setup();
+    const ride = screen.getByRole("button", { name: "Ride as planned" });
+    ride.focus();
+    await user.keyboard("{Enter}");
+    expectHeld(ride);
+    const stop = watchBody();
+    await act(async () => {
+      answered.resolve({ schemaVersion: 1, status: "answered", item: resolved });
+      await chat.show(chatState({ today: TODAY, items: [item, resolved] }));
+      rerender(inLog(<Entry item={item} />));
+    });
+    stop();
+    expect(
+      screen.getByText("Riding as planned · Long ride, 1 h 40 min").closest("p"),
+    ).toHaveFocus();
+    expect(lost, "focus never sits on <body>").toEqual([]);
+  });
+
+  for (const ending of ["discard", "activate"] as const) {
+    it(`${ending === "discard" ? "Discard creation" : "Activate Plan"} keeps focus on the pressed button, then hands it to the line that ends Plan creation`, async () => {
+      chat = startChatOnScreen();
+      const saved = deferred<unknown>();
+      chat.coach.answer = (method) => {
+        if (method === `plan_creation.${ending}`) return saved.promise;
+        throw new Error(`no answer for ${method}`);
+      };
+      const creation = planCreationCard("draft");
+      const plan = (value: typeof creation | null): ChatPlan => ({
+        calendarConnected: true,
+        changesPaused: null,
+        creation: value,
+        active: null,
+        pending: [],
+        decided: [],
+      });
+      await act(() => chat.show(chatState({ plan: plan(creation) })));
+      renderLocalized(inLog(<FlowCard />));
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByRole("button", { name: ending === "discard" ? "Discard" : "Activate Plan" }),
+      );
+      const dialog = await screen.findByRole("dialog");
+      const pressed = within(dialog).getByRole("button", {
+        name: ending === "discard" ? "Discard creation" : "Activate Plan",
+      });
+      pressed.focus();
+      await user.keyboard("{Enter}");
+      expectHeld(pressed);
+      const stop = watchBody();
+      await act(async () => {
+        saved.resolve(
+          ending === "discard"
+            ? { status: "discarded" }
+            : { status: "activated", planId: PLAN_ID, version: 1 },
+        );
+        await Promise.resolve();
+      });
+      await act(() => chat.show(chatState({ plan: plan(null) })));
+      stop();
+      const line = await screen.findByText(
+        ending === "discard" ? "Plan creation discarded" : "Plan activated locally.",
+      );
+      expect(line.closest("p")).toHaveFocus();
+      expect(lost, "focus never sits on <body>").toEqual([]);
+    });
+  }
+});
+
+describe("keyboard focus after Plan creation's confirm fails", () => {
+  const failures = [
+    {
+      name: "Activate Plan refused because the Plan changed",
+      method: "plan_creation.activate",
+      opens: "Activate Plan",
+      pressed: "Activate Plan",
+      answer: () => {
+        throw new CoachRpcRemoteError(-32000, "refused", { code: "version-conflict" });
+      },
+    },
+    {
+      name: "Activate Plan with no clear answer",
+      method: "plan_creation.activate",
+      opens: "Activate Plan",
+      pressed: "Activate Plan",
+      answer: () => {
+        throw new Error("lost");
+      },
+    },
+    {
+      name: "Activate Plan rejected",
+      method: "plan_creation.activate",
+      opens: "Activate Plan",
+      pressed: "Activate Plan",
+      answer: () => ({ status: "rejected", reason: "stale-version" }),
+    },
+    {
+      name: "Discard creation refused",
+      method: "plan_creation.discard",
+      opens: "Discard",
+      pressed: "Discard creation",
+      answer: () => ({ status: "rejected", reason: "stale-version" }),
+    },
+  ] as const;
+
+  for (const failure of failures) {
+    it(`${failure.name}: focus goes back to the card's ${failure.opens} button and the alert says why`, async () => {
+      chat = startChatOnScreen();
+      chat.coach.answer = (method) => {
+        if (method === failure.method) return failure.answer();
+        throw new Error(`no answer for ${method}`);
+      };
+      const creation = planCreationCard("draft");
+      await act(() =>
+        chat.show(
+          chatState({
+            plan: {
+              calendarConnected: true,
+              changesPaused: null,
+              creation,
+              active: null,
+              pending: [],
+              decided: [],
+            },
+          }),
+        ),
+      );
+      renderLocalized(inLog(<FlowCard />));
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: failure.opens }));
+      const dialog = await screen.findByRole("dialog");
+      const pressed = within(dialog).getByRole("button", { name: failure.pressed });
+      pressed.focus();
+      const stop = watchBody();
+      await user.keyboard("{Enter}");
+      await screen.findByRole("alert");
+      stop();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      const opener = screen.getByRole("button", { name: failure.opens });
+      expect(opener).toHaveFocus();
+      expect(lost, "focus never sits on <body>").toEqual([]);
+    });
+  }
+});

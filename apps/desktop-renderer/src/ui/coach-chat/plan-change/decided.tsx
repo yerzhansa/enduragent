@@ -20,6 +20,7 @@ import {
   written,
   type SentLine,
 } from "./text";
+import { KeepFocusButton } from "../../kit-next/keep-focus";
 
 const UNDER_LINE = "m-0 basis-full pl-3.75 text-xs";
 
@@ -109,7 +110,7 @@ export function DecidedChange(props: {
   const canUndo = change.status === "applied" && change.undo?.eligible === true;
   const paused = plan.changesPaused !== null;
   const undo = canUndo ? (
-    <Button
+    <KeepFocusButton
       variant="ghost"
       size="xs"
       disabled={commands.busy || paused || plan.pending.length > 0}
@@ -117,7 +118,7 @@ export function DecidedChange(props: {
       onClick={() => void commands.preview({ kind: "inverse", changeId: change.changeId })}
     >
       {say("coachChat.planChange.undo")}
-    </Button>
+    </KeepFocusButton>
   ) : null;
   const failed =
     commands.outcome === "failed" ? (

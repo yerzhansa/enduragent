@@ -1,13 +1,13 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { WorkoutArchiveFormat } from "@enduragent/coach-contract";
 import { useId, useState, type ReactElement } from "react";
-import { Button } from "@enduragent/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
 import {
   trainingExportStatusCopy,
   type TrainingExportTarget,
 } from "../../training-export/controller";
+import { KeepFocusButton } from "../kit-next/keep-focus";
 
 const styles = {
   support: "mt-2 [overflow-wrap:anywhere] text-sm leading-[1.45] text-ink-2",
@@ -79,7 +79,7 @@ export function WorkoutArchiveExportControl(props: {
             ))}
           </SelectContent>
         </Select>
-        <Button
+        <KeepFocusButton
           type="button"
           variant="outline"
           disabled={actions === null || busy}
@@ -89,7 +89,7 @@ export function WorkoutArchiveExportControl(props: {
           }}
         >
           {say("training.export.saveWorkouts")}
-        </Button>
+        </KeepFocusButton>
       </div>
       <Status target="workout-archive" />
     </div>

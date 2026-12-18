@@ -9,9 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@enduragent/ui";
-import { useRef, type ReactElement, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from "react";
 import { useEnduragentStore } from "../../../state/store";
-import { usePlanCreation, useScreen } from "./parts";
+import { holdFocus, moveFocus } from "../../focus-landing";
+import { handOffFocus } from "../line-focus";
+import { ENDED_LINE, usePlanCreation, useScreen } from "./parts";
+import { KeepFocusButton } from "../../kit-next/keep-focus";
 
 function Confirm(props: {
   readonly kind: "discard" | "activate";
@@ -27,6 +30,20 @@ function Confirm(props: {
   const saving = useScreen((screen) => screen.saving);
   const error = useScreen((screen) => (screen.confirm === props.kind ? screen.error : null));
   const cancel = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const ended = useScreen((screen) => screen.ended !== null);
+  useLayoutEffect(() => {
+    const node = content.current;
+    if (open || node === null || !node.contains(document.activeElement)) return;
+    const log = document.querySelector<HTMLElement>('[role="log"]');
+    if (ended) {
+      handOffFocus(ENDED_LINE, node, log);
+      return;
+    }
+    const opener = document.querySelector<HTMLElement>(`[data-opens-confirm="${props.kind}"]`);
+    if (opener === null || opener.matches(":disabled")) holdFocus(node, log);
+    else moveFocus(opener, { leaving: node });
+  }, [open, ended, props.kind]);
   return (
     <Dialog
       open={open}
@@ -35,6 +52,7 @@ function Confirm(props: {
       }}
     >
       <DialogContent
+        ref={content}
         className="w-[min(420px,calc(100vw-32px))] max-w-none gap-0 border-line p-4 shadow-elev-4 sm:max-w-none"
         showCloseButton={false}
         initialFocus={cancel}
@@ -85,9 +103,14 @@ export function DiscardDialog(): ReactElement {
       detail={say("coachChat.planCreation.discardDetail")}
       cancel={say("coachChat.planCreation.keepCreating")}
       confirm={
-        <Button variant="destructive-solid" size="default" disabled={saving} onClick={flow.discard}>
+        <KeepFocusButton
+          variant="destructive-solid"
+          size="default"
+          disabled={saving}
+          onClick={flow.discard}
+        >
           {say("coachChat.planCreation.discardCreation")}
-        </Button>
+        </KeepFocusButton>
       }
     />
   );
@@ -123,13 +146,13 @@ export function ActivateDialog(): ReactElement {
       }
       cancel={say("coachChat.planCreation.cancel")}
       confirm={
-        <Button variant="default" size="default" disabled={saving} onClick={flow.activate}>
+        <KeepFocusButton variant="default" size="default" disabled={saving} onClick={flow.activate}>
           {say(
             running === null
               ? "coachChat.planCreation.activate"
               : "coachChat.planCreation.activateNew",
           )}
-        </Button>
+        </KeepFocusButton>
       }
     />
   );

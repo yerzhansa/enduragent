@@ -1,4 +1,5 @@
-import { useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { KeepFocusPlainButton } from "./keep-focus";
 
 function withClassName(base: string, className: string | undefined): string {
   return className === undefined ? base : `${base} ${className}`;
@@ -61,24 +62,17 @@ const actionEmphasis = {
 } satisfies Record<NonNullable<CardAction["emphasis"]>, string>;
 
 function FocusKeepingButton({ action }: { readonly action: CardAction }): ReactElement {
-  const [focused, setFocused] = useState(false);
-  const off = action.disabled === true;
-  const held = off && focused;
   return (
-    <button
-      type="button"
-      disabled={off && !held}
-      aria-disabled={held ? true : undefined}
+    <KeepFocusPlainButton
+      disabled={action.disabled === true}
       aria-expanded={action.expanded}
       aria-describedby={action.describedBy}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onClick={off ? undefined : action.onClick}
+      onClick={action.onClick}
       data-emphasis={action.emphasis ?? "secondary"}
       className={`inline-flex h-ctl shrink-0 items-center justify-center rounded-ctl border px-ctl-px text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-64 aria-disabled:pointer-events-none aria-disabled:opacity-64 motion-reduce:transition-none ${actionEmphasis[action.emphasis ?? "secondary"]}`}
     >
       {action.label}
-    </button>
+    </KeepFocusPlainButton>
   );
 }
 

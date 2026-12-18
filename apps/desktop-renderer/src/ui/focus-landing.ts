@@ -74,8 +74,8 @@ export function mayTakeFocus(from: FocusFrom = {}): boolean {
 }
 
 export function landFocus(target: HTMLElement, options?: FocusOptions): void {
-  landing = target;
   target.focus(options);
+  if (document.activeElement === target) landing = target;
 }
 
 export function moveFocus(
@@ -88,10 +88,17 @@ export function moveFocus(
 
 const HOLD = "data-focus-hold";
 
-export function holdFocus(leaving: HTMLElement): void {
-  const log = leaving.closest<HTMLElement>('[role="log"]');
-  if (log === null) return;
+export function holdFocus(
+  leaving: HTMLElement,
+  log = leaving.closest<HTMLElement>('[role="log"]'),
+): void {
+  if (log === null || !mayTakeFocus({ leaving })) return;
   log.setAttribute(HOLD, "");
   log.addEventListener("blur", () => log.removeAttribute(HOLD), { once: true });
-  moveFocus(log, { leaving }, { preventScroll: true });
+  landFocus(log, { preventScroll: true });
+}
+
+export function resetFocusLanding(): void {
+  landing = null;
+  pressed = null;
 }

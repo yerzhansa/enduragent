@@ -17,6 +17,8 @@ import type {
   PlanCreationScreen,
 } from "../../../coach-chat/plan-creation";
 
+export const ENDED_LINE = "plan-creation:ended";
+
 export const PlanCreationContext = createContext<PlanCreation | null>(null);
 
 export function usePlanCreation(): PlanCreation {
@@ -165,6 +167,7 @@ function DiscardButton(): ReactElement {
       variant="outline"
       className="border-line-2 bg-surface"
       aria-haspopup="dialog"
+      data-opens-confirm="discard"
       disabled={disabled}
       onClick={flow.openDiscard}
     >

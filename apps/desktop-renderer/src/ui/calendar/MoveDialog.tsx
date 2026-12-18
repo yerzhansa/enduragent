@@ -7,6 +7,8 @@ import type { MovePreview } from "../../calendar/move";
 import type { MoveDialogState } from "../../calendar/move-controller";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { moveFocus } from "../focus-landing";
+import { useFocusAfterClose } from "./close-focus";
+import { KeepFocusButton } from "../kit-next/keep-focus";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -153,6 +155,7 @@ export function MoveDialog(props: {
   const frame = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { state, preview, earlier, later } = props;
+  useFocusAfterClose(frame, `[data-workout-id="${CSS.escape(preview.workout.id)}"]`);
   const busyOnArrival = useRef(state.kind === "moving");
   useEffect(() => {
     moveFocus(
@@ -293,12 +296,12 @@ export function MoveDialog(props: {
         </p>
       ) : null}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" disabled={busy} onClick={props.onCancel}>
+        <KeepFocusButton type="button" variant="outline" disabled={busy} onClick={props.onCancel}>
           {say("plan.calendar.move.cancel")}
-        </Button>
-        <Button type="button" disabled={busy} onClick={props.onMove}>
+        </KeepFocusButton>
+        <KeepFocusButton type="button" disabled={busy} onClick={props.onMove}>
           {say("plan.calendar.move.confirm")}
-        </Button>
+        </KeepFocusButton>
       </div>
     </div>
   );

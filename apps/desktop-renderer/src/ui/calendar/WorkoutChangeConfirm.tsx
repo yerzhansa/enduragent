@@ -1,6 +1,6 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button } from "@enduragent/ui";
 import { useId, type ReactElement } from "react";
+import { KeepFocusButton } from "../kit-next/keep-focus";
 
 export interface WorkoutChangeFact {
   readonly id: string;
@@ -64,7 +64,7 @@ export function WorkoutChangeConfirm(props: {
         <p className="m-0 text-xs text-ink-2">{props.intervalsLine}</p>
       )}
       <div className="mt-1 flex justify-end gap-2">
-        <Button
+        <KeepFocusButton
           type="button"
           variant="outline"
           disabled={props.busy}
@@ -72,15 +72,15 @@ export function WorkoutChangeConfirm(props: {
           data-parity="confirm-not-now"
         >
           {say("plan.calendar.lifeHappened.confirm.notNow")}
-        </Button>
-        <Button
+        </KeepFocusButton>
+        <KeepFocusButton
           type="button"
           disabled={props.busy}
           onClick={props.onApprove}
           data-parity="confirm-approve"
         >
           {say("plan.calendar.lifeHappened.confirm.approve")}
-        </Button>
+        </KeepFocusButton>
       </div>
     </section>
   );

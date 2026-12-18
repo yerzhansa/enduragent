@@ -17,6 +17,8 @@ import type { PlanCalendarRead } from "../../calendar/grid";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { DETAILS_SHEET_FRAME } from "./sheet-frame";
 import { moveFocus } from "../focus-landing";
+import { useFocusAfterClose } from "./close-focus";
+import { KeepFocusButton } from "../kit-next/keep-focus";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -207,12 +209,17 @@ function EndConfirmView(props: {
         </p>
       ) : null}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" disabled={busy} onClick={props.onCancel}>
+        <KeepFocusButton type="button" variant="outline" disabled={busy} onClick={props.onCancel}>
           {say("plan.calendar.details.cancel")}
-        </Button>
-        <Button type="button" variant="destructive" disabled={busy} onClick={props.onConfirm}>
+        </KeepFocusButton>
+        <KeepFocusButton
+          type="button"
+          variant="destructive"
+          disabled={busy}
+          onClick={props.onConfirm}
+        >
           {say("plan.calendar.details.endAction")}
-        </Button>
+        </KeepFocusButton>
       </div>
     </section>
   );
@@ -231,6 +238,8 @@ export function PlanDetailsSheet(props: {
   const { say } = usePhrasebook();
   const text = useCalendarText();
   const heading = useRef<HTMLHeadingElement>(null);
+  const sheet = useRef<HTMLElement>(null);
+  useFocusAfterClose(sheet, detailsEnding(props.state) ? null : "[data-plan-details-open]");
   const busyOnArrival = useRef(detailsEnding(props.state));
   useEffect(() => {
     const opener = document.querySelector("[data-plan-details-open]");
@@ -263,6 +272,7 @@ export function PlanDetailsSheet(props: {
         className={DETAILS_SHEET_FRAME}
         aria-label={say("plan.calendar.details.title")}
         data-plan-details=""
+        ref={sheet}
       >
         {header}
         <p className="m-0 text-sm text-ink-2" role={state.kind === "loading" ? "status" : "alert"}>
@@ -300,6 +310,7 @@ export function PlanDetailsSheet(props: {
       className={DETAILS_SHEET_FRAME}
       aria-label={say("plan.calendar.details.title")}
       data-plan-details=""
+      ref={sheet}
     >
       {header}
       <dl className="m-0 grid grid-cols-[120px_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">

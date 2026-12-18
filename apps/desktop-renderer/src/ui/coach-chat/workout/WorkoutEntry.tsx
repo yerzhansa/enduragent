@@ -9,7 +9,7 @@ import { useEnduragentStore } from "../../../state/store";
 import { useCalendarText } from "../../calendar/calendar-text";
 import type { ReceiptTone } from "../../kit-next/timeline";
 import { CardLine } from "../cards/CardShell";
-import { takeOwedFocus } from "./focus";
+import { takeOwedFocus } from "../line-focus";
 import { useWorkoutText } from "./text";
 
 type Decided = Extract<KnownCoachCardResolution, { answer: "workout-sent" | "workout-canceled" }>;
@@ -123,6 +123,7 @@ function Lines(props: {
                   tabIndex: -1,
                   className: "focus:outline-none",
                   "data-workout-line": cardId,
+                  "data-focus-line": cardId,
                 }
               : undefined
           }

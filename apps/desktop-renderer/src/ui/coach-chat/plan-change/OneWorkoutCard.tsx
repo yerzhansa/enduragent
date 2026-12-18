@@ -7,7 +7,8 @@ import { CardLine, CardShell } from "../cards/CardShell";
 import { useCardText } from "../cards/text";
 import { PausedNote } from "./ChangeNote";
 import type { Outcome, PlanChangeCommands } from "./commands";
-import { focusTextBox, useArrivalFocus, useHoldOnClose } from "./focus";
+import { useHoldOnClose } from "../line-focus";
+import { focusTextBox, useArrivalFocus } from "./focus";
 import { oneWorkoutChange, REFUSED_LINES, type OneWorkoutChange } from "./text";
 
 function useGoesToIntervals(plan: ChatPlan, date: string): boolean {

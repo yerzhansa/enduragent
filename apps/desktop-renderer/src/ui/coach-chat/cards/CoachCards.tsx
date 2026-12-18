@@ -11,7 +11,7 @@ import { localDayOfTime } from "../../../calendar/dates";
 import { syncProblemNeedsSignIn } from "../../../state/sync-slice";
 import { useEnduragentStore } from "../../../state/store";
 import type { FactItem } from "../../kit-next/card-rows";
-import { CardLine, CardShell, CardText } from "./CardShell";
+import { CardLine, CardShell, CardText, HandOffCard, OwedCardLine } from "./CardShell";
 import { WorkoutEntry } from "../workout/WorkoutEntry";
 import { MissedWorkout, WeekReview } from "./PlanCards";
 import {
@@ -162,17 +162,18 @@ function MorningCheck(props: { readonly view: CardView; readonly card: MorningCh
   const dayPassed = useDayPassed(card.localDay);
   const { busy, failed, answer } = useCardAnswer(view.cardId);
   const { workout } = card;
+  const lineKey = view.cardId;
   if (view.resolution?.answer === "ride-as-planned") {
     const done = view.resolution.workout;
     return (
-      <CardLine card={card.cardType}>
+      <OwedCardLine card={card.cardType} lineKey={lineKey}>
         {done.durationS === null
           ? text.say("coachChat.card.morningCheck.receiptNoDuration", { workout: done.name })
           : text.say("coachChat.card.morningCheck.receipt", {
               workout: done.name,
               duration: text.duration(done.durationS),
             })}
-      </CardLine>
+      </OwedCardLine>
     );
   }
   if (dayPassed) {
@@ -186,7 +187,8 @@ function MorningCheck(props: { readonly view: CardView; readonly card: MorningCh
   }
   const duration = workout.durationS === null ? null : text.duration(workout.durationS);
   return (
-    <CardShell
+    <HandOffCard
+      lineKey={lineKey}
       card={card.cardType}
       eyebrow={text.say("coachChat.card.morningCheck.eyebrow", {
         time: text.clock(view.occurredAtMs),
@@ -215,7 +217,7 @@ function MorningCheck(props: { readonly view: CardView; readonly card: MorningCh
       error={failed ? text.say("coachChat.card.answerFailed") : null}
     >
       <CardText>{card.body ?? text.say("coachChat.card.morningCheck.fallback")}</CardText>
-    </CardShell>
+    </HandOffCard>
   );
 }
 
