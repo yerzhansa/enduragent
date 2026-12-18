@@ -29,17 +29,17 @@
   },
   "dependencies": {
     "@enduragent/kernel": "workspace:*",
-    "clawpdf": "0.3.2",
+    "clawpdf": "0.3.4",
     "csv-parse": "7.0.3",
     "file-type": "22.3.0",
     "fit-file-parser": "3.0.2",
-    "mammoth": "1.13.0",
+    "mammoth": "1.13.1",
     "yauzl": "3.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
-    "docx": "9.16.0",
+    "docx": "9.16.2",
     "jszip": "3.10.2",
     "pdf-lib": "1.17.1",
     "tsup": "^8.4.0",
