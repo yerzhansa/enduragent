@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BuyCreditsPlacementSchema } from "./free-coach.js";
 import { LifeHappenedOptionSchema } from "./life-happened.js";
 import { LlmProviderSchema } from "./llm-provider.js";
 import { TurnFailureKindSchema } from "./turn-event.js";
@@ -107,6 +108,11 @@ export const UsageEventPropertySchemas = {
   telegram_paired: NoProperties,
   telegram_disconnected: NoProperties,
   telegram_command_used: z.strictObject({ command: TelegramCommandSchema }),
+  free_credits_low: NoProperties,
+  free_credits_exhausted: NoProperties,
+  free_grants_paused_shown: NoProperties,
+  enduragent_account_erased: NoProperties,
+  buy_credits_clicked: z.strictObject({ placement: BuyCreditsPlacementSchema }),
 } as const;
 
 export type UsageEventName = keyof typeof UsageEventPropertySchemas;
@@ -133,6 +139,11 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   telegram_paired: ["desktop", "telegram-desktop", "telegram-self-hosted"],
   telegram_disconnected: ["desktop"],
   telegram_command_used: ["telegram-desktop", "telegram-self-hosted"],
+  free_credits_low: ["desktop"],
+  free_credits_exhausted: ["desktop"],
+  free_grants_paused_shown: ["desktop"],
+  enduragent_account_erased: ["desktop"],
+  buy_credits_clicked: ["desktop"],
 });
 
 export type UsageEventProperties<Name extends UsageEventName> = z.infer<
@@ -167,6 +178,9 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "workout_review_failed",
       "free_model_offered",
       "free_model_used",
+      "buy_credits_clicked",
+      "free_grants_paused_shown",
+      "enduragent_account_erased",
     ],
   },
   calendar: {
@@ -190,6 +204,9 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "telegram_bot_connected",
       "telegram_paired",
       "telegram_disconnected",
+      "buy_credits_clicked",
+      "free_grants_paused_shown",
+      "enduragent_account_erased",
     ],
   },
 });
@@ -198,6 +215,8 @@ export const USAGE_EVENT_APP_EVENTS: readonly UsageEventName[] = Object.freeze([
   "app_opened",
   "provider_connected",
   "intervals_connected",
+  "free_credits_low",
+  "free_credits_exhausted",
 ]);
 
 export interface UsageEventIdentity {

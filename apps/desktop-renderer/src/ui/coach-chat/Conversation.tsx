@@ -251,6 +251,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
       content: content.current,
       following: setFollowing,
       jump: setJump,
+      choosingAi: () => content.current?.querySelector("[data-setup-panel]") != null,
       nearTop: () => {
         const { coachChat, coachChatActions } = useEnduragentStore.getState();
         if (coachChat.older === "idle" && coachChat.state?.reachedStart === false) {

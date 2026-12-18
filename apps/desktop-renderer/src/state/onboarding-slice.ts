@@ -1,8 +1,11 @@
+import { FREE_COACH_PROVIDER } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import { setupFacts } from "../coach-chat/notice";
 import { languageDone } from "../language";
 import {
   coachSetupView,
+  freeCoachKeyed,
+  freeCoachSetupFacts,
   type CoachAiConnection,
   type CoachSignInProvider,
   type CoachSetupInputs,
@@ -145,7 +148,13 @@ function trainingSource(surface: OnboardingSurfaceState): TrainingSource | null 
 
 type CoachSetupState = Pick<
   EnduragentState,
-  "onboarding" | "settings" | "coachSetupConnectedAt" | "ridesChipDismissed" | "usage" | "coachChat"
+  | "onboarding"
+  | "settings"
+  | "coachSetupConnectedAt"
+  | "ridesChipDismissed"
+  | "usage"
+  | "coachChat"
+  | "freeCoachFlows"
 >;
 
 function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
@@ -163,6 +172,10 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     signIn: coachSignIn(surface)?.provider ?? null,
     openRouter: surface.openRouter.freeRoute,
     ...setupFacts(state.coachChat),
+    ...freeCoachSetupFacts(
+      state.coachChat.state?.freeCoach,
+      state.freeCoachFlows.running === "sign-in",
+    ),
   };
 }
 
@@ -231,13 +244,21 @@ export function nextConnectedAt(
   next: OnboardingSurfaceState,
   current: CoachSetupConnectedAt,
   nowMs: number,
+  freeCoachKeyed = false,
 ): CoachSetupConnectedAt {
   const stamp = (was: boolean, is: boolean, at: number | null): number | null => {
     if (!is) return null;
     if (was || !previous.hasSuccessfulLoad) return at;
     return at ?? nowMs;
   };
-  const ai = stamp(previous.readiness.provider, next.readiness.provider, current.ai);
+  const leftFreeCoach =
+    previous.configuration?.active?.provider === FREE_COACH_PROVIDER &&
+    next.configuration?.active?.provider !== FREE_COACH_PROVIDER;
+  const ai = stamp(
+    (previous.readiness.provider || freeCoachKeyed) && !leftFreeCoach,
+    next.readiness.provider || freeCoachKeyed,
+    leftFreeCoach ? null : current.ai,
+  );
   const training = stamp(
     previous.readiness.trainingData,
     next.readiness.trainingData,
@@ -297,6 +318,7 @@ export const createOnboardingSlice: StateCreator<EnduragentState, [], [], Onboar
         next,
         state.coachSetupConnectedAt,
         Date.now(),
+        freeCoachKeyed(state.coachChat.state?.freeCoach),
       ),
       ...(trainingRemoved ? { ridesChipDismissed: false } : {}),
     });

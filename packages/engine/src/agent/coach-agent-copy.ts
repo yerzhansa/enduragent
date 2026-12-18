@@ -1,5 +1,6 @@
 import { isKeylessProvider, type AgentErrorKind } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
+import type { FreeCoachCreditAnswer, FreeCoachModelAnswer } from "../free-coach-port.js";
 import type { EngineLlmProvider, FailureReason } from "../host-ports.js";
 
 export const TAINTED_BY_WRITES_MESSAGE = msg("coach.fallback.writesSaved");
@@ -56,9 +57,51 @@ const PROVIDER_NAMES = {
   kimi: "Kimi",
   zai: "Z.AI",
   openrouter: "OpenRouter",
+  "enduragent-free": "Free Coach",
 } as const satisfies Record<EngineLlmProvider, string>;
 
 const UNKNOWN_FAILURE = { kind: "unknown", message: msg("coach.error.unknown") } as const;
+
+const FREE_COACH_UNAVAILABLE = {
+  kind: "free-coach-unavailable",
+  message: UNKNOWN_FAILURE.message,
+} as const;
+
+const PRODUCT = { product: "Enduragent" } as const;
+
+export interface FreeCoachAnswers {
+  readonly credits?: FreeCoachCreditAnswer;
+  readonly model?: FreeCoachModelAnswer;
+}
+
+export function presentFreeCoachFailure(
+  failure: TurnFailure,
+  answers: FreeCoachAnswers = {},
+): TurnFailurePresentation | undefined {
+  switch (failure) {
+    case "auth":
+      return {
+        kind: "free-coach-other-device",
+        message: msg("coach.error.freeCoachOtherDevice", PRODUCT),
+      };
+    case "payment_required":
+      if (answers.credits === "used-up") {
+        return {
+          kind: "free-coach-credits",
+          message: msg("coach.error.freeCoachCredits", PRODUCT),
+        };
+      }
+      return answers.credits === "not-enough"
+        ? { kind: "free-coach-credits", message: msg("coach.error.freeCoachNotEnough", PRODUCT) }
+        : FREE_COACH_UNAVAILABLE;
+    case "model_unavailable":
+      return answers.model === "changed"
+        ? { kind: "model-unavailable", message: UNKNOWN_FAILURE.message }
+        : FREE_COACH_UNAVAILABLE;
+    default:
+      return undefined;
+  }
+}
 
 function signedOut(provider: string): TurnFailurePresentation {
   return { kind: "subscription-signed-out", message: msg("coach.error.reauthSetup", { provider }) };
@@ -74,6 +117,9 @@ export function presentTurnFailure(
   route: TurnFailureRoute,
 ): TurnFailurePresentation {
   const provider = PROVIDER_NAMES[route.provider];
+  const freeCoach =
+    route.provider === "enduragent-free" ? presentFreeCoachFailure(failure) : undefined;
+  if (freeCoach !== undefined) return freeCoach;
   switch (failure) {
     case "rate_limit":
       return {

@@ -214,6 +214,22 @@ const CHANGES: Record<ChatChange["kind"], ChatChange> = {
   "waiting-cards": { kind: "waiting-cards", waitingCards: STATE.waitingCards },
   day: { kind: "day", today: "1998-03-04" },
   unread: { kind: "unread", unread: ["plan", "composer"] },
+  "free-coach": {
+    kind: "free-coach",
+    freeCoach: {
+      state: "low",
+      selected: true,
+      credits: 4,
+      stale: false,
+      keyStored: true,
+      usedBefore: true,
+      catalog: null,
+      signIn: null,
+      erase: null,
+      modelUpdate: null,
+      lastFailure: null,
+    },
+  },
 };
 
 const ACTIONS: Record<ChatAction["kind"], ChatAction> = {
@@ -226,6 +242,7 @@ const ACTIONS: Record<ChatAction["kind"], ChatAction> = {
   },
   remove: { kind: "remove", submissionId: "submission-1" },
   "recheck-ai": { kind: "recheck-ai" },
+  "free-coach": { kind: "free-coach", event: { kind: "focus" } },
   stop: { kind: "stop", turnId: "turn-1" },
   retry: { kind: "retry", turnId: "turn-1" },
   discard: { kind: "discard", turnId: "turn-1" },

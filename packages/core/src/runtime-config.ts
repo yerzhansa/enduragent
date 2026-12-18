@@ -25,6 +25,7 @@ export const LLM_PROVIDERS = [
   "kimi",
   "zai",
   "openrouter",
+  "enduragent-free",
 ] as const;
 
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
@@ -96,6 +97,7 @@ export const DEFAULT_MODELS = {
   kimi: "kimi-k3.1-pro",
   zai: "glm-5.3",
   openrouter: "deepseek/deepseek-v4.1-flash-1017",
+  "enduragent-free": "deepseek/deepseek-v4.1-flash-1017",
 } as const satisfies Record<LlmProvider, string>;
 
 export const PROVIDER_BASE_URLS = {
@@ -105,6 +107,7 @@ export const PROVIDER_BASE_URLS = {
   kimi: "https://api.moonshot.ai/v1",
   zai: "https://api.z.ai/api/openai/v1",
   openrouter: "https://openrouter.ai/api/v1",
+  "enduragent-free": "https://openrouter.ai/api/v1",
 } as const satisfies Partial<Record<LlmProvider, string>>;
 
 export interface LlmModelOption {

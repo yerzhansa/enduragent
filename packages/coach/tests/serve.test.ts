@@ -17,6 +17,7 @@ import type {
   WriterProtocolListener,
 } from "@enduragent/kernel-node/lock";
 import { runCoachServe, type CoachServeDependencies } from "../src/serve.js";
+import type { DesktopChatHost } from "../src/desktop-chat/ports.js";
 import type { DesktopChat } from "../src/desktop-chat/wire.js";
 import { createInvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import type { CoachRpcServerInput } from "../src/daemon/rpc-server.js";
@@ -478,6 +479,34 @@ describe("runCoachServe", () => {
     expect(plain.rpcInput()?.engine).toBe(engine);
     plainController.abort();
     await expect(plainResult).resolves.toBe(EXIT_SUCCESS);
+  });
+
+  it("gives desktop Chat the runtime configure, and the usage recorder only when app-supervised", async () => {
+    for (const supervised of [true, false]) {
+      const usage = { record: vi.fn(), close: vi.fn() };
+      const controller = new AbortController();
+      const test = harness();
+      const hosts: DesktopChatHost[] = [];
+      const desktopChat = (host: DesktopChatHost) => {
+        hosts.push(host);
+        return { changed: vi.fn() } as unknown as DesktopChat;
+      };
+      const configure = vi.spyOn(test.lifecycle.operations, "configureRuntime");
+      const lifecycle = { ...test.lifecycle, desktopChat };
+      const owner = supervised ? { owner: "app-supervised" as const } : {};
+      const result = runCoachServe(
+        { ...test.input, lifecycle, ...owner, signal: controller.signal },
+        { ...test.dependencies, createDesktopUsage: vi.fn(() => usage) } as CoachServeDependencies,
+      );
+      await vi.waitFor(() => expect(test.rpcInput()).toBeDefined());
+      const [host] = hosts;
+      const request = { session: { idleMinutes: 30 } };
+      await host?.configureRuntime?.(request);
+      expect(configure).toHaveBeenCalledWith(request);
+      expect(host?.usage).toBe(supervised ? usage : undefined);
+      controller.abort();
+      await expect(result).resolves.toBe(EXIT_SUCCESS);
+    }
   });
 
   it("wires the invocation-drain callbacks to stop, drain, and resume Telegram", async () => {

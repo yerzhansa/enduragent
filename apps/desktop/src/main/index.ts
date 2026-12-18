@@ -11,7 +11,6 @@ import {
 import { realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { connectCoachClient } from "@enduragent/coach-client";
 import { checkIntervalsStoreOwnerAtPath } from "@enduragent/coach/account-identity";
 import {
   prepareDesktopAthleteHome,
@@ -76,12 +75,12 @@ import {
 import { intervalsRevokePort, intervalsSignInPorts } from "./intervals-sign-in-ports.js";
 import { openDesktopModelCatalog } from "./desktop-model-catalog.js";
 import { openRouterFreeRouteWiring } from "./openrouter-free-route.js";
+import { freeCoachWiring } from "./free-coach/wiring.js";
 import { openRouterAuthDependencies } from "./openrouter-sign-in-ports.js";
 import { disableChromiumMediaSessionIntegration } from "./chromium-features.js";
 import {
   applyExplicitCredentialToRuntime,
   createActiveIntervalsCredentialPreflight,
-  createConnectionRuntimeAuthority,
   createCredentialRuntimeApplication,
   intervalsAthleteIdForOwnership,
   readSelectedLlmProvider,
@@ -654,10 +653,12 @@ async function runDesktop(): Promise<void> {
       readonly chatAttachments: DesktopChatAttachmentClient;
     };
     let activeRuntimeBinding: RuntimeBinding | undefined;
+    const userData = app.getPath("userData");
     const openRouterFreeRoute = openRouterFreeRouteWiring(
-      app.getPath("userData"),
+      userData,
       () => activeRuntimeBinding?.credentials,
     );
+    const freeCoach = freeCoachWiring(intervalsPortGate, () => activeRuntimeBinding, userData);
     const preparedRuntimeBindings = new Map<
       number,
       {
@@ -782,7 +783,7 @@ async function runDesktop(): Promise<void> {
     ): RuntimeBinding => {
       requireDesktopDaemonHome(selectedAthleteHome, connection.athleteHome);
       const boundConnection = { ...connection, athleteHome: selectedAthleteHome };
-      const authority = createConnectionRuntimeAuthority(boundConnection, connectCoachClient);
+      const authority = freeCoach.runtimeAuthority(boundConnection);
       return {
         authority,
         timeline: createConnectionTimelineClient(boundConnection),
@@ -1068,6 +1069,7 @@ async function runDesktop(): Promise<void> {
         credentialRuntimeState,
         onRuntimeStateChange: markCredentialRuntimeChange,
         vault,
+        afterReset: () => freeCoach.keyLost(),
       });
     const claudeCli = createClaudeCliStatus({
       settings: () => readClaudeCliSettings({ configPath: join(configDir, "config.yaml") }),
@@ -1098,7 +1100,8 @@ async function runDesktop(): Promise<void> {
     await refreshDesktopLanguage();
     await seedAcceptanceCredentials(acceptanceCredentialBackend, vault);
     traceDesktopStartupStage("reapply-credentials");
-    await vault.reapplyConfigured();
+    await freeCoach.prepareStartup(vault);
+    freeCoach.install({ ipcMain, vault, desktopUsage, currentWindow, lifecycle });
     const initialTelegramConnection = daemonLifecycle.connection();
     activeTelegramBinding = createTelegramDaemonBinding(
       initialTelegramConnection,

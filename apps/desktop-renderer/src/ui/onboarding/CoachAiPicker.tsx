@@ -1,9 +1,10 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, cn, InfoTooltip } from "@enduragent/ui";
 import { ExternalLink } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { ClaudeCliState } from "../../onboarding/constants";
 import type { SetupLane } from "../../onboarding/lanes";
+import { focusFirstOwnLane, OwnAiHeading } from "../free-coach/FreeCoachChoice";
 import { COACH_AI_PICKER_COPY } from "./copy";
 import { SETUP_LINK_BUTTON } from "./SetupCard";
 
@@ -32,6 +33,9 @@ export function coachAiOptions(input: {
 export function CoachAiPicker(props: {
   readonly options: readonly CoachAiOption[];
   readonly apiKeyOffered: boolean;
+  readonly freeCoach?: ReactNode;
+  readonly freeCoachLeads?: boolean;
+  readonly focusFirstLane?: number;
   readonly disabled: boolean;
   readonly onUse: (option: CoachAiOption) => void;
   readonly onApiKey: () => void;
@@ -49,13 +53,20 @@ export function CoachAiPicker(props: {
     if (chosen === undefined) setChosen(selected);
   };
 
+  const slot = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const active = document.activeElement;
     const focusFree = active === null || active === document.body;
+    if (slot.current?.contains(active) === true) return;
     if (chosen !== undefined || !(focusFree || group.current?.contains(active) === true)) return;
     group.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
   }, [chosen, selected]);
-  const recommended = !props.options.includes("claude-cli");
+  useEffect(() => {
+    if ((props.focusFirstLane ?? 0) > 0) focusFirstOwnLane(group.current);
+  }, [props.focusFirstLane]);
+  const withFreeCoach = props.freeCoach !== undefined && props.freeCoach !== null;
+  const freeCoachLeads = withFreeCoach && props.freeCoachLeads !== false;
+  const recommended = !withFreeCoach && !props.options.includes("claude-cli");
   const copy = COACH_AI_PICKER_COPY;
 
   const hint = (option: CoachAiOption): string =>
@@ -76,7 +87,7 @@ export function CoachAiPicker(props: {
     <div className="ml-[26px] flex items-center gap-1">
       <Button
         type="button"
-        variant="default"
+        variant={freeCoachLeads ? "outline" : "default"}
         size="sm"
         disabled={props.disabled}
         onClick={() => props.onUse(option)}
@@ -122,18 +133,29 @@ export function CoachAiPicker(props: {
       <legend id={titleId} className="mb-2 float-left w-full p-0 text-xs font-medium text-ink-2">
         {say(copy.title)}
       </legend>
+      {withFreeCoach ? (
+        <>
+          <div ref={slot} className="min-w-0">
+            {props.freeCoach}
+          </div>
+          <OwnAiHeading />
+        </>
+      ) : null}
       {props.options.map((option) => {
         const isSelected = option === selected;
         const optionBadge = badge(option);
+        const dimmed = withFreeCoach && props.disabled;
         return (
           <div
             key={option}
             className={cn(
               "flex flex-col gap-2.5 rounded-ctl border bg-surface p-3",
               isSelected ? "border-primary" : "border-line",
+              dimmed && "opacity-64",
             )}
             data-coach-ai-option={option}
             data-selected={isSelected ? "" : undefined}
+            aria-disabled={dimmed ? true : undefined}
           >
             <label className="flex cursor-pointer items-start gap-2.5">
               <input
@@ -176,7 +198,13 @@ export function CoachAiPicker(props: {
         ) : (
           <span />
         )}
-        <Button type="button" variant="ghost" size="sm" onClick={props.onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={withFreeCoach && props.disabled}
+          onClick={props.onCancel}
+        >
           {say("common.cancel")}
         </Button>
       </div>

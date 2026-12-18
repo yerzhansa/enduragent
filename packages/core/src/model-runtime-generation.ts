@@ -66,8 +66,9 @@ function catalogModel(
   provider: LlmProvider,
   model: string,
 ): CatalogModelResolution {
+  const catalogProvider = provider === "enduragent-free" ? "openrouter" : provider;
   const providerEntry = catalog.snapshot.providers.find(
-    (candidate) => candidate.providerId === provider,
+    (candidate) => candidate.providerId === catalogProvider,
   );
   const candidate = providerEntry?.models.find((entry) => entry.modelId === model);
   if (candidate === undefined) return { status: "absent" };

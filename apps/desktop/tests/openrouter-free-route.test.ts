@@ -159,6 +159,25 @@ describe("OpenRouter free route", () => {
     ).resolves.toMatchObject({ inUse: true });
   });
 
+  it("never adds the free route to a Free Coach request, and still routes the OpenRouter lane", async () => {
+    const subject = await harness("never-paid");
+    await subject.freeRoute.accept();
+    const freeCoach = {
+      llm: { provider: "enduragent-free", api_key: KEY, model: "synthetic/free-model" },
+    } as const satisfies ConfigureRuntimeRpcParams;
+    const freeCoachModel = {
+      llm: { provider: "enduragent-free", model: "synthetic/free-model" },
+    } as const satisfies ConfigureRuntimeRpcParams;
+
+    await expect(withOpenRouterFreeRoute(subject.store, freeCoach)).resolves.toEqual(freeCoach);
+    await expect(withOpenRouterFreeRoute(subject.store, freeCoachModel)).resolves.toEqual(
+      freeCoachModel,
+    );
+    await expect(subject.store.load()).resolves.not.toBeNull();
+    await expect(subject.routesFree({ llm: { free_route: false } })).resolves.toBe(true);
+    await expect(subject.routesFree()).resolves.toBe(true);
+  });
+
   it("forgets consent when another OpenRouter key is stored or OpenRouter is disconnected", async () => {
     const subject = await harness("never-paid");
     await subject.freeRoute.accept();

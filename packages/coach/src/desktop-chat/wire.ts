@@ -14,6 +14,8 @@ import type { AttachmentObservation } from "../attachment-observability.js";
 import { TIMELINE_CHAT_ID } from "../coach-timeline/records.js";
 import type { DocumentMediaAttachmentOperations } from "../document-media-attachment-operations.js";
 import type { WorkoutAttachmentOperations } from "../workout-attachment-operations.js";
+import { lateFreeCoachPort, openFreeCoach } from "../free-coach/wire.js";
+import type { FreeCoachService } from "../free-coach/service.js";
 import { createChatActions } from "./actions.js";
 import { joinEnginePorts, type ChatEnginePorts } from "./engine-ports.js";
 import { createChatFeed, type ChatFeed } from "./feed.js";
@@ -175,6 +177,7 @@ export function createDesktopChat(
   failed: (error: unknown) => void,
   workouts: WorkoutCard,
   sender: ChatSender = createChatSender(() => ports, workouts),
+  closeFreeCoach: () => void = () => undefined,
 ): DesktopChat {
   const start = () => sender.hold(() => startDesktopChat(ports, sender));
   const started = start().catch(failed);
@@ -199,6 +202,7 @@ export function createDesktopChat(
       closeSender();
       stopMidnight();
       feed.close();
+      closeFreeCoach();
     },
     act: createChatActions(ports, sender, workouts, failed),
     changed: (kind) => ports.signals.changed({ kind }),
@@ -214,10 +218,12 @@ export function createChatWiring(dataDir: string) {
   const workouts = createWorkoutCard(ports, dataDir);
   const sender = createChatSender(ports, workouts);
   let recheck = (): void => undefined;
+  let freeCoach: FreeCoachService | undefined;
   const enginePorts: ChatEnginePorts = joinEnginePorts(
     workouts,
     createPlanChangeInReply(ports),
     sender.enginePort,
+    lateFreeCoachPort(() => freeCoach),
   );
   return {
     signals: createChatSignals(),
@@ -231,9 +237,11 @@ export function createChatWiring(dataDir: string) {
     history: createChatHistoryGuard(ports, sender, workouts),
     recheck: () => recheck(),
     open(chatPorts: DesktopChatPorts, failed: (error: unknown) => void): DesktopChat {
-      opened = chatPorts;
+      const service = openFreeCoach(chatPorts, dataDir, failed);
+      freeCoach = service;
+      opened = { ...chatPorts, freeCoach: service };
       recheck = () => void sender.recheck().catch(failed);
-      return createDesktopChat(chatPorts, failed, workouts, sender);
+      return createDesktopChat(opened, failed, workouts, sender, () => service.close());
     },
   };
 }

@@ -48,6 +48,9 @@ export const AgentErrorKindSchema = z.enum([
   "provider-credits",
   "model-unavailable",
   "openrouter-free-data-policy",
+  "free-coach-credits",
+  "free-coach-other-device",
+  "free-coach-unavailable",
 ]);
 export type AgentErrorKind = z.infer<typeof AgentErrorKindSchema>;
 

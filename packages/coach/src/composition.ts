@@ -33,10 +33,10 @@ import {
   engineConfigFromConfig,
   extractRetryAfterMs,
   isIntervalsCredentialRejected,
-  isKeylessProvider,
   loadStoredProfileSnapshot,
   makeChatClient,
   persistResolvedModelProfiles,
+  readsGenericLlmApiKey,
   resolveSecretRef,
   sessionConfigEnvironmentOwnership,
   withAcceptedOpenRouterFreeRoute,
@@ -279,20 +279,17 @@ const SESSION_FIELDS = [
   "timezone",
 ] as const;
 
-const LLM_CREDENTIAL_ENVIRONMENT_KEYS = {
+const LLM_CREDENTIAL_ENVIRONMENT_KEYS: Partial<Record<Config["llm"]["provider"], string>> = {
   anthropic: "ANTHROPIC_API_KEY",
   openai: "OPENAI_API_KEY",
   google: "GOOGLE_GENERATIVE_AI_API_KEY",
-  "openai-codex": undefined,
-  "claude-cli": undefined,
-  "codex-agent": undefined,
   deepseek: "DEEPSEEK_API_KEY",
   qwen: "ALIBABA_API_KEY",
   minimax: "MINIMAX_API_KEY",
   kimi: "MOONSHOT_API_KEY",
   zai: "ZAI_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
-} as const;
+};
 
 function nonemptyEnvironmentValue(
   environment: Readonly<Record<string, string | undefined>>,
@@ -307,7 +304,7 @@ function llmCredentialManagedByEnvironment(
 ): boolean {
   return (
     nonemptyEnvironmentValue(environment, LLM_CREDENTIAL_ENVIRONMENT_KEYS[provider]) ||
-    (!isKeylessProvider(provider) && nonemptyEnvironmentValue(environment, "LLM_API_KEY"))
+    (readsGenericLlmApiKey(provider) && nonemptyEnvironmentValue(environment, "LLM_API_KEY"))
   );
 }
 
@@ -838,6 +835,9 @@ export async function createLocalCoachComposition(
         openRouterCache: openRouterModelMetadata,
         metadataMaxAgeMs: CHAT_ATTACHMENT_LIMITS.capabilityMetadataMaxAgeMs,
         now,
+        ...(projected.llm.provider === "enduragent-free" && projected.llm.baseUrl !== undefined
+          ? { openRouterBaseUrl: projected.llm.baseUrl }
+          : {}),
       }).resolve(
         {
           profile: projected.models.chat,

@@ -3,13 +3,14 @@ import type { Message } from "@enduragent/i18n";
 import { cn } from "@enduragent/ui";
 import { Ban, Send, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactElement } from "react";
+import { freeCoachOffered } from "../../state/free-coach-slice";
 import { useEnduragentStore } from "../../state/store";
 import { SettingSwitch } from "../calendar/SettingSwitch";
+import { PrivacyAccountRow } from "../free-coach/PrivacyAccountRow";
 import {
   PRIVACY_COPY,
-  PRIVACY_NEVER,
-  PRIVACY_SENT,
-  PRIVACY_SENT_NO_CHECK_IN,
+  privacyNeverItems,
+  privacySentItems,
   privacyUsageManaged,
   privacyUsageManagedNoCheckIn,
   privacyUsageOffNoCheckIn,
@@ -49,6 +50,7 @@ export function PrivacySection(): ReactElement {
   const view = useEnduragentStore((state) => state.usage.view);
   const busy = useEnduragentStore((state) => state.usage.busy);
   const actions = useEnduragentStore((state) => state.usageActions);
+  const freeCoachShown = useEnduragentStore(freeCoachOffered);
   const privacyFocusRequested = useEnduragentStore((state) => state.privacyFocusRequested);
   const consumePrivacyFocusRequest = useEnduragentStore(
     (state) => state.consumePrivacyFocusRequest,
@@ -113,13 +115,13 @@ export function PrivacySection(): ReactElement {
           <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
             <PrivacyList
               title={PRIVACY_COPY.sentTitle}
-              items={checkInOffBy === null ? PRIVACY_SENT : PRIVACY_SENT_NO_CHECK_IN}
+              items={privacySentItems(freeCoachShown, checkInOffBy === null)}
               icon={Send}
               iconClass="text-brand"
             />
             <PrivacyList
               title={PRIVACY_COPY.neverTitle}
-              items={PRIVACY_NEVER}
+              items={privacyNeverItems(freeCoachShown)}
               icon={Ban}
               iconClass="text-ink-2"
             />
@@ -136,6 +138,7 @@ export function PrivacySection(): ReactElement {
             </a>
           </p>
         </div>
+        <PrivacyAccountRow />
       </section>
     </>
   );

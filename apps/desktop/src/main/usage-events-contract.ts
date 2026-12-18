@@ -39,6 +39,7 @@ export const RENDERER_USAGE_EVENTS: readonly UsageEventName[] = Object.freeze([
   "telegram_disconnected",
   "free_model_offered",
   "free_model_used",
+  "buy_credits_clicked",
 ]);
 
 const LOCK_VARIABLE_PATTERN = /^[A-Z][A-Z0-9_]{0,63}(?:=[^\s]{1,32})?$/u;

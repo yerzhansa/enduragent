@@ -205,6 +205,10 @@ function assignFieldByPath(cfg: Config, path: SecretFieldPath, value: string): v
   else if (path === "telegram.bot_token") cfg.telegram.botToken = value;
 }
 
+export function readsGenericLlmApiKey(provider: string): boolean {
+  return !isKeylessProvider(provider) && provider !== "enduragent-free";
+}
+
 export function loadConfig(
   configDir: string = CONFIG_DIR,
   options: LoadConfigOptions = {},
@@ -277,9 +281,10 @@ export function loadConfigFromYaml(
   const apiKey = keyless
     ? ""
     : resolveWithPrecedence(
-        [envKeyForProvider[provider], "LLM_API_KEY"].filter(
-          (key): key is string => key !== undefined,
-        ),
+        [
+          envKeyForProvider[provider],
+          readsGenericLlmApiKey(provider) ? "LLM_API_KEY" : undefined,
+        ].filter((key): key is string => key !== undefined),
         llmApiKeyRaw,
         "llm.api_key",
       );

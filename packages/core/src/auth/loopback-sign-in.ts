@@ -39,7 +39,7 @@ export interface LoopbackSignInFlow<Refusal extends string, Result> {
     readonly state: string;
     readonly challenge: string;
   }) => string;
-  readonly exchange: (code: string, verifier: string) => Promise<Result>;
+  readonly exchange: (code: string, verifier: string, redirectUri: string) => Promise<Result>;
   readonly fail: (reason: Refusal | LoopbackSignInStop) => Error;
 }
 
@@ -223,11 +223,8 @@ export async function runLoopbackSignIn<Refusal extends string, Result>(
   const stopWaiting = new AbortController();
   try {
     if (isAborted(hooks.signal)) throw flow.fail("cancelled");
-    const url = flow.authorizeUrl({
-      redirectUri: `http://${flow.redirectHost}:${callback.port}${flow.callbackPath}`,
-      state,
-      challenge,
-    });
+    const redirectUri = `http://${flow.redirectHost}:${callback.port}${flow.callbackPath}`;
+    const url = flow.authorizeUrl({ redirectUri, state, challenge });
     hooks.onAuthorizeUrl?.(url);
     hooks.onPhase?.("waiting-for-browser");
     const waiting = waitForCallback(callback.outcome, {
@@ -240,7 +237,7 @@ export async function runLoopbackSignIn<Refusal extends string, Result>(
     const outcome = await awaitCallback(flow, waiting, launchBrowser(hooks, url));
     if ("refused" in outcome) throw flow.fail(outcome.refused);
     hooks.onPhase?.("completing-sign-in");
-    return await flow.exchange(outcome.code, verifier);
+    return await flow.exchange(outcome.code, verifier, redirectUri);
   } finally {
     stopWaiting.abort();
     await callback.close();

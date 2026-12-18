@@ -150,7 +150,18 @@ export function readSelectedLlmProvider(
     return evidence.chatGptProfilePresent ? provider : undefined;
   }
   if (isKeylessProvider(provider)) return provider;
+  if (provider === "enduragent-free") return provider;
   return evidence.storedCredentialSlots.includes(provider) ? provider : undefined;
+}
+
+export interface RuntimeAuthorityHooks {
+  readonly afterLlmApplied?: (provider: LlmProvider) => void;
+}
+
+function appliedLlmProvider(request: ConfigureRuntimeRpcParams): LlmProvider | undefined {
+  const llm = request.llm;
+  if (llm === undefined || llm.clear_credential === true) return undefined;
+  return llm.provider === "enduragent-free" ? undefined : llm.provider;
 }
 
 export function createConnectionRuntimeAuthority(
@@ -160,6 +171,7 @@ export function createConnectionRuntimeAuthority(
     athleteHome: string;
   }>,
   connect: typeof connectCoachClient = connectCoachClient,
+  hooks: RuntimeAuthorityHooks = {},
 ): RuntimeConfigurationAuthority {
   const call = async <T>(
     operation: (client: CoachClient) => Promise<T>,
@@ -199,6 +211,8 @@ export function createConnectionRuntimeAuthority(
       ) {
         throw new TypeError();
       }
+      const switched = appliedLlmProvider(request);
+      if (switched !== undefined) hooks.afterLlmApplied?.(switched);
     },
     async clearCredential(credential) {
       const request = runtimeConfigurationForCredentialDeletion(credential);
@@ -302,7 +316,10 @@ export function createCredentialRuntimeApplication(
     applyExistingLlmSelection(provider, request, signal) {
       return serialize(async () => {
         signal?.throwIfAborted();
-        if (request.llm === undefined || request.llm.provider !== undefined) throw new TypeError();
+        const named = request.llm?.provider;
+        if (request.llm === undefined || (named !== undefined && named !== provider)) {
+          throw new TypeError();
+        }
         const selectedProvider = await settleWithSignal(options.selectedLlmProvider([]), signal);
         if (selectedProvider !== provider) return false;
         signal?.throwIfAborted();

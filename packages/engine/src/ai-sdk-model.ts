@@ -7,6 +7,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { LanguageModel } from "ai";
 import type { ResolvedModelProfile } from "@enduragent/coach-contract";
+import { FREE_COACH_MAX_OUTPUT_TOKENS } from "./caller-options.js";
 import type { EngineConfig } from "./host-ports.js";
 
 const PROVIDER_BASE_URLS: Record<string, string> = {
@@ -102,6 +103,17 @@ export function buildAiSdkModel(
       return openrouter.chat(profile.model, {
         usage: { include: true },
         ...(models === undefined ? {} : { models: [...models] }),
+      });
+    }
+    case "enduragent-free": {
+      const openrouter = createOpenRouter({
+        apiKey: config.llm.apiKey,
+        baseURL: config.llm.baseUrl,
+      });
+      return openrouter.chat(profile.model, {
+        usage: { include: true },
+        maxTokens: FREE_COACH_MAX_OUTPUT_TOKENS,
+        provider: { zdr: true, data_collection: "deny", sort: "price" },
       });
     }
     case "openai-codex":

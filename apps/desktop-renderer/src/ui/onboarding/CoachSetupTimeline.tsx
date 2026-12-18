@@ -1,11 +1,14 @@
+import type { Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
+import { FREE_COACH_NAME } from "../../free-coach/terms";
 import { ONBOARDING_LLM_PROVIDER_LABELS } from "../../onboarding/constants";
 import type { CoachAiReceiptState, CoachReceipt } from "../../onboarding/coach-setup";
 import { useEnduragentStore } from "../../state/store";
 import { messageBox } from "../coach-chat/message-box";
+import { FREE_COACH_COPY } from "../free-coach/copy";
 import { ReceiptRow, type ReceiptTone } from "../kit-next/timeline";
 import { providerLabelMessage } from "../settings/copy";
 import { COACH_RECEIPT_COPY, COACH_SETUP_COPY } from "./copy";
@@ -14,24 +17,38 @@ const RECEIPT_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   "claude-cli": "Claude Code",
   "openai-codex": "ChatGPT",
   openrouter: "OpenRouter",
+  "enduragent-free": FREE_COACH_NAME,
 };
+
+export function receiptProviderName(provider: string, say: (message: Message) => string): string {
+  const fixed = RECEIPT_PROVIDER_NAMES[provider];
+  const label =
+    ONBOARDING_LLM_PROVIDER_LABELS[provider as keyof typeof ONBOARDING_LLM_PROVIDER_LABELS];
+  const message = label === undefined ? null : providerLabelMessage(label);
+  return fixed ?? (message === null ? (label ?? provider) : say(message));
+}
 
 export function useCoachProviderName(): (provider: string) => string {
   const { say } = usePhrasebook();
-  return (provider) => {
-    const fixed = RECEIPT_PROVIDER_NAMES[provider];
-    const label =
-      ONBOARDING_LLM_PROVIDER_LABELS[provider as keyof typeof ONBOARDING_LLM_PROVIDER_LABELS];
-    const message = label === undefined ? null : providerLabelMessage(label);
-    return fixed ?? (message === null ? (label ?? provider) : say(message));
-  };
+  return (provider) => receiptProviderName(provider, say);
+}
+
+export function coachReceiptMessage(receipt: CoachReceipt, providerName: string): Message {
+  if (receipt.kind === "training") {
+    return receipt.source === "intervals" ? COACH_RECEIPT_COPY.intervals : COACH_RECEIPT_COPY.files;
+  }
+  if (receipt.state === "other-device") return FREE_COACH_COPY.receiptOtherDevice;
+  if (receipt.state === "free-coach-not-enough") return FREE_COACH_COPY.receiptNotEnough;
+  return COACH_RECEIPT_COPY[receipt.state](providerName);
 }
 
 const AI_RECEIPT_TONES = {
   connected: "success",
+  "other-device": "warning",
   "key-failed": "warning",
   "no-credits-yet": "warning",
   "credits-ran-out": "warning",
+  "free-coach-not-enough": "warning",
   "free-blocked": "danger",
 } as const satisfies Record<CoachAiReceiptState, ReceiptTone>;
 
@@ -39,14 +56,9 @@ export function CoachSetupReceipt(props: { readonly receipt: CoachReceipt }): Re
   const { say } = usePhrasebook();
   const providerName = useCoachProviderName();
   const { receipt } = props;
-  let text: string;
-  if (receipt.kind === "training") {
-    text = say(
-      receipt.source === "intervals" ? COACH_RECEIPT_COPY.intervals : COACH_RECEIPT_COPY.files,
-    );
-  } else {
-    text = say(COACH_RECEIPT_COPY[receipt.state](providerName(receipt.provider)));
-  }
+  const text = say(
+    coachReceiptMessage(receipt, receipt.kind === "ai" ? providerName(receipt.provider) : ""),
+  );
   return (
     <ReceiptRow
       data-coach-card-receipt={`setup-${receipt.kind}`}

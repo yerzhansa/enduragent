@@ -1,6 +1,7 @@
 import { APICallError } from "@ai-sdk/provider";
 import { isProviderAuthFailure } from "@enduragent/engine";
 import { readRefreshFailureReason } from "../auth/refresh-failure.js";
+import { classifyFreeCoachFailure } from "./free-coach-failure.js";
 import type { LlmProvider } from "../runtime-config.js";
 
 const OVERFLOW_MESSAGE_PATTERNS = [
@@ -214,6 +215,9 @@ export function isInvalidRequestError(err: unknown): boolean {
 }
 
 export function classifyFailure(err: unknown, provider?: LlmProvider): FailureReason {
+  const freeCoachFailure =
+    provider === "enduragent-free" ? classifyFreeCoachFailure(err) : undefined;
+  if (freeCoachFailure !== undefined) return freeCoachFailure;
   const refreshFailureReason = readRefreshFailureReason(err);
   if (refreshFailureReason !== null) return refreshFailureReason;
   if (isPaymentRequiredError(err, provider)) return "payment_required";

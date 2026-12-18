@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findUiCopyProblems, type UiCopyProblem } from "./check-ui-copy.js";
+import { readFileSync } from "node:fs";
+import { ALLOWLIST, findUiCopyProblems, type UiCopyProblem } from "./check-ui-copy.js";
 
 function problems(values: Record<string, string>, allowlist = {}): UiCopyProblem[] {
   const catalog: Record<string, unknown> = {};
@@ -59,7 +60,8 @@ describe("check-ui-copy", () => {
   it("does not end a sentence inside a quoted label or a bracket", () => {
     expect(
       rules({
-        "plan.a": "Choose “Why are activities hidden?” to learn more. Choose “Connect…” and sign in.",
+        "plan.a":
+          "Choose “Why are activities hidden?” to learn more. Choose “Connect…” and sign in.",
         "plan.b": "Use a trainer (e.g.) for this. Then go.",
       }),
     ).toEqual([]);
@@ -141,5 +143,18 @@ describe("check-ui-copy", () => {
         allowlist,
       ).map((problem) => `${problem.key}: ${problem.rule}`),
     ).toEqual(["settings.privacy.short: allowlist", "settings.privacy.gone: allowlist"]);
+  });
+
+  it("checks Free Coach copy and lets only its Privacy line past the word limit", () => {
+    expect(rules({ "freeCoach.hint": "One. Two. Three." })).toEqual(["freeCoach.hint: sentences"]);
+    const english: unknown = JSON.parse(
+      readFileSync(new URL("../packages/i18n/catalogs/en.json", import.meta.url), "utf8"),
+    );
+    const freeCoach = (english as { freeCoach: Record<string, string> }).freeCoach;
+    const withoutAllowlist = findUiCopyProblems({ freeCoach }, {});
+    expect(withoutAllowlist.map((problem) => `${problem.key}: ${problem.rule}`)).toEqual([
+      "freeCoach.privacySent: words",
+    ]);
+    expect(ALLOWLIST["freeCoach.privacySent"]?.category).toBe("legal");
   });
 });
