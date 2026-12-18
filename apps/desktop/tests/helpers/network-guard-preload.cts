@@ -1,4 +1,3 @@
-// Loaded with `--require` into every Node and Electron process a test app starts.
 const { appendFileSync } = require("node:fs") as typeof import("node:fs");
 const net = require("node:net") as typeof import("node:net");
 
@@ -45,18 +44,15 @@ function destination(args: readonly unknown[]): Destination | undefined {
 const globals = globalThis as Record<symbol, unknown>;
 if (log !== undefined && log !== "" && globals[installed] !== true) {
   globals[installed] = true;
-  // Playwright drops NODE_OPTIONS, so the guard hands itself to every child process from here.
   const requireSelf = `--require ${JSON.stringify(__filename)}`;
   process.env.NODE_OPTIONS = [requireSelf, process.env.NODE_OPTIONS ?? ""].join(" ").trim();
   record({ kind: "loaded" });
   if (processType === "browser") {
-    // Chromium on Linux downloads spellcheck dictionaries from Google; send it to a closed local port.
     const { app } = require("electron") as typeof import("electron");
     app.on("session-created", (session) =>
       session.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"),
     );
   }
-  // Sockets cannot see the path; fetch can, so it names the request before the socket refuses it.
   const fetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const url = URL.parse(input instanceof Request ? input.url : String(input));

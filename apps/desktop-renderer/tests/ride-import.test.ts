@@ -183,7 +183,6 @@ describe("ride import controller", () => {
 
     finish(result(1, 0));
     await first;
-    // The three drops ran back to back, so one line counts them all.
     await vi.waitFor(() =>
       expect(imports.state()).toMatchObject({
         status: "succeeded",
@@ -216,7 +215,6 @@ describe("ride import controller", () => {
     finish(result(1, 0));
     await first;
     await vi.waitFor(() => expect(bridge.importFiles).toHaveBeenCalledTimes(3));
-    // F-2: the non-ride drop is counted as set aside in the line for all four drops.
     await vi.waitFor(() =>
       expect(imports.state()).toMatchObject({
         status: "succeeded",

@@ -1,5 +1,23 @@
 # @enduragent/engine
 
+## 0.4.5
+
+### Patch Changes
+
+- 9a40e82: Adds the coach-process side of Free Coach, the optional AI lane with free starter credits for Google sign-in, still with nothing wired into the screen. The coach process keeps one Free Coach state and its record, reads the balance from OpenRouter, sends the low and used-up credit events, and tells a credit failure, a refused key and a model failure apart on a Free Coach turn. Free Coach turns count toward the daily spend limit, a changed Free Coach model is applied after the failed turn, and the Telegram bot gets its own answers. The Free Coach key comes only from the encrypted credential store, never from the environment.
+- a8279ef: Adds the base for Free Coach, an optional AI lane with free starter credits for Google sign-in, with nothing wired into the screen yet. The provider value `enduragent-free` is valid in every provider list, the saved chat queue and the usage events; the Free Coach record, view, chat action and change have contracts; core has a client for the Credits service's catalog, grant and erase routes; the engine sends Free Coach turns to OpenRouter with zero data retention, no data collection, the lowest price and a capped reply size; the usage catalog has the five Free Coach events; and the coach process lets the window send only the Free Coach focus event.
+- 209d177: Finishes the English Free Coach copy before translation, still hidden in builds with no Google client ID. Removes the unused Google step line from the delete flow. The new Free Coach tips show only their text, with no bold title. Opening the Settings delete confirmation clears a leftover sign-in result. The no-credits result names the lane the AI row shows, such as API key. At 1 or 2 credits the Chat receipt says there are not enough free credits for a reply. The Telegram Free Coach answers take the product name from code and use typographic apostrophes. The 16 glossaries keep "Free Coach" as a fixed name, and the renderer reads it from one place.
+- 74a5483: Translates the Free Coach strings and the three Free Coach Telegram answers into all 16 translated catalogs, still hidden in builds with no Google client ID. Removes the `free-coach` entry from `unshipped-flags.json`, so `check:catalogs` and the complete-catalog test cover these keys again.
+- Updated dependencies [9a40e82]
+- Updated dependencies [a8279ef]
+- Updated dependencies [209d177]
+- Updated dependencies [d312b93]
+- Updated dependencies [2ccbe02]
+- Updated dependencies [74a5483]
+- Updated dependencies [cd039b4]
+  - @enduragent/coach-contract@0.7.1
+  - @enduragent/i18n@0.5.9
+
 ## 0.4.4
 
 ### Patch Changes

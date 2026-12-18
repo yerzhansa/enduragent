@@ -241,8 +241,6 @@ export function keepRows(rows: readonly ChatRow[], before: ReadonlyMap<string, s
     for (const name of own) names.set(name, key);
     return key;
   });
-  // A retried turn can show with no waiting row for a while; keep its message names, so that the
-  // waiting row takes the turn's place when it comes back.
   for (const [name, key] of before) if (used.has(key) && !names.has(name)) names.set(name, key);
   return { rows: shown, keys, names };
 }
