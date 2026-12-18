@@ -1,5 +1,27 @@
 # @enduragent/coach
 
+## 0.6.1
+
+### Patch Changes
+
+- 9a40e82: Adds the coach-process side of Free Coach, the optional AI lane with free starter credits for Google sign-in, still with nothing wired into the screen. The coach process keeps one Free Coach state and its record, reads the balance from OpenRouter, sends the low and used-up credit events, and tells a credit failure, a refused key and a model failure apart on a Free Coach turn. Free Coach turns count toward the daily spend limit, a changed Free Coach model is applied after the failed turn, and the Telegram bot gets its own answers. The Free Coach key comes only from the encrypted credential store, never from the environment.
+- a8279ef: Adds the base for Free Coach, an optional AI lane with free starter credits for Google sign-in, with nothing wired into the screen yet. The provider value `enduragent-free` is valid in every provider list, the saved chat queue and the usage events; the Free Coach record, view, chat action and change have contracts; core has a client for the Credits service's catalog, grant and erase routes; the engine sends Free Coach turns to OpenRouter with zero data retention, no data collection, the lowest price and a capped reply size; the usage catalog has the five Free Coach events; and the coach process lets the window send only the Free Coach focus event.
+- ed40faf: The record of a message that waits after a Free Coach credit or key problem no longer holds a value derived from the Free Coach key. The waiting message still goes by itself after the next sign-in.
+- 743afb4: Free Coach reads its model data from the same OpenRouter address it sends chat to, so a test run against a local OpenRouter never reaches the real host. Closing the Buy credits message in Settings puts focus back on Buy credits. Free Coach is still hidden in builds with no Google client ID.
+- Updated dependencies [9a40e82]
+- Updated dependencies [a8279ef]
+- Updated dependencies [209d177]
+- Updated dependencies [d312b93]
+- Updated dependencies [2ccbe02]
+- Updated dependencies [74a5483]
+- Updated dependencies [cd039b4]
+  - @enduragent/coach-contract@0.7.1
+  - @enduragent/core@0.4.5
+  - @enduragent/engine@0.4.5
+  - @enduragent/i18n@0.5.9
+  - @enduragent/coach-cli@0.1.18
+  - @enduragent/sport-cycling@0.1.14
+
 ## 0.6.0
 
 ### Minor Changes
