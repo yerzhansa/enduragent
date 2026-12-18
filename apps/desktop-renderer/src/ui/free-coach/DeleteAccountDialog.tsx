@@ -13,14 +13,15 @@ import {
   type DeleteOrigin,
 } from "./delete-dialog-state";
 import { GoogleWaitStatus } from "./GoogleWaitStatus";
+import { followFocus, moveFocus } from "../focus-landing";
 
-export function focusMayMove(scope: HTMLElement | null): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body || (scope?.contains(active) ?? false);
-}
-
-export function focusGoogleWaitCancel(scope: HTMLElement | null): void {
-  scope?.querySelector<HTMLElement>("[data-google-wait-cancel]:not(:disabled)")?.focus();
+export function focusGoogleWaitCancel(
+  scope: HTMLElement | null,
+  leaving: HTMLElement | null,
+): void {
+  moveFocus(scope?.querySelector<HTMLElement>("[data-google-wait-cancel]:not(:disabled)") ?? null, {
+    leaving,
+  });
 }
 
 function DeleteFrame(props: {
@@ -78,7 +79,7 @@ export function useDeleteEntryFocus(
   useEffect(() => {
     if (focus !== "entry" || disabled || entry.current === null) return;
     consumeDeleteFocus();
-    entry.current.focus();
+    followFocus(entry.current);
   }, [disabled, entry, focus]);
 }
 
@@ -97,17 +98,17 @@ export function DeleteAccountDialog(props: { readonly origin: DeleteOrigin }): R
 
   useEscapeToClose(step === "confirm" || step === "failed");
   useEffect(() => {
-    if (step === "confirm") cancel.current?.focus();
+    if (step === "confirm") followFocus(cancel.current);
   }, [step]);
   useEffect(() => {
-    if (step !== "running" || !focusMayMove(frame.current)) return;
-    if (waiting) focusGoogleWaitCancel(frame.current);
-    else retry.current?.focus();
+    if (step !== "running") return;
+    if (waiting) focusGoogleWaitCancel(frame.current, frame.current);
+    else moveFocus(retry.current, { leaving: frame.current });
   }, [step, waiting]);
   useEffect(() => {
     if (step !== "failed" || dialog.focus !== "retry") return;
     consumeDeleteFocus();
-    retry.current?.focus();
+    followFocus(retry.current);
   }, [dialog.focus, step]);
 
   if (step === "closed" || step === "erased") return null;

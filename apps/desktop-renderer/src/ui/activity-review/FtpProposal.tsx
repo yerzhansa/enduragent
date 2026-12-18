@@ -11,6 +11,7 @@ import type { FtpNotice } from "../../activity-review/ftp-controller";
 import type { FtpActions } from "../../state/activity-review-slice";
 import { IntervalsSignInAgainButton } from "../onboarding/IntervalsSignInAgainButton";
 import { useFtpText, type FtpText } from "./ftp-text";
+import { followFocus } from "../focus-landing";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 type Open = Exclude<PlanCalendarFtpProposal, { kind: "none" }>;
@@ -163,7 +164,7 @@ function Confirm(props: {
   const title = useRef<HTMLHeadingElement>(null);
   const { proposal } = props;
   useEffect(() => {
-    title.current?.focus();
+    followFocus(title.current);
   }, []);
   const from = proposal.icuWatts;
   const to = text.watts(proposal.watts);

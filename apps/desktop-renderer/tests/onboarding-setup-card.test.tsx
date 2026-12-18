@@ -165,6 +165,27 @@ describe("setup card", () => {
     settings.controller.dispose();
   });
 
+  it("moves focus to the Setup heading when the Settings panel asks, also from a field inside it", async () => {
+    const settings = mountWizard({ bridge: coldBridge(), placement: "settings" });
+    await settings.open();
+    const heading = document.getElementById("setup-panel-title-settings");
+    const panel = heading?.closest("section, [data-setup-panel], aside, div") ?? null;
+    if (heading === null || panel === null) throw new Error("no Settings setup panel");
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "API key");
+    panel.append(field);
+    field.focus();
+    act(() => {
+      const onboarding = useEnduragentStore.getState().onboarding;
+      useEnduragentStore.setState({
+        onboarding: { ...onboarding, focusSeq: onboarding.focusSeq + 1 },
+      });
+    });
+    expect(heading).toHaveFocus();
+    field.remove();
+    settings.controller.dispose();
+  });
+
   it("keeps credential repair feedback and its reload action on the gate", async () => {
     const user = userEvent.setup();
     const wizard = mountWizard({ bridge: coldBridge() });

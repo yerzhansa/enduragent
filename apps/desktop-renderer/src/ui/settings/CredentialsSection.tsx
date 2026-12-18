@@ -26,6 +26,7 @@ import {
   deleteDetailMessage,
 } from "../../settings/credential-delete-copy";
 import { credentialRuntimeLabel, credentialFeedbackMessages, credentialKindMessage } from "./copy";
+import { followFocus, landFocus } from "../focus-landing";
 
 export const SETUP_CREDENTIAL_EDIT_EVENT = "enduragent:edit-credential";
 
@@ -67,7 +68,7 @@ function openCredentialEditor(credential: DesktopCredentialId): void {
       ? '[data-setup-trigger="training"]'
       : '[data-setup-trigger="ai"]';
   const trigger = document.querySelector<HTMLButtonElement>(selector);
-  trigger?.focus();
+  landFocus(trigger);
   if (credential === "intervals-icu") {
     trigger?.click();
     return;
@@ -105,7 +106,7 @@ export function CredentialDeleteButton(props: {
 
   useEffect(() => {
     if (target?.target === "delete" && target.credential === props.credential) {
-      button.current?.focus();
+      followFocus(button.current);
     }
   }, [props.credential, target]);
 
@@ -336,7 +337,7 @@ export function CredentialSettingsFeedback(): ReactElement | null {
 
   useEffect(() => {
     if (target?.target === "feedback") {
-      feedback.current?.focus();
+      followFocus(feedback.current);
       return;
     }
     if (target?.target !== "setup") return;
@@ -345,8 +346,11 @@ export function CredentialSettingsFeedback(): ReactElement | null {
         ? '[data-setup-trigger="training"]'
         : '[data-setup-trigger="ai"]';
     const action = document.querySelector<HTMLButtonElement>(selector);
-    if (action !== null && !action.disabled) action.focus();
-    else document.querySelector<HTMLElement>("#setup-panel-title-settings")?.focus();
+    followFocus(
+      action !== null && !action.disabled
+        ? action
+        : document.querySelector<HTMLElement>("#setup-panel-title-settings"),
+    );
   }, [target]);
 
   if (announcement.length === 0 && !loadError && repairRequired === null && !resetConfirmation) {

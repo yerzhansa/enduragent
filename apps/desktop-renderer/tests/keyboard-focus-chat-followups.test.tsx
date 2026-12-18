@@ -685,4 +685,34 @@ describe("keyboard focus when a coach reply brings a Plan Change card", () => {
     expect(box, "a new card does not take focus while the athlete types").toHaveFocus();
     expect(box).toHaveValue("Thanks, and");
   });
+
+  it("after Approve gives focus back to the text box, a new card leaves it there even before the athlete types", async () => {
+    chat = startChatOnScreen();
+    const first = arriving("01J00000000000000000000FST", {
+      kind: "weekday-duration",
+      day: 5,
+      minutes: 30,
+    });
+    chat.coach.answer = (method) =>
+      method === "plan_change.apply"
+        ? {
+            status: "applied",
+            changeId: first.changeId,
+            revisionNumber: 2,
+            version: 4,
+            intervals: "not-connected",
+          }
+        : {};
+    await act(() => chat.show(chatState({ plan: plan([first]) })));
+    renderLocalized(<Cards first={null} />);
+    const user = userEvent.setup();
+    const approve = screen.getByRole("button", { name: "Approve" });
+    approve.focus();
+    await user.keyboard("{Enter}");
+    await act(() => chat.show(chatState({ plan: plan([]) })));
+    const box = screen.getByRole("textbox", { name: "Message your coach" });
+    await waitFor(() => expect(box).toHaveFocus());
+    await act(() => chat.show(chatState({ plan: plan([proposed]) })));
+    expect(box, "a new card does not take focus from the idle text box").toHaveFocus();
+  });
 });

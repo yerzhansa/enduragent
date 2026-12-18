@@ -14,6 +14,7 @@ import { takeTrainingRestrictionFocusRequest } from "./restriction-focus";
 import { SpendSection } from "./SpendSection";
 import { TelegramSection } from "./TelegramSection";
 import { TrainingRestrictionCard } from "./TrainingRestrictionCard";
+import { followFocus } from "../focus-landing";
 
 export function SettingsView(): ReactElement {
   const { say } = usePhrasebook();
@@ -25,7 +26,7 @@ export function SettingsView(): ReactElement {
 
   useEffect(() => {
     if (takeTrainingRestrictionFocusRequest()) {
-      (restrictionCard.current ?? title.current)?.focus();
+      followFocus(restrictionCard.current ?? title.current);
     }
   }, []);
 

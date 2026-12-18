@@ -12,7 +12,6 @@ import { FREE_COACH_COPY, freeCoachCountCopy } from "./copy";
 import {
   DeleteAccountDialog,
   focusGoogleWaitCancel,
-  focusMayMove,
   useDeleteEntryFocus,
 } from "./DeleteAccountDialog";
 import {
@@ -94,8 +93,7 @@ export function FreeCoachRow(props: {
     deleteDialogOpen(dialog);
   useDeleteEntryFocus("setup", deleteEntry, locked);
   useEffect(() => {
-    if (signingIn && focusMayMove(row.current))
-      focusGoogleWaitCancel(row.current?.parentElement ?? null);
+    if (signingIn) focusGoogleWaitCancel(row.current?.parentElement ?? null, row.current);
   }, [signingIn]);
   const status = rowStatus(balance);
   const otherDevice = balance.state === "other-device";

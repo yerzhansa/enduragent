@@ -12,7 +12,7 @@ import {
 import { customDateKey } from "../../calendar/grid";
 import type { CalendarCustomWorkoutActions } from "../../state/calendar-custom-workout-slice";
 import { useEnduragentStore } from "../../state/store";
-import { moveFocus } from "../focus-landing";
+import { landFocus, moveFocus } from "../focus-landing";
 import { PowerChart } from "../coach-chat/workout/PowerChart";
 import { Steps } from "../coach-chat/workout/steps";
 import { useWorkoutText } from "../coach-chat/workout/text";
@@ -295,7 +295,7 @@ export function CustomWorkoutSheet(props: {
               className="m-0 cursor-pointer border-0 bg-transparent p-0 font-sans text-xs text-brand underline underline-offset-2"
               onClick={() => {
                 props.onGoToDay(dateKey);
-                heading.current?.focus();
+                landFocus(heading.current);
               }}
             >
               {date}

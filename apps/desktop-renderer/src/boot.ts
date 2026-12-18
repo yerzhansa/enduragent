@@ -60,12 +60,13 @@ import { tapUsageEvents } from "./usage-events/rpc-tap";
 import { tapTelegramUsageEvents } from "./usage-events/telegram-tap";
 import { startUsageEvents } from "./usage-events/wiring";
 import { startFreeCoach } from "./free-coach/wiring";
+import { landFocus, moveFocus } from "./ui/focus-landing";
 
 export type Disposer = () => void;
 
 function focusComposer(): void {
   const composer = document.querySelector("#message");
-  if (composer instanceof HTMLTextAreaElement) composer.focus();
+  if (composer instanceof HTMLTextAreaElement) moveFocus(composer);
 }
 
 export function bootRenderer(): Disposer {
@@ -240,7 +241,7 @@ export function bootRenderer(): Disposer {
   const openSetupFromSettings = (): void => {
     const heading = document.querySelector<HTMLElement>("#setup-panel-title-settings");
     heading?.scrollIntoView({ block: "start" });
-    heading?.focus();
+    landFocus(heading);
   };
   const coachAdapter = createCoachSettingsAdapter({
     publish: (state) => store.getState().patchSettings({ coach: state }),

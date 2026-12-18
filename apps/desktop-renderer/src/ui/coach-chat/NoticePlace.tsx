@@ -18,6 +18,7 @@ import {
   type NoticeButton,
 } from "./notice-view";
 import { useCoachSignIn } from "./useCoachSignIn";
+import { moveFocus } from "../focus-landing";
 
 const LINK_CLASS =
   "cursor-pointer border-0 bg-transparent p-0 text-left text-xs font-medium text-ink-2 underline underline-offset-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
@@ -30,11 +31,6 @@ function buyCreditsPlacement(notice: ChatNotice): BuyCreditsPlacement | null {
 const ACTION_BUTTON =
   "[data-notice-actions] button:not(:disabled), [data-chat-notice='buy-credits'] button:not(:disabled)";
 
-function focusLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body;
-}
-
 function useFocusFirstButtonOnChange<Place extends HTMLElement>(
   shown: boolean,
 ): RefObject<Place | null> {
@@ -43,7 +39,7 @@ function useFocusFirstButtonOnChange<Place extends HTMLElement>(
   useEffect(() => {
     if (last.current === shown) return;
     last.current = shown;
-    if (focusLost()) place.current?.querySelector<HTMLElement>(ACTION_BUTTON)?.focus();
+    moveFocus(place.current?.querySelector<HTMLElement>(ACTION_BUTTON) ?? null);
   }, [shown]);
   return place;
 }

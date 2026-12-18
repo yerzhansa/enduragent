@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { useEnduragentStore } from "../../../state/store";
-import { moveFocus } from "../../focus-landing";
+import { moveFocus, onFocusLandingReset } from "../../focus-landing";
 
 const TEXT_BOX_ID = "message";
 
@@ -12,10 +12,15 @@ useEnduragentStore.subscribe((store) => {
   const state = store.coachChat.state;
   if (state === null) {
     pendingAtOpen = null;
+    arrivalFrom = null;
     focused.clear();
   } else if (pendingAtOpen === null && state.plan !== null) {
     pendingAtOpen = new Set(state.plan.pending.map(({ changeId }) => changeId));
   }
+});
+
+onFocusLandingReset(() => {
+  arrivalFrom = null;
 });
 
 function typing(): boolean {

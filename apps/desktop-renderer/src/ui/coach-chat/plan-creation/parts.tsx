@@ -16,6 +16,7 @@ import type {
   PlanCreation,
   PlanCreationScreen,
 } from "../../../coach-chat/plan-creation";
+import { followFocus } from "../../focus-landing";
 
 export const ENDED_LINE = "plan-creation:ended";
 
@@ -35,7 +36,7 @@ export function useFocusOn<T extends HTMLElement>(target: FocusTarget): RefObjec
   const element = useRef<T>(null);
   const focus = useScreen((screen) => screen.focus);
   useEffect(() => {
-    if (focus?.target === target) queueMicrotask(() => element.current?.focus());
+    if (focus?.target === target) queueMicrotask(() => followFocus(element.current));
   }, [focus, target]);
   return element;
 }

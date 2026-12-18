@@ -16,6 +16,7 @@ import {
   SETUP_LANE_MENU_HINTS,
   SETUP_MENU_LABEL,
 } from "./copy";
+import { followFocus } from "../focus-landing";
 
 const MENU_ITEM_CLASS =
   "relative flex w-full cursor-pointer items-start rounded-md py-[7px] pr-[29px] pl-[9px] text-left text-ink outline-none data-highlighted:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]";
@@ -109,7 +110,8 @@ export function AiLaneMenu(props: {
       onOpenChangeComplete={(opened) => {
         if (!opened || !focusOwnAi.current) return;
         focusOwnAi.current = false;
-        document.querySelector<HTMLElement>(OWN_AI_ITEM)?.focus();
+        const own = document.querySelector<HTMLElement>(OWN_AI_ITEM);
+        followFocus(own, own?.closest('[data-setup-menu="ai"]') ?? null);
       }}
     >
       <Menu.Trigger

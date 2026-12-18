@@ -22,6 +22,12 @@ const PRESSABLE = [
   '[role="switch"]',
 ].join(", ");
 
+const TEXT_ENTRY = [
+  "textarea",
+  "[contenteditable]",
+  'input:not([type="radio"], [type="checkbox"], [type="button"], [type="submit"], [type="range"])',
+].join(", ");
+
 let landing: Element | null = null;
 let pressed: Element | null = null;
 
@@ -73,9 +79,10 @@ export function mayTakeFocus(from: FocusFrom = {}): boolean {
   return active === pressed && from.pressedIn?.contains(active) === true;
 }
 
-export function landFocus(target: HTMLElement, options?: FocusOptions): void {
+export function landFocus(target: HTMLElement | null, options?: FocusOptions): void {
+  if (target === null) return;
   target.focus(options);
-  if (document.activeElement === target) landing = target;
+  if (document.activeElement === target && !target.matches(TEXT_ENTRY)) landing = target;
 }
 
 export function moveFocus(
@@ -84,6 +91,18 @@ export function moveFocus(
   options?: FocusOptions,
 ): void {
   if (target !== null && mayTakeFocus(from)) landFocus(target, options);
+}
+
+export function followFocus(
+  target: HTMLElement | null,
+  within: Element | null = null,
+  options?: FocusOptions,
+): void {
+  moveFocus(
+    target,
+    { landing: true, pressedIn: target?.ownerDocument.body ?? null, leaving: within },
+    options,
+  );
 }
 
 const HOLD = "data-focus-hold";
@@ -98,7 +117,14 @@ export function holdFocus(
   landFocus(log, { preventScroll: true });
 }
 
+const resets = new Set<() => void>();
+
+export function onFocusLandingReset(reset: () => void): void {
+  resets.add(reset);
+}
+
 export function resetFocusLanding(): void {
   landing = null;
   pressed = null;
+  for (const reset of resets) reset();
 }

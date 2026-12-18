@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { useEnduragentStore } from "../../state/store";
 import { SetupSubPanel } from "../onboarding/SetupRow";
 import { FREE_COACH_COPY } from "./copy";
+import { landFocus } from "../focus-landing";
 
 const ROW_BUY_CREDITS = '[data-provider="enduragent-free"] [data-free-coach-actions] button';
 
@@ -35,7 +36,8 @@ export function BuyCreditsMessage(props: {
         onClick={() => {
           actions?.dismissBuyCredits();
           if (props.placement === "settings") {
-            document.querySelector<HTMLButtonElement>(ROW_BUY_CREDITS)?.focus();
+            const row = document.querySelector<HTMLButtonElement>(ROW_BUY_CREDITS);
+            landFocus(row);
           }
         }}
       >

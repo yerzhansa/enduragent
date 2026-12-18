@@ -11,6 +11,7 @@ import {
 } from "../../free-coach/view";
 import { useEnduragentStore } from "../../state/store";
 import { FREE_COACH_COPY, freeCoachCountCopy } from "./copy";
+import { followFocus } from "../focus-landing";
 
 export function freeCoachChoiceSubtitle(
   view: Pick<FreeCoachWindowView, "catalog" | "state">,
@@ -22,10 +23,11 @@ export function freeCoachChoiceSubtitle(
 }
 
 export function focusFirstOwnLane(from: Element | null): void {
-  from
-    ?.closest('[data-setup-panel="ai-picker"]')
-    ?.querySelector<HTMLInputElement>('[data-coach-ai-option] input[type="radio"]')
-    ?.focus();
+  followFocus(
+    from
+      ?.closest('[data-setup-panel="ai-picker"]')
+      ?.querySelector<HTMLInputElement>('[data-coach-ai-option] input[type="radio"]') ?? null,
+  );
 }
 
 export function OwnAiHeading(): ReactElement {

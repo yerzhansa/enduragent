@@ -13,6 +13,7 @@ import {
   openDeleteDialog,
   useDeleteDialog,
 } from "./delete-dialog-state";
+import { followFocus } from "../focus-landing";
 
 export function PrivacyAccountRow(): ReactElement | null {
   const { say } = usePhrasebook();
@@ -39,7 +40,7 @@ export function PrivacyAccountRow(): ReactElement | null {
   useEffect(() => {
     if (!erased || dialog.focus !== "result") return;
     consumeDeleteFocus();
-    result.current?.focus();
+    followFocus(result.current);
   }, [dialog.focus, erased]);
 
   if (!shown) return null;

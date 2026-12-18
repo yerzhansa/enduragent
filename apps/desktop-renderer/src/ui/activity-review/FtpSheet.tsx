@@ -7,6 +7,7 @@ import type { FtpActions } from "../../state/activity-review-slice";
 import { FtpChart } from "./FtpChart";
 import { FtpNoticeLine, FtpProposalCard } from "./FtpProposal";
 import { useFtpText } from "./ftp-text";
+import { followFocus } from "../focus-landing";
 
 const FRAME =
   "absolute top-0 right-0 bottom-0 z-10 flex w-140 max-w-full flex-col gap-3.5 overflow-auto border-l border-line bg-surface px-6 py-5 shadow-elev-3";
@@ -61,9 +62,9 @@ function Body(props: {
   const was = useRef(proposal);
   useEffect(() => {
     if (was.current !== "none" && proposal === "none") {
-      (notice.current ?? props.heading.current)?.focus();
+      followFocus(notice.current ?? props.heading.current);
     } else if (was.current === "confirming" && proposal === "shown") {
-      (notice.current ?? useButton.current)?.focus();
+      followFocus(notice.current ?? useButton.current);
     }
     was.current = proposal;
   }, [proposal, props.heading]);
@@ -121,7 +122,7 @@ export function FtpSheet(props: {
   const wasOpen = useRef(false);
   useEffect(() => {
     const inside = frame.current?.contains(document.activeElement) === true;
-    if (open && !wasOpen.current && !inside) heading.current?.focus();
+    if (open && !wasOpen.current && !inside) followFocus(heading.current);
     if (!open && wasOpen.current) focusFtpOpener();
     wasOpen.current = open;
   }, [open]);

@@ -10,6 +10,7 @@ import { draftTitle, draftTotals } from "./draft-text";
 import { limitText } from "./limit-text";
 import { SectionLabel, StepFooter, usePlanCreation } from "./parts";
 import type { PlanCreationText } from "./text";
+import { landFocus } from "../../focus-landing";
 
 const QUICK_ADDS: readonly (readonly [CatalogKey, CatalogKey])[] = [
   ["coachChat.planCreation.limits.quickNoHard", "coachChat.planCreation.limits.seedNoHard"],
@@ -175,7 +176,7 @@ export function LimitsStep(props: {
             disabled={props.disabled || editor === null}
             onClick={() => {
               setDraftText(say(seed));
-              queueMicrotask(() => field.current?.focus());
+              queueMicrotask(() => landFocus(field.current));
             }}
             className="h-7 rounded-full border border-dashed border-line-2 bg-surface px-2.5 text-xs leading-4 text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
           >

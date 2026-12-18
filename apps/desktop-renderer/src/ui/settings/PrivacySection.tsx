@@ -19,6 +19,7 @@ import {
 } from "../usage/copy";
 import { VariableText } from "../usage/VariableText";
 import { settingsStyles as styles } from "./styles";
+import { followFocus } from "../focus-landing";
 
 function PrivacyList(props: {
   readonly title: Message;
@@ -61,7 +62,7 @@ export function PrivacySection(): ReactElement {
     if (!privacyFocusRequested) return;
     consumePrivacyFocusRequest();
     heading.current?.scrollIntoView({ block: "start" });
-    heading.current?.focus();
+    followFocus(heading.current);
   }, [consumePrivacyFocusRequest, privacyFocusRequested]);
   const lock = view?.lock ?? null;
   const checkInOffBy = view?.checkInOffBy ?? null;

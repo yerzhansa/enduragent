@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { rendererLocale } from "../../language";
 import { useEnduragentStore } from "../../state/store";
 import { SetupCard } from "./SetupCard";
+import { moveFocus } from "../focus-landing";
 
 const ITEMS = LANGUAGE_OPTIONS.map(({ tag, endonym }) => ({ value: tag, label: endonym }));
 
@@ -39,7 +40,7 @@ function LanguageChoice(props: {
   const disabled = port === null || status === "loading" || status === "saving";
 
   useEffect(() => {
-    title.current?.focus();
+    moveFocus(title.current);
   }, []);
 
   return (
