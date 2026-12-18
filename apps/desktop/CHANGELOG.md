@@ -1,5 +1,40 @@
 # @enduragent/desktop
 
+## 0.15.1
+
+### Patch Changes
+
+- e17a369: Adds Free Coach, an optional AI lane with a Google sign-in and free starter credits, still hidden in builds with no Google client ID. The privacy guide describes the optional Google account, what the Credits service keeps and for how long, when Desktop reads the Free Coach offer, where the Free Coach key lives, that chats go straight to OpenRouter, and the five Free Coach usage events.
+- e720da3: When a Free Coach reply ends because the key moved to another device or the credits ran out, Chat ends the reply at once and shows the message waiting. A sign-in turned away for now offers Try again in the Chat notice. After a switch to another AI, the Free Coach notice, status and API key form go as soon as the new AI replies, and Settings › Coach route never shows Free Coach or its model for the new lane or after Sign out. After a Google sign-in, the Setup card shows Free Coach connected at once and the connected line sits above the reply it enabled. Jump to latest no longer covers an AI choice open in Chat.
+
+  User-facing: When your AI turns a message away, Chat stops showing "Coach is replying…" and the Stop button right away.
+  User-facing: The Jump to latest button no longer covers the AI choice while it is open in Chat.
+
+- a8279ef: Adds the base for Free Coach, an optional AI lane with free starter credits for Google sign-in, with nothing wired into the screen yet. The provider value `enduragent-free` is valid in every provider list, the saved chat queue and the usage events; the Free Coach record, view, chat action and change have contracts; core has a client for the Credits service's catalog, grant and erase routes; the engine sends Free Coach turns to OpenRouter with zero data retention, no data collection, the lowest price and a capped reply size; the usage catalog has the five Free Coach events; and the coach process lets the window send only the Free Coach focus event.
+- d593b3a: Free Coach matches its design boards for focus, icon and spacing. Continue with Google in the Setup card picker moves focus to Cancel sign-in. After Sign out or an account delete in Settings, focus goes back to the AI choice instead of the page. The Privacy delete's Continue with Google shows the browser icon, sign-in result lines in the reply card use the board's line height, and the AI menu has space above "Or use your own AI". Desktop app tests now put a stand-in for Claude Code first, turn Claude Code off unless a test brings its own stand-in, and refuse to launch if the app would run the machine's own.
+- c55c536: Orders the Free Coach key removal against a sign-in, a switch to another AI and a restart: the removal after a switch no longer deletes a key that a sign-in stored after the switch, the model update at launch no longer selects Free Coach again after a switch, and a quit after a successful account delete no longer leaves the key on this computer.
+- d312b93: Adds the main-process side of Free Coach, still hidden in builds with no Google client ID: the Google loopback sign-in, the Credits grant, catalog and erase calls, an encrypted key slot that Settings does not list, sign out, account delete, the switch to another AI, and the IPC and preload bridge that the window will use. Free Coach requests never get the OpenRouter free route, and a credential store reset reports the lost key.
+- 2ccbe02: Adds the Free Coach Settings row, the Enduragent account entry in Settings › Privacy and the account delete flow, still hidden in builds with no Google client ID. The row shows whole credits left and has Buy credits, Switch AI, Sign out and Delete Enduragent account, with Sign in again when Free Coach is signed in on another device. Privacy offers the delete when this computer used Free Coach before and lists the Free Coach usage events. The Coach section names Free Coach as the route with no model picker. The delete's Google step can open its sign-in page again from the window.
+- bebade2: Keeps keyboard focus on the AI row's Change button after signing out of Free Coach in Settings, instead of losing it when the row redraws.
+- 28e2abf: User-facing: Keyboard and screen-reader users keep their place after Send on a Chat workout card: focus stays on the button while it sends, then moves to the Sent line or to the line that says what went wrong. Pressing Try again keeps focus on the button the same way.
+  User-facing: Open Calendar from Chat now moves keyboard focus into the Calendar right away, then to the workout's details, unless you have already moved somewhere else.
+  User-facing: Screen readers now read the Calendar as a table with a header row.
+  User-facing: Calendar panels that open after a wait, like Approve, no longer pull keyboard focus away from the sidebar or the week buttons.
+- Updated dependencies [9a40e82]
+- Updated dependencies [a8279ef]
+- Updated dependencies [209d177]
+- Updated dependencies [ed40faf]
+- Updated dependencies [d312b93]
+- Updated dependencies [743afb4]
+- Updated dependencies [2ccbe02]
+- Updated dependencies [74a5483]
+- Updated dependencies [cd039b4]
+  - @enduragent/coach-contract@0.7.1
+  - @enduragent/core@0.4.5
+  - @enduragent/coach@0.6.1
+  - @enduragent/i18n@0.5.9
+  - @enduragent/coach-client@0.1.18
+
 ## 0.15.0
 
 ### Minor Changes
