@@ -1,13 +1,18 @@
-import type {
-  AiFailedHold,
-  ChatQueueHold,
-  SendingState,
-  StoppedReply,
+import {
+  FREE_COACH_PROVIDER,
+  type AiFailedHold,
+  type ChatQueueHold,
+  type ChatState,
+  type FreeCoachView,
+  type SendingState,
+  type StoppedReply,
 } from "@enduragent/coach-contract";
 import type { CoachSetupInputs, CoachSetupView } from "../onboarding/coach-setup";
 import { waitingMessages, type ChatSurface } from "./state";
 
 export type ChatNotice =
+  | { readonly kind: "free-coach-out"; readonly credits: number | null }
+  | { readonly kind: "free-coach-other-device" }
   | { readonly kind: "key"; readonly problem: AiFailedHold }
   | { readonly kind: "spend-cap"; readonly capUsd: number; readonly waits: boolean }
   | {
@@ -16,7 +21,9 @@ export type ChatNotice =
       readonly canRetry: boolean;
       readonly keptAtStop: boolean;
     }
+  | { readonly kind: "free-coach-held"; readonly submissionId: string | null }
   | { readonly kind: "free-model" }
+  | { readonly kind: "free-coach-low"; readonly credits: number }
   | { readonly kind: "connecting" };
 
 type SetupFacts = Pick<CoachSetupInputs, "hold" | "conversationEmpty" | "freeModelBlocked">;
@@ -55,12 +62,41 @@ export function setupFacts(chat: ChatSurface): SetupFacts {
   };
 }
 
+function freeCoachHold(sending: SendingState | undefined) {
+  return sending?.kind === "ai-refused" && sending.provider === FREE_COACH_PROVIDER
+    ? sending.failure
+    : null;
+}
+
+function selectedFreeCoach(state: ChatState | null): FreeCoachView | null {
+  return state?.freeCoach?.selected === true ? state.freeCoach : null;
+}
+
+function freeCoachKeyNotice(
+  state: ChatState | null,
+  hold: ReturnType<typeof freeCoachHold>,
+): ChatNotice | null {
+  const feed = selectedFreeCoach(state);
+  if (hold === "billing" || feed?.state === "out-of-credits") {
+    return { kind: "free-coach-out", credits: state?.freeCoach?.credits ?? null };
+  }
+  if (hold === "auth" || feed?.state === "other-device") return { kind: "free-coach-other-device" };
+  return null;
+}
+
 export function chatNotice(
-  { link, state }: ChatSurface,
+  chat: ChatSurface,
   setup: Pick<CoachSetupView, "keyNotice" | "freeModelInUse">,
 ): ChatNotice | null {
+  const { link, state } = chat;
   const sending = state?.sending;
-  if (setup.keyNotice !== null) return { kind: "key", problem: setup.keyNotice };
+  const freeHold = freeCoachHold(sending);
+  const freeCoachKey = freeCoachKeyNotice(state, freeHold);
+  if (freeCoachKey !== null) return freeCoachKey;
+  const { keyNotice } = setup;
+  if (keyNotice !== null && keyNotice.provider !== FREE_COACH_PROVIDER) {
+    return { kind: "key", problem: keyNotice };
+  }
   if (sending?.kind === "spend-cap") {
     return { kind: "spend-cap", capUsd: sending.capUsd, waits: true };
   }
@@ -76,6 +112,16 @@ export function chatNotice(
     );
     return { kind: "stopped", stopped, canRetry, keptAtStop };
   }
+  if (freeHold === "model" && state?.freeCoach?.modelUpdate !== "applying") {
+    return {
+      kind: "free-coach-held",
+      submissionId: waitingMessages(chat).head?.submissionId ?? null,
+    };
+  }
   if (setup.freeModelInUse) return { kind: "free-model" };
+  const feed = selectedFreeCoach(state);
+  if (feed?.state === "low" && feed.credits !== null) {
+    return { kind: "free-coach-low", credits: feed.credits };
+  }
   return link === "lost" ? { kind: "connecting" } : null;
 }

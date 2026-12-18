@@ -1,5 +1,5 @@
 {
-  "syncCommit": "9227e874b",
+  "syncCommit": "ee3839320",
   "fingerprints": {
     "packages/core/src/channels/allowed-senders.ts :: function accessFenceActive(": "445aa71a4f35",
     "packages/core/src/channels/allowed-senders.ts :: export function loadAllowedSendersWithSource(": "866e78fc6116",
@@ -33,7 +33,7 @@
     "packages/core/src/setup.ts :: export async function _guardedCleanup(": "9b0129e942dd",
     "packages/core/src/channels/operator-capture.ts :: export function skipCaptureOnInterrupt(": "4a4644c2523e",
     "packages/core/src/channels/operator-capture.ts :: export async function captureAndPersistOperator(": "5f5a37515c31",
-    "packages/core/src/channels/telegram.ts :: function runTurn(": "bd3a3516408e",
+    "packages/core/src/channels/telegram.ts :: function runTurn(": "899a2787da13",
     "packages/core/src/channels/telegram.ts :: function flushBufferedChat(": "18bf7ddaeddc",
     "packages/core/src/channels/telegram.ts :: function bufferChatMessage(": "e0d2374d9343"
   }

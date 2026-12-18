@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LlmProviderSchema } from "@enduragent/coach-contract";
 import { LLM_MODEL_CATALOGUE } from "../../../packages/core/src/runtime-config.js";
+import {
+  LLM_CATALOGUE_PROVIDER_ORDER,
+  LLM_PROVIDER_ORDER,
+  OFF_CATALOGUE_LLM_PROVIDERS,
+} from "../src/preload/llm-providers.js";
 
 const NAVIGATION_TOKEN = "n".repeat(43);
 const RENDERER_URL = `enduragent://app/index.html?navigationToken=${NAVIGATION_TOKEN}`;
@@ -158,22 +164,13 @@ const chatGptLoginInput = {
   selection: chatGptSelection,
 } as const;
 
-const providerOrder = [
-  "anthropic",
-  "openai",
-  "google",
-  "openai-codex",
-  "claude-cli",
-  "codex-agent",
-  "deepseek",
-  "qwen",
-  "minimax",
-  "kimi",
-  "zai",
-  "openrouter",
-] as const;
+const providerOrder = LlmProviderSchema.options;
 
-const catalogueProviderOrder = providerOrder.filter((provider) => provider !== "codex-agent");
+const offCatalogueProviders: readonly string[] = ["codex-agent", "enduragent-free"];
+
+const catalogueProviderOrder = providerOrder.filter(
+  (provider) => !offCatalogueProviders.includes(provider),
+);
 
 const defaultEndpointProviders = new Set([
   "deepseek",
@@ -185,21 +182,11 @@ const defaultEndpointProviders = new Set([
 ]);
 
 function pinnedPreloadProviderOrder(): string[] {
-  const source = readFileSync(new URL("../src/preload/index.ts", import.meta.url), "utf8");
-  const open = source.indexOf("const LLM_PROVIDER_ORDER = [");
-  if (open === -1) throw new Error("preload provider order missing");
-  const close = source.indexOf("] as const;", open);
-  if (close === -1) throw new Error("preload provider order unterminated");
-  return [...source.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
+  return [...LLM_PROVIDER_ORDER];
 }
 
 function pinnedPreloadOffCatalogueProviders(): string[] {
-  const source = readFileSync(new URL("../src/preload/index.ts", import.meta.url), "utf8");
-  const open = source.indexOf("const OFF_CATALOGUE_LLM_PROVIDERS = new Set<string>([");
-  if (open === -1) throw new Error("preload off-catalogue set missing");
-  const close = source.indexOf("]);", open);
-  if (close === -1) throw new Error("preload off-catalogue set unterminated");
-  return [...source.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
+  return [...OFF_CATALOGUE_LLM_PROVIDERS];
 }
 
 function llmConfiguration() {
@@ -392,6 +379,13 @@ describe("desktop preload ChatGPT auth", () => {
         "disableTelegram",
         "enableTelegram",
         "exportTrainingFile",
+        "freeCoachCancel",
+        "freeCoachDelete",
+        "freeCoachOffered",
+        "freeCoachReadCatalog",
+        "freeCoachReopen",
+        "freeCoachSignIn",
+        "freeCoachSignOut",
         "getUpdateState",
         "getDaemonConnection",
         "getTimelinePage",
@@ -2003,6 +1997,7 @@ describe("desktop preload ChatGPT auth", () => {
       { slot: "kimi", state: "missing", runtimeState: null },
       { slot: "zai", state: "missing", runtimeState: null },
       { slot: "intervals-icu", state: "configured", runtimeState: "retired" },
+      { slot: "enduragent-free", state: "missing", runtimeState: null },
     ];
     mocks.invoke.mockResolvedValueOnce(statuses).mockResolvedValueOnce(statuses);
 
@@ -2192,7 +2187,34 @@ describe("desktop preload ChatGPT auth", () => {
     expect(pinnedPreloadProviderOrder()).toEqual([...providerOrder]);
     expect(providerOrder.indexOf("codex-agent")).toBe(providerOrder.indexOf("claude-cli") + 1);
     expect(catalogueProviderOrder).not.toContain("codex-agent");
+    expect([...LLM_CATALOGUE_PROVIDER_ORDER]).toEqual(catalogueProviderOrder);
     expect(llmConfiguration().providers).toHaveLength(catalogueProviderOrder.length);
+  });
+
+  it("keeps Free Coach off the catalogue, so no model list is sent for it", async () => {
+    expect(pinnedPreloadProviderOrder()).toContain("enduragent-free");
+    expect(pinnedPreloadOffCatalogueProviders()).toContain("enduragent-free");
+    expect(catalogueProviderOrder).not.toContain("enduragent-free");
+    const configuration = llmConfiguration();
+    const freeCoachList = {
+      provider: "enduragent-free",
+      defaultModel: "vendor/model-a",
+      models: [{ value: "vendor/model-a", label: "Model A" }],
+      defaultBaseUrl: "https://openrouter.ai/api/v1",
+    };
+    mocks.invoke.mockResolvedValueOnce({
+      ...configuration,
+      providers: [...configuration.providers.slice(1), freeCoachList],
+    });
+    await expect(bridge.llmConfiguration()).rejects.toBeInstanceOf(TypeError);
+    mocks.invoke.mockResolvedValueOnce({
+      ...configuration,
+      providers: [...configuration.providers, freeCoachList],
+    });
+    await expect(bridge.llmConfiguration()).rejects.toBeInstanceOf(TypeError);
+    const active = { provider: "enduragent-free", model: "vendor/model-a", kind: "custom" };
+    mocks.invoke.mockResolvedValueOnce({ ...configuration, active });
+    await expect(bridge.llmConfiguration()).resolves.toEqual({ ...configuration, active });
   });
 
   it("keeps the preload's off-catalogue set in step with the catalogue the payload is built from", () => {

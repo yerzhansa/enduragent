@@ -29,7 +29,7 @@ export interface TurnRun {
 }
 
 export function createChatQueueHolds(
-  ports: Pick<EngineHostPorts, "chatStore" | "aiAccess">,
+  ports: Pick<EngineHostPorts, "chatStore" | "aiAccess" | "freeCoach">,
 ): ChatQueueHolds {
   const store = ports.chatStore;
   const configured = (): boolean => ports.aiAccess?.configured() ?? true;
@@ -46,6 +46,13 @@ export function createChatQueueHolds(
     }
     return current;
   };
+  const blocked = (chatId: string, snapshot: ChatQueueSnapshot) => {
+    const errorKind = ports.freeCoach?.blockedHold() ?? null;
+    const route = identity();
+    if (errorKind === null || route === null) return { snapshot };
+    const hold = { kind: "ai-failed" as const, errorKind, ...route };
+    return { snapshot: setHold(chatId, hold), refusal: { kind: "ai-failed" as const } };
+  };
   return {
     reconcile,
     beforeClaim(chatId, current, recheck) {
@@ -54,11 +61,11 @@ export function createChatQueueHolds(
       const reconciled = reconcile(chatId, current);
       const hold = reconciled.hold;
       if (hold?.kind === "no-ai" || (recheck && hold !== undefined)) {
-        return { snapshot: setHold(chatId, null) };
+        return blocked(chatId, setHold(chatId, null));
       }
       if (hold?.kind === "ai-failed")
         return { snapshot: reconciled, refusal: { kind: "ai-failed" } };
-      return { snapshot: reconciled };
+      return blocked(chatId, reconciled);
     },
     refusal({ failedKind, accepted }) {
       const errorKind =

@@ -6,7 +6,7 @@ EXTENDS Naturals
 \* createAuthMiddleware fail-closed behavior, and buffered/in-flight turn
 \* revocation checks.
 \*
-\* Code anchors (sync commit 9227e874b):
+\* Code anchors (sync commit ee3839320):
 \*   - packages/core/src/channels/allowed-senders.ts:
 \*       accessFenceActive, markAccessFenceUncertain, loadAllowedSendersWithSource,
 \*       inspectLockClaim, writeExclusiveClaim, reclaimStaleLockfile,

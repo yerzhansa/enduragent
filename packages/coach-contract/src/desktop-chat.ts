@@ -10,6 +10,7 @@ import {
   TimelineLocalDaySchema,
   TimelinePageItemSchema,
 } from "./coach-timeline.js";
+import { FreeCoachEventSchema, FreeCoachViewSchema } from "./free-coach.js";
 import { LlmProviderSchema } from "./llm-provider.js";
 import { PlanChangeModelSchema } from "./plan-change.js";
 import { DecidedPlanChangeSchema, ListPlansResultSchema } from "./planning-read.js";
@@ -307,6 +308,7 @@ export const ChatStateSchema = z
     composer: ChatAttachmentComposerReadModelSchema.nullable(),
     waitingCards: z.array(WaitingCardSchema),
     unread: z.array(ChatStatePartSchema),
+    freeCoach: FreeCoachViewSchema.optional(),
   })
   .strict();
 export type ChatState = z.infer<typeof ChatStateSchema>;
@@ -335,6 +337,7 @@ export const ChatChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("waiting-cards"), waitingCards: StateParts.waitingCards }).strict(),
   z.object({ kind: z.literal("day"), today: StateParts.today }).strict(),
   z.object({ kind: z.literal("unread"), unread: StateParts.unread }).strict(),
+  z.object({ kind: z.literal("free-coach"), freeCoach: FreeCoachViewSchema }).strict(),
 ]);
 export type ChatChange = z.infer<typeof ChatChangeSchema>;
 
@@ -367,6 +370,7 @@ export const ChatActionSchema = z.discriminatedUnion("kind", [
     .refine((value) => /\S/u.test(value.text) || value.attachmentIds.length > 0),
   z.object({ kind: z.literal("remove"), submissionId: Id }).strict(),
   z.object({ kind: z.literal("recheck-ai") }).strict(),
+  z.object({ kind: z.literal("free-coach"), event: FreeCoachEventSchema }).strict(),
   z.object({ kind: z.enum(["stop", "retry", "discard"]), turnId: Id }).strict(),
   z.object({ kind: z.literal("answer-option"), questionId: Id, optionId: Id }).strict(),
   z.object({ kind: z.literal("skip-question"), questionId: Id }).strict(),

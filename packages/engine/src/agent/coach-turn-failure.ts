@@ -1,0 +1,134 @@
+import { asSchema } from "@ai-sdk/provider-utils";
+import type { TurnEvent } from "@enduragent/coach-contract";
+import type { Phrasebook } from "@enduragent/i18n/messages";
+import type { ModelMessage, ToolSet } from "ai";
+import type { FreeCoachPort } from "../free-coach-port.js";
+import type { EngineConfig, EngineHostPorts } from "../host-ports.js";
+import {
+  presentFreeCoachFailure,
+  presentTurnFailure,
+  type TurnFailure,
+  type TurnFailurePresentation,
+} from "./coach-agent-copy.js";
+import { estimatePromptTokens, estimateTokens } from "./token-utils.js";
+
+export interface TurnRequestSize {
+  readonly messages: ModelMessage[];
+  readonly systemPrompt: string;
+  readonly tools: ToolSet;
+}
+
+export interface TurnFailureInput {
+  readonly config: EngineConfig;
+  readonly english: Promise<Phrasebook>;
+  readonly freeCoach: FreeCoachPort | undefined;
+}
+
+export interface FailedTurn {
+  readonly turnId: string;
+  readonly chatId: string;
+  readonly request: () => TurnRequestSize;
+}
+
+const FREE_COACH = "enduragent-free";
+
+export function turnFailureOf(
+  err: unknown,
+  classify: EngineHostPorts["classifyFailure"],
+  provider: EngineConfig["models"]["chat"]["provider"],
+): TurnFailure {
+  if (err instanceof Error && err.name === "TurnBudgetExceededError") return "budget";
+  return classify(err, provider);
+}
+
+function toolTokens(tools: ToolSet): number {
+  return Object.entries(tools).reduce((sum, [name, tool]) => {
+    let schema: unknown = null;
+    try {
+      schema = asSchema(tool.inputSchema).jsonSchema;
+    } catch {
+      schema = null;
+    }
+    return sum + estimateTokens(`${name}\n${tool.description ?? ""}\n${JSON.stringify(schema)}`);
+  }, 0);
+}
+
+export function estimateRequestTokens({ messages, systemPrompt, tools }: TurnRequestSize): number {
+  return estimatePromptTokens({ messages, systemPrompt }) + toolTokens(tools);
+}
+
+async function answerOf<T>(ask: (() => Promise<T>) | undefined, fallback: T): Promise<T> {
+  if (ask === undefined) return fallback;
+  try {
+    return await ask();
+  } catch {
+    return fallback;
+  }
+}
+
+async function freeCoachPresentation(
+  input: TurnFailureInput,
+  failure: TurnFailure,
+  turn: FailedTurn,
+): Promise<TurnFailurePresentation | undefined> {
+  const port = input.freeCoach;
+  if (failure === "auth") {
+    try {
+      port?.keyRefused({ key: input.config.llm.apiKey });
+    } catch {
+      return presentFreeCoachFailure(failure);
+    }
+  }
+  if (failure === "payment_required") {
+    const ask =
+      port && (() => port.paymentRequired({ promptTokens: estimateRequestTokens(turn.request()) }));
+    return presentFreeCoachFailure(failure, { credits: await answerOf(ask, "unavailable") });
+  }
+  if (failure === "model_unavailable") {
+    const model = input.config.models.chat.model;
+    const ask = port && (() => port.modelFailed({ model }));
+    return presentFreeCoachFailure(failure, { model: await answerOf(ask, "unchanged") });
+  }
+  return presentFreeCoachFailure(failure);
+}
+
+export async function createTurnErrorEvent(
+  input: TurnFailureInput,
+  failure: TurnFailure,
+  turn: FailedTurn,
+) {
+  const errorClass: Extract<TurnEvent, { type: "error" }>["error_class"] =
+    failure === "budget" ||
+    failure === "overflow" ||
+    failure === "timeout" ||
+    failure === "rate_limit"
+      ? failure
+      : "unknown";
+  const route = {
+    provider: input.config.models.chat.provider,
+    claudeCliBilling: input.config.llm.claudeCli?.billing,
+  };
+  const freeCoach =
+    route.provider === FREE_COACH ? await freeCoachPresentation(input, failure, turn) : undefined;
+  const presentation = freeCoach ?? presentTurnFailure(failure, route);
+  return {
+    type: "error" as const,
+    turnId: turn.turnId,
+    chatId: turn.chatId,
+    error_class: errorClass,
+    ...presentation,
+    athleteMessage: (await input.english).say(presentation.message),
+  };
+}
+
+export function reportFreeCoachReply(
+  input: Pick<TurnFailureInput, "config" | "freeCoach">,
+  costUsd: number | undefined,
+): void {
+  if (input.config.models.chat.provider !== FREE_COACH) return;
+  try {
+    input.freeCoach?.replyFinished({ costUsd });
+  } catch {
+    return;
+  }
+}

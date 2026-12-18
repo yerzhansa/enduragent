@@ -193,6 +193,23 @@ describe("the feed of the Chat window", () => {
       expect(shown()?.reply).toBeNull();
     });
 
+    it("goes at once when its message waits again for the AI", async () => {
+      const { change, shown } = await replying();
+      const waiting: ChatState["waiting"] = [
+        {
+          kind: "message",
+          submissionId: "one",
+          text: "Why?",
+          attachments: [],
+          answersQuestionId: null,
+        },
+      ];
+      const sending = { kind: "ai-refused", failure: "auth", provider: "openrouter" } as const;
+      change(1, { kind: "queue", ...queue, waiting, sending, stopped: null });
+      change(2, { kind: "reply", reply: null });
+      expect(shown()).toMatchObject({ reply: null, waiting });
+    });
+
     it("gives its place to the next reply", async () => {
       const { change, shown } = await replying();
       change(1, { kind: "reply", reply: null });

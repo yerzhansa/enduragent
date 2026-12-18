@@ -19,6 +19,7 @@ export const INSTALLED_MODEL_CATALOG_PROFILES = {
   kimi: ["openai-compatible-v1"],
   zai: ["openai-compatible-v1"],
   openrouter: ["openrouter-ai-sdk-v1"],
+  "enduragent-free": ["openrouter-ai-sdk-v1"],
 } as const satisfies Record<VisibleModelCatalogProvider, readonly InstalledCompatibilityProfile[]>;
 
 export function installedProfileFor(

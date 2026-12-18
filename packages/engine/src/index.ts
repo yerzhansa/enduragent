@@ -38,8 +38,15 @@ export {
   parseOpenRouterModelMetadataSnapshot,
   type OpenRouterModelMetadataCache,
   type OpenRouterModelMetadataSnapshot,
+  type OpenRouterModelPricing,
   type ResolveOpenRouterModelMetadataInput,
 } from "./openrouter-model-metadata.js";
+export type {
+  FreeCoachBlockedHold,
+  FreeCoachCreditAnswer,
+  FreeCoachModelAnswer,
+  FreeCoachPort,
+} from "./free-coach-port.js";
 export type {
   AiAccessIdentity,
   AiAccessPort,
@@ -245,7 +252,10 @@ export type {
   EpisodeDraft,
 } from "./agent/conversation-context.js";
 export { isSessionLockHeld, withSessionLock } from "./agent/session-lock.js";
-export { estimateMessagesTokens } from "./agent/token-utils.js";
+export {
+  estimateMessagesTokens,
+  MAX_EFFECTIVE_WINDOW_ESTIMATOR_TOKENS,
+} from "./agent/token-utils.js";
 export { decisionConsequence, decisionRequestInput } from "./agent/coach-decision-tool.js";
 export { truncateUtf16Safe } from "./text-truncate.js";
 export { warnOrphanSections, _resetOrphanWarnCacheForTesting } from "./sport/orphan-sections.js";
@@ -298,6 +308,7 @@ export {
   type SourceProvenance,
 } from "./provenance.js";
 export { turnFailureKind } from "./turn-failure-kind.js";
+export { FREE_COACH_MAX_OUTPUT_TOKENS } from "./caller-options.js";
 export {
   isProviderAuthFailure,
   markProviderAuthFailure,

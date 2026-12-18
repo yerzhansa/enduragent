@@ -10,9 +10,13 @@ import type {
 } from "../../settings/provider-model-controller";
 import { setupOperationRunning } from "../../onboarding/setup-operation";
 import { retiredModel } from "../../onboarding/selection";
+import { FREE_COACH_PROVIDER } from "@enduragent/coach-contract";
+import { freeCoachView } from "../../free-coach/view";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@enduragent/ui";
+import { FREE_COACH_COPY } from "../free-coach/copy";
+import { useFreeCoachRowShown } from "../free-coach/FreeCoachRow";
 import { SELECT_LIST_FIT_CLASS } from "../select-list";
 import { COACH_SAVE_ERROR_COPY, COACH_VALIDATION_COPY, providerLabelMessage } from "./copy";
 import { settingsStyles as styles } from "./styles";
@@ -88,11 +92,23 @@ export function CoachSection(): ReactElement {
   const otherSettingSaving = useEnduragentStore((store) =>
     store.settings.savingOwners.some((owner) => owner !== "provider-model"),
   );
+  const freeCoachRoute = useEnduragentStore((store) => {
+    const view = freeCoachView(store);
+    return view.offered && view.known && view.selected;
+  });
+  const otherLaneFed = useEnduragentStore((store) => {
+    const view = freeCoachView(store);
+    return view.offered && view.known && !view.selected;
+  });
+  const freeCoachRowShown = useFreeCoachRowShown();
+  const freeCoachIdle = freeCoachRoute && !freeCoachRowShown;
   const controlsDisabled = setupBusy || otherSettingSaving;
   const customModel = useRef<HTMLInputElement>(null);
   const focusCustomModel = useRef(false);
 
-  const editable = formState(state);
+  const form = formState(state);
+  const priorFreeCoach = otherLaneFed && form?.active?.provider === FREE_COACH_PROVIDER;
+  const editable = freeCoachRoute || priorFreeCoach ? null : form;
   const draft = editable?.draft ?? null;
   const custom = draft?.modelChoice === CUSTOM_MODEL_SELECTION;
   const retired = draft === null ? null : retiredModel(editable?.active ?? null, draft.provider);
@@ -130,8 +146,16 @@ export function CoachSection(): ReactElement {
   const credentialRequired =
     state.status === "error" && state.kind === "save" && state.reason === "credential-required";
   const feedback = feedbackCopy(state, say);
-  const routeSummary = editable === null ? null : routeLabel(editable, say);
-  const route = routeSummary ?? say("settings.coach.notConfigured");
+  const routeSummary = freeCoachRoute
+    ? freeCoachIdle
+      ? null
+      : say(FREE_COACH_COPY.coachRoute)
+    : editable === null
+      ? null
+      : routeLabel(editable, say);
+  const route = priorFreeCoach
+    ? say("settings.coach.loading")
+    : (routeSummary ?? say("settings.coach.notConfigured"));
   const providerChangeRequired = editable?.providerChangeRequired === true;
   const routeState =
     routeSummary === null
@@ -155,12 +179,14 @@ export function CoachSection(): ReactElement {
             <div className={styles.rowTitle}>{say("settings.coach.route")}</div>
             <div className={styles.rowDetail}>{route}</div>
           </div>
-          <span
-            className={styles.runtime}
-            data-state={routeSummary === null || providerChangeRequired ? "failed" : "active"}
-          >
-            {routeState}
-          </span>
+          {priorFreeCoach ? null : (
+            <span
+              className={styles.runtime}
+              data-state={routeSummary === null || providerChangeRequired ? "failed" : "active"}
+            >
+              {routeState}
+            </span>
+          )}
         </div>
         {editable === null ? null : (
           <>

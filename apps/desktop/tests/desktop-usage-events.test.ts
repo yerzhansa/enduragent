@@ -271,6 +271,7 @@ describe("desktop usage events contract", () => {
       telegram_disconnected: true,
       free_model_offered: true,
       free_model_used: true,
+      buy_credits_clicked: true,
     };
     expect(Object.keys(rendererNames).sort()).toEqual([...RENDERER_USAGE_EVENTS].sort());
   });

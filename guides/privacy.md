@@ -4,14 +4,23 @@ The full policy, covering both the website and the software, is at
 <https://enduragent.icu/privacy.html>. This page covers the minimal background installation
 heartbeats made by the self-hosted bot and official Desktop releases.
 
-Your training data stays on your machine. There is no Enduragent account and no server of ours
-that holds your training history. The Desktop app keeps your conversation with the coach in its
-local database on this computer, and Settings › Conversation & time › Delete history removes it.
+Your training data stays on your machine, and no server of ours holds your training history. The
+Desktop app keeps your conversation with the coach in its local database on this computer, and
+Settings › Conversation & time › Delete history removes it.
 The terminal app and the self-hosted Telegram bot send anonymous usage counts, such as app opened
 or message sent ([listed below](#terminal-app-and-self-hosted-bot-usage-events)), never message
 text, your Plan, your rides or keys; set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn them
 off, and they are always off on CI. Your prompt and the training numbers in it go to the model
 provider you chose; your intervals.icu key goes to intervals.icu.
+
+Free Coach is optional. If you sign in with Google, the Enduragent Credits service keeps a record
+of your Google account without your email, name or picture, and a record of the Free Coach key it
+made for you. Your free credit balance is held on that key at OpenRouter. If you
+delete your Enduragent account, the service keeps only a record that the account existed, without
+your email, for 24 months. Desktop reads the Free Coach offer from the Credits service when it
+shows the AI choice or starts with Free Coach, and once more if the Free Coach model stops working.
+Your Free Coach key stays in Desktop's encrypted credential store on this computer. Your chats go
+straight from Desktop to OpenRouter and never pass through an Enduragent server.
 
 Access to a self-hosted Telegram bot is limited to an allowlist you control — see
 [telegram.md](./telegram.md).
@@ -73,11 +82,11 @@ fields listed here:
 
 | Where | Events |
 | --- | --- |
-| Whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
-| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed, and for a failed reply what kind of failure: auth, billing, model, rate, network, data policy or other); `plan_created`; `plan_creation_step_reached` (the step of making a new Plan you reached: goal, week, limits, or draft); `plan_creation_week_accepted` (you accepted your usual week, and where it came from: history, preference, preset, or athlete); `change_set_decided` (approved or rejected, number of workouts); `workout_review_shown` (the Coach showed you a workout card: number of workouts); `workout_review_sent` (the workouts of the card are in your intervals.icu calendar: number of workouts); `workout_review_canceled` (you closed the card without sending it); `workout_review_failed` (the card could not be sent: partial, uncertain or blocked); `free_model_offered`; `free_model_used` |
+| Whole app | `app_opened`; `provider_connected` (which AI provider, including `enduragent-free` for Free Coach); `intervals_connected`; `free_credits_low` (your free credits are running low); `free_credits_exhausted` (your free credits ran out) |
+| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed, and for a failed reply what kind of failure: auth, billing, model, rate, network, data policy or other); `plan_created`; `plan_creation_step_reached` (the step of making a new Plan you reached: goal, week, limits, or draft); `plan_creation_week_accepted` (you accepted your usual week, and where it came from: history, preference, preset, or athlete); `change_set_decided` (approved or rejected, number of workouts); `workout_review_shown` (the Coach showed you a workout card: number of workouts); `workout_review_sent` (the workouts of the card are in your intervals.icu calendar: number of workouts); `workout_review_canceled` (you closed the card without sending it); `workout_review_failed` (the card could not be sent: partial, uncertain or blocked); `free_model_offered`; `free_model_used`; `buy_credits_clicked` (the placement where you pressed Buy credits: `settings`, `low_credits_notice` or `exhausted_card`); `free_grants_paused_shown` (the app showed that free credits are paused); `enduragent_account_erased` (you deleted your Enduragent account) |
 | Calendar | `page_opened`; `plan_created`; `change_set_decided`; `life_happened_applied` (the "Life happened" option you used on today's workout: `only-45-min`, `cant-ride` or `tired-or-sick`; never the workout or its duration); `life_happened_undone` (you undid it); `keep_it_easy_decided` (you started or ended-early "Keep it easy until I feel better"); `calendar_custom_opened` (you opened a custom workout; never the workout); `calendar_custom_removed` (you removed a custom workout; never the workout) |
 | Activity review | `page_opened`; `activity_review_opened` |
-| Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |
+| Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed); `buy_credits_clicked` (the same field as in Coach); `free_grants_paused_shown`; `enduragent_account_erased` |
 | Telegram bot the app runs | `app_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (the same fields as in Coach); `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`) |
 
 `telegram_command_used` never carries what follows the command, and any other command, such as

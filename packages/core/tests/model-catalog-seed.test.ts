@@ -101,7 +101,8 @@ describe("bundled model catalog seed", () => {
 
   it("prices every direct-key default and summariser at the measured provider rate", () => {
     const keyed = Object.entries({ ...DEFAULT_MODELS }).filter(
-      ([provider]) => !["openai-codex", "claude-cli", "codex-agent"].includes(provider),
+      ([provider]) =>
+        !["openai-codex", "claude-cli", "codex-agent", "enduragent-free"].includes(provider),
     );
     const defaults = [...keyed, ["anthropic", COMPACT_MODEL_DEFAULTS.anthropic] as const];
     const priced = Object.fromEntries(

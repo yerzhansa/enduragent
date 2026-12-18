@@ -1,3 +1,4 @@
+import type { FreeCoachView } from "@enduragent/coach-contract";
 import type { ClaudeCliState } from "../../onboarding/constants";
 import { chatGptSignedIn, claudeCliReady, type OnboardingState } from "../../onboarding/machine";
 import type { OnboardingLlmConfiguration } from "../../onboarding/bridge";
@@ -5,8 +6,14 @@ import { msg, type Message } from "@enduragent/i18n";
 import type { ChatGptLoginRefusalReason } from "../../onboarding/constants";
 import type { CoachSignInProvider } from "../../onboarding/coach-setup";
 import type { SetupLane } from "../../onboarding/lanes";
+import { FREE_COACH_NAME } from "../../free-coach/terms";
 import type { ChatGptUiPhase, OnboardingErrorCode } from "../../onboarding/machine";
 import { PLATFORM_COPY, platformCredentialEncryptionUnavailable } from "../../platform-copy";
+import {
+  FREE_COACH_COPY,
+  FREE_COACH_STARTER_CREDITS_FALLBACK,
+  freeCoachCountCopy,
+} from "../free-coach/copy";
 import {
   IDLE_OPENROUTER_SIGN_IN,
   type OpenRouterSignInView,
@@ -115,6 +122,7 @@ export const SETUP_LANE_LABELS = {
   "openai-codex": "ChatGPT subscription",
   openrouter: "OpenRouter",
   "api-key": "API key",
+  "free-coach": FREE_COACH_NAME,
 } as const satisfies Readonly<Record<SetupLane, string>>;
 
 export const SETUP_LANE_MENU_HINTS = {
@@ -122,7 +130,23 @@ export const SETUP_LANE_MENU_HINTS = {
   "openai-codex": msg("setup.ai.laneHint.openaiCodex"),
   openrouter: msg("setup.ai.laneHint.openrouter"),
   "api-key": msg("setup.ai.laneHint.apiKey", { providers: 9 }),
+  "free-coach": freeCoachCountCopy("laneHint", FREE_COACH_STARTER_CREDITS_FALLBACK),
 } as const satisfies Readonly<Record<SetupLane, Message>>;
+
+export function freeCoachMenuHint(
+  view: Pick<FreeCoachView, "selected" | "credits" | "catalog" | "state">,
+): Message {
+  if (view.selected && view.credits !== null) {
+    return freeCoachCountCopy("creditsLeft", view.credits);
+  }
+  if (view.catalog?.freeGrants === "paused" || view.state === "paused") {
+    return FREE_COACH_COPY.pausedSubtitle;
+  }
+  return freeCoachCountCopy(
+    "laneHint",
+    view.catalog?.starterCredits ?? FREE_COACH_STARTER_CREDITS_FALLBACK,
+  );
+}
 
 export const AI_ROW_UNSET = {
   title: "AI that powers your coach",
@@ -136,6 +160,7 @@ export const AI_ROW_PENDING = {
   "openai-codex": "sign in to finish",
   openrouter: "sign in to finish",
   "api-key": "add a key to finish",
+  "free-coach": "sign in to finish",
 } as const satisfies Readonly<Record<SetupLane, string>>;
 
 export const AI_TRIGGER_LABELS = {
@@ -165,6 +190,19 @@ export const AI_ROW_TOOLTIP = {
     openrouter: "OpenRouter",
   }),
 } as const;
+
+export function aiRowTooltipCopy(freeCoachOffered: boolean): {
+  readonly label: Message;
+  readonly lead: Message;
+  readonly body: Message;
+} {
+  if (!freeCoachOffered) return AI_ROW_TOOLTIP;
+  return {
+    label: AI_ROW_TOOLTIP.label,
+    lead: FREE_COACH_COPY.aiTooltipLead,
+    body: FREE_COACH_COPY.aiTooltipBody,
+  };
+}
 
 export const CHATGPT_SIGN_IN_LABEL = msg("setup.chatgpt.signIn", { chatgpt: "ChatGPT" });
 
@@ -406,12 +444,16 @@ export const FOOTER_NOTE = msg("setup.footerNote", { computer: PLATFORM_COPY.com
 
 export const PRIMARY_LABEL = msg("setup.startCoaching");
 
-export function setupLaneMessage(lane: SetupLane): Message | "Claude Code" | "OpenRouter" {
+export function setupLaneMessage(
+  lane: SetupLane,
+): Message | "Claude Code" | "OpenRouter" | typeof FREE_COACH_NAME {
   switch (lane) {
     case "claude-cli":
       return "Claude Code";
     case "openrouter":
       return "OpenRouter";
+    case "free-coach":
+      return FREE_COACH_NAME;
     case "openai-codex":
       return msg("setup.ai.lane.chatgpt", { chatgpt: "ChatGPT" });
     case "api-key":
@@ -425,11 +467,17 @@ export function aiRowMessageCopy(
   ready: boolean,
   identity = wizard.claudeCliIdentity,
   openRouter: OpenRouterSignInView = IDLE_OPENROUTER_SIGN_IN,
-): { readonly title: Message | "Claude Code" | "OpenRouter"; readonly subtitle: Message } {
+  freeCoachOffered = false,
+): {
+  readonly title: Message | "Claude Code" | "OpenRouter" | typeof FREE_COACH_NAME;
+  readonly subtitle: Message;
+} {
   if (lane === null)
     return {
       title: msg("setup.ai.title"),
-      subtitle: msg("setup.ai.subtitle", { product: "Enduragent" }),
+      subtitle: freeCoachOffered
+        ? FREE_COACH_COPY.aiSubtitle
+        : msg("setup.ai.subtitle", { product: "Enduragent" }),
     };
   const title = setupLaneMessage(lane);
   if (!ready) {
@@ -449,6 +497,7 @@ export function aiRowMessageCopy(
         return { title, subtitle: msg("setup.ai.pending.claude") };
       case "openai-codex":
       case "openrouter":
+      case "free-coach":
         return { title, subtitle: msg("setup.ai.pending.chatgpt") };
       case "api-key":
         return { title, subtitle: msg("setup.ai.pending.apiKey") };
@@ -601,6 +650,7 @@ export function modelLabelMessage(value: string): Message | null {
 export const SIGN_IN_PROVIDER_NAMES = {
   openrouter: "OpenRouter",
   chatgpt: "ChatGPT",
+  "free-coach": "Google",
 } as const satisfies Readonly<Record<CoachSignInProvider, string>>;
 
 export const COACH_SETUP_COPY = {

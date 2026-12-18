@@ -30,20 +30,37 @@ function accessFingerprint(llm: Config["llm"]): string {
         llm.model ?? null,
         llm.baseUrl ?? null,
         llm.authProfile ?? null,
-        llm.apiKey,
+        llm.provider === "enduragent-free" ? null : llm.apiKey,
       ]),
     )
     .digest("hex")
     .slice(0, 32);
 }
 
-export function runtimeAiAccess(configDir: string, config: Config): AiAccessPort {
+export interface RuntimeSelection {
+  readonly provider: Config["llm"]["provider"];
+  readonly model: string | null;
+  readonly baseUrl: string | null;
+}
+
+export interface RuntimeAiAccess extends AiAccessPort {
+  selection(): RuntimeSelection;
+  freeCoachKey(): string | null;
+}
+
+export function runtimeAiAccess(configDir: string, config: Config): RuntimeAiAccess {
   const configured = (): boolean => runtimeCredentialConfigured(configDir, config);
+  const { llm } = config;
   return {
     configured,
     identity: () =>
-      configured()
-        ? { provider: config.llm.provider, access: accessFingerprint(config.llm) }
-        : null,
+      configured() ? { provider: llm.provider, access: accessFingerprint(llm) } : null,
+    selection: () => ({
+      provider: llm.provider,
+      model: llm.model ?? null,
+      baseUrl: llm.baseUrl ?? null,
+    }),
+    freeCoachKey: () =>
+      llm.provider === "enduragent-free" && llm.apiKey.length > 0 ? llm.apiKey : null,
   };
 }

@@ -1,13 +1,56 @@
+import type { BuyCreditsPlacement } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, buttonVariants, cn, InfoTooltip } from "@enduragent/ui";
-import { CircleAlert, ExternalLink } from "lucide-react";
-import type { ReactElement } from "react";
+import { CircleAlert, ExternalLink, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, type ReactElement, type RefObject } from "react";
 import { chatNotice, type ChatNotice } from "../../coach-chat/notice";
+import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
+import { BuyCreditsMessage } from "../free-coach/BuyCreditsMessage";
 import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
-import { API_CREDIT_PAGES, NOTICE_BUTTONS, noticeView, type NoticeButton } from "./notice-view";
+import {
+  API_CREDIT_PAGES,
+  freeCoachSignInButton,
+  freeCoachSignInResult,
+  NOTICE_BUTTONS,
+  noticeView,
+  type NoticeButton,
+} from "./notice-view";
 import { useCoachSignIn } from "./useCoachSignIn";
+
+const LINK_CLASS =
+  "cursor-pointer border-0 bg-transparent p-0 text-left text-xs font-medium text-ink-2 underline underline-offset-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
+
+function buyCreditsPlacement(notice: ChatNotice): BuyCreditsPlacement | null {
+  if (notice.kind === "free-coach-low") return "low_credits_notice";
+  return notice.kind === "free-coach-out" ? "exhausted_card" : null;
+}
+
+const ACTION_BUTTON =
+  "[data-notice-actions] button:not(:disabled), [data-chat-notice='buy-credits'] button:not(:disabled)";
+
+function focusLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body;
+}
+
+function useFocusFirstButtonOnChange<Place extends HTMLElement>(
+  shown: boolean,
+): RefObject<Place | null> {
+  const place = useRef<Place>(null);
+  const last = useRef(shown);
+  useEffect(() => {
+    if (last.current === shown) return;
+    last.current = shown;
+    if (focusLost()) place.current?.querySelector<HTMLElement>(ACTION_BUTTON)?.focus();
+  }, [shown]);
+  return place;
+}
+
+function googleSignInRuns(view: FreeCoachWindowView): boolean {
+  return view.signIn !== null || view.flows.running === "sign-in";
+}
 
 function useAnswerMarks(notice: ChatNotice) {
   const turnId = notice.kind === "stopped" ? notice.stopped.turnId : "";
@@ -20,6 +63,15 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null) {
   const signIn = useCoachSignIn();
   const onboarding = useEnduragentStore((state) => state.onboardingActions);
   const chat = useEnduragentStore((state) => state.coachChatActions);
+  const freeCoach = useEnduragentStore((state) => state.freeCoachActions);
+  const googleOff = useEnduragentStore((state) => {
+    const view = freeCoachView(state);
+    const { running } = view.flows;
+    return googleEntry(view) === "disabled" || (running !== null && running !== "sign-in");
+  });
+  const rechecking = useEnduragentStore(
+    (state) => state.coachChat.actions["recheck-ai"] === "busy",
+  );
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
   const busy = useAnswerMarks(notice).includes("busy");
   const openSettings = (): void => setActiveView("settings");
@@ -28,6 +80,9 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null) {
     const { turnId } = notice.stopped;
     void chat?.act(`${kind}:${turnId}`, { kind, turnId });
   };
+  const held = notice.kind === "free-coach-held" ? notice : null;
+  const heldDiscard = held?.submissionId ?? null;
+  const placement = buyCreditsPlacement(notice);
   const signsIn = activeProvider === "openai-codex";
   const presses: Record<NoticeButton, (() => void) | null> = {
     chatGpt: signIn && (() => signIn("chatgpt")),
@@ -39,10 +94,68 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null) {
     openPrivacy: () => onboarding?.openRouter.openPrivacySettings(),
     addCredits: () => onboarding?.openRouter.addCredits(),
     addApiCredit: null,
-    retry: busy || (notice.kind === "stopped" && !notice.canRetry) ? null : () => answer("retry"),
-    discard: busy ? null : () => answer("discard"),
+    retry:
+      held !== null
+        ? rechecking || chat === null
+          ? null
+          : () => void chat.act("recheck-ai", { kind: "recheck-ai" })
+        : busy || (notice.kind === "stopped" && !notice.canRetry)
+          ? null
+          : () => answer("retry"),
+    discard:
+      held !== null
+        ? heldDiscard === null || chat === null
+          ? null
+          : () => chat.remove(heldDiscard)
+        : busy
+          ? null
+          : () => answer("discard"),
+    buyCredits:
+      placement === null || freeCoach === null ? null : () => freeCoach.buyCredits(placement),
+    chooseAnotherAi: freeCoach && (() => freeCoach.chooseAnotherAi()),
+    freeCoachSignInAgain: googleOff || freeCoach === null ? null : () => freeCoach.signIn(),
+    freeCoachTryAgain: googleOff || freeCoach === null ? null : () => freeCoach.signIn(),
   };
   return presses;
+}
+
+function GoogleWaitInNotice(props: { readonly view: FreeCoachWindowView }): ReactElement {
+  const { say } = usePhrasebook();
+  const actions = useEnduragentStore((state) => state.freeCoachActions);
+  const { view } = props;
+  const waiting =
+    view.signIn !== null
+      ? view.signIn.phase === "waiting-for-browser"
+      : view.flows.running === "sign-in";
+  const off = actions === null || !waiting;
+  return (
+    <>
+      <span
+        role="status"
+        aria-live="polite"
+        data-sign-in-phase="waiting-for-browser"
+        className="inline-flex items-center gap-2 text-xs text-ink-2"
+      >
+        <LoaderCircle
+          aria-hidden="true"
+          className="size-3 shrink-0 animate-spin motion-reduce:animate-none"
+        />
+        {say("coachChat.setup.waitingForBrowser")}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        disabled={off}
+        onClick={() => actions?.cancel()}
+      >
+        {say("coachChat.setup.cancelSignIn")}
+      </Button>
+      <button type="button" className={LINK_CLASS} disabled={off} onClick={() => actions?.reopen()}>
+        {say("coachChat.setup.signInAgainPage")}
+      </button>
+    </>
+  );
 }
 
 function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
@@ -51,14 +164,22 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
   const activeProvider = useEnduragentStore(
     (state) => state.onboarding.configuration?.active?.provider ?? null,
   );
+  const freeCoach = useEnduragentStore(freeCoachView);
   const presses = useNoticeButtons(notice, activeProvider);
   const failed = useAnswerMarks(notice).some(
     (mark) => mark !== undefined && mark !== "busy" && mark !== "gone",
   );
   const amount = (usd: number): string =>
     format.number(usd, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" });
-  const { text, danger, info, buttons } = noticeView(notice, { provider, activeProvider, amount });
+  const view = noticeView(notice, { provider, activeProvider, amount });
+  const { text, danger, info } = view;
   const notSaved = notice.kind === "stopped" && notice.stopped.reason === "not-saved";
+  const otherDevice = notice.kind === "free-coach-other-device";
+  const signingIn = otherDevice && googleSignInRuns(freeCoach);
+  const signInResult =
+    otherDevice && !signingIn ? freeCoachSignInResult(freeCoach.lastFailure) : [];
+  const buttons = otherDevice ? [freeCoachSignInButton(freeCoach.lastFailure)] : view.buttons;
+  const actions = useFocusFirstButtonOnChange<HTMLSpanElement>(signingIn);
 
   const button = (id: NoticeButton): ReactElement => {
     const { text: label, variant, ...rest } = NOTICE_BUTTONS[id];
@@ -106,13 +227,31 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
         {danger ? <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" /> : null}
         <span className="min-w-0 wrap-anywhere">{say(text)}</span>
         {info === undefined ? null : (
-          <InfoTooltip label={say(info.title)} title={say(info.title)}>
+          <InfoTooltip
+            label={say(info.title)}
+            title={info.bodyOnly === true ? undefined : say(info.title)}
+          >
             {say(info.body)}
           </InfoTooltip>
         )}
       </span>
-      {buttons.length === 0 ? null : (
-        <span className="flex flex-wrap items-center gap-2">{buttons.map(button)}</span>
+      {!signingIn && buttons.length === 0 ? null : (
+        <span ref={actions} data-notice-actions="" className="flex flex-wrap items-center gap-2">
+          {signingIn ? <GoogleWaitInNotice view={freeCoach} /> : buttons.map(button)}
+        </span>
+      )}
+      {signInResult.length === 0 ? null : (
+        <span
+          role="alert"
+          data-sign-in-result=""
+          className="flex basis-full flex-col gap-0.5 text-xs leading-4"
+        >
+          {signInResult.map((line, index) => (
+            <span key={line.key} className={index === 0 ? "text-danger" : "text-ink-2"}>
+              {say(line)}
+            </span>
+          ))}
+        </span>
       )}
       {failed && !notSaved ? (
         <span className="basis-full text-xs text-danger" role="alert">
@@ -126,6 +265,19 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
 export function NoticePlace(): ReactElement | null {
   const chat = useEnduragentStore((state) => state.coachChat);
   const setup = useEnduragentStore(coachSetup);
+  const buyCredits = useEnduragentStore((state) => state.freeCoachFlows.buyCredits);
   const notice = chatNotice(chat, setup);
-  return notice === null ? null : <Notice key={notice.kind} notice={notice} />;
+  const placement = notice === null ? null : buyCreditsPlacement(notice);
+  const message = placement !== null && buyCredits === placement;
+  const place = useFocusFirstButtonOnChange<HTMLDivElement>(message);
+  if (notice === null) return null;
+  return (
+    <div ref={place} className="contents">
+      {message && placement !== null ? (
+        <BuyCreditsMessage placement={placement} />
+      ) : (
+        <Notice key={notice.kind} notice={notice} />
+      )}
+    </div>
+  );
 }

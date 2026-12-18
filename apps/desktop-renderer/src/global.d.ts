@@ -48,6 +48,13 @@ interface EnduragentAuth {
   useOpenRouterFreeModel(): Promise<OpenRouterFreeRouteView | null>;
   openOpenRouterPage(page: "credits" | "keys" | "privacy"): Promise<boolean>;
   onOpenRouterSignInProgress(listener: (progress: OpenRouterSignInProgress) => void): () => void;
+  freeCoachOffered(): Promise<boolean>;
+  freeCoachSignIn(): Promise<FreeCoachSignInAnswer>;
+  freeCoachCancel(): Promise<boolean>;
+  freeCoachReopen(): Promise<boolean>;
+  freeCoachSignOut(): Promise<FreeCoachSignOutAnswer>;
+  freeCoachDelete(): Promise<FreeCoachDeleteAnswer>;
+  freeCoachReadCatalog(): Promise<boolean>;
   deleteCredential(input: {
     readonly credential: DesktopCredentialId;
   }): Promise<CredentialDeleteResult>;
@@ -126,6 +133,9 @@ type OpenRouterSignInResult = import("./onboarding/bridge").OpenRouterSignInResu
 type OpenRouterFreeRouteView = import("./onboarding/bridge").OpenRouterFreeRouteView;
 type OpenRouterSignInProgress = import("./onboarding/bridge").OpenRouterSignInProgress;
 type CredentialResetResult = import("./onboarding/bridge").CredentialResetResult;
+type FreeCoachSignInAnswer = import("./free-coach/bridge").FreeCoachSignInAnswer;
+type FreeCoachSignOutAnswer = import("./free-coach/bridge").FreeCoachSignOutAnswer;
+type FreeCoachDeleteAnswer = import("./free-coach/bridge").FreeCoachDeleteAnswer;
 
 type DesktopTrainingExportRequest =
   | {
@@ -327,7 +337,8 @@ type DesktopCredentialSlot =
   | "minimax"
   | "kimi"
   | "zai"
-  | "intervals-icu";
+  | "intervals-icu"
+  | "enduragent-free";
 
 type DesktopCredentialId = DesktopCredentialSlot | "openai-codex";
 
@@ -335,7 +346,8 @@ type LlmProvider =
   | Exclude<DesktopCredentialSlot, "intervals-icu">
   | "openai-codex"
   | "claude-cli"
-  | "codex-agent";
+  | "codex-agent"
+  | "enduragent-free";
 
 interface OnboardingLlmModelOption {
   readonly value: string;

@@ -213,7 +213,7 @@ ApplyStoredSignIn ==
 -----------------------------------------------------------------------------
 (* The stored sign-in *)
 
-\* index.ts startup: `await vault.reapplyConfigured()` before the window opens.
+\* index.ts startup: `freeCoach.prepareStartup(vault)` runs `vault.reapplyConfigured()` before the window opens.
 LaunchReappliesSignIn ==
     /\ slot = "stored"
     /\ ApplyStoredSignIn

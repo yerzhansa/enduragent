@@ -1,4 +1,5 @@
 import { msg, type Message } from "@enduragent/i18n";
+import { FREE_COACH_COPY } from "../free-coach/copy";
 
 const PRODUCT = "Enduragent";
 
@@ -70,3 +71,25 @@ export const PRIVACY_NEVER: readonly Message[] = [
   msg("settings.privacy.never.keys"),
   msg("settings.privacy.never.name", { product: PRODUCT }),
 ];
+
+const PRIVACY_NEVER_WITH_FREE_COACH: readonly Message[] = [
+  ...PRIVACY_NEVER.slice(0, -1),
+  msg("freeCoach.privacyNeverName"),
+];
+
+export function privacyNeverItems(freeCoachOffered: boolean): readonly Message[] {
+  return freeCoachOffered ? PRIVACY_NEVER_WITH_FREE_COACH : PRIVACY_NEVER;
+}
+
+function withFreeCoachSent(items: readonly Message[]): readonly Message[] {
+  const at = items.findIndex((item) => item.key === "settings.privacy.sent.freeModel") + 1;
+  return [...items.slice(0, at), FREE_COACH_COPY.privacySent, ...items.slice(at)];
+}
+
+const PRIVACY_SENT_WITH_FREE_COACH = withFreeCoachSent(PRIVACY_SENT);
+const PRIVACY_SENT_NO_CHECK_IN_WITH_FREE_COACH = withFreeCoachSent(PRIVACY_SENT_NO_CHECK_IN);
+
+export function privacySentItems(freeCoachOffered: boolean, checkIn: boolean): readonly Message[] {
+  if (checkIn) return freeCoachOffered ? PRIVACY_SENT_WITH_FREE_COACH : PRIVACY_SENT;
+  return freeCoachOffered ? PRIVACY_SENT_NO_CHECK_IN_WITH_FREE_COACH : PRIVACY_SENT_NO_CHECK_IN;
+}

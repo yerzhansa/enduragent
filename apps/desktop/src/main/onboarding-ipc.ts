@@ -50,6 +50,8 @@ import {
   type OpenRouterFreeRouteDependencies,
 } from "./openrouter-free-route.js";
 import { installDesktopOpenRouterIpc, openRouterStoreOutcome } from "./openrouter-ipc.js";
+import { freeCoachKeyRequest } from "./free-coach/runtime-request.js";
+import * as freeCoachGuard from "./free-coach/ipc-guard.js";
 
 export const DESKTOP_CREDENTIAL_STATUS_CHANNEL = "enduragent:onboarding:credential-status" as const;
 export const DESKTOP_CREDENTIAL_RETRY_CHANNEL = "enduragent:onboarding:credential-retry" as const;
@@ -154,6 +156,7 @@ export function runtimeConfigurationForCredential(
     if (selection !== undefined) throw new TypeError();
     return { intervals: { api_key: value } };
   }
+  if (slot === "enduragent-free") return freeCoachKeyRequest(value, selection?.model);
   if (selection !== undefined) {
     const parsed = parseOnboardingLlmSelection(selection);
     if (parsed.provider !== slot) throw new TypeError();
@@ -463,6 +466,8 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
     requireTrusted(event);
     if (args.length !== 1) throw new TypeError();
     const input = parseWriteInput(args[0]);
+    if (freeCoachGuard.isFreeCoachSlot(input.slot))
+      return freeCoachGuard.freeCoachWriteRefusal(input.slot);
     try {
       let catalogSnapshot: ModelCatalogSnapshot | undefined;
       if (input.selection !== undefined) {
@@ -509,6 +514,8 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
     requireTrusted(event);
     if (args.length !== 1) throw new TypeError();
     const credential = parseDeleteInput(args[0]);
+    if (freeCoachGuard.isFreeCoachSlot(credential))
+      return freeCoachGuard.freeCoachDeleteRefusal(credential);
     if (credential === CHATGPT_PROFILE_NAME) {
       return minimizeDelete(credential, await options.chatGptAuth.deleteCredential());
     }
@@ -580,6 +587,8 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
     } catch {
       return { status: "refused", reason: "invalid-input" };
     }
+    if (freeCoachGuard.isFreeCoachSlot(selection.provider))
+      return freeCoachGuard.FREE_COACH_SELECTION_REFUSAL;
     const catalogSnapshot = catalogFor(selection);
     if (catalogSnapshot === "stale-draft") {
       return { status: "stale-draft", reason: "catalog-unavailable", selection };
