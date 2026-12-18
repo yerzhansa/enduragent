@@ -84,6 +84,26 @@ describe("Free Coach endpoints", () => {
     );
   });
 
+  it("keeps a hidden test launch on the synthetic client ID only, never the built one", () => {
+    const endpoints = resolveFreeCoachEndpoints({
+      app: { isPackaged: false },
+      hidden: true,
+      clientId: "public-desktop.apps.example.com",
+      environment: {},
+    });
+
+    expect(endpoints.googleClientId).toBeNull();
+    expect(freeCoachOffered(endpoints)).toBe(false);
+    expect(
+      resolveFreeCoachEndpoints({
+        app: { isPackaged: false },
+        hidden: false,
+        clientId: "public-desktop.apps.example.com",
+        environment: {},
+      }).googleClientId,
+    ).toBe("public-desktop.apps.example.com");
+  });
+
   it("sends the fake OpenRouter as the base URL of every Free Coach request in acceptance mode", () => {
     const acceptance = routeFreeCoachEndpoint(resolve(false, true));
     const production = routeFreeCoachEndpoint(resolve(true, true));
