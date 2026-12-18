@@ -56,6 +56,7 @@ export type Input =
         | "rate-limited"
         | "unavailable";
     }
+  | { readonly kind: "sign-in-ended"; readonly status: "not-saved" }
   | { readonly kind: "delete-started" }
   | {
       readonly kind: "delete-phase";
@@ -129,6 +130,7 @@ export const INPUTS: readonly Input[] = [
       "unavailable",
     ] as const
   ).map((status): Input => ({ kind: "sign-in-ended", status })),
+  { kind: "sign-in-ended", status: "not-saved" },
   { kind: "delete-started" },
   ...(["erase-with-key", "google-for-erase", "erase-with-code"] as const).map((phase): Input => ({
     kind: "delete-phase",
@@ -307,7 +309,9 @@ export async function loadReducer(root: string): Promise<Reducer> {
                     remainingCredits: credits[input.band],
                     creditsPerUsd: CATALOG.creditsPerUsd,
                   }
-                : { status: input.status },
+                : input.status === "not-saved"
+                  ? { status: input.status, refusal: "encryption-unavailable" }
+                  : { status: input.status },
           },
         };
       case "catalog":

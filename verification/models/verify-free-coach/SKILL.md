@@ -208,6 +208,7 @@ Every rule of `AllRules` is read by a reducer cell or a guard, or is named in `N
 | `Rotated` and `NoCredits` with another lane | `flows.ts` `grantOutcome()` and `noCreditsOutcome()` answer `noCreditsKept`; `machine.ts` `keptAnotherLane` |
 | `NoCredits` | `flows.ts` `noCreditsOutcome()`; `machine.ts` `signInEnded` |
 | `GrantsPaused`, `SignInStops`, `SignInTimesOut`, `SignInFails`, `SignInAnswerLost` | `flows.ts` `runSignIn()` and `signInFailure()`; `machine.ts` `signInEnded` |
+| `SignInAnswerLost` (`not-saved`) | `flows.ts` `grantOutcome()` when the vault refuses or is unsure about the new key; `machine.ts` `signInEnded` |
 | `AthleteConfirmsDelete`, `EraseKeyRefused`, `EraseSignInDone` | `flows.ts` `deleteAccount()` and `runDelete()`; `machine.ts` `startFlow` and `onEvent` |
 | `Erased`, `EraseFails`, `EraseAnswerLost`, `EraseSignInStops`, `EraseTimesOut` | `flows.ts` `runDelete()` and `afterErased()`; `machine.ts` `deleteEnded` |
 | `NewLaneConnects`, `AthleteLeavesPaused`, `AthleteConnectsOwnAi` | `switch-commit.ts` `afterLlmApplied()` sends `switch-committed`; `machine.ts` `leave` |
