@@ -1,6 +1,12 @@
 import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { holdFocus, landFocus, moveFocus, resetFocusLanding } from "../src/ui/focus-landing";
+import {
+  followFocus,
+  holdFocus,
+  landFocus,
+  moveFocus,
+  resetFocusLanding,
+} from "../src/ui/focus-landing";
 
 const added: Element[] = [];
 
@@ -86,5 +92,36 @@ describe("the shared focus check", () => {
     holdFocus(card);
     expect(log).toHaveFocus();
     expect(log).toHaveAttribute("data-focus-hold", "");
+  });
+
+  it("a follow-up move goes on from the control the athlete pressed", () => {
+    const pressed = element("button");
+    const next = element("button");
+    pressed.focus();
+    fireEvent.keyDown(pressed, { key: "Enter" });
+    followFocus(next);
+    expect(next).toHaveFocus();
+  });
+
+  it("a follow-up move leaves focus where the athlete Tabbed after the press", () => {
+    const pressed = element("button");
+    const tabbed = element("button");
+    const next = element("button");
+    pressed.focus();
+    fireEvent.keyDown(pressed, { key: "Enter" });
+    tabbed.focus();
+    followFocus(next);
+    expect(tabbed).toHaveFocus();
+  });
+
+  it("a follow-up move may go on from anywhere inside the area it names", () => {
+    const panel = element("div");
+    const inside = element("button", panel);
+    const heading = element("div", panel);
+    inside.focus();
+    followFocus(heading);
+    expect(inside).toHaveFocus();
+    followFocus(heading, panel);
+    expect(heading).toHaveFocus();
   });
 });

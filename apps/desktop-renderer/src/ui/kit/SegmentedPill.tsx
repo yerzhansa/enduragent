@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
+import { landFocus } from "../focus-landing";
 
 export interface SegmentedPillOption<Value extends string> {
   readonly value: Value;
@@ -35,7 +36,8 @@ export function SegmentedPill<Value extends string>(props: {
     const option = props.options[next];
     if (option === undefined) return;
     props.onChange(option.value);
-    buttons.current[next]?.focus();
+    const button = buttons.current[next];
+    if (button) landFocus(button);
   };
   return (
     <div

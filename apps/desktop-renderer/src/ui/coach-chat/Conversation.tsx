@@ -40,6 +40,7 @@ import { keepScroll, type ConversationScroll } from "./scroll";
 import { SetupCard } from "./SetupCard";
 import { StarterPrompts } from "./StarterPrompts";
 import { WorkoutCard } from "./workout/WorkoutCard";
+import { moveFocus } from "../focus-landing";
 
 const NO_ROWS: readonly ChatRow[] = [];
 
@@ -291,6 +292,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
     props.handle,
     () => {
       const review = async (card: WaitingCard): Promise<void> => {
+        const pressed = document.activeElement;
         const { coachChat, coachChatActions } = useEnduragentStore.getState();
         if (coachChat.state === null) return;
         const name = rowOfCard(card, coachChat.state);
@@ -301,7 +303,11 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
         const row = rowNamed(name);
         if (row === null) return;
         scroll.current?.show(row);
-        row.querySelector<HTMLElement>("h3[tabindex]")?.focus({ preventScroll: true });
+        moveFocus(
+          row.querySelector<HTMLElement>("h3[tabindex]"),
+          { landing: true, pressedIn: pressed },
+          { preventScroll: true },
+        );
       };
       return { follow: () => scroll.current?.follow(), review: (card) => void review(card) };
     },

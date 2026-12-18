@@ -15,6 +15,7 @@ import { useEnduragentStore } from "../../state/store";
 import { Attachments, readyToSend } from "./Attachments";
 import { WaitingMessages } from "./WaitingMessages";
 import { KeepFocusButton } from "../kit-next/keep-focus";
+import { followFocus } from "../focus-landing";
 
 const ERROR_ID = "message-error";
 
@@ -38,7 +39,7 @@ function useAddedText(input: { readonly current: HTMLTextAreaElement | null }, a
     if (!waits || !shown || box === null) return;
     setWaits(false);
     added();
-    box.focus({ preventScroll: true });
+    followFocus(box, null, { preventScroll: true });
     box.setSelectionRange(box.value.length, box.value.length);
     box.scrollTop = box.scrollHeight;
   }, [waits, shown, input, added]);
@@ -51,7 +52,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
   const actions = useEnduragentStore((state) => state.coachChatActions);
   useAddedText(box, props.onNewest);
   useEffect(() => {
-    if (useEnduragentStore.getState().activeView === "chat") box.current?.focus();
+    if (useEnduragentStore.getState().activeView === "chat") followFocus(box.current);
   }, []);
 
   const { text, state } = chat;

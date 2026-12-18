@@ -11,6 +11,7 @@ import { SetupSubPanel } from "../onboarding/SetupRow";
 import { FREE_COACH_COPY, freeCoachNoCreditsKept } from "./copy";
 import { focusFirstOwnLane } from "./FreeCoachChoice";
 import { GoogleWaitStatus } from "./GoogleWaitStatus";
+import { moveFocus } from "../focus-landing";
 
 export type SignInStatusPlacement = "settings" | "reply" | "picker";
 
@@ -53,8 +54,9 @@ function useFocusOnShow(kind: string | null) {
   const target = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const active = document.activeElement;
-    const free = active === null || active === document.body || active.matches(STARTED_FROM);
-    if (kind !== null && free) target.current?.focus();
+    const started = active?.matches(STARTED_FROM) === true ? active : null;
+    if (kind !== null)
+      moveFocus(target.current, { leaving: started instanceof HTMLElement ? started : null });
   }, [kind]);
   return target;
 }
@@ -79,13 +81,13 @@ function useWaitFocus(waiting: boolean) {
     if (!waiting) return;
     const moveOffTrigger = (): void => {
       const active = document.activeElement;
-      const free =
-        active === null ||
-        active === document.body ||
-        (active as HTMLButtonElement).disabled === true ||
-        active.matches(STARTED_FROM) ||
-        active.closest('[data-setup-menu="ai"]') !== null;
-      if (free) host.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+      const started =
+        active?.matches(STARTED_FROM) === true
+          ? active
+          : (active?.closest<HTMLElement>('[data-setup-menu="ai"]') ?? null);
+      moveFocus(host.current?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? null, {
+        leaving: started instanceof HTMLElement ? started : null,
+      });
     };
     const frame = requestAnimationFrame(moveOffTrigger);
     document.addEventListener("focusin", moveOffTrigger);

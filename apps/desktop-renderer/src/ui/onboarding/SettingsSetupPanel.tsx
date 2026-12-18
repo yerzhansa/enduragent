@@ -22,6 +22,7 @@ import { placementId, SetupCard } from "./SetupCard";
 import { shownSetupError, useIntervalsRecovery } from "./intervals-recovery";
 import { TrainingRow } from "./TrainingRow";
 import { settingsStyles } from "../settings/styles";
+import { followFocus } from "../focus-landing";
 
 export const SETTINGS_SETUP_TITLE_ID = placementId("setup-panel-title", "settings");
 
@@ -88,7 +89,7 @@ export function SettingsSetupPanel(): ReactElement {
   useEffect(() => {
     if (focused.current === surface.focusSeq) return;
     focused.current = surface.focusSeq;
-    panel.current?.querySelector<HTMLElement>(`#${SETTINGS_SETUP_TITLE_ID}`)?.focus();
+    followFocus(panel.current?.querySelector<HTMLElement>(`#${SETTINGS_SETUP_TITLE_ID}`) ?? null);
   }, [surface.focusSeq]);
 
   const primaryAiProvider = idleAiProvider({

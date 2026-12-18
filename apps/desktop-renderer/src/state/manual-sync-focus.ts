@@ -1,3 +1,5 @@
+import { moveFocus } from "../ui/focus-landing";
+
 let target: HTMLElement | null = null;
 let fallback: HTMLElement | null = null;
 
@@ -18,13 +20,5 @@ export function restoreManualSyncFocus(): void {
   if (target === null) return;
   const element = focusable(target) ? target : focusable(fallback) ? fallback : null;
   if (element === null) return;
-  const owner = element.ownerDocument;
-  const active = owner.activeElement;
-  const focusWasLost =
-    active === null ||
-    active === owner.body ||
-    active === owner.documentElement ||
-    active === element;
-  if (!focusWasLost) return;
-  element.focus();
+  moveFocus(element);
 }

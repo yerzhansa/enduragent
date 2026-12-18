@@ -20,6 +20,7 @@ import { useFreeCoachRowShown } from "../free-coach/FreeCoachRow";
 import { SELECT_LIST_FIT_CLASS } from "../select-list";
 import { COACH_SAVE_ERROR_COPY, COACH_VALIDATION_COPY, providerLabelMessage } from "./copy";
 import { settingsStyles as styles } from "./styles";
+import { landFocus } from "../focus-landing";
 
 function formState(state: ProviderModelSettingsState): ProviderModelFormState | null {
   if (
@@ -139,7 +140,7 @@ export function CoachSection(): ReactElement {
   useEffect(() => {
     if (!focusCustomModel.current) return;
     focusCustomModel.current = false;
-    if (custom) customModel.current?.focus();
+    if (custom) landFocus(customModel.current);
   }, [custom]);
 
   const loadError = state.status === "error" && state.kind === "load";

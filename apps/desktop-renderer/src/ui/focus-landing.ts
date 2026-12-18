@@ -73,7 +73,8 @@ export function mayTakeFocus(from: FocusFrom = {}): boolean {
   return active === pressed && from.pressedIn?.contains(active) === true;
 }
 
-export function landFocus(target: HTMLElement, options?: FocusOptions): void {
+export function landFocus(target: HTMLElement | null, options?: FocusOptions): void {
+  if (target === null) return;
   target.focus(options);
   if (document.activeElement === target) landing = target;
 }
@@ -84,6 +85,18 @@ export function moveFocus(
   options?: FocusOptions,
 ): void {
   if (target !== null && mayTakeFocus(from)) landFocus(target, options);
+}
+
+export function followFocus(
+  target: HTMLElement | null,
+  within: Element | null = null,
+  options?: FocusOptions,
+): void {
+  moveFocus(
+    target,
+    { landing: true, pressedIn: target?.ownerDocument.body ?? null, leaving: within },
+    options,
+  );
 }
 
 const HOLD = "data-focus-hold";

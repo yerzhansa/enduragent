@@ -22,6 +22,7 @@ import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
 import { InlineConfirmation } from "@enduragent/ui";
 import { settingsStyles } from "./styles";
+import { followFocus, landFocus } from "../focus-landing";
 
 const GROUP_CLASS = "rounded-xl border border-line bg-surface shadow-elev-1";
 const ROW_CLASS = "flex items-center gap-4 border-b border-line px-4 py-[13px] last:border-b-0";
@@ -260,12 +261,12 @@ export function TelegramSection(): ReactElement {
       return;
     }
     if (previous !== false) return;
-    firstTimeTrigger.current?.focus();
+    followFocus(firstTimeTrigger.current);
   }, [credentialIdentityMissing, telegram]);
 
   useLayoutEffect(() => {
     if (!firstTimeOpen || !focusFirstTimeHeading.current) return;
-    firstTimeHeading.current?.focus();
+    landFocus(firstTimeHeading.current);
     focusFirstTimeHeading.current = false;
   }, [firstTimeOpen, telegram?.credentialConfigured]);
 
@@ -481,7 +482,7 @@ export function TelegramSection(): ReactElement {
                 aria-label={say("settings.telegram.setup.cancelAria", { telegram: "Telegram" })}
                 onClick={() => {
                   setFirstTimeOpen(false);
-                  queueMicrotask(() => firstTimeTrigger.current?.focus());
+                  queueMicrotask(() => landFocus(firstTimeTrigger.current));
                 }}
               >
                 {say("settings.telegram.setup.cancel")}
@@ -558,7 +559,7 @@ export function TelegramSection(): ReactElement {
             confirmBusy={removing}
             onCancel={() => {
               setConfirmRemove(false);
-              queueMicrotask(() => deleteTrigger.current?.focus());
+              queueMicrotask(() => landFocus(deleteTrigger.current));
             }}
             onConfirm={() => {
               port?.remove();
@@ -723,7 +724,7 @@ export function TelegramSection(): ReactElement {
                             confirmBusy={removingSender}
                             onCancel={() => {
                               setConfirmRemoveSenderId(null);
-                              queueMicrotask(() => removeSenderTrigger.current?.focus());
+                              queueMicrotask(() => landFocus(removeSenderTrigger.current));
                             }}
                             onConfirm={() => {
                               if (credentialMutationBlocked) return;

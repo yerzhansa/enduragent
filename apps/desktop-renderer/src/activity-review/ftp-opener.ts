@@ -1,3 +1,5 @@
+import { followFocus } from "../ui/focus-landing";
+
 let opener: HTMLElement | null = null;
 
 export function registerFtpOpener(element: HTMLElement | null): void {
@@ -5,5 +7,5 @@ export function registerFtpOpener(element: HTMLElement | null): void {
 }
 
 export function focusFtpOpener(): void {
-  opener?.focus();
+  followFocus(opener);
 }

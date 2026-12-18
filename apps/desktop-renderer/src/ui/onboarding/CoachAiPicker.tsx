@@ -7,6 +7,7 @@ import type { SetupLane } from "../../onboarding/lanes";
 import { focusFirstOwnLane, OwnAiHeading } from "../free-coach/FreeCoachChoice";
 import { COACH_AI_PICKER_COPY } from "./copy";
 import { SETUP_LINK_BUTTON } from "./SetupCard";
+import { moveFocus } from "../focus-landing";
 
 export type CoachAiOption = Extract<SetupLane, "claude-cli" | "openrouter" | "openai-codex">;
 
@@ -55,11 +56,13 @@ export function CoachAiPicker(props: {
 
   const slot = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const active = document.activeElement;
-    const focusFree = active === null || active === document.body;
-    if (slot.current?.contains(active) === true) return;
-    if (chosen !== undefined || !(focusFree || group.current?.contains(active) === true)) return;
-    group.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
+    if (slot.current?.contains(document.activeElement) === true || chosen !== undefined) return;
+    moveFocus(
+      group.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked') ?? null,
+      {
+        leaving: group.current,
+      },
+    );
   }, [chosen, selected]);
   useEffect(() => {
     if ((props.focusFirstLane ?? 0) > 0) focusFirstOwnLane(group.current);

@@ -105,4 +105,48 @@ describe("putting focus back after the Free Coach row goes", () => {
     expect(document.activeElement).toBe(heading);
     stop();
   });
+
+  it("leaves focus on the page when the athlete clicks blank space during the return", () => {
+    trigger.disabled = false;
+    const stop = returnFocusWhenReady(
+      () => trigger,
+      () => heading,
+    );
+    expect(document.activeElement).toBe(trigger);
+    document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    trigger.blur();
+    vi.advanceTimersByTime(100);
+    expect(document.activeElement).toBe(document.body);
+    stop();
+  });
+
+  it("does not hop to the heading while focus is still on the trigger that turned off", () => {
+    trigger.disabled = false;
+    trigger.focus();
+    const visits: Element[] = [];
+    heading.addEventListener("focus", () => visits.push(heading));
+    trigger.disabled = true;
+    const stop = returnFocusWhenReady(
+      () => trigger,
+      () => heading,
+    );
+    vi.advanceTimersByTime(40);
+    trigger.disabled = false;
+    vi.advanceTimersByTime(20);
+    expect(document.activeElement).toBe(trigger);
+    expect(visits).toEqual([]);
+    stop();
+  });
+
+  it("the returned stop ends the return", () => {
+    const stop = returnFocusWhenReady(
+      () => trigger,
+      () => heading,
+    );
+    expect(document.activeElement).toBe(heading);
+    stop();
+    trigger.disabled = false;
+    vi.advanceTimersByTime(100);
+    expect(document.activeElement).toBe(heading);
+  });
 });

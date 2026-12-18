@@ -71,6 +71,7 @@ import {
 import { CoachAiPicker, claudeCliFound, coachAiOptions, type CoachAiOption } from "./CoachAiPicker";
 import { placementId, type SetupPlacement } from "./SetupCard";
 import { SetupError, setupErrorId, SetupRow, SetupSubPanel } from "./SetupRow";
+import { followFocus, landFocus } from "../focus-landing";
 
 export function AiRow(props: {
   readonly surface: OnboardingSurfaceState;
@@ -358,7 +359,7 @@ export function AiRow(props: {
 
   const revert = (restoreFocus = true): void => {
     restoreAndClose();
-    if (restoreFocus) triggerRef.current?.focus();
+    if (restoreFocus) landFocus(triggerRef.current);
   };
 
   useEffect(() => {
@@ -419,9 +420,9 @@ export function AiRow(props: {
   }, [coach, freeCoachRowShown, freeCoachWaiting]);
 
   useEffect(() => {
-    if (focusChooseAi.current && shownPanel === null) triggerRef.current?.focus();
+    if (focusChooseAi.current && shownPanel === null) followFocus(triggerRef.current);
     if (focusCardTitle.current && shownPanel !== "picker") {
-      document.getElementById(placementId("setup-panel-title", placement))?.focus();
+      followFocus(document.getElementById(placementId("setup-panel-title", placement)));
     }
     focusChooseAi.current = false;
     focusCardTitle.current = false;
@@ -549,7 +550,9 @@ export function AiRow(props: {
         <SignInStatus
           placement="settings"
           activeProvider={configuration?.active?.provider ?? null}
-          returnFocus={() => triggerRef.current?.focus()}
+          returnFocus={() => {
+            landFocus(triggerRef.current);
+          }}
         />
       ) : null}
       {panel === "chatgpt" ? (

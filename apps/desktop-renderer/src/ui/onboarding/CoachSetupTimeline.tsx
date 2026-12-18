@@ -12,6 +12,7 @@ import { FREE_COACH_COPY } from "../free-coach/copy";
 import { ReceiptRow, type ReceiptTone } from "../kit-next/timeline";
 import { providerLabelMessage } from "../settings/copy";
 import { COACH_RECEIPT_COPY, COACH_SETUP_COPY } from "./copy";
+import { landFocus } from "../focus-landing";
 
 const RECEIPT_PROVIDER_NAMES: Readonly<Record<string, string>> = {
   "claude-cli": "Claude Code",
@@ -105,7 +106,8 @@ export function RidesChip(): ReactElement {
           aria-label={say(COACH_SETUP_COPY.dismissRides)}
           onClick={() => {
             dismiss();
-            messageBox()?.focus();
+            const box = messageBox();
+            landFocus(box);
           }}
         >
           <X aria-hidden="true" />

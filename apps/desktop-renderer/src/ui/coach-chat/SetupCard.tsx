@@ -53,6 +53,7 @@ import { useOwnAiPicker, type OwnAiPicker } from "../free-coach/own-ai-picker";
 import { CardShell } from "./cards/CardShell";
 import { FreeModel } from "./FreeModelCard";
 import { messageBox } from "./message-box";
+import { followFocus, landFocus, moveFocus } from "../focus-landing";
 
 type ReplyView =
   | {
@@ -137,11 +138,6 @@ function keyTarget(providers: ReturnType<typeof apiKeyProviders>, current: strin
   return (anthropic ?? providers[0])?.provider ?? null;
 }
 
-function focusLost(): boolean {
-  const active = document.activeElement;
-  return active === null || active === document.body;
-}
-
 function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   const { say } = usePhrasebook();
   const { ownAi } = props;
@@ -190,17 +186,16 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   useEffect(() => {
     if (lastShown.current === shown) return;
     lastShown.current = shown;
-    if (!focusLost()) return;
-    (
-      container.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? messageBox()
-    )?.focus();
+    moveFocus(
+      container.current?.querySelector<HTMLElement>("button:not(:disabled)") ?? messageBox(),
+    );
   }, [shown]);
 
   useEffect(() => {
     if (!chooserRequested) return;
     consumeChooserRequest();
     container.current?.scrollIntoView({ block: "nearest" });
-    firstChoice.current?.focus();
+    followFocus(firstChoice.current);
   }, [chooserRequested, consumeChooserRequest]);
 
   const restoreOnLeave = useRef<(() => void) | null>(null);
@@ -214,7 +209,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
     () => () => {
       const { onboarding } = useEnduragentStore.getState();
       if (!onboarding.readiness.provider && !onboarding.wizard.busy) restoreOnLeave.current?.();
-      if (focusLost()) messageBox()?.focus();
+      moveFocus(messageBox());
     },
     [],
   );
@@ -321,7 +316,9 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
       <SignInStatus
         placement="reply"
         activeProvider={surface.configuration?.active?.provider ?? null}
-        returnFocus={() => firstChoice.current?.focus()}
+        returnFocus={() => {
+          landFocus(firstChoice.current);
+        }}
       />
       <div className="pt-1">
         <FreeCoachChoice lead disabled={blocked} buttonRef={firstChoice} />

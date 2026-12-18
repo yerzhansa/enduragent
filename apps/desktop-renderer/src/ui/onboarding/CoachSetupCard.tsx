@@ -17,6 +17,7 @@ import {
 import { SetupImportStatus, SetupErrorAnnouncer } from "./SettingsSetupPanel";
 import { placementId } from "./SetupCard";
 import { TrainingRow } from "./TrainingRow";
+import { moveFocus } from "../focus-landing";
 
 export const COACH_SETUP_TITLE_ID = placementId("setup-panel-title", "coach");
 
@@ -36,10 +37,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
     if (focused.current === surface.focusSeq) return;
     focused.current = surface.focusSeq;
     if (!interacted.current) return;
-    const active = document.activeElement;
-    const focusLost = active === null || active === document.body;
-    if (focusLost || container.current?.contains(active) === true)
-      document.getElementById(COACH_SETUP_TITLE_ID)?.focus();
+    moveFocus(document.getElementById(COACH_SETUP_TITLE_ID), { leaving: container.current });
   }, [surface.focusSeq]);
 
   const unavailable = props.view.status === "unavailable";

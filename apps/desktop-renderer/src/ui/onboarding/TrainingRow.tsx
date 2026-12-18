@@ -49,6 +49,7 @@ import {
 } from "../settings/CredentialsSection";
 import { placementId, SETUP_LINK_BUTTON, type SetupPlacement } from "./SetupCard";
 import { SetupError, SetupRow, SetupSubPanel, type SetupRowStatus } from "./SetupRow";
+import { followFocus, landFocus } from "../focus-landing";
 
 type TrainingRowState =
   | "checking"
@@ -179,12 +180,11 @@ export function TrainingRow(props: {
     if (connected) {
       setOpen(false);
       setSignInAgainRequested(false);
-      (rejected || pastedKey
-        ? triggerRef
-        : !signInWorking && retryable
-          ? retryRef
-          : deleteRef
-      ).current?.focus();
+      followFocus(
+        (rejected || pastedKey ? triggerRef : !signInWorking && retryable ? retryRef : deleteRef)
+          .current,
+        document.querySelector('[data-setup-row="training"]'),
+      );
     }
     setConnectPhase("idle");
   }, [
@@ -224,7 +224,7 @@ export function TrainingRow(props: {
   useLayoutEffect(() => {
     const reason = focusHeadingAfterOpen.current;
     if (!open || reason === null) return;
-    headingRef.current?.focus();
+    followFocus(headingRef.current, document.getElementById(panelId));
     if (reason === "delete") {
       if (credentialPort === null) return;
       credentialPort.setupOpened();
@@ -390,7 +390,8 @@ export function TrainingRow(props: {
                   aria-label={say(TRAINING_CANCEL_LABEL)}
                   onClick={() => {
                     closePanel();
-                    (triggerRef.current ?? deleteRef.current)?.focus();
+                    const back = triggerRef.current ?? deleteRef.current;
+                    landFocus(back);
                   }}
                 >
                   {say("common.cancel")}
