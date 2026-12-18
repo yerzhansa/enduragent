@@ -1,5 +1,5 @@
 {
-  "syncCommit": "79cea4297",
+  "syncCommit": "7346eb9b0",
   "fingerprints": {
     "packages/coach/src/free-coach/machine.ts :: LOW_CREDITS_LINE": "dc57ad967367",
     "packages/coach/src/free-coach/machine.ts :: selectsFreeCoach": "e81c61fa89b6",
@@ -14,7 +14,7 @@
     "packages/coach/src/free-coach/machine.ts :: afterRead": "f10eded15750",
     "packages/coach/src/free-coach/machine.ts :: afterCreditCheck": "1b307c47bbc2",
     "packages/coach/src/free-coach/machine.ts :: keptAnotherLane": "b4b6c3822a45",
-    "packages/coach/src/free-coach/machine.ts :: signInEnded": "003c0abf7318",
+    "packages/coach/src/free-coach/machine.ts :: signInEnded": "01e3459dbe44",
     "packages/coach/src/free-coach/machine.ts :: deleteEnded": "f3c7af273409",
     "packages/coach/src/free-coach/machine.ts :: leave": "eb8beedfb447",
     "packages/coach/src/free-coach/machine.ts :: startFlow": "03643c9e4573",
@@ -36,7 +36,7 @@
     "apps/desktop/src/main/free-coach/flows.ts :: anotherLane": "8b3c8512c88f",
     "apps/desktop/src/main/free-coach/flows.ts :: slotGone": "354028d62f2c",
     "apps/desktop/src/main/free-coach/flows.ts :: signInFailure": "e6fdae43e910",
-    "apps/desktop/src/main/free-coach/flows.ts :: createFreeCoachFlows.grantOutcome": "681f72da0c9b",
+    "apps/desktop/src/main/free-coach/flows.ts :: createFreeCoachFlows.grantOutcome": "7fdf6bd2b9e2",
     "apps/desktop/src/main/free-coach/flows.ts :: createFreeCoachFlows.noCreditsOutcome": "032ca48903f3",
     "apps/desktop/src/main/free-coach/flows.ts :: createFreeCoachFlows.runSignIn": "b3ccb3a7a3dc",
     "apps/desktop/src/main/free-coach/flows.ts :: createFreeCoachFlows.afterErased": "8f01a147c01a",
