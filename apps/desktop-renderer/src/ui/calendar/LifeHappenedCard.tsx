@@ -195,12 +195,30 @@ function Header(props: {
 function useFocusStaysOnCard() {
   const box = useRef<HTMLDivElement>(null);
   const inside = useRef(false);
+  const clicked = useRef(false);
+  useLayoutEffect(() => {
+    const card = box.current?.parentElement;
+    if (card == null) return;
+    const pointer = (): void => {
+      clicked.current = true;
+    };
+    const key = (): void => {
+      clicked.current = false;
+    };
+    card.addEventListener("pointerdown", pointer, true);
+    card.addEventListener("keydown", key, true);
+    return () => {
+      card.removeEventListener("pointerdown", pointer, true);
+      card.removeEventListener("keydown", key, true);
+    };
+  }, []);
   useLayoutEffect(() => {
     const node = box.current;
     if (node === null) return;
     const card = node.parentElement ?? node;
     const active = document.activeElement;
-    if (inside.current && (active === card || !card.contains(active))) {
+    const strayed = active === card ? !clicked.current : !card.contains(active);
+    if (inside.current && strayed) {
       const option =
         node.querySelector<HTMLElement>('[data-option][aria-pressed="true"]') ??
         node.querySelector<HTMLElement>("[data-option]");

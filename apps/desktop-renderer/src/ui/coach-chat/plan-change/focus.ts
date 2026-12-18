@@ -29,7 +29,9 @@ export function useArrivalFocus(changeId: string, heading: RefObject<HTMLElement
   useEffect(() => {
     if (pendingAtOpen === null || pendingAtOpen.has(changeId) || focused.has(changeId)) return;
     focused.add(changeId);
-    if (!typing()) heading.current?.focus();
+    const target = heading.current;
+    if (typing() || target === null) return;
+    moveFocus(target, { landing: true, pressedIn: target.closest('[role="log"]') });
   }, [changeId, heading]);
 }
 

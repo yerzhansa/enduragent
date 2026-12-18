@@ -9,7 +9,7 @@ import {
   type Playwright,
 } from "../helpers/calendar-app.js";
 import { ringOnFocus, watchFocusNeverLost } from "../helpers/focus-never-lost.js";
-import { ONLY_45, openLifeHappened, runningPlan } from "../helpers/life-happened.js";
+import { ONLY_45, TIRED, openLifeHappened, runningPlan } from "../helpers/life-happened.js";
 
 const MONDAY = 19980105;
 const WEDNESDAY = 19980107;
@@ -65,6 +65,83 @@ test("keyboard focus: Life happened Undo moves focus to the first option, never 
         await expect(dialog.locator("[data-option]").first()).toBeFocused();
       },
     );
+  } finally {
+    await close(scenario);
+  }
+});
+
+test("keyboard focus: a sidebar item the athlete moves to while a Life happened answer saves keeps focus", async ({
+  playwright,
+}) => {
+  test.setTimeout(120_000);
+  const scenario = await lifeHappened(playwright, false);
+  try {
+    await openCalendar(scenario);
+    const page = scenario.page;
+    const dialog = await openLifeHappened(scenario, WEDNESDAY);
+    await dialog.getByRole("button", { name: ONLY_45 }).focus();
+    scenario.calendar.delayMs = 1500;
+    await page.keyboard.press("Enter");
+    const sidebar = page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("button", { name: "Coach", exact: true });
+    await sidebar.focus();
+    await expect(dialog.getByRole("status")).toHaveText(
+      "Today's ride is now 45 min, on intervals.icu too.",
+      { timeout: 10_000 },
+    );
+    await page.waitForTimeout(300);
+    await expect(sidebar, "the answer does not pull focus back into the card").toBeFocused();
+  } finally {
+    await close(scenario);
+  }
+});
+
+test("a mouse click on the Life happened card's text leaves focus there when the answer lands", async ({
+  playwright,
+}) => {
+  test.setTimeout(120_000);
+  const scenario = await lifeHappened(playwright, false);
+  try {
+    await openCalendar(scenario);
+    const page = scenario.page;
+    const dialog = await openLifeHappened(scenario, WEDNESDAY);
+    await dialog.getByRole("button", { name: ONLY_45 }).focus();
+    scenario.calendar.delayMs = 1500;
+    await page.keyboard.press("Enter");
+    await dialog.getByText("Life happened?", { exact: true }).click();
+    const before = await page.evaluate(() => document.activeElement?.getAttribute("data-option"));
+    await expect(dialog.getByRole("status")).toHaveText(
+      "Today's ride is now 45 min, on intervals.icu too.",
+      { timeout: 10_000 },
+    );
+    await page.waitForTimeout(300);
+    expect(before, "the click did not land on an option").toBeNull();
+    expect(
+      await page.evaluate(() => document.activeElement?.getAttribute("data-option") ?? null),
+      "the answer does not move focus to an option after a mouse click",
+    ).toBeNull();
+  } finally {
+    await close(scenario);
+  }
+});
+
+test("keyboard focus: Keep it easy keeps focus while it works, never on <body>", async ({
+  playwright,
+}) => {
+  test.setTimeout(120_000);
+  const scenario = await lifeHappened(playwright, false);
+  try {
+    await openCalendar(scenario);
+    const page = scenario.page;
+    const dialog = await openLifeHappened(scenario, WEDNESDAY);
+    await dialog.getByRole("button", { name: TIRED }).focus();
+    await page.keyboard.press("Enter");
+    const offer = dialog.locator('[data-parity="keep-easy-offer"]');
+    await expect(offer).toBeVisible();
+    await pressWatched(page, offer, async () => {
+      await expect(dialog.locator('[data-parity="keep-easy-confirm"]')).toBeVisible();
+    });
   } finally {
     await close(scenario);
   }

@@ -108,6 +108,47 @@ test("keyboard focus: Undo on a decided Plan Change keeps focus until the undo c
   }
 });
 
+test("keyboard focus: a sidebar item the athlete moves to while an Undo preview runs keeps focus", async ({
+  playwright,
+}, testInfo) => {
+  const inverse: PlanChangeModel = {
+    ...CHANGE,
+    changeId: "01J00000000000000000000NVS",
+    title: "Undo: Limit weekday duration",
+    intent: { kind: "inverse", changeId: CHANGE_ID },
+  };
+  const base = plan({ decided: [decided] });
+  const feed = createNewChatFeed({
+    items: [turnItem(1, "Ask", "Reply")],
+    plan: base,
+    planPlaces: [{ changeId: CHANGE_ID, afterSeq: 1 }],
+  });
+  const app = await openFakeCoachChat({
+    playwright,
+    testInfo,
+    feed,
+    onRequest: previewing(feed, inverse, base),
+  });
+  try {
+    const page = app.page;
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await undo.focus();
+    await page.keyboard.press("Enter");
+    await expect(undo).toHaveAttribute("aria-disabled", "true");
+    const sidebar = page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("button", { name: "Calendar", exact: true });
+    await sidebar.focus();
+    const stop = await watchFocusNeverLost(page);
+    await expect(page.getByRole("region", { name: inverse.title })).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(sidebar, "the new card does not take focus from the sidebar").toBeFocused();
+    expect(await stop(), "focus never drops to <body>").toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 test("keyboard focus: Review on today's choice keeps focus until the change card takes it", async ({
   playwright,
 }, testInfo) => {

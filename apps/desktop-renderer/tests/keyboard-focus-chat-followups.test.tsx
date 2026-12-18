@@ -1,4 +1,9 @@
-import type { ChatPlan, MorningCheckCard, TimelinePageItem } from "@enduragent/coach-contract";
+import type {
+  ChatPlan,
+  MorningCheckCard,
+  PlanChangeModel,
+  TimelinePageItem,
+} from "@enduragent/coach-contract";
 import { CoachRpcRemoteError } from "@enduragent/coach-client";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,6 +15,7 @@ import { Entry } from "../src/ui/coach-chat/Messages";
 import { PlanChangeCard } from "../src/ui/coach-chat/plan-change/PlanChangeCard";
 import { FlowCard } from "../src/ui/coach-chat/plan-creation/FlowCard";
 import { resetFocusLanding } from "../src/ui/focus-landing";
+import { useEnduragentStore } from "../src/state/store";
 import { chatState, memoryStorage, startChatOnScreen } from "./coach-chat-harness";
 import { renderLocalized } from "./language-harness";
 import { planCreationCard } from "./plan-creation-fixtures";
@@ -312,5 +318,160 @@ describe("keyboard focus after Plan creation's confirm fails", () => {
       expect(opener).toHaveFocus();
       expect(lost, "focus never sits on <body>").toEqual([]);
     });
+  }
+});
+
+const ride = (id: string, date: string, minutes: number) => ({
+  id,
+  name: "Easy ride",
+  kind: "endurance" as const,
+  date,
+  minutes,
+  pinned: false,
+  guidance: "",
+  power: null,
+});
+
+function arriving(changeId: string, intent: PlanChangeModel["intent"]): PlanChangeModel {
+  return {
+    changeId,
+    planId: PLAN_ID,
+    baseRevisionNumber: 1,
+    status: "pending",
+    title: "Arriving change",
+    intent,
+    diff: [
+      {
+        workoutId: "w3",
+        before: ride("w3", "2031-05-16", 45),
+        after: ride("w3", "2031-05-16", 30),
+      },
+    ],
+    totals: {
+      before: { plan: 45, weeks: [{ number: 1, minutes: 45 }] },
+      after: { plan: 30, weeks: [{ number: 1, minutes: 30 }] },
+    },
+    supersedes: null,
+    supersededBy: null,
+    resultRevisionNumber: null,
+    undo: null,
+    confidence: "Moderate confidence",
+    premises: [],
+  } as PlanChangeModel;
+}
+
+function Cards(props: { readonly first: string | null }) {
+  const pending = useEnduragentStore((store) => store.coachChat.state?.plan?.pending ?? []);
+  return (
+    <>
+      <nav aria-label="Main navigation">
+        <button type="button">Calendar</button>
+      </nav>
+      <div role="log" aria-label="Coach conversation" tabIndex={-1}>
+        <PlanChangeCard changeId={props.first} />
+        {pending.map((change) => (
+          <PlanChangeCard key={change.changeId} changeId={change.changeId} />
+        ))}
+      </div>
+      <textarea id="message" aria-label="Message your coach" />
+    </>
+  );
+}
+
+describe("keyboard focus when the change card from Undo or Review arrives", () => {
+  const presses = [
+    {
+      name: "Undo",
+      first: CHANGE_ID,
+      arrive: arriving("01J00000000000000000000NVS", { kind: "inverse", changeId: CHANGE_ID }),
+      plan: (): ChatPlan =>
+        ({
+          calendarConnected: false,
+          changesPaused: null,
+          creation: null,
+          active: { planId: PLAN_ID, version: 3, name: "General fitness", todayChoice: null },
+          pending: [],
+          decided: [
+            {
+              changeId: CHANGE_ID,
+              status: "applied",
+              title: "Limit weekday duration",
+              intent: { kind: "weekday-duration", day: 3, minutes: 30 },
+              resultRevisionNumber: 2,
+              undo: { eligible: true },
+              changedWorkouts: 2,
+              shortDiff: [],
+              eventSource: null,
+            },
+          ],
+        }) as unknown as ChatPlan,
+    },
+    {
+      name: "Review Controlled effort",
+      first: null,
+      arrive: arriving("01J00000000000000000000CHS", { kind: "choose-workout", workoutId: "w1" }),
+      plan: (): ChatPlan =>
+        ({
+          calendarConnected: false,
+          changesPaused: null,
+          creation: null,
+          active: {
+            planId: PLAN_ID,
+            version: 3,
+            name: "General fitness",
+            todayChoice: {
+              date: "2031-05-14",
+              dayStartMs: 0,
+              eligible: [{ workoutId: "w1", name: "Controlled effort", minutes: 90, kind: "hard" }],
+              blocked: [],
+              reason: null,
+            },
+          },
+          pending: [],
+          decided: [],
+        }) as unknown as ChatPlan,
+    },
+  ] as const;
+  const places = [
+    { where: "stays on the pressed button", move: () => undefined, stays: false },
+    {
+      where: "Tabs to a sidebar item",
+      move: () => screen.getByRole("button", { name: "Calendar" }).focus(),
+      stays: true,
+    },
+    {
+      where: "Tabs to the empty text box",
+      move: () => screen.getByRole("textbox", { name: "Message your coach" }).focus(),
+      stays: true,
+    },
+  ] as const;
+
+  for (const press of presses) {
+    for (const place of places) {
+      it(`${press.name}: the athlete ${place.where} while the preview is out`, async () => {
+        chat = startChatOnScreen();
+        const previewed = deferred<unknown>();
+        chat.coach.answer = () => previewed.promise;
+        const plan = press.plan();
+        await act(() => chat.show(chatState({ plan })));
+        renderLocalized(<Cards first={press.first} />);
+        const user = userEvent.setup();
+        const button = screen.getByRole("button", { name: press.name });
+        button.focus();
+        await user.keyboard("{Enter}");
+        act(() => place.move());
+        const before = document.activeElement;
+        const stop = watchBody();
+        await act(async () => {
+          previewed.resolve({ status: "previewed", change: press.arrive, version: 4 });
+          await chat.show(chatState({ plan: { ...plan, pending: [press.arrive] } }));
+        });
+        stop();
+        const heading = screen.getAllByRole("heading", { level: 3 }).at(-1);
+        if (place.stays) expect(document.activeElement).toBe(before);
+        else expect(heading).toHaveFocus();
+        expect(lost, "focus never sits on <body>").toEqual([]);
+      });
+    }
   }
 });
