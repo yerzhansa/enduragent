@@ -46,7 +46,9 @@ export function resolveFreeCoachEndpoints(input: FreeCoachEndpointInput): FreeCo
   const fakeCredits = credits !== undefined && isLoopbackCreditsOrigin(credits) ? credits : null;
   const log = env.ENDURAGENT_ACCEPTANCE_GOOGLE_AUTHORIZE_LOG;
   return {
-    googleClientId: acceptanceClientId(env.ENDURAGENT_ACCEPTANCE_GOOGLE_CLIENT_ID) ?? builtClientId,
+    googleClientId: acceptance
+      ? acceptanceClientId(env.ENDURAGENT_ACCEPTANCE_GOOGLE_CLIENT_ID)
+      : builtClientId,
     creditsOrigin: fakeCredits ?? FREE_COACH_CREDITS_ORIGIN,
     catalogCreditsOrigin: fakeCredits,
     openRouterBaseUrl: loopbackBaseUrl(env.ENDURAGENT_ACCEPTANCE_FREE_COACH_OPENROUTER),
