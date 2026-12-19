@@ -1,6 +1,6 @@
 import type { ChatState } from "@enduragent/coach-contract";
 import { MAX_CHAT_TURN_TEXT_BYTES } from "@enduragent/coach-contract";
-import { act, cleanup, createEvent, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEnduragentStore } from "../src/state/store";
@@ -106,13 +106,30 @@ describe("the text box", () => {
 
   it("Stop stays next to Send while the athlete types during a reply", async () => {
     await show({ reply: REPLY });
-    expect(box().placeholder).toBe("Coach is replying…");
     expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
     await userEvent.type(box(), "And Sunday?");
     await userEvent.click(send());
     await userEvent.click(screen.getByRole("button", { name: "Stop responding" }));
     expect(chat.coach.actions.map(({ kind }) => kind)).toEqual(["send", "stop"]);
     expect(newest).toHaveBeenCalled();
+  });
+
+  it("keeps its usual hint while the coach replies", async () => {
+    await show({ reply: REPLY });
+    expect(box().placeholder).toBe("Message your coach");
+  });
+
+  it("keeps the Draft hint while the coach replies at the Draft", async () => {
+    const plan = {
+      active: null,
+      pending: [],
+      decided: [],
+      creation: { step: "draft" },
+    } as unknown as ChatState["plan"];
+    await show({ plan });
+    expect(box().placeholder).toBe("Ask your coach to change this Draft");
+    await show({ plan, reply: REPLY });
+    expect(box().placeholder).toBe("Ask your coach to change this Draft");
   });
 
   it("Enter sends, but Shift with Enter and Enter of an input method do not", async () => {
@@ -178,6 +195,15 @@ describe("the text box when Chat opens", () => {
     await act(() => chat.show(chatState()));
     renderLocalized(<ChatView />);
     expect(screen.getByRole("textbox", { name: "Message your coach" })).toHaveFocus();
+  });
+
+  it("says outside the text box what the coach is doing while it replies", async () => {
+    await act(() => chat.show(chatState({ reply: REPLY })));
+    renderLocalized(<ChatView />);
+    const log = screen.getByRole("log");
+    expect(within(log).getByRole("status").textContent).toBe("Coach is replying…");
+    await act(() => chat.show(chatState({ reply: { ...REPLY, activity: "reading-data" } })));
+    expect(within(log).getByRole("status").textContent).toBe("Checking your training data…");
   });
 
   it("stays unfocused when the app opens on another page", async () => {
