@@ -1,5 +1,17 @@
 # @enduragent/desktop
 
+## 0.16.1
+
+### Patch Changes
+
+- 0217f74: While the coach replies, the Chat message box keeps its usual placeholder ("Message your coach", or the Draft hint at the Draft step). The "Coach is replying…" status line above the box is unchanged.
+
+  User-facing: The message box keeps its usual hint while the coach replies.
+
+- 70a79fc: When Google sign-in for Free Coach works but a later step fails, the app now says what happened instead of saying the browser step was not finished. It says when Free Coach couldn't start, when the sign-in couldn't be saved, and when the Google account has no free credits for a reply.
+
+  User-facing: If Free Coach sign-in works in Google but Free Coach still can't be used, the app now says why instead of "not finished in the browser".
+
 ## 0.16.0
 
 ### Minor Changes
