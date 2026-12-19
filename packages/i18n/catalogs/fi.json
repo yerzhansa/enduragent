@@ -3497,6 +3497,7 @@
     "lowInfo": "Jokainen valmentajan vastaus käyttää joitakin krediittejä, ja pidemmät keskustelut käyttävät enemmän.",
     "lowInfoLabel": "Tietoa ilmaisista krediiteistä",
     "name": "Free Coach",
+    "noCreditsForReply": "Tällä Google-tilillä ei ole tarpeeksi ilmaisia krediittejä vastaukseen.",
     "noCreditsKept": "Tällä Google-tilillä ei ole tarpeeksi ilmaisia krediittejä vastaukseen, joten {{provider}} pysyy valittuna.",
     "notEnough": "Ilmaisia krediittejä ei ole enää tarpeeksi vastaukseen.",
     "notFinishedShort": "Kirjautuminen jäi kesken.",
@@ -3523,6 +3524,7 @@
     "switchAi": "Vaihda tekoäly",
     "tooManySignIns": "Liian monta kirjautumista, joten yritä myöhemmin uudelleen.",
     "unavailable": "Free Coach ei ole juuri nyt käytettävissä.",
-    "notSaved": "Google-kirjautuminen onnistui, mutta Free Coach -kirjautumistasi ei voitu tallentaa tietokoneelle {{computer}}."
+    "notSaved": "Google-kirjautuminen onnistui, mutta Free Coach -kirjautumistasi ei voitu tallentaa tietokoneelle {{computer}}.",
+    "notSwitched": "Google-kirjautuminen onnistui, mutta Free Coach ei käynnistynyt."
   }
 }

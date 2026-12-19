@@ -3497,6 +3497,7 @@
     "lowInfo": "Cada respuesta del entrenador usa algunos créditos, y las conversaciones más largas usan más.",
     "lowInfoLabel": "Acerca de los créditos gratuitos",
     "name": "Free Coach",
+    "noCreditsForReply": "Esta cuenta de Google no tiene suficientes créditos gratuitos para una respuesta.",
     "noCreditsKept": "Esta cuenta de Google no tiene suficientes créditos gratuitos para una respuesta, así que {{provider}} sigue seleccionado.",
     "notEnough": "No quedan suficientes créditos gratuitos para una respuesta.",
     "notFinishedShort": "No se terminó de iniciar sesión.",
@@ -3523,6 +3524,7 @@
     "switchAi": "Cambiar de IA",
     "tooManySignIns": "Demasiados inicios de sesión, así que inténtalo más tarde.",
     "unavailable": "Free Coach no está disponible en este momento.",
-    "notSaved": "El inicio de sesión con Google funcionó, pero tu sesión de Free Coach no se pudo guardar en {{computer}}."
+    "notSaved": "El inicio de sesión con Google funcionó, pero tu sesión de Free Coach no se pudo guardar en {{computer}}.",
+    "notSwitched": "El inicio de sesión con Google funcionó, pero Free Coach no pudo iniciarse."
   }
 }

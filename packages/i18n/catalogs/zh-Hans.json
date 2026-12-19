@@ -3398,6 +3398,7 @@
     "lowInfo": "教练每次回复都会消耗一些积分，对话越长，消耗越多。",
     "lowInfoLabel": "关于免费积分",
     "name": "Free Coach",
+    "noCreditsForReply": "此 Google 账号的免费积分不足以生成一条回复。",
     "noCreditsKept": "此 Google 账号的免费积分不足以生成一条回复，因此仍选择 {{provider}}。",
     "notEnough": "剩余免费积分不足以生成一条回复。",
     "notFinishedShort": "登录未完成。",
@@ -3424,6 +3425,7 @@
     "switchAi": "切换 AI",
     "tooManySignIns": "登录次数过多，请稍后重试。",
     "unavailable": "Free Coach 目前不可用。",
-    "notSaved": "Google 登录成功，但无法在 {{computer}} 上保存 Free Coach 登录。"
+    "notSaved": "Google 登录成功，但无法在 {{computer}} 上保存 Free Coach 登录。",
+    "notSwitched": "Google 登录成功，但 Free Coach 无法启动。"
   }
 }

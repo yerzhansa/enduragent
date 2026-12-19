@@ -3695,6 +3695,7 @@
     "lowInfo": "Każda odpowiedź trenera zużywa trochę kredytów, a dłuższe rozmowy zużywają więcej.",
     "lowInfoLabel": "O darmowych kredytach",
     "name": "Free Coach",
+    "noCreditsForReply": "To konto Google ma za mało darmowych kredytów na odpowiedź.",
     "noCreditsKept": "To konto Google ma za mało darmowych kredytów na odpowiedź, więc nadal wybrana jest opcja {{provider}}.",
     "notEnough": "Zostało za mało darmowych kredytów na odpowiedź.",
     "notFinishedShort": "Logowanie nie zostało dokończone.",
@@ -3721,6 +3722,7 @@
     "switchAi": "Zmień AI",
     "tooManySignIns": "Zbyt wiele logowań, więc spróbuj później.",
     "unavailable": "Free Coach jest teraz niedostępny.",
-    "notSaved": "Logowanie przez Google się udało, ale nie udało się zapisać logowania do Free Coach na {{computer}}."
+    "notSaved": "Logowanie przez Google się udało, ale nie udało się zapisać logowania do Free Coach na {{computer}}.",
+    "notSwitched": "Logowanie przez Google się udało, ale nie udało się uruchomić Free Coach."
   }
 }

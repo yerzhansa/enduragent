@@ -3497,6 +3497,7 @@
     "lowInfo": "Elk antwoord van de coach gebruikt wat credits, en langere gesprekken gebruiken er meer.",
     "lowInfoLabel": "Over gratis credits",
     "name": "Free Coach",
+    "noCreditsForReply": "Dit Google-account heeft niet genoeg gratis credits voor een antwoord.",
     "noCreditsKept": "Dit Google-account heeft niet genoeg gratis credits voor een antwoord, dus {{provider}} blijft geselecteerd.",
     "notEnough": "Niet genoeg gratis credits meer voor een antwoord.",
     "notFinishedShort": "Het aanmelden is niet afgerond.",
@@ -3523,6 +3524,7 @@
     "switchAi": "AI wisselen",
     "tooManySignIns": "Te veel aanmeldingen, dus probeer het later opnieuw.",
     "unavailable": "Free Coach is nu niet beschikbaar.",
-    "notSaved": "Aanmelden met Google is gelukt, maar je Free Coach-aanmelding kon niet worden opgeslagen op {{computer}}."
+    "notSaved": "Aanmelden met Google is gelukt, maar je Free Coach-aanmelding kon niet worden opgeslagen op {{computer}}.",
+    "notSwitched": "Aanmelden met Google is gelukt, maar Free Coach kon niet starten."
   }
 }

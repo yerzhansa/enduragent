@@ -3398,6 +3398,7 @@
     "lowInfo": "教練每次回覆都會使用一些點數，對話越長，使用越多。",
     "lowInfoLabel": "關於免費點數",
     "name": "Free Coach",
+    "noCreditsForReply": "此 Google 帳號的免費點數不足以產生一則回覆。",
     "noCreditsKept": "此 Google 帳號的免費點數不足以產生一則回覆，因此仍選擇 {{provider}}。",
     "notEnough": "剩餘的免費點數不足以產生一則回覆。",
     "notFinishedShort": "登入未完成。",
@@ -3424,6 +3425,7 @@
     "switchAi": "切換 AI",
     "tooManySignIns": "登入次數過多，請稍後重試。",
     "unavailable": "Free Coach 目前無法使用。",
-    "notSaved": "Google 登入成功，但無法在 {{computer}} 上儲存 Free Coach 登入。"
+    "notSaved": "Google 登入成功，但無法在 {{computer}} 上儲存 Free Coach 登入。",
+    "notSwitched": "Google 登入成功，但 Free Coach 無法啟動。"
   }
 }
