@@ -3497,6 +3497,7 @@
     "lowInfo": "Ogni risposta del coach usa alcuni crediti, e le conversazioni più lunghe ne usano di più.",
     "lowInfoLabel": "Informazioni sui crediti gratuiti",
     "name": "Free Coach",
+    "noCreditsForReply": "Questo account Google non ha abbastanza crediti gratuiti per una risposta.",
     "noCreditsKept": "Questo account Google non ha abbastanza crediti gratuiti per una risposta, quindi resta selezionato {{provider}}.",
     "notEnough": "Non restano abbastanza crediti gratuiti per una risposta.",
     "notFinishedShort": "L’accesso non è stato completato.",
@@ -3523,6 +3524,7 @@
     "switchAi": "Cambia IA",
     "tooManySignIns": "Troppi accessi, quindi riprova più tardi.",
     "unavailable": "Free Coach non è disponibile al momento.",
-    "notSaved": "L’accesso con Google è riuscito, ma il tuo accesso a Free Coach non è stato salvato su {{computer}}."
+    "notSaved": "L’accesso con Google è riuscito, ma il tuo accesso a Free Coach non è stato salvato su {{computer}}.",
+    "notSwitched": "L’accesso con Google è riuscito, ma Free Coach non è riuscito ad avviarsi."
   }
 }

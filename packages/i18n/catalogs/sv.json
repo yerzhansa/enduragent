@@ -3497,6 +3497,7 @@
     "lowInfo": "Varje svar från tränaren använder några krediter, och längre samtal använder fler.",
     "lowInfoLabel": "Om gratis krediter",
     "name": "Free Coach",
+    "noCreditsForReply": "Det här Google-kontot har inte tillräckligt med gratis krediter för ett svar.",
     "noCreditsKept": "Det här Google-kontot har inte tillräckligt med gratis krediter för ett svar, så {{provider}} förblir valt.",
     "notEnough": "Inte tillräckligt med gratis krediter kvar för ett svar.",
     "notFinishedShort": "Inloggningen slutfördes inte.",
@@ -3523,6 +3524,7 @@
     "switchAi": "Byt AI",
     "tooManySignIns": "För många inloggningar, så försök igen senare.",
     "unavailable": "Free Coach är inte tillgänglig just nu.",
-    "notSaved": "Google-inloggningen fungerade, men din Free Coach-inloggning kunde inte sparas på {{computer}}."
+    "notSaved": "Google-inloggningen fungerade, men din Free Coach-inloggning kunde inte sparas på {{computer}}.",
+    "notSwitched": "Google-inloggningen fungerade, men Free Coach kunde inte starta."
   }
 }

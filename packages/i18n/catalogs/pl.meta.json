@@ -12319,6 +12319,14 @@
     "freeCoach.notSaved": {
       "sourceHash": "911774ab90ec03fa779b1774ba733bf006a7de739958726483963c06d7bf2a4e",
       "translatedBy": "model"
+    },
+    "freeCoach.notSwitched": {
+      "sourceHash": "0f2d627138dfd5c52dcdd03bd49695b9f824a7f930279f6a1450807c59eef993",
+      "translatedBy": "model"
+    },
+    "freeCoach.noCreditsForReply": {
+      "sourceHash": "e6b91302c31072395dde6776e9e7709333fae840ba539c5d2dd42d57f86cfbbb",
+      "translatedBy": "model"
     }
   }
 }

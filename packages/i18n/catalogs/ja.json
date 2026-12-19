@@ -3398,6 +3398,7 @@
     "lowInfo": "コーチの返信ごとにクレジットを使い、会話が長いほど多く使います。",
     "lowInfoLabel": "無料クレジットについて",
     "name": "Free Coach",
+    "noCreditsForReply": "このGoogleアカウントには返信に必要な無料クレジットが足りません。",
     "noCreditsKept": "このGoogleアカウントには返信に必要な無料クレジットが足りないため、{{provider}}が選択されたままです。",
     "notEnough": "返信に必要な無料クレジットが足りません。",
     "notFinishedShort": "サインインが完了しませんでした。",
@@ -3424,6 +3425,7 @@
     "switchAi": "AIを切り替え",
     "tooManySignIns": "サインインの回数が多すぎるため、後でもう一度お試しください。",
     "unavailable": "Free Coachは現在ご利用いただけません。",
-    "notSaved": "Googleでのサインインは完了しましたが、{{computer}}にFree Coachのサインインを保存できませんでした。"
+    "notSaved": "Googleでのサインインは完了しましたが、{{computer}}にFree Coachのサインインを保存できませんでした。",
+    "notSwitched": "Googleでのサインインは完了しましたが、Free Coachを開始できませんでした。"
   }
 }

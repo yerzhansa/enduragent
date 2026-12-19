@@ -141,7 +141,7 @@ const FreeCoachSignInFailureSchema = z.discriminatedUnion("reason", [
   z
     .object({
       kind: z.literal("sign-in"),
-      reason: z.enum(["not-finished", "failed", "rate-limited", "unavailable"]),
+      reason: z.enum(["not-finished", "not-switched", "failed", "rate-limited", "unavailable"]),
     })
     .strict(),
   z
@@ -190,9 +190,11 @@ export const FreeCoachSignInOutcomeSchema = z.discriminatedUnion("status", [
       status: z.enum([
         "noCredits",
         "noCreditsKept",
+        "noCreditsUnchanged",
         "paused",
         "canceled",
         "not-finished",
+        "not-switched",
         "failed",
         "rate-limited",
         "unavailable",

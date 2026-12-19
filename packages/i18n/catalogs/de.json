@@ -3497,6 +3497,7 @@
     "lowInfo": "Jede Antwort des Coaches verbraucht einige Credits, und längere Gespräche verbrauchen mehr.",
     "lowInfoLabel": "Über kostenlose Credits",
     "name": "Free Coach",
+    "noCreditsForReply": "Dieses Google-Konto hat nicht genug kostenlose Credits für eine Antwort.",
     "noCreditsKept": "Dieses Google-Konto hat nicht genug kostenlose Credits für eine Antwort, also bleibt {{provider}} ausgewählt.",
     "notEnough": "Nicht mehr genug kostenlose Credits für eine Antwort.",
     "notFinishedShort": "Die Anmeldung wurde nicht abgeschlossen.",
@@ -3523,6 +3524,7 @@
     "switchAi": "KI wechseln",
     "tooManySignIns": "Zu viele Anmeldungen, also versuche es später erneut.",
     "unavailable": "Free Coach ist gerade nicht verfügbar.",
-    "notSaved": "Die Google-Anmeldung hat funktioniert, aber deine Free-Coach-Anmeldung konnte auf {{computer}} nicht gespeichert werden."
+    "notSaved": "Die Google-Anmeldung hat funktioniert, aber deine Free-Coach-Anmeldung konnte auf {{computer}} nicht gespeichert werden.",
+    "notSwitched": "Die Google-Anmeldung hat funktioniert, aber Free Coach konnte nicht starten."
   }
 }

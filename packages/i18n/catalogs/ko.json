@@ -3398,6 +3398,7 @@
     "lowInfo": "코치의 답변마다 크레딧이 사용되며, 대화가 길수록 더 많이 사용됩니다.",
     "lowInfoLabel": "무료 크레딧 정보",
     "name": "Free Coach",
+    "noCreditsForReply": "이 Google 계정에 답변에 필요한 무료 크레딧이 부족합니다.",
     "noCreditsKept": "이 Google 계정에 답변에 필요한 무료 크레딧이 부족해서 {{provider}}이(가) 계속 선택되어 있습니다.",
     "notEnough": "답변에 필요한 무료 크레딧이 부족합니다.",
     "notFinishedShort": "로그인이 완료되지 않았습니다.",
@@ -3424,6 +3425,7 @@
     "switchAi": "AI 전환",
     "tooManySignIns": "로그인 시도가 너무 많으니 나중에 다시 시도해 주세요.",
     "unavailable": "지금은 Free Coach를 사용할 수 없습니다.",
-    "notSaved": "Google 로그인은 완료되었지만 {{computer}}에 Free Coach 로그인을 저장하지 못했습니다."
+    "notSaved": "Google 로그인은 완료되었지만 {{computer}}에 Free Coach 로그인을 저장하지 못했습니다.",
+    "notSwitched": "Google 로그인은 완료되었지만 Free Coach를 시작하지 못했습니다."
   }
 }

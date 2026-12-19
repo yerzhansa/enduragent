@@ -71,6 +71,8 @@ export function freeCoachSignInResult(failure: FreeCoachFailure | null): readonl
   switch (failure.reason) {
     case "not-finished":
       return [msg("setup.openrouter.failed.notFinished")];
+    case "not-switched":
+      return [FREE_COACH_COPY.notSwitched];
     case "failed":
       return [FREE_COACH_COPY.signInFailed];
     case "rate-limited":
