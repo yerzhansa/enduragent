@@ -245,7 +245,10 @@ export function expected(c: Case, input: Input): Expect {
         case "not-finished":
           return step(["SignInTimesOut", "SignInAnswerLost"], B, { before: B });
         case "not-saved":
+        case "not-switched":
           return step(["SignInAnswerLost"], B, { before: B });
+        case "noCreditsUnchanged":
+          return step(["SignInFails"], B, { before: B });
         default:
           return step(["SignInFails"], B, { before: B });
       }
@@ -647,7 +650,7 @@ export const COVERED: readonly (readonly [file: string, code: string])[] = [
   [MACHINE, "afterReply"],
   [MACHINE, "afterRead"],
   [MACHINE, "afterCreditCheck"],
-  [MACHINE, "keptAnotherLane"],
+  [MACHINE, "endedWithoutCredits"],
   [MACHINE, "signInEnded"],
   [MACHINE, "deleteEnded"],
   [MACHINE, "leave"],

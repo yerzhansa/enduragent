@@ -49,9 +49,11 @@ export type Input =
       readonly status:
         | "noCredits"
         | "noCreditsKept"
+        | "noCreditsUnchanged"
         | "paused"
         | "canceled"
         | "not-finished"
+        | "not-switched"
         | "failed"
         | "rate-limited"
         | "unavailable";
@@ -122,9 +124,11 @@ export const INPUTS: readonly Input[] = [
     [
       "noCredits",
       "noCreditsKept",
+      "noCreditsUnchanged",
       "paused",
       "canceled",
       "not-finished",
+      "not-switched",
       "failed",
       "rate-limited",
       "unavailable",

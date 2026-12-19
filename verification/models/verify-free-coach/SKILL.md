@@ -205,10 +205,12 @@ Every rule of `AllRules` is read by a reducer cell or a guard, or is named in `N
 | --- | --- |
 | `AthleteStartsSignIn` | `flows.ts` `signIn()` reports `sign-in-started`; `machine.ts` `startFlow` |
 | `Granted`, `Rotated` | `flows.ts` `grantOutcome()` stores the key first; `machine.ts` `signInEnded` |
-| `Rotated` and `NoCredits` with another lane | `flows.ts` `grantOutcome()` and `noCreditsOutcome()` answer `noCreditsKept`; `machine.ts` `keptAnotherLane` |
+| `Rotated` and `NoCredits` with another lane | `flows.ts` `grantOutcome()` and `noCreditsOutcome()` answer `noCreditsKept`; `machine.ts` `endedWithoutCredits` |
 | `NoCredits` | `flows.ts` `noCreditsOutcome()`; `machine.ts` `signInEnded` |
 | `GrantsPaused`, `SignInStops`, `SignInTimesOut`, `SignInFails`, `SignInAnswerLost` | `flows.ts` `runSignIn()` and `signInFailure()`; `machine.ts` `signInEnded` |
-| `SignInAnswerLost` (`not-saved`) | `flows.ts` `grantOutcome()` when the vault refuses or is unsure about the new key; `machine.ts` `signInEnded` |
+| `SignInAnswerLost` (`not-saved`) | `flows.ts` `grantOutcome()` when the vault refuses or is unsure about the new key, or when it cannot read the selected lane after a `rotated` answer at or below the FR-048 line; `machine.ts` `signInEnded` |
+| `SignInAnswerLost` (`not-switched`) | `flows.ts` `grantOutcome()` when the vault stores the new key but the runtime does not take it; `machine.ts` `signInEnded` |
+| `SignInFails` (`noCreditsUnchanged`) | `flows.ts` `noCreditsOutcome()` when it cannot read the selected lane, remove the old slot, or select the keyless Free Coach; `machine.ts` `endedWithoutCredits` |
 | `AthleteConfirmsDelete`, `EraseKeyRefused`, `EraseSignInDone` | `flows.ts` `deleteAccount()` and `runDelete()`; `machine.ts` `startFlow` and `onEvent` |
 | `Erased`, `EraseFails`, `EraseAnswerLost`, `EraseSignInStops`, `EraseTimesOut` | `flows.ts` `runDelete()` and `afterErased()`; `machine.ts` `deleteEnded` |
 | `NewLaneConnects`, `AthleteLeavesPaused`, `AthleteConnectsOwnAi` | `switch-commit.ts` `afterLlmApplied()` sends `switch-committed`; `machine.ts` `leave` |

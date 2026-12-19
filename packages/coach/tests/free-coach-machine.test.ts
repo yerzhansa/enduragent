@@ -666,9 +666,11 @@ const outcomes: fc.Arbitrary<FreeCoachSignInOutcome> = fc.oneof(
     status: fc.constantFrom(
       "noCredits" as const,
       "noCreditsKept" as const,
+      "noCreditsUnchanged" as const,
       "paused" as const,
       "canceled" as const,
       "not-finished" as const,
+      "not-switched" as const,
       "failed" as const,
       "rate-limited" as const,
       "unavailable" as const,

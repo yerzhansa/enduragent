@@ -41,6 +41,8 @@ export const FREE_COACH_COPY = {
   signInFailed: msg("freeCoach.signInFailed"),
   notFinishedShort: msg("freeCoach.notFinishedShort"),
   notSaved: msg("freeCoach.notSaved", COMPUTER),
+  notSwitched: msg("freeCoach.notSwitched"),
+  noCreditsForReply: msg("freeCoach.noCreditsForReply"),
   tooManySignIns: msg("freeCoach.tooManySignIns"),
   cantBeReached: msg("freeCoach.cantBeReached"),
   pausedResult: msg("freeCoach.pausedResult"),

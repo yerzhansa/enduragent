@@ -61,11 +61,13 @@ const FREE_COACH_ENGLISH: Readonly<Record<string, string>> = {
   lowInfo: "Each coach reply uses some credits, and longer conversations use more.",
   lowInfoLabel: "About free credits",
   name: "Free Coach",
+  noCreditsForReply: "This Google account doesn’t have enough free credits for a reply.",
   noCreditsKept:
     "This Google account doesn’t have enough free credits for a reply, so {{provider}} stays selected.",
   notEnough: "Not enough free credits left for a reply.",
   notFinishedShort: "Sign-in was not finished.",
   notSaved: "Google sign-in worked, but {{computer}} couldn’t save your Free Coach sign-in.",
+  notSwitched: "Google sign-in worked, but Free Coach couldn’t start.",
   otherDevice: "Free Coach is signed in on another device.",
   otherDeviceInfo:
     "Free Coach runs on one computer at a time, so signing in again moves your credits here.",

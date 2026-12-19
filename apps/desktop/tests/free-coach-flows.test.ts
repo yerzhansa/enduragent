@@ -180,31 +180,32 @@ describe("Free Coach sign-in in the main process", () => {
     await vi.waitFor(async () => expect((await h.slotState())?.runtimeState).toBe("active"));
   });
 
-  it("does not retry a refusal other than a busy runtime and frees the guard at once", async () => {
+  it("does not retry a refusal other than a busy runtime, ends as not switched, and frees the guard at once", async () => {
     const h = await freeCoachHarness();
     h.credits.grants.push(granted("granted", 44));
     h.daemon.refuseWith = "credential-required";
 
-    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
+    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-switched" });
 
     expect(h.daemon.configures).toHaveLength(2);
     expect(h.clock.sleeps).toEqual([]);
-    expect(h.sent.at(-1)).toEqual(ended("not-finished"));
+    expect(h.sent.at(-1)).toEqual(ended("not-switched"));
     expect(h.usage).toEqual([]);
     h.daemon.refuseWith = null;
     h.credits.erases.push({ ok: true, answer: { status: "erased" } });
     await expect(h.flows.deleteAccount()).resolves.toEqual({ status: "erased" });
   });
 
-  it("gives up at the limit while the runtime stays busy and keeps a slot no other lane replaced", async () => {
+  it("gives up at the limit while the runtime stays busy, ends as not switched, and keeps a slot no other lane replaced", async () => {
     const h = await freeCoachHarness();
     h.credits.grants.push(granted("granted", 44));
     h.daemon.busy = true;
 
-    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
+    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-switched" });
 
     expect(h.clock.now()).toBeGreaterThanOrEqual(120_000);
-    expect(h.sent.at(-1)).toEqual(ended("not-finished"));
+    expect(h.sent.at(-1)).toEqual(ended("not-switched"));
+    expect(h.usage).toEqual([]);
     h.daemon.busy = false;
     await h.switchCommit.settled();
     expect((await h.slotState())?.state).toBe("configured");
@@ -212,7 +213,7 @@ describe("Free Coach sign-in in the main process", () => {
     await expect(h.flows.signIn()).resolves.toEqual({ status: "rotated" });
   });
 
-  it("gives up at the limit and removes the new slot when another lane is selected", async () => {
+  it("gives up at the limit, ends as not switched, and removes the new slot when another lane is selected", async () => {
     const h = await freeCoachHarness();
     await h.storeKey("openrouter", OPENROUTER_KEY);
     h.credits.grants.push(granted("granted", 44));
@@ -221,7 +222,8 @@ describe("Free Coach sign-in in the main process", () => {
       if (event.kind === "sign-in-ended") h.daemon.busy = false;
     });
 
-    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
+    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-switched" });
+    expect(h.usage).toEqual([]);
     await h.switchCommit.settled();
 
     expect((await h.slotState())?.state).toBe("missing");
@@ -288,27 +290,33 @@ describe("Free Coach sign-in in the main process", () => {
     );
   });
 
-  it("stores nothing for a rotated answer at the sign-in line when the lane cannot be read", async () => {
+  it("stores nothing and ends as not saved for a rotated answer at the sign-in line when the lane cannot be read", async () => {
     const h = await freeCoachHarness();
     h.credits.grants.push(granted("rotated", FREE_COACH_SIGN_IN_LINE_CREDITS));
     h.daemon.snapshotFails = true;
 
-    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
+    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-saved" });
 
     expect(h.daemon.configures).toEqual([]);
     expect((await h.slotState())?.state).toBe("missing");
+    expect(h.sent.at(-1)).toEqual({
+      kind: "sign-in-ended",
+      outcome: { status: "not-saved", refusal: "runtime-unavailable" },
+    });
+    expect(h.usage).toEqual([]);
   });
 
-  it("changes nothing and ends as not finished when the selected lane cannot be read", async () => {
+  it("changes nothing and ends as no credits unchanged when the selected lane cannot be read", async () => {
     const h = await freeCoachHarness();
     h.credits.grants.push(noCredits());
     h.daemon.snapshotFails = true;
 
-    await expect(h.flows.signIn()).resolves.toEqual({ status: "not-finished" });
+    await expect(h.flows.signIn()).resolves.toEqual({ status: "noCreditsUnchanged" });
 
     expect(h.daemon.configures).toEqual([]);
     expect((await h.slotState())?.state).toBe("missing");
-    expect(h.sent.at(-1)).toEqual(ended("not-finished"));
+    expect(h.sent.at(-1)).toEqual(ended("noCreditsUnchanged"));
+    expect(h.usage).toEqual([]);
   });
 
   it("selects a keyless Free Coach when no AI works and the account has no credits left", async () => {

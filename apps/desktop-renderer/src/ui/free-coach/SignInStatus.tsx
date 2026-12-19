@@ -1,4 +1,4 @@
-import type { BuyCreditsPlacement } from "@enduragent/coach-contract";
+import { FREE_COACH_PROVIDER, type BuyCreditsPlacement } from "@enduragent/coach-contract";
 import { msg, type Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, cn, InfoTooltip } from "@enduragent/ui";
@@ -17,7 +17,10 @@ export type SignInStatusPlacement = "settings" | "reply" | "picker";
 
 export type FreeCoachSignInResult =
   | { readonly kind: "waiting" | "failed" | "paused" | "no-credits" }
-  | { readonly kind: "not-finished" | "not-saved"; readonly reason: Message | null };
+  | {
+      readonly kind: "not-finished" | "not-saved" | "not-switched";
+      readonly reason: Message | null;
+    };
 
 const WAITING = { kind: "waiting" } as const;
 
@@ -39,6 +42,7 @@ export function freeCoachSignInResult(
     if (failure.reason === "not-saved") {
       return { kind: "not-saved", reason: freeCoachNotSavedReason(failure.refusal) };
     }
+    if (failure.reason === "not-switched") return { kind: "not-switched", reason: null };
     return failure.reason === "failed"
       ? { kind: "failed" }
       : { kind: "not-finished", reason: REASONS[failure.reason] };
@@ -102,7 +106,18 @@ function useWaitFocus(waiting: boolean) {
   return host;
 }
 
-function activeLaneName(provider: string | null, say: (message: Message) => string): string {
+const FAILED_LINES: Readonly<Partial<Record<FreeCoachSignInResult["kind"], Message>>> = {
+  failed: FREE_COACH_COPY.signInFailed,
+  "not-saved": FREE_COACH_COPY.notSaved,
+  "not-switched": FREE_COACH_COPY.notSwitched,
+};
+
+function notFinishedLine(reason: Message | null): Message {
+  return reason === null ? OPENROUTER_COPY.notFinished : FREE_COACH_COPY.notFinishedShort;
+}
+
+function keptLaneName(provider: string | null, say: (message: Message) => string): string {
+  if (provider === FREE_COACH_PROVIDER) return "";
   const lane = laneForProvider(provider);
   if (lane === null) return "";
   const name = setupLaneMessage(lane);
@@ -196,8 +211,9 @@ export function SignInStatus(props: {
       button(FREE_COACH_COPY.dismiss, "ghost", () => actions?.dismissBuyCredits()),
     ];
   } else if (result.kind === "no-credits") {
-    const kept = activeLaneName(props.activeProvider, say);
-    lines = <Line id={lineId} text={say(freeCoachNoCreditsKept(kept))} />;
+    const kept = keptLaneName(props.activeProvider, say);
+    const text = kept === "" ? FREE_COACH_COPY.noCreditsForReply : freeCoachNoCreditsKept(kept);
+    lines = <Line id={lineId} text={say(text)} />;
     buttons = [
       button(FREE_COACH_COPY.buyCredits, "outline", () => actions?.buyCredits(buyPlacement), true),
       button(FREE_COACH_COPY.chooseAnotherAi, "ghost", chooseAnotherAi),
@@ -211,14 +227,7 @@ export function SignInStatus(props: {
     ];
   } else {
     const reason = "reason" in result ? result.reason : null;
-    const line =
-      result.kind === "failed"
-        ? FREE_COACH_COPY.signInFailed
-        : result.kind === "not-saved"
-          ? FREE_COACH_COPY.notSaved
-          : reason === null
-            ? OPENROUTER_COPY.notFinished
-            : FREE_COACH_COPY.notFinishedShort;
+    const line = FAILED_LINES[result.kind] ?? notFinishedLine(reason);
     lines = (
       <Line id={lineId} text={say(line)} danger reason={reason === null ? null : say(reason)} />
     );

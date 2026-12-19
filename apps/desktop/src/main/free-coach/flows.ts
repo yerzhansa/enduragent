@@ -102,8 +102,11 @@ type StoredKey =
   | "applied-on-retry"
   | "not-applied";
 
-const NOT_FINISHED: Finished<FreeCoachSignInOutcome> = { outcome: { status: "not-finished" } };
 const KEPT: Finished<FreeCoachSignInOutcome> = { outcome: { status: "noCreditsKept" } };
+const UNCHANGED: Finished<FreeCoachSignInOutcome> = { outcome: { status: "noCreditsUnchanged" } };
+const UNREAD_LANE: Finished<FreeCoachSignInOutcome> = {
+  outcome: { status: "not-saved", refusal: "runtime-unavailable" },
+};
 
 type UnfinishedSignIn = Exclude<
   FreeCoachSignInOutcome["status"],
@@ -237,7 +240,7 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       try {
         selection = await readSelection();
       } catch {
-        return NOT_FINISHED;
+        return UNREAD_LANE;
       }
       if (anotherLane(selection.provider)) return KEPT;
     }
@@ -257,7 +260,10 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
       return { outcome: { status: "not-saved", refusal: stored.refused } };
     }
     if (stored === "not-applied") {
-      return { ...NOT_FINISHED, after: () => dependencies.switchCommit.launchRule() };
+      return {
+        outcome: { status: "not-switched" },
+        after: () => dependencies.switchCommit.launchRule(),
+      };
     }
     usage.record({ name: "provider_connected", properties: { provider: FREE_COACH_PROVIDER } });
     return {
@@ -275,15 +281,15 @@ export function createFreeCoachFlows(dependencies: FreeCoachFlowsDependencies): 
     try {
       selection = await readSelection();
     } catch {
-      return NOT_FINISHED;
+      return UNCHANGED;
     }
     if (anotherLane(selection.provider)) return KEPT;
     if (selection.provider === FREE_COACH_PROVIDER) {
-      if (!slotGone(await removeSlot(RUNTIME_RETRY_LIMIT_MS))) return NOT_FINISHED;
+      if (!slotGone(await removeSlot(RUNTIME_RETRY_LIMIT_MS))) return UNCHANGED;
       if (selection.model === model) return { outcome: { status: "noCredits" } };
     }
     const applied = await apply(freeCoachModelRequest(model));
-    return applied.status === "done" ? { outcome: { status: "noCredits" } } : NOT_FINISHED;
+    return applied.status === "done" ? { outcome: { status: "noCredits" } } : UNCHANGED;
   };
 
   const runSignIn = async (attempt: Attempt): Promise<Finished<FreeCoachSignInOutcome>> => {

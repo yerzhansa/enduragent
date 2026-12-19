@@ -228,7 +228,7 @@ function afterCreditCheck(
   };
 }
 
-const keptAnotherLane = (machine: FreeCoachMachine): Moved => ({
+const endedWithoutCredits = (machine: FreeCoachMachine): Moved => ({
   machine: {
     ...machine,
     record: { ...machine.record, usedBefore: true },
@@ -250,7 +250,7 @@ function signInEnded(
     case "rotated": {
       const thin = outcome.remainingCredits <= LINE;
       const anotherLane = runtime.provider !== null && !selectsFreeCoach(runtime);
-      if (outcome.status === "rotated" && thin && anotherLane) return keptAnotherLane(ended);
+      if (outcome.status === "rotated" && thin && anotherLane) return endedWithoutCredits(ended);
       if (!holdsFreeCoachKey(runtime)) return ignored;
       const granted = outcome.status === "granted";
       const next: FreeCoachRecord = {
@@ -284,12 +284,15 @@ function signInEnded(
       };
     }
     case "noCreditsKept":
-      return selectsFreeCoach(runtime) ? ignored : keptAnotherLane(ended);
+      return selectsFreeCoach(runtime) ? ignored : endedWithoutCredits(ended);
+    case "noCreditsUnchanged":
+      return endedWithoutCredits(ended);
     case "paused":
       return { machine: { ...ended, paused: true, lastFailure: null }, accepted: true };
     case "canceled":
       return { machine: { ...ended, lastFailure: null }, accepted: true };
     case "not-finished":
+    case "not-switched":
     case "failed":
     case "rate-limited":
     case "unavailable":
