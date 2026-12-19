@@ -248,7 +248,7 @@ export function SignInStatus(props: {
         data-free-coach-result={buying ? "buy-credits" : result.kind}
         className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-ctl border border-line bg-surface-2 px-3 py-2.5 text-xs text-ink-2"
       >
-        <span className="min-w-0 flex-[1_1_220px]">{lines}</span>
+        <div className="min-w-0 flex-[1_1_220px]">{lines}</div>
         <span className="flex flex-wrap items-center gap-2">{buttons}</span>
       </div>
     );

@@ -1,6 +1,6 @@
 import type { FreeCoachView } from "@enduragent/coach-contract";
 import { createPhrasebook } from "@enduragent/i18n/messages";
-import { waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { FREE_COACH_SIGNED_OUT } from "../src/free-coach/view";
@@ -16,9 +16,17 @@ import {
   noAiBridge,
   reply,
   result,
+  setFeed,
+  startFlows,
   useSignInScreen,
 } from "./free-coach-sign-in-harness";
-import { openLaneMenu, panel, TEST_LLM_CONFIGURATION, testBridge } from "./onboarding-harness";
+import {
+  mountWizard,
+  openLaneMenu,
+  panel,
+  TEST_LLM_CONFIGURATION,
+  testBridge,
+} from "./onboarding-harness";
 
 useSignInScreen();
 
@@ -27,6 +35,15 @@ const NO_CREDITS = "This Google account doesn’t have enough free credits for a
 const NOT_SWITCHED_FEED: FreeCoachView = {
   ...FREE_COACH_SIGNED_OUT,
   lastFailure: { kind: "sign-in", reason: "not-switched" },
+};
+
+const OTHER_DEVICE: FreeCoachView = {
+  ...FREE_COACH_SIGNED_OUT,
+  state: "other-device",
+  selected: true,
+  keyStored: true,
+  credits: 12,
+  usedBefore: true,
 };
 
 function freeCoachActiveBridge() {
@@ -127,19 +144,38 @@ describe("a no-credits sign-in that could not switch to Free Coach (B2-23)", () 
     wizard.controller.dispose();
   });
 
-  it("names no lane while Free Coach stays selected, under the Settings row (B2-24)", async () => {
-    const user = userEvent.setup();
-    const { answer, wizard } = await mountSettings(FREE_COACH_SIGNED_OUT, freeCoachActiveBridge());
-    await pickFreeCoach(user);
-    await answer({ status: "noCreditsUnchanged" }, NO_CREDITS_KEPT);
-
-    expect(useEnduragentStore.getState().onboarding.configuration?.active?.provider).toBe(
-      "enduragent-free",
+  it("names no lane after Sign in again on the other-device row, with one Buy credits (B2-24)", async () => {
+    setFeed(OTHER_DEVICE, false);
+    const { answer } = await startFlows();
+    act(() => useEnduragentStore.setState({ activeView: "settings" }));
+    const wizard = mountWizard({ bridge: freeCoachActiveBridge(), placement: "settings" });
+    await wizard.open();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sign in again" }));
+    setFeed(
+      { ...OTHER_DEVICE, state: "signing-in", signIn: { phase: "waiting-for-browser" } },
+      false,
     );
+    await answer(
+      { status: "noCreditsUnchanged" },
+      { ...OTHER_DEVICE, lastFailure: { kind: "no-credits" } },
+    );
+
     const row = result() as HTMLElement;
     expectOneStatus(row, NO_CREDITS);
     expect(row).not.toHaveTextContent("stays selected");
+    const setup = row.closest('[data-setup-row="ai"]')?.parentElement ?? document.body;
+    expect(within(setup).getAllByRole("button", { name: "Buy credits" })).toHaveLength(1);
+    expect(within(setup).getByText("Signed in on another device")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(row).getByRole("button", { name: "Buy credits" })).toHaveFocus(),
+    );
+    expect(within(row).getByRole("button", { name: "Choose another AI" })).toBeEnabled();
     wizard.controller.dispose();
+  });
+
+  it("shows the same line under the other-device Chat notice", async () => {
+    const { say } = await createPhrasebook({ tag: "en", locale: "en-US" });
+    expect(freeCoachSignInResult({ kind: "no-credits" }).map(say)).toEqual([NO_CREDITS]);
   });
 
   it("still names another selected lane that stays selected", async () => {
