@@ -173,11 +173,6 @@ describe("a no-credits sign-in that could not switch to Free Coach (B2-23)", () 
     wizard.controller.dispose();
   });
 
-  it("shows the same line under the other-device Chat notice", async () => {
-    const { say } = await createPhrasebook({ tag: "en", locale: "en-US" });
-    expect(freeCoachSignInResult({ kind: "no-credits" }).map(say)).toEqual([NO_CREDITS]);
-  });
-
   it("still names another selected lane that stays selected", async () => {
     const user = userEvent.setup();
     const { answer, wizard } = await mountSettings(FREE_COACH_SIGNED_OUT, keyBridge());

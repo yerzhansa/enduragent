@@ -324,6 +324,45 @@ describe("signed in on another device (B4-04, B4-09, B2-08, B2-09)", () => {
       expect(bridge.freeCoachSignIn).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("after a sign-in with no credits, keeps Sign in again and puts the line with Buy credits (focused) and Choose another AI under it (B2-25)", async () => {
+    const line = "This Google account doesn’t have enough free credits for a reply.";
+    await showNotice({
+      ...otherDevice,
+      freeCoach: feed({
+        state: "signing-in",
+        credits: 32,
+        signIn: { phase: "waiting-for-browser" },
+      }),
+    });
+    await act(() =>
+      chat.show(
+        chatState({
+          ...otherDevice,
+          freeCoach: feed({
+            state: "other-device",
+            credits: 32,
+            lastFailure: { kind: "no-credits" },
+          }),
+        }),
+      ),
+    );
+    expect(notice()).toHaveTextContent(OTHER_DEVICE);
+    expect(labels(notice())).toEqual(["Sign in again", "Buy credits", "Choose another AI"]);
+    const result = notice()?.querySelector<HTMLElement>('[data-sign-in-result="no-credits"]');
+    expect(result).toHaveTextContent(line);
+    expect(result).toHaveClass("text-ink-2");
+    expect(result?.querySelectorAll('[role="alert"], [role="status"], [aria-live]')).toHaveLength(
+      0,
+    );
+    expect(notice()?.querySelectorAll('[role="alert"], [role="status"]')).toHaveLength(0);
+    expect(screen.getAllByText(line)).toHaveLength(1);
+    await waitFor(() => expect(button("Buy credits")).toHaveFocus());
+    expect(isOutline(button("Buy credits"))).toBe(true);
+    await userEvent.setup().click(button("Buy credits"));
+    expect(useEnduragentStore.getState().freeCoachFlows.buyCredits).toBe("exhausted_card");
+    expect(notice()).toHaveTextContent(BUY_MESSAGE);
+  });
 });
 
 describe("Free Coach unavailable (B4-05, FR-024, FR-048)", () => {

@@ -67,7 +67,6 @@ export function freeCoachSignInButton(failure: FreeCoachFailure | null): NoticeB
 }
 
 export function freeCoachSignInResult(failure: FreeCoachFailure | null): readonly Message[] {
-  if (failure?.kind === "no-credits") return [FREE_COACH_COPY.noCreditsForReply];
   if (failure?.kind !== "sign-in") return [];
   switch (failure.reason) {
     case "not-finished":

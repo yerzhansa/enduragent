@@ -8,6 +8,7 @@ import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { BuyCreditsMessage } from "../free-coach/BuyCreditsMessage";
+import { FREE_COACH_COPY } from "../free-coach/copy";
 import { useCoachProviderName } from "../onboarding/CoachSetupTimeline";
 import {
   API_CREDIT_PAGES,
@@ -23,9 +24,18 @@ import { moveFocus } from "../focus-landing";
 const LINK_CLASS =
   "cursor-pointer border-0 bg-transparent p-0 text-left text-xs font-medium text-ink-2 underline underline-offset-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none";
 
-function buyCreditsPlacement(notice: ChatNotice): BuyCreditsPlacement | null {
+function buyCreditsPlacement(notice: ChatNotice, noCredits: boolean): BuyCreditsPlacement | null {
   if (notice.kind === "free-coach-low") return "low_credits_notice";
+  if (notice.kind === "free-coach-other-device") return noCredits ? "exhausted_card" : null;
   return notice.kind === "free-coach-out" ? "exhausted_card" : null;
+}
+
+function noCreditsAfterSignIn(notice: ChatNotice, view: FreeCoachWindowView): boolean {
+  return (
+    notice.kind === "free-coach-other-device" &&
+    view.lastFailure?.kind === "no-credits" &&
+    !googleSignInRuns(view)
+  );
 }
 
 const ACTION_BUTTON =
@@ -44,6 +54,18 @@ function useFocusFirstButtonOnChange<Place extends HTMLElement>(
   return place;
 }
 
+function useFocusBuyCreditsAfterSignIn(shown: boolean): RefObject<HTMLSpanElement | null> {
+  const place = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!shown) return;
+    const actions = place.current;
+    moveFocus(actions?.querySelector<HTMLElement>("button:not(:disabled)") ?? null, {
+      landing: actions?.closest("[data-chat-notice]") ?? null,
+    });
+  }, [shown]);
+  return place;
+}
+
 function googleSignInRuns(view: FreeCoachWindowView): boolean {
   return view.signIn !== null || view.flows.running === "sign-in";
 }
@@ -55,7 +77,7 @@ function useAnswerMarks(notice: ChatNotice) {
   return [retry, discard];
 }
 
-function useNoticeButtons(notice: ChatNotice, activeProvider: string | null) {
+function useNoticeButtons(notice: ChatNotice, activeProvider: string | null, noCredits: boolean) {
   const signIn = useCoachSignIn();
   const onboarding = useEnduragentStore((state) => state.onboardingActions);
   const chat = useEnduragentStore((state) => state.coachChatActions);
@@ -78,7 +100,7 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null) {
   };
   const held = notice.kind === "free-coach-held" ? notice : null;
   const heldDiscard = held?.submissionId ?? null;
-  const placement = buyCreditsPlacement(notice);
+  const placement = buyCreditsPlacement(notice, noCredits);
   const signsIn = activeProvider === "openai-codex";
   const presses: Record<NoticeButton, (() => void) | null> = {
     chatGpt: signIn && (() => signIn("chatgpt")),
@@ -161,7 +183,8 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
     (state) => state.onboarding.configuration?.active?.provider ?? null,
   );
   const freeCoach = useEnduragentStore(freeCoachView);
-  const presses = useNoticeButtons(notice, activeProvider);
+  const noCredits = noCreditsAfterSignIn(notice, freeCoach);
+  const presses = useNoticeButtons(notice, activeProvider, noCredits);
   const failed = useAnswerMarks(notice).some(
     (mark) => mark !== undefined && mark !== "busy" && mark !== "gone",
   );
@@ -176,6 +199,7 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
     otherDevice && !signingIn ? freeCoachSignInResult(freeCoach.lastFailure) : [];
   const buttons = otherDevice ? [freeCoachSignInButton(freeCoach.lastFailure)] : view.buttons;
   const actions = useFocusFirstButtonOnChange<HTMLSpanElement>(signingIn);
+  const noCreditsActions = useFocusBuyCreditsAfterSignIn(noCredits);
 
   const button = (id: NoticeButton): ReactElement => {
     const { text: label, variant, ...rest } = NOTICE_BUTTONS[id];
@@ -249,6 +273,22 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
           ))}
         </span>
       )}
+      {noCredits ? (
+        <span
+          data-sign-in-result="no-credits"
+          className="flex basis-full flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs leading-4 text-ink-2"
+        >
+          <span className="min-w-0 flex-[1_1_220px]">{say(FREE_COACH_COPY.noCreditsForReply)}</span>
+          <span
+            ref={noCreditsActions}
+            data-notice-actions=""
+            className="flex flex-wrap items-center gap-2"
+          >
+            {button("buyCredits")}
+            {button("chooseAnotherAi")}
+          </span>
+        </span>
+      ) : null}
       {failed && !notSaved ? (
         <span className="basis-full text-xs text-danger" role="alert">
           {say("coachChat.actionFailed")}
@@ -263,7 +303,9 @@ export function NoticePlace(): ReactElement | null {
   const setup = useEnduragentStore(coachSetup);
   const buyCredits = useEnduragentStore((state) => state.freeCoachFlows.buyCredits);
   const notice = chatNotice(chat, setup);
-  const placement = notice === null ? null : buyCreditsPlacement(notice);
+  const freeCoach = useEnduragentStore(freeCoachView);
+  const placement =
+    notice === null ? null : buyCreditsPlacement(notice, noCreditsAfterSignIn(notice, freeCoach));
   const message = placement !== null && buyCredits === placement;
   const place = useFocusFirstButtonOnChange<HTMLDivElement>(message);
   if (notice === null) return null;
