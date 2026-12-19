@@ -42,8 +42,12 @@ test.describe("Waiting messages with no AI (ADR-0095 Slice 3)", () => {
 
     const release = openOnCoach.holdReplies();
     await connectStubKey(page);
-    await expect(chat.log.getByText("Coach is replying…")).toBeVisible({ timeout: 30_000 });
-    await expect(chat.box).toHaveAttribute("placeholder", "Coach is replying…");
+    await expect(
+      chat.log.getByRole("status").filter({ hasText: "Coach is replying…" }),
+    ).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(chat.box).toHaveAttribute("placeholder", "Message your coach");
     await openOnCoach.shot("B3b-ai-connected-sends");
     release();
 

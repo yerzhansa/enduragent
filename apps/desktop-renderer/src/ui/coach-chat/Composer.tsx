@@ -68,11 +68,9 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
         ? null
         : say("coachChat.actionFailed");
   const placeholder =
-    reply !== null
-      ? "coachChat.reply.thinking"
-      : state?.plan?.creation?.step === "draft"
-        ? "coachChat.composer.draftPlaceholder"
-        : "coachChat.composer.placeholder";
+    state?.plan?.creation?.step === "draft"
+      ? "coachChat.composer.draftPlaceholder"
+      : "coachChat.composer.placeholder";
 
   const send = (): void => {
     if (!canSend || actions === null) return;
