@@ -1,5 +1,23 @@
 # @enduragent/desktop
 
+## 0.16.2
+
+### Patch Changes
+
+- 32a9522: The chat reply watchdog now treats provider keep-alives (Anthropic pings, OpenRouter processing comments) and an open thinking block as signs of life, so a model that thinks silently or a queued free model is no longer aborted after 30 seconds. A reply cut off mid-text by a timeout, network or server error restarts by itself when nothing was saved.
+
+  User-facing: Replies no longer fail as a network error while a thinking model or a busy free model is still working.
+  User-facing: A reply cut off by a connection problem now starts again by itself instead of asking you to resend.
+
+- 281bc51: Check that a newly connected AI answers. After a key, sign-in or model change the app sends one tiny test message (no athlete data) and shows the result on the AI row in Settings and in Chat: works, key rejected, no credit, model not available, not answering or can't be reached. A rejected key, missing credit or unavailable model is shown before the first message, and messages wait until it is fixed. Provider errors with status 400 or 404, and errors sent inside a successful response, are now read for what they say (key, credit, model or a refused request) instead of ending as an unexplained failure.
+
+  User-facing: Enduragent now checks that your AI answers as soon as you connect it, and tells you if the key, credit or model is the problem.
+  User-facing: When a reply fails, the notice now says why and offers the fix, such as choosing another AI, instead of only Retry.
+
+- ffa2bd4: Send Z.AI requests to the address Z.AI documents (`https://api.z.ai/api/paas/v4`) and move saved setups off the old one, which never answered.
+
+  User-facing: Z.AI (GLM) now answers. Earlier versions sent every message to an address Z.AI does not serve, so each reply failed.
+
 ## 0.16.1
 
 ### Patch Changes
