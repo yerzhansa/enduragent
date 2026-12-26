@@ -171,6 +171,7 @@ function coachSetupInputs(state: CoachSetupState): CoachSetupInputs {
     usageLine: usageSharingActive(state),
     signIn: coachSignIn(surface)?.provider ?? null,
     openRouter: surface.openRouter.freeRoute,
+    aiCheck: state.coachChat.state?.aiCheck?.status ?? null,
     ...setupFacts(state.coachChat),
     ...freeCoachSetupFacts(
       state.coachChat.state?.freeCoach,

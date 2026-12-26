@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "Changer ce qui fait fonctionner ton coach",
         "unset": "Choisir ce qui fait fonctionner ton coach"
+      },
+      "check": {
+        "checking": "Vérification que {{provider}} répond…"
       }
     },
     "chatgpt": {
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "IA du coach : {{provider}}, crédits épuisés",
         "aiFreeBlocked": "IA du coach : modèle gratuit de {{provider}} bloqué",
         "aiKeyFailed": "IA du coach : la clé {{provider}} ne fonctionne pas",
-        "aiNoCredits": "IA du coach : {{provider}}, pas encore de crédits"
+        "aiNoCredits": "IA du coach : {{provider}}, pas encore de crédits",
+        "aiChecking": "Vérification de l’IA du coach : {{provider}}…",
+        "aiNotAnswering": "IA du coach : {{provider}} n’a pas répondu à un message de test",
+        "aiUnreachable": "IA du coach : impossible de joindre {{provider}}"
       },
       "rides": {
         "dismiss": "Fermer"
@@ -2387,7 +2393,8 @@
       "keyRateLimited": "Cette clé est limitée en ce moment.",
       "freeCoachCredits": "Tes crédits gratuits sont épuisés. Ouvre {{product}} sur ton ordinateur pour choisir une autre IA.",
       "freeCoachNotEnough": "Il ne reste plus assez de crédits gratuits pour une réponse. Ouvre {{product}} sur ton ordinateur pour choisir une autre IA.",
-      "freeCoachOtherDevice": "Free Coach est connecté sur un autre appareil. Ouvre {{product}} sur ton ordinateur pour te reconnecter."
+      "freeCoachOtherDevice": "Free Coach est connecté sur un autre appareil. Ouvre {{product}} sur ton ordinateur pour te reconnecter.",
+      "providerRefused": "{{provider}} a refusé la demande. Choisis un autre modèle ou une autre IA dans Paramètres, puis renvoie ton message."
     },
     "fallback": {
       "stepLimit": "J’ai atteint ma limite d’étapes en recueillant les données — demande-moi de continuer et je reprendrai là où je me suis arrêté.",
@@ -2786,7 +2793,12 @@
       "retry": "Réessayer",
       "signInAgain": "Se reconnecter",
       "signInEnded": "Ta connexion à {{provider}} n’est plus valide.",
-      "stopped": "Réponse arrêtée ; la partie déjà écrite est conservée."
+      "stopped": "Réponse arrêtée ; la partie déjà écrite est conservée.",
+      "refused": "{{provider}} a refusé cette demande.",
+      "check": {
+        "notAnswering": "{{provider}} n’a pas répondu à un message de test, les réponses risquent donc d’échouer.",
+        "unreachable": "{{product}} n’a pas pu joindre {{provider}}, les réponses risquent donc d’échouer."
+      }
     },
     "openCalendar": "Ouvrir le calendrier",
     "planChange": {

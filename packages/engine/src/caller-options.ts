@@ -78,5 +78,5 @@ export function codexAgentEffort<Effort extends string>(
 }
 
 export function keylessBridgeCaller(caller: GenerateOpts["caller"]): GenerateOpts["caller"] {
-  return caller === "coach-text" ? "intent-translation" : caller;
+  return caller === "coach-text" || caller === "connection-check" ? "intent-translation" : caller;
 }

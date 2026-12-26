@@ -308,6 +308,11 @@ export {
   type SourceProvenance,
 } from "./provenance.js";
 export { turnFailureKind } from "./turn-failure-kind.js";
+export {
+  createConnectionCheck,
+  type ConnectionCheck,
+  type ConnectionCheckResult,
+} from "./connection-check.js";
 export { FREE_COACH_MAX_OUTPUT_TOKENS } from "./caller-options.js";
 export {
   isProviderAuthFailure,

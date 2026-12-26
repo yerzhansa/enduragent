@@ -41,6 +41,15 @@ function destination(args: readonly unknown[]): Destination | undefined {
   return { host: typeof args[1] === "string" ? args[1] : "localhost", port: first };
 }
 
+function readStandIns(): readonly (readonly [string, string])[] {
+  const parsed: unknown = JSON.parse(process.env.ENDURAGENT_TEST_NETWORK_STAND_INS ?? "{}");
+  return Object.entries(parsed as Record<string, string>).filter(([, local]) => {
+    const url = URL.parse(local);
+    return url !== null && isLoopback(url.hostname);
+  });
+}
+
+const standIns = readStandIns();
 const globals = globalThis as Record<symbol, unknown>;
 if (log !== undefined && log !== "" && globals[installed] !== true) {
   globals[installed] = true;
@@ -55,7 +64,13 @@ if (log !== undefined && log !== "" && globals[installed] !== true) {
   }
   const fetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
-    const url = URL.parse(input instanceof Request ? input.url : String(input));
+    const asked = input instanceof Request ? input.url : String(input);
+    const standIn = standIns.find(([real]) => asked.startsWith(real));
+    if (standIn !== undefined) {
+      const local = `${standIn[1]}${asked.slice(standIn[0].length)}`;
+      return fetch(input instanceof Request ? new Request(local, input) : local, init);
+    }
+    const url = URL.parse(asked);
     if (url !== null && !isLoopback(url.hostname) && !url.hostname.endsWith(".invalid")) {
       record({ kind: "request", url: `${url.origin}${url.pathname}` });
     }

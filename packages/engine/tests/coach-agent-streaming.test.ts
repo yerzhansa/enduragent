@@ -235,12 +235,15 @@ describe("coach agent streaming", () => {
     ]);
   });
 
-  it("keeps a bare 404, such as a wrong base URL, on the generic error", async () => {
+  it("says that the provider refused a bare 404, such as a wrong base URL", async () => {
     const { attempts, errors } = await failedTurn("anthropic", providerFailure(404, "Not Found"));
 
     expect(attempts).toBe(1);
     expect(errors).toEqual([
-      expect.objectContaining({ kind: "unknown", message: { key: "coach.error.unknown" } }),
+      expect.objectContaining({
+        kind: "provider-refused",
+        message: { key: "coach.error.providerRefused", vars: { provider: "Anthropic" } },
+      }),
     ]);
   });
 

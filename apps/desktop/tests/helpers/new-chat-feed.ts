@@ -118,12 +118,13 @@ function changesOf(before: ChatState, after: ChatState): readonly ChatChange[] {
     upsert.length > 0 && { kind: "items", upsert },
     differs("today") && { kind: "day", today: after.today },
     differs("reply") && { kind: "reply", reply },
-    differs("waiting", "stopped", "sending", "question") && {
+    differs("waiting", "stopped", "sending", "question", "aiCheck") && {
       kind: "queue",
       waiting,
       stopped,
       sending,
       question,
+      aiCheck: after.aiCheck ?? null,
     },
     differs("workout") && { kind: "workout", workout: after.workout },
     differs("plan", "planPlaces") && { kind: "plan", plan, planPlaces },
