@@ -677,6 +677,30 @@ describe("usage events from the first-run funnel", () => {
       { name: "sign_in_started", properties: { service: "google" } },
     ]);
   });
+
+  it("records one ChatGPT sign-in across the browser step and activation, and none for activation alone", () => {
+    const base = loaded(null) as unknown as typeof READY_ONBOARDING;
+    const chatGpt = (chatGptLoginPhase: string, chatGptRuntimeState: string) =>
+      ({ ...base, wizard: { ...base.wizard, chatGptLoginPhase, chatGptRuntimeState } }) as never;
+    useEnduragentStore.setState({
+      onboarding: chatGpt("idle", "inactive"),
+      onboardingStartupSettled: true,
+    });
+    stop = followUsageEvents(useEnduragentStore, { record: (event) => recorded.push(event) });
+    recorded.length = 0;
+
+    useEnduragentStore.setState({ onboarding: chatGpt("waiting-for-browser", "inactive") });
+    useEnduragentStore.setState({ onboarding: chatGpt("completing-sign-in", "inactive") });
+    useEnduragentStore.setState({ onboarding: chatGpt("idle", "inactive") });
+    useEnduragentStore.setState({ onboarding: chatGpt("idle", "activating") });
+    useEnduragentStore.setState({ onboarding: chatGpt("idle", "inactive") });
+    expect(funnel()).toEqual([{ name: "sign_in_started", properties: { service: "chatgpt" } }]);
+
+    recorded.length = 0;
+    useEnduragentStore.setState({ onboarding: chatGpt("idle", "activating") });
+    useEnduragentStore.setState({ onboarding: chatGpt("idle", "inactive") });
+    expect(funnel()).toEqual([]);
+  });
 });
 
 describe("usage sharing selector and privacy navigation", () => {

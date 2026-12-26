@@ -29,8 +29,8 @@ function openedReview(state: EnduragentState): string | null {
 
 function signInsRunning(state: EnduragentState): ReadonlySet<UsageEventSignInService> {
   const running = new Set<UsageEventSignInService>();
-  const coach = coachSignIn(state.onboarding)?.provider;
-  if (coach === "openrouter" || coach === "chatgpt") running.add(coach);
+  if (coachSignIn(state.onboarding)?.provider === "openrouter") running.add("openrouter");
+  if (state.onboarding.wizard.chatGptLoginPhase !== "idle") running.add("chatgpt");
   if (state.onboarding.intervalsSignIn.phase !== "idle") running.add("intervals");
   if (state.freeCoachFlows.running === "sign-in") running.add("google");
   return running;
