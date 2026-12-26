@@ -41,6 +41,7 @@ const HELD_FAILURE_KINDS = {
   "free-coach-credits": "billing",
   "free-coach-other-device": "auth",
   "free-coach-unavailable": null,
+  "provider-refused": null,
 } as const satisfies Record<AgentErrorKind, HeldTurnFailureKind | null>;
 
 export function heldTurnFailureKind(kind: AgentErrorKind): HeldTurnFailureKind | null {

@@ -21,6 +21,11 @@ export type ChatNotice =
       readonly canRetry: boolean;
       readonly keptAtStop: boolean;
     }
+  | {
+      readonly kind: "ai-check";
+      readonly status: "not-answering" | "unreachable";
+      readonly provider: string;
+    }
   | { readonly kind: "free-coach-held"; readonly submissionId: string | null }
   | { readonly kind: "free-model" }
   | { readonly kind: "free-coach-low"; readonly credits: number }
@@ -111,6 +116,10 @@ export function chatNotice(
         entry.kind === "turn" && entry.turnId === stopped.turnId && entry.coachText !== "",
     );
     return { kind: "stopped", stopped, canRetry, keptAtStop };
+  }
+  const check = state?.aiCheck;
+  if (check?.status === "not-answering" || check?.status === "unreachable") {
+    return { kind: "ai-check", status: check.status, provider: check.provider };
   }
   if (freeHold === "model" && state?.freeCoach?.modelUpdate !== "applying") {
     return {

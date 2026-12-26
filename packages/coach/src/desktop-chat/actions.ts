@@ -146,6 +146,7 @@ export function createChatActions(
       case "workout":
         return workouts.press(action);
       case "recheck-ai":
+        await ports.aiCheck?.run("again");
         await sender.recheck();
         return ACCEPTED;
       case "free-coach":

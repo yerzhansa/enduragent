@@ -96,6 +96,22 @@ export const SendingStateSchema = z.discriminatedUnion("kind", [
 ]);
 export type SendingState = z.infer<typeof SendingStateSchema>;
 
+export const AiCheckViewSchema = z
+  .object({
+    provider: LlmProviderSchema,
+    status: z.enum([
+      "checking",
+      "works",
+      "auth",
+      "billing",
+      "model",
+      "not-answering",
+      "unreachable",
+    ]),
+  })
+  .strict();
+export type AiCheckView = z.infer<typeof AiCheckViewSchema>;
+
 export const OpenQuestionSchema = z
   .object({
     questionId: Id,
@@ -309,6 +325,7 @@ export const ChatStateSchema = z
     waitingCards: z.array(WaitingCardSchema),
     unread: z.array(ChatStatePartSchema),
     freeCoach: FreeCoachViewSchema.optional(),
+    aiCheck: AiCheckViewSchema.nullable().optional(),
   })
   .strict();
 export type ChatState = z.infer<typeof ChatStateSchema>;
@@ -318,7 +335,13 @@ const StateParts = ChatStateSchema.shape;
 export const ChatChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("items"), upsert: z.array(TimelinePageItemSchema) }).strict(),
   z.object({ kind: z.literal("erased"), state: ChatStateSchema }).strict(),
-  ChatStateSchema.pick({ waiting: true, stopped: true, sending: true, question: true })
+  ChatStateSchema.pick({
+    waiting: true,
+    stopped: true,
+    sending: true,
+    question: true,
+    aiCheck: true,
+  })
     .extend({ kind: z.literal("queue") })
     .strict(),
   z.object({ kind: z.literal("reply"), reply: StateParts.reply }).strict(),
