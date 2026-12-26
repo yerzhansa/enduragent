@@ -895,7 +895,7 @@ describe("codex-bridge normalizeError", () => {
       "unsupported_parameter",
       "Unsupported parameter: 'store' is not supported with this model.",
     ],
-    [400, "invalid_request_error", "The requested model does not exist in this request shape."],
+    [400, "invalid_request_error", "Invalid value for 'reasoning.effort' with the selected model."],
     [400, "unsupported_value", "Value 'minimal' is not supported with the model 'gpt-0-test'."],
     [404, "invalid_request_error", "Not Found"],
   ])("does not blame the model for a coded request error (%i %s)", (status, code, message) => {
