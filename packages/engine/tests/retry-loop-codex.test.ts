@@ -141,6 +141,29 @@ describe("retry loop on Codex path", () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ["a rejected model", 400, "model_not_found"],
+    ["a plan without access", 429, "usage_not_included"],
+    ["a rejected request", 400, "unsupported_value"],
+  ])("asks once and never starts again after %s", async (_name, httpStatus, errorCode) => {
+    const complete = vi.fn(async (params: { onTextDelta?: (delta: string) => void }) => {
+      params.onTextDelta?.("partial reply");
+      throw Object.assign(new Error("refused"), { httpStatus, errorCode });
+    });
+    vi.useFakeTimers();
+    const agent = await setupAgent(complete);
+
+    const settled = agent.chat(`refused-${errorCode}`, "hello").then(
+      () => "replied",
+      () => "failed",
+    );
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    expect(await settled).toBe("failed");
+    expect(complete).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it("compacts and retries after a context-overflow error on the codex path", async () => {
     let n = 0;
     const complete = vi.fn(async () => {

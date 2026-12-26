@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { zodSchema } from "ai";
 import { z } from "zod";
 import type { EngineHostPorts } from "../src/host-ports.js";
-import { normalizeError } from "../src/agent/codex-bridge.js";
+import { codexFailureDetails, normalizeError } from "../src/agent/codex-bridge.js";
 import { usageFieldsFromResult } from "../src/llm-types.js";
 import { isProviderAuthFailure } from "../src/provider-auth-failure.js";
 import {
@@ -855,5 +855,196 @@ describe("codex-bridge normalizeError", () => {
     const normalized = normalizeError(original, classifyFailure);
     expect(isNetworkError(normalized)).toBe(true);
     expect(isRateLimitError(normalized)).toBe(false);
+  });
+
+  function codedError(status: number | undefined, code: string | undefined, message = "boom") {
+    const e = new Error(message) as Error & { httpStatus?: number; errorCode?: string };
+    if (status !== undefined) e.httpStatus = status;
+    if (code !== undefined) e.errorCode = code;
+    return e;
+  }
+
+  it.each([400, 403, 404])("classifies a %i model_not_found as model unavailable", (status) => {
+    const normalized = normalizeError(codedError(status, "model_not_found"), classifyFailure);
+    expect(classifyFailure(normalized, "openai-codex")).toBe("model_unavailable");
+  });
+
+  it("classifies the backend's uncoded unsupported-model 400 as model unavailable", () => {
+    const normalized = normalizeError(
+      codedError(
+        400,
+        undefined,
+        "The 'gpt-0-test' model is not supported when using Codex with a ChatGPT account.",
+      ),
+      classifyFailure,
+    );
+    expect(classifyFailure(normalized, "openai-codex")).toBe("model_unavailable");
+  });
+
+  it.each(["model_not_supported", "unsupported_model", "model_not_available"])(
+    "classifies a 400 %s as model unavailable",
+    (code) => {
+      const normalized = normalizeError(codedError(400, code), classifyFailure);
+      expect(classifyFailure(normalized, "openai-codex")).toBe("model_unavailable");
+    },
+  );
+
+  it.each([
+    [
+      400,
+      "unsupported_parameter",
+      "Unsupported parameter: 'store' is not supported with this model.",
+    ],
+    [400, "invalid_request_error", "Invalid value for 'reasoning.effort' with the selected model."],
+    [400, "unsupported_value", "Value 'minimal' is not supported with the model 'gpt-0-test'."],
+    [404, "invalid_request_error", "Not Found"],
+  ])("does not blame the model for a coded request error (%i %s)", (status, code, message) => {
+    const normalized = normalizeError(codedError(status, code, message), classifyFailure);
+    expect(classifyFailure(normalized, "openai-codex")).toBe("invalid_request");
+  });
+
+  it("classifies an uncoded 404 as model unavailable", () => {
+    const normalized = normalizeError(codedError(404, undefined, "Not Found"), classifyFailure);
+    expect(classifyFailure(normalized, "openai-codex")).toBe("model_unavailable");
+  });
+
+  it("classifies a model_not_found stream error with no HTTP status as model unavailable", () => {
+    const normalized = normalizeError(codedError(undefined, "model_not_found"), classifyFailure);
+    expect(classifyFailure(normalized, "openai-codex")).toBe("model_unavailable");
+  });
+
+  it.each([
+    [429, "usage_not_included"],
+    [403, "usage_not_included"],
+    [429, "insufficient_quota"],
+    [402, "deactivated_workspace"],
+    [402, undefined],
+  ])("classifies %i %s as a plan failure, not rate limit or sign-in", (status, code) => {
+    const normalized = normalizeError(
+      codedError(status, code, "You have hit your ChatGPT usage limit."),
+      classifyFailure,
+    );
+    expect(classifyFailure(normalized, "openai-codex")).toBe("payment_required");
+    expect(isRateLimitError(normalized)).toBe(false);
+    expect(isProviderAuthFailure(normalized)).toBe(false);
+  });
+
+  it.each(["codex_workspace_access_denied", "invalid_workspace_selected"])(
+    "keeps a 403 %s as a sign-in failure so the athlete can pick another workspace",
+    (code) => {
+      const normalized = normalizeError(codedError(403, code), classifyFailure);
+      expect(classifyFailure(normalized, "openai-codex")).toBe("auth");
+      expect(codexFailureDetails(normalized)).toEqual({ status: 403, code });
+    },
+  );
+
+  it("keeps a usage_limit_reached 429 as rate limit", () => {
+    const normalized = normalizeError(codedError(429, "usage_limit_reached"), classifyFailure);
+    expect(classifyFailure(normalized, "openai-codex")).toBe("rate_limit");
+  });
+
+  it.each([
+    [400, "unsupported_value"],
+    [400, undefined],
+    [422, undefined],
+  ])("classifies a rejected request (%i %s) as invalid request", (status, code) => {
+    const normalized = normalizeError(codedError(status, code, "Bad Request"), classifyFailure);
+    expect(classifyFailure(normalized, "openai-codex")).toBe("invalid_request");
+  });
+
+  it("classifies a 400 context_length_exceeded as overflow", () => {
+    const normalized = normalizeError(
+      codedError(400, "context_length_exceeded", "Your input is too large."),
+      classifyFailure,
+    );
+    expect(classifyFailure(normalized, "openai-codex")).toBe("overflow");
+  });
+
+  it("classifies a sign-in token without an account id as sign-in failure", () => {
+    const normalized = normalizeError(codedError(undefined, "missing_account_id"), classifyFailure);
+    expect(classifyFailure(normalized, "openai-codex")).toBe("auth");
+  });
+
+  it("keeps the real status and code readable on every HTTP failure", () => {
+    for (const [status, code] of [
+      [400, "model_not_found"],
+      [402, "deactivated_workspace"],
+      [403, "codex_workspace_access_denied"],
+      [400, "unsupported_value"],
+      [401, "token_expired"],
+      [503, "server_error"],
+      [429, "usage_limit_reached"],
+    ] as const) {
+      expect(
+        codexFailureDetails(normalizeError(codedError(status, code), classifyFailure)),
+      ).toEqual({ status, code });
+    }
+  });
+});
+
+describe("codex-bridge failure log", () => {
+  it("logs status, code, class and model, and nothing from the request or token", async () => {
+    const secretToken = "fresh-token-abc-secret";
+    const complete = vi.fn(async () => {
+      throw Object.assign(new Error("The model `gpt-0-test` does not exist"), {
+        httpStatus: 400,
+        errorCode: "model_not_found",
+      });
+    });
+    vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
+    const { codexGenerateText } = await import("../src/agent/codex-bridge.js");
+    const warn = vi.fn();
+
+    await expect(
+      codexGenerateText(
+        {
+          messages: [{ role: "user", content: "my private question" }],
+          modelId: "gpt-0-test",
+          profileName: "openai-codex",
+        },
+        {
+          getAccessToken: async () => secretToken,
+          classifyFailure,
+          logger: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() },
+        },
+      ),
+    ).rejects.toThrow();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("codex_request_failed", undefined, {
+      model: "gpt-0-test",
+      status: 400,
+      code: "model_not_found",
+      failure: "model_unavailable",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(secretToken);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("private question");
+  });
+
+  it("logs a failure that never reached HTTP with no status", async () => {
+    const complete = vi.fn(async () => {
+      throw new Error("something unexpected");
+    });
+    vi.doMock("../src/agent/codex/responses.js", () => ({ codexResponses: complete }));
+    const { codexGenerateText } = await import("../src/agent/codex-bridge.js");
+    const warn = vi.fn();
+
+    await expect(
+      codexGenerateText(
+        { messages: [{ role: "user", content: "hi" }], modelId: "gpt-0-test", profileName: "p" },
+        {
+          getAccessToken: async () => "t",
+          classifyFailure,
+          logger: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() },
+        },
+      ),
+    ).rejects.toThrow();
+
+    expect(warn).toHaveBeenCalledWith("codex_request_failed", undefined, {
+      model: "gpt-0-test",
+      status: null,
+      code: null,
+      failure: "unknown",
+    });
   });
 });
