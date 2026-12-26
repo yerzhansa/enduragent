@@ -45,6 +45,13 @@ import type { GenerateOpts, GenerateResult, UsageFieldsSource } from "./llm-type
 import { cacheTokenDetails, usageFieldsFromResult } from "./llm-types.js";
 import type { FinishedStepUsage, ModelStreamActivity } from "./sport.js";
 import { reportsProviderCost } from "./provider-cost.js";
+import { withProviderByteListener } from "./stream-liveness.js";
+import {
+  DEFAULT_CHAT_STREAM_TIMEOUTS,
+  createChatStreamWatchdog,
+  validateChatStreamTimeouts,
+  type ChatStreamWatchdog,
+} from "./chat-stream-watchdog.js";
 import { createStepUsageTally, type StepUsageTally } from "./step-usage-tally.js";
 import {
   createClaudeWorkingArea,
@@ -54,11 +61,6 @@ import {
 export type { GenerateOpts, GenerateResult } from "./llm-types.js";
 export const LLM_CALL_DEADLINE_MS = 300_000;
 export const CHAT_LLM_CALL_DEADLINE_MS = 600_000;
-
-const DEFAULT_CHAT_STREAM_TIMEOUTS: ChatStreamTimeouts = {
-  ttftMs: 30_000,
-  interChunkMs: 30_000,
-};
 
 type LLMHostPorts = Pick<
   EngineHostPorts,
@@ -147,17 +149,21 @@ export class LLM {
     };
     let result: GenerateResult;
     try {
-      const generated = await this.transport.generate({
-        provider: this.profile.provider,
-        model: this.profile.model,
-        options: {
-          ...opts,
-          signal,
-          onTextDelta: handleTextDelta,
-          onStreamActivity: handleStreamActivity,
-          onStepUsage: handleStepUsage,
-        },
-      });
+      const generated = await withProviderByteListener(
+        () => watchdog?.alive(),
+        () =>
+          this.transport.generate({
+            provider: this.profile.provider,
+            model: this.profile.model,
+            options: {
+              ...opts,
+              signal,
+              onTextDelta: handleTextDelta,
+              onStreamActivity: handleStreamActivity,
+              onStepUsage: handleStepUsage,
+            },
+          }),
+      );
       result = pricedAsConfigured(this.profile, generated.answeredByFallback)
         ? applyResolvedModelMetadata(generated, this.profile)
         : generated;
@@ -327,6 +333,14 @@ export class LLM {
             } else {
               notifyTextDelta(opts.onTextDelta, part.text);
             }
+            break;
+          case "reasoning-start":
+          case "tool-input-start":
+            notifyStreamActivity(opts.onStreamActivity, { type: "working_start" });
+            break;
+          case "reasoning-end":
+          case "tool-input-end":
+            notifyStreamActivity(opts.onStreamActivity, { type: "working_end" });
             break;
           case "tool-call":
             notifyStreamActivity(opts.onStreamActivity, {
@@ -592,87 +606,6 @@ function applyResolvedModelMetadata(
       ? {}
       : { cacheReadSavingsUsd: catalog.cacheReadSavingsUsd }),
   };
-}
-
-class ChatStreamTimeoutError extends Error {
-  readonly code: "CHAT_TTFT_TIMEOUT" | "CHAT_INTER_CHUNK_TIMEOUT";
-
-  constructor(code: "CHAT_TTFT_TIMEOUT" | "CHAT_INTER_CHUNK_TIMEOUT") {
-    super(code);
-    this.name = "TimeoutError";
-    this.code = code;
-  }
-}
-
-interface ChatStreamWatchdog {
-  readonly signal: AbortSignal;
-  readonly error: ChatStreamTimeoutError | undefined;
-  textDelta(delta: string): void;
-  activity(activity: ModelStreamActivity): void;
-  clear(): void;
-}
-
-function createChatStreamWatchdog(timeouts: ChatStreamTimeouts): ChatStreamWatchdog {
-  const controller = new AbortController();
-  const activeToolIds = new Set<string>();
-  let observedText = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let error: ChatStreamTimeoutError | undefined;
-
-  const disarm = (): void => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
-  };
-  const arm = (): void => {
-    disarm();
-    if (activeToolIds.size > 0 || controller.signal.aborted) return;
-    const delayMs = observedText ? timeouts.interChunkMs : timeouts.ttftMs;
-    timer = setTimeout(() => {
-      error = new ChatStreamTimeoutError(
-        observedText ? "CHAT_INTER_CHUNK_TIMEOUT" : "CHAT_TTFT_TIMEOUT",
-      );
-      controller.abort(error);
-    }, delayMs);
-  };
-
-  arm();
-  return {
-    signal: controller.signal,
-    get error() {
-      return error;
-    },
-    textDelta(delta) {
-      if (delta === "") {
-        arm();
-        return;
-      }
-      observedText = true;
-      arm();
-    },
-    activity(activity) {
-      if (activity.type === "tool_start") {
-        activeToolIds.add(activity.toolCallId);
-        disarm();
-        return;
-      }
-      if (activity.type === "tool_end" && activeToolIds.delete(activity.toolCallId)) {
-        if (activeToolIds.size === 0) arm();
-        return;
-      }
-      arm();
-    },
-    clear: disarm,
-  };
-}
-
-function validateChatStreamTimeouts(timeouts: ChatStreamTimeouts): ChatStreamTimeouts {
-  for (const field of ["ttftMs", "interChunkMs"] as const) {
-    const value = timeouts[field];
-    if (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0) {
-      throw new TypeError(`chatStreamTimeouts.${field} must be a finite positive integer`);
-    }
-  }
-  return timeouts;
 }
 
 function notifyTextDelta(observer: GenerateOpts["onTextDelta"], delta: string): void {
