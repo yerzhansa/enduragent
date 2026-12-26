@@ -1223,12 +1223,14 @@ describe("local coach composition", () => {
     await expect(received.ports.planCreation?.open()).resolves.toEqual({
       status: "opened",
       outcome: "created",
+      draftReady: false,
     });
     const opened = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
     expect(opened?.planCreation).toMatchObject({ version: 1, step: "goal", goal: null });
     await expect(received.ports.planCreation?.open()).resolves.toEqual({
       status: "opened",
       outcome: "resumed",
+      draftReady: false,
     });
     const resumed = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
     expect(resumed?.planCreation?.creationId).toBe(opened?.planCreation?.creationId);
