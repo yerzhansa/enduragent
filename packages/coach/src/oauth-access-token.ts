@@ -40,8 +40,14 @@ function isOAuthCredential(value: unknown): value is OAuthCredential {
   );
 }
 
+function invalidProfile(): TypeError {
+  return Object.assign(new TypeError("OAuth profile is invalid."), {
+    refreshFailureReason: "reauth" as const,
+  });
+}
+
 export function credential(value: unknown): OAuthCredential {
-  if (!isOAuthCredential(value)) throw new TypeError("OAuth profile is invalid.");
+  if (!isOAuthCredential(value)) throw invalidProfile();
   return value;
 }
 
@@ -83,7 +89,7 @@ export function createAccessTokenReader(configDir: string): EngineHostPorts["get
       if (classifyFailure(error) !== "reauth") throw error;
       await delay(2_000, signal);
       const requestSnapshot = loadStoredProfileSnapshot(path, profileName);
-      if (requestSnapshot === null) throw new TypeError("OAuth profile is invalid.");
+      if (requestSnapshot === null) throw invalidProfile();
       const requestProfile = credential(requestSnapshot.profile);
       try {
         return {
@@ -107,7 +113,7 @@ export function createAccessTokenReader(configDir: string): EngineHostPorts["get
     rejectedAccessToken?: string,
   ): Promise<string> => {
     const snapshot = loadStoredProfileSnapshot(path, profileName);
-    if (snapshot === null) throw new TypeError("OAuth profile is invalid.");
+    if (snapshot === null) throw invalidProfile();
     const current = credential(snapshot.profile);
     if (rejectedAccessToken === undefined || current.access !== rejectedAccessToken) {
       return current.access;
@@ -128,7 +134,7 @@ export function createAccessTokenReader(configDir: string): EngineHostPorts["get
       email: requestProfile.email,
     } satisfies OAuthCredential;
     const saved = await compareAndSaveStoredProfile(path, profileName, requestSnapshot, next);
-    if (saved.status === "missing") throw new TypeError("OAuth profile is invalid.");
+    if (saved.status === "missing") throw invalidProfile();
     return credential(saved.profile).access;
   };
   return async (profileName, signal, rejectedAccessToken) => {

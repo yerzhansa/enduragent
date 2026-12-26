@@ -1,11 +1,15 @@
+import { APICallError } from "@ai-sdk/provider";
 import { asSchema, safeValidateTypes } from "@ai-sdk/provider-utils";
 import type { FinishReason, LanguageModelUsage, ModelMessage, ToolSet } from "ai";
 
-import type { FailureReason } from "../host-ports.js";
+import type { FailureReason, LoggerPort } from "../host-ports.js";
 import type { GenerateOpts, GenerateResult } from "../llm-types.js";
 import { markProviderAuthFailure } from "../provider-auth-failure.js";
+import { getAccountId, MISSING_ACCOUNT_ID_CODE } from "./codex/jwt.js";
+import { offeredCodexModels } from "./codex/models.js";
 import { codexResponses } from "./codex/responses.js";
 import type {
+  CodexRequestError,
   CodexResponsesResult,
   CodexStopReason,
   CodexToolCall,
@@ -24,21 +28,80 @@ const SERVER_ERROR_HTTP_STATUSES = new Set([500, 502, 503, 504]);
 // ERROR NORMALIZATION
 // ============================================================================
 
-/**
- * The codex path throws plain Errors with human messages (plus an httpStatus /
- * retryAfterMs carrier on HTTP failures, and an errno cause chain on network
- * throws). Our retry loop in agent/coach-agent.ts relies on the token-utils
- * predicates, which key off err.name and message substrings. Rewrite the error
- * so those predicates trigger without teaching them about the codex surface.
- */
-export function normalizeError(
-  err: unknown,
+const CODEX_RESPONSES_URL = "https://chatgpt.com/backend-api/codex/responses";
+
+const MODEL_NOT_FOUND_CODE = "model_not_found";
+const PAYMENT_REQUIRED_STATUS = 402;
+const INVALID_REQUEST_STATUS = 400;
+
+const PLAN_ERROR_CODES: ReadonlySet<string> = new Set([
+  "usage_not_included",
+  "insufficient_quota",
+  "credit_balance_exhausted",
+  "deactivated_workspace",
+]);
+
+const MODEL_REJECTED_CODES: ReadonlySet<string> = new Set([
+  MODEL_NOT_FOUND_CODE,
+  "model_not_supported",
+  "model_not_available",
+  "unsupported_model",
+]);
+
+const MODEL_REJECTED_HTTP_STATUSES: ReadonlySet<number> = new Set([400, 403, 404]);
+
+export interface CodexFailureDetails {
+  readonly status: number | null;
+  readonly code: string | null;
+}
+
+export function codexFailureDetails(err: unknown): CodexFailureDetails {
+  const details = (err as { codexFailure?: CodexFailureDetails } | null)?.codexFailure;
+  return details ?? { status: null, code: null };
+}
+
+function rejectsModel(
+  status: number | undefined,
+  code: string | undefined,
+  message: string,
+): boolean {
+  return code === undefined
+    ? uncodedTextNamesRejectedModel(status, message)
+    : MODEL_REJECTED_CODES.has(code);
+}
+
+function uncodedTextNamesRejectedModel(status: number | undefined, message: string): boolean {
+  if (status === 404) return true;
+  return (
+    status !== undefined &&
+    MODEL_REJECTED_HTTP_STATUSES.has(status) &&
+    /\bmodel\b/i.test(message) &&
+    /not supported|unsupported|does not exist|not found|not available|unavailable|do(es)? not have access/i.test(
+      message,
+    )
+  );
+}
+
+function asApiCallError(err: Error, statusForClassifier: number, code?: string): APICallError {
+  return new APICallError({
+    message: err.message,
+    url: CODEX_RESPONSES_URL,
+    requestBodyValues: {},
+    statusCode: statusForClassifier,
+    data: { error: { code, message: err.message } },
+    isRetryable: false,
+    cause: err,
+  });
+}
+
+function rewriteForClassifier(
+  err: CodexRequestError,
   classifyFailure: (error: unknown) => FailureReason,
 ): Error {
-  if (!(err instanceof Error)) return new Error(String(err));
   const msg = err.message ?? "";
   const lower = msg.toLowerCase();
-  const carried = err as Error & { httpStatus?: number; retryAfterMs?: number };
+  const status = err.httpStatus;
+  const code = err.errorCode;
 
   // A thrown fetch (no Response) is a network failure — the errno lives on the
   // cause chain. Classify it first so an ETIMEDOUT connection error routes as
@@ -51,25 +114,33 @@ export function normalizeError(
     return out;
   }
 
-  // A transient 5xx must take the short server-error backoff, not the rate-limit
-  // ramp — split it out before the rate-limit pattern.
-  const status = carried.httpStatus;
+  if (code === MISSING_ACCOUNT_ID_CODE) return markProviderAuthFailure(err);
+
+  if (rejectsModel(status, code, msg)) {
+    return asApiCallError(err, status ?? 404, MODEL_NOT_FOUND_CODE);
+  }
+  if (status === 402 || (code !== undefined && PLAN_ERROR_CODES.has(code))) {
+    return asApiCallError(err, PAYMENT_REQUIRED_STATUS, code);
+  }
+
   if (status === 401 || status === 403) {
     return markProviderAuthFailure(err);
   }
+  // A transient 5xx must take the short server-error backoff, not the rate-limit
+  // ramp — split it out before the rate-limit pattern.
   if (status !== undefined && SERVER_ERROR_HTTP_STATUSES.has(status)) {
     const out = new Error(`Server error: ${msg}`) as Error & { retryAfterMs?: number };
     out.name = "ServerError";
-    if (carried.retryAfterMs !== undefined) out.retryAfterMs = carried.retryAfterMs;
+    if (err.retryAfterMs !== undefined) out.retryAfterMs = err.retryAfterMs;
     return out;
   }
 
   // 429 / usage limit → rate limit. The httpStatus check covers an opaque-body
   // 429; the regex covers the ChatGPT usage-limit friendly message.
-  if (carried.httpStatus === 429 || /usage.?limit|rate.?limit|too many requests|429/i.test(msg)) {
+  if (status === 429 || /usage.?limit|rate.?limit|too many requests|429/i.test(msg)) {
     const out = new Error(`Rate limit exceeded: ${msg}`) as Error & { retryAfterMs?: number };
     out.name = "RateLimitError";
-    if (carried.retryAfterMs !== undefined) out.retryAfterMs = carried.retryAfterMs;
+    if (err.retryAfterMs !== undefined) out.retryAfterMs = err.retryAfterMs;
     return out;
   }
 
@@ -80,6 +151,7 @@ export function normalizeError(
   }
 
   if (
+    code === "context_length_exceeded" ||
     /context.?length|context.?window|maximum context|token limit|too many tokens|content_too_large|exceeds the maximum/i.test(
       lower,
     )
@@ -89,7 +161,30 @@ export function normalizeError(
     return out;
   }
 
+  const backendRefusedRequest = status !== undefined && status >= 400 && status < 500;
+  if (backendRefusedRequest) return asApiCallError(err, INVALID_REQUEST_STATUS, code);
+
   return err;
+}
+
+/**
+ * The codex path throws plain Errors with human messages (plus an httpStatus /
+ * retryAfterMs carrier on HTTP failures, and an errno cause chain on network
+ * throws). Our retry loop in agent/coach-agent.ts relies on the token-utils
+ * predicates, which key off err.name and message substrings. Rewrite the error
+ * so those predicates trigger without teaching them about the codex surface.
+ */
+export function normalizeError(
+  err: unknown,
+  classifyFailure: (error: unknown) => FailureReason,
+): Error {
+  if (!(err instanceof Error)) return new Error(String(err));
+  const carried: CodexRequestError = err;
+  const details: CodexFailureDetails = {
+    status: carried.httpStatus ?? null,
+    code: carried.errorCode ?? null,
+  };
+  return Object.assign(rewriteForClassifier(carried, classifyFailure), { codexFailure: details });
 }
 
 // ============================================================================
@@ -174,7 +269,8 @@ function mapUsage(u: CodexUsage): LanguageModelUsage {
 // codex ids at gpt-5.6-sol rates rather than dropping to undefined.
 function resolveCodexPriceId(modelId: string): string {
   if (modelId === "gpt-6-astra") return modelId;
-  return PRICE_TABLE["openai-codex"]?.[modelId] ? modelId : "gpt-5.6-sol";
+  if (PRICE_TABLE["openai-codex"]?.[modelId]) return modelId;
+  return modelId.includes("luna") ? "gpt-5.6-luna" : "gpt-5.6-sol";
 }
 
 // ============================================================================
@@ -248,6 +344,22 @@ function errorResult(call: CodexToolCall, message: string): ToolResultPart {
 // MAIN ENTRYPOINT
 // ============================================================================
 
+const DISABLED_MODEL = "gpt-6-astra";
+const replacementModels = new Map<string, string>();
+
+function replacementKey(accessToken: string, modelId: string): string {
+  return `${getAccountId(accessToken) ?? ""}\n${modelId}`;
+}
+
+async function modelOfferedInstead(
+  refused: string,
+  accessToken: string,
+  signal: AbortSignal | undefined,
+): Promise<string | undefined> {
+  const offered = await offeredCodexModels({ accessToken, signal });
+  return offered.find((model) => model !== refused && model !== DISABLED_MODEL);
+}
+
 export async function codexGenerateText(
   opts: GenerateOpts & {
     modelId: string;
@@ -261,9 +373,10 @@ export async function codexGenerateText(
       rejectedAccessToken?: string,
     ) => Promise<string>;
     classifyFailure: (error: unknown) => FailureReason;
+    logger?: LoggerPort;
   },
 ): Promise<GenerateResult> {
-  if (opts.modelId === "gpt-6-astra") {
+  if (opts.modelId === DISABLED_MODEL) {
     throw new Error("GPT-6 Astra is not enabled for this connection; use the public OpenAI API.");
   }
   const {
@@ -281,6 +394,20 @@ export async function codexGenerateText(
   } = opts;
   const { getAccessToken, classifyFailure } = ports;
 
+  let activeModel = modelId;
+
+  const failed = (err: unknown): Error => {
+    const normalized = normalizeError(err, classifyFailure);
+    if (!signal?.aborted) {
+      ports.logger?.warn("codex_request_failed", undefined, {
+        model: activeModel,
+        ...codexFailureDetails(normalized),
+        failure: classifyFailure(normalized),
+      });
+    }
+    return normalized;
+  };
+
   const initialMessages: ModelMessage[] = prompt
     ? [{ role: "user", content: prompt }]
     : (messages ?? []);
@@ -289,6 +416,8 @@ export async function codexGenerateText(
 
   let accessToken = await getAccessToken(profileName, signal);
   let authRefreshAttempts = 0;
+  activeModel = replacementModels.get(replacementKey(accessToken, modelId)) ?? modelId;
+  let modelReplaced = activeModel !== modelId;
 
   const toToolCallPart = (tc: CodexToolCall) => ({
     type: "tool-call" as const,
@@ -309,7 +438,7 @@ export async function codexGenerateText(
       stepDeltas.length = 0;
       try {
         result = await codexResponses({
-          modelId,
+          modelId: activeModel,
           system,
           messages: convo,
           tools,
@@ -330,15 +459,28 @@ export async function codexGenerateText(
           accessToken = await getAccessToken(profileName, signal, accessToken);
           continue;
         }
-        throw normalizeError(err, classifyFailure);
+        if (
+          !modelReplaced &&
+          classifyFailure(normalizeError(err, classifyFailure)) === "model_unavailable"
+        ) {
+          modelReplaced = true;
+          const replacement = await modelOfferedInstead(activeModel, accessToken, signal);
+          if (replacement !== undefined) {
+            replacementModels.set(replacementKey(accessToken, modelId), replacement);
+            ports.logger?.warn("codex_model_replaced", undefined, {
+              requested: modelId,
+              used: replacement,
+            });
+            activeModel = replacement;
+            continue;
+          }
+        }
+        throw failed(err);
       }
     }
 
     if (result.stopReason === "error") {
-      throw normalizeError(
-        new Error(result.errorMessage ?? "Codex request failed"),
-        classifyFailure,
-      );
+      throw failed(new Error(result.errorMessage ?? "Codex request failed"));
     }
 
     lastResult = result;
@@ -404,6 +546,6 @@ export async function codexGenerateText(
     cost:
       accumulated === null
         ? undefined
-        : priceUsage("openai-codex", resolveCodexPriceId(modelId), accumulated),
+        : priceUsage("openai-codex", resolveCodexPriceId(activeModel), accumulated),
   };
 }
