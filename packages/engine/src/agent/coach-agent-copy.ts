@@ -155,9 +155,13 @@ export function presentTurnFailure(
         kind: "model-unavailable",
         message: msg("coach.error.modelUnavailable", { provider }),
       };
+    case "invalid_request":
+      return {
+        kind: "provider-refused",
+        message: msg("coach.error.providerRefused", { provider }),
+      };
     case "budget":
     case "overflow":
-    case "invalid_request":
     case "unknown":
       return UNKNOWN_FAILURE;
   }

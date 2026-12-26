@@ -8,6 +8,9 @@ import {
 } from "@enduragent/coach-contract";
 import { GENERATED_MODEL_CATALOG_SEED } from "./model-catalog-seed.generated.js";
 import { resolveFallbackModels } from "./fallback-models.js";
+import { PROVIDER_BASE_URLS, currentBaseUrl } from "./provider-base-urls.js";
+
+export { PROVIDER_BASE_URLS, currentBaseUrl };
 
 export { KEYLESS_LLM_PROVIDERS, isKeylessProvider };
 export type { KeylessLlmProvider };
@@ -99,16 +102,6 @@ export const DEFAULT_MODELS = {
   openrouter: "deepseek/deepseek-v4.1-flash-1017",
   "enduragent-free": "deepseek/deepseek-v4.1-flash-1017",
 } as const satisfies Record<LlmProvider, string>;
-
-export const PROVIDER_BASE_URLS = {
-  deepseek: "https://api.deepseek.com/v1",
-  qwen: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-  minimax: "https://api.minimax.io/v1",
-  kimi: "https://api.moonshot.ai/v1",
-  zai: "https://api.z.ai/api/openai/v1",
-  openrouter: "https://openrouter.ai/api/v1",
-  "enduragent-free": "https://openrouter.ai/api/v1",
-} as const satisfies Partial<Record<LlmProvider, string>>;
 
 export interface LlmModelOption {
   readonly value: string;
@@ -595,6 +588,7 @@ export function resolveRuntimeConfig(
     baseUrl =
       current !== undefined && !providerChanged ? current.llm.baseUrl : providerBaseUrl(provider);
   }
+  baseUrl = currentBaseUrl(provider, baseUrl);
 
   const model = isSpecified(llmPatch, "model")
     ? currentModelId(provider, requireString(llmPatch.model, "llm.model"), baseUrl)

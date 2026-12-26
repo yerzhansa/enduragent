@@ -184,7 +184,8 @@ test.describe("Key failure notices: OpenAI billing", () => {
     await chat.say(QUESTION);
     await expectHeld(chat, text, fixes);
     await openOnCoach.shot("B5b-openai-billing");
-    const { rejected } = attempts(modelRequests, QUESTION);
+    const sent = attempts(modelRequests, QUESTION);
+    const refused = modelRequests.filter((request) => request.rejected).length;
 
     await chat.notice.getByRole("link", { name: "Add API credit" }).click();
     await expect
@@ -192,9 +193,13 @@ test.describe("Key failure notices: OpenAI billing", () => {
       .toEqual(["https://platform.openai.com/settings/organization/billing/overview"]);
     await comeBackToWindow(page);
     await expect
-      .poll(() => attempts(modelRequests, QUESTION), { message: "one recheck on return" })
-      .toEqual({ rejected: rejected + 1, accepted: 0 });
+      .poll(() => modelRequests.filter((request) => request.rejected).length, {
+        message: "one small test request on return",
+      })
+      .toBe(refused + 1);
+    expect(modelRequests.at(-1)?.stream, "the test request is not a reply").toBe(false);
     await expectHeld(chat, text, fixes);
+    expect(attempts(modelRequests, QUESTION), "the message is not sent again").toEqual(sent);
   });
 });
 

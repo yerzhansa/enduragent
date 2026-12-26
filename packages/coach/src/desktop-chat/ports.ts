@@ -22,6 +22,7 @@ import type { InvocationCoordinator } from "../daemon/invocation-coordinator.js"
 import type { PlanChangePreview } from "../plan-change-preview.js";
 import type { RuntimeBundle } from "../runtime-bundle.js";
 import type { RuntimeAiAccess } from "../runtime-credential-configured.js";
+import type { AiCheck } from "./ai-check.js";
 
 export type ChatPart =
   | { readonly kind: "items"; readonly seq: number }
@@ -80,4 +81,5 @@ export interface DesktopChatPorts extends DesktopChatHost {
   readonly timezone: () => string;
   readonly now: () => number;
   readonly freeCoach?: FreeCoachChat;
+  readonly aiCheck?: Pick<AiCheck, "view" | "blockedHold" | "run" | "replied" | "failed">;
 }

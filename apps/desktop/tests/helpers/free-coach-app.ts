@@ -194,6 +194,9 @@ export async function openFreeCoachDesktop(
     ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: openRouterLog,
     OPENAI_BASE_URL: `${fakes.openRouter.ownAiBaseUrl}/v1`,
     ANTHROPIC_BASE_URL: `${fakes.openRouter.ownAiBaseUrl}/v1`,
+    ENDURAGENT_TEST_NETWORK_STAND_INS: JSON.stringify({
+      "https://openrouter.ai/api/v1": fakes.openRouter.ownAiBaseUrl,
+    }),
     ...options.env,
   });
   const messages: string[] = [];

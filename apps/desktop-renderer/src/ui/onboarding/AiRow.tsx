@@ -47,6 +47,8 @@ import { focusDropped, freeCoachFocusTarget, returnFocusWhenReady } from "../fre
 import { FREE_COACH_COPY } from "../free-coach/copy";
 import { freeCoachSignInResult, SignInStatus } from "../free-coach/SignInStatus";
 import { useEnduragentStore } from "../../state/store";
+import { aiCheckRow } from "./ai-check-row";
+import { useCoachProviderName } from "./CoachSetupTimeline";
 import {
   AI_PANEL_ANNOUNCEMENTS,
   aiRowTooltipCopy,
@@ -152,6 +154,9 @@ export function AiRow(props: {
   const chatGptLoginPending =
     chatGptPhase === "waiting-for-browser" || chatGptPhase === "completing-sign-in";
   const openRouter = surface.openRouter;
+  const sending = useEnduragentStore((state) => state.coachChat.state?.sending);
+  const aiCheck = useEnduragentStore((state) => state.coachChat.state?.aiCheck);
+  const providerName = useCoachProviderName();
   const openRouterStored = wizard.credentialStatus.openrouter === "configured";
   const previousOpenRouterPhase = useRef(openRouter.signIn.phase);
   const closePanel = (): void => {
@@ -295,6 +300,10 @@ export function AiRow(props: {
           freeCoachShown,
         );
   const hasDisplayedProvider = lane !== null || showsActiveProviderOutsideCatalogue;
+  const checked =
+    ready && picked === null && panel === null
+      ? aiCheckRow(sending, aiCheck, configuration?.active?.provider ?? null, providerName)
+      : null;
   const keyProviders = apiKeyProviders(configuration);
   const keySlot = DESKTOP_CREDENTIAL_SLOTS.find((slot) => slot === draft?.provider.provider);
   const ownsError = errorSection(wizard.fixedError, surface.lastCommit) === "provider";
@@ -462,7 +471,7 @@ export function AiRow(props: {
                 ? "pending"
                 : lane === "openrouter" && openRouter.credit === "never-paid"
                   ? "attention"
-                  : "ready"
+                  : (checked?.status ?? "ready")
           }
           title={
             coach
@@ -486,7 +495,7 @@ export function AiRow(props: {
                       ? FREE_COACH_COPY.signingInGoogle
                       : COACH_SETUP_COPY.aiSubtitle,
                   )
-                : say(copy.subtitle)
+                : say(checked?.subtitle ?? copy.subtitle)
           }
           announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
           {...(coach
