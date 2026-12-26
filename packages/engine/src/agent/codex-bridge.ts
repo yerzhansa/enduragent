@@ -5,7 +5,8 @@ import type { FinishReason, LanguageModelUsage, ModelMessage, ToolSet } from "ai
 import type { FailureReason, LoggerPort } from "../host-ports.js";
 import type { GenerateOpts, GenerateResult } from "../llm-types.js";
 import { markProviderAuthFailure } from "../provider-auth-failure.js";
-import { MISSING_ACCOUNT_ID_CODE } from "./codex/jwt.js";
+import { getAccountId, MISSING_ACCOUNT_ID_CODE } from "./codex/jwt.js";
+import { offeredCodexModels } from "./codex/models.js";
 import { codexResponses } from "./codex/responses.js";
 import type {
   CodexRequestError,
@@ -268,7 +269,8 @@ function mapUsage(u: CodexUsage): LanguageModelUsage {
 // codex ids at gpt-5.6-sol rates rather than dropping to undefined.
 function resolveCodexPriceId(modelId: string): string {
   if (modelId === "gpt-6-astra") return modelId;
-  return PRICE_TABLE["openai-codex"]?.[modelId] ? modelId : "gpt-5.6-sol";
+  if (PRICE_TABLE["openai-codex"]?.[modelId]) return modelId;
+  return modelId.includes("luna") ? "gpt-5.6-luna" : "gpt-5.6-sol";
 }
 
 // ============================================================================
@@ -342,6 +344,22 @@ function errorResult(call: CodexToolCall, message: string): ToolResultPart {
 // MAIN ENTRYPOINT
 // ============================================================================
 
+const DISABLED_MODEL = "gpt-6-astra";
+const replacementModels = new Map<string, string>();
+
+function replacementKey(accessToken: string, modelId: string): string {
+  return `${getAccountId(accessToken) ?? ""}\n${modelId}`;
+}
+
+async function modelOfferedInstead(
+  refused: string,
+  accessToken: string,
+  signal: AbortSignal | undefined,
+): Promise<string | undefined> {
+  const offered = await offeredCodexModels({ accessToken, signal });
+  return offered.find((model) => model !== refused && model !== DISABLED_MODEL);
+}
+
 export async function codexGenerateText(
   opts: GenerateOpts & {
     modelId: string;
@@ -358,7 +376,7 @@ export async function codexGenerateText(
     logger?: LoggerPort;
   },
 ): Promise<GenerateResult> {
-  if (opts.modelId === "gpt-6-astra") {
+  if (opts.modelId === DISABLED_MODEL) {
     throw new Error("GPT-6 Astra is not enabled for this connection; use the public OpenAI API.");
   }
   const {
@@ -376,11 +394,13 @@ export async function codexGenerateText(
   } = opts;
   const { getAccessToken, classifyFailure } = ports;
 
+  let activeModel = modelId;
+
   const failed = (err: unknown): Error => {
     const normalized = normalizeError(err, classifyFailure);
     if (!signal?.aborted) {
       ports.logger?.warn("codex_request_failed", undefined, {
-        model: modelId,
+        model: activeModel,
         ...codexFailureDetails(normalized),
         failure: classifyFailure(normalized),
       });
@@ -396,6 +416,8 @@ export async function codexGenerateText(
 
   let accessToken = await getAccessToken(profileName, signal);
   let authRefreshAttempts = 0;
+  activeModel = replacementModels.get(replacementKey(accessToken, modelId)) ?? modelId;
+  let modelReplaced = activeModel !== modelId;
 
   const toToolCallPart = (tc: CodexToolCall) => ({
     type: "tool-call" as const,
@@ -416,7 +438,7 @@ export async function codexGenerateText(
       stepDeltas.length = 0;
       try {
         result = await codexResponses({
-          modelId,
+          modelId: activeModel,
           system,
           messages: convo,
           tools,
@@ -436,6 +458,22 @@ export async function codexGenerateText(
           authRefreshAttempts++;
           accessToken = await getAccessToken(profileName, signal, accessToken);
           continue;
+        }
+        if (
+          !modelReplaced &&
+          classifyFailure(normalizeError(err, classifyFailure)) === "model_unavailable"
+        ) {
+          modelReplaced = true;
+          const replacement = await modelOfferedInstead(activeModel, accessToken, signal);
+          if (replacement !== undefined) {
+            replacementModels.set(replacementKey(accessToken, modelId), replacement);
+            ports.logger?.warn("codex_model_replaced", undefined, {
+              requested: modelId,
+              used: replacement,
+            });
+            activeModel = replacement;
+            continue;
+          }
         }
         throw failed(err);
       }
@@ -508,6 +546,6 @@ export async function codexGenerateText(
     cost:
       accumulated === null
         ? undefined
-        : priceUsage("openai-codex", resolveCodexPriceId(modelId), accumulated),
+        : priceUsage("openai-codex", resolveCodexPriceId(activeModel), accumulated),
   };
 }
