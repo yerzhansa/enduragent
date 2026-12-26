@@ -1113,6 +1113,9 @@
       "trigger": {
         "set": "Zmień AI obsługujące twojego trenera",
         "unset": "Wybierz AI obsługujące twojego trenera"
+      },
+      "check": {
+        "checking": "Sprawdzanie, czy {{provider}} odpowiada…"
       }
     },
     "chatgpt": {
@@ -1186,7 +1189,10 @@
         "aiCreditsRanOut": "AI trenera: {{provider}}, środki się skończyły",
         "aiFreeBlocked": "AI trenera: darmowy model {{provider}} zablokowany",
         "aiKeyFailed": "AI trenera: klucz {{provider}} nie działa",
-        "aiNoCredits": "AI trenera: {{provider}}, jeszcze brak środków"
+        "aiNoCredits": "AI trenera: {{provider}}, jeszcze brak środków",
+        "aiChecking": "Sprawdzanie AI trenera: {{provider}}…",
+        "aiNotAnswering": "AI trenera: {{provider}} nie odpowiedział na wiadomość testową",
+        "aiUnreachable": "AI trenera: nie udało się połączyć z {{provider}}"
       },
       "rides": {
         "dismiss": "Zamknij"
@@ -2342,7 +2348,8 @@
       "keyRateLimited": "Ten klucz jest teraz ograniczany.",
       "freeCoachCredits": "Twoje darmowe kredyty się skończyły. Otwórz {{product}} na komputerze, aby wybrać inne AI.",
       "freeCoachNotEnough": "Zostało za mało darmowych kredytów na odpowiedź. Otwórz {{product}} na komputerze, aby wybrać inne AI.",
-      "freeCoachOtherDevice": "Free Coach jest zalogowany na innym urządzeniu. Otwórz {{product}} na komputerze, aby zalogować się ponownie."
+      "freeCoachOtherDevice": "Free Coach jest zalogowany na innym urządzeniu. Otwórz {{product}} na komputerze, aby zalogować się ponownie.",
+      "providerRefused": "{{provider}} odrzucił żądanie. Wybierz inny model lub inne AI w Ustawieniach, a potem wyślij wiadomość ponownie."
     },
     "fallback": {
       "stepLimit": "Podczas zbierania danych zabrakło mi kroków — poproś mnie o kontynuację, a wrócę do miejsca, w którym przerwałem.",
@@ -2914,7 +2921,12 @@
       "retry": "Spróbuj ponownie",
       "signInAgain": "Zaloguj się ponownie",
       "signInEnded": "Twoje logowanie do {{provider}} straciło ważność.",
-      "stopped": "Odpowiedź zatrzymana; już napisana część zostaje."
+      "stopped": "Odpowiedź zatrzymana; już napisana część zostaje.",
+      "refused": "{{provider}} odrzucił to żądanie.",
+      "check": {
+        "notAnswering": "{{provider}} nie odpowiedział na wiadomość testową, więc odpowiedzi mogą się nie udać.",
+        "unreachable": "{{product}} nie mógł połączyć się z {{provider}}, więc odpowiedzi mogą się nie udać."
+      }
     },
     "openCalendar": "Otwórz kalendarz",
     "planChange": {

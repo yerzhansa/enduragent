@@ -194,7 +194,10 @@ describe("payment required", () => {
     expect(classifyFailure({ code: "402", message: "Insufficient credits" })).toBe(
       "payment_required",
     );
-    expect(classifyFailure({ code: 400, message: "Insufficient credits" })).toBe("unknown");
+    expect(classifyFailure({ code: 400, message: "Insufficient credits" })).toBe(
+      "payment_required",
+    );
+    expect(classifyFailure({ code: 400, message: "Bad request" })).toBe("invalid_request");
     expect(classifyFailure(Object.assign(new Error("x"), { code: 402 }))).toBe("unknown");
   });
 
@@ -232,18 +235,18 @@ function providerError(input: {
 }
 
 describe("model unavailable", () => {
-  it("keeps a bare 404, such as a wrong base URL, generic", () => {
-    expect(classifyFailure(apiError(404))).toBe("unknown");
-    expect(classifyFailure(apiError(404), "anthropic")).toBe("unknown");
+  it("reads a bare 404, such as a wrong base URL, as a refused request", () => {
+    expect(classifyFailure(apiError(404))).toBe("invalid_request");
+    expect(classifyFailure(apiError(404), "anthropic")).toBe("invalid_request");
     expect(
       classifyFailure(
         providerError({ statusCode: 404, body: { error: { code: 404, message: "Not Found" } } }),
         "openrouter",
       ),
-    ).toBe("unknown");
+    ).toBe("invalid_request");
     expect(
       classifyFailure(providerError({ statusCode: 404, rawBody: "<html>Not Found</html>" })),
-    ).toBe("unknown");
+    ).toBe("invalid_request");
   });
 
   it("classifies a provider's 404 error body as model_unavailable", () => {
@@ -382,7 +385,7 @@ describe("OpenRouter free data policy", () => {
     );
   });
 
-  it("leaves a paid model's data-policy 404 unclassified", () => {
+  it("reads a paid model's data-policy 404 as a refused request", () => {
     for (const policy of ["Paid model training", "Zero data retention"]) {
       const message = `No endpoints found matching your data policy (${policy}). Configure: https://openrouter.ai/settings/privacy`;
       expect(
@@ -390,14 +393,14 @@ describe("OpenRouter free data policy", () => {
           providerError({ statusCode: 404, message, body: { error: { code: 404, message } } }),
           "openrouter",
         ),
-      ).toBe("unknown");
-      expect(classifyFailure({ code: 404, message })).toBe("unknown");
+      ).toBe("invalid_request");
+      expect(classifyFailure({ code: 404, message })).toBe("invalid_request");
     }
   });
 
   it("keeps other providers and other 404s in their own lanes", () => {
-    expect(classifyFailure(dataPolicy404(), "anthropic")).toBe("unknown");
-    expect(classifyFailure({ code: 404, message: "Not Found" })).toBe("unknown");
+    expect(classifyFailure(dataPolicy404(), "anthropic")).toBe("invalid_request");
+    expect(classifyFailure({ code: 404, message: "Not Found" })).toBe("invalid_request");
     expect(classifyFailure({ code: 402, message: DATA_POLICY })).toBe("payment_required");
     expect(classifyFailure(Object.assign(new Error(DATA_POLICY), { code: 404 }))).toBe("unknown");
     expect(

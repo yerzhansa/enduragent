@@ -45,6 +45,9 @@ export function coachReceiptMessage(receipt: CoachReceipt, providerName: string)
 
 const AI_RECEIPT_TONES = {
   connected: "success",
+  checking: "neutral",
+  "not-answering": "warning",
+  unreachable: "warning",
   "other-device": "warning",
   "key-failed": "warning",
   "no-credits-yet": "warning",

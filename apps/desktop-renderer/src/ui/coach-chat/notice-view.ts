@@ -29,6 +29,10 @@ export const NOTICE_BUTTONS = {
   discard: { text: msg("coachChat.notice.discard"), variant: "ghost" },
   buyCredits: { text: FREE_COACH_COPY.buyCredits, variant: "outline" },
   chooseAnotherAi: { text: FREE_COACH_COPY.chooseAnotherAi, variant: "ghost" },
+  fixKey: { text: msg("coachChat.notice.key.editKey"), variant: "outline" },
+  changeAi: { text: FREE_COACH_COPY.chooseAnotherAi, variant: "outline" },
+  changeAiLast: { text: FREE_COACH_COPY.chooseAnotherAi, variant: "ghost" },
+  checkAgain: { text: msg("setup.ai.claude.recheck"), variant: "ghost" },
   freeCoachSignInAgain: { text: FREE_COACH_COPY.signInAgain, variant: "outline" },
   freeCoachTryAgain: { text: msg("setup.openrouter.tryAgain"), variant: "outline" },
 } as const satisfies Record<
@@ -121,6 +125,10 @@ function stoppedView(
   names: NoticeNames,
 ): NoticeView {
   const buttons = ["retry", "discard"] as const;
+  const { activeProvider } = names;
+  const failed = msg("coachChat.notice.failed");
+  const name = { provider: activeProvider === null ? "" : names.provider(activeProvider) };
+  const named = (text: Message): Message => (activeProvider === null ? failed : text);
   switch (reason) {
     case "stopped":
       return { text: msg("coachChat.notice.stopped"), danger: false, buttons };
@@ -139,14 +147,42 @@ function stoppedView(
       return { text: msg("coachChat.notice.rateLimited"), danger: true, buttons };
     case "provider-down":
       return { text: msg("coachChat.notice.providerDown"), danger: true, buttons };
-    case "subscription-signed-out": {
-      const { activeProvider, provider } = names;
-      const text =
-        activeProvider === null
-          ? msg("coachChat.notice.failed")
-          : msg("coachChat.notice.signInEnded", { provider: provider(activeProvider) });
-      return { text, danger: true, buttons: ["signInAgain", ...buttons] };
-    }
+    case "subscription-signed-out":
+      return {
+        text: named(msg("coachChat.notice.signInEnded", name)),
+        danger: true,
+        buttons: ["signInAgain", ...buttons],
+      };
+    case "provider-refused":
+      return {
+        text: named(msg("coachChat.notice.refused", name)),
+        danger: true,
+        buttons: ["changeAi", ...buttons],
+      };
+    case "provider-auth":
+      return {
+        text: named(msg("coachChat.notice.key.auth", name)),
+        danger: true,
+        buttons: ["fixKey", ...buttons],
+      };
+    case "provider-credits":
+      return {
+        text: named(msg("coachChat.notice.key.billing", name)),
+        danger: true,
+        buttons: ["changeAi", ...buttons],
+      };
+    case "openrouter-credits":
+      return {
+        text: msg("coachChat.notice.key.billingOpenRouter", OPENROUTER),
+        danger: true,
+        buttons: ["addCredits", ...buttons],
+      };
+    case "model-unavailable":
+      return {
+        text: msg("coachChat.notice.key.model"),
+        danger: true,
+        buttons: ["pickModel", ...buttons],
+      };
     case "free-coach-unavailable":
       return FREE_COACH_UNAVAILABLE;
     case "openrouter-free-data-policy":
@@ -160,7 +196,7 @@ function stoppedView(
         buttons: ["openPrivacy", "addCredits", ...buttons],
       };
     default:
-      return { text: msg("coachChat.notice.failed"), danger: true, buttons };
+      return { text: failed, danger: true, buttons: [...buttons, "changeAiLast"] };
   }
 }
 
@@ -222,6 +258,17 @@ export function noticeView(notice: ChatNotice, names: NoticeNames): NoticeView {
         },
         buttons: ["addCredits"],
       };
+    case "ai-check": {
+      const provider = names.provider(notice.provider);
+      return {
+        text:
+          notice.status === "unreachable"
+            ? msg("coachChat.notice.check.unreachable", { ...PRODUCT, provider })
+            : msg("coachChat.notice.check.notAnswering", { provider }),
+        danger: false,
+        buttons: ["changeAi", "checkAgain"],
+      };
+    }
     case "connecting":
       return { text: msg("coachChat.notice.connecting"), danger: false, buttons: [] };
   }

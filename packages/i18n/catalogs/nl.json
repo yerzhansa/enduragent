@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "De AI voor je coach wijzigen",
         "unset": "De AI voor je coach kiezen"
+      },
+      "check": {
+        "checking": "Controleren of {{provider}} antwoordt…"
       }
     },
     "chatgpt": {
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "Coach-AI: {{provider}}, tegoed op",
         "aiFreeBlocked": "Coach-AI: gratis model van {{provider}} geblokkeerd",
         "aiKeyFailed": "Coach-AI: {{provider}}-sleutel werkt niet",
-        "aiNoCredits": "Coach-AI: {{provider}}, nog geen tegoed"
+        "aiNoCredits": "Coach-AI: {{provider}}, nog geen tegoed",
+        "aiChecking": "Coach-AI controleren: {{provider}}…",
+        "aiNotAnswering": "Coach-AI: {{provider}} reageerde niet op een testbericht",
+        "aiUnreachable": "Coach-AI: {{provider}} was niet bereikbaar"
       },
       "rides": {
         "dismiss": "Sluiten"
@@ -2387,7 +2393,8 @@
       "keyRateLimited": "Deze sleutel wordt nu beperkt.",
       "freeCoachCredits": "Je gratis credits zijn op. Open {{product}} op je computer om een andere AI te kiezen.",
       "freeCoachNotEnough": "Er zijn niet genoeg gratis credits meer voor een antwoord. Open {{product}} op je computer om een andere AI te kiezen.",
-      "freeCoachOtherDevice": "Free Coach is aangemeld op een ander apparaat. Open {{product}} op je computer om je opnieuw aan te melden."
+      "freeCoachOtherDevice": "Free Coach is aangemeld op een ander apparaat. Open {{product}} op je computer om je opnieuw aan te melden.",
+      "providerRefused": "{{provider}} heeft het verzoek geweigerd. Kies een ander model of een andere AI in Instellingen en stuur je bericht daarna opnieuw."
     },
     "fallback": {
       "stepLimit": "Ik heb het maximale aantal stappen bereikt bij het verzamelen van gegevens. Vraag me om door te gaan, dan pak ik het op waar ik gebleven was.",
@@ -2786,7 +2793,12 @@
       "retry": "Opnieuw proberen",
       "signInAgain": "Opnieuw aanmelden",
       "signInEnded": "Je aanmelding bij {{provider}} is niet meer geldig.",
-      "stopped": "Antwoord gestopt; het deel dat al geschreven was, blijft bewaard."
+      "stopped": "Antwoord gestopt; het deel dat al geschreven was, blijft bewaard.",
+      "refused": "{{provider}} heeft dit verzoek geweigerd.",
+      "check": {
+        "notAnswering": "{{provider}} reageerde niet op een testbericht, dus antwoorden kunnen mislukken.",
+        "unreachable": "{{product}} kon {{provider}} niet bereiken, dus antwoorden kunnen mislukken."
+      }
     },
     "openCalendar": "Kalender openen",
     "planChange": {

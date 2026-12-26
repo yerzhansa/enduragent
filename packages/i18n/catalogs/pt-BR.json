@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "Alterar o que faz seu treinador funcionar",
         "unset": "Escolher o que faz seu treinador funcionar"
+      },
+      "check": {
+        "checking": "Verificando se {{provider}} responde…"
       }
     },
     "chatSubtitle": "Conecte o que seu treinador precisa. {{telegram}} é opcional e nunca bloqueia o Chat.",
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "IA do treinador: {{provider}}, créditos esgotados",
         "aiFreeBlocked": "IA do treinador: modelo gratuito de {{provider}} bloqueado",
         "aiKeyFailed": "IA do treinador: a chave de {{provider}} não funciona",
-        "aiNoCredits": "IA do treinador: {{provider}}, ainda sem créditos"
+        "aiNoCredits": "IA do treinador: {{provider}}, ainda sem créditos",
+        "aiChecking": "Verificando a IA do treinador: {{provider}}…",
+        "aiNotAnswering": "IA do treinador: {{provider}} não respondeu a uma mensagem de teste",
+        "aiUnreachable": "IA do treinador: não foi possível se conectar a {{provider}}"
       },
       "rides": {
         "dismiss": "Fechar"
@@ -2222,7 +2228,8 @@
       "keyRateLimited": "Esta chave está sendo limitada agora.",
       "freeCoachCredits": "Seus créditos gratuitos acabaram. Abra o {{product}} no seu computador para escolher outra IA.",
       "freeCoachNotEnough": "Não há mais créditos gratuitos suficientes para uma resposta. Abra o {{product}} no seu computador para escolher outra IA.",
-      "freeCoachOtherDevice": "O Free Coach está conectado em outro dispositivo. Abra o {{product}} no seu computador para entrar novamente."
+      "freeCoachOtherDevice": "O Free Coach está conectado em outro dispositivo. Abra o {{product}} no seu computador para entrar novamente.",
+      "providerRefused": "{{provider}} recusou a solicitação. Escolha outro modelo ou outra IA em Configurações e envie sua mensagem de novo."
     },
     "fallback": {
       "stepLimit": "Atingi o limite de etapas ao reunir os dados. Peça para eu continuar e retomo de onde parei.",
@@ -2786,7 +2793,12 @@
       "retry": "Tentar novamente",
       "signInAgain": "Entrar novamente",
       "signInEnded": "Seu login em {{provider}} não é mais válido.",
-      "stopped": "Resposta parada; a parte já escrita fica salva."
+      "stopped": "Resposta parada; a parte já escrita fica salva.",
+      "refused": "{{provider}} recusou esta solicitação.",
+      "check": {
+        "notAnswering": "{{provider}} não respondeu a uma mensagem de teste, então as respostas podem falhar.",
+        "unreachable": "{{product}} não conseguiu se conectar a {{provider}}, então as respostas podem falhar."
+      }
     },
     "openCalendar": "Abrir Calendário",
     "planChange": {

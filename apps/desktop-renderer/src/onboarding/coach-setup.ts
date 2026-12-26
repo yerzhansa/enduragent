@@ -1,4 +1,9 @@
-import type { AiFailedHold, ChatQueueHold, FreeCoachView } from "@enduragent/coach-contract";
+import type {
+  AiCheckView,
+  AiFailedHold,
+  ChatQueueHold,
+  FreeCoachView,
+} from "@enduragent/coach-contract";
 import { freeCoachUsedUp } from "../free-coach/terms";
 import type { FreeModelOfferReason, OpenRouterFreeRouteView } from "./bridge";
 
@@ -53,6 +58,7 @@ export interface CoachSetupInputs {
   readonly conversationEmpty: boolean;
   readonly openRouter: OpenRouterFreeRouteView | null;
   readonly freeModelBlocked: boolean;
+  readonly aiCheck?: AiCheckView["status"] | null;
   readonly freeCoachOutWithoutKey?: boolean;
   readonly freeCoachSigningIn?: boolean;
   readonly freeCoachCredits?: number | null;
@@ -62,6 +68,9 @@ export interface CoachSetupInputs {
 
 export type CoachAiReceiptState =
   | "connected"
+  | "checking"
+  | "not-answering"
+  | "unreachable"
   | "other-device"
   | "key-failed"
   | "no-credits-yet"
@@ -109,6 +118,12 @@ function freeCoachOutReceipt(credits: number | null): CoachAiReceiptState {
 function freeCoachHoldReceipt(hold: AiFailedHold, credits: number | null): CoachAiReceiptState {
   if (hold.errorKind === "billing") return freeCoachOutReceipt(credits);
   return hold.errorKind === "auth" ? "other-device" : "connected";
+}
+
+function checkedReceipt(check: CoachSetupInputs["aiCheck"]): CoachAiReceiptState {
+  return check === "checking" || check === "not-answering" || check === "unreachable"
+    ? check
+    : "connected";
 }
 
 export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
@@ -200,7 +215,7 @@ export function coachSetupView(input: CoachSetupInputs): CoachSetupView {
       kind: "ai",
       provider: aiProvider,
       occurredAtMs: input.aiConnectedAtMs,
-      state: freeModelBlocked ? "free-blocked" : "connected",
+      state: freeModelBlocked ? "free-blocked" : checkedReceipt(input.aiCheck),
     });
   }
   const aiReceipt = receipts[0];

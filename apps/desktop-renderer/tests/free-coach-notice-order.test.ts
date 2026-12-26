@@ -72,10 +72,11 @@ const RANK: Readonly<Record<Kind, number>> = {
   key: 3,
   "spend-cap": 4,
   stopped: 5,
-  "free-coach-held": 6,
-  "free-model": 7,
-  "free-coach-low": 8,
-  connecting: 9,
+  "ai-check": 6,
+  "free-coach-held": 7,
+  "free-model": 8,
+  "free-coach-low": 9,
+  connecting: 10,
 };
 
 interface Mix {

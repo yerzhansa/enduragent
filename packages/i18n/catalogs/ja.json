@@ -1098,6 +1098,9 @@
       "trigger": {
         "set": "コーチに使用するAIを変更",
         "unset": "コーチに使用するAIを選択"
+      },
+      "check": {
+        "checking": "{{provider}}が応答するか確認中…"
       }
     },
     "chatgpt": {
@@ -1171,7 +1174,10 @@
         "aiCreditsRanOut": "コーチのAI: {{provider}}、クレジットがなくなりました",
         "aiFreeBlocked": "コーチのAI: {{provider}}の無料モデルがブロックされています",
         "aiKeyFailed": "コーチのAI: {{provider}}のキーが機能していません",
-        "aiNoCredits": "コーチのAI: {{provider}}、まだクレジットがありません"
+        "aiNoCredits": "コーチのAI: {{provider}}、まだクレジットがありません",
+        "aiChecking": "コーチのAIを確認中: {{provider}}…",
+        "aiNotAnswering": "コーチのAI: {{provider}}がテストメッセージに応答しませんでした",
+        "aiUnreachable": "コーチのAI: {{provider}}に接続できませんでした"
       },
       "rides": {
         "dismiss": "閉じる"
@@ -2162,7 +2168,8 @@
       "keyRateLimited": "このキーは現在制限されています。",
       "freeCoachCredits": "無料クレジットを使い切りました。別のAIを選ぶには、コンピューターで{{product}}を開いてください。",
       "freeCoachNotEnough": "返信に必要な無料クレジットが足りません。別のAIを選ぶには、コンピューターで{{product}}を開いてください。",
-      "freeCoachOtherDevice": "Free Coachは別のデバイスでサインインしています。もう一度サインインするには、コンピューターで{{product}}を開いてください。"
+      "freeCoachOtherDevice": "Free Coachは別のデバイスでサインインしています。もう一度サインインするには、コンピューターで{{product}}を開いてください。",
+      "providerRefused": "{{provider}}がリクエストを拒否しました。設定で別のモデルまたはAIを選択してから、もう一度メッセージを送信してください。"
     },
     "fallback": {
       "stepLimit": "データを集めている途中で処理ステップの上限に達しました。続けてほしいと伝えてもらえれば、中断したところから再開します。",
@@ -2722,7 +2729,12 @@
       "retry": "再試行",
       "signInAgain": "もう一度サインイン",
       "signInEnded": "{{provider}}のサインインが無効になりました。",
-      "stopped": "返信を停止しました。書き終えた部分は残ります。"
+      "stopped": "返信を停止しました。書き終えた部分は残ります。",
+      "refused": "{{provider}}がこのリクエストを拒否しました。",
+      "check": {
+        "notAnswering": "{{provider}}がテストメッセージに応答しなかったため、返信に失敗する可能性があります。",
+        "unreachable": "{{product}}が{{provider}}に接続できなかったため、返信に失敗する可能性があります。"
+      }
     },
     "openCalendar": "カレンダーを開く",
     "planChange": {

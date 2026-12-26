@@ -1098,6 +1098,9 @@
       "trigger": {
         "set": "更改教练使用的 AI",
         "unset": "选择教练使用的 AI"
+      },
+      "check": {
+        "checking": "正在检查 {{provider}} 能否回应…"
       }
     },
     "chatgpt": {
@@ -1171,7 +1174,10 @@
         "aiCreditsRanOut": "教练 AI：{{provider}}，额度已用完",
         "aiFreeBlocked": "教练 AI：{{provider}} 免费模型被屏蔽",
         "aiKeyFailed": "教练 AI：{{provider}} 密钥无法使用",
-        "aiNoCredits": "教练 AI：{{provider}}，尚无额度"
+        "aiNoCredits": "教练 AI：{{provider}}，尚无额度",
+        "aiChecking": "正在检查教练 AI：{{provider}}…",
+        "aiNotAnswering": "教练 AI：{{provider}} 未回应测试消息",
+        "aiUnreachable": "教练 AI：无法连接 {{provider}}"
       },
       "rides": {
         "dismiss": "关闭"
@@ -2162,7 +2168,8 @@
       "keyRateLimited": "此密钥目前受到限流。",
       "freeCoachCredits": "你的免费积分已用完。请在电脑上打开 {{product}}，选择其他 AI。",
       "freeCoachNotEnough": "剩余免费积分不足以生成一条回复。请在电脑上打开 {{product}}，选择其他 AI。",
-      "freeCoachOtherDevice": "Free Coach 已在另一台设备上登录。请在电脑上打开 {{product}} 重新登录。"
+      "freeCoachOtherDevice": "Free Coach 已在另一台设备上登录。请在电脑上打开 {{product}} 重新登录。",
+      "providerRefused": "{{provider}} 拒绝了请求。请在设置中选择其他模型或 AI，然后重新发送消息。"
     },
     "fallback": {
       "stepLimit": "收集数据时已达到步骤上限。告诉我继续，我就会接着处理。",
@@ -2722,7 +2729,12 @@
       "retry": "重试",
       "signInAgain": "重新登录",
       "signInEnded": "你的 {{provider}} 登录已失效。",
-      "stopped": "已停止回复，已写出的部分会保留。"
+      "stopped": "已停止回复，已写出的部分会保留。",
+      "refused": "{{provider}} 拒绝了此请求。",
+      "check": {
+        "notAnswering": "{{provider}} 未回应测试消息，回复可能会失败。",
+        "unreachable": "{{product}} 无法连接 {{provider}}，回复可能会失败。"
+      }
     },
     "openCalendar": "打开日历",
     "planChange": {
