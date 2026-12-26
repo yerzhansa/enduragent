@@ -71,7 +71,8 @@ type LLMHostPorts = Pick<
   | "modelTransportDecorator"
   | "chatStreamTimeouts"
   | "claudeWorkingArea"
->;
+> &
+  Partial<Pick<EngineHostPorts, "logger">>;
 
 export function usesKeylessTransport(provider: string): boolean {
   return isKeylessProvider(provider);
@@ -192,6 +193,7 @@ export class LLM {
         {
           getAccessToken: this.ports.getAccessToken,
           classifyFailure: this.ports.classifyFailure,
+          logger: this.ports.logger,
         },
       );
     }
