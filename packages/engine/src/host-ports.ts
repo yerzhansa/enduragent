@@ -558,6 +558,7 @@ export type ModelTransportDecorator = (next: ModelTransport) => ModelTransport;
 export interface ChatStreamTimeouts {
   readonly ttftMs: number;
   readonly interChunkMs: number;
+  readonly workingMs?: number;
 }
 
 export interface AthleteStateReaderPort {

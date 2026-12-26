@@ -131,6 +131,13 @@ export const TextDeltaEventSchema = z
   })
   .strict();
 
+export const TextResetEventSchema = z
+  .object({
+    type: z.literal("text-reset"),
+    turnId: z.string(),
+  })
+  .strict();
+
 export const DecisionRequestedEventSchema = z
   .object({
     type: z.literal("decision-requested"),
@@ -180,6 +187,7 @@ export const TurnEventSchema = z.discriminatedUnion("type", [
   InterruptedEventSchema,
   ErrorEventSchema,
   TextDeltaEventSchema,
+  TextResetEventSchema,
   DecisionRequestedEventSchema,
   PlanReferenceSelectedEventSchema,
   PlanCreationOpenedEventSchema,
