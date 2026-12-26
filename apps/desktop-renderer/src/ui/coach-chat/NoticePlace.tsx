@@ -131,6 +131,13 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null, noC
     buyCredits:
       placement === null || freeCoach === null ? null : () => freeCoach.buyCredits(placement),
     chooseAnotherAi: freeCoach && (() => freeCoach.chooseAnotherAi()),
+    fixKey: openSettings,
+    changeAi: openSettings,
+    changeAiLast: openSettings,
+    checkAgain:
+      rechecking || chat === null
+        ? null
+        : () => void chat.act("recheck-ai", { kind: "recheck-ai" }),
     freeCoachSignInAgain: googleOff || freeCoach === null ? null : () => freeCoach.signIn(),
     freeCoachTryAgain: googleOff || freeCoach === null ? null : () => freeCoach.signIn(),
   };
