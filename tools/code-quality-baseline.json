@@ -386,7 +386,7 @@
     "packages/core/src/channels/telegram.ts": 1098,
     "packages/core/src/setup.ts": 1309,
     "packages/engine/src/agent/claude-cli/working-area.ts": 829,
-    "packages/engine/src/agent/coach-agent.ts": 1325,
+    "packages/engine/src/agent/coach-agent.ts": 1320,
     "packages/kernel-node/src/service/launchd-plist.ts": 803,
     "packages/kernel/src/chat-attachments/repository.ts": 832,
     "packages/kernel/src/ingest/dedup.ts": 842,
