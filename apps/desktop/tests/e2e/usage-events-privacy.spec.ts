@@ -234,8 +234,8 @@ setupTest.describe("usage events from first launch", () => {
           message:
             "ADR-0095 Slice 2: first launch must send app_opened and page_opened immediately without clicking OK",
         })
-        .toEqual(["app_opened", "page_opened"]);
-      expect(recorder.bodies.map((body) => body.properties)).toEqual([{}, { page: "chat" }]);
+        .toEqual(["app_opened", "page_opened", "setup_shown"]);
+      expect(recorder.bodies.map((body) => body.properties)).toEqual([{}, { page: "chat" }, {}]);
       expectValidEnvelopes(recorder);
 
       await turnOffInSettings.click();
@@ -307,7 +307,7 @@ setupTest.describe(
             message:
               "ADR-0095 Slice 2: existing sharing: true state with noticeAcknowledged: false must send immediately",
           })
-          .toEqual(["app_opened", "page_opened"]);
+          .toEqual(["app_opened", "page_opened", "setup_shown"]);
 
         await openPage(page, "Settings");
         await expect(page.locator("[data-settings-privacy]")).toHaveAttribute("data-state", "on");
