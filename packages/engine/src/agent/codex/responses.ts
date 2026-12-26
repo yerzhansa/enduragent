@@ -1,7 +1,7 @@
 import { asSchema } from "@ai-sdk/provider-utils";
 import type { ModelMessage, ToolSet } from "ai";
 
-import { extractAccountId } from "./jwt.js";
+import { getAccountId, MISSING_ACCOUNT_ID_CODE } from "./jwt.js";
 
 let _os: typeof import("node:os") | null = null;
 const dynamicImport = (specifier: string): Promise<unknown> => import(specifier);
@@ -48,6 +48,35 @@ export interface CodexResponsesResult {
   stopReason: CodexStopReason;
   responseId?: string;
   errorMessage?: string;
+}
+
+export interface CodexRequestError extends Error {
+  httpStatus?: number;
+  retryAfterMs?: number;
+  errorCode?: string;
+}
+
+const SAFE_ERROR_CODE = /^[a-z0-9_.-]{1,64}$/i;
+
+function safeErrorCode(value: unknown): string | undefined {
+  return typeof value === "string" && SAFE_ERROR_CODE.test(value) ? value.toLowerCase() : undefined;
+}
+
+function codexError(
+  message: string,
+  fields: { httpStatus?: number; retryAfterMs?: number; errorCode?: string } = {},
+): CodexRequestError {
+  const error: CodexRequestError = new Error(message);
+  if (fields.httpStatus !== undefined) error.httpStatus = fields.httpStatus;
+  if (fields.retryAfterMs !== undefined) error.retryAfterMs = fields.retryAfterMs;
+  if (fields.errorCode !== undefined) error.errorCode = fields.errorCode;
+  return error;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
 }
 
 export interface CodexResponsesParams {
@@ -311,12 +340,16 @@ async function* mapCodexEvents(
     if (type === "error") {
       const code = (event as { code?: string }).code || "";
       const message = (event as { message?: string }).message || "";
-      throw new Error(`Codex error: ${message || code || JSON.stringify(event)}`);
+      throw codexError(`Codex error: ${message || code || JSON.stringify(event)}`, {
+        errorCode: safeErrorCode(code),
+      });
     }
     if (type === "response.failed") {
-      const msg = (event as { response?: { error?: { message?: string } } }).response?.error
-        ?.message;
-      throw new Error(msg || "Codex response failed");
+      const error = asRecord(asRecord(event.response)?.error);
+      const msg = typeof error?.message === "string" ? error.message : "";
+      throw codexError(msg || "Codex response failed", {
+        errorCode: safeErrorCode(error?.code) ?? safeErrorCode(error?.type),
+      });
     }
     if (
       type === "response.done" ||
@@ -490,30 +523,39 @@ async function accumulate(
   return { text, toolCalls, usage, stopReason, responseId };
 }
 
-async function parseErrorResponse(
-  response: Response,
-): Promise<{ message: string; friendlyMessage?: string }> {
-  const raw = await response.text();
-  let message = raw || response.statusText || "Request failed";
-  let friendlyMessage: string | undefined;
-  const err = safeParseJson(raw).error as Record<string, unknown> | undefined;
-  if (err) {
-    const code = (err.code as string) || (err.type as string) || "";
-    if (
-      /usage_limit_reached|usage_not_included|rate_limit_exceeded/i.test(code) ||
-      response.status === 429
-    ) {
-      const plan = err.plan_type ? ` (${(err.plan_type as string).toLowerCase()} plan)` : "";
-      const mins =
-        typeof err.resets_at === "number"
-          ? Math.max(0, Math.round((err.resets_at * 1000 - Date.now()) / 60000))
-          : undefined;
-      const when = mins !== undefined ? ` Try again in ~${mins} min.` : "";
-      friendlyMessage = `You have hit your ChatGPT usage limit${plan}.${when}`.trim();
-    }
-    message = (err.message as string) || friendlyMessage || message;
+const USAGE_LIMIT_CODES = /^(usage_limit_reached|rate_limit_exceeded)$/;
+const NOT_A_USAGE_LIMIT_CODES =
+  /^(usage_not_included|insufficient_quota|credit_balance_exhausted)$/;
+
+function parseErrorResponse(
+  raw: string,
+  status: number,
+  statusText: string,
+): { message: string; code?: string } {
+  const parsed = safeParseJson(raw);
+  const detail = parsed.detail;
+  const err = asRecord(parsed.error) ?? asRecord(detail);
+  const code = safeErrorCode(err?.code) ?? safeErrorCode(err?.type);
+  const stated =
+    typeof err?.message === "string" && err.message
+      ? err.message
+      : typeof detail === "string" && detail
+        ? detail
+        : undefined;
+  const isUsageLimit =
+    code !== undefined
+      ? USAGE_LIMIT_CODES.test(code) || (status === 429 && !NOT_A_USAGE_LIMIT_CODES.test(code))
+      : status === 429;
+  if (isUsageLimit) {
+    const plan = typeof err?.plan_type === "string" ? ` (${err.plan_type.toLowerCase()} plan)` : "";
+    const mins =
+      typeof err?.resets_at === "number"
+        ? Math.max(0, Math.round((err.resets_at * 1000 - Date.now()) / 60000))
+        : undefined;
+    const when = mins !== undefined ? ` Try again in ~${mins} min.` : "";
+    return { message: `You have hit your ChatGPT usage limit${plan}.${when}`.trim(), code };
   }
-  return { message, friendlyMessage };
+  return { message: stated ?? code ?? (raw || statusText || "Request failed"), code };
 }
 
 function parseRetryAfterMs(headers: Headers): number | undefined {
@@ -561,7 +603,12 @@ function abortError(signal: AbortSignal | undefined, fallback?: unknown): Error 
 export async function codexResponses(params: CodexResponsesParams): Promise<CodexResponsesResult> {
   if (params.signal?.aborted) throw abortError(params.signal);
 
-  const accountId = extractAccountId(params.accessToken);
+  const accountId = getAccountId(params.accessToken);
+  if (accountId === null) {
+    throw codexError("ChatGPT sign-in token has no account id", {
+      errorCode: MISSING_ACCOUNT_ID_CODE,
+    });
+  }
   const headers = buildSSEHeaders(accountId, params.accessToken, params.sessionId);
   const body = await buildRequestBody(params);
   const bodyJson = JSON.stringify(body);
@@ -582,19 +629,12 @@ export async function codexResponses(params: CodexResponsesParams): Promise<Code
   }
 
   if (!response.ok) {
-    const errorText = await response.text();
-    const fake = new Response(errorText, {
-      status: response.status,
-      statusText: response.statusText,
+    const info = parseErrorResponse(await response.text(), response.status, response.statusText);
+    throw codexError(response.status === 429 ? `${info.message} (status=429)` : info.message, {
+      httpStatus: response.status,
+      retryAfterMs: parseRetryAfterMs(response.headers),
+      errorCode: info.code,
     });
-    const info = await parseErrorResponse(fake);
-    const baseMessage = info.friendlyMessage || info.message;
-    const message = response.status === 429 ? `${baseMessage} (status=429)` : baseMessage;
-    const e = new Error(message) as Error & { httpStatus?: number; retryAfterMs?: number };
-    e.httpStatus = response.status;
-    const retryAfterMs = parseRetryAfterMs(response.headers);
-    if (retryAfterMs !== undefined) e.retryAfterMs = retryAfterMs;
-    throw e;
   }
 
   if (!response.body) throw new Error("No response body");
