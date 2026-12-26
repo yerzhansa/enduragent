@@ -468,7 +468,8 @@ export type CallerRole =
   | "sync-triage"
   | "dream"
   | "intent-translation"
-  | "coach-text";
+  | "coach-text"
+  | "connection-check";
 
 export interface UsageCost {
   readonly input: number;

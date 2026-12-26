@@ -202,9 +202,19 @@ const FAILURES: readonly {
     fixes: ["Open privacy settings", "Add credits", "Retry", "Discard"],
   },
   {
+    state: { stopped: stopped("provider-refused") },
+    says: "ChatGPT refused this request.",
+    fixes: ["Choose another AI", "Retry", "Discard"],
+  },
+  {
+    state: { stopped: stopped("model-unavailable") },
+    says: "The chosen model isn’t available.",
+    fixes: ["Pick another model", "Retry", "Discard"],
+  },
+  {
     state: { stopped: stopped("unknown") },
     says: "The coach couldn’t respond.",
-    fixes: ["Retry", "Discard"],
+    fixes: ["Retry", "Discard", "Choose another AI"],
   },
 ];
 

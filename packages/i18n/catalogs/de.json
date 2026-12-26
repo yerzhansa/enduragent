@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "KI für deinen Coach ändern",
         "unset": "KI für deinen Coach auswählen"
+      },
+      "check": {
+        "checking": "Prüfe, ob {{provider}} antwortet …"
       }
     },
     "chatgpt": {
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "Coach-KI: {{provider}}, Guthaben aufgebraucht",
         "aiFreeBlocked": "Coach-KI: kostenloses Modell von {{provider}} blockiert",
         "aiKeyFailed": "Coach-KI: {{provider}}-Schlüssel funktioniert nicht",
-        "aiNoCredits": "Coach-KI: {{provider}}, noch kein Guthaben"
+        "aiNoCredits": "Coach-KI: {{provider}}, noch kein Guthaben",
+        "aiChecking": "Coach-KI wird geprüft: {{provider}} …",
+        "aiNotAnswering": "Coach-KI: {{provider}} hat auf eine Testnachricht nicht geantwortet",
+        "aiUnreachable": "Coach-KI: {{provider}} war nicht erreichbar"
       },
       "rides": {
         "dismiss": "Schließen"
@@ -2222,7 +2228,8 @@
       "keyRateLimited": "Dieser Schlüssel wird gerade begrenzt.",
       "freeCoachCredits": "Deine kostenlosen Credits sind aufgebraucht. Öffne {{product}} auf deinem Computer, um eine andere KI zu wählen.",
       "freeCoachNotEnough": "Es sind nicht mehr genug kostenlose Credits für eine Antwort übrig. Öffne {{product}} auf deinem Computer, um eine andere KI zu wählen.",
-      "freeCoachOtherDevice": "Free Coach ist auf einem anderen Gerät angemeldet. Öffne {{product}} auf deinem Computer, um dich erneut anzumelden."
+      "freeCoachOtherDevice": "Free Coach ist auf einem anderen Gerät angemeldet. Öffne {{product}} auf deinem Computer, um dich erneut anzumelden.",
+      "providerRefused": "{{provider}} hat die Anfrage abgelehnt. Wähle in den Einstellungen ein anderes Modell oder eine andere KI und sende deine Nachricht dann erneut."
     },
     "fallback": {
       "stepLimit": "Beim Sammeln der Daten habe ich mein Schrittlimit erreicht. Bitte mich weiterzumachen, dann mache ich dort weiter, wo ich aufgehört habe.",
@@ -2786,7 +2793,12 @@
       "retry": "Erneut versuchen",
       "signInAgain": "Erneut anmelden",
       "signInEnded": "Deine Anmeldung bei {{provider}} ist nicht mehr gültig.",
-      "stopped": "Antwort gestoppt. Der bereits geschriebene Teil bleibt erhalten."
+      "stopped": "Antwort gestoppt. Der bereits geschriebene Teil bleibt erhalten.",
+      "refused": "{{provider}} hat diese Anfrage abgelehnt.",
+      "check": {
+        "notAnswering": "{{provider}} hat auf eine Testnachricht nicht geantwortet, Antworten können daher fehlschlagen.",
+        "unreachable": "{{product}} konnte {{provider}} nicht erreichen, Antworten können daher fehlschlagen."
+      }
     },
     "openCalendar": "Kalender öffnen",
     "planChange": {

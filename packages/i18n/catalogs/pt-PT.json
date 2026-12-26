@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "Alterar o que faz funcionar o teu treinador",
         "unset": "Escolher o que faz funcionar o teu treinador"
+      },
+      "check": {
+        "checking": "A verificar se {{provider}} responde…"
       }
     },
     "chatgpt": {
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "IA do treinador: {{provider}}, créditos esgotados",
         "aiFreeBlocked": "IA do treinador: modelo gratuito de {{provider}} bloqueado",
         "aiKeyFailed": "IA do treinador: a chave de {{provider}} não funciona",
-        "aiNoCredits": "IA do treinador: {{provider}}, ainda sem créditos"
+        "aiNoCredits": "IA do treinador: {{provider}}, ainda sem créditos",
+        "aiChecking": "A verificar a IA do treinador: {{provider}}…",
+        "aiNotAnswering": "IA do treinador: {{provider}} não respondeu a uma mensagem de teste",
+        "aiUnreachable": "IA do treinador: não foi possível ligar a {{provider}}"
       },
       "rides": {
         "dismiss": "Fechar"
@@ -2222,7 +2228,8 @@
       "keyRateLimited": "Esta chave está a ser limitada neste momento.",
       "freeCoachCredits": "Os teus créditos gratuitos acabaram. Abre o {{product}} no teu computador para escolheres outra IA.",
       "freeCoachNotEnough": "Já não há créditos gratuitos suficientes para uma resposta. Abre o {{product}} no teu computador para escolheres outra IA.",
-      "freeCoachOtherDevice": "O Free Coach tem sessão iniciada noutro dispositivo. Abre o {{product}} no teu computador para iniciares sessão novamente."
+      "freeCoachOtherDevice": "O Free Coach tem sessão iniciada noutro dispositivo. Abre o {{product}} no teu computador para iniciares sessão novamente.",
+      "providerRefused": "{{provider}} recusou o pedido. Escolhe outro modelo ou outra IA em Definições e envia a tua mensagem de novo."
     },
     "fallback": {
       "stepLimit": "Atingi o limite de passos ao reunir os dados. Pede-me para continuar e retomo de onde fiquei.",
@@ -2786,7 +2793,12 @@
       "retry": "Tentar novamente",
       "signInAgain": "Iniciar sessão novamente",
       "signInEnded": "A tua sessão em {{provider}} já não é válida.",
-      "stopped": "Resposta parada; a parte já escrita fica guardada."
+      "stopped": "Resposta parada; a parte já escrita fica guardada.",
+      "refused": "{{provider}} recusou este pedido.",
+      "check": {
+        "notAnswering": "{{provider}} não respondeu a uma mensagem de teste, por isso as respostas podem falhar.",
+        "unreachable": "{{product}} não conseguiu ligar-se a {{provider}}, por isso as respostas podem falhar."
+      }
     },
     "openCalendar": "Abrir Calendário",
     "planChange": {

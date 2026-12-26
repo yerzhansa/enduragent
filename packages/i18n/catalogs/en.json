@@ -571,6 +571,7 @@
       "providerCredentials": "The model provider rejected the API key — check your provider credentials.",
       "providerCredits": "Your {{provider}} account doesn’t have enough credits. Add credits with {{provider}}, then send your message again.",
       "providerDown": "The model provider is having trouble — try again in a few minutes.",
+      "providerRefused": "{{provider}} refused the request. Choose another model or AI in Settings, then send your message again.",
       "rateLimit": "Rate limited — please try again shortly.",
       "rateLimitDefault": "Rate limited — please try again in about a minute.",
       "rateLimitMinutes_one": "Rate limited — please try again in ~{{minutes}} minute.",
@@ -788,6 +789,10 @@
       "capWaits": "You’ve reached today’s {{amount}} spend cap, so new messages wait until tomorrow.",
       "capWarns": "You’ve reached today’s {{amount}} spend cap, but you can keep chatting.",
       "chatGptSignIn": "Sign in with ChatGPT",
+      "check": {
+        "notAnswering": "{{provider}} didn’t answer a test message, so replies may fail.",
+        "unreachable": "{{product}} couldn’t reach {{provider}}, so replies may fail."
+      },
       "connecting": "Chat is still connecting, so new messages wait and then send by themselves.",
       "discard": "Discard",
       "failed": "The coach couldn’t respond.",
@@ -819,6 +824,7 @@
       "openSettings": "Open Settings",
       "providerDown": "The model provider is having trouble — try again in a few minutes.",
       "rateLimited": "This key is being limited right now, so try again in a few minutes.",
+      "refused": "{{provider}} refused this request.",
       "retry": "Retry",
       "signInAgain": "Sign in again",
       "signInEnded": "Your {{provider}} sign-in is no longer valid.",
@@ -2835,6 +2841,9 @@
       "cancelLabel": "Cancel API key setup",
       "change": "Change",
       "chatgptActivating": "Signed in · Activating coach…",
+      "check": {
+        "checking": "Checking that {{provider}} answers…"
+      },
       "choose": "Choose",
       "claude": {
         "badge": {
@@ -2998,10 +3007,13 @@
       },
       "receipt": {
         "ai": "Coach AI connected: {{provider}}",
+        "aiChecking": "Checking Coach AI: {{provider}}…",
         "aiCreditsRanOut": "Coach AI: {{provider}}, credits ran out",
         "aiFreeBlocked": "Coach AI: {{provider}} free model blocked",
         "aiKeyFailed": "Coach AI: {{provider}} key not working",
         "aiNoCredits": "Coach AI: {{provider}}, no credits yet",
+        "aiNotAnswering": "Coach AI: {{provider}} didn’t answer a test message",
+        "aiUnreachable": "Coach AI: {{provider}} couldn’t be reached",
         "training": "Training data connected: {{source}}",
         "trainingFiles": "Training data added: ride files"
       },

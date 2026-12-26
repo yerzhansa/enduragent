@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "Cambia l’IA del tuo coach",
         "unset": "Scegli l’IA del tuo coach"
+      },
+      "check": {
+        "checking": "Verifica che {{provider}} risponda…"
       }
     },
     "chatgpt": {
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "IA del coach: {{provider}}, crediti finiti",
         "aiFreeBlocked": "IA del coach: modello gratuito di {{provider}} bloccato",
         "aiKeyFailed": "IA del coach: chiave {{provider}} non funzionante",
-        "aiNoCredits": "IA del coach: {{provider}}, ancora nessun credito"
+        "aiNoCredits": "IA del coach: {{provider}}, ancora nessun credito",
+        "aiChecking": "Verifica dell’IA del coach: {{provider}}…",
+        "aiNotAnswering": "IA del coach: {{provider}} non ha risposto a un messaggio di prova",
+        "aiUnreachable": "IA del coach: impossibile raggiungere {{provider}}"
       },
       "rides": {
         "dismiss": "Chiudi"
@@ -2222,7 +2228,8 @@
       "keyRateLimited": "Questa chiave è limitata in questo momento.",
       "freeCoachCredits": "I tuoi crediti gratuiti sono finiti. Apri {{product}} sul tuo computer per scegliere un’altra IA.",
       "freeCoachNotEnough": "Non restano abbastanza crediti gratuiti per una risposta. Apri {{product}} sul tuo computer per scegliere un’altra IA.",
-      "freeCoachOtherDevice": "Free Coach ha l’accesso attivo su un altro dispositivo. Apri {{product}} sul tuo computer per accedere di nuovo."
+      "freeCoachOtherDevice": "Free Coach ha l’accesso attivo su un altro dispositivo. Apri {{product}} sul tuo computer per accedere di nuovo.",
+      "providerRefused": "{{provider}} ha rifiutato la richiesta. Scegli un altro modello o un’altra IA in Impostazioni, poi invia di nuovo il messaggio."
     },
     "fallback": {
       "stepLimit": "Ho raggiunto il limite di passaggi durante la raccolta dei dati. Chiedimi di continuare e riprenderò da dove mi sono fermato.",
@@ -2786,7 +2793,12 @@
       "retry": "Riprova",
       "signInAgain": "Accedi di nuovo",
       "signInEnded": "Il tuo accesso a {{provider}} non è più valido.",
-      "stopped": "Risposta interrotta; la parte già scritta resta."
+      "stopped": "Risposta interrotta; la parte già scritta resta.",
+      "refused": "{{provider}} ha rifiutato questa richiesta.",
+      "check": {
+        "notAnswering": "{{provider}} non ha risposto a un messaggio di prova, quindi le risposte potrebbero non riuscire.",
+        "unreachable": "{{product}} non è riuscito a raggiungere {{provider}}, quindi le risposte potrebbero non riuscire."
+      }
     },
     "openCalendar": "Apri calendario",
     "planChange": {

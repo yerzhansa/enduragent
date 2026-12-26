@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "Vaihda valmentajasi käyttämä tekoäly",
         "unset": "Valitse valmentajasi käyttämä tekoäly"
+      },
+      "check": {
+        "checking": "Tarkistetaan, että {{provider}} vastaa…"
       }
     },
     "chatgpt": {
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "Valmentajan tekoäly: {{provider}}, krediitit loppuivat",
         "aiFreeBlocked": "Valmentajan tekoäly: palvelun {{provider}} ilmainen malli estetty",
         "aiKeyFailed": "Valmentajan tekoäly: {{provider}}-avain ei toimi",
-        "aiNoCredits": "Valmentajan tekoäly: {{provider}}, ei vielä krediittejä"
+        "aiNoCredits": "Valmentajan tekoäly: {{provider}}, ei vielä krediittejä",
+        "aiChecking": "Tarkistetaan valmentajan tekoälyä: {{provider}}…",
+        "aiNotAnswering": "Valmentajan tekoäly: {{provider}} ei vastannut testiviestiin",
+        "aiUnreachable": "Valmentajan tekoäly: palveluun {{provider}} ei saatu yhteyttä"
       },
       "rides": {
         "dismiss": "Sulje"
@@ -2222,7 +2228,8 @@
       "keyRateLimited": "Tätä avainta rajoitetaan juuri nyt.",
       "freeCoachCredits": "Ilmaiset krediittisi on käytetty. Avaa {{product}} tietokoneellasi ja valitse toinen tekoäly.",
       "freeCoachNotEnough": "Ilmaisia krediittejä ei ole enää tarpeeksi vastaukseen. Avaa {{product}} tietokoneellasi ja valitse toinen tekoäly.",
-      "freeCoachOtherDevice": "Free Coach on kirjautuneena toisella laitteella. Avaa {{product}} tietokoneellasi ja kirjaudu uudelleen."
+      "freeCoachOtherDevice": "Free Coach on kirjautuneena toisella laitteella. Avaa {{product}} tietokoneellasi ja kirjaudu uudelleen.",
+      "providerRefused": "{{provider}} hylkäsi pyynnön. Valitse Asetuksissa toinen malli tai tekoäly ja lähetä viestisi sitten uudelleen."
     },
     "fallback": {
       "stepLimit": "Tietojen keräämiseen varatut vaiheet loppuivat. Pyydä minua jatkamaan, niin jatkan siitä, mihin jäin.",
@@ -2786,7 +2793,12 @@
       "retry": "Yritä uudelleen",
       "signInAgain": "Kirjaudu uudelleen",
       "signInEnded": "Kirjautumisesi palveluun {{provider}} ei ole enää voimassa.",
-      "stopped": "Vastaus pysäytettiin, ja jo kirjoitettu osa säilyy."
+      "stopped": "Vastaus pysäytettiin, ja jo kirjoitettu osa säilyy.",
+      "refused": "{{provider}} hylkäsi tämän pyynnön.",
+      "check": {
+        "notAnswering": "{{provider}} ei vastannut testiviestiin, joten vastaukset voivat epäonnistua.",
+        "unreachable": "{{product}} ei saanut yhteyttä palveluun {{provider}}, joten vastaukset voivat epäonnistua."
+      }
     },
     "openCalendar": "Avaa kalenteri",
     "planChange": {

@@ -12323,6 +12323,38 @@
     "freeCoach.noCreditsForReply": {
       "sourceHash": "e6b91302c31072395dde6776e9e7709333fae840ba539c5d2dd42d57f86cfbbb",
       "translatedBy": "model"
+    },
+    "coach.error.providerRefused": {
+      "sourceHash": "e1afc6ea6811f177c93213a45bc2b90a78960b9ffeab0cd27df68b518b06a183",
+      "translatedBy": "model"
+    },
+    "coachChat.notice.refused": {
+      "sourceHash": "ece06eb905dea4ef664b8a8958036c0a2a437ef50c0a6ec672fa11f409575e9a",
+      "translatedBy": "model"
+    },
+    "coachChat.notice.check.notAnswering": {
+      "sourceHash": "899aa1829fdda37a475948abf5e03be4d19bb46eee76979c34b4e79644969653",
+      "translatedBy": "model"
+    },
+    "coachChat.notice.check.unreachable": {
+      "sourceHash": "face7d9f605a56603e21a0b49acddd6d55ea53bb908bc544b8c8ae1ef607832d",
+      "translatedBy": "model"
+    },
+    "setup.ai.check.checking": {
+      "sourceHash": "2fdb7f1f65cb69220cbb1cd69030ad4f8fd36c23f2ebfd71add51b4b760621e2",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.aiChecking": {
+      "sourceHash": "d4feccdc802387e7066f66d64c4e2d75cf873830a2af95cedf1abe39ac0cd3b5",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.aiNotAnswering": {
+      "sourceHash": "5ae5c979357769176846800aacd970dc5667e3f18d10f77405c6665485b74b0c",
+      "translatedBy": "model"
+    },
+    "setup.coach.receipt.aiUnreachable": {
+      "sourceHash": "cb98b78a592ef17e1cb39a87b2faa00d55209b33ce4ea81bc095cbe4e6b3b25f",
+      "translatedBy": "model"
     }
   }
 }

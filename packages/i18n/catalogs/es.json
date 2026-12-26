@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "Cambiar la IA de tu entrenador",
         "unset": "Elegir la IA de tu entrenador"
+      },
+      "check": {
+        "checking": "Comprobando que {{provider}} responde…"
       }
     },
     "chatgpt": {
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "IA del entrenador: {{provider}}, créditos agotados",
         "aiFreeBlocked": "IA del entrenador: modelo gratuito de {{provider}} bloqueado",
         "aiKeyFailed": "IA del entrenador: la clave de {{provider}} no funciona",
-        "aiNoCredits": "IA del entrenador: {{provider}}, aún sin créditos"
+        "aiNoCredits": "IA del entrenador: {{provider}}, aún sin créditos",
+        "aiChecking": "Comprobando la IA del entrenador: {{provider}}…",
+        "aiNotAnswering": "IA del entrenador: {{provider}} no respondió a un mensaje de prueba",
+        "aiUnreachable": "IA del entrenador: no se pudo conectar con {{provider}}"
       },
       "rides": {
         "dismiss": "Cerrar"
@@ -2222,7 +2228,8 @@
       "keyRateLimited": "Esta clave está limitada en este momento.",
       "freeCoachCredits": "Se acabaron tus créditos gratuitos. Abre {{product}} en tu ordenador para elegir otra IA.",
       "freeCoachNotEnough": "No quedan suficientes créditos gratuitos para una respuesta. Abre {{product}} en tu ordenador para elegir otra IA.",
-      "freeCoachOtherDevice": "Free Coach tiene la sesión iniciada en otro dispositivo. Abre {{product}} en tu ordenador para volver a iniciar sesión."
+      "freeCoachOtherDevice": "Free Coach tiene la sesión iniciada en otro dispositivo. Abre {{product}} en tu ordenador para volver a iniciar sesión.",
+      "providerRefused": "{{provider}} rechazó la solicitud. Elige otro modelo u otra IA en Ajustes y vuelve a enviar tu mensaje."
     },
     "fallback": {
       "stepLimit": "He alcanzado el límite de pasos al recopilar datos. Pídeme que continúe y retomaré donde lo dejé.",
@@ -2786,7 +2793,12 @@
       "retry": "Reintentar",
       "signInAgain": "Volver a iniciar sesión",
       "signInEnded": "Tu sesión de {{provider}} ya no es válida.",
-      "stopped": "Respuesta detenida; se conserva la parte ya escrita."
+      "stopped": "Respuesta detenida; se conserva la parte ya escrita.",
+      "refused": "{{provider}} rechazó esta solicitud.",
+      "check": {
+        "notAnswering": "{{provider}} no respondió a un mensaje de prueba, así que las respuestas pueden fallar.",
+        "unreachable": "{{product}} no pudo conectar con {{provider}}, así que las respuestas pueden fallar."
+      }
     },
     "openCalendar": "Abrir Calendario",
     "planChange": {
