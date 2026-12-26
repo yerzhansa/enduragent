@@ -151,12 +151,16 @@ describe("usage events from coach calls", () => {
     );
     await test.call(
       "plan_creation.set",
-      { key: "week", value: { source: { kind: "history" }, notes: "synthetic secret words" } },
+      {
+        creationId: "creation-a",
+        key: "week",
+        value: { source: { kind: "history" }, notes: "synthetic secret words" },
+      },
       { status: "set", planCreation: card("limits") },
     );
     await test.call(
       "plan_creation.set",
-      { key: "week", value: { source: { kind: "athlete" } } },
+      { creationId: "creation-a", key: "week", value: { source: { kind: "athlete" } } },
       { status: "rejected", reason: "stale-version", planCreation: card("limits") },
     );
     await test.call(
@@ -166,7 +170,7 @@ describe("usage events from coach calls", () => {
     );
     await test.call(
       "plan_creation.set",
-      { key: "week", value: { source: { kind: "preset" } } },
+      { creationId: "creation-a", key: "week", value: { source: { kind: "preset" } } },
       { status: "set", planCreation: card("draft") },
     );
     await test.call(
@@ -182,10 +186,9 @@ describe("usage events from coach calls", () => {
     expect(test.recorded).toEqual([
       { name: "plan_creation_step_reached", properties: { step: "goal" } },
       { name: "plan_creation_step_reached", properties: { step: "week" } },
-      { name: "plan_creation_step_reached", properties: { step: "limits" } },
       { name: "plan_creation_week_accepted", properties: { source: "history" } },
+      { name: "plan_creation_step_reached", properties: { step: "limits" } },
       { name: "plan_creation_step_reached", properties: { step: "draft" } },
-      { name: "plan_creation_week_accepted", properties: { source: "preset" } },
       { name: "plan_creation_step_reached", properties: { step: "goal" } },
     ]);
     expect(JSON.stringify(test.recorded)).not.toContain("synthetic secret words");
@@ -215,7 +218,7 @@ describe("usage events from coach calls", () => {
     );
     await reopened.call(
       "plan_creation.set",
-      { key: "week", value: { source: { kind: "history" } } },
+      { creationId: "creation-b", key: "week", value: { source: { kind: "history" } } },
       { status: "set", planCreation: card("limits", "creation-b") },
     );
     await reopened.call(
@@ -234,9 +237,44 @@ describe("usage events from coach calls", () => {
       { deliveries: [], planCreation: card("limits", "creation-b") },
     );
     expect(reopened.recorded).toEqual([
-      { name: "plan_creation_step_reached", properties: { step: "limits" } },
       { name: "plan_creation_week_accepted", properties: { source: "history" } },
+      { name: "plan_creation_step_reached", properties: { step: "limits" } },
     ]);
+  });
+
+  it("counts the accepted week once for a creation, at the week step, and never a Draft chip", async () => {
+    const test = tapHarness();
+    const card = (step: string) => ({ creationId: "creation-w", step });
+    const week = (kind: string) => ({
+      creationId: "creation-w",
+      key: "week",
+      value: { source: { kind } },
+    });
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "created", planCreation: card("week") },
+    );
+    await test.call("plan_creation.set", week("preset"), {
+      status: "set",
+      planCreation: card("draft"),
+    });
+    for (let chip = 0; chip < 4; chip += 1)
+      await test.call("plan_creation.set", week("athlete"), {
+        status: "set",
+        planCreation: card("draft"),
+      });
+    expect(test.recorded.filter(({ name }) => name === "plan_creation_week_accepted")).toEqual([
+      { name: "plan_creation_week_accepted", properties: { source: "preset" } },
+    ]);
+  });
+
+  it("counts a Plan once when the same activation is answered twice", async () => {
+    const test = tapHarness();
+    const activated = { status: "activated", creationId: "creation-r", planId: "plan-r" };
+    await test.call("plan_creation.activate", { creationId: "creation-r" }, activated);
+    await test.call("plan_creation.activate", { creationId: "creation-r" }, activated);
+    expect(test.recorded).toEqual([{ name: "plan_created" }]);
   });
 
   it("with the new Chat, the first Plan list counts no step of a creation it finds open", async () => {

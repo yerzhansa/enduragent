@@ -10077,7 +10077,7 @@
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.activationUncertain": {
-      "sourceHash": "8900100cfc0da13d970447b844f7116b8240df38f69385a93d4bdb2bdf0af746",
+      "sourceHash": "529bc891f954429298e201741084d7b439cb7907dde9808656085fdcd9d3d42e",
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.eventBeforeStart": {
@@ -10085,15 +10085,11 @@
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.planChanged": {
-      "sourceHash": "f29c912fa4aa54447f3ad862515bb480b671a2f736047354697a10c71f1cd537",
+      "sourceHash": "800112a1e3f045fd67e17e91438f353b185c409cc4868cbe18ac5c50534eef4d",
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.planReadFailed": {
-      "sourceHash": "d24953e80ecc74de7bca560158bfd0a39838f4d7939fe24ba7293dddb8e129ea",
-      "translatedBy": "model"
-    },
-    "coachChat.planCreation.feedback.readLibrary": {
-      "sourceHash": "8a7721d84f0af2b5763f6d9447ec7f1a7afba8834693a411494b0ca41d902e6a",
+      "sourceHash": "93f6db5060bd764da92bfb5a59d19c68ee88a6d9327f87d2c4d488ba90ff550e",
       "translatedBy": "model"
     },
     "coachChat.planCreation.feedback.workoutsUnavailable": {

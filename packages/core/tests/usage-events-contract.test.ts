@@ -21,7 +21,7 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "97dc0df4a4442546540694760e140687e721ed7fb8d609c08543cba2cd9618b9";
+const LOCKED_WORKER_SHA256 = "629a4914f1c3892d8bf9e57016c8fc62ea99267c0734739c16537b44f26a8560";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -133,6 +133,19 @@ function sampleEvents(): UsageEvent[] {
       name: "plan_creation_week_accepted",
       properties: { source },
     })),
+    ...(["goal", "week", "limits", "draft"] as const).map((step): UsageEvent => ({
+      name: "plan_creation_discarded",
+      properties: { step },
+    })),
+    { name: "plan_activate_pressed" },
+    { name: "plan_activate_finished", properties: { outcome: "activated" } },
+    { name: "plan_activate_finished", properties: { outcome: "unconfirmed" } },
+    ...(["plan-unread", "draft-changed", "plan-changed", "not-saved"] as const).map(
+      (reason): UsageEvent => ({
+        name: "plan_activate_finished",
+        properties: { outcome: "refused", reason },
+      }),
+    ),
     { name: "change_set_decided", properties: { decision: "approved", workout_count: 1000 } },
     { name: "change_set_decided", properties: { decision: "rejected", workout_count: 0 } },
     { name: "workout_review_shown", properties: { workout_count: 1 } },

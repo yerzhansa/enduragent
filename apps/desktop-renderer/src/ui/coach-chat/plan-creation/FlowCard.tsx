@@ -1,4 +1,8 @@
-import type { PlanCreationCardModel } from "@enduragent/coach-contract";
+import {
+  chatPlan,
+  withoutCalendarConfirms,
+  type PlanCreationCardModel,
+} from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { useEffect, useState, type ReactElement } from "react";
@@ -185,6 +189,23 @@ function Ended(): ReactElement | null {
   );
 }
 
+async function readPlanIntoChat(): Promise<boolean> {
+  const { coachChatActions, showCoachChat } = useEnduragentStore.getState();
+  const list =
+    (await coachChatActions?.ask("plan-creation:plan", (client) => client.call("plan.list", {}))) ??
+    null;
+  const state = useEnduragentStore.getState().coachChat.state;
+  if (list === null || state === null) return false;
+  showCoachChat({
+    state: {
+      ...state,
+      plan: chatPlan(withoutCalendarConfirms(list)),
+      unread: state.unread.filter((part) => part !== "plan"),
+    },
+  });
+  return true;
+}
+
 export function FlowCard(): ReactElement {
   const model = useEnduragentStore((state) => state.coachChat.state?.plan?.creation ?? null);
   const [flow] = useState(() =>
@@ -198,6 +219,7 @@ export function FlowCard(): ReactElement {
       },
       lastSeq: () => useEnduragentStore.getState().coachChat.state?.items.at(-1)?.seq ?? null,
       actions: () => useEnduragentStore.getState().coachChatActions,
+      readPlan: readPlanIntoChat,
     }),
   );
   const planUnread = useEnduragentStore(

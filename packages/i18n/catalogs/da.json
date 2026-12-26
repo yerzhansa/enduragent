@@ -3008,11 +3008,10 @@
       "feedback": {
         "activated": "Træningsplanen er aktiveret lokalt.",
         "activationFailed": "Aktiveringen kunne ikke gemmes lokalt. Din tidligere træningsplan er uændret.",
-        "activationUncertain": "Resultatet af aktiveringen kunne ikke bekræftes. Kalender viser den aktuelle status efter genindlæsning.",
+        "activationUncertain": "Aktiveringen kunne ikke bekræftes. Tryk på Aktivér træningsplan for at tjekke igen.",
         "eventBeforeStart": "Vælg en dato for begivenheden på eller efter træningsplanens start.",
-        "planChanged": "Træningsplanen er ændret. Gennemse den i Kalender, og bekræft igen.",
-        "planReadFailed": "Den aktuelle træningsplan kunne ikke læses. Åbn Kalender for at genindlæse den, før du aktiverer.",
-        "readLibrary": "Gennemse din træningsplan i Kalender, og bekræft igen.",
+        "planChanged": "Din nuværende træningsplan er ændret. Tryk på Aktivér træningsplan igen.",
+        "planReadFailed": "Din nuværende træningsplan kunne ikke tjekkes. Tryk på Aktivér træningsplan igen.",
         "workoutsUnavailable": "Ingen træning passer ind i denne træningsplan inden for dine grænser, så ret grænserne for at fortsætte."
       },
       "focus": {

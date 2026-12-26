@@ -41,6 +41,8 @@ const CHANGE_SET_DECISIONS = new Set(["approved", "rejected"]);
 const WORKOUT_REVIEW_FAILURE_KINDS = new Set(["partial", "uncertain", "blocked"]);
 // Plan creation and Life happened values from the desktop's ADR-0094.
 const PLAN_CREATION_STEPS = new Set(["goal", "week", "limits", "draft"]);
+const PLAN_ACTIVATE_OUTCOMES = new Set(["activated", "refused", "unconfirmed"]);
+const PLAN_ACTIVATE_REFUSALS = new Set(["plan-unread", "draft-changed", "plan-changed", "not-saved"]);
 const USUAL_WEEK_SOURCES = new Set(["history", "preference", "preset", "athlete"]);
 const LIFE_HAPPENED_OPTIONS = new Set(["only-45-min", "cant-ride", "tired-or-sick"]);
 const KEEP_IT_EASY_DECISIONS = new Set(["started", "ended-early"]);
@@ -96,6 +98,17 @@ const EVENTS = new Map([
   ["activity_review_opened", { properties: {} }],
   ["plan_creation_step_reached", { surfaces: DESKTOP_ONLY, properties: { step: oneOf(PLAN_CREATION_STEPS) } }],
   ["plan_creation_week_accepted", { surfaces: DESKTOP_ONLY, properties: { source: oneOf(USUAL_WEEK_SOURCES) } }],
+  ["plan_creation_discarded", { surfaces: DESKTOP_ONLY, properties: { step: oneOf(PLAN_CREATION_STEPS) } }],
+  ["plan_activate_pressed", { surfaces: DESKTOP_ONLY, properties: {} }],
+  [
+    "plan_activate_finished",
+    {
+      surfaces: DESKTOP_ONLY,
+      properties: { outcome: oneOf(PLAN_ACTIVATE_OUTCOMES) },
+      optional: { reason: oneOf(PLAN_ACTIVATE_REFUSALS) },
+      check: (properties) => Object.hasOwn(properties, "reason") === (properties.outcome === "refused"),
+    },
+  ],
   ["life_happened_applied", { surfaces: DESKTOP_ONLY, properties: { option: oneOf(LIFE_HAPPENED_OPTIONS) } }],
   ["life_happened_undone", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["keep_it_easy_decided", { surfaces: DESKTOP_ONLY, properties: { decision: oneOf(KEEP_IT_EASY_DECISIONS) } }],

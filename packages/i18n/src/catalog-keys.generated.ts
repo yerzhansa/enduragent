@@ -904,7 +904,6 @@ export type CatalogKey =
   | "coachChat.planCreation.feedback.eventBeforeStart"
   | "coachChat.planCreation.feedback.planChanged"
   | "coachChat.planCreation.feedback.planReadFailed"
-  | "coachChat.planCreation.feedback.readLibrary"
   | "coachChat.planCreation.feedback.workoutsUnavailable"
   | "coachChat.planCreation.focus.climbing"
   | "coachChat.planCreation.focus.climbingDetail"

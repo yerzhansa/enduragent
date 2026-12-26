@@ -53,6 +53,9 @@ export function tapUsageEvents(
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const workoutCounts = new Map<string, number>();
   const reachedSteps = new Set<string>();
+  const stepShown = new Map<string, (typeof PLAN_CREATION_STEPS)[number]>();
+  const weekAcceptedIn = new Set<string>();
+  const createdFrom = new Set<unknown>();
   let openedCreationRead = false;
   let listedCreation = false;
 
@@ -66,6 +69,7 @@ export function tapUsageEvents(
   const reached = (planCreation: unknown): void => {
     const current = stepOf(planCreation);
     if (current === undefined) return;
+    stepShown.set(current.creationId, current.step);
     const key = `${current.creationId}:${current.step}`;
     if (reachedSteps.has(key)) return;
     reachedSteps.add(key);
@@ -75,11 +79,15 @@ export function tapUsageEvents(
   const alreadyReached = (planCreation: unknown): void => {
     const current = stepOf(planCreation);
     if (current === undefined) return;
+    stepShown.set(current.creationId, current.step);
     for (const step of PLAN_CREATION_STEPS.slice(0, PLAN_CREATION_STEPS.indexOf(current.step) + 1))
       reachedSteps.add(`${current.creationId}:${step}`);
   };
 
   const weekAccepted = (request: Fields | undefined): void => {
+    const creationId = request?.creationId;
+    if (typeof creationId !== "string" || stepShown.get(creationId) !== "week") return;
+    if (weekAcceptedIn.has(creationId)) return;
     const source = fields(fields(request?.value)?.source)?.kind;
     if (
       source !== "history" &&
@@ -88,6 +96,7 @@ export function tapUsageEvents(
       source !== "athlete"
     )
       return;
+    weekAcceptedIn.add(creationId);
     recorder.record({ name: "plan_creation_week_accepted", properties: { source } });
   };
 
@@ -144,12 +153,15 @@ export function tapUsageEvents(
         reached(result?.planCreation);
         return;
       case "plan_creation.set":
-        reached(result?.planCreation);
         if (result?.status === "set" && request?.key === "week") weekAccepted(request);
+        reached(result?.planCreation);
         return;
       case "plan_creation.activate":
-        if (result?.status === "activated") recorder.record({ name: "plan_created" });
-        else reached(result?.planCreation);
+        if (result?.status !== "activated") reached(result?.planCreation);
+        else if (!createdFrom.has(result.creationId)) {
+          createdFrom.add(result.creationId);
+          recorder.record({ name: "plan_created" });
+        }
         return;
       case "plan.list":
         if (Array.isArray(result?.changes)) remember(result.changes);
