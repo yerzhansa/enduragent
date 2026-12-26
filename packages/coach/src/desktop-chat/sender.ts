@@ -91,6 +91,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
     if (event.type === "tool-start") show({ ...reply, activity: activityOf(event.toolName) });
     if (event.type === "tool-end") show({ ...reply, activity: "thinking" });
     if (event.type === "text_delta") show({ ...reply, text: reply.text + event.delta });
+    if (event.type === "text-reset") show({ ...reply, text: "" });
   };
 
   const answerQuestion = async (turnId: string, items: readonly ChatQueueItem[]) => {

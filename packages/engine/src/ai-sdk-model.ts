@@ -9,6 +9,7 @@ import type { LanguageModel } from "ai";
 import type { ResolvedModelProfile } from "@enduragent/coach-contract";
 import { FREE_COACH_MAX_OUTPUT_TOKENS } from "./caller-options.js";
 import type { EngineConfig } from "./host-ports.js";
+import { livenessFetch } from "./stream-liveness.js";
 
 const PROVIDER_BASE_URLS: Record<string, string> = {
   deepseek: "https://api.deepseek.com/v1",
@@ -51,27 +52,36 @@ export function buildAiSdkModel(
 ): LanguageModel {
   switch (profile.provider) {
     case "anthropic": {
-      const anthropic = createAnthropic({ apiKey: config.llm.apiKey });
+      const anthropic = createAnthropic({ fetch: livenessFetch, apiKey: config.llm.apiKey });
       return anthropic(profile.model);
     }
     case "openai": {
-      const openai = createOpenAI({ apiKey: config.llm.apiKey });
+      const openai = createOpenAI({ fetch: livenessFetch, apiKey: config.llm.apiKey });
       return openai(profile.model);
     }
     case "google": {
-      const google = createGoogleGenerativeAI({ apiKey: config.llm.apiKey });
+      const google = createGoogleGenerativeAI({ fetch: livenessFetch, apiKey: config.llm.apiKey });
       return google(profile.model);
     }
     case "deepseek": {
-      const deepseek = createDeepSeek({ apiKey: config.llm.apiKey, baseURL: config.llm.baseUrl });
+      const deepseek = createDeepSeek({
+        fetch: livenessFetch,
+        apiKey: config.llm.apiKey,
+        baseURL: config.llm.baseUrl,
+      });
       return deepseek(profile.model);
     }
     case "qwen": {
-      const alibaba = createAlibaba({ apiKey: config.llm.apiKey, baseURL: config.llm.baseUrl });
+      const alibaba = createAlibaba({
+        fetch: livenessFetch,
+        apiKey: config.llm.apiKey,
+        baseURL: config.llm.baseUrl,
+      });
       return alibaba(profile.model);
     }
     case "minimax": {
       const minimax = createOpenAICompatible({
+        fetch: livenessFetch,
         name: "minimax",
         apiKey: config.llm.apiKey,
         baseURL: config.llm.baseUrl ?? PROVIDER_BASE_URLS.minimax,
@@ -80,6 +90,7 @@ export function buildAiSdkModel(
     }
     case "kimi": {
       const moonshot = createOpenAICompatible({
+        fetch: livenessFetch,
         name: "moonshot",
         apiKey: config.llm.apiKey,
         baseURL: config.llm.baseUrl ?? PROVIDER_BASE_URLS.kimi,
@@ -88,6 +99,7 @@ export function buildAiSdkModel(
     }
     case "zai": {
       const zai = createOpenAICompatible({
+        fetch: livenessFetch,
         name: "zai",
         apiKey: config.llm.apiKey,
         baseURL: config.llm.baseUrl ?? PROVIDER_BASE_URLS.zai,
@@ -96,6 +108,7 @@ export function buildAiSdkModel(
     }
     case "openrouter": {
       const openrouter = createOpenRouter({
+        fetch: livenessFetch,
         apiKey: config.llm.apiKey,
         baseURL: config.llm.baseUrl,
       });
@@ -107,6 +120,7 @@ export function buildAiSdkModel(
     }
     case "enduragent-free": {
       const openrouter = createOpenRouter({
+        fetch: livenessFetch,
         apiKey: config.llm.apiKey,
         baseURL: config.llm.baseUrl,
       });
