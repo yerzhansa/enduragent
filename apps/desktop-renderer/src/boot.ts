@@ -162,6 +162,7 @@ export function bootRenderer(): Disposer {
     },
     refreshPlan: () => planController.refresh(true),
     refreshSpend: () => spendController.refresh(),
+    usageEvents: usageEvents.controller,
   });
   let erasesEverything = false;
   const conversationHistory = createConversationHistoryController({

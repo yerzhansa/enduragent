@@ -2996,11 +2996,10 @@
       "feedback": {
         "activated": "Trainingsschema lokaal geactiveerd.",
         "activationFailed": "De activering kon niet lokaal worden opgeslagen. Je vorige trainingsschema is ongewijzigd.",
-        "activationUncertain": "Het resultaat van de activering kon niet worden bevestigd. Na het vernieuwen toont de Kalender de huidige status.",
+        "activationUncertain": "De activering kon niet worden bevestigd. Druk op Trainingsschema activeren om het opnieuw te controleren.",
         "eventBeforeStart": "Kies een evenementdatum op of na de start van het trainingsschema.",
-        "planChanged": "Het trainingsschema is gewijzigd. Bekijk het in de Kalender en bevestig opnieuw.",
-        "planReadFailed": "Het huidige trainingsschema kon niet worden gelezen. Open de Kalender om het te vernieuwen voordat je activeert.",
-        "readLibrary": "Bekijk je trainingsschema in de Kalender en bevestig opnieuw.",
+        "planChanged": "Je huidige trainingsschema is gewijzigd. Druk opnieuw op Trainingsschema activeren.",
+        "planReadFailed": "Je huidige trainingsschema kon niet worden gecontroleerd. Druk opnieuw op Trainingsschema activeren.",
         "workoutsUnavailable": "Binnen je grenzen past geen training in dit trainingsschema; pas de grenzen aan om verder te gaan."
       },
       "focus": {

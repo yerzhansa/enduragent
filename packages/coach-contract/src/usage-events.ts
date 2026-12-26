@@ -88,6 +88,19 @@ export const UsageEventPropertySchemas = {
   plan_creation_week_accepted: z.strictObject({
     source: z.enum(["history", "preference", "preset", "athlete"]),
   }),
+  plan_creation_discarded: z.strictObject({
+    step: z.enum(["goal", "week", "limits", "draft"]),
+  }),
+  plan_activate_pressed: NoProperties,
+  plan_activate_finished: z
+    .strictObject({
+      outcome: z.enum(["activated", "refused", "unconfirmed"]),
+      reason: z.enum(["plan-unread", "draft-changed", "plan-changed", "not-saved"]).optional(),
+    })
+    .refine((value) => (value.reason !== undefined) === (value.outcome === "refused"), {
+      path: ["reason"],
+      message: "reason belongs to a refused activation, and only to one",
+    }),
   change_set_decided: z.strictObject({
     decision: z.enum(["approved", "rejected"]),
     workout_count: boundedCount(1000),
@@ -126,6 +139,9 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   page_opened: ["desktop"],
   plan_creation_step_reached: ["desktop"],
   plan_creation_week_accepted: ["desktop"],
+  plan_creation_discarded: ["desktop"],
+  plan_activate_pressed: ["desktop"],
+  plan_activate_finished: ["desktop"],
   workout_review_shown: ["desktop"],
   workout_review_sent: ["desktop"],
   workout_review_canceled: ["desktop"],
@@ -171,6 +187,9 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "plan_created",
       "plan_creation_step_reached",
       "plan_creation_week_accepted",
+      "plan_creation_discarded",
+      "plan_activate_pressed",
+      "plan_activate_finished",
       "change_set_decided",
       "workout_review_shown",
       "workout_review_sent",

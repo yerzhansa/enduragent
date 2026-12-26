@@ -2996,11 +2996,10 @@
       "feedback": {
         "activated": "Planen er aktivert lokalt.",
         "activationFailed": "Aktiveringen kunne ikke lagres lokalt. Den forrige planen din er uendret.",
-        "activationUncertain": "Resultatet av aktiveringen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
+        "activationUncertain": "Aktiveringen kunne ikke bekreftes. Trykk på Aktiver planen for å sjekke på nytt.",
         "eventBeforeStart": "Velg en dato for arrangementet på eller etter planens start.",
-        "planChanged": "Planen er endret. Sjekk den i Kalender og bekreft igjen.",
-        "planReadFailed": "Den nåværende planen kunne ikke leses. Åpne Kalender for å oppdatere den før du aktiverer.",
-        "readLibrary": "Sjekk planen din i Kalender og bekreft igjen.",
+        "planChanged": "Den nåværende planen din er endret. Trykk på Aktiver planen igjen.",
+        "planReadFailed": "Den nåværende planen din kunne ikke sjekkes. Trykk på Aktiver planen igjen.",
         "workoutsUnavailable": "Ingen økter passer inn i denne planen innenfor grensene dine, så endre grensene for å fortsette."
       },
       "focus": {

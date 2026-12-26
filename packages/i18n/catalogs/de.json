@@ -2996,11 +2996,10 @@
       "feedback": {
         "activated": "Plan lokal aktiviert.",
         "activationFailed": "Die Aktivierung konnte nicht lokal gespeichert werden. Dein bisheriger Plan bleibt unverändert.",
-        "activationUncertain": "Das Ergebnis der Aktivierung konnte nicht bestätigt werden. Der Kalender zeigt nach dem Aktualisieren den aktuellen Stand.",
+        "activationUncertain": "Die Aktivierung konnte nicht bestätigt werden. Drücke auf „Plan aktivieren“, um es erneut zu prüfen.",
         "eventBeforeStart": "Wähle ein Veranstaltungsdatum am oder nach dem Planstart.",
-        "planChanged": "Der Plan hat sich geändert. Prüfe ihn im Kalender und bestätige erneut.",
-        "planReadFailed": "Der aktuelle Plan konnte nicht gelesen werden. Öffne den Kalender, um ihn vor dem Aktivieren zu aktualisieren.",
-        "readLibrary": "Prüfe deinen Plan im Kalender und bestätige erneut.",
+        "planChanged": "Dein aktueller Plan hat sich geändert. Drücke erneut auf „Plan aktivieren“.",
+        "planReadFailed": "Dein aktueller Plan konnte nicht geprüft werden. Drücke erneut auf „Plan aktivieren“.",
         "workoutsUnavailable": "Mit deinen Grenzen passt kein Training in diesen Plan. Passe die Grenzen an, um weiterzumachen."
       },
       "focus": {

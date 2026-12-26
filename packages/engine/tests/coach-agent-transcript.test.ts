@@ -233,7 +233,7 @@ describe("CoachAgent transcript recording", () => {
   });
 
   it("opens Plan creation for a Plan asked in plain words, and tells the desktop window once before final text", async () => {
-    const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const }));
+    const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const, draftReady: false }));
     const answers: unknown[] = [];
     const setup = harness({
       planCreation: { open, change: vi.fn() },
@@ -259,7 +259,7 @@ describe("CoachAgent transcript recording", () => {
     );
 
     expect(open).toHaveBeenCalledTimes(1);
-    expect(answers).toEqual([{ status: "opened", outcome: "created" }]);
+    expect(answers).toEqual([{ status: "opened", outcome: "created", draftReady: false }]);
     expect(events.slice(-2)).toEqual([
       { type: "plan-creation-opened", turnId: "turn-transcript-1" },
       {
@@ -318,7 +318,7 @@ describe("CoachAgent transcript recording", () => {
   );
 
   it("keeps Plan creation on the desktop Coach page: a Telegram Plan request opens nothing", async () => {
-    const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const }));
+    const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const, draftReady: false }));
     const answers: unknown[] = [];
     const setup = harness({
       planCreation: { open, change: vi.fn() },
@@ -365,7 +365,7 @@ describe("CoachAgent transcript recording", () => {
     });
 
   it("changes one Plan creation input from desktop words and tells the window once before final text", async () => {
-    const change = vi.fn(async () => ({ status: "changed" as const }));
+    const change = vi.fn(async () => ({ status: "changed" as const, draftReady: false }));
     const answers: unknown[] = [];
     const setup = changeHarness(change, answers);
     const events: TurnEvent[] = [];
@@ -375,7 +375,7 @@ describe("CoachAgent transcript recording", () => {
     );
 
     expect(change).toHaveBeenCalledWith({ kind: "week", weeklyHoursLimit: 6 });
-    expect(answers).toEqual([{ status: "changed" }]);
+    expect(answers).toEqual([{ status: "changed", draftReady: false }]);
     expect(events.slice(-2)).toEqual([
       { type: "plan-creation-opened", turnId: "turn-transcript-1" },
       {
@@ -407,7 +407,7 @@ describe("CoachAgent transcript recording", () => {
   );
 
   it("changes nothing from Telegram", async () => {
-    const change = vi.fn(async () => ({ status: "changed" as const }));
+    const change = vi.fn(async () => ({ status: "changed" as const, draftReady: false }));
     const answers: unknown[] = [];
     const setup = changeHarness(change, answers);
     const events: TurnEvent[] = [];

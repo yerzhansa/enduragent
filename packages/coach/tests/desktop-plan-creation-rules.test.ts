@@ -119,16 +119,38 @@ describe("desktop Chat's one way into Plan creation", () => {
   it("opens Plan creation through the same start as /plan, with a fresh command each time", async () => {
     const start = vi
       .fn()
-      .mockResolvedValueOnce({ status: "started", outcome: "created", planCreation: {} })
+      .mockResolvedValueOnce({ status: "started", outcome: "created", planCreation: { step: "goal" } })
       .mockResolvedValueOnce({ status: "rejected", reason: "command-conflict" });
     const ids = ["command-1", "command-2"];
     const port = planCreationPort(
       { "plan_creation.start": start, "plan_creation.set": vi.fn(), readCard: vi.fn() },
       () => ids.shift() ?? "none",
     );
-    await expect(port.open()).resolves.toEqual({ status: "opened", outcome: "created" });
+    await expect(port.open()).resolves.toEqual({
+      status: "opened",
+      outcome: "created",
+      draftReady: false,
+    });
     await expect(port.open()).resolves.toEqual({ status: "unavailable" });
     expect(start.mock.calls).toEqual([[{ commandId: "command-1" }], [{ commandId: "command-2" }]]);
+  });
+
+  it("tells the coach when the Draft is ready, so its reply points to Activate Plan", async () => {
+    const { host, nextId, port } = await creationPort();
+    await expect(port.open()).resolves.toEqual({
+      status: "opened",
+      outcome: "created",
+      draftReady: false,
+    });
+    await fillPlanCreation(host, FITNESS_INPUTS, nextId);
+    await expect(port.open(), "asking for the plan again at the Draft").resolves.toEqual({
+      status: "opened",
+      outcome: "resumed",
+      draftReady: true,
+    });
+    expect(desktopSport.skills["plan-creation"]).toContain(
+      "tell them in one short sentence to press Activate Plan under the Draft",
+    );
   });
 
   it("changes nothing and says so when no Plan creation is open", async () => {
@@ -144,6 +166,7 @@ describe("desktop Chat's one way into Plan creation", () => {
     const filled = await fillPlanCreation(host, FITNESS_INPUTS, nextId);
     await expect(port.change({ kind: "week", weeklyHoursLimit: 6 })).resolves.toEqual({
       status: "changed",
+      draftReady: true,
     });
     await expect(host.readCard()).resolves.toMatchObject({
       version: filled.version + 1,
@@ -161,6 +184,7 @@ describe("desktop Chat's one way into Plan creation", () => {
     );
     await expect(port.change({ kind: "add-limit", rule: THURSDAY_OFF })).resolves.toEqual({
       status: "changed",
+      draftReady: true,
     });
     expect((await host.readCard())?.limits).toEqual({ rules: [SHORT_SATURDAY, THURSDAY_OFF] });
   });
@@ -174,6 +198,7 @@ describe("desktop Chat's one way into Plan creation", () => {
     );
     await expect(port.change({ kind: "remove-limit", rule: SHORT_SATURDAY })).resolves.toEqual({
       status: "changed",
+      draftReady: true,
     });
     expect((await host.readCard())?.limits).toEqual({ rules: [THURSDAY_OFF] });
   });
@@ -187,6 +212,7 @@ describe("desktop Chat's one way into Plan creation", () => {
     );
     await expect(port.change({ kind: "overrides", start: null })).resolves.toEqual({
       status: "changed",
+      draftReady: true,
     });
     const card = await host.readCard();
     expect(card?.overrides).toEqual({ maxHardSessionsPerWeek: 1 });
