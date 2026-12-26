@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { createServer, type Server } from "node:http";
+import { createServer, type RequestListener, type Server } from "node:http";
 
 import { extractAccountId } from "@enduragent/engine";
+import { listenOnIpv6Loopback } from "../../auth/loopback-sign-in.js";
 import { TokenRefreshError, type RefreshFailureReason } from "../../auth/refresh-failure.js";
 
 const CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
@@ -211,7 +212,7 @@ function startLocalOAuthServer(state: string): Promise<OAuthServerHandle> {
   });
 
   let closeServer: () => Promise<void>;
-  const server: Server = createServer((req, res) => {
+  const handler: RequestListener = (req, res) => {
     const respond = (status: number, html: string) => {
       res.statusCode = status;
       res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -245,17 +246,25 @@ function startLocalOAuthServer(state: string): Promise<OAuthServerHandle> {
     } catch {
       respond(500, errorHtml("Internal error while processing OAuth callback."));
     }
-  });
-  closeServer = boundedServerClose(server);
+  };
+  const server: Server = createServer(handler);
+  const closeIpv4 = boundedServerClose(server);
+  let closeIpv6: () => Promise<void> = () => Promise.resolve();
+  closeServer = async () => {
+    await Promise.all([closeIpv4(), closeIpv6()]);
+  };
 
   return new Promise<OAuthServerHandle>((resolve) => {
     server
       .listen(CALLBACK_PORT, CALLBACK_HOST, () => {
-        resolve({
-          callbackAvailable: true,
-          close: closeServer,
-          cancelWait: () => settleWait?.(null),
-          waitForCode: () => waitForCodePromise,
+        void listenOnIpv6Loopback(CALLBACK_PORT, handler).then((ipv6) => {
+          if (ipv6 !== null) closeIpv6 = boundedServerClose(ipv6);
+          resolve({
+            callbackAvailable: true,
+            close: closeServer,
+            cancelWait: () => settleWait?.(null),
+            waitForCode: () => waitForCodePromise,
+          });
         });
       })
       .on("error", (err: NodeJS.ErrnoException) => {
