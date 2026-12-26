@@ -32,6 +32,7 @@ const ALLOWED_PROPERTY_KEYS = [
   "placement",
   "provider",
   "reason",
+  "service",
   "source",
   "step",
   "workout_count",
@@ -142,6 +143,8 @@ function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<strin
       return { outcome: "refused", reason: "plan-unread" };
     case "buy_credits_clicked":
       return { placement: "settings" };
+    case "sign_in_started":
+      return { service: "google" };
     default:
       return {};
   }

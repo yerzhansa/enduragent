@@ -10,6 +10,7 @@ import {
   USAGE_EVENT_NAMES,
   USAGE_EVENT_PAGES,
   USAGE_EVENT_SURFACES,
+  USAGE_EVENT_SIGN_IN_SERVICES,
   USAGE_EVENT_SURFACE_ONLY,
   USAGE_EVENT_SURFACES_WITH_OS,
   USAGE_EVENTS_ENDPOINT,
@@ -21,7 +22,7 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "629a4914f1c3892d8bf9e57016c8fc62ea99267c0734739c16537b44f26a8560";
+const LOCKED_WORKER_SHA256 = "b0f088a63933fabd2945b1295a1e45005ffc156eeb8b76bacc32e3ab9175f924";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -180,6 +181,11 @@ function sampleEvents(): UsageEvent[] {
     ...BuyCreditsPlacementSchema.options.map((placement): UsageEvent => ({
       name: "buy_credits_clicked",
       properties: { placement },
+    })),
+    { name: "setup_shown" },
+    ...USAGE_EVENT_SIGN_IN_SERVICES.map((service): UsageEvent => ({
+      name: "sign_in_started",
+      properties: { service },
     })),
   ];
 }

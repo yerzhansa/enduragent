@@ -257,7 +257,9 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
     finish("refused", reason);
   };
 
-  const answerOf = async (params: PlanCreationActivateRpcParams): Promise<ActivateAnswer | null> => {
+  const answerOf = async (
+    params: PlanCreationActivateRpcParams,
+  ): Promise<ActivateAnswer | null> => {
     for (let tries = 1; ; tries += 1) {
       const result = await ask<ActivateAnswer>(KEY, (client) => activateCall(client, params));
       const known = result !== null && (result.status !== "refused" || result.code !== null);

@@ -421,7 +421,7 @@
         "planSteps": "Welke stap je bereikte bij het maken van een nieuw trainingsschema: doel, week, limieten of concept",
         "planWeek": "Dat je je gebruikelijke week hebt geaccepteerd, en waar die vandaan kwam: geschiedenis, voorkeur, voorinstelling of zelf ingesteld",
         "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
-        "steps": "Wanneer je een AI-aanbieder of intervals.icu koppelt, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
+        "steps": "Wanneer de installatiekaart wordt getoond, wanneer je een aanmelding start of een AI-aanbieder of intervals.icu koppelt, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
         "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, wanneer een chat met de bot begint, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
         "title": "Wat we versturen",
         "lifeHappened": "Wanneer je 'Iets tussengekomen' gebruikt voor de training van vandaag (maar 45 min, kan niet fietsen, of moe of ziek), het ongedaan maakt, of 'Rustig aan' start of eerder beëindigt; nooit de training of de duur ervan"

@@ -233,7 +233,11 @@ describe("CoachAgent transcript recording", () => {
   });
 
   it("opens Plan creation for a Plan asked in plain words, and tells the desktop window once before final text", async () => {
-    const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const, draftReady: false }));
+    const open = vi.fn(async () => ({
+      status: "opened" as const,
+      outcome: "created" as const,
+      draftReady: false,
+    }));
     const answers: unknown[] = [];
     const setup = harness({
       planCreation: { open, change: vi.fn() },
@@ -318,7 +322,11 @@ describe("CoachAgent transcript recording", () => {
   );
 
   it("keeps Plan creation on the desktop Coach page: a Telegram Plan request opens nothing", async () => {
-    const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const, draftReady: false }));
+    const open = vi.fn(async () => ({
+      status: "opened" as const,
+      outcome: "created" as const,
+      draftReady: false,
+    }));
     const answers: unknown[] = [];
     const setup = harness({
       planCreation: { open, change: vi.fn() },

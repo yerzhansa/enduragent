@@ -427,7 +427,7 @@
         "planSteps": "Do którego etapu tworzenia nowego planu dochodzisz: cel, tydzień, limity lub wersja robocza",
         "planWeek": "Kiedy akceptujesz swój typowy tydzień i skąd on pochodzi: historia, preferencja, gotowy wzorzec lub sportowiec",
         "replies": "Dla każdej odpowiedzi trenera: dostawca i model, jej długość w tokenach, ile trwała i czy się zakończyła",
-        "steps": "Kiedy łączysz dostawcę AI lub intervals.icu, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
+        "steps": "Kiedy wyświetla się karta konfiguracji, kiedy zaczynasz logowanie lub łączysz dostawcę AI lub intervals.icu, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
         "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, gdy zaczyna się czat z botem, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
         "title": "Co wysyłamy",
         "lifeHappened": "Kiedy używasz „Coś wypadło” przy dzisiejszym treningu (tylko 45 min, nie mogę jechać albo zmęczenie lub choroba), cofasz to albo włączasz lub wcześniej kończysz „Na spokojnie”; nigdy sam trening ani jego czas trwania"

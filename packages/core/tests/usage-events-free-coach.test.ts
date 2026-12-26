@@ -59,6 +59,8 @@ const RENDERER_EVENTS_BEFORE_FREE_COACH = [
   "telegram_disconnected",
   "free_model_offered",
   "free_model_used",
+  "setup_shown",
+  "sign_in_started",
 ];
 
 function body(

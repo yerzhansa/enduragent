@@ -421,7 +421,7 @@
         "planSteps": "Welchen Schritt beim Erstellen eines neuen Plans du erreicht hast: Ziel, Woche, Limits oder Entwurf",
         "planWeek": "Dass du deine übliche Woche übernommen hast und woher sie stammt: Verlauf, gespeicherte Einstellung, Vorlage oder von dir festgelegt",
         "replies": "Für jede Antwort des Coaches: Anbieter und Modell, ihre Länge in Token, wie lange sie gedauert hat und ob sie fertig wurde",
-        "steps": "Wann du einen KI-Anbieter oder intervals.icu verbindest, einen Plan erstellst, Trainingsänderungen zustimmst oder sie ablehnst oder die Aktivitätsprüfung öffnest",
+        "steps": "Wann die Einrichtungskarte angezeigt wird, wann du eine Anmeldung startest oder einen KI-Anbieter oder intervals.icu verbindest, einen Plan erstellst, Trainingsänderungen zustimmst oder sie ablehnst oder die Aktivitätsprüfung öffnest",
         "telegram": "Wenn du einen Telegram-Bot verbindest, koppelst oder entfernst, wenn ein Chat mit ihm beginnt, und welche Bot-Befehle du nutzt, nie was du danach schreibst",
         "title": "Was wir senden",
         "lifeHappened": "Wann du „Etwas dazwischengekommen“ beim heutigen Training nutzt (nur 45 min, kann nicht fahren oder müde oder krank), es rückgängig machst oder „Locker bleiben“ startest oder vorzeitig beendest; nie das Training oder seine Dauer"

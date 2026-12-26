@@ -119,7 +119,11 @@ describe("desktop Chat's one way into Plan creation", () => {
   it("opens Plan creation through the same start as /plan, with a fresh command each time", async () => {
     const start = vi
       .fn()
-      .mockResolvedValueOnce({ status: "started", outcome: "created", planCreation: { step: "goal" } })
+      .mockResolvedValueOnce({
+        status: "started",
+        outcome: "created",
+        planCreation: { step: "goal" },
+      })
       .mockResolvedValueOnce({ status: "rejected", reason: "command-conflict" });
     const ids = ["command-1", "command-2"];
     const port = planCreationPort(

@@ -23,7 +23,8 @@ const ACTIVATED = {
   closedPlanId: null,
   activatedAt: "1998-12-07",
 };
-const OLD_REFUSAL = "The current Plan could not be read. Open the Calendar to refresh it before activating.";
+const OLD_REFUSAL =
+  "The current Plan could not be read. Open the Calendar to refresh it before activating.";
 
 function plan(creation: Card | null): ChatPlan {
   return {
