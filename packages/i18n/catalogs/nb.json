@@ -1103,6 +1103,9 @@
       "trigger": {
         "set": "Endre det som driver treneren din",
         "unset": "Velg det som driver treneren din"
+      },
+      "check": {
+        "checking": "Sjekker at {{provider}} svarer…"
       }
     },
     "chatgpt": {
@@ -1176,7 +1179,10 @@
         "aiCreditsRanOut": "Trener-KI: {{provider}}, kredittene er brukt opp",
         "aiFreeBlocked": "Trener-KI: gratis modell fra {{provider}} blokkert",
         "aiKeyFailed": "Trener-KI: {{provider}}-nøkkelen fungerer ikke",
-        "aiNoCredits": "Trener-KI: {{provider}}, ingen kreditter ennå"
+        "aiNoCredits": "Trener-KI: {{provider}}, ingen kreditter ennå",
+        "aiChecking": "Sjekker trener-KI: {{provider}}…",
+        "aiNotAnswering": "Trener-KI: {{provider}} svarte ikke på en testmelding",
+        "aiUnreachable": "Trener-KI: fikk ikke kontakt med {{provider}}"
       },
       "rides": {
         "dismiss": "Lukk"
@@ -2227,7 +2233,8 @@
       "keyRateLimited": "Denne nøkkelen blir begrenset akkurat nå.",
       "freeCoachCredits": "De gratis kredittene dine er brukt opp. Åpne {{product}} på datamaskinen din for å velge en annen KI.",
       "freeCoachNotEnough": "Det er ikke nok gratis kreditter igjen til et svar. Åpne {{product}} på datamaskinen din for å velge en annen KI.",
-      "freeCoachOtherDevice": "Free Coach er pålogget på en annen enhet. Åpne {{product}} på datamaskinen din for å logge på igjen."
+      "freeCoachOtherDevice": "Free Coach er pålogget på en annen enhet. Åpne {{product}} på datamaskinen din for å logge på igjen.",
+      "providerRefused": "{{provider}} avviste forespørselen. Velg en annen modell eller KI i Innstillinger, og send meldingen på nytt."
     },
     "fallback": {
       "stepLimit": "Jeg nådde grensen for antall steg mens jeg samlet data — be meg fortsette, så tar jeg opp tråden der jeg slapp.",
@@ -2786,7 +2793,12 @@
       "retry": "Prøv igjen",
       "signInAgain": "Logg på igjen",
       "signInEnded": "Påloggingen din hos {{provider}} er ikke lenger gyldig.",
-      "stopped": "Svaret ble stoppet, og delen som allerede er skrevet, beholdes."
+      "stopped": "Svaret ble stoppet, og delen som allerede er skrevet, beholdes.",
+      "refused": "{{provider}} avviste denne forespørselen.",
+      "check": {
+        "notAnswering": "{{provider}} svarte ikke på en testmelding, så svar kan mislykkes.",
+        "unreachable": "{{product}} fikk ikke kontakt med {{provider}}, så svar kan mislykkes."
+      }
     },
     "openCalendar": "Åpne Kalender",
     "planChange": {

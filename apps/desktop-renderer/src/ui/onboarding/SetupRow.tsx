@@ -91,7 +91,7 @@ export function SetupRow(props: {
       <span
         className={
           props.status === "attention"
-            ? "mt-px block text-xs text-warn"
+            ? "mt-px block text-xs text-warn-ink"
             : "mt-px block text-xs text-ink-2"
         }
         data-setup-row-subtitle=""

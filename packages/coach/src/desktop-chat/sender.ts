@@ -86,7 +86,10 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
   const onEvent = (event: TurnEvent) => {
     if (reply?.turnId !== event.turnId) return;
     const { turnId } = reply;
-    if (event.type === "error") ended = { turnId, reason: event.kind };
+    if (event.type === "error") {
+      ended = { turnId, reason: event.kind };
+      ports().aiCheck?.failed(event.kind);
+    }
     if (event.type === "interrupted") ended = { turnId, reason: "stopped" };
     if (event.type === "tool-start") show({ ...reply, activity: activityOf(event.toolName) });
     if (event.type === "tool-end") show({ ...reply, activity: "thinking" });
@@ -121,6 +124,7 @@ export function createChatSender(ports: () => DesktopChatPorts, workouts: Workou
         return recorded(engine).resumeChatQueue?.(CHAT, onEvent);
       });
       if (result?.refusal !== undefined) save((record) => waitAgain(record));
+      else if (ended === null) ports().aiCheck?.replied();
     } catch (error) {
       if (ended === null) {
         ended = { turnId, reason: "unknown" };
