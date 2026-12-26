@@ -1,7 +1,12 @@
-import { FREE_COACH_PROVIDER, type LlmProvider } from "@enduragent/coach-contract";
+import {
+  FREE_COACH_PROVIDER,
+  USAGE_EVENT_SIGN_IN_SERVICES,
+  type LlmProvider,
+  type UsageEventSignInService,
+} from "@enduragent/coach-contract";
 import type { ViewId } from "../app/views";
 import { languageDone } from "../language";
-import { coachSetup } from "../state/onboarding-slice";
+import { coachSetup, coachSignIn } from "../state/onboarding-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createUsageEventsController, type UsageEventsController } from "./controller";
 import type { UsageEventRecorder, UsageEventsBridge } from "./types";
@@ -20,6 +25,15 @@ function openedReview(state: EnduragentState): string | null {
   return state.activeView === "activity-review" && review.kind === "ready"
     ? review.activityId
     : null;
+}
+
+function signInsRunning(state: EnduragentState): ReadonlySet<UsageEventSignInService> {
+  const running = new Set<UsageEventSignInService>();
+  if (coachSignIn(state.onboarding)?.provider === "openrouter") running.add("openrouter");
+  if (state.onboarding.wizard.chatGptLoginPhase !== "idle") running.add("chatgpt");
+  if (state.onboarding.intervalsSignIn.phase !== "idle") running.add("intervals");
+  if (state.freeCoachFlows.running === "sign-in") running.add("google");
+  return running;
 }
 
 function connections(state: EnduragentState): ConnectionSnapshot | undefined {
@@ -47,6 +61,8 @@ export function followUsageEvents(
   let known: ConnectionSnapshot | undefined;
   let freeOffered = false;
   let freeInUse: boolean | null = null;
+  let setupShown = false;
+  let signIns: ReadonlySet<UsageEventSignInService> = new Set();
 
   const observe = (state: EnduragentState): void => {
     const nextPage = shownPage(state);
@@ -61,7 +77,20 @@ export function followUsageEvents(
     }
     if (nextReview !== null || state.activeView !== "activity-review") review = nextReview;
 
-    const offered = coachSetup(state).freeOffer !== null;
+    const setup = coachSetup(state);
+    if (!setupShown && nextPage === "chat" && setup.setupCard?.status === "loaded") {
+      setupShown = true;
+      recorder.record({ name: "setup_shown" });
+    }
+    const runningSignIns = signInsRunning(state);
+    for (const service of USAGE_EVENT_SIGN_IN_SERVICES) {
+      if (runningSignIns.has(service) && !signIns.has(service)) {
+        recorder.record({ name: "sign_in_started", properties: { service } });
+      }
+    }
+    signIns = runningSignIns;
+
+    const offered = setup.freeOffer !== null;
     if (offered && !freeOffered) recorder.record({ name: "free_model_offered" });
     freeOffered = offered;
     const inUse = state.onboarding.openRouter.freeRoute?.inUse ?? null;

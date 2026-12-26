@@ -51,6 +51,7 @@ const TELEGRAM_BOT_SURFACES = new Set(["telegram-desktop", "telegram-self-hosted
 const DESKTOP_ONLY = new Set(["desktop"]);
 // Buy Credits button places from the desktop's ADR-0098.
 const BUY_CREDITS_PLACEMENTS = new Set(["settings", "low_credits_notice", "exhausted_card"]);
+const SIGN_IN_SERVICES = new Set(["google", "openrouter", "chatgpt", "intervals"]);
 
 const BASE_KEYS = new Set(["event", "install_id", "surface", "app_version", "os", "properties"]);
 
@@ -117,6 +118,9 @@ const EVENTS = new Map([
   ["free_grants_paused_shown", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["enduragent_account_erased", { surfaces: DESKTOP_ONLY, properties: {} }],
   ["buy_credits_clicked", { surfaces: DESKTOP_ONLY, properties: { placement: oneOf(BUY_CREDITS_PLACEMENTS) } }],
+  // First-run funnel events: the Setup card was shown, and a browser sign-in was started.
+  ["setup_shown", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["sign_in_started", { surfaces: DESKTOP_ONLY, properties: { service: oneOf(SIGN_IN_SERVICES) } }],
 ]);
 
 function textResponse(body, status, headers = {}) {

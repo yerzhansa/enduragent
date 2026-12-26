@@ -421,7 +421,7 @@
         "planSteps": "L’étape de création d’un nouveau plan que tu as atteinte : objectif, semaine, limites ou brouillon",
         "planWeek": "Quand tu acceptes ta semaine habituelle, et d’où elle vient : historique, préférence, préréglage ou athlète",
         "replies": "Pour chaque réponse du coach : le fournisseur et le modèle, sa longueur en jetons, le temps qu’elle a pris et si elle s’est terminée",
-        "steps": "Quand tu connectes un fournisseur d’IA ou intervals.icu, crées un plan, approuves ou refuses des modifications d’entraînements, ou ouvres la Revue des activités",
+        "steps": "Quand la carte de configuration s’affiche, quand tu lances une connexion ou connectes un fournisseur d’IA ou intervals.icu, crées un plan, approuves ou refuses des modifications d’entraînements, ou ouvres la Revue des activités",
         "telegram": "Quand tu connectes, associes ou retires un bot Telegram, quand une discussion avec lui commence, et quelles commandes du bot tu utilises, jamais ce que tu tapes après",
         "title": "Ce que nous envoyons",
         "lifeHappened": "Quand tu utilises « Un imprévu » sur l’entraînement du jour (seulement 45 min, impossible de rouler, ou fatigue ou maladie), l’annules, ou lances ou arrêtes plus tôt « Rouler tranquille » ; jamais l’entraînement ni sa durée"
