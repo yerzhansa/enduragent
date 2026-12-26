@@ -20,6 +20,7 @@ import {
   windowsMcpConfigError,
 } from "../../src/agent/claude-cli/errors.js";
 import { isProviderAuthFailure } from "../../src/provider-auth-failure.js";
+import { classifyFailure } from "../../../core/src/agent/token-utils.js";
 
 describe("user-facing configuration messages", () => {
   it("names the binary, the install page and the config key when the CLI is missing", () => {
@@ -204,6 +205,76 @@ describe("normalizeClaudeCliError", () => {
       message: "Reached usage limit",
     });
     expect(normalized.name).toBe("RateLimitError");
+  });
+
+  function apiResult(status: number, text: string): Error {
+    return Object.assign(new Error(`${text} | error_during_execution`), { httpStatus: status });
+  }
+
+  it("maps the CLI's rejected-model result to the model class, not a server error", () => {
+    const out = normalizeClaudeCliError(
+      apiResult(
+        404,
+        "There's an issue with the selected model (claude-0-test). It may not exist or you may not have access to it.",
+      ),
+    );
+    expect(out.name).not.toBe("ServerError");
+    expect(classifyFailure(out, "claude-cli")).toBe("model_unavailable");
+  });
+
+  it("maps a low credit balance to the payment class", () => {
+    const out = normalizeClaudeCliError(apiResult(400, "Credit balance is too low"));
+    expect(classifyFailure(out, "claude-cli")).toBe("payment_required");
+  });
+
+  it("maps a 402 to the payment class", () => {
+    const out = normalizeClaudeCliError(apiResult(402, "Payment required"));
+    expect(classifyFailure(out, "claude-cli")).toBe("payment_required");
+  });
+
+  it("maps any other rejected request to the invalid-request class, not a server error", () => {
+    const out = normalizeClaudeCliError(apiResult(400, "tools.0.custom.name: invalid"));
+    expect(out.name).not.toBe("ServerError");
+    expect(classifyFailure(out, "claude-cli")).toBe("invalid_request");
+  });
+
+  it("reads a 401 status as signed out even when the text does not say so", () => {
+    const out = normalizeClaudeCliError(apiResult(401, "Request not allowed"));
+    expect(isProviderAuthFailure(out)).toBe(true);
+  });
+
+  it("reads a 403 that talks about signing in as signed out", () => {
+    const out = normalizeClaudeCliError(apiResult(403, "OAuth token expired. Please run /login"));
+    expect(isProviderAuthFailure(out)).toBe(true);
+  });
+
+  it("does not call a 403 for a model the account may not use a missing sign-in", () => {
+    const out = normalizeClaudeCliError(
+      apiResult(
+        403,
+        "API Error: 403. There's an issue with the selected model (claude-0-test). It may not exist or you may not have access to it.",
+      ),
+    );
+    expect(isProviderAuthFailure(out)).toBe(false);
+    expect(classifyFailure(out, "claude-cli")).toBe("model_unavailable");
+  });
+
+  it.each(["Request not allowed", "API Error: 403 forbidden: region not supported"])(
+    "does not call a blocked 403 (%s) a missing sign-in",
+    (text) => {
+      const out = normalizeClaudeCliError(apiResult(403, text));
+      expect(isProviderAuthFailure(out)).toBe(false);
+      expect(classifyFailure(out, "claude-cli")).toBe("invalid_request");
+    },
+  );
+
+  it("keeps a too-long prompt on a 400 in the overflow class", () => {
+    const out = normalizeClaudeCliError(apiResult(400, "prompt is too long: 250000 tokens"));
+    expect(out.name).toBe("ContextOverflowError");
+  });
+
+  it("keeps a 5xx result in the server class", () => {
+    expect(normalizeClaudeCliError(apiResult(529, "Overloaded")).name).toBe("ServerError");
   });
 
   it("leaves an unrecognized error alone", () => {
