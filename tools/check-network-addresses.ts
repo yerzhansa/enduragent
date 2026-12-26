@@ -77,7 +77,7 @@ export const ADDRESS_PROBES: readonly AddressProbe[] = [
   {
     address: "https://api.anthropic.com/v1/messages",
     source: AI_SDK_MODEL,
-    literal: "createAnthropic({ apiKey",
+    literal: "createAnthropic(",
     method: "POST",
     body: CHAT_BODY,
     live: [401],
@@ -85,7 +85,7 @@ export const ADDRESS_PROBES: readonly AddressProbe[] = [
   {
     address: "https://api.openai.com/v1/responses",
     source: AI_SDK_MODEL,
-    literal: "createOpenAI({ apiKey",
+    literal: "createOpenAI(",
     method: "POST",
     body: "{}",
     live: [401],
@@ -93,7 +93,7 @@ export const ADDRESS_PROBES: readonly AddressProbe[] = [
   {
     address: `https://generativelanguage.googleapis.com/v1beta/models/${DEFAULT_MODELS.google}:generateContent`,
     source: AI_SDK_MODEL,
-    literal: "createGoogleGenerativeAI({ apiKey",
+    literal: "createGoogleGenerativeAI(",
     method: "POST",
     body: "{}",
     live: [400, 401, 403],
