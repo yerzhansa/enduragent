@@ -238,12 +238,35 @@ describe("normalizeClaudeCliError", () => {
     expect(classifyFailure(out, "claude-cli")).toBe("invalid_request");
   });
 
-  it("reads a 401 or 403 status as signed out even when the text does not say so", () => {
-    for (const status of [401, 403]) {
-      const out = normalizeClaudeCliError(apiResult(status, "Request not allowed"));
-      expect(isProviderAuthFailure(out)).toBe(true);
-    }
+  it("reads a 401 status as signed out even when the text does not say so", () => {
+    const out = normalizeClaudeCliError(apiResult(401, "Request not allowed"));
+    expect(isProviderAuthFailure(out)).toBe(true);
   });
+
+  it("reads a 403 that talks about signing in as signed out", () => {
+    const out = normalizeClaudeCliError(apiResult(403, "OAuth token expired. Please run /login"));
+    expect(isProviderAuthFailure(out)).toBe(true);
+  });
+
+  it("does not call a 403 for a model the account may not use a missing sign-in", () => {
+    const out = normalizeClaudeCliError(
+      apiResult(
+        403,
+        "API Error: 403. There's an issue with the selected model (claude-0-test). It may not exist or you may not have access to it.",
+      ),
+    );
+    expect(isProviderAuthFailure(out)).toBe(false);
+    expect(classifyFailure(out, "claude-cli")).toBe("model_unavailable");
+  });
+
+  it.each(["Request not allowed", "API Error: 403 forbidden: region not supported"])(
+    "does not call a blocked 403 (%s) a missing sign-in",
+    (text) => {
+      const out = normalizeClaudeCliError(apiResult(403, text));
+      expect(isProviderAuthFailure(out)).toBe(false);
+      expect(classifyFailure(out, "claude-cli")).toBe("invalid_request");
+    },
+  );
 
   it("keeps a too-long prompt on a 400 in the overflow class", () => {
     const out = normalizeClaudeCliError(apiResult(400, "prompt is too long: 250000 tokens"));
