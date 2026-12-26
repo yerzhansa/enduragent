@@ -881,6 +881,28 @@ describe("codex-bridge normalizeError", () => {
     expect(classifyFailure(normalized, "openai-codex")).toBe("model_unavailable");
   });
 
+  it.each(["model_not_supported", "unsupported_model", "model_not_available"])(
+    "classifies a 400 %s as model unavailable",
+    (code) => {
+      const normalized = normalizeError(codedError(400, code), classifyFailure);
+      expect(classifyFailure(normalized, "openai-codex")).toBe("model_unavailable");
+    },
+  );
+
+  it.each([
+    [
+      400,
+      "unsupported_parameter",
+      "Unsupported parameter: 'store' is not supported with this model.",
+    ],
+    [400, "invalid_request_error", "The requested model does not exist in this request shape."],
+    [400, "unsupported_value", "Value 'minimal' is not supported with the model 'gpt-0-test'."],
+    [404, "invalid_request_error", "Not Found"],
+  ])("does not blame the model for a coded request error (%i %s)", (status, code, message) => {
+    const normalized = normalizeError(codedError(status, code, message), classifyFailure);
+    expect(classifyFailure(normalized, "openai-codex")).toBe("invalid_request");
+  });
+
   it("classifies an uncoded 404 as model unavailable", () => {
     const normalized = normalizeError(codedError(404, undefined, "Not Found"), classifyFailure);
     expect(classifyFailure(normalized, "openai-codex")).toBe("model_unavailable");

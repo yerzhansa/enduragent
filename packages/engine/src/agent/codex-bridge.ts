@@ -40,6 +40,13 @@ const PLAN_ERROR_CODES: ReadonlySet<string> = new Set([
   "deactivated_workspace",
 ]);
 
+const MODEL_REJECTED_CODES: ReadonlySet<string> = new Set([
+  MODEL_NOT_FOUND_CODE,
+  "model_not_supported",
+  "model_not_available",
+  "unsupported_model",
+]);
+
 const MODEL_REJECTED_HTTP_STATUSES: ReadonlySet<number> = new Set([400, 403, 404]);
 
 export interface CodexFailureDetails {
@@ -52,7 +59,17 @@ export function codexFailureDetails(err: unknown): CodexFailureDetails {
   return details ?? { status: null, code: null };
 }
 
-function namesRejectedModel(status: number | undefined, message: string): boolean {
+function rejectsModel(
+  status: number | undefined,
+  code: string | undefined,
+  message: string,
+): boolean {
+  return code === undefined
+    ? uncodedTextNamesRejectedModel(status, message)
+    : MODEL_REJECTED_CODES.has(code);
+}
+
+function uncodedTextNamesRejectedModel(status: number | undefined, message: string): boolean {
   if (status === 404) return true;
   return (
     status !== undefined &&
@@ -98,7 +115,7 @@ function rewriteForClassifier(
 
   if (code === MISSING_ACCOUNT_ID_CODE) return markProviderAuthFailure(err);
 
-  if (code === MODEL_NOT_FOUND_CODE || namesRejectedModel(status, msg)) {
+  if (rejectsModel(status, code, msg)) {
     return asApiCallError(err, status ?? 404, MODEL_NOT_FOUND_CODE);
   }
   if (status === 402 || (code !== undefined && PLAN_ERROR_CODES.has(code))) {
