@@ -421,7 +421,7 @@
         "planSteps": "Hvilket trin du nåede, da du lavede en ny træningsplan: mål, uge, grænser eller kladde",
         "planWeek": "At du accepterede din normale uge, og hvor den kom fra: historik, præference, skabelon eller selv indstillet",
         "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
-        "steps": "Når du forbinder en AI-udbyder eller intervals.icu, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
+        "steps": "Når opsætningskortet vises, når du starter et login eller forbinder en AI-udbyder eller intervals.icu, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
         "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
         "title": "Hvad vi sender",
         "lifeHappened": "Når du bruger »Noget kom i vejen« på dagens træning (kun 45 min, kan ikke cykle, eller træt eller syg), fortryder det eller starter eller afslutter »Tag det roligt« tidligt; aldrig selve træningen eller dens varighed"

@@ -40,6 +40,8 @@ export const RENDERER_USAGE_EVENTS: readonly UsageEventName[] = Object.freeze([
   "free_model_offered",
   "free_model_used",
   "buy_credits_clicked",
+  "setup_shown",
+  "sign_in_started",
 ]);
 
 const LOCK_VARIABLE_PATTERN = /^[A-Z][A-Z0-9_]{0,63}(?:=[^\s]{1,32})?$/u;

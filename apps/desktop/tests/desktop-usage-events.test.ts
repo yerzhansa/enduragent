@@ -272,6 +272,8 @@ describe("desktop usage events contract", () => {
       free_model_offered: true,
       free_model_used: true,
       buy_credits_clicked: true,
+      setup_shown: true,
+      sign_in_started: true,
     };
     expect(Object.keys(rendererNames).sort()).toEqual([...RENDERER_USAGE_EVENTS].sort());
   });

@@ -31,6 +31,7 @@ const ALLOWED_PROPERTY_KEYS = [
   "page",
   "placement",
   "provider",
+  "service",
   "source",
   "step",
   "workout_count",
@@ -137,6 +138,8 @@ function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<strin
       return { source: "history" };
     case "buy_credits_clicked":
       return { placement: "settings" };
+    case "sign_in_started":
+      return { service: "google" };
     default:
       return {};
   }
