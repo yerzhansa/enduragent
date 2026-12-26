@@ -2556,7 +2556,7 @@
         "planSteps": "The step of making a new Plan you reached: goal, week, limits, or draft",
         "planWeek": "You accepted your usual week, and where it came from: history, preference, preset, or athlete",
         "replies": "For each coach reply: the provider and model, its length in tokens, how long it took, and whether it finished",
-        "steps": "When you connect an AI provider or intervals.icu, make a Plan, approve or reject workout changes, or open an Activity review",
+        "steps": "When the Setup card is shown, when you start a sign-in or connect an AI provider or intervals.icu, make a Plan, approve or reject workout changes, or open an Activity review",
         "telegram": "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
         "title": "What we send"
       },

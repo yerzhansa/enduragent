@@ -727,7 +727,7 @@
         "planSteps": "Até qual etapa você chega ao criar um novo plano: objetivo, semana, limites ou rascunho",
         "planWeek": "Quando você aceita sua semana habitual e de onde ela vem: histórico, preferência, predefinição ou atleta",
         "replies": "Para cada resposta do treinador: o provedor e o modelo, o tamanho em tokens, quanto tempo levou e se foi concluída",
-        "steps": "Quando você conecta um provedor de IA ou o intervals.icu, cria um plano, aprova ou rejeita alterações nos treinos ou abre a Revisão de atividades",
+        "steps": "Quando o cartão de configuração é exibido, quando você inicia um login ou conecta um provedor de IA ou o intervals.icu, cria um plano, aprova ou rejeita alterações nos treinos ou abre a Revisão de atividades",
         "telegram": "Quando você conecta, pareia ou remove um bot do Telegram, quando começa um chat com ele, e quais comandos do bot você usa, nunca o que digita depois deles",
         "title": "O que enviamos",
         "lifeHappened": "Quando você usa “Imprevisto” no treino de hoje (só 45 min, não posso pedalar hoje ou cansaço ou doença), desfaz isso ou inicia ou encerra antes “Pedalar leve”; nunca o treino nem a duração dele"

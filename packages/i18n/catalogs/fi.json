@@ -421,7 +421,7 @@
         "planSteps": "Mihin vaiheeseen pääsit uuden suunnitelman teossa: tavoite, viikko, rajat tai luonnos",
         "planWeek": "Kun hyväksyt tavallisen viikkosi, ja mistä se tuli: historia, asetus, valmis pohja tai urheilija",
         "replies": "Jokaisesta valmentajan vastauksesta: palveluntarjoaja ja malli, pituus tokeneina, kuinka kauan se kesti ja valmistuiko se",
-        "steps": "Kun yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
+        "steps": "Kun käyttöönottokortti näytetään, kun aloitat kirjautumisen tai yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
         "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, kun keskustelu sen kanssa alkaa, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
         "title": "Mitä lähetämme",
         "lifeHappened": "Kun käytät toimintoa ”Elämä yllätti” tämän päivän harjoituksessa (vain 45 min, en pääse ajamaan, tai väsynyt tai sairas), kumoat sen tai aloitat ”Kevyesti”-jakson tai lopetat sen etuajassa; ei koskaan harjoitusta tai sen kestoa"

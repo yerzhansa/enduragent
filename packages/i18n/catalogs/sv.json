@@ -421,7 +421,7 @@
         "planSteps": "Vilket steg du kom till när du skapade en ny plan: mål, vecka, gränser eller utkast",
         "planWeek": "Att du godkände din vanliga vecka, och var den kom ifrån: historik, sparad inställning, förval eller inställd av dig",
         "replies": "För varje svar från tränaren: leverantör och modell, längden i token, hur lång tid det tog och om det blev klart",
-        "steps": "När du ansluter en AI-leverantör eller intervals.icu, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
+        "steps": "När konfigurationskortet visas, när du startar en inloggning eller ansluter en AI-leverantör eller intervals.icu, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
         "telegram": "När du ansluter, parkopplar eller tar bort en Telegram-bot, när en chatt med den startar, och vilka botkommandon du använder, aldrig vad du skriver efter dem",
         "title": "Vad vi skickar",
         "lifeHappened": "När du använder ”Något kom emellan” på dagens träningspass (bara 45 min, kan inte cykla, eller trött eller sjuk), ångrar det eller startar eller avslutar ”Ta det lugnt” i förtid; aldrig själva träningspasset eller dess längd"

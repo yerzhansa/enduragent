@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
+import { FREE_COACH_FLOWS_START } from "../src/state/free-coach-slice";
 import { READY_ONBOARDING, CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import {
@@ -573,6 +574,107 @@ describe("usage events from what the athlete opens", () => {
     expect(recorded.filter((event) => event.name !== "page_opened")).toEqual([
       { name: "provider_connected", properties: { provider: "openai" } },
       { name: "intervals_connected" },
+    ]);
+  });
+});
+
+describe("usage events from the first-run funnel", () => {
+  const recorded: RendererUsageEvent[] = [];
+  let stop: () => void = () => undefined;
+  const funnel = (): RendererUsageEvent[] =>
+    recorded.filter((event) => event.name === "setup_shown" || event.name === "sign_in_started");
+  const loaded = (provider: string | null) =>
+    ({
+      ...READY_ONBOARDING,
+      readiness: { provider: provider !== null, trainingData: false },
+      configuration: provider === null ? null : { active: { provider, model: "m" } },
+    }) as never;
+
+  beforeEach(() => {
+    recorded.length = 0;
+    useEnduragentStore.setState({
+      activeView: "chat",
+      onboarding: CLOSED_ONBOARDING,
+      onboardingStartupSettled: false,
+      freeCoachFlows: FREE_COACH_FLOWS_START,
+    });
+  });
+
+  afterEach(() => {
+    stop();
+    useEnduragentStore.setState({
+      activeView: "chat",
+      onboarding: CLOSED_ONBOARDING,
+      onboardingStartupSettled: false,
+      freeCoachFlows: FREE_COACH_FLOWS_START,
+    });
+  });
+
+  it("records the Setup card once when it is shown, and never for a connected athlete", () => {
+    stop = followUsageEvents(useEnduragentStore, { record: (event) => recorded.push(event) });
+    expect(funnel()).toEqual([]);
+    useEnduragentStore.setState({ onboarding: loaded(null), onboardingStartupSettled: true });
+    useEnduragentStore.setState({ activeView: "settings" });
+    useEnduragentStore.setState({ activeView: "chat" });
+    expect(funnel()).toEqual([{ name: "setup_shown" }]);
+
+    stop();
+    recorded.length = 0;
+    useEnduragentStore.setState({ onboarding: loaded("anthropic") });
+    stop = followUsageEvents(useEnduragentStore, { record: (event) => recorded.push(event) });
+    expect(funnel()).toEqual([]);
+  });
+
+  it("records each sign-in once when its browser step starts", () => {
+    const base = loaded(null) as unknown as typeof READY_ONBOARDING;
+    useEnduragentStore.setState({ onboarding: base, onboardingStartupSettled: true });
+    stop = followUsageEvents(useEnduragentStore, { record: (event) => recorded.push(event) });
+    recorded.length = 0;
+
+    const openRouter = {
+      ...base,
+      openRouter: {
+        ...base.openRouter,
+        signIn: { phase: "waiting-for-browser", operationId: "op-1" },
+      },
+    } as never;
+    useEnduragentStore.setState({ onboarding: openRouter });
+    useEnduragentStore.setState({
+      onboarding: {
+        ...base,
+        openRouter: {
+          ...base.openRouter,
+          signIn: { phase: "completing-sign-in", operationId: "op-1" },
+        },
+      } as never,
+    });
+    useEnduragentStore.setState({ onboarding: base });
+    useEnduragentStore.setState({
+      onboarding: {
+        ...base,
+        wizard: { ...base.wizard, chatGptLoginPhase: "waiting-for-browser" },
+      } as never,
+    });
+    useEnduragentStore.setState({ onboarding: base });
+    useEnduragentStore.setState({
+      onboarding: {
+        ...base,
+        intervalsSignIn: { phase: "waiting-for-browser", athleteName: null },
+      } as never,
+    });
+    useEnduragentStore.setState({ onboarding: base });
+    useEnduragentStore.setState({
+      freeCoachFlows: { ...FREE_COACH_FLOWS_START, running: "sign-in" },
+    });
+    useEnduragentStore.setState({
+      freeCoachFlows: { ...FREE_COACH_FLOWS_START, running: "sign-out" },
+    });
+
+    expect(funnel()).toEqual([
+      { name: "sign_in_started", properties: { service: "openrouter" } },
+      { name: "sign_in_started", properties: { service: "chatgpt" } },
+      { name: "sign_in_started", properties: { service: "intervals" } },
+      { name: "sign_in_started", properties: { service: "google" } },
     ]);
   });
 });

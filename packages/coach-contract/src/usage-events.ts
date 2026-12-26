@@ -40,6 +40,15 @@ export const TELEGRAM_COMMANDS = [
 export const TelegramCommandSchema = z.enum(TELEGRAM_COMMANDS);
 export type TelegramCommand = z.infer<typeof TelegramCommandSchema>;
 
+export const USAGE_EVENT_SIGN_IN_SERVICES = [
+  "google",
+  "openrouter",
+  "chatgpt",
+  "intervals",
+] as const;
+export const UsageEventSignInServiceSchema = z.enum(USAGE_EVENT_SIGN_IN_SERVICES);
+export type UsageEventSignInService = z.infer<typeof UsageEventSignInServiceSchema>;
+
 export const USAGE_EVENT_INSTALL_ID_PATTERN = /^[0-9a-f]{64}$/u;
 export const USAGE_EVENT_APP_VERSION_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/u;
@@ -113,6 +122,8 @@ export const UsageEventPropertySchemas = {
   free_grants_paused_shown: NoProperties,
   enduragent_account_erased: NoProperties,
   buy_credits_clicked: z.strictObject({ placement: BuyCreditsPlacementSchema }),
+  setup_shown: NoProperties,
+  sign_in_started: z.strictObject({ service: UsageEventSignInServiceSchema }),
 } as const;
 
 export type UsageEventName = keyof typeof UsageEventPropertySchemas;
@@ -144,6 +155,8 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   free_grants_paused_shown: ["desktop"],
   enduragent_account_erased: ["desktop"],
   buy_credits_clicked: ["desktop"],
+  setup_shown: ["desktop"],
+  sign_in_started: ["desktop"],
 });
 
 export type UsageEventProperties<Name extends UsageEventName> = z.infer<
@@ -181,6 +194,8 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "buy_credits_clicked",
       "free_grants_paused_shown",
       "enduragent_account_erased",
+      "setup_shown",
+      "sign_in_started",
     ],
   },
   calendar: {
@@ -207,6 +222,7 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "buy_credits_clicked",
       "free_grants_paused_shown",
       "enduragent_account_erased",
+      "sign_in_started",
     ],
   },
 });
