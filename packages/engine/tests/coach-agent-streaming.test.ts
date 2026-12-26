@@ -358,6 +358,23 @@ describe("coach agent streaming", () => {
       },
     );
 
+    it("keeps the partial text when no further attempt runs", async () => {
+      const providerError = Object.assign(new Error("offline"), { name: "NetworkError" });
+      const generate = vi.fn(async (request: ModelTransportRequest): Promise<GenerateResult> => {
+        request.options.onTextDelta?.("Ride ea");
+        throw providerError;
+      });
+      const { engine } = engineWithTransport({ generate, classifyFailure: () => "network" });
+      const events: TurnEvent[] = [];
+
+      await expect(
+        engine.chat({ chatId: "kept-partial", message: "hello" }, (event) => events.push(event)),
+      ).rejects.toBe(providerError);
+
+      expect(generate).toHaveBeenCalledOnce();
+      expect(events.map((event) => event.type)).toEqual(["turn-start", "text_delta", "error"]);
+    });
+
     it("does not start again when the model stalled while still working", async () => {
       const stalled = Object.assign(new Error("CHAT_WORKING_TIMEOUT"), {
         name: "TimeoutError",

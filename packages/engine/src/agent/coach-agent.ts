@@ -795,6 +795,10 @@ export class CoachAgent {
             let attemptObservedText = false;
             classifiedTerminalFailure = undefined;
             const onAttemptTextDelta = (delta: string): void => {
+              if (!attemptObservedText && streamedText !== "") {
+                streamedText = "";
+                emitEvent({ type: "text-reset", turnId });
+              }
               attemptObservedText = true;
               if (chatTools.holdsText) return;
               streamedText += delta;
@@ -1038,12 +1042,8 @@ export class CoachAgent {
                 return book.say(TAINTED_BY_WRITES_MESSAGE);
               }
               const failure = this.classifyTurnFailure(err);
-              const recovery = recoveryAfterFailedAttempt(err, failure, attemptObservedText);
-              if (recovery === "stop") throw err;
-              if (recovery === "start-again" && streamedText !== "") {
-                streamedText = "";
-                emitEvent({ type: "text-reset", turnId });
-              }
+              if (recoveryAfterFailedAttempt(err, failure, attemptObservedText) === "stop")
+                throw err;
               if (failure === "overflow" && overflowAttempts < MAX_OVERFLOW_ATTEMPTS) {
                 overflowAttempts++;
                 try {
