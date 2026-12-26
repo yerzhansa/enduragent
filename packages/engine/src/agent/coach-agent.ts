@@ -102,6 +102,7 @@ import {
   type TurnFailure,
 } from "./coach-agent-copy.js";
 import { createTurnErrorEvent, reportFreeCoachReply, turnFailureOf } from "./coach-turn-failure.js";
+import { WINDOW_EXCEEDED_FINISH_MESSAGE, recoveryAfterFailedAttempt } from "./attempt-recovery.js";
 import { decisionRequestInput } from "./coach-decision-tool.js";
 import { CoachDecisions, type ActiveChatTurn } from "./coach-decisions.js";
 import { turnEndEvents } from "./plan-creation-tool.js";
@@ -143,17 +144,6 @@ const SECTION_UPDATED_STAMP = "_updated: ";
 
 function archiveMarker(archivedAt: string): string {
   return `Previous session archived at ${archivedAt}. The athlete is already shown a fresh-session notice; answer directly.`;
-}
-
-const WINDOW_EXCEEDED_FINISH_MESSAGE =
-  "Provider reported the context window was exceeded on a successful finish";
-
-function isWindowExceededFinishOverflow(err: unknown): boolean {
-  return (
-    err instanceof Error &&
-    err.name === "ContextOverflowError" &&
-    err.message === WINDOW_EXCEEDED_FINISH_MESSAGE
-  );
 }
 
 let persistenceNoticeShown = false;
@@ -1047,8 +1037,13 @@ export class CoachAgent {
                 });
                 return book.say(TAINTED_BY_WRITES_MESSAGE);
               }
-              if (attemptObservedText && !isWindowExceededFinishOverflow(err)) throw err;
               const failure = this.classifyTurnFailure(err);
+              const recovery = recoveryAfterFailedAttempt(err, failure, attemptObservedText);
+              if (recovery === "stop") throw err;
+              if (recovery === "start-again" && streamedText !== "") {
+                streamedText = "";
+                emitEvent({ type: "text-reset", turnId });
+              }
               if (failure === "overflow" && overflowAttempts < MAX_OVERFLOW_ATTEMPTS) {
                 overflowAttempts++;
                 try {
