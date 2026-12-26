@@ -26,7 +26,7 @@ import { join } from "node:path";
 import { stringify as toYaml } from "yaml";
 import { type BinaryConfig, binaryEnvVar } from "./binary.js";
 import { CONFIG_DIR, CONFIG_FILE, configuredDataDir, envInt, readConfigYaml } from "./config.js";
-import { isKeylessProvider } from "./runtime-config.js";
+import { currentBaseUrl, isKeylessProvider } from "./runtime-config.js";
 import { modelCatalogSelectorConfiguration } from "./model-catalog.js";
 import { openModelCatalog } from "./model-catalog-owner.js";
 import type { ModelCatalogSelectorConfiguration } from "./model-catalog.js";
@@ -394,7 +394,7 @@ async function _runLlmPrompts(
   let baseUrl: string | undefined;
   const defaultBaseUrl = catalogue?.defaultBaseUrl;
   if (defaultBaseUrl) {
-    const prevBaseUrl = getString(previous, "llm", "base_url");
+    const prevBaseUrl = currentBaseUrl(provider, getString(previous, "llm", "base_url"));
     const baseUrlResp = await text({
       message: say("cli.setup.baseUrlEnterForDefault"),
       defaultValue: prevBaseUrl ?? defaultBaseUrl,
