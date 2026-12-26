@@ -16,7 +16,7 @@ const PROVIDER_BASE_URLS: Record<string, string> = {
   qwen: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
   minimax: "https://api.minimax.io/v1",
   kimi: "https://api.moonshot.ai/v1",
-  zai: "https://api.z.ai/api/openai/v1",
+  zai: "https://api.z.ai/api/paas/v4",
   openrouter: "https://openrouter.ai/api/v1",
 };
 

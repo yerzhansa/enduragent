@@ -1824,6 +1824,19 @@ describe("local coach composition", () => {
     await lifecycle.close();
   });
 
+  it("classifies a reply attempt with no stored ChatGPT sign-in as signed out", async () => {
+    const home = await freshHome();
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+
+    const error = await engineInput.ports
+      .getAccessToken("openai-codex")
+      .catch((failure: unknown) => failure);
+
+    expect(error).toMatchObject({ message: "OAuth profile is invalid." });
+    expect(engineInput.ports.classifyFailure(error, "openai-codex")).toBe("reauth");
+    await lifecycle.close();
+  });
+
   it("rejects without resurrecting a profile deleted during refresh", async () => {
     const home = await freshHome();
     await writeExpiredOAuthProfile(home);
@@ -6812,7 +6825,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         provider: "zai",
         model: "glm-4.7",
         apiKey: "obviously-fake-zai-key",
-        baseUrl: "https://api.z.ai/api/openai/v1",
+        baseUrl: "https://api.z.ai/api/paas/v4",
         flushModel: undefined,
         compactModel: "glm-4.7",
       },
@@ -6821,7 +6834,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       llm: {
         provider: "zai",
         model: "glm-4.7",
-        base_url: "https://api.z.ai/api/openai/v1",
+        base_url: "https://api.z.ai/api/paas/v4",
       },
     });
     expect(loadConfig(home.configDir).llm).toMatchObject({

@@ -129,7 +129,7 @@ describe("setup — new providers", () => {
     const cfg = parseYaml(readFileSync(CONFIG(), "utf-8")) as WrittenConfig;
     expect(cfg.llm.provider).toBe("zai");
     expect(cfg.llm.model).toBe("glm-4.6");
-    expect(cfg.llm.base_url).toBe("https://api.z.ai/api/openai/v1");
+    expect(cfg.llm.base_url).toBe("https://api.z.ai/api/paas/v4");
     expect(cfg.llm.api_key).toBe("sk-zai-test");
   });
 

@@ -340,7 +340,7 @@ export const TEST_LLM_CONFIGURATION: OnboardingLlmConfiguration = {
       provider: "zai",
       defaultModel: "glm-4.7",
       models: [{ value: "glm-4.7", label: "GLM-4.7" }],
-      defaultBaseUrl: "https://api.z.ai/api/openai/v1",
+      defaultBaseUrl: "https://api.z.ai/api/paas/v4",
     },
   ],
   active: { provider: "openai-codex", model: "gpt-5.5", kind: "listed" },

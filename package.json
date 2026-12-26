@@ -36,6 +36,7 @@
     "check:test-determinism": "tsx tools/check-test-determinism.ts",
     "check:ts-only": "tsx tools/check-ts-only.ts",
     "check:tracked-ignored": "tsx tools/check-tracked-ignored.ts",
+    "check:network-addresses": "tsx tools/check-network-addresses.ts",
     "check:ui-tokens": "tsx tools/check-ui-tokens.ts",
     "check:git-conventions": "tsx tools/check-git-conventions.ts",
     "check:codex-schema": "tsx tools/check-codex-schema.ts",

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -99,12 +99,21 @@ describe("config — default model and context-window resolution", () => {
     ["qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"],
     ["minimax", "https://api.minimax.io/v1"],
     ["kimi", "https://api.moonshot.ai/v1"],
-    ["zai", "https://api.z.ai/api/openai/v1"],
+    ["zai", "https://api.z.ai/api/paas/v4"],
     ["openrouter", "https://openrouter.ai/api/v1"],
   ])("%s resolves the per-provider default base URL", async (provider, baseUrl) => {
     process.env.LLM_PROVIDER = provider;
     const { loadConfig } = await import("../src/config.js");
     expect(loadConfig().llm.baseUrl).toBe(baseUrl);
+  });
+
+  it("a saved Z.AI address that never answered loads as the documented one", async () => {
+    writeFileSync(
+      join(tempHome, ".cycling-coach", "config.yaml"),
+      "llm:\n  provider: zai\n  model: glm-5.3\n  base_url: https://api.z.ai/api/openai/v1\n",
+    );
+    const { loadConfig } = await import("../src/config.js");
+    expect(loadConfig().llm.baseUrl).toBe("https://api.z.ai/api/paas/v4");
   });
 
   it("LLM_BASE_URL env overrides the per-provider default", async () => {

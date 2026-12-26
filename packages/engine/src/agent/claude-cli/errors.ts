@@ -1,3 +1,5 @@
+import { APICallError } from "@ai-sdk/provider";
+
 import { markProviderAuthFailure } from "../../provider-auth-failure.js";
 
 export type ClaudeCliConfigErrorKind =
@@ -202,8 +204,10 @@ export function apiKeyUnapprovedError(): ClaudeCliConfigError {
   return new ClaudeCliConfigError("api-key-unapproved", API_KEY_UNAPPROVED_MESSAGE);
 }
 
-const AUTH_FAILURE_PATTERN =
-  /oauth token expired|please run \/login|not logged in|invalid[ _-]?api[ _-]?key|authentication_error|unauthorized|\b401\b|\b403\b/i;
+const SIGNED_OUT_WORDING =
+  /oauth token expired|please run \/login|not logged in|invalid[ _-]?api[ _-]?key|authentication_error|unauthorized|\b401\b/i;
+
+const AUTH_FAILURE_PATTERN = new RegExp(`${SIGNED_OUT_WORDING.source}|\\b403\\b`, "i");
 
 const RATE_LIMIT_PATTERN = /usage.?limit|rate.?limit|too many requests|\b429\b/i;
 
@@ -253,6 +257,24 @@ function named(name: string, message: string): Error {
   return out;
 }
 
+const PAYMENT_REQUIRED_STATUS = 402;
+const INVALID_REQUEST_STATUS = 400;
+
+const REJECTED_MODEL_PATTERN = /issue with the selected model|model_not_found|not_found_error/i;
+
+function refusedByApi(base: Error, status: number, text: string): APICallError {
+  const rejectedModel = status === 404 || REJECTED_MODEL_PATTERN.test(text);
+  return new APICallError({
+    message: text,
+    url: "claude-cli",
+    requestBodyValues: {},
+    statusCode: status === PAYMENT_REQUIRED_STATUS ? status : INVALID_REQUEST_STATUS,
+    data: { error: { code: rejectedModel ? "model_not_found" : undefined, message: text } },
+    isRetryable: false,
+    cause: base,
+  });
+}
+
 export function normalizeClaudeCliError(err: unknown, hint?: NormalizeHint): Error {
   if (err instanceof ClaudeCliConfigError) return err;
 
@@ -262,7 +284,12 @@ export function normalizeClaudeCliError(err: unknown, hint?: NormalizeHint): Err
   const carried = base as Error & ErrorCarrier;
   const text = [base.message ?? "", hint?.message ?? ""].filter(Boolean).join(" | ");
 
-  if (AUTH_FAILURE_PATTERN.test(text)) return notSignedInError();
+  const status = carried.httpStatus;
+  if (status === 403) {
+    const signedOut = !REJECTED_MODEL_PATTERN.test(text) && SIGNED_OUT_WORDING.test(text);
+    return signedOut ? notSignedInError() : refusedByApi(base, status, text);
+  }
+  if (status === 401 || AUTH_FAILURE_PATTERN.test(text)) return notSignedInError();
 
   if (carried.httpStatus === 429 || RATE_LIMIT_PATTERN.test(text)) {
     const out = named("RateLimitError", `Rate limit exceeded: ${text}`) as Error & ErrorCarrier;
@@ -275,6 +302,11 @@ export function normalizeClaudeCliError(err: unknown, hint?: NormalizeHint): Err
     return named("ContextOverflowError", `Context overflow: ${text}`);
 
   if (TIMEOUT_PATTERN.test(text)) return named("TimeoutError", `Request timeout: ${text}`);
+
+  const apiRefusedRequest = status !== undefined && status >= 400 && status < 500;
+  if (apiRefusedRequest && status !== 408 && status !== 429) {
+    return refusedByApi(base, status, text);
+  }
 
   if (typeof carried.code === "string" && SUBPROCESS_DEATH_PATTERN.test(carried.code)) {
     const out = named("NetworkError", text) as Error & ErrorCarrier;

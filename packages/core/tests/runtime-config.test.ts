@@ -65,9 +65,34 @@ describe("runtime configuration authority", () => {
       authProfile: undefined,
       flushModel: undefined,
       compactModel: "glm-5.3",
-      baseUrl: "https://api.z.ai/api/openai/v1",
+      baseUrl: "https://api.z.ai/api/paas/v4",
     });
     expect(next.contextWindowTokens).toBe(1_000_000);
+  });
+
+  it("moves a saved Z.AI address that never answered to the documented one", () => {
+    const load = (baseUrl: string) =>
+      resolveRuntimeConfig({
+        llm: { provider: "zai", model: "glm-5.3", apiKey: "obviously-fake-zai-key", baseUrl },
+      }).llm;
+
+    expect(load("https://api.z.ai/api/openai/v1").baseUrl).toBe("https://api.z.ai/api/paas/v4");
+    expect(load("https://api.z.ai/api/openai/v1/").baseUrl).toBe("https://api.z.ai/api/paas/v4");
+    expect(load("https://api.z.ai/api/coding/paas/v4").baseUrl).toBe(
+      "https://api.z.ai/api/coding/paas/v4",
+    );
+    expect(load("https://open.bigmodel.cn/api/paas/v4").baseUrl).toBe(
+      "https://open.bigmodel.cn/api/paas/v4",
+    );
+
+    const saved = resolveRuntimeConfig({
+      llm: {
+        provider: "minimax",
+        apiKey: "obviously-fake-minimax-key",
+        baseUrl: "https://api.z.ai/api/openai/v1",
+      },
+    });
+    expect(saved.llm.baseUrl).toBe("https://api.z.ai/api/openai/v1");
   });
 
   it("moves saved models their provider retired to the replacement and keeps the rest", () => {
