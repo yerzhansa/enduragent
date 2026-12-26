@@ -1,5 +1,7 @@
 export const JWT_CLAIM_PATH = "https://api.openai.com/auth";
 
+export const MISSING_ACCOUNT_ID_CODE = "missing_account_id";
+
 export interface CodexJwtPayload {
   [JWT_CLAIM_PATH]?: {
     chatgpt_account_id?: unknown;

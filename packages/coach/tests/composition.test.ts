@@ -1824,6 +1824,19 @@ describe("local coach composition", () => {
     await lifecycle.close();
   });
 
+  it("classifies a reply attempt with no stored ChatGPT sign-in as signed out", async () => {
+    const home = await freshHome();
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+
+    const error = await engineInput.ports
+      .getAccessToken("openai-codex")
+      .catch((failure: unknown) => failure);
+
+    expect(error).toMatchObject({ message: "OAuth profile is invalid." });
+    expect(engineInput.ports.classifyFailure(error, "openai-codex")).toBe("reauth");
+    await lifecycle.close();
+  });
+
   it("rejects without resurrecting a profile deleted during refresh", async () => {
     const home = await freshHome();
     await writeExpiredOAuthProfile(home);

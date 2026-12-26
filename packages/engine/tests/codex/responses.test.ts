@@ -1,7 +1,12 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { codexResponses } from "../../src/agent/codex/responses.js";
 import { normalizeError } from "../../src/agent/codex-bridge.js";
-import { classifyFailure, isRateLimitError, isServerError, isNetworkError } from "../../../core/src/agent/token-utils.js";
+import {
+  classifyFailure,
+  isRateLimitError,
+  isServerError,
+  isNetworkError,
+} from "../../../core/src/agent/token-utils.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -41,13 +46,21 @@ const TEXT_EVENTS = [
   { type: "response.content_part.added", part: { type: "output_text" } },
   { type: "response.output_text.delta", delta: "Hello" },
   { type: "response.output_text.delta", delta: " world" },
-  { type: "response.output_item.done", item: { type: "message", content: [{ type: "output_text", text: "Hello world" }] } },
+  {
+    type: "response.output_item.done",
+    item: { type: "message", content: [{ type: "output_text", text: "Hello world" }] },
+  },
   {
     type: "response.completed",
     response: {
       id: "resp_1",
       status: "completed",
-      usage: { input_tokens: 12, output_tokens: 3, total_tokens: 15, input_tokens_details: { cached_tokens: 2 } },
+      usage: {
+        input_tokens: 12,
+        output_tokens: 3,
+        total_tokens: 15,
+        input_tokens_details: { cached_tokens: 2 },
+      },
     },
   },
 ];
@@ -78,9 +91,7 @@ describe("codexResponses request building", () => {
     expect(body.store).toBe(false);
     expect(body.stream).toBe(true);
     expect(body.instructions).toBe("you are a coach");
-    expect(body.input).toEqual([
-      { role: "user", content: [{ type: "input_text", text: "hi" }] },
-    ]);
+    expect(body.input).toEqual([{ role: "user", content: [{ type: "input_text", text: "hi" }] }]);
     expect(body.include).toEqual(["reasoning.encrypted_content"]);
     expect(body.tool_choice).toBe("auto");
     expect(body.parallel_tool_calls).toBe(true);
@@ -132,13 +143,24 @@ describe("codexResponses SSE accumulation", () => {
       { type: "response.output_text.delta", delta: " easy" },
       { type: "response.output_text.delta", delta: "" },
       { type: "response.output_text.delta", delta: " today." },
-      { type: "response.output_item.done", item: { type: "message", content: [{ type: "output_text", text: "Ride easy today." }] } },
-      { type: "response.completed", response: { status: "completed", usage: { input_tokens: 4, output_tokens: 3, total_tokens: 7 } } },
+      {
+        type: "response.output_item.done",
+        item: { type: "message", content: [{ type: "output_text", text: "Ride easy today." }] },
+      },
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          usage: { input_tokens: 4, output_tokens: 3, total_tokens: 7 },
+        },
+      },
     ];
     vi.spyOn(globalThis, "fetch").mockResolvedValue(okResp(events));
     const deltas: string[] = [];
 
-    const result = await codexResponses(baseParams({ onTextDelta: (delta: string) => deltas.push(delta) }));
+    const result = await codexResponses(
+      baseParams({ onTextDelta: (delta: string) => deltas.push(delta) }),
+    );
 
     expect(deltas).toEqual(["Ride", " easy", " today."]);
     expect(deltas.join("")).toBe(result.text);
@@ -149,13 +171,24 @@ describe("codexResponses SSE accumulation", () => {
       { type: "response.created", response: { id: "resp_recover" } },
       { type: "response.output_item.added", item: { type: "message" } },
       { type: "response.output_text.delta", delta: "dropped" },
-      { type: "response.output_item.done", item: { type: "message", content: [{ type: "output_text", text: "recovered text" }] } },
-      { type: "response.completed", response: { status: "completed", usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 } } },
+      {
+        type: "response.output_item.done",
+        item: { type: "message", content: [{ type: "output_text", text: "recovered text" }] },
+      },
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 },
+        },
+      },
     ];
     vi.spyOn(globalThis, "fetch").mockResolvedValue(okResp(events));
     const deltas: string[] = [];
 
-    const result = await codexResponses(baseParams({ onTextDelta: (delta: string) => deltas.push(delta) }));
+    const result = await codexResponses(
+      baseParams({ onTextDelta: (delta: string) => deltas.push(delta) }),
+    );
 
     expect(deltas).toEqual(["recovered text"]);
     expect(result.text).toBe("recovered text");
@@ -168,8 +201,17 @@ describe("codexResponses SSE accumulation", () => {
       { type: "response.created", response: { id: "resp_3" } },
       { type: "response.output_item.added", item: { type: "message" } },
       { type: "response.output_text.delta", delta: "dropped" },
-      { type: "response.output_item.done", item: { type: "message", content: [{ type: "output_text", text: "recovered text" }] } },
-      { type: "response.completed", response: { status: "completed", usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 } } },
+      {
+        type: "response.output_item.done",
+        item: { type: "message", content: [{ type: "output_text", text: "recovered text" }] },
+      },
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 },
+        },
+      },
     ];
     vi.spyOn(globalThis, "fetch").mockResolvedValue(okResp(events));
 
@@ -187,12 +229,24 @@ describe("codexResponses SSE accumulation", () => {
       { type: "response.output_item.added", item: { type: "message" } },
       { type: "response.content_part.added", part: { type: "output_text" } },
       { type: "response.output_text.delta", delta: "first" },
-      { type: "response.output_item.done", item: { type: "message", content: [{ type: "output_text", text: "first" }] } },
+      {
+        type: "response.output_item.done",
+        item: { type: "message", content: [{ type: "output_text", text: "first" }] },
+      },
       { type: "response.output_item.added", item: { type: "message" } },
       { type: "response.content_part.added", part: { type: "output_text" } },
       { type: "response.output_text.delta", delta: "second" },
-      { type: "response.output_item.done", item: { type: "message", content: [{ type: "output_text", text: "second" }] } },
-      { type: "response.completed", response: { status: "completed", usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 } } },
+      {
+        type: "response.output_item.done",
+        item: { type: "message", content: [{ type: "output_text", text: "second" }] },
+      },
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 },
+        },
+      },
     ];
     vi.spyOn(globalThis, "fetch").mockResolvedValue(okResp(events));
 
@@ -204,12 +258,36 @@ describe("codexResponses SSE accumulation", () => {
   it("accumulates a function call and reports stopReason toolUse", async () => {
     const events = [
       { type: "response.created", response: { id: "resp_2" } },
-      { type: "response.output_item.added", item: { type: "function_call", call_id: "call_1", id: "fc_1", name: "log_ride", arguments: "" } },
+      {
+        type: "response.output_item.added",
+        item: {
+          type: "function_call",
+          call_id: "call_1",
+          id: "fc_1",
+          name: "log_ride",
+          arguments: "",
+        },
+      },
       { type: "response.function_call_arguments.delta", delta: '{"minutes":' },
       { type: "response.function_call_arguments.delta", delta: "60}" },
       { type: "response.function_call_arguments.done", arguments: '{"minutes":60}' },
-      { type: "response.output_item.done", item: { type: "function_call", call_id: "call_1", id: "fc_1", name: "log_ride", arguments: '{"minutes":60}' } },
-      { type: "response.completed", response: { status: "completed", usage: { input_tokens: 5, output_tokens: 2, total_tokens: 7 } } },
+      {
+        type: "response.output_item.done",
+        item: {
+          type: "function_call",
+          call_id: "call_1",
+          id: "fc_1",
+          name: "log_ride",
+          arguments: '{"minutes":60}',
+        },
+      },
+      {
+        type: "response.completed",
+        response: {
+          status: "completed",
+          usage: { input_tokens: 5, output_tokens: 2, total_tokens: 7 },
+        },
+      },
     ];
     vi.spyOn(globalThis, "fetch").mockResolvedValue(okResp(events));
 
@@ -241,10 +319,13 @@ describe("codexResponses error surface (single attempt, no retry loop)", () => {
 
   it("throws an httpStatus-carrying RateLimit error on a 429 and fetches once", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ error: { code: "rate_limit_exceeded", message: "slow down" } }), {
-        status: 429,
-        headers: { "retry-after": "7" },
-      }),
+      new Response(
+        JSON.stringify({ error: { code: "rate_limit_exceeded", message: "slow down" } }),
+        {
+          status: 429,
+          headers: { "retry-after": "7" },
+        },
+      ),
     );
 
     const err = (await codexResponses(baseParams()).catch((e) => e)) as Error & {
@@ -259,11 +340,135 @@ describe("codexResponses error surface (single attempt, no retry loop)", () => {
     expect(isRateLimitError(normalizeError(err, classifyFailure))).toBe(true);
   });
 
+  it.each([
+    [
+      "an OpenAI error object",
+      400,
+      {
+        error: { code: "model_not_found", type: "invalid_request_error", message: "no such model" },
+      },
+      "model_not_found",
+      "no such model",
+    ],
+    [
+      "a ChatGPT detail object",
+      403,
+      { detail: { code: "codex_workspace_access_denied" } },
+      "codex_workspace_access_denied",
+      "codex_workspace_access_denied",
+    ],
+    [
+      "a ChatGPT detail string",
+      400,
+      { detail: "Unsupported parameter" },
+      undefined,
+      "Unsupported parameter",
+    ],
+    [
+      "an error type with no code",
+      429,
+      { error: { type: "usage_not_included", message: "not on this plan" } },
+      "usage_not_included",
+      "not on this plan",
+    ],
+  ])("carries the status and code of %s", async (_name, status, body, code, message) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(body), { status }));
+
+    const err = (await codexResponses(baseParams()).catch((e) => e)) as Error & {
+      httpStatus?: number;
+      errorCode?: string;
+    };
+
+    expect(err.httpStatus).toBe(status);
+    expect(err.errorCode).toBe(code);
+    expect(err.message).toContain(message);
+  });
+
+  it("does not call a plan without Codex access a usage limit", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ error: { type: "usage_not_included" } }), { status: 429 }),
+    );
+
+    const err = (await codexResponses(baseParams()).catch((e) => e)) as Error;
+
+    expect(err.message).not.toMatch(/usage limit/i);
+    expect(classifyFailure(normalizeError(err, classifyFailure), "openai-codex")).toBe(
+      "payment_required",
+    );
+  });
+
+  it("drops an error code that is not a plain identifier", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: "Bearer abc.def ghi", message: "x" } }), {
+        status: 400,
+      }),
+    );
+
+    const err = (await codexResponses(baseParams()).catch((e) => e)) as Error & {
+      errorCode?: string;
+    };
+
+    expect(err.errorCode).toBeUndefined();
+  });
+
+  it("classifies an unsupported-model 400 from the live backend shape as model unavailable", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          detail:
+            "The 'gpt-0-test' model is not supported when using Codex with a ChatGPT account.",
+        }),
+        { status: 400 },
+      ),
+    );
+
+    const err = await codexResponses(baseParams()).catch((e) => e);
+
+    expect(classifyFailure(normalizeError(err, classifyFailure), "openai-codex")).toBe(
+      "model_unavailable",
+    );
+  });
+
+  it("carries the code of a failed response and of a stream error event", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      okResp([
+        {
+          type: "response.failed",
+          response: { error: { code: "model_not_found", message: "gone" } },
+        },
+      ]),
+    );
+    const failed = (await codexResponses(baseParams()).catch((e) => e)) as Error & {
+      errorCode?: string;
+    };
+    expect(failed.errorCode).toBe("model_not_found");
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      okResp([{ type: "error", code: "usage_not_included", message: "plan" }]),
+    );
+    const streamed = (await codexResponses(baseParams()).catch((e) => e)) as Error & {
+      errorCode?: string;
+    };
+    expect(streamed.errorCode).toBe("usage_not_included");
+  });
+
+  it("names a token without an account id instead of throwing an unclassified error", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const err = (await codexResponses(baseParams({ accessToken: "a.b.c" })).catch(
+      (e) => e,
+    )) as Error & { errorCode?: string };
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(err.errorCode).toBe("missing_account_id");
+    expect(classifyFailure(normalizeError(err, classifyFailure), "openai-codex")).toBe("auth");
+  });
+
   it("throws an httpStatus-carrying ServerError on a 5xx and fetches once", async () => {
     for (const status of [500, 502, 503, 504]) {
-      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-        new Response("upstream boom", { status }),
-      );
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response("upstream boom", { status }));
       const err = (await codexResponses(baseParams()).catch((e) => e)) as Error & {
         httpStatus?: number;
       };
@@ -278,7 +483,9 @@ describe("codexResponses error surface (single attempt, no retry loop)", () => {
 
   it("parses retry-after-ms and bare retry-after; absent → undefined", async () => {
     const grab = async (headers: Record<string, string>): Promise<number | undefined> => {
-      vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("boom", { status: 503, headers }));
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response("boom", { status: 503, headers }),
+      );
       const err = (await codexResponses(baseParams()).catch((e) => e)) as { retryAfterMs?: number };
       vi.restoreAllMocks();
       return err.retryAfterMs;
@@ -293,7 +500,9 @@ describe("codexResponses error surface (single attempt, no retry loop)", () => {
       throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
     });
 
-    const err = (await codexResponses(baseParams()).catch((e) => e)) as Error & { cause?: { code?: string } };
+    const err = (await codexResponses(baseParams()).catch((e) => e)) as Error & {
+      cause?: { code?: string };
+    };
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(err.message).toContain("fetch failed");
@@ -306,7 +515,9 @@ describe("codexResponses error surface (single attempt, no retry loop)", () => {
     const controller = new AbortController();
     controller.abort(new Error("operator cancelled"));
 
-    const err = (await codexResponses(baseParams({ signal: controller.signal })).catch((e) => e)) as Error;
+    const err = (await codexResponses(baseParams({ signal: controller.signal })).catch(
+      (e) => e,
+    )) as Error;
 
     expect(err.message).toBe("operator cancelled");
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -319,7 +530,9 @@ describe("codexResponses error surface (single attempt, no retry loop)", () => {
     reason.name = "TimeoutError";
     controller.abort(reason);
 
-    const err = (await codexResponses(baseParams({ signal: controller.signal })).catch((e) => e)) as Error;
+    const err = (await codexResponses(baseParams({ signal: controller.signal })).catch(
+      (e) => e,
+    )) as Error;
 
     expect(err.message).toBe("Request was aborted");
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -331,7 +544,9 @@ describe("codexResponses error surface (single attempt, no retry loop)", () => {
     reason.name = "TimeoutError";
     const stream = new ReadableStream<Uint8Array>({
       start(c) {
-        c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: "response.created" })}\n\n`));
+        c.enqueue(
+          new TextEncoder().encode(`data: ${JSON.stringify({ type: "response.created" })}\n\n`),
+        );
         controller.abort(reason);
         const abortErr = new Error("stream aborted");
         abortErr.name = "AbortError";
@@ -345,7 +560,9 @@ describe("codexResponses error surface (single attempt, no retry loop)", () => {
       }),
     );
 
-    const err = (await codexResponses(baseParams({ signal: controller.signal })).catch((e) => e)) as Error;
+    const err = (await codexResponses(baseParams({ signal: controller.signal })).catch(
+      (e) => e,
+    )) as Error;
 
     expect(err.message).toBe("Request was aborted");
   });
