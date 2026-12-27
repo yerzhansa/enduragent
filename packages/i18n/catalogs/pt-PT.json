@@ -3099,6 +3099,11 @@
       },
       "newPlan": "Novo plano",
       "noWorkouts": "Sem treinos esta semana.",
+      "notice": {
+        "changed": "O teu rascunho mudou. Verifica-o antes de ativar.",
+        "ready": "O teu rascunho está pronto.",
+        "showDraft": "Mostrar rascunho"
+      },
       "phases": {
         "base": "Base",
         "build": "Construção",

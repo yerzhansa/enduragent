@@ -3257,6 +3257,11 @@
       },
       "newPlan": "Nowy plan",
       "noWorkouts": "Brak treningów w tym tygodniu.",
+      "notice": {
+        "changed": "Twoja wersja robocza się zmieniła. Sprawdź ją przed aktywacją.",
+        "ready": "Twoja wersja robocza jest gotowa.",
+        "showDraft": "Pokaż wersję roboczą"
+      },
       "phases": {
         "base": "Baza",
         "build": "Budowa",

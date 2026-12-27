@@ -22,6 +22,34 @@ export const ENDED_LINE = "plan-creation:ended";
 
 export const PlanCreationContext = createContext<PlanCreation | null>(null);
 
+export interface ActivateReach {
+  readonly inView: boolean;
+  readonly report: (inView: boolean) => void;
+}
+
+export const ActivateReachContext = createContext<ActivateReach | null>(null);
+
+const FULLY_SHOWN = 0.99;
+
+export function useReportInView(element: RefObject<HTMLElement | null>, mounted: boolean): void {
+  const report = useContext(ActivateReachContext)?.report;
+  useEffect(() => {
+    const node = element.current;
+    if (report === undefined || node === null || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => report((entries.at(-1)?.intersectionRatio ?? 0) >= FULLY_SHOWN),
+      { root: node.closest('[role="log"]'), threshold: [0, FULLY_SHOWN, 1] },
+    );
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      report(true);
+    };
+  }, [element, report, mounted]);
+}
+
 export function usePlanCreation(): PlanCreation {
   const flow = useContext(PlanCreationContext);
   if (flow === null) throw new Error("Plan creation parts render inside FlowCard");

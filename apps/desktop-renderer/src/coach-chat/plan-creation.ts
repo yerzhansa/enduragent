@@ -254,6 +254,7 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
 
   const refuse = (reason: NonNullable<ActivateRefusal>, error: CatalogKey): void => {
     show({ error });
+    focus("activate");
     finish("refused", reason);
   };
 

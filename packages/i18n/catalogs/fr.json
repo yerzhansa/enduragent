@@ -3099,6 +3099,11 @@
       },
       "newPlan": "Nouveau plan",
       "noWorkouts": "Aucun entraînement cette semaine.",
+      "notice": {
+        "changed": "Ton brouillon a changé. Vérifie-le avant de l’activer.",
+        "ready": "Ton brouillon est prêt.",
+        "showDraft": "Afficher le brouillon"
+      },
       "phases": {
         "base": "Base",
         "build": "Développement",

@@ -3020,6 +3020,11 @@
       },
       "newPlan": "新计划",
       "noWorkouts": "本周没有训练课程。",
+      "notice": {
+        "changed": "你的草稿已更改。请在启用前检查。",
+        "ready": "你的草稿已准备好。",
+        "showDraft": "显示草稿"
+      },
       "phases": {
         "base": "基础期",
         "build": "强化期",

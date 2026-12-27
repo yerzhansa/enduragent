@@ -2,8 +2,15 @@ import type { BuyCreditsPlacement } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, buttonVariants, cn, InfoTooltip } from "@enduragent/ui";
 import { CircleAlert, ExternalLink, LoaderCircle } from "lucide-react";
-import { useEffect, useRef, type ReactElement, type RefObject } from "react";
-import { chatNotice, type ChatNotice } from "../../coach-chat/notice";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  type ReactNode,
+  type ReactElement,
+  type RefObject,
+} from "react";
+import { chatNotice, givesWayToDraft, type ChatNotice } from "../../coach-chat/notice";
 import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { coachSetup } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
@@ -18,6 +25,8 @@ import {
   noticeView,
   type NoticeButton,
 } from "./notice-view";
+import { DraftNotice } from "./plan-creation/DraftNotice";
+import { PlanCreationContext } from "./plan-creation/parts";
 import { useCoachSignIn } from "./useCoachSignIn";
 import { moveFocus } from "../focus-landing";
 
@@ -305,7 +314,7 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
   );
 }
 
-export function NoticePlace(): ReactElement | null {
+export function NoticePlace(): ReactNode {
   const chat = useEnduragentStore((state) => state.coachChat);
   const setup = useEnduragentStore(coachSetup);
   const buyCredits = useEnduragentStore((state) => state.freeCoachFlows.buyCredits);
@@ -315,14 +324,16 @@ export function NoticePlace(): ReactElement | null {
     notice === null ? null : buyCreditsPlacement(notice, noCreditsAfterSignIn(notice, freeCoach));
   const message = placement !== null && buyCredits === placement;
   const place = useFocusFirstButtonOnChange<HTMLDivElement>(message);
-  if (notice === null) return null;
-  return (
-    <div ref={place} className="contents">
-      {message && placement !== null ? (
-        <BuyCreditsMessage placement={placement} />
-      ) : (
-        <Notice key={notice.kind} notice={notice} />
-      )}
-    </div>
-  );
+  const draftMayShow = useContext(PlanCreationContext) !== null && givesWayToDraft(notice);
+  const shown =
+    notice === null ? null : (
+      <div ref={place} className="contents">
+        {message && placement !== null ? (
+          <BuyCreditsMessage placement={placement} />
+        ) : (
+          <Notice key={notice.kind} notice={notice} />
+        )}
+      </div>
+    );
+  return draftMayShow ? <DraftNotice otherwise={shown} /> : shown;
 }

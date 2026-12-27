@@ -134,3 +134,13 @@ export function chatNotice(
   }
   return link === "lost" ? { kind: "connecting" } : null;
 }
+
+const GIVES_WAY_TO_DRAFT: ReadonlySet<ChatNotice["kind"]> = new Set([
+  "free-model",
+  "free-coach-low",
+  "connecting",
+]);
+
+export function givesWayToDraft(notice: ChatNotice | null): boolean {
+  return notice === null || GIVES_WAY_TO_DRAFT.has(notice.kind);
+}

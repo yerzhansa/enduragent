@@ -5,7 +5,7 @@ import {
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
-import { useEffect, useState, type ReactElement } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { createPlanCreation, visibleStep } from "../../../coach-chat/plan-creation";
 import { useEnduragentStore } from "../../../state/store";
 import { OwedCardLine } from "../cards/CardShell";
@@ -14,6 +14,7 @@ import { DraftAnswers, DraftCard } from "./DraftCard";
 import { GoalStep } from "./GoalStep";
 import { LimitsDraftSummary, LimitsStep } from "./LimitsStep";
 import {
+  ActivateReachContext,
   AnswerRow,
   ENDED_LINE,
   PlanCreationContext,
@@ -206,7 +207,7 @@ async function readPlanIntoChat(): Promise<boolean> {
   return true;
 }
 
-export function FlowCard(): ReactElement {
+export function PlanCreationProvider(props: { readonly children: ReactNode }): ReactElement {
   const model = useEnduragentStore((state) => state.coachChat.state?.plan?.creation ?? null);
   const [flow] = useState(() =>
     createPlanCreation({
@@ -225,13 +226,35 @@ export function FlowCard(): ReactElement {
   const planUnread = useEnduragentStore(
     (state) => state.coachChat.state?.unread.includes("plan") === true,
   );
+  const [inView, report] = useState(true);
+  const reach = useMemo(() => ({ inView, report }), [inView]);
   useEffect(() => flow.follow(model), [flow, model, planUnread]);
   useEffect(() => () => flow.dispose(), [flow]);
   return (
     <PlanCreationContext value={flow}>
+      <ActivateReachContext value={reach}>{props.children}</ActivateReachContext>
+    </PlanCreationContext>
+  );
+}
+
+function Card(): ReactElement {
+  const model = useEnduragentStore((state) => state.coachChat.state?.plan?.creation ?? null);
+  return (
+    <>
       {model === null ? <Ended /> : <Flow model={model} />}
       <DiscardDialog />
       <ActivateDialog />
-    </PlanCreationContext>
+    </>
+  );
+}
+
+export function FlowCard(): ReactElement {
+  const provided = useContext(PlanCreationContext) !== null;
+  return provided ? (
+    <Card />
+  ) : (
+    <PlanCreationProvider>
+      <Card />
+    </PlanCreationProvider>
   );
 }

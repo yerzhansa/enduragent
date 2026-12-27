@@ -9820,6 +9820,18 @@
       "sourceHash": "94337ccef13000f3fde50d82f27a58272903812536b0491c9d8e0820a108676f",
       "translatedBy": "model"
     },
+    "coachChat.planCreation.notice.changed": {
+      "sourceHash": "001d30420214bcdc1cc1004295092e2ff455fc4182a22c379ebb438d04892623",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.notice.ready": {
+      "sourceHash": "65ce2786ddaf079d1a1e5d08733f60b3f0ca8c02b4255fc923bae2c6dd371329",
+      "translatedBy": "model"
+    },
+    "coachChat.planCreation.notice.showDraft": {
+      "sourceHash": "4dce8dfa38461ad1e010b3d14a9e575b6b80d09b364fbfdb51b99234c6e3a272",
+      "translatedBy": "model"
+    },
     "coachChat.planCreation.phases.base": {
       "sourceHash": "7b47361aad19bb483aeab081a7df0a55f7cb0fdb3327efe6dd016e6353a17880",
       "translatedBy": "model"

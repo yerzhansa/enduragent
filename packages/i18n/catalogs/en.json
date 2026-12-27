@@ -1128,6 +1128,11 @@
         "updated_other": "Updated for your {{limits}} limits"
       },
       "newPlan": "New Plan",
+      "notice": {
+        "changed": "Your Draft changed. Check it before you activate.",
+        "ready": "Your Draft is ready.",
+        "showDraft": "Show Draft"
+      },
       "noWorkouts": "No Workouts this week.",
       "phases": {
         "base": "Base",

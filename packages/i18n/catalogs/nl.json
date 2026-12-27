@@ -3099,6 +3099,11 @@
       },
       "newPlan": "Nieuw trainingsschema",
       "noWorkouts": "Geen trainingen deze week.",
+      "notice": {
+        "changed": "Je concept is gewijzigd. Controleer het voordat je activeert.",
+        "ready": "Je concept is klaar.",
+        "showDraft": "Concept tonen"
+      },
       "phases": {
         "base": "Basis",
         "build": "Opbouw",

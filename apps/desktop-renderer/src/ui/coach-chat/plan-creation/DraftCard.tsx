@@ -18,6 +18,7 @@ import {
   StepFooter,
   useFocusOn,
   usePlanCreation,
+  useReportInView,
   useScreen,
 } from "./parts";
 import type { PlanCreationText } from "./text";
@@ -94,6 +95,7 @@ function DraftFooter(props: {
   const { say } = props.text;
   const flow = usePlanCreation();
   const activate = useFocusOn<HTMLButtonElement>("activate");
+  useReportInView(activate, props.draft !== null);
   return (
     <StepFooter
       parity="draft.footer"

@@ -5,6 +5,7 @@ import { useEnduragentStore } from "../../state/store";
 import { Composer } from "./Composer";
 import { Conversation, type ConversationHandle } from "./Conversation";
 import { NoticePlace } from "./NoticePlace";
+import { PlanCreationProvider } from "./plan-creation/FlowCard";
 import { WaitingLine } from "./WaitingLine";
 
 export function ChatView(): ReactElement {
@@ -33,16 +34,18 @@ export function ChatView(): ReactElement {
       </header>
       <WaitingLine onReview={(card) => conversation.current?.review(card)} />
       <main aria-label={say("coachChat.title")} className="flex min-h-0 flex-1 flex-col">
-        <Conversation handle={conversation} />
-        <div className="shrink-0 px-6 max-md:px-4">
-          <div className="mx-auto flex max-w-180 flex-col pb-3.5">
-            <NoticePlace />
-            <Composer onNewest={showNewest} />
-            <p className="mt-2 mb-0 text-center text-xs text-ink-2 max-md:hidden">
-              {say(hasPlan ? "coachChat.confirmation" : "coachChat.disclaimer")}
-            </p>
+        <PlanCreationProvider>
+          <Conversation handle={conversation} />
+          <div className="shrink-0 px-6 max-md:px-4">
+            <div className="mx-auto flex max-w-180 flex-col pb-3.5">
+              <NoticePlace />
+              <Composer onNewest={showNewest} />
+              <p className="mt-2 mb-0 text-center text-xs text-ink-2 max-md:hidden">
+                {say(hasPlan ? "coachChat.confirmation" : "coachChat.disclaimer")}
+              </p>
+            </div>
           </div>
-        </div>
+        </PlanCreationProvider>
       </main>
     </section>
   );
