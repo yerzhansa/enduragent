@@ -3008,11 +3008,10 @@
       "feedback": {
         "activated": "Piano attivato localmente.",
         "activationFailed": "Impossibile salvare l’attivazione localmente. Il piano precedente resta invariato.",
-        "activationUncertain": "Impossibile confermare l’esito dell’attivazione. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
+        "activationUncertain": "Non è stato possibile confermare l’attivazione. Premi Attiva piano per controllare di nuovo.",
         "eventBeforeStart": "Scegli una data dell’evento uguale o successiva all’inizio del piano.",
-        "planChanged": "Il piano è cambiato. Controllalo nel calendario e conferma di nuovo.",
-        "planReadFailed": "Impossibile leggere il piano attuale. Apri il calendario per aggiornarlo prima dell’attivazione.",
-        "readLibrary": "Controlla il tuo piano nel calendario e conferma di nuovo.",
+        "planChanged": "Il tuo piano attuale è cambiato. Premi di nuovo Attiva piano.",
+        "planReadFailed": "Non è stato possibile controllare il tuo piano attuale. Premi di nuovo Attiva piano.",
         "workoutsUnavailable": "Con i tuoi limiti nessun allenamento entra in questo piano: modifica i limiti per continuare."
       },
       "focus": {

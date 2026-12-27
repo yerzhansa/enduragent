@@ -579,11 +579,15 @@ export interface PlanningReadPort {
 }
 
 export type PlanCreationOpenResult =
-  | { readonly status: "opened"; readonly outcome: "created" | "resumed" }
+  | {
+      readonly status: "opened";
+      readonly outcome: "created" | "resumed";
+      readonly draftReady: boolean;
+    }
   | { readonly status: "unavailable" };
 
 export type PlanCreationChangeResult =
-  | { readonly status: "changed" }
+  | { readonly status: "changed"; readonly draftReady: boolean }
   | { readonly status: "no-creation" }
   | { readonly status: "rejected"; readonly reason: string }
   | { readonly status: "unavailable" };
