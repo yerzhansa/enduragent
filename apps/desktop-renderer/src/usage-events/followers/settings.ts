@@ -4,11 +4,9 @@ import {
   pendingCredentialRepair,
   type CredentialSettingsState,
 } from "../../settings/credential-controller";
-import {
-  telegramNeedsAttention,
-  type TelegramSettingsState,
-} from "../../settings/telegram-controller";
+import type { TelegramSettingsState } from "../../settings/telegram-controller";
 import type { EnduragentState, useEnduragentStore } from "../../state/store";
+import { telegramNeedsAttention } from "../telegram-tap";
 import type { UsageEventRecorder } from "../types";
 
 type SettingRead =

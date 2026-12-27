@@ -108,7 +108,7 @@ import {
   prepareDesktopCredentialEncryption,
 } from "./desktop-credential-encryption.js";
 import { createDesktopCredentialReset } from "./credential-reset-orchestration.js";
-import { probePackagedKeychainBackendSelection } from "./keychain-backend-selection-probe.js";
+import { runKeychainBindingProbe } from "./keychain-binding-probe.js";
 import {
   DesktopDaemonLifecycle,
   type DesktopDaemonConnection,
@@ -173,9 +173,8 @@ import { installDesktopAthleteFeedbackIpc } from "./athlete-feedback-ipc.js";
 import { installDesktopUpdateIpc } from "./update-ipc.js";
 import { createDesktopUpdateVersionFloor } from "./update-version-floor.js";
 import { createDesktopHeartbeat, type DesktopRelease } from "./desktop-heartbeat.js";
-import { createDesktopUsage, startupErrorCause, type DesktopUsage } from "./desktop-usage.js";
-import { desktopUpdateAutoInstallOnAppQuit } from "./update-state-machine.js";
-import { followDesktopUpdateUsage } from "./update-usage.js";
+import { createDesktopUsage } from "./desktop-usage.js";
+import { followDesktopUsage, type DesktopUsageFollow } from "./desktop-usage-follow.js";
 import {
   createTelegramControlCoordinator,
   type TelegramDaemonBinding,
@@ -220,7 +219,7 @@ registerDesktopScheme();
 
 let desktopIsClosing = false;
 let desktopStartedInBackground = false;
-let startupUsage: Pick<DesktopUsage, "record" | "settled"> | undefined;
+let startupUsage: DesktopUsageFollow | undefined;
 const desktopAcceptanceHidden = process.env.ENDURAGENT_ACCEPTANCE_HIDDEN === "1";
 
 const INITIAL_REFRESH_RELEASE_RETRY_DELAY_MS = 1_000;
@@ -229,29 +228,6 @@ const INITIAL_REFRESH_SETTLE_WATCHDOG_MS = 30_000;
 const mainDirectory = dirname(fileURLToPath(import.meta.url));
 const utilityEntry = resolve(mainDirectory, "daemon-utility.js");
 const preloadEntry = resolve(mainDirectory, "../preload/index.cjs");
-
-async function runKeychainBindingProbe(): Promise<void> {
-  await app.whenReady();
-  if (!app.isPackaged) {
-    process.stderr.write("ENDURAGENT_KEYCHAIN_BINDING_PROBE refused\n");
-    app.exit(1);
-    return;
-  }
-  const userData = app.getPath("userData");
-  const result = await probePackagedKeychainBackendSelection({
-    credentialRoot: join(userData, CREDENTIAL_DIRECTORY_NAME),
-    telegramRoot: join(userData, TELEGRAM_CREDENTIAL_DIRECTORY_NAME),
-    location: {
-      platform: process.platform,
-      packaged: app.isPackaged,
-      resourcesPath: process.resourcesPath,
-      applicationPath: app.getAppPath(),
-    },
-    safeStorage,
-  });
-  process.stdout.write(`ENDURAGENT_KEYCHAIN_BINDING_PROBE ${JSON.stringify(result)}\n`);
-  app.exit(0);
-}
 
 async function runDesktop(): Promise<void> {
   const securitySmokeMode = process.argv.includes("--desktop-security-smoke");
@@ -413,24 +389,12 @@ async function runDesktop(): Promise<void> {
     launch: () => (desktopStartedInBackground ? "login" : "user"),
     storeInstall: process.windowsStore === true,
   });
-  startupUsage = desktopUsage;
-  const reportStartupError = (cause: string): void => {
-    desktopUsage.record({
-      name: "startup_error_shown",
-      properties: { cause: startupErrorCause(cause) },
-    });
-  };
-  const updateUsage = followDesktopUpdateUsage({
-    controller: updateController,
-    record: (event) => desktopUsage.record(event),
-    expectUpdate: (toVersion, how) => desktopUsage.expectUpdate(toVersion, how),
-    installsOnQuit: desktopUpdateAutoInstallOnAppQuit(process.platform),
-  });
+  const usageFollow = followDesktopUsage(desktopUsage, updateController);
+  startupUsage = usageFollow;
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
       desktopUsagePingController?.close();
-      updateUsage.dispose();
-      const usageClosed = desktopUsage.settled().then(() => desktopUsage.close());
+      const usageClosed = usageFollow.close();
       disposeUpdateIpc?.();
       disposeUpdateIpc = undefined;
       updateController.close();
@@ -518,7 +482,7 @@ async function runDesktop(): Promise<void> {
             process.stderr.write(`desktop-startup-refusal ${resolution.cause}\n`);
           }
         } else {
-          reportStartupError(resolution.cause);
+          usageFollow.startupError(resolution.cause);
           dialog.showErrorBox(copy.title, copy.content);
         }
       }
@@ -756,7 +720,7 @@ async function runDesktop(): Promise<void> {
             process.stderr.write(`desktop-daemon-background-failure ${state.status}\n`);
           }
         } else {
-          if (state.status === "terminal") reportStartupError(state.cause);
+          if (state.status === "terminal") usageFollow.startupError(state.cause);
           dialog.showErrorBox(copy.title, copy.content);
         }
       }
@@ -1302,7 +1266,7 @@ async function runDesktop(): Promise<void> {
             ) {
               const copy = lifecycleErrorCopy(lifecycleState);
               if (copy !== undefined) {
-                reportStartupError(lifecycleState.cause);
+                usageFollow.startupError(lifecycleState.cause);
                 dialog.showErrorBox(copy.title, copy.content);
               }
             }
@@ -1374,7 +1338,7 @@ async function runDesktop(): Promise<void> {
       ipcMain,
       currentWindow: () => mainWindow.current() ?? undefined,
       isTrusted: (event) => isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
-      controller: updateUsage.controller,
+      controller: usageFollow.updateController,
     });
     disposeAthleteFeedbackIpc = installDesktopAthleteFeedbackIpc({
       ipcMain,
@@ -1427,7 +1391,7 @@ async function runDesktop(): Promise<void> {
       reportFailure(operation) {
         process.stderr.write(`desktop-residency-failure ${operation}\n`);
       },
-      onTrayItem: (item) => desktopUsage.record({ name: "tray_item_used", properties: { item } }),
+      onTrayItem: usageFollow.trayItem,
     });
     if (process.platform === "win32") {
       traceDesktopStartupStage("bind-activation");
@@ -1594,10 +1558,7 @@ if (process.argv.includes("--desktop-keychain-binding-probe")) {
       logDesktopStartupFailure(error);
       console.error("desktop startup failed", error);
       if (!desktopIsClosing && !desktopStartedInBackground && !desktopAcceptanceHidden) {
-        startupUsage?.record({
-          name: "startup_error_shown",
-          properties: { cause: startupErrorCause("unexpected") },
-        });
+        startupUsage?.startupError("unexpected");
         dialog.showErrorBox(unexpectedStartupCopy.title, unexpectedStartupCopy.content);
         await startupUsage?.settled();
       }

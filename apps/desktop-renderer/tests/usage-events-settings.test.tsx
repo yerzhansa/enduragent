@@ -9,7 +9,6 @@ import { credentialSettingsBridge } from "../src/settings/credential-bridge";
 import type { CredentialSettingsState } from "../src/settings/credential-controller";
 import {
   createTelegramSettingsController,
-  telegramNeedsAttention,
   type TelegramAllowedSendersMutationResult,
   type TelegramControlStatus,
   type TelegramMutationResult,
@@ -32,6 +31,7 @@ import { Stepper } from "../src/ui/kit/Stepper";
 import { ApplicationSection } from "../src/ui/settings/ApplicationSection";
 import { PrivacySection } from "../src/ui/settings/PrivacySection";
 import { TelegramSection } from "../src/ui/settings/TelegramSection";
+import { tapTelegramUsageEvents, telegramNeedsAttention } from "../src/usage-events/telegram-tap";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { followControlUse } from "../src/usage-events/controls";
 import { followSettingsUsageEvents } from "../src/usage-events/followers/settings";
@@ -579,7 +579,7 @@ describe("Telegram changes", () => {
     };
     const release = vi.fn();
     const controller = createTelegramSettingsController({
-      bridge: bridge as unknown as TelegramSettingsBridge,
+      bridge: tapTelegramUsageEvents(bridge as unknown as TelegramSettingsBridge, recorder),
       beginMutation: () => release,
       view: {
         bind: (next) => {
