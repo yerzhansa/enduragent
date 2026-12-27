@@ -2,6 +2,7 @@ import type { PlanCalendarRide, PlanCalendarRideWorkout } from "@enduragent/coac
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
+import { intervalsActivityOpened } from "../../activity-review/ask-and-open";
 import type { ReviewChoices, ReviewSaving } from "../../activity-review/controller";
 import type { RideReviewState } from "../../activity-review/review-controller";
 import { rideDecides, rideOutcome, type ActivityReviewRead } from "../../activity-review/rides";
@@ -321,6 +322,7 @@ function Stats(props: { readonly ride: PlanCalendarRide }): ReactElement {
             <a
               className="text-sm text-brand underline-offset-2 hover:underline"
               data-usage="review.ride.open-intervals"
+              onClick={intervalsActivityOpened}
               href={`https://intervals.icu/activities/${encodeURIComponent(intervalsId)}`}
               target="_blank"
               rel="noopener noreferrer"

@@ -2,9 +2,11 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { TriangleAlert } from "lucide-react";
 import { useRef, type ReactElement } from "react";
+import { syncFailureShownAtMs } from "../../activity-review/sync-failure";
 import { setManualSyncFocusTarget } from "../../state/manual-sync-focus";
 import { useEnduragentStore } from "../../state/store";
-import { intervalsPastedKeyRetired, intervalsSignInNeedsRenewal } from "../../state/sync-slice";
+import { intervalsSignInNeedsRenewal } from "../../state/sync-slice";
+import { askSyncFrom } from "../../training-context/sync-asked-from";
 import { useReviewText } from "./review-text";
 
 export function SyncFailed(): ReactElement | null {
@@ -13,10 +15,10 @@ export function SyncFailed(): ReactElement | null {
   const sync = useEnduragentStore((store) => store.sync);
   const actions = useEnduragentStore((store) => store.syncActions);
   const signInExpired = useEnduragentStore(intervalsSignInNeedsRenewal);
-  const pastedKey = useEnduragentStore(intervalsPastedKeyRetired);
+  const failedAtMs = useEnduragentStore(syncFailureShownAtMs);
   const setActiveView = useEnduragentStore((store) => store.setActiveView);
   const retry = useRef<HTMLButtonElement>(null);
-  if (sync.failedAtMs === undefined || pastedKey) return null;
+  if (failedAtMs === null) return null;
   return (
     <div
       className="mx-5 my-3 flex flex-none flex-wrap items-center gap-2.5 rounded-card border border-warn bg-warn/10 px-3.5 py-2.5 text-sm"
@@ -25,7 +27,7 @@ export function SyncFailed(): ReactElement | null {
     >
       <TriangleAlert className="size-4 text-warn" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        {say("activity.review.syncFailed.body", { time: text.clock(sync.failedAtMs) })}
+        {say("activity.review.syncFailed.body", { time: text.clock(failedAtMs) })}
       </span>
       {signInExpired ? (
         <Button
@@ -48,7 +50,7 @@ export function SyncFailed(): ReactElement | null {
         onClick={(event) => {
           const keyboard = event.detail === 0;
           setManualSyncFocusTarget(keyboard ? retry.current : null);
-          actions?.request(keyboard ? "keyboard" : "pointer");
+          askSyncFrom("activity-review", () => actions?.request(keyboard ? "keyboard" : "pointer"));
         }}
       >
         {say("activity.review.retry")}

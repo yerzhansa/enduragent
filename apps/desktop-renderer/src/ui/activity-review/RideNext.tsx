@@ -2,6 +2,7 @@ import type { PlanCalendarRide, PlanCalendarRideWorkout } from "@enduragent/coac
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
+import { askCoachFrom, openFtpFrom } from "../../activity-review/ask-and-open";
 import { rideNext, type RideNextCase } from "../../activity-review/ride-next";
 import type { ActivityReviewRead } from "../../activity-review/rides";
 import type { ActivityReviewActions } from "../../state/activity-review-slice";
@@ -101,7 +102,7 @@ export function RideNext(props: {
           line={say("activity.review.next.ftpTest")}
           button={say("activity.review.next.reviewFtp")}
           primary
-          onOpen={() => ftpActions?.open()}
+          onOpen={() => openFtpFrom("next-card", ftpActions)}
         />
       );
     case "no-plan":
@@ -112,7 +113,9 @@ export function RideNext(props: {
           line={say("activity.review.next.noPlan")}
           button={say("activity.review.next.askPlan")}
           primary={false}
-          onOpen={() => props.actions?.askCoach(say("activity.review.next.askPlanDraft"))}
+          onOpen={() =>
+            askCoachFrom("next-card", props.actions, say("activity.review.next.askPlanDraft"))
+          }
         />
       );
     case "race":
@@ -128,7 +131,11 @@ export function RideNext(props: {
           button={say("activity.review.next.planGoal")}
           primary
           onOpen={() =>
-            props.actions?.askCoach(say("activity.review.next.planGoalDraft", { name: next.name }))
+            askCoachFrom(
+              "next-card",
+              props.actions,
+              say("activity.review.next.planGoalDraft", { name: next.name }),
+            )
           }
         />
       );

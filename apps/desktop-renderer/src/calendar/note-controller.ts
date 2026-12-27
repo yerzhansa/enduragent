@@ -1,4 +1,5 @@
 import { PLAN_WORKOUT_NOTE_MAX, type PlanCalendarRpcResult } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
 import type { PlanCalendarRead } from "./grid";
 
 export type WorkoutNoteStatus = "idle" | "saving" | "saved" | "failed";
@@ -50,6 +51,7 @@ interface Session {
   status: WorkoutNoteStatus;
   dirty: boolean;
   saving: boolean;
+  reported: boolean;
   cancel: (() => void) | null;
 }
 
@@ -101,7 +103,11 @@ export function createWorkoutNoteController(deps: {
       return;
     }
     const saved = result?.status === "workout-note";
-    if (saved) deps.saved(result);
+    if (saved) {
+      if (!session.reported) recordUsage({ name: "note_saved", properties: { on: "workout" } });
+      session.reported = true;
+      deps.saved(result);
+    }
     if (session.text !== sent) {
       if (session.cancel === null) void save(session);
       return;
@@ -151,6 +157,7 @@ export function createWorkoutNoteController(deps: {
           status: "idle",
           dirty: false,
           saving: false,
+          reported: false,
           cancel: null,
         };
       current = session;

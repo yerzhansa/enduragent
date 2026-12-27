@@ -1,6 +1,7 @@
 import type { PlanCalendarRacePower } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
+import { intervalsActivityOpened } from "../../activity-review/ask-and-open";
 import { raceChart, type RaceBarSpan } from "../../activity-review/race-chart";
 import { useReviewText } from "./review-text";
 
@@ -150,6 +151,7 @@ export function RaceChart(props: {
             <a
               className="text-brand underline-offset-2 hover:underline"
               data-usage="review.ride.open-intervals"
+              onClick={intervalsActivityOpened}
               href={`https://intervals.icu/activities/${encodeURIComponent(intervalsId)}`}
               target="_blank"
               rel="noopener noreferrer"

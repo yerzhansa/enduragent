@@ -25,6 +25,8 @@ import type { WorkoutCardState } from "../../calendar/workout-card-controller";
 import { rendererPlatformProjection } from "../../platform-copy";
 import type { CustomTileMark } from "../../state/calendar-custom-workout-slice";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
+import { openFtpFrom } from "../../activity-review/ask-and-open";
 import { firstApproval, replaceWaiting, weekApprovals } from "../../calendar/approval";
 import { FtpSheet } from "../activity-review/FtpSheet";
 import { ApproveSheet } from "./ApproveSheet";
@@ -36,6 +38,7 @@ import { CleanupBanner } from "./CleanupBanner";
 import { NoPlanText } from "./NoPlanText";
 import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { firstDropDay, movePreview } from "../../calendar/move";
+import { startMoveBy } from "../../calendar/move-origin";
 import { detailsEnding } from "../../calendar/details-controller";
 import { customBusy, sheetWorkout } from "../../calendar/custom-workout-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
@@ -374,7 +377,7 @@ function WorkoutLayer(props: {
           if (day !== null) props.onMove(open.planId, workout, day);
         }}
         onAsk={(draft) => actions?.askCoach(draft)}
-        onOpenFtp={() => ftpActions?.open()}
+        onOpenFtp={() => openFtpFrom("workout", ftpActions)}
         onClose={() => props.onClose(workout.id)}
       />
       <FtpLayer />
@@ -715,13 +718,19 @@ export function CalendarView(): ReactElement {
                 if (changed) changeActions?.open(planId, planWorkoutId);
                 else workoutActions?.open(planId, planWorkoutId);
               }}
-              onOpenActivity={(activityId) => reviewActions?.openRide(activityId)}
+              onOpenActivity={(activityId) => {
+                if (reviewActions === null) return;
+                recordUsage({ name: "workout_opened", properties: { kind: "activity" } });
+                reviewActions.openRide(activityId);
+              }}
               moving={movingView(state.read, move) ?? landing}
               onMove={(workoutId, toDateKey) => {
                 const planId = state.read.plan?.planId;
                 const preview = movePreview(state.read, workoutId, toDateKey, true);
                 if (planId !== undefined && clearSheets("move")) {
-                  moveActions?.request(planId, workoutId, toDateKey, preview?.canSwap === true);
+                  startMoveBy("drag", () =>
+                    moveActions?.request(planId, workoutId, toDateKey, preview?.canSwap === true),
+                  );
                 }
               }}
             />
@@ -741,11 +750,13 @@ export function CalendarView(): ReactElement {
           onMove={(planId, workout, toDateKey) => {
             if (!clearSheets("move")) return;
             returnFocus(workout.id);
-            moveActions?.request(
-              planId,
-              workout.id,
-              toDateKey,
-              movePreview(state.read, workout.id, toDateKey, true)?.canSwap === true,
+            startMoveBy("button", () =>
+              moveActions?.request(
+                planId,
+                workout.id,
+                toDateKey,
+                movePreview(state.read, workout.id, toDateKey, true)?.canSwap === true,
+              ),
             );
           }}
           onClose={(workoutId) => {

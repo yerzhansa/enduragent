@@ -2,6 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, buttonVariants, cn } from "@enduragent/ui";
 import type { ReactElement } from "react";
 import type { CleanupBannerState, CleanupStep } from "../../calendar/cleanup-controller";
+import { recordUsage } from "../../usage-events/record";
 
 export const INTERVALS_CALENDAR_HREF = "https://intervals.icu/calendar";
 
@@ -106,6 +107,12 @@ export function CleanupBanner(props: {
           <a
             className={cn(buttonVariants({ variant: "outline" }))}
             data-usage="calendar.cleanup.open-intervals"
+            onClick={() =>
+              recordUsage({
+                name: "external_link_opened",
+                properties: { target: "intervals-calendar" },
+              })
+            }
             href={INTERVALS_CALENDAR_HREF}
             target="_blank"
             rel="noopener noreferrer"

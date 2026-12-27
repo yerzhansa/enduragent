@@ -2,6 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { TriangleAlert } from "lucide-react";
 import type { ReactElement } from "react";
+import { askCoachFrom } from "../../activity-review/ask-and-open";
 import { rideShowsInCalendar, selectedRide } from "../../activity-review/rides";
 import { rendererPlatformProjection } from "../../platform-copy";
 import { useEnduragentStore } from "../../state/store";
@@ -75,7 +76,9 @@ export function ActivityReviewView(): ReactElement {
                 type="button"
                 variant="outline"
                 data-usage="review.ride.ask-coach"
-                onClick={() => actions?.askCoach(say("activity.review.askDraft", facts))}
+                onClick={() =>
+                  askCoachFrom("ride", actions, say("activity.review.askDraft", facts))
+                }
               >
                 {say("activity.review.ask")}
               </Button>

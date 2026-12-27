@@ -1,6 +1,7 @@
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { rendererPlatformProjection } from "../platform-copy";
 import type { useEnduragentStore } from "../state/store";
+import { recordUsage } from "../usage-events/record";
 import { opensCalendarAfterActivate } from "./approval";
 import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
 import { createChangeController } from "./change-controller";
@@ -126,6 +127,7 @@ export function startCalendar(
   store.getState().bindCalendarChangeActions({
     open: (planId, planWorkoutId) => {
       opener.cancel();
+      recordUsage({ name: "workout_opened", properties: { kind: "changed" } });
       void change.open(planId, planWorkoutId);
     },
     keep: () => void change.keep(),
@@ -169,6 +171,7 @@ export function startCalendar(
     replace: () => {
       if (detailsEnding(store.getState().calendarDetails)) return;
       details.close();
+      recordUsage({ name: "plan_replace_started" });
       store.getState().setActiveView("chat");
       store.getState().coachChatActions?.startPlanCreation();
     },
@@ -247,6 +250,7 @@ export function startCalendar(
       opener.cancel();
       custom.close();
       note.sheetOpen(workoutId);
+      recordUsage({ name: "workout_opened", properties: { kind: "planned" } });
       workout.open(planId, workoutId);
     },
     close: () => {
