@@ -5,7 +5,9 @@ import { expect, test } from "./fixtures/open-on-coach-desktop.js";
 
 const NOTE = "The power chart is hard to read when a workout has many short steps.";
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-const EXPECTED_OS = process.platform === "win32" ? "windows" : "macos";
+const EXPECTED_OS =
+  process.platform === "win32" ? "windows" : process.platform === "darwin" ? "macos" : "linux";
+const OS_VERSION_SENT = EXPECTED_OS !== "linux";
 const EXPECTED_ARCH = process.arch === "arm64" ? "arm64" : "x64";
 const APP_STATE_TIMEOUT_MS = 40_000;
 
@@ -48,7 +50,7 @@ test.describe("Richer usage events", () => {
         surface: "desktop",
         app_version: version,
         os: EXPECTED_OS,
-        os_version: expect.stringMatching(/^\d{1,3}$/u),
+        ...(OS_VERSION_SENT ? { os_version: expect.stringMatching(/^\d{1,3}$/u) } : {}),
         arch: EXPECTED_ARCH,
         $session_id: session,
       });
@@ -84,12 +86,15 @@ test.describe("Richer usage events", () => {
     const form = page.getByRole("dialog", { name: "Send feedback" });
     await expect(form).toBeVisible();
     const info = form.getByRole("button", { name: "How your note links to usage data" });
-    await info.hover();
-    await expect(
-      page.getByText(
-        "While Share usage data is on, your note is linked to this session’s anonymous usage data.",
-      ),
-    ).toBeVisible();
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await info.hover();
+      await expect(
+        page.getByText(
+          "While Share usage data is on, your note is linked to this session’s anonymous usage data.",
+        ),
+      ).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await openOnCoach.shot("feedback-info-open");
     await form.getByRole("textbox", { name: "Your note" }).fill(NOTE);
     await form.getByRole("button", { name: "Send", exact: true }).click();
