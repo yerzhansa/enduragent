@@ -65,8 +65,13 @@ export class WorkoutCalendarFake {
   readonly events = new Map<number, CalendarEvent>();
   readonly writes: CalendarWrite[] = [];
   readonly loadedIn: string[] = [];
+  readonly asked: string[] = [];
   authorizeLog = "";
   probes = 0;
+  private readonly served: {
+    readonly path: RegExp;
+    readonly answer: (url: URL) => unknown;
+  }[] = [];
   private readonly fates: Fate[] = [];
   private readonly held: (() => void)[] = [];
   private heldRead: {
@@ -101,6 +106,10 @@ export class WorkoutCalendarFake {
       },
       nodeArguments: ["-r", this.preload],
     };
+  }
+
+  serve(path: RegExp, answer: (url: URL) => unknown): void {
+    this.served.push({ path, answer });
   }
 
   nextWrites(...fates: Fate[]): void {
@@ -142,6 +151,16 @@ export class WorkoutCalendarFake {
     if (path.startsWith("/__loaded/")) {
       this.loadedIn.push(path.slice("/__loaded/".length));
       return json(response, 200, {});
+    }
+    const served =
+      request.method === "GET" ? this.served.find((entry) => entry.path.test(path)) : undefined;
+    if (served !== undefined) {
+      this.asked.push(path);
+      const body = served.answer(url);
+      if (!(body instanceof Uint8Array)) return json(response, 200, body);
+      response.writeHead(200, { "content-type": "application/octet-stream" });
+      response.end(body);
+      return;
     }
     const events = /^\/api\/v1\/athlete\/[^/]+\/events(?:\/(\d+))?$/u.exec(path);
     if (events !== null) return this.calendar(request, response, url, events[1]);

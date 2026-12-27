@@ -75,7 +75,7 @@ async function fileChannels(store: SqlStore, activityId: string): Promise<Channe
   return onlySummaryStartAndEnd ? null : { time, power, heartRate };
 }
 
-async function intervalsRecords(
+export async function intervalsRecords(
   store: SqlStore,
   activityId: string,
   providerActivityId: string | null,
