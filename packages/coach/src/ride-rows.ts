@@ -234,15 +234,14 @@ ORDER BY archive_epoch_s DESC LIMIT 1`,
       }
     }
     if (imported !== null || providerActivityId === null) {
-      return canonicalLaps.length === 0
-        ? NOT_RECORDED
-        : {
-            kind: "rows",
-            source: "times-only",
-            vocabulary: "fit",
-            readAtMs: null,
-            rows: canonicalLaps,
-          };
+      if (canonicalLaps.length === 0) return imported === null ? NO_FILE : NOT_RECORDED;
+      return {
+        kind: "rows",
+        source: "times-only",
+        vocabulary: "fit",
+        readAtMs: null,
+        rows: canonicalLaps,
+      };
     }
     let stored = await lapRepository.read(activityId);
     if (fetch && (stored === undefined || !rideFileFieldsKept(stored))) {

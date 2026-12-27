@@ -403,7 +403,7 @@ describe("a ride's laps and intervals", () => {
 
     expect(await test.rows.read(RIDE, { fetch: true })).toEqual({
       rideStartS: START_S,
-      laps: { kind: "none", reason: "not-recorded" },
+      laps: { kind: "none", reason: "no-file" },
       intervals: { kind: "none", reason: "not-recorded" },
     });
     expect(test.requests).toEqual([]);

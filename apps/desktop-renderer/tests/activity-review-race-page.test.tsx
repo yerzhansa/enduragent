@@ -243,7 +243,7 @@ describe("the race page", () => {
     expect(plot).toHaveTextContent(/^50%76%75%73%68%64%0–1 h1–2 h2–3 h3–4 h4 h–end$/u);
     expect(sentences(figure)).toEqual([
       "Average power in each hour of the race.",
-      "Laps and best efforts are in intervals.icu.",
+      "Best efforts are in intervals.icu.",
       "Open in intervals.icu",
     ]);
     expect(within(figure).getByRole("link", { name: "Open in intervals.icu" })).toHaveAttribute(
@@ -291,7 +291,7 @@ describe("the race page", () => {
     );
     expect(sentences(figure)).toEqual([
       "Average power in each 20 minutes of the race.",
-      "Laps and best efforts are in intervals.icu.",
+      "Best efforts are in intervals.icu.",
       "Open in intervals.icu",
     ]);
   });

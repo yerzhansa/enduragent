@@ -7380,10 +7380,6 @@
       "sourceHash": "fe51274592dda5b6a11d893a8497ba0182a236b71c4aee82d08bc3674b32b5d8",
       "translatedBy": "model"
     },
-    "activity.review.stats.laps": {
-      "sourceHash": "f7a67e2105ef4b1696cd9f0cf4ee77487610e8e87bb016ae4d642951e27a72de",
-      "translatedBy": "model"
-    },
     "activity.review.stats.openIntervals": {
       "sourceHash": "a31d3b2d28e93e0a8e6fb6029de5dae1bfc3144d0ae0b12deba1678bef59ee64",
       "translatedBy": "model"
@@ -7621,7 +7617,7 @@
       "translatedBy": "model"
     },
     "activity.review.race.chart.captionIntervals": {
-      "sourceHash": "b2eddf0beae22e8a3a537aa3021c8e8c28c9ddbe515da7e410e5fb5270cfd1af",
+      "sourceHash": "663087e158bd89b51085658803bd61b62d9111d3d44715d8eda8f20e0be9b60f",
       "translatedBy": "model"
     },
     "activity.review.race.chart.captionTwenty": {
@@ -12354,6 +12350,370 @@
     },
     "setup.coach.receipt.aiUnreachable": {
       "sourceHash": "cb98b78a592ef17e1cb39a87b2faa00d55209b33ce4ea81bc095cbe4e6b3b25f",
+      "translatedBy": "model"
+    },
+    "activity.review.stats.bestEfforts": {
+      "sourceHash": "ac919299db2e95c4bf3ff3127f2d13bd569933a1db9ada5bf7b0e8c0ba2c6ca0",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.number": {
+      "sourceHash": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.calculated": {
+      "sourceHash": "07678593eb0c5e2c55f432c4915054f61a3813bd52c113669d445cf8711625e5",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.calculatedLine": {
+      "sourceHash": "eb85c368aba4b67dd4532ef481e72e9fdb3a134ec4dec536adc0d06a23882409",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.calculatedInfoLabel": {
+      "sourceHash": "d3da7ccea2edb01d454f1f83acd9561b9eb1a6fc5b87e60a694d4d368d2972dd",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.calculatedInfo": {
+      "sourceHash": "ba8dc7ed17383c528ad364678d198cad968bd4905b9ba8bb29528835543cdc31",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.showFirst": {
+      "sourceHash": "d23e9b897329d95df9a2c79f2540f043c66118566b9415b3c9f8e77563c40899",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.title": {
+      "sourceHash": "ddc17e9e55e1d7356a40c679a5cfe46b08a752acf9fa06c506ba1a77a1326f28",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.rowLabel": {
+      "sourceHash": "a2baa08ca9b1a708e0b7f35d60613fe6696be07ebaecbf3c4f9c60e25747b70d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.source": {
+      "sourceHash": "9fb493a1fd7039a0bfec0f5903cb80a7ba7ddc9687d9113f7415ca7b887a71c3",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.loading": {
+      "sourceHash": "6af78a0f08711e13aad00fe209348aca7da09201a8a2b1f26e66ed31d6ebd603",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.failed": {
+      "sourceHash": "7736244cc14b3c80190ea33aab0bf750ab9cd9b695b999bf4dbd68d1d511d7e3",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.noFile": {
+      "sourceHash": "0a97aefe6a02a589ffa54cc085257ad151d867bcf6403c885f60c213a56e2314",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.notRecorded": {
+      "sourceHash": "de10989ca1b6c8261ee3541162fa6e755e22f5f451176a34042a397e37354cc9",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.waiting": {
+      "sourceHash": "a177544640ef1ae6c6c181b78435a13c7af4155259215fad986c11b3617e3f6d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.showAll_one": {
+      "sourceHash": "43d8aa9e200daf9e727cd45cd0ecd1ac4d5e554a2eb43430f1f7598d2d85cf8a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.showAll_few": {
+      "sourceHash": "43d8aa9e200daf9e727cd45cd0ecd1ac4d5e554a2eb43430f1f7598d2d85cf8a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.showAll_many": {
+      "sourceHash": "43d8aa9e200daf9e727cd45cd0ecd1ac4d5e554a2eb43430f1f7598d2d85cf8a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.laps.showAll_other": {
+      "sourceHash": "43d8aa9e200daf9e727cd45cd0ecd1ac4d5e554a2eb43430f1f7598d2d85cf8a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.title": {
+      "sourceHash": "01f871ada91090eec689b68e3438c3185d69a93705ed1b803fbfc73b6eab82e0",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.rowLabel": {
+      "sourceHash": "6f45b0005e3b7c18ecd474b906b61876b7bb18e969e89d8728187e4417c364f8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.source": {
+      "sourceHash": "d42e311d8d5ceaf7232675b7badf793a36c613a81882bf98c787fa3294cf0fcd",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.sourceSynced": {
+      "sourceHash": "19fd1f534c25ecaecd443fbc79b215c7cd72ad9d980ea54fde218e8971dcfbb8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.loading": {
+      "sourceHash": "dd9e22cad29dbd0343d1d99991f36a1a40d92165540c6e12a496bb6f28ac6e44",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.failed": {
+      "sourceHash": "24780f8ccfd2c811d7ae08282bb107c9218a5248be2032c430e4995206f18873",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.notRecorded": {
+      "sourceHash": "4b0492ca31d351b00975c9eb9d544a950e2c07dd69ba3c708c3bba0924b418d4",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.showAll_one": {
+      "sourceHash": "a3ac01bc0aff2eabdb2fed9f62417544453cc0ba3f07b38b669bfae5dfd9061b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.showAll_few": {
+      "sourceHash": "a3ac01bc0aff2eabdb2fed9f62417544453cc0ba3f07b38b669bfae5dfd9061b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.showAll_many": {
+      "sourceHash": "a3ac01bc0aff2eabdb2fed9f62417544453cc0ba3f07b38b669bfae5dfd9061b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.intervals.showAll_other": {
+      "sourceHash": "a3ac01bc0aff2eabdb2fed9f62417544453cc0ba3f07b38b669bfae5dfd9061b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.type.work": {
+      "sourceHash": "104ab9213e28e4ff5ba0b4086457503e8a4656815cfec7bcf2799d76a3db081d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.type.recovery": {
+      "sourceHash": "48f6a8d5688b0cf59fb8109b7903507ed9d2e1580be2ad7ae169df659e1ddeea",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.type.warmUp": {
+      "sourceHash": "ba4470f124b2fcdc9f6d515688fc6abe0e3410832fa1db0012538947dfae3d16",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.type.coolDown": {
+      "sourceHash": "fe21157593976b517e5f024ff641371a26c95ab5529b9717ee3c64d25dfac163",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.time": {
+      "sourceHash": "33b93476cf597a3330653b66a658983d892ac264b5d6029a2dc642b9b1f30870",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgPower": {
+      "sourceHash": "0d505114acd5fbdf37f3ed06692417cc438b91a251447a0c5c180b836544ba4b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgHeartRate": {
+      "sourceHash": "df9061c3d2b37f248a531e123cbdc34726e8b2a646e1b6259a8a3935b6dc7259",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.type": {
+      "sourceHash": "baaddf70fb5d432b8bd948ef91d6f910124a6d138edae4d5f000c4610ddc8eae",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.name": {
+      "sourceHash": "dcd1d5223f73b3a965c07e3ff5dbee3eedcfedb806686a05b9b3868a2c3d6d50",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.distance": {
+      "sourceHash": "b7bdf7a2d6e73e58d69a667ad9b63f706dd96bbbc4a8187914fc34646a1e003b",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.start": {
+      "sourceHash": "e4bb9f1ece9af9264a3b9e3913bbdb2cf497457167b14ced5f85688bfde74644",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxPower": {
+      "sourceHash": "b21fbbb8688afbeb38093e5aabf445d5e0c36d602c97a4dffe46c235a6e503e6",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxHeartRate": {
+      "sourceHash": "2132e3615f3cc6c9e48e5bf1232e207b49de5fcfe56e408f2e6989ca3fa45f10",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.weightedPower": {
+      "sourceHash": "8e93f080d504c42a1b31ebeba7b2bdf2469b0af9581a410c6cbd41ab988a6c92",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.elapsed": {
+      "sourceHash": "a194a68a45d32cab740ebf46bee7c7dfa1420e1ea2f7df95ac5f9d36c6695323",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minPower": {
+      "sourceHash": "4258e0fcba2299185c52e2c8ab76012ff4d80aa3d4b5ec06c1d294c385d7cfc8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.intensity": {
+      "sourceHash": "a6d01dcff3bfd333edf90a50daac2104cefab98b85bdbba67c8209ab75eb6447",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerToWeight": {
+      "sourceHash": "a28a0ae9334c7bf90e46caf8f3b41f36026903ea5e2a6e8727c4b0e75d174793",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerZone": {
+      "sourceHash": "a44eb1152d738b950b3777ebd159f0ddc8e625130a1ddd920174d8c39baf381c",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minHeartRate": {
+      "sourceHash": "02a3b19f992f0fc6e1681f46b43074bdf629660fa3534a674d2ff690ccc615a1",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgCadence": {
+      "sourceHash": "7bd78f90ac509f991e87d3eb30e349071d4347564c631ab50ef38de9c51510b5",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxCadence": {
+      "sourceHash": "6265946d1a774a0725c10966fb2e036c1d6b43253b83eb0c6f0a6af3c1e05282",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minCadence": {
+      "sourceHash": "921e66b01b4435f9770f6de6ba77c7663f73f4cff639deea397480579cb0ce89",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgSpeed": {
+      "sourceHash": "607e4c5f42723ce7c73fdc5b30944b3d43fb892f3abefd43eaeeac738c73523a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxSpeed": {
+      "sourceHash": "c560d9f32ab61fd712d035df4daeb8534828d5018fca5b8527dc5f4866dd6977",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minSpeed": {
+      "sourceHash": "99f803275647ee781f7dd9a2be4370ffff10e2f70647841f86f7e58f2b3b14b5",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.work": {
+      "sourceHash": "104ab9213e28e4ff5ba0b4086457503e8a4656815cfec7bcf2799d76a3db081d",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.workAboveFtp": {
+      "sourceHash": "5f523c671394550f7b48b2634d4fa9cd4583c9d614444e8ec8c02570ba9ab13a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.calories": {
+      "sourceHash": "42b7dd56746d191b4dc50bc72c8efd6e1fb603468665911be66df3b436248c63",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.load": {
+      "sourceHash": "8a6bdb6b18da586fe7f2acbd8f1055533f2cd97a3681b3652bcd712224df45c3",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.ascent": {
+      "sourceHash": "56951aa70b2adc2d72693fa47d2b75ad98fd649b211c4ee9b42ac577e12987bb",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.descent": {
+      "sourceHash": "492bd260c0d672848df2ca8be56b807e8c5c9284e0d460285697e6cc69a4b5d4",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgAltitude": {
+      "sourceHash": "669171ff0091e9b776922b694948719c2d4f89976b2715cd2558a7a49f45801f",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minAltitude": {
+      "sourceHash": "f19efe6b3631daafe3e2400dfe6b0ed5d9266e42879f617816500ac54c860547",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxAltitude": {
+      "sourceHash": "6cb30ebffd404a1b2156ddaf182175c60fa33849c036e40f22feac8555109cae",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgGrade": {
+      "sourceHash": "499ef989ca869cfe271223f2c8e8bd7e9bc2df48218defed3f8162415873ecd6",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxUpGrade": {
+      "sourceHash": "6a8e1773c20b1515d9a806c0254e8c170cb8026bc6b3aa56c2bd9c2ea1efd53a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxDownGrade": {
+      "sourceHash": "50e651a8eb4d47133958082842d2be7b1700c3de2519507ef42c5f294b9b9676",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.leftBalance": {
+      "sourceHash": "a267c3f08ebe6631156e7146585f2c75eb6c90749fa439d876c927f90b51b57a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgTemperature": {
+      "sourceHash": "7ad2f849679a90fbee8de63ee954a9fe9c2f9bd4edd3ee500ae4cf4c7c80fe00",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxTemperature": {
+      "sourceHash": "e92f6c2b3f69049fab08f97b86e5f76f7f94e525e950c4ad3d481ba486399f42",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.avgTorque": {
+      "sourceHash": "314a5d56519c4343c43bf7911d6a6d31acf2cddcc0baf019dfcf895ba520ebab",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.maxTorque": {
+      "sourceHash": "a523b40b2beaaf9ce75fd88f022c8e6f12ddaaa06698dfed9ccf453b24ee00ca",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.minTorque": {
+      "sourceHash": "0eb779395c720fe94a65c7296e0fe62d6c9db0f8508a1717457c53e05dfa2c71",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.wbalStart": {
+      "sourceHash": "4afa1a5b4ea64ffe55351174970a11643f82a3bf24f1dff378fd953fc546a885",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.wbalEnd": {
+      "sourceHash": "7c3be057f28471b11a47f1420ec4a55aebbdfa73a019d7ded0edf0864594a8e3",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.powerZoneTime": {
+      "sourceHash": "574bfdd728e06a20da781584a8873b35b147d1bc15de6231bb65e0718db8b2ec",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.column.heartRateZoneTime": {
+      "sourceHash": "f72c6ddf021a1c51f5f9f19dd1ae0b9ba54abb569d0a70f42c436ef82ba7efa8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.watts": {
+      "sourceHash": "fcb5f40df9be6bae66c1d77a6c15968866a9e6cbd7314ca432b019d17392f6f4",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.bpm": {
+      "sourceHash": "1072d2ef52b36bbfd44dbb70368c08af776326db6b8bda1d66ae3f366fa297d8",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.kilometres": {
+      "sourceHash": "1f34503f65b4a355a94ee54da8e34541007cc66ec548c61b8dafbea21a1a0787",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.rpm": {
+      "sourceHash": "9e7ab438597fee20e16e8e441bed0ce966bd59e0fb993fa7c94be31fb1384d88",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.kmh": {
+      "sourceHash": "3c9db5a7f5e155197a023f73c8b925c68073a2a3d660e865b35f6a85742876ca",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.kilojoules": {
+      "sourceHash": "39e575dcf28e01e7de63c96364938fe6991572941e50e165bbaa5f7f5fd35146",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.kilocalories": {
+      "sourceHash": "adda1147b4a391605db368c3fa19ad5a463b36810a8d7a31f876bd18eecb8a27",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.metres": {
+      "sourceHash": "62c66a7a5dd70c3146618063c344e531e6d4b59e379808443ce962b3abd63c5a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.percent": {
+      "sourceHash": "bbf3f11cb5b43e700273a78d12de55e4a7eab741ed2abf13787a4d2dc832b8ec",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.percentFtp": {
+      "sourceHash": "502d00c0830b1e31fc1576417c035db21ca39e1db458b420581e4c0ba3ce06d7",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.celsius": {
+      "sourceHash": "11c4350690a30002a4e786d72aa960ec0ad75b34dfa4cfe144c78c449d5e918a",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.wattsPerKilo": {
+      "sourceHash": "4a7a83ba2b6a76a7a8e56ab6905dc25c4e4a92c6b1f5480793d2c6e062628ade",
+      "translatedBy": "model"
+    },
+    "activity.review.rows.unit.newtonMetres": {
+      "sourceHash": "ff5e02b29ab8e616b87489321be704e175086c7232ca9090c6ab1e2f800260e6",
       "translatedBy": "model"
     }
   }

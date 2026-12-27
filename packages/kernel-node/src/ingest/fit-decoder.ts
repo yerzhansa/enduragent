@@ -152,6 +152,10 @@ function sideOf(value: object): { readonly value: number; readonly right: boolea
     : null;
 }
 
+function percentFromHundredthsOrWholePercent(stored: number): number {
+  return stored > 100 ? stored / 100 : stored;
+}
+
 function lapFields(message: PatchedParserMessage): Record<string, DecodedLapFieldValue> {
   const fields: Record<string, DecodedLapFieldValue> = {};
   for (const [name, value] of Object.entries(message)) {
@@ -173,7 +177,7 @@ function lapFields(message: PatchedParserMessage): Record<string, DecodedLapFiel
     } else if (typeof value === "object") {
       const side = sideOf(value);
       if (side !== null) {
-        fields[name] = side.value;
+        fields[name] = percentFromHundredthsOrWholePercent(side.value);
         fields[`${name}_right`] = side.right;
       }
     }

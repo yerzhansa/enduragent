@@ -17,6 +17,10 @@ import {
   PlanCalendarRidePlanDetailParamsSchema,
   PlanCalendarRidePlanDetailReadSchema,
 } from "./plan-calendar-ride-detail.js";
+import {
+  PlanCalendarRideRowsParamsSchema,
+  PlanCalendarRideRowsReadSchema,
+} from "./plan-calendar-ride-rows.js";
 import { PlanWorkoutContentSchema } from "./plan-workout-content.js";
 
 const UlidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
@@ -119,6 +123,7 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
     .strict(),
   ...PlanCalendarFtpParamsSchemas,
   PlanCalendarRidePlanDetailParamsSchema,
+  PlanCalendarRideRowsParamsSchema,
   z
     .object({
       action: z.literal("rides"),
@@ -618,6 +623,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("review"), review: PlanCalendarRideReviewSchema }).strict(),
   PlanCalendarFtpReadSchema,
   PlanCalendarRidePlanDetailReadSchema,
+  PlanCalendarRideRowsReadSchema,
   z
     .object({
       status: z.literal("rides"),

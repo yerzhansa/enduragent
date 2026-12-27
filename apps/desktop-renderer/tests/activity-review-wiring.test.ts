@@ -77,7 +77,9 @@ function started(
   });
   const actions = () =>
     call.mock.calls.flatMap(([method, params]) =>
-      params.action === "read-review" || params.action === "ride-plan-detail"
+      params.action === "read-review" ||
+      params.action === "ride-plan-detail" ||
+      params.action === "ride-rows"
         ? []
         : [`${method}:${params.action}`],
     );
