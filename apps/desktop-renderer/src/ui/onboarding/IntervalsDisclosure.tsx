@@ -25,6 +25,7 @@ export function IntervalsDisclosure(): ReactElement {
         target="_blank"
         rel="noopener noreferrer"
         data-intervals-privacy-link=""
+        data-usage="setup.intervals.privacy-policy"
       >
         {say(INTERVALS_DISCLOSURE.privacy)}
       </a>

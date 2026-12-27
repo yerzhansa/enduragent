@@ -111,6 +111,7 @@ function DraftFooter(props: {
           type="button"
           aria-haspopup="dialog"
           data-opens-confirm="activate"
+          data-usage="plan-creation.activate"
           disabled={props.disabled || !hasWorkouts(props.model)}
           onClick={flow.openActivate}
         >
@@ -187,6 +188,7 @@ export function DraftCard(props: {
                   key={change}
                   type="button"
                   disabled={props.disabled}
+                  data-usage="plan-creation.quick-change"
                   onClick={() => flow.quickChange(change)}
                   className="h-7 rounded-full border border-line-2 bg-surface px-2.5 text-xs leading-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:text-ink-3"
                 >

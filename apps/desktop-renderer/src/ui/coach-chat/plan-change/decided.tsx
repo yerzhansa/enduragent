@@ -60,6 +60,7 @@ function WhatChanged({ changeId }: { readonly changeId: string }): ReactElement 
         <Button
           variant="ghost"
           size="xs"
+          data-usage="plan-change.what-changed"
           aria-expanded={open}
           disabled={mark === "busy"}
           onClick={() => void toggle()}
@@ -114,6 +115,7 @@ export function DecidedChange(props: {
     <KeepFocusButton
       variant="ghost"
       size="xs"
+      data-usage="plan-change.undo"
       disabled={commands.busy || paused || plan.pending.length > 0}
       aria-describedby={paused ? pauseId : undefined}
       onClick={(event) => {

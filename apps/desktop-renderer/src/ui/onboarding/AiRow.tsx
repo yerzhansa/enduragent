@@ -516,6 +516,7 @@ export function AiRow(props: {
                   variant="default"
                   size="sm"
                   data-setup-trigger="ai"
+                  data-usage="setup.ai.open-picker"
                   disabled={controlsDisabled}
                   onClick={() => {
                     actions?.detectClaudeCli();
@@ -576,6 +577,9 @@ export function AiRow(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  data-usage={
+                    chatGptLoginPending ? "setup.ai.cancel-sign-in" : "setup.ai.close-panel"
+                  }
                   disabled={chatGptLoginPending ? surface.loading : controlsDisabled}
                   {...(chatGptLoginPending
                     ? { "aria-label": say(CHATGPT_CANCEL_SIGN_IN_LABEL) }
@@ -592,6 +596,9 @@ export function AiRow(props: {
                 type="button"
                 variant="default"
                 size="sm"
+                data-usage={
+                  chatGptStored ? "setup.ai.retry-chatgpt-activation" : "setup.ai.sign-in-chatgpt"
+                }
                 disabled={controlsDisabled}
                 onClick={() => {
                   if (chatGptStored) actions?.retryChatGptActivation();

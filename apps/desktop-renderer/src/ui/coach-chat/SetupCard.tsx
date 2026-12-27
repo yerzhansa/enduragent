@@ -288,18 +288,26 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
         ref={freeCoachShown ? undefined : firstChoice}
         size="sm"
         variant={freeCoachShown ? "outline" : "default"}
+        data-usage="setup.ai.sign-in-openrouter"
         disabled={blocked}
         onClick={() => signIn("openrouter")}
       >
         {say(COACH_AI_PICKER_COPY.openRouterAction)}
         <ExternalLink aria-hidden="true" />
       </Button>
-      <Button variant="outline" size="sm" disabled={blocked} onClick={() => signIn("chatgpt")}>
+      <Button
+        variant="outline"
+        size="sm"
+        data-usage="setup.ai.sign-in-chatgpt"
+        disabled={blocked}
+        onClick={() => signIn("chatgpt")}
+      >
         {say(COACH_AI_PICKER_COPY.chatGptAction)}
       </Button>
       <Button
         variant="ghost"
         size="sm"
+        data-usage="setup.ai.more-options"
         disabled={blocked}
         onClick={() => {
           leaveOpenRouter();
@@ -353,6 +361,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
           <Button
             variant="ghost"
             size="sm"
+            data-usage="setup.ai.cancel-sign-in"
             disabled={surface.loading || actions === null}
             onClick={() =>
               view.provider === "openrouter"
@@ -366,6 +375,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
             <button
               type="button"
               className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-ink-2 underline underline-offset-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none"
+              data-usage="setup.ai.reopen-sign-in"
               disabled={actions === null}
               onClick={() => actions?.openRouter.reopen()}
             >
@@ -435,6 +445,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
             <Button
               variant="outline"
               size="sm"
+              data-usage="setup.ai.retry-chatgpt-activation"
               disabled={blocked}
               onClick={() => actions?.retryChatGptActivation()}
             >

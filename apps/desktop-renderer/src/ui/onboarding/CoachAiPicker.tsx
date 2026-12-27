@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import type { ClaudeCliState } from "../../onboarding/constants";
 import type { SetupLane } from "../../onboarding/lanes";
+import type { UsageControlId } from "../../usage-events/control-ids";
 import { focusFirstOwnLane, OwnAiHeading } from "../free-coach/FreeCoachChoice";
 import { COACH_AI_PICKER_COPY } from "./copy";
 import { SETUP_LINK_BUTTON } from "./SetupCard";
@@ -15,6 +16,12 @@ const LABELS: Readonly<Record<CoachAiOption, string>> = {
   "claude-cli": "Claude Code",
   openrouter: "OpenRouter",
   "openai-codex": "ChatGPT",
+};
+
+const USE_USAGE: Readonly<Record<CoachAiOption, UsageControlId>> = {
+  "claude-cli": "setup.ai.use-claude",
+  openrouter: "setup.ai.sign-in-openrouter",
+  "openai-codex": "setup.ai.sign-in-chatgpt",
 };
 
 export function claudeCliFound(state: ClaudeCliState | null): boolean {
@@ -92,6 +99,7 @@ export function CoachAiPicker(props: {
         type="button"
         variant={freeCoachLeads ? "outline" : "default"}
         size="sm"
+        data-usage={USE_USAGE[option]}
         disabled={props.disabled}
         onClick={() => props.onUse(option)}
       >
@@ -163,6 +171,7 @@ export function CoachAiPicker(props: {
             <label className="flex cursor-pointer items-start gap-2.5">
               <input
                 type="radio"
+                data-usage="setup.ai.select-option"
                 name={name}
                 value={option}
                 checked={isSelected}
@@ -193,6 +202,7 @@ export function CoachAiPicker(props: {
             variant="link"
             size="sm"
             className={cn(SETUP_LINK_BUTTON, "mt-0")}
+            data-usage="setup.ai.use-api-key"
             disabled={props.disabled}
             onClick={props.onApiKey}
           >
@@ -205,6 +215,7 @@ export function CoachAiPicker(props: {
           type="button"
           variant="ghost"
           size="sm"
+          data-usage="setup.ai.close-picker"
           disabled={withFreeCoach && props.disabled}
           onClick={props.onCancel}
         >

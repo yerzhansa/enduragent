@@ -111,6 +111,7 @@ function OpenQuestion(props: {
             variant="ghost"
             size="icon-sm"
             className="-m-1.5"
+            data-usage="chat.question.skip"
             aria-label={say("coachChat.question.skip")}
             title={say("coachChat.question.skip")}
             disabled={skipOff}
@@ -127,6 +128,7 @@ function OpenQuestion(props: {
               <button
                 key={option.id}
                 type="button"
+                data-usage="chat.question.answer"
                 aria-pressed={waits ? picked : undefined}
                 disabled={optionsOff}
                 onClick={() => choose(option.id)}

@@ -71,6 +71,7 @@ export function AiLaneMenu(props: {
         key={entry}
         value={entry}
         data-lane={entry}
+        data-usage="setup.ai.choose-lane"
         data-own-ai={free || !freeCoachOffered ? undefined : ""}
         closeOnClick
         disabled={disabled || (free && googleEntry(freeCoach) === "disabled")}
@@ -117,6 +118,7 @@ export function AiLaneMenu(props: {
       <Menu.Trigger
         ref={props.triggerRef}
         data-setup-trigger="ai"
+        data-usage="setup.ai.open-menu"
         disabled={disabled}
         aria-label={
           props.label !== undefined
@@ -166,6 +168,7 @@ export function AiLaneMenu(props: {
                 <Menu.Item
                   disabled={disabled}
                   className={MENU_ACTION_CLASS}
+                  data-usage="setup.ai.recheck-claude"
                   onClick={() => {
                     props.onRecheckClaudeCli();
                   }}

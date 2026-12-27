@@ -64,6 +64,7 @@ export function FreeCoachChoice(props: {
           size="sm"
           variant={props.lead ? "default" : "outline"}
           data-lane="enduragent-free"
+          data-usage="free-coach.sign-in.start"
           disabled={props.disabled || actions === null || googleEntry(view) === "disabled"}
           onClick={() => actions?.signIn()}
         >

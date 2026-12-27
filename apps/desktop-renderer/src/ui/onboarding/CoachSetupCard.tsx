@@ -72,6 +72,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
               type="button"
               variant="outline"
               size="sm"
+              data-usage="setup.status.retry"
               disabled={surface.loading}
               onClick={() => {
                 void actions?.refresh();
@@ -100,6 +101,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
               {say(SETUP_USAGE_COPY.line)}{" "}
               <a
                 className={SETUP_USAGE_LINK_CLASS}
+                data-usage="setup.usage.details"
                 href={USAGE_PRIVACY_HREF}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -110,6 +112,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
               <button
                 type="button"
                 className={SETUP_USAGE_LINK_CLASS}
+                data-usage="setup.usage.open-settings"
                 onClick={openPrivacySettings}
               >
                 {say(SETUP_USAGE_COPY.turnOffInSettings)}

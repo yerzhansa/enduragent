@@ -39,6 +39,7 @@ export function StarterPrompts(): ReactElement | null {
           <Button
             key={starter.key}
             variant="outline"
+            data-usage="chat.starter-prompt"
             onClick={() => sendWhileStillOffered(say(starter))}
           >
             {say(starter)}

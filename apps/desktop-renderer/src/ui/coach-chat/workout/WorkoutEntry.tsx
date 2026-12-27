@@ -92,6 +92,7 @@ function OpenCalendar(props: { readonly workout: Decision }): ReactElement {
       type="button"
       className="cursor-pointer border-0 bg-transparent p-0 text-sm text-brand underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-open-calendar={date}
+      data-usage="chat.workout.open-calendar"
       onClick={() => actions?.showInCalendar(date, name)}
     >
       {say("coachChat.workout.openCalendar")}
