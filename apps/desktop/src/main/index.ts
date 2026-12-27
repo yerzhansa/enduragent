@@ -173,7 +173,9 @@ import { installDesktopAthleteFeedbackIpc } from "./athlete-feedback-ipc.js";
 import { installDesktopUpdateIpc } from "./update-ipc.js";
 import { createDesktopUpdateVersionFloor } from "./update-version-floor.js";
 import { createDesktopHeartbeat, type DesktopRelease } from "./desktop-heartbeat.js";
-import { createDesktopUsage } from "./desktop-usage.js";
+import { createDesktopUsage, startupErrorCause, type DesktopUsage } from "./desktop-usage.js";
+import { desktopUpdateAutoInstallOnAppQuit } from "./update-state-machine.js";
+import { followDesktopUpdateUsage } from "./update-usage.js";
 import {
   createTelegramControlCoordinator,
   type TelegramDaemonBinding,
@@ -218,6 +220,7 @@ registerDesktopScheme();
 
 let desktopIsClosing = false;
 let desktopStartedInBackground = false;
+let startupUsage: Pick<DesktopUsage, "record" | "settled"> | undefined;
 const desktopAcceptanceHidden = process.env.ENDURAGENT_ACCEPTANCE_HIDDEN === "1";
 
 const INITIAL_REFRESH_RELEASE_RETRY_DELAY_MS = 1_000;
@@ -407,11 +410,27 @@ async function runDesktop(): Promise<void> {
   const desktopUsage = createDesktopUsage(desktopRelease, {
     homeRoot: modelCatalogRoot,
     processEnvironment: process.env,
+    launch: () => (desktopStartedInBackground ? "login" : "user"),
+    storeInstall: process.windowsStore === true,
+  });
+  startupUsage = desktopUsage;
+  const reportStartupError = (cause: string): void => {
+    desktopUsage.record({
+      name: "startup_error_shown",
+      properties: { cause: startupErrorCause(cause) },
+    });
+  };
+  const updateUsage = followDesktopUpdateUsage({
+    controller: updateController,
+    record: (event) => desktopUsage.record(event),
+    expectUpdate: (toVersion, how) => desktopUsage.expectUpdate(toVersion, how),
+    installsOnQuit: desktopUpdateAutoInstallOnAppQuit(process.platform),
   });
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
       desktopUsagePingController?.close();
-      desktopUsage.close();
+      updateUsage.dispose();
+      const usageClosed = desktopUsage.settled().then(() => desktopUsage.close());
       disposeUpdateIpc?.();
       disposeUpdateIpc = undefined;
       updateController.close();
@@ -459,6 +478,7 @@ async function runDesktop(): Promise<void> {
       await (daemonLifecycle?.close() ?? supervisor.close());
       await reportSecuritySmokeShutdownStage("daemon-closed");
       await modelCatalog.shutdown();
+      await usageClosed;
     })();
     return shutdownPromise;
   };
@@ -498,6 +518,7 @@ async function runDesktop(): Promise<void> {
             process.stderr.write(`desktop-startup-refusal ${resolution.cause}\n`);
           }
         } else {
+          reportStartupError(resolution.cause);
           dialog.showErrorBox(copy.title, copy.content);
         }
       }
@@ -735,6 +756,7 @@ async function runDesktop(): Promise<void> {
             process.stderr.write(`desktop-daemon-background-failure ${state.status}\n`);
           }
         } else {
+          if (state.status === "terminal") reportStartupError(state.cause);
           dialog.showErrorBox(copy.title, copy.content);
         }
       }
@@ -1279,7 +1301,10 @@ async function runDesktop(): Promise<void> {
               !desktopIsClosing
             ) {
               const copy = lifecycleErrorCopy(lifecycleState);
-              if (copy !== undefined) dialog.showErrorBox(copy.title, copy.content);
+              if (copy !== undefined) {
+                reportStartupError(lifecycleState.cause);
+                dialog.showErrorBox(copy.title, copy.content);
+              }
             }
             throw error;
           })
@@ -1349,7 +1374,7 @@ async function runDesktop(): Promise<void> {
       ipcMain,
       currentWindow: () => mainWindow.current() ?? undefined,
       isTrusted: (event) => isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
-      controller: updateController,
+      controller: updateUsage.controller,
     });
     disposeAthleteFeedbackIpc = installDesktopAthleteFeedbackIpc({
       ipcMain,
@@ -1363,6 +1388,7 @@ async function runDesktop(): Promise<void> {
         });
         return { status: response.status };
       },
+      onSent: (id) => desktopUsage.recordFeedbackSent(id),
     });
     disposeIntervalsIpc = installDesktopIntervalsIpc({
       ipcMain,
@@ -1401,6 +1427,7 @@ async function runDesktop(): Promise<void> {
       reportFailure(operation) {
         process.stderr.write(`desktop-residency-failure ${operation}\n`);
       },
+      onTrayItem: (item) => desktopUsage.record({ name: "tray_item_used", properties: { item } }),
     });
     if (process.platform === "win32") {
       traceDesktopStartupStage("bind-activation");
@@ -1563,11 +1590,16 @@ if (process.argv.includes("--desktop-keychain-binding-probe")) {
     const runPrimaryDesktop = process.argv.includes("--desktop-runtime-smoke")
       ? () => runDesktopRuntimeSmoke({ utilityEntry, hidden: desktopAcceptanceHidden })
       : runDesktop;
-    void runPrimaryDesktop().catch((error: unknown) => {
+    void runPrimaryDesktop().catch(async (error: unknown) => {
       logDesktopStartupFailure(error);
       console.error("desktop startup failed", error);
       if (!desktopIsClosing && !desktopStartedInBackground && !desktopAcceptanceHidden) {
+        startupUsage?.record({
+          name: "startup_error_shown",
+          properties: { cause: startupErrorCause("unexpected") },
+        });
         dialog.showErrorBox(unexpectedStartupCopy.title, unexpectedStartupCopy.content);
+        await startupUsage?.settled();
       }
       app.exit(1);
     });

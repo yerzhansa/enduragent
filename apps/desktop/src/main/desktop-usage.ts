@@ -1,15 +1,21 @@
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from "electron";
+import type { UsageEventPage, UsageEventProperties } from "@enduragent/coach-contract";
 import {
   continuousIntegrationVariable,
+  createAppUpdateTracker,
   createDesktopUsageEvents,
+  createUsageDayMark,
   DESKTOP_USAGE_PING_OFF_VARIABLE,
   resolveUsageEventsEndpoint,
   USAGE_EVENTS_ENDPOINT_VARIABLE,
+  type AppUpdateTracker,
   type DesktopUsageEventsStatus,
+  type PendingAppUpdateHow,
   type UsageEventsEnvironment,
 } from "@enduragent/core";
 import type { DesktopRelease } from "./desktop-heartbeat.js";
 import { isTrustedConnectionRequest } from "./security.js";
+import type { DesktopUpdateUsageEvent } from "./update-usage.js";
 import {
   DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL,
   DESKTOP_USAGE_EVENTS_READ_CHANNEL,
@@ -32,11 +38,45 @@ export type DesktopMainUsageEvent =
       readonly properties: { readonly provider: "enduragent-free" };
     }
   | { readonly name: "free_grants_paused_shown" }
-  | { readonly name: "enduragent_account_erased" };
+  | { readonly name: "enduragent_account_erased" }
+  | DesktopUpdateUsageEvent
+  | {
+      readonly name: "tray_item_used";
+      readonly properties: UsageEventProperties<"tray_item_used">;
+    }
+  | {
+      readonly name: "startup_error_shown";
+      readonly properties: UsageEventProperties<"startup_error_shown">;
+    };
+
+export type DesktopLaunch = NonNullable<UsageEventProperties<"app_opened">["launch"]>;
+
+export const DESKTOP_USAGE_SETTLE_MS = 1_500;
+
+export function startupErrorCause(
+  cause: string,
+): UsageEventProperties<"startup_error_shown">["cause"] {
+  switch (cause) {
+    case "not-configured":
+    case "unreadable":
+    case "malformed":
+    case "contention":
+    case "version-mismatch":
+    case "unexpected":
+      return cause;
+    case "restart-exhausted":
+      return "service-stopped";
+    default:
+      return "unavailable";
+  }
+}
 
 export interface DesktopUsage {
   view(): UsageEventsView;
   record(event: DesktopMainUsageEvent): void;
+  recordFeedbackSent(feedbackId: string): void;
+  expectUpdate(toVersion: string, how: PendingAppUpdateHow): void;
+  settled(timeoutMs?: number): Promise<void>;
   change(change: UsageEventsChange): UsageEventsView;
   installIpc(
     ipcMain: Pick<IpcMain, "handle" | "removeHandler">,
@@ -90,6 +130,10 @@ export function createDesktopUsage(
     readonly processEnvironment: NodeJS.ProcessEnv;
     readonly createEvents?: typeof createDesktopUsageEvents;
     readonly isTrusted?: TrustCheck;
+    readonly launch?: () => DesktopLaunch;
+    readonly storeInstall?: boolean;
+    readonly updates?: AppUpdateTracker;
+    readonly now?: () => number;
   },
 ): DesktopUsage {
   const endpoint = resolveUsageEventsEndpoint({
@@ -106,7 +150,22 @@ export function createDesktopUsage(
     request: release.request,
   });
   const isTrusted = input.isTrusted ?? isTrustedConnectionRequest;
+  const updates =
+    input.updates ??
+    createAppUpdateTracker({
+      directory: input.homeRoot,
+      surface: "desktop",
+      appVersion: release.appVersion,
+      unmarkedHow: input.storeInstall === true ? "store" : "other",
+    });
+  const now = input.now ?? Date.now;
+  const stateDay = createUsageDayMark({ directory: input.homeRoot, surface: "desktop" });
+  const sending = (): boolean => {
+    const status = events.status();
+    return endpoint !== undefined && status.sharing && status.gate.kind === "on";
+  };
   let disposeIpc: (() => void) | undefined;
+  let page: UsageEventPage | undefined;
   let opened = false;
   let closed = false;
   let pausedShown = false;
@@ -119,7 +178,13 @@ export function createDesktopUsage(
   const recordOpened = (): void => {
     if (opened || closed) return;
     opened = true;
-    events.record({ name: "app_opened" });
+    const launch = input.launch?.();
+    events.record({
+      name: "app_opened",
+      ...(launch === undefined ? {} : { properties: { launch } }),
+    });
+    if (endpoint === undefined) return;
+    for (const event of updates.eventsAtStart()) events.record(event);
   };
   const record = (event: DesktopMainUsageEvent): void => {
     if (closed) return;
@@ -133,6 +198,21 @@ export function createDesktopUsage(
     view,
     change,
     record,
+    recordFeedbackSent(feedbackId) {
+      if (closed || page === undefined) return;
+      events.record({ name: "feedback_sent", properties: { page, feedback_id: feedbackId } });
+    },
+    expectUpdate(toVersion, how) {
+      if (!closed && endpoint !== undefined) updates.expect(toVersion, how);
+    },
+    async settled(timeoutMs = DESKTOP_USAGE_SETTLE_MS) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      });
+      await Promise.race([Promise.allSettled([events.settled()]), timeout]);
+      clearTimeout(timer);
+    },
     installIpc(ipcMain, currentWindow) {
       disposeIpc?.();
       const trusted = (event: IpcMainInvokeEvent, args: unknown[], arity: number): void => {
@@ -156,7 +236,14 @@ export function createDesktopUsage(
         trusted(event, args, 1);
         const parsed = parseRendererUsageEvent(args[0]);
         if (parsed === undefined) throw new TypeError("invalid desktop usage events request");
-        if (!closed) events.record(parsed);
+        if (parsed.name === "page_opened") page = parsed.properties.page;
+        if (closed) return;
+        if (parsed.name === "app_state") {
+          const at = now();
+          if (!sending() || !stateDay.due(at)) return;
+          stateDay.mark(at);
+        }
+        events.record(parsed);
       });
       disposeIpc = () => {
         disposeIpc = undefined;

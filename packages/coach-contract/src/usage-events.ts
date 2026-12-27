@@ -224,7 +224,7 @@ export const UsageEventPropertySchemas = {
     palette: Palette.optional(),
     week_delivery: z.enum(["approve-each-week", "send-each-week"]).optional(),
     start_at_login: YesNo.optional(),
-    spend_cap: z.enum(["off", "warn", "enforce"]).optional(),
+    spend_cap: z.enum(["warn", "enforce"]).optional(),
     updates: OnOff.optional(),
   }),
   update_check_finished: z.strictObject({
@@ -251,7 +251,6 @@ export const UsageEventPropertySchemas = {
       "version-mismatch",
       "unavailable",
       "service-stopped",
-      "window",
       "unexpected",
     ]),
   }),

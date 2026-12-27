@@ -181,7 +181,6 @@ const STARTUP_ERROR_CAUSES = new Set([
   "version-mismatch",
   "unavailable",
   "service-stopped",
-  "window",
   "unexpected",
 ]);
 const EXTERNAL_LINKS = new Set([
@@ -283,7 +282,7 @@ const EVENTS = new Map([
         palette: slug,
         week_delivery: oneOf(WEEK_DELIVERIES),
         start_at_login: oneOf(YES_NO),
-        spend_cap: oneOf(new Set(["off", ...SPEND_CAP_MODES])),
+        spend_cap: oneOf(SPEND_CAP_MODES),
         updates: oneOf(ON_OFF),
       },
     },

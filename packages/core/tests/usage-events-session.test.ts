@@ -4,6 +4,11 @@ import { join } from "node:path";
 import { USAGE_EVENT_SESSION_ID_PATTERN } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it } from "vitest";
 import { createAppUpdateTracker, usageLastVersionFile } from "../src/usage-events/app-update.js";
+import {
+  createUsageDayMark,
+  localUsageDay,
+  usageDayMarkFile,
+} from "../src/usage-events/day-mark.js";
 import { usageEventSystem } from "../src/usage-events/desktop.js";
 import {
   currentUsageSessionId,
@@ -196,5 +201,40 @@ describe("usage event system fields", () => {
     [{ platform: "win32", release: "unknown", arch: "ia32" }, {}],
   ])("maps %j to %j", (input, expected) => {
     expect(usageEventSystem(input)).toEqual(expected);
+  });
+});
+
+describe("usage day mark", () => {
+  const at = (day: number, hour: number): number => new Date(2026, 11, day, hour).getTime();
+
+  it("is due until marked, then again on the next local day, across restarts", () => {
+    const directory = root();
+    const first = createUsageDayMark({ directory, surface: "desktop" });
+    expect(first.due(at(27, 9))).toBe(true);
+    first.mark(at(27, 9));
+    expect(first.due(at(27, 23))).toBe(false);
+    expect(localUsageDay(at(27, 23))).toBe("2026-12-27");
+
+    const restarted = createUsageDayMark({ directory, surface: "desktop" });
+    expect(restarted.due(at(27, 23))).toBe(false);
+    expect(restarted.due(at(28, 0))).toBe(true);
+    expect(JSON.parse(readFileSync(join(directory, usageDayMarkFile("desktop")), "utf8"))).toEqual({
+      day: "2026-12-27",
+    });
+  });
+
+  it("treats an unreadable mark as due and keeps going when the folder cannot be written", () => {
+    const directory = root();
+    writeFileSync(join(directory, usageDayMarkFile("desktop")), '{"day":"yesterday"}');
+    const mark = createUsageDayMark({ directory, surface: "desktop" });
+    expect(mark.due(at(27, 9))).toBe(true);
+
+    const missing = createUsageDayMark({
+      directory: join(directory, "file", "below"),
+      surface: "desktop",
+    });
+    writeFileSync(join(directory, "file"), "");
+    missing.mark(at(27, 9));
+    expect(missing.due(at(27, 10))).toBe(false);
   });
 });
