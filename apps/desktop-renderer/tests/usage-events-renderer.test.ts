@@ -354,9 +354,18 @@ describe("usage events from coach calls", () => {
     );
     expect(test.recorded).toEqual([
       { name: "plan_created" },
-      { name: "change_set_decided", properties: { decision: "approved", workout_count: 3 } },
-      { name: "change_set_decided", properties: { decision: "rejected", workout_count: 1 } },
-      { name: "change_set_decided", properties: { decision: "approved", workout_count: 2 } },
+      {
+        name: "change_set_decided",
+        properties: { decision: "approved", workout_count: 3, kind: "plan" },
+      },
+      {
+        name: "change_set_decided",
+        properties: { decision: "rejected", workout_count: 1, kind: "plan" },
+      },
+      {
+        name: "change_set_decided",
+        properties: { decision: "approved", workout_count: 2, kind: "plan" },
+      },
       { name: "change_set_decided", properties: { decision: "approved", workout_count: 0 } },
     ]);
   });
@@ -521,9 +530,15 @@ describe("usage events from coach calls", () => {
     );
     await test.call("plan_change.apply", {}, { status: "applied", changeId: "e" });
     expect(test.recorded).toEqual([
-      { name: "change_set_decided", properties: { decision: "approved", workout_count: 2 } },
+      {
+        name: "change_set_decided",
+        properties: { decision: "approved", workout_count: 2, kind: "plan" },
+      },
       { name: "keep_it_easy_decided", properties: { decision: "started" } },
-      { name: "change_set_decided", properties: { decision: "approved", workout_count: 1 } },
+      {
+        name: "change_set_decided",
+        properties: { decision: "approved", workout_count: 1, kind: "plan" },
+      },
       { name: "keep_it_easy_decided", properties: { decision: "ended-early" } },
     ]);
   });

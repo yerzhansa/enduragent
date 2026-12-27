@@ -20,7 +20,9 @@ import {
 } from "./notice-view";
 import { useCoachSignIn } from "./useCoachSignIn";
 import { moveFocus } from "../focus-landing";
+import type { SetupLane } from "../../onboarding/lanes";
 import type { UsageControlId } from "../../usage-events/control-ids";
+import { recordUsage } from "../../usage-events/record";
 
 const NOTICE_USAGE: Readonly<Record<NoticeButton, UsageControlId>> = {
   chatGpt: "chat.notice.sign-in-chatgpt",
@@ -125,9 +127,16 @@ function useNoticeButtons(notice: ChatNotice, activeProvider: string | null, noC
   const heldDiscard = held?.submissionId ?? null;
   const placement = buyCreditsPlacement(notice, noCredits);
   const signsIn = activeProvider === "openai-codex";
+  const switchTo = (provider: "chatgpt" | "openrouter", lane: SetupLane): (() => void) | null =>
+    signIn &&
+    (() => {
+      if (activeProvider !== lane)
+        recordUsage({ name: "ai_lane_chosen", properties: { lane, from: "notice" } });
+      signIn(provider);
+    });
   const presses: Record<NoticeButton, (() => void) | null> = {
-    chatGpt: signIn && (() => signIn("chatgpt")),
-    openRouter: signIn && (() => signIn("openrouter")),
+    chatGpt: switchTo("chatgpt", "openai-codex"),
+    openRouter: switchTo("openrouter", "openrouter"),
     signInAgain: signsIn ? signIn && (() => signIn("chatgpt")) : openSettings,
     pickModel: openSettings,
     openSettings,
@@ -257,6 +266,12 @@ function Notice({ notice }: { readonly notice: ChatNotice }): ReactElement {
           href={href}
           target="_blank"
           rel="noreferrer"
+          onClick={() =>
+            recordUsage({
+              name: "external_link_opened",
+              properties: { target: "provider-billing" },
+            })
+          }
         >
           {content}
         </a>

@@ -6,7 +6,12 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { CoachSignInProvider } from "../../onboarding/coach-setup";
 import { DESKTOP_CREDENTIAL_SLOTS } from "../../onboarding/constants";
 import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
-import { apiKeyProviders, errorSection, offeredLanes } from "../../onboarding/lanes";
+import {
+  apiKeyProviders,
+  errorSection,
+  offeredLanes,
+  type SetupLane,
+} from "../../onboarding/lanes";
 import { chatGptReady, chatGptUiPhase } from "../../onboarding/machine";
 import type { LlmSelectionDraft } from "../../onboarding/selection";
 import { setupOperationRunning } from "../../onboarding/setup-operation";
@@ -19,6 +24,7 @@ import {
   setupSignInBlocked,
 } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 import { ApiKeyPanel } from "../onboarding/ApiKeyPanel";
 import {
   CoachAiPicker,
@@ -214,9 +220,12 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
     [],
   );
 
+  const laneChosen = (lane: SetupLane): void =>
+    recordUsage({ name: "ai_lane_chosen", properties: { lane, from: "setup-card" } });
   const leaveOpenRouter = (): void => actions?.openRouter.dismiss();
   const signIn = (provider: Exclude<CoachSignInProvider, "free-coach">): void => {
     if (actions === null || blocked) return;
+    laneChosen(provider === "chatgpt" ? "openai-codex" : provider);
     setPanel(null);
     setLaneStarted(true);
     startSignIn(provider, actions, surface);
@@ -225,6 +234,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
     if (option === "openrouter") signIn("openrouter");
     else if (option === "openai-codex") signIn("chatgpt");
     else if (actions !== null && !blocked) {
+      laneChosen(option);
       leaveOpenRouter();
       setPanel(null);
       setLaneStarted(true);
@@ -234,6 +244,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   const keyProviders = apiKeyProviders(surface.configuration);
   const openApiKey = (provider?: string): void => {
     if (actions === null) return;
+    laneChosen("api-key");
     leaveOpenRouter();
     const current = surface.draft?.provider.provider ?? null;
     setSavedDraft(surface.draft === null ? null : { ...surface.draft });

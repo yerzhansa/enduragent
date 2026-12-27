@@ -24,6 +24,39 @@ const KEEP_IT_EASY: Readonly<Record<string, "started" | "ended-early">> = {
   "end-no-hard-training": "ended-early",
 };
 
+type DecidedKind = NonNullable<
+  Extract<RendererUsageEvent, { readonly name: "change_set_decided" }>["properties"]["kind"]
+>;
+
+const WHOLE_PLAN_INTENTS: ReadonlySet<unknown> = new Set(["ftp", "supporting-event", "inverse"]);
+const KEPT_EDITS: Readonly<Record<string, "yes" | "no">> = {
+  "keep-edits": "yes",
+  "replace-edits": "no",
+};
+
+function changeKind(diff: readonly unknown[], intent: Fields | undefined): DecidedKind {
+  if (intent?.kind === "choose-workout") return "today-choice";
+  const row = diff.length === 1 ? fields(diff[0]) : undefined;
+  const before = fields(row?.before);
+  const after = fields(row?.after);
+  const oneWorkout =
+    row?.keptEdit === undefined &&
+    !WHOLE_PLAN_INTENTS.has(intent?.kind) &&
+    before !== undefined &&
+    after !== undefined &&
+    typeof before.date === "string" &&
+    before.kind !== "event" &&
+    before.date === after.date &&
+    before.kind === after.kind &&
+    before.name === after.name;
+  return oneWorkout ? "one-workout" : "plan";
+}
+
+function keptEdits(request: Fields | undefined): "yes" | "no" | undefined {
+  if (!Array.isArray(request?.shown) || request.shown.length === 0) return undefined;
+  return typeof request.choice === "string" ? KEPT_EDITS[request.choice] : undefined;
+}
+
 function workoutCount(change: unknown): readonly [string, number, Fields | undefined] | undefined {
   const record = fields(change);
   const changeId = record?.changeId;
@@ -103,6 +136,7 @@ export function tapUsageEvents(
   };
 
   const intents = new Map<string, Fields>();
+  const kinds = new Map<string, DecidedKind>();
 
   const remember = (changes: readonly unknown[]): void => {
     for (const change of changes) {
@@ -110,6 +144,7 @@ export function tapUsageEvents(
       if (entry === undefined) continue;
       workoutCounts.set(entry[0], entry[1]);
       if (entry[2] !== undefined) intents.set(entry[0], entry[2]);
+      kinds.set(entry[0], changeKind(fields(change)?.diff as readonly unknown[], entry[2]));
     }
   };
 
@@ -127,13 +162,22 @@ export function tapUsageEvents(
     if (event !== undefined) recorder.record(event);
   };
 
-  const decided = (changeId: unknown, decision: "approved" | "rejected"): RendererUsageEvent => ({
-    name: "change_set_decided",
-    properties: {
-      decision,
-      workout_count: typeof changeId === "string" ? (workoutCounts.get(changeId) ?? 0) : 0,
-    },
-  });
+  const decided = (
+    changeId: unknown,
+    decision: "approved" | "rejected",
+    kept?: "yes" | "no",
+  ): RendererUsageEvent => {
+    const kind = typeof changeId === "string" ? kinds.get(changeId) : undefined;
+    return {
+      name: "change_set_decided",
+      properties: {
+        decision,
+        workout_count: typeof changeId === "string" ? (workoutCounts.get(changeId) ?? 0) : 0,
+        ...(kind === undefined ? {} : { kind }),
+        ...(kept === undefined ? {} : { kept_edits: kept }),
+      },
+    };
+  };
 
   const settled = (
     method: string,
@@ -199,7 +243,7 @@ export function tapUsageEvents(
             record(lifeHappened(intents.get(String(request.changeId))?.rule));
             return;
           }
-          recorder.record(decided(request.changeId, "approved"));
+          recorder.record(decided(request.changeId, "approved", keptEdits(request)));
           keepItEasy(request.changeId);
         }
         return;

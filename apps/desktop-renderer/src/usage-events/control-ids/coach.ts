@@ -33,6 +33,7 @@ export const COACH_CONTROL_IDS = [
   "chat.open-calendar",
   "chat.question.answer",
   "chat.question.skip",
+  "chat.reply.link",
   "chat.retry-open",
   "chat.starter-prompt",
   "chat.waiting-cards.review",

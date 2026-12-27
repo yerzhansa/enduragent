@@ -9,6 +9,7 @@ import { Button, cn } from "@enduragent/ui";
 import { ChevronRight, X } from "lucide-react";
 import type { KeyboardEvent, ReactElement } from "react";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 import { CardLine, CardShell } from "./cards/CardShell";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
@@ -75,22 +76,28 @@ function OpenQuestion(props: {
   const optionsOff = waits || busy || state.sending.kind === "no-ai" || actions === null;
   const skipOff = (waits && !saved) || busy || actions === null;
   const options = recommendedFirst(decision.options);
-  const choose = (optionId: string): void => {
-    if (!optionsOff) void actions?.act(key, { kind: "answer-option", questionId, optionId });
+  const choose = async (optionId: string, by: "click" | "key"): Promise<void> => {
+    if (optionsOff) return;
+    const answered = await actions.act(key, { kind: "answer-option", questionId, optionId });
+    if (answered)
+      recordUsage({ name: "question_answered", properties: { decision: "answered", by } });
   };
-  const skip = (): void => {
-    if (!skipOff) void actions?.act(`${key}:skip`, { kind: "skip-question", questionId });
+  const skip = async (by: "click" | "key"): Promise<void> => {
+    if (skipOff) return;
+    const skipped = await actions.act(`${key}:skip`, { kind: "skip-question", questionId });
+    if (skipped)
+      recordUsage({ name: "question_answered", properties: { decision: "skipped", by } });
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key === "Escape") {
       event.preventDefault();
-      skip();
+      void skip("key");
       return;
     }
     const picked = options[Number(event.key) - 1];
     if (!/^[1-9]$/u.test(event.key) || picked === undefined) return;
     event.preventDefault();
-    choose(picked.id);
+    void choose(picked.id, "key");
   };
   const error =
     mark !== undefined && mark !== "busy"
@@ -115,7 +122,7 @@ function OpenQuestion(props: {
             aria-label={say("coachChat.question.skip")}
             title={say("coachChat.question.skip")}
             disabled={skipOff}
-            onClick={skip}
+            onClick={() => void skip("click")}
           >
             <X aria-hidden="true" />
           </Button>
@@ -131,7 +138,7 @@ function OpenQuestion(props: {
                 data-usage="chat.question.answer"
                 aria-pressed={waits ? picked : undefined}
                 disabled={optionsOff}
-                onClick={() => choose(option.id)}
+                onClick={() => void choose(option.id, "click")}
                 className={cn(
                   "grid min-h-14 w-full grid-cols-[28px_minmax(0,1fr)_16px] items-center gap-3 rounded-ctl border px-3 py-2 text-left text-ink transition-colors hover:bg-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none motion-reduce:transition-none",
                   picked && waits

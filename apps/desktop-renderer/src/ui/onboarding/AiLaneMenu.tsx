@@ -8,6 +8,7 @@ import { freeCoachView, googleEntry } from "../../free-coach/view";
 import type { SetupLane } from "../../onboarding/lanes";
 import { useEnduragentStore } from "../../state/store";
 import { FREE_COACH_COPY } from "../free-coach/copy";
+import { freeCoachChosen } from "../free-coach/FreeCoachChoice";
 import {
   AI_TRIGGER_LABELS,
   CLAUDE_CLI_RECHECK_LABEL,
@@ -78,7 +79,10 @@ export function AiLaneMenu(props: {
         className={MENU_ITEM_CLASS}
         onClick={() => {
           if (!free) props.onChoose(entry);
-          else if (lane !== "free-coach" || !freeCoach.keyStored) freeCoachActions?.signIn();
+          else if (lane !== "free-coach" || !freeCoach.keyStored) {
+            if (freeCoachActions !== null) freeCoachChosen("settings");
+            freeCoachActions?.signIn();
+          }
         }}
       >
         <span className="min-w-0 flex-1">

@@ -4,6 +4,7 @@ import { Button } from "@enduragent/ui";
 import { useId, useState, type ReactElement } from "react";
 import { calendarPlanChange } from "../../../calendar/life-happened";
 import { useEnduragentStore } from "../../../state/store";
+import { recordUsage } from "../../../usage-events/record";
 import { usePlanDate } from "../../plan-date";
 import { CardLine } from "../cards/CardShell";
 import { PausedNote } from "./ChangeNote";
@@ -53,6 +54,7 @@ function WhatChanged({ changeId }: { readonly changeId: string }): ReactElement 
     if (open || read !== null || actions === null) return;
     const result = await actions.readPlanChange(changeId);
     if (result !== null) setRead(result.status === "found" ? result.change : "gone");
+    else recordUsage({ name: "error_shown", properties: { where: "plan-change.failed" } });
   };
   return (
     <>
