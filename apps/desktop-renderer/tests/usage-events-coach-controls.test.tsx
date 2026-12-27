@@ -266,7 +266,7 @@ describe("usage events of Plan creation", () => {
       active: () => state()?.plan?.active,
       lastSeq: () => null,
       actions: () => useEnduragentStore.getState().coachChatActions,
-      readPlan: async () => undefined,
+      readPlan: async () => true,
     });
     creation.follow(card);
     return creation;

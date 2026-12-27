@@ -119,6 +119,10 @@ type DraftField = Extract<
   { readonly name: "plan_draft_edited" }
 >["properties"]["field"];
 
+function rideDays(week: PlanCreationWeek): readonly number[] | null {
+  return week.mode === "fixed" ? week.usableWeekdays : null;
+}
+
 function editedFields(
   card: Card,
   input: PlanCreationInput,
@@ -137,8 +141,7 @@ function editedFields(
   const after = input.value;
   const fields: DraftField[] = [];
   if (before?.weeklyHoursLimit !== after.weeklyHoursLimit) fields.push("hours");
-  if (before?.mode !== after.mode || differ(before?.usableWeekdays, after.usableWeekdays))
-    fields.push("days");
+  if (before === null || differ(rideDays(before), rideDays(after))) fields.push("days");
   if (before?.longestWorkoutHours !== after.longestWorkoutHours) fields.push("longest");
   return fields;
 }
