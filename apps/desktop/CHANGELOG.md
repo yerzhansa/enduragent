@@ -1,5 +1,50 @@
 # @enduragent/desktop
 
+## 0.16.2
+
+### Patch Changes
+
+- 1f1fe0e: fix(engine): answer with a model the ChatGPT account offers when it refuses the selected one
+
+  User-facing: The coach now replies when you sign in with ChatGPT, including on a free ChatGPT plan.
+
+- 091b120: When ChatGPT refuses a reply, the app now records why. A rejected model is reported as an unavailable model, a plan without access as a plan problem, and a missing sign-in as signed out. The local log keeps the HTTP status and the error code of each refusal, and never the message or the sign-in token.
+
+  User-facing: If ChatGPT can't use the chosen model, or the ChatGPT sign-in is missing, the app now says so instead of "The coach couldn't respond."
+
+- 1c29312: When Claude refuses a reply on the Claude sign-in route, the app now reads the status the Claude CLI reports. A rejected model is reported as an unavailable model and a rejected request as a rejected request. Before, both were treated as a Claude outage and retried.
+
+  User-facing: If Claude can't use the chosen model, the app now says the model is unavailable instead of saying Claude is having trouble.
+
+- 84e9c63: Count two more anonymous first-run steps: `setup_shown` when the Setup card is shown and `sign_in_started` when a browser sign-in starts, with the service only (`google`, `openrouter`, `chatgpt` or `intervals`).
+
+  User-facing: Enduragent's anonymous usage data now also says when the Setup card was shown and when you started a sign-in, never with which account.
+
+- c6002b1: The partial text of a cut-off reply is now cleared only when a new attempt starts streaming, not as soon as the failure is seen.
+
+  User-facing: A reply that fails for good, or that you stop while it is retrying, keeps the text it had already written.
+
+- b17379e: User-facing: Activate Plan no longer sends you to the Calendar when your current Plan has not loaded; it checks the Plan itself.
+  User-facing: When you ask the coach to create the plan at a ready Draft, it tells you to press Activate Plan.
+  User-facing: If the answer to Activate Plan is lost, the app asks again by itself instead of leaving you unsure.
+- 32a9522: The chat reply watchdog now treats provider keep-alives (Anthropic pings, OpenRouter processing comments) and an open thinking block as signs of life, so a model that thinks silently or a queued free model is no longer aborted after 30 seconds. A reply cut off mid-text by a timeout, network or server error restarts by itself when nothing was saved.
+
+  User-facing: Replies no longer fail as a network error while a thinking model or a busy free model is still working.
+  User-facing: A reply cut off by a connection problem now starts again by itself instead of asking you to resend.
+
+- c70b136: ChatGPT and OpenRouter sign-ins send the browser back to `localhost`, but the app listened on `127.0.0.1` only, so a browser that resolved `localhost` to the IPv6 loopback address never reached it. The app now listens on both loopback addresses for those two sign-ins.
+
+  User-facing: ChatGPT and OpenRouter sign-in now finishes when your browser reaches the app over IPv6.
+
+- 281bc51: Check that a newly connected AI answers. After a key, sign-in or model change the app sends one tiny test message (no athlete data) and shows the result on the AI row in Settings and in Chat: works, key rejected, no credit, model not available, not answering or can't be reached. A rejected key, missing credit or unavailable model is shown before the first message, and messages wait until it is fixed. Provider errors with status 400 or 404, and errors sent inside a successful response, are now read for what they say (key, credit, model or a refused request) instead of ending as an unexplained failure.
+
+  User-facing: Enduragent now checks that your AI answers as soon as you connect it, and tells you if the key, credit or model is the problem.
+  User-facing: When a reply fails, the notice now says why and offers the fix, such as choosing another AI, instead of only Retry.
+
+- ffa2bd4: Send Z.AI requests to the address Z.AI documents (`https://api.z.ai/api/paas/v4`) and move saved setups off the old one, which never answered.
+
+  User-facing: Z.AI (GLM) now answers. Earlier versions sent every message to an address Z.AI does not serve, so each reply failed.
+
 ## 0.16.1
 
 ### Patch Changes
