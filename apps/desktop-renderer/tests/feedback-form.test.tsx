@@ -9,6 +9,8 @@ import {
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useEnduragentStore } from "../src/state/store";
+import { USAGE_SURFACE_START } from "../src/state/usage-slice";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { renderLocalized as render } from "./language-harness";
 
@@ -47,7 +49,19 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  useEnduragentStore.setState({ usage: USAGE_SURFACE_START });
 });
+
+const USAGE_LINK = "How your note links to usage data";
+
+function share(sharing: boolean): void {
+  useEnduragentStore.setState({
+    usage: {
+      ...USAGE_SURFACE_START,
+      view: { canSend: true, sharing, lock: null, checkInOffBy: null },
+    },
+  });
+}
 
 function entry(): HTMLElement {
   return screen.getByRole("button", { name: "Feedback" });
@@ -170,6 +184,33 @@ describe("the Feedback form", () => {
     }
 
     expect(note(await openForm())).toHaveValue(NOTE);
+  });
+});
+
+describe("the Feedback form and usage data", () => {
+  it("says the note is linked to usage data while sharing is on", async () => {
+    share(true);
+    render(<Sidebar />);
+    const form = await openForm();
+
+    await userEvent.hover(press(form, USAGE_LINK));
+
+    expect(
+      await screen.findByText(
+        "While Share usage data is on, your note is linked to this session’s anonymous usage data.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["sharing is off", () => share(false)],
+    ["the app has not read the switch yet", () => undefined],
+  ])("says nothing about usage data when %s", async (_, arrange) => {
+    arrange();
+    render(<Sidebar />);
+    const form = await openForm();
+
+    expect(within(form).queryByRole("button", { name: USAGE_LINK })).toBeNull();
   });
 });
 

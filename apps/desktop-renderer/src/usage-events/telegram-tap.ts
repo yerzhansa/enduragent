@@ -1,9 +1,26 @@
 import type {
+  TelegramAllowedSendersMutationResult,
   TelegramControlStatus,
   TelegramMutationResult,
   TelegramSettingsBridge,
 } from "../settings/telegram-controller";
 import type { UsageEventRecorder } from "./types";
+
+export function telegramNeedsAttention(status: TelegramControlStatus): boolean {
+  const channel = status.channel.state;
+  if (
+    channel === "conflict" ||
+    channel === "transfer-required" ||
+    channel === "invalid-token" ||
+    channel === "failed" ||
+    channel === "offline-retrying"
+  ) {
+    return true;
+  }
+  const botKnown = status.bot.state !== "unconfigured";
+  if (status.credentialConfigured) return !botKnown;
+  return botKnown || (channel !== "disabled" && channel !== "waiting-for-credential");
+}
 
 export function tapTelegramUsageEvents(
   bridge: TelegramSettingsBridge,
@@ -45,6 +62,16 @@ export function tapTelegramUsageEvents(
         if (result.outcome === "applied") applied?.(result.current);
       });
 
+  const users = (
+    response: Promise<TelegramAllowedSendersMutationResult>,
+    change: "added" | "removed",
+  ): Promise<TelegramAllowedSendersMutationResult> =>
+    observe(response, (result) => {
+      if (result.outcome === "applied") {
+        recorder.record({ name: "telegram_user_changed", properties: { change } });
+      }
+    });
+
   return {
     status: () => observe(bridge.status(), seen),
     pasteTokenFromClipboard: mutation(
@@ -53,8 +80,14 @@ export function tapTelegramUsageEvents(
         if (current.credentialConfigured) recorder.record({ name: "telegram_bot_connected" });
       },
     ),
-    enable: mutation(() => bridge.enable()),
-    disable: mutation(() => bridge.disable()),
+    enable: mutation(
+      () => bridge.enable(),
+      () => recorder.record({ name: "telegram_switched", properties: { state: "on" } }),
+    ),
+    disable: mutation(
+      () => bridge.disable(),
+      () => recorder.record({ name: "telegram_switched", properties: { state: "off" } }),
+    ),
     remove: mutation(
       () => bridge.remove(),
       (current) => {
@@ -63,11 +96,18 @@ export function tapTelegramUsageEvents(
     ),
     reconcile: mutation(() => bridge.reconcile()),
     removeWebhook: mutation(() => bridge.removeWebhook()),
-    beginPairing: mutation(() => bridge.beginPairing()),
+    beginPairing: mutation(
+      () => bridge.beginPairing(),
+      (current) => {
+        if (current.pairing.state === "awaiting-code") {
+          recorder.record({ name: "telegram_pairing_started" });
+        }
+      },
+    ),
     cancelPairing: mutation(() => bridge.cancelPairing()),
     acknowledgeGapWarning: mutation(() => bridge.acknowledgeGapWarning()),
     listAllowedSenders: () => bridge.listAllowedSenders(),
-    addAllowedSender: (senderId) => bridge.addAllowedSender(senderId),
-    removeAllowedSender: (senderId) => bridge.removeAllowedSender(senderId),
+    addAllowedSender: (senderId) => users(bridge.addAllowedSender(senderId), "added"),
+    removeAllowedSender: (senderId) => users(bridge.removeAllowedSender(senderId), "removed"),
   };
 }

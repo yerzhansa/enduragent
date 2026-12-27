@@ -4,6 +4,7 @@ import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
 import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
 import type { OpenRouterSignInView } from "../../onboarding/openrouter-sign-in";
+import type { UsageControlId } from "../../usage-events/control-ids";
 import { OPENROUTER_COPY } from "./copy";
 import { SETUP_LINK_BUTTON, type SetupPlacement } from "./SetupCard";
 import { SetupError, SetupSubPanel } from "./SetupRow";
@@ -23,7 +24,27 @@ export type OpenRouterPanelState =
   | "saved-not-active"
   | "not-saved";
 
-type Handler = "cancel" | "revert" | "pasteKey" | keyof OnboardingActions["openRouter"];
+type Handler =
+  | "revert"
+  | "pasteKey"
+  | Exclude<
+      keyof OnboardingActions["openRouter"],
+      "dismiss" | "useFreeModel" | "openPrivacySettings"
+    >;
+
+const HANDLER_USAGE: Readonly<Record<Handler, UsageControlId>> = {
+  cancel: "setup.ai.cancel-sign-in",
+  revert: "setup.ai.close-panel",
+  pasteKey: "setup.openrouter.paste-key",
+  start: "setup.ai.sign-in-openrouter",
+  reopen: "setup.ai.reopen-sign-in",
+  enterCode: "setup.openrouter.enter-code",
+  useCopiedCode: "setup.openrouter.use-copied-code",
+  retryActivation: "setup.openrouter.retry-activation",
+  checkCredits: "setup.openrouter.check-credits",
+  addCredits: "setup.openrouter.add-credits",
+  openKeys: "setup.openrouter.open-keys",
+};
 
 interface PanelAction {
   readonly label: Message;
@@ -190,6 +211,7 @@ export function OpenRouterPanel(props: {
               key={action.label.key}
               type="button"
               variant={action.variant ?? "default"}
+              data-usage={action.run === undefined ? undefined : HANDLER_USAGE[action.run]}
               size="sm"
               disabled={disabled(action)}
               onClick={() => run(action.run)}
@@ -219,6 +241,7 @@ export function OpenRouterPanel(props: {
           variant="link"
           size="sm"
           className={SETUP_LINK_BUTTON}
+          data-usage={action.run === undefined ? undefined : HANDLER_USAGE[action.run]}
           disabled={disabled(action)}
           onClick={() => run(action.run)}
         >

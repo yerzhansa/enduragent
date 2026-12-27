@@ -114,6 +114,7 @@ export function LimitsStep(props: {
             size="xs"
             variant="outline"
             className="border-line-2 bg-surface text-ink-2"
+            data-usage="plan-creation.limits.add"
             disabled={busy || !canDrain || !/\S/u.test(draftText)}
             onClick={read}
           >
@@ -173,6 +174,7 @@ export function LimitsStep(props: {
           <button
             key={label}
             type="button"
+            data-usage="plan-creation.limits.quick-add"
             disabled={props.disabled || editor === null}
             onClick={() => {
               setDraftText(say(seed));
@@ -199,6 +201,7 @@ export function LimitsStep(props: {
             type="button"
             variant={rules.length === 0 ? "outline" : "default"}
             className={rules.length === 0 ? "border-line-2 bg-surface" : undefined}
+            data-usage="plan-creation.limits.continue"
             disabled={busy}
             onClick={() => flow.confirmLimits()}
           >

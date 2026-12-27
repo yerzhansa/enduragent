@@ -3,6 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import type { ReactElement, RefObject } from "react";
 import { useEnduragentStore } from "../../state/store";
 import { sourceRestrictionSummary } from "../../training-context/manual-sync";
+import { recordUsage } from "../../usage-events/record";
 import { STRAVA_HELP_HREF, STRAVA_RESTRICTION_CARD_ID } from "./restriction-focus";
 
 export function TrainingRestrictionCard(props: {
@@ -50,6 +51,13 @@ export function TrainingRestrictionCard(props: {
                 })}
               </p>
               <a
+                data-usage="settings.restriction.strava-help"
+                onClick={() =>
+                  recordUsage({
+                    name: "external_link_opened",
+                    properties: { target: "strava-help" },
+                  })
+                }
                 className="mt-1 inline-block text-[12.5px] font-medium text-brand underline-offset-2 hover:underline"
                 href={STRAVA_HELP_HREF}
                 target="_blank"

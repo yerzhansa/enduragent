@@ -47,6 +47,7 @@ import { focusDropped, freeCoachFocusTarget, returnFocusWhenReady } from "../fre
 import { FREE_COACH_COPY } from "../free-coach/copy";
 import { freeCoachSignInResult, SignInStatus } from "../free-coach/SignInStatus";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 import { aiCheckRow } from "./ai-check-row";
 import { useCoachProviderName } from "./CoachSetupTimeline";
 import {
@@ -316,7 +317,16 @@ export function AiRow(props: {
     return (anthropic ?? keyProviders[0])?.provider ?? null;
   };
 
+  const laneChosen = (next: SetupLane): void => {
+    if (actions === null || (ready && next === lane)) return;
+    recordUsage({
+      name: "ai_lane_chosen",
+      properties: { lane: next, from: coach ? "setup-card" : "settings" },
+    });
+  };
+
   const choose = (next: SetupLane): void => {
+    laneChosen(next);
     if (next !== "openrouter") actions?.openRouter.dismiss();
     const reactivatesOpenRouter = next === "openrouter" && lane !== next && openRouterStored;
     const opensPanel =
@@ -350,6 +360,7 @@ export function AiRow(props: {
   };
 
   const pasteKeyInstead = (): void => {
+    laneChosen("api-key");
     actions?.selectProvider("openrouter");
     setPicked("api-key");
     setPanelLane("api-key");
@@ -516,6 +527,7 @@ export function AiRow(props: {
                   variant="default"
                   size="sm"
                   data-setup-trigger="ai"
+                  data-usage="setup.ai.open-picker"
                   disabled={controlsDisabled}
                   onClick={() => {
                     actions?.detectClaudeCli();
@@ -576,6 +588,9 @@ export function AiRow(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
+                  data-usage={
+                    chatGptLoginPending ? "setup.ai.cancel-sign-in" : "setup.ai.close-panel"
+                  }
                   disabled={chatGptLoginPending ? surface.loading : controlsDisabled}
                   {...(chatGptLoginPending
                     ? { "aria-label": say(CHATGPT_CANCEL_SIGN_IN_LABEL) }
@@ -592,6 +607,9 @@ export function AiRow(props: {
                 type="button"
                 variant="default"
                 size="sm"
+                data-usage={
+                  chatGptStored ? "setup.ai.retry-chatgpt-activation" : "setup.ai.sign-in-chatgpt"
+                }
                 disabled={controlsDisabled}
                 onClick={() => {
                   if (chatGptStored) actions?.retryChatGptActivation();

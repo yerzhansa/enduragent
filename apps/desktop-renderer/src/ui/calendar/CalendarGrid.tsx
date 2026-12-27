@@ -328,6 +328,7 @@ function WorkoutCard(props: {
   return interactive ? (
     <button
       type="button"
+      data-usage="calendar.workout.open"
       {...shared}
       aria-haspopup={look.opens ? undefined : "dialog"}
       aria-expanded={props.selected}
@@ -368,6 +369,7 @@ function MovedInCard(props: {
         OPENS,
         props.selected && "outline-2 outline-offset-1 outline-brand",
       )}
+      data-usage="calendar.workout.open"
       data-moved-in={workout.id}
       aria-expanded={props.selected}
       onClick={() => props.onOpen(workout.id)}

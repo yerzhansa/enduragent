@@ -1,4 +1,6 @@
 import { createElement, Fragment, type ReactNode } from "react";
+import type { UsageControlId } from "../usage-events/control-ids";
+import { recordUsage } from "../usage-events/record";
 
 export interface MarkdownLimits {
   readonly sourceCharacters: number;
@@ -45,6 +47,12 @@ function element(
 ): ReactNode {
   budget.node();
   return createElement(tag, props, ...children);
+}
+
+const REPLY_LINK_USAGE: UsageControlId = "chat.reply.link";
+
+function openedReplyLink(): void {
+  recordUsage({ name: "external_link_opened", properties: { target: "coach-reply" } });
 }
 
 function literal(budget: Budget, text: string): ReactNode {
@@ -207,6 +215,8 @@ function inline(budget: Budget, source: string, depth = 0): ReactNode[] {
           target: "_blank",
           rel: "noopener noreferrer",
           referrerPolicy: "no-referrer",
+          "data-usage": REPLY_LINK_USAGE,
+          onClick: openedReplyLink,
         }),
       );
       index = link.end;

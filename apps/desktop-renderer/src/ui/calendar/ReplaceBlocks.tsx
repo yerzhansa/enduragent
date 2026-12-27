@@ -93,6 +93,7 @@ export function StaysOn(props: {
                   className="mt-0.5 size-4 accent-danger"
                   checked={props.removeChanges}
                   disabled={props.choosing === "locked"}
+                  data-usage="calendar.approve.remove-changes"
                   onChange={(event) => props.onRemoveChanges(event.currentTarget.checked)}
                 />
                 {say("plan.calendar.approve.replace.removeChanges", { count: changes.length })}

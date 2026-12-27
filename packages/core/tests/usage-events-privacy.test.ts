@@ -15,26 +15,77 @@ import {
   coachReplyFinishedEvent,
   usagePortWithCoachReplies,
 } from "../src/usage-events/coach-reply.js";
+import { sampleProperties } from "./helpers/usage-event-samples.js";
 
 const INSTALL_ID = createHash("sha256").update("usage-privacy-fixture").digest("hex");
 const ALLOWED_PROPERTY_KEYS = [
+  "ai_lane",
+  "answer",
+  "appearance",
+  "by",
+  "cache_read_tokens",
+  "cache_write_tokens",
+  "card",
+  "cause",
+  "change",
+  "choice",
   "command",
+  "control",
+  "credential",
   "decision",
   "duration_ms",
   "error_kind",
+  "feedback_id",
+  "field",
+  "focus",
+  "format",
+  "from",
+  "from_version",
+  "ftp",
+  "has_plan",
+  "has_rides",
+  "how",
   "input_tokens",
+  "intervals",
+  "item",
+  "kept_edits",
   "kind",
+  "lane",
+  "language",
+  "launch",
   "model",
+  "on",
   "option",
   "outcome",
   "output_tokens",
   "page",
+  "palette",
   "placement",
   "provider",
   "reason",
+  "removed_changes",
+  "result",
+  "scope",
   "service",
+  "setting",
   "source",
+  "spend_cap",
+  "stage",
+  "start_at_login",
+  "starter",
+  "state",
   "step",
+  "steps",
+  "swap",
+  "target",
+  "telegram",
+  "to_version",
+  "trigger",
+  "units",
+  "updates",
+  "value",
+  "week_delivery",
+  "where",
   "workout_count",
 ];
 const FORBIDDEN_KEYS = [
@@ -105,51 +156,6 @@ function turn(overrides: Partial<UsageLedgerLine> = {}): UsageLedgerLine {
   };
 }
 
-function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<string, unknown> {
-  switch (name) {
-    case "page_opened":
-      return { page: "chat" };
-    case "provider_connected":
-      return { provider: "openai" };
-    case "coach_reply_finished":
-      return {
-        provider: "openai",
-        model: "custom",
-        input_tokens: 1,
-        output_tokens: 1,
-        duration_ms: 1,
-        outcome: "completed",
-      };
-    case "change_set_decided":
-      return { decision: "approved", workout_count: 2 };
-    case "workout_review_shown":
-    case "workout_review_sent":
-      return { workout_count: 2 };
-    case "workout_review_failed":
-      return { kind: "partial" };
-    case "life_happened_applied":
-      return { option: "cant-ride" };
-    case "keep_it_easy_decided":
-      return { decision: "started" };
-    case "telegram_command_used":
-      return { command: "plan" };
-    case "plan_creation_step_reached":
-      return { step: "week" };
-    case "plan_creation_week_accepted":
-      return { source: "history" };
-    case "plan_creation_discarded":
-      return { step: "draft" };
-    case "plan_activate_finished":
-      return { outcome: "refused", reason: "plan-unread" };
-    case "buy_credits_clicked":
-      return { placement: "settings" };
-    case "sign_in_started":
-      return { service: "google" };
-    default:
-      return {};
-  }
-}
-
 describe("usage events never carry personal data", () => {
   it("allows only the catalog's anonymous property keys", () => {
     const keys = new Set(
@@ -172,7 +178,7 @@ describe("usage events never carry personal data", () => {
         surface,
         app_version: "0.6.0",
         ...(USAGE_EVENT_SURFACES_WITH_OS.has(surface) ? { os: "macos" } : {}),
-        properties: validProperties(name),
+        properties: sampleProperties(name),
       };
       expect(parseUsageEventBody(valid)).toBeDefined();
       for (const key of FORBIDDEN_KEYS) {

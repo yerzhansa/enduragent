@@ -2,10 +2,12 @@ import type { PlanCalendarRide, PlanCalendarRideWorkout } from "@enduragent/coac
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
+import { askCoachFrom, openFtpFrom } from "../../activity-review/ask-and-open";
 import { rideNext, type RideNextCase } from "../../activity-review/ride-next";
 import type { ActivityReviewRead } from "../../activity-review/rides";
 import type { ActivityReviewActions } from "../../state/activity-review-slice";
 import { useEnduragentStore } from "../../state/store";
+import type { UsageControlId } from "../../usage-events/control-ids";
 import { useReviewText } from "./review-text";
 
 function NextCard(props: {
@@ -13,6 +15,7 @@ function NextCard(props: {
   readonly line: string;
   readonly button: string;
   readonly primary: boolean;
+  readonly usage: UsageControlId;
   readonly onOpen: () => void;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -28,7 +31,12 @@ function NextCard(props: {
         </span>
         <p className="m-0 text-sm first-letter:uppercase">{props.line}</p>
       </div>
-      <Button type="button" variant={props.primary ? "default" : "outline"} onClick={props.onOpen}>
+      <Button
+        type="button"
+        variant={props.primary ? "default" : "outline"}
+        data-usage={props.usage}
+        onClick={props.onOpen}
+      >
         {props.button}
       </Button>
     </section>
@@ -50,6 +58,7 @@ function WorkoutNext(props: {
   return (
     <NextCard
       kind="workout"
+      usage="review.next.open-workout"
       line={
         workout.durationS === null || workout.race !== undefined
           ? say("activity.review.next.workoutNoLength", { day, name: workout.name })
@@ -89,26 +98,31 @@ export function RideNext(props: {
       return (
         <NextCard
           kind="ftp-test"
+          usage="review.next.review-ftp"
           line={say("activity.review.next.ftpTest")}
           button={say("activity.review.next.reviewFtp")}
           primary
-          onOpen={() => ftpActions?.open()}
+          onOpen={() => openFtpFrom("next-card", ftpActions)}
         />
       );
     case "no-plan":
       return (
         <NextCard
           kind="no-plan"
+          usage="review.next.ask-for-plan"
           line={say("activity.review.next.noPlan")}
           button={say("activity.review.next.askPlan")}
           primary={false}
-          onOpen={() => props.actions?.askCoach(say("activity.review.next.askPlanDraft"))}
+          onOpen={() =>
+            askCoachFrom("next-card", props.actions, say("activity.review.next.askPlanDraft"))
+          }
         />
       );
     case "race":
       return (
         <NextCard
           kind="race"
+          usage="review.next.ask-for-goal"
           line={
             next.day === "today"
               ? say("activity.review.next.raceToday")
@@ -117,7 +131,11 @@ export function RideNext(props: {
           button={say("activity.review.next.planGoal")}
           primary
           onOpen={() =>
-            props.actions?.askCoach(say("activity.review.next.planGoalDraft", { name: next.name }))
+            askCoachFrom(
+              "next-card",
+              props.actions,
+              say("activity.review.next.planGoalDraft", { name: next.name }),
+            )
           }
         />
       );

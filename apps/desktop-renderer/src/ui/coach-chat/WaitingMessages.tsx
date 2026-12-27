@@ -46,6 +46,7 @@ export function WaitingMessages(): ReactElement | null {
                 <Button
                   variant="ghost"
                   size="xs"
+                  data-usage="chat.waiting-messages.remove"
                   aria-label={say("coachChat.waiting.removeLabel", { number: index + 1 })}
                   onClick={() => actions?.remove(submissionId)}
                 >

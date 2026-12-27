@@ -112,6 +112,7 @@ export function FlexibleControl(
         checked={props.form.flexible}
         disabled={props.disabled}
         data-parity="week.flexible"
+        data-usage="plan-creation.week.flexible"
         onChange={(event) => {
           const flexible = event.currentTarget.checked;
           props.onForm((current) => ({

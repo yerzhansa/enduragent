@@ -47,6 +47,7 @@ function WorkoutRow(props: { readonly item: WorkoutCardItem }): ReactElement {
         {one.steps.length === 0 ? null : (
           <button
             type="button"
+            data-usage="chat.workout.toggle-steps"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
             className="inline-flex h-7 shrink-0 items-center gap-1 rounded-ctl px-2.5 text-sm font-medium text-ink hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"

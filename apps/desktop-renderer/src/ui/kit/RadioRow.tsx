@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
+import type { UsageControlId } from "../../usage-events/control-ids";
 
 export function RadioRow(props: {
   readonly checked: boolean;
@@ -11,6 +12,7 @@ export function RadioRow(props: {
   readonly expanded?: boolean;
   readonly controls?: string;
   readonly disabled?: boolean;
+  readonly usage?: UsageControlId;
   readonly "data-parity"?: string;
 }): ReactElement {
   const trailing = props.trailing ?? "none";
@@ -18,6 +20,7 @@ export function RadioRow(props: {
     trailing === "next" ? ChevronRight : props.expanded === true ? ChevronUp : ChevronDown;
   return (
     <button
+      data-usage={props.usage ?? "kit.radio-row.select"}
       type="button"
       role="radio"
       aria-checked={props.checked}

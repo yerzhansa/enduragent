@@ -25,6 +25,8 @@ import type { WorkoutCardState } from "../../calendar/workout-card-controller";
 import { rendererPlatformProjection } from "../../platform-copy";
 import type { CustomTileMark } from "../../state/calendar-custom-workout-slice";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
+import { openFtpFrom } from "../../activity-review/ask-and-open";
 import { firstApproval, replaceWaiting, weekApprovals } from "../../calendar/approval";
 import { FtpSheet } from "../activity-review/FtpSheet";
 import { ApproveSheet } from "./ApproveSheet";
@@ -36,6 +38,7 @@ import { CleanupBanner } from "./CleanupBanner";
 import { NoPlanText } from "./NoPlanText";
 import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { firstDropDay, movePreview } from "../../calendar/move";
+import { startMoveBy } from "../../calendar/move-origin";
 import { detailsEnding } from "../../calendar/details-controller";
 import { customBusy, sheetWorkout } from "../../calendar/custom-workout-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
@@ -95,7 +98,7 @@ function NoPlanCard(props: { readonly read: PlanCalendarRead }): ReactElement {
       <div className="flex max-w-xl flex-col gap-1">
         <NoPlanText ended={props.read.endedPlan} />
       </div>
-      <Button type="button" onClick={start}>
+      <Button type="button" data-usage="calendar.no-plan.start" onClick={start}>
         {say("plan.calendar.noPlan.start")}
       </Button>
     </section>
@@ -111,7 +114,13 @@ function RefreshFailed(props: { readonly onRetry: () => void }): ReactElement {
     >
       <TriangleAlert className="size-4 text-warn" aria-hidden="true" />
       <span>{say("plan.calendar.refreshFailed")}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-usage="calendar.refresh.retry"
+        onClick={props.onRetry}
+      >
         {say("plan.calendar.retry")}
       </Button>
     </div>
@@ -239,7 +248,13 @@ function CustomFailed(props: { readonly onRetry: () => void }): ReactElement {
       data-custom-failed=""
     >
       <span>{say("plan.calendar.custom.loadFailed")}</span>
-      <Button type="button" variant="outline" size="sm" onClick={props.onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-usage="calendar.custom-list.retry"
+        onClick={props.onRetry}
+      >
         {say("plan.calendar.retry")}
       </Button>
     </div>
@@ -362,7 +377,7 @@ function WorkoutLayer(props: {
           if (day !== null) props.onMove(open.planId, workout, day);
         }}
         onAsk={(draft) => actions?.askCoach(draft)}
-        onOpenFtp={() => ftpActions?.open()}
+        onOpenFtp={() => openFtpFrom("workout", ftpActions)}
         onClose={() => props.onClose(workout.id)}
       />
       <FtpLayer />
@@ -562,6 +577,7 @@ export function CalendarView(): ReactElement {
         type="button"
         variant="outline"
         size="icon"
+        data-usage="calendar.week.previous"
         aria-label={say("plan.calendar.previous")}
         disabled={paused}
         onClick={() => {
@@ -574,6 +590,7 @@ export function CalendarView(): ReactElement {
       <Button
         type="button"
         variant="outline"
+        data-usage="calendar.week.today"
         disabled={paused}
         onClick={() => {
           paging.athleteNavigates();
@@ -586,6 +603,7 @@ export function CalendarView(): ReactElement {
         type="button"
         variant="outline"
         size="icon"
+        data-usage="calendar.week.next"
         aria-label={say("plan.calendar.next")}
         disabled={paused}
         onClick={() => {
@@ -606,6 +624,7 @@ export function CalendarView(): ReactElement {
             type="button"
             variant="outline"
             disabled={locked}
+            data-usage="calendar.plan.open-details"
             data-plan-details-open=""
             onClick={() => {
               if (clearSheets("details")) detailsActions?.open(detailsPlanId);
@@ -642,7 +661,12 @@ export function CalendarView(): ReactElement {
         {state.kind === "unavailable" ? (
           <section className="flex flex-col items-start gap-3 py-6" role="alert">
             <p className="m-0 text-sm text-ink-2">{say("plan.calendar.unavailable")}</p>
-            <Button type="button" variant="outline" onClick={() => actions?.refresh()}>
+            <Button
+              type="button"
+              variant="outline"
+              data-usage="calendar.load.retry"
+              onClick={() => actions?.refresh()}
+            >
               {say("plan.calendar.retry")}
             </Button>
           </section>
@@ -694,13 +718,19 @@ export function CalendarView(): ReactElement {
                 if (changed) changeActions?.open(planId, planWorkoutId);
                 else workoutActions?.open(planId, planWorkoutId);
               }}
-              onOpenActivity={(activityId) => reviewActions?.openRide(activityId)}
+              onOpenActivity={(activityId) => {
+                if (reviewActions === null) return;
+                recordUsage({ name: "workout_opened", properties: { kind: "activity" } });
+                reviewActions.openRide(activityId);
+              }}
               moving={movingView(state.read, move) ?? landing}
               onMove={(workoutId, toDateKey) => {
                 const planId = state.read.plan?.planId;
                 const preview = movePreview(state.read, workoutId, toDateKey, true);
                 if (planId !== undefined && clearSheets("move")) {
-                  moveActions?.request(planId, workoutId, toDateKey, preview?.canSwap === true);
+                  startMoveBy("drag", () =>
+                    moveActions?.request(planId, workoutId, toDateKey, preview?.canSwap === true),
+                  );
                 }
               }}
             />
@@ -720,11 +750,13 @@ export function CalendarView(): ReactElement {
           onMove={(planId, workout, toDateKey) => {
             if (!clearSheets("move")) return;
             returnFocus(workout.id);
-            moveActions?.request(
-              planId,
-              workout.id,
-              toDateKey,
-              movePreview(state.read, workout.id, toDateKey, true)?.canSwap === true,
+            startMoveBy("button", () =>
+              moveActions?.request(
+                planId,
+                workout.id,
+                toDateKey,
+                movePreview(state.read, workout.id, toDateKey, true)?.canSwap === true,
+              ),
             );
           }}
           onClose={(workoutId) => {

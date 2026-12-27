@@ -1,5 +1,6 @@
 import { Minus, Plus } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
+import type { UsageControlId } from "../../usage-events/control-ids";
 
 const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -17,6 +18,7 @@ export function Stepper(props: {
   readonly disabled?: boolean;
   readonly compact?: boolean;
   readonly tone?: "neutral" | "brand";
+  readonly usage?: { readonly decrease: UsageControlId; readonly increase: UsageControlId };
   readonly "data-parity"?: string;
 }): ReactElement {
   const height = props.compact === true ? "h-7" : "h-8";
@@ -33,6 +35,7 @@ export function Stepper(props: {
       } bg-surface`}
     >
       <button
+        data-usage={props.usage?.decrease ?? "kit.stepper.decrease"}
         type="button"
         className={button}
         aria-label={props.decreaseLabel}
@@ -50,6 +53,7 @@ export function Stepper(props: {
         {props.value}
       </span>
       <button
+        data-usage={props.usage?.increase ?? "kit.stepper.increase"}
         type="button"
         className={button}
         aria-label={props.increaseLabel}

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { FreeCoachDeleteAnswer } from "../../free-coach/bridge";
 import { freeCoachView } from "../../free-coach/view";
 import type { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 
 export type DeleteOrigin = "setup" | "privacy";
 export type DeleteStep = "closed" | "confirm" | "running" | "failed" | "erased";
@@ -67,6 +68,7 @@ function settle(answer: FreeCoachDeleteAnswer | null): void {
     return;
   }
   useDeleteDialog.setState({ step: "failed", focus: "retry" });
+  recordUsage({ name: "error_shown", properties: { where: "free-coach.failed" } });
 }
 
 export function beginDelete(store: typeof useEnduragentStore): void {
@@ -76,6 +78,9 @@ export function beginDelete(store: typeof useEnduragentStore): void {
   if (actions === null || !deleteDialogOpen(useDeleteDialog.getState())) return;
   if (view.flows.running !== null || view.signIn !== null) return;
   const before = view.flows.delete;
+  const { origin, step } = useDeleteDialog.getState();
+  if (origin !== null && step === "confirm")
+    recordUsage({ name: "account_delete_started", properties: { from: origin } });
   stopWatch();
   useDeleteDialog.setState({ step: "running", google: !view.keyStored, focus: null });
   stopWatching = store.subscribe((next) => {

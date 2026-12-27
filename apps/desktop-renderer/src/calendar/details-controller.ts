@@ -3,6 +3,7 @@ import type {
   PlanCalendarTick,
   PlanCloseResult,
 } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
 
 export type PlanDetails = Extract<PlanCalendarRpcResult, { status: "plan-details" }>;
 
@@ -184,6 +185,10 @@ export function createDetailsController(deps: {
           ? { planId: details.planId, commandId, removeChanges, ticked }
           : null;
       if (outcome === "closed") {
+        recordUsage({
+          name: "plan_ended",
+          properties: { removed_changes: ticked.length > 0 ? "yes" : "no" },
+        });
         publish(DETAILS_SHEET_CLOSED);
         deps.ended();
         return;

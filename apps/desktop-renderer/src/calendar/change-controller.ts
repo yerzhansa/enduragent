@@ -1,4 +1,5 @@
 import type { PlanCalendarRpcResult } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
 
 export type ChangeDetail = Extract<PlanCalendarRpcResult, { status: "change-detail" }>;
 
@@ -29,6 +30,15 @@ export interface ChangeController {
   keep(): Promise<void>;
   putBack(): Promise<void>;
   close(): void;
+}
+
+function reportResolved(change: ChangeDetail["change"], result: PlanCalendarRpcResult): void {
+  if (result.status !== "change-resolved") return;
+  if (result.outcome !== "kept" && result.outcome !== "put-back") return;
+  recordUsage({
+    name: "intervals_change_resolved",
+    properties: { change, choice: result.outcome === "kept" ? "keep" : "put-back" },
+  });
 }
 
 export function createChangeController(deps: {
@@ -99,6 +109,7 @@ export function createChangeController(deps: {
       if (mine === generation) publish({ kind: "failed", planId, detail, reason: "unavailable" });
       return;
     }
+    reportResolved(detail.change, result);
     if (result.status === "change-resolved" && result.outcome === "kept") deps.planChanged();
     if (mine !== generation) {
       deps.refresh();

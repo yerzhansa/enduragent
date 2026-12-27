@@ -76,6 +76,7 @@ function RideRow(props: {
           props.selected && "bg-brand-soft hover:bg-brand-soft",
         )}
         aria-current={props.selected ? "true" : undefined}
+        data-usage="review.ride.select"
         data-ride-id={props.ride.activityId}
         onClick={() => props.onSelect(props.ride.activityId)}
       >

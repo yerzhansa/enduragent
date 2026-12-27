@@ -84,6 +84,7 @@ function DeleteHistoryDialog(props: {
           {SCOPES.map(([value, label]) => (
             <label key={value} className="flex items-center gap-2 text-sm">
               <input
+                data-usage="settings.history.scope"
                 type="radio"
                 name={name}
                 value={value}
@@ -105,6 +106,7 @@ function DeleteHistoryDialog(props: {
           <DialogClose
             render={
               <Button
+                data-usage="settings.history.cancel"
                 ref={cancel}
                 variant="outline"
                 className="border-line bg-surface"
@@ -116,6 +118,7 @@ function DeleteHistoryDialog(props: {
             {say("common.cancel")}
           </DialogClose>
           <Button
+            data-usage="settings.history.delete"
             variant="destructive-solid"
             size="default"
             disabled={deleting || actions === null}
@@ -174,6 +177,7 @@ export function ConversationHistoryRow(): ReactElement {
         </span>
       </div>
       <Button
+        data-usage="settings.history.open-delete"
         ref={trigger}
         type="button"
         variant="outline"

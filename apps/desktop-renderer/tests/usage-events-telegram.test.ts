@@ -65,7 +65,9 @@ function setup() {
   } satisfies TelegramSettingsBridge;
   const recorded: RendererUsageEvent[] = [];
   const tapped = tapTelegramUsageEvents(bridge, { record: (event) => recorded.push(event) });
-  return { bridge, tapped, recorded, names: () => recorded.map((event) => event.name) };
+  const names = (): string[] => recorded.map((event) => event.name);
+  const pairings = (): string[] => names().filter((name) => name === "telegram_paired");
+  return { bridge, tapped, recorded, names, pairings };
 }
 
 async function settle(): Promise<void> {
@@ -95,11 +97,11 @@ describe("Settings › Telegram usage events", () => {
     await tapped.status();
     await tapped.status();
     await settle();
-    expect(names()).toEqual(["telegram_paired"]);
+    expect(names()).toEqual(["telegram_pairing_started", "telegram_paired"]);
   });
 
   it("does not count a pairing twice when a stale status for the same code arrives late", async () => {
-    const { bridge, tapped, names } = setup();
+    const { bridge, tapped, pairings } = setup();
     await tapped.beginPairing();
     bridge.status.mockResolvedValueOnce(PAIRED).mockResolvedValueOnce(awaiting("A1B2C3"));
     await tapped.status();
@@ -107,26 +109,26 @@ describe("Settings › Telegram usage events", () => {
     bridge.status.mockResolvedValue(PAIRED);
     await tapped.status();
     await settle();
-    expect(names()).toEqual(["telegram_paired"]);
+    expect(pairings()).toEqual(["telegram_paired"]);
 
     bridge.beginPairing.mockResolvedValueOnce(applied(awaiting("D4E5F6")));
     await tapped.beginPairing();
     await tapped.status();
     await settle();
-    expect(names()).toEqual(["telegram_paired", "telegram_paired"]);
+    expect(pairings()).toEqual(["telegram_paired", "telegram_paired"]);
   });
 
   it("does not count a bot that was already paired when Settings opened", async () => {
-    const { bridge, tapped, names } = setup();
+    const { bridge, tapped, pairings } = setup();
     bridge.status.mockResolvedValue(PAIRED);
     await tapped.status();
     await tapped.enable();
     await settle();
-    expect(names()).toEqual([]);
+    expect(pairings()).toEqual([]);
   });
 
   it("does not count a cancelled or expired code", async () => {
-    const { bridge, tapped, names } = setup();
+    const { bridge, tapped, pairings } = setup();
     await tapped.beginPairing();
     await tapped.cancelPairing();
     await tapped.beginPairing();
@@ -135,10 +137,10 @@ describe("Settings › Telegram usage events", () => {
     bridge.status.mockResolvedValue(PAIRED);
     await tapped.status();
     await settle();
-    expect(names()).toEqual([]);
+    expect(pairings()).toEqual([]);
   });
 
-  it("counts Remove as a disconnect, but not the on/off switch", async () => {
+  it("counts Remove as a disconnect, and the on/off switch only as a switch", async () => {
     const { bridge, tapped, names } = setup();
     await tapped.disable();
     await tapped.enable();
@@ -150,7 +152,7 @@ describe("Settings › Telegram usage events", () => {
     await tapped.remove();
     await tapped.remove();
     await settle();
-    expect(names()).toEqual(["telegram_disconnected"]);
+    expect(names()).toEqual(["telegram_switched", "telegram_switched", "telegram_disconnected"]);
   });
 
   it("hands every result and failure back unchanged", async () => {
@@ -169,6 +171,10 @@ describe("Settings › Telegram usage events", () => {
     expect(bridge.addAllowedSender).toHaveBeenCalledWith(101);
     await settle();
     expect(JSON.stringify(recorded)).not.toContain("synthetic_bot");
-    expect(recorded.every((event) => !("properties" in event))).toBe(true);
+    expect(recorded).toEqual([
+      { name: "telegram_bot_connected" },
+      { name: "telegram_user_changed", properties: { change: "added" } },
+    ]);
+    expect(JSON.stringify(recorded)).not.toContain("101");
   });
 });

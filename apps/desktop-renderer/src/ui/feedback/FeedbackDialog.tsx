@@ -8,10 +8,14 @@ import {
   DialogDescription,
   DialogTitle,
   DialogTrigger,
+  InfoTooltip,
 } from "@enduragent/ui";
 import { Check, LoaderCircle } from "lucide-react";
 import { useId, useRef, useState, type ReactElement } from "react";
 import { sendFeedback, type FeedbackOutcome } from "../../feedback/controller";
+import { useEnduragentStore } from "../../state/store";
+import { usageSharingActive } from "../../state/usage-slice";
+import { recordUsage } from "../../usage-events/record";
 
 export function FeedbackDialog(props: { readonly trigger: ReactElement }): ReactElement {
   const { say } = usePhrasebook();
@@ -21,12 +25,16 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   const sending = status === "sending";
+  const linked = useEnduragentStore(usageSharingActive);
 
   const send = async (): Promise<void> => {
     setStatus("sending");
     const outcome = await sendFeedback(note);
     if (outcome === "sent") setNote("");
     setStatus(outcome);
+    if (outcome === "failed") {
+      recordUsage({ name: "error_shown", properties: { where: "feedback.send-failed" } });
+    }
   };
 
   return (
@@ -34,7 +42,13 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
       open={open}
       onOpenChange={(next) => {
         if (sending) return;
-        if (next) setStatus("writing");
+        if (next) {
+          setStatus("writing");
+          recordUsage({
+            name: "feedback_opened",
+            properties: { page: useEnduragentStore.getState().activeView },
+          });
+        }
         setOpen(next);
       }}
     >
@@ -53,14 +67,23 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
               {say("feedback.sent")}
             </p>
             <div className="flex justify-end pt-1.5">
-              <DialogClose render={<Button autoFocus />}>{say("feedback.close")}</DialogClose>
+              <DialogClose render={<Button data-usage="feedback.form.close" autoFocus />}>
+                {say("feedback.close")}
+              </DialogClose>
             </div>
           </>
         ) : (
           <>
-            <DialogDescription className="m-0">
-              {say("feedback.detail", { product: "Enduragent" })}
-            </DialogDescription>
+            <div className="flex items-center gap-1">
+              <DialogDescription className="m-0">
+                {say("feedback.detail", { product: "Enduragent" })}
+              </DialogDescription>
+              {linked ? (
+                <InfoTooltip label={say("feedback.usageInfoLabel")}>
+                  {say("feedback.usageInfo")}
+                </InfoTooltip>
+              ) : null}
+            </div>
             <div className="flex flex-col gap-1">
               <label htmlFor={id} className="text-xs font-medium">
                 {say("feedback.label")}
@@ -87,11 +110,19 @@ export function FeedbackDialog(props: { readonly trigger: ReactElement }): React
             ) : null}
             <div className="flex justify-end gap-2 pt-1.5">
               <DialogClose
-                render={<Button variant="outline" className="bg-surface" disabled={sending} />}
+                render={
+                  <Button
+                    data-usage="feedback.form.cancel"
+                    variant="outline"
+                    className="bg-surface"
+                    disabled={sending}
+                  />
+                }
               >
                 {say("common.cancel")}
               </DialogClose>
               <Button
+                data-usage="feedback.form.send"
                 className="aria-disabled:opacity-100"
                 disabled={sending || note.trim() === ""}
                 focusableWhenDisabled={sending}

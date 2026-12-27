@@ -2,6 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, buttonVariants, cn } from "@enduragent/ui";
 import type { ReactElement } from "react";
 import type { CleanupBannerState, CleanupStep } from "../../calendar/cleanup-controller";
+import { recordUsage } from "../../usage-events/record";
 
 export const INTERVALS_CALENDAR_HREF = "https://intervals.icu/calendar";
 
@@ -95,11 +96,23 @@ export function CleanupBanner(props: {
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 pl-4.5 @min-[38rem]:pl-0">
-          <Button type="button" disabled={state.kind === "retrying"} onClick={props.onRetry}>
+          <Button
+            type="button"
+            disabled={state.kind === "retrying"}
+            data-usage="calendar.cleanup.retry"
+            onClick={props.onRetry}
+          >
             {say("plan.calendar.approve.retry")}
           </Button>
           <a
             className={cn(buttonVariants({ variant: "outline" }))}
+            data-usage="calendar.cleanup.open-intervals"
+            onClick={() =>
+              recordUsage({
+                name: "external_link_opened",
+                properties: { target: "intervals-calendar" },
+              })
+            }
             href={INTERVALS_CALENDAR_HREF}
             target="_blank"
             rel="noopener noreferrer"

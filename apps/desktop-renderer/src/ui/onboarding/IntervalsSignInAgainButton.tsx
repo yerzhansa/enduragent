@@ -21,6 +21,7 @@ export function IntervalsSignInAgainButton(props: {
       size={props.size}
       disabled={setupBusy}
       data-intervals-sign-in-again=""
+      data-usage="setup.intervals.sign-in-again"
       onClick={requestIntervalsSignIn}
     >
       {say(TRAINING_SIGN_IN_AGAIN_LABEL)}
