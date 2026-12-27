@@ -103,8 +103,8 @@ describe("OpenRouter free route registry", () => {
   it("routes through openrouter/free with tool-capable free fallbacks at zero token rates", () => {
     expect(OPENROUTER_FREE_ROUTE.model).toBe("openrouter/free");
     expect(OPENROUTER_FREE_ROUTE.fallbackModels).toEqual([
-      GEMMA_FREE,
-      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "z-ai/glm-5.3:free",
+      "recursive/flint-v1.1:free",
     ]);
     expect(OPENROUTER_FREE_ROUTE.fallbackModels.every(isOpenRouterFreeModelId)).toBe(true);
     expect(OPENROUTER_FREE_ROUTE.pricing).toEqual(ZERO_RATES);

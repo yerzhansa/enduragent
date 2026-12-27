@@ -102,7 +102,7 @@ describe("free model eval arguments", () => {
   it("defaults to the curated free fallbacks", () => {
     expect(parseFreeRunArgs([])).toEqual({
       ok: true,
-      models: ["google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"],
+      models: ["z-ai/glm-5.3:free", "recursive/flint-v1.1:free"],
     });
   });
 

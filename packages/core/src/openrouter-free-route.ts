@@ -13,10 +13,7 @@ export interface OpenRouterFreeRoute {
 
 export const OPENROUTER_FREE_ROUTE: OpenRouterFreeRoute = Object.freeze({
   model: OPENROUTER_FREE_ROUTER_ID,
-  fallbackModels: Object.freeze([
-    "google/gemma-4-31b-it:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-  ]),
+  fallbackModels: Object.freeze(["z-ai/glm-5.3:free", "recursive/flint-v1.1:free"]),
   pricing: Object.freeze({
     kind: "token-rates",
     inputUsdPerMillion: 0,

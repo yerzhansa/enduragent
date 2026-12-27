@@ -12,7 +12,7 @@ import {
 } from "./helpers/openrouter-wire.js";
 
 const FREE_ROUTER = "openrouter/free";
-const CURATED_FREE = ["google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"];
+const CURATED_FREE = ["z-ai/glm-5.3:free", "recursive/flint-v1.1:free"];
 const PAID = "deepseek/deepseek-v4.1-flash-1017";
 const ATTRIBUTION_HEADER = /referer|referrer|title|x-openrouter/iu;
 
