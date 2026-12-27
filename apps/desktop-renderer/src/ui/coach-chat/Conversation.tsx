@@ -35,6 +35,7 @@ import { CoachSetupReceipt } from "../onboarding/CoachSetupTimeline";
 import { usePlanDate } from "../plan-date";
 import { Entry, Exchange, savedExchange } from "./Messages";
 import { FlowCard } from "./plan-creation/FlowCard";
+import { LogViewContext } from "./plan-creation/parts";
 import { PlanChangeCard } from "./plan-change/PlanChangeCard";
 import { keepScroll, type ConversationScroll } from "./scroll";
 import { SetupCard } from "./SetupCard";
@@ -264,6 +265,14 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
     return () => kept.stop();
   }, []);
 
+  const logView = useMemo(
+    () => ({
+      jumpShown: jump,
+      bringIntoView: (element: Element) => scroll.current?.bringIntoView(element),
+    }),
+    [jump],
+  );
+
   const rowNamed = (name: string): Element | null =>
     content.current?.querySelector(`[data-row="${CSS.escape(name)}"]`) ?? null;
 
@@ -340,7 +349,9 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
                 <Top firstDay={source.items[0]?.localDay} />
                 <Rows {...shown} />
                 <div data-row={PLAN_CREATION_ROW} className={ROW}>
-                  <FlowCard />
+                  <LogViewContext value={logView}>
+                    <FlowCard />
+                  </LogViewContext>
                 </div>
                 <div className={ROW}>
                   <SetupCard />

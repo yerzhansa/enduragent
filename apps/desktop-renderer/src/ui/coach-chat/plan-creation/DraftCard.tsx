@@ -4,19 +4,22 @@ import {
   type PlanCreationQuickChange,
 } from "@enduragent/coach-contract";
 import type { CatalogKey } from "@enduragent/i18n";
-import type { ReactElement } from "react";
+import { useContext, useRef, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { hasWorkouts, type EditableStep } from "../../../coach-chat/plan-creation";
+import { shownDraft } from "../../../coach-chat/shown-draft";
 import { DraftChips } from "./DraftChips";
 import { DraftWeeks } from "./DraftWeeks";
 import { builtFromIntervals, draftTitle, draftTotals } from "./draft-text";
 import { limitText } from "./limit-text";
 import {
+  ActivateReachContext,
   AnswerRow,
   PlanCreationError,
   SectionLabel,
   StepFooter,
-  useFocusOn,
+  useBringActivate,
+  useFocusBackOnOpener,
   usePlanCreation,
   useReportInView,
   useScreen,
@@ -94,8 +97,11 @@ function DraftFooter(props: {
 }): ReactElement {
   const { say } = props.text;
   const flow = usePlanCreation();
-  const activate = useFocusOn<HTMLButtonElement>("activate");
-  useReportInView(activate, props.draft !== null);
+  const activate = useRef<HTMLButtonElement>(null);
+  const opener = useContext(ActivateReachContext)?.opener;
+  useBringActivate(activate);
+  useFocusBackOnOpener(activate);
+  useReportInView(activate, props.model.creationId, shownDraft(props.model));
   return (
     <StepFooter
       parity="draft.footer"
@@ -113,8 +119,12 @@ function DraftFooter(props: {
           type="button"
           aria-haspopup="dialog"
           data-opens-confirm="activate"
+          className="scroll-mb-18"
           disabled={props.disabled || !hasWorkouts(props.model)}
-          onClick={flow.openActivate}
+          onClick={(event) => {
+            if (opener !== undefined) opener.current = event.currentTarget;
+            flow.openActivate();
+          }}
         >
           {say("coachChat.planCreation.activate")}
         </Button>

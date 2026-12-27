@@ -1,5 +1,5 @@
 const AT_END = 2;
-const PILL_HEIGHT = 48;
+export const PILL_HEIGHT = 48;
 const NEAR_TOP = 200;
 
 export interface ConversationScroll {
@@ -7,6 +7,7 @@ export interface ConversationScroll {
   check(): void;
   show(row: Element): void;
   reveal(row: Element): void;
+  bringIntoView(element: Element): void;
   stop(): void;
 }
 
@@ -21,11 +22,14 @@ export function keepScroll(input: {
   const { view, content } = input;
   let following = true;
   let revealed = false;
+  let placed = false;
   let held: { readonly row: Element; readonly top: number } | null = null;
   let lastTop = view.scrollTop;
   let lastSize = "";
 
   const size = (): string => `${view.clientWidth} ${view.clientHeight}`;
+
+  const distanceToEnd = (): number => view.scrollHeight - view.scrollTop - view.clientHeight;
 
   const topOf = (row: Element): number =>
     row.getBoundingClientRect().top - view.getBoundingClientRect().top;
@@ -53,8 +57,7 @@ export function keepScroll(input: {
     lastTop = view.scrollTop;
     lastSize = size();
     input.following(following || revealed);
-    const below = view.scrollHeight - view.scrollTop - view.clientHeight;
-    input.jump(!following && below > PILL_HEIGHT && input.choosingAi?.() !== true);
+    input.jump(!following && distanceToEnd() > PILL_HEIGHT && input.choosingAi?.() !== true);
     if (view.scrollTop < NEAR_TOP) input.nearTop();
   };
 
@@ -63,6 +66,10 @@ export function keepScroll(input: {
     if (following) view.scrollTop = view.scrollHeight;
     else if (held?.row.isConnected === true) view.scrollTop += topOf(held.row) - held.top;
     else hold();
+    if (!following && !placed && size() !== lastSize && distanceToEnd() <= AT_END) {
+      following = true;
+      hold();
+    }
     settled();
   };
 
@@ -73,8 +80,8 @@ export function keepScroll(input: {
       return;
     }
     revealed = false;
-    const below = view.scrollHeight - view.scrollTop - view.clientHeight;
-    if (below <= AT_END) following = true;
+    placed = false;
+    if (distanceToEnd() <= AT_END) following = true;
     else if (view.scrollTop < lastTop) following = false;
     hold();
     settled();
@@ -89,12 +96,14 @@ export function keepScroll(input: {
     follow() {
       following = true;
       revealed = false;
+      placed = false;
       check();
     },
     check,
     show(row) {
       following = false;
       revealed = false;
+      placed = true;
       view.scrollTop += topOf(row);
       hold();
       settled();
@@ -105,7 +114,21 @@ export function keepScroll(input: {
       if ((!following && !revealed) || (top >= 0 && top < view.clientHeight - PILL_HEIGHT)) return;
       following = false;
       revealed = true;
+      placed = true;
       view.scrollTop += top;
+      hold();
+      settled();
+    },
+    bringIntoView(element) {
+      if (view.clientHeight === 0) return;
+      check();
+      const top = topOf(element);
+      const { height } = element.getBoundingClientRect();
+      if (top >= 0 && top + height <= view.clientHeight - PILL_HEIGHT) return;
+      view.scrollTop += top - (view.clientHeight - height) / 2;
+      following = distanceToEnd() <= AT_END;
+      revealed = false;
+      placed = false;
       hold();
       settled();
     },

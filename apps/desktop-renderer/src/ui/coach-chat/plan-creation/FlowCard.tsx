@@ -5,8 +5,18 @@ import {
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
-import { useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { createPlanCreation, visibleStep } from "../../../coach-chat/plan-creation";
+import { shownDraft } from "../../../coach-chat/shown-draft";
 import { useEnduragentStore } from "../../../state/store";
 import { OwedCardLine } from "../cards/CardShell";
 import { ActivateDialog, DiscardDialog } from "./confirm";
@@ -15,6 +25,8 @@ import { GoalStep } from "./GoalStep";
 import { LimitsDraftSummary, LimitsStep } from "./LimitsStep";
 import {
   ActivateReachContext,
+  type ActivateReach,
+  type RememberedDraft,
   AnswerRow,
   ENDED_LINE,
   PlanCreationContext,
@@ -226,9 +238,30 @@ export function PlanCreationProvider(props: { readonly children: ReactNode }): R
   const planUnread = useEnduragentStore(
     (state) => state.coachChat.state?.unread.includes("plan") === true,
   );
-  const [inView, report] = useState(true);
-  const reach = useMemo(() => ({ inView, report }), [inView]);
-  useEffect(() => flow.follow(model), [flow, model, planUnread]);
+  const [inView, setInView] = useState<boolean | null>(null);
+  const [remembered, setRemembered] = useState<RememberedDraft | null>(null);
+  const opener = useRef<HTMLElement>(null);
+  const report = useCallback<ActivateReach["report"]>((shown, draft) => {
+    setInView(shown);
+    if (shown !== true || draft === null) return;
+    setRemembered((last) =>
+      last?.creationId === draft.creationId && last.shown === draft.shown ? last : draft,
+    );
+  }, []);
+  const reach = useMemo(
+    () => ({ inView, remembered, report, opener }),
+    [inView, remembered, report],
+  );
+  const loaded = useEnduragentStore((state) => state.coachChat.state !== null);
+  useEffect(() => {
+    if (loaded) flow.follow(model);
+  }, [flow, loaded, model, planUnread]);
+  useEffect(() => {
+    const shown = shownDraft(model);
+    if (model === null || shown === null) return;
+    const { creationId } = model;
+    setRemembered((last) => (last?.creationId === creationId ? last : { creationId, shown }));
+  }, [model]);
   useEffect(() => () => flow.dispose(), [flow]);
   return (
     <PlanCreationContext value={flow}>
