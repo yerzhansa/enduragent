@@ -5,12 +5,8 @@ import {
   BuyCreditsPlacementSchema,
   LlmProviderSchema,
   parseUsageEventBody,
-  TELEGRAM_COMMANDS,
-  TurnFailureKindSchema,
   USAGE_EVENT_NAMES,
-  USAGE_EVENT_PAGES,
   USAGE_EVENT_SURFACES,
-  USAGE_EVENT_SIGN_IN_SERVICES,
   USAGE_EVENT_SURFACE_ONLY,
   USAGE_EVENT_SURFACES_WITH_OS,
   USAGE_EVENTS_ENDPOINT,
@@ -20,9 +16,14 @@ import {
 import { describe, expect, it } from "vitest";
 import { createUsageEventClient, type UsageEventRequest } from "../src/usage-events/client.js";
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
+import {
+  LONGEST_CONTROL,
+  SAMPLE_FEEDBACK_ID,
+  sampleEvents,
+} from "./helpers/usage-event-samples.js";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "b0f088a63933fabd2945b1295a1e45005ffc156eeb8b76bacc32e3ab9175f924";
+const LOCKED_WORKER_SHA256 = "c1f95f3d1c2efe3a43f731b8eb55ae209cc9ceb04b469980ae577002ded66cd6";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -65,129 +66,6 @@ function worker(options: { readonly limiter?: "allow" | "deny" } = {}) {
       body: JSON.stringify(value),
     });
   return { outbound, request, raw };
-}
-
-function sampleEvents(): UsageEvent[] {
-  return [
-    { name: "app_opened" },
-    ...USAGE_EVENT_PAGES.map((page): UsageEvent => ({ name: "page_opened", properties: { page } })),
-    ...LlmProviderSchema.options.map((provider): UsageEvent => ({
-      name: "provider_connected",
-      properties: { provider },
-    })),
-    { name: "intervals_connected" },
-    { name: "conversation_started" },
-    { name: "message_sent" },
-    {
-      name: "coach_reply_finished",
-      properties: {
-        provider: "anthropic",
-        model: "claude-sonnet-4-5",
-        input_tokens: 100_000_000,
-        output_tokens: 0,
-        duration_ms: 86_400_000,
-        outcome: "completed",
-      },
-    },
-    {
-      name: "coach_reply_finished",
-      properties: {
-        provider: "openrouter",
-        model: "custom",
-        input_tokens: 12,
-        output_tokens: 34,
-        duration_ms: 5_600,
-        outcome: "stopped",
-      },
-    },
-    {
-      name: "coach_reply_finished",
-      properties: {
-        provider: "enduragent-free",
-        model: "custom",
-        input_tokens: 2_000,
-        output_tokens: 300,
-        duration_ms: 4_200,
-        outcome: "completed",
-      },
-    },
-    ...TurnFailureKindSchema.extract(["auth", "data_policy"]).options.map(
-      (error_kind): UsageEvent => ({
-        name: "coach_reply_finished",
-        properties: {
-          provider: "openai",
-          model: "custom",
-          input_tokens: 0,
-          output_tokens: 0,
-          duration_ms: 900,
-          outcome: "failed",
-          error_kind,
-        },
-      }),
-    ),
-    { name: "plan_created" },
-    ...(["goal", "week", "limits", "draft"] as const).map((step): UsageEvent => ({
-      name: "plan_creation_step_reached",
-      properties: { step },
-    })),
-    ...(["history", "preference", "preset", "athlete"] as const).map((source): UsageEvent => ({
-      name: "plan_creation_week_accepted",
-      properties: { source },
-    })),
-    ...(["goal", "week", "limits", "draft"] as const).map((step): UsageEvent => ({
-      name: "plan_creation_discarded",
-      properties: { step },
-    })),
-    { name: "plan_activate_pressed" },
-    { name: "plan_activate_finished", properties: { outcome: "activated" } },
-    { name: "plan_activate_finished", properties: { outcome: "unconfirmed" } },
-    ...(["plan-unread", "draft-changed", "plan-changed", "not-saved"] as const).map(
-      (reason): UsageEvent => ({
-        name: "plan_activate_finished",
-        properties: { outcome: "refused", reason },
-      }),
-    ),
-    { name: "change_set_decided", properties: { decision: "approved", workout_count: 1000 } },
-    { name: "change_set_decided", properties: { decision: "rejected", workout_count: 0 } },
-    { name: "workout_review_shown", properties: { workout_count: 1 } },
-    { name: "workout_review_sent", properties: { workout_count: 1000 } },
-    { name: "workout_review_canceled" },
-    ...(["partial", "uncertain", "blocked"] as const).map((kind): UsageEvent => ({
-      name: "workout_review_failed",
-      properties: { kind },
-    })),
-    { name: "activity_review_opened" },
-    { name: "life_happened_applied", properties: { option: "only-45-min" } },
-    { name: "life_happened_applied", properties: { option: "cant-ride" } },
-    { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
-    { name: "life_happened_undone" },
-    { name: "keep_it_easy_decided", properties: { decision: "started" } },
-    { name: "keep_it_easy_decided", properties: { decision: "ended-early" } },
-    { name: "calendar_custom_opened" },
-    { name: "calendar_custom_removed" },
-    { name: "free_model_offered" },
-    { name: "free_model_used" },
-    { name: "telegram_bot_connected" },
-    { name: "telegram_paired" },
-    { name: "telegram_disconnected" },
-    ...TELEGRAM_COMMANDS.map((command): UsageEvent => ({
-      name: "telegram_command_used",
-      properties: { command },
-    })),
-    { name: "free_credits_low" },
-    { name: "free_credits_exhausted" },
-    { name: "free_grants_paused_shown" },
-    { name: "enduragent_account_erased" },
-    ...BuyCreditsPlacementSchema.options.map((placement): UsageEvent => ({
-      name: "buy_credits_clicked",
-      properties: { placement },
-    })),
-    { name: "setup_shown" },
-    ...USAGE_EVENT_SIGN_IN_SERVICES.map((service): UsageEvent => ({
-      name: "sign_in_started",
-      properties: { service },
-    })),
-  ];
 }
 
 function allowedOn(event: UsageEvent, surface: UsageEventSurface): boolean {
@@ -297,6 +175,114 @@ describe("usage events wire contract against the merged Worker", () => {
       });
     });
   }
+
+  it("forwards the OS version, chip type and session id, and nothing else new", async () => {
+    const harness = worker();
+    const sessionId = "0193a7c2-4f10-7b3e-9c55-1d2e3f4a5b6c";
+    const client = createUsageEventClient({
+      surface: "desktop",
+      appVersion: "0.17.0",
+      os: "macos",
+      osVersion: "26",
+      arch: "arm64",
+      sessionId: () => sessionId,
+      endpoint: USAGE_EVENTS_ENDPOINT,
+      installId: () => INSTALL_ID,
+      consent: () => "granted",
+      request: harness.request,
+    });
+    client.record({ name: "app_opened", properties: { launch: "login" } });
+    await client.settled();
+
+    expect(harness.outbound.map((captured) => captured.body.properties)).toEqual([
+      {
+        launch: "login",
+        surface: "desktop",
+        app_version: "0.17.0",
+        os: "macos",
+        os_version: "26",
+        arch: "arm64",
+        $session_id: sessionId,
+        country: "XX",
+        $process_person_profile: false,
+        $ip: null,
+        $geoip_disable: true,
+      },
+    ]);
+  });
+
+  it("lets a bot send a session id but never an OS version or chip type", async () => {
+    const sessionId = "0193a7c2-4f10-7b3e-9c55-1d2e3f4a5b6c";
+    for (const surface of ["telegram-desktop", "telegram-self-hosted"] as const) {
+      const accepted = wireBody(surface, { session_id: sessionId });
+      expect(parseUsageEventBody(accepted)).toBeDefined();
+      expect((await worker().raw(accepted)).status).toBe(202);
+      for (const extra of [{ os_version: "26" }, { arch: "arm64" }]) {
+        const refused = wireBody(surface, extra);
+        expect(parseUsageEventBody(refused), JSON.stringify(extra)).toBeUndefined();
+        expect((await worker().raw(refused)).status, JSON.stringify(extra)).toBe(400);
+      }
+    }
+  });
+
+  it("refuses the same malformed fields in the app and at the Worker", async () => {
+    const refused: Record<string, unknown>[] = [
+      { os_version: "26.1" },
+      { os_version: "Sequoia" },
+      { os_version: 26 },
+      { arch: "ia32" },
+      { session_id: SAMPLE_FEEDBACK_ID },
+      { session_id: "0193A7C2-4F10-7B3E-9C55-1D2E3F4A5B6C" },
+      { language: "en" },
+      { event: "control_used", properties: { control: "Save" } },
+      { event: "control_used", properties: { control: "calendar" } },
+      { event: "control_used", properties: { control: "calendar.Tempo ride" } },
+      { event: "control_used", properties: { control: "calendar.week.next.a.b.c" } },
+      { event: "control_used", properties: { control: `${LONGEST_CONTROL}c` } },
+      { event: "control_used", properties: { control: "calendar.week.next", label: "Next" } },
+      { event: "app_updated", properties: { from_version: "latest", how: "other" } },
+      { event: "app_updated", properties: { from_version: "0.16.2", how: "manual" } },
+      { event: "update_downloaded", properties: { to_version: "v0.17.0" } },
+      { event: "app_state", properties: { palette: "Sky Blue" } },
+      { event: "app_state", properties: { spend_cap: "5" } },
+      { event: "app_state", properties: { has_plan: true } },
+      { event: "feedback_sent", properties: { page: "chat", feedback_id: "note" } },
+      { event: "feedback_sent", properties: { page: "chat" } },
+      { event: "error_shown", properties: { where: "calendar" } },
+      { event: "setting_changed", properties: { setting: "units" } },
+      { event: "setting_changed", properties: { setting: "units", value: "kilometres" } },
+      { event: "setting_changed", properties: { setting: "spend-cap", value: "5" } },
+      { event: "setting_changed", properties: { setting: "timezone", value: "Asia/Almaty" } },
+      { event: "setting_changed", properties: { setting: "palette", value: "Sky Blue" } },
+      { event: "plan_goal_chosen", properties: { kind: "focus" } },
+      { event: "plan_goal_chosen", properties: { kind: "event-typed", focus: "climbing" } },
+      { event: "starter_prompt_used", properties: { starter: "Plan my week" } },
+      { event: "coach_reply_finished", properties: { steps: 1001 } },
+    ];
+    for (const overrides of refused) {
+      const vector = wireBody("desktop", overrides);
+      expect(parseUsageEventBody(vector), JSON.stringify(overrides)).toBeUndefined();
+      expect((await worker().raw(vector)).status, JSON.stringify(overrides)).toBe(400);
+    }
+  });
+
+  it("keeps every body under the Worker's size limit", () => {
+    for (const event of sampleEvents()) {
+      const body = buildUsageEventBody(
+        {
+          installId: INSTALL_ID,
+          surface: USAGE_EVENT_SURFACE_ONLY[event.name]?.[0] ?? "desktop",
+          appVersion: "2026.12.27-beta.12345",
+          os: "windows",
+          osVersion: "11",
+          arch: "arm64",
+          sessionId: "0193a7c2-4f10-7b3e-9c55-1d2e3f4a5b6c",
+        },
+        event,
+      );
+      expect(body, event.name).toBeDefined();
+    }
+  });
 
   it("never sends what the Worker would refuse", async () => {
     const harness = worker();

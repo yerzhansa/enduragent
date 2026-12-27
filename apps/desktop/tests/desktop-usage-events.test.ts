@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
+import { USAGE_EVENT_NAMES, USAGE_EVENT_RENDERER_EVENTS } from "@enduragent/coach-contract";
 import {
   createDesktopUsageEvents,
   readDesktopUsageEventsState,
@@ -253,32 +254,36 @@ describe("desktop usage events contract", () => {
     expectTypeOf<RendererTypes.UsageEventsView>().toEqualTypeOf<UsageEventsView>();
     expectTypeOf<RendererTypes.UsageEventsChange>().toEqualTypeOf<UsageEventsChange>();
     expectTypeOf<RendererTypes.UsageEventsLock>().toEqualTypeOf<UsageEventsLock>();
-    const rendererNames: Record<RendererTypes.RendererUsageEvent["name"], true> = {
-      page_opened: true,
-      provider_connected: true,
-      intervals_connected: true,
-      message_sent: true,
-      plan_created: true,
-      plan_creation_step_reached: true,
-      plan_creation_week_accepted: true,
-      plan_creation_discarded: true,
-      plan_activate_pressed: true,
-      plan_activate_finished: true,
-      change_set_decided: true,
-      life_happened_applied: true,
-      life_happened_undone: true,
-      keep_it_easy_decided: true,
-      activity_review_opened: true,
-      telegram_bot_connected: true,
-      telegram_paired: true,
-      telegram_disconnected: true,
-      free_model_offered: true,
-      free_model_used: true,
-      buy_credits_clicked: true,
-      setup_shown: true,
-      sign_in_started: true,
-    };
-    expect(Object.keys(rendererNames).sort()).toEqual([...RENDERER_USAGE_EVENTS].sort());
+    expectTypeOf<RendererTypes.RendererUsageEvent["name"]>().toEqualTypeOf<
+      (typeof USAGE_EVENT_RENDERER_EVENTS)[number]
+    >();
+    expect(RENDERER_USAGE_EVENTS).toBe(USAGE_EVENT_RENDERER_EVENTS);
+    const neverFromTheWindow = USAGE_EVENT_NAMES.filter(
+      (name) => !RENDERER_USAGE_EVENTS.includes(name),
+    );
+    expect(neverFromTheWindow.sort()).toEqual([
+      "app_opened",
+      "app_updated",
+      "calendar_custom_opened",
+      "calendar_custom_removed",
+      "coach_reply_finished",
+      "conversation_started",
+      "enduragent_account_erased",
+      "feedback_sent",
+      "free_credits_exhausted",
+      "free_credits_low",
+      "free_grants_paused_shown",
+      "startup_error_shown",
+      "telegram_command_used",
+      "tray_item_used",
+      "update_check_finished",
+      "update_downloaded",
+      "update_failed",
+      "workout_review_canceled",
+      "workout_review_failed",
+      "workout_review_sent",
+      "workout_review_shown",
+    ]);
   });
 
   it("parses views, changes and renderer events strictly", () => {

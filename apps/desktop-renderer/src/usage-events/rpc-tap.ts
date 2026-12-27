@@ -5,6 +5,7 @@ import {
   lifeHappenedRule,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../coach-client";
+import type { CoachCallObserver } from "./taps/types";
 import type { RendererUsageEvent, UsageEventRecorder } from "./types";
 
 const MAX_WORKOUT_COUNT = 1000;
@@ -48,6 +49,7 @@ function tapRule(option: unknown): unknown {
 export function tapUsageEvents(
   provider: DesktopCoachClientProvider,
   recorder: UsageEventRecorder,
+  observers: readonly CoachCallObserver[] = [],
 ): DesktopCoachClientProvider {
   const wrappers = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
@@ -206,7 +208,17 @@ export function tapUsageEvents(
 
   const observe = (method: string, request: unknown, response: Promise<unknown>): void => {
     void Promise.allSettled([response]).then(([outcome]) => {
-      if (outcome?.status === "fulfilled") settled(method, fields(request), fields(outcome.value));
+      const sent = fields(request);
+      if (outcome?.status === "fulfilled") settled(method, sent, fields(outcome.value));
+      for (const observer of observers) {
+        observer(
+          method,
+          sent,
+          outcome?.status === "fulfilled"
+            ? { status: "fulfilled", result: fields(outcome.value) }
+            : { status: "rejected" },
+        );
+      }
     });
   };
 

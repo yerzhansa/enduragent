@@ -22,9 +22,20 @@ export {
   createDesktopUsageEvents,
   DESKTOP_SHARING_SWITCH_LABEL,
   DESKTOP_USAGE_PING_OFF_VARIABLE,
+  usageEventSystem,
 } from "./desktop.js";
+export { createAppUpdateTracker, usageLastVersionFile } from "./app-update.js";
+export type { AppUpdateHow, AppUpdateTracker, PendingAppUpdateHow } from "./app-update.js";
+export {
+  currentUsageSessionId,
+  newUsageSessionId,
+  USAGE_SESSION_IDLE_MS,
+  USAGE_SESSION_MAX_MS,
+  usageSessionFile,
+} from "./session-id.js";
 export type {
   CreateDesktopUsageEventsInput,
+  UsageEventSystem,
   DesktopHostedBotUsage,
   DesktopUsageEvents,
   DesktopUsageEventsStatus,

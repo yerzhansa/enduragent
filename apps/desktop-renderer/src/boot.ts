@@ -97,7 +97,11 @@ export function bootRenderer(): Disposer {
   const usageEvents = startUsageEvents(store, window.enduragentAuth);
   const disposeFreeCoach = startFreeCoach(store, window.enduragentAuth, usageEvents.controller);
   const signInHealth = createIntervalsSignInHealth(
-    tapUsageEvents(createDesktopCoachClientProvider(), usageEvents.controller),
+    tapUsageEvents(
+      createDesktopCoachClientProvider(),
+      usageEvents.controller,
+      usageEvents.observers,
+    ),
     store,
   );
   const clients = signInHealth.clients;
