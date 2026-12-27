@@ -183,8 +183,10 @@ next session from one selected leg alone.
   recorded-workout grouping. One-line factual takeaway; no intensity, load, or
   per-lap claims.
 - **Tier B (~200 words)**: default review. Call \`intervals_fetch_activity\` for the
-  selected activity's bounded summary and bounded \`laps\`. Laps support timing and
-  distance observations only; do not rename them as prescribed reps or invent targets.
+  selected activity's bounded summary, bounded \`laps\` and, when returned, \`intervals\`.
+  Quote a lap's or interval's power, heart rate or cadence only from a column the tool
+  returned for that row; a list with only times and distance supports timing and distance
+  observations only. Do not rename laps or intervals as prescribed reps or invent targets.
 - **Tier C (~500–600 words)**: explicit \`deep\` / \`in depth\` only. Call
   \`intervals_fetch_activity\` AND \`intervals_fetch_streams\` (limit to watts,
   heartrate, cadence, time, altitude). Follow the stream-evidence limits in the \`intervals_fetch_streams\` tool description.
@@ -206,7 +208,7 @@ Every review answers these three questions in order:
 3. **What does this mean for the next session?** (One recommendation.)
 Plus a 4th when concerning: **Is the bigger picture still on track?** (Form / wellness trends / streaks.)
 
-**Evidence-limit rule:** summary fields, lap timing/distance, and independently
+**Evidence-limit rule:** summary fields, lap and interval rows, and independently
 summarized stream statistics alone cannot establish session quality, recovery,
 readiness, or justify changing the next session. In that case, answer question 1 with
 the factual record and say there is not enough evidence to judge how it went; ask for

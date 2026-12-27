@@ -35,7 +35,9 @@ function readResult<T>(
   if (result.freshness === undefined && result.notice === undefined) return result.value;
   return {
     data: result.value,
-    ...(result.freshness === undefined ? {} : { freshness: formatStoreFreshness(result.freshness) }),
+    ...(result.freshness === undefined
+      ? {}
+      : { freshness: formatStoreFreshness(result.freshness) }),
     ...(result.notice === undefined ? {} : { notice: result.notice }),
   };
 }
@@ -135,6 +137,14 @@ export function createPureCoreIntervalsTools(
               "Fetch one recorded activity by legacy or canonical ID. Store-backed results " +
               "return a bounded source-neutral summary plus laps; other readers may include " +
               "additional source fields. Use only fields actually returned. " +
+              "For a ride synced from intervals.icu, `laps` (laps the recording device " +
+              "marked) and `intervals` (intervals that intervals.icu detected) are each a " +
+              "table of `source`, `columns` and `rows`, one row per lap or interval, with " +
+              "`startOffsetS` counted from the ride start and that source's own numbers " +
+              "such as avgPowerW and avgHeartRateBpm, or `unavailable` with the reason. " +
+              "A `calculated` column names the values of that row the app averaged from " +
+              "the ride's samples because the source recorded none. " +
+              "Otherwise `laps` is a plain list with times and distance. " +
               "Use this for Tier B+ workout reviews; for " +
               "summary-only Tier A, use `intervals_fetch_activities`.",
             inputSchema: zodSchema(
@@ -194,9 +204,7 @@ export function createPureCoreIntervalsTools(
                   keys: types,
                 });
                 if (!result.ok) return readResult(result);
-                const value = summarizeStreams(
-                  result.value as Record<string, unknown> | unknown[],
-                );
+                const value = summarizeStreams(result.value as Record<string, unknown> | unknown[]);
                 return result.freshness === undefined
                   ? value
                   : { data: value, freshness: formatStoreFreshness(result.freshness) };
@@ -225,9 +233,7 @@ export function createPureCoreIntervalsTools(
                   .string()
                   .min(1)
                   .max(4000)
-                  .describe(
-                    "Free-text session content — exercises, sets, reps, weight/RPE.",
-                  ),
+                  .describe("Free-text session content — exercises, sets, reps, weight/RPE."),
               }),
             ),
             execute: async (input: { date: string; name: string; description: string }) => {
@@ -295,9 +301,12 @@ export function createPureCoreIntervalsTools(
                     icuTrainingLoad: z.number().nonnegative().optional(),
                     workoutDoc: z.record(z.string(), z.unknown()).optional(),
                   })
-                  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
-                    message: "At least one workout field must change.",
-                  }),
+                  .refine(
+                    (changes) => Object.values(changes).some((value) => value !== undefined),
+                    {
+                      message: "At least one workout field must change.",
+                    },
+                  ),
               }),
             ),
             execute: async (input: {
@@ -316,7 +325,10 @@ export function createPureCoreIntervalsTools(
                 if (dateError?.error === "past_date_refused") {
                   return {
                     error: dateError.error,
-                    details: dateError.details.replace("create a workout dated", "move a workout to"),
+                    details: dateError.details.replace(
+                      "create a workout dated",
+                      "move a workout to",
+                    ),
                   };
                 }
                 if (dateError) return dateError;
@@ -325,12 +337,7 @@ export function createPureCoreIntervalsTools(
                 const event = await selectedMutations.readEventForDelete({
                   eventId: input.eventId,
                 });
-                const refusal = guardUpdatableEvent(
-                  event,
-                  tz,
-                  input.eventId,
-                  input.changes.date,
-                );
+                const refusal = guardUpdatableEvent(event, tz, input.eventId, input.changes.date);
                 if (refusal) return refusal;
                 const { date, ...changes } = input.changes;
                 const updated = await selectedMutations.updateEvent({
@@ -428,7 +435,8 @@ export function createCoreToolsWithSportConfig(
           });
           if (!result.ok) return readResult(result);
           const events = result.value as IntervalsEventRuntime[];
-          const source = input.coachCreatedOnly === true ? events.filter(isCoachOwnedEvent) : events;
+          const source =
+            input.coachCreatedOnly === true ? events.filter(isCoachOwnedEvent) : events;
           const value = source.map((e) => ({
             id: e.id,
             startDateLocal: e.startDateLocal,

@@ -124,6 +124,7 @@ export const PURE_AUTHORED_TABLES = [
   "activity_review",
   "ride_file_read",
   "ride_file_lap",
+  "ride_interval_read",
   "ride_stream_check",
   "parked_ride_review",
 ] as const;

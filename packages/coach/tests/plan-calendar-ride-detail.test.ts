@@ -1267,7 +1267,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
     expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-file" });
     expect(read.lapsReadAtMs).toBe(884_764_800_000);
     expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
-      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "no-file" },
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "no-file", fields_kept: 1 },
     ]);
     expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
   });
@@ -1303,7 +1303,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
     expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
     expect(read.lapsReadAtMs).toBe(884_764_800_000);
     expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
-      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file", fields_kept: 1 },
     ]);
     expect(await test.store.all("SELECT * FROM ride_file_lap")).toEqual([]);
     expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
@@ -1323,7 +1323,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
 
     expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
     expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
-      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file", fields_kept: 1 },
     ]);
     expect(await test.store.all("SELECT * FROM ride_file_lap")).toEqual([]);
     expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
@@ -1349,7 +1349,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
     expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
     expect(reopened.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
     expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
-      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file", fields_kept: 1 },
     ]);
     expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
   });
@@ -1390,7 +1390,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
     expect(sent.cancelled).toBe(true);
     expect(sent.bytes).toBeLessThanOrEqual(cap + 4 * chunk.byteLength);
     expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
-      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file", fields_kept: 1 },
     ]);
     expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
   });
@@ -1424,7 +1424,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
       expect(reopened.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
       expect(longestTickMs).toBeLessThan(500);
       expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
-        { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+        { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file", fields_kept: 1 },
       ]);
       expect(test.warned).toHaveBeenCalledWith(
         expect.stringMatching(/^ride_file_parse_(?:out_of_memory|timed_out)$/u),
@@ -1624,7 +1624,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
     expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
   });
 
-  it("keeps only each lap's start, elapsed and timer seconds, and nothing else from the file", async () => {
+  it("keeps each lap's times and recorded fields, and nothing else from the file", async () => {
     const test = await harness();
     await test.ride(AS_PLANNED, { icu_ftp: 250 });
     await test.match(CONTROLLED_EFFORT, "confirmed");
@@ -1639,20 +1639,26 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
 
     const columns = async (table: string) =>
       (await test.store.all(`PRAGMA table_info(${table})`)).map((column) => column.name);
-    expect(await columns("ride_file_read")).toEqual(["activity_id", "read_at_ms", "outcome"]);
+    expect(await columns("ride_file_read")).toEqual([
+      "activity_id",
+      "read_at_ms",
+      "outcome",
+      "fields_kept",
+    ]);
     expect(await columns("ride_file_lap")).toEqual([
       "activity_id",
       "lap_seq",
       "start_utc",
       "elapsed_s",
       "timer_s",
+      "fields_json",
     ]);
     expect([...after.keys()].filter((table) => after.get(table) !== before.get(table))).toEqual([
       "ride_file_lap",
       "ride_file_read",
     ]);
     expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
-      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file", fields_kept: 1 },
     ]);
     let at = START_S;
     expect(await test.store.all("SELECT * FROM ride_file_lap ORDER BY lap_seq")).toEqual(
@@ -1663,6 +1669,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
           start_utc: at,
           elapsed_s: part.seconds,
           timer_s: part.seconds,
+          fields_json: "{}",
         };
         at += part.seconds;
         return lap;
