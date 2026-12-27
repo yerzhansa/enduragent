@@ -217,6 +217,7 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
   let confirming: string | null = null;
   let revision = 0;
   let followed = false;
+  let lastRemembered: Pick<PlanCreationScreen, "creationId" | "remembered"> | null = null;
   let lastStep: PlanCreationStep | null = null;
 
   const focus = (target: FocusTarget): void => show({ focus: { target, revision: ++revision } });
@@ -287,10 +288,15 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
     if (card?.creationId !== before.creationId) {
       attempt = null;
       settle(card);
+      if (before.creationId !== null) lastRemembered = before;
       show({
         ...NOTHING_OPEN,
         creationId: card?.creationId ?? null,
         ended: card === null ? before.ended : null,
+        remembered:
+          card?.creationId === lastRemembered?.creationId
+            ? (lastRemembered?.remembered ?? null)
+            : null,
         focus: before.focus,
       });
       editorToken += 1;

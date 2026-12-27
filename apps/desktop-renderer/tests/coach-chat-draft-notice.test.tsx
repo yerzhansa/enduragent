@@ -276,6 +276,25 @@ describe("a Draft that changed since the athlete last saw its button", () => {
     expect(line()).toBe(READY);
   });
 
+  it.each([
+    ["offers Show Draft when the same creation comes back changed", {}, CHANGED],
+    [
+      "starts afresh when another creation comes back",
+      { creationId: "01J00000000000000000000001" },
+      READY,
+    ],
+  ])("%s after the Plan was unread", async (_, change, wording) => {
+    const card = planCreationCard("draft");
+    await open(card);
+    await scrollTo(1);
+    await scrollTo(0);
+    await act(() => chat.show(chatState({ plan: null, unread: ["plan"] })));
+    expect(line()).toBeNull();
+    await show({ ...rebuilt(card), ...change });
+    await scrollTo(0);
+    expect(line()).toBe(wording);
+  });
+
   it("offers Activate Plan after a refused activation once the changed Draft was in view", async () => {
     const card = planCreationCard("draft");
     chat.coach.answer = () => ({ status: "draft-changed" });

@@ -270,6 +270,36 @@ test("a Draft that a sync changes off screen offers Show Draft, and Activate Pla
   }
 });
 
+test("a changed Draft still offers Show Draft after a moment when the Plan could not be read", async ({
+  playwright,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const scenario = await launch(playwright, testInfo);
+  try {
+    const { page, backend, feed } = scenario;
+    await reachDraft(scenario);
+    await expect(draftButton(page)).toBeInViewport({ ratio: 1 });
+    await askTheCoach(scenario, "How do I pace it?", "Ride easy. ".repeat(500));
+    await drawnFrames(page);
+    await page.getByRole("log").evaluate((node) => node.scrollTo(0, 0));
+    await expect(draftLine(page)).toHaveText(`${READY}Activate Plan`);
+
+    await backend.landFtpChange(250);
+    await scenario.showPlan();
+    await expect(draftLine(page)).toHaveText(`${CHANGED}Show Draft`);
+
+    const mounts = lineMounts(page, 60);
+    await drawnFrames(page);
+    feed.show({ plan: null, unread: ["plan"] });
+    await scenario.showPlan();
+    feed.show({ unread: [] });
+    expect(await mounts, "the Draft goes and comes back").toBeGreaterThan(0);
+    await expect(draftLine(page)).toHaveText(`${CHANGED}Show Draft`);
+  } finally {
+    await scenario.finish();
+  }
+});
+
 test("a refused activation from the line shows the changed Draft, and then the line offers Activate Plan", async ({
   playwright,
 }, testInfo) => {
