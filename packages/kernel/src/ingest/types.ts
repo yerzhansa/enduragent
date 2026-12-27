@@ -85,6 +85,8 @@ export interface DecodedSession {
   readonly developerFields: readonly DecodedDeveloperField[];
 }
 
+export type DecodedLapFieldValue = number | string | boolean | readonly (number | null)[];
+
 export interface DecodedLap {
   readonly sourceIndex: number;
   readonly startTime: number | null;
@@ -96,6 +98,7 @@ export interface DecodedLap {
   readonly totalTimerTime: number | null;
   readonly totalDistance: number | null;
   readonly developerFields: readonly DecodedDeveloperField[];
+  readonly fields: Readonly<Record<string, DecodedLapFieldValue>>;
 }
 
 export interface DecodedLength {
