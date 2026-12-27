@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { followControlUse } from "../src/usage-events/controls";
-import type { DesktopRendererUsageEvent, UsageEventRecorder } from "../src/usage-events/types";
+import type { RendererUsageEvent, UsageEventRecorder } from "../src/usage-events/types";
 
 let stop: (() => void) | undefined;
 
@@ -15,7 +15,7 @@ afterEach(() => {
 function follow(): unknown[] {
   const pressed: unknown[] = [];
   const recorder: UsageEventRecorder = {
-    record(event: DesktopRendererUsageEvent) {
+    record(event: RendererUsageEvent) {
       if (event.name === "control_used") pressed.push(event.properties.control);
     },
   };
@@ -69,6 +69,7 @@ describe("control presses", () => {
         title="Delete the fixture key?"
         copy="The key is removed from this computer."
         confirmLabel="Delete key"
+        focusTarget={null}
         onCancel={() => undefined}
         onConfirm={() => undefined}
       />,
