@@ -227,6 +227,7 @@ export function CoachSection(): ReactElement {
                 }}
               >
                 <SelectTrigger
+                  data-usage="settings.coach.provider"
                   id="coach-provider"
                   className={styles.control}
                   aria-labelledby="coach-provider-label"
@@ -257,6 +258,7 @@ export function CoachSection(): ReactElement {
                 }}
               >
                 <SelectTrigger
+                  data-usage="settings.coach.model"
                   id="coach-model"
                   className={styles.control}
                   aria-labelledby="coach-model-label"
@@ -285,6 +287,7 @@ export function CoachSection(): ReactElement {
                 </p>
                 {replacedBy === null ? null : (
                   <Button
+                    data-usage="settings.coach.use-replacement"
                     type="button"
                     variant="outline"
                     size="sm"
@@ -348,6 +351,7 @@ export function CoachSection(): ReactElement {
           <div className={styles.actions}>
             {loadError || !credentialRequired ? (
               <Button
+                data-usage="settings.coach.retry"
                 type="button"
                 variant="outline"
                 size="sm"
@@ -361,6 +365,7 @@ export function CoachSection(): ReactElement {
             ) : null}
             {credentialRequired ? (
               <Button
+                data-usage="settings.coach.review-setup"
                 type="button"
                 variant="outline"
                 size="sm"

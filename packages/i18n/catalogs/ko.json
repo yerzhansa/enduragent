@@ -141,7 +141,6 @@
         "heartRate": "평균 심박수",
         "kilometres": "{{kilometres}} km",
         "label": "라이딩 정보",
-        "laps": "랩 및 최고 기록",
         "load": "부하",
         "notGiven": "입력 안 함",
         "notRecorded": "기록되지 않음",
@@ -149,7 +148,8 @@
         "power": "평균 파워",
         "time": "라이딩 시간",
         "watts": "{{watts}} W",
-        "weightedPower": "가중 평균 파워"
+        "weightedPower": "가중 평균 파워",
+        "bestEfforts": "최고 기록"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 계획 없음",
@@ -336,7 +336,7 @@
       "race": {
         "chart": {
           "captionHour": "대회를 1시간 단위로 나눈 평균 파워입니다.",
-          "captionIntervals": "랩 및 최고 기록은 intervals.icu에서 확인할 수 있습니다.",
+          "captionIntervals": "최고 기록은 intervals.icu에서 확인할 수 있습니다.",
           "captionTwenty": "대회를 20분 단위로 나눈 평균 파워입니다.",
           "hours": "{{from}}~{{to}}시간",
           "hoursEnd": "{{from}}시간~종료",
@@ -359,6 +359,102 @@
       "legacyKey": {
         "body": "붙여 넣은 API 키는 더 이상 작동하지 않습니다. 라이딩과 검토는 여기에 그대로 남으니, 계속 동기화하려면 {{intervals}}(으)로 로그인하세요.",
         "signIn": "로그인"
+      },
+      "rows": {
+        "number": "#",
+        "calculated": "계산됨",
+        "calculatedLine": "* 이 라이딩의 기록으로 계산했습니다.",
+        "calculatedInfoLabel": "계산 방법 안내",
+        "calculatedInfo": "평균 파워는 0을 포함해 랩의 모든 초를 계산에 넣습니다. 평균 심박수는 센서가 기록한 초만 계산에 넣습니다.",
+        "showFirst": "처음 {{rows}}개 보기",
+        "laps": {
+          "title": "랩",
+          "rowLabel": "랩",
+          "source": "기기의 라이딩 파일에서 가져옴",
+          "loading": "랩 불러오는 중…",
+          "failed": "라이딩 파일에서 랩을 불러오지 못했습니다.",
+          "noFile": "이 라이딩에는 기기 파일이 없어 랩도 없습니다.",
+          "notRecorded": "이 라이딩에서 기기가 기록한 랩이 없습니다.",
+          "waiting": "이 라이딩의 파일이 도착하면 랩이 표시됩니다.",
+          "showAll_other": "랩 {{count}}개 모두 보기"
+        },
+        "intervals": {
+          "title": "인터벌",
+          "rowLabel": "인터벌",
+          "source": "intervals.icu에서 가져옴",
+          "sourceSynced": "intervals.icu에서 가져옴(마지막 동기화 기준)",
+          "loading": "인터벌 불러오는 중…",
+          "failed": "intervals.icu에서 인터벌을 불러오지 못했습니다.",
+          "notRecorded": "intervals.icu에 이 라이딩의 인터벌이 없습니다.",
+          "showAll_other": "인터벌 {{count}}개 모두 보기"
+        },
+        "type": {
+          "work": "운동",
+          "recovery": "회복",
+          "warmUp": "웜업",
+          "coolDown": "쿨다운"
+        },
+        "column": {
+          "time": "시간",
+          "avgPower": "평균 파워",
+          "avgHeartRate": "평균 심박수",
+          "type": "유형",
+          "name": "이름",
+          "distance": "거리",
+          "start": "시작",
+          "maxPower": "최대 파워",
+          "maxHeartRate": "최대 심박수",
+          "weightedPower": "가중 파워",
+          "elapsed": "경과 시간",
+          "minPower": "최소 파워",
+          "intensity": "강도",
+          "powerToWeight": "체중 대비 파워",
+          "powerZone": "파워존",
+          "minHeartRate": "최소 심박수",
+          "avgCadence": "평균 케이던스",
+          "maxCadence": "최대 케이던스",
+          "minCadence": "최소 케이던스",
+          "avgSpeed": "평균 속도",
+          "maxSpeed": "최고 속도",
+          "minSpeed": "최저 속도",
+          "work": "작업량",
+          "workAboveFtp": "FTP 초과 작업량",
+          "calories": "칼로리",
+          "load": "부하",
+          "ascent": "상승 고도",
+          "descent": "하강 고도",
+          "avgAltitude": "평균 고도",
+          "minAltitude": "최저 고도",
+          "maxAltitude": "최고 고도",
+          "avgGrade": "평균 경사도",
+          "maxUpGrade": "최대 오르막 경사",
+          "maxDownGrade": "최대 내리막 경사",
+          "leftBalance": "왼쪽 다리",
+          "avgTemperature": "평균 온도",
+          "maxTemperature": "최고 온도",
+          "avgTorque": "평균 토크",
+          "maxTorque": "최대 토크",
+          "minTorque": "최소 토크",
+          "wbalStart": "시작 시 W′ 밸런스",
+          "wbalEnd": "종료 시 W′ 밸런스",
+          "powerZoneTime": "파워존 {{zone}}",
+          "heartRateZoneTime": "심박존 {{zone}}"
+        },
+        "unit": {
+          "watts": "W",
+          "bpm": "bpm",
+          "kilometres": "km",
+          "rpm": "rpm",
+          "kmh": "km/h",
+          "kilojoules": "kJ",
+          "kilocalories": "kcal",
+          "metres": "m",
+          "percent": "%",
+          "percentFtp": "FTP 대비 %",
+          "celsius": "°C",
+          "wattsPerKilo": "W/kg",
+          "newtonMetres": "N·m"
+        }
       }
     }
   },
@@ -410,18 +506,23 @@
       },
       "sent": {
         "checkIn": "이 스위치가 꺼져 있어도 하루 한 번: 앱 버전, OS, 무작위 ID가 담긴 확인 신호",
-        "fields": "각 항목에 함께 포함: 무작위 설치 ID, 앱 버전, OS, 국가",
+        "fields": "각 항목에 함께 포함: 무작위 설치 ID와 세션 ID, 앱 버전과 OS 버전, 칩 종류, 국가",
         "freeModel": "무료 모델이 제안될 때와 사용될 때",
         "ip": "국가는 IP 주소로 파악합니다. 저희 서버가 IP 주소를 읽은 후 삭제합니다.",
         "messages": "보낸 메시지 수(내용은 절대 보내지 않음)",
-        "pages": "앱이 열릴 때와 어떤 페이지를 여는지",
+        "pages": "앱이 열리거나 업데이트될 때와 어떤 페이지를 여는지",
         "planSteps": "새 계획 만들기에서 도달한 단계: 목표, 평소 주간, 제한 또는 초안",
         "planWeek": "평소 주간을 확정했다는 사실과 그 출처: 기록, 저장된 주간 설정, 기준 주 또는 직접 설정",
         "replies": "코치 답변마다: 제공업체와 모델, 토큰 단위 길이, 걸린 시간, 완료 여부",
         "steps": "설정 카드가 표시될 때, 로그인을 시작할 때, AI 제공업체나 intervals.icu를 연결할 때, 계획을 만들 때, 운동 변경 사항을 승인하거나 거부할 때, 활동 검토를 열 때",
         "telegram": "Telegram 봇을 연결, 페어링 또는 삭제할 때, 봇과의 채팅이 시작될 때와 사용한 봇 명령어 종류(명령어 뒤에 입력한 내용은 절대 보내지 않음)",
         "title": "보내는 항목",
-        "lifeHappened": "오늘의 워크아웃에서 “예상치 못한 일”(45분만, 못 타요, 피곤하거나 아파요)을 사용하거나 실행 취소할 때, “가볍게 타기”를 시작하거나 일찍 끝낼 때(워크아웃 내용이나 시간은 절대 보내지 않음)"
+        "lifeHappened": "오늘의 워크아웃에서 “예상치 못한 일”(45분만, 못 타요, 피곤하거나 아파요)을 사용하거나 실행 취소할 때, “가볍게 타기”를 시작하거나 일찍 끝낼 때(워크아웃 내용이나 시간은 절대 보내지 않음)",
+        "buttons": "어떤 버튼, 링크, 스위치를 누르는지(그 문구나 입력한 내용은 절대 보내지 않음)",
+        "outcomes": "그 결과(로그인, 동기화, 내보내기 완료나 설정 변경 등)",
+        "errors": "앱이 표시한 오류나 알림의 종류(그 문구는 절대 보내지 않음)",
+        "feedback": "피드백을 열거나 보낼 때(메모를 이 사용 데이터와 연결하는 ID 포함)",
+        "state": "하루에 한 번: 언어와 단위 같은 설정, 그리고 계획이나 라이딩이 있는지"
       },
       "title": "개인정보 보호",
       "usage": {
@@ -3379,7 +3480,9 @@
     "sending": "보내는 중…",
     "sent": "감사합니다. 메모를 받았습니다.",
     "title": "피드백 보내기",
-    "tooLong": "메모는 {{limit}}자 이하로 적어 주세요. 아무것도 전송되지 않았습니다."
+    "tooLong": "메모는 {{limit}}자 이하로 적어 주세요. 아무것도 전송되지 않았습니다.",
+    "usageInfoLabel": "메모가 사용 데이터와 연결되는 방식",
+    "usageInfo": "사용 데이터 공유가 켜져 있는 동안 메모는 이 세션의 익명 사용 데이터와 연결됩니다."
   },
   "freeCoach": {
     "accountTitle": "{{product}} 계정",

@@ -28,6 +28,7 @@ export function CalendarSection(): ReactElement {
           </div>
           <SettingSwitch
             label={say("settings.calendar.approveEachWeek")}
+            usage="settings.calendar.approve-each-week"
             checked={
               (weekDelivery.kind === "ready" || weekDelivery.kind === "saving") &&
               weekDelivery.value === "approve-each-week"
@@ -46,6 +47,7 @@ export function CalendarSection(): ReactElement {
             </div>
             <SettingSwitch
               label={say("settings.calendar.startAtLogin")}
+              usage="settings.calendar.start-at-login"
               checked={login.enabled}
               disabled={login.kind !== "ready"}
               onChange={(checked) => actions?.setStartAtLogin(checked)}

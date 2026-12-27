@@ -222,6 +222,7 @@ export function MoveDialog(props: {
           variant="outline"
           size="icon-sm"
           className={STEP}
+          data-usage="calendar.move.earlier"
           aria-label={say("plan.calendar.move.earlier")}
           aria-disabled={busy || earlier === null}
           onClick={() => {
@@ -235,6 +236,7 @@ export function MoveDialog(props: {
           variant="outline"
           size="icon-sm"
           className={STEP}
+          data-usage="calendar.move.later"
           aria-label={say("plan.calendar.move.later")}
           aria-disabled={busy || later === null}
           onClick={() => {
@@ -263,6 +265,7 @@ export function MoveDialog(props: {
                 className="mt-0.5 accent-brand"
                 checked={state.swap}
                 disabled={busy}
+                data-usage="calendar.move.swap"
                 onChange={() => props.onSwap(true)}
               />
               {say("plan.calendar.move.swap", {
@@ -279,6 +282,7 @@ export function MoveDialog(props: {
               className="mt-0.5 accent-brand"
               checked={!state.swap || !preview.canSwap}
               disabled={busy}
+              data-usage="calendar.move.keep-both"
               onChange={() => props.onSwap(false)}
             />
             {say("plan.calendar.move.keepBoth", {
@@ -296,10 +300,21 @@ export function MoveDialog(props: {
         </p>
       ) : null}
       <div className="flex justify-end gap-2">
-        <KeepFocusButton type="button" variant="outline" disabled={busy} onClick={props.onCancel}>
+        <KeepFocusButton
+          type="button"
+          variant="outline"
+          disabled={busy}
+          data-usage="calendar.move.cancel"
+          onClick={props.onCancel}
+        >
           {say("plan.calendar.move.cancel")}
         </KeepFocusButton>
-        <KeepFocusButton type="button" disabled={busy} onClick={props.onMove}>
+        <KeepFocusButton
+          type="button"
+          disabled={busy}
+          data-usage="calendar.move.confirm"
+          onClick={props.onMove}
+        >
           {say("plan.calendar.move.confirm")}
         </KeepFocusButton>
       </div>

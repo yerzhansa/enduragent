@@ -206,7 +206,12 @@ function NotOpen(): ReactElement {
       {link === "failed" ? (
         <>
           <span>{say("coachChat.history.failure")}</span>
-          <Button variant="outline" size="xs" onClick={() => actions?.open()}>
+          <Button
+            variant="outline"
+            size="xs"
+            data-usage="chat.retry-open"
+            onClick={() => actions?.open()}
+          >
             {say("coachChat.history.retry")}
           </Button>
         </>
@@ -368,6 +373,7 @@ export function Conversation(props: { readonly handle: Ref<ConversationHandle> }
         <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
           <FloatingPillButton
             className="pointer-events-auto"
+            data-usage="chat.jump-to-latest"
             onClick={() => scroll.current?.follow()}
           >
             {say("coachChat.jumpToLatest")}

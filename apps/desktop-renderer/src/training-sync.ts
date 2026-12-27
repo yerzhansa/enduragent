@@ -15,6 +15,7 @@ import type {
   SyncRpcResult,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "./coach-client";
+import { syncRunFinished, type SyncTrigger } from "./training-context/sync-runs";
 
 interface TrainingSyncRestrictionWindow {
   readonly total: number;
@@ -51,7 +52,7 @@ export interface TrainingSyncCoordinator {
   getState(): TrainingSyncState;
   lastFailedAtMs(): number | null;
   subscribe(listener: TrainingSyncStateListener): () => void;
-  request(options?: { readonly quiet?: boolean }): Promise<void>;
+  request(options?: { readonly quiet?: boolean; readonly trigger?: SyncTrigger }): Promise<void>;
   dispose(): void;
 }
 
@@ -151,10 +152,21 @@ export function createTrainingSyncCoordinator(input: {
   let pendingReask: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<TrainingSyncStateListener>();
   let quietRun: QuietRun = { status: "none" };
+  let trigger: SyncTrigger = "auto";
+  let reportedOperation = 0;
+
+  const report = (settled: TrainingSyncState): void => {
+    if (settled.status !== "succeeded" && settled.status !== "failed") return;
+    if (settled.operation === reportedOperation) return;
+    if (settled.status === "failed" && settled.kind === "indeterminate") return;
+    reportedOperation = settled.operation;
+    syncRunFinished({ trigger, synced: settled.status === "succeeded" });
+  };
 
   const current = (selectedEpoch: number): boolean => !disposed && selectedEpoch === epoch;
   const publish = (requested: TrainingSyncState): void => {
     if (disposed) return;
+    report(requested);
     const run = quietRun;
     const hidden =
       requested.status === "failed" &&
@@ -385,6 +397,13 @@ export function createTrainingSyncCoordinator(input: {
         });
         return;
       }
+      const signInSaved = input.intervalsSignInSaved?.() === true;
+      if (
+        result?.backfill === "pending-verification" ||
+        (result?.backfill === "skipped-no-credential" && !signInSaved)
+      ) {
+        reportedOperation = selectedOperation;
+      }
       if (result === undefined) {
         publishProtocol(selectedEpoch, selectedOperation);
       } else if (result.backfill === "pending-verification") {
@@ -394,10 +413,7 @@ export function createTrainingSyncCoordinator(input: {
           kind: "operation",
           retryable: true,
         });
-      } else if (
-        result.backfill === "skipped-no-credential" &&
-        input.intervalsSignInSaved?.() === true
-      ) {
+      } else if (result.backfill === "skipped-no-credential" && signInSaved) {
         publish({
           status: "failed",
           operation: selectedOperation,
@@ -461,7 +477,7 @@ export function createTrainingSyncCoordinator(input: {
     void begin(true, quietRun.status === "interrupted");
   };
 
-  const request = (options?: { readonly quiet?: boolean }): Promise<void> => {
+  const request: TrainingSyncCoordinator["request"] = (options) => {
     if (disposed || (state.status === "failed" && state.kind === "protocol")) {
       return Promise.resolve();
     }
@@ -471,6 +487,7 @@ export function createTrainingSyncCoordinator(input: {
     }
     cancelReask();
     reasks = 0;
+    trigger = options?.trigger ?? "auto";
     return begin(false, options?.quiet === true);
   };
 

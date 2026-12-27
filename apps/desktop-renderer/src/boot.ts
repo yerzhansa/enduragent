@@ -58,6 +58,7 @@ import { createPlanController } from "./plan/controller";
 import { subscribePlanLibraryRefresh } from "./plan/library-refresh";
 import { tapUsageEvents } from "./usage-events/rpc-tap";
 import { tapTelegramUsageEvents } from "./usage-events/telegram-tap";
+import { appStateReads, followAppState } from "./usage-events/followers/app-state";
 import { startUsageEvents } from "./usage-events/wiring";
 import { startFreeCoach } from "./free-coach/wiring";
 import { landFocus, moveFocus } from "./ui/focus-landing";
@@ -96,8 +97,14 @@ export function bootRenderer(): Disposer {
 
   const usageEvents = startUsageEvents(store, window.enduragentAuth);
   const disposeFreeCoach = startFreeCoach(store, window.enduragentAuth, usageEvents.controller);
+  const coachClients = createDesktopCoachClientProvider();
+  const stopAppState = followAppState(
+    store,
+    usageEvents.controller,
+    appStateReads(coachClients, window.enduragentAuth),
+  );
   const signInHealth = createIntervalsSignInHealth(
-    tapUsageEvents(createDesktopCoachClientProvider(), usageEvents.controller),
+    tapUsageEvents(coachClients, usageEvents.controller, usageEvents.observers),
     store,
   );
   const clients = signInHealth.clients;
@@ -389,6 +396,7 @@ export function bootRenderer(): Disposer {
     store.getState().bindRideImportActions(null);
     store.getState().bindTrainingExportActions(null);
     store.getState().bindOnboardingActions(null);
+    stopAppState();
     usageEvents.dispose();
     disposeFreeCoach();
     disposeFirstSyncStart();

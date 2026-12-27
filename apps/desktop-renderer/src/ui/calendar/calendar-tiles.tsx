@@ -48,6 +48,7 @@ export function ActivityCard(props: {
       type="button"
       className={className}
       data-activity-id={activity.activityId}
+      data-usage="calendar.activity.open"
       aria-label={say("plan.calendar.activity.open", {
         name,
         day: text.weekdayDayMonth(activity.dateKey),
@@ -103,6 +104,7 @@ export function CustomCard(props: {
         props.marked && "border-brand",
         props.selected && "outline-2 outline-offset-1 outline-brand",
       )}
+      data-usage="calendar.custom.open"
       data-custom-event-id={workout.eventId}
       data-highlighted={props.marked ? "" : undefined}
       aria-haspopup="dialog"

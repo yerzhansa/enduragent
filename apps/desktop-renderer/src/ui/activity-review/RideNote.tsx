@@ -72,6 +72,7 @@ function NoteField(props: {
           variant="outline"
           size="sm"
           disabled={unchanged || props.state.note === "saving"}
+          data-usage="review.note.save"
           onClick={() => props.actions?.saveNote(draft)}
         >
           {say("activity.review.note.save")}

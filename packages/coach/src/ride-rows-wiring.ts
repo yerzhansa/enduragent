@@ -4,7 +4,7 @@ import { nodeFileSystem } from "@enduragent/kernel-node/filesystem";
 import { createNodeCrypto } from "@enduragent/kernel-node/ingest";
 import { createIcuRideFilePort, createIcuRideIntervalsPort } from "./ride-file-icu.js";
 import { withRideRows } from "./ride-rows-coach.js";
-import { createRideRows, type RideRowsDeps } from "./ride-rows.js";
+import { createRideRows, type RideRows, type RideRowsDeps } from "./ride-rows.js";
 
 export function chatClientFor(intervals: {
   readonly apiKey: string;
@@ -21,7 +21,7 @@ export function rideRowsFor(input: {
   readonly client: () => IntervalsClient | null;
   readonly now: () => number;
   readonly logger: { warn(event: string): void };
-}): (reader: AthleteDataReader) => AthleteDataReader {
+}): RideRows & { wrap(reader: AthleteDataReader): AthleteDataReader } {
   const archive = createArchiveManager({
     archiveRoot: input.archiveDir,
     crypto: createNodeCrypto(),
@@ -35,5 +35,8 @@ export function rideRowsFor(input: {
     now: input.now,
     logger: input.logger,
   });
-  return (reader) => withRideRows(reader, rows, input.logger);
+  return {
+    read: (activityId, mode) => rows.read(activityId, mode),
+    wrap: (reader) => withRideRows(reader, rows, input.logger),
+  };
 }

@@ -68,6 +68,7 @@ export function PrivacyAccountRow(): ReactElement | null {
             ref={entry}
             type="button"
             variant="destructive"
+            data-usage="free-coach.delete-account.open"
             size="sm"
             disabled={locked}
             onClick={() => openDeleteDialog("privacy")}

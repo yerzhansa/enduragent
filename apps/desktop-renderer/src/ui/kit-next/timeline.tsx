@@ -1,5 +1,6 @@
 import { ArrowDown, LoaderCircle } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import type { UsageControlId } from "../../usage-events/control-ids";
 
 function withClassName(base: string, className: string | undefined): string {
   return className === undefined ? base : `${base} ${className}`;
@@ -62,6 +63,7 @@ export type TimelineStatusState =
       readonly label: string;
       readonly retryLabel: string;
       readonly onRetry: () => void;
+      readonly usage?: UsageControlId;
     }
   | { readonly kind: "start"; readonly title: string; readonly date: string };
 
@@ -85,6 +87,7 @@ export function TimelineStatus({
         <div className={`${rowClasses} flex-wrap gap-2.5`}>
           <span>{state.label}</span>
           <button
+            data-usage={state.usage ?? "kit.timeline.retry"}
             type="button"
             onClick={state.onRetry}
             className="inline-flex h-ctl-sm shrink-0 items-center justify-center rounded-ctl border border-input bg-surface px-ctl-px-sm text-xs font-medium whitespace-nowrap text-ink transition-colors hover:bg-muted motion-reduce:transition-none"

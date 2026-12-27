@@ -13,6 +13,7 @@ import {
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { FREE_COACH_FOCUS_ACTION } from "../free-coach/bridge";
 import type { CoachChatActions } from "../state/coach-chat-slice";
+import { attachmentUsage } from "./attachment-usage";
 import { createDraft } from "./draft";
 import { createChatFeed } from "./feed";
 import { createOlderMessages } from "./older";
@@ -90,10 +91,11 @@ export function createCoachChat(input: {
     mark(key, result.status === "accepted" ? null : result.reason);
     return result.status === "accepted";
   };
-  const addedFiles = (results: AddedFiles | null): void => {
+  const addedFiles = (how: "choose" | "paste" | "drop", results: AddedFiles | null): void => {
     mark("files", results === null ? "failed" : null);
     const notAdded = results?.filter(({ status }) => status !== "accepted" && status !== "removed");
     if (notAdded !== undefined) show({ notAdded });
+    for (const event of attachmentUsage(how, results ?? [])) input.record?.(event);
   };
   const recheckAi = (): void => {
     if (readState()?.sending.kind === "ai-refused") void act("recheck-ai", { kind: "recheck-ai" });
@@ -174,7 +176,10 @@ export function createCoachChat(input: {
       },
       addFiles(from) {
         mark("files", "busy");
-        input.pickFiles(from).then(addedFiles, () => addedFiles(null));
+        input.pickFiles(from).then(
+          (results) => addedFiles(from, results),
+          () => addedFiles(from, null),
+        );
       },
       dismissFile(selectionId) {
         show({ notAdded: read().notAdded.filter((file) => file.selectionId !== selectionId) });
@@ -190,7 +195,7 @@ export function createCoachChat(input: {
     },
     focused,
     dropped(event) {
-      if (event.phase === "settled") return addedFiles(event.results);
+      if (event.phase === "settled") return addedFiles("drop", event.results);
       if (read().actions.files === "busy") return false;
       mark("files", "busy");
       return true;

@@ -8,6 +8,7 @@ import { freeCoachView, googleEntry } from "../../free-coach/view";
 import type { SetupLane } from "../../onboarding/lanes";
 import { useEnduragentStore } from "../../state/store";
 import { FREE_COACH_COPY } from "../free-coach/copy";
+import { freeCoachChosen } from "../free-coach/FreeCoachChoice";
 import {
   AI_TRIGGER_LABELS,
   CLAUDE_CLI_RECHECK_LABEL,
@@ -71,13 +72,17 @@ export function AiLaneMenu(props: {
         key={entry}
         value={entry}
         data-lane={entry}
+        data-usage="setup.ai.choose-lane"
         data-own-ai={free || !freeCoachOffered ? undefined : ""}
         closeOnClick
         disabled={disabled || (free && googleEntry(freeCoach) === "disabled")}
         className={MENU_ITEM_CLASS}
         onClick={() => {
           if (!free) props.onChoose(entry);
-          else if (lane !== "free-coach" || !freeCoach.keyStored) freeCoachActions?.signIn();
+          else if (lane !== "free-coach" || !freeCoach.keyStored) {
+            if (freeCoachActions !== null) freeCoachChosen("settings");
+            freeCoachActions?.signIn();
+          }
         }}
       >
         <span className="min-w-0 flex-1">
@@ -117,6 +122,7 @@ export function AiLaneMenu(props: {
       <Menu.Trigger
         ref={props.triggerRef}
         data-setup-trigger="ai"
+        data-usage="setup.ai.open-menu"
         disabled={disabled}
         aria-label={
           props.label !== undefined
@@ -166,6 +172,7 @@ export function AiLaneMenu(props: {
                 <Menu.Item
                   disabled={disabled}
                   className={MENU_ACTION_CLASS}
+                  data-usage="setup.ai.recheck-claude"
                   onClick={() => {
                     props.onRecheckClaudeCli();
                   }}

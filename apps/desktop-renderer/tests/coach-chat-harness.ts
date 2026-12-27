@@ -13,6 +13,7 @@ import { EMPTY_CHAT, type ChatSurface } from "../src/coach-chat/state";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../src/coach-client";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
+import { recordUsage } from "../src/usage-events/record";
 
 export const EMPTY_CHAT_STATE: ChatState = {
   today: "2031-05-14",
@@ -161,6 +162,7 @@ export function startChat(
     readPage: (request) => pages(request),
     moveOldMessages: async () => undefined,
     pickFiles,
+    record: recordUsage,
   });
   return {
     chat,

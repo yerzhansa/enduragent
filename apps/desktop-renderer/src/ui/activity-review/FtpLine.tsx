@@ -2,6 +2,7 @@ import type { PlanCalendarRide } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
+import { openFtpFrom } from "../../activity-review/ask-and-open";
 import { registerFtpOpener } from "../../activity-review/ftp-opener";
 import { showsTargets } from "../../activity-review/planned-done";
 import { shownPowerZones } from "../../activity-review/power-zones";
@@ -82,7 +83,8 @@ export function RideFtpLine(props: { readonly ride: PlanCalendarRide }): ReactEl
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => actions?.open()}
+        data-usage="review.ftp.open"
+        onClick={() => openFtpFrom("ride", actions)}
       >
         {say("activity.review.ftp.open")}
       </Button>

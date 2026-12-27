@@ -43,7 +43,12 @@ function ChooseAi(): ReactElement {
         <span className={`block ${EYEBROW}`}>{say("activity.review.verdict.title")}</span>
         <p className="mt-2 mb-0 text-sm text-ink-2">{say("activity.review.verdict.chooseAi")}</p>
       </div>
-      <Button type="button" variant="outline" onClick={chooseAi}>
+      <Button
+        type="button"
+        variant="outline"
+        data-usage="review.verdict.choose-ai"
+        onClick={chooseAi}
+      >
         {say("setup.coach.ai.choose")}
       </Button>
     </section>
@@ -61,6 +66,7 @@ function WriteAgain(props: {
       variant="outline"
       className="h-auto min-h-ctl max-w-full py-1 whitespace-normal"
       disabled={props.busy}
+      data-usage="review.verdict.write-again"
       onClick={() => props.actions?.writeAgain()}
     >
       {say("activity.review.verdict.writeAgain")}
@@ -143,7 +149,12 @@ export function CoachVerdict(props: {
           {say("activity.review.verdict.unavailable")}
         </p>
         <div>
-          <Button type="button" variant="outline" onClick={() => props.actions?.refresh()}>
+          <Button
+            type="button"
+            variant="outline"
+            data-usage="review.verdict.retry"
+            onClick={() => props.actions?.refresh()}
+          >
             {say("activity.review.retry")}
           </Button>
         </div>

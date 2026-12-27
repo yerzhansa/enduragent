@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactElement } from "react";
 import type { CoachSetupCardView } from "../../onboarding/coach-setup";
 import { repairRequiredCredential } from "../../settings/credential-controller";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 import { CardShell } from "../coach-chat/cards/CardShell";
 import { CredentialSettingsFeedback } from "../settings/CredentialsSection";
 import { SETUP_USAGE_COPY, SETUP_USAGE_LINK_CLASS, USAGE_PRIVACY_HREF } from "../usage/copy";
@@ -72,6 +73,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
               type="button"
               variant="outline"
               size="sm"
+              data-usage="setup.status.retry"
               disabled={surface.loading}
               onClick={() => {
                 void actions?.refresh();
@@ -100,6 +102,13 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
               {say(SETUP_USAGE_COPY.line)}{" "}
               <a
                 className={SETUP_USAGE_LINK_CLASS}
+                data-usage="setup.usage.details"
+                onClick={() =>
+                  recordUsage({
+                    name: "external_link_opened",
+                    properties: { target: "privacy-page" },
+                  })
+                }
                 href={USAGE_PRIVACY_HREF}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -110,6 +119,7 @@ export function CoachSetupCard(props: { readonly view: CoachSetupCardView }): Re
               <button
                 type="button"
                 className={SETUP_USAGE_LINK_CLASS}
+                data-usage="setup.usage.open-settings"
                 onClick={openPrivacySettings}
               >
                 {say(SETUP_USAGE_COPY.turnOffInSettings)}

@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PlanChangeCard } from "../src/ui/coach-chat/plan-change/PlanChangeCard";
 import { chatState, startChatOnScreen } from "./coach-chat-harness";
+import { recordCoachUsage } from "./coach-usage-recording";
 import { renderLocalized } from "./language-harness";
 
 const PLAN_ID = "01J00000000000000000000PLN";
@@ -175,6 +176,25 @@ describe("Plan Change cards in the new Chat", () => {
     expect(within(card()).getByRole("button", { name: "Apply to Plan" }).dataset["emphasis"]).toBe(
       "primary",
     );
+  });
+
+  it("reports an undone change once the undo is applied, and a refused one as an error", async () => {
+    const usage = recordCoachUsage();
+    const undo = { ...FULL, intent: { kind: "inverse", changeId: PLAN_ID } } as PlanChangeModel;
+    await show(planWith({ pending: [undo] }));
+    chat.coach.answer = () => ({ status: "rejected", reason: "not-eligible" });
+    await userEvent.click(screen.getByRole("button", { name: "Apply to Plan" }));
+    expect(usage.events).toEqual([
+      { name: "error_shown", properties: { where: "plan-change.failed" } },
+    ]);
+    usage.events.length = 0;
+    chat.coach.answer = () => ({ status: "cancelled", changeId: CHANGE_ID });
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(usage.events).toEqual([]);
+    chat.coach.answer = () => ({ status: "applied", changeId: CHANGE_ID, intervals: null });
+    await userEvent.click(screen.getByRole("button", { name: "Apply to Plan" }));
+    expect(usage.events).toEqual([{ name: "plan_change_undone" }]);
+    usage.stop([PLAN_ID, CHANGE_ID, "2031"]);
   });
 
   it("the races before and after show with the role each one has", async () => {

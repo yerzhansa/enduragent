@@ -22,6 +22,7 @@ export function AppearanceControl(): ReactElement {
     >
       {options.map((option) => (
         <Button
+          data-usage="settings.appearance.choose"
           key={option.value}
           type="button"
           variant="ghost"

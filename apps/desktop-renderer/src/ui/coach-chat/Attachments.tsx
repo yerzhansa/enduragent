@@ -174,6 +174,7 @@ function WorkoutPick(props: { readonly file: Ready }): ReactElement | null {
           <button
             key={workout.workoutId}
             type="button"
+            data-usage="chat.attachment.pick-workout"
             aria-pressed={picked}
             onClick={() =>
               void actions?.ask(`file:${file.attachmentId}`, (client) =>
@@ -221,6 +222,7 @@ function FileRow({ file }: { readonly file: ChatAttachmentComposerItem }): React
     <Button
       variant="ghost"
       size="xs"
+      data-usage="chat.attachment.remove"
       aria-label={text.say("coachChat.attachment.removeLabel", { name: file.displayName })}
       onClick={() => call("removeChatAttachment", file.attachmentId)}
     >
@@ -233,6 +235,7 @@ function FileRow({ file }: { readonly file: ChatAttachmentComposerItem }): React
         <Button
           variant="outline"
           size="xs"
+          data-usage="chat.attachment.retry"
           onClick={() => call("retryChatAttachment", file.attachmentId)}
         >
           {text.say("coachChat.attachment.retry")}
@@ -243,6 +246,7 @@ function FileRow({ file }: { readonly file: ChatAttachmentComposerItem }): React
         <Button
           variant="outline"
           size="xs"
+          data-usage="chat.attachment.open-settings"
           onClick={() => useEnduragentStore.getState().setActiveView("settings")}
         >
           {text.say("coachChat.attachment.settings")}
@@ -253,6 +257,7 @@ function FileRow({ file }: { readonly file: ChatAttachmentComposerItem }): React
         <Button
           variant="outline"
           size="xs"
+          data-usage="chat.attachment.choose-another"
           onClick={() => useEnduragentStore.getState().coachChatActions?.addFiles("choose")}
         >
           {text.say("coachChat.attachment.chooseFile")}
@@ -332,7 +337,12 @@ function NotAddedRow(props: {
         problem
         detail={say("coachChat.attachment.limitDetail", { name: file.displayName })}
         actions={
-          <Button variant="ghost" size="xs" onClick={dismiss}>
+          <Button
+            variant="ghost"
+            size="xs"
+            data-usage="chat.attachment.dismiss-limit"
+            onClick={dismiss}
+          >
             {say("coachChat.attachment.dismiss")}
           </Button>
         }
@@ -352,6 +362,7 @@ function NotAddedRow(props: {
             <Button
               variant="outline"
               size="xs"
+              data-usage="chat.attachment.choose-again"
               onClick={() => {
                 dismiss();
                 actions?.addFiles("choose");
@@ -363,6 +374,7 @@ function NotAddedRow(props: {
           <Button
             variant="ghost"
             size="xs"
+            data-usage="chat.attachment.dismiss-problem"
             aria-label={say("coachChat.attachment.removeLabel", { name: file.displayName })}
             onClick={dismiss}
           >

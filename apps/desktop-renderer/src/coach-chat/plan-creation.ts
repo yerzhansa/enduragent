@@ -116,6 +116,68 @@ export function hasWorkouts(card: Card | null): boolean {
   return card?.draft?.weeks.some((week) => week.workouts.length > 0) === true;
 }
 
+type DraftField = Extract<
+  RendererUsageEvent,
+  { readonly name: "plan_draft_edited" }
+>["properties"]["field"];
+
+function rideDays(week: PlanCreationWeek): readonly number[] | null {
+  return week.mode === "fixed" ? week.usableWeekdays : null;
+}
+
+function editedFields(
+  card: Card,
+  input: PlanCreationInput,
+  editing: EditableStep | null,
+): readonly DraftField[] {
+  if (input.key === "goal" || input.key === "limits") return [input.key];
+  const differ = (before: unknown, after: unknown): boolean =>
+    JSON.stringify(before) !== JSON.stringify(after);
+  if (input.key === "overrides") {
+    return (["start", "ftp"] as const).filter((field) =>
+      differ(card.overrides[field], input.value[field]),
+    );
+  }
+  if (editing === "week") return ["week"];
+  const before = card.week.value;
+  const after = input.value;
+  const fields: DraftField[] = [];
+  if (before?.weeklyHoursLimit !== after.weeklyHoursLimit) fields.push("hours");
+  if (before === null || differ(rideDays(before), rideDays(after))) fields.push("days");
+  if (before?.longestWorkoutHours !== after.longestWorkoutHours) fields.push("longest");
+  return fields;
+}
+
+function chosenGoal(goal: PlanCreationInputGoal): RendererUsageEvent {
+  switch (goal.kind) {
+    case "event-candidate":
+      return { name: "plan_goal_chosen", properties: { kind: "event-from-calendar" } };
+    case "event-manual":
+      return { name: "plan_goal_chosen", properties: { kind: "event-typed" } };
+    case "focus":
+      return { name: "plan_goal_chosen", properties: { kind: "focus", focus: goal.focus } };
+  }
+}
+
+function planCreationUsage(
+  card: Card,
+  command: Command,
+  editing: EditableStep | null,
+): readonly RendererUsageEvent[] {
+  if (command.kind !== "set")
+    return [{ name: "plan_quick_change_used", properties: { change: command.change } }];
+  const { input } = command;
+  const goal = input.key === "goal" ? [chosenGoal(input.value)] : [];
+  if (card.step !== "draft") return goal;
+  return [
+    ...goal,
+    ...editedFields(card, input, editing).map((field): RendererUsageEvent => ({
+      name: "plan_draft_edited",
+      properties: { field },
+    })),
+  ];
+}
+
 function rejectionCode(error: unknown): unknown {
   return error instanceof CoachRpcRemoteError &&
     error.data !== null &&
@@ -146,6 +208,12 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
     (reads.actions()?.ask(key, request) ?? Promise.resolve(null)) as Promise<T | null>;
 
   const record = (event: RendererUsageEvent): void => reads.actions()?.record(event);
+  screen.subscribe((next, previous) => {
+    const failed =
+      (next.error !== null && previous.error === null) ||
+      (next.limits?.readFailed === true && previous.limits?.readFailed !== true);
+    if (failed) record({ name: "error_shown", properties: { where: "plan-creation.failed" } });
+  });
   const planRead = async (): Promise<boolean> =>
     reads.active() !== undefined || ((await reads.readPlan()) && reads.active() !== undefined);
 
@@ -223,12 +291,14 @@ export function createPlanCreation(reads: PlanCreationReads): PlanCreation {
   const send = async (command: Command): Promise<void> => {
     const card = reads.creation();
     if (!live || card === null || busy() || now().confirm !== null) return;
+    const { editing } = now();
     show({ saving: true, error: null });
     const result = await ask<Awaited<ReturnType<typeof setCall>>>(KEY, (client) =>
       setCall(client, card, command),
     );
     if (!live) return;
     if (result?.status === "set") {
+      for (const event of planCreationUsage(card, command, editing)) record(event);
       show({ draftChanged: false });
       if (reads.active() === undefined) await reads.readPlan();
       if (!live) return;

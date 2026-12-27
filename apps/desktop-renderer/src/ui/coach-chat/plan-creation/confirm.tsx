@@ -87,6 +87,7 @@ function Confirm(props: {
                 ref={cancel}
                 variant="outline"
                 className="border-line bg-surface"
+                data-usage="plan-creation.confirm.cancel"
                 size="default"
                 disabled={saving}
               />
@@ -114,6 +115,7 @@ export function DiscardDialog(): ReactElement {
       confirm={
         <KeepFocusButton
           variant="destructive-solid"
+          data-usage="plan-creation.confirm.discard"
           size="default"
           disabled={saving}
           onClick={flow.discard}
@@ -155,7 +157,13 @@ export function ActivateDialog(): ReactElement {
       }
       cancel={say("coachChat.planCreation.cancel")}
       confirm={
-        <KeepFocusButton variant="default" size="default" disabled={saving} onClick={flow.activate}>
+        <KeepFocusButton
+          variant="default"
+          size="default"
+          data-usage="plan-creation.confirm.activate"
+          disabled={saving}
+          onClick={flow.activate}
+        >
           {say(
             running === null
               ? "coachChat.planCreation.activate"

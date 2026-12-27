@@ -26,7 +26,12 @@ export function ChatView(): ReactElement {
         <h1 className="m-0 text-sm font-semibold">{say("coachChat.title")}</h1>
         {hasPlan ? (
           <div data-page-header-actions="">
-            <Button variant="ghost" size="xs" onClick={() => calendar?.openThisWeek()}>
+            <Button
+              variant="ghost"
+              size="xs"
+              data-usage="chat.open-calendar"
+              onClick={() => calendar?.openThisWeek()}
+            >
               {say("coachChat.openCalendar")}
             </Button>
           </div>

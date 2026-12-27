@@ -6,6 +6,7 @@ import type {
   TrainingExportRefusalReason,
   WorkoutArchiveFormat,
 } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
 
 export type TrainingExportTarget = "activity" | "workout-archive";
 
@@ -47,6 +48,19 @@ export interface TrainingExportController {
   }): Promise<void>;
 }
 
+const EXPORT_RESULT = { saved: "saved", cancelled: "canceled", refused: "failed" } as const;
+
+function report(
+  request: DesktopTrainingExportRequest,
+  status: DesktopTrainingExportResult["status"],
+): void {
+  if (request.kind !== "workout-archive") return;
+  recordUsage({
+    name: "workouts_exported",
+    properties: { format: request.format, result: EXPORT_RESULT[status] },
+  });
+}
+
 export function createTrainingExportController(input: {
   readonly transport: TrainingExportTransport;
   readonly view: TrainingExportView;
@@ -62,8 +76,10 @@ export function createTrainingExportController(input: {
     input.view.render({ status: "running", target });
     try {
       const result = await input.transport.exportTrainingFile(request);
+      report(request, result.status);
       input.view.render({ ...result, target });
     } catch {
+      report(request, "refused");
       input.view.render({ status: "refused", target, reason: "write-failed" });
     } finally {
       running = false;

@@ -218,6 +218,7 @@ export function AnswerRow(props: {
         size="xs"
         variant={inDraft ? "ghost" : "outline"}
         className={inDraft ? "text-brand" : "border-line-2 bg-surface"}
+        data-usage="plan-creation.answer.change"
         disabled={props.disabled}
         onClick={props.onChange}
       >
@@ -259,6 +260,7 @@ function DiscardButton(): ReactElement {
       className="border-line-2 bg-surface"
       aria-haspopup="dialog"
       data-opens-confirm="discard"
+      data-usage="plan-creation.discard"
       disabled={disabled}
       onClick={flow.openDiscard}
     >

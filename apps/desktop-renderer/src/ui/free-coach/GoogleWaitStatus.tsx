@@ -41,6 +41,7 @@ export function GoogleWaitStatus(props: {
       variant="ghost"
       size="sm"
       data-google-wait-cancel=""
+      data-usage="free-coach.sign-in.cancel"
       disabled={controlsOff}
       onClick={() => actions?.cancel()}
     >
@@ -51,6 +52,7 @@ export function GoogleWaitStatus(props: {
     <button
       type="button"
       className={LINK_CLASS}
+      data-usage="free-coach.sign-in.reopen"
       disabled={controlsOff}
       onClick={() => actions?.reopen()}
     >

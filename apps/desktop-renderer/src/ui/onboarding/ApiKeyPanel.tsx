@@ -79,6 +79,7 @@ export function ApiKeyPanel(props: {
           >
             <SelectTrigger
               id={placementId("onboarding-llm-provider", placement)}
+              data-usage="setup.api-key.provider"
               className={SETUP_SELECT_CLASS}
             >
               <SelectValue />
@@ -111,6 +112,7 @@ export function ApiKeyPanel(props: {
               variant="ghost"
               size="sm"
               disabled={controlsDisabled}
+              data-usage="setup.api-key.cancel"
               aria-label={say(AI_CANCEL_LABEL)}
               onClick={props.onRevert}
             >
@@ -121,6 +123,7 @@ export function ApiKeyPanel(props: {
               variant="default"
               size="sm"
               disabled={controlsDisabled}
+              data-usage="setup.api-key.save"
               aria-label={say(AI_SAVE_LABEL)}
               onClick={props.onSave}
             >
@@ -129,7 +132,10 @@ export function ApiKeyPanel(props: {
           </div>
           <span className={SETUP_HINT_CLASS}>{say(API_KEY_PANEL_HINT)}</span>
           <details className="mt-2">
-            <summary className="cursor-pointer py-1.5 text-xs text-ink-2">
+            <summary
+              data-usage="setup.api-key.advanced"
+              className="cursor-pointer py-1.5 text-xs text-ink-2"
+            >
               {say("setup.ai.advanced")}
             </summary>
             <div className="grid gap-[11px] pt-1.5">
@@ -167,6 +173,7 @@ export function ApiKeyPanel(props: {
                     >
                       <SelectTrigger
                         id={placementId("onboarding-endpoint-mode", placement)}
+                        data-usage="setup.api-key.endpoint"
                         className={SETUP_SELECT_CLASS}
                       >
                         <SelectValue />

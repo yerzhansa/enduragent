@@ -33,7 +33,7 @@ export const COPY = {
 
 export const API_KEY_LANE = { slot: "anthropic", key: `sk-ant-api03-${"0".repeat(80)}` } as const;
 
-const WORKER_KEYS = new Set(["surface", "app_version", "os", "country"]);
+const WORKER_KEYS = new Set(["surface", "app_version", "os", "os_version", "arch", "country"]);
 
 export function chatNotice(page: Page, kind: string): Locator {
   return page.locator(`[data-chat-notice="${kind}"]`);

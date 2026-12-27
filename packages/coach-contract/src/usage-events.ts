@@ -1,148 +1,25 @@
 import { z } from "zod";
-import { BuyCreditsPlacementSchema } from "./free-coach.js";
-import { LifeHappenedOptionSchema } from "./life-happened.js";
-import { LlmProviderSchema } from "./llm-provider.js";
-import { TurnFailureKindSchema } from "./turn-event.js";
+import { type UsageEventName, UsageEventPropertySchemas } from "./usage-event-properties.js";
+import {
+  USAGE_EVENT_CUSTOM_MODEL,
+  USAGE_EVENT_INSTALL_ID_PATTERN,
+  USAGE_EVENT_MAX_BODY_BYTES,
+  USAGE_EVENT_OS_VERSION_PATTERN,
+  USAGE_EVENT_SESSION_ID_PATTERN,
+  USAGE_EVENT_SURFACES_WITH_OS,
+  type UsageEventArch,
+  UsageEventArchSchema,
+  type UsageEventOs,
+  UsageEventOsSchema,
+  type UsageEventPage,
+  type UsageEventSurface,
+  UsageEventSurfaceSchema,
+  isSendableAppVersion,
+  isSendableUsageEventModel,
+} from "./usage-event-values.js";
 
-export const USAGE_EVENTS_ENDPOINT = "https://events.enduragent.icu/v1/events" as const;
-export const USAGE_EVENT_MAX_BODY_BYTES = 1024;
-
-export const USAGE_EVENT_SURFACES = [
-  "desktop",
-  "cli",
-  "telegram-self-hosted",
-  "telegram-desktop",
-] as const;
-export const UsageEventSurfaceSchema = z.enum(USAGE_EVENT_SURFACES);
-export type UsageEventSurface = z.infer<typeof UsageEventSurfaceSchema>;
-
-export const USAGE_EVENT_SURFACES_WITH_OS: ReadonlySet<UsageEventSurface> = new Set([
-  "desktop",
-  "cli",
-]);
-
-export const UsageEventOsSchema = z.enum(["macos", "windows", "linux"]);
-export type UsageEventOs = z.infer<typeof UsageEventOsSchema>;
-
-export const USAGE_EVENT_PAGES = ["chat", "calendar", "activity-review", "settings"] as const;
-export const UsageEventPageSchema = z.enum(USAGE_EVENT_PAGES);
-export type UsageEventPage = z.infer<typeof UsageEventPageSchema>;
-
-export const TELEGRAM_COMMANDS = [
-  "status",
-  "workout",
-  "plan",
-  "review",
-  "sync",
-  "feedback",
-  "other",
-] as const;
-export const TelegramCommandSchema = z.enum(TELEGRAM_COMMANDS);
-export type TelegramCommand = z.infer<typeof TelegramCommandSchema>;
-
-export const USAGE_EVENT_SIGN_IN_SERVICES = [
-  "google",
-  "openrouter",
-  "chatgpt",
-  "intervals",
-] as const;
-export const UsageEventSignInServiceSchema = z.enum(USAGE_EVENT_SIGN_IN_SERVICES);
-export type UsageEventSignInService = z.infer<typeof UsageEventSignInServiceSchema>;
-
-export const USAGE_EVENT_INSTALL_ID_PATTERN = /^[0-9a-f]{64}$/u;
-export const USAGE_EVENT_APP_VERSION_PATTERN =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/u;
-export const USAGE_EVENT_APP_VERSION_MAX_LENGTH = 32;
-export const USAGE_EVENT_CUSTOM_MODEL = "custom" as const;
-
-const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$/u;
-const KEY_SHAPED_MODEL_PATTERN = /^(?:sk-|sk_|phc_|phx_|gh[pousr]_|github_pat_|xox[abprs]-|AKIA)/u;
-
-function boundedCount(max: number) {
-  return z.number().refine((value) => Number.isSafeInteger(value) && value >= 0 && value <= max);
-}
-
-export function isSendableUsageEventModel(model: string): boolean {
-  return MODEL_PATTERN.test(model) && !KEY_SHAPED_MODEL_PATTERN.test(model);
-}
-
-const UsageEventModelSchema = z.string().refine(isSendableUsageEventModel);
-const NoProperties = z.strictObject({});
-
-export const UsageEventPropertySchemas = {
-  app_opened: NoProperties,
-  page_opened: z.strictObject({ page: UsageEventPageSchema }),
-  provider_connected: z.strictObject({ provider: LlmProviderSchema }),
-  intervals_connected: NoProperties,
-  conversation_started: NoProperties,
-  message_sent: NoProperties,
-  coach_reply_finished: z
-    .strictObject({
-      provider: LlmProviderSchema,
-      model: UsageEventModelSchema,
-      input_tokens: boundedCount(100_000_000),
-      output_tokens: boundedCount(100_000_000),
-      duration_ms: boundedCount(86_400_000),
-      outcome: z.enum(["completed", "stopped", "failed"]),
-      error_kind: TurnFailureKindSchema.optional(),
-    })
-    .refine((value) => value.error_kind === undefined || value.outcome === "failed", {
-      path: ["error_kind"],
-      message: "error_kind belongs only to a failed reply",
-    }),
-  plan_created: NoProperties,
-  plan_creation_step_reached: z.strictObject({
-    step: z.enum(["goal", "week", "limits", "draft"]),
-  }),
-  plan_creation_week_accepted: z.strictObject({
-    source: z.enum(["history", "preference", "preset", "athlete"]),
-  }),
-  plan_creation_discarded: z.strictObject({
-    step: z.enum(["goal", "week", "limits", "draft"]),
-  }),
-  plan_activate_pressed: NoProperties,
-  plan_activate_finished: z
-    .strictObject({
-      outcome: z.enum(["activated", "refused", "unconfirmed"]),
-      reason: z.enum(["plan-unread", "draft-changed", "plan-changed", "not-saved"]).optional(),
-    })
-    .refine((value) => (value.reason !== undefined) === (value.outcome === "refused"), {
-      path: ["reason"],
-      message: "reason belongs to a refused activation, and only to one",
-    }),
-  change_set_decided: z.strictObject({
-    decision: z.enum(["approved", "rejected"]),
-    workout_count: boundedCount(1000),
-  }),
-  workout_review_shown: z.strictObject({ workout_count: boundedCount(1000) }),
-  workout_review_sent: z.strictObject({ workout_count: boundedCount(1000) }),
-  workout_review_canceled: NoProperties,
-  workout_review_failed: z.strictObject({ kind: z.enum(["partial", "uncertain", "blocked"]) }),
-  life_happened_applied: z.strictObject({ option: LifeHappenedOptionSchema }),
-  life_happened_undone: NoProperties,
-  keep_it_easy_decided: z.strictObject({ decision: z.enum(["started", "ended-early"]) }),
-  activity_review_opened: NoProperties,
-  calendar_custom_opened: NoProperties,
-  calendar_custom_removed: NoProperties,
-  free_model_offered: NoProperties,
-  free_model_used: NoProperties,
-  telegram_bot_connected: NoProperties,
-  telegram_paired: NoProperties,
-  telegram_disconnected: NoProperties,
-  telegram_command_used: z.strictObject({ command: TelegramCommandSchema }),
-  free_credits_low: NoProperties,
-  free_credits_exhausted: NoProperties,
-  free_grants_paused_shown: NoProperties,
-  enduragent_account_erased: NoProperties,
-  buy_credits_clicked: z.strictObject({ placement: BuyCreditsPlacementSchema }),
-  setup_shown: NoProperties,
-  sign_in_started: z.strictObject({ service: UsageEventSignInServiceSchema }),
-} as const;
-
-export type UsageEventName = keyof typeof UsageEventPropertySchemas;
-export const USAGE_EVENT_NAMES = Object.freeze(
-  Object.keys(UsageEventPropertySchemas) as UsageEventName[],
-);
+export * from "./usage-event-properties.js";
+export * from "./usage-event-values.js";
 
 export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   Partial<Record<UsageEventName, readonly UsageEventSurface[]>>
@@ -173,7 +50,136 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   buy_credits_clicked: ["desktop"],
   setup_shown: ["desktop"],
   sign_in_started: ["desktop"],
+  app_state: ["desktop"],
+  update_check_finished: ["desktop"],
+  update_downloaded: ["desktop"],
+  update_restart_pressed: ["desktop"],
+  update_failed: ["desktop"],
+  control_used: ["desktop"],
+  error_shown: ["desktop"],
+  startup_error_shown: ["desktop"],
+  sign_in_finished: ["desktop"],
+  ai_lane_chosen: ["desktop"],
+  model_changed: ["desktop"],
+  attachment_added: ["desktop"],
+  attachment_failed: ["desktop"],
+  starter_prompt_used: ["desktop"],
+  question_answered: ["desktop"],
+  chat_notice_shown: ["desktop"],
+  reply_retry_decided: ["desktop"],
+  coach_card_shown: ["desktop"],
+  coach_card_answered: ["desktop"],
+  plan_goal_chosen: ["desktop"],
+  plan_draft_edited: ["desktop"],
+  plan_quick_change_used: ["desktop"],
+  plan_change_undone: ["desktop"],
+  ask_coach_opened: ["desktop"],
+  ride_files_imported: ["desktop"],
+  feedback_opened: ["desktop"],
+  feedback_sent: ["desktop"],
+  workout_opened: ["desktop"],
+  workout_moved: ["desktop"],
+  intervals_change_resolved: ["desktop"],
+  weeks_review_opened: ["desktop"],
+  weeks_review_finished: ["desktop"],
+  plan_details_opened: ["desktop"],
+  plan_replace_started: ["desktop"],
+  plan_ended: ["desktop"],
+  workouts_exported: ["desktop"],
+  note_saved: ["desktop"],
+  custom_workout_decided: ["desktop"],
+  ride_match_decided: ["desktop"],
+  verdict_rewrite_requested: ["desktop"],
+  ftp_sheet_opened: ["desktop"],
+  ftp_proposal_answered: ["desktop"],
+  sync_finished: ["desktop"],
+  setting_changed: ["desktop"],
+  usage_sharing_turned_on: ["desktop"],
+  credential_removed: ["desktop"],
+  history_deleted: ["desktop"],
+  telegram_switched: ["desktop"],
+  telegram_pairing_started: ["desktop"],
+  telegram_user_changed: ["desktop"],
+  free_coach_signed_out: ["desktop"],
+  account_delete_started: ["desktop"],
+  external_link_opened: ["desktop"],
+  tray_item_used: ["desktop"],
 });
+
+export const USAGE_EVENT_RENDERER_EVENTS = Object.freeze([
+  "app_state",
+  "update_restart_pressed",
+  "control_used",
+  "error_shown",
+  "page_opened",
+  "provider_connected",
+  "intervals_connected",
+  "message_sent",
+  "plan_created",
+  "plan_creation_step_reached",
+  "plan_creation_week_accepted",
+  "plan_creation_discarded",
+  "plan_activate_pressed",
+  "plan_activate_finished",
+  "change_set_decided",
+  "life_happened_applied",
+  "life_happened_undone",
+  "keep_it_easy_decided",
+  "activity_review_opened",
+  "free_model_offered",
+  "free_model_used",
+  "telegram_bot_connected",
+  "telegram_paired",
+  "telegram_disconnected",
+  "buy_credits_clicked",
+  "setup_shown",
+  "sign_in_started",
+  "sign_in_finished",
+  "ai_lane_chosen",
+  "model_changed",
+  "attachment_added",
+  "attachment_failed",
+  "starter_prompt_used",
+  "question_answered",
+  "chat_notice_shown",
+  "reply_retry_decided",
+  "coach_card_shown",
+  "coach_card_answered",
+  "plan_goal_chosen",
+  "plan_draft_edited",
+  "plan_quick_change_used",
+  "plan_change_undone",
+  "ask_coach_opened",
+  "ride_files_imported",
+  "feedback_opened",
+  "workout_opened",
+  "workout_moved",
+  "intervals_change_resolved",
+  "weeks_review_opened",
+  "weeks_review_finished",
+  "plan_details_opened",
+  "plan_replace_started",
+  "plan_ended",
+  "workouts_exported",
+  "note_saved",
+  "custom_workout_decided",
+  "ride_match_decided",
+  "verdict_rewrite_requested",
+  "ftp_sheet_opened",
+  "ftp_proposal_answered",
+  "sync_finished",
+  "setting_changed",
+  "usage_sharing_turned_on",
+  "credential_removed",
+  "history_deleted",
+  "telegram_switched",
+  "telegram_pairing_started",
+  "telegram_user_changed",
+  "free_coach_signed_out",
+  "account_delete_started",
+  "external_link_opened",
+] as const satisfies readonly UsageEventName[]);
+export type RendererUsageEventName = (typeof USAGE_EVENT_RENDERER_EVENTS)[number];
 
 export type UsageEventProperties<Name extends UsageEventName> = z.infer<
   (typeof UsageEventPropertySchemas)[Name]
@@ -215,6 +221,22 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "enduragent_account_erased",
       "setup_shown",
       "sign_in_started",
+      "sign_in_finished",
+      "ai_lane_chosen",
+      "attachment_added",
+      "attachment_failed",
+      "starter_prompt_used",
+      "question_answered",
+      "chat_notice_shown",
+      "reply_retry_decided",
+      "coach_card_shown",
+      "coach_card_answered",
+      "plan_goal_chosen",
+      "plan_draft_edited",
+      "plan_quick_change_used",
+      "plan_change_undone",
+      "ask_coach_opened",
+      "external_link_opened",
     ],
   },
   calendar: {
@@ -227,9 +249,38 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "keep_it_easy_decided",
       "calendar_custom_opened",
       "calendar_custom_removed",
+      "workout_opened",
+      "workout_moved",
+      "intervals_change_resolved",
+      "weeks_review_opened",
+      "weeks_review_finished",
+      "plan_details_opened",
+      "plan_replace_started",
+      "plan_ended",
+      "workouts_exported",
+      "note_saved",
+      "custom_workout_decided",
+      "ftp_sheet_opened",
+      "ftp_proposal_answered",
+      "ask_coach_opened",
+      "external_link_opened",
     ],
   },
-  "activity-review": { events: ["page_opened", "activity_review_opened"] },
+  "activity-review": {
+    events: [
+      "page_opened",
+      "activity_review_opened",
+      "ride_match_decided",
+      "verdict_rewrite_requested",
+      "ride_files_imported",
+      "note_saved",
+      "ftp_sheet_opened",
+      "ftp_proposal_answered",
+      "ask_coach_opened",
+      "sync_finished",
+      "external_link_opened",
+    ],
+  },
   settings: {
     events: [
       "page_opened",
@@ -242,6 +293,21 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "free_grants_paused_shown",
       "enduragent_account_erased",
       "sign_in_started",
+      "sign_in_finished",
+      "ai_lane_chosen",
+      "model_changed",
+      "setting_changed",
+      "usage_sharing_turned_on",
+      "credential_removed",
+      "history_deleted",
+      "telegram_switched",
+      "telegram_pairing_started",
+      "telegram_user_changed",
+      "free_coach_signed_out",
+      "account_delete_started",
+      "update_check_finished",
+      "update_restart_pressed",
+      "external_link_opened",
     ],
   },
 });
@@ -252,6 +318,19 @@ export const USAGE_EVENT_APP_EVENTS: readonly UsageEventName[] = Object.freeze([
   "intervals_connected",
   "free_credits_low",
   "free_credits_exhausted",
+  "app_updated",
+  "app_state",
+  "update_check_finished",
+  "update_downloaded",
+  "update_restart_pressed",
+  "update_failed",
+  "control_used",
+  "error_shown",
+  "startup_error_shown",
+  "feedback_opened",
+  "feedback_sent",
+  "sync_finished",
+  "tray_item_used",
 ]);
 
 export interface UsageEventIdentity {
@@ -259,6 +338,9 @@ export interface UsageEventIdentity {
   readonly surface: UsageEventSurface;
   readonly appVersion: string;
   readonly os?: UsageEventOs;
+  readonly osVersion?: string;
+  readonly arch?: UsageEventArch;
+  readonly sessionId?: string;
 }
 
 export interface UsageEventBody {
@@ -267,6 +349,9 @@ export interface UsageEventBody {
   readonly surface: UsageEventSurface;
   readonly app_version: string;
   readonly os?: UsageEventOs;
+  readonly os_version?: string;
+  readonly arch?: UsageEventArch;
+  readonly session_id?: string;
   readonly properties: Readonly<Record<string, string | number>>;
 }
 
@@ -276,8 +361,34 @@ const BASE_KEYS: ReadonlySet<string> = new Set([
   "surface",
   "app_version",
   "os",
+  "os_version",
+  "arch",
+  "session_id",
   "properties",
 ]);
+
+const OPTIONAL_BASE_FIELDS = {
+  os_version: z.string().regex(USAGE_EVENT_OS_VERSION_PATTERN),
+  arch: UsageEventArchSchema,
+  session_id: z.string().regex(USAGE_EVENT_SESSION_ID_PATTERN),
+} as const;
+
+type OptionalBaseFields = {
+  -readonly [Key in keyof typeof OPTIONAL_BASE_FIELDS]?: z.infer<
+    (typeof OPTIONAL_BASE_FIELDS)[Key]
+  >;
+};
+
+function parseOptionalBaseFields(value: Record<string, unknown>): OptionalBaseFields | undefined {
+  const fields: Record<string, unknown> = {};
+  for (const [key, schema] of Object.entries(OPTIONAL_BASE_FIELDS)) {
+    if (!Object.hasOwn(value, key)) continue;
+    const parsed = schema.safeParse(value[key]);
+    if (!parsed.success) return undefined;
+    fields[key] = parsed.data;
+  }
+  return fields as OptionalBaseFields;
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -285,14 +396,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isUsageEventName(value: unknown): value is UsageEventName {
   return typeof value === "string" && Object.hasOwn(UsageEventPropertySchemas, value);
-}
-
-export function isSendableAppVersion(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length <= USAGE_EVENT_APP_VERSION_MAX_LENGTH &&
-    USAGE_EVENT_APP_VERSION_PATTERN.test(value)
-  );
 }
 
 function surfaceAllowed(name: UsageEventName, surface: UsageEventSurface): boolean {
@@ -319,6 +422,11 @@ export function parseUsageEventBody(value: unknown): UsageEventBody | undefined 
   const parsedOs = UsageEventOsSchema.safeParse(value.os);
   const osRequired = USAGE_EVENT_SURFACES_WITH_OS.has(parsedSurface.data);
   if (osRequired ? !hasOs || !parsedOs.success : hasOs) return undefined;
+  if (!osRequired && (Object.hasOwn(value, "os_version") || Object.hasOwn(value, "arch"))) {
+    return undefined;
+  }
+  const optionalFields = parseOptionalBaseFields(value);
+  if (optionalFields === undefined) return undefined;
   const rawProperties = value.properties === undefined ? {} : value.properties;
   if (!isPlainObject(rawProperties)) return undefined;
   const properties = UsageEventPropertySchemas[event].safeParse(rawProperties);
@@ -329,6 +437,7 @@ export function parseUsageEventBody(value: unknown): UsageEventBody | undefined 
     surface: parsedSurface.data,
     app_version,
     ...(osRequired && parsedOs.success ? { os: parsedOs.data } : {}),
+    ...optionalFields,
     properties: properties.data as Readonly<Record<string, string | number>>,
   };
 }
@@ -342,7 +451,14 @@ export function buildUsageEventBody(
     install_id: identity.installId,
     surface: identity.surface,
     app_version: identity.appVersion,
-    ...(USAGE_EVENT_SURFACES_WITH_OS.has(identity.surface) ? { os: identity.os } : {}),
+    ...(USAGE_EVENT_SURFACES_WITH_OS.has(identity.surface)
+      ? {
+          os: identity.os,
+          ...(identity.osVersion === undefined ? {} : { os_version: identity.osVersion }),
+          ...(identity.arch === undefined ? {} : { arch: identity.arch }),
+        }
+      : {}),
+    ...(identity.sessionId === undefined ? {} : { session_id: identity.sessionId }),
     properties: event.properties ?? {},
   });
   if (body === undefined) return undefined;
@@ -356,6 +472,24 @@ export function usageEventOsForPlatform(platform: string): UsageEventOs | undefi
   if (platform === "win32") return "windows";
   if (platform === "linux") return "linux";
   return undefined;
+}
+
+export function usageEventArch(arch: string): UsageEventArch | undefined {
+  return UsageEventArchSchema.safeParse(arch).data;
+}
+
+const WINDOWS_11_FIRST_BUILD = 22_000;
+
+export function usageEventOsVersion(
+  os: UsageEventOs | undefined,
+  systemVersion: string,
+): string | undefined {
+  const [major, , build] = systemVersion.split(".").map((part) => Number.parseInt(part, 10));
+  if (major === undefined || !Number.isSafeInteger(major) || major < 0) return undefined;
+  if (os === "macos")
+    return USAGE_EVENT_OS_VERSION_PATTERN.test(String(major)) ? `${major}` : undefined;
+  if (os !== "windows" || major !== 10) return undefined;
+  return build !== undefined && build >= WINDOWS_11_FIRST_BUILD ? "11" : "10";
 }
 
 export function usageEventModel(model: string, inCatalog: boolean): string {

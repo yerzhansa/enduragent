@@ -23,6 +23,7 @@ export function BuyCreditsMessage(props: {
         type="button"
         variant="outline"
         size={size}
+        data-usage="free-coach.choose-another-ai"
         disabled={actions === null}
         onClick={() => actions?.chooseAnotherAi()}
       >
@@ -32,6 +33,7 @@ export function BuyCreditsMessage(props: {
         type="button"
         variant="ghost"
         size={size}
+        data-usage="free-coach.buy-credits.dismiss"
         disabled={actions === null}
         onClick={() => {
           actions?.dismissBuyCredits();

@@ -62,6 +62,7 @@ function StepCard(props: {
         size="xs"
         variant="ghost"
         className="text-brand"
+        data-usage="plan-creation.step.back"
         disabled={disabled}
         onClick={() => flow.edit(null)}
       >
