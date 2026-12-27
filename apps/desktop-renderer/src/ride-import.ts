@@ -4,6 +4,7 @@ import type {
   ImportFilesRpcResult,
 } from "@enduragent/coach-contract";
 import { validateImportPaths } from "./onboarding/bridge";
+import { recordUsage } from "./usage-events/record";
 
 export type RideImportOwner = "onboarding" | "resident";
 
@@ -36,6 +37,8 @@ export type RideImportState =
       readonly result: RideImportResult | null;
     };
 
+type RideImportHow = "button" | "drop";
+
 export type RideImportAttempt = "busy" | "cancelled" | "failed" | "held" | "succeeded";
 
 export interface RideImportTransport {
@@ -55,6 +58,17 @@ export interface RideImportController {
   importPaths(owner: RideImportOwner, paths: readonly string[]): Promise<RideImportAttempt>;
   holdPaths(owner: RideImportOwner, paths: readonly string[]): void;
   importHeld(): Promise<RideImportAttempt>;
+}
+
+function report(how: RideImportHow, attempt: "cancelled" | "failed" | "succeeded"): void {
+  recordUsage({
+    name: "ride_files_imported",
+    properties: {
+      how,
+      result:
+        attempt === "succeeded" ? "imported" : attempt === "cancelled" ? "canceled" : "failed",
+    },
+  });
 }
 
 const IDLE_STATE: RideImportState = {
@@ -123,10 +137,12 @@ export function createRideImportController(transport: RideImportTransport): Ride
       holdPaths(owner, paths);
       return "held";
     }
-    return thenImportHeld(await execute(owner, paths, currentAttempt));
+    const outcome = await execute(owner, paths, currentAttempt);
+    report("drop", outcome);
+    return thenImportHeld(outcome);
   };
 
-  const fail = (owner: RideImportOwner, result: RideImportResult | null): RideImportAttempt => {
+  const fail = (owner: RideImportOwner, result: RideImportResult | null): "failed" => {
     finish({ status: "failed", owner, progress: null, result });
     return "failed";
   };
@@ -135,7 +151,7 @@ export function createRideImportController(transport: RideImportTransport): Ride
     owner: RideImportOwner,
     paths: readonly string[],
     currentAttempt: number,
-  ): Promise<RideImportAttempt> => {
+  ): Promise<"failed" | "succeeded"> => {
     let validatedPaths: readonly string[];
     try {
       validatedPaths = validateImportPaths(paths);
@@ -191,10 +207,14 @@ export function createRideImportController(transport: RideImportTransport): Ride
         const paths = await transport.chooseImportFiles();
         if (paths.length === 0) {
           finish(IDLE_STATE);
+          report("button", "cancelled");
           return thenImportHeld("cancelled");
         }
-        return thenImportHeld(await execute(owner, paths, currentAttempt));
+        const outcome = await execute(owner, paths, currentAttempt);
+        report("button", outcome);
+        return thenImportHeld(outcome);
       } catch {
+        report("button", "failed");
         return thenImportHeld(fail(owner, null));
       }
     },

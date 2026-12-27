@@ -2,6 +2,7 @@ import type { PlanCalendarRide, PlanCalendarRideWorkout } from "@enduragent/coac
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
+import { intervalsActivityOpened } from "../../activity-review/ask-and-open";
 import type { ReviewChoices, ReviewSaving } from "../../activity-review/controller";
 import type { RideReviewState } from "../../activity-review/review-controller";
 import { rideDecides, rideOutcome, type ActivityReviewRead } from "../../activity-review/rides";
@@ -60,6 +61,7 @@ function OtherWorkouts(props: ChoiceProps): ReactElement {
               type="button"
               variant="outline"
               disabled={busy}
+              data-usage="review.match.pick-workout"
               onClick={() => props.actions?.rematch(workout.planWorkoutId)}
             >
               {workout.durationS === null || workout.race !== undefined
@@ -82,6 +84,7 @@ function OtherWorkouts(props: ChoiceProps): ReactElement {
           variant="ghost"
           size="sm"
           disabled={busy}
+          data-usage="review.match.cancel"
           onClick={() => props.actions?.closeChoices()}
         >
           {say("activity.review.match.cancel")}
@@ -151,6 +154,7 @@ function MatchCard(
         <Button
           type="button"
           disabled={busy}
+          data-usage="review.match.confirm"
           onClick={() => props.actions?.confirm(props.workout.planWorkoutId)}
         >
           {say("activity.review.match.yes")}
@@ -159,6 +163,7 @@ function MatchCard(
           type="button"
           variant="outline"
           disabled={busy}
+          data-usage="review.match.extra"
           onClick={() => props.actions?.extra()}
         >
           {say("activity.review.match.no")}
@@ -167,6 +172,7 @@ function MatchCard(
           type="button"
           variant="outline"
           disabled={busy}
+          data-usage="review.match.other-day"
           aria-expanded={props.choices === "other-day"}
           onClick={() => props.actions?.otherDay()}
         >
@@ -210,6 +216,7 @@ function MatchSection(props: ChoiceProps): ReactElement | null {
               type="button"
               variant="outline"
               size="sm"
+              data-usage="review.match.change"
               onClick={() => props.actions?.change()}
             >
               {say("activity.review.match.change")}
@@ -236,6 +243,7 @@ function MatchSection(props: ChoiceProps): ReactElement | null {
           <Button
             type="button"
             variant="outline"
+            data-usage="review.match.change"
             size="sm"
             onClick={() => props.actions?.otherDay()}
           >
@@ -314,6 +322,8 @@ function Stats(props: { readonly ride: PlanCalendarRide }): ReactElement {
           <dd className="m-0 text-base font-semibold">
             <a
               className="text-sm text-brand underline-offset-2 hover:underline"
+              data-usage="review.ride.open-intervals"
+              onClick={intervalsActivityOpened}
               href={`https://intervals.icu/activities/${encodeURIComponent(intervalsId)}`}
               target="_blank"
               rel="noopener noreferrer"

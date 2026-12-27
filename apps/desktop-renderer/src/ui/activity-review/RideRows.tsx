@@ -48,7 +48,18 @@ function Section(props: {
   );
 }
 
+const RETRY_USAGE = {
+  laps: "review.laps.retry",
+  intervals: "review.ride-intervals.retry",
+} as const;
+
+const SHOW_ALL_USAGE = {
+  laps: "review.laps.show-all",
+  intervals: "review.ride-intervals.show-all",
+} as const;
+
 function Message(props: {
+  readonly table: "laps" | "intervals";
   readonly state: string;
   readonly text: string;
   readonly status?: boolean;
@@ -73,6 +84,7 @@ function Message(props: {
             variant="outline"
             size="sm"
             disabled={props.retry === null}
+            data-usage={RETRY_USAGE[props.table]}
             onClick={() => props.retry?.()}
           >
             {say("activity.review.retry")}
@@ -208,6 +220,7 @@ function RowsTable(props: {
             variant="outline"
             size="sm"
             aria-expanded={all}
+            data-usage={SHOW_ALL_USAGE[props.table]}
             onClick={() => setAll(!all)}
           >
             {all
@@ -249,7 +262,12 @@ function Laps(props: {
   if (laps === "loading") {
     return (
       <Section table="laps" title={title} source={null}>
-        <Message state="loading" status text={say("activity.review.rows.laps.loading")} />
+        <Message
+          table="laps"
+          state="loading"
+          status
+          text={say("activity.review.rows.laps.loading")}
+        />
       </Section>
     );
   }
@@ -263,7 +281,7 @@ function Laps(props: {
   if (props.waitingForFile) {
     return (
       <Section table="laps" title={title} source={null}>
-        <Message state="waiting" text={say("activity.review.rows.laps.waiting")} />
+        <Message table="laps" state="waiting" text={say("activity.review.rows.laps.waiting")} />
       </Section>
     );
   }
@@ -271,19 +289,24 @@ function Laps(props: {
     case "not-recorded":
       return (
         <Section table="laps" title={title} source={source}>
-          <Message state="not-recorded" text={say("activity.review.rows.laps.notRecorded")} />
+          <Message
+            table="laps"
+            state="not-recorded"
+            text={say("activity.review.rows.laps.notRecorded")}
+          />
         </Section>
       );
     case "no-file":
       return (
         <Section table="laps" title={title} source={null}>
-          <Message state="no-file" text={say("activity.review.rows.laps.noFile")} />
+          <Message table="laps" state="no-file" text={say("activity.review.rows.laps.noFile")} />
         </Section>
       );
     case "not-read":
       return (
         <Section table="laps" title={title} source={null}>
           <Message
+            table="laps"
             state="not-read"
             text={say("activity.review.rows.laps.failed")}
             retry={props.retry}
@@ -304,7 +327,12 @@ function Intervals(props: {
   if (intervals === "loading") {
     return (
       <Section table="intervals" title={title} source={null}>
-        <Message state="loading" status text={say("activity.review.rows.intervals.loading")} />
+        <Message
+          table="intervals"
+          state="loading"
+          status
+          text={say("activity.review.rows.intervals.loading")}
+        />
       </Section>
     );
   }
@@ -327,6 +355,7 @@ function Intervals(props: {
     return (
       <Section table="intervals" title={title} source={null}>
         <Message
+          table="intervals"
           state="not-read"
           text={say("activity.review.rows.intervals.failed")}
           retry={props.retry}
@@ -336,7 +365,11 @@ function Intervals(props: {
   }
   return (
     <Section table="intervals" title={title} source={say("activity.review.rows.intervals.source")}>
-      <Message state="not-recorded" text={say("activity.review.rows.intervals.notRecorded")} />
+      <Message
+        table="intervals"
+        state="not-recorded"
+        text={say("activity.review.rows.intervals.notRecorded")}
+      />
     </Section>
   );
 }

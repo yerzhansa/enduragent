@@ -1685,7 +1685,9 @@
     "sending": "Sending…",
     "sent": "Thanks — we received your note.",
     "title": "Send feedback",
-    "tooLong": "Keep your note to {{limit}} characters or fewer. Nothing was sent."
+    "tooLong": "Keep your note to {{limit}} characters or fewer. Nothing was sent.",
+    "usageInfo": "While Share usage data is on, your note is linked to this session’s anonymous usage data.",
+    "usageInfoLabel": "How your note links to usage data"
   },
   "freeCoach": {
     "accountTitle": "{{product}} account",
@@ -2649,16 +2651,21 @@
         "training": "Your rides, power, heart rate or other training data"
       },
       "sent": {
+        "buttons": "Which buttons, links and switches you press, never their text or what you type",
         "checkIn": "Once a day, even with this switch off: a check-in with the app version, your OS and a random ID",
-        "fields": "With each one: a random install ID, the app version, your OS and your country",
+        "errors": "Which error or notice the app shows, never its text",
+        "feedback": "When you open or send feedback, with an ID that links your note to this usage data",
+        "fields": "With each one: random install and session IDs, the app and OS versions, your chip type and country",
         "freeModel": "When a free model is offered, and when it is used",
         "ip": "Your country comes from your IP address. Our server reads it, then deletes the IP.",
         "lifeHappened": "When you use Life happened on today's workout (only 45 min, can't ride, or tired or sick), undo it, or start or end Keep it easy early; never the workout or its duration",
         "messages": "How many messages you send, never what they say",
-        "pages": "When the app opens, and which pages you open",
+        "outcomes": "What comes of it, such as a finished sign-in, sync or export, or a changed setting",
+        "pages": "When the app opens or updates, and which pages you open",
         "planSteps": "The step of making a new Plan you reached: goal, week, limits, or draft",
         "planWeek": "You accepted your usual week, and where it came from: history, preference, preset, or athlete",
         "replies": "For each coach reply: the provider and model, its length in tokens, how long it took, and whether it finished",
+        "state": "Once a day: your settings, such as language and units, and whether you have a Plan or rides",
         "steps": "When the Setup card is shown, when you start a sign-in or connect an AI provider or intervals.icu, make a Plan, approve or reject workout changes, or open an Activity review",
         "telegram": "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
         "title": "What we send"

@@ -193,6 +193,7 @@ export function DraftWeeks(props: {
         <div className="px-4 pt-1 pb-3">
           <button
             type="button"
+            data-usage="plan-creation.weeks.toggle-all"
             aria-expanded={all}
             onClick={() => setAll((open) => !open)}
             className="h-8 border-0 bg-transparent p-0 text-sm leading-5 font-medium text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

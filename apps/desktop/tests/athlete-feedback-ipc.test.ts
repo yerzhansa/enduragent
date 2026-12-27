@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  ATHLETE_FEEDBACK_ENDPOINT,
-  type FeedbackRequestInit,
-} from "@enduragent/coach-contract";
+import { ATHLETE_FEEDBACK_ENDPOINT, type FeedbackRequestInit } from "@enduragent/coach-contract";
 import { DESKTOP_ATHLETE_FEEDBACK_CHANNEL } from "../src/main/constants.js";
 import { installDesktopAthleteFeedbackIpc } from "../src/main/athlete-feedback-ipc.js";
 
@@ -23,16 +20,32 @@ function setup(
   const trusted = { sender: {}, senderFrame: {} };
   const isTrusted = vi.fn((event: unknown) => event === trusted);
   const mailbox = vi.fn(request);
+  const sent: string[] = [];
   const dispose = installDesktopAthleteFeedbackIpc({
     ipcMain: ipcMain as never,
     isTrusted: isTrusted as never,
     request: mailbox,
     randomUUID: () => ID.toUpperCase(),
+    onSent: (id) => sent.push(id),
   });
-  return { dispose, handlers, mailbox, trusted };
+  return { dispose, handlers, mailbox, sent, trusted };
 }
 
 describe("desktop athlete feedback IPC", () => {
+  it("reports the submission id once the note was accepted, and not when it was not", async () => {
+    const accepted = setup();
+    await accepted.handlers.get(DESKTOP_ATHLETE_FEEDBACK_CHANNEL)?.(accepted.trusted, {
+      text: "the watts look high",
+    });
+    expect(accepted.sent).toEqual([ID]);
+
+    const refused = setup(async () => ({ status: 400 }));
+    await refused.handlers.get(DESKTOP_ATHLETE_FEEDBACK_CHANNEL)?.(refused.trusted, {
+      text: "the watts look high",
+    });
+    expect(refused.sent).toEqual([]);
+  });
+
   it("posts trusted text through net.fetch and returns 204 as ok", async () => {
     const state = setup();
     const handler = state.handlers.get(DESKTOP_ATHLETE_FEEDBACK_CHANNEL);
@@ -59,7 +72,9 @@ describe("desktop athlete feedback IPC", () => {
     await expect(handler({ sender: {}, senderFrame: {} }, { text: "nope" })).rejects.toThrow(
       "untrusted desktop athlete feedback request",
     );
-    await expect(handler(state.trusted)).rejects.toThrow("invalid desktop athlete feedback request");
+    await expect(handler(state.trusted)).rejects.toThrow(
+      "invalid desktop athlete feedback request",
+    );
     await expect(handler(state.trusted, { text: "ok" }, "extra")).rejects.toThrow(
       "invalid desktop athlete feedback request",
     );

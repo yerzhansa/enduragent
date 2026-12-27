@@ -208,7 +208,9 @@ describe("laps and intervals on the ride page", () => {
     show(ready({ kind: "none", reason: "not-read" }));
 
     expect(section("Laps")).toHaveTextContent("The laps did not load from your ride file.");
-    fireEvent.click(within(section("Laps")).getByRole("button", { name: "Retry" }));
+    const again = within(section("Laps")).getByRole("button", { name: "Retry" });
+    expect(again).toHaveAttribute("data-usage", "review.laps.retry");
+    fireEvent.click(again);
 
     expect(retry).toHaveBeenCalledTimes(1);
     expect(within(section("Intervals")).getAllByRole("row")).toHaveLength(3);
@@ -245,6 +247,7 @@ describe("laps and intervals on the ride page", () => {
     expect(within(laps).getAllByRole("row")).toHaveLength(11);
     const more = within(laps).getByRole("button", { name: "Show all 14 laps" });
     expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(more).toHaveAttribute("data-usage", "review.laps.show-all");
     more.focus();
     fireEvent.click(more);
 
@@ -254,6 +257,23 @@ describe("laps and intervals on the ride page", () => {
     expect(fewer).toHaveFocus();
     fireEvent.click(fewer);
     expect(within(laps).getAllByRole("row")).toHaveLength(11);
+  });
+
+  it("names the intervals table's buttons apart from the laps table's", () => {
+    const rows = Array.from({ length: 12 }, (_, index) =>
+      rideRow({ numbers: { timeS: 60 + index, avgPowerW: 200 } }),
+    );
+    const { unmount } = show(ready(LAPS, { kind: "rows", source: "intervals-icu", rows }));
+    expect(
+      within(section("Intervals")).getByRole("button", { name: "Show all 12 intervals" }),
+    ).toHaveAttribute("data-usage", "review.ride-intervals.show-all");
+    unmount();
+
+    show(ready(LAPS, { kind: "none", reason: "not-read" }));
+    expect(within(section("Intervals")).getByRole("button", { name: "Retry" })).toHaveAttribute(
+      "data-usage",
+      "review.ride-intervals.retry",
+    );
   });
 
   it("writes numbers the way the athlete's language does", () => {

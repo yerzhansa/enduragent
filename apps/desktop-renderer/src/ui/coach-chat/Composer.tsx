@@ -121,6 +121,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
                 variant="ghost"
                 size="icon-sm"
                 className="-ml-1.5 text-ink-2"
+                data-usage="chat.composer.attach"
                 aria-label={say("coachChat.composer.attach")}
                 disabled={chat.actions.files === "busy"}
                 onClick={() => actions?.addFiles("choose")}
@@ -132,6 +133,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
                   <Button
                     variant="outline"
                     size="icon-lg"
+                    data-usage="chat.composer.stop"
                     aria-label={say("coachChat.composer.stop")}
                     onClick={stop}
                   >
@@ -140,6 +142,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
                 ) : (
                   <ComposerAction
                     mode="stop"
+                    data-usage="chat.composer.stop"
                     aria-label={say("coachChat.composer.stop")}
                     onClick={stop}
                   />
@@ -147,6 +150,7 @@ export function Composer(props: { readonly onNewest: () => void }): ReactElement
                 {reply !== null && !canSend ? null : (
                   <ComposerAction
                     mode="send"
+                    data-usage="chat.composer.send"
                     aria-label={say("coachChat.composer.send")}
                     className="border-0 disabled:bg-sunk disabled:text-ink-3 disabled:opacity-100"
                     disabled={!canSend}

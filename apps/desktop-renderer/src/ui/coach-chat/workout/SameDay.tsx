@@ -39,6 +39,7 @@ function Option(props: {
     >
       <input
         type="radio"
+        data-usage="chat.workout.same-day"
         name={props.name}
         value={props.value}
         checked={props.checked}

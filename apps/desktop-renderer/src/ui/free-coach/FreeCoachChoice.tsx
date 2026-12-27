@@ -10,6 +10,7 @@ import {
   type FreeCoachWindowView,
 } from "../../free-coach/view";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 import { FREE_COACH_COPY, freeCoachCountCopy } from "./copy";
 import { followFocus } from "../focus-landing";
 
@@ -39,6 +40,10 @@ export function OwnAiHeading(): ReactElement {
   );
 }
 
+export function freeCoachChosen(from: "setup-card" | "settings"): void {
+  recordUsage({ name: "ai_lane_chosen", properties: { lane: "free-coach", from } });
+}
+
 function useCatalogRead(offered: boolean): void {
   const actions = useEnduragentStore((state) => state.freeCoachActions);
   useEffect(() => {
@@ -64,8 +69,12 @@ export function FreeCoachChoice(props: {
           size="sm"
           variant={props.lead ? "default" : "outline"}
           data-lane="enduragent-free"
+          data-usage="free-coach.sign-in.start"
           disabled={props.disabled || actions === null || googleEntry(view) === "disabled"}
-          onClick={() => actions?.signIn()}
+          onClick={() => {
+            freeCoachChosen("setup-card");
+            actions?.signIn();
+          }}
         >
           {say(FREE_COACH_COPY.continueWithGoogle)}
           <ExternalLink aria-hidden="true" />

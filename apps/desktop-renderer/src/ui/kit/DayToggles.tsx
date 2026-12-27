@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import type { UsageControlId } from "../../usage-events/control-ids";
 
 export interface DayToggle {
   readonly value: number;
@@ -15,6 +16,7 @@ export function DayToggles(props: {
   readonly disabled?: boolean;
   readonly locked?: (value: number) => boolean;
   readonly compact?: boolean;
+  readonly usage?: UsageControlId;
   readonly "data-parity"?: string;
 }): ReactElement {
   return (
@@ -29,6 +31,7 @@ export function DayToggles(props: {
         const pressed = props.selected.includes(day.value);
         return (
           <button
+            data-usage={props.usage ?? "kit.day-toggles.day"}
             key={day.value}
             type="button"
             aria-pressed={pressed}

@@ -5,6 +5,7 @@ import {
   type PlanCalendarStartFtpFailure,
   type PlanCalendarTick,
 } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
 import {
   approvalFor,
   comingOff,
@@ -102,6 +103,22 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
   let latest: PlanCalendarRead | null = null;
   let cancelTimer: () => void = NO_TIMER;
   let disposed = false;
+  let reported = false;
+
+  const waitingCount = (scope: ApprovalScope): number =>
+    latest === null ? 0 : (approvalFor(latest, scope)?.count ?? 0);
+
+  const report = (
+    result: "approved" | "not-now" | "failed",
+    workoutCount: number,
+    ftp: "set" | "skipped" | "none" = "none",
+  ): void => {
+    reported = true;
+    recordUsage({
+      name: "weeks_review_finished",
+      properties: { result, workout_count: workoutCount, ftp },
+    });
+  };
 
   const publish = (next: ApproveSheetState): void => {
     if (disposed) return;
@@ -195,7 +212,18 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
     }
   };
 
-  const openSheet = (scope: ApprovalScope): void => {
+  const openSheet = (scope: ApprovalScope, trigger: "button" | "auto"): void => {
+    reported = false;
+    recordUsage({
+      name: "weeks_review_opened",
+      properties: {
+        scope:
+          scope.kind === "first-weeks" && latest !== null && replacingOf(latest) !== null
+            ? "replacement"
+            : scope.kind,
+        trigger,
+      },
+    });
     publish({ kind: "open", scope });
     const planId = latest?.plan?.planId;
     if (scope.kind !== "first-weeks" || planId === undefined || latest?.startFtp == null) return;
@@ -235,13 +263,17 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
         ? { ...choice, kind: "setting-ftp", startFtp }
         : { ...choice, kind: "approving" },
     );
+    const workoutCount = waitingCount(scope);
+    const skipped = ftp === "skip" ? "skipped" : "none";
     let result: PlanCalendarRpcResult;
     try {
       result = await deps.approve({ planId, scope, ticked, ...(ftp === "skip" ? { ftp } : {}) });
     } catch {
+      report("failed", workoutCount, skipped);
       publish(from);
       return;
     }
+    if (result.status !== "approved") report("failed", workoutCount, skipped);
     if (result.status === "ftp-not-set" && startFtp !== undefined) {
       publish({ ...choice, kind: "ftp-failed", startFtp, cause: result.cause });
       deps.refresh();
@@ -252,13 +284,10 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       deps.refresh();
       return;
     }
-    poll(
-      result.weeks,
-      scope,
-      0,
-      removing === 0 ? undefined : removing,
-      result.startFtp ?? startFtp,
-    );
+    const approvedFtp = result.startFtp ?? startFtp;
+    const ftpSet = ftp !== "skip" && approvedFtp?.kind === "sets";
+    report("approved", workoutCount, ftpSet ? "set" : skipped);
+    poll(result.weeks, scope, 0, removing === 0 ? undefined : removing, approvedFtp);
     deps.libraryChanged();
     deps.refresh();
   };
@@ -284,7 +313,7 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       switch (state.kind) {
         case "closed":
           if (dismissed === "no" && firstApproval(read) !== null) {
-            openSheet({ kind: "first-weeks" });
+            openSheet({ kind: "first-weeks" }, "auto");
           }
           return;
         case "open":
@@ -312,7 +341,7 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       }
     },
     open(scope) {
-      openSheet(scope);
+      openSheet(scope, "button");
     },
     setRemoveChanges(remove) {
       if (state.kind !== "open") return;
@@ -324,6 +353,7 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
     },
     notNow() {
       if (state.kind === "approving" || state.kind === "setting-ftp") return;
+      if (state.kind === "open" && !reported) report("not-now", waitingCount(state.scope));
       if (
         state.kind === "remove-failed" ||
         (state.kind === "sending" && state.removing !== undefined)

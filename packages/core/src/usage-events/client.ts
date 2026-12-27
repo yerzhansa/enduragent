@@ -1,6 +1,7 @@
 import {
   buildUsageEventBody,
   type UsageEvent,
+  type UsageEventArch,
   type UsageEventOs,
   type UsageEventSurface,
 } from "@enduragent/coach-contract";
@@ -23,6 +24,9 @@ export interface UsageEventClientInput {
   readonly surface: UsageEventSurface;
   readonly appVersion: string;
   readonly os?: UsageEventOs;
+  readonly osVersion?: string;
+  readonly arch?: UsageEventArch;
+  readonly sessionId?: (now: number) => string | undefined;
   readonly endpoint: string | undefined;
   readonly installId: () => string | undefined;
   readonly consent: () => UsageConsent;
@@ -124,6 +128,15 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
     return installId;
   };
 
+  const sessionIdentity = (): { readonly sessionId?: string } => {
+    try {
+      const sessionId = input.sessionId?.(now());
+      return sessionId === undefined ? {} : { sessionId };
+    } catch {
+      return {};
+    }
+  };
+
   const post = async (body: string, queuedEpoch: number): Promise<UsageEventSendOutcome> => {
     if (closed || queuedEpoch !== epoch || input.consent() !== "granted") return "dropped-denied";
     if (now() < pausedUntil) return "dropped-paused";
@@ -165,6 +178,9 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
               surface: input.surface,
               appVersion: input.appVersion,
               ...(input.os === undefined ? {} : { os: input.os }),
+              ...(input.osVersion === undefined ? {} : { osVersion: input.osVersion }),
+              ...(input.arch === undefined ? {} : { arch: input.arch }),
+              ...sessionIdentity(),
             },
             event,
           );

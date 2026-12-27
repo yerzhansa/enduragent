@@ -1,4 +1,6 @@
 import type { PlanCalendarRpcResult } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
+import { moveStartedBy, type MoveHow } from "./move-origin";
 
 export type MoveFailure = "card-open" | "refused" | "not-movable" | "unavailable";
 
@@ -51,6 +53,15 @@ export function createMoveController(deps: {
   publish(state: MoveDialogState): void;
 }): MoveController {
   let state: MoveDialogState = MOVE_DIALOG_CLOSED;
+  let how: MoveHow = "button";
+  let reported = false;
+  const report = (result: "moved" | "failed" | "canceled", swap: boolean): void => {
+    reported = true;
+    recordUsage({ name: "workout_moved", properties: { how, swap: swap ? "yes" : "no", result } });
+  };
+  const leave = (): void => {
+    if (state.kind === "open" && !reported) report("canceled", state.swap);
+  };
   const publish = (next: MoveDialogState): void => {
     state = next;
     deps.publish(next);
@@ -58,6 +69,11 @@ export function createMoveController(deps: {
   return {
     request(planId, workoutId, toDateKey, swap) {
       if (state.kind === "moving") return;
+      if (state.kind === "closed" || state.workoutId !== workoutId) {
+        leave();
+        reported = false;
+      }
+      how = moveStartedBy() ?? how;
       publish({ kind: "open", planId, workoutId, toDateKey, swap });
     },
     setSwap(swap) {
@@ -89,10 +105,12 @@ export function createMoveController(deps: {
           swap: target.swap,
         });
       } catch {
+        report("failed", target.swap);
         publish({ kind: "failed", reason: "unavailable", ...target });
         deps.refresh();
         return;
       }
+      report(result.status === "moved" ? "moved" : "failed", target.swap);
       if (result.status === "moved") {
         publish(MOVE_DIALOG_CLOSED);
         deps.refresh();
@@ -103,6 +121,7 @@ export function createMoveController(deps: {
     },
     cancel() {
       if (state.kind === "moving") return;
+      leave();
       publish(MOVE_DIALOG_CLOSED);
     },
   };

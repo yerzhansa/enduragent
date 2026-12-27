@@ -11,6 +11,7 @@ import {
 import { setupSignInBlocked, setupStatus } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { intervalsPastedKeyRetired, intervalsSignInNeedsRenewal } from "../../state/sync-slice";
+import { recordUsage } from "../../usage-events/record";
 import type { TrainingContextViewState } from "../../training-context/controller";
 import {
   sourceRestrictionSummary,
@@ -138,6 +139,7 @@ export function SyncChip(): ReactElement {
       data-status={status}
     >
       <Button
+        data-usage="sidebar.sync.start"
         type="button"
         ref={chip}
         variant="ghost"
@@ -199,6 +201,7 @@ export function SyncChip(): ReactElement {
             })}
             trigger={
               <a
+                data-usage="sidebar.sync.fix-strava"
                 href={`#${STRAVA_RESTRICTION_CARD_ID}`}
                 aria-label={say("sidebar.sync.restriction.fixLabel", {
                   restrictionLabel: restrictionLabel ?? "",
@@ -230,12 +233,17 @@ export function SyncChip(): ReactElement {
                 })}
               </p>
               <a
+                data-usage="sidebar.sync.strava-help"
                 className="font-medium text-brand underline-offset-2 hover:underline"
                 href={STRAVA_HELP_HREF}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(event) => {
                   event.stopPropagation();
+                  recordUsage({
+                    name: "external_link_opened",
+                    properties: { target: "strava-help" },
+                  });
                 }}
               >
                 {say("settings.athlete.restriction.helpAction")}
@@ -245,6 +253,7 @@ export function SyncChip(): ReactElement {
         )}
         {signInNeeded ? (
           <button
+            data-usage="sidebar.sync.sign-in"
             type="button"
             className="pointer-events-auto mt-px block cursor-pointer border-0 bg-transparent p-0 text-left font-sans text-xs text-brand underline-offset-2 hover:underline disabled:cursor-default disabled:text-ink-3 disabled:no-underline"
             {...(pastedKey ? { "data-sync-sign-in": "" } : { "data-sync-sign-in-again": "" })}

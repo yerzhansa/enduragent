@@ -521,18 +521,23 @@
       },
       "sent": {
         "checkIn": "Raz dziennie, nawet gdy ten przełącznik jest wyłączony: sygnał z wersją aplikacji, twoim OS i losowym ID",
-        "fields": "Z każdym z nich: losowe ID instalacji, wersja aplikacji, twój OS i twój kraj",
+        "fields": "Z każdym z nich: losowe ID instalacji i sesji, wersje aplikacji i OS, twój typ procesora i twój kraj",
         "freeModel": "Kiedy proponowany jest darmowy model i kiedy jest używany",
         "ip": "Twój kraj jest ustalany na podstawie adresu IP. Nasz serwer go odczytuje, a potem usuwa IP.",
         "messages": "Ile wiadomości wysyłasz, nigdy ich treść",
-        "pages": "Kiedy aplikacja się otwiera i które strony otwierasz",
+        "pages": "Kiedy aplikacja się otwiera lub aktualizuje i które strony otwierasz",
         "planSteps": "Do którego etapu tworzenia nowego planu dochodzisz: cel, tydzień, limity lub wersja robocza",
         "planWeek": "Kiedy akceptujesz swój typowy tydzień i skąd on pochodzi: historia, preferencja, gotowy wzorzec lub sportowiec",
         "replies": "Dla każdej odpowiedzi trenera: dostawca i model, jej długość w tokenach, ile trwała i czy się zakończyła",
         "steps": "Kiedy wyświetla się karta konfiguracji, kiedy zaczynasz logowanie lub łączysz dostawcę AI lub intervals.icu, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
         "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, gdy zaczyna się czat z botem, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
         "title": "Co wysyłamy",
-        "lifeHappened": "Kiedy używasz „Coś wypadło” przy dzisiejszym treningu (tylko 45 min, nie mogę jechać albo zmęczenie lub choroba), cofasz to albo włączasz lub wcześniej kończysz „Na spokojnie”; nigdy sam trening ani jego czas trwania"
+        "lifeHappened": "Kiedy używasz „Coś wypadło” przy dzisiejszym treningu (tylko 45 min, nie mogę jechać albo zmęczenie lub choroba), cofasz to albo włączasz lub wcześniej kończysz „Na spokojnie”; nigdy sam trening ani jego czas trwania",
+        "buttons": "Które przyciski, linki i przełączniki naciskasz, nigdy ich tekst ani to, co wpisujesz",
+        "outcomes": "Co z tego wynika, na przykład ukończone logowanie, synchronizacja lub eksport albo zmienione ustawienie",
+        "errors": "Jaki błąd lub komunikat pokazuje aplikacja, nigdy jego treść",
+        "feedback": "Kiedy otwierasz lub wysyłasz opinię, z ID, które łączy twoją notatkę z tymi danymi o użytkowaniu",
+        "state": "Raz dziennie: twoje ustawienia, takie jak język i jednostki, oraz to, czy masz plan lub przejazdy"
       },
       "title": "Prywatność",
       "usage": {
@@ -3758,7 +3763,9 @@
     "sending": "Wysyłanie…",
     "sent": "Dzięki — otrzymaliśmy twoją notatkę.",
     "title": "Wyślij opinię",
-    "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane."
+    "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane.",
+    "usageInfoLabel": "Jak twoja notatka łączy się z danymi o użytkowaniu",
+    "usageInfo": "Gdy opcja Udostępniaj dane o użytkowaniu jest włączona, twoja notatka jest łączona z anonimowymi danymi o użytkowaniu z tej sesji."
   },
   "freeCoach": {
     "accountTitle": "Konto {{product}}",

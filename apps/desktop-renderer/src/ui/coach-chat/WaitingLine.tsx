@@ -30,6 +30,7 @@ export function WaitingLine(props: {
             </span>
             <button
               type="button"
+              data-usage="chat.waiting-cards.review"
               aria-label={say("coachChat.waitingLine.reviewLabel", { count })}
               onClick={() => props.onReview(oldest)}
               className="-ml-1 h-6 shrink-0 rounded-ctl border border-transparent px-1 font-medium text-brand outline-none hover:bg-sunk focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"

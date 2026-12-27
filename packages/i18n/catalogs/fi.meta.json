@@ -7593,7 +7593,7 @@
       "translatedBy": "model"
     },
     "settings.privacy.sent.pages": {
-      "sourceHash": "c56a081d519453847b2c12c4687f500fc4bd49d1e999a67fd142243cf96848f7",
+      "sourceHash": "79e0cd41cb1f390355eeac671132467300c7d31484775777a308386fef29f310",
       "translatedBy": "model"
     },
     "settings.privacy.sent.steps": {
@@ -7617,7 +7617,7 @@
       "translatedBy": "model"
     },
     "settings.privacy.sent.fields": {
-      "sourceHash": "aea0dc3ebcde401dbdd7915b5a2dd11ca2d7cef52ae17f3145fd12eb01fcd393",
+      "sourceHash": "f5c383b22f037aef62bb1bb2540c6bcb39dda52648dbb06585bef3ab62d24221",
       "translatedBy": "model"
     },
     "settings.privacy.sent.checkIn": {
@@ -11558,6 +11558,34 @@
     },
     "setup.coach.receipt.aiUnreachable": {
       "sourceHash": "cb98b78a592ef17e1cb39a87b2faa00d55209b33ce4ea81bc095cbe4e6b3b25f",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.buttons": {
+      "sourceHash": "d5d208616131880d89b3a1ba4009dfdaddb5587204f81c746407092fd2d72641",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.outcomes": {
+      "sourceHash": "a433ea63dc639669483ea5dc9aaad6cfbfdceed3efebc2ea2c98a26476fd98d9",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.errors": {
+      "sourceHash": "534d65d6eb3a20d0fe999a5d01b86a1fa2a2e73d3dfc03c0fb98b9a85b983557",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.feedback": {
+      "sourceHash": "74847a7a0f4917364277e9233da44abc28ca63743ed747cdc70fa66e5a60dc53",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.state": {
+      "sourceHash": "d80beb0726dd08025a6a046d4bff870142bbae90bd7229649428b34b6d1ec4eb",
+      "translatedBy": "model"
+    },
+    "feedback.usageInfoLabel": {
+      "sourceHash": "e0269a12f2530ebc86c98cb56ab519e04064aaf6971337e21dfb147a31809c5a",
+      "translatedBy": "model"
+    },
+    "feedback.usageInfo": {
+      "sourceHash": "aaf25cfbbf40bfaca7872894140737a507c99c1d9947d3bd68746c81389ced56",
       "translatedBy": "model"
     },
     "activity.review.stats.bestEfforts": {

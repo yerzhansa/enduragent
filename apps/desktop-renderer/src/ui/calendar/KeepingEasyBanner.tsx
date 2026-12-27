@@ -45,6 +45,7 @@ export function KeepingEasyBanner(props: { readonly read: PlanCalendarRead }): R
             <Button
               type="button"
               variant="outline"
+              data-usage="calendar.keep-easy.feel-better"
               className="aria-expanded:border-brand aria-expanded:bg-brand-soft aria-expanded:text-brand"
             />
           }

@@ -18,6 +18,7 @@ export function PalettePicker(): ReactElement {
     >
       {PALETTES.map((palette) => (
         <Button
+          data-usage="settings.palette.choose"
           key={palette.id}
           type="button"
           variant="ghost"

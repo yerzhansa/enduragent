@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactElement } from "react";
+import type { UsageControlId } from "../../usage-events/control-ids";
 
 function civil(year: number, month: number, day: number): string {
   return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
@@ -27,6 +28,11 @@ export function MonthGrid(props: {
   readonly onPrevious: () => void;
   readonly onNext: () => void;
   readonly disabled?: boolean;
+  readonly usage?: {
+    readonly previous: UsageControlId;
+    readonly next: UsageControlId;
+    readonly day: UsageControlId;
+  };
 }): ReactElement {
   const days = new Date(Date.UTC(props.year, props.month + 1, 0)).getUTCDate();
   const lead = (isoWeekday(props.year, props.month, 1) - props.firstWeekday + 7) % 7;
@@ -41,6 +47,7 @@ export function MonthGrid(props: {
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-1">
         <button
+          data-usage={props.usage?.previous ?? "kit.month-grid.previous"}
           type="button"
           className={nav}
           aria-label={props.previousLabel}
@@ -51,6 +58,7 @@ export function MonthGrid(props: {
         </button>
         <span className="flex-1 text-center text-xs leading-4 font-semibold">{props.title}</span>
         <button
+          data-usage={props.usage?.next ?? "kit.month-grid.next"}
           type="button"
           className={nav}
           aria-label={props.nextLabel}
@@ -80,6 +88,7 @@ export function MonthGrid(props: {
           const selected = date === props.selected;
           return (
             <button
+              data-usage={props.usage?.day ?? "kit.month-grid.day"}
               key={date}
               type="button"
               aria-pressed={selected}

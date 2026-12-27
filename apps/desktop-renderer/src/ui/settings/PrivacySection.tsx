@@ -5,6 +5,7 @@ import { Ban, Send, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactElement } from "react";
 import { freeCoachOffered } from "../../state/free-coach-slice";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 import { SettingSwitch } from "../calendar/SettingSwitch";
 import { PrivacyAccountRow } from "../free-coach/PrivacyAccountRow";
 import {
@@ -108,6 +109,7 @@ export function PrivacySection(): ReactElement {
             </div>
             <SettingSwitch
               label={say(PRIVACY_COPY.usageTitle)}
+              usage="settings.privacy.share-usage"
               checked={sharing}
               disabled={view === null || lock !== null || busy || actions === null}
               onChange={(checked) => actions?.setSharing(checked)}
@@ -130,6 +132,13 @@ export function PrivacySection(): ReactElement {
           <p className="m-0 text-xs leading-normal text-ink-2">
             {say(PRIVACY_COPY.ip)} {say(PRIVACY_COPY.where)} {say(PRIVACY_COPY.bot)}{" "}
             <a
+              data-usage="settings.privacy.learn-more"
+              onClick={() =>
+                recordUsage({
+                  name: "external_link_opened",
+                  properties: { target: "privacy-page" },
+                })
+              }
               className={USAGE_LINK_CLASS}
               href={USAGE_PRIVACY_HREF}
               target="_blank"

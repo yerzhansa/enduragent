@@ -6,7 +6,12 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { CoachSignInProvider } from "../../onboarding/coach-setup";
 import { DESKTOP_CREDENTIAL_SLOTS } from "../../onboarding/constants";
 import type { OnboardingActions, OnboardingSurfaceState } from "../../onboarding/controller";
-import { apiKeyProviders, errorSection, offeredLanes } from "../../onboarding/lanes";
+import {
+  apiKeyProviders,
+  errorSection,
+  offeredLanes,
+  type SetupLane,
+} from "../../onboarding/lanes";
 import { chatGptReady, chatGptUiPhase } from "../../onboarding/machine";
 import type { LlmSelectionDraft } from "../../onboarding/selection";
 import { setupOperationRunning } from "../../onboarding/setup-operation";
@@ -19,6 +24,7 @@ import {
   setupSignInBlocked,
 } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
+import { recordUsage } from "../../usage-events/record";
 import { ApiKeyPanel } from "../onboarding/ApiKeyPanel";
 import {
   CoachAiPicker,
@@ -214,9 +220,12 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
     [],
   );
 
+  const laneChosen = (lane: SetupLane): void =>
+    recordUsage({ name: "ai_lane_chosen", properties: { lane, from: "setup-card" } });
   const leaveOpenRouter = (): void => actions?.openRouter.dismiss();
   const signIn = (provider: Exclude<CoachSignInProvider, "free-coach">): void => {
     if (actions === null || blocked) return;
+    laneChosen(provider === "chatgpt" ? "openai-codex" : provider);
     setPanel(null);
     setLaneStarted(true);
     startSignIn(provider, actions, surface);
@@ -225,6 +234,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
     if (option === "openrouter") signIn("openrouter");
     else if (option === "openai-codex") signIn("chatgpt");
     else if (actions !== null && !blocked) {
+      laneChosen(option);
       leaveOpenRouter();
       setPanel(null);
       setLaneStarted(true);
@@ -234,6 +244,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
   const keyProviders = apiKeyProviders(surface.configuration);
   const openApiKey = (provider?: string): void => {
     if (actions === null) return;
+    laneChosen("api-key");
     leaveOpenRouter();
     const current = surface.draft?.provider.provider ?? null;
     setSavedDraft(surface.draft === null ? null : { ...surface.draft });
@@ -288,18 +299,26 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
         ref={freeCoachShown ? undefined : firstChoice}
         size="sm"
         variant={freeCoachShown ? "outline" : "default"}
+        data-usage="setup.ai.sign-in-openrouter"
         disabled={blocked}
         onClick={() => signIn("openrouter")}
       >
         {say(COACH_AI_PICKER_COPY.openRouterAction)}
         <ExternalLink aria-hidden="true" />
       </Button>
-      <Button variant="outline" size="sm" disabled={blocked} onClick={() => signIn("chatgpt")}>
+      <Button
+        variant="outline"
+        size="sm"
+        data-usage="setup.ai.sign-in-chatgpt"
+        disabled={blocked}
+        onClick={() => signIn("chatgpt")}
+      >
         {say(COACH_AI_PICKER_COPY.chatGptAction)}
       </Button>
       <Button
         variant="ghost"
         size="sm"
+        data-usage="setup.ai.more-options"
         disabled={blocked}
         onClick={() => {
           leaveOpenRouter();
@@ -353,6 +372,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
           <Button
             variant="ghost"
             size="sm"
+            data-usage="setup.ai.cancel-sign-in"
             disabled={surface.loading || actions === null}
             onClick={() =>
               view.provider === "openrouter"
@@ -366,6 +386,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
             <button
               type="button"
               className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-ink-2 underline underline-offset-3 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-64 motion-reduce:transition-none"
+              data-usage="setup.ai.reopen-sign-in"
               disabled={actions === null}
               onClick={() => actions?.openRouter.reopen()}
             >
@@ -435,6 +456,7 @@ function AiChoice(props: { readonly ownAi: OwnAiPicker }): ReactElement {
             <Button
               variant="outline"
               size="sm"
+              data-usage="setup.ai.retry-chatgpt-activation"
               disabled={blocked}
               onClick={() => actions?.retryChatGptActivation()}
             >

@@ -16,8 +16,17 @@ import {
 } from "./chip-popovers";
 import { usePlanCreation } from "./parts";
 import type { PlanCreationText } from "./text";
+import type { UsageControlId } from "../../../usage-events/control-ids";
 
 type ChipId = "start" | "hours" | "days" | "longest" | "ftp";
+
+const CHIP_USAGE: Readonly<Record<ChipId, UsageControlId>> = {
+  start: "plan-creation.draft.start",
+  hours: "plan-creation.draft.hours",
+  days: "plan-creation.draft.days",
+  longest: "plan-creation.draft.longest",
+  ftp: "plan-creation.draft.ftp",
+};
 
 function ftpChip(
   text: PlanCreationText,
@@ -50,6 +59,7 @@ function Chip(props: {
       <PopoverTrigger
         disabled={props.disabled}
         data-parity={`draft.chip.${props.id}`}
+        data-usage={CHIP_USAGE[props.id]}
         className={`inline-flex h-7 items-center gap-1.5 rounded-ctl border pr-2 pl-2.5 text-xs leading-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default ${
           open
             ? "border-brand bg-brand-soft font-semibold text-brand"

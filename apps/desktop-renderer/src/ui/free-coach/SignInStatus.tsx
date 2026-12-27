@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, type ReactElement, type ReactNode } from "rea
 import { freeCoachView, googleEntry, type FreeCoachWindowView } from "../../free-coach/view";
 import { laneForProvider } from "../../onboarding/lanes";
 import { useEnduragentStore } from "../../state/store";
+import type { UsageControlId } from "../../usage-events/control-ids";
 import { OPENROUTER_COPY, setupLaneMessage } from "../onboarding/copy";
 import { SetupSubPanel } from "../onboarding/SetupRow";
 import { FREE_COACH_COPY, freeCoachNoCreditsKept, freeCoachNotSavedReason } from "./copy";
@@ -176,6 +177,7 @@ export function SignInStatus(props: {
     actions?.chooseAnotherAi();
   };
   const button = (
+    usage: UsageControlId,
     label: Message,
     variant: "default" | "outline" | "ghost",
     onClick: () => void,
@@ -187,6 +189,7 @@ export function SignInStatus(props: {
       key={label.key}
       ref={focus ? focusTarget : undefined}
       aria-describedby={describedBy}
+      data-usage={usage}
       type="button"
       variant={variant}
       size={size}
@@ -207,23 +210,55 @@ export function SignInStatus(props: {
   if (buying) {
     lines = <Line id={lineId} text={say(FREE_COACH_COPY.buyCreditsMessage)} />;
     buttons = [
-      button(FREE_COACH_COPY.chooseAnotherAi, "outline", chooseAnotherAi, true),
-      button(FREE_COACH_COPY.dismiss, "ghost", () => actions?.dismissBuyCredits()),
+      button(
+        "free-coach.choose-another-ai",
+        FREE_COACH_COPY.chooseAnotherAi,
+        "outline",
+        chooseAnotherAi,
+        true,
+      ),
+      button("free-coach.buy-credits.dismiss", FREE_COACH_COPY.dismiss, "ghost", () =>
+        actions?.dismissBuyCredits(),
+      ),
     ];
   } else if (result.kind === "no-credits") {
     const kept = keptLaneName(props.activeProvider, say);
     const text = kept === "" ? FREE_COACH_COPY.noCreditsForReply : freeCoachNoCreditsKept(kept);
     lines = <Line id={lineId} text={say(text)} />;
     buttons = [
-      button(FREE_COACH_COPY.buyCredits, "outline", () => actions?.buyCredits(buyPlacement), true),
-      button(FREE_COACH_COPY.chooseAnotherAi, "ghost", chooseAnotherAi),
+      button(
+        "free-coach.buy-credits.open",
+        FREE_COACH_COPY.buyCredits,
+        "outline",
+        () => actions?.buyCredits(buyPlacement),
+        true,
+      ),
+      button(
+        "free-coach.choose-another-ai",
+        FREE_COACH_COPY.chooseAnotherAi,
+        "ghost",
+        chooseAnotherAi,
+      ),
     ];
   } else if (result.kind === "paused") {
     lines = <Line id={lineId} text={say(FREE_COACH_COPY.pausedResult)} info={pausedInfo} />;
     buttons = [
       picker
-        ? button(OPENROUTER_COPY.tryAgain, "ghost", () => actions?.signIn(), false, signInOff)
-        : button(FREE_COACH_COPY.dismiss, "ghost", close, true),
+        ? button(
+            "free-coach.sign-in.start",
+            OPENROUTER_COPY.tryAgain,
+            "ghost",
+            () => actions?.signIn(),
+            false,
+            signInOff,
+          )
+        : button(
+            "free-coach.sign-in.dismiss-result",
+            FREE_COACH_COPY.dismiss,
+            "ghost",
+            close,
+            true,
+          ),
     ];
   } else {
     const reason = "reason" in result ? result.reason : null;
@@ -234,10 +269,28 @@ export function SignInStatus(props: {
     const told = reason === null ? `${lineId}-text` : `${lineId}-text ${lineId}-reason`;
     const signIn = (): void => actions?.signIn();
     buttons = picker
-      ? [button(OPENROUTER_COPY.tryAgain, "ghost", signIn, true, signInOff, told)]
+      ? [
+          button(
+            "free-coach.sign-in.start",
+            OPENROUTER_COPY.tryAgain,
+            "ghost",
+            signIn,
+            true,
+            signInOff,
+            told,
+          ),
+        ]
       : [
-          button(msg("common.cancel"), "ghost", close),
-          button(OPENROUTER_COPY.tryAgain, "default", signIn, true, signInOff, told),
+          button("free-coach.sign-in.dismiss-result", msg("common.cancel"), "ghost", close),
+          button(
+            "free-coach.sign-in.start",
+            OPENROUTER_COPY.tryAgain,
+            "default",
+            signIn,
+            true,
+            signInOff,
+            told,
+          ),
         ];
   }
 

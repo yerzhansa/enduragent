@@ -4,6 +4,8 @@ import { localTodayDateKey } from "../calendar/dates";
 import { setManualSyncFocusTarget } from "../state/manual-sync-focus";
 import { setupReady } from "../state/onboarding-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
+import { askSyncFrom } from "../training-context/sync-asked-from";
+import { recordUsage } from "../usage-events/record";
 import { createActivityReviewController } from "./controller";
 import { createFtpController, ftpHistorySignature } from "./ftp-controller";
 import { createRideDetailController, readingLaps } from "./ride-detail-controller";
@@ -113,6 +115,7 @@ export function startActivityReview(
     answer: (answer) => void ftp.answer(answer),
     planTest: (request) => {
       ftp.close();
+      recordUsage({ name: "ask_coach_opened", properties: { from: "ftp-test" } });
       askCoach(store, request);
     },
   });
@@ -155,7 +158,7 @@ export function startActivityReview(
     askCoach: (draft) => askCoach(store, draft),
     checkNow: () => {
       setManualSyncFocusTarget(null);
-      store.getState().syncActions?.request("pointer");
+      askSyncFrom("activity-review", () => store.getState().syncActions?.request("pointer"));
       void review.check();
     },
   });

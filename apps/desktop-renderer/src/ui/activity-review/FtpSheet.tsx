@@ -141,7 +141,12 @@ export function FtpSheet(props: {
         <h2 ref={heading} tabIndex={-1} className="m-0 text-lg font-semibold">
           {say("activity.review.ftp.title")}
         </h2>
-        <Button type="button" variant="outline" onClick={() => props.actions?.close()}>
+        <Button
+          type="button"
+          variant="outline"
+          data-usage="review.ftp.close"
+          onClick={() => props.actions?.close()}
+        >
           {say("activity.review.ftp.close")}
         </Button>
       </div>

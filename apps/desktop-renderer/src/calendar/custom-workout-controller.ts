@@ -3,6 +3,7 @@ import type {
   CustomWorkoutsParams,
   CustomWorkoutsResult,
 } from "@enduragent/coach-contract";
+import { recordUsage } from "../usage-events/record";
 
 export type ChangedAction = "keep" | "restore";
 
@@ -172,6 +173,7 @@ export function createCustomWorkoutController(deps: {
     askCoach(draft) {
       if (state.kind !== "open" || customBusy(state)) return;
       publish(CUSTOM_SHEET_CLOSED);
+      recordUsage({ name: "ask_coach_opened", properties: { from: "custom-workout" } });
       deps.askInChat(draft);
     },
   };
