@@ -38,6 +38,7 @@ import { followSettingsUsageEvents } from "../src/usage-events/followers/setting
 import { bindUsageRecorder } from "../src/usage-events/record";
 import { createSettingsTap } from "../src/usage-events/taps/settings";
 import type { RendererUsageEvent, UsageEventsView } from "../src/usage-events/types";
+import { startUsageEvents } from "../src/usage-events/wiring";
 import { renderLocalized as render } from "./language-harness";
 
 const CAP = 73.19;
@@ -204,6 +205,31 @@ describe("changed settings", () => {
     expect(recorded).toEqual([{ name: "usage_sharing_turned_on" }]);
   });
 
+  it("sends the turned on event through the app's own wiring after main has changed it", async () => {
+    const calls: unknown[] = [];
+    const off: UsageEventsView = { canSend: true, sharing: false, lock: null, checkInOffBy: null };
+    const usage = startUsageEvents(useEnduragentStore, {
+      readUsageEvents: async () => off,
+      changeUsageEvents: async (change) => {
+        calls.push(change);
+        return { ...off, sharing: true };
+      },
+      recordUsageEvent: async (event) => {
+        calls.push(event);
+      },
+    });
+    await vi.waitFor(() => expect(useEnduragentStore.getState().usage.view).toEqual(off));
+    calls.length = 0;
+    useEnduragentStore.getState().usageActions?.setSharing(true);
+    await vi.waitFor(() =>
+      expect(calls).toEqual([
+        { kind: "sharing", sharing: true },
+        { name: "usage_sharing_turned_on" },
+      ]),
+    );
+    usage.dispose();
+  });
+
   it("records the timezone setting without the zone, and only when it was applied", () => {
     const tap = createSettingsTap(recorder);
     const session = { timezone: ZONE };
@@ -352,6 +378,16 @@ describe("shown errors", () => {
     ],
     ["settings.telegram-attention", () => patch({ telegram: telegramReady(TELEGRAM_ON, "error") })],
     [
+      "settings.telegram-attention",
+      () =>
+        patch({
+          telegram: telegramReady({
+            ...TELEGRAM_ON,
+            pairing: { state: "failed", errorCode: "telegram-pairing-refused" },
+          }),
+        }),
+    ],
+    [
       "settings.preferences-failed",
       () => patch({ language: { status: "unavailable", value: "en" } }),
     ],
@@ -385,6 +421,19 @@ describe("shown errors", () => {
     patch({ credentials: removing });
     patch({ credentials: CREDENTIALS });
     expect(recorded).toEqual([errorAt("settings.credentials-failed")]);
+  });
+
+  it("records one error when a single change shows it in two ways", () => {
+    open();
+    patch({
+      credentials: { ...CREDENTIALS, status: "deleting", confirmation: "all" },
+      telegram: telegramReady(TELEGRAM_ON),
+    });
+    patch({ credentials: { ...CREDENTIALS, recovery: { state: "locked" } } });
+    expect(recorded).toEqual([errorAt("settings.credentials-failed")]);
+    const conflict = { desiredState: "enabled", state: "conflict" } as const;
+    patch({ telegram: telegramReady({ ...TELEGRAM_ON, channel: conflict }, "error") });
+    expect(recorded.slice(1)).toEqual([errorAt("settings.telegram-attention")]);
   });
 
   it("records every failed history delete, and none that was refused", () => {

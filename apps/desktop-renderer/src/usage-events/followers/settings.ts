@@ -147,6 +147,12 @@ function telegramActionFailed(telegram: TelegramSettingsState): boolean {
   return telegram.feedback?.tone === "error" || telegram.feedback?.tone === "warning";
 }
 
+function telegramPairingFailed(telegram: TelegramSettingsState): boolean {
+  return "telegram" in telegram && telegram.telegram?.pairing.state === "failed";
+}
+
+type ErrorObserver = (state: EnduragentState, appeared: Set<UsageEventErrorPlace>) => void;
+
 interface SettingsError {
   readonly where: UsageEventErrorPlace;
   shown(state: EnduragentState): boolean;
@@ -181,6 +187,10 @@ const SETTINGS_ERRORS: readonly SettingsError[] = [
     shown: ({ settings }) => telegramActionFailed(settings.telegram),
   },
   {
+    where: "settings.telegram-attention",
+    shown: ({ settings }) => telegramPairingFailed(settings.telegram),
+  },
+  {
     where: "settings.preferences-failed",
     shown: ({ settings, calendarSettings }) =>
       settings.language.status === "unavailable" ||
@@ -189,30 +199,21 @@ const SETTINGS_ERRORS: readonly SettingsError[] = [
   },
 ];
 
-function followError(
-  { where, shown }: SettingsError,
-  recorder: UsageEventRecorder,
-): (state: EnduragentState) => void {
+function followError({ where, shown }: SettingsError): ErrorObserver {
   let wasShown = false;
-  return (state) => {
+  return (state, appeared) => {
     const isShown = state.activeView === "settings" && languageDone(state) && shown(state);
-    if (isShown && !wasShown) recorder.record({ name: "error_shown", properties: { where } });
+    if (isShown && !wasShown) appeared.add(where);
     wasShown = isShown;
   };
 }
 
-function followFailedRemovals(
-  start: EnduragentState,
-  recorder: UsageEventRecorder,
-): (state: EnduragentState) => void {
+function followFailedRemovals(start: EnduragentState): ErrorObserver {
   let removing = start.settings.credentials.status === "deleting";
   let deletingHistory = start.conversationHistory.deleting;
-  return ({ settings, conversationHistory: { deleting, result } }) => {
+  return ({ settings, conversationHistory: { deleting, result } }, appeared) => {
     if (removing && settings.credentials.status === "ready") {
-      recorder.record({
-        name: "error_shown",
-        properties: { where: "settings.credentials-failed" },
-      });
+      appeared.add("settings.credentials-failed");
     }
     removing = settings.credentials.status === "deleting";
     if (
@@ -220,12 +221,21 @@ function followFailedRemovals(
       !deleting &&
       (result === "failed" || result === "migration-incomplete")
     ) {
-      recorder.record({
-        name: "error_shown",
-        properties: { where: "settings.conversation-failed" },
-      });
+      appeared.add("settings.conversation-failed");
     }
     deletingHistory = deleting;
+  };
+}
+
+function followErrors(
+  start: EnduragentState,
+  recorder: UsageEventRecorder,
+): (state: EnduragentState) => void {
+  const observers = [...SETTINGS_ERRORS.map(followError), followFailedRemovals(start)];
+  return (state) => {
+    const appeared = new Set<UsageEventErrorPlace>();
+    for (const observer of observers) observer(state, appeared);
+    for (const where of appeared) recorder.record({ name: "error_shown", properties: { where } });
   };
 }
 
@@ -239,8 +249,7 @@ export function followSettingsUsageEvents(
     followTheme(start, recorder),
     followSpendCap(recorder),
     followSharing(recorder),
-    ...SETTINGS_ERRORS.map((error) => followError(error, recorder)),
-    followFailedRemovals(start, recorder),
+    followErrors(start, recorder),
   ];
   const observe = (state: EnduragentState): void => {
     for (const observer of observers) observer(state);
