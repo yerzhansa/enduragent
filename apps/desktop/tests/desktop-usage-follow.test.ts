@@ -15,6 +15,9 @@ function setup(platform: NodeJS.Platform = "darwin") {
       subscriber = listener;
       return unsubscribe;
     }),
+    completeInstallAfterDrain: vi.fn<DesktopUpdateController["completeInstallAfterDrain"]>(
+      () => "not-requested",
+    ),
     close: vi.fn(),
   };
   const order: string[] = [];
