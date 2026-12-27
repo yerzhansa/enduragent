@@ -109,6 +109,7 @@ export function PrivacySection(): ReactElement {
             </div>
             <SettingSwitch
               label={say(PRIVACY_COPY.usageTitle)}
+              usage="settings.privacy.share-usage"
               checked={sharing}
               disabled={view === null || lock !== null || busy || actions === null}
               onChange={(checked) => actions?.setSharing(checked)}
