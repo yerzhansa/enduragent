@@ -106,14 +106,13 @@ test("counts each Plan creation step once per creation, the accepted week and on
     await page.waitForTimeout(1_500);
     expect(
       planEvents(worker),
-      "Change goal, Change week and a changed Draft after a relaunch count no step again, and a changed Draft is no Plan",
+      "Change goal, Change week and a changed Draft after a relaunch count no step and no accepted week again, and a changed Draft is no Plan",
     ).toEqual([
       "plan_creation_step_reached draft",
       "plan_creation_step_reached goal",
       "plan_creation_step_reached goal",
       "plan_creation_step_reached limits",
       "plan_creation_step_reached week",
-      "plan_creation_week_accepted athlete",
       "plan_creation_week_accepted history",
     ]);
 

@@ -3008,11 +3008,10 @@
       "feedback": {
         "activated": "Suunnitelma aktivoitu paikallisesti.",
         "activationFailed": "Aktivointia ei voitu tallentaa paikallisesti. Aiempi suunnitelmasi säilyy ennallaan.",
-        "activationUncertain": "Aktivoinnin tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
+        "activationUncertain": "Aktivointia ei voitu vahvistaa. Tarkista uudelleen painamalla Aktivoi suunnitelma.",
         "eventBeforeStart": "Valitse tapahtuman päivämäärä, joka on suunnitelman alkupäivänä tai sen jälkeen.",
-        "planChanged": "Suunnitelma muuttui. Tarkista se kalenterista ja vahvista uudelleen.",
-        "planReadFailed": "Nykyistä suunnitelmaa ei voitu lukea. Avaa kalenteri ja päivitä se ennen aktivointia.",
-        "readLibrary": "Tarkista suunnitelmasi kalenterista ja vahvista uudelleen.",
+        "planChanged": "Nykyinen suunnitelmasi muuttui. Paina Aktivoi suunnitelma uudelleen.",
+        "planReadFailed": "Nykyistä suunnitelmaasi ei voitu tarkistaa. Paina Aktivoi suunnitelma uudelleen.",
         "workoutsUnavailable": "Rajoissasi tähän suunnitelmaan ei mahdu yhtään harjoitusta, joten muokkaa rajoja jatkaaksesi."
       },
       "focus": {

@@ -31,6 +31,7 @@ const ALLOWED_PROPERTY_KEYS = [
   "page",
   "placement",
   "provider",
+  "reason",
   "service",
   "source",
   "step",
@@ -136,6 +137,10 @@ function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<strin
       return { step: "week" };
     case "plan_creation_week_accepted":
       return { source: "history" };
+    case "plan_creation_discarded":
+      return { step: "draft" };
+    case "plan_activate_finished":
+      return { outcome: "refused", reason: "plan-unread" };
     case "buy_credits_clicked":
       return { placement: "settings" };
     case "sign_in_started":

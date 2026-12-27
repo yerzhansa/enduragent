@@ -1,3 +1,4 @@
+import type { RendererUsageEvent } from "../usage-events/types";
 import {
   chatTextBytes,
   MAX_CHAT_TURN_TEXT_BYTES,
@@ -43,6 +44,7 @@ export function createCoachChat(input: {
   readonly readPage: (request: GetTimelinePageRpcParams) => Promise<GetTimelinePageRpcResult>;
   readonly moveOldMessages: () => Promise<unknown>;
   readonly pickFiles: (from: "choose" | "paste") => Promise<AddedFiles>;
+  readonly record?: (event: RendererUsageEvent) => void;
 }): CoachChat {
   const { clients, storage, read, show } = input;
   const readState = () => read().state;
@@ -181,6 +183,7 @@ export function createCoachChat(input: {
       loadTo: older.loadTo,
       open: feed.open,
       moveOldMessages: () => void ask("move", input.moveOldMessages),
+      record: (event) => input.record?.(event),
     },
     ready() {
       if (read().link !== "open") feed.open();

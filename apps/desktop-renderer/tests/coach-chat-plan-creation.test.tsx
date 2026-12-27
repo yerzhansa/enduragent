@@ -414,7 +414,7 @@ describe("activating the Draft on the screen", () => {
       within(screen.getByRole("dialog")).getByRole("button", { name: "Activate Plan" }),
     );
     expect(
-      await screen.findByText("The Plan changed. Check it in the Calendar and confirm again."),
+      await screen.findByText("Your current Plan changed. Press Activate Plan again."),
     ).toBeTruthy();
     vi.restoreAllMocks();
   });
