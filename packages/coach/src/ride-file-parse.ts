@@ -2,7 +2,12 @@ import { Buffer } from "node:buffer";
 import { gunzipSync } from "node:zlib";
 import { FitSourceError, parseZonedTime, type DecodedFitFile } from "@enduragent/kernel/ingest";
 import { createFitDecoder } from "@enduragent/kernel-node/ingest";
-import { storableRideFileLap, type RideFileLap } from "@enduragent/kernel/planning";
+import {
+  RideRowFieldsSchema,
+  storableRideFileLap,
+  type RideFileLap,
+  type RideRowFields,
+} from "@enduragent/kernel/planning";
 
 export const MAX_RIDE_FILE_BYTES = 134_217_728;
 const MAX_LAPS = 2_000;
@@ -20,6 +25,8 @@ const UTF8_BOM = [0xef, 0xbb, 0xbf];
 const UNREADABLE_MAGIC = [GZIP_MAGIC, [0x50, 0x4b, 0x03, 0x04], [0xff, 0xfe], [0xfe, 0xff]];
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u;
 const START_TIME = /(?:^|\s)StartTime\s*=\s*(?:"([^"]*)"|'([^']*)')/u;
+const POSITION_FIELD = /_(?:lat|long)$/u;
+const MAX_FIELDS = 256;
 
 export type FileLaps =
   | { readonly kind: "ride-file"; readonly laps: readonly RideFileLap[] }
@@ -271,6 +278,7 @@ function tcxLaps(file: Buffer, rideStartS: number): readonly RideFileLap[] {
       elapsedS:
         next === undefined ? timerS : Math.max(timerS, Math.round(next.startS - lap.startS)),
       timerS,
+      fields: {},
     });
   }
   return laps;
@@ -291,6 +299,19 @@ function lapSlice(
   const from = first ?? (count === 0 ? 0 : -1);
   if (!Number.isSafeInteger(from) || from < 0 || from + count > total) return null;
   return [from, from + count];
+}
+
+function keptFields(fields: DecodedFitFile["laps"][number]["fields"]): RideRowFields {
+  const kept: Record<string, RideRowFields[string]> = {};
+  let count = 0;
+  for (const [name, value] of Object.entries(fields)) {
+    if (count >= MAX_FIELDS) break;
+    if (POSITION_FIELD.test(name)) continue;
+    if (!RideRowFieldsSchema.safeParse({ [name]: value }).success) continue;
+    kept[name] = value;
+    count += 1;
+  }
+  return kept;
 }
 
 async function fitLaps(file: Buffer, rideStartS: number): Promise<readonly RideFileLap[]> {
@@ -315,6 +336,7 @@ async function fitLaps(file: Buffer, rideStartS: number): Promise<readonly RideF
       startUtc: Math.round(lap.startTime),
       elapsedS: Math.round(lap.totalElapsedTime),
       timerS: Math.round(lap.totalTimerTime ?? lap.totalElapsedTime),
+      fields: keptFields(lap.fields),
     });
   }
   return laps;

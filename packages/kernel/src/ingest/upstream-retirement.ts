@@ -38,7 +38,12 @@ export interface RetirementPlan {
 
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const RIDE_REVIEW_TABLES = ["activity_review", "plan_workout_match"] as const;
-const RIDE_READ_TABLES = ["ride_file_lap", "ride_file_read", "ride_stream_check"] as const;
+const RIDE_READ_TABLES = [
+  "ride_file_lap",
+  "ride_file_read",
+  "ride_interval_read",
+  "ride_stream_check",
+] as const;
 const RIDE_STATE_TABLES = [...RIDE_READ_TABLES, ...RIDE_REVIEW_TABLES] as const;
 
 function canonical(value: unknown): string {

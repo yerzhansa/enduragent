@@ -14,4 +14,5 @@ export * from "./cleanup-hold-repository.js";
 export * from "./activity-review-repository.js";
 export * from "./workout-note-repository.js";
 export * from "./ride-file-lap-repository.js";
+export * from "./ride-interval-repository.js";
 export * from "./ride-stream-check-repository.js";

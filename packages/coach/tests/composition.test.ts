@@ -1149,7 +1149,10 @@ describe("local coach composition", () => {
       origin: "stored",
     });
     expect(received?.ports.platform.legacyClient).toBeNull();
-    expect(received?.ports.platform.athleteData).toBe(selectedRuntime.athleteData);
+    expect(received?.ports.platform.athleteData).toEqual({
+      ...selectedRuntime.athleteData,
+      getActivity: expect.any(Function),
+    });
     expect(received?.ports.config).toEqual(
       engineConfigFromConfig(config(home), { catalog: bundledAcceptedCatalog() }),
     );
@@ -1902,7 +1905,10 @@ describe("local coach composition", () => {
       previousWeek: { coverage: { kind: "incomplete", reason: "source-degraded" } },
     });
     await expect(lifecycle.engine.getAthleteState()).resolves.toEqual(projectedState);
-    expect(received!.ports.platform.athleteData).toBe(selectedRuntime.athleteData);
+    expect(received!.ports.platform.athleteData).toEqual({
+      ...selectedRuntime.athleteData,
+      getActivity: expect.any(Function),
+    });
     expect(received!.ports.readReferenceState).not.toBe(
       received!.ports.stateReader.getAthleteState,
     );

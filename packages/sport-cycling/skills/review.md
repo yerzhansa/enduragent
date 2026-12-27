@@ -7,8 +7,17 @@ The activity list provides a bounded summary: `workoutId`, `sessionSequence`,
 moving duration, and distance. Activity detail adds bounded `laps` with sequence,
 start, elapsed/timer duration, and distance.
 
-These fields do not contain planned targets, plan compliance, intensity, load, power,
-heart rate, cadence, or wellness. Do not infer those values from lap timing or distance.
+For a ride synced from intervals.icu, detail returns two lists. `laps` are the laps the
+recording device marked. `intervals` are the intervals that intervals.icu detected, so
+the two can differ in count and boundaries. Each is a table whose `columns` name what
+that source recorded per row, such as average and max power, heart rate and cadence, or
+it is `unavailable` with the reason.
+
+These fields do not contain planned targets, plan compliance, load, or wellness. Power,
+heart rate and cadence per lap or interval exist only in the columns returned. Do not
+infer a missing value from lap timing or distance, and do not average rows to fill one.
+When a row's `calculated` column names a value, the source recorded none and the app
+averaged it from the ride's samples: say "calculated" beside that value.
 
 ## Multisport evidence
 
@@ -42,5 +51,10 @@ When bounded `laps` are present, the lap table columns are:
 
 | Lap | Start (with timezone basis) | Elapsed | Timer | Distance |
 | --- | --------------------------- | ------- | ----- | -------- |
+
+When the returned table has them, append its power, heart rate and cadence columns in
+this order: power avg / max / normalized (W), heart rate avg / max (bpm), cadence avg
+(rpm). Title the table "Laps (device)" or "Intervals (intervals.icu)" so the athlete
+knows which list it is, and show the other list only when asked.
 
 Render nullable values as unavailable rather than zero.

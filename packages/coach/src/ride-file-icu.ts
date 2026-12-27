@@ -23,6 +23,14 @@ export interface RideFilePort {
   streams(providerActivityId: string, startS: number): Promise<RideStreamsAnswer>;
 }
 
+export type RideIntervalsAnswer =
+  | { readonly kind: "intervals"; readonly payload: unknown }
+  | { readonly kind: "none" };
+
+export interface RideIntervalsPort {
+  intervals(providerActivityId: string): Promise<RideIntervalsAnswer>;
+}
+
 const NO_CREDENTIALS = (): Promise<never> =>
   Promise.reject(new Error("Intervals credentials are required."));
 
@@ -61,6 +69,32 @@ async function bodilessError(response: Response): Promise<Response> {
 const BODILESS_ERRORS = [
   { onResponse: ({ response }: { response: Response }) => bodilessError(response) },
 ];
+
+export function createIcuRideIntervalsPort(
+  readClient: () => IntervalsClient | null,
+): RideIntervalsPort {
+  return Object.freeze({
+    async intervals(providerActivityId: string): Promise<RideIntervalsAnswer> {
+      const client = readClient();
+      if (client === null) throw new Error("Intervals credentials are required.");
+      const { response } = await client.raw.GET("/api/v1/activity/{id}/intervals", {
+        params: { path: { id: providerActivityId } },
+        parseAs: "stream",
+        middleware: BODILESS_ERRORS,
+      });
+      if (response.status === 404) return { kind: "none" };
+      if (!response.ok) {
+        throw new Error("Intervals activity intervals request failed.", {
+          cause: response.status,
+        });
+      }
+      const bytes = await bounded(response.body, MAX_JSON_BYTES);
+      if (bytes === null) throw new Error("Intervals activity intervals are too large.");
+      const payload: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      return { kind: "intervals", payload };
+    },
+  });
+}
 
 export function createIcuRideFilePort(
   readClient: () => IntervalsClient | null,
