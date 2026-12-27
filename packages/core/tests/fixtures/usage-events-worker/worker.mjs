@@ -622,7 +622,6 @@ const EVENTS = new Map([
       properties: { answer: oneOf(new Set(["keep", "use", "confirm", "cancel"])) },
     },
   ],
-  ["ftp_test_planned", { surfaces: DESKTOP_ONLY, properties: {} }],
   [
     "sync_finished",
     {

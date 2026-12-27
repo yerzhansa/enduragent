@@ -10,6 +10,7 @@ import type { ReactElement } from "react";
 import { localDayOfTime } from "../../../calendar/dates";
 import { syncProblemNeedsSignIn } from "../../../state/sync-slice";
 import { useEnduragentStore } from "../../../state/store";
+import { askSyncFrom } from "../../../training-context/sync-asked-from";
 import type { FactItem } from "../../kit-next/card-rows";
 import { CardLine, CardShell, CardText, HandOffCard, OwedCardLine } from "./CardShell";
 import { WorkoutEntry } from "../workout/WorkoutEntry";
@@ -288,7 +289,9 @@ function SyncProblem(props: { readonly view: CardView; readonly card: SyncProble
               disabled: syncBusy,
               onClick: () => {
                 cardAnswered(card.cardType, "sync-again");
-                useEnduragentStore.getState().syncActions?.request("pointer");
+                askSyncFrom("coach-card", () =>
+                  useEnduragentStore.getState().syncActions?.request("pointer"),
+                );
               },
             },
       ]}

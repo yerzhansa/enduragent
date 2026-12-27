@@ -241,7 +241,6 @@ export function sampleEvents(): UsageEvent[] {
     { name: "verdict_rewrite_requested" },
     ...everyChoice("ftp_sheet_opened"),
     ...everyChoice("ftp_proposal_answered"),
-    { name: "ftp_test_planned" },
     ...everyChoice("sync_finished"),
     ...settingSamples(),
     { name: "usage_sharing_turned_on" },
