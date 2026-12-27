@@ -140,9 +140,11 @@ test.describe("The Feedback form", () => {
     await expect
       .poll(() => usageEvents.slice(eventsBefore).map(({ event }) => event), { timeout: 30_000 })
       .toContain("coach_reply_finished");
+    const after = usageEvents.slice(eventsBefore);
     expect(
-      usageEvents.slice(eventsBefore).map(({ event }) => event),
-      "only the Chat message makes events",
-    ).toEqual(["message_sent", "coach_reply_finished"]);
+      after.map(({ event }) => event).filter((event) => event !== "control_used"),
+      "the note is counted as opened and sent, and only the Chat message reaches the Coach",
+    ).toEqual(["feedback_opened", "feedback_sent", "message_sent", "coach_reply_finished"]);
+    expect(JSON.stringify(after), "no event carries the note").not.toContain(NOTE);
   });
 });
