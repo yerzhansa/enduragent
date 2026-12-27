@@ -1,6 +1,7 @@
 import {
   FREE_COACH_PROVIDER,
   type AiFailedHold,
+  type BuyCreditsPlacement,
   type ChatQueueHold,
   type ChatState,
   type FreeCoachView,
@@ -133,4 +134,13 @@ export function chatNotice(
     return { kind: "free-coach-low", credits: feed.credits };
   }
   return link === "lost" ? { kind: "connecting" } : null;
+}
+
+export function leavesRoomForDraftLine(
+  notice: ChatNotice | null,
+  buyCredits: BuyCreditsPlacement | null,
+): boolean {
+  if (notice === null) return true;
+  if (notice.kind === "free-coach-low") return buyCredits !== "low_credits_notice";
+  return notice.kind === "free-model" || notice.kind === "connecting";
 }

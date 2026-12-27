@@ -3202,6 +3202,11 @@
       },
       "newPlan": "Uusi suunnitelma",
       "noWorkouts": "Ei harjoituksia tällä viikolla.",
+      "notice": {
+        "changed": "Luonnoksesi muuttui. Tarkista se ennen aktivointia.",
+        "ready": "Luonnoksesi on valmis.",
+        "showDraft": "Näytä luonnos"
+      },
       "phases": {
         "base": "Peruskunto",
         "build": "Kehitys",

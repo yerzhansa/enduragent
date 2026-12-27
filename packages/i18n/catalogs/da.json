@@ -3202,6 +3202,11 @@
       },
       "newPlan": "Ny træningsplan",
       "noWorkouts": "Ingen træninger denne uge.",
+      "notice": {
+        "changed": "Din kladde er ændret. Gennemse den, før du aktiverer.",
+        "ready": "Din kladde er klar.",
+        "showDraft": "Vis kladde"
+      },
       "phases": {
         "base": "Basis",
         "build": "Opbygning",

@@ -192,7 +192,7 @@ async function replace(scenario: Scenario): Promise<{ planId: string; draft: Dra
   const card = await scenario.backend.card();
   if (card?.draft === null || card?.draft === undefined)
     throw new TypeError("Replacement Draft is unavailable");
-  await scenario.page.getByRole("button", { name: "Activate Plan", exact: true }).click();
+  await scenario.page.locator('[data-opens-confirm="activate"]').click();
   const dialog = scenario.page.getByRole("dialog", { name: "Close and activate?", exact: true });
   await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
   await expect(dialog).toHaveCount(0);

@@ -3202,6 +3202,11 @@
       },
       "newPlan": "Ny plan",
       "noWorkouts": "Inga träningspass den här veckan.",
+      "notice": {
+        "changed": "Ditt utkast har ändrats. Kontrollera det innan du aktiverar.",
+        "ready": "Ditt utkast är klart.",
+        "showDraft": "Visa utkastet"
+      },
       "phases": {
         "base": "Bas",
         "build": "Uppbyggnad",

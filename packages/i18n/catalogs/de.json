@@ -3202,6 +3202,11 @@
       },
       "newPlan": "Neuer Plan",
       "noWorkouts": "Keine Trainings in dieser Woche.",
+      "notice": {
+        "changed": "Dein Entwurf hat sich geändert. Prüfe ihn, bevor du aktivierst.",
+        "ready": "Dein Entwurf ist fertig.",
+        "showDraft": "Entwurf anzeigen"
+      },
       "phases": {
         "base": "Grundlage",
         "build": "Aufbau",

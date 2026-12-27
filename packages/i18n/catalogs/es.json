@@ -3202,6 +3202,11 @@
       },
       "newPlan": "Nuevo plan",
       "noWorkouts": "No hay entrenamientos esta semana.",
+      "notice": {
+        "changed": "Tu borrador ha cambiado. Revísalo antes de activarlo.",
+        "ready": "Tu borrador está listo.",
+        "showDraft": "Mostrar borrador"
+      },
       "phases": {
         "base": "Base",
         "build": "Construcción",

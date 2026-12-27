@@ -3202,6 +3202,11 @@
       },
       "newPlan": "Ny plan",
       "noWorkouts": "Ingen treningsøkter denne uken.",
+      "notice": {
+        "changed": "Utkastet ditt er endret. Sjekk det før du aktiverer.",
+        "ready": "Utkastet ditt er klart.",
+        "showDraft": "Vis utkastet"
+      },
       "phases": {
         "base": "Base",
         "build": "Oppbygging",

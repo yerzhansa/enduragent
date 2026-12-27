@@ -4,20 +4,24 @@ import {
   type PlanCreationQuickChange,
 } from "@enduragent/coach-contract";
 import type { CatalogKey } from "@enduragent/i18n";
-import type { ReactElement } from "react";
+import { useContext, useRef, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { hasWorkouts, type EditableStep } from "../../../coach-chat/plan-creation";
+import { shownDraft } from "../../../coach-chat/shown-draft";
 import { DraftChips } from "./DraftChips";
 import { DraftWeeks } from "./DraftWeeks";
 import { builtFromIntervals, draftTitle, draftTotals } from "./draft-text";
 import { limitText } from "./limit-text";
 import {
+  ActivateOpenerContext,
   AnswerRow,
   PlanCreationError,
   SectionLabel,
   StepFooter,
-  useFocusOn,
+  useBringActivate,
+  useFocusBackOnOpener,
   usePlanCreation,
+  useReportInView,
   useScreen,
 } from "./parts";
 import type { PlanCreationText } from "./text";
@@ -93,7 +97,11 @@ function DraftFooter(props: {
 }): ReactElement {
   const { say } = props.text;
   const flow = usePlanCreation();
-  const activate = useFocusOn<HTMLButtonElement>("activate");
+  const activate = useRef<HTMLButtonElement>(null);
+  const opener = useContext(ActivateOpenerContext);
+  useBringActivate(activate);
+  useFocusBackOnOpener(activate);
+  const reportInView = useReportInView(activate, props.model.creationId, shownDraft(props.model));
   return (
     <StepFooter
       parity="draft.footer"
@@ -111,9 +119,14 @@ function DraftFooter(props: {
           type="button"
           aria-haspopup="dialog"
           data-opens-confirm="activate"
+          className="scroll-mb-18"
           data-usage="plan-creation.activate"
           disabled={props.disabled || !hasWorkouts(props.model)}
-          onClick={flow.openActivate}
+          onClick={(event) => {
+            if (opener !== null) opener.current = event.currentTarget;
+            reportInView();
+            flow.openActivate();
+          }}
         >
           {say("coachChat.planCreation.activate")}
         </Button>
