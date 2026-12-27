@@ -134,8 +134,9 @@ function messageFrame(page: Page): Locator {
   return page.locator(".composer-shell");
 }
 
-function toTheEnd(page: Page): Promise<void> {
-  return page.getByRole("log").evaluate((node) => node.scrollTo(0, node.scrollHeight));
+async function toTheEnd(page: Page): Promise<void> {
+  await drawnFrames(page);
+  await page.getByRole("log").evaluate((node) => node.scrollTo(0, node.scrollHeight));
 }
 
 async function scrollAway(page: Page): Promise<void> {
