@@ -20,6 +20,7 @@ import { moveWorkout } from "./plan-calendar-move.js";
 import { saveWorkoutNote } from "./plan-calendar-note.js";
 import { readPlanCalendar } from "./plan-calendar-read.js";
 import { readRidePlanDetail } from "./plan-calendar-ride-detail.js";
+import { readRidePageRows } from "./plan-calendar-ride-rows.js";
 import { approveWeeks } from "./plan-calendar-approve.js";
 import { createPlanCalendarReview, type RideVerdictModel } from "./plan-calendar-review.js";
 import { decideRide, readRides } from "./plan-calendar-rides.js";
@@ -34,6 +35,7 @@ import { readStartFtp } from "./plan-start-ftp.js";
 import { NO_RIDE_FILE, type RideFilePort } from "./ride-file-icu.js";
 import { rideFileLaps } from "./ride-file-laps.js";
 import { rideFileStreams } from "./ride-file-streams.js";
+import type { RideRows } from "./ride-rows.js";
 import { createRideDebriefs } from "./proactive-cards/ride-debrief.js";
 import { settledWithin } from "./settled-within.js";
 
@@ -75,6 +77,7 @@ export function createPlanCalendarOperations(
     readonly logger?: { warn(event: string): void };
     readonly ftp?: PlanCalendarFtpParts;
     readonly refreshFtp?: () => Promise<void>;
+    readonly rideRows?: RideRows;
   },
 ): PlanCalendarOperations & { afterSync(): Promise<void>; postKept(): Promise<void> } {
   const mirror = createPlanCalendarMirrorRepository(deps.store);
@@ -147,6 +150,8 @@ export function createPlanCalendarOperations(
         }
         case "ride-plan-detail":
           return readRidePlanDetail({ ...deps, rideFtp, laps }, request.activityId, request.open);
+        case "ride-rows":
+          return readRidePageRows(deps, request.activityId);
         case "read-review":
           return review.read(request.activityId);
         case "check-file":

@@ -15,7 +15,7 @@ import { selectedRide } from "./rides";
 const POLL_MS = 1_500;
 const WAITING_READ_MS = 60_000;
 
-function shownRideId(state: EnduragentState): string | null {
+export function shownRideId(state: EnduragentState): string | null {
   if (state.activeView !== "activity-review" || state.activityReview.kind !== "ready") return null;
   return (
     selectedRide(state.activityReview.read, state.activityReview.selectedId)?.activityId ?? null

@@ -55,7 +55,11 @@ function started() {
   });
   const actions = () =>
     call.mock.calls.flatMap(([, params]) =>
-      params.action === "ftp" || params.action === "ride-plan-detail" ? [] : [params.action],
+      params.action === "ftp" ||
+      params.action === "ride-plan-detail" ||
+      params.action === "ride-rows"
+        ? []
+        : [params.action],
     );
   return { dispose, actions };
 }

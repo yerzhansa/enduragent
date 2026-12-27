@@ -261,7 +261,7 @@ describe("planned against done on a confirmed ride", () => {
       "Weighted average power",
       "Average heart rate",
       "Perceived exertion",
-      "Laps and best efforts",
+      "Best efforts",
     ]);
     expect(facts).toHaveTextContent("Weighted average power229 W");
     expect(within(facts).getByRole("link", { name: "Open in intervals.icu" })).toHaveAttribute(
