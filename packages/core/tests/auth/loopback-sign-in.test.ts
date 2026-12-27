@@ -12,12 +12,15 @@ interface Exchanged {
   readonly redirectUri: string | undefined;
 }
 
-function flow(opened: (authorizeUrl: string) => Promise<void>) {
+function flow(
+  opened: (authorizeUrl: string) => Promise<void>,
+  redirectHost: string = LOOPBACK_LISTEN_HOST,
+) {
   const redirects: string[] = [];
   const subject: LoopbackSignInFlow<"denied", Exchanged> = {
     hooks: { openExternal: opened },
-    authorizationTimeoutMs: 5_000,
-    redirectHost: LOOPBACK_LISTEN_HOST,
+    authorizationTimeoutMs: 1_000,
+    redirectHost,
     callbackPath: "/fixture/callback",
     readCallback: (url, state) => {
       if (url.searchParams.get("state") !== state) return null;
@@ -39,9 +42,10 @@ function flow(opened: (authorizeUrl: string) => Promise<void>) {
   return { subject, redirects };
 }
 
-async function followRedirect(authorizeUrl: string): Promise<void> {
+async function followRedirect(authorizeUrl: string, address?: string): Promise<void> {
   const url = new URL(authorizeUrl);
   const callback = new URL(url.searchParams.get("redirect_uri") ?? "");
+  if (address !== undefined) callback.hostname = address;
   callback.searchParams.set("code", "fixture-code");
   callback.searchParams.set("state", url.searchParams.get("state") ?? "");
   await fetch(callback);
@@ -58,5 +62,23 @@ describe("loopback sign-in", () => {
     expect(redirects).toHaveLength(1);
     expect(exchanged.redirectUri).toBe(redirects[0]);
     expect(exchanged.redirectUri).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/fixture\/callback$/u);
+  });
+
+  it.each(["[::1]", "127.0.0.1"])(
+    "answers a localhost redirect that the browser resolves to %s",
+    async (address) => {
+      const { subject, redirects } = flow((url) => followRedirect(url, address), "localhost");
+
+      const exchanged = await runLoopbackSignIn(subject);
+
+      expect(exchanged.code).toBe("fixture-code");
+      expect(redirects[0]).toMatch(/^http:\/\/localhost:\d+\/fixture\/callback$/u);
+    },
+  );
+
+  it("keeps a 127.0.0.1 redirect off the IPv6 loopback address", async () => {
+    const { subject } = flow((url) => followRedirect(url, "[::1]"));
+
+    await expect(runLoopbackSignIn(subject)).rejects.toThrow("timed-out");
   });
 });

@@ -1,7 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type RequestListener,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 
 export const LOOPBACK_LISTEN_HOST = "127.0.0.1";
+const LOOPBACK_IPV6_HOST = "::1";
+const LOCALHOST = "localhost";
 const CALLBACK_FORCE_CLOSE_MS = 500;
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -109,6 +117,17 @@ function respond(res: ServerResponse, status: number, html: string): void {
   res.end(html);
 }
 
+export function listenOnIpv6Loopback(
+  port: number,
+  handler: RequestListener,
+): Promise<Server | null> {
+  const server = createServer(handler);
+  return new Promise<Server | null>((resolve) => {
+    server.once("error", () => resolve(null));
+    server.listen(port, LOOPBACK_IPV6_HOST, () => resolve(server));
+  });
+}
+
 function callbackUrl(req: IncomingMessage, path: string): URL | null {
   if (req.method !== "GET" || req.url === undefined || !URL.canParse(req.url, "http://callback")) {
     return null;
@@ -126,7 +145,7 @@ function startCallbackServer<Refusal extends string, Result>(
     settle = resolve;
   });
   let settled = false;
-  const server = createServer((req, res) => {
+  const handler: RequestListener = (req, res) => {
     const url = callbackUrl(req, flow.callbackPath);
     if (url === null) {
       respond(res, 404, flow.pages.inactive);
@@ -144,8 +163,13 @@ function startCallbackServer<Refusal extends string, Result>(
       "code" in received ? flow.pages.received : flow.pages.refused[received.refused],
     );
     settle(received);
-  });
-  const close = boundedClose(server);
+  };
+  const server = createServer(handler);
+  const closeIpv4 = boundedClose(server);
+  let closeIpv6: () => Promise<void> = () => Promise.resolve();
+  const close = async (): Promise<void> => {
+    await Promise.all([closeIpv4(), closeIpv6()]);
+  };
   return new Promise<CallbackServer<Refusal>>((resolve, reject) => {
     server.once("error", () => reject(flow.fail("callback-unavailable")));
     server.listen(0, LOOPBACK_LISTEN_HOST, () => {
@@ -155,7 +179,15 @@ function startCallbackServer<Refusal extends string, Result>(
         void close();
         return;
       }
-      resolve({ port: address.port, outcome, close });
+      const port = address.port;
+      if (flow.redirectHost !== LOCALHOST) {
+        resolve({ port, outcome, close });
+        return;
+      }
+      void listenOnIpv6Loopback(port, handler).then((ipv6) => {
+        if (ipv6 !== null) closeIpv6 = boundedClose(ipv6);
+        resolve({ port, outcome, close });
+      });
     });
   });
 }
