@@ -23,7 +23,7 @@ import {
 } from "./helpers/usage-event-samples.js";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "c1f95f3d1c2efe3a43f731b8eb55ae209cc9ceb04b469980ae577002ded66cd6";
+const LOCKED_WORKER_SHA256 = "7efe38721688f0ffee0d825be42aefd58c637e0d21ccacd6d353839abe5f287d";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";

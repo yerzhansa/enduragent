@@ -73,6 +73,7 @@ export const USAGE_EVENT_ERROR_PLACES = [
   "chat.open-failed",
   "chat.history-failed",
   "chat.messages-not-moved",
+  "chat.send-failed",
   "calendar.unavailable",
   "calendar.refresh-failed",
   "calendar.custom-workouts-failed",
@@ -93,6 +94,7 @@ export const USAGE_EVENT_ERROR_PLACES = [
   "settings.telegram-attention",
   "setup.status-failed",
   "setup.sign-in-failed",
+  "setup.save-failed",
   "plan-creation.failed",
   "plan-change.failed",
   "free-coach.failed",
@@ -173,7 +175,6 @@ const YesNo = z.enum(["yes", "no"]);
 const OnOff = z.enum(["on", "off"]);
 const Version = z.string().refine((value) => isSendableAppVersion(value));
 const Palette = z.string().refine(isSendablePalette);
-const Slug = z.string().refine(isSendablePalette);
 const CoachCard = z.enum([
   "ride-debrief",
   "morning-check",
@@ -328,7 +329,7 @@ export const UsageEventPropertySchemas = {
   sign_in_started: z.strictObject({ service: UsageEventSignInServiceSchema }),
   sign_in_finished: z.strictObject({
     service: UsageEventSignInServiceSchema,
-    result: z.enum(["connected", "canceled", "failed"]),
+    result: z.enum(["connected", "canceled", "failed", "no-credits", "paused"]),
   }),
   ai_lane_chosen: z.strictObject({
     lane: UsageEventAiLaneSchema,
@@ -342,7 +343,15 @@ export const UsageEventPropertySchemas = {
   attachment_failed: z.strictObject({
     reason: z.enum(["limit", "rejected", "storage", "password"]),
   }),
-  starter_prompt_used: z.strictObject({ starter: Slug }),
+  starter_prompt_used: z.strictObject({
+    starter: z.enum([
+      "review-latest-ride",
+      "build-plan",
+      "form-this-week",
+      "ride-today",
+      "find-ftp",
+    ]),
+  }),
   question_answered: z.strictObject({
     decision: z.enum(["answered", "skipped"]),
     by: z.enum(["click", "key"]),
@@ -376,7 +385,6 @@ export const UsageEventPropertySchemas = {
       "ask-about-next-week",
       "sync-again",
       "sign-in",
-      "ask-coach",
     ]),
   }),
   plan_goal_chosen: z
